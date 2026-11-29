@@ -33,6 +33,8 @@ local messages={};local action={FireServer=function(_,verb,arg)assert(verb=='Spr
 '''
 dispatch=s[s.index('connectClient(UIS.InputBegan,'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
 disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope,previous')]
+focus_start=s.index('do\n local scope,previous')
+focus=s[focus_start:s.index('connectClient(p:GetAttributeChangedSignal("ProtectionEnds")',focus_start)]
 checks='''
 local count=0;local function check(v,msg)assert(v,msg);count+=1 end
 setSprint(true);check(sprinting and #messages==1 and messages[1],'Start was not transmitted')
@@ -94,8 +96,8 @@ windowFocused=false;press(keys.ButtonB);windowFocused=true
 GuiService.MenuIsOpen=true;press(keys.ButtonB);GuiService.MenuIsOpen=false
 typing=true;press(keys.ButtonB);typing=false
 check(GuiService.SelectedObject==owned,'Blocked Back released HUD selection')
-devPanel.Visible=true;press(keys.ButtonB);devPanel.Visible=false
-check(GuiService.SelectedObject==owned,'Back interrupted the Test panel')
+devPanel.Visible=true;press(keys.ButtonB)
+check(not devPanel.Visible and GuiService.SelectedObject==owned,'Controller Back left Test Tools open')
 modal.Visible=true;press(keys.ButtonB)
 check(not modal.Visible and GuiService.SelectedObject==owned,'Back bypassed normal Menu close behavior')
 conversationPanel.Visible=true;press(keys.ButtonB)
@@ -127,11 +129,52 @@ check(captureSource==primary,'Secondary controller released legacy capture')
 disconnected(primary);check(not captureSource and actions[#actions]=='cancel','Disconnect fired or retained legacy capture')
 press(keys.ButtonR1);ended({KeyCode=keys.ButtonR1,UserInputType=primary})
 check(not captureSource and actions[#actions]=='release','Controller release failed for legacy capture')
+local focusGui=gui
+local function widget(parent)
+ local o={Parent=parent,Visible=true,Selectable=true,Interactable=true}
+ function o:FindFirstChild(name) return self[name] end
+ function o:IsA(class) return class=='GuiObject' end
+ function o:IsDescendantOf(root)
+  local current=self.Parent
+  while current do
+   if current==root then return true end
+   current=current.Parent
+  end
+  return false
+ end
+ return o
+end
+modal=widget(focusGui);modal.Visible=false;modal.Close=widget(modal)
+conversationPanel=widget(focusGui);conversationPanel.Visible=false
+conversationView={close=widget(conversationPanel)}
+devPanel=widget(focusGui);devPanel.Visible=false
+devPanel.Commands=widget(devPanel);devPanel.Commands.XP=widget(devPanel.Commands)
+devPanel.Commands.BeamZero=widget(devPanel.Commands);devPanel.Commands.BeamZero.Visible=false
+selected='Style';tabs={Style=widget(modal)}
+Enum.SelectionBehavior={Stop='stop'}
+local function ownClient() end
+-- FOCUS IMPLEMENTATION
+academy.gamepad=true
+local launcher=widget(focusGui);GuiService.SelectedObject=launcher
+devPanel.Visible=true;academy.updateControllerFocus()
+check(devPanel.SelectionGroup and devPanel.SelectionBehaviorDown=='stop' and GuiService.SelectedObject==devPanel.Commands.XP,'Test Tools did not contain controller focus with preview unavailable')
+press(keys.ButtonB);academy.updateControllerFocus()
+check(not devPanel.Visible and GuiService.SelectedObject==nil,'Closing Test Tools left walking captured by HUD')
+devPanel.Commands.BeamZero.Visible=true;devPanel.Visible=true;academy.updateControllerFocus()
+check(GuiService.SelectedObject==devPanel.Commands.BeamZero,'Controller did not focus the first visible beam control')
+GuiService.MenuIsOpen=true;GuiService.SelectedObject=foreign;academy.updateControllerFocus()
+check(GuiService.SelectedObject==foreign,'Test Tools took focus from Roblox')
+GuiService.MenuIsOpen=false;academy.updateControllerFocus()
+check(GuiService.SelectedObject==devPanel.Commands.BeamZero,'Test Tools did not recover focus')
+devPanel.Visible=false;modal.Visible=true;academy.updateControllerFocus()
+check(GuiService.SelectedObject==tabs.Style,'Menu did not take focus from closed Test Tools')
+modal.Visible=false;academy.updateControllerFocus()
+check(GuiService.SelectedObject==nil,'Menu restored the closed Test Tools selection')
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
-def run(handler,disconnect_handler=disconnect):
+def run(handler,disconnect_handler=disconnect,focus_handler=focus):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.sprint_input_',dir=root/'tests',delete=False) as f:
-        path=Path(f.name);f.write(setup+s[start:end]+handler+disconnect_handler+checks)
+        path=Path(f.name);f.write(setup+s[start:end]+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
     try:
         return subprocess.run(['luau',str(path)],cwd=root,text=True,capture_output=True)
     finally:
@@ -141,6 +184,10 @@ result=run(dispatch)
 assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())
 for wrong,correct,failure in (
+    ('elseif devPanel.Visible then devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
+    (' or devPanel.Visible and devPanel)', ')', 'Test Tools did not contain controller focus'),
+    ('scope~=devPanel and visibleSelection(previous,gui)', 'visibleSelection(previous,gui)', 'Closing Test Tools left walking captured by HUD'),
+    ('visibleSelection(preview,active) and preview or commands.XP', 'commands.XP', 'Controller did not focus the first visible beam control'),
     ('k==Enum.KeyCode.ButtonY then toggle()', 'k==Enum.KeyCode.ButtonY then return', 'Controller actions were not dispatched'),
     ('academy.sprintController==input.UserInputType', 'academy.sprintController~=input.UserInputType', 'Another controller interrupted sprint'),
     ('academy.beamController==inputType', 'academy.beamController~=inputType', 'An unrelated controller disarmed voice'),
@@ -149,7 +196,8 @@ for wrong,correct,failure in (
     ('if selection and selection:IsDescendantOf(gui) then GuiService.SelectedObject=nil end',
      'if selection then GuiService.SelectedObject=nil end', 'Back released selection outside our HUD'),
 ):
-    assert (dispatch+disconnect).count(wrong)==1,wrong
-    result=run(dispatch.replace(wrong,correct),disconnect.replace(wrong,correct))
+    target=next(part for part in (dispatch,disconnect,focus) if wrong in part)
+    assert target.count(wrong)==1,wrong
+    result=run(*(part.replace(wrong,correct) if part is target else part for part in (dispatch,disconnect,focus)))
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-print('PASS 5 controller input negative controls')
+print('PASS 9 controller input negative controls')

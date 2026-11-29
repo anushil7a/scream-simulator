@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Controller play and Test Tools focus (2026-11-29)
+
+- The shipped console input scheme uses the left stick for walking with a following camera and the right stick to turn the camera and aim through the center reticle. Prior local Xbox emulator runs exercised movement, beam steering and toggle, dodge, quest actions, earned gear, and both rehearsal portal prompts. The test-only panel was outside controller focus management and its Back branch left it open.
+- Test Tools now contains directional focus, starts on a visible command, and closes with B/Circle. Closing releases its focus back to gameplay. The existing hidden-panel handler stops a test beam. Existing tester authorization still applies.
+- A disposable zero-ID Studio play session using the PS5 display preset reported Gamepad, a Large display and a 1919 × 1079 viewport. Staged opening selected BeamZero with the preview visible and XP when BeamZero was hidden. Staged closing released focus in both cases. No Gamepad1 button event was recorded in this run. The actual Back handler passed 77 focused mocked assertions and nine mutation controls. The full check passed all 323 commands with unchanged inputs. See `build/console-tools-native.json` and `build/console-tools-verify.json`. The disposable place and emulator overlay closed and Studio returned to its prior display mode.
+- The remaining console release gate is end-to-end play on physical Xbox and PlayStation with voice-eligible accounts and headsets in an approved test experience. Check join, HUD readability at normal TV distance, controller-only onboarding, a real voice-driven training hit, both arena paths and headsets through mute and reconnect. Keep the reproduced earned-quest Gear handoff issue next in the local backlog.
+
 ## Keep route actions across HUD layout transitions (2026-11-29)
 
 - A before-and-after check at 566 × 346 safe pixels reproduced the old touch HUD losing the Guide, route status and Clear control after selecting Rookie. When neither full route lane fits, the new layout uses the compact top rail. The final native candidate displayed `FOLLOW GUIDE / 0/3 · Clear`, showed 18 breadcrumbs, and hid them on Clear while restoring Rookie Guide.

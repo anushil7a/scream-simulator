@@ -2194,7 +2194,8 @@ connectClient(UIS.InputBegan,function(input,processed)
   elseif k==Enum.KeyCode.ButtonB then
    if modal.Visible then closeMenu()
    elseif conversationPanel and conversationPanel.Visible then closeConversation()
-   elseif not devPanel.Visible then
+   elseif devPanel.Visible then devPanel.Visible=false
+   else
     local selection=GuiService.SelectedObject
     if selection and selection:IsDescendantOf(gui) then GuiService.SelectedObject=nil end
    end
@@ -2231,7 +2232,7 @@ connectClient(UIS.GamepadDisconnected,function(inputType)
 end)
 do
  local scope,previous
- for _,panelRoot in ipairs({modal,conversationPanel}) do
+ for _,panelRoot in ipairs({modal,conversationPanel,devPanel}) do
   panelRoot.SelectionGroup=true
   panelRoot.SelectionBehaviorUp=Enum.SelectionBehavior.Stop
   panelRoot.SelectionBehaviorDown=Enum.SelectionBehavior.Stop
@@ -2250,13 +2251,14 @@ do
  local function restoreFocus()
   local selection=GuiService.SelectedObject
   if not selection or selection:IsDescendantOf(scope) then
-   GuiService.SelectedObject=visibleSelection(previous,gui) and previous or nil
+   -- A launcher left selected keeps the left stick in GUI navigation.
+   GuiService.SelectedObject=scope~=devPanel and visibleSelection(previous,gui) and previous or nil
   end
   scope,previous=nil,nil
  end
  function academy.updateControllerFocus()
   if GuiService.MenuIsOpen then return end
-  local active=academy.gamepad and (modal.Visible and modal or conversationPanel.Visible and conversationPanel)
+  local active=academy.gamepad and (modal.Visible and modal or conversationPanel.Visible and conversationPanel or devPanel.Visible and devPanel)
   if scope and scope~=active then restoreFocus() end
   if not active then return end
   local selection=GuiService.SelectedObject
@@ -2265,8 +2267,16 @@ do
    scope=active
   end
   if not visibleSelection(selection,active) then
-   local tab=active==modal and tabs[selected]
-   GuiService.SelectedObject=visibleSelection(tab,active) and tab or active==modal and modal.Close or conversationView.close
+   if active==devPanel then
+    local commands=devPanel.Commands
+    local preview=commands:FindFirstChild("BeamZero")
+    GuiService.SelectedObject=visibleSelection(preview,active) and preview or commands.XP
+   elseif active==modal then
+    local tab=tabs[selected]
+    GuiService.SelectedObject=visibleSelection(tab,active) and tab or modal.Close
+   else
+    GuiService.SelectedObject=conversationView.close
+   end
   end
  end
  ownClient(function()
