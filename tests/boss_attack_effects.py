@@ -62,6 +62,39 @@ check(#broad.pieces==4 and #siren.pieces==24)
 check(broad.pieces[1].part.Size.X==1.5 and siren.pieces[1].part.Size.Y==1.1)
 check(siren.pieces[1].part.Color[1]==100 and siren.pieces[1].part.Color[2]==225)
 broad:Destroy();siren:Destroy()
+local function gladiators()
+ for _,impact in ipairs({false,true}) do
+  local lane={position=v(),frame=frame(),size=v(3.5,.12,42)}
+  lane.frame.Rotation=frame()
+  local trident=Effects.Build({},'aurelia',{lane,lane,lane},impact)
+  assert(#trident.pieces==18 and trident.pieces[1].part.Color[2]>trident.pieces[1].part.Color[3],
+   'Aurelia lanes reuse the Captain streaks')
+  for _,entry in ipairs(trident.pieces)do
+   check(math.abs(entry.frame.Position.X)+entry.part.Size.X/2<1.75)
+   check(math.abs(entry.frame.Position.Z)+entry.part.Size.Z/2<21)
+  end
+  local thrust=Effects.Build({},'aurelia',{{position=v(),size=v(11,.12,15)}},impact)
+  check(#thrust.pieces==3 and thrust.pieces[2].part.Size.Z>thrust.pieces[1].part.Size.Z)
+  local cross=Effects.Build({},'typhon',{{position=v(),size=v(7,.12,44)},{position=v(),size=v(7,.12,44)}},impact)
+  assert(#cross.pieces==8 and cross.pieces[1].part.Color[3]>cross.pieces[1].part.Color[2],
+   'Typhon cross reuses cyan blade streaks')
+  for _,entry in ipairs(cross.pieces)do
+   check(entry.part.Material==(impact and 'Neon' or 'Slate'))
+   check(entry.part.Transparency==(impact and .25 or .08))
+   check(math.abs(entry.frame.Position.X)+entry.part.Size.X/2<3.5)
+  end
+  local slam=Effects.Build({},'typhon',{{position=v(),disk=true,size=v(.12,26,26)}},impact)
+  assert(#slam.pieces==4 and math.abs(slam.pieces[1].frame.Position.X-slam.pieces[3].frame.Position.X)>13,
+   'Typhon slam clusters accents at the center')
+  for _,entry in ipairs(slam.pieces)do
+   local x,z=entry.frame.Position.X,entry.frame.Position.Z
+   check(math.sqrt(x*x+z*z)+math.max(entry.part.Size.X,entry.part.Size.Z)<13)
+  end
+  trident:Destroy();thrust:Destroy();cross:Destroy();slam:Destroy()
+ end
+end
+gladiators()
+
 print('PASS '..count..' actual VFX budget/physics/fade/cleanup assertions (doubles)')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -181,6 +214,11 @@ for name,source in [
  ('stale-warning admission',pre2+client.replace('and model:GetAttribute("BossState")=="Windup"','')+post2),
  ('reduced effects hiding the hint',pre2+client.replace(' updateHint(player,root,models,now)',' if not reduced() then updateHint(player,root,models,now) end')+post2),
  ('fixed 30-stud hint radius',pre2+client.replace('distance<=range^2','distance<=30^2')+post2),
+ ('Aurelia fallback would reuse captain streaks',pre+module.replace('  if id=="aurelia" then','  if false then')+post),
+ ('Typhon fallback would reuse captain streaks',pre+module.replace('  elseif id=="typhon" then','  elseif false then')+post),
+ ('Typhon warning loses contrast',pre+module.replace('local typhonWindup=id=="typhon" and not impact','local typhonWindup=false')+post),
+ ('collapsed Typhon slam marks',pre+module.replace('local radius=length*.31','local radius=0')+post),
+ ('Aurelia prongs leak into the gap',pre+module.replace('prong*width*.20','prong*width*.51')+post),
  ('captain siren motif',pre+module.replace('and width<length then','and false then')+post),
  ('repeated windup property writes',pre+module.replace('  if not impact then return end\n','')+post),
  ('wrong initial warning opacity',pre+module.replace('p.Transparency=impact and .25 or .35','p.Transparency=.25')+post),

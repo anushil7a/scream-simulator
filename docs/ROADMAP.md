@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Distinguish the two gladiators' attack warnings (2026-11-29)
+
+- Aurelia and Typhon both used the Seagull Captain's cyan slashes. Aurelia now marks the lane and thrust with gold trident prongs. Typhon uses dark purple percussion marks on the cross and around the inner slam ring, with brighter violet on impact. Local accents stay inside the existing server footprints.
+- In the matched zero-ID Studio comparison, Aurelia's three lanes rendered 18 gold accents instead of 12 cyan and silver streaks. Typhon's four slam accents spread across 16.12 studs instead of 1.14. The first revision still washed out on the purple stage, so the final windup uses dark, non-emissive Slate. The post-change screenshot showed the darker marks against the stage fill. Native corner sampling found zero accents crossing the committed boundaries on all four attacks, including a rotated cross. Screenshots used sampled warning geometry at a staged camera. See `build/boss-motif-native.json`.
+- Independent review reran 1,008 effect checks, 48 client checks and 14 negative controls, and calculated footprint bounds at full impact size. All 323 local checks and builds passed. See `build/boss-motif-verify.json`. The disposable Studio places and two spawned windows closed.
+- The Studio pass used staged attacks and temporary profiles. It did not measure a physical device, player reaction during a voice cast, or several live players fighting at once. Next run a combined beam-and-boss visibility pass and use that to guide the next HUD and combat polish.
+
 ## Align boss windups with their ground warnings (2026-11-29)
 
 - A target within 0.1 studs of the core could commit a new direction for the warning while the boss still faced its patrol direction. The server now applies the committed pattern facing at every range, including exact overlap. Attack footprints, timing and damage use their existing rules.
