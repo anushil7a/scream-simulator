@@ -110,6 +110,12 @@ text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup'
 check(ready and text=='Whispering Metronome · LV 10\\nINCOMING ATTACK · DODGE · 265/265','Boss windup warning missing')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false)
 check(ready and text=='Whispering Metronome · LV 10\\nOPENING · STRIKE NOW · 140/265','Boss recovery window cue missing')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,true)
+check(ready and text=='Typhon\\nOPENING · BEAM COOLDOWN · 518/565','Boss recovery invites a beam during cooldown')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,true)
+check(not ready and text=='Typhon\\nBEHIND COVER','Cooldown hides boss cover')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,true)
+check(ready and text:find('INCOMING ATTACK',1,true),'Cooldown hides incoming boss attack')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')
 text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN SHIELD')
@@ -137,6 +143,7 @@ readout=source[start:end]
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
+        ('cooling and "OPENING · BEAM COOLDOWN" or ', '', 'Boss recovery invites a beam during cooldown'),
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the opponent looking attackable'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
         ('(model:GetAttribute("TrainingTier")~=nil and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),

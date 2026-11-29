@@ -1,5 +1,16 @@
 # Scream Simulator development roadmap
 
+## Refresh console playability evidence (2026-11-29)
+
+- On the current disposable Studio build, the Xbox One and PS5 display presets reported Large with a 1919 × 1079 camera viewport and a 1919 × 1021 safe HUD. The ready Beams control fit with RB/R1 on both presets. After reselecting Xbox in the Controller Emulator, a Gamepad1 Y press opened Gear and focused its tab. Gamepad1 B closed Gear and cleared game HUD focus when the disposable fixture restored the viewport focus flag after Studio had released it. An emulated right-stick drag turned the camera. Short left-stick drags recorded input without measurable walking, and the PS5 widget button probe did not yield a gameplay event. See build/console-current-native.json.
+- Earlier guarded Xbox runs verified sustained left-stick walking, right-stick beam steering, toggle and dodge, and portal rehearsal. This pass made no controller binding changes. On an approved isolated experience, use one voice-eligible account and a working microphone on each physical console to verify joining, headset-triggered training damage, Beams OFF proximity voice, movement after closing a menu, controller-only portal navigation and TV readability. Studio emulation alone does not close these gates.
+
+## Match Typhon's recovery cue to beam cooldown (2026-11-29)
+
+- In the previous local replay, Typhon's card said Strike Now while Beams had four seconds of cooldown. During recovery the readout now says Beam Cooldown when the same timer used by the attack control is running. Incoming-attack and cover guidance retain priority. The existing Strike Now message is specific to an encounter opening once cooldown ends.
+- In guarded native Studio at 666 × 316 safe pixels, the actual client sent synthetic voice input through the normal server path. The beam lowered Typhon from 565 to 517 HP while the staged avatar moved 4.80 studs into a warning gap and kept 206 HP. The fitted cue said Beam Cooldown alongside 4.1 seconds. The first damage arrived about 0.60 seconds after power was applied. Camera and movement were staged. See build/typhon-client-native.json.
+- Independent review found no blocker. The focused suite passed 47 assertions and nine negative controls. All 323 checks and builds passed with unchanged tested inputs. The normal candidate audited 99 production sources. Both disposable places closed and Studio returned to its start page. Git DNS prevented remote reconciliation and the connector returned no open PR. Voice hardware and real network behavior remain open.
+
 ## Give late boss challengers a fresh attack warning (2026-11-29)
 
 - The previous server kept Aurelia and Typhon winding up when the original challenger left and only a late challenger remained. That attack could still publish an impact without a valid victim. The server now cancels that warning when no committed session identity remains eligible. An original participant who stays keeps the warning active. The existing recovery and two-second delay let the new participant see a full tell before taking damage.

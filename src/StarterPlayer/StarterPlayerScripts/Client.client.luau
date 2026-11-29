@@ -808,7 +808,7 @@ function academy.bossBeamStatus(origin,aimPoint,bossModel,corePosition,scale,sta
  if closest>stats.range then return "BEYOND CURRENT RANGE" end
  return "BEHIND COVER"
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked)
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,cooling)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -817,7 +817,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or blocked
   or beamStatus
   or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
-  or phase=="Recovery" and ("OPENING · STRIKE NOW"..hpSuffix)
+  or phase=="Recovery" and ((cooling and "OPENING · BEAM COOLDOWN" or "OPENING · STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked
 end
@@ -2973,8 +2973,9 @@ connectClient(Run.RenderStepped,function(dt)
      beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),hit and hit.Position or ray.Origin+ray.Direction*1000,
       bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
+    local cooling=(voiceCooldown or 0)>0 or not sustainedControl and os.clock()<nextCast
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
-     bossModel:GetAttribute("BossMaxHealth"),bossModel:GetAttribute("BossState"),outsideRing,beamStatus,blocked)
+     bossModel:GetAttribute("BossMaxHealth"),bossModel:GetAttribute("BossState"),outsideRing,beamStatus,blocked,cooling)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end
