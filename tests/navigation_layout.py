@@ -328,6 +328,13 @@ for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=510,Y=228},{X=820,Y=168}}) 
  academy.layoutObjectiveNav(view,false,false);refresh(true)
  check(not b.Visible,'Desktop objective escaped the fitted layout band')
 end
+academy.touchActionRail=232
+local trackerX,trackerY,trackerWidth,_,shared=academy.layoutObjectiveNav({X=390,Y=305},true,false,false,160)
+check(trackerX+trackerWidth<=232 and trackerY==160,'Landscape tracker overlaps combat')
+check(shared and not academy.shortObjective,'Packed landscape Guide activation lost status and Clear')
+local _,_,_,_,crowded=academy.layoutObjectiveNav({X=390,Y=305},true,false,false,214)
+check(not crowded,'Packed route borrowed a lane reserved for stock controls')
+academy.touchActionRail=nil
 Config.ResonanceLayout={};academy.layoutObjectiveNav({X=509,Y=162},true,true);refresh(true)
 check(not b.Visible,'PvP place exposed the Academy objective')
 academy.layoutObjectiveNav({X=491,Y=150},false,false);refresh(true)
@@ -345,6 +352,8 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    ('if academy.touchActionRail and w<448 and width>=196 and y+height<=h-95 then', 'if false then', 'Packed landscape Guide activation lost status and Clear'),
+    ('width=math.min(width,academy.touchActionRail-x)', 'width=width', 'Landscape tracker overlaps combat'),
     ('text=destination..(shortTitle or "GUIDE")', 'text=(shortTitle or "GUIDE")',
      'Tight idle training guide lost the named destination'),
     ('math.ceil(w*.4)+8','16','Tracker enters thumbstick lane'),

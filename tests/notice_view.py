@@ -385,6 +385,12 @@ for _,width in ipairs({480,491,567}) do
   end
  end
 end
+do
+ local layout=Layout.Get(390,305,true,nil,true,true,Vector2.new(14,64),Vector2.new(218,78),210,204)
+ local talk={x=layout.baseTalkX or 135,y=layout.baseTalkY or 56,width=layout.baseTalkWidth or 120,height=44}
+ check(talk.width>=44 and talk.y>=60 and talk.y+44<=110
+  and not Layout.Overlaps(talk,{x=14,y=64,width=218,height=78}),'Narrow Talk falls onto the status card when Test Tools uses the top lane')
+end
 for _,desktop in ipairs({{416,416,14,308},{567,416,165,308},{567,241,251,12},{683,416,281,308},{684,416,282,308},{1280,720,580,612}})do
  local w,h,x,y=table.unpack(desktop)
  hud=rect(14,w<820 and 64 or h-108,242,94)
@@ -483,7 +489,9 @@ if a.negative_controls:
  run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=120'),sources['NoticeView'],
      error='Touch TALK covered health and progress without a notice')
  run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=84'),sources['NoticeView'],
-     error='Nearby TALK covered the narrow combat warning')
+     error='Nearby TALK did not fit the reserved top rail')
+ run(sources['NoticeLayout'].replace('elseif statusOverlap and height>=299', 'elseif false and height>=299'),
+     sources['NoticeView'],error='Narrow Talk falls onto the status card when Test Tools uses the top lane')
  run(sources['NoticeLayout'].replace('math.max(navRight,zoneRight or 0)+8','navRight+8'),
      sources['NoticeView'],error='Nearby TALK covered the narrow combat warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('elseif noticeLayout.baseTalkX then','elseif noticeView.visible and noticeLayout.baseTalkX then'),'Short phone TALK extends outside the safe HUD')

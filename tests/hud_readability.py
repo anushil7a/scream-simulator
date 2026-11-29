@@ -153,6 +153,22 @@ end
 local function overlaps(a,b)
  return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
 end
+for _,size in ipairs({{320,305},{340,305},{354,353},{390,300},{390,305},{454,300},{454,305},{539,352},{540,352}}) do
+ local width,height=table.unpack(size)
+ local root={x=0,y=0,w=width,h=height}
+ for _,tools in ipairs({false,true}) do
+  current.place(width,true,tools,height>=315 and 44 or 0,true,height)
+  local group,cast,dodge,sprint=current.actions(width,height,true)
+  local cluster=relative(group,root)
+  local card=relative(current.hud,root)
+  local facing=cluster.y<card.y+card.h and cluster.y+cluster.h>card.y
+  check(not facing or card.x+card.w+8<=cluster.x,'Compact landscape controls cover health and progression at '..width..'x'..height)
+  for _,button in ipairs({cast,dodge,sprint}) do
+   local item=relative(button,cluster)
+   check(item.w>=44 and item.h==44 and item.x+item.w<=width,'Packed touch action lost its target')
+  end
+ end
+end
 for _,size in ipairs({{448,150},{455,204},{455,205},{455,218},{479,238},{448,239},{455,260},{480,150},{491,162},{492,150},{509,162},{509,204},{509,205},{509,220},{566,238},{566,239},{566,244},{620,259},{620,298},{666,374},{390,700}}) do
  local width,height=table.unpack(size)
  local root={x=0,y=0,w=width,h=height}
@@ -269,7 +285,7 @@ def fixture(source, name):
         short = next(line for line in source.splitlines() if 'local shortLandscape=' in line)
         compact_start = source.find(' local compactDesktop=not touch')
         sizing = source[compact_start:source.index(layout_call, compact_start)] if compact_start!=-1 else ''
-        status_layout = short + '\n' + sizing + layout_call
+        status_layout = " if f.actions then f.actions(width,viewport.Y,touch) end\n" + short + '\n' + sizing + layout_call
     actions = ''
     if 'function academy.layoutActions(' in source:
         start = source.index('function academy.layoutActions(')
@@ -342,17 +358,18 @@ def main():
             ('xpText.TextScaled=true', 'xpText.TextScaled=false', 'XP warning label does not scale to fit'),
             ('xpScale.MaxTextSize=12;xpScale.MinTextSize=9', 'xpScale.MaxTextSize=10;xpScale.MinTextSize=9', 'XP warning text size constraint missing or misbounded'),
             ('xpScale.Parent=xpText', 'xpScale.Parent=hud', 'XP warning text size constraint missing or misbounded'),
-            ('academy.layoutStatusCard(touch and shortLandscape,compactDesktop and math.min(218,viewport.X-296) or nil)', 'academy.layoutStatusCard(false,compactDesktop and math.min(218,viewport.X-296) or nil)', 'Short touch card retained full footprint'),
+            ('academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth', 'academy.layoutStatusCard(false,touchStatusWidth', 'Short touch card retained full footprint'),
             ('stacked and UDim2.new(1,-width-106,0,6)', 'stacked and UDim2.new(1,-width-106,1,-195)', 'Touch action clipped or undersized'),
             (' and viewport.X>=448 and viewport.Y>=150', '', 'Compact layout was forced below its supported dimensions'),
             ('math.min(140,viewport.X-346)', '140', 'Narrow touch controls cover the PvP badge'),
             ('math.min(196,viewport.X-264)', '196', 'Narrow Beams overlaps the notice or reward launcher'),
-            ('castButton.TextWrapped=stacked and width<140', 'castButton.TextWrapped=false', 'Narrow Beams button lost text wrapping'),
+            ('castButton.TextWrapped=narrow or stacked and width<140', 'castButton.TextWrapped=false', 'Narrow Beams button lost text wrapping'),
             ('stacked and UDim2.new(1,-width-106,0,6)', 'stacked and UDim2.new(1,-width-106,0,math.max(0,viewport.Y-156))', 'Stack overlaps the training guide'),
             ('or UDim2.new(1,-98,0,50)', 'or UDim2.new(1,-246,0,50)', 'Stack overlaps the compact TALK button'),
             ('UDim2.new(1,-102,0,0)', 'UDim2.new(1,-102,0,60)', 'Compact TALK has no safe target'),
             ('talkButton.Position=viewport.Y<205 and', 'talkButton.Position=splitTalkLane and', 'Compact TALK has no safe target'),
             ('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120', 'academy.stackedTouchActions and (viewport.Y<205 and 40 or 84) or noticeLayout.baseTalkWidth or 120', 'Compact TALK has no safe target'),
+            ('local touchStatusWidth=academy.packedTouchActions', 'local touchStatusWidth=false and academy.packedTouchActions', 'Compact landscape controls cover health and progression'),
             ('compactDesktop and math.min(218,viewport.X-296) or nil', 'nil', 'Compact desktop wallet overlaps Beams'),
             ('coins.TextScaled=narrow', 'coins.TextScaled=false', 'Compact desktop wallet lost its exact currency lane'),
             ('compact and math.min(112,width-92) or 114', 'compact and 112 or 114', 'Compact desktop defender cue is clipped or overlaps health'),

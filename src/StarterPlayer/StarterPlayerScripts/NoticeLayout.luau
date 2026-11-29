@@ -51,8 +51,16 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   -- Keep the default target clear of status and launchers even without a notice.
   local statusOverlap=status and Layout.Overlaps(status,talk)
   local sideWidth=math.min(talk.width,right-x)
+  local positioned=false
   if height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
-   talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth
+   talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth;positioned=true
+  elseif statusOverlap and height>=299 and not (map and map.available) then
+   -- Test Tools ends at 58 here, and the combat row starts at height-195.
+   local belowX=math.ceil(math.max(status.x+status.width,zoneRight or 0)+8)
+   local belowWidth=math.min(84,width-14-belowX)
+   if belowWidth>=44 then talk.x=belowX;talk.y=60;talk.width=belowWidth;positioned=true end
+  end
+  if positioned then
    result.baseTalkX=talk.x;result.baseTalkY=talk.y;result.baseTalkWidth=talk.width
   end
   if Layout.Overlaps(result,talk) or status and Layout.Overlaps(status,talk) then

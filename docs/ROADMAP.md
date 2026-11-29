@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep combat and navigation readable in phone landscape (2026-11-29)
+
+- At 454 × 305 safe pixels, the previous Studio capture showed Beams covering the status card. The rebuilt local fixture kept a 12px gap, with health and progression visible and all combat labels fitting. The fitted row keeps 44px-high touch targets. At 321 × 305, Studio reproduced clipping on the former SHIELDED label. The final SHIELD label fit in the 44 × 44 Dodge button, along with the staged Sprint rest timer and health/progression text.
+- At 391 × 305, the status and quest panels end 8px before Beams. With Test Tools using the top lane and MAP unavailable, the 84 × 44 Talk button fit below the launcher and opened real resident dialogue using an automated pointer. Guide initially started a route without displaying its status or Clear. After the fix, an automated Guide click showed the fitted route text and 72 × 44 Clear. Clicking Clear restored the Rookie tracker. The route may borrow that slot only when no quest is active.
+- Independent review found no blocker. The focused HUD, notice, navigation and Dodge suites passed their assertions, including checks that reproduce the missing geometry and route selection. All 323 verification steps passed with unchanged inputs. The rebuilt normal candidate audited 99 production sources. See build/compact-packing-native.json and build/compact-packing-playtest-verify.json. All disposable places closed and Studio returned to its start page.
+- The test used Studio's iPhone landscape emulator with staged state and pointer clicks. Physical touch and headset input remain open. The 315px minimap transition with Test Tools can still leave no top or below-launcher slot for Talk. Check this interaction and long active quest text next. Git DNS prevented remote reconciliation and the connector found no open PR.
+
 ## Return controller players to walking after closing a panel (2026-11-29)
 
 - Opening Gear from a selected HUD and pressing Xbox Back closed the menu but restored ShopToggle focus in the zero-ID baseline. A subsequent emulated left-stick input was recorded and the avatar stayed stationary. Closing Gear in the candidate cleared the selection. A later 0.9-second Xbox-emulated backward input moved the avatar 14.57 studs without another Back or View press. The first forward-input probe did not move the avatar, so the distance is evidence of recovery, not a matched movement benchmark.

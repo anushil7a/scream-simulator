@@ -102,6 +102,11 @@ academy.gamepad=true;check(updateDodgeLabel()=='DODGE [LB/L1]','Grounded control
 touch=true;check(updateDodgeLabel()=='DODGE','Grounded touch dodge lost its ready label')
 protected=4
 check(updateDodgeLabel()=='DODGE\nSHIELDED','Shielded dodge looked ready')
+academy.narrowTouchActions=true
+check(updateDodgeLabel()=='DODGE\nSHIELD','Minimum-width touch dodge clips its shield label')
+protected=0;academy.gamepad=true
+check(updateDodgeLabel()=='DODGE','Minimum-width touch dodge kept its wide controller label')
+academy.narrowTouchActions=false;academy.gamepad=false
 protected=0;humanoid.FloorMaterial='air'
 check(updateDodgeLabel()=='DODGE\nLAND FIRST','Airborne dodge looked ready')
 deadline=12.5
@@ -109,7 +114,7 @@ check(updateDodgeLabel()=='DODGE 2.5s','Airborne reminder hid the active cooldow
 deadline=0;humanoid.FloorMaterial='ground';humanoid.SeatPart={}
 check(updateDodgeLabel()=='DODGE\nWAIT','Seated dodge looked ready')
 humanoid.SeatPart=nil;check(updateDodgeLabel()=='DODGE','Landed dodge did not become ready')
-print('PASS eight dodge HUD readiness checks with mocked attributes')
+print('PASS ten dodge HUD readiness checks with mocked attributes')
 '''
 def run(payload):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=r/'tests',delete=False) as f:

@@ -360,9 +360,9 @@ xpText.TextScaled=true
 do local xpScale=Instance.new("UITextSizeConstraint");xpScale.Name="XPTextScale";xpScale.MaxTextSize=12;xpScale.MinTextSize=9;xpScale.Parent=xpText end
 local xf=frame(frame(hud,"XPTrack",UDim2.fromOffset(218,4),UDim2.fromOffset(12,82),panel),"Fill",UDim2.fromScale(0,1),UDim2.new(),gold)
 academy.progressMark=academy.mark(hud,"progress",UDim2.fromOffset(12,64),10,gold)
-function academy.layoutStatusCard(compact,desktopWidth)
- compact=compact or desktopWidth~=nil
- local width=desktopWidth or (compact and 218 or 242)
+function academy.layoutStatusCard(compact,forcedWidth)
+ compact=compact or forcedWidth~=nil
+ local width=forcedWidth or (compact and 218 or 242)
  local narrow=width<218
  local warningX=compact and math.min(112,width-92) or 114
  hud.Size=UDim2.fromOffset(width,compact and 78 or 94)
@@ -830,22 +830,29 @@ function academy.layoutActions(viewport,touch,shortLandscape)
  local compact=touch and shortLandscape and viewport.X>=448 and viewport.Y>=150
  -- Short safe areas need a column beside Jump; an extra row above it gets clipped.
  local stacked=compact and viewport.Y<239
- local width=stacked and math.min(140,viewport.X-346) or compact and math.min(196,viewport.X-264) or 260
+ local landscapeRow=touch and viewport.X>=320 and viewport.X>viewport.Y and viewport.Y>=239
+ local packed=landscapeRow and viewport.X<540
+ local width=stacked and math.min(140,viewport.X-346) or compact and math.min(196,viewport.X-264)
+  or packed and math.clamp(viewport.X-254,96,196) or 260
+ local narrow=packed and width<176
  local height=touch and 44 or 32
- local dodgeWidth=stacked and width or compact and 84 or 108
+ local dodgeWidth=stacked and width or packed and math.min(84,math.floor((width-8)/2)) or compact and 84 or 108
  local sprintWidth=stacked and width or width-dodgeWidth-8
  controls.Position=stacked and UDim2.new(1,-width-106,0,6)
   or UDim2.new(1,-width-14,1,touch and -195 or -102)
  controls.Size=UDim2.fromOffset(width,stacked and 144 or touch and 96 or 88)
  castButton.Size=UDim2.fromOffset(width,44)
- castButton.TextWrapped=stacked and width<140
+ castButton.TextWrapped=narrow or stacked and width<140
  local mark=castButton:FindFirstChild("AcademyIcon_voice")
- if mark then mark.Visible=sustainedControl~=nil and not stacked end
+ if mark then mark.Visible=sustainedControl~=nil and not stacked and not narrow end
  dodgeButton.Position=UDim2.fromOffset(0,stacked and 50 or 52)
  dodgeButton.Size=UDim2.fromOffset(dodgeWidth,height)
  sprintButton.Position=UDim2.fromOffset(stacked and 0 or dodgeWidth+8,stacked and 100 or 52)
  sprintButton.Size=UDim2.fromOffset(sprintWidth,height)
  academy.stackedTouchActions=stacked
+ academy.narrowTouchActions=narrow
+ academy.touchActionRail=landscapeRow and viewport.X-width-22 or nil
+ academy.packedTouchActions=packed
  return stacked
 end
 local talkTarget
@@ -1479,6 +1486,12 @@ end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
  local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
+ if academy.touchActionRail and not centerTracker and y<h-99 and y+height>h-195 then
+  width=math.min(width,academy.touchActionRail-x)
+ end
+ if academy.touchActionRail and w<448 and width>=196 and y+height<=h-95 then
+  canShare=true
+ end
  local tight=w<380
  -- Keep the action in the top rail when the full tracker has neither vertical
  -- clearance below the HUD nor enough width beside combat or stock controls.
@@ -2641,7 +2654,8 @@ connectClient(Run.RenderStepped,function(dt)
  -- Desktop combat starts 274px from the right, with the card inset 14px plus an 8px gap.
  local compactDesktop=not touch and viewport.X>=480 and viewport.X<820 and viewport.Y>=150
   and (viewport.Y<158 or (viewport.X<530 and viewport.Y<260))
- academy.layoutStatusCard(touch and shortLandscape,compactDesktop and math.min(218,viewport.X-296) or nil)
+ local touchStatusWidth=academy.packedTouchActions and math.min(218,academy.touchActionRail-14)
+ academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth or (compactDesktop and math.min(218,viewport.X-296) or nil))
  local trackerY=(touch or viewport.X<820) and math.max(data.devAccess==true and viewport.X<356 and miniLayout.height+170 or 160,data.devAccess==true and viewport.X<406 and miniLayout.height+74 or 0) or 64
  local trackerX,trackerTop,trackerWidth,trackerHeight,canShare,centerTracker=academy.layoutObjectiveNav(viewport,touch,stackedActions,academy.gamepad,trackerY)
  academy.guideMayUseTracker=canShare==true
@@ -2745,8 +2759,8 @@ connectClient(Run.RenderStepped,function(dt)
      or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"
    end
   end
-  castButton.Text=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad)
-  castButton.TextSize=academy.stackedTouchActions and 12 or 13
+  castButton.Text=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad and not academy.narrowTouchActions)
+  castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
  else
   castButton.Text=protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"
  end
@@ -2771,18 +2785,24 @@ connectClient(Run.RenderStepped,function(dt)
  end
  local cd=math.max(0,(p:GetAttribute("DodgeReady") or 0)-now)
  local dodgeStatus
- if protected>0 then dodgeStatus="SHIELDED"
+ local narrowActions=academy.narrowTouchActions
+ if protected>0 then dodgeStatus=narrowActions and "SHIELD" or "SHIELDED"
  elseif cd<=0 then
   if not alive or not root or root.Anchored or rolling or knocked or humanoid.PlatformStand or humanoid.Sit or humanoid.SeatPart then
    dodgeStatus="WAIT"
   elseif humanoid.FloorMaterial==Enum.Material.Air then dodgeStatus="LAND FIRST" end
  end
- dodgeButton.TextSize=dodgeStatus and 12 or 14
- if dodgeStatus then dodgeButton.Text="DODGE\n"..dodgeStatus
- elseif cd>0 then dodgeButton.Text=string.format("DODGE %.1fs",cd)
- else dodgeButton.Text=academy.gamepad and "DODGE [LB/L1]" or touch and "DODGE" or "DODGE [Q]" end
+ dodgeButton.TextSize=narrowActions and 11 or dodgeStatus and 12 or 14
+ if dodgeStatus then dodgeButton.Text="DODGE\n"..(narrowActions and dodgeStatus=="LAND FIRST" and "LAND" or dodgeStatus)
+ elseif cd>0 then dodgeButton.Text=string.format(narrowActions and "DODGE\n%.1fs" or "DODGE %.1fs",cd)
+ else dodgeButton.Text=academy.gamepad and not narrowActions and "DODGE [LB/L1]" or touch and "DODGE" or "DODGE [Q]" end
  local rest=p:GetAttribute("SprintCooldown") or 0;local charge=p:GetAttribute("SprintCharge") or Config.SprintDuration
- sprintButton.Text=rest>0 and string.format("REST %.1fs",rest) or string.format("SPRINT %.1fs",charge)..(academy.gamepad and " [L3]" or touch and "" or " [SHIFT]")
+ sprintButton.TextSize=narrowActions and 11 or 14
+ if narrowActions then
+  sprintButton.Text=string.format(rest>0 and "REST\n%.1fs" or "SPRINT\n%.1fs",rest>0 and rest or charge)
+ else
+  sprintButton.Text=rest>0 and string.format("REST %.1fs",rest) or string.format("SPRINT %.1fs",charge)..(academy.gamepad and " [L3]" or touch and "" or " [SHIFT]")
+ end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  aimInfo.Visible=gameplayVisible
  if sustainedBeams then
