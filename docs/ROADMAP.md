@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Return controller players to walking after closing a panel (2026-11-29)
+
+- Opening Gear from a selected HUD and pressing Xbox Back closed the menu but restored ShopToggle focus in the zero-ID baseline. A subsequent emulated left-stick input was recorded and the avatar stayed stationary. Closing Gear in the candidate cleared the selection. A later 0.9-second Xbox-emulated backward input moved the avatar 14.57 studs without another Back or View press. The first forward-input probe did not move the avatar, so the distance is evidence of recovery, not a matched movement benchmark.
+- Closing the menu, resident dialogue or Test Tools now clears focus owned by the game HUD. Focus outside the game HUD survives cleanup. The existing left-stick walk, following camera and right-stick beam aim remain the console controls. The PS5 display preset rendered fitted Menu, Beams, Dodge and Sprint labels at 1919 × 1079. Native evidence is in build/console-focus-native.json. Both disposable Studio sessions closed and the pre-existing Studio window returned to its start page.
+- Independent review found no blocker. The focused harness passed 83 assertions and nine negative controls. Full local verification passed all 323 commands with unchanged inputs. The normal candidate build audited 99 production sources. See build/console-focus-verify.json. Git DNS prevented remote reconciliation and the GitHub connector returned no open PR.
+- A physical Xbox and PlayStation, a voice-eligible account and a working headset on each, and an approved isolated Roblox test experience are needed to check joining, real microphone damage, Beams OFF voice, mute and reconnect, TV readability, controller-only onboarding and arena travel. Live publication and experience settings still require approval.
+
 ## Keep Talk clear of the compact combat warning (2026-11-29)
 
 - In Studio phone-landscape emulation at 454 × 305 safe pixels, the nearby-resident Talk button overlapped the combat badge by 37 × 7 pixels. Talk now uses the existing top row when a 44-pixel-wide slot can fit to the right of the badge and navigation. The paired candidate placed a fitted 69 × 44 Talk button at (251,14), clear of the warning. An automated pointer click opened the actual resident dialogue.

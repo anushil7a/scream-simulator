@@ -2233,7 +2233,7 @@ connectClient(UIS.GamepadDisconnected,function(inputType)
  end
 end)
 do
- local scope,previous
+ local scope
  for _,panelRoot in ipairs({modal,conversationPanel,devPanel}) do
   panelRoot.SelectionGroup=true
   panelRoot.SelectionBehaviorUp=Enum.SelectionBehavior.Stop
@@ -2252,11 +2252,11 @@ do
  end
  local function restoreFocus()
   local selection=GuiService.SelectedObject
-  if not selection or selection:IsDescendantOf(scope) then
+  if selection and selection:IsDescendantOf(gui) then
    -- A launcher left selected keeps the left stick in GUI navigation.
-   GuiService.SelectedObject=scope~=devPanel and visibleSelection(previous,gui) and previous or nil
+   GuiService.SelectedObject=nil
   end
-  scope,previous=nil,nil
+  scope=nil
  end
  function academy.updateControllerFocus()
   if GuiService.MenuIsOpen then return end
@@ -2264,10 +2264,7 @@ do
   if scope and scope~=active then restoreFocus() end
   if not active then return end
   local selection=GuiService.SelectedObject
-  if scope~=active then
-   previous=selection
-   scope=active
-  end
+  scope=active
   if not visibleSelection(selection,active) then
    if active==devPanel then
     local commands=devPanel.Commands

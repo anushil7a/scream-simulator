@@ -32,8 +32,8 @@ local function cancelCapture()captureSource=nil;table.insert(actions,'cancel')en
 local messages={};local action={FireServer=function(_,verb,arg)assert(verb=='Sprint');table.insert(messages,arg)end}
 '''
 dispatch=s[s.index('connectClient(UIS.InputBegan,'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
-disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope,previous')]
-focus_start=s.index('do\n local scope,previous')
+disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope')]
+focus_start=s.index('do\n local scope')
 focus=s[focus_start:s.index('connectClient(p:GetAttributeChangedSignal("ProtectionEnds")',focus_start)]
 checks='''
 local count=0;local function check(v,msg)assert(v,msg);count+=1 end
@@ -170,6 +170,19 @@ devPanel.Visible=false;modal.Visible=true;academy.updateControllerFocus()
 check(GuiService.SelectedObject==tabs.Style,'Menu did not take focus from closed Test Tools')
 modal.Visible=false;academy.updateControllerFocus()
 check(GuiService.SelectedObject==nil,'Menu restored the closed Test Tools selection')
+for _,panel in ipairs({modal,conversationPanel}) do
+ gui.restoreLauncher=launcher;GuiService.SelectedObject=launcher
+ panel.Visible=true;academy.updateControllerFocus()
+ check(GuiService.SelectedObject:IsDescendantOf(panel),'Controller did not enter the open panel')
+ press(keys.ButtonB);academy.updateControllerFocus()
+ check(not panel.Visible and GuiService.SelectedObject==nil,'Closing a controller panel restored HUD selection and captured walking')
+end
+GuiService.SelectedObject=nil;modal.Visible=true;academy.updateControllerFocus()
+GuiService.SelectedObject=launcher;modal.Visible=false;academy.updateControllerFocus()
+check(GuiService.SelectedObject==nil,'Closing a controller panel kept a prior automatic HUD selection')
+modal.Visible=true;academy.updateControllerFocus()
+GuiService.SelectedObject=foreign;modal.Visible=false;academy.updateControllerFocus()
+check(GuiService.SelectedObject==foreign,'Closing a controller panel cleared Roblox selection')
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
 def run(handler,disconnect_handler=disconnect,focus_handler=focus):
@@ -186,7 +199,9 @@ print(result.stdout.strip())
 for wrong,correct,failure in (
     ('elseif devPanel.Visible then devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
     (' or devPanel.Visible and devPanel)', ')', 'Test Tools did not contain controller focus'),
-    ('scope~=devPanel and visibleSelection(previous,gui)', 'visibleSelection(previous,gui)', 'Closing Test Tools left walking captured by HUD'),
+    ('-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=nil',
+     '-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=scope~=devPanel and gui.restoreLauncher or nil', 'Closing a controller panel restored HUD selection and captured walking'),
+    ('if selection and selection:IsDescendantOf(gui) then\n   -- A launcher', 'if selection and selection:IsDescendantOf(scope) then\n   -- A launcher', 'Closing a controller panel kept a prior automatic HUD selection'),
     ('visibleSelection(preview,active) and preview or commands.XP', 'commands.XP', 'Controller did not focus the first visible beam control'),
     ('k==Enum.KeyCode.ButtonY then toggle()', 'k==Enum.KeyCode.ButtonY then return', 'Controller actions were not dispatched'),
     ('academy.sprintController==input.UserInputType', 'academy.sprintController~=input.UserInputType', 'Another controller interrupted sprint'),
