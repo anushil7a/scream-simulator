@@ -5,10 +5,12 @@ function Layout.DesktopTestBesideMap(width,height,map)
 end
 function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight)
  local right=width-14
- if map and map.available then right=math.min(right,width-map.width-22) end
+ local mapAvailable=map and map.available
+ local testLeft=testTools and width-(width<432 and 100 or 126)
+ if mapAvailable then right=math.min(right,width-map.width-22) end
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)
- elseif testTools then right=math.min(right,width-(width<432 and 100 or 126)-8) end
+ elseif testLeft then right=math.min(right,testLeft-8) end
  local bottom=height-(touch and 203 or 110)
  local h=math.floor(math.min(height*.35,bottom-66))
  local w=math.floor(math.min(640,right-14))
@@ -54,10 +56,11 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   local positioned=false
   if height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
    talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth;positioned=true
-  elseif statusOverlap and height>=299 and not (map and map.available) then
-   -- Test Tools ends at 58 here, and the combat row starts at height-195.
+  elseif statusOverlap and height>=299 and (not mapAvailable or map.height==44) then
+   -- The launcher at y14 ends at 58. With MAP, Test Tools moves down alongside Talk.
+   local belowRight=mapAvailable and testLeft and testLeft-2 or width-14
    local belowX=math.ceil(math.max(status.x+status.width,zoneRight or 0)+8)
-   local belowWidth=math.min(84,width-14-belowX)
+   local belowWidth=math.min(84,belowRight-belowX)
    if belowWidth>=44 then talk.x=belowX;talk.y=60;talk.width=belowWidth;positioned=true end
   end
   if positioned then

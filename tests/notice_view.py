@@ -391,6 +391,15 @@ do
  check(talk.width>=44 and talk.y>=60 and talk.y+44<=110
   and not Layout.Overlaps(talk,{x=14,y=64,width=218,height=78}),'Narrow Talk falls onto the status card when Test Tools uses the top lane')
 end
+for _,tester in ipairs({false,true}) do
+ local map={available=true,width=90,height=44,expanded=false}
+ local layout=Layout.Get(391,315,true,map,tester,true,Vector2.new(14,64),Vector2.new(218,78),210,204)
+ local talk={x=layout.baseTalkX or 135.5,y=layout.baseTalkY or 66,width=layout.baseTalkWidth or 120,height=44}
+ check(talk.width>=44 and talk.y>=60 and talk.y+44<=120 and talk.x>=240,
+  'Collapsed minimap sends nearby Talk across health')
+ check(not tester or not Layout.Overlaps(talk,{x=291,y=66,width=86,height=44}),
+  'Talk covers Test Tools with a collapsed minimap')
+end
 for _,desktop in ipairs({{416,416,14,308},{567,416,165,308},{567,241,251,12},{683,416,281,308},{684,416,282,308},{1280,720,580,612}})do
  local w,h,x,y=table.unpack(desktop)
  hud=rect(14,w<820 and 64 or h-108,242,94)
@@ -487,11 +496,15 @@ if a.negative_controls:
  run(sources['NoticeLayout'].replace('local statusOverlap=status and Layout.Overlaps(status,talk)','local statusOverlap=false'),
      sources['NoticeView'],error='Touch TALK covered health and progress without a notice')
  run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=120'),sources['NoticeView'],
-     error='Touch TALK covered health and progress without a notice')
+     error='Touch TALK lost its fallback side lane or target size')
  run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=84'),sources['NoticeView'],
      error='Nearby TALK did not fit the reserved top rail')
  run(sources['NoticeLayout'].replace('elseif statusOverlap and height>=299', 'elseif false and height>=299'),
      sources['NoticeView'],error='Narrow Talk falls onto the status card when Test Tools uses the top lane')
+ run(sources['NoticeLayout'].replace('or map.height==44','or false'),
+     sources['NoticeView'],error='Collapsed minimap sends nearby Talk across health')
+ run(sources['NoticeLayout'].replace('mapAvailable and testLeft and testLeft-2 or width-14','width-14'),
+     sources['NoticeView'],error='Talk covers Test Tools with a collapsed minimap')
  run(sources['NoticeLayout'].replace('math.max(navRight,zoneRight or 0)+8','navRight+8'),
      sources['NoticeView'],error='Nearby TALK covered the narrow combat warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('elseif noticeLayout.baseTalkX then','elseif noticeView.visible and noticeLayout.baseTalkX then'),'Short phone TALK extends outside the safe HUD')

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep nearby Talk clear as the minimap appears (2026-11-29)
+
+- At 391 × 315 safe pixels, the Studio baseline placed Talk at (135.5,66), covering 96.5 × 44 pixels of health and progression. The candidate placed a fitted 49 × 44 Talk button at (240,60), clear of MAP, Test Tools, health and Beams. An automated pointer click opened resident dialogue. The layout also covers the corresponding no-tools case in the source tests.
+- In the same candidate, the Boardwalk runner offered Boardwalk Dash. An automated click accepted it and the local start prompt armed the 25-second countdown. The native tracker fit the full directions and timer in 216 × 50. Character proximity was staged and the prompt was exercised through its hold API. See build/map-talk-native.json.
+- The focused suite passed 818 assertions and 56 negative controls. All 323 local verification steps passed with unchanged inputs. The normal candidate build audited 99 production sources. Both disposable Studio places closed and the default viewport was restored. Git DNS prevented remote reconciliation and the connector found no open PR.
+- Independent source review found an existing squeeze at 384 × 315 with Test Tools, where only 42px of width remains for the lower Talk target. This tester-only case may require grouping the launchers at smaller sizes. Physical touch and real headset validation remain open. Return to native combat and first-session readability for the next production pass.
+
 ## Keep combat and navigation readable in phone landscape (2026-11-29)
 
 - At 454 × 305 safe pixels, the previous Studio capture showed Beams covering the status card. The rebuilt local fixture kept a 12px gap, with health and progression visible and all combat labels fitting. The fitted row keeps 44px-high touch targets. At 321 × 305, Studio reproduced clipping on the former SHIELDED label. The final SHIELD label fit in the 44 × 44 Dodge button, along with the staged Sprint rest timer and health/progression text.
