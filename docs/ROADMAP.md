@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Guide players from an earned reward to their first upgrade (2026-11-29)
+
+- At 40 coins, a completed Coffee on the Coast reward left the Megaphone card disabled while Delivery was active. With the same completed progress and no active quest, the card sent the player toward Mar. Both cases failed in the actual Gear renderer before the change.
+- City Gear and Quests now share the reward lookup. View Rewards opens the top claim card for the active completed quest or the first eligible completed quest in catalog order. The player still presses Claim and Buy & Equip separately. Already claimed, incomplete or unavailable tasks do not offer View Rewards. The shortcut works even when City directions are unavailable.
+- Disposable zero-ID Studio staged the completed Delivery on a temporary profile. Normal UI clicks showed the fitted reward card, left the wallet at 40 on opening, credited 60 only on Claim, and equipped the 100-coin Megaphone with 0 coins remaining. See `build/gear-reward-native.json`. Independent review checked ordering with simultaneous rewards and the Hall and stale-click guards. Studio returned to its normal viewport and the disposable file closed.
+- See `build/gear-reward-verify.json` for the local check and build report. The rejoin case used mocked state. Native quest completion, durable reload, physical input and real microphone are separate gates. GitHub DNS prevented remote Git reconciliation and the connector returned no open PR. Next compare boss windup animation and player camera readability in the authored stadium and Music Stage encounters.
+
 ## Controller play and Test Tools focus (2026-11-29)
 
 - The shipped console input scheme uses the left stick for walking with a following camera and the right stick to turn the camera and aim through the center reticle. Prior local Xbox emulator runs exercised movement, beam steering and toggle, dodge, quest actions, earned gear, and both rehearsal portal prompts. The test-only panel was outside controller focus management and its Back branch left it open.

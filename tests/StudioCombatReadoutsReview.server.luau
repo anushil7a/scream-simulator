@@ -46,6 +46,17 @@ do
    stopQuest(p)
    state(p)
    return true
+  elseif mode=="earned-delivery" then
+   assert(#ps==1 and s.data.level==1 and not s.data.quests.delivery,"Start with a fresh solo profile")
+   s.data.coins=40
+   s.data.availableQuests.delivery=true
+   s.data.quests.delivery={progress=Config.GetQuest("delivery").goal,claimed=false}
+   s.activeQuest="delivery"
+   state(p)
+   return true
+  elseif mode=="gear-status" then
+   local delivery=s.data.quests.delivery
+   return {coins=s.data.coins,claimed=delivery and delivery.claimed,owned=s.data.megaphoneOwned,equipped=s.data.megaphoneEquipped}
   elseif mode=="boss" then
    local b=assert(bosses and bosses.bosses[1])
    local target=b.center+Vector3.new(0,0,13)
@@ -66,7 +77,7 @@ do
    print("COMBATUI_STAGED_DAMAGE",actual,b.health,b.spec.health,p.Name)
    return actual
   end
-  error("Use pair, heal, wall, timed-hud, clear-timed-hud, boss or damage")
+  error("Use pair, heal, wall, timed-hud, clear-timed-hud, earned-delivery, gear-status, boss or damage")
  end
  print("COMBATUI_READY; guarded ServerStorage.CombatReadoutsReview")
 end

@@ -51,7 +51,8 @@ local function render(value,isNarrow)
 """
 if not args.baseline:
     start=client.index('function academy.menuContentWidth(')
-    between=between.replace('MENU_CONTENT_WIDTH',client[start:client.index('\nlocal function info(',start)])
+    reward=client[client.index('function academy.questReward('):client.index('function academy.starterCoinAction(')]
+    between=between.replace('MENU_CONTENT_WIDTH',client[start:client.index('\nlocal function info(',start)]+'\n'+reward)
 else:
     between=between.replace('MENU_CONTENT_WIDTH','')
 checks="""

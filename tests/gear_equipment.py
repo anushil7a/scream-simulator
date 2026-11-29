@@ -130,7 +130,7 @@ if '--negative-controls' in sys.argv:
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 start=client.index(' elseif selected=="Style" then',client.index('render=function()'))
 style=client[start:client.index(' elseif selected=="Map" then',start)].split('\n',1)[1]
-coin_action=client[client.index('function academy.starterCoinAction('):client.index('local function menuKey()')]
+coin_action=client[client.index('function academy.questReward('):client.index('local function menuKey()')]
 gear_upgrade=client[client.index('function academy.gearUpgrade('):client.index('local function toggleTab(')]
 toggle=client[client.index('local function toggleTab('):client.index('local function toggle()')]
 assert toggle.count('academy.nextGearUpgrade=nextUpgrade')==1
@@ -141,8 +141,10 @@ menu_tabs=next(line for line in client.splitlines() if line.startswith('academy.
 code=r'''
 local Gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
 local function renderStyle(data,narrow,width,window)
- local quests={garden={goal=3},beach={goal=6}}
- local Config={Gear=Gear,MovementPassId=0,ResonanceLayout=data.hall and {},Auras={Gold='gold'},GetQuest=function(id)return quests[id]end}
+ local catalog={{id='garden',goal=3},{id='beach',goal=6},{id='delivery',goal=1},{id='practice_beams',goal=3,retired=true},{id='arena_assist',goal=1,menuAvailable=true}}
+ local quests={}
+ for _,q in ipairs(catalog) do quests[q.id]=q end
+ local Config={Gear=Gear,Quests=catalog,MovementPassId=0,ResonanceLayout=data.hall and {},Auras={Gold='gold'},GetQuest=function(id)return quests[id]end}
  local gui={AbsoluteSize={X=width or (narrow and 390 or 1280)}}
  local title,subtitle={},{}
  local gold,muted='gold','muted'
@@ -238,6 +240,36 @@ buttons.Megaphone.press()
 assert(#sent==0 and #links==1 and links[1]=='Quests:true','Reward shortcut did not open Quests without claiming')
 _,buttons=renderStyle({level=2,coins=5,aura='Gold',activeQuest='beach',availableQuests={garden=true},quests={garden={progress=3}}},true,567)
 assert(buttons.Megaphone.text=='VIEW REWARDS\nNEED 95 COINS','An earned reward vanished while another quest was active')
+local delivery={level=1,coins=40,aura='Gold',activeQuest='delivery',availableQuests={delivery=true},quests={delivery={progress=1}}}
+for _,activeQuest in ipairs({'delivery',false}) do
+ delivery.activeQuest=activeQuest or nil
+ cards,buttons,sent,links=renderStyle(delivery,true,567)
+ assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='VIEW REWARDS\nNEED 60 COINS','Earned Coffee on the Coast reward was hidden')
+ buttons.Megaphone.press()
+ assert(#sent==0 and #links==1 and links[1]=='Quests:true','Delivery shortcut claimed or spent automatically')
+end
+delivery.quests.delivery.claimed=true
+buttons.Megaphone.press()
+assert(#links==1 and #sent==0,'Stale earned reward shortcut triggered an action')
+for _,variant in ipairs({
+ {activeQuest='delivery',availableQuests={delivery=true},quests={delivery={progress=0}}},
+ {activeQuest='delivery',availableQuests={delivery=true},quests={delivery={progress=1,claimed=true}}},
+ {activeQuest='delivery',quests={arena_assist={progress=0}}},
+ {quests={delivery={progress=1}}},
+}) do
+ variant.level=1;variant.coins=40;variant.aura='Gold'
+ _,buttons=renderStyle(variant,true,567)
+ assert(not buttons.Megaphone.text:find('VIEW REWARDS',1,true),'Incomplete, claimed or unavailable reward was offered')
+end
+for _,variant in ipairs({
+ {noCity=true,availableQuests={delivery=true},quests={delivery={progress=1}}},
+ {quests={practice_beams={progress=3}}},
+ {quests={arena_assist={progress=1}}},
+}) do
+ variant.level=1;variant.coins=40;variant.aura='Gold'
+ _,buttons=renderStyle(variant,true,567)
+ assert(buttons.Megaphone.text:find('VIEW REWARDS',1,true),'Ready reward depended on available city directions')
+end
 local between={level=1,coins=80,aura='Gold',availableQuests={garden=true,beach=true},quests={garden={progress=3,claimed=true}}}
 cards,buttons,sent,links=renderStyle(between,true,567)
 assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='VIEW QUEST\nNEED 20 COINS','Unlocked Beach still points back to Mar')
@@ -321,7 +353,8 @@ if '--negative-controls' in sys.argv:
   ('then return "objective" end','then return end','Active starter quest has no gear shortcut'),
   ('and academy.NavigationCatalog.Resolve("quest",active,data) then return "objective"', 'then return "objective"', 'Stale shortcut navigated or sent an action'),
   ('academy.selectGuide("quest",data.activeQuest);closeMenu()', 'academy.selectGuide("quest","garden");closeMenu()', 'Shortcut did not route to the current quest'),
-  ('active or (data.availableQuests or {})[id]','active or not data.activeQuest and (data.availableQuests or {})[id]','An earned reward vanished while another quest was active'),
+  ('if readyToClaim(quest) then return quest end','if not data.activeQuest and readyToClaim(quest) then return quest end','An earned reward vanished while another quest was active'),
+  ('if readyToClaim(quest) then return quest end','if (quest.id=="garden" or quest.id=="beach") and readyToClaim(quest) then return quest end','Earned Coffee on the Coast reward was hidden'),
   ('academy.selectGuide("mar","gardens");closeMenu()','action:FireServer("Gear",item.id)','Guide spent coins or did not route to Mar'),
  ]:
   assert code.count(old)==1,old

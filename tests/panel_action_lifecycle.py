@@ -55,6 +55,7 @@ def assemble(client):
  open_helper=client[client.index('openMicSetup=function()'):client.index('local talkTarget')] if 'openMicSetup=function()' in client else ''
  close=client[client.index('local renderedMenuKey,renderedTab'):client.index('button(modal,"Close","X"')]
  toggle=client[client.index('local function toggleTab('):client.index('\nlocal shop=button(top,')]
+ reward=client[client.index('function academy.questReward('):client.index('function academy.starterCoinAction(')] if 'function academy.questReward(' in client else ''
  render=client[client.index('render=function()'):client.index('\nlocal conversationNPC,conversationUntil')]
  convdecl=client[client.index('local conversationNPC,conversationUntil'):].split('conversationPanel=frame',1)[0]
  orderconv=client[client.index('function conversationView.orderOptions()'):client.index('closeConversation=function()')] if 'function conversationView.orderOptions()' in client else ''
@@ -65,7 +66,7 @@ def assemble(client):
  branches=server[server.index(' elseif verb=="SetAura" and'):server.index(' elseif verb=="SetSettings" and')]
  gear=server[server.index(' elseif verb=="Gear" then'):server.index(' elseif verb=="Megaphone" then')]
  dispatch='local function dispatch(verb,arg) if false then return'+gear+branches+' end end\n'
- return '\n'.join([setup,stop,micro,dispatch,ui,shop_lifecycle,close,toggle,render,convdecl,orderconv,closeconv,show,open_helper])+r'''
+ return '\n'.join([setup,stop,micro,dispatch,ui,shop_lifecycle,close,toggle,reward,render,convdecl,orderconv,closeconv,show,open_helper])+r'''
 local f={s=s,sent=sent,modal=modal,conversation=conversationPanel,effects=effects}
 function f.open(tab)snapshot();toggleTab(tab)end
 function f.tab(tab)tabs[tab].callback()end

@@ -1548,8 +1548,23 @@ academy.guideLayout=function(viewport,touch,trackedY)
   return math.floor((left+right-width)/2),48,width,48,true
  end
 end
+function academy.questReward(data)
+ if not data.quests then return end
+ local current=Config.GetQuest(data.activeQuest)
+ local function readyToClaim(quest)
+  if not quest then return false end
+  local available=quest==current or quest.retired==true or quest.menuAvailable==true or (data.availableQuests and data.availableQuests[quest.id])
+  local progress=available and data.quests[quest.id]
+  return progress and not progress.claimed and progress.progress>=quest.goal
+ end
+ if readyToClaim(current) then return current end
+ for _,quest in ipairs(Config.Quests) do
+  if readyToClaim(quest) then return quest end
+ end
+end
 function academy.starterCoinAction(data)
  if Config.ResonanceLayout then return end
+ if academy.questReward(data) then return "claim" end
  if not academy.NavigationCatalog.Resolve("place","gardens",data) then return end
  local canGuide=false
  local unlocked
@@ -1557,8 +1572,6 @@ function academy.starterCoinAction(data)
   local quest=Config.GetQuest(id)
   local progress=(data.quests or {})[id]
   if quest and not quest.retired and not (progress and progress.claimed) then
-   local active=data.activeQuest==id
-   if (active or (data.availableQuests or {})[id]) and (progress and progress.progress or 0)>=quest.goal then return "claim" end
    canGuide=true
    if not unlocked and (data.availableQuests or {})[id] then unlocked=id end
   end
@@ -1674,18 +1687,7 @@ render=function()
  elseif selected=="Quests" then
   title.Text="QUESTS & COMBAT";subtitle.Text="Beam combat first. One active task."
   local current=Config.GetQuest(data.activeQuest)
-  local function readyToClaim(quest)
-   if not quest then return false end
-   local available=quest==current or quest.retired==true or quest.menuAvailable==true or (data.availableQuests and data.availableQuests[quest.id])
-   local progress=available and data.quests[quest.id]
-   return progress and not progress.claimed and progress.progress>=quest.goal
-  end
-  local reward=readyToClaim(current) and current or nil
-  if not reward then
-   for _,quest in ipairs(Config.Quests) do
-    if readyToClaim(quest) then reward=quest;break end
-   end
-  end
+  local reward=academy.questReward(data)
   if reward then
    local payout=data.level>=Config.MaxLevel and (reward.coins.." coins (base)")
     or string.format("%d coins · %d XP (base)",reward.coins,reward.xp)
