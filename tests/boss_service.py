@@ -302,6 +302,38 @@ for _,spec in ipairs(Catalog.Entries) do
  check(boss.strike.kind=="Melee" and boss.warning:GetAttribute("BossAttackHint")==expectedHints[boss.strike.style],
   "Melee warning omitted its escape instruction: "..boss.strike.style)
 end
+-- A late entrant cannot inherit a warning that no original participant can receive.
+for _,id in ipairs({"aurelia","typhon"}) do
+ local boss=byId[id];local spec=boss.spec
+ Rules.Reset(boss,spec,2400);boss.motion=Motion.New();boss.turn=0;service.nextStep=0
+ local original=player(701,boss)
+ local nextPlayer=player(702,boss)
+ local inRing=boss.center+Vector3.new(0,3,12)
+ contexts[701].position=inRing;contexts[702].position=inRing
+ service:Hit(boss,original,2,2402);service:Step(2402)
+ local serial=boss.strike.serial
+ local warning=boss.warning
+ local oldImpact=boss.model:GetAttribute("BossAttackImpactSerial")
+ service:Hit(boss,nextPlayer,3,2402.1)
+ contexts[701].position=boss.center+Vector3.new(spec.radius+2,3,0)
+ service:Step(2402.2)
+ check(not boss.strike and not boss.warning and warning.destroyed,"Late entrant kept an orphaned boss warning")
+ check(boss.model:GetAttribute("BossState")=="Recovery" and boss.model:GetAttribute("BossAttackImpactSerial")==oldImpact,
+  "Cancelled windup recorded a false impact")
+ check(boss.credit[701].damage==2 and boss.credit[702].damage==3,"Cancelling the orphaned tell dropped contribution")
+ service:Step(2403)
+ check(not boss.warning,"Late entrant received a new warning before the handoff delay")
+ service:Step(2404.3)
+ check(boss.warning and boss.strike.serial>serial and boss.strike.participants[702]==contexts[702].identity
+  and not boss.strike.participants[701],"Next warning did not commit a fresh participant set")
+ local shape=boss.strike.shapes[1]
+ local firstHit=#damage
+ contexts[702].position=boss.center+Vector3.new(shape.x,3,shape.z)
+ service:Step(2404.4+spec.windup)
+ check(#damage==firstHit+1 and damage[#damage].p==nextPlayer,"New participant could not receive damage after a full warning")
+ contexts[702]=nil;contexts[701]=nil
+ Rules.Reset(boss,spec,2405)
+end
 -- Point-blank directional attacks still commit a facing with their ground warning.
 for _,id in ipairs({"aurelia","typhon"}) do
  local boss=byId[id]
@@ -493,6 +525,8 @@ def run_service(source, expected=None):
 run_service(service)
 if '--negative-controls' in sys.argv:
     for old,new,expected in (
+        ('if committed and not hasParticipant then', 'if #targets==0 and b.strike then',
+         'Late entrant kept an orphaned boss warning'),
         ('m.yaw=math.atan2(-strike.aimX,-strike.aimZ)\n    pose(b)',
          'if x*x+z*z>.01 then m.yaw=math.atan2(-strike.aimX,-strike.aimZ);pose(b) end',
          'Point-blank facing disagrees with the tell: aurelia'),
@@ -505,8 +539,8 @@ if '--negative-controls' in sys.argv:
          'Melee warning omitted its escape instruction: BatonSweep'),
         ('FaultLine="Step into a gap",','',
          'Wrong escape instruction for the committed pattern'),
-        ('if c then table.insert(targets,{player=p,context=c}) end',
-         'if c then table.insert(targets,{player=p,context=c}) else b.credit[id]=nil end',
+        ('if committed and committed[id]==c.identity then hasParticipant=true end\n     end',
+         'if committed and committed[id]==c.identity then hasParticipant=true end\n     else b.credit[id]=nil end',
          'escape loses attack targeting but keeps earned contribution'),
         ('local identity=player and self.callbacks.rewardIdentity(player)',
          'local ctx=player and self:Valid(b,player,now);local identity=ctx and ctx.identity',

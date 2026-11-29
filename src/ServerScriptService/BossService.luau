@@ -134,6 +134,8 @@ function Service.new(parent,callbacks)
    end
    local targets=b.targets;table.clear(targets)
    if next(b.credit)==nil and not b.strike then continue end
+   local committed=b.strike and b.strike.participants
+   local hasParticipant=false
    for id,entry in pairs(b.credit) do
     local p=self.callbacks.player(id)
     if not p or self.callbacks.rewardIdentity(p)~=entry.identity or now-entry.at>Catalog.CreditExpiry then
@@ -141,10 +143,14 @@ function Service.new(parent,callbacks)
     else
      -- Leaving the ring or losing combat eligibility does not erase damage already dealt.
      local c=self:Valid(b,p,now)
-     if c then table.insert(targets,{player=p,context=c}) end
+     if c then
+      table.insert(targets,{player=p,context=c})
+      if committed and committed[id]==c.identity then hasParticipant=true end
+     end
     end
    end
-   if #targets==0 and b.strike then
+   -- Late entrants get their own full tell and cannot keep this one alive.
+   if committed and not hasParticipant then
     if b.warning then b.warning:Destroy();b.warning=nil end
     b.strike=nil;b.nextAttack=now+2;b.recoverUntil=now+b.spec.recovery;phase(b,"Recovery")
    end
