@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep beam results clear of the landscape health card (2026-11-29)
+
+- At 391 × 315 safe pixels, the previous cover cue crossed 110.5 × 8.5 pixels of the health and progression card when the existing event was staged in Studio. Compact landscape now centers the cue in Roblox's measured open top-bar space when the area can fit it. The crosshair stays in its existing layer. The cue returns to its regular placement and size when the area is unusable or the viewport is wider.
+- In the paired zero-ID Studio replay, the actual client showed No Hit Yet, Beam Hit Cover, Opponent Dodged and 3 Damage at both 391 × 315 and 321 × 305. The labels fit entirely in the measured inset and cleared the health card, quest tracker and combat controls. Opponent Dodged measured 175px at 16px type and 138px at 12px type, respectively. Both replays cleared the cue at expiry. Resizing to 666 × 374 restored the fitted 16px cue near the center. See build/combat-cue-topbar-native.json.
+- Independent read-only review found no blocker. The actual-client fixture passed 422 assertions and 54 negative controls, including a repaired test mutation for the previous short-HUD expression. All 323 local checks passed with unchanged inputs, and the normal candidate audited 99 production sources. Both disposable Studio places closed. Git DNS prevented remote reconciliation and the connector returned no open PR.
+- This tested staged server events through the production client, with no new measurement of beam aim, cooldown or damage authority. Physical phones, top-bar layout on notched devices, real microphone attacks and console headsets remain release checks. Next prioritize a measured first-session path and late-game combat rather than another presentation-only pass.
+
 ## Keep nearby Talk clear as the minimap appears (2026-11-29)
 
 - At 391 × 315 safe pixels, the Studio baseline placed Talk at (135.5,66), covering 96.5 × 44 pixels of health and progression. The candidate placed a fitted 49 × 44 Talk button at (240,60), clear of MAP, Test Tools, health and Beams. An automated pointer click opened resident dialogue. The layout also covers the corresponding no-tools case in the source tests.

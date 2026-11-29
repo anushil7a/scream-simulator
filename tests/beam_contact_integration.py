@@ -62,11 +62,15 @@ local protectionRemaining=0;local alive=true
 '''
 
 HUD_SETUP = r'''
-aimGui={AbsoluteSize={Y=374}};local dark=Color3.fromRGB(17,25,29)
+aimGui={AbsoluteSize={Y=374},AbsolutePosition={X=-9,Y=-58}}
+touch=false;viewport={X=391,Y=315}
+function GuiService:GetInsetArea(kind) assert(kind=='topbar');return topbar end
+local dark=Color3.fromRGB(17,25,29)
 local UDim={new=function(scale,offset)return {Scale=scale,Offset=offset}end}
 local function layout(xs,xo,ys,yo)return {X=UDim.new(xs,xo),Y=UDim.new(ys,yo)}end
 UDim2={new=layout,fromOffset=function(x,y)return layout(0,x,0,y)end}
 local Vector2={new=function(x,y)return {X=x,Y=y}end}
+Enum.ScreenInsets={TopbarSafeInsets='topbar'}
 local Enum={AutomaticSize={X='X'},TextXAlignment={Center='Center'},Font={GothamBold='GothamBold'}}
 local decorations={}
 local Instance={new=function(class)local item={};decorations[class]=item;return item end}
@@ -128,6 +132,17 @@ check(hitText.Position.Y.Scale==.5 and hitText.Position.Y.Offset==-82,'Combat cu
 academy.shortObjective=true;aimGui.AbsoluteSize.Y=316;hud()
 check(hitText.Position.Y.Scale==0 and hitText.Position.Y.Offset==10,'Combat cue covered the compact objective row')
 academy.shortObjective=false;aimGui.AbsoluteSize.Y=374
+touch=true
+topbar={Min={X=164,Y=-58},Max={X=391,Y=0},Width=227,Height=58}
+hud()
+check(hitText.Position.X.Scale==0 and hitText.Position.X.Offset==286.5 and hitText.Position.Y.Offset==16 and hitText.TextSize==16,
+ 'Phone beam cue ignored the clear topbar inset or its coordinate origin')
+topbar={Min={X=164,Y=-48},Max={X=321,Y=0},Width=157,Height=48};viewport.X=321;hud()
+check(hitText.Position.X.Offset==251.5 and hitText.Position.Y.Offset==21 and hitText.TextSize==12,
+ 'Narrow topbar cue did not fit its reduced lane')
+topbar={Min={X=190,Y=-48},Max={X=321,Y=0},Width=131,Height=48};hud()
+check(hitText.Position.X.Scale==.5 and hitText.TextSize==16,'Cue adopted a topbar lane too narrow for its label')
+touch=false;viewport.X=391
 attrs.SustainedActive=false;hud()
 check(not hitText.Visible,'Inactive cast showed cover')
 attrs.SustainedActive=true
@@ -415,7 +430,7 @@ def build(client, visual):
     helpers, event, render, hud = fragments(client)
     start = client.index('local hitText=label(aimGui,')
     creation = client[start:client.index('\nlocal ', start + len('local hitText'))]
-    hud_creation = 'local hitText, aimGui, UDim2\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
+    hud_creation = 'local hitText, aimGui, UDim2, touch, viewport, topbar\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
     return support.fixture(visual, SETUP + hud_creation + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
 
 
@@ -446,6 +461,9 @@ def main():
     if args.negative_controls:
         helpers, event, render, hud = fragments(client)
         cases = [
+            (hud, '*.5-origin.X', '*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
+            (hud, 'topbar.Width>=188 and 16 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
+            (hud, 'topbar.Width>=148', 'true', 'Cue adopted a topbar lane too narrow for its label'),
             (event, 'if hitFeedback:Accept(id,aura,os.clock()) then', 'if (function()hitFeedback:Accept(id,aura,os.clock());return true end)() then', 'Duplicate/backward total replayed'),
             (event, 'attack and attack.acknowledged and attack.sequence==id', 'attack and attack.sequence==id', 'Ineligible hit decorated new rig: no acknowledgement'),
             (event, 'and attack.sequence==id', '', 'Ineligible hit decorated new rig: local sequence mismatch'),
@@ -474,7 +492,7 @@ def main():
             (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),
             (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end', '', 'Defender cue replayed after protection'),
             (hud, 'aimGui.AbsoluteSize.Y<300', 'false', 'Short combat cue overlapped the Beams control'),
-            (hud, 'academy.shortObjective or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),
+            (hud, 'academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),
             (hud, 'hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)', 'hitText.Visible=gameplayVisible and attackCue', 'Cover hid confirmed damage'),
             (render, 'windowFocused and not beamBlocked() and attack', 'attack', 'Blocked frame retained contact'),
             (render, 'attack and attack.acknowledged', 'attack', 'Current-state frame gate retained contact: lost acknowledgement'),

@@ -2526,7 +2526,16 @@ connectClient(Run.RenderStepped,function(dt)
   and p:GetAttribute("SustainedSequence")==academy.attackCueSequence and os.clock()<(academy.attackCueUntil or 0)
  hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible then
-  hitText.Position=(academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300) and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
+  local topbar=touch and viewport.X<540 and viewport.X>viewport.Y and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+  if topbar and topbar.Width>=148 and topbar.Height>=34 then
+   -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
+   local origin=aimGui.AbsolutePosition
+   hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
+   hitText.TextSize=topbar.Width>=188 and 16 or 12
+  else
+   hitText.Position=(academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300) and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
+   hitText.TextSize=16
+  end
  end
  if confirmed then hitText.Text=string.format("%d DAMAGE",confirmed)
  elseif attackCue then hitText.Text=academy.attackCueText end
