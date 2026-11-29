@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep Talk clear of the compact combat warning (2026-11-29)
+
+- In Studio phone-landscape emulation at 454 × 305 safe pixels, the nearby-resident Talk button overlapped the combat badge by 37 × 7 pixels. Talk now uses the existing top row when a 44-pixel-wide slot can fit to the right of the badge and navigation. The paired candidate placed a fitted 69 × 44 Talk button at (251,14), clear of the warning. An automated pointer click opened the actual resident dialogue.
+- Separate native replay of Aurelia's Anthem Lanes with a synthetic beam showed the full PvP ON • Step between lanes warning fitting in the existing 190 × 14 badge at the same safe size. The paired layout captures staged the warning text beside the resident. See build/compact-warning-native.json. Both places closed and Studio returned to its normal viewport.
+- Independent review reran the notice and minimap suites. The notice suite passed 813 assertions and includes negative controls for both an oversized Talk width requirement and layout that ignores the zone right edge. All 323 local checks and builds passed. See build/compact-warning-verify.json.
+- At widths where the top row has less than 44 pixels of room, such as 390 × 305 with Test Tools, the existing lower Talk placement can still overlap. The native capture also showed Beams covering part of the health and progression card at 454 × 305. Next solve the compact action and status-card packing together. Physical touch and human voice were not exercised.
+
 ## Keep boss warnings accurate during beam combat (2026-11-29)
 
 - If a warning folder lingered after cancellation or expiry, the client could keep drawing its decorative accents after the HUD instruction had cleared. The client now removes those accents when the windup, deadline or matching warning serial no longer authorizes them. It holds the footprint for up to 0.2 seconds near the deadline and only plays an impact with matching server confirmation.

@@ -332,6 +332,23 @@ for _,sample in ipairs({{567,315,false,120},{480,315,false,117},{480,292,true,95
  assertTalkLane()
  notifications:Push(samples[1],true,'save');assertTalkLane()
 end
+-- Nearby NPCs can compete with boss warnings on narrow viewports.
+for _,sample in ipairs({{454,305,true,251,69},{340,305,false,212,114}}) do
+ local w,h,tester,expectedX,expectedWidth=table.unpack(sample)
+ data.devAccess=tester;viewport=Vector2.new(w,h);notifications=Queue.new()
+ hud=rect(14,64,242,94);zone=rect(14,49,190,14)
+ local function checkTalkAndWarning()
+  frame()
+  local p,s=talkButton.Position,talkButton.Size
+  local talk={x=p.X.Scale*w+p.X.Offset,y=p.Y.Scale*h+p.Y.Offset,width=s.X.Offset,height=s.Y.Offset}
+  check(not Layout.Overlaps(talk,{x=14,y=49,width=190,height=14}),'Nearby TALK covered the narrow combat warning')
+  check(not Layout.Overlaps(talk,{x=14,y=64,width=242,height=94}),'Nearby TALK covered the narrow health card')
+  check(talk.x==expectedX and talk.y==14 and talk.width==expectedWidth and talk.height==44,
+   'Nearby TALK did not fit the reserved top rail')
+ end
+ checkTalkAndWarning()
+ notifications:Push(samples[1],true,'save');checkTalkAndWarning()
+end
 data.devAccess=true;hud=rect(14,118,240,88);zone=rect(40,12,240,28)
 notifications=Queue.new();viewport=Vector2.new(390,844);frame()
 local portrait=talkButton.Position
@@ -463,8 +480,12 @@ if a.negative_controls:
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('toggleTab("Quests",true)','toggleTab("Quests")'),'Ready reward shortcut preserved stale scroll')
  run(sources['NoticeLayout'].replace('local statusOverlap=status and Layout.Overlaps(status,talk)','local statusOverlap=false'),
      sources['NoticeView'],error='Touch TALK covered health and progress without a notice')
- run(sources['NoticeLayout'].replace('sideWidth>=84','sideWidth>=120'),sources['NoticeView'],
+ run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=120'),sources['NoticeView'],
      error='Touch TALK covered health and progress without a notice')
+ run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=84'),sources['NoticeView'],
+     error='Nearby TALK covered the narrow combat warning')
+ run(sources['NoticeLayout'].replace('math.max(navRight,zoneRight or 0)+8','navRight+8'),
+     sources['NoticeView'],error='Nearby TALK covered the narrow combat warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('elseif noticeLayout.baseTalkX then','elseif noticeView.visible and noticeLayout.baseTalkX then'),'Short phone TALK extends outside the safe HUD')
  run(sources['NoticeLayout'].replace('talk.x=x;talk.y=','talk.x=navRight-24;talk.y='),sources['NoticeView'],error='Short phone TALK overlaps an existing HUD control')
  for old,new,error in [

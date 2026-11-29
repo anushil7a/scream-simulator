@@ -3,7 +3,7 @@ local Layout={}
 function Layout.DesktopTestBesideMap(width,height,map)
  return width>=480 and height<220 and map and map.available
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight)
  local right=width-14
  if map and map.available then right=math.min(right,width-map.width-22) end
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
@@ -46,12 +46,12 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
  end
  if touch and talkVisible then
   local navRight=width<380 and 190 or 243
-  local x=navRight+8
+  local x=math.max(navRight,zoneRight or 0)+8
   local talk={x=width/2-60,y=height-249,width=120,height=44}
   -- Keep the default target clear of status and launchers even without a notice.
   local statusOverlap=status and Layout.Overlaps(status,talk)
   local sideWidth=math.min(talk.width,right-x)
-  if height>=239 and sideWidth>=84 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
+  if height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
    talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth
    result.baseTalkX=talk.x;result.baseTalkY=talk.y;result.baseTalkWidth=talk.width
   end
