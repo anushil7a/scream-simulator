@@ -1,11 +1,14 @@
 """Actual shared server targeting and boss body samples under vector/cover doubles."""
 from pathlib import Path
-import subprocess, tempfile
+import subprocess, sys, tempfile
 R=Path(__file__).resolve().parents[1]
 bootstrap=(R/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 a=bootstrap.index('local function bossInBeam(')
 b=bootstrap.index('local function canCapture(',a)
-rules=(R/'src/ServerScriptService/CombatRules.luau').read_text().split('\n',1)[1]
+rules=(R/'src/ReplicatedStorage/Shared/BossRules.luau').read_text()
+client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
+preview=client[client.index('function academy.previewObstruction('):client.index('local function playerTargetInfo(')]
+preview+=client[client.index('function academy.bossBeamStatus('):client.index('local function bossTargetInfo(')]
 body='''
 local Vector3={};local mt={}
 function Vector3.new(x,y,z)return setmetatable({X=x,Y=y,Z=z},mt)end
@@ -14,10 +17,11 @@ function mt.__sub(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 function mt.__mul(a,k)return Vector3.new(a.X*k,a.Y*k,a.Z*k)end
 function mt.__index(a,k)
  if k=='Magnitude'then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z)end
+ if k=='Unit'then return a*(1/a.Magnitude)end
  if k=='Dot'then return function(b,c)return b.X*c.X+b.Y*c.Y+b.Z*c.Z end end
 end
 local V=Vector3.new
-local Rules=(function()
+local bossRules=(function()
 '''+rules+'''
 end)()
 local model={}
@@ -46,10 +50,56 @@ assert(not aim(31,32) and not aim(14,32,16),'Double scale extended off-body')
 assert(not aim(14,23.9),'Double scale extended beam length')
 cover=true;assert(not aim(14,32),'Double scale bypassed cover')
 print('PASS boss body, upper/lower aim, off-body miss, clipped beam and cover')
+local academy={BossRules=bossRules}
+local p={Character={}}
+local Players={GetPlayers=function()return {p} end}
+local game={GetService=function()return {GetTagged=function()return {} end} end}
+local RaycastParams={new=function()return {}end}
+local Enum={RaycastFilterType={Exclude="Exclude"}}
+local wallTop=11;local beamOnly=false
+local world={}
+function world:Raycast(origin,delta,params)
+ assert(params.RespectCanCollide==true and table.find(params.FilterDescendantsInstances,p.Character),"Wrong preview raycast exclusions")
+ if (beamOnly and params.FilterDescendantsInstances[1]==p.Character) or delta.Z<=0 then return nil end
+ local t=(10-origin.Z)/delta.Z
+ if t>=0 and t<=1 and (origin+delta*t).Y<=wallTop then return {Distance=delta.Magnitude*t} end
+end
+local workspace=world
+'''+preview+'''
+local origin=V(0,5,0);local center=V(0,14,20)
+local core={Position=center}
+local upper=V(0,21,20)
+local stats={range=32,maxRange=35,width=4.6}
+assert(targetCovered(origin,core,model,upper),"Repro requires old center-based check to report cover")
+assert(academy.bossBeamStatus(origin,upper,model,center,2.8,stats)==nil,"Exposed upper hit was labeled blocked")
+wallTop=17;beamOnly=true
+assert(academy.bossBeamStatus(origin,upper,model,center,2.8,stats)=="BEHIND COVER","Solid wall allowed the boss readout")
+wallTop=-math.huge
+assert(academy.bossBeamStatus(origin,V(20,14,20),model,center,2.8,stats)=="LINE UP THE BEAM","Off-beam line looked attackable")
+assert(academy.bossBeamStatus(origin,upper,model,center,2.8,{range=15,maxRange=35,width=4.6})=="BEYOND CURRENT RANGE","Current range ignored")
+assert(academy.bossBeamStatus(origin,upper,model,center,2.8,{range=15,maxRange=16,width=4.6})=="OUT OF MAX RANGE","Maximum range ignored")
+print('PASS boss HUD partial cover, full cover, beam alignment, and exact range')
 '''
 assert 'bosses:CanHit(boss,ctx.player,now) and bossInBeam(' in bootstrap
 assert 'bosses:CanHit(boss,p,now) and bossInBeam(' in bootstrap
-with tempfile.NamedTemporaryFile(mode='w',dir=R/'tests',prefix='tmp_boss_aim_',suffix='.luau',delete=False) as f:
- f.write(body);path=Path(f.name)
-try:subprocess.run(['luau',str(path)],cwd=R,check=True)
-finally:path.unlink()
+def run(source, failure=None):
+ with tempfile.NamedTemporaryFile(mode='w',dir=R/'tests',prefix='tmp_boss_aim_',suffix='.luau',delete=False) as f:
+  f.write(source);path=Path(f.name)
+ try:result=subprocess.run(['luau',str(path)],cwd=R,capture_output=True,text=True)
+ finally:path.unlink()
+ output=result.stdout+result.stderr
+ if failure:
+  assert result.returncode and failure in output,output
+  print('PASS negative control:',failure)
+ else:
+  assert result.returncode==0,output
+  print(output.strip())
+
+run(body)
+if '--negative-controls' in sys.argv:
+ for old,new,failure in [
+   ('workspace:Raycast(origin,sample-origin,params)','workspace:Raycast(origin,corePosition-origin,params)','Exposed upper hit was labeled blocked'),
+   ('clip=obstruction and obstruction.Distance or stats.range','clip=stats.range','Solid wall allowed the boss readout'),
+ ]:
+  assert body.count(old)==1
+  run(body.replace(old,new),failure)

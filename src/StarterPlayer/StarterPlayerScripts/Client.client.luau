@@ -729,6 +729,17 @@ local function beamTargetRange(root,targetRoot,aimPoint,stats,pvp)
  local currentFar=projection>stats.range or rootDistance>stats.range+2
  return far,currentFar,origin
 end
+function academy.previewObstruction(origin,direction,length,targetModel)
+ -- Match the server's beam-shortening ray. Actor sightlines are separate.
+ local excluded=game:GetService("CollectionService"):GetTagged("CityResident")
+ table.insert(excluded,targetModel)
+ for _,player in ipairs(Players:GetPlayers()) do
+  if player.Character then table.insert(excluded,player.Character) end
+ end
+ local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude
+ params.FilterDescendantsInstances=excluded;params.RespectCanCollide=true
+ return workspace:Raycast(origin,direction*length,params)
+end
 local function targetCovered(origin,targetRoot,targetModel,aimPoint)
  local delta=targetRoot.Position-origin
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude
@@ -739,14 +750,7 @@ local function targetCovered(origin,targetRoot,targetModel,aimPoint)
  local direction=aim.Unit
  local projection=delta:Dot(direction)
  if projection<=0 then return false end
- -- The server ignores actors when shortening the actual beam, then checks sight to the root separately.
- local excluded=game:GetService("CollectionService"):GetTagged("CityResident")
- table.insert(excluded,targetModel)
- for _,player in ipairs(Players:GetPlayers()) do
-  if player.Character then table.insert(excluded,player.Character) end
- end
- params.FilterDescendantsInstances=excluded
- local obstruction=workspace:Raycast(origin,direction*projection,params)
+ local obstruction=academy.previewObstruction(origin,direction,projection,targetModel)
  return obstruction~=nil and obstruction.Distance<projection
 end
 local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded)
@@ -772,19 +776,45 @@ local function residentTargetInfo(model,humanoid,far,currentFar,covered,position
   or (model:GetAttribute("TrainingTier")~=nil and "TRAINING FIGHTER" or "CITY RESIDENT")
  return string.format("%s\n%s",model:GetAttribute("DisplayName") or model.Name,status),not outsidePad and not far and not currentFar and not covered
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,far,currentFar,covered)
+function academy.bossBeamStatus(origin,aimPoint,bossModel,corePosition,scale,stats)
+ local aim=aimPoint-origin
+ if aim.Magnitude<.01 then return "LINE UP THE BEAM" end
+ local direction=aim.Unit
+ local closest=math.huge
+ local clip
+ for i=-1,1 do
+  local depth,sample=academy.BossRules.BeamSample(origin,direction,corePosition,scale,stats.width,i)
+  if not depth then continue end
+  closest=math.min(depth,closest)
+  if depth<=stats.range then
+   if not clip then
+    local obstruction=academy.previewObstruction(origin,direction,stats.range,bossModel)
+    clip=obstruction and obstruction.Distance or stats.range
+   end
+   if depth<=clip then
+    local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances={p.Character,bossModel};params.RespectCanCollide=true
+    if not workspace:Raycast(origin,sample-origin,params) then return nil end
+   end
+  end
+ end
+ if closest==math.huge then return "LINE UP THE BEAM" end
+ if closest>stats.maxRange then return "OUT OF MAX RANGE" end
+ if closest>stats.range then return "BEYOND CURRENT RANGE" end
+ return "BEHIND COVER"
+end
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
  local status=locked and ("REQUIRES LV "..requiredLevel)
   or outsideRing and "STEP INTO RING TO FIGHT"
-  or far and "OUT OF MAX RANGE"
-  or currentFar and "BEYOND CURRENT RANGE"
-  or covered and "BEHIND COVER"
+  or blocked
+  or beamStatus
   or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
   or phase=="Recovery" and ("OPENING · STRIKE NOW"..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
- return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not far and not currentFar and not covered
+ return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function() setSprint(not sprinting) end);academy.surface(sprintButton)
 do
@@ -1093,6 +1123,7 @@ ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 e
 academy.NavigationCatalog=loadClientDependency(shared,"NavigationCatalog");if not clientCheckpoint() then return end
 academy.TrainingRules=loadClientDependency(shared,"TrainingRules");if not clientCheckpoint() then return end
 academy.BossCatalog=loadClientDependency(shared,"BossCatalog");if not clientCheckpoint() then return end
+academy.BossRules=loadClientDependency(shared,"BossRules");if not clientCheckpoint() then return end
 do
  local launchCue
  ownClient(function() if launchCue then launchCue:Stop();launchCue:Destroy();launchCue=nil end end)
@@ -1240,7 +1271,7 @@ function academy.bossAt(ray,distance)
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
  local encounters=world and world:FindFirstChild("BossEncounters")
  if not encounters then return nil end
- local picked,bestHit,bestEnter=nil,nil,distance
+ local picked,bestEnter=nil,distance
  for _,boss in ipairs(encounters:GetChildren()) do
   local health=boss:GetAttribute("BossHealth")
   local phase=boss:GetAttribute("BossState")
@@ -1260,10 +1291,10 @@ function academy.bossAt(ray,distance)
      if enter>leave then break end
     end
    end
-   if enter<=leave and enter<bestEnter then picked=boss;bestEnter=enter;bestHit=ray.Origin+ray.Direction*enter end
+   if enter<=leave and enter<bestEnter then picked=boss;bestEnter=enter end
   end
  end
- return picked,bestHit
+ return picked
 end
 academy.NavigationGuide=loadClientDependency(script.Parent,"NavigationGuide");if not clientCheckpoint() then return end
 academy.guide=academy.NavigationGuide.new(gui,function(ground)
@@ -2856,7 +2887,7 @@ connectClient(Run.RenderStepped,function(dt)
    end
    aimInfo.TextColor3=(data.level<required or far or currentFar) and muted or gold
   elseif ray then
-   local bossModel,bossHitPos=academy.bossAt(ray,hit and hit.Distance or 1000)
+   local bossModel=academy.bossAt(ray,hit and hit.Distance or 1000)
    local bossCore=bossModel and bossModel:FindFirstChild("Core")
    local bossRoot=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
    if bossModel and bossCore and bossRoot then
@@ -2867,19 +2898,21 @@ connectClient(Run.RenderStepped,function(dt)
     local labelText=spec and (spec.name.." · LV "..spec.level) or bossModel.Name
     local reqLevel=spec and spec.level or 1
     local radius=spec and spec.radius or 38
-    local pad=(spec and spec.scale or 1)*2
     local bx,bz=spec and spec.x or bossCore.Position.X,spec and spec.z or bossCore.Position.Z
     local by=spec and (spec.y or 0) or (bossCore.Position.Y-(spec and spec.aimHeight or 14))
     local dx,dy,dz=bossRoot.Position.X-bx,bossRoot.Position.Y-by,bossRoot.Position.Z-bz
     local outsideRing=math.abs(dy)>(spec and spec.engageHeight or 12) or dx*dx+dz*dz>radius*radius
-    local bossStats={range=beamStats.range+pad,maxRange=beamStats.maxRange+pad}
-    local far,currentFar,origin=beamTargetRange(bossRoot,bossCore,bossHitPos,bossStats,false)
-    local covered=data.level>=reqLevel and not outsideRing and not far and not currentFar and targetCovered(origin,bossCore,bossModel,bossHitPos)
-    local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),bossModel:GetAttribute("BossMaxHealth"),bossModel:GetAttribute("BossState"),outsideRing,far,currentFar,covered)
-    if data.testSession==true and not localFlightTools then
-     text=labelText.." · Rejoin to fight with saved progress"
-     available=false
+    local blocked=data.testSession==true and not localFlightTools and "REJOIN TO FIGHT"
+     or p:GetAttribute("TestFlight")==true and "TURN OFF TEST FLIGHT"
+     or protectionRemaining>0 and "YOUR SPAWN SHIELD"
+     or knocked and "RECOVERING FROM KNOCKDOWN"
+    local beamStatus
+    if not blocked and not outsideRing and data.level>=reqLevel then
+     beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),hit and hit.Position or ray.Origin+ray.Direction*1000,
+      bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
+    local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
+     bossModel:GetAttribute("BossMaxHealth"),bossModel:GetAttribute("BossState"),outsideRing,beamStatus,blocked)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end

@@ -9,6 +9,7 @@ s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 a=s[s.index('local function audible('):s.index('local function canCapture(')]
 o=s[s.index('local function attackOrigin('):s.index('local function beamObstruction(')]
 setup='''
+local academy={}
 local mt={};local function v(x,y,z)return setmetatable({X=x,Y=y,Z=z},mt)end
 mt.__add=function(a,b)return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 mt.__sub=function(a,b)return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end

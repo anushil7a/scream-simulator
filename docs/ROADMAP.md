@@ -1,5 +1,14 @@
 # Scream Simulator development roadmap
 
+## Match boss HUD cover to beam hits (2026-11-29)
+
+- The HUD previously treated a blocked ray to the boss center as cover even when the server could hit an exposed upper or lower sample. It also extended displayed reach by the lateral hit tolerance. Client preview and server now share the same three sample positions and lateral test. The preview uses the firing aim point, actual beam range and separate obstruction and body sightlines.
+- The aimed boss label explains blocked shots, low-power range, aiming alignment, spawn shield, knockdown, test flight and temporary published test sessions. The existing windup, recovery and HP cues still appear for a reachable boss.
+- In disposable Studio, the native raycast hit a staged wall toward Aurelia's center and cleared her upper body. The stock HUD showed `BOSS · HIT TO FIGHT · 350/350` for the exposed shot. It showed `BEHIND COVER` when the wall blocked the center and upper-body rays. See `build/boss-readout-cover-native.json`. Camera and avatar were staged. This did not use a real microphone or test a real phone or network.
+- Independent review confirmed the normal voice attack path and reran the aim and cover negative controls. The silent Test Beam still uses separate slider power and camera-center aim. The boss readout has normal microphone semantics while that tool is open.
+- Full verification passed all 323 commands, including 29 synthetic suites, 169 mocked-service suites, 99 production compiles and the review builds. The normal candidate was rebuilt and source-audited.
+- Next compare the opening HUD at popular phone sizes and desktop from spawn through the first earned gear. Focus on whether first-time players can follow the objective without opening the map and whether reactive controls remain visible in combat. The quest-writer fleet and live place gates still apply.
+
 ## Overworld gladiators, beam silhouettes and boss damage (2026-11-29)
 
 - Added Aurelia at level 20 in the white stadium and Typhon at level 40 on the purple Music Stage. Both use original Blender-authored geometry, animated weapon poses and distinct server-owned hazard footprints. The original five visual models are byte-identical. The ring survey checked 5,173 floor and clearance samples for Aurelia and 3,976 for Typhon, whose 33-stud ring clears the stage equalizer.

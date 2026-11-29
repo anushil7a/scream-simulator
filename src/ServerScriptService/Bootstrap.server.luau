@@ -16,6 +16,7 @@ local World=require(script.Parent.World)
 local Profiles=require(script.Parent.Profiles)
 local Access=require(script.Parent.DeveloperAccess)
 local Rules=require(script.Parent.CombatRules)
+local bossRules=require(ReplicatedStorage.Shared.BossRules)
 local VoiceCombat=require(ReplicatedStorage.Shared.VoiceCombat)
 local TestBeamRules=require(script.Parent.TestBeam)
 local testBeam=TestBeamRules.new(VoiceCombat,require(script.Parent.SustainedAim),require(ReplicatedStorage.Shared.SustainedAttack))
@@ -377,8 +378,8 @@ local function bossInBeam(boss,c,origin,direction,length,width)
  local scale=boss.spec.scale or 1
  local center=boss.root.Position
  for i=-1,1 do
-  local sample=center+Vector3.new(0,i*2.5*scale,0)
-  if Rules.InBeam(origin,direction,sample,length,width,2*scale) and audible(c,origin,sample,boss.model) then return true end
+  local depth,sample=bossRules.BeamSample(origin,direction,center,scale,width,i)
+  if depth and depth<=length and audible(c,origin,sample,boss.model) then return true end
  end
  return false
 end

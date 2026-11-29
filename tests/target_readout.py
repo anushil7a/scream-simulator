@@ -98,20 +98,24 @@ text,ready=playerTargetInfo(target,h,true,true,true,10,true,true)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Cover hid maximum range')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false)
 check(ready,'Cleared cover retained unavailable status')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,1,265,265,'Idle',true,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,1,265,265,'Idle',true)
 check(not ready and text=='Whispering Metronome · LV 10\\nREQUIRES LV 10','Under-level boss looked available')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',true,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',true)
 check(not ready and text=='Whispering Metronome · LV 10\\nSTEP INTO RING TO FIGHT','Outside boss ring looked attackable')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,true,true,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,'OUT OF MAX RANGE')
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Out-of-range boss looked attackable')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,false,false,true)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,'BEHIND COVER')
 check(not ready and string.find(text,'BEHIND COVER',1,true),'Covered boss looked attackable')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup',false,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup',false)
 check(ready and text=='Whispering Metronome · LV 10\\nINCOMING ATTACK · DODGE · 265/265','Boss windup warning missing')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false)
 check(ready and text=='Whispering Metronome · LV 10\\nOPENING · STRIKE NOW · 140/265','Boss recovery window cue missing')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')
+text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN SHIELD')
+check(not ready and string.find(text,'YOUR SPAWN SHIELD',1,true),'Boss looked vulnerable during own spawn shield')
+text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Idle',false,'LINE UP THE BEAM')
+check(not ready and string.find(text,'LINE UP THE BEAM',1,true),'Misaligned boss looked attackable')
 print('PASS '..checks..' actual target readout checks with mocked replicated state')
 '''
 def run(fragment, expected=None):
@@ -139,6 +143,8 @@ if '--negative-controls' in sys.argv:
         ('model:GetAttribute("TrainingTier")~=nil', 'false', 'Training tier did not identify a fighter'),
         ('typeof(home)=="Vector3" and (position-home).Magnitude>academy.TrainingRules.Radius', 'false', 'Outside the sparring pad looked attackable'),
         ('Magnitude>academy.TrainingRules.Radius', 'Magnitude>=academy.TrainingRules.Radius', 'Exact sparring radius did not match server'),
+        ('  or blocked\n  or beamStatus', '  or beamStatus', 'Boss looked vulnerable during own spawn shield'),
+        ('and not beamStatus and not blocked','and not blocked','Out-of-range boss looked attackable'),
     ]:
         assert readout.count(old)==1
         run(readout.replace(old,new),expected)

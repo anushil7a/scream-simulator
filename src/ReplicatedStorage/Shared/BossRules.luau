@@ -18,4 +18,13 @@ end
 function Rules.Eligible(entry,identity,spec,now)
  return entry and entry.identity==identity and now-entry.at<=20 and entry.damage>=spec.health*.05
 end
+-- Return only samples that the beam can reach laterally. Range and cover
+-- are checked by each caller using its current server or preview ray.
+function Rules.BeamSample(origin,direction,center,scale,width,index)
+ local sample=center+Vector3.new(0,index*2.5*scale,0)
+ local delta=sample-origin
+ local depth=delta:Dot(direction)
+ if depth<0 or (delta-direction*depth).Magnitude>width/2+2*scale then return nil end
+ return depth,sample
+end
 return Rules
