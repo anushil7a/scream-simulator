@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep boss warnings accurate during beam combat (2026-11-29)
+
+- If a warning folder lingered after cancellation or expiry, the client could keep drawing its decorative accents after the HUD instruction had cleared. The client now removes those accents when the windup, deadline or matching warning serial no longer authorizes them. It holds the footprint for up to 0.2 seconds near the deadline and only plays an impact with matching server confirmation.
+- A paired zero-ID Studio replay deliberately retained the same warning folder through both orderings. The baseline kept drawing canceled or expired accents. The candidate cleared them while the folder was still present and played the matching impact that arrived within the wait window. This replay staged attribute ordering in the client.
+- A separate native Studio replay used actual Aurelia and Typhon windups with the normal sustained server adapter, synthetic power and aim. Client samples found 30 and 44 beam objects, respectively, while the HUD showed Step between lanes and Step into a gap. Sampled boss HP was already 344/350 and 557/565. Standing through impact deducted 22 and 30 player HP. The held captures show open ground gaps beside both beams, with the beam obscuring part of each boss. See build/boss-overlap-native.json for measurements. The disposable places closed and the spawned window was closed.
+- Independent review cleared the production change and identified a fixture timing issue. Starting HP is now captured at windup before the beam loop to avoid sampling after impact during a long frame. Focused checks passed 1,008 effect assertions, 55 client checks and 17 negative controls. See build/boss-overlap-verify.json for full check results. Physical-device legibility, human voice aiming and dodge timing, and simultaneous player casts still need separate playtests. Next use the overlap findings to improve the compact combat HUD without adding more controls.
+
 ## Distinguish the two gladiators' attack warnings (2026-11-29)
 
 - Aurelia and Typhon both used the Seagull Captain's cyan slashes. Aurelia now marks the lane and thrust with gold trident prongs. Typhon uses dark purple percussion marks on the cross and around the inner slam ring, with brighter violet on impact. Local accents stay inside the existing server footprints.

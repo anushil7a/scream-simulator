@@ -102,7 +102,7 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossAttackAccents.client.luau').read_text()
-for contract in ['count<5','Effects.Distance','not reduced()','impact==serial','now-at<=Effects.Lifetime','elseif s.mode=="warning" and not warning','s.serial~=serial','not seen[model]','connection:Disconnect()']:
+for contract in ['count<5','Effects.Distance','not reduced()','impact==serial','now-at<=Effects.Lifetime','elseif s.mode=="warning" and (not warning','s.serial~=serial','not seen[model]','connection:Disconnect()']:
  assert contract in client,contract
 service=(R/'src/ServerScriptService/BossService.luau').read_text()
 impact=service.index('SetAttribute("BossAttackImpactSerial"')
@@ -200,8 +200,27 @@ for _,case in ipairs({{'ignis','Step between lanes',3},{'leviathan','Find the ce
  table.remove(children);callback(.05);check(not attrs.BossCombatHint)
  table.insert(children,marker);callback(.05);check(attrs.BossCombatHint==hint)
 end
-destroy();check(cleared==8 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==8)
+-- A delayed folder removal cannot keep an expired or canceled accent visible.
+attrs.BossReducedEffects=false;expected=2;children={marker,marker}
+warning=newWarning();warningSerial=5;a.BossAttackSerial=5;a.BossAttackAt=now+1
+callback(.05);check(built==9)
+a.BossState='Recovery';callback(.05)
+assert(cleared==9 and built==9,'Canceled windup retained its local accents while the folder lingered')
+a.BossState='Windup';warningSerial=6;a.BossAttackSerial=6;a.BossAttackAt=now+1
+callback(.05);check(built==10)
+now=a.BossAttackAt;callback(.05)
+assert(cleared==10 and built==10,'Expired windup retained its local accents while the folder lingered')
+a.BossState='Recovery';a.BossAttackImpactSerial=6;a.BossAttackImpactAt=now;callback(.05)
+check(built==11 and cleared==10)
+now+=1;callback(.05);check(cleared==11)
+a.BossState='Windup';warningSerial=7;a.BossAttackSerial=7;a.BossAttackAt=now+1
+callback(.05);check(built==12)
+now=a.BossAttackAt;callback(.05);check(cleared==12)
+now+=.3
+a.BossAttackImpactSerial=7;a.BossAttackImpactAt=now;callback(.05)
+check(built==12 and cleared==12)
+destroy();check(cleared==12 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==12)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -209,6 +228,9 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
+ ('canceled windup with lingering folder',pre2+client.replace('or model:GetAttribute("BossState")~="Windup" ', '')+post2),
+ ('expired windup with lingering folder',pre2+client.replace('or deadline<=now) then', ') then')+post2),
+ ('confirmation accepted past the wait window',pre2+client.replace('s.mode=="awaiting" and now<=s.untilAt','s.mode=="awaiting"')+post2),
  ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if #markers==expected then','if #markers>0 then')+post2),
  ('stale warning folder',pre2+client.replace('warning:GetAttribute("BossAttackSerial")==serial and ','')+post2),
  ('stale-warning admission',pre2+client.replace('and model:GetAttribute("BossState")=="Windup"','')+post2),

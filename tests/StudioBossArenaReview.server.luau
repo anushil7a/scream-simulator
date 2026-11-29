@@ -11,10 +11,11 @@ do
  invoke.OnInvoke=function(id,mode)
   assert(not busy,"A boss test is already active")
   local pointBlank=mode=="point-blank"
+  local overlap=mode=="beam-overlap"
   local beamMode=mode=="beam" or mode=="beam-low"
   local bellGap=id=="conductor" and (mode=="gap" or mode=="gap-alt")
   local gapMode=bellGap or mode=="gap" and (id=="leviathan" or id=="ignis")
-  local ranged=mode=="ranged" or gapMode or pointBlank
+  local ranged=mode=="ranged" or gapMode or pointBlank or overlap
   assert(mode=="melee" or ranged or mode=="dodge" or beamMode,"Unrecognized local diagnostic mode")
   local ps=Players:GetPlayers()
   assert(#ps==1 and sessions[ps[1]] and sessions[ps[1]].canSave~=true,"Single temporary local participant required")
@@ -133,6 +134,29 @@ do
     assert(chosen.label.Text==expectedLabel and chosen.warning,"Missing identity or ground warning")
     print("BOSSQA_NAMEPLATE",chosen.label.Text)
     print("BOSSQA_WINDUP",id,mode,strike.style,strike.kind,#strike.shapes,strike.serial)
+    local overlapStartHealth=overlap and h.Health
+    if overlap then
+     -- Exercise the ordinary sustained resolver during a real windup with synthetic aim and power.
+     assert(s.voiceEligibility and s.voiceEligibility.fixture,"Fixture eligibility required")
+     s.sustained=sustained.New()
+     s.micReady=true
+     local begin=os.clock()
+     local sequence=1
+     local payload={sequence=sequence,power=1,aim=chosen.root.Position}
+     local started,reason=sustained.Begin(s.sustained,begin,payload,sustainedContext(p,s,begin))
+     assert(started,reason)
+     s.sustained.intent.audioStyleId=s.data.sound
+     local sample=0
+     repeat
+      task.wait(.12)
+      s.micReady=true
+      sample+=1;payload.sample=sample
+      sustained.Pulse(s.sustained,os.clock(),payload,sustainedContext(p,s,os.clock()))
+     until os.clock()>=strike.at-.12 or not s.sustained.protocol.active
+     assert(sample>=3 and chosen.health<chosen.spec.health-1,"Beam did not damage the boss during the warning")
+     cancelSustained(p,s,os.clock())
+     s.micReady=false
+    end
     local gapHealth
     if gapMode then
      gapHealth=h.Health
@@ -162,7 +186,7 @@ do
      print("BOSSQA_GAP",id,Vector3.new(safe.X-initial.X,0,safe.Z-initial.Z).Magnitude)
     elseif mode=="dodge" then s.dodgingUntil=strike.at+.18 end -- immunity negative control, not physical Q
     while os.clock()<strike.at-.075 do task.wait(.025) end
-    local before=r.Position;local health=gapHealth or h.Health
+    local before=r.Position;local health=overlapStartHealth or gapHealth or h.Health
     repeat task.wait(.025) until os.clock()>limit or chosen.model:GetAttribute("BossAttackImpactSerial")==strike.serial
     assert(chosen.model:GetAttribute("BossAttackImpactSerial")==strike.serial,"No confirmed attack resolution")
     task.wait(.12)
@@ -177,6 +201,7 @@ do
     chosen.credit={};chosen.nextAttack=os.clock()+30
     s.dodgingUntil=0
    end,debug.traceback)
+   if overlap then cancelSustained(p,s,os.clock());s.micReady=false end
    if gapMode and r.Parent then r:SetNetworkOwnershipAuto() end
    busy=false
    if not ok then warn("BOSSQA_FAILED",id,mode,why) end

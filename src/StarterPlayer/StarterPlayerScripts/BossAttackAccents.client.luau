@@ -79,12 +79,13 @@ connection=Run.Heartbeat:Connect(function(dt)
     end
     if s then
      local impact=model:GetAttribute("BossAttackImpactSerial");local at=model:GetAttribute("BossAttackImpactAt")
-     if (s.mode=="warning" or s.mode=="awaiting") and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
+     if (s.mode=="warning" or s.mode=="awaiting" and now<=s.untilAt)
+      and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
       if s.effect then s.effect:Destroy() end;s.effect=Effects.Build(workspace,model.Name,s.markers,true);s.mode="impact";s.at=at
-     elseif s.mode=="warning" and not warning then
-      -- Hold only bookkeeping for replication reordering near the committed deadline.
-      -- Never render an impact without its matching server confirmation.
-      local deadline=model:GetAttribute("BossAttackAt")
+     elseif s.mode=="warning" and (not warning or warning:GetAttribute("BossAttackSerial")~=serial
+      or model:GetAttribute("BossState")~="Windup" or type(deadline)~="number" or deadline<=now) then
+      -- Stop drawing even if the old folder has not replicated away. Near the
+      -- deadline, keep the footprint briefly for a matching impact confirmation.
       if type(deadline)=="number" and math.abs(now-deadline)<=.25 and model:GetAttribute("BossState")~="Defeated" then
        s.effect:Destroy();s.effect=nil;s.mode="awaiting";s.untilAt=now+.2
       else clear(model);s=nil end
