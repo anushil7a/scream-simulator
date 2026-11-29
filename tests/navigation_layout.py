@@ -282,6 +282,11 @@ refresh(true);modal.Visible=true;b.Activated();check(not academy.guideSelection,
 modal.Visible=false;devPanel.Visible=true;refresh(true);check(not b.Visible,'Compact objective covered the tester panel');devPanel.Visible=false
 academy.layoutObjectiveNav({X=509,Y=220},true,true);refresh(true)
 check(b.Visible,'The compact objective disappeared inside the stacked band')
+academy.layoutObjectiveNav({X=509,Y=241},true,false);refresh(true)
+check(b.Visible and b.Size.y>=44,'Short touch viewport lost the Rookie action')
+b.Activated();refresh(true)
+check(b.Text=='FIGHTER RESTING\n1/3 · Clear','Short touch viewport lost the selected guide or Clear action')
+b.Activated();refresh(true)
 academy.layoutObjectiveNav({X=566,Y=244},true,false);refresh(true)
 check(not b.Visible and top.Position.y==2 and shop.Size.x==74 and questsToggle.Size.x==78,'Standard navigation layout did not restore')
 academy.starterGearReady=true
@@ -292,7 +297,7 @@ check(shop.Text=='MENU\nGEAR' and shop.TextSize==11 and shop.Size.x==45,'Compact
 academy.starterGearReady=false
 academy.layoutObjectiveNav({X=567,Y=241},false,false)
 check(shop.Text=='MENU [B]' and shop.TextSize==14,'Menu kept an obsolete gear cue')
-for _,view in ipairs({{X=491,Y=150},{X=480,Y=168},{X=819,Y=209}}) do
+for _,view in ipairs({{X=491,Y=150},{X=480,Y=168},{X=819,Y=209},{X=500,Y=210},{X=500,Y=241},{X=510,Y=227}}) do
  academy.layoutObjectiveNav(view,false,false);refresh(true);academy.refreshCompactObjective(false)
  check(b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Short desktop loses the first Rookie Guide')
  check(top.Position.y+b.Position.y+b.Size.y<=48 and b.Size.y>=44,'Desktop objective crosses the combat row')
@@ -305,7 +310,7 @@ for _,view in ipairs({{X=491,Y=150},{X=480,Y=168},{X=819,Y=209}}) do
  b.Activated();refresh(true)
  check(b.Text=='ROOKIE GUIDE\n1/3 fighters','Desktop guide did not return to the starting action')
 end
-for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=480,Y=210},{X=820,Y=168}}) do
+for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=500,Y=312},{X=510,Y=228},{X=820,Y=168}}) do
  academy.layoutObjectiveNav(view,false,false);refresh(true)
  check(not b.Visible,'Desktop objective escaped the fitted layout band')
 end
@@ -360,7 +365,7 @@ cases = [
     ('timer>0 and string.format(" · %ds",timer)', 'false and string.format(" · %ds",timer)', 'Compact guide covered the active quest timer'),
     ('compact and 45 or narrowNav and 54 or 78','compact and 56 or narrowNav and 54 or 78','Narrow navigation overlaps the action stack'),
     ('if not academy.shortObjective or not academy.compactObjective.Visible', 'if not academy.shortObjective', 'A hidden compact objective accepted a click'),
-    ('(stacked or shortDesktop) and Config.CompactCity', 'stacked and Config.CompactCity', 'Short desktop loses the first Rookie Guide'),
+    ('(stacked or shortDesktop or shortTouch) and Config.CompactCity', '(stacked or shortTouch) and Config.CompactCity', 'Short desktop loses the first Rookie Guide'),
 ]
 for old,new,reason in cases:
     expected=2 if old in arrival_source else 1

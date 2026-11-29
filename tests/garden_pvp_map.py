@@ -94,11 +94,12 @@ for x=-320,320,5 do for z=-180,190,5 do
 end end
 local zoneValues={Text=''};local zoneWrites=0
 local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold='white','gold';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
-local bossHint,protectionEnds
+local bossHint,arenaBossHint,protectionEnds
 local attributes={};local humanoid={Health=100}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return humanoid end,GetAttribute=function(_,key)return attributes[key]end}
 local p={Character=character,GetAttribute=function(_,name)
  if name=='ProtectionEnds' then return protectionEnds end
+ if name=='ArenaBossCombatHint' then return arenaBossHint end
  return bossHint
 end}
 local now=10
@@ -132,6 +133,15 @@ root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='SAFE
 root.Position=Vector3.new(0,35,0);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','HUD ignores height band')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,(Layout.ZoneMin.Y+Layout.ZoneMax.Y)/2,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Existing stadium cue mislabeled')
+bossHint='Step off the circles'
+academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss changed the PvP label')
+arenaBossHint='Step between lanes'
+academy.refreshZone();check(zone.Text=='PvP ON • Step between lanes','Stadium boss warning disappeared under the PvP label')
+root.Position=Vector3.new(0,20,0)
+academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Stadium warning leaked into Garden PvP')
+root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,3,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
+bossHint=nil;arenaBossHint=nil
+academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Resolved warning left a stale PvP cue')
 p.Character=nil;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Missing character shows stale PvP')
 local prior=zoneWrites;for _=1,1000 do academy.refreshZone()end;check(zoneWrites==prior,'Unchanged zone writes UI every frame')
 p.Character=character;root.Position=Vector3.new(51,19.8,113)
@@ -214,6 +224,7 @@ if __name__=='__main__':
   run(source.replace('finish.X.Scale-start.X.Scale,finish.Y.Scale-start.Y.Scale','1,1',1),True)
   run(source.replace('CityMap.GardenPvp(map,compact)','CityMap.NoGardenPvp(map,compact)',1).replace(' CityMap.GardenPvp(map,compact)','',1),True)
   for old,new,expected in [
+   ('arenaBossHint and ("PvP ON • "..arenaBossHint)', 'false', 'Stadium boss warning disappeared under the PvP label'),
    ('academy.TrainingRules.ContainsStrike(center,position)','true','Leaving the circle retained the training cue'),
    ('academy.TrainingRules.ContainsStrike(center,position)','academy.TrainingRules.ContainsStrike(center,Vector3.new(position.X,center.Y+3,position.Z))','Ground warning retained above the damage band'),
    ('workspace:GetServerTimeNow()<strikeAt','true','Expired training cue retained'),

@@ -143,7 +143,9 @@ expected=6;callback(.05);check(not attrs.BossCombatHint and cleared==8)
 children={marker,marker,marker,marker,marker,marker};warningSerial=3
 callback(.05);check(not attrs.BossCombatHint)
 warningSerial=4;callback(.05)
-check(attrs.BossCombatHint==hint and built==8)
+check(attrs.BossCombatHint==hint and built==8 and not attrs.ArenaBossCombatHint)
+a.BossStadium=true;callback(.05);check(attrs.ArenaBossCombatHint==hint)
+a.BossStadium=nil;callback(.05);check(not attrs.ArenaBossCombatHint and attrs.BossCombatHint==hint)
 delta.Y=15;callback(.05);check(not attrs.BossCombatHint);delta.Y=-10
 delta.X=31;callback(.05);check(not attrs.BossCombatHint);delta.X=10
 callback(.05);check(attrs.BossCombatHint==hint)

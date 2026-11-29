@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep Aurelia's warning and the Rookie Guide visible (2026-11-29)
+
+- The stadium's PvP indicator now includes the current escape instruction for its own boss. The client checks the replicated stadium flag and existing warning serial, deadline and marker gates. Garden PvP and Resonance Hall keep their own labels.
+- The Rookie action stays in the compact top rail when the normal tracker would overlap combat on short desktop or lose the selected route on narrow landscape touch. Tests reproduced both failures on the old code and check the restored full-tracker thresholds.
+- In disposable Studio, Aurelia's real Anthem Lanes windup showed `PvP ON • Step between lanes` while fitting the native text box. The 500 × 210 desktop measurement put Guide at (123,2) and Dodge at (226,160). At 509 × 241 with touch emulation, a 104 × 46 Rookie Guide displayed Follow Guide after an automated pointer click and returned to Rookie Guide after Clear. See `build/stadium-short-hud-native.json`. Studio returned to its default viewport and the disposable file closed.
+- Full verification passed 323 commands, including 29 synthetic suites, 169 mocked-service suites, 99 production scripts and review builds. Independent review confirmed the target sizes and noted a remaining taller narrow touch case (509–566 × 346 safe pixels) without persistent selected-route status. Continue with that route and the live first-equipment handoff. Physical touch, real microphone play, live Hall transfer and persistence gates remain open.
+
 ## Match boss HUD cover to beam hits (2026-11-29)
 
 - The HUD previously treated a blocked ray to the boss center as cover even when the server could hit an exposed upper or lower sample. It also extended displayed reach by the lateral hit tolerance. Client preview and server now share the same three sample positions and lateral test. The preview uses the firing aim point, actual beam range and separate obstruction and body sightlines.

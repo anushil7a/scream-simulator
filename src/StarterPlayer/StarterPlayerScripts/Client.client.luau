@@ -396,6 +396,8 @@ function academy.refreshZone()
  local position=root and root.Position
  local enabled=position and Config.InArena(position)==true or false
  local garden=enabled and Config.InGardenPvp and Config.InGardenPvp(position)==true
+ local layout=Config.ResonanceLayout
+ local arenaBossHint=enabled and not garden and not layout and p:GetAttribute("ArenaBossCombatHint")
  local bossHint=not enabled and position and p:GetAttribute("BossCombatHint")
  local strikeAt=not enabled and not bossHint and position and character:GetAttribute("TrainingStrikeAt")
  local trainingHint=false
@@ -406,11 +408,11 @@ function academy.refreshZone()
    trainingHint=academy.TrainingRules.ContainsStrike(center,position)
   end
  end
- local layout=Config.ResonanceLayout
  local hallShield=layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)
  local pvpAhead=not layout and not enabled and not bossHint and not trainingHint and position
   and academy.guide and academy.guide:HasPvPAhead()
- local value=enabled and (garden and "GARDEN • PvP ON" or "ARENA • PvP ON") or bossHint or trainingHint and "MOVE OR DODGE"
+ local value=arenaBossHint and ("PvP ON • "..arenaBossHint)
+  or enabled and (garden and "GARDEN • PvP ON" or "ARENA • PvP ON") or bossHint or trainingHint and "MOVE OR DODGE"
   or pvpAhead and "SAFE • PvP AHEAD" or "SAFE • PvP OFF"
  if layout and position then
   if enabled then value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"
@@ -1475,10 +1477,14 @@ function academy.refreshMenuCaption(width,touch,gamepad)
  shop.TextSize=academy.starterGearReady and 11 or narrow and 12 or 14
 end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad)
- local tight=viewport.X<380
- -- The desktop tracker starts at y160 and needs 50 pixels. Its action fits in the top rail here.
- local shortDesktop=not touch and viewport.X>=480 and viewport.X<820 and viewport.Y>=150 and viewport.Y<210
- local compact=(stacked or shortDesktop) and Config.CompactCity==true and not Config.ResonanceLayout
+ local w,h=viewport.X,viewport.Y
+ local tight=w<380
+ -- Keep the action in the top rail when the full tracker has neither vertical
+ -- clearance below the HUD nor enough width beside combat or stock controls.
+ local shortDesktop=not touch and w>=480 and w<820 and h>=150
+  and (h<210 or w<580 and h<228 or w<510 and h<312)
+ local shortTouch=touch and w>=448 and w<512 and h>=239 and h<346 and w>h
+ local compact=(stacked or shortDesktop or shortTouch) and Config.CompactCity==true and not Config.ResonanceLayout
  academy.shortObjective=compact
  local narrowNav=stacked or tight or compact
  local menuWidth=compact and 45 or narrowNav and 50 or 74
