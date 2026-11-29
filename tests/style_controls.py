@@ -141,8 +141,8 @@ for _,pass in ipairs({false,true})do
 end
 s.data.aura='Blue';s.data.customColor='123456';s.data.useCustomColor=true
 entitled=true;check(beamColor(p,s):ToHex()=='123456','Custom beam shade changed')
-entitled=false;check(beamColor(p,s)=='Blue','Legacy beam aura lost without pass')
-entitled=true;s.data.useCustomColor=false;check(beamColor(p,s)=='Blue','Legacy equipped aura changed')
+entitled=false;check(beamColor(p,s)=='Gold','Non-entitled beam left yellow base')
+entitled=true;s.data.useCustomColor=false;check(beamColor(p,s)=='Gold' and s.data.aura=='Blue','Yellow fallback or legacy profile preservation failed')
 print('PASS '..checks..' actual mixer/server branch checks; synthetic input only')
 '''
 def run(code,expected=None):

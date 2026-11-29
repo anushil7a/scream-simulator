@@ -43,7 +43,7 @@ do
    local leg=c:FindFirstChild("Left Leg");footHeight+=leg and leg.Size.Y or 2
   end
   local start=Vector3.new(point.X,floor.Position.Y+footHeight+.025,point.Z)
-  assert(not Config.InArena(start),"Test point overlaps PvP")
+  assert(Config.InArena(start)==(chosen.spec.stadium==true),"Unexpected PvP zone at diagnostic start")
   cancelSustained(p,s,os.clock())
   s.data=Profiles.Default();s.data.level=chosen.spec.level
   s.protectedUntil=0;s.dodgingUntil=0;s.knockedUntil=0

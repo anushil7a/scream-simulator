@@ -22,6 +22,9 @@ for i,e in ipairs(expected)do
  if expected[i+1] and expected[i+1][1]-1>e[1] then local last=table.clone(e);last[1]=expected[i+1][1]-1;table.insert(cases,last)end
 end
 check(StyleSource.Tier('bad')==0 and StyleSource.Tier(0/0)==0 and StyleSource.Tier(-math.huge)==0 and StyleSource.Tier(math.huge)==10 and StyleSource.Tier(999)==10,'Malformed/clamped tier failed')
+local radialByTier={[0]=.72,1.04,1.36,1.13,.83,1.28,1.42,1.23,1.06,1.52,1.68}
+local driftByTier={[0]=.2,.35,.8,.32,.2,.44,.6,.3,.38,.5,.55}
+local sweepByTier={[0]=0,.75,.48,1.20,.40,.90,1.10,.62,.52,1.25,1.40}
 local previous
 for _,e in ipairs(cases)do
  local level=e[1];local s=StyleSource.Detail(level,false,0)
@@ -36,12 +39,18 @@ for _,e in ipairs(cases)do
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
   check(#r.parts==5+s.rings*10+s.strands*12+s.sparks,'Actual geometry count mismatches profile')
   check(r.parts[1].Transparency==(level>=80 and .78 or .55) and r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
-  local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*.9+.6
+  local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local radial=rr
   if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif e[5]=='star' then radial*=.72+.28*(.5+.5*math.cos(angle*5)) end
+  local sweep=e[5]=='diamond' and math.cos(angle)*radial*.75 or 0
+  radial*=radialByTier[s.tier]
+  if s.tier==3 then radial*=.73+.27*math.abs(math.cos(2*angle))
+  elseif s.tier==6 then radial*=.75+.25*math.abs(math.sin(3*angle))
+  elseif s.tier==8 then radial*=.85+.15*math.cos(2*angle)
+  elseif s.tier>=9 then sweep+=math.sin(2*angle)*radial*.44 end
   local endPoint=r.parts[6].CFrame.Target
   check(near(endPoint.X,math.cos(angle)*radial) and near(endPoint.Y,math.sin(angle)*radial),'Actual collar ignores authored silhouette')
-  check(near(endPoint.Z,travel*40+(e[5]=='diamond' and math.cos(angle)*radial*.75 or 0)),'Side-view collar sweep missing')
+  check(near(endPoint.Z,travel*40+sweep*sweepByTier[s.tier]),'Side-view collar sweep missing')
   check(near(r.parts[6].Size.Y,.16+s.tier*.012),'Readable collar thickness missing')
   if level>=80 then
    for i=16,5+s.rings*10 do check(near(r.parts[i].Size.Y,.1) and near(r.parts[i].Size.Z,.1),'Supporting collar thickness changed')end
@@ -51,7 +60,9 @@ for _,e in ipairs(cases)do
     for i=1,12 do
      local t=i/12
      local phase=strand*math.pi*2/s.strands+t*s.turns+age*.35
-     local distance=radius*(i%2==0 and .95 or .48)*math.sin(t*math.pi)
+     local taper=if s.tier==5 then t^.7 elseif s.tier==6 then math.sin(t*math.pi)^.5
+      elseif s.tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
+     local distance=radius*(i%2==0 and .95 or .48)*taper*radialByTier[s.tier]
      local part=r.parts[5+s.rings*10+(strand-1)*12+i];local endpoint=part.CFrame.Target
      check(near(endpoint.X,math.cos(phase)*distance) and near(endpoint.Y,math.sin(phase)*distance) and near(endpoint.Z,40*t),'Actual ribbon ignores authored silhouette')
     end
@@ -90,7 +101,7 @@ def main():
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
   cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('local offset=collarOffset','local offset=offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
-  cases += [(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('.16+tier*.012,support and color','.055+tier*.008,support and color'),'Readable collar thickness missing')]
+  cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('.16+tier*.012,support and color','.055+tier*.008,support and color'),'Readable collar thickness missing')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
   print('PASS 7 targeted silhouette controls')

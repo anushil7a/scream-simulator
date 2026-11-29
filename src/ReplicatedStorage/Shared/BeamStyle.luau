@@ -80,6 +80,20 @@ function Style.StyleForLevel(level)
  end
  return Style.Styles.starter
 end
+-- Shape cues from the approved concept sheets, independent of tint and hit width.
+local motifs={
+ [0]={radial=.72,sweep=0,drift=.2},
+ {radial=1.04,sweep=.75,drift=.35},
+ {radial=1.36,sweep=.48,drift=.8},
+ {radial=1.13,sweep=1.20,drift=.32},
+ {radial=.83,sweep=.40,drift=.2},
+ {radial=1.28,sweep=.90,drift=.44},
+ {radial=1.42,sweep=1.10,drift=.6},
+ {radial=1.23,sweep=.62,drift=.3},
+ {radial=1.06,sweep=.52,drift=.38},
+ {radial=1.52,sweep=1.25,drift=.5},
+ {radial=1.68,sweep=1.40,drift=.55},
+}
 function Style.Detail(level,reduced,distance)
  local tier=Style.Tier(level)
  local styleId=Style.StyleForLevel(level).id
@@ -87,6 +101,6 @@ function Style.Detail(level,reduced,distance)
  local profile=profiles[tier]
  return {tier=tier,rings=profile.rings,strands=profile.strands,sparks=profile.sparks,
   collar=tier>=8 and "star" or tier>=1 and "diamond" or "round",
-  ribbon="lightning",turns=1.5+tier*.2,style=styleId}
+  ribbon="lightning",turns=1.5+tier*.2,style=styleId,motif=motifs[tier]}
 end
 return Style

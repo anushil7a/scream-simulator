@@ -68,7 +68,10 @@ UIS.TouchEnabled=true;controls.TestBeam.call();check(last()[1]=='TestBeamBegin' 
 -- New damaging mode is only described when the server explicitly advertises it.
 local function shown(text)for _,v in ipairs(controls)do if v.Text==text then return true end end;return false end
 data.testBeamDamageAvailable=true;data.testBeamActive=false;connections.tick()
-check(shown('Silent · damages other testers in PvP') and shown('Both players need a test session.'),'Damaging mode lacks isolated-target and two-person instructions')
+check(shown('Silent · bosses and test PvP') and shown('Enter the boss ring at its level.'),'Local boss requirement missing')
+localFlightTools=false;capability=true;connections.tick()
+check(shown('Silent · damages other testers in PvP') and shown('Both players need a test session.'),'Online mode claims boss damage or lacks isolation instructions')
+localFlightTools=true;capability=nil
 controls.TestBeam.call();data.testBeamActive=true;data.testBeamPower=90;connections.tick()
 check(shown('Active: 90% · silent test damage'),'Real server active power lost in damage mode')
 controls.TestBeam.call();data.testBeamActive=false

@@ -148,7 +148,10 @@ check(flightStops==1 and not flightSession.flight and flightSession.testBaseline
 -- Everyone in the exact owner preview is an approved tester while the server flag is true.
 -- The owner cannot use the new flight path in that place when the flag is false.
 studio=false;localFixture=false;game.GameId=10769005350;game.PlaceId=90337242377543
+s=fresh(owner,1);dev(owner,'Fly');check(s.flight and s.testBaseline,'Owner flight missing in exact City Preview')
+Access.CityPreviewOwnerTools=false
 s=fresh(owner,1);dev(owner,'Fly');check(not s.flight and not s.testBaseline,'Owner bypassed disabled exact preview access')
+Access.CityPreviewOwnerTools=true
 Access.PrelaunchAllTesters=true
 local bad={{10769005350,90337242377544},{10769005351,90337242377543},{10769005350,0}}
 for _,v in ipairs(bad) do

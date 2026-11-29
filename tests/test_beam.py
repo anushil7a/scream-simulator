@@ -200,7 +200,7 @@ for _,mode in ipairs({"place","universe","creatorType","creatorId","publishedStu
  if mode=="place" then game.PlaceId+=1 elseif mode=="universe" then game.GameId+=1
  elseif mode=="creatorType" then game.CreatorType=Enum.CreatorType.Group
  elseif mode=="creatorId" then game.CreatorId+=1 elseif mode=="publishedStudio" then studio=true
- elseif mode=="flag" then AccessModule.PrelaunchAllTesters=false elseif mode=="allowlist" then AccessModule.PrelaunchUniverseIds[10769005350]=nil elseif mode=="auth" then auth=false
+ elseif mode=="flag" then AccessModule.PrelaunchAllTesters=false;AccessModule.CityPreviewOwnerTools=false elseif mode=="allowlist" then AccessModule.PrelaunchUniverseIds[10769005350]=nil elseif mode=="auth" then auth=false
  else busy=true end
  dispatch(p,"TestBeamBegin",req(100))
  check(not s.testBeam and not s.testBaseline and s.data==old and sanitized==0,"Wrong online context admitted: "..mode)

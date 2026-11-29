@@ -1,4 +1,4 @@
-"""Original five-boss silhouettes, Blender-authored and exported as upload-free runtime geometry.
+"""Original boss silhouettes, Blender-authored and exported as upload-free runtime geometry.
 Run blender --background --python tools/bosses/fidelity.py. Roblox units, Y up, facing -Z.
 No external meshes/textures; source reference images stay in the user's vault.
 """
@@ -9,7 +9,7 @@ from mathutils.geometry import tessellate_polygon
 ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'build/boss-fidelity';OUT.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 C={'gold':(183,137,61),'edge':(233,191,102),'teal':(24,76,80),'cyan':(66,237,232),'dark':(26,32,39),'stone':(110,116,113),'lightstone':(157,159,141),'amber':(255,172,40),'iron':(65,70,79),'orange':(227,101,26),'silver':(147,179,184),'blue':(37,175,255),'purple':(89,40,137),'navy':(29,25,59),'ivory':(208,213,223),'coral':(193,96,126),'sea':(30,76,80),'skin':(91,102,156)}
-C.update({'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35)})
+C.update({'garnet':(128,34,74),'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35)})
 # Runtime and Blender share a material hierarchy; colors are authored in sRGB.
 METAL={'gold','edge','silver','iron'}
 STONE={'stone','lightstone'}
@@ -282,6 +282,61 @@ for side in [-1,1]:
  for k in range(3):rod('GloveFinger',(side*1.82+(k-1)*.075,4.18,-.15),(side*1.85+(k-1)*.075,3.96,-.18),.035,'ivory')
  rod('CoatEmbroideredSeam',(side*.4,3.7,.04),(side*.65,2.2,.04),.03,'gold')
 save_group('conductor')
+# AURELIA: polished greaves, layered ivory and gold, a lyre crest, trident and shield.
+armor_legs('ivory',.73)
+profile('AnthemCuirass',[(0,3.12,0,.83,.68),(0,4.42,0,.67,.56),(0,5.56,0,1.12,.69),(0,6.1,0,.81,.53)],'gold')
+ball('SilverBreastplate',(0,5.24,-.58),(1.72,1.52,.74),'white')
+panel('IvoryTabard',[(-.55,4.18),(.55,4.18),(.4,2.14),(0,1.68),(-.4,2.14)],-.76,.08,'ivory')
+cylinder('BeltMedallion',(0,4.17,-.77),.31,.16,'edge')
+chamfer_head('GoldCorinthianHelm',0,6.74,0,.63,1.18,.57,'gold')
+panel('FaceGuard',[(-.42,7.08),(.42,7.08),(.34,6.32),(0,6.55),(-.34,6.32)],-.57,.08,'dark')
+box('AnthemVisor',(0,6.84,-.62),(.62,.09,.06),'cyan')
+for side in [-1,1]:
+ x=side
+ ball('GoldPauldron',(x*1.39,5.8,.01),(1.42,.95,1.36),'edge')
+ ball('IvoryPauldron',(x*1.39,5.89,-.07),(1.12,.67,1.14),'ivory')
+ rod('Arm',(x*1.45,5.6,.02),(x*2.03,4.13,-.28),.32,'dark')
+ rod('GildedBracer',(x*1.82,4.78,-.14),(x*2.03,4.22,-.31),.38,'gold')
+ panel('IvoryCape',[(x*.73,5.69),(x*1.14,5.62),(x*1.56,2.64),(x*.67,2.05)],.82,.1,'ivory')
+ rod('Lyre',(x*.57,5.43,.66),(x*1.54,6.74,.72),.11,'gold')
+ ball('LyreFinial',(x*1.54,6.74,.72),(.37,.37,.31),'edge')
+ for string in range(3):
+  u=string*.16;rod('LyreString',(x*(.55+u),5.52,.72),(x*(1.05+u),6.45-u,.72),.025,'cyan')
+ rod('CrestFlare',(x*.15,7.18,.05),(x*.61,8.02,.07),.09,'blue')
+rod('CrestSpine',(0,7.15,.06),(0,8.36,.1),.11,'cyan')
+cylinder('RoundShieldRim',(2.14,4.66,-.71),1.12,.24,'gold')
+cylinder('RoundShieldFace',(2.14,4.66,-.86),.98,.14,'ivory')
+cylinder('ShieldBoss',(2.14,4.66,-1),.32,.19,'gold')
+ring('ShieldInlay',(2.14,4.66,-.95),.74,'edge',.05)
+rod('TridentShaft',(-2.17,.86,-.55),(-2.17,7.34,-.55),.09,'gold')
+for side in [-1,0,1]:
+ x=-2.17+side*.52;tip=8.62 if side==0 else 8.2
+ rod('TridentBranch',(-2.17,7.02,-.55),(x,7.35,-.55),.085,'gold')
+ panel('TridentBlade',[(x-.19,7.34),(x+.19,7.34),(x,tip)],-.6,.1,'blue')
+save_group('aurelia')
+
+# TYPHON: heavier steel plates, drum pauldrons, magenta plume and twin maces.
+armor_legs('iron',1.04)
+profile('TremorCuirass',[(0,3.12,0,1.21,.74),(0,4.22,0,1.04,.83),(0,5.56,0,1.68,.91),(0,6.16,0,1.26,.72)],'iron')
+panel('TremorChest',[(-1.12,5.83),(1.12,5.83),(.67,4.79),(0,4.39),(-.67,4.79)],-.95,.08,'purple')
+cylinder('TremorMedallion',(0,4.81,-1.02),.35,.18,'gold')
+chamfer_head('TremorHelmet',0,6.78,0,.74,1.21,.66,'iron')
+box('TremorVisor',(0,6.84,-.67),(.74,.13,.05),'garnet')
+panel('TremorPlume',[(-.31,7.31),(-.26,8.24),(.31,8.38),(.42,7.77),(.24,7.31)],.03,.11,'garnet')
+for side in [-1,1]:
+ x=side
+ rod('UpperArm',(x*1.59,5.5,0),(x*2.2,4.45,-.16),.51,'iron')
+ rod('TremorGauntlet',(x*2.2,4.45,-.16),(x*2.63,3.92,-.5),.48,'dark')
+ cylinder('ShoulderDrum',(x*1.82,5.95,-.06),1.02,.71,'dark',(x*.52,.33,-.83))
+ cylinder('DrumGoldRim',(x*2.02,6.08,-.39),.98,.14,'gold',(x*.52,.33,-.83))
+ cylinder('DrumSkin',(x*2.07,6.11,-.47),.8,.13,'purple',(x*.52,.33,-.83))
+ rod('MaceShaft',(x*2.42,4.11,-.48),(x*3.05,2.2,-1.39),.13,'gold')
+ ball('MaceHead',(x*3.05,2.2,-1.39),(1.08,1.08,1.08),'iron')
+ for spike in range(6):
+  angle=spike*math.tau/6;u,v=math.cos(angle),math.sin(angle);xx=x*3.05;yy=2.2
+  panel('MaceSpikes',[(xx+.43*u-.12*v,yy+.43*v+.12*u),(xx+.43*u+.12*v,yy+.43*v-.12*u),(xx+.75*u,yy+.75*v)],-1.5,.1,'garnet')
+ for fringe in range(3):box('ArmoredFringe',(x*(.2+fringe*.3),3.06,-.76),(.21,1.15-fringe*.17,.19),'garnet')
+save_group('typhon')
 # Export immutable authored primitive + surface data. Exact same geometry goes to Roblox.
 def lua(v):
  if isinstance(v,str):return json.dumps(v)
@@ -307,7 +362,7 @@ scene.render.resolution_x=700;scene.render.resolution_y=760;scene.render.resolut
 import os
 only=os.environ.get('BOSS_RENDER_ONLY')
 for id,objects in groups.items():
- if only and id!=only:continue
+ if only and id not in only.split(','):continue
  for group,oo in groups.items():
   for o in oo:o.hide_render=group!=id;o.hide_set(group!=id)
  bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(id+'.blend')))
@@ -316,10 +371,12 @@ for id,objects in groups.items():
  saved=camera.matrix_world.copy();camera.location=(0,-30,4.4);camera.rotation_euler=(Vector((0,0,4.4))-camera.location).to_track_quat('-Z','Y').to_euler()
  black=bpy.data.materials.get('Silhouette') or bpy.data.materials.new('Silhouette');black.diffuse_color=(0,0,0,1);black.use_nodes=True;black.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(0,0,0,1)
  scene.view_layers[0].material_override=black;scene.render.filepath=str(OUT/(id+'_silhouette.png'));bpy.ops.render.render(write_still=True);scene.view_layers[0].material_override=None;camera.matrix_world=saved
+if only:
+ print('BOSS_FIDELITY',json.dumps(report));raise SystemExit(0)
 for oo in groups.values():
  for o in oo:o.hide_render=False;o.hide_set(False)
 for i,(id,oo) in enumerate(groups.items()):
- for o in oo:o.location.x+=(i-2)*9
-camera.location=(12,-45,15);camera.rotation_euler=(Vector((0,0,4))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.ortho_scale=47
+ for o in oo:o.location.x+=(i-(len(groups)-1)/2)*9
+camera.location=(12,-45,15);camera.rotation_euler=(Vector((0,0,4))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.ortho_scale=9*len(groups)+2
 scene.render.resolution_x=1900;scene.render.resolution_y=600;scene.render.filepath=str(OUT/'lineup.png');bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'BossFidelity.blend'));bpy.ops.render.render(write_still=True)
 print('BOSS_FIDELITY',json.dumps(report))

@@ -38,7 +38,7 @@ local function equal(a,b)
  if a.R~=nil then return a.R==b.R and a.G==b.G and a.B==b.B end
  return (not a.Position and not b.Position or vector(a.Position,b.Position)) and (not a.Target and not b.Target or vector(a.Target,b.Target)) and vector(a.RightVector,b.RightVector) and vector(a.UpVector,b.UpVector)
 end
-local function unchanged(a,b,highSpec,lensAlpha)
+local function unchanged(a,b,highSpec,lensAlpha,motif)
  check(#a==#b,'Original beam geometry count changed')
  for i,p in ipairs(a)do
   local collarEnd=highSpec and 5+highSpec.rings*10 or 0
@@ -55,6 +55,10 @@ local function unchanged(a,b,highSpec,lensAlpha)
     check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(p.Size.X,diameter*.18)),'Unexpected endpoint lens size')
    elseif lensAlpha and i==4 and key=='CFrame' then
     check(equal(p.CFrame.Target,b[i].CFrame.Target) and near(b[i].CFrame.Position.Z,b[i].CFrame.Target.Z-b[i].Size.X*.5),'Endpoint lens was moved off the beam')
+   elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and key=='Size' and not support then
+    check(near(p.Size.Y,b[i].Size.Y) and near(p.Size.Z,b[i].Size.Z),'Original collar or strand thickness changed')
+   elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and (key=='CFrame' or key=='Size') then
+    -- Motifs change only the endpoints and segment lengths. The tier oracle checks the exact shape.
    elseif support and key=='Size' then check(p.Size.X==b[i].Size.X,'Original supporting collar length changed')
    elseif not styled then check(equal(p[key],b[i][key]),'Original beam property changed: '..i..' '..key)end
   end
@@ -92,14 +96,15 @@ for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99
    local highSpec=level>=80 and not mode[1] and mode[2]==0 and StyleSource.Detail(level,false,0) or nil
    Baseline.Animate(old,time,viewer,mode[1]);Visuals.Animate(r,time,viewer,mode[1])
    local regular=not mode[1] and mode[2]==0
+   local motif=regular and StyleSource.Detail(level,false,0) or nil
    local reference=old.parts
    if mode[1] then
     reference={}
     for i,part in ipairs(r.parts)do reference[i]=table.clone(part) end
    end
-   unchanged(reference,r.parts,highSpec,regular and .58);check(#r.contact.parts==0,'Endpoint alone produced contact')
+   unchanged(reference,r.parts,highSpec,regular and .58,motif);check(#r.contact.parts==0,'Endpoint alone produced contact')
    check(Visuals.Contact(r,vec(2,1,24),time,level),'Valid contact rejected')
-   Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and .86)
+   Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and .86,motif)
    check(#r.contact.parts==(mode[2]>180 and 0 or (mode[1] or mode[2]>110) and 8 or 16),'Contact complexity changed')
    Baseline.Destroy(old);Visuals.Destroy(r)
   end

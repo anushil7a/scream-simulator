@@ -56,6 +56,22 @@ function Patterns.Build(id,turn,x,z,radius,leash)
    if distance>=8 then a-=math.asin(6/distance) end
    for _,side in ipairs({-1,1}) do table.insert(shapes,lane(side*6,4,a)) end
   end
+ elseif id=="aurelia" then
+  if melee then
+   name="Trident thrust · step back or aside";style="TridentThrust";push=4.5
+   shapes={forward(8,11,15)}
+  else
+   name="Anthem trident · slip between lanes";style="AnthemLanes"
+   for i=-1,1 do table.insert(shapes,lane(i*8,3.5,a)) end
+  end
+ elseif id=="typhon" then
+  if melee then
+   name="Mace slam · leave the circle";style="TremorSlam";push=6
+   shapes={disk(0,0,13)}
+  else
+   name="Tremor drums · find a corner";style="TremorCross"
+   shapes={lane(0,7,a),lane(0,7,a+math.pi/2)}
+  end
  elseif id=="conductor" then
   if melee then
    name="Baton sweep · step back or aside";style="BatonSweep";push=6

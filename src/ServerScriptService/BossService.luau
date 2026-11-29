@@ -21,10 +21,16 @@ end
 local laneEdgeColors={
  TwinSirens=Color3.fromRGB(37,44,54),
  OrganFlames=Color3.fromRGB(245,225,177),
+ AnthemLanes=Color3.fromRGB(255,230,157),
+ TremorCross=Color3.fromRGB(230,194,255),
 }
 local escapeHints={
  PendulumSweep="Leave the sweep lane",
  ResonanceKick="Avoid the kick zone",
+ TridentThrust="Step back or aside",
+ AnthemLanes="Step between lanes",
+ TremorSlam="Leave the circle",
+ TremorCross="Step into a gap",
  FaultLine="Step into a gap",
  WooferSlam="Leave the circle",
  OrganFlames="Step between lanes",
@@ -84,7 +90,7 @@ function Service.new(parent,callbacks)
  end
  function self:Valid(b,p,now)
   local c=self.callbacks.context(p,now)
-  if not c or c.level<b.spec.level then return nil end
+  if not c or c.level<b.spec.level or (c.inPvp and not b.spec.stadium) then return nil end
   local d=c.position-b.center
   if d.X~=d.X or d.Y~=d.Y or d.Z~=d.Z or math.abs(d.Y)>b.spec.engageHeight or d.X*d.X+d.Z*d.Z>b.spec.radius*b.spec.radius then return nil end
   return c

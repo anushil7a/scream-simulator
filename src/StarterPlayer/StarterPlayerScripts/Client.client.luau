@@ -997,7 +997,7 @@ do
    testAim.Visible=testBeamAllowed() and (data.testBeamAvailable==true or testBeam.running)
    testAimHint.Visible=testAim.Visible
    local damaging=data.testBeamDamageAvailable==true
-   local description=damaging and "Silent · damages other testers in PvP" or "Silent visual preview · no damage"
+   local description=damaging and (localFlightTools and "Silent · bosses and test PvP" or "Silent · damages other testers in PvP") or "Silent visual preview · no damage"
    if explanation.Text~=description then explanation.Text=description end
    powerLabel.Text=string.format("BEAM TEST · Power %d%%",testBeam.power)
    fire.Text=testBeam.running and "STOP TEST BEAM" or "TEST BEAM"
@@ -1006,7 +1006,7 @@ do
     or p:GetAttribute("TestFlight")==true and "Turn Fly off to test the beam."
     or data.testBeamAvailable~=true and "Authorized test session required."
     or testBeam.power==0 and "0% · no beam. Increase power to test."
-    or damaging and "Both players need a test session."
+    or damaging and (localFlightTools and "Enter the boss ring at its level." or "Both players need a test session.")
     or "Aim at +, then click Test Beam."
   end)
   connectClient(devPanel:GetPropertyChangedSignal("Visible"),function() if not devPanel.Visible then testBeam:Stop() end end)
@@ -2876,6 +2876,10 @@ connectClient(Run.RenderStepped,function(dt)
     local far,currentFar,origin=beamTargetRange(bossRoot,bossCore,bossHitPos,bossStats,false)
     local covered=data.level>=reqLevel and not outsideRing and not far and not currentFar and targetCovered(origin,bossCore,bossModel,bossHitPos)
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),bossModel:GetAttribute("BossMaxHealth"),bossModel:GetAttribute("BossState"),outsideRing,far,currentFar,covered)
+    if data.testSession==true and not localFlightTools then
+     text=labelText.." · Rejoin to fight with saved progress"
+     available=false
+    end
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end

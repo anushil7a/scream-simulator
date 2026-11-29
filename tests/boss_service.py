@@ -69,12 +69,25 @@ for b,list in pairs(targetLists) do check(b.targets==list,"idle target list chur
 service.nextStep=0
 
 local byId={};for _,b in ipairs(service.bosses) do byId[b.spec.id]=b end
-local expected={metronome=10,golem=30,ignis=50,leviathan=70,conductor=95}
+local expected={metronome=10,aurelia=20,golem=30,typhon=40,ignis=50,leviathan=70,conductor=95}
 local count=0;for id,level in pairs(expected) do count+=1;check(byId[id] and byId[id].spec.level==level,"exact requested boss level: "..id) end
 check(#service.bosses==count,"exact roster")
 local function player(id,b,level)
  local p={UserId=id};local identity={};users[id]=p;rewardIdentities[id]=identity
  contexts[id]={identity=identity,position=b.center+Vector3.new(0,3,8),level=level or b.spec.level};return p
+end
+for _,id in ipairs({"aurelia","typhon","golem"}) do
+ local b=byId[id]
+ local now=1
+ local challenger=player(999,b)
+ local ctx=contexts[999]
+ ctx.inPvp=true
+ local actual=service:Hit(b,challenger,13,now)
+ check(actual==(id=="aurelia" and 13 or 0),"Stadium-only admission for "..id)
+ ctx.inPvp=false
+ ctx.level=b.spec.level-1
+ check(service:Hit(b,challenger,13,now)==0,"Level gate lost for "..id)
+ Rules.Reset(b,b.spec,0);contexts[999]=nil;users[999]=nil;rewardIdentities[999]=nil
 end
 for _,b in ipairs(service.bosses) do
  service.nextStep=0
@@ -128,7 +141,7 @@ do
 end
 -- Exercise each exact catalog cadence/footprint and fixed aim independently.
 for _,b in ipairs(service.bosses) do
- local now=1000;Rules.Reset(b,b.spec,now);service.nextStep=0;b.turn=0
+ local now=1000;Rules.Reset(b,b.spec,now);service.nextStep=0;b.turn=0;b.motion=Motion.New();b.recoverUntil=0
  local p=player(20,b);service:Hit(b,p,1,now+2)
  for i=1,2 do
   now=1002+(i-1)*b.spec.interval
@@ -138,7 +151,7 @@ for _,b in ipairs(service.bosses) do
   check(math.abs(b.nextAttack-now-b.spec.interval)<.001,"catalog cadence "..b.spec.id)
   check(#b.strike.shapes<=16,"bounded markers "..b.spec.id)
   local style=i==1 and "Ranged" or "Melee"
-  check(b.strike.kind==style and (b.strike.push~=nil)==(i==2),"one melee and one ranged mode per boss")
+  check(b.strike.kind==style and (b.strike.push~=nil)==(i==2),"one melee and one ranged mode per boss: "..b.spec.id)
   check(b.model:GetAttribute("BossAttackKind")==style and b.model:GetAttribute("BossAttackStyle")==b.strike.style,"server animation cue semantics")
   check(b.model:GetAttribute("BossAttackStartAt")==b.model:GetAttribute("BossStateAt"),"shared server start clock")
   local before=#damage
@@ -216,7 +229,7 @@ Rules.Reset(b,b.spec,0);b.readyAt=0;service.nextStep=0
 for _,spec in ipairs(Catalog.Entries) do
  check(spec.scale==2.8 and spec.aimHeight==14 and spec.engageHeight==12,"shared scale/range definition")
  local ranged=Patterns.Build(spec.id,1,0,30,spec.radius,spec.moveLeash)
- local reach=spec.id=="conductor" and 20 or 30
+ local reach=spec.id=="conductor" and 20 or spec.id=="typhon" and 27 or 30
  check(Patterns.Hits(ranged,0,reach),"distinct ranged attack reaches farther than previous pattern")
  local melee=Patterns.Build(spec.id,2,0,8,spec.radius,spec.moveLeash)
  check(melee.push>0 and melee.push<=6.5 and not Patterns.Hits(melee,0,reach),"melee remains close and separately bounded")
@@ -252,7 +265,8 @@ for _,spec in ipairs(Catalog.Entries) do
  local expectedHints={PendulumSweep="Leave the sweep lane",ResonanceKick="Avoid the kick zone",
   BellCascade="Step off the circles",OrganFlames="Step between lanes",TwinSirens="Find the center gap",
   WooferSlam="Leave the circle",FaultLine="Step into a gap",Backdraft="Leave the circle",
-  CutlassBroadside="Step back or aside",BatonSweep="Step back or aside"}
+  CutlassBroadside="Step back or aside",BatonSweep="Step back or aside",
+  TridentThrust="Step back or aside",AnthemLanes="Step between lanes",TremorSlam="Leave the circle",TremorCross="Step into a gap"}
  check(boss.strike.kind=="Ranged" and hint==expectedHints[boss.strike.style],"Wrong escape instruction for the committed pattern")
  check(warning:GetAttribute("BossHintRange")== (hint and spec.radius+spec.moveLeash+1 or nil),"Escape range should include patrol reach")
  contexts[90].position=boss.center+Vector3.new(spec.radius+1,3,0)
@@ -459,6 +473,7 @@ def run_service(source, expected=None):
 run_service(service)
 if '--negative-controls' in sys.argv:
     for old,new,expected in (
+        ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
         ('if strike.style=="BellCascade" then markBellRim(marker) end','',
          'Bell Cascade lost its six nested rims or original marker count'),
         ('rim.AlwaysOnTop=false','rim.AlwaysOnTop=true',
@@ -548,7 +563,7 @@ check(p.h.Health==40 and shoves==1 and p.root.CFrame.Position==query and p.root.
 callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1,"lethal damage only uses existing safe ejection")
 callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
 check(rewards.coins==10 and rewards.xp==31,"fractional share rounded down")
-p.root.Position.arena=true;check(callbacks.context(p,1)==nil,"arena isolation")
+p.root.Position.arena=true;check(callbacks.context(p,1).inPvp==true,"Arena context did not reach encounter-specific admission")
 check(callbacks.rewardIdentity(p)==identity,"arena entry erased a prior reward owner")
 sessions[p]=nil;check(callbacks.rewardIdentity(p)==nil,"departed session can collect")
 print("Boss bootstrap callbacks: "..checks.." assertions passed (mocked)")

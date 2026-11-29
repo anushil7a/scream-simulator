@@ -66,13 +66,20 @@ def clearance(x,z,r):
     a,b,c,d=r
     return hypot(max(0,a-x,x-c),max(0,b-z,z-d))
 
-assert sorted(b[0] for b in bosses)==['conductor','golem','ignis','leviathan','metronome']
+assert sorted(b[0] for b in bosses)==['aurelia','conductor','golem','ignis','leviathan','metronome','typhon']
 for name,x,y,z,r,h in bosses:
     assert r>22 and h==12,(name,'arena radius grew, vertical envelope unchanged')
     margin=r+2
     a,b,c,d=bounds
     assert a+margin<=x<=c-margin and b+margin<=z<=d-margin,(name,'world edge')
-    assert min(clearance(x,z,bounds) for bounds in [zone,*sports])>=margin,(name,'dedicated gameplay overlap')
+    if name=='aurelia':
+        a,b,c,d=zone
+        assert a+margin<=x<=c-margin and b+margin<=z<=d-margin,'Aurelia ring must fit in white stadium'
+    else:
+        assert clearance(x,z,zone)>=margin,(name,'unexpected PvP overlap')
+    if name=='typhon':
+        assert (x,y,z)==(90,32.6,-330),'Typhon moved off the purple Music Stage'
+    assert min(clearance(x,z,box) for box in sports)>=margin,(name,'sports overlap')
     assert all(name==other or hypot(x-ox,z-oz)>=r+ro+2 for other,ox,_,oz,ro,_ in bosses)
     near=[p for p in parts if abs(p[2][0]-x)<=p[5][0]+margin and abs(p[2][2]-z)<=p[5][2]+margin and p[2][1]+p[5][1]>=y-.5]
     samples=0
@@ -90,4 +97,4 @@ for name,x,y,z,r,h in bosses:
             assert not blocking,(name,'walkable headroom',(xx,zz),blocking)
             samples+=1
     print(f'{name}: {r:g}-stud arena, {samples} floor/headroom samples incl. 2-stud clearance')
-print('PASS: all five actual production homes, boss ring geometry, map and dedicated gameplay separation')
+print('PASS: all seven actual production homes, boss ring geometry, map and dedicated gameplay separation')

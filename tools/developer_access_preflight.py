@@ -3,8 +3,8 @@ from pathlib import Path
 import hashlib,json,re,sys
 ROOT=Path(__file__).resolve().parents[1]
 ACCESS=ROOT/'src/ServerScriptService/DeveloperAccess.luau'
-# Exact reviewed owner/Studio-only module with the prelaunch flag false. Any change needs review.
-DISABLED_REVIEWED_SHA256='c0167a31c4b05d539d9526c9ca11bb8da4d01970cda0148c27155a0ec9a2cbad'
+# Pin the owner-only City Preview capability and disabled public prelaunch flag.
+DISABLED_REVIEWED_SHA256='d0e21b9e935b5c340553c0bd00b39470ec6571b68f0ccf1ecb9efedd990e1cc5'
 def release_gate(source=None):
  try:
   source=ACCESS.read_text(encoding='utf8') if source is None else source

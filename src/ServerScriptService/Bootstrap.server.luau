@@ -135,7 +135,7 @@ local function disconnectSessionSignals(s)
 end
 local function beamColor(p,s)
  if s.data.useCustomColor and s.data.customColor and Entitlements.HasSpectrum(p) then return Color3.fromHex(s.data.customColor) end
- return s.data.aura
+ return "Gold"
 end
 local function state(p,message,conversation,messageUrgent,messageKey,changedOnly)
  local s=sessions[p];if not s or not p.Parent then return end
@@ -146,7 +146,7 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  local deliveryStop=Config.GetDeliveryStop(s.deliveryStop)
  local step=QuestGuide.Step(quest,progress and progress.progress or 0,s.carrying,s.raceStart~=nil,soccer and soccer.detail,deliveryStop and deliveryStop.name)
  Equipment.SyncGear(p,Config.Gear.Selected(s.data))
- local packet={coins=s.data.coins,level=s.data.level,xp=s.data.xp,xpNext=Config.XPToNext(s.data.level),sound=s.data.sound,aura=s.data.aura,
+ local packet={coins=s.data.coins,level=s.data.level,xp=s.data.xp,xpNext=Config.XPToNext(s.data.level),sound=s.data.sound,aura="Gold",
  shop=Commerce.Status(p),spectrumPass=Entitlements.HasSpectrum(p),encorePass=Entitlements.HasEncore(p),afterimagePass=Entitlements.HasAfterimage(p),cityGlowPass=Entitlements.HasCityGlow(p),signalDeckPass=Entitlements.HasSignalDeck(p),cityCrestPass=Entitlements.HasCityCrest(p),pulseFramePass=Entitlements.HasPulseFrame(p),routeLightsPass=Entitlements.HasRouteLights(p),harborBadgePass=Entitlements.HasHarborBadge(p),sprintRibbonPass=Entitlements.HasSprintRibbon(p),customColor=s.data.customColor,useCustomColor=s.data.useCustomColor,
  combatChallenges=s.data.combatChallenges,training=TrainingRules.Recommended(s.data.level).name,milestone=s.milestone,
  gearOwned=s.data.gearOwned,gearEquipped=s.data.gearEquipped,gearMultiplier=Config.Gear.Multiplier(s.data),amplifierOwned=s.data.amplifierOwned,amplifierEquipped=s.data.amplifierEquipped,megaphoneOwned=s.data.megaphoneOwned,megaphoneEquipped=s.data.megaphoneEquipped,movementPass=Entitlements.HasMovement(p),achievements=s.data.achievements,
@@ -405,21 +405,35 @@ end
 -- Dedicated sandbox targets. Normal combat keeps its own resolver, credit
 -- ledger and rewards; do not call those from a Test Beam.
 local function resolveTestBeam(p,s,ctx,direction,stats,now)
- if type(s.testBaseline)~="table" or s.flight or now<s.protectedUntil or not Config.InArena(ctx.root.Position) then return end
+ if type(s.testBaseline)~="table" or s.flight or now<s.protectedUntil then return end
+ local inArena=Config.InArena(ctx.root.Position)
+ local isolated=TestBeamRules.LocalFixture(localFixture)
+ if not inArena and not isolated then return end
  local ids,details={},{}
  local players=Players:GetPlayers()
  local obstruction=beamObstruction(ctx.character,ctx.origin,direction,stats.range,players)
  local length=obstruction and obstruction.Distance or stats.range
  details.length=length
- for _,target in ipairs(players) do
-  local ts=sessions[target]
-  if target~=p and ts and type(ts.testBaseline)=="table" and not ts.flight and toolAuthorized(target) then
-   local c,r,h=parts(target)
-   if r and Rules.CanTarget(ctx.root.Position,r.Position,ts.protectedUntil,now,stats.range+2)
-    and (now>=ts.dodgingUntil or ts.premiumRoll)
-    and Rules.InBeam(ctx.origin,direction,r.Position,length,stats.width,1) and audible(ctx.character,ctx.origin,r.Position,c) then
-    local id="player:"..target.UserId
-    table.insert(ids,id);details[id]={player=target,session=ts,humanoid=h}
+ if inArena then
+  for _,target in ipairs(players) do
+   local ts=sessions[target]
+   if target~=p and ts and type(ts.testBaseline)=="table" and not ts.flight and toolAuthorized(target) then
+    local c,r,h=parts(target)
+    if r and Rules.CanTarget(ctx.root.Position,r.Position,ts.protectedUntil,now,stats.range+2)
+     and (now>=ts.dodgingUntil or ts.premiumRoll)
+     and Rules.InBeam(ctx.origin,direction,r.Position,length,stats.width,1) and audible(ctx.character,ctx.origin,r.Position,c) then
+     local id="player:"..target.UserId
+     table.insert(ids,id);details[id]={player=target,session=ts,humanoid=h}
+    end
+   end
+  end
+ end
+ -- Local fixtures use temporary profiles and their own boss instances.
+ if isolated and bosses then
+  for _,boss in ipairs(bosses.bosses) do
+   if bosses:CanHit(boss,p,now) and bossInBeam(boss,ctx.character,ctx.origin,direction,length,stats.width) then
+    local id="boss:"..boss.spec.id
+    table.insert(ids,id);details[id]={boss=boss}
    end
   end
  end
@@ -431,6 +445,10 @@ local function applyTestBeam(p,s,now,hits,details)
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   if not target then continue end
+  if target.boss then
+   if TestBeamRules.LocalFixture(localFixture) then total+=bosses:Hit(target.boss,p,hit.damage,now) end
+   continue
+  end
   local ts,h=target.session,target.humanoid
   local actual=math.min(hit.damage,h.Health)
   if actual<=0 then continue end
@@ -1194,11 +1212,12 @@ if Config.CompactCity then
   end,
   context=function(p,now)
    local s=sessions[p];local _,r,h=parts(p)
-   if not canDamageBots(s) or not r or h.PlatformStand or Config.InArena(r.Position)
+   if not canDamageBots(s) or not r or h.PlatformStand
     or now<s.protectedUntil or now<(s.knockedUntil or 0) then return nil end
-   return {position=r.Position,level=s.data.level,identity=s.rewardIdentity}
+   return {position=r.Position,level=s.data.level,identity=s.rewardIdentity,inPvp=Config.InArena(r.Position)}
   end,
   reward=function(p,spec,share)
+   if sessions[p].testBaseline then return end
    local coinCredit=coins(p,math.floor(spec.coins*share))
    local xpCredit=xp(p,math.floor(spec.xp*share))
    local reward=if xpCredit==0 and coinCredit==0 then "no XP or coins credited" else "+"..xpCredit.." XP · +"..coinCredit.." coins"
@@ -1215,7 +1234,7 @@ if Config.CompactCity then
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c};params.RespectCanCollide=true
     local target=knockback.Target(workspace,r.CFrame,boss,strike,params,h,function(pos)
      return pos.X>=Config.MapMin.X+2 and pos.X<=Config.MapMax.X-2 and pos.Z>=Config.MapMin.Z+2 and pos.Z<=Config.MapMax.Z-2
-      and not Config.InArena(pos)
+      and Config.InArena(pos)==Config.InArena(r.Position)
     end)
     if target then
      r.CFrame=CFrame.new(target)*r.CFrame.Rotation

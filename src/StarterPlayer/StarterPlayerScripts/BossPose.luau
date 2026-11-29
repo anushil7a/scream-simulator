@@ -9,6 +9,8 @@ local arms={
  ShoulderArmor=true,ShoulderInset=true,ShoulderMusicStaff=true,StaffLine=true,ShoulderNote=true,OrganPipe=true,PipeMouth=true,
  UpperArm=true,CuffBand=true,ForkBridge=true,ForkGrip=true,TuningForkTine=true,MicHandle=true,MicHead=true,
  Sleeve=true,Glove=true,GloveCuff=true,GloveFinger=true,Epaulette=true,EpauletteFringe=true,
+ GoldPauldron=true,IvoryPauldron=true,GildedBracer=true,TremorGauntlet=true,ShoulderDrum=true,DrumGoldRim=true,DrumSkin=true,
+ MaceShaft=true,MaceHead=true,MaceSpikes=true,
  CaptainArm=true,CaptainCuff=true,CaptainHand=true,CaptainHook=true,CaptainEpaulette=true,CaptainFringe=true,
 }
 local bells={BellGoldLip=true,BellDarkInterior=true,Clapper=true,BellCrown=true,BellRune=true}
@@ -16,6 +18,10 @@ function Motion.Group(id,name,x,y)
  if legs[name] then return x<0 and "legL" or "legR" end
  -- The crescent's tip crosses the centerline, but the whole blade belongs to the left hand.
  if name=="SickleHandle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
+ if id=="aurelia" then
+  if string.sub(name,1,7)=="Trident" then return left end
+  if string.find(name,"Shield") then return right end
+ end
  if arms[name] then return x<0 and left or right end
  if id=="metronome" and (name=="Pendulum" or name=="PendulumTip") then return "pendulum" end
  if id=="golem" and name=="ChestSubwoofer" then return "woofer" end
@@ -35,6 +41,8 @@ end
 -- Pivots, stride period, travel and swing lift, in original unscaled anatomy units.
 local actors={
  metronome={shoulderX=2.12,shoulderY=6.35,hip=3.5,beat=.79,stride=.28,lift=.22,swing=.13,sway=.045,default="PendulumSweep"},
+ aurelia={shoulderX=1.39,shoulderY=5.8,hip=3.1,beat=.82,stride=.25,lift=.17,swing=.1,sway=.037,default="AnthemLanes"},
+ typhon={shoulderX=1.82,shoulderY=5.95,hip=3.1,beat=1.12,stride=.29,lift=.14,swing=.105,sway=.047,default="TremorCross"},
  golem={shoulderX=2.1,shoulderY=6.05,hip=3.45,beat=1.06,stride=.34,lift=.17,swing=.11,sway=.055,default="FaultLine"},
  ignis={shoulderX=1.55,shoulderY=5.9,hip=3.1,beat=.73,stride=.27,lift=.20,swing=.16,sway=.038,default="OrganFlames"},
  leviathan={shoulderX=1.8,shoulderY=5.9,hip=2.7,beat=.93,stride=.33,lift=.27,swing=.17,sway=.060,default="TwinSirens"},
@@ -49,6 +57,18 @@ local actions={
  ResonanceKick={id="metronome",
   tell={body={8,-12,5},legL={0,0,0,0,.30,.29},armL={16,-15,-13},armR={21,0,12},pendulum={0,0,26}},
   hit={body={-9,7,-7},legL={0,0,0,0,.63,-1.15},armL={-17,-12,-18},armR={-24,8,15},pendulum={0,0,-28}}},
+ AnthemLanes={id="aurelia",
+  tell={body={7,16,2},armL={53,-34,-12},armR={26,-9,15}},
+  hit={body={-9,-14,-2},armL={80,24,-12},armR={15,10,9}}},
+ TridentThrust={id="aurelia",
+  tell={body={8,-17,3},armL={-26,-15,-12},armR={42,9,17}},
+  hit={body={-17,18,-3},armL={89,3,-5,0,0,-.38},armR={21,0,8}}},
+ TremorCross={id="typhon",
+  tell={body={9,0,0},armL={57,-25,-19},armR={57,25,19}},
+  hit={body={-12,0,0},armL={23,12,-29},armR={23,-12,29}}},
+ TremorSlam={id="typhon",
+  tell={body={11,0,0},armL={126,0,-10},armR={126,0,10}},
+  hit={body={-22,0,0,0,-.27,0},armL={18,8,-15},armR={18,-8,15}}},
  FaultLine={id="golem",
   tell={body={11,0,0,0,-.09,0},armL={57,0,-27},armR={57,0,27},woofer={0,0,0,0,0,.12}},
   hit={body={-10,0,0,0,-.12,0},armL={19,5,-30},armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},

@@ -54,7 +54,7 @@ assert(Attack.MaxDuration==4 and Attack.Cooldown==5 and Attack.TickInterval==.2,
 assert(Catalog.ResetAfter==20 and Catalog.CreditExpiry==20,"keep reset and reward credit timeout")
 local previous
 local expectedRewards={
- metronome={35,100},golem={65,200},ignis={80,270},leviathan={95,340},conductor={110,420},
+ metronome={35,100},aurelia={50,150},golem={65,200},typhon={75,235},ignis={80,270},leviathan={95,340},conductor={110,420},
 }
 for _,b in ipairs(Catalog.Entries) do
  if previous then
@@ -77,7 +77,7 @@ for _,b in ipairs(Catalog.Entries) do
  assert(recovery>steady and oneReset==0 and twoReset==1,"one full miss recoverable; two trigger quiet reset")
  assert(rangedFraction>=.125 and rangedFraction<=.16 and meleeFraction>=.169 and meleeFraction<=.191,"bounded unlock health fractions")
  assert(b.windup>=1.5 and b.interval-b.windup>=2,"sufficient warning/recovery")
- assert(b.radius==(b.id=="conductor" and 25 or 38) and b.engageHeight==12,"explicit engagement limits")
+ assert(b.radius==(b.id=="conductor" and 25 or b.id=="typhon" and 33 or 38) and b.engageHeight==12,"explicit engagement limits")
  local reward=expectedRewards[b.id]
  assert(reward and b.coins==reward[1] and b.xp==reward[2],"fixed reward pots")
  -- Pure model, not guaranteed player outcomes. Estimate incoming strike

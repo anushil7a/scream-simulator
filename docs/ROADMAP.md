@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Overworld gladiators, beam silhouettes and boss damage (2026-11-29)
+
+- Added Aurelia at level 20 in the white stadium and Typhon at level 40 on the purple Music Stage. Both use original Blender-authored geometry, animated weapon poses and distinct server-owned hazard footprints. The original five visual models are byte-identical. The ring survey checked 5,173 floor and clearance samples for Aurelia and 3,976 for Typhon, whose 33-stud ring clears the stage equalizer.
+- The stadium admits Aurelia while other boss encounters still reject players inside PvP. Silent Test Beam can damage bosses in a disposable zero-ID Studio fixture. The published variant remains isolated from shared bosses, regular profiles and rewards. City Preview (place 90337242377543, universe 10769005350) enables extended tools for the owning account. The all-tester switch remains disabled.
+- Decade beam silhouettes use distinct collar and strand profiles based on the ten approved concept sheets. Yellow is the effective default at every level. The server checks Spectrum ownership for custom hues and retains stored style choices. The effect pool still caps at 512 parts.
+- Disposable Studio ran the normal sustained damage resolver with synthetic power and aim. With the fixture client microphone reporter paused to prevent its no-mic signal interrupting the scripted run, Aurelia lost 350 HP in five casts over 36.77s and Typhon lost 565 HP in five casts over 37.53s. Separately, scripted client copies of Test Beam begin/pulse/stop traversed the actual RemoteEvent and reduced the Golem from 435 to 376 HP. No live services or device claims follow from these checks.
+- Open `build/TestToolsLocalPlay.rbxl` in Studio and press Play for a manual boss check. The unpublished, source-audited normal candidate is `build/AutomaticVoiceCandidate.rbxl`. Recheck actual microphone play, rendered effects and the owner account's access in the intended place before release. The quest-writer fleet gate remains blocked.
+
 ## Polish the opening vertical slice, combat feel, Map 10 landmarks, and UI clarity (2026-11-26)
 
 - **Branch & Scope:** Feature branch `feature/standout-vertical-slice` (off `3699089` / `origin/main` `d0d14a0`). Kept development-only gates (`DeveloperAccess.PrelaunchAllTesters == false`, `Config.ObjectDestruction == false`) intact with zero cloud publish actions.

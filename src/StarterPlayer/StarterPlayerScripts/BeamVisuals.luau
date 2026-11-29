@@ -534,7 +534,13 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     if spec.collar=="diamond" then r/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
     elseif spec.collar=="star" then r*=.72+.28*(.5+.5*math.cos(angle*5)) end
     local sweep=spec.collar=="diamond" and math.cos(angle)*r*.75 or 0
-    return offset(angle,r)+dir*sweep
+    local motif=spec.motif
+    r*=motif.radial
+    if tier==3 then r*=.73+.27*math.abs(math.cos(2*angle))
+    elseif tier==6 then r*=.75+.25*math.abs(math.sin(3*angle))
+    elseif tier==8 then r*=.85+.15*math.cos(2*angle)
+    elseif tier>=9 then sweep+=math.sin(2*angle)*r*.44 end
+    return offset(angle,r)+dir*(sweep*motif.sweep)
    end
    for ring=1,spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
@@ -542,7 +548,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
     local offset=collarOffset
     for i=1,10 do
-     local phase=age*.9+ring*.6
+     local phase=age*spec.motif.drift+ring*.6
      -- Broken collars leave clear channels instead of stacking opaque hoops.
      -- One bright collar carries high tiers; supporting contours stay readable
      -- without stacking luminous hoops over the target and contact burst.
@@ -557,7 +563,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      -- Angular, continuous electric filaments from VFX-02, not rotating beads.
      -- Low-amplitude drift keeps crisp bends without random/strobing flashes.
      local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
-     local radial=radius*(i%2==0 and .95 or .48)*math.sin(t*math.pi)
+     local taper=if tier==5 then t^.7 elseif tier==6 then math.sin(t*math.pi)^.5
+      elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
+     local radial=radius*(i%2==0 and .95 or .48)*taper*spec.motif.radial
      local point=origin+dir*(length*t)+offset(phase,radial)
      line(rig,previous,point,.075+tier*.012,color:Lerp(white,.35),.22,Enum.Material.Neon);previous=point
     end
