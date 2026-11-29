@@ -10,10 +10,11 @@ do
  local busy=false
  invoke.OnInvoke=function(id,mode)
   assert(not busy,"A boss test is already active")
+  local pointBlank=mode=="point-blank"
   local beamMode=mode=="beam" or mode=="beam-low"
   local bellGap=id=="conductor" and (mode=="gap" or mode=="gap-alt")
   local gapMode=bellGap or mode=="gap" and (id=="leviathan" or id=="ignis")
-  local ranged=mode=="ranged" or gapMode
+  local ranged=mode=="ranged" or gapMode or pointBlank
   assert(mode=="melee" or ranged or mode=="dodge" or beamMode,"Unrecognized local diagnostic mode")
   local ps=Players:GetPlayers()
   assert(#ps==1 and sessions[ps[1]] and sessions[ps[1]].canSave~=true,"Single temporary local participant required")
@@ -33,6 +34,7 @@ do
   local distance=beamMode and 13 or ranged and (id=="conductor" and chosen.spec.radius-9 or math.min(23,chosen.spec.radius-3)) or 7
   local angle=mode=="gap-alt" and math.pi/6 or 0
   local point=chosen.center+Vector3.new(math.sin(angle)*distance,0,math.cos(angle)*distance)
+  if pointBlank then point=chosen.center+Vector3.new(.05,0,0) end
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c};params.RespectCanCollide=true
   local floor=workspace:Raycast(point+Vector3.new(0,3,0),Vector3.new(0,-6,0),params)
   -- Ignis's authored crater pad intentionally rises .30 studs above the home.
@@ -52,6 +54,27 @@ do
   c:PivotTo(CFrame.lookAt(start,Vector3.new(chosen.center.X,start.Y,chosen.center.Z)))
   r.AssemblyLinearVelocity=Vector3.zero
   chosen.turn=(mode=="gap-alt" and 2 or ranged and 0 or 1);chosen.nextAttack=os.clock()+1.3;chosen.recoverUntil=0
+  if pointBlank then
+   local now=os.clock()
+   chosen.motion.yaw=math.pi
+   chosen.root.CFrame=CFrame.new(chosen.center+Vector3.new(0,chosen.spec.aimHeight,0))*CFrame.Angles(0,chosen.motion.yaw,0)
+   chosen.recoverUntil=now+3
+   chosen.nextAttack=now
+   bosses.nextStep=0
+   assert(bosses:Hit(chosen,p,1,now)==1,"Point-blank participant could not engage")
+   bosses:Step(now)
+   local strike=assert(chosen.strike,"Missing point-blank strike")
+   local first=chosen.root.CFrame.LookVector
+   local aim=Vector3.new(strike.aimX,0,strike.aimZ)
+   local markers=chosen.warning:GetChildren()
+   local marker=markers[id=="aurelia" and 2 or 1]
+   local lane=marker.CFrame.LookVector
+   c:PivotTo(c:GetPivot()+Vector3.new(0,0,8))
+   task.wait(.22)
+   assert(chosen.strike==strike and marker.Parent==chosen.warning,"Point-blank warning did not survive movement")
+   return {style=strike.style,dot=first:Dot(aim),laneDot=math.abs(first:Dot(lane)),
+    locked=chosen.root.CFrame.LookVector:Dot(first)>.999,markers=#markers}
+  end
   if beamMode then
    -- Solo budget endpoint: no retaliation, no human aim or audio claims.
    -- Actual server clock, adapter, beam/cover resolver, boss health and rewards.

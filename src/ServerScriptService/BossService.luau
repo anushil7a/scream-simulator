@@ -180,12 +180,14 @@ function Service.new(parent,callbacks)
      for i=0,#targets-1 do
       local tx,tz=groundAim(targets[(first+i)%#targets+1])
       local candidate=Patterns.Build(b.spec.id,b.turn,tx,tz,b.spec.radius,b.spec.moveLeash)
-      if Patterns.Hits(candidate,tx,tz) then strike=candidate;x=tx;z=tz;found=true;break end
+      if Patterns.Hits(candidate,tx,tz) then strike=candidate;found=true;break end
      end
      if not found then strike=Patterns.Build(b.spec.id,b.turn+1,x,z,b.spec.radius,b.spec.moveLeash) end
     end
-    if x*x+z*z>.01 then m.yaw=math.atan2(-strike.aimX,-strike.aimZ);pose(b) end
-    -- Commit both pose and ground shapes once. Never follow a target during the tell.
+    -- Use the pattern's committed aim even when the target overlaps the core.
+    m.yaw=math.atan2(-strike.aimX,-strike.aimZ)
+    pose(b)
+    -- Commit the ground shapes once. Never follow a target during the tell.
     for _,shape in ipairs(strike.shapes) do shape.x+=m.x;shape.z+=m.z end
     strike.x=m.x;strike.z=m.z;strike.participants={}
     for _,target in ipairs(targets) do strike.participants[target.player.UserId]=target.context.identity end

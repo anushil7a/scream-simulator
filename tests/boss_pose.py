@@ -68,6 +68,8 @@ check(Motion.Group('leviathan','SirenHorn',2)=='sirens','horn windup missing')
 check(not same(Motion.Pose('leviathan','sirens',10,'Windup',1,1.4,false),CFrame.identity),'horn windup is static')
 check(same(Motion.Pose('leviathan','sirens',10,'Windup',1,1.4,true),CFrame.identity),'reduced effects retained cosmetic pose (horn windup)')
 local moves={
+ aurelia={'AnthemLanes','TridentThrust','armL','armL'},
+ typhon={'TremorCross','TremorSlam','armR','armL'},
  metronome={'PendulumSweep','ResonanceKick','pendulum','legL'},
  golem={'FaultLine','WooferSlam','armR','armL'},
  ignis={'OrganFlames','Backdraft','armR','armL'},

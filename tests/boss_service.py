@@ -302,6 +302,26 @@ for _,spec in ipairs(Catalog.Entries) do
  check(boss.strike.kind=="Melee" and boss.warning:GetAttribute("BossAttackHint")==expectedHints[boss.strike.style],
   "Melee warning omitted its escape instruction: "..boss.strike.style)
 end
+-- Point-blank directional attacks still commit a facing with their ground warning.
+for _,id in ipairs({"aurelia","typhon"}) do
+ local boss=byId[id]
+ for _,offset in ipairs({.05,0}) do
+  Rules.Reset(boss,boss.spec,3000);boss.turn=0;service.nextStep=0
+  boss.motion=Motion.New();boss.motion.yaw=math.pi/2;boss.recoverUntil=3003
+  local p=player(93,boss)
+  contexts[93].position=boss.center+Vector3.new(offset,3,0)
+  check(service:Hit(boss,p,1,3002)==1,"Point-blank challenger cannot engage "..id)
+  service:Step(3002)
+  local strike=boss.strike
+  local yaw=boss.motion.yaw
+  check(strike and strike.kind=="Ranged" and math.abs(-math.sin(yaw)-strike.aimX)<.00001
+   and math.abs(-math.cos(yaw)-strike.aimZ)<.00001,"Point-blank facing disagrees with the tell: "..id)
+  local warning=boss.warning
+  contexts[93].position=boss.center+Vector3.new(0,3,8)
+  service:Step(3002.15)
+  check(boss.motion.yaw==yaw and boss.warning==warning and boss.strike==strike,"Point-blank tell tracked movement")
+ end
+end
 -- Pure authoritative patrol: deterministic, bounded, speed-capped even after stalls.
 for _,spec in ipairs(Catalog.Entries) do
  local a,c=Motion.New(),Motion.New()
@@ -473,6 +493,9 @@ def run_service(source, expected=None):
 run_service(service)
 if '--negative-controls' in sys.argv:
     for old,new,expected in (
+        ('m.yaw=math.atan2(-strike.aimX,-strike.aimZ)\n    pose(b)',
+         'if x*x+z*z>.01 then m.yaw=math.atan2(-strike.aimX,-strike.aimZ);pose(b) end',
+         'Point-blank facing disagrees with the tell: aurelia'),
         ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
         ('if strike.style=="BellCascade" then markBellRim(marker) end','',
          'Bell Cascade lost its six nested rims or original marker count'),

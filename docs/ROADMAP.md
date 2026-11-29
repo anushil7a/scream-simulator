@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Align boss windups with their ground warnings (2026-11-29)
+
+- A target within 0.1 studs of the core could commit a new direction for the warning while the boss still faced its patrol direction. The server now applies the committed pattern facing at every range, including exact overlap. Attack footprints, timing and damage use their existing rules.
+- Disposable Studio comparison staged a challenger 0.05 studs along +X while the boss faced +Z. Aurelia's Anthem Lanes and Typhon's Tremor Cross both started about 90 degrees out of alignment on the baseline. The candidate measured a facing-to-aim dot product and an absolute facing-to-lane dot product of 1 for both, with the facing and warnings holding after the challenger moved. Separate normal camera samples found each model on-screen during the staged Windup and Recovery. See `build/boss-facing-native.json`. All disposable places closed.
+- The boss service passed 11,666 mocked assertions and ten negative controls. Independent review expanded the near-zero and exact-overlap cases to all seven bosses and checked alternate melee target selection and ranged fallback. The authored gladiator poses are now included in the timed pose checks. See `build/boss-facing-verify.json`.
+- The paired test measured actual server geometry in Studio with staged positions. Physical devices, human reaction time, real microphone input and live multiplayer remain open. Next check the visual separation between the two attack styles while dodging or firing a beam from ordinary gameplay distance.
+
 ## Guide players from an earned reward to their first upgrade (2026-11-29)
 
 - At 40 coins, a completed Coffee on the Coast reward left the Megaphone card disabled while Delivery was active. With the same completed progress and no active quest, the card sent the player toward Mar. Both cases failed in the actual Gear renderer before the change.
