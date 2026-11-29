@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Explain why Beams is blocked during spawn protection (2026-11-29)
+
+- A native zero-ID Studio respawn with synthetic microphone readiness reproduced a fitted [E] to turn on prompt while about 4.0 seconds of server-granted spawn protection remained. Pressing the production toggle helper kept Beams off and showed a generic wait message. The Beams button now shows the existing shield countdown on wide viewports as well as compact ones. The refusal names what blocked the attempt, including when an important save notice delays it.
+- Native desktop replay showed the countdown and restored the E prompt at expiry. On the final Xbox display preset, the RB/R1 label and short countdown fit and the exact production toggle returned the clarified refusal. Beams remained off at expiry and armed only after a second invocation. The fixture used the real server respawn but invoked the client toggle through a guarded helper.
+- In the intermediate desktop candidate, Studio phone emulation and staged camera aim at level-one Rookie took 80 HP to 78 through the normal client and server beam path. First damage arrived about 0.55 seconds after synthetic power began and the client showed 2 Damage. Quiet input stopped the cast and the first cooldown sample had 4.98 seconds left. The final copy revision changes only the refusal wording. See build/spawn-readiness-native.json.
+- Independent review caught the delayed-notice wording issue. The focused runs passed 268 voice UI assertions, 1,221 notice lifecycle assertions, 43 toggle assertions and 19 negative controls. All 323 local checks passed with unchanged inputs and the normal candidate audited 99 sources. Both device presets were reset and all disposable places closed. Git DNS prevented remote reconciliation and the connector returned no open PR.
+- Human voice, physical phone/controller input, and an unassisted first-session route remain unverified. Next exercise a later-game encounter with player movement, the attack tell, cooldown and beam contact visible together.
+
 ## Keep beam results clear of the landscape health card (2026-11-29)
 
 - At 391 × 315 safe pixels, the previous cover cue crossed 110.5 × 8.5 pixels of the health and progression card when the existing event was staged in Studio. Compact landscape now centers the cue in Roblox's measured open top-bar space when the area can fit it. The crosshair stays in its existing layer. The cue returns to its regular placement and size when the area is unusable or the viewport is wider.

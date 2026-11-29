@@ -139,6 +139,12 @@ _,_,desktop,meter=cue(0,true,false,false,0,true,{width=819,nearNpc=true})
 check(meter and desktop=='BEAMS: ON\n[E] to turn off','Desktop TALK hid the separate narrow meter')
 _,_,desktop,meter=cue(0,true,false,false,0,true,{width=567,height=314})
 check(not meter and desktop=='BEAMS: ON\nGo quiet','Short desktop lost the quiet cue')
+local _,_,shieldButton,shieldMeter=cue(0,false,false,false,0,false,{protection=3.9})
+check(shieldMeter and shieldButton=='BEAMS: OFF\nSpawn protection • 3.9s','Wide Beams button invites arming during spawn protection')
+local _,_,shieldPad=cue(0,false,false,false,0,false,{protection=3.9,gamepad=true})
+check(shieldPad=='BEAMS: OFF [RB/R1]\nSpawn protection • 3.9s','Controller hides the spawn-protection countdown')
+local _,_,afterShield=cue(0,false,false,false,0,false,{protection=0})
+check(afterShield=='BEAMS: OFF\n[E] to turn on','Expired shield leaves the Beams prompt blocked')
 local _,_,wideFiring=cue(0,false,true,true,0,true)
 check(wideFiring=='BEAMS: ON\nAttacking • 3.0s left','Wide beam button hides firing phase')
 local _,_,wideCooldown=cue(4.9,true,false,false,0,true)
@@ -194,6 +200,7 @@ def run(source, expected=None):
 run(payload)
 if '--negative-controls' in sys.argv:
  for old,new,expected in [
+  ('compactVoice or protectionRemaining>0 or inputMuted', 'compactVoice or inputMuted', 'Wide Beams button invites arming during spawn protection'),
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),

@@ -566,6 +566,9 @@ local function toggleVoice()
  if not sustainedControl.armed and (not windowFocused or beamBlocked()) then
   local hint,inputMuted=voiceEligibilityHint()
   if inputMuted then academy.muteNoticePending=true end
+  if not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
+   hint="Spawn protection blocked that toggle. Turn Beams on when the countdown is gone."
+  end
   notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or "voice");return
  end
  academy.beamController=nil
@@ -2759,7 +2762,7 @@ connectClient(Run.RenderStepped,function(dt)
  if sustainedControl then
   -- Keep the next voice action on the toggle when the meter has no lane.
   local status
-  if compactVoice or inputMuted or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
+  if compactVoice or protectionRemaining>0 or inputMuted or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
    status=captureHint
    if inputMuted then
     status="Unmute in Roblox"

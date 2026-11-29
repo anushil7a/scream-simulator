@@ -24,7 +24,11 @@ local function blocked()return unavailable end
 local beamBlocked=blocked;local inputMuted=false
 local voiceEligibilityHint=function()if inputMuted then return "Beams stay OFF. Unmute in Roblox, then turn Beams on.",true end end
 local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
-local p={CharacterRemoving={}};local removalCallback
+local shieldUntil=0
+local workspace={GetServerTimeNow=function()return 100 end}
+local mic={ready=true}
+local p={CharacterRemoving={},GetAttribute=function(_,name)assert(name=='ProtectionEnds');return shieldUntil end}
+local removalCallback
 local function connectClient(_,fn)removalCallback=fn end
 local hitFeedback={DiscardThrough=function()end};local function setSprint()end
 local function cancelCapture()end;local closeConversation=nil
@@ -63,6 +67,12 @@ unavailable=true;inputMuted=true;toggleVoice();renderMuteNotice()
 check(notifications.pending[1].key=='micMuted','Muted input has no queued recovery guidance')
 inputMuted=false;renderMuteNotice()
 check(#notifications.pending==0 and notifications.active.key=='save','Recovered input left a stale mute notice or removed the save warning')
+notifications=Queue.new();unavailable=true;shieldUntil=103
+toggleVoice()
+check(not sustainedControl.armed and notifications.active.text:find('Spawn protection blocked',1,true),
+ 'Shielded toggle omitted the reason or armed early')
+shieldUntil=100;unavailable=false;toggleVoice()
+check(sustainedControl.armed and notifications.active.text:find('Speech can fire',1,true),'Shield rejection persisted after expiry')
 print('PASS '..checks..' voice notice lifecycle assertions; synthetic timing and callbacks')
 '''
 def run(source,failure=None):
@@ -78,6 +88,7 @@ def run(source,failure=None):
  finally:path.unlink()
 run(payload)
 if '--negative-controls' in sys.argv:
+ run(payload.replace('Spawn protection blocked that toggle. Turn Beams on when the countdown is gone.', 'Wait for gameplay.'),'Shielded toggle omitted the reason or armed early')
  run(payload.replace('notifications:Remove("micMuted")',''),'Recovered input left a stale mute notice')
  needle='function() notifications:Remove("voice") end'
  assert payload.count(needle)==1

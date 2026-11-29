@@ -14,6 +14,7 @@ protection=s[protection_start:s.index('\n;(function()',protection_start)]
 setup='''
 local unavailable=false;local windowFocused=true
 local academy={lockLostUntil=0,incomingHit={}} -- Presentation dependency; voice assertions remain unchanged.
+local mic={ready=false}
 local blocked=function()return unavailable end
 local beamBlocked=blocked;local voiceEligibilityHint=function()return nil end
 local calls=0;local sustainedControl={armed=false}
