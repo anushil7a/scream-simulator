@@ -287,6 +287,20 @@ check(b.Visible and b.Size.y>=44,'Short touch viewport lost the Rookie action')
 b.Activated();refresh(true)
 check(b.Text=='FIGHTER RESTING\n1/3 · Clear','Short touch viewport lost the selected guide or Clear action')
 b.Activated();refresh(true)
+for _,v in ipairs({{509,346,true},{566,346,true},{500,312,false},{580,210,false}}) do
+ academy.layoutObjectiveNav({X=v[1],Y=v[2]},v[3],false);refresh(true)
+ check(b.Visible and b.Size.y>=44,'Guide vanished at the tracker transition')
+ b.Activated();refresh(true)
+ check(b.Text=='FIGHTER RESTING\n1/3 · Clear','Selected route lost status and Clear at the tracker transition')
+ b.Activated();refresh(true)
+ check(b.Text=='ROOKIE GUIDE\n1/3 fighters','Clearing a transition route failed')
+end
+data.activeQuest='sprint';data.questTime=37
+academy.layoutObjectiveNav({X=600,Y=210},false,false);refresh(true)
+check(not b.Visible and not academy.shortObjective,'Route fallback hid a fitted active desktop quest step')
+academy.layoutObjectiveNav({X=566,Y=346},true,false);refresh(true);academy.refreshCompactObjective(false)
+check(b.Visible and b.Text:find('37s',1,true),'Narrow touch fallback lost the active deadline')
+data.activeQuest=nil
 academy.layoutObjectiveNav({X=566,Y=244},true,false);refresh(true)
 check(not b.Visible and top.Position.y==2 and shop.Size.x==74 and questsToggle.Size.x==78,'Standard navigation layout did not restore')
 academy.starterGearReady=true
@@ -310,7 +324,7 @@ for _,view in ipairs({{X=491,Y=150},{X=480,Y=168},{X=819,Y=209},{X=500,Y=210},{X
  b.Activated();refresh(true)
  check(b.Text=='ROOKIE GUIDE\n1/3 fighters','Desktop guide did not return to the starting action')
 end
-for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=500,Y=312},{X=510,Y=228},{X=820,Y=168}}) do
+for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=510,Y=228},{X=820,Y=168}}) do
  academy.layoutObjectiveNav(view,false,false);refresh(true)
  check(not b.Visible,'Desktop objective escaped the fitted layout band')
 end
@@ -365,7 +379,9 @@ cases = [
     ('timer>0 and string.format(" · %ds",timer)', 'false and string.format(" · %ds",timer)', 'Compact guide covered the active quest timer'),
     ('compact and 45 or narrowNav and 54 or 78','compact and 56 or narrowNav and 54 or 78','Narrow navigation overlaps the action stack'),
     ('if not academy.shortObjective or not academy.compactObjective.Visible', 'if not academy.shortObjective', 'A hidden compact objective accepted a click'),
-    ('(stacked or shortDesktop or shortTouch) and Config.CompactCity', '(stacked or shortTouch) and Config.CompactCity', 'Short desktop loses the first Rookie Guide'),
+    ('compact=city and (compact or routeFallback)', 'compact=city and (stacked or shortTouch or (routeFallback and not shortDesktop))', 'Short desktop loses the first Rookie Guide'),
+    ('and not academy.guideLayout(viewport,touch,y)', 'and false', 'Guide vanished at the tracker transition'),
+    ('and not keepQuestTracker', '', 'Route fallback hid a fitted active desktop quest step'),
 ]
 for old,new,reason in cases:
     expected=2 if old in arrival_source else 1

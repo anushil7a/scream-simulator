@@ -1476,16 +1476,27 @@ function academy.refreshMenuCaption(width,touch,gamepad)
  shop.Text=menuText
  shop.TextSize=academy.starterGearReady and 11 or narrow and 12 or 14
 end
-function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad)
+function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
+ local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
  local tight=w<380
  -- Keep the action in the top rail when the full tracker has neither vertical
  -- clearance below the HUD nor enough width beside combat or stock controls.
  local shortDesktop=not touch and w>=480 and w<820 and h>=150
   and (h<210 or w<580 and h<228 or w<510 and h<312)
  local shortTouch=touch and w>=448 and w<512 and h>=239 and h<346 and w>h
- local compact=(stacked or shortDesktop or shortTouch) and Config.CompactCity==true and not Config.ResonanceLayout
+ local compact=stacked or shortDesktop or shortTouch
+ -- If neither lower lane can show route status and Clear, keep them in the top objective.
+ local topFits=touch and w>=448 and w>h and h>=239 or not touch and w>=480 and w<820 and h>=150
+ local city=Config.CompactCity==true and not Config.ResonanceLayout
+ -- A fitted desktop tracker keeps the live quest step and deadline in view.
+ local keepQuestTracker=data.activeQuest and not touch and h<315 and y+height<=h
+  and (x+width<=w-274 or y+height<=h-102)
+ local routeFallback=city and not compact and topFits and not canShare and not keepQuestTracker
+  and not academy.guideLayout(viewport,touch,y)
+ compact=city and (compact or routeFallback)
  academy.shortObjective=compact
+ academy.routeRailFallback=routeFallback
  local narrowNav=stacked or tight or compact
  local menuWidth=compact and 45 or narrowNav and 50 or 74
  local passesWidth=compact and 52 or narrowNav and 60 or 64
@@ -1501,6 +1512,7 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad)
  questsToggle.Position=UDim2.fromOffset(nextX+(compact and 58 or 0),0)
  questsToggle.TextSize=narrowNav and 10 or 13
  academy.compactObjective.Position=UDim2.fromOffset(nextX,0)
+ return x,y,width,height,canShare,centerTracker
 end
 academy.guideMenu=function()
  local c=card(110)
@@ -2424,7 +2436,10 @@ connectClient(Run.RenderStepped,function(dt)
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
  academy.updateControllerFocus()
  local layoutChanged=viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
- if layoutChanged then lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess end
+  or academy.questLayoutActive~=(data.activeQuest~=nil)
+ if layoutChanged then
+  lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
+ end
  if layoutChanged then conversationView.layout(viewport) end
  refreshConversation()
  saveNotice.Text=saveStatus()
@@ -2489,7 +2504,7 @@ connectClient(Run.RenderStepped,function(dt)
   and p:GetAttribute("SustainedSequence")==academy.attackCueSequence and os.clock()<(academy.attackCueUntil or 0)
  hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible then
-  hitText.Position=(academy.shortObjective or aimGui.AbsoluteSize.Y<300) and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
+  hitText.Position=(academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300) and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
  end
  if confirmed then hitText.Text=string.format("%d DAMAGE",confirmed)
  elseif attackCue then hitText.Text=academy.attackCueText end
@@ -2595,7 +2610,6 @@ connectClient(Run.RenderStepped,function(dt)
  end
  -- Keep desktop controls compact; smaller displays retain readable button text.
  local stackedActions=academy.layoutActions(viewport,touch,shortLandscape)
- academy.layoutObjectiveNav(viewport,touch,stackedActions,academy.gamepad)
  local splitTalkLane=stackedActions and viewport.Y<205
  local miniLayout=academy.hideMap and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
  local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)
@@ -2620,7 +2634,7 @@ connectClient(Run.RenderStepped,function(dt)
   and (viewport.Y<158 or (viewport.X<530 and viewport.Y<260))
  academy.layoutStatusCard(touch and shortLandscape,compactDesktop and math.min(218,viewport.X-296) or nil)
  local trackerY=(touch or viewport.X<820) and math.max(data.devAccess==true and viewport.X<356 and miniLayout.height+170 or 160,data.devAccess==true and viewport.X<406 and miniLayout.height+74 or 0) or 64
- local trackerX,trackerTop,trackerWidth,trackerHeight,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY)
+ local trackerX,trackerTop,trackerWidth,trackerHeight,canShare,centerTracker=academy.layoutObjectiveNav(viewport,touch,stackedActions,academy.gamepad,trackerY)
  academy.guideMayUseTracker=canShare==true
  tracked.Position=UDim2.fromOffset(trackerX,trackerTop)
  tracked.Size=UDim2.fromOffset(trackerWidth,trackerHeight)

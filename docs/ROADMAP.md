@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep route actions across HUD layout transitions (2026-11-29)
+
+- A before-and-after check at 566 × 346 safe pixels reproduced the old touch HUD losing the Guide, route status and Clear control after selecting Rookie. When neither full route lane fits, the new layout uses the compact top rail. The final native candidate displayed `FOLLOW GUIDE / 0/3 · Clear`, showed 18 breadcrumbs, and hid them on Clear while restoring Rookie Guide.
+- Native 500 × 312 desktop kept the route and Clear visible. Resizing an active route to 1280 × 720 restored the separate guide card and preserved all 18 breadcrumbs. In the final build at 600 × 210, the staged Boardwalk Dash state restored the full QuestTracker with the action and deadline, then switched back when the quest cleared. See `build/route-rail-native.json`. All disposable tabs closed and Studio returned to its default viewport.
+- Full verification passed 323 commands. Independent review cleared the active-quest guard and reran 359 navigation checks and 34 negative controls. The source-audited normal candidate and Studio playtest were rebuilt. Next focus on first equipment discovery and route handoff. Physical touch, human microphone input, live place transfer and live persistence still require separate evidence.
+
 ## Keep Aurelia's warning and the Rookie Guide visible (2026-11-29)
 
 - The stadium's PvP indicator now includes the current escape instruction for its own boss. The client checks the replicated stadium flag and existing warning serial, deadline and marker gates. Garden PvP and Resonance Hall keep their own labels.
