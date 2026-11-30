@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 exercise both arena warnings during an active beam
+
+- In a disposable zero-ID City at 750 × 381 iPhone 17 Pro emulator pixels, a synthetic beam lowered Typhon from 565 to 440 HP. All 40 sampled Tremor Cross frames had an active beam and the Step into a gap hint with normal effects. The later Tremor Slam had Leave the circle in 39 of 40 samples with Reduced Effects and no active beam. The stationary avatar finished the sample at 139/206 HP.
+- The same fixture lowered Aurelia from 350 to 268 HP. With Reduced Effects on, 35 of 36 sampled Anthem Lanes frames had both an active beam and Step between lanes. After switching back to normal effects, 37 of 38 Trident Thrust samples had Step back or aside. The stationary avatar finished the sample at 95/144 HP.
+- The fixture staged levels, positions, camera aim and microphone power. Some marker centers were outside the staged view. Projection samples do not establish edge contrast. The next presentation check is unassisted combat from normal camera angles with multiple real players. No runtime edits. See `build/boss-warning-road-test.json`. The desktop viewport was restored and the fixture closed.
+
 ## November 30 clear a PvP route without interrupting a quest
 
 - City Map now changes the selected portal or training card from Guide to Clear. Clear keeps Map open and resets to Guide. It uses the existing route cleanup and leaves the active quest alone. A callback from an older render cannot clear a newer destination.
