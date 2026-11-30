@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 return controller focus after clearing the Rookie Guide
+
+- Clearing a route from the full or compact gameplay HUD now releases focus when the Clear button owns it. The compact button can return to the Rookie objective. The Map menu and automatic route clears still preserve the current focus.
+- In a disposable zero-ID City play session, the original full and compact callbacks left their native buttons selected immediately after clearing. The revised callbacks set GuiService.SelectedObject to nil for both buttons and preserved an unrelated selection and a Map-style clear. The comparison staged selection and invoked the real callbacks. It did not send a physical controller activation or measure avatar movement. See `build/guide-clear-focus-native.json`. The play session and tab closed.
+- Independent review cleared the change. Focused checks passed 262 assertions and 50 negative controls. See `build/verify-guide-clear-focus-final.json` for the aggregate. The physical console walk immediately after Clear and the unassisted upgrade loop remain release checks.
+
 ## November 30 preserve boss warning variety after melee fallback
 
 - A melee turn with no reachable target used the upcoming ranged variant, and the next turn used that same variant again. Target rotation still counts every attack turn. Metronome sweeps and Eclipse Conductor circles now alternate when ranged warnings are committed, including fallbacks. A committed melee consumes no ranged variant.

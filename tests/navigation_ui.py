@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess, sys, tempfile
 R=Path(__file__).resolve().parents[1]
 s=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-f=s[s.index('academy.clearGuide=function()'):s.index('academy.compactObjective=button(')]
+f=s[s.index('academy.clearGuide=function('):s.index('academy.compactObjective=button(')]
 setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local data={};local Config={CompactCity=true};local target=nil;local sets,clears=0,0
@@ -87,8 +87,10 @@ assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
  control='if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end'
- assert f.count(control)==1
- result=run(f.replace(control,''))
+ start=f.index('academy.selectGuide=function(')
+ selection=f[start:]
+ assert selection.count(control)==1
+ result=run(f[:start]+selection.replace(control,''))
  assert result.returncode!=0 and 'Guide left HUD selection active' in result.stderr,result.stdout+result.stderr
  print('PASS guide focus release negative control')
 assert s.count('academy.guideSelection={')==1

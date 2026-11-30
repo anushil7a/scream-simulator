@@ -1419,11 +1419,14 @@ ownClient(function() academy.guide:Destroy() end);if not clientCheckpoint() then
 academy.guidePanel=frame(gui,"SelectedGuide",UDim2.fromOffset(290,62),UDim2.fromOffset(16,120));academy.guidePanel.Visible=false
 academy.surface(academy.guidePanel)
 academy.guideText=label(academy.guidePanel,"",UDim2.new(1,-86,1,-8),UDim2.fromOffset(6,4),12)
-academy.clearGuide=function()
+academy.clearGuide=function(sourceButton)
+ if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end
  academy.guideSelection=nil;academy.guideTarget=nil;academy.marPosition=nil;academy.guide:Clear();academy.guidePanel.Visible=false
  renderedMenuKey=nil
 end
-button(academy.guidePanel,"ClearGuide","CLEAR",UDim2.fromOffset(72,44),UDim2.new(1,-78,.5,-22),academy.clearGuide)
+academy.clearGuideButton=button(academy.guidePanel,"ClearGuide","CLEAR",UDim2.fromOffset(72,44),UDim2.new(1,-78,.5,-22),function()
+ academy.clearGuide(academy.clearGuideButton)
+end)
 function academy.resolveGuide(kind,id)
  if kind=="place" and id=="hall_portal" then
   local position=academy.hallPortalPosition
@@ -1494,7 +1497,7 @@ academy.compactObjective=button(top,"CompactObjective","",UDim2.fromOffset(104,4
  if not academy.shortObjective or not academy.compactObjective.Visible
   or GuiService.MenuIsOpen or modal.Visible or devPanel.Visible or conversationPanel.Visible then return end
  if data.activeQuest then toggleTab("Quests",true,data.activeQuest)
- elseif academy.guideSelection then academy.clearGuide()
+ elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)
  elseif academy.canGuideTraining() then academy.selectGuide("place","training",academy.compactObjective) end
 end)
 academy.compactObjective.Visible=false

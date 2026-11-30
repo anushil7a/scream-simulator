@@ -174,6 +174,8 @@ code=code.replace('__ARRIVAL__',arrival_source)
 start=s.index(' local meterWidth,meterHeight=')
 stop=s.index(' local testBottom=',start)
 code=code.replace('__METER_LAYOUT__',s[start:stop])
+start=s.index('academy.clearGuide=function(')
+clear_guide=s[start:s.index('function academy.resolveGuide(',start)]
 start=s.index('academy.compactObjective=button(')
 compact_ui=s[start:s.index('\nacademy.guideMenu=',start)]
 start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
@@ -204,14 +206,15 @@ local showQuest=true
 local tracked={Text='Only draw this once state arrives'}
 local function toggleTab(tab,reset,focus)check(tab=='Quests' and reset and focus=='sprint','Compact quest opened the wrong task');modal.Visible=true end
 local function button(_,_,_,size,pos,callback)return {Size=size,Position=pos,Activated=callback}end
-local UDim2={fromOffset=function(x,y)return {x=x,y=y}end}
+local UDim2={fromOffset=function(x,y)return {x=x,y=y}end,new=function()return {}end}
 academy.surface=function()end
 academy.canGuideTraining=function()return not data.activeQuest and not academy.guideSelection end
 academy.selectGuide=function(kind,id)check(kind=='place' and id=='training','Compact Guide picked the wrong route');academy.guideSelection={kind=kind,id=id}end
-academy.clearGuide=function()academy.guideSelection=nil end
 local status='Follow the markers'
-academy.guide={GetStatus=function()return status end}
-''' + compact_ui + r'''
+local guideClears=0
+academy.guidePanel={Visible=true}
+academy.guide={GetStatus=function()return status end,Clear=function()guideClears+=1 end}
+''' + clear_guide + compact_ui + r'''
 local function refresh(gameplayVisible)
 ''' + compact_render + r'''
  if academy.compactObjective.Visible then academy.refreshCompactObjective(false,voiceCooldown,nil,protectionRemaining>0) end
@@ -316,7 +319,22 @@ refresh(true);check(b.Text=='VIEW QUEST\n2/3 · 37s','Compact guide covered the 
 data.questTime=120;academy.refreshCompactObjective(true);check(b.Text=='2/3\n120s' and b.Size.x==52 and b.Size.y==46,'Tight row lost quest timing or its touch target')
 b.Activated();check(modal.Visible and academy.guideSelection~=nil,'Quest click cleared the selected guide')
 modal.Visible=false;data.activeQuest=nil
+GuiService.SelectedObject=b
 b.Activated();refresh(true);check(b.Text=='ROOKIE GUIDE\n1/3 fighters','Clearing the compact guide did not restore the goal')
+check(GuiService.SelectedObject==nil,'Clearing the compact guide left controller movement in HUD navigation')
+check(guideClears==1 and not academy.guidePanel.Visible,'Route clear left the guide visible')
+local unrelated={}
+GuiService.SelectedObject=unrelated
+academy.guideSelection={kind='place',id='training'};b.Activated();refresh(true)
+check(GuiService.SelectedObject==unrelated,'Compact guide cleared unrelated focus')
+academy.guideSelection={kind='place',id='training'};academy.clearGuide()
+check(GuiService.SelectedObject==unrelated,'Menu or automatic clear changed controller focus')
+academy.guideSelection={kind='place',id='training'}
+academy.guidePanel.Visible=true
+GuiService.SelectedObject=academy.clearGuideButton
+academy.clearGuideButton.Activated()
+check(not academy.guideSelection and not academy.guidePanel.Visible and GuiService.SelectedObject==nil,
+ 'Clearing the full guide did not release gameplay HUD focus')
 refresh(false);b.Activated();check(not b.Visible and not academy.guideSelection,'A hidden compact objective accepted a click')
 refresh(true);modal.Visible=true;b.Activated();check(not academy.guideSelection,'A stale compact click bypassed the menu')
 modal.Visible=false;devPanel.Visible=true;refresh(true);check(not b.Visible,'Compact objective covered the tester panel');devPanel.Visible=false
@@ -460,6 +478,13 @@ cases = [
     ('compact=city and (compact or routeFallback)', 'compact=city and (stacked or shortTouch or (routeFallback and not shortDesktop))', 'Short desktop loses the first Rookie Guide'),
     ('and not academy.guideLayout(viewport,touch,y)', 'and false', 'Guide vanished at the tracker transition'),
     ('and not keepQuestTracker', '', 'Route fallback hid a fitted active desktop quest step'),
+    ('elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)',
+     'elseif academy.guideSelection then academy.clearGuide()',
+     'Clearing the compact guide left controller movement in HUD navigation'),
+    ('academy.clearGuide(academy.clearGuideButton)', 'academy.clearGuide()',
+     'Clearing the full guide did not release gameplay HUD focus'),
+    ('if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end',
+     'if sourceButton then GuiService.SelectedObject=nil end', 'Compact guide cleared unrelated focus'),
 ]
 for old,new,reason in cases:
     expected=2 if old in arrival_source else 1
