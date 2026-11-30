@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 walk out of Typhon's committed Tremor Cross
+
+- In a disposable City build, a staged level-40 player walked 4.54 studs into the gap during the actual Tremor Cross windup. The server still had the same warning and confirmed impact. HP stayed at 206. In the stationary control, the same move lowered HP from 206 to 176.
+- The fitted warning switched from **Step Into a Gap** to **Stay in the Clear** during the walk. The server picked a nearby walkable gap from the committed shapes. The first 0.45-second sample had only moved 2.52 studs and was still inside, so the fixture sampled again after 0.85 seconds in a fresh run.
+- The two mace silhouettes were distinct in the pose probe. The fixture staged level, starting position and aim. It used synthetic microphone power to provoke the attack and scripted Humanoid movement to escape. No production behavior changed. See `build/typhon-gap/native-result.json`. Independent review and the focused boss service checks passed. The disposable place closed. Human reaction, headset play and physical console testing remain open.
+
 ## November 30 make Aurelia's Anthem Lanes trident read from the arena
 
 - Aurelia raises the three tines clear of her helmet and conducts forward over the lanes on confirmed impact. The rotation follows her hand throughout. A canceled cast relaxes from its tell without the forward strike. Reduced Effects returns the original rest pose.
