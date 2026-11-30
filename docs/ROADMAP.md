@@ -1,5 +1,10 @@
 # Scream Simulator development roadmap
 
+## Verify the City gateway guide with both console presets (2026-11-29)
+
+- On the source-matched City rehearsal, native PS5 and Xbox One Studio emulation opened the game menu, reached Map with the D-pad, selected the PvP Arena Portal Guide and cleared menu focus. Left stick moved the avatar about 6.4 studs on PS5 and 5.6 studs on Xbox. Holding Square or X triggered the same-place portal response. The Xbox guide fit and said Arrived. See `build/city-portal-guide-controller-native.json`.
+- An early menu-caption observation showed the keyboard label during emulator focus changes. A diagnostic retest and a clean Xbox run showed the controller caption, so no gameplay source changed. The default desktop viewport was restored and the emulator panel and disposable place closed. Physical consoles, headset input and actual two-way travel remain unverified.
+
 ## Find the PvP Hall gateway from the City Map (2026-11-29)
 
 - City Map now shows a dedicated PvP Arena Portal Guide alongside training when the City gateway is bound. The guide uses the replicated position of the actual prompt anchor and remains usable while its geometry streams. Standard City without a gateway keeps its regular Map, and the Hall still uses Rules without a Map tab.
