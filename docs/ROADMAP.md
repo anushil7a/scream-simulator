@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 preserve fresh boss impact cues across split updates
+
+- A simulated fresh impact was lost when its confirmation and timestamp arrived before the matching attack number. The event gate now waits for that match inside the existing freshness window. A pending impact that is observed while audio is disabled, suppressed or out of range stays silent after it becomes eligible. That suppression ends with the impact serial.
+- The baseline failed both ordering cases. The focused run passed 31 actual event assertions, 26 adapter/mix assertions and six controls. The full check report is `build/verify-boss-audio-serial-final.json`.
+- This is synthetic delivery through the production event gate with recording callbacks. Packaged audio availability, real playback timing and mix balance with nearby voice still require approved assets and an isolated session. No audio configuration or publication was performed.
+
 ## November 30 keep the committed warning on the boss target card
 
 - In the iPhone 7 landscape Studio baseline, Ignis's zone label said Step between lanes while the target card said Beyond current range. The target card now prioritizes a committed windup cue over range, cover or alignment advice. Level, arena limits, spawn shield and other combat restrictions retain priority. Range and cover still govern attack availability.
