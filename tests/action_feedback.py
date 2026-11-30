@@ -100,6 +100,17 @@ local function notify(message,urgent,key)notifications:Push(message,urgent,key)e
 menu_caption_start=client.index('function academy.refreshMenuCaption(')
 gear_setup+='\nlocal shop={Size={X={Offset=74}}};local UIS={TouchEnabled=false}\n'
 gear_setup+=client[menu_caption_start:client.index('function academy.layoutObjectiveNav(',menu_caption_start)]
+input_start=client.index('connectClient(UIS:GetPropertyChangedSignal("PreferredInput")')
+input_end=client.index('-- JumpRequest',input_start)
+input_caption_setup='''
+local inputChanged
+local Enum={PreferredInput={KeyboardAndMouse="keyboard",Gamepad="gamepad"}}
+UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse
+function UIS:GetPropertyChangedSignal(name)assert(name=="PreferredInput");return name end
+do
+local function connectClient(_,handler)inputChanged=handler end
+local selected="Settings"
+'''+client[input_start:input_end]+'end\n'
 render_hint = client.split(' -- The optional gear hint', 1)[1]
 render_hint = ' -- The optional gear hint' + render_hint.split(' local notice=notifications:Step(0,false)', 1)[0]
 gear_checks = r"""
@@ -157,9 +168,15 @@ check(frame()=='','Leaving test mode was mistaken for an earning event')
 Config.ResonanceLayout=true
 reset();update(80);update(130)
 check(frame()=='' and not academy.starterGearReady,'City guidance leaked into Resonance Hall')
+academy.refreshMenuCaption(125,false,false);shop.Size.X.Offset=125
+UIS.PreferredInput=Enum.PreferredInput.Gamepad;inputChanged()
+check(shop.Text=='MENU [Y/△]' and shop.Size.X.Offset==125,'Controller menu binding stayed on keyboard until relayout')
+academy.starterGearReady=true
+UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse;inputChanged()
+check(shop.Text=='MENU [B]\nGEAR READY','Keyboard return retained the controller binding or hid Gear Ready')
 print('PASS '..n..' actual gear affordability/queue checks; simulated State and render timing')
 """
-gear_payload = gear_setup + '\nlocal frameHint\nlocal function reset()\n local coins={}\n notifications=Queue.new()\n' + receiver + '\n frameHint=function()\n' + render_hint + '\n end\nend\n' + gear_checks
+gear_payload = gear_setup + input_caption_setup + '\nlocal frameHint\nlocal function reset()\n local coins={}\n notifications=Queue.new()\n' + receiver + '\n frameHint=function()\n' + render_hint + '\n end\nend\n' + gear_checks
 run(gear_payload)
 if '--negative-controls' in sys.argv:
     for before, after, expected in (
@@ -172,6 +189,7 @@ if '--negative-controls' in sys.argv:
         ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'ownedGear.id==data.gearEquipped', 'Stronger legacy gear advertised a downgrade'),
         ('gearReady=ready==true', 'gearReady=ready==true and not notifications.active', 'Reward queue delayed the Menu gear cue'),
         ('  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled)', '', 'Reward queue delayed the Menu gear cue'),
+        (' academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)', '', 'Controller menu binding stayed on keyboard until relayout'),
     ):
         assert before in gear_payload
         run(gear_payload.replace(before, after, 1), expected)

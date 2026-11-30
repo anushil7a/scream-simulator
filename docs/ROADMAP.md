@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 update the Menu binding when input changes
+
+- Menu refreshes its shortcut when Roblox's preferred input changes. The current button width and Gear Ready state still determine the caption layout.
+- In the zero-ID City baseline, pressing a keyboard key in the PS5 preview left the controller hint visible even after preferred input switched to keyboard and mouse. In the rebuilt preview, reselecting the PS5 preset and then pressing a keyboard key changed **MENU [B] → MENU [Y/△] → MENU [B]**. All three captions fit the same 74 × 36 button in the same 1919 × 992 usable HUD.
+- Independent review cleared the fix. The focused suite reproduced the old binding and covered the change back with Gear Ready active. See `build/menu-input-final/native-result.json` and `build/verify-menu-input-final.json`. Studio used an emulated input preset and actual keyboard input. Both fixtures closed, the default viewport was restored, and physical console input remains open.
+
 ## November 30 name the player who landed a PvP knockout
 
 - Ordinary automatic and hold-release beams now name the server-confirmed finisher in the defender's return notice. The existing destination text and protected recovery use the same path as before.

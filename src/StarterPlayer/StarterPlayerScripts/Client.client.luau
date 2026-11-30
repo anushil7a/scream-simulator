@@ -3425,6 +3425,8 @@ connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalPosition"),funct
  if modal.Visible and selected=="Map" then render() end
 end)
 connectClient(UIS:GetPropertyChangedSignal("PreferredInput"),function()
+ academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
+ academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)
  if modal.Visible and selected=="Settings" then render() end
 end)
 
