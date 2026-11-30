@@ -169,6 +169,14 @@ local _,_,wideFiring=cue(0,false,true,true,0,true)
 check(wideFiring=='BEAMS: ON\nAttacking • 3.0s left','Wide beam button hides firing phase')
 local _,_,wideCooldown=cue(4.9,true,false,false,0,true)
 check(wideCooldown=='BEAMS: ON\nCooldown 4.9s · go quiet','Wide beam button hides cooldown phase')
+local timeout,_,timeoutButton=cue(4.9,false,false,false,0,true,{interrupted=3})
+check(timeout=='Beam interrupted · 4.9s' and timeoutButton=='BEAMS: ON\nBeam interrupted · 4.9s','Timed-out beam looked like an ordinary release')
+local compactTimeout,_,compactTimeoutButton=cue(4.9,true,false,false,0,true,{interrupted=3,width=520,height=240,touch=true})
+check(compactTimeout=='Interrupted · 4.9s' and compactTimeoutButton=='BEAMS: ON\nInterrupted · 4.9s','Short timeout did not fit the compact cue')
+local staleTimeout=cue(4.9,true,false,false,0,true,{interrupted=2})
+check(staleTimeout=='Cooldown 4.9s · go quiet','Prior timeout leaked into a later cast cooldown')
+local expiredTimeout=cue(0,false,false,false,0,true,{interrupted=3})
+check(expiredTimeout=='Aim and speak','Timeout cue outlived the server cooldown')
 print('PASS '..n..' VoiceReactor contracts with UI doubles; no Studio or live mic')
 '''
 s=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
@@ -188,7 +196,11 @@ status_code=r'''
  local data={micReady=state.serverReady~=false,voiceStatus=state.voiceStatus,voiceEligible=state.voiceEligible==true or state.voiceStatus==nil}
 ''' + s[s.index('local function voiceEligibilityHint('):s.index('-- Process every server transition')] + '''
  local eligibilityHint,inputMuted=voiceEligibilityHint(true)
- local p={GetAttribute=function() return 3 end}
+ local p={GetAttribute=function(_,key)
+  if key=='SustainedSequence' then return state.sequence or 3 end
+  if key=='SustainedInterruptedSequence' then return state.interrupted end
+  return 3
+ end}
  local serverNow=0
  local sustainedControl={armed=armed,attack=attack,gate={needsQuiet=quiet,onset=onset},unconfirmedUntil=state.unconfirmed and os.clock()+10 or nil}
  local muted,gold='muted','gold'
@@ -223,6 +235,8 @@ if '--negative-controls' in sys.argv:
   ('compactVoice or protectionRemaining>0 or inputMuted', 'compactVoice or inputMuted', 'Wide Beams button invites arming during spawn protection'),
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
+  ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
+  ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),
   (' and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)', '', 'Narrow landscape OFF retains a redundant meter'),
   ('sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820',

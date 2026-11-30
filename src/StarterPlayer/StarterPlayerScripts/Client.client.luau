@@ -2750,7 +2750,8 @@ connectClient(Run.RenderStepped,function(dt)
    or academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
    or not sustainedControl.armed and (compactVoice and (academy.gamepad and "Press to turn on" or touch and "Tap to turn on" or "[E] to turn on")
     or touch and "Beams OFF • tap to turn on" or "Beams OFF • E to turn on")
-   or voiceCooldown>0 and string.format(sustainedControl.gate.needsQuiet and "Cooldown %.1fs · go quiet" or "Cooldown %.1fs",voiceCooldown)
+   or voiceCooldown>0 and academy.VoiceReactor.CooldownStatus(voiceCooldown,sustainedControl.gate.needsQuiet,compactVoice,
+    not voiceActive and p:GetAttribute("SustainedInterruptedSequence"),p:GetAttribute("SustainedSequence"))
    or sustainedControl.attack and (voiceActive and string.format(compactVoice and "Firing · %.1fs" or "Attacking • %.1fs left",math.max(0,(p:GetAttribute("SustainedEndsAt") or 0)-serverNow)) or "Starting attack…")
    or os.clock()<(sustainedControl.unconfirmedUntil or 0) and (compactVoice and "Go quiet, then retry" or "Not confirmed • quiet, then retry")
    or sustainedControl.gate.needsQuiet and "Go quiet"

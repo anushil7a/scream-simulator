@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 explain interrupted beams
+
+- A silent gap in automatic beam updates ends the cast on the server. Previously the HUD presented this as an ordinary cooldown. It now shows Beam interrupted with the server countdown for the matching ended cast. The timer, damage, eligibility and release rules are unchanged.
+- In the disposable Studio transport fixture, the actual client started a cast and sent valid pulses. The fixture then suppressed its synthetic pulses. The server timed out the cast, the desktop button fit Beam interrupted, and 4.85 seconds remained in the established cooldown at sampling. After quiet and cooldown, cast two started and a normal quiet release showed the fitted ordinary cooldown. The fixture disabled saves and used synthetic mic power, not real voice or network fault simulation.
+- The verified baseline failed the new renderer regression. Focused checks passed 282 voice HUD assertions and 1,185 renderer/adapter checks, with sequence, compact-copy, missing reason and wrong reason negative controls. Independent review cleared the change. Physical-device readability and real headset or network results remain open.
+
 ## November 30 western Garden-to-Beach access
 
 - The standard City pathfinder routed both Garden approaches to the first Beach bottle through 224 sampled studs inside PvP. The new western descent is 26 studs wide with a 19.7% grade. It connects the upper flowerbeds to the shore outside the Stadium and Garden combat boundaries. Stone rails and piers, directional signs at both ends, and a minimap segment mark the route.

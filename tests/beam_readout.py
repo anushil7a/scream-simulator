@@ -80,6 +80,17 @@ local effect={FireAllClients=function()end};local workspace={GetServerTimeNow=fu
 tail = '''
 sustainedEnd(p,{nextStart=9},4)
 check(p.attrs.SustainedReadyAt==105 and p.attrs.SustainedActive==false,'Server deadline replication wrong')
+local context={origin=0,character={},level=1}
+local stalled=Adapter.New()
+check(Adapter.Begin(stalled,0,{sequence=1,aim=10,power=.5},context),'Timeout setup did not start')
+local _,expired=Adapter.Step(stalled,.51,context,function()error('Expired beam resolved targets')end)
+sustainedEnd(p,expired,.51)
+check(expired.reason=='timeout' and p.attrs.SustainedInterruptedSequence==1,'Actual timeout did not replicate its sequence')
+check(p.attrs.SustainedActive==false and near(p.attrs.SustainedReadyAt,104.99),'Timeout changed the authoritative cooldown')
+local released=Adapter.New()
+check(Adapter.Begin(released,0,{sequence=2,aim=10,power=.5},context),'Release setup did not start')
+sustainedEnd(p,Adapter.Stop(released,.3,2),.3)
+check(p.attrs.SustainedInterruptedSequence==nil,'Normal quiet release showed an interruption')
 local function fill(voiceCooldown)
  local voiceActive=false;local sustainedRules=Attack;local voiceTimeFill={};local serverNow=100
 '''+bar+'''
@@ -109,3 +120,5 @@ if __name__=='__main__':
   run(code.replace('local checks=0','local originalBegin=Attack.Begin;Attack.Begin=function(s,now,...)s.nextStart=0;return originalBegin(s,now,...)end\nlocal checks=0',1),'Early restart accepted')
   run(code.replace('maximum.maxRange','maximum.maxRange+1'),'Summary does not match authoritative caps')
   run(code.replace('voiceCooldown/sustainedRules.Cooldown','voiceCooldown/10'),'UI cooldown bar denominator incorrect')
+  run(code.replace('ended.reason=="timeout" and ended.sequence or nil','nil'),'Actual timeout did not replicate its sequence')
+  run(code.replace('ended.reason=="timeout" and ended.sequence or nil','ended.sequence'),'Normal quiet release showed an interruption')

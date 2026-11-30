@@ -102,6 +102,7 @@ end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
  effect:FireAllClients("SustainedBeamEnd",nil,p.UserId)
+ p:SetAttribute("SustainedInterruptedSequence",ended.reason=="timeout" and ended.sequence or nil)
  p:SetAttribute("SustainedActive",false)
  p:SetAttribute("SustainedEndsAt",0)
  p:SetAttribute("SustainedReadyAt",workspace:GetServerTimeNow()+math.max(0,ended.nextStart-now))
@@ -1045,6 +1046,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    sustainedEnd(p,ended,now)
    if ok then
     s.sustained.intent.audioStyleId=s.data.sound
+    p:SetAttribute("SustainedInterruptedSequence",nil)
     p:SetAttribute("SustainedSequence",arg.sequence)
     p:SetAttribute("SustainedEndsAt",workspace:GetServerTimeNow()+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration)
     p:SetAttribute("SustainedActive",true)

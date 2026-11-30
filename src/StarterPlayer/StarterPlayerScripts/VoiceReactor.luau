@@ -30,6 +30,12 @@ function Reactor.InputStatus(mic,serverReady,compact,gamepad)
   return compact and "Connecting mic" or "Connecting microphone…"
  end
 end
+function Reactor.CooldownStatus(remaining,needsQuiet,compact,interrupted,sequence)
+ if type(interrupted)=="number" and interrupted==sequence then
+  return string.format(compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs",remaining)
+ end
+ return string.format(needsQuiet and "Cooldown %.1fs · go quiet" or "Cooldown %.1fs",remaining)
+end
 function Reactor.Status(defaultText,unavailable,off,width,height,touch)
  local compact=Reactor.CompactPortrait(width,height,touch)
  if unavailable then
