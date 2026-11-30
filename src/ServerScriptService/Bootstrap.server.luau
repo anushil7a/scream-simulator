@@ -374,7 +374,7 @@ local function eject(p,h,attackerName)
  character:PivotTo(World.SafeSpawn);protect(p,s)
  s.nextHeal=os.clock()+Config.HealQuietSeconds
  local message=attackerName and (attackerName.." knocked you out") or "Knocked out"
- state(p,message.." · back at "..(World.SafeSpawnLabel or "the safe hub"),nil,Config.ResonanceLayout~=nil)
+ state(p,message.." · back at "..(World.SafeSpawnLabel or "the safe hub"),nil,true)
 end
 local function audible(c,origin,target,targetModel)
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c,targetModel};params.RespectCanCollide=true

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show the knockout before routine City guidance
+
+- Arena, trainer, boss and other knockout recoveries now use the existing urgent notice tier in City as well as Hall. When the notice panel can render, an unread routine guide yields and stays queued. Save warnings keep higher priority.
+- The baseline actual-function and queue regression failed because a Rookie knockout waited behind unread route guidance. The correction passed 24 mocked recovery assertions. Independent review also passed 255 notification priority assertions and 26 negative controls. See `build/verify-city-knockout-priority-final.json` for the full build and check report.
+- This batch used the real Luau functions with a simulated display step. Next, confirm visibility and text fit in a compact Studio viewport when a staged lethal Rookie strike returns an avatar to Academy Plaza.
+
 ## November 30 flash the NPC that actually took beam damage
 
 - Hit flashes use the server-confirmed NPC model. Player and prop hits, missing models, and inactive NPCs do not redirect the flash to a bystander. The damage badge, hit position, and authoritative damage remain unchanged.
