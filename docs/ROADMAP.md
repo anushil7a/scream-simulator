@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 preserve the last verified standalone City build
+
+- An injected partial compiler write reproduced the loss of the previous verified City file and its provenance. The standalone builder now stages its XML audit, binary, and sidecar before replacing the prior output. It replaces the binary first and the sidecar second. A stale sidecar after an interrupted replacement fails artifact hash verification.
+- Independent review cleared the change. The focused suite passed 23 assertions covering the release configuration, failed binary compilation, changed sources, both replacement locks and successful verification. A disposable minimal Rojo project also exercised real Windows file locks. A binary lock preserved both original files, a sidecar lock produced a rejected hash mismatch, and a clean retry validated.
+- All 323 local checks and builds passed with unchanged inputs. The rebuilt standalone City and both zero-ID rehearsal binaries matched their sidecars and their previous byte hashes. The paired rehearsal source fingerprints matched each other. The local developer-access gate passed, and writer preflight still blocked release without the reviewed serving and rollback inventory. These were build checks. Physical voice and console, approved linked travel and live-service validation remain pending.
+
 ## November 30 show late-arriving boss warning accents
 
 - The HUD already kept a committed warning open briefly when a boss attack ran late. Local accents now use that same 250 ms window when the final warning marker arrives. The client still requires a complete warning for the current windup and rejects confirmed impacts, expired warnings, and warnings outside its normal range. The server still owns hazard geometry and damage.

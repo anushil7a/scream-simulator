@@ -57,9 +57,9 @@ def main():
         raise ValueError('Normal candidate must not enable the disposable fixture attribute')
     out = ROOT/'build'
     out.mkdir(exist_ok=True)
-    (out/'AutomaticVoiceCandidate.provenance.json').unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(prefix='scream-candidate-') as directory:
-        xml_path = Path(directory)/'candidate.rbxlx'
+    with tempfile.TemporaryDirectory(prefix='scream-candidate-', dir=out) as directory:
+        staged = Path(directory)
+        xml_path = staged/'candidate.rbxlx'
         subprocess.run([rojo,'build',str(project),'-o',str(xml_path)],cwd=ROOT,check=True)
         xml = xml_path.read_text()
         count = audit_sources(xml, source_hashes.values())
@@ -77,7 +77,7 @@ def main():
                 pass
             else:
                 raise AssertionError('Source audit accepted a mismatched candidate')
-        candidate = out/'AutomaticVoiceCandidate.rbxl'
+        candidate = staged/'AutomaticVoiceCandidate.rbxl'
         subprocess.run([rojo,'build',str(project),'-o',str(candidate)],cwd=ROOT,check=True)
         # Fail if source files changed between XML audit and binary build.
         current = {str(p.relative_to(ROOT)): digest(p.read_text().encode())
@@ -85,7 +85,8 @@ def main():
         if current != source_hashes or digest(project.read_bytes()) != project_hash or any(
                 digest((ROOT/name).read_bytes()) != value for name, value in referenced_files.items()):
             raise RuntimeError('Sources changed during build; rerun verification')
-        (out/'AutomaticVoiceCandidate.provenance.json').write_text(json.dumps({
+        provenance = staged/'AutomaticVoiceCandidate.provenance.json'
+        provenance.write_text(json.dumps({
             'builtAtUtc':datetime.now(timezone.utc).isoformat(),
             'status':'unpublished; native/device tests remain pending',
             'releaseGates':{'questWriters':release_gate(),'prelaunchTestTools':developer_access_gate()},
@@ -93,6 +94,9 @@ def main():
             'projectSha256':project_hash,'referencedFiles':referenced_files,
             'artifactSha256':digest(candidate.read_bytes()),
         },indent=2)+'\n')
+        # Replace the binary first so an interrupted install cannot verify new metadata against old bytes.
+        candidate.replace(out/candidate.name)
+        provenance.replace(out/provenance.name)
     print(f'PASS: candidate contains exactly {count} production sources; mismatch checks passed. No upload or native execution.')
 
 

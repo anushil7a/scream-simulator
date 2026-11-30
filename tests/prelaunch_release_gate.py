@@ -1,6 +1,14 @@
 """Actual local release gate: no deployment, permissions or native service calls."""
 from pathlib import Path
 import importlib.util
+import hashlib
+import json
+import subprocess
+import tempfile
+from unittest.mock import patch
+
+import build_candidate
+from quest_writer_preflight import validate_candidate
 R=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('gate',R/'tools/developer_access_preflight.py');gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
 source=(R/'src/ServerScriptService/DeveloperAccess.luau').read_text();checks=0
@@ -20,3 +28,82 @@ finally:gate.ACCESS=old
 builder=(R/'tests/build_candidate.py').read_text()
 check("'prelaunchTestTools':developer_access_gate()" in builder,'Candidate omits gate')
 print('PASS',checks,'actual prelaunch release gate assertions; local source only')
+
+# Test the standalone builder against an isolated checkout and mock tool output.
+with tempfile.TemporaryDirectory(prefix='candidate-build-regression-') as directory:
+ root=Path(directory)
+ output=root/'build';output.mkdir()
+ (root/'src').mkdir()
+ (root/'src'/'Example.luau').write_text('return 1')
+ (root/'default.project.json').write_text('{"tree":{"Workspace":{}}}')
+ artifact=output/'AutomaticVoiceCandidate.rbxl'
+ sidecar=output/'AutomaticVoiceCandidate.provenance.json'
+ previous=b'previous verified candidate'
+ previous_metadata=json.dumps({'artifactSha256':hashlib.sha256(previous).hexdigest()})
+ artifact.write_bytes(previous);sidecar.write_text(previous_metadata)
+
+ def fake_rojo(command,**kwargs):
+  target=Path(command[-1])
+  if target.suffix=='.rbxlx':
+   target.write_text('<roblox><Item class="ModuleScript"><Properties><string name="Source">return 1</string></Properties></Item></roblox>')
+  else:
+   target.write_bytes(candidate_bytes)
+   if failed_compile:
+    raise subprocess.CalledProcessError(1,command)
+   if input_changes:
+    (root/'src'/'Example.luau').write_text('return 2')
+
+ with (patch.object(build_candidate,'ROOT',root),patch.object(build_candidate.subprocess,'run',side_effect=fake_rojo)):
+  candidate_bytes=b'candidate bytes'
+  input_changes=False
+  failed_compile=True
+  try:build_candidate.main()
+  except subprocess.CalledProcessError:pass
+  else:raise AssertionError('Injected candidate compiler failure was ignored')
+  check(artifact.read_bytes()==previous and sidecar.exists() and sidecar.read_text()==previous_metadata,
+        'Failed binary build replaced the last verified City candidate')
+
+  failed_compile=False
+  input_changes=True
+  try:build_candidate.main()
+  except RuntimeError as error:check('Sources changed' in str(error),'Wrong changed-input diagnostic')
+  else:raise AssertionError('Changed source was ignored')
+  check(artifact.read_bytes()==previous and sidecar.read_text()==previous_metadata,
+        'Changed inputs replaced the last verified City candidate')
+  (root/'src'/'Example.luau').write_text('return 1')
+  input_changes=False
+
+  real_replace=Path.replace
+  def replace(path,target):
+   if target==locked:
+    raise PermissionError('Simulated open candidate output')
+   return real_replace(path,target)
+
+  locked=artifact
+  with patch.object(Path,'replace',replace):
+   try:build_candidate.main()
+   except PermissionError:pass
+   else:raise AssertionError('Locked binary replacement was ignored')
+  check(artifact.read_bytes()==previous and sidecar.read_text()==previous_metadata,
+        'Locked binary replacement invalidated the last verified City candidate')
+
+  build_candidate.main()
+  check(artifact.read_bytes()==candidate_bytes and
+        json.loads(sidecar.read_text())['artifactSha256']==hashlib.sha256(artifact.read_bytes()).hexdigest(),
+        'Candidate and its provenance disagree after a successful build')
+
+  locked=sidecar
+  candidate_bytes=b'other binary'
+  with patch.object(Path,'replace',replace):
+   try:build_candidate.main()
+   except PermissionError:pass
+   else:raise AssertionError('Locked provenance replacement was ignored')
+  check(artifact.read_bytes()==candidate_bytes,'The sidecar lock did not exercise the partially installed state')
+  metadata=json.loads(sidecar.read_text())
+  project_hash=hashlib.sha256((root/'default.project.json').read_bytes()).hexdigest()
+  sources={str(Path('src','Example.luau')):hashlib.sha256(b'return 1').hexdigest()}
+  try:validate_candidate(metadata,artifact.read_bytes(),sources,project_hash,{})
+  except ValueError as error:check('artifact hash does not match' in str(error),'Wrong preflight rejection')
+  else:raise AssertionError('Preflight accepted stale provenance after an interrupted installation')
+
+print('PASS',checks,'local release metadata and candidate staging assertions')

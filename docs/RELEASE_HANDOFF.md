@@ -19,6 +19,8 @@ Run `python3 tests/verify_local.py --build` from the repository root with Luau t
 
 Never publish a disposable fixture. Older root-level or `CityPreviewLatest` binaries may be stale; rebuild from checked-out source. The city generates during Play, so an empty Edit viewport is expected. Native Studio control is available: specific synthetic transport and UI runs are recorded in the roadmap. Those named checks do not establish real microphone, phone, live save or multiplayer readiness; compilation alone is not native execution.
 
+For the standalone City file, run one build at a time and verify the binary against its provenance before sharing or playtesting. The builder stages the audited output before replacing the binary and then the sidecar. If a file lock interrupts that replacement, rerun the build and verify the hash before using the file. Running `python tools/quest_writer_preflight.py` checks the artifact against current source and still reports the writer-fleet gate as blocked when no reviewed inventory is supplied.
+
 ## Resonance Hall and the two-world goal
 
 Full local verification also builds `ResonanceArenaLocalDraft.rbxl` (geometry and portals) and `ResonanceCombatLocalReview.rbxl` (guarded combat). Both are Studio-only. The Hall uses the 176 × 152 stud sound-themed arena and a separate, local 72 × 48 stud training landing. The blue route and actual prompts take a player from the Hall to the landing and back within the same file. The City remains the current training world and release priority.
