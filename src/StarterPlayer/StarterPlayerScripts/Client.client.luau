@@ -566,12 +566,13 @@ local function toggleVoice(input)
  if not sustainedControl then return end
  -- Pausing is always allowed; arming must be an available gameplay action.
  if not sustainedControl.armed and (not windowFocused or beamBlocked()) then
-  local hint,inputMuted=voiceEligibilityHint()
+  local hint,inputMuted,localVoiceRetry=voiceEligibilityHint()
   if inputMuted then academy.muteNoticePending=true end
+  if localVoiceRetry then academy.retryNoticePending=true end
   if not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
    hint="Spawn protection blocked that toggle. Turn Beams on when the countdown is gone."
   end
-  notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or "voice");return
+  notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or localVoiceRetry and "micRetry" or "voice");return
  end
  sustainedControl:SetArmed(not sustainedControl.armed)
  local inputType=input and input.UserInputType
@@ -2618,6 +2619,15 @@ local lastViewport,lastTouch,lastDevAccess
 -- Visible modal buttons keep the pointer available while interacting with panels.
 modal.Close.Modal=true;conversationPanel.Close.Modal=true
 connectClient(Run.RenderStepped,function(dt)
+ local eligibilityHint,inputMuted,localVoiceRetry=voiceEligibilityHint(true)
+ if academy.muteNoticePending and not inputMuted then
+  notifications:Remove("micMuted")
+  academy.muteNoticePending=false
+ end
+ if academy.retryNoticePending and not localVoiceRetry then
+  notifications:Remove("micRetry")
+  academy.retryNoticePending=false
+ end
  -- The optional gear hint yields to payouts and other notices already waiting.
  if starterGear.pending and not notifications.active then
   notify(starterGear.pending,false,"starterGear")
@@ -2687,11 +2697,6 @@ connectClient(Run.RenderStepped,function(dt)
 
  local showTouchControls=originalTouchControls and not GuiService.MenuIsOpen and not modal.Visible and not conversationPanel.Visible
  if UIS.TouchEnabled and GuiService.TouchControlsEnabled~=showTouchControls then lastTouchControls=showTouchControls;GuiService.TouchControlsEnabled=showTouchControls end
- local eligibilityHint,inputMuted,localVoiceRetry=voiceEligibilityHint(true)
- if academy.muteNoticePending and not inputMuted then
-  notifications:Remove("micMuted")
-  academy.muteNoticePending=false
- end
  tracked.Text=trackedQuestText
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  if os.clock()>=nextResidentUi then

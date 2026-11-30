@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 clear retry guidance as a new voice check starts
+
+- A stale Retry Voice Access toast could remain visible or queued while the Beams button already said Connecting microphone. The HUD now drops the obsolete retry before selecting the next visible notice. The save warning and reward queues retain their priority.
+- The baseline failed the new lifecycle regression. Independent review reran 1,226 notice assertions with six controls, 27 action feedback assertions with 11 controls, and client compilation.
+- In disposable desktop Studio, a staged failed check and the normal Beams toggle callback produced a fitted retry notice. Staging a pending check cleared it and restored Connecting microphone. With a staged save warning active, the retry cleared from the queue and the warning stayed active. The test tab closed. See `build/voice-retry-notice-native.json`.
+- See `build/verify-voice-retry-notice.json` for the full verification. Physical headset recovery, live City/Hall travel and the real-device first-upgrade playtest remain open.
+
 ## November 30 point players to the local voice retry
 
 - When server voice is allowed but the local check finishes unsuccessfully, Beams now says Retry in Settings. On a narrow control it says Retry voice. A blocked attempt points to Menu, Settings, and Retry Voice Access. Mic mute and server eligibility messages retain their priority. A pending check remains Connecting microphone.

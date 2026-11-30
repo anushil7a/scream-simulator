@@ -7,7 +7,7 @@ constructor=client[client.index(' sustainedControl=sustainedControl.new('):clien
 constructor=constructor.replace('sustainedControl=sustainedControl.new(', 'sustainedControl=Controls.new(',1)
 
 toggle=client[client.index('local function toggleVoice('):client.index('local function releaseCapture(')]
-mute_clear=client[client.index(' if academy.muteNoticePending'):client.index(' tracked.Text=trackedQuestText')]
+notice_clear=client[client.index(' if academy.muteNoticePending'):client.index(' -- The optional gear hint')]
 removal=next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
 start=client.index('local function suspendGameplay()')
 suspend=client[start:client.index('connectClient(UIS.WindowFocusReleased',start)]
@@ -22,7 +22,12 @@ local notifications=Queue.new();local sustainedControl;local windowFocused=true
 local action={FireServer=function()end};local unavailable=false
 local function blocked()return unavailable end
 local beamBlocked=blocked;local inputMuted=false
-local voiceEligibilityHint=function()if inputMuted then return "Beams stay OFF. Unmute in Roblox, then turn Beams on.",true end end
+local retryAvailable=false
+local retryText="Beams stay OFF. Open Menu, then Settings, and choose Retry Voice Access."
+local voiceEligibilityHint=function()
+ if inputMuted then return "Beams stay OFF. Unmute in Roblox, then turn Beams on.",true end
+ if retryAvailable then return retryText,false,true end
+end
 local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
 local shieldUntil=0
 local workspace={GetServerTimeNow=function()return 100 end}
@@ -32,7 +37,7 @@ local removalCallback
 local function connectClient(_,fn)removalCallback=fn end
 local hitFeedback={DiscardThrough=function()end};local function setSprint()end
 local function cancelCapture()end;local closeConversation=nil
-'''+constructor+toggle+removal+suspend+'\nlocal function renderMuteNotice()\n'+mute_clear+'\nend\n'+'''
+'''+constructor+toggle+removal+suspend+'\nlocal function renderVoiceNotice()\n local localVoiceRetry=retryAvailable\n'+notice_clear+'\nend\n'+'''
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local function noVoice(reason)
  check(not (notifications.active and notifications.active.key=='voice'),reason..': stale active voice notice')
@@ -63,10 +68,23 @@ toggleVoice();local current=notifications.active
 sustainedControl:ObserveAvailability(true)
 check(notifications.active==current and current.key=='voice','No-op availability removed valid OFF guidance')
 notifications=Queue.new();notify('Saving is unavailable',true,'save')
-unavailable=true;inputMuted=true;toggleVoice();renderMuteNotice()
+unavailable=true;inputMuted=true;toggleVoice();renderVoiceNotice()
 check(notifications.pending[1].key=='micMuted','Muted input has no queued recovery guidance')
-inputMuted=false;renderMuteNotice()
+inputMuted=false;renderVoiceNotice()
 check(#notifications.pending==0 and notifications.active.key=='save','Recovered input left a stale mute notice or removed the save warning')
+for _,behindSave in ipairs({false,true}) do
+ notifications=Queue.new();unavailable=true;retryAvailable=true
+ if behindSave then notify('Saving is unavailable',true,'save') end
+ toggleVoice();notify('Earned reward',false,'questReceipt');renderVoiceNotice()
+ local retry=behindSave and notifications.pending[1] or notifications.active
+ check(retry and retry.text==retryText,'Valid retry guidance was removed early')
+ retryAvailable=false;renderVoiceNotice()
+ local expected=behindSave and 'Saving is unavailable' or 'Earned reward'
+ check(notifications:Step(0,false)==expected,'Stale retry survived or clearing it removed another active notice')
+ for _,entry in ipairs(notifications.pending) do
+  check(entry.text~=retryText,'Stale retry remained queued after check start')
+ end
+end
 notifications=Queue.new();unavailable=true;shieldUntil=103
 toggleVoice()
 check(not sustainedControl.armed and notifications.active.text:find('Spawn protection blocked',1,true),
@@ -90,6 +108,8 @@ run(payload)
 if '--negative-controls' in sys.argv:
  run(payload.replace('Spawn protection blocked that toggle. Turn Beams on when the countdown is gone.', 'Wait for gameplay.'),'Shielded toggle omitted the reason or armed early')
  run(payload.replace('notifications:Remove("micMuted")',''),'Recovered input left a stale mute notice')
+ run(payload.replace('notifications:Remove("micRetry")',''),'Stale retry survived or clearing it removed another active notice')
+ run(payload.replace('localVoiceRetry and "micRetry" or "voice"', '"voice"'),'Stale retry survived or clearing it removed another active notice')
  needle='function() notifications:Remove("voice") end'
  assert payload.count(needle)==1
  run(payload.replace(needle,'function() end'),'respawn: stale queued voice notice')

@@ -100,7 +100,7 @@ local function notify(message,urgent,key)notifications:Push(message,urgent,key)e
 menu_caption_start=client.index('function academy.refreshMenuCaption(')
 gear_setup+='\nlocal shop={Size={X={Offset=74}}};local UIS={TouchEnabled=false}\n'
 gear_setup+=client[menu_caption_start:client.index('function academy.layoutObjectiveNav(',menu_caption_start)]
-render_hint = client.split('connectClient(Run.RenderStepped,function(dt)\n -- The optional gear hint', 1)[1]
+render_hint = client.split(' -- The optional gear hint', 1)[1]
 render_hint = ' -- The optional gear hint' + render_hint.split(' local notice=notifications:Step(0,false)', 1)[0]
 gear_checks = r"""
 local function update(coins, options, message)
