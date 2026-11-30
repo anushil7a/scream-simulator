@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 recheck the current two-world portal handoff
+
+- Rebuilt the playable rehearsal pair from `e607225382fb11f9b8d802ba08511bd8933a4fdb`. With staged temporary avatars, two holds each on the actual City Resonance Hall prompt and Hall Training City prompt produced new fitted notices. Both prompts had a configured 0.25-second hold. Neither avatar moved. An additional Hall hold staged at 15 studs left the result unchanged. Both disposable places closed.
+- The separate City cast probe did not establish that the portal stopped the cast: the staged cast ended and its profile cleared, but no matching portal confirmation was observed in that attempt. The travel suite still passed 56 simulated gate assertions, all 35 negative controls, and both isolated build modes with placeholder IDs. No runtime source change was warranted.
+- A service round trip needs the universe ID and two distinct place IDs in one approved nonproduction experience, plus authorized Studio access to those places. Keep Studio API access off and start with the temporary-profile pair. The zero-ID results above verify local interaction and feedback only.
+
 ## November 30 keep the dock shelter together during streaming
 
 - An earlier City sweep saw part of the dock shelter without its roof. The finished City now streams its nine structural parts and deck finish together in one Atomic model. Authored geometry, collision flags and the standalone map are unchanged.
