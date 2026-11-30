@@ -741,6 +741,17 @@ function academy.layoutAimCard(viewport,touch,topDamageLane)
   aimInfo.Position=UDim2.new(.5,-155,.5,-56)
  end
 end
+function academy.updateAimedBossPlate(core,viewport,touch)
+ local board=core and touch and viewport.X<900 and viewport.X>viewport.Y and core:FindFirstChild("BossNameplate")
+ local previous=academy.hiddenBossPlate
+ if board==previous then return end
+ if previous then previous.Enabled=true end
+ academy.hiddenBossPlate=nil
+ if board and board:IsA("BillboardGui") and board.Enabled then
+  board.Enabled=false;academy.hiddenBossPlate=board
+ end
+end
+ownClient(function() academy.updateAimedBossPlate() end)
 local reportedReady=nil;local readyReportAt=0
 local dodgeButton=button(controls,"Dodge","DODGE  [Q]",UDim2.fromOffset(108,32),UDim2.fromOffset(0,52),dodge);academy.surface(dodgeButton)
 local sprinting=false
@@ -921,7 +932,8 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or phase=="Windup" and ((movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE")..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
- return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement
+ return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
+  hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function() setSprint(not sprinting) end);academy.surface(sprintButton)
 do
@@ -3183,8 +3195,11 @@ connectClient(Run.RenderStepped,function(dt)
   academy.sprintCaption=sprintCaption
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
- if not aimVisible then aimInfo.Visible=false
- elseif layoutChanged and aimInfo.Visible then academy.layoutAimCard(viewport,touch,topDamageLane) end
+ if not aimVisible then aimInfo.Visible=false;academy.updateAimedBossPlate()
+ elseif layoutChanged and aimInfo.Visible then
+  academy.layoutAimCard(viewport,touch,topDamageLane)
+  academy.updateAimedBossPlate(academy.hiddenBossPlate and academy.hiddenBossPlate.Parent,viewport,touch)
+ end
  if sustainedBeams then
   local now=os.clock();sustainedBeams:Expire(now)
   beamFrame+=dt
@@ -3275,6 +3290,7 @@ connectClient(Run.RenderStepped,function(dt)
  attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  aimInfo.Text=""
+ local aimedBossCore
  if aimVisible then
   local beamStats=academy.beamPreviewStats(power,voiceActive)
   local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance
@@ -3347,15 +3363,17 @@ connectClient(Run.RenderStepped,function(dt)
      local unavailable=not windowFocused or beamBlocked() or data.micReady~=true
      openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now,voiceActive)
     end
-    local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
+    local text,available,showsHealth=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
      phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
+    if showsHealth then aimedBossCore=bossCore end
    end
   end
  end
  local aimShown=aimVisible and aimInfo.Text~=""
  aimInfo.Visible=aimShown
+ academy.updateAimedBossPlate(aimedBossCore,viewport,touch)
  if aimShown then academy.layoutAimCard(viewport,touch,topDamageLane) end
  aimInfo.BackgroundTransparency=aimShown and .14 or 1
  local aimEdge=aimInfo:FindFirstChild("AimEdge")

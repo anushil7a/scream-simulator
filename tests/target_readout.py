@@ -264,6 +264,12 @@ text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN
 check(not ready and string.find(text,'YOUR SPAWN SHIELD',1,true),'Boss looked vulnerable during own spawn shield')
 text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Idle',false,'LINE UP THE BEAM')
 check(not ready and string.find(text,'LINE UP THE BEAM',1,true),'Misaligned boss looked attackable')
+local _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false)
+check(showsHealth,'Focused boss health did not replace the overhead HP')
+_,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false,'BEHIND COVER')
+check(not showsHealth,'Cover cue suppressed the only boss HP display')
+_,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Windup',false,nil,nil,nil,'Leave the circle')
+check(showsHealth,'Windup with HP did not replace the overhead HP')
 do
  local aim=aimLayoutFixture
  local phone={X=666,Y=316}
@@ -299,6 +305,37 @@ do
  academy.layoutAimCard({X=455,Y=218},true,true)
  check(aim.card.Parent==aim.hud and aim.card.Size[1]==310 and aim.card.TextSize==14,'Short inset overflow or stale target size')
 end
+do
+ local phone={X=750,Y=381}
+ local function plate(enabled)
+  local board={Enabled=enabled,Parent=true,IsA=function(_,class)return class=="BillboardGui" end}
+  return board,{FindFirstChild=function(_,name)if name=="BossNameplate" then return board end end}
+ end
+ local first,core=plate(true)
+ local second,otherCore=plate(true)
+ local disabled,disabledCore=plate(false)
+ local update=academy.updateAimedBossPlate or function()end
+ update(core,phone,true)
+ check(not first.Enabled and second.Enabled,'Compact aim left two copies of the boss readout')
+ update(otherCore,phone,true)
+ check(first.Enabled and not second.Enabled,'Changing aim left the previous boss plate hidden')
+ update(nil,phone,true)
+ check(second.Enabled,'Clearing aim did not restore the boss plate')
+ update(disabledCore,phone,true)
+ update(nil,phone,true)
+ check(not disabled.Enabled,'Clearing aim enabled a plate already disabled')
+ update(core,phone,false)
+ update(otherCore,{X=960,Y=400},true)
+ check(first.Enabled and second.Enabled,'Suppressed a boss plate outside compact touch')
+ update(core,phone,true)
+ update(core,phone,false)
+ check(first.Enabled,'Switching away from compact touch did not restore the plate')
+ update(core,phone,true)
+ first.Parent=nil
+ update(nil)
+ first.Parent=true
+ check(first.Enabled,'Streamed-in plate stayed hidden after the compact target cleared')
+end
 print('PASS '..checks..' actual target readout checks with mocked replicated state')
 '''
 def run(fragment, expected=None):
@@ -319,6 +356,7 @@ def run(fragment, expected=None):
 layout=source[source.index('function academy.shortAimInset('):source.index('local reportedReady=nil;')]
 
 setup+='''
+local function ownClient()end
 local Config={Progression=Progression}
 local gui={}
 local aimGui={AbsolutePosition={X=0,Y=-58}}
@@ -382,6 +420,11 @@ if '--negative-controls' in sys.argv:
         ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
+        ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Compact aim left two copies of the boss readout'),
+        ('hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix', 'true', 'Cover cue suppressed the only boss HP display'),
+        ('if previous then previous.Enabled=true end', '', 'Changing aim left the previous boss plate hidden'),
+        ('board:IsA("BillboardGui") and board.Enabled', 'board:IsA("BillboardGui")', 'Clearing aim enabled a plate already disabled'),
+        ('core and touch and viewport.X<900 and viewport.X>viewport.Y', 'core', 'Suppressed a boss plate outside compact touch'),
         (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),
         ('active and control.attack.acknowledged and "KEEP AIMING" or ', '', 'Active beam invites a second strike'),
         ('or "STARTING BEAM"', 'or "STRIKE NOW"', 'Starting beam invites a second strike'),

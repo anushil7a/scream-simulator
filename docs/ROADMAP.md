@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 remove the duplicate boss readout on compact touch
+
+- On compact landscape touch, aiming at a boss now hides its overhead plate while the target card shows that boss’s HP. Restriction copy without HP keeps the overhead plate, including cover, level and ring warnings. The client restores its plate on look-away, menu, teardown or viewport changes. Independently disabled plates stay disabled.
+- In disposable zero-ID Studio at 750 × 381 iPhone 17 Pro emulator pixels, the matched near-stage aim showed fitted Typhon text with 565/565 HP and hid the overhead plate. Looking away cleared the card and restored the plate. Reacquiring the boss suppressed it again. The native Menu button restored the plate and returning to desktop left it enabled. See `build/compact-boss-plate-native.json`. Both test tabs closed.
+- The pre-fix regression failed for the overlapping readouts. The final target suite passed 131 assertions and 55 negative controls. Independent review also replayed free aim and dodge. Aggregate report in `build/verify-compact-boss-plate-final.json`. Staged camera checks do not cover physical phones or a natural multiplayer fight.
+
 ## November 30 outline Typhon’s actual slam boundary
 
 - The saturated slam fill competed with the larger decorative stage circle at a low camera angle in the iPhone 17 Pro emulator. A matched visual proxy with Reduced Effects on showed a clearer edge when the actual 26-stud disc got a dark inset rim.
