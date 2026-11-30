@@ -140,11 +140,12 @@ for _,node in ipairs(current.nodes) do
 end
 level,coin,hp,track,xp,xpTrack=rect(badge),rect(current.coins),rect(current.health),rect(current.hf.Parent),rect(current.xp),rect(current.xf.Parent)
 local incoming=rect(current.incoming)
+check(current.incoming.TextSize==11,'Compact status card used the oversized dodge label')
 check(coin.x>=level.x+level.w+6 and incoming.x>=hp.x+hp.w+4,'Compact header or HP overlaps another label')
 check(track.y>hp.y+hp.h and xp.y>track.y+track.h and xpTrack.y>xp.y+xp.h,'Compact rows overlap')
 for _,sample in ipairs({{567,true,300},{390,true,700},{567,false,242}}) do
  current.place(sample[1],sample[2],false,0,true,sample[3])
- check(current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and rect(current.coins).w==128,'Standard status card did not restore')
+ check(current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and rect(current.coins).w==128 and current.incoming.TextSize==13,'Standard status card did not restore')
 end
 local function relative(node,parent)
  local pos,size=node.Position,node.Size
@@ -365,6 +366,7 @@ def main():
             ('xpScale.MaxTextSize=12;xpScale.MinTextSize=9', 'xpScale.MaxTextSize=10;xpScale.MinTextSize=9', 'XP warning text size constraint missing or misbounded'),
             ('xpScale.Parent=xpText', 'xpScale.Parent=hud', 'XP warning text size constraint missing or misbounded'),
             ('academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth', 'academy.layoutStatusCard(false,touchStatusWidth', 'Short touch card retained full footprint'),
+            ('academy.incomingHit.TextSize=compact and 11 or 13', 'academy.incomingHit.TextSize=narrow and 11 or 13', 'Compact status card used the oversized dodge label'),
             ('stacked and UDim2.new(1,-width-106,0,6)', 'stacked and UDim2.new(1,-width-106,1,-195)', 'Touch action clipped or undersized'),
             (' and viewport.X>=448 and viewport.Y>=150', '', 'Compact layout was forced below its supported dimensions'),
             ('math.min(140,viewport.X-346)', '140', 'Narrow touch controls cover the PvP badge'),

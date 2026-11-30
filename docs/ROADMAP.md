@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 fit dodge feedback in the compact combat HUD
+
+- The compact status card uses 11-point defender cues, keeping **Strike Dodged** within its lane. The outgoing badge preserves the exact damage total and the dodge or cover suffix. It uses **DMG** in the narrowest top bar and restores the full word as the view widens.
+- In zero-ID Studio, **Strike Dodged** originally measured 100 pixels in a 94-pixel label. The correction fit at all five sampled card widths. The old 148-pixel lane needed 160 pixels for **9999 DAMAGE · DODGED**. Wide-digit stress samples for the final layout measured 147, 170, 184 and 215 pixels at the 148, 174, 188 and 218 pixel cutoffs. These were native cloned-label measurements with staged messages. Both disposable Play sessions closed. See `build/compact-reaction-native/native-result.json`.
+- Focused tests passed 1,828 HUD and 485 combat-integration assertions, with 108 negative controls. See `build/verify-compact-reaction-fit-final.json` for the full local report. Physical handset legibility and live multiplayer feedback remain open.
+
 ## November 30 distinguish beam style sounds from launch cues
 
 - Settings now labels the style recording control **Beam Style SFX**. The help explains that **Gameplay SFX** controls short cues, including beam launch and boss warning sounds. The Beam Collection says **No Style Sound** on the starter, which has no equipped style recording.

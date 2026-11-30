@@ -209,6 +209,20 @@ check(not hitText.Visible and badgeWrites==before+1,'Expired badge did not hide 
 before=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==before,'Hidden badge repeated writes')
+local _,boundedId=make()
+hit(boundedId,32768,anchor)
+send('SustainedEvaded',nil,boundedId,32768)
+touch=true;viewport={X=391,Y=315}
+topbar={Min={X=164,Y=-48},Max={X=312,Y=0},Width=148,Height=48};hud()
+check(hitText.Text=='32768 DMG · DODGED' and hitText.TextSize==12,'Tight topbar badge overflowed with mixed feedback')
+topbar={Min={X=164,Y=-48},Max={X=332,Y=0},Width=168,Height=48};hud()
+check(hitText.Text=='32768 DMG · DODGED','Topbar dropped the abbreviation before wide digits fit')
+topbar={Min={X=164,Y=-48},Max={X=352,Y=0},Width=188,Height=48};hud()
+check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==14,'Wider topbar did not restore full damage text at a safe size')
+topbar={Min={X=164,Y=-48},Max={X=374,Y=0},Width=210,Height=48};hud()
+check(hitText.TextSize==14,'Topbar enlarged the badge before wide digits fit')
+touch=false;hud()
+check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==16,'Normal badge did not restore its text size')
 local _,openId=make()
 send('SustainedNoHit',nil,openId+1);hud()
 check(not hitText.Visible,'Stale open cue appeared')
@@ -596,7 +610,11 @@ def main():
         helpers, event, render, hud = fragments(client)
         cases = [
             (hud, '(topbar.Min.X+topbar.Max.X)*.5-origin.X', '(topbar.Min.X+topbar.Max.X)*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
-            (hud, 'topbar.Width>=188 and 16 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
+            (hud, 'topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
+            (hud, 'useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"', '"DAMAGE"', 'Tight topbar badge overflowed with mixed feedback'),
+            (hud, 'topbar.Width<174','topbar.Width<168','Topbar dropped the abbreviation before wide digits fit'),
+            (hud, 'topbar.Width>=218','topbar.Width>=210','Topbar enlarged the badge before wide digits fit'),
+            (hud, ' or unit~=academy.badgeUnit', '', 'Wider topbar did not restore full damage text at a safe size'),
             (hud, 'topbar.Width>=148', 'true', 'Cue adopted a topbar lane too narrow for its label'),
             (event, 'if hitFeedback:Accept(id,aura,os.clock()) then', 'if (function()hitFeedback:Accept(id,aura,os.clock());return true end)() then', 'Duplicate/backward total replayed'),
             (event, 'attack and attack.acknowledged and attack.sequence==id', 'attack and attack.sequence==id', 'Ineligible hit decorated new rig: no acknowledgement'),
@@ -617,7 +635,7 @@ def main():
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
             (event, 'if kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" then','if false then', 'A recent evade concealed damage'),
             (hud, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady mixed cover feedback repeated writes'),
-            (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix then','if true then','Steady mixed cover feedback repeated writes'),
+            (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix or unit~=academy.badgeUnit then','if true then','Steady mixed cover feedback repeated writes'),
             (hud, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
             (hud, 'or origin~=academy.damageOrigin', '', 'Moved aim GUI left the badge offset stale'),
             (hud, 'conversationPanel.Visible and conversationView.close or modal.Visible and modal.Close',

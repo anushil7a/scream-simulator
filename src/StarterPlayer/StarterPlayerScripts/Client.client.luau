@@ -375,7 +375,7 @@ function academy.layoutStatusCard(compact,forcedWidth)
  academy.healthMark.Position=UDim2.fromOffset(12,compact and 31 or 36)
  academy.incomingHit.Size=UDim2.fromOffset(width-warningX-12,18)
  academy.incomingHit.Position=UDim2.fromOffset(warningX,compact and 27 or 32)
- academy.incomingHit.TextSize=narrow and 11 or 13
+ academy.incomingHit.TextSize=compact and 11 or 13
  hf.Parent.Size=UDim2.new(1,-24,0,compact and 6 or 8)
  hf.Parent.Position=UDim2.fromOffset(12,compact and 46 or 51)
  xpText.Size=UDim2.new(1,-38,0,compact and 15 or 19)
@@ -3010,7 +3010,8 @@ connectClient(Run.RenderStepped,function(dt)
    elseif useTopbar then
     -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
     hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
-    hitText.TextSize=topbar.Width>=188 and 16 or 12
+    -- Allow for wide five-digit totals, the DODGED suffix, and padding.
+    hitText.TextSize=topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12
    else
     hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
     hitText.TextSize=16
@@ -3019,9 +3020,10 @@ connectClient(Run.RenderStepped,function(dt)
   if confirmed then
    local suffix=attackCue and (academy.attackCueKind=="SustainedEvaded" and " · DODGED"
     or academy.attackCueKind=="SustainedCover" and " · COVER") or ""
-   if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix then
-    academy.badgeTotal,academy.badgeSuffix=confirmed,suffix
-    hitText.Text=string.format("%d DAMAGE%s",confirmed,suffix)
+   local unit=useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"
+   if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix or unit~=academy.badgeUnit then
+    academy.badgeTotal,academy.badgeSuffix,academy.badgeUnit=confirmed,suffix,unit
+    hitText.Text=string.format("%d %s%s",confirmed,unit,suffix)
    end
   else
    academy.badgeTotal=nil
