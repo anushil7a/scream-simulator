@@ -89,6 +89,36 @@ g:SetTarget({position=Vector3.new(math.huge,0,0)});check(g.target==nil,'reject i
 g:SetTarget({position=Vector3.new(20,0,0)});g:Step(root2,20,true);owner.Destroying.fn();flush()
 check(g.destroyed and g.folder.destroyed and g.points==nil,'owner and pending task cleanup');g:Destroy();g:Step(root2,21,true)
 check(owner.Destroying.fn==nil,'owner connection disconnected')
+-- Arrival is proximity state, even while pathfinding is throttled or in flight.
+local arrival=Guide.new(nil)
+local approach={Position=Vector3.new(86,2.5,0),Parent={}}
+arrival:SetTarget({position=Vector3.new(100,2.5,0)})
+arrival:Step(approach,0,true)
+approach.Position=Vector3.new(95,2.5,0);arrival:Step(approach,.1,true)
+check(arrival.status=='Arrived' and arrival.visibleDots==0,'Pending path hid arrival')
+flush()
+check(arrival.status=='Arrived' and not arrival.path,'Late route completion overrode arrival')
+approach.Position=Vector3.new(90,2.5,0);arrival:Step(approach,.2,true)
+check(arrival.status=='Finding route' and #tasks==0 and arrival.visibleDots==0,
+ 'Leaving the arrival radius kept stale instructions during retry')
+arrival:Step(approach,3.2,true);flush();arrival:Step(approach,3.4,true)
+check(arrival.status=='Follow the markers' and arrival.visibleDots>0,'Guide did not resume after departure')
+local retained=arrival.path
+approach.Position=Vector3.new(94,2.5,0);arrival:Step(approach,3.45,true)
+check(arrival.status=='Arrived' and arrival.visibleDots==0,'Return did not stop the guide')
+approach.Position=Vector3.new(90,2.5,0);arrival:Step(approach,3.46,true)
+check(arrival.status=='Follow the markers' and arrival.path==retained and #tasks==0,
+ 'A valid retained route did not restore its status before the next draw')
+approach.Position=Vector3.new(94,2.5,0);arrival:Step(approach,3.5,true)
+retained.Blocked.fn(2)
+check(arrival.status=='Arrived' and not arrival.path,'A blocked retained route dismissed arrival')
+arrival:Destroy()
+local crossing=Guide.new(nil)
+approach.Position=Vector3.new(86,2.5,0)
+crossing:SetTarget({position=Vector3.new(100,2.5,0)});crossing:Step(approach,0,true)
+approach.Position=Vector3.new(94,2.5,0);flush()
+check(not crossing.path,'Late computation used distance from the previous step')
+crossing:Destroy()
 local stable=Guide.new(nil);local r={Position=Vector3.new(0,2.5,0),Parent={}}
 stable:SetTarget({position=Vector3.new(100,0,0)});stable:Step(r,0,true);flush()
 stable:Step(r,4,true);check(#tasks==0,'healthy route not recalculated each throttle period')
@@ -218,6 +248,14 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if parser.parse_args().negative_controls:
  for old,new,message in (
+  ('if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then',
+   'if false then','Late route completion overrode arrival'),
+  ('(self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE',
+   'self.distance<=ARRIVAL_DISTANCE','Late computation used distance from the previous step'),
+  ('if self.status~="Arrived" then self.status="Finding route" end',
+   'self.status="Finding route"','A blocked retained route dismissed arrival'),
+  ('if self.status=="Arrived" then','if false then',
+   'Leaving the arrival radius kept stale instructions during retry'),
   ('if keepThrottle and valid and self.target and self.target.label==label then','if false then','Small moving target update cleared a compatible route'),
   ('if self.points and ((self.pathGoal-target.position).Magnitude>MAX_TARGET_DRIFT\n   or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then','if false then','A large move kept a stale route'),
   ('or (self.target.position-destination).Magnitude>MAX_TARGET_DRIFT then','then','A large move admitted an old in-flight route'),

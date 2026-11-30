@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 restore route guidance when players step away
+
+- A pending path calculation could replace Arrived while the player was still in range. After leaving, the previous arrival instruction could persist during a path retry. Completed calculations now check current proximity before changing the guide. Leaving the radius immediately restores the retained route or shows Finding route. A blocked retained route clears its markers and leaves the arrival state intact while in range.
+- The disposable desktop Studio run used the Map card and ordinary keyboard movement. The HUD said Use the portal prompt at 6.73 studs and returned to Follow the markers after backing out to 13.67 studs. A separate native probe staged positions and a retry clock, saw zero breadcrumbs while finding, and drew four after the actual Studio pathfinder completed. See `build/city-guide-departure-native.json`. The disposable tab closed.
+- Independent review cleared the change. The focused suite passed 207 assertions and 19 negative controls. All 323 local checks and builds passed with unchanged inputs. Physical devices, live streaming behavior and linked travel remain release checks.
+
 ## November 30 leave room to choose the PvP portal from City spawn
 
 - In the original playable City rehearsal, holding F at a stationary fresh spawn activated the portal from 8.02 studs away. Move the entrance six studs east so the ten-stud prompt requires a short approach. Preserve the north-facing return landing and the marquee's PvP Arena arrow.

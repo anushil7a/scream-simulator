@@ -6,7 +6,7 @@ local Workspace=game:GetService("Workspace")
 local Guide={}
 Guide.__index=Guide
 local MAX_DOTS,SPACING,RETRY,MAX_AGE=18,5,3,8
-local REPATH_DRIFT,MAX_TARGET_DRIFT=3,8
+local REPATH_DRIFT,MAX_TARGET_DRIFT,ARRIVAL_DISTANCE=3,8,8
 local LOW_RAY,HIGH_RAY=Vector3.new(0,.5,0),Vector3.new(0,2.5,0)
 local GROUND_RAY=Vector3.new(0,-9,0)
 local ROUTE_COLOR,PVP_COLOR=Color3.fromRGB(213,186,122),Color3.fromRGB(255,140,139)
@@ -98,6 +98,11 @@ function Guide:_request(root,now)
    if path then path:Destroy() end
    return
   end
+  -- Proximity may change while ComputeAsync yields.
+  if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then
+   if path then path:Destroy() end
+   return
+  end
   if not root.Parent or (root.Position-start).Magnitude>18
    or (self.target.position-destination).Magnitude>MAX_TARGET_DRIFT then
    if path then path:Destroy() end
@@ -115,7 +120,8 @@ function Guide:_request(root,now)
   self.pathAt=self.lastStepAt or now;self.status="Follow the markers"
   self.blocked=path.Blocked:Connect(function(index)
    if not self.destroyed and self.path==path and index>=self.cursor then
-    self:_dropPath();self.status="Finding route"
+    self:_dropPath()
+    if self.status~="Arrived" then self.status="Finding route" end
    end
   end)
  end)
@@ -157,7 +163,7 @@ function Guide:Step(root,now,visible,routeLights)
  end
  self.distance=(self.target.position-root.Position).Magnitude
  if not visible then self:_hide();return end
- if self.distance<=8 then self.status="Arrived";self:_hide();return end
+ if self.distance<=ARRIVAL_DISTANCE then self.status="Arrived";self:_hide();return end
  if self.points then
   local previous=self.points[math.max(1,self.cursor-1)].Position
   local segment=self.points[self.cursor].Position-previous
@@ -165,6 +171,9 @@ function Guide:Step(root,now,visible,routeLights)
   local t=lengthSquared>0 and math.clamp((root.Position-previous):Dot(segment)/lengthSquared,0,1) or 0
   local offRoute=(root.Position-(previous+segment*t)).Magnitude>20
   if now-self.pathAt>MAX_AGE or offRoute then self:_dropPath() end
+ end
+ if self.status=="Arrived" then
+  self.status=self.points and "Follow the markers" or "Finding route"
  end
  self:_request(root,now)
  if now-self.lastDraw<.15 then return end
