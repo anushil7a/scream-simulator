@@ -100,3 +100,10 @@ Rejected shortcuts: a new marker/schema/lease that deployed code ignores; changi
 References checked November 12: [Roblox data-store scope and Studio warning](https://create.roblox.com/docs/cloud-services/data-stores), [update/restart behavior](https://create.roblox.com/docs/projects/update-games). Targeted vault reading: `04 Data and Persistence/Schema Migrations - Worked Case Studies.md`, Case 6; `41 Multiplayer Services/Server Shutdowns Soft Updates and Migration.md`, sections 1-3. Their newer-reader guidance cannot be retrofitted into already-running old writers.
 
 Review outcome: independent source/design review agrees this is an operational release blocker. No schema/namespace, live data, game access, map, publication or rollback action changed. Exact rerun evidence is in `tests/evidence/quest-writer-revisit-2026-11-12.json`.
+
+
+## Earned gear in the rollback probe
+
+The historical record ties City Preview v19 to Git snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` through the contemporaneous Studio source-match audit. The writer from that snapshot failed the existing quest probe. With only its quest catalog replaced by the current one, the previous probe passed in simulated storage. A level-20 profile that had spent 400 coins on the Academy Megaphone and Mosaic Studio Mic lost both upgrades and its equipped selection in that same simulated acquisition. The coin balance and quest claim stayed intact. A quest-catalog-only bridge cannot qualify as the rollback floor.
+
+The preflight now exercises these two earned purchases using the current Gear action. It checks retention at writer acquisition and release and at current reload and release. When the declared writer uses the supported gear catalog binding, the probe runs that commit's exact GearCatalog and reports its hash. Other noncatalog configuration remains mocked with current fixture values. These are finite checks on two gear items and the tested quest states. They leave operational writer exclusion, full profile compatibility, Roblox client access, and a live rollback rehearsal open.

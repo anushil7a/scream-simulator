@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Reject rollback writers that lose earned gear (2026-11-29)
+
+- The recorded City Preview v19 source snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` failed the existing isolated quest probe. Giving that historical writer the current quest catalog passed the previous preflight, but removed the Academy Megaphone, Mosaic Studio Mic and equipped selection during acquisition while keeping the 400-coin debit. Current source passed the expanded probe.
+- The declared-writer preflight now seeds actual coin purchases and checks ownership and equipped selection at acquisition, release and current reload. For writers using the supported gear binding, it executes and hashes the writer's own GearCatalog. See `build/rollback-gear-release-evidence.json`. Independent re-review cleared the guard. The focused suites passed 46 compatibility assertions, 16 negative controls, 43 preflight checks and five preflight controls. All 323 final checks and builds passed with unchanged inputs. The candidate preflight still requires a writer inventory. These tests use simulated storage. Keep v19 excluded from the rollback floor and use the [rollback evidence requirements](QUEST_WRITER_ROLLOUT_REVIEW.md#earned-gear-in-the-rollback-probe) before any cutover.
+
+
 ## Recheck the save cutover on the current candidate (2026-11-29)
 
 - The City artifact matched its manifest and audited 99 production sources. The current fake-store replay still showed the pinned historical writer discarding the Arena Assist claim while keeping its 50 coins. A second claim then brought the balance to 100. Current City/Hall writers preserved the four tested City quest states and economy.

@@ -23,7 +23,7 @@ def digest(data):
 def release_gate():
     return {
         'status': 'BLOCKED_UNVERIFIED_WRITER_FLEET',
-        'reason': 'Older quest catalogs erase additive progress/claims during profile acquisition, while retaining rewards.',
+        'reason': 'Older profile writers can erase additive quest claims and earned gear during acquisition, while retaining coin changes.',
         'requiredEvidence': [
             'Complete serving-writer and rollback inventory, matched to exact source commits.',
             'Offline preservation checks for every declared writer; incompatible writers excluded.',
@@ -92,11 +92,20 @@ def inspect_writers(commits, reader=read_commit, probe=None):
         config = reader(commit, 'src/ReplicatedStorage/Shared/Config.luau')
         profiles = reader(commit, 'src/ServerScriptService/Profiles.luau')
         lease = reader(commit, 'src/ReplicatedStorage/Shared/ProfileLease.luau')
-        ok, detail = probe(config, profiles, lease)
+        sources = {'Config': config, 'Profiles': profiles, 'ProfileLease': lease}
+        gear_reference = r"""\bConfig\s*(?:\.\s*Gear\b|\[\s*["']Gear["']\s*\])"""
+        gear_lines = [line.strip() for line in config.splitlines() if re.search(gear_reference, line)]
+        if gear_lines or re.search(gear_reference, profiles):
+            binding = 'Config.Gear=require(script.Parent:WaitForChild("GearCatalog"))'
+            allowed = {binding, 'Config.MicroSpeakerPrice = Config.Gear.Get("MicroSpeaker").price',
+                       'Config.MegaphonePrice = Config.Gear.Get("Megaphone").price'}
+            if gear_lines.count(binding) != 1 or any(line not in allowed for line in gear_lines):
+                raise ValueError('Unsupported declared writer gear catalog binding: ' + commit)
+            sources['GearCatalog'] = reader(commit, 'src/ReplicatedStorage/Shared/GearCatalog.luau')
+        ok, detail = probe(config, profiles, lease, gear_source=sources.get('GearCatalog'))
         results.append({'commit': commit, 'compatibleInSimulation': ok,
                         'detail': detail.strip(), 'sourceSha256': {
-                            'Config': digest(config.encode()), 'Profiles': digest(profiles.encode()),
-                            'ProfileLease': digest(lease.encode())}})
+                            name: digest(source.encode()) for name, source in sources.items()}})
     return results
 
 
@@ -142,7 +151,7 @@ def main():
                           'observedAtUtc': inventory['observedAtUtc'],
                           'limits': release_gate()['limits']}, indent=2))
         if not all(row['compatibleInSimulation'] for row in results):
-            raise ValueError('At least one declared writer loses candidate quest state')
+            raise ValueError('At least one declared writer loses candidate quest or gear state')
         print('PASS declared-writer simulation only. Reverify actual serving/drain/rollback evidence before release; this is not publication approval.')
         return 0
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:

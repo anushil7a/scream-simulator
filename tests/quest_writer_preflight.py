@@ -46,12 +46,31 @@ def checks(module):
     # Every serving AND rollback ref is actually probed; false remains false.
     reads=[];probes=[]
     def reader(commit,path):reads.append((commit,path));return commit+':'+path
-    def probe(config,profiles,lease):
-        probes.append((config,profiles,lease));return config.startswith('a'), 'synthetic result'
+    def probe(config,profiles,lease,*,gear_source=None):
+        probes.append((config,profiles,lease,gear_source));return config.startswith('a'), 'synthetic result'
     result=module.inspect_writers(['a'*40,'b'*40],reader,probe)
     check(len(reads)==6 and len(probes)==2,'Declared rollback was not probed')
     check(result[0]['compatibleInSimulation'] is True and result[1]['compatibleInSimulation'] is False,'Incompatible writer promoted to pass')
     check(all(len(row['sourceSha256'])==3 for row in result),'Exact writer source hashes missing')
+    gear_binding='Config.Gear=require(script.Parent:WaitForChild("GearCatalog"))'
+    def gear_reader(commit,path):
+        if path.endswith('/Config.luau'):
+            return commit + '\n' + gear_binding
+        return reader(commit,path)
+    with_gear=module.inspect_writers(['a'*40],gear_reader,probe)[0]
+    declared_gear='a'*40+':src/ReplicatedStorage/Shared/GearCatalog.luau'
+    check(probes[-1][3]==declared_gear,'Probe substituted current gear for the declared writer')
+    check(with_gear['sourceSha256'].get('GearCatalog')==module.digest(declared_gear.encode()),
+          'Declared gear source hash missing')
+    rejected(lambda:module.inspect_writers(['a'*40],lambda *_:'Config.Gear=unknown',probe),
+             'Unsupported gear binding accepted')
+
+    for extra in ('Config.Gear = {}', 'Config["Gear"] = {}', gear_binding,
+                  'Config.Gear.Sanitize = function() end'):
+        def overridden_reader(commit,path):
+            return gear_reader(commit,path) + ('\n'+extra if path.endswith('/Config.luau') else '')
+        rejected(lambda:module.inspect_writers(['a'*40],overridden_reader,probe),
+                 'Late gear override accepted')
     print('PASS',n,'offline candidate/inventory checks; synthetic declarations are not operational evidence')
 
 
@@ -63,7 +82,9 @@ if __name__=='__main__':
         mutants=[('stale artifact',"provenance.get('artifactSha256') != digest(artifact)", 'False', 'Stale candidate admitted: artifactSha256'),
                  ('rollback omission','serving + rollback','serving', 'Serving/rollback writer omitted'),
                  ('false compatibility promotion',"'compatibleInSimulation': ok", "'compatibleInSimulation': True", 'Incompatible writer promoted to pass'),
-                 ('incomplete inventory',"('inventoryComplete', 'incompatibleWritersExcluded')", "('incompatibleWritersExcluded',)", 'Missing declaration accepted: inventoryComplete')]
+                 ('incomplete inventory',"('inventoryComplete', 'incompatibleWritersExcluded')", "('incompatibleWritersExcluded',)", 'Missing declaration accepted: inventoryComplete'),
+                 ('late gear override','gear_lines.count(binding) != 1 or any(line not in allowed for line in gear_lines)',
+                  'binding not in gear_lines', 'Late gear override accepted')]
         for name,old,new,expected in mutants:
             assert source.count(old)==1,old
             class Mutant:pass
