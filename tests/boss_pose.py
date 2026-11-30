@@ -190,8 +190,26 @@ for id in pairs(Data)do
    check(same(entry.part.CFrame,cast*entry.base),'reduced effects retained cosmetic pose')
   end end
  end
- animation:Step(cast,'Defeated',106,.033,false,105)
- for _,entries in pairs(animation.groups)do for _,entry in ipairs(entries)do check(same(entry.part.CFrame,cast*entry.base),'defeated still animated')end end
+ animation:Step(cast,'Windup',105,.033,false,104)
+ local finalPose={};for p in pairs(posed)do finalPose[p]=p.CFrame end
+ local defeatBatches=batches
+ local ok,finished=animation:Step(cast,'Defeated',105.225,.033,false,105)
+ check(ok and not finished,'retired rig before its fade finished')
+ for part,frame in pairs(finalPose)do
+  check(same(part.CFrame,frame),'defeat reset the last pose')
+  check(math.abs((part.LocalTransparencyModifier or 0)-.5)<.00001,'defeat did not fade through midpoint')
+ end
+ ok,finished=animation:Step(cast,'Defeated',106,.033,false,105)
+ check(ok and finished,'fully faded rig did not signal retirement')
+ animation:Step(cast,'Defeated',107,.033,false,105)
+ for part in pairs(finalPose)do check(part.LocalTransparencyModifier==1,'defeated model remained visible')end
+ check(batches==defeatBatches,'defeated rig kept writing poses')
+ animation:Step(cast,'Idle',108,.033,true,108)
+ for _,entries in pairs(animation.groups)do for _,entry in ipairs(entries)do
+  check(entry.part.LocalTransparencyModifier==0 and same(entry.part.CFrame,cast*entry.base),'respawn did not restore rig')
+ end end
+ animation:Step(cast,'Defeated',109,.033,true,109)
+ for part in pairs(finalPose)do check(part.LocalTransparencyModifier==1,'reduced effects did not hide immediately')end
  animation:Destroy();check(not animation:Step(target,'Moving',107,.033,false),'destroyed motion resurrected')
  check(#created==initialCount,'final count changed');m:Destroy()
  -- Stream back in halfway through the SAME windup: comfort remains quiet,
@@ -211,11 +229,16 @@ local builds,prepares,disposals,steps=0,0,0,0
 local queue={};local models={}
 local ctl=Controller.new({create=function()local m={Parent=true,Destroy=function(self)self.Parent=nil end};table.insert(models,m);return m end,
  spawn=function(fn)table.insert(queue,fn)end,pause=function()end,
+ canBuild=function(source)return not source.defeated end,
  build=function(_,_,_,alive)builds+=1;check(alive(),'build unexpectedly canceled');return true end,
  prepare=function()prepares+=1;return {Destroy=function()disposals+=1 end}end,
- animate=function(current)steps+=1;check(current.candidate.center.X==3,'latest movement lost');return true end})
+ animate=function(current)steps+=1;check(current.candidate.center.X==3,'latest movement lost');return true,current.source.finished end})
 local source={Parent=true};local home=v(0,0,0)
 local function candidate(x)return {id='metronome',source=source,center=v(x,0,0),home=home,scale=1.4}end
+source.defeated=true
+ctl:Step(v(0,0,0),{candidate(0)})
+check(#models==0,'built rig for an already defeated boss')
+source.defeated=false
 ctl:Step(v(0,0,0),{candidate(0)})
 for i=1,100 do ctl:Step(v(0,0,0),{candidate(3)})end
 check(#models==1 and #queue==1,'movement rebuilt pending appearance')
@@ -225,9 +248,24 @@ for i=1,100 do ctl:Step(v(0,0,0),{candidate(3)});ctl:Animate(10,.03,false)end
 check(#models==1 and steps==100,'moving appearance churn')
 -- Home, not roaming Core, owns LOD admission.
 ctl:Step(v(179,0,0),{candidate(-4)});check(#models==1 and ctl.current~=nil,'LOD follows moving core instead of home')
+source.defeated=true
+ctl:Step(v(179,0,0),{candidate(-4)})
+check(ctl.current~=nil and #models==1,'discarded ready rig before its defeat fade')
 source.Parent=nil;ctl:Animate(11,.03,false)
 check(ctl.current==nil and not models[1].Parent and disposals==1,'stream-out leaked animation/model')
-ctl:Destroy();ctl:Animate(12,.03,false);check(steps==100,'destroyed animator updated')
+source.Parent=true;source.defeated=false
+ctl:Step(v(0,0,0),{candidate(0)})
+source.defeated=true;queue[2]()
+check(ctl.current==nil and builds==1 and not models[2].Parent,'pending build survived defeat')
+source.defeated=false
+ctl:Step(v(0,0,0),{candidate(3)});queue[3]()
+source.defeated,source.finished=true,true
+ctl:Animate(12,.03,false)
+check(ctl.current==nil and not models[3].Parent,'fully faded rig held the only visual slot')
+local other={id='aurelia',source={Parent=true},center=v(3,0,0),home=v(100,0,0),scale=1.4}
+ctl:Step(v(0,0,0),{candidate(3),other})
+check(ctl.current and ctl.current.id=='aurelia','defeated boss suppressed a nearby living rig')
+ctl:Destroy();ctl:Animate(12,.03,false);check(steps==101,'destroyed animator updated')
 print('PASS '..checks..' actual motion/controller assertions; numeric CFrame doubles, not native Studio')
 '''
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisuals.client.luau').read_text()
@@ -260,6 +298,11 @@ def run(m=motion,c=controller,d=data,expected=None):
 run()
 run(c=controller.replace('self.current.id==chosen.id then','self.current.id==chosen.id and self.current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
+run(m=motion.replace('if defeated then return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
+run(m=motion.replace('entry.part.LocalTransparencyModifier=fade','entry.part.LocalTransparencyModifier=0'),expected='defeat did not fade through midpoint')
+run(c=controller.replace('canBuild(candidate.source)','true'),expected='built rig for an already defeated boss')
+run(c=controller.replace(' or finished==true',''),expected='fully faded rig held the only visual slot')
+run(c=controller.replace(' and canBuild(chosen.source) end',' end'),expected='pending build survived defeat')
 run(m=motion.replace('math.max(0,step)*lift','step*lift'),expected='walking foot sank')
 run(m=motion.replace('attack.serial==attack.impactSerial','true'),expected='stale impact replayed')
 run(c=controller.replace('(candidate.home or candidate.center)','candidate.center'),expected='LOD follows moving core')

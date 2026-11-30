@@ -196,7 +196,7 @@ function Motion.Pose(id,group,now,state,age,scale,reduced,attack)
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
- local self={model=model,id=id,scale=scale or 1,frame=anchor,groups={},stopped=false,parts={},frames={}}
+ local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},stopped=false,parts={},frames={}}
  model.WorldPivot=anchor
  for _,part in ipairs(model:GetDescendants()) do
   if part:IsA("BasePart") then
@@ -211,10 +211,25 @@ function Motion.new(model,id,center,scale,bulkMove)
   if self.stopped or not self.model.Parent then return false end
   local actor=actors[self.id]
   if not actor then return false end
+  local defeated=state=="Defeated"
+  local fade=0
+  if defeated then
+   fade=(reduced or not finite(stateAt)) and 1 or math.max(self.defeatFade,ease((now-stateAt)/.45))
+  end
+  if fade~=self.defeatFade then
+   self.defeatFade=fade
+   for _,entries in pairs(self.groups) do
+    for _,entry in ipairs(entries) do
+     if entry.part.Parent then entry.part.LocalTransparencyModifier=fade end
+    end
+   end
+  end
+  -- Hold the last pose during the fade and skip posing the hidden rig.
+  if defeated then return true,fade==1 end
   -- No root offset or extrapolation. Windup and recovery follow the committed server facing.
   local alpha=state=="Moving" and (1-math.exp(-math.clamp(dt,0,.1)*16)) or 1
   self.frame=self.frame:Lerp(target,alpha)
-  local quiet=reduced or state=="Defeated"
+  local quiet=reduced
   local age,tell,hit=attackTimes(state,now,stateAt,attack)
   local action=choose(self.id,actor,attack and attack.style)
   local body=quiet and CFrame.identity or sample(self.id,actor,"body",now,state,age,tell,hit,self.scale,action)

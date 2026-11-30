@@ -26,6 +26,10 @@ end
 controller=Controller.new({
  create=function(id)local model=Instance.new("Model");model.Name="BossVisual_"..id;model.Parent=workspace;return model end,
  spawn=task.spawn,pause=task.wait,build=Appearance.Build,
+ canBuild=function(source)
+  local state=source:GetAttribute("BossState")
+  return state~=nil and state~="Defeated"
+ end,
  prepare=function(model,id,center,scale)return Motion.new(model,id,center,scale,bulkMove)end,
  animate=function(current,now,dt,reduced)
   local candidate=current.candidate;local core=candidate.core

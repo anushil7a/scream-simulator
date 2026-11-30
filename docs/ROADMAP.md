@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Fade out and retire defeated boss rigs (2026-11-29)
+
+- In the baseline, all 275 Metronome rig parts remained visible at zero HP. A defeated boss now holds its last pose and fades out over 0.45 seconds, or disappears on the next visual update under reduced motion. The client releases the rig after the fade. Defeated bosses also skip new client construction, so an invisible actor cannot occupy the only visual slot. The nameplate and server-controlled respawn remain available.
+- Disposable Studio exercised the actual boss service with a staged Metronome defeat. The desktop client sampled 23 intermediate fade frames, removed all 275 rig parts about 0.48 seconds after the hit and kept the nameplate. A scripted exit and reentry during the wait did not reconstruct the rig. After the normal 90-second respawn, all 275 parts returned with the boss at 265 HP. See build/boss-defeat-visual-native.json. All disposable places closed and the original Studio window returned to its start page.
+- Independent review reproduced the earlier draft's occupied visual slot and verified its correction. The focused suite passed 303,310 assertions and 14 negative controls, including reduced motion and the nearby living boss case in simulation. All 323 full checks passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked remote verification and the connector found no open PR. Real voice, physical devices, live multiplayer and performance measurements remain separate gates.
+
 ## Show earned boss rewards before routine milestone notices (2026-11-29)
 
 - Boss payouts now use the receipt priority when the server credits positive XP or coins. A boss payout can display before an accompanying milestone, while urgent and save warnings take precedence. Awards, cap calculations and boss eligibility are unchanged. The bounded toast queue remains subject to overflow.
