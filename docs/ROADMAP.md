@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 duck the beam ignition cue during speech
+
+- The existing local ignition sound now shares the quiet gameplay mixer. It follows the combined cue budget, microphone ducking, mute, and character cleanup. The starter has no continuous beam sound, and the owner-selected unlock recordings are unaffected.
+- In zero-ID City Studio on a temporary level-one profile, the production launch handler used the same packaged recording at 1.28×. Effective gain was 0.060 with quiet input and 0.021 with scripted speech activity versus a fixed 0.070 in the old source. The stock clip loaded, measured 0.340 seconds at normal speed, and retired after both tests. One first-run voice playback flag was false when sampled, and the repeat observed both cues playing. See `build/launch-mix/native-result.json`.
+- Independent review, 182 focused assertions, seven wiring checks and 23 negative controls passed. See `build/verify-launch-mix-final.json`. The fixture called the live presentation handler directly. Real microphone, device listening and actual mix perception remain open.
+
 ## November 30 explain the standalone Hall return portal
 
 - Settings now names **Return to arena** on the Training Landing for keyboard, touch and controller users in standalone Hall. City and linked Hall retain their existing directions.

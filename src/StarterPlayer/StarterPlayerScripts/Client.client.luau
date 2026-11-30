@@ -1283,8 +1283,6 @@ academy.TrainingRules=loadClientDependency(shared,"TrainingRules");if not client
 academy.BossCatalog=loadClientDependency(shared,"BossCatalog");if not clientCheckpoint() then return end
 academy.BossRules=loadClientDependency(shared,"BossRules");if not clientCheckpoint() then return end
 do
- local launchCue
- ownClient(function() if launchCue then launchCue:Stop();launchCue:Destroy();launchCue=nil end end)
 
  local launchFovAt,hitFovAt,appliedFovOffset=-10,-10,0
  local function clearCameraImpulse()
@@ -1368,16 +1366,7 @@ do
   end
  end
  function academy.onLaunchFeedback()
-  if gameplayAudio and gameplayAudio.enabled and mic and mic.phase==nil then
-   if not launchCue then
-    local ok,soundService=pcall(function() return game:GetService("SoundService") end)
-    launchCue=Instance.new("Sound")
-    launchCue.Name="BeamLaunchCue";launchCue.SoundId="rbxasset://sounds/action_jump.mp3"
-    launchCue.PlaybackSpeed=1.28;launchCue.Volume=.07;launchCue.Looped=false;launchCue.PlayOnRemove=false
-    launchCue.Parent=(ok and soundService) or workspace
-   end
-   launchCue.TimePosition=0;launchCue:Play()
-  end
+  if windowFocused and not beamBlocked() then playGameplayCue("Launch") end
   if screenFeedbackAllowed() and not (data.settings.reducedShake or platformReducedMotion) then launchFovAt=os.clock() end
  end
  function academy.stepCombatFeedback(serverNow,alive,arenaActive,character)
