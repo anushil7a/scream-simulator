@@ -205,7 +205,11 @@ function Service.new(parent,callbacks)
      return d.X-m.x,d.Z-m.z
     end
     local x,z=groundAim(targets[first+1])
-    local strike=Patterns.Build(b.spec.id,b.turn,x,z,b.spec.radius,b.spec.moveLeash)
+    -- Aim rotation follows all turns. Pattern variation follows the ranged
+    -- strikes that actually committed, including any skipped melee slots.
+    local rangedTurn=2*(b.rangedAttacks or 0)+1
+    local patternTurn=b.turn%2==0 and b.turn or rangedTurn
+    local strike=Patterns.Build(b.spec.id,patternTurn,x,z,b.spec.radius,b.spec.moveLeash)
     if strike.kind=="Melee" then
      -- Prefer a melee tell only when it has a reachable participant. Keep
      -- target rotation deterministic; nobody follows the tell after commit.
@@ -215,8 +219,9 @@ function Service.new(parent,callbacks)
       local candidate=Patterns.Build(b.spec.id,b.turn,tx,tz,b.spec.radius,b.spec.moveLeash)
       if Patterns.Hits(candidate,tx,tz) then strike=candidate;found=true;break end
      end
-     if not found then strike=Patterns.Build(b.spec.id,b.turn+1,x,z,b.spec.radius,b.spec.moveLeash) end
+     if not found then strike=Patterns.Build(b.spec.id,rangedTurn,x,z,b.spec.radius,b.spec.moveLeash) end
     end
+    if strike.kind=="Ranged" then b.rangedAttacks=(b.rangedAttacks or 0)+1 end
     -- Use the pattern's committed aim even when the target overlaps the core.
     m.yaw=math.atan2(-strike.aimX,-strike.aimZ)
     pose(b)

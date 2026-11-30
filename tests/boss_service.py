@@ -536,6 +536,34 @@ for i,boss in ipairs(service.bosses) do
  check(boss.model:GetAttribute("BossHealth")==boss.spec.health,"respawn refill replicated")
 end
 check(labelWrites==beforeIdle,"strike/defeat rewrote the identity label")
+-- The warning's visible variant should advance on every committed ranged
+-- attack, including melee fallback. Actual melee must not consume a variant.
+for _,id in ipairs({"metronome","conductor"}) do
+ local isolated=Service.new({},service.callbacks)
+ local boss
+ for _,candidate in ipairs(isolated.bosses) do if candidate.spec.id==id then boss=candidate;break end end
+ local challenger=player(610,boss)
+ for turn,variant in ipairs({0,1,0,-1,1}) do
+  local now=960+(turn-1)*boss.spec.interval
+  local ctx=contexts[610]
+  local close=variant==-1
+  if close then boss.motion=Motion.New() end
+  ctx.position=boss.center+Vector3.new(0,3,close and 7 or 22)
+  isolated:Hit(boss,challenger,1,now);isolated:Step(now)
+  local strike=boss.strike
+  check(strike and strike.serial==turn and boss.turn==turn,"Fallback changed the encounter cadence or serial: "..id)
+  if close then
+   check(strike.kind=="Melee","A reachable melee turn was skipped: "..id)
+  else
+   local shape=strike.shapes[1]
+   local offset=id=="metronome" and shape.angle-math.atan2(strike.aimX,strike.aimZ)
+    or math.atan2(shape.x-strike.x,shape.z-strike.z)-math.pi/3
+   local expected=variant*(id=="metronome" and math.pi/2 or math.pi/6)
+   check(strike.kind=="Ranged" and math.abs(offset-expected)<.001,"Ranged fallback repeated a warning variant: "..id.." turn "..turn)
+  end
+  isolated:Step(now+boss.spec.windup+.11)
+ end
+end
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
 def run_service(source, expected=None):
@@ -571,6 +599,12 @@ if '--negative-controls' in sys.argv:
         ('m.yaw=math.atan2(-strike.aimX,-strike.aimZ)\n    pose(b)',
          'if x*x+z*z>.01 then m.yaw=math.atan2(-strike.aimX,-strike.aimZ);pose(b) end',
          'Point-blank facing disagrees with the tell: aurelia'),
+        ('if strike.kind=="Ranged" then b.rangedAttacks=(b.rangedAttacks or 0)+1 end',
+         'if strike.kind=="Ranged" and b.turn%2~=0 then b.rangedAttacks=(b.rangedAttacks or 0)+1 end',
+         'Ranged fallback repeated a warning variant: metronome turn 3'),
+        ('if strike.kind=="Ranged" then b.rangedAttacks=(b.rangedAttacks or 0)+1 end',
+         'b.rangedAttacks=(b.rangedAttacks or 0)+1',
+         'Ranged fallback repeated a warning variant: metronome turn 5'),
         ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
         ('if strike.style=="BellCascade" then markBellRim(marker) end','',
          'Bell Cascade lost its six nested rims or original marker count'),

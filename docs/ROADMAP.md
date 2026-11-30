@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 preserve boss warning variety after melee fallback
+
+- A melee turn with no reachable target used the upcoming ranged variant, and the next turn used that same variant again. Target rotation still counts every attack turn. Metronome sweeps and Eclipse Conductor circles now alternate when ranged warnings are committed, including fallbacks. A committed melee consumes no ranged variant.
+- In disposable zero-ID Studio Edit, both service revisions created native warning parts. The old third warning repeated 90 degrees for Metronome and 30 degrees for Conductor. The new third warning returned to zero for both. A staged participant moved to each warning's center at impact and triggered the expected service damage callback. The tab closed. See `build/boss-variation-native.json`.
+- Independent review cleared the change. Focused verification passed 11,980 assertions and 21 negative controls. See `build/verify-boss-variation-final.json` for the aggregate. Studio exercised native geometry with simulated participants and controlled time. Human dodge timing and phone or console visibility still need device testing.
+
 ## November 30 avoid redundant combat badge updates
 
 - The damage badge updates only when visibility, position, size or displayed feedback changes. Simulated checks cover steady, mixed damage and dodge, expiration, and changes to the safe inset and GUI origin. The 449 focused assertions and 63 negative controls passed. Independent review and standalone client compilation cleared the change.
