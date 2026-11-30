@@ -133,6 +133,25 @@ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER'
 check(not ready and text=='Typhon\\nBEHIND COVER','Cooldown hides boss cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,'BEAM COOLDOWN')
 check(ready and text:find('INCOMING ATTACK',1,true),'Cooldown hides incoming boss attack')
+do
+ local attrs={BossAttackSerial=5,BossAttackAt=12}
+ local warningAttrs={BossAttackSerial=5,BossAttackHint="Step into a gap",BossMarkerCount=2}
+ local children={{},{}}
+ local warning={GetAttribute=function(_,key)return warningAttrs[key]end,GetChildren=function()return children end}
+ local boss={GetAttribute=function(_,key)return attrs[key]end,FindFirstChild=function()return warning end}
+ local hint=academy.committedBossHint(boss,10)
+ check(hint=="Step into a gap",'Committed warning lost its exact movement instruction')
+ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,hint)
+ check(ready and text=='Typhon\\nSTEP INTO A GAP · 518/565','Boss card lost committed movement instruction')
+ warningAttrs.BossAttackSerial=4
+ check(not academy.committedBossHint(boss,10),'Stale warning supplied a direction')
+ warningAttrs.BossAttackSerial=5
+ check(not academy.committedBossHint(boss,12),'Expired warning supplied a direction')
+ attrs.BossAttackImpactSerial=5
+ check(not academy.committedBossHint(boss,10),'Impacted warning supplied a direction')
+ attrs.BossAttackImpactSerial=nil;table.remove(children)
+ check(not academy.committedBossHint(boss,10),'Incomplete warning supplied a direction')
+end
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')
 text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN SHIELD')
@@ -194,6 +213,10 @@ readout=source[start:end]+layout
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
+        ('hint and string.upper(hint) or ', '', 'Boss card lost committed movement instruction'),
+        ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
+        ('or deadline<=now', '', 'Expired warning supplied a direction'),
+        ('or #warning:GetChildren()~=count', '', 'Incomplete warning supplied a direction'),
         ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),

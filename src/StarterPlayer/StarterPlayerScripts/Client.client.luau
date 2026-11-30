@@ -831,7 +831,19 @@ function academy.bossOpeningStatus(cooling,control,unavailable,now)
  end
  return "STRIKE NOW"
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus)
+function academy.committedBossHint(model,now)
+ local warning=model:FindFirstChild("DodgeWarning")
+ if not warning then return nil end
+ local serial=model:GetAttribute("BossAttackSerial")
+ local deadline=model:GetAttribute("BossAttackAt")
+ local count=warning:GetAttribute("BossMarkerCount")
+ if type(serial)~="number" or warning:GetAttribute("BossAttackSerial")~=serial
+  or model:GetAttribute("BossAttackImpactSerial")==serial or type(deadline)~="number" or deadline<=now
+  or type(count)~="number" or count<1 or count>16 or #warning:GetChildren()~=count then return nil end
+ local hint=warning:GetAttribute("BossAttackHint")
+ return type(hint)=="string" and hint~="" and hint or nil
+end
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -839,7 +851,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or outsideRing and "STEP INTO RING TO FIGHT"
   or blocked
   or beamStatus
-  or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
+  or phase=="Windup" and ((hint and string.upper(hint) or "INCOMING ATTACK · DODGE")..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked
@@ -3007,7 +3019,8 @@ connectClient(Run.RenderStepped,function(dt)
      openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now)
     end
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
-     bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus)
+     bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
+     phase=="Windup" and academy.committedBossHint(bossModel,serverNow) or nil)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end

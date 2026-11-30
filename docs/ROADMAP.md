@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show the committed escape direction on boss targets (2026-11-29)
+
+- The aimed boss card previously showed a generic dodge instruction while the ground marker and zone badge identified a specific escape path. It now uses that instruction once all warning markers for the current attack have arrived. A missing, incomplete, old, expired or already impacted warning falls back to generic guidance. Level, ring, cover and player restrictions retain priority.
+- In disposable Studio at the iPhone 7 landscape preset, scripted walks through the usual follow camera took roughly 6.54 seconds to Aurelia and 6.11 seconds to Typhon's center approach. The actual client and server accepted staged aim and synthetic mic power. Aurelia took 36 damage and rendered fitted Step Between Lanes. Typhon took 62 damage and rendered fitted Step Into a Gap on the center approach. The trident and mace stayed on-screen across 38 and 41 windup samples. At the offset Typhon approach the zone badge still showed the instruction, but the aimed card was absent during the sampled tell. See build/arena-first-combat-native.json.
+- Independent review cleared the change. The focused suite passed 69 assertions and 21 negative controls. All 323 full checks and builds passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked the push and the connector found no open PR. Both disposable places closed. The walk and combat aim were staged, and real microphone, physical devices and unassisted aiming remain open.
+
 ## Identify the arena bosses before entering (2026-11-29)
 
 - The entrances previously named the venues without identifying their encounters. Aurelia and Typhon were about 122 and 102 studs away, outside the overhead cards' 90-stud range. The Coastal Arena sign now reads Aurelia · Level 20+ below its venue name. The Amphitheatre sign reads Typhon · Level 40+. Names, minimum levels and accents come from the catalog.
