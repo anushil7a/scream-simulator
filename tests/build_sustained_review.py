@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 
+from build_candidate import audit_voice_configuration
 from build_world_travel import validate_test_ids
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -362,6 +363,10 @@ end
             project["name"] = name + ("_ISOLATED_TEST_ONLY" if client_travel else "_DO_NOT_PUBLISH")
             project_path = temp / "review.project.json"
             project_path.write_text(json.dumps(project, indent=2))
+            if travel_pair:
+                xml = temp / (name + ".rbxlx")
+                subprocess.run([rojo, "build", str(project_path), "-o", str(xml)], check=True)
+                audit_voice_configuration(xml.read_text(encoding="utf-8"))
             subprocess.run([rojo, "build", str(project_path), "-o", str(artifact)], check=True)
             if source_fingerprint() != source_hash:
                 raise RuntimeError("Review sources changed during build; rebuild before testing")

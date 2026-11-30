@@ -125,6 +125,8 @@ On each physical console, verify sustained stick movement, TV safe areas, headse
 
 Use the same approved isolated City and Hall build on an Xbox and a PlayStation. One voice-eligible console account with a working headset and a second nearby voice-eligible account are enough per run. Keep a keyboard and mouse disconnected from the console.
 
+The build audit checks that both places serialize the Audio API as Enabled and keep default voice enabled. For the approved test universe, separately verify Voice Chat is enabled in Communication and that each place supports at most 100 players. On both consoles, use Roblox's in-experience voice controls and confirm the nearby tester can hear ordinary speech before arming Beams. [Creator Hub voice setup](https://create.roblox.com/docs/chat/voice-chat)
+
 1. From a fresh join, walk with the left stick and aim with the right. Open Gear with Y/Triangle, select with the D-pad and A/Cross, close with B/Circle, then walk immediately. Use Guide and LT/L2 to reach and talk to a resident. Check text from normal TV seating distance.
 2. Verify the second player can hear ordinary speech with Beams OFF. Turn Beams on with RB/R1, go quiet, aim at a training target and speak at a comfortable level. Observe actual target HP. Release your voice, verify the cooldown, then turn Beams OFF during a new cast and confirm it does not restart while you keep talking. Check ordinary voice again.
 3. Follow the City portal prompt to Hall and the return prompt back. Use LB/L1 to dodge and hold L3 to sprint after returning. Confirm a controller reconnect restores navigation and that Beams must be rearmed if the controller that armed them was disconnected.

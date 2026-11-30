@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 reject playable builds that disable Roblox voice
+
+- The standalone candidate previously passed its source audit when the serialized place omitted VoiceChatService. Audit the Rojo XML for explicit Audio API enablement and default voice before replacing the City candidate or either playable City/Hall pair. Geometry-only previews are outside this check.
+- The baseline accepted the missing service. The corrected staging tests reject omitted or disabled voice settings and preserve the last verified artifacts. A real Rojo run rejected Disabled, Automatic, and default voice off, preserving the previous candidate and its provenance in each case. Both isolated Studio and Roblox-client pairs built with synthetic IDs and passed the serialized checks.
+- See `build/verify-serialized-voice.json` for full local verification. This checks built configuration. The approved test universe still needs voice enabled and physical headset validation on both console families. [Creator Hub voice setup](https://create.roblox.com/docs/chat/voice-chat)
+
 ## November 30 clear retry guidance as a new voice check starts
 
 - A stale Retry Voice Access toast could remain visible or queued while the Beams button already said Connecting microphone. The HUD now drops the obsolete retry before selecting the next visible notice. The save warning and reward queues retain their priority.

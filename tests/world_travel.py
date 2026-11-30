@@ -573,7 +573,7 @@ def check_pair_build(builder, flags, names, metadata):
         for name, raw in expected.items():
             (output / name).write_bytes(raw)
 
-        def build(result, fail_hall=False, change_asset=False, fail_replace=False):
+        def build(result, fail_hall=False, change_asset=False, fail_replace=False, invalid_hall_voice=False):
             altered = False
             read_bytes = Path.read_bytes
             replace = Path.replace
@@ -589,6 +589,13 @@ def check_pair_build(builder, flags, names, metadata):
                         source = Path(tree['Bootstrap']['$path']).read_text()
                         assert 'combat=true' in guard
                         assert 'require(script.Parent.TravelGate).SetPreparation(function' in source
+                    if target.suffix == '.rbxlx':
+                        default_voice = 'false' if invalid_hall_voice and target.name.startswith('Hall') else 'true'
+                        target.write_text('<roblox><Item class="VoiceChatService"><Properties>'
+                                          '<token name="UseAudioApi">2</token>'
+                                          f'<bool name="EnableDefaultVoice">{default_voice}</bool>'
+                                          '</Properties></Item></roblox>')
+                        return subprocess.CompletedProcess(command, 0)
                     target.write_bytes((result + ':' + target.name).encode())
                     if target.name.startswith('Hall'):
                         if fail_hall:
@@ -621,6 +628,13 @@ def check_pair_build(builder, flags, names, metadata):
             'Failed Hall build replaced the previous verified pair', builder.__name__)
 
         if len(metadata) == 2:
+            try:
+                build('disabled Hall voice', invalid_hall_voice=True)
+            except ValueError as error:
+                assert 'VoiceChatService' in str(error)
+            else:
+                raise AssertionError('A pair with disabled Hall voice passed the build audit')
+            assert {p.name: p.read_bytes() for p in output.iterdir()} == expected
             try:
                 build('changed asset', change_asset=True)
             except RuntimeError as error:
@@ -660,7 +674,7 @@ for flag, suffix in (('--travel-studio-ids', 'StudioTest'), ('--travel-client-id
 check_pair_build(build_world_travel, [], ('CityTravelRehearsal.rbxl', 'HallTravelRehearsal.rbxl'), ('rehearsal.json',))
 check_pair_build(build_world_travel, ['--test-ids', '99000000001', '99000000002', '99000000003'],
                  ('CityTravelStudioTest.rbxl', 'HallTravelStudioTest.rbxl'), ('studio-test.json',))
-print('PASS paired-build success, failed compile, changed asset, and interrupted replacement checks')
+print('PASS paired-build success, failed compile, disabled Hall voice, changed asset, and interrupted replacement checks')
 
 
 if '--negative-controls' in sys.argv:

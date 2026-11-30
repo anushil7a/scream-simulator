@@ -34,6 +34,15 @@ def audit_sources(xml, expected):
     return len(actual)
 
 
+def audit_voice_configuration(xml):
+    services = ET.fromstring(xml).findall("./Item[@class='VoiceChatService']")
+    # Roblox serializes AudioApiRollout.Enabled as enum token 2.
+    if (len(services) != 1
+            or services[0].findtext("./Properties/token[@name='UseAudioApi']") != '2'
+            or services[0].findtext("./Properties/bool[@name='EnableDefaultVoice']") != 'true'):
+        raise ValueError('VoiceChatService must enable the Audio API and default voice')
+
+
 def main():
     rojo = shutil.which('rojo') or '/opt/homebrew/bin/rojo'
     source_hashes = {str(p.relative_to(ROOT)): digest(p.read_text().encode())
@@ -63,6 +72,7 @@ def main():
         subprocess.run([rojo,'build',str(project),'-o',str(xml_path)],cwd=ROOT,check=True)
         xml = xml_path.read_text()
         count = audit_sources(xml, source_hashes.values())
+        audit_voice_configuration(xml)
         # Regression: injected fixture source and a missing production source
         # must both be rejected, not accepted by a zero-script scan.
         tree = ET.fromstring(xml)

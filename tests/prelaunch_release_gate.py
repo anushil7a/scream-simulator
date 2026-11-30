@@ -45,7 +45,8 @@ with tempfile.TemporaryDirectory(prefix='candidate-build-regression-') as direct
  def fake_rojo(command,**kwargs):
   target=Path(command[-1])
   if target.suffix=='.rbxlx':
-   target.write_text('<roblox><Item class="ModuleScript"><Properties><string name="Source">return 1</string></Properties></Item></roblox>')
+   target.write_text('<roblox><Item class="ModuleScript"><Properties><string name="Source">return 1</string></Properties></Item>'
+                     +voice_xml+'</roblox>')
   else:
    target.write_bytes(candidate_bytes)
    if failed_compile:
@@ -56,6 +57,16 @@ with tempfile.TemporaryDirectory(prefix='candidate-build-regression-') as direct
  with (patch.object(build_candidate,'ROOT',root),patch.object(build_candidate.subprocess,'run',side_effect=fake_rojo)):
   candidate_bytes=b'candidate bytes'
   input_changes=False
+  enabled_voice = ('<Item class="VoiceChatService"><Properties><token name="UseAudioApi">2</token>'
+                   '<bool name="EnableDefaultVoice">true</bool></Properties></Item>')
+  failed_compile=False
+  for voice_xml in ('',enabled_voice.replace('>2<','>0<'),enabled_voice.replace('>true<','>false<')):
+   try:build_candidate.main()
+   except ValueError as error:check('VoiceChatService' in str(error),'Wrong voice configuration diagnostic')
+   else:raise AssertionError('Candidate accepted unusable serialized voice configuration')
+   check(artifact.read_bytes()==previous and sidecar.read_text()==previous_metadata,
+         'Invalid voice config replaced the last verified City build')
+  voice_xml=enabled_voice
   failed_compile=True
   try:build_candidate.main()
   except subprocess.CalledProcessError:pass
