@@ -567,6 +567,10 @@ local function voiceEligibilityHint(compact)
   if input and input.Parent and input.Muted then
    return compact and "MIC MUTED\nUnmute in Roblox" or "Beams stay OFF. Unmute in Roblox, then turn Beams on.",true
   end
+  if mic.checkPending and mic.checkStalled then
+   return compact and "VOICE CHECK STUCK\nWait or rejoin"
+    or "Beams stay OFF. Wait for the voice check. If it stays stuck, leave and rejoin.",false,false,true
+  end
   if mic.eligible==false and mic.checkPending==false then
    return compact and "Retry in Settings"
     or "Beams stay OFF. Open Menu, then Settings, and choose Retry Voice Access.",false,true
@@ -592,13 +596,14 @@ local function toggleVoice(input)
  if not sustainedControl then return end
  -- Pausing is always allowed; arming must be an available gameplay action.
  if not sustainedControl.armed and (not windowFocused or beamBlocked()) then
-  local hint,inputMuted,localVoiceRetry=voiceEligibilityHint()
+  local hint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint()
   if inputMuted then academy.muteNoticePending=true end
   if localVoiceRetry then academy.retryNoticePending=true end
+  if localVoiceStalled then academy.stalledNoticePending=true end
   if not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
    hint="Spawn protection blocked that toggle. Turn Beams on when the countdown is gone."
   end
-  notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or localVoiceRetry and "micRetry" or "voice");return
+  notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or localVoiceStalled and "micStalled" or localVoiceRetry and "micRetry" or "voice");return
  end
  sustainedControl:SetArmed(not sustainedControl.armed)
  local inputType=input and input.UserInputType
@@ -2788,7 +2793,7 @@ local lastViewport,lastTouch,lastDevAccess
 -- Visible modal buttons keep the pointer available while interacting with panels.
 modal.Close.Modal=true;conversationPanel.Close.Modal=true
 connectClient(Run.RenderStepped,function(dt)
- local eligibilityHint,inputMuted,localVoiceRetry=voiceEligibilityHint(true)
+ local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
  if academy.muteNoticePending and not inputMuted then
   notifications:Remove("micMuted")
   academy.muteNoticePending=false
@@ -2796,6 +2801,10 @@ connectClient(Run.RenderStepped,function(dt)
  if academy.retryNoticePending and not localVoiceRetry then
   notifications:Remove("micRetry")
   academy.retryNoticePending=false
+ end
+ if academy.stalledNoticePending and not localVoiceStalled then
+  notifications:Remove("micStalled")
+  academy.stalledNoticePending=false
  end
  -- The optional gear hint yields to payouts and other notices already waiting.
  if starterGear.pending and not notifications.active then
@@ -3141,6 +3150,8 @@ connectClient(Run.RenderStepped,function(dt)
     status="Unmute in Roblox"
    elseif localVoiceRetry then
     status=academy.narrowTouchActions and "Retry voice" or eligibilityHint
+   elseif localVoiceStalled then
+    status="Voice check stuck"
    elseif eligibilityHint then
     status=data.voiceStatus=="denied" and "Check voice settings"
      or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"

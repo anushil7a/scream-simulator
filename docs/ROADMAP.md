@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain a stalled microphone check on the Beams control
+
+- When server voice access is allowed but the local check still owns its request after 10 seconds, the Beams button now says **Voice check stuck**. The full meter uses **Wait or rejoin**, and selecting the button advises waiting and rejoining if it stays stuck. The notice clears when that state no longer applies. Roblox's existing request slot and the attack gate still control what can happen next.
+- In the zero-ID Studio City baseline the button kept saying **Connecting mic** after the staged timeout, and invoking the normal toggle gave generic advice. The candidate's new caption fit on desktop and in iPhone 7 landscape emulation at 666 × 316 usable pixels; the notice cleared when a completed local check was staged. Server denial still pointed to Roblox settings. Both fixtures closed and the desktop preset was restored.
+- Independent review cleared the fix. Focused suites passed 1,591 assertions and 49 negative controls. See `build/voice-check-stall-final/native-result.json` and `build/verify-voice-check-stall-final.json`. Studio staged voice-check state and invoked the toggle directly. Actual Roblox provider delays, physical controls, and voice transport remain open. The swarm also identified missing feedback when an in-range roll prevents an overworld boss strike; reproduce it in a disposable boss fight before changing that cue.
+
 ## November 30 check overlapping beams from the Hall defender view
 
 - On `9517802`, four local Studio clients rehearsed level 60, 80, and 100 beams converging on a level-100 defender. All three attackers dealt damage in both rounds. The defender HUD displayed a fitted **BEAM HIT YOU** warning at 1274 × 671. Both staged camera angles projected the defender's head within the viewport. Projection does not measure visual occlusion. On the defender client, both rounds peaked at 12 procedural beam parts and zero imported beam roots. Beam parts and active casts cleared by the cleanup sample around 2.17 seconds.

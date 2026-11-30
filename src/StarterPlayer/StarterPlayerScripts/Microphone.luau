@@ -17,13 +17,13 @@ function Microphone:Check()
  end
  self:Interrupt()
  self.generation+=1;local generation=self.generation
- self.status='Checking Roblox voice access…';self.eligible=false;self.ready=false;self.checkPending=true;self.checkStarted=os.clock();self:CancelCalibration();self:Cancel()
+ self.status='Checking Roblox voice access…';self.eligible=false;self.ready=false;self.checkPending=true;self.checkStalled=false;self.checkStarted=os.clock();self:CancelCalibration();self:Cancel()
  -- One actual call owns the slot until return, including after the notice timeout.
  task.spawn(function()
   if self.destroyed or self.generation~=generation then return end
   local ok,enabled=pcall(function() return Voice:IsVoiceEnabledForUserIdAsync(Players.LocalPlayer.UserId) end)
   if self.destroyed or self.generation~=generation then return end
-  self.checkPending=false;self.nextCheckAt=os.clock()+2
+  self.checkPending=false;self.nextCheckAt=os.clock()+2;self.checkStalled=false
   self.eligible=ok and enabled==true
   self.status=self.eligible and 'Unmute your Roblox microphone. Beams stay OFF until you turn them on.' or not ok and 'Voice access check failed. Wait two seconds, then check again.' or 'Roblox voice access is required. Enable eligible voice access in your account and allow microphone permission.'
  end)
@@ -105,6 +105,7 @@ end
 function Microphone:Step(dt)
  if self.destroyed then return end
  if self.checkPending and os.clock()-self.checkStarted>=10 then
+  self.checkStalled=true
   self.status='Voice access check is still pending. Wait for it to finish; if it stays stuck, leave and rejoin.'
  end
  if not self.eligible then self.power=0;return end
@@ -144,7 +145,7 @@ function Microphone:Step(dt)
 end
 function Microphone:Destroy()
  if self.destroyed then return end
- self.destroyed=true;self.generation+=1;self.checkPending=false
+ self.destroyed=true;self.generation+=1;self.checkPending=false;self.checkStalled=false
  self.ready=false;self.eligible=false;self.power=0
  self:CancelCalibration();self:Cancel();self.model.calibrated=false
  self.connection:Disconnect()

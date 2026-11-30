@@ -23,10 +23,13 @@ local action={FireServer=function()end};local unavailable=false
 local function blocked()return unavailable end
 local beamBlocked=blocked;local inputMuted=false
 local retryAvailable=false
+local stalled=false
+local stalledText="Beams stay OFF. Wait for the voice check. If it stays stuck, leave and rejoin."
 local retryText="Beams stay OFF. Open Menu, then Settings, and choose Retry Voice Access."
 local voiceEligibilityHint=function()
  if inputMuted then return "Beams stay OFF. Unmute in Roblox, then turn Beams on.",true end
  if retryAvailable then return retryText,false,true end
+ if stalled then return stalledText,false,false,true end
 end
 local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
 local shieldUntil=0
@@ -37,7 +40,7 @@ local removalCallback
 local function connectClient(_,fn)removalCallback=fn end
 local hitFeedback={DiscardThrough=function()end};local function setSprint()end
 local function cancelCapture()end;local closeConversation=nil
-'''+constructor+toggle+removal+suspend+'\nlocal function renderVoiceNotice()\n local localVoiceRetry=retryAvailable\n'+notice_clear+'\nend\n'+'''
+'''+constructor+toggle+removal+suspend+'\nlocal function renderVoiceNotice()\n local localVoiceRetry,localVoiceStalled=retryAvailable,stalled\n'+notice_clear+'\nend\n'+'''
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local function noVoice(reason)
  check(not (notifications.active and notifications.active.key=='voice'),reason..': stale active voice notice')
@@ -85,6 +88,11 @@ for _,behindSave in ipairs({false,true}) do
   check(entry.text~=retryText,'Stale retry remained queued after check start')
  end
 end
+notifications=Queue.new();notify('Saving is unavailable',true,'save')
+unavailable=true;stalled=true;toggleVoice();renderVoiceNotice()
+check(not sustainedControl.armed and notifications.pending[1] and notifications.pending[1].text==stalledText,'Stall tap had no recovery guidance or armed')
+stalled=false;renderVoiceNotice()
+check(#notifications.pending==0 and notifications.active.key=='save','Stale stalled-check guidance survived or removed a save warning')
 notifications=Queue.new();unavailable=true;shieldUntil=103
 toggleVoice()
 check(not sustainedControl.armed and notifications.active.text:find('Spawn protection blocked',1,true),
@@ -109,6 +117,7 @@ if '--negative-controls' in sys.argv:
  run(payload.replace('Spawn protection blocked that toggle. Turn Beams on when the countdown is gone.', 'Wait for gameplay.'),'Shielded toggle omitted the reason or armed early')
  run(payload.replace('notifications:Remove("micMuted")',''),'Recovered input left a stale mute notice')
  run(payload.replace('notifications:Remove("micRetry")',''),'Stale retry survived or clearing it removed another active notice')
+ run(payload.replace('notifications:Remove("micStalled")',''),'Stale stalled-check guidance survived or removed a save warning')
  run(payload.replace('localVoiceRetry and "micRetry" or "voice"', '"voice"'),'Stale retry survived or clearing it removed another active notice')
  needle='function() notifications:Remove("voice") end'
  assert payload.count(needle)==1

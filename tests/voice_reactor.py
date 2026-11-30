@@ -239,6 +239,12 @@ local staleTimeout=cue(4.9,true,false,false,0,true,{interrupted=2})
 check(staleTimeout=='Cooldown 4.9s · go quiet','Prior timeout leaked into a later cast cooldown')
 local expiredTimeout=cue(0,false,false,false,0,true,{interrupted=3})
 check(expiredTimeout=='Aim and speak','Timeout cue outlived the server cooldown')
+local stuck={localReady=false,localCheckPending=true,localCheckStalled=true}
+check(short(stuck,0,false,false,false,0,false)=='BEAMS: OFF\nVoice check stuck','Stalled local check still looks like ordinary connecting')
+local _,_,wideStuck,_,stuckMeter=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=true,localCheckStalled=true})
+check(wideStuck=='BEAMS: OFF\nVoice check stuck' and stuckMeter=='VOICE CHECK STUCK\nWait or rejoin','Full HUD omitted stalled check guidance')
+check(short({localReady=false,localCheckPending=true,localCheckStalled=true,voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Stalled local check masked server denial')
+check(short({localReady=false,localCheckPending=false,localCheckStalled=true},0,false,false,false,0,false)=='BEAMS: OFF\nRetry in Settings','Stalled check guidance survived local completion')
 print('PASS '..n..' VoiceReactor contracts with UI doubles; no Studio or live mic')
 '''
 s=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
@@ -250,6 +256,7 @@ status_code=r'''
  local talkTarget=state.nearNpc and {} or nil
  local alive,windowFocused,protectionRemaining,knocked,rolling,touch=true,true,state.protection or 0,false,false,state.touch==true
  local mic={ready=state.localReady~=false,eligible=state.localEligible==true,checkPending=state.localCheckPending,signalUnavailable=state.invalidSignal==true,
+  checkStalled=state.localCheckStalled,
   input=(state.mutedInput or state.inactiveInput or state.invalidSignal) and
    {Muted=state.mutedInput,Active=not state.inactiveInput,Parent=not state.detachedInput} or nil}
  local devPanel={Visible=state.tools==true}
@@ -257,7 +264,7 @@ status_code=r'''
  local humanoid={PlatformStand=false}
  local data={micReady=state.serverReady~=false,voiceStatus=state.voiceStatus,voiceEligible=state.voiceEligible==true or state.voiceStatus==nil}
 ''' + s[s.index('local function voiceEligibilityHint('):s.index('-- Process every server transition')] + '''
- local eligibilityHint,inputMuted,localVoiceRetry=voiceEligibilityHint(true)
+ local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
  local p={GetAttribute=function(_,key)
   if key=='SustainedSequence' then return state.sequence or 3 end
   if key=='SustainedInterruptedSequence' then return state.interrupted end
@@ -325,6 +332,7 @@ if '--negative-controls' in sys.argv:
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
   ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
+  ('elseif localVoiceStalled then', 'elseif false then','Stalled local check still looks like ordinary connecting'),
   ('elseif eligibilityHint then', 'elseif false then','Denied short cue suggests arming'),
   (r'localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint,',
    'nil,','Pending server check offered the wrong meter guidance'),

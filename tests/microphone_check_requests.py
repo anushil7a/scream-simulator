@@ -40,9 +40,11 @@ local calls,jobs,delays=f.stats();check(calls==1 and jobs==1 and delays==0,'Retr
 check(m.generation==generation and m.checkPending,'Pending retry reset generation or released slot')
 f.at(9.999);check(not string.find(m.status,'still pending',1,true),'Timeout fired early')
 f.at(10);check(string.find(m.status,'still pending',1,true) and string.find(m.status,'rejoin',1,true),'Timeout omitted honest pending/rejoin guidance')
+check(m.checkStalled==true,'Timeout did not surface the stalled state')
 local status=m.status;for i=1,120 do f.retry()end
 check(m.status==status and f.stats()==1 and m.checkPending,'Timeout retries abandoned call or hid guidance')
 f.at(100);f.finish(1,true);check(m.eligible and not m.checkPending,'Late authoritative true did not recover')
+check(m.checkStalled==false,'Late completion left the stalled state set')
 m.model.calibrated=true;m:Step(.05);check(m.ready,'Validated calibration was not reusable')
 local readyStatus=m.status;f.retry();check(m.eligible and m.ready and m.status==readyStatus,'Cooldown retry discarded legitimate access')
 f.at(101.999);f.retry();check(f.stats()==1,'Retry before completion cooldown allowed')
