@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Sync the verified playable candidate (2026-11-30)
+
+- Fast-forwarded the existing GitHub development branch `feature/standout-vertical-slice` from `5111a87` to tested gameplay commit `a5b2368bdd990cafbaa2fc8f5d00e524db47cf8d`. A remote read confirmed the update and main still at `5111a87`. GitHub returned no PR for the development branch.
+- Rebuilt the City candidate and both playable travel rehearsals from the clean gameplay checkout. The main candidate audited 99 production sources and its SHA-256 is `d5ef0dff4ae38599553558c28dae9e8a098f48d872b88e4a6a3179d49e333b9d`. The 323-command verification passed, and portal reruns passed 27 negative controls. Rehearsal prompts stay local to each Studio file.
+- The local developer access check passed. The quest writer preflight exited 2 because the serving and rollback inventory is still missing. The next release check needs an approved isolated two-place experience and two voice-eligible human testers for a real microphone and City to Hall to City pass on physical devices. Keep publication and live persistence on hold.
+
 ## Keep Dodge visible during short landscape fights (2026-11-30)
 
 - At 455 by 218 usable touch pixels, the aimed Metronome card covered 109 by 37 pixels of Dodge. The revised compact layout fits the card and damage feedback in separate rows inside the measured Roblox top-bar area. The card remains input-passive. Wider and legacy layouts keep their prior card sizing.
