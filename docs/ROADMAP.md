@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep a checked training route visible during refresh
+
+- The guide requests a replacement after five seconds and keeps the checked trail until the replacement's first marker passes the normal clearance and floor checks. If the saved trail expires or the player leaves it before a usable replacement is ready, the markers clear and the status says **Finding route**.
+- In matched zero-ID City Studio at Academy spawn, the 184.55-stud route to training lost all 18 breadcrumbs for about 100 ms in the baseline while reporting **Follow the markers**. The revised path refreshed at 5.10 seconds with 18 markers throughout the 9.3-second observation. See `build/route-refresh-final/native-result.json`.
+- Independent review caught and cleared a regression where a replacement behind a player who had rounded a corner could blank the trail. The focused suite passed 214 checks and 23 negative controls. The Studio probe held the player stationary, so the corner case was verified with collision doubles. Both disposable tabs closed. Next investigate the Megaphone's guidance when a solo player has an active team quest.
+
 ## November 30 show personal boss guidance to the targets of the current strike
 
 - Only a character enrolled in the current windup receives a personal escape instruction. Bystanders still get the public ground warning. The aimed readout can say **Boss attack in progress**, with the existing range, access, and movement guidance taking priority. Server damage and reward rules are unchanged.

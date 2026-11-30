@@ -19,7 +19,7 @@ local objects={};Instance={new=function(class)local o={ClassName=class,Destroyin
 Color3={fromRGB=function(...)return {...}end};Enum={RaycastFilterType={Exclude=1},Material={SmoothPlastic=1},PathStatus={Success=1}}
 RaycastParams={new=function()return {}end}
 local tasks={};task={spawn=function(fn)table.insert(tasks,fn)end}
-local paths={};local corner=nil;local fail=false;local wall=false;local ground=true;local lowWall=false;local laterWall;local floorCase;local floorPart={};local rayCount=0
+local paths={};local corner=nil;local fail=false;local wall=false;local ground=true;local lowWall=false;local laterWall;local backWall;local floorCase;local floorPart={};local rayCount=0
 local world={};function world:Raycast(origin,direction,params)
  rayCount+=1
  if floorCase then
@@ -42,6 +42,7 @@ local world={};function world:Raycast(origin,direction,params)
  -- Newly streamed vertical barrier at X=2, from floor to 1.5 studs high.
  if lowWall and origin.Y<1.5 and direction.X>0 and origin.X<2 and origin.X+direction.X>=2 then return {} end
  if laterWall and origin.Y<1.5 and direction.X>0 and origin.X<laterWall and origin.X+direction.X>=laterWall then return {} end
+ if backWall and origin.Y<1.5 and direction.X<0 and origin.X>backWall and origin.X+direction.X<=backWall then return {} end
  if direction.Y==-9 then if ground then return {Position=Vector3.new(origin.X,0,origin.Z),Normal=Vector3.new(0,1,0)} end
  elseif wall then return {} end
  return nil
@@ -125,6 +126,32 @@ stable:Step(r,4,true);check(#tasks==0,'healthy route not recalculated each throt
 stable:Step(r,9,true);check(#tasks==1,'old routes revalidated');flush()
 r.Position=Vector3.new(0,2.5,40);stable:Step(r,12,true);check(#tasks==1 and stable.points==nil,'off-route invalidation');flush()
 stable:Destroy()
+local refreshing=Guide.new(nil)
+r.Position=Vector3.new(0,2.5,0)
+refreshing:SetTarget({position=Vector3.new(100,0,0)});refreshing:Step(r,0,true);flush()
+refreshing:Step(r,4.9,true)
+local firstPath=refreshing.path
+check(#tasks==0 and refreshing.visibleDots>0,'Route began refresh too early')
+refreshing:Step(r,5,true)
+check(#tasks==1 and refreshing.path==firstPath and refreshing.visibleDots>0,'Guide did not refresh before expiry while keeping the checked trail')
+refreshing:Step(r,6,true);flush()
+check(firstPath.destroyed and refreshing.path~=firstPath and refreshing.visibleDots>0,'Replacing a route blanked the checked trail')
+refreshing:Step(r,11,true);check(#tasks==1,'Replacement did not refresh on its own clock')
+refreshing:Step(r,14.1,true)
+check(refreshing.path==nil and refreshing.visibleDots==0 and refreshing.status=='Finding route','Expired path still showed markers or said to follow them')
+flush();refreshing:Step(r,14.3,true)
+check(refreshing.visibleDots>0 and refreshing.status=='Follow the markers','Late valid refresh did not restore the trail')
+refreshing:Destroy()
+local turning=Guide.new(nil)
+corner={{Position=Vector3.new(0,0,0)},{Position=Vector3.new(5,0,0)},{Position=Vector3.new(20,0,0)},{Position=Vector3.new(100,0,0)}}
+turning:SetTarget({position=corner[4].Position});turning:Step(r,0,true);flush()
+turning:Step(r,5,true)
+local oldTurn=turning.path
+r.Position=Vector3.new(6,2.5,0);turning:Step(r,5.2,true)
+r.Position=Vector3.new(9,2.5,0);backWall=8;turning:Step(r,5.4,true)
+flush();turning:Step(r,5.6,true)
+check(turning.path==oldTurn and not oldTurn.destroyed and turning.visibleDots>0,'A refresh behind the player blanked a usable route around a corner')
+backWall=nil;corner=nil;turning:Destroy()
 local moving=Guide.new(nil)
 moving:SetTarget({position=Vector3.new(28,0,0)});moving:Step(root,0,true)
 moving:SetTarget({position=Vector3.new(32,0,0)},true);flush()
@@ -248,6 +275,14 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if parser.parse_args().negative_controls:
  for old,new,message in (
+  ('and now-self.pathAt<MAX_AGE-RETRY then return end','then return end',
+   'Guide did not refresh before expiry while keeping the checked trail'),
+  ('self:_dropPath(true);self.path=path','self:_dropPath();self.path=path',
+   'Replacing a route blanked the checked trail'),
+  ('or offRoute then self:_dropPath();self.status="Finding route"','or offRoute then self:_dropPath()',
+   'Expired path still showed markers or said to follow them'),
+  ('if length<.1 or not checkedGround(self.raycast,from,from+delta.Unit*math.min(SPACING,length)) then',
+   'if false then','A refresh behind the player blanked a usable route around a corner'),
   ('if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then',
    'if false then','Late route completion overrode arrival'),
   ('(self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE',
@@ -262,7 +297,7 @@ if parser.parse_args().negative_controls:
   ('or (points[#points].Position-self.target.position).Magnitude>MAX_TARGET_DRIFT then','then','A replacement endpoint too far from live Mar was accepted'),
   ('or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then',') then','A retained endpoint too far from live Mar was left visible'),
   ('if count>0 then break end','', 'A later obstacle hid the checked-clear path or showed a dot past it'),
-  ('local recovered=lowHit and floorClearance(self.raycast,from,point,lowHit,previousGround)','local recovered=nil','Walkable descent lost to the waypoint chord'),
+  ('local recovered=lowHit and floorClearance(raycast,from,point,lowHit,previousGround)','local recovered=nil','Walkable descent lost to the waypoint chord'),
   ('or not mildDescent(start.Position,middle.Position)\n  or not mildDescent(middle.Position,finish.Position)','', 'Floor recovery showed a route across steep'),
   ('if Workspace:Raycast(start.Position+LOW_RAY,delta,raycast)\n  or Workspace:Raycast(start.Position+HIGH_RAY,delta,raycast) then return end','', 'Floor recovery showed a route across wall'),
   ('self.visibleDots=0;self.pvpAhead=false','self.visibleDots=0','A hidden guide retained its PvP warning'),

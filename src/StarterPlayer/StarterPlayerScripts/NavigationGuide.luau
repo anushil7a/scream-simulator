@@ -35,11 +35,11 @@ function Guide:_hide()
  self.visibleDots=0;self.pvpAhead=false
 end
 function Guide:HasPvPAhead() return self.pvpAhead==true end
-function Guide:_dropPath()
+function Guide:_dropPath(keepMarkers)
  if self.blocked then self.blocked:Disconnect();self.blocked=nil end
  if self.path then self.path:Destroy();self.path=nil end
  self.points=nil;self.cursor=nil;self.pathGoal=nil
- self:_hide()
+ if not keepMarkers then self:_hide() end
 end
 function Guide:Clear()
  if self.destroyed then return end
@@ -79,9 +79,51 @@ function Guide:GetStatus()
  end
  return self.status,self.distance,bearing
 end
+local function groundAt(raycast,point,height)
+ local hit=Workspace:Raycast(Vector3.new(point.X,height+3,point.Z),GROUND_RAY,raycast)
+ return hit and hit.Normal.Y>=.6 and hit or nil
+end
+local function mildDescent(first,last)
+ local delta=last-first
+ local horizontal=math.sqrt(delta.X^2+delta.Z^2)
+ return horizontal>.01 and delta.Y<=.05 and -delta.Y<=horizontal*.5+.05
+end
+local function floorClearance(raycast,from,point,lowHit,previousGround)
+ -- A navmesh waypoint chord can dip into a walkable surface at a ramp lip.
+ if not lowHit.Normal or lowHit.Normal.Y<.6 or Workspace:Raycast(from+HIGH_RAY,point-from,raycast) then return end
+ local start=previousGround or groundAt(raycast,from,from.Y)
+ if not start then return end
+ local middle=groundAt(raycast,(from+point)*.5,start.Position.Y)
+ local finish=groundAt(raycast,point,start.Position.Y)
+ if not middle or not finish or not mildDescent(start.Position,middle.Position)
+  or not mildDescent(middle.Position,finish.Position) then return end
+ if lowHit.Instance~=start.Instance and lowHit.Instance~=middle.Instance and lowHit.Instance~=finish.Instance then return end
+ local delta=finish.Position-start.Position
+ if Workspace:Raycast(start.Position+LOW_RAY,delta,raycast)
+  or Workspace:Raycast(start.Position+HIGH_RAY,delta,raycast) then return end
+ return finish
+end
+local function checkedGround(raycast,from,point,previousGround)
+ local lowHit=Workspace:Raycast(from+LOW_RAY,point-from,raycast)
+ local recovered=lowHit and floorClearance(raycast,from,point,lowHit,previousGround)
+ if (lowHit and not recovered) or (not lowHit and Workspace:Raycast(from+HIGH_RAY,point-from,raycast)) then
+  return nil,true
+ end
+ return recovered or groundAt(raycast,point,point.Y),false,recovered
+end
+local function advanceCursor(points,cursor,position)
+ -- Advance sequentially; don't jump across a wall or cut past a nearby corner.
+ while cursor<#points do
+  local delta=points[cursor].Position-position
+  if delta.X*delta.X+delta.Z*delta.Z>6.25 or math.abs(delta.Y)>6 then break end
+  cursor+=1
+ end
+ return cursor
+end
 function Guide:_request(root,now)
  if self.busy or now-self.lastRequest<RETRY then return end
- if self.pathGoal and (self.pathGoal-self.target.position).Magnitude<REPATH_DRIFT then return end
+ if self.pathGoal and (self.pathGoal-self.target.position).Magnitude<REPATH_DRIFT
+  and now-self.pathAt<MAX_AGE-RETRY then return end
  self.busy=true;self.lastRequest=now
  local generation=self.generation
  local start,destination=root.Position,self.target.position
@@ -116,7 +158,18 @@ function Guide:_request(root,now)
    if not self.points then self.status="Route unavailable" end
    return
   end
-  self:_dropPath();self.path=path;self.points=points;self.cursor=2;self.pathGoal=destination
+  -- A fresh path can start behind a player who rounded a corner while it computed.
+  -- Keep the visible route until the replacement's first marker passes the same checks.
+  if self.visibleDots>0 then
+   local first=points[advanceCursor(points,2,root.Position)].Position
+   local from=root.Position-HIGH_RAY
+   local delta=first-from;local length=delta.Magnitude
+   if length<.1 or not checkedGround(self.raycast,from,from+delta.Unit*math.min(SPACING,length)) then
+    path:Destroy();return
+   end
+  end
+  self:_dropPath(true);self.path=path;self.points=points;self.cursor=2;self.pathGoal=destination
+  self.lastDraw=-math.huge
   self.pathAt=self.lastStepAt or now;self.status="Follow the markers"
   self.blocked=path.Blocked:Connect(function(index)
    if not self.destroyed and self.path==path and index>=self.cursor then
@@ -125,30 +178,6 @@ function Guide:_request(root,now)
    end
   end)
  end)
-end
-local function groundAt(raycast,point,height)
- local hit=Workspace:Raycast(Vector3.new(point.X,height+3,point.Z),GROUND_RAY,raycast)
- return hit and hit.Normal.Y>=.6 and hit or nil
-end
-local function mildDescent(first,last)
- local delta=last-first
- local horizontal=math.sqrt(delta.X^2+delta.Z^2)
- return horizontal>.01 and delta.Y<=.05 and -delta.Y<=horizontal*.5+.05
-end
-local function floorClearance(raycast,from,point,lowHit,previousGround)
- -- A navmesh waypoint chord can dip into a walkable surface at a ramp lip.
- if not lowHit.Normal or lowHit.Normal.Y<.6 or Workspace:Raycast(from+HIGH_RAY,point-from,raycast) then return end
- local start=previousGround or groundAt(raycast,from,from.Y)
- if not start then return end
- local middle=groundAt(raycast,(from+point)*.5,start.Position.Y)
- local finish=groundAt(raycast,point,start.Position.Y)
- if not middle or not finish or not mildDescent(start.Position,middle.Position)
-  or not mildDescent(middle.Position,finish.Position) then return end
- if lowHit.Instance~=start.Instance and lowHit.Instance~=middle.Instance and lowHit.Instance~=finish.Instance then return end
- local delta=finish.Position-start.Position
- if Workspace:Raycast(start.Position+LOW_RAY,delta,raycast)
-  or Workspace:Raycast(start.Position+HIGH_RAY,delta,raycast) then return end
- return finish
 end
 function Guide:Step(root,now,visible,routeLights)
  if self.destroyed or not self.target then return end
@@ -170,7 +199,7 @@ function Guide:Step(root,now,visible,routeLights)
   local lengthSquared=segment:Dot(segment)
   local t=lengthSquared>0 and math.clamp((root.Position-previous):Dot(segment)/lengthSquared,0,1) or 0
   local offRoute=(root.Position-(previous+segment*t)).Magnitude>20
-  if now-self.pathAt>MAX_AGE or offRoute then self:_dropPath() end
+  if now-self.pathAt>MAX_AGE or offRoute then self:_dropPath();self.status="Finding route" end
  end
  if self.status=="Arrived" then
   self.status=self.points and "Follow the markers" or "Finding route"
@@ -184,13 +213,7 @@ function Guide:Step(root,now,visible,routeLights)
   self.raycast.FilterDescendantsInstances={self.folder,root.Parent}
  end
  local points=self.points
- -- Advance sequentially; never pick a nearby point across the wall of a U-turn.
- while self.cursor<#points do
-  local delta=points[self.cursor].Position-root.Position
-  -- Corner fidelity: don't skip a 5-stud waypoint just because it is nearby.
-  if delta.X*delta.X+delta.Z*delta.Z>6.25 or math.abs(delta.Y)>6 then break end
-  self.cursor+=1
- end
+ self.cursor=advanceCursor(points,self.cursor,root.Position)
  local from=root.Position-HIGH_RAY
  local previousGround
  local index,count,distance=self.cursor,0,0
@@ -201,13 +224,11 @@ function Guide:Step(root,now,visible,routeLights)
   local step=math.min(SPACING,length)
   local point=from+delta.Unit*step
   -- Keep only the already checked prefix. Replan when the obstacle blocks the first step.
-  local lowHit=Workspace:Raycast(from+LOW_RAY,point-from,self.raycast)
-  local recovered=lowHit and floorClearance(self.raycast,from,point,lowHit,previousGround)
-  if (lowHit and not recovered) or (not lowHit and Workspace:Raycast(from+HIGH_RAY,point-from,self.raycast)) then
+  local ground,blocked,recovered=checkedGround(self.raycast,from,point,previousGround)
+  if blocked then
    if count>0 then break end
    self:_dropPath();self.status="Finding route";return
   end
-  local ground=recovered or groundAt(self.raycast,point,point.Y)
   if not ground then break end
   -- Ground rays ignore decorative paving, so place markers above its shallow inlays.
   count+=1;self.visibleDots=count
