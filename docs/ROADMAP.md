@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Confirm trainer damage in the first spar (2026-11-29)
+
+- A confirmed nonlethal strike from a training fighter now displays TRAINER HIT in the affected player's health HUD. The event uses the current humanoid and follows the damage debit. Dodged, blocked, canceled and lethal strikes follow their existing paths. The most recent confirmed damage sets the cue when sources overlap.
+- Paired guarded iPhone 7 landscape Studio runs staged the avatar by Rookie. HP went from 100 to 92 in both builds. The corrected build displayed the fitted cue in the 116 × 18 health-card row and cleared it after the hit. A staged dodge stayed at 100 HP with no cue. See `build/trainer-hit-cue-native.json`. Both disposable places closed and the simulator returned to default.
+- Independent review cleared the change and identified a test assertion that now checks trainer expiry before a new boss hit. The final client suite passed 431 assertions. The training strike suite passed its positive cases and ten negative controls. All 323 local checks and builds passed with unchanged inputs. GitHub returned no open PR. The next first-play gate is an unassisted rookie path with real voice and physical controls.
+
 ## Confirm a boss hit in the health HUD (2026-11-29)
 
 - A confirmed nonlethal boss hit now shows BOSS HIT YOU to the damaged player in the existing health-card cue. The server sends it after applying damage. Existing protection, dodge, cover, knockout and cleanup rules still apply. If a beam and a boss both land damage, the most recent damage determines the label.

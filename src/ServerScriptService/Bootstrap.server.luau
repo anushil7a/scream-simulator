@@ -1274,7 +1274,12 @@ local function stepTraining(now)
     if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,now<s.dodgingUntil)
      and audible(bot.model,bot.root.Position,r.Position,c) then
      s.nextHeal=now+Config.HealQuietSeconds
-     if h.Health<=bot.training.damage then eject(p,h) else h.Health-=bot.training.damage;state(p) end
+     if h.Health<=bot.training.damage then eject(p,h)
+     else
+      h.Health-=bot.training.damage
+      effect:FireClient(p,"TrainingHit",h)
+      state(p)
+     end
     end
    else
     local remaining=math.clamp((strike.at-now)/TrainingRules.Windup,0,1)

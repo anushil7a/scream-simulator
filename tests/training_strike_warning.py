@@ -53,6 +53,11 @@ local TrainingRules=require("../src/ReplicatedStorage/Shared/TrainingRules")
 local bot={training={y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player}
 local World={Bots={bot}}
 local function state()end
+local cues={}
+local effect={FireClient=function(_,recipient,kind,humanoid)
+ table.insert(cues,{recipient,kind,humanoid,humanoid.Health})
+end}
+local ejections=0;local function eject()ejections+=1 end
 '''
 checks = r'''
 stepTraining(10)
@@ -74,6 +79,7 @@ assert(health.Health==100,"Strike hit before windup")
 stepTraining(14+TrainingRules.Windup)
 assert(mark.destroyed and health.Health==92 and not bot.strike,"Resolved strike did not clear exactly once")
 assert(strikeTime==10+TrainingRules.Windup,"Windup changed")
+local firstFeedback=cues[1];local firstFeedbackCount=#cues
 
 -- Both players initially overlap. A later hit changes the next target,
 -- but must not transfer damage for a strike already telegraphed at player.
@@ -174,6 +180,19 @@ playerCharacter=character()
 stepTraining(54+TrainingRules.Windup)
 assert(mark.destroyed and not bot.strike and health.Health==before,"Old strike damaged the replacement character")
 assert(previousCharacter:GetAttribute("TrainingStrikeAt")==nil and playerCharacter:GetAttribute("TrainingStrikeAt")==nil,"Character replacement retained a training cue")
+local sent=firstFeedback
+assert(firstFeedbackCount==1 and sent[1]==player and sent[2]=="TrainingHit" and sent[3]==health and sent[4]==92,
+ "Spar damage did not notify only the affected player after reducing health")
+local sentBefore=#cues
+bot.trainingTarget=player
+stepTraining(58);assert(bot.strike,"No dodge control strike")
+session.dodgingUntil=60
+stepTraining(58+TrainingRules.Windup)
+assert(#cues==sentBefore and health.Health==before,"Dodged training strike issued hit feedback")
+session.dodgingUntil=0;health.Health=8
+stepTraining(62);assert(bot.strike,"No lethal control strike")
+stepTraining(62+TrainingRules.Windup)
+assert(#cues==sentBefore and ejections==1,"Training knockout issued extra hit feedback")
 print("PASS training strike visibility, cancellation, targeting, deadlines and cue fencing")
 '''
 
@@ -212,6 +231,11 @@ args = parser.parse_args()
 source = (ROOT / SOURCE_PATH).read_text(encoding='utf-8')
 run(source)
 if args.negative_controls:
+    cue='      effect:FireClient(p,"TrainingHit",h)\n'
+    assert source.count(cue)==1
+    run(source.replace(cue,''),'Spar damage did not notify only the affected player after reducing health')
+    debit='      h.Health-=bot.training.damage\n'
+    run(source.replace(debit+cue,cue+debit),'Spar damage did not notify only the affected player after reducing health')
     baseline = subprocess.check_output(['git', 'show', f'b97f944:{SOURCE_PATH}'], cwd=ROOT, text=True, encoding='utf-8')
     baseline_rules = subprocess.check_output(['git', 'show', 'b97f944:src/ReplicatedStorage/Shared/TrainingRules.luau'], cwd=ROOT, text=True, encoding='utf-8')
     run(baseline, 'Strike retargeted during windup', baseline_rules)

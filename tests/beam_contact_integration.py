@@ -431,6 +431,14 @@ send('BossHit',h);gameplayVisible=false;modal.Visible=true;hud()
 check(modal.Close.Text=='HIT\nCLOSE','Boss hit lost the existing open-menu warning')
 modal.Visible=false;gameplayVisible=true;protectionRemaining=1;hud();protectionRemaining=0;hud()
 check(not academy.incomingHit.Visible,'Boss hit survived spawn protection')
+pcall(send,'TrainingHit',{});hud()
+check(not academy.incomingHit.Visible,'Spar cue accepted an obsolete humanoid')
+local trainingCueHandled=pcall(send,'TrainingHit',h);hud()
+check(trainingCueHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='TRAINER HIT','Landed training strike did not appear')
+clock+=2;hud()
+check(not academy.incomingHit.Visible,'Training cue outlived the damage window')
+send('TrainingHit',h);send('BossHit',h);hud()
+check(academy.incomingHit.Text=='BOSS HIT YOU','A newer boss hit retained the training label')
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
@@ -493,7 +501,8 @@ def main():
             (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=(hit or dodged or covered) and modal.Visible', 'Menu called an evade, cover, or unrelated hit damage'),
             (hud, 'alive and not GuiService.MenuIsOpen and not conversationPanel.Visible', 'alive and not conversationPanel.Visible', 'Hit cue escaped into the Roblox system menu'),
             (hud, 'dodged and "HIT + DODGE" or "BEAM HIT YOU"', '"BEAM HIT YOU"', 'A recent evade concealed damage'),
-            (hud, 'academy.defenderBossHit and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
+            (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
+            (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Landed training strike did not appear'),
             (event, 'hitUntil and hitUntil>now and hitUntil or expires','expires','A dodge-only tail outlived the mixed damage window'),
             (event, ' or kind=="BeamBodyBlocked" then', ' then', 'Body cover was not shown'),
             (event, 'if now>=math.max(academy.defenderHitUntil or 0,academy.defenderDodgeUntil or 0) then', 'if true then', 'Body cover outlived a higher-priority hit'),
