@@ -158,7 +158,7 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  micReady=s.micReady,
  conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
  testBeamAvailable=s.testBeamAvailable==true,testBeamDamageAvailable=s.testBeamAvailable==true,
- testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="welcome") and messageKey or nil}
+ testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="welcome") and messageKey or nil}
  if changedOnly and StateSnapshot.Equal(packet,s.lastStatePacket) then return end
  local snapshot=StateSnapshot.Copy(packet)
  -- Timestamp only outgoing packets. Time alone does not change the boost ledger.
@@ -815,7 +815,12 @@ local function closeConversation(p)
  if s then s.conversationBot=nil end
 end
 local function gearAction(p,s,id,intent)
+ local before=s.data.coins
  local ok,message=Config.Gear.Act(s.data,id,intent)
+ local spent=ok and before-s.data.coins or 0
+ if spent>0 then
+  state(p,Config.Gear.Get(id).name.." equipped\n"..spent.." coins spent",nil,false,"gearReceipt");return
+ end
  state(p,message,nil,not ok)
 end
 local function megaphone(p,s,toggle) gearAction(p,s,"Megaphone",toggle) end

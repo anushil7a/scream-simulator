@@ -2339,9 +2339,9 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
   lastMilestone=data.milestone;notify(data.milestone)
  end
  local key=data.messageKey
- if data.message and (not newMilestone or data.messageUrgent or key=="trainingReceipt" or key=="bossReceipt") then
+ if data.message and (not newMilestone or data.messageUrgent or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt") then
   if key~="questClaim" or unclaimed>0 then
-   notify(data.message,data.messageUrgent,(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="welcome") and key or nil)
+   notify(data.message,data.messageUrgent,(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt" or key=="welcome") and key or nil)
   end
  end
  local gearReady=false

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 confirm paid gear purchases promptly
+
+- Actual coin purchases now show the equipped item and the server-measured debit. The notice is prioritized with other receipts, below save warnings and urgent errors. A repeat buy with no debit produces no second receipt.
+- The baseline failed the ordering regression. A disposable zero-ID Studio session seeded 135 coins and sent two normal Gear requests. The Academy Megaphone mounted, the wallet landed at 35, and one fitted desktop receipt showed 100 coins spent. See `build/gear-purchase-native/evidence.json`. The disposable session closed.
+- Independent review cleared the change. State and queue checks passed 255 assertions and 26 negative controls. All 323 local checks and builds passed with unchanged inputs. Native receipt testing covered the Megaphone price and desktop layout.
+
 ## November 30 show Fighters bonus progress in paid training receipts
 
 - The first two qualifying training wins or assists now include the updated Fighters count and the bonus goal. The line appears only after authoritative challenge credit and below the level cap. Completion still reports the XP actually included in the payout.
