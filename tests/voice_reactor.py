@@ -75,7 +75,7 @@ for _,v in ipairs({{388,762,103,293},{359,690,103,264}})do
  check(left-v[3]>=8 and v[4]-right>=8,'Known stock-control clearance not preserved')
  check(h==84,'This fix should not push the meter upward toward actions')
  check(Reactor.Status('live',false,true,v[1],v[2],true)=='BEAMS OFF\nVoice chat unchanged','Compact state suggests mic mute')
- check(Reactor.Status('live',true,true,v[1],v[2],true)=='MIC UNAVAILABLE\nOpen voice settings','Unavailable status precedence changed')
+ check(Reactor.Status('live','Voice access status',true,v[1],v[2],true)=='Voice access status','Voice access status precedence changed')
  check(Reactor.Status('live status unchanged',false,false,v[1],v[2],true)=='live status unchanged','Live status must stay truthful')
 end
 for _,v in ipairs({{749,388,true},{844,390,true},{388,762,false},{1280,900,false},{320,568,true},{343,942,true},{452,800,true}})do
@@ -130,6 +130,14 @@ check(short({},4.9,true,false,false,0,false)=='BEAMS: OFF\nTap to turn on','Stal
 check(short({voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Denied short cue suggests arming')
 check(short({voiceStatus='unavailable'},0,false,false,false,0,false)=='BEAMS: OFF\nVoice check delayed','Delayed short cue missing')
 check(short({voiceStatus='checking'},0,false,false,false,0,false)=='BEAMS: OFF\nChecking voice','Checking short cue missing')
+local _,_,_,pendingVisible,pendingMeter=cue(0,false,false,false,0,false,{voiceStatus='checking',localReady=false})
+check(pendingVisible and pendingMeter=='CHECKING VOICE\nBeams are OFF','Pending server check offered the wrong meter guidance')
+local _,_,_,delayedVisible,delayedMeter=cue(0,false,false,false,0,false,{voiceStatus='unavailable',localReady=false})
+check(delayedVisible and delayedMeter=='VOICE DELAYED\nAuto-retrying','Delayed server check hid the automatic retry')
+local _,_,_,_,deniedMeter=cue(0,false,false,false,0,false,{voiceStatus='denied',localReady=false})
+check(deniedMeter=='VOICE REQUIRED\nRoblox settings','Denial omitted Roblox settings')
+local _,_,_,_,localRetryMeter=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=false})
+check(localRetryMeter=='NO MIC ACCESS\nRetry in Settings','Local check failure hid the game retry action')
 check(short({voiceStatus='checking',voiceEligible=true})=='BEAMS: ON\nAim and speak','Eligible player was treated as still checking')
 check(short({localReady=false},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Local mic unavailable reported ready')
 check(short({localReady=false,localCheckPending=false},0,false,false,false,0,false)=='BEAMS: OFF\nRetry in Settings','Completed local voice check failed to direct retry')
@@ -299,7 +307,7 @@ if '--negative-controls' in sys.argv:
   ('academy.gamepad and academy.narrowTouchActions and "RB/R1"', 'false', 'Narrow controller OFF lost its binding'),
   ('(status or "RB/R1")', '(status or "Tap to turn off")', 'Narrow controller ON uses a touch hint'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
-  ('mic.checkPending==false','mic.checkPending==true','Completed local voice check failed to direct retry'),
+  ('mic.checkPending==false','mic.checkPending==true','Local check failure hid the game retry action'),
   ('academy.narrowTouchActions and "Retry voice" or eligibilityHint','eligibilityHint','Narrow local retry lost its short cue'),
   ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
   ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
@@ -317,7 +325,11 @@ if '--negative-controls' in sys.argv:
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
   ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
-  ('if eligibilityHint then', 'if false then','Denied short cue suggests arming'),
+  ('elseif eligibilityHint then', 'elseif false then','Denied short cue suggests arming'),
+  (r'localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint,',
+   'nil,','Pending server check offered the wrong meter guidance'),
+  (r'compact and "VOICE DELAYED\nAuto-retrying"', r'compact and "VOICE DELAYED\nOpen Settings"',
+   'Delayed server check hid the automatic retry'),
   ('if inputMuted then','if false then','Inactive input masked mute guidance'),
   (' or sustainedControl.armed and (voiceActive or voiceCooldown>0)','', 'Wide beam button hides firing phase'),
  ]:

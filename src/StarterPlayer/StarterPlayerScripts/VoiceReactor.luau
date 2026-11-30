@@ -36,11 +36,9 @@ function Reactor.CooldownStatus(remaining,needsQuiet,compact,interrupted,sequenc
  end
  return string.format(needsQuiet and "Cooldown %.1fs · go quiet" or "Cooldown %.1fs",remaining)
 end
-function Reactor.Status(defaultText,unavailable,off,width,height,touch)
+function Reactor.Status(defaultText,eligibilityHint,off,width,height,touch)
+ if eligibilityHint then return eligibilityHint end
  local compact=Reactor.CompactPortrait(width,height,touch)
- if unavailable then
-  return compact and "MIC UNAVAILABLE\nOpen voice settings" or "MIC UNAVAILABLE\nOpen Settings for voice access"
- end
  if off then
   return compact and "BEAMS OFF\nVoice chat unchanged" or "BEAMS OFF · TALK FREELY\nVoice chat is unchanged"
  end

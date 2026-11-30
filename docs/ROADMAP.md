@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show the actual voice-check state on the microphone meter
+
+- The full meter now distinguishes a pending check, an automatic retry, and Roblox voice denial. A completed local check failure still points to the in-game Settings retry, and a muted input points to Roblox unmute. The Beams button retains its existing states. No eligibility, attack, or voice transport logic changed.
+- In staged zero-ID Studio Play the old desktop meter displayed the same unavailable/settings message for all three server states. The rebuilt live HUD showed distinct captions on desktop and in iPhone 7 portrait emulation at 374 × 608 usable pixels. The three captions fit the 132 × 40 phone label. All five status strings also fit a native 102 × 40 label clone. The default device view was restored and the disposable places closed.
+- Independent review cleared the change. Focused UI checks passed 302 contracts and 31 controls. See `build/voice-meter-status-native.json` and `build/verify-voice-meter-status-final.json`. The probe staged client state, so a real voice-provider retry and physical headset use remain open. The next combat feedback candidate is whether turning a dodged beam into cover suppresses the cover cue for that cast.
+
 ## November 30 earn and renew the first sparring challenge from scratch
 
 - A fresh temporary profile on `d0287b3` walked from Academy spawn to Rookie in 11.17 seconds using three scripted Humanoid waypoints. Injected E armed Beams through the normal client binding. Staged microphone power and aim went through the usual client and server beam handlers. No fighter credit, wallet, level, or XP was seeded.

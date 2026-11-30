@@ -574,12 +574,12 @@ local function voiceEligibilityHint(compact)
   return nil
  end
  if data.voiceStatus=="denied" then
-  return compact and "VOICE ACCESS REQUIRED\nCheck Roblox voice settings" or "Beams stay OFF. Roblox did not grant voice access. Check Voice Chat in Roblox settings. Voice chat is unchanged."
+  return compact and "VOICE REQUIRED\nRoblox settings" or "Beams stay OFF. Roblox did not grant voice access. Check Voice Chat in Roblox settings. Voice chat is unchanged."
  end
  if data.voiceStatus=="unavailable" then
-  return compact and "VOICE CHECK DELAYED\nWaiting to retry" or "Beams OFF: Voice verification is delayed. The server retries when a check can run. Voice chat is unchanged."
+  return compact and "VOICE DELAYED\nAuto-retrying" or "Beams OFF: Voice verification is delayed. The server retries when a check can run. Voice chat is unchanged."
  end
- return compact and "CHECKING ROBLOX VOICE\nBeams are OFF" or "Beams OFF: Checking Roblox voice access. Voice chat is unchanged."
+ return compact and "CHECKING VOICE\nBeams are OFF" or "Beams OFF: Checking Roblox voice access. Voice chat is unchanged."
 end
 -- Process every server transition, not only the last state visible next frame.
 local function observeVoiceEligibility(nextData)
@@ -2973,9 +2973,10 @@ connectClient(Run.RenderStepped,function(dt)
   academy.voiceThreshold.Visible=sustainedControl.armed and voiceCooldown<=0 and windowFocused
    and data.micReady==true and not inputMuted and not beamBlocked()
  end
- meterText.Text=inputMuted and eligibilityHint or academy.VoiceReactor.Status(
+ meterText.Text=academy.VoiceReactor.Status(
   string.format("%s %d%%\n%s",captureSource and "BEAM POWER" or "LIVE MIC",math.floor(power*100),captureHint),
-  eligibilityHint,sustainedControl and not sustainedControl.armed,viewport.X,viewport.Y,touch)
+  localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint,
+  sustainedControl and not sustainedControl.armed,viewport.X,viewport.Y,touch)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y
  if layoutChanged then
  academy.layoutZone(viewport,touch)
