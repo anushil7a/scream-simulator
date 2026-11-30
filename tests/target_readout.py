@@ -8,7 +8,8 @@ source=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_t
 start=source.index('local function playerTargetInfo(')
 end=source.index('local sprintButton=',start)
 setup='''
-local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
+local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules'),
+ BossRules=require('../src/ReplicatedStorage/Shared/BossRules')}
 local vectorMeta={__sub=function(a,b)return {Magnitude=vector.magnitude(a.value-b.value)}end}
 local function position(x,y,z)return setmetatable({value=vector.create(x,y,z)},vectorMeta)end
 local function typeof(v)return type(v)=='table' and getmetatable(v)==vectorMeta and 'Vector3' or type(v)end
@@ -163,7 +164,8 @@ do
  warningAttrs.BossAttackSerial=4
  check(not academy.committedBossHint(boss,10),'Stale warning supplied a direction')
  warningAttrs.BossAttackSerial=5
- check(not academy.committedBossHint(boss,12),'Expired warning supplied a direction')
+ check(academy.committedBossHint(boss,12.1)=="Step into a gap",'Live windup lost its aimed cue before impact')
+ check(not academy.committedBossHint(boss,12.25),'Expired warning supplied a direction')
  attrs.BossAttackImpactSerial=5
  check(not academy.committedBossHint(boss,10),'Impacted warning supplied a direction')
  attrs.BossAttackImpactSerial=nil;table.remove(children)
@@ -248,7 +250,8 @@ if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('hint and string.upper(hint) or ', '', 'Boss card lost committed movement instruction'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
-        ('or deadline<=now', '', 'Expired warning supplied a direction'),
+        ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
+        ('not academy.BossRules.WarningTimeOpen(deadline,now)', 'deadline<=now', 'Live windup lost its aimed cue before impact'),
         ('or #warning:GetChildren()~=count', '', 'Incomplete warning supplied a direction'),
         ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
         ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),

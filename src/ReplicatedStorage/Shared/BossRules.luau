@@ -1,5 +1,9 @@
 -- Pure lifecycle; contribution belongs to one session identity, never a last-hit bonus.
 local Rules={}
+-- The server resolves a committed attack on its next combat step.
+function Rules.WarningTimeOpen(deadline,now)
+ return type(deadline)=="number" and now<deadline+.25
+end
 function Rules.New(spec) return {health=spec.health,credit={},lastHit=0,readyAt=0,nextAttack=0} end
 function Rules.CanHit(b,spec,level,distance,now)
  return b.health>0 and now>=b.readyAt and level>=spec.level and distance<=spec.radius

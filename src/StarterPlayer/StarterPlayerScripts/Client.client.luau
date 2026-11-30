@@ -863,7 +863,7 @@ function academy.committedBossHint(model,now)
  local deadline=model:GetAttribute("BossAttackAt")
  local count=warning:GetAttribute("BossMarkerCount")
  if type(serial)~="number" or warning:GetAttribute("BossAttackSerial")~=serial
-  or model:GetAttribute("BossAttackImpactSerial")==serial or type(deadline)~="number" or deadline<=now
+  or model:GetAttribute("BossAttackImpactSerial")==serial or not academy.BossRules.WarningTimeOpen(deadline,now)
   or type(count)~="number" or count<1 or count>16 or #warning:GetChildren()~=count then return nil end
  local hint=warning:GetAttribute("BossAttackHint")
  return type(hint)=="string" and hint~="" and hint or nil

@@ -152,9 +152,16 @@ local workspace={GetServerTimeNow=function()return now end,FindFirstChild=functi
 local disconnected=false
 local Run={Heartbeat={Connect=function(_,fn)callback=fn;return {Disconnect=function()disconnected=true end}end}}
 local Gui={ReducedMotionEnabled=false}
-local game={GetService=function(_,name)if name=='Players'then return {LocalPlayer=player} elseif name=='RunService'then return Run else return Gui end end}
+local rulesModule=require('../src/ReplicatedStorage/Shared/BossRules')
+local shared={WaitForChild=function(_,name)return name end}
+local game={GetService=function(_,name)
+ if name=='Players' then return {LocalPlayer=player}
+ elseif name=='RunService' then return Run
+ elseif name=='ReplicatedStorage' then return {WaitForChild=function()return shared end}
+ else return Gui end
+end}
 local script={Parent={WaitForChild=function()return {}end},Destroying={Connect=function(_,fn)destroy=fn end}}
-local require=function()return FX end
+local require=function(key)return key=='BossRules' and rulesModule or FX end
 '''
 post2='''
 a.BossState='Recovery';callback(.05);check(built==0)
@@ -203,7 +210,9 @@ coreOffset.X=0;delta.X=10
 callback(.05);check(attrs.BossCombatHint==hint)
 player.Character=nil;callback(.05);check(not attrs.BossCombatHint);player.Character=savedCharacter
 callback(.05);check(attrs.BossCombatHint==hint)
-now=a.BossAttackAt;callback(.05);check(not attrs.BossCombatHint)
+now=a.BossAttackAt+.1;callback(.05)
+assert(attrs.BossCombatHint==hint,'Live windup lost its HUD cue before impact')
+now=a.BossAttackAt+.25;callback(.05);check(not attrs.BossCombatHint)
 a.BossAttackAt=now+2;callback(.05);check(attrs.BossCombatHint==hint)
 a.BossAttackImpactSerial=4;callback(.05);check(not attrs.BossCombatHint)
 local active=warning
@@ -227,19 +236,26 @@ a.BossState='Recovery';callback(.05)
 assert(cleared==9 and built==9,'Canceled windup retained its local accents while the folder lingered')
 a.BossState='Windup';warningSerial=6;a.BossAttackSerial=6;a.BossAttackAt=now+1
 callback(.05);check(built==10)
-now=a.BossAttackAt;callback(.05)
-assert(cleared==10 and built==10,'Expired windup retained its local accents while the folder lingered')
-a.BossState='Recovery';a.BossAttackImpactSerial=6;a.BossAttackImpactAt=now;callback(.05)
+now=a.BossAttackAt+.1;callback(.05)
+assert(cleared==9 and built==10,'Live windup lost its warning accent before impact')
+a.BossAttackImpactSerial=6;callback(.05)
+assert(built==10 and cleared==10 and not attrs.BossCombatHint,'Confirmed impact left a warning while its timestamp replicated')
+a.BossState='Recovery';a.BossAttackImpactAt=now;callback(.05)
 check(built==11 and cleared==10)
 now+=1;callback(.05);check(cleared==11)
 a.BossState='Windup';warningSerial=7;a.BossAttackSerial=7;a.BossAttackAt=now+1
 callback(.05);check(built==12)
+warning=nil
 now=a.BossAttackAt;callback(.05);check(cleared==12)
 now+=.3
 a.BossAttackImpactSerial=7;a.BossAttackImpactAt=now;callback(.05)
 check(built==12 and cleared==12)
-destroy();check(cleared==12 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==12)
+a.BossState='Windup';warning=newWarning();warningSerial=8;a.BossAttackSerial=8;a.BossAttackAt=now+1
+callback(.05);check(built==13)
+now=a.BossAttackAt+.26;callback(.05)
+assert(cleared==13 and built==13,'Expired windup retained its local accents while the folder lingered')
+destroy();check(cleared==13 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==13)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -248,7 +264,10 @@ try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
  ('canceled windup with lingering folder',pre2+client.replace('or model:GetAttribute("BossState")~="Windup" ', '')+post2),
- ('expired windup with lingering folder',pre2+client.replace('or deadline<=now) then', ') then')+post2),
+ ('expired windup with lingering folder',pre2+client.replace('or not BossRules.WarningTimeOpen(deadline,now)) then', ') then')+post2),
+ ('late live warning accent',pre2+client.replace('not BossRules.WarningTimeOpen(deadline,now)) then', 'deadline<=now) then')+post2),
+ ('late live warning HUD',pre2+client.replace('and BossRules.WarningTimeOpen(deadline,now)', 'and deadline>now')+post2),
+ ('confirmed impact with delayed timestamp',pre2+client.replace(' or impact==serial or not BossRules.WarningTimeOpen', ' or not BossRules.WarningTimeOpen')+post2),
  ('confirmation accepted past the wait window',pre2+client.replace('s.mode=="awaiting" and now<=s.untilAt','s.mode=="awaiting"')+post2),
  ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if #markers==expected then','if #markers>0 then')+post2),
  ('stale warning folder',pre2+client.replace('warning:GetAttribute("BossAttackSerial")==serial and ','')+post2),

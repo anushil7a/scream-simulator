@@ -3,6 +3,8 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Gui=game:GetService("GuiService")
 local Effects=require(script.Parent:WaitForChild("BossAttackEffects"))
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BossRules=require(Shared:WaitForChild("BossRules"))
 local states={};local stopped=false;local connection
 local function clear(model)
  local s=states[model];if s and s.effect then s.effect:Destroy() end;states[model]=nil
@@ -30,7 +32,7 @@ local function updateHint(player,root,models,now)
    local distance=delta.X^2+delta.Z^2
    local expected=warning:GetAttribute("BossMarkerCount")
    if type(serial)=="number" and warning:GetAttribute("BossAttackSerial")==serial
-    and model:GetAttribute("BossAttackImpactSerial")~=serial and type(deadline)=="number" and deadline>now
+    and model:GetAttribute("BossAttackImpactSerial")~=serial and BossRules.WarningTimeOpen(deadline,now)
     and math.abs(delta.Y)<=height and distance<=range^2 and distance<nearest
     and type(expected)=="number" and expected>=1 and expected<=16 and #warning:GetChildren()==expected then
     message=hint;arenaHint=model:GetAttribute("BossStadium")==true and hint or nil;nearest=distance
@@ -85,7 +87,7 @@ connection=Run.Heartbeat:Connect(function(dt)
       and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
       if s.effect then s.effect:Destroy() end;s.effect=Effects.Build(workspace,model.Name,s.markers,true);s.mode="impact";s.at=at
      elseif s.mode=="warning" and (not warning or warning:GetAttribute("BossAttackSerial")~=serial
-      or model:GetAttribute("BossState")~="Windup" or type(deadline)~="number" or deadline<=now) then
+      or model:GetAttribute("BossState")~="Windup" or impact==serial or not BossRules.WarningTimeOpen(deadline,now)) then
       -- Stop drawing even if the old folder has not replicated away. Near the
       -- deadline, keep the footprint briefly for a matching impact confirmation.
       if type(deadline)=="number" and math.abs(now-deadline)<=.25 and model:GetAttribute("BossState")~="Defeated" then

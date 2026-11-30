@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 keep boss dodge cues through a late impact
+
+- Boss HUD directions and local warning accents used to cut out at the advertised deadline even if the matching attack, complete warning, and server windup were still live. These cues now allow up to 250 ms past that deadline while the committed warning remains valid. Phase, serial, and impact checks still clear it. A confirmed impact can clear it before its timestamp finishes replicating. Server damage and attack timing are unchanged.
+- In the desktop Studio baseline, Aurelia resolved 99.8 ms after the advertised deadline. The sampled post-deadline windup still had its server markers but no HUD direction or local accent. In the matched candidate with an 82.1 ms delay, Step between lanes and the accents both stayed visible at the post-deadline windup sample, and the HUD cleared during recovery. Both hits went from 144 to 122 HP. The other candidate replay resolved about 0.8 ms late and also kept the cue through its deadline sample. See `build/boss-warning-timing-native.json` for artifact hashes and frame samples.
+- Independent review found no blocker. Focused target, effect, and pose checks passed, including controls for premature warning removal, bounded stale cleanup, and an impact serial arriving before its timestamp. All 323 checks and builds passed with unchanged inputs. Both disposable Studio places closed. These were staged local attacks. Live network timing, physical-device readability and human dodge reactions remain open.
+
 ## November 30 identify the trainer or boss that knocked the player out
 
 - Lethal trainer and boss attacks previously sent a generic knockout notice. The existing server notice now names the training tier or boss and still identifies the safe hub. Health restoration, relocation, protection and ordinary Hall/PvP notice behavior retain their established paths.
