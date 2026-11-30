@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 return controller focus after talking to Rookie
+
+- Pressing A/Cross on the selected Talk HUD button now returns focus to gameplay. Rookie's sparring tip does not open a conversation, so the old button could stay selected. The direct LT/L2 Talk binding retains its existing behavior.
+- The production callback failed the new focus assertion before the fix. It now passes 29 dialogue and nine Talk checks with mocked characters, input and UI, including a stale target, mouse activation and unrelated selection. Independent review reran the focused suite. The aggregate build evidence is in `build/verify-talk-focus-final.json`. Physical stick movement after the tip remains to be verified.
+- The City and Hall rehearsals still provide the outbound and return gates. Travel across places needs approved City and Hall IDs in an isolated Roblox experience. The next boss guidance issue is reproducible in Luau: a level-10 player at Metronome with Beams off and the microphone unavailable sees **Hit boss to join** in the guide while the aim card says **Check Beams**.
+
 ## November 30 keep controller focus on the gear the player equipped
 
 - The Gear panel now uses the menu's existing same-action selection restore. It falls back to the Gear tab if the replacement action cannot be selected.

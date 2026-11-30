@@ -1046,7 +1046,10 @@ local function requestTalk()
  -- A rejected Talk request should not cancel the current beam.
  action:FireServer("Talk",target:GetAttribute("NpcId") or target.Name)
 end
-local talkButton=button(gui,"Talk","TALK [T]",UDim2.fromOffset(120,34),UDim2.new(.5,-60,1,-108),requestTalk);talkButton.Visible=false;academy.surface(talkButton,gold)
+local talkButton=button(gui,"Talk","TALK [T]",UDim2.fromOffset(120,34),UDim2.new(.5,-60,1,-108),function(input)
+ academy.releaseActionFocus(input,gui.Talk)
+ requestTalk()
+end);talkButton.Visible=false;academy.surface(talkButton,gold)
 local function liveTalkHumanoid(target)
  if not target or not target.Parent or target:GetAttribute("ResidentActive")==false then return nil end
  local humanoid=target:FindFirstChildOfClass("Humanoid")
