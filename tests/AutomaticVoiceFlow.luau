@@ -80,7 +80,7 @@ check(not replayOK and server.protocol.nextStart==readyAt,"Late pulse revived ex
 loseStops=false;advance(11,.001)
 -- Server accepts the begin, but the client never sees its acknowledgement.
 hideAcknowledgement=true;control:SetArmed(true)
-advance(.8,.001);advance(1,.08)
+advance(.8,.001);advance(1.4,.08)
 check(begins==6 and not control.attack and not server.protocol.active,"Missing acknowledgement left attack running")
 local afterAckLoss=damage
 advance(12,.08)

@@ -57,14 +57,25 @@ task.spawn(function()
   task.wait(.35);mic.power=.5
   waitFor(function() return (sustainedControl.unconfirmedUntil or 0)>os.clock() end,4,"Replayed client begin did not expose acknowledgement timeout")
   check(not snapshot().active and snapshot().beamSteps==0,"Rejected begin produced a fixture cover")
-  check(#sent==2 and sent[1].verb=="SustainedBegin" and sent[2].verb=="SustainedStop","Unacknowledged begin sent pulses or repeated stop")
+  check(#sent>=3 and #sent<=9 and sent[1].verb=="SustainedBegin" and sent[#sent].verb=="SustainedStop",
+   "Unacknowledged begin did not send one bounded attempt")
+  waitFor(function() return snapshot().counts.SustainedPulse==#sent-2 end,2,"Pending pulses did not reach the real handler")
+  local audited=0
+  for _,entry in ipairs(probe:InvokeServer("audit",0)) do
+   if entry.operation=="Pulse" then
+    audited+=1
+    check(entry.sequence==1 and not entry.accepted and not entry.before.active and not entry.after.active,
+     "Pending pulse revived the declined begin")
+   end
+  end
+  check(audited==#sent-2,"Rejected pending pulses were not audited")
   stage("scheduled attack")
   mic.power=0;task.wait(.4);mic.power=.5
   waitFor(function() return p:GetAttribute("SustainedActive")==true and p:GetAttribute("SustainedSequence")==2 end,4,"Fresh quiet retry was not acknowledged")
   waitFor(function() local v=snapshot();return v.beamSteps>0 and v.beamSequence==2 and (v.sample or 0)>=3 end,3,"Actual scheduler/server loop did not confirm fixture cover")
   local active=snapshot();check(active.sequence==2 and active.power==.5,"Accepted attack state incorrect")
   local pulses={}
-  for _,entry in ipairs(sent) do if entry.verb=="SustainedPulse" then table.insert(pulses,entry);check(entry.ack,"Client pulsed before replicated acknowledgement") end end
+  for _,entry in ipairs(sent) do if entry.verb=="SustainedPulse" and entry.sequence==2 then table.insert(pulses,entry) end end
   check(#pulses>=3,"Too few scheduled pulses observed")
   for i=2,#pulses do check(pulses[i].sample==pulses[i-1].sample+1 and pulses[i].time-pulses[i-1].time>=.12,"Pulse cadence/sample ordering regressed") end
   -- Immutable in-call server snapshots prevent later valid pulses masking a mutation.

@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## November 30 let an automatic beam start on a slow connection
+
+- The client could abandon a server-accepted cast after 400 ms and consume the player's cooldown before it saw the acknowledgement. It now waits up to 900 ms and keeps the existing 125 ms input cadence while acknowledgement is pending. Those ordered samples can only update the matching server-accepted cast. Silence, OFF and a blocked UI still stop locally at once. Server input timeout, damage, duration and cooldown keep their existing rules.
+- In temporary-profile City Studio with 250 ms delay each way, zero imposed jitter and zero loss, the baseline server accepted Begin but received Stop about 401 ms later. At a measured round trip of 563 ms, the client timed out before it saw acknowledgement. The updated controller received acknowledgement on a measured 564 ms round trip and sent ten pulses before manual OFF ended the cast. The main client script was paused during this probe so its microphone reports would not overwrite synthetic readiness. See `build/beam-latency-native.json`.
+- The rebuilt guarded transport fixture passed 54 native checks with unshaped Studio transport and synthetic input. It audited rejection of pending pulses after a declined Begin and observed explicit quiet and OFF stops before server expiry. The deterministic delayed-link check verified sustained damage and quiet stop using the actual client and server protocols. Restoring either the short deadline or acknowledgement-only pulses defeated the regression. Independent review reran 121 focused checks and seven toggle negative controls. Both disposable places closed and all simulator settings returned to their original zero values.
+- The City fresh-spawn probe also confirmed Beams OFF, fitted desktop HUD labels and a working Rookie Guide button. Real headset input, packet loss and physical devices remain separate checks.
+- All 323 local checks and builds passed with unchanged inputs. See `build/verify-beam-latency-final.json` and `build/beam-latency-transport-native.json`.
+
 ## November 30 show cover immediately after beam contact
 
 - A confirmed beam hit followed by cover left only the previous damage total visible for the rest of its display window. The badge now shows Damage and Cover together while both results are current. It returns to the short cover-only message when the total expires, clears the cover suffix when a newer hit lands, and retains its existing dodge cue. Damage, timing, audio and server validation follow their existing paths.

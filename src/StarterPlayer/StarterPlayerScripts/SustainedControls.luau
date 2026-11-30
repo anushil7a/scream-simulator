@@ -3,7 +3,7 @@
 local Controls={}
 Controls.__index=Controls
 local PULSE_INTERVAL=.125
-local ACK_TIMEOUT=.4
+local ACK_TIMEOUT=.9
 local MIN_PULSE_POWER=.08
 
 function Controls.new(gate,send,getAim,onArmedChanged)
@@ -57,7 +57,10 @@ function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingD
   self.unconfirmedUntil=0;self.sequence+=1
   self.attack={sequence=self.sequence,sample=0,nextPulse=now+PULSE_INTERVAL,ackDeadline=now+ACK_TIMEOUT}
   self.send("SustainedBegin",{sequence=self.sequence,power=power,aim=aim})
- elseif attack and attack.acknowledged and now>=attack.nextPulse and power>=MIN_PULSE_POWER then
+ -- Begin and pulses use the same ordered remote. A pending pulse can keep an
+ -- accepted cast alive while replication catches up. The server still checks
+ -- the active sequence and rejects every pulse for a declined begin.
+ elseif attack and (attack.acknowledged or not active) and now>=attack.nextPulse and power>=MIN_PULSE_POWER then
   local aim=self.getAim()
   if not aim then self:Cancel();return end
   attack.sample+=1;attack.nextPulse=now+PULSE_INTERVAL
