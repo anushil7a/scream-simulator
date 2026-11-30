@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Confirm a boss hit in the health HUD (2026-11-29)
+
+- A confirmed nonlethal boss hit now shows BOSS HIT YOU to the damaged player in the existing health-card cue. The server sends it after applying damage. Existing protection, dodge, cover, knockout and cleanup rules still apply. If a beam and a boss both land damage, the most recent damage determines the label.
+- In paired disposable Studio runs at 666 × 316, Aurelia lowered HP from 144 to 122 in both builds. The baseline showed no cue. The corrected cue fit in 116 × 18 pixels and expired. A separate staged dodge kept 144 HP with no hit cue. All test places closed and the simulator returned to default. See `build/boss-hit-cue-native.json`.
+- Independent review found no blocker. The focused suites passed 427 client, 11,720 boss-service and 24 adapter assertions. Negative controls caught missing, premature and mislabeled cues. All 323 local checks passed with unchanged inputs. The standard City candidate audited 99 production sources. GitHub returned no open PR. Next verify readability through an unassisted fight on actual phone and console controls.
+
 ## Show complete boss rigs from the first frame (2026-11-29)
 
 - Aurelia's client rig previously entered Workspace before its batched construction finished. A staged native approach recorded seven partially assembled frames starting with 33 of 249 parts. New rigs build under the local script, then enter Workspace after the first successful pose. Obsolete, failed and defeated staged rigs are discarded. Construction remains batched.

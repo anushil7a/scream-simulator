@@ -594,6 +594,7 @@ local function parts(p)return {},p.root,p.h end
 local rewards={coins=0,xp=0};local function coins(_,n)rewards.coins+=n;return n end;local function xp(_,n)rewards.xp+=n;return n end
 local function state()end
 local ejected=0;local function eject()ejected+=1 end
+local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
 local bosses
 '''
 post=r'''
@@ -622,15 +623,18 @@ sessions[p].protectedUntil=0;sessions[p].dodgingUntil=10
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"dodge avoids hazard")
 sessions[p].dodgingUntil=0;cover=true
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100 and shoves==0,"cover blocks melee damage and shove")
+check(#cues==0,"Blocked, protected or dodged attack showed a hit")
 cover=false;callbacks.damage(p,20,1,boss,ranged)
 check(p.h.Health==80 and sessions[p].nextHeal==13,"normal damage and healing delay")
 check(shoves==0,"ranged hit never shoves")
+check(#cues==1 and cues[1][1]==p and cues[1][2]=="BossHit" and cues[1][3]==p.h and cues[1][4]==80,
+ "Landed boss hit missed its private current-humanoid cue")
 p.h.FloorMaterial=Enum.Material.Air
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==60 and shoves==0,"airborne player not shoved")
 p.h.FloorMaterial=nil;query=V(4,3,0)
 callbacks.damage(p,20,1,boss,melee)
 check(p.h.Health==40 and shoves==1 and p.root.CFrame.Position==query and p.root.AssemblyLinearVelocity==Vector3.zero,"valid grounded melee shifts once")
-callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1,"lethal damage only uses existing safe ejection")
+callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1 and #cues==3,"lethal damage only uses existing safe ejection")
 callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
 check(rewards.coins==10 and rewards.xp==31,"fractional share rounded down")
 p.root.Position.arena=true;check(callbacks.context(p,1).inPvp==true,"Arena context did not reach encounter-specific admission")
@@ -638,9 +642,27 @@ check(callbacks.rewardIdentity(p)==identity,"arena entry erased a prior reward o
 sessions[p]=nil;check(callbacks.rewardIdentity(p)==nil,"departed session can collect")
 print("Boss bootstrap callbacks: "..checks.." assertions passed (mocked)")
 '''
-with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:f.write(setup+pre+block+post);name=f.name
-try:subprocess.run(['luau',name],check=True,cwd=root)
-finally:Path(name).unlink()
+def run_adapter(adapter, expected=None):
+    with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
+        f.write(setup+pre+adapter+post);name=f.name
+    try:
+        result=subprocess.run(['luau',name],capture_output=True,text=True,cwd=root)
+    finally:
+        Path(name).unlink()
+    if expected:
+        assert result.returncode and expected in result.stderr, result.stdout+result.stderr
+        print('PASS control: '+expected)
+    else:
+        assert result.returncode==0,result.stdout+result.stderr
+        print(result.stdout,end='')
+run_adapter(block)
+if '--negative-controls' in sys.argv:
+    cue='   effect:FireClient(p,"BossHit",h)\n'
+    assert block.count(cue)==1
+    run_adapter(block.replace(cue,''),'Landed boss hit missed its private current-humanoid cue')
+    early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')
+    assert early!=block
+    run_adapter(early,'Blocked, protected or dodged attack showed a hit')
 assert 'add("boss:"..boss.spec.id,{boss=boss})' in server
 assert 'dealt+=bosses:Hit(target.boss,p,hit.damage,now)' in server
 assert 'bosses:Hit(boss,p,sound.damage,now)' in server

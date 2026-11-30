@@ -1234,6 +1234,7 @@ if Config.CompactCity then
    s.nextHeal=now+Config.HealQuietSeconds
    if h.Health<=amount then eject(p,h);return end
    h.Health-=amount
+   effect:FireClient(p,"BossHit",h)
    if strike.push and not r.Anchored and not h.Sit and not h.SeatPart and h.FloorMaterial~=Enum.Material.Air then
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c};params.RespectCanCollide=true
     local target=knockback.Target(workspace,r.CFrame,boss,strike,params,h,function(pos)

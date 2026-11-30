@@ -2405,7 +2405,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   sustainedBeams:Update(key,os.clock(),pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
   return
  end
- if kind=="SustainedDamageTaken" or kind=="BeamDodged" or kind=="BeamBodyBlocked" then
+ if kind=="SustainedDamageTaken" or kind=="BossHit" or kind=="BeamDodged" or kind=="BeamBodyBlocked" then
   local character=p.Character
   if pos and character and character:FindFirstChildOfClass("Humanoid")==pos then
    local now=os.clock()
@@ -2420,7 +2420,10 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
      -- A damage cue can be throttled during this window. Do not leave a dodge-only tail.
      local hitUntil=academy.defenderHitUntil
      academy.defenderDodgeUntil=hitUntil and hitUntil>now and hitUntil or expires
-    else academy.defenderHitUntil=expires end
+    else
+     academy.defenderHitUntil=expires
+     academy.defenderBossHit=kind=="BossHit"
+    end
    end
   end
   return
@@ -2618,7 +2621,7 @@ connectClient(Run.RenderStepped,function(dt)
   end
   academy.incomingHit.Visible=gameplayVisible and windowFocused and alive and (hit or dodged or covered)
   if academy.incomingHit.Visible then
-   local text=hit and (dodged and "HIT + DODGE" or "BEAM HIT YOU") or dodged and "BEAM DODGED" or "BODY BLOCK"
+   local text=hit and (academy.defenderBossHit and "BOSS HIT YOU" or dodged and "HIT + DODGE" or "BEAM HIT YOU") or dodged and "BEAM DODGED" or "BODY BLOCK"
    if academy.incomingHit.Text~=text then
     academy.incomingHit.Text=text
     academy.incomingHit.TextColor3=hit and Color3.fromRGB(255,157,146) or dodged and Color3.fromRGB(147,236,192) or Color3.fromRGB(168,221,255)
