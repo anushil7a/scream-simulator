@@ -119,7 +119,7 @@ def tail(case):
  return r'''
 local f=fixture();f.open('Quests');local old=f.button('ActiveQuestAction');f.close();f.s.activeQuest='practice_beams';old()
 check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'Stale menu abandon erased newer attempt')
-f=fixture();f.dialogue('garden');old=f.npcAction();f.closeNpc();f.s.activeQuest='practice_beams';old()
+f=fixture();f.s.activeQuest=nil;f.dialogue('garden');old=f.npcAction();f.closeNpc();f.s.activeQuest='practice_beams';old()
 check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'Stale NPC accept erased newer attempt')
 ''' if case=='baseline' else checks
 checks=r'''
@@ -129,7 +129,7 @@ for _,mode in ipairs({'hidden','close','reopen','replace','sameReplace','destroy
  old();check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'Menu stale abandon: '..mode)
 end
 for _,mode in ipairs({'hidden','close','reopen','replace','sameReplace','destroy'})do
- local f=fixture();f.dialogue('garden');local old=f.npcAction();f.s.activeQuest='practice_beams'
+ local f=fixture();f.s.activeQuest=nil;f.dialogue('garden');local old=f.npcAction();f.s.activeQuest='practice_beams'
  if mode=='hidden'then f.conversation.Visible=false elseif mode=='close'then f.closeNpc()elseif mode=='reopen'then f.closeNpc();f.dialogue('practice_beams')elseif mode=='replace'then f.dialogue('practice_beams')elseif mode=='sameReplace'then f.dialogue('garden')else f.destroy()end
  old();check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'NPC stale accept: '..mode)
 end
@@ -174,7 +174,7 @@ check(f.s.data.coins==30 and f.s.data.megaphoneOwned and not f.s.data.gearEquipp
 
 f=fixture();f.dialogue('practice_beams');f.npcAction()();check(f.s.activeQuest=='practice_beams' and not f.conversation.Visible,'Current NPC accept blocked')
 f.s.data.quests.practice_beams.progress=3;f.dialogue('practice_beams',true);local claim=f.npcAction();claim();claim();check(f.s.data.coins==2025 and f.s.data.xp==60,'NPC claim duplicate/authority changed')
-f=fixture();f.s.data.availableQuests.garden=false;f.dialogue('garden');f.npcAction()();check(f.s.activeQuest=='garden' and f.s.data.quests.garden.progress==1,'Server discovery gate changed')
+f=fixture();f.s.activeQuest=nil;f.s.data.availableQuests.garden=false;f.dialogue('garden');f.npcAction()();check(f.s.activeQuest==nil and f.s.data.quests.garden.progress==1,'Server discovery gate changed')
 f=fixture();local a,b=f.forwardNpc(23,'npc');check(a==23 and b=='npc','NPC callback arguments/return not forwarded');f.open('Style');local one,two=f.button('Forward')(17,'sentinel');check(one==17 and two=='sentinel','Menu callback arguments/return not forwarded')
 for _,panel in ipairs({'menu','npc'})do
  f=fixture();f.s.data.quests.practice_beams.progress=3

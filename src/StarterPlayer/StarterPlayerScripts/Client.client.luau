@@ -2182,6 +2182,17 @@ showConversation=function(info)
   local spec=Config.GetQuest(q.id);local progress=data.quests[q.id]
   local restarting=not q.claimed and not q.complete and spec and progress and progress.progress>0 and progress.progress<spec.goal and data.activeQuest~=q.id
   words(q.description..(restarting and "\n\nRestarting resets this unfinished progress." or ""),muted)
+  if not q.claimed and not q.complete and data.activeQuest==q.id then
+   if academy.NavigationCatalog.Resolve("quest",q.id,data) then
+    choice("Continue: "..q.name,function()
+     if data.activeQuest~=q.id or not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end
+     academy.selectGuide("quest",q.id);closeConversation()
+    end)
+   else
+    words("In progress: "..q.name,gold)
+   end
+   continue
+  end
   local b=choice(q.claimed and (q.name.." · completed") or ((q.complete and "Claim: " or restarting and "Restart: " or "Accept: ")..q.name),function()
    if not q.claimed then action:FireServer(q.complete and "ClaimQuest" or "AcceptQuest",q.id);closeConversation() end
   end)

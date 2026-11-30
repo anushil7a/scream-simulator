@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 resume an active quest from resident dialogue
+
+- Talking to Mar with the Garden task already active showed Accept again. It sent a redundant request and closed the conversation. An active task with an available route now offers Continue and opens the existing guide. If the route is unavailable it displays In progress. A stale Continue action leaves the dialogue open and sends no quest request.
+- In a disposable Studio City, the probe staged Mar and the avatar, then sent the initial Talk and Accept through the ordinary game remotes. The rendered Continue button fit in its 414 by 48 pixel target. A desktop click closed the dialogue, left the observed Accept request count at one, and displayed Water flowers. Moving the staged avatar eight studs clear of Mar changed the route to Follow the markers.
+- The focused suites cover the active, missing-route, switched, new, restart and claim cases, including stale callbacks. Physical controls and unassisted route discovery are separate acceptance checks.
+
 ## November 30 boss warning range
 
 - Dodge guidance follows the same fixed center, horizontal radius and height band as the server's boss arena checks. Before the fix, a position one stud below the center could be eligible for damage while the HUD hid the warning. The old moving-model check could also warn above the arena or outside the ring.
