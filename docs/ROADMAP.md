@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 earn and renew the first sparring challenge from scratch
+
+- A fresh temporary profile on `d0287b3` walked from Academy spawn to Rookie in 11.17 seconds using three scripted Humanoid waypoints. Injected E armed Beams through the normal client binding. Staged microphone power and aim went through the usual client and server beam handlers. No fighter credit, wallet, level, or XP was seeded.
+- Four real Rookie knockouts advanced Fighters **1/3 → 2/3 → 0/3 → 1/3**. Rookie recovered to 80 HP between fights. Win three awarded 82 XP including the 34 XP bonus and displayed **Challenge renewed · +34 XP included**. The fourth brought the profile to level 3, 76 XP and 20 coins. The avatar stayed still during each fight and finished with 9 HP at 74.83 seconds.
+- The client received all four receipts. The three distinct receipt texts fit their rendered label. The observer deduplicated identical text, so it did not count a second rendering of the 1/3 receipt. The fixture switched to iPhone 7 landscape during the run, without timestamping the switch against each receipt. The desktop preset was restored and the disposable place closed.
+- Focused combat and challenge checks passed 213 assertions and 20 negative controls. Evidence and the disposable place are in `build/rookie-renewal-native/`. No gameplay source changed. This establishes reward and renewal on the staged client path. An unassisted player, physical input, and persistence across servers remain to be tested.
+
 ## November 30 confirm an effective roll against a training strike
 
 - The server now gives the targeted player a brief **STRIKE DODGED** confirmation when an active roll prevents a strike that would otherwise land. Stepping out of the strike or taking cover does not trigger it. Trainer damage, knockouts, and PvP quest credit follow their existing rules.
