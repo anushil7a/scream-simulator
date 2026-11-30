@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 check overlapping beams from the Hall defender view
+
+- On `9517802`, four local Studio clients rehearsed level 60, 80, and 100 beams converging on a level-100 defender. All three attackers dealt damage in both rounds. The defender HUD displayed a fitted **BEAM HIT YOU** warning at 1274 × 671. Both staged camera angles projected the defender's head within the viewport. Projection does not measure visual occlusion. On the defender client, both rounds peaked at 12 procedural beam parts and zero imported beam roots. Beam parts and active casts cleared by the cleanup sample around 2.17 seconds.
+- In each round, 144 idle samples and 33 samples in the overlap window measured native client render-step intervals. Close view p95 was 17.73 ms idle and 17.58 ms during overlap. Off-axis p95 was 17.75 ms idle and 17.67 ms during overlap. These short windows on this PC cannot establish an optimization gain or a lower-end device budget. See `build/hall-mixed-load-native/native-result.json`.
+- The fixture staged power, aim, camera and positions. Physical device performance, moving-camera silhouette readability, real voice, and online play remain open. The disposable place and all four local clients closed.
+
 ## November 30 report cover after a dodged beam
 
 - A continuous beam can now confirm one dodge and one cover obstruction in either order. Cover still takes two consecutive blocked samples. An evade between those samples resets the count. Damage, eligibility, and rewards use their existing rules.
