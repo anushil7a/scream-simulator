@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 verify an in-lane touch dodge during a beam
+
+- Two zero-ID Studio clients ran the current Hall rehearsal at `850c8ed`. The defender used the normal client in the iPhone 7 landscape emulator (666 × 374 camera pixels). An injected pointer click on the live Dodge button registered as Touch 0.612 seconds into the second round and the server started the roll at 0.632 seconds. The preceding attempt clicked too early and served only to check input delivery.
+- Two confirmed hits reduced the defender from 100 to 93 HP before the roll. All ten server samples during the dodge and the roll start stayed at 93 HP with PvP and beam active and the avatar on the centerline. Damage resumed at 1.415 seconds and reduced HP to 90. The actual defender label displayed fitted HIT + DODGE before returning to BEAM HIT YOU. The visible Beam, Dodge and Sprint targets fit and were arranged with separate bounds.
+- The fixture staged positions and aim, and sent synthetic beam requests through the normal server Action handler with the attacker's microphone client disabled. No gameplay source changed. Local evidence is in `build/hall-touch-dodge-native.json`. The emulator, both clients, server and test tab closed. Physical touch, microphone behavior and internet play remain open.
+
 ## November 30 bring Typhon’s maces down on Tremor Slam
 
 - The confirmed strike pose now dips Typhon’s torso and drives both maces toward the stage. The windup, canceled strike, Reduced Effects and settled poses follow their existing paths. The server’s hit timing, area and damage are unaffected.
