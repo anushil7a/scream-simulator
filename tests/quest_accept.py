@@ -48,7 +48,7 @@ check(stops==3 and s.activeQuest=='garden','Locked quest replaced active attempt
 print('PASS '..checks..' actual quest acceptance checks with mocked session state')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
- path=Path(f.name);f.write(setup+'\nlocal function accept(p,s,arg)\n'+source[a:b]+'\nend\n'+checks)
+ path=Path(f.name);f.write(setup+'\nlocal function accept(p,s,id)\n local arg={id=id,fromAttempt=s.activeQuest and s.questAttempt or nil}\n'+source[a:b]+'\nend\n'+checks)
 try: subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally: path.unlink()
 
@@ -80,13 +80,13 @@ local state=function(_,message)if not message then syncCalls+=1 end end
 dispatch_checks='''
 local s={nextAction=0,data={availableQuests={},quests={}}}
 sessions[player]=s
-dispatch(player,'AcceptQuest','garden')
+dispatch(player,'AcceptQuest',{id='garden'})
 assert(not s.activeQuest,'Locked quest accepted before discovery')
 now=1
 dispatch(player,'Talk','Mar')
 assert(talkCalls==1 and s.conversationBot and s.data.availableQuests.garden,'Mar did not offer the quest')
 now=1.01
-dispatch(player,'AcceptQuest','garden')
+dispatch(player,'AcceptQuest',{id='garden'})
 dispatch(player,'EndConversation')
 assert(s.activeQuest=='garden' and closeCalls==1 and not s.conversationBot,'Quick dialogue choice was lost on close')
 now=1.02

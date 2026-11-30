@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 protect an active quest from a stale Switch request
+
+- In the baseline, an old Accept or Switch action could discard progress from a newer task. The Quests card and NPC dialogue now send the attempt shown when the action was offered. A mismatch keeps the current progress and asks the player to review Quests. A fresh Switch still resets the old unfinished task as disclosed.
+- In disposable zero-ID Studio, a request from an idle card and a request from the original Garden attempt were both rejected after the active attempt changed. The restarted Garden kept its staged progress. A native click on the current Beach Switch button started Beach attempt 4 and cleared the unfinished Garden progress. See `build/quest-switch-native.json`. The test tab closed.
+- Independent review cleared the fix. Focused checks passed 63 panel assertions, 14 acceptance checks, 157 dialogue assertions, 186 combat quest assertions and 1,822 quest UI assertions. See `build/verify-quest-switch-attempt.json` for the aggregate. This protects active attempts and uses matched client and server scripts. Physical first-upgrade, voice, linked travel and durable saves remain open.
+
 ## November 30 protect quest progress from an old Abandon action
 
 - The baseline Abandon request cleared whichever quest was active when it arrived. The card now captures its quest ID and the server's session attempt number. A switch or restart changes the attempt. The server refreshes stale cards without changing the newer attempt. The attempt number is not stored in the profile.

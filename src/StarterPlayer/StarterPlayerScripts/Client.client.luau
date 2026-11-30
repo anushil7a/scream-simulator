@@ -1875,6 +1875,7 @@ render=function()
  elseif selected=="Quests" then
   title.Text="QUESTS & COMBAT";subtitle.Text="Beam combat first. One active task."
   local current=Config.GetQuest(data.activeQuest)
+  local fromAttempt=data.questAttempt
   local reward=academy.questReward(data)
   if reward then
    local payout=data.level>=Config.MaxLevel and (reward.coins.." coins (base)")
@@ -1951,7 +1952,10 @@ render=function()
     if not headerGuide then
      button(c,q.id,guideToMar and "GUIDE TO MAR" or not available and "MEET NPC" or v.claimed and "CLAIMED" or v.progress>=q.goal and "CLAIM" or data.activeQuest==q.id and "ACTIVE" or switching and "SWITCH" or restarting and "RESTART" or "ACCEPT",UDim2.fromOffset(116,(switching or focusedStart) and 44 or (guideToMar and 44 or 38)),UDim2.new(1,-130,0,actionY),function()
       if guideToMar then academy.selectGuide("mar","gardens");closeMenu();return end
-      if available and not v.claimed and (v.progress>=q.goal or data.activeQuest~=q.id) then action:FireServer(v.progress>=q.goal and "ClaimQuest" or "AcceptQuest",q.id) end
+      if available and not v.claimed then
+       if v.progress>=q.goal then action:FireServer("ClaimQuest",q.id)
+       elseif data.activeQuest~=q.id then action:FireServer("AcceptQuest",{id=q.id,fromAttempt=fromAttempt}) end
+      end
      end)
     end
     if canGuide then
@@ -2217,6 +2221,7 @@ showConversation=function(info)
   end)
   b.Active=not product.owned;b.AutoButtonColor=not product.owned
  end
+ local fromAttempt=data.questAttempt
  if data.activeQuest then words("Starting another task resets unfinished progress on your current task.",muted) end
  for _,q in ipairs(info.quests or {}) do
   local spec=Config.GetQuest(q.id);local progress=data.quests[q.id]
@@ -2234,7 +2239,11 @@ showConversation=function(info)
    continue
   end
   local b=choice(q.claimed and (q.name.." · completed") or ((q.complete and "Claim: " or restarting and "Restart: " or "Accept: ")..q.name),function()
-   if not q.claimed then action:FireServer(q.complete and "ClaimQuest" or "AcceptQuest",q.id);closeConversation() end
+   if not q.claimed then
+    if q.complete then action:FireServer("ClaimQuest",q.id)
+    else action:FireServer("AcceptQuest",{id=q.id,fromAttempt=fromAttempt}) end
+    closeConversation()
+   end
   end)
   b.Active=not q.claimed;b.AutoButtonColor=not q.claimed
   if academy.NavigationCatalog.Resolve("quest",q.id,data) then

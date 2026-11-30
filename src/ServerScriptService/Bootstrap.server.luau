@@ -1110,7 +1110,11 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if hex and Entitlements.HasSpectrum(p) then s.data.customColor=hex;s.data.useCustomColor=true;state(p,"Signature color equipped") end
  elseif verb=="SetAura" and arg=="Gold" then s.data.aura=arg;s.data.useCustomColor=false;state(p)
  elseif verb=="AcceptQuest" then
-  local q=type(arg)=="string" and Config.GetQuest(arg)
+  if type(arg)~="table" or type(arg.id)~="string" or (arg.fromAttempt~=nil and type(arg.fromAttempt)~="number") then return end
+  if arg.fromAttempt~=(s.activeQuest and s.questAttempt or nil) then
+   state(p,"Your active task changed. Review Quests before switching.");return
+  end
+  local q=Config.GetQuest(arg.id)
   if q and q.retired==true then return end
   if q and q.menuAvailable~=true and not s.data.availableQuests[q.id] then state(p,"Meet "..(q.giver or "the quest giver").." to unlock this task.");return end
   if q and q.id=="nick" then

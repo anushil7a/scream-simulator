@@ -60,7 +60,7 @@ local academy={menuContentWidth=function()return 684 end,damageReadout={availabl
 local title,subtitle={},{};local selected='Quests';local render;local tabs={};local devPanel=node();local narrow=false
 local conversationPanel=node();conversationPanel.Visible=false;local showConversation,closeConversation;local conversationName=node();local conversationList=node()
 local muted,gold,panel,white={},{},{},{};local version=0;local data
-local function snapshot()data=copy(s.data);data.activeQuest=s.activeQuest;data.questAttempt=s.questAttempt;data.level=1;data.settings={volume=.5,reducedShake=false};version+=1 end
+local function snapshot()data=copy(s.data);data.activeQuest=s.activeQuest;data.questAttempt=s.activeQuest and s.questAttempt or nil;data.level=1;data.settings={volume=.5,reducedShake=false};version+=1 end
 snapshot()
 local function menuKey()return selected..version end
 local ShopUI={Clear=function()end,ColorMixer=function(_,ui)ui.button({},'Forward','Forward',{}, {},function(...)return ... end)end}
@@ -104,6 +104,7 @@ end
 function f.focus() return GuiService.SelectedObject end
 function f.finishMicCheck() mic.checkPending=true end
 function f.questRequest(verb,arg)dispatch(verb,arg)end
+function f.accept(id)dispatch("AcceptQuest",{id=id,fromAttempt=s.activeQuest and s.questAttempt or nil})end
 function f.gearRequest(arg)dispatch("Gear",arg)end
 function f.destroy()clientDestroyed=true end
 function f.dialogue(id,complete)
@@ -133,7 +134,7 @@ end
 for _,mode in ipairs({'hidden','close','reopen','replace','sameReplace','destroy'})do
  local f=fixture();f.s.activeQuest=nil;f.dialogue('garden');local old=f.npcAction();f.s.activeQuest='practice_beams'
  if mode=='hidden'then f.conversation.Visible=false elseif mode=='close'then f.closeNpc()elseif mode=='reopen'then f.closeNpc();f.dialogue('practice_beams')elseif mode=='replace'then f.dialogue('practice_beams')elseif mode=='sameReplace'then f.dialogue('garden')else f.destroy()end
- old();check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'NPC stale accept: '..mode)
+ local before=#f.sent;old();check(#f.sent==before and f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'NPC stale accept: '..mode)
 end
 for _,name in ipairs({'MicroSpeaker','BaseColor'})do
  for _,mode in ipairs({'close','reopen','replace','destroy'})do
@@ -142,10 +143,26 @@ for _,name in ipairs({'MicroSpeaker','BaseColor'})do
   old();check(f.s.data.coins==2000 and not f.s.data.amplifierOwned and f.s.data.aura=='Blue','Stale Style changed economy/color: '..mode..name)
  end
 end
+for _,surface in ipairs({'menu','NPC'})do
+ local f=fixture()
+ local stale
+ if surface=='menu' then f.open('Quests');stale=f.button('practice_beams')
+ else f.dialogue('practice_beams');stale=f.npcAction() end
+ f.accept("practice_beams");f.accept("garden");f.s.data.quests.garden.progress=2
+ stale()
+ check(f.s.activeQuest=='garden' and f.s.data.quests.garden.progress==2,'Stale visible Switch reset newer progress: '..surface)
+end
+do
+ local f=fixture();f.s.activeQuest=nil;f.open('Quests');local accept=f.button('practice_beams')
+ f.accept('garden');f.s.data.quests.garden.progress=1;accept()
+ check(f.s.activeQuest=='garden' and f.s.data.quests.garden.progress==1,'Old menu with no active task reset a new quest')
+ f.rerender();f.button('practice_beams')()
+ check(f.s.activeQuest=='practice_beams' and f.s.data.quests.garden.progress==0,'Current Switch did not follow disclosed reset')
+end
 for _,replacement in ipairs({'practice_beams','garden'})do
  local f=fixture();f.open('Quests');local abandon=f.button('ActiveQuestAction')
- f.questRequest("AcceptQuest","practice_beams")
- if replacement=="garden" then f.questRequest("AcceptQuest","garden") end
+ f.accept("practice_beams")
+ if replacement=="garden" then f.accept("garden") end
  f.s.data.quests[replacement].progress=1
  local progress=f.s.data.quests[replacement].progress
  abandon()
@@ -246,6 +263,9 @@ if a.baseline:
 else:
  run(c)
  if a.negative_controls:
+  switch_guard='if arg.fromAttempt~=(s.activeQuest and s.questAttempt or nil) then'
+  assert server.count(switch_guard)==1
+  run(c,'Stale visible Switch reset newer progress: menu',server=server.replace(switch_guard,'if false then'))
   attempt_guard='s.activeQuest~=arg.id or s.questAttempt~=arg.attempt'
   assert server.count(attempt_guard)==1
   run(c,'Stale visible Abandon cleared active attempt: garden',server=server.replace(attempt_guard,'s.activeQuest~=arg.id'))

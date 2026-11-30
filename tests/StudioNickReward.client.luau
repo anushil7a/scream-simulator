@@ -9,7 +9,7 @@ task.spawn(function()
  for _,m in workspace.ScreamSimulatorWorld:GetChildren() do if m:GetAttribute("DisplayName")=="Nick Booty" then nick=m;break end end
  assert(nick,"Nick not loaded")
  p.Character:PivotTo(nick.HumanoidRootPart.CFrame*CFrame.new(0,0,5));task.wait(.4)
- action:FireServer("Talk",nick:GetAttribute("NpcId"));task.wait(.4);closeConversation();task.wait(.3);action:FireServer("AcceptQuest","nick")
+ action:FireServer("Talk",nick:GetAttribute("NpcId"));task.wait(.4);closeConversation();task.wait(.3);action:FireServer("AcceptQuest",{id="nick",fromAttempt=data.questAttempt})
  local deadline=os.clock()+220
  while not workspace:GetAttribute("SoccerLiveDriverResult") and os.clock()<deadline do task.wait(.5) end
  assert(workspace:GetAttribute("SoccerLiveDriverResult"),"Course driver timed out")

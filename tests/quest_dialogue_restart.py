@@ -48,7 +48,7 @@ for _,id in ipairs({'garden','practice_beams','beach','delivery'})do
   check(b.Active==(kind~='claimed') and b.AutoButtonColor==b.Active,'Claimed interaction changed')
   b.callback()
   if kind=='claimed'then check(#sent==0 and closed==0,'Claimed task sent action')
-  else check(#sent==1 and sent[1][1]==(kind=='complete' and 'ClaimQuest' or 'AcceptQuest') and sent[1][2]==id and closed==1,'Action contract changed')end
+  else check(#sent==1 and sent[1][1]==(kind=='complete' and 'ClaimQuest' or 'AcceptQuest') and (kind=='complete' and sent[1][2]==id or kind~='complete' and sent[1][2].id==id) and closed==1,'Action contract changed')end
  end
 end
 -- Reopening Mar with a Garden task active should resume guidance without a duplicate accept.
@@ -102,7 +102,9 @@ def run(fragment,error=None):
  out=r.stdout+r.stderr
  if error:assert r.returncode and error in out,out;print('PASS expected failure:',error)
  else:print(out,end='');assert r.returncode==0
-if a.baseline:run(f,'Restart disclosure mismatch garden partial')
+if a.baseline:
+ checks=checks.replace("(kind=='complete' and sent[1][2]==id or kind~='complete' and sent[1][2].id==id)","sent[1][2]==id")
+ run(f,'Restart disclosure mismatch garden partial')
 else:
  run(f)
  if a.negative_controls:
@@ -112,7 +114,7 @@ else:
    ('if not q.claimed and not q.complete and data.activeQuest==q.id then','if false then','Active task without a route offered a duplicate action'),
    ('if data.activeQuest~=q.id or not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end','if false then return end','Stale continue action left dialogue'),
    ('if data.activeQuest~=q.id or not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end','if not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end','Switched quest kept a stale continue action'),
-   ('q.complete and "ClaimQuest" or "AcceptQuest"','"AcceptQuest"','Action contract changed')]:
+   ('action:FireServer("ClaimQuest",q.id)','action:FireServer("AcceptQuest",{id=q.id,fromAttempt=fromAttempt})','Action contract changed')]:
    assert f.count(old)==1,old;run(f.replace(old,new),error)
 
 if a.negative_controls and not a.baseline: run(f.replace('  conversationView.orderOptions()', '  conversationView.secondaryOrder=-5;conversationView.orderOptions()'), 'Compact dialogue did not prioritize quest')
