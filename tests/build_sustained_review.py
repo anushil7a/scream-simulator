@@ -152,12 +152,7 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
         temp = Path(temp)
         artifacts_dir = temp if travel_pair else output
         transport_fixture = (ROOT / "tests/StudioVoiceTransport.server.luau").read_text()
-        builds = [("SustainedLocalPlay", ""), ("SustainedNativeFixture", fixture), ("PerformanceReview", performance), ("VoiceTransportReview", transport_fixture), ("TrainingRoamReview", (ROOT / "tests/StudioTrainingRoam.server.luau").read_text())]
-        if travel_pair:
-            suffix = "ClientTest" if client_travel else "StudioTest" if travel_ids else "Rehearsal"
-            builds = [(role + "PlayableTravel" + suffix, "") for role in ("City", "Hall")]
-        elif args.resonance_local_qa:
-            portal_prep = '''
+        portal_prep = '''
 require(script.Parent.PortalTravel).SetPreparation(function(p, character)
  local s=sessions[p]
  if closing or not s or s.character~=character or s.flight then return false end
@@ -168,6 +163,12 @@ require(script.Parent.PortalTravel).SetPreparation(function(p, character)
  return true
 end)
 '''
+        builds = [("SustainedLocalPlay", ""), ("SustainedNativeFixture", fixture), ("PerformanceReview", performance), ("VoiceTransportReview", transport_fixture), ("TrainingRoamReview", (ROOT / "tests/StudioTrainingRoam.server.luau").read_text())]
+        if travel_pair:
+            suffix = "ClientTest" if client_travel else "StudioTest" if travel_ids else "Rehearsal"
+            preparation = portal_prep.replace("script.Parent.PortalTravel", "script.Parent.TravelGate")
+            builds = [(role + "PlayableTravel" + suffix, preparation) for role in ("City", "Hall")]
+        elif args.resonance_local_qa:
             builds = [("ResonanceCombatLocalReview", portal_prep + arena_cases.read_text())]
         elif args.test_beam_damage_local_qa:
             builds = [("TestBeamDamageLocalReview", (ROOT / "tests/StudioTestBeamDamageReview.server.luau").read_text())]
@@ -210,7 +211,7 @@ end)
                 rehearsal = str(travel_ids is None).lower()
                 settings.write_text(f"return {{rehearsal={rehearsal},universe={universe},"
                                     f"source={source_place},destination={destination},"
-                                    f"clientTest={str(client_travel).lower()}}}\n")
+                                    f"clientTest={str(client_travel).lower()},combat=true}}\n")
                 server["TravelGate"] = {"$path": str(travel / "TravelGate.luau")}
                 server["TravelSettings"] = {"$path": str(settings)}
                 # Fail before World or Entitlements can use configured product IDs.

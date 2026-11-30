@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 stop active casts at linked portal prompts
+
+- Both playable worlds now run the existing combat preparation when a portal accepts a player. It ends the current voice or test beam and preserves the normal cooldown. The portal checks the same living avatar and prompt range again before requesting travel.
+- In a disposable native Studio Hall rehearsal, a programmatic client hold on the actual prompt ended a synthetic sustained beam, left 4.90 seconds of cooldown and moved the avatar zero studs. The local rehearsal notice appeared. See `build/portal-cast-native/evidence.json`.
+- Independent review cleared the change. The travel and standalone portal suites passed 54 and 16 focused assertions respectively, plus 36 combined negative controls. All 323 local checks and builds passed with unchanged inputs. Live cross-place travel and physical-console voice still require the isolated linked test experience.
+
 ## November 30 verify City and Hall builds as a pair
 
 - A simulated Hall build failure wrote partial bytes after City succeeded. The old builder replaced the verified City file while Hall and its metadata were incomplete. The playable and travel-only builders now stage both files and their metadata in the destination build folder before replacing the previous outputs. They write verification metadata after the binaries. If final replacement is interrupted, only a pair with complete matching metadata can be accepted.

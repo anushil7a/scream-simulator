@@ -78,7 +78,7 @@ local function actor(x)
  local root={Position=vector(x)};local human={Health=100}
  local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return human end}
  local p={Parent=players,Character=character,CharacterAdded=signal(),CharacterRemoving=signal(),join={}}
- root.Parent=character
+ root.Parent=character;human.Parent=character
  function character:IsDescendantOf(world) return world==workspace end
  function character:PivotTo(destination)root.Position=destination end
  function p:SetAttribute(key,value)self[key]=value end
@@ -222,6 +222,43 @@ check(#attempts==requestsBefore+1 and attempts[#attempts].id==30,"Configured Rob
 settings={clientTest=true,universe=10,source=30,destination=20};game.PlaceId=30
 local _,departHall=bind(gate());departHall(clientTraveler)
 check(#attempts==requestsBefore+2 and attempts[#attempts].id==20,"Configured Roblox client Hall could not return to City")
+
+settings={clientTest=true,universe=10,source=30,destination=20,combat=true}
+local player,activeRoot=actor(8)
+local combatGate=gate()
+local _,useCombatPortal=bind(combatGate)
+local originalAttempts=#attempts
+useCombatPortal(player)
+check(#attempts==originalAttempts and not player.TravelStatus,"Playable portal skipped missing combat preparation")
+local prepareCalls,modeBeforeTransfer=0
+local mode="reject"
+combatGate.SetPreparation(function(p,c)
+ check(p==player and c==player.Character and #attempts==originalAttempts,"Combat cleanup did not precede transfer")
+ prepareCalls+=1
+ if mode=="replace" then p.Character={};return true end
+ if mode=="ready" then modeBeforeTransfer="stopped";return true end
+ return false
+end)
+activeRoot.Position=vector(11);useCombatPortal(player)
+check(prepareCalls==0 and #attempts==originalAttempts,"Out-of-range link ran combat preparation")
+activeRoot.Position=vector(8);useCombatPortal(player)
+check(prepareCalls==1 and #attempts==originalAttempts,"Rejected combat preparation started travel")
+local character=player.Character
+mode="replace";useCombatPortal(player)
+check(prepareCalls==2 and #attempts==originalAttempts,"Linked portal started travel for a replaced character")
+player.Character=character
+mode="ready";useCombatPortal(player);useCombatPortal(player)
+check(modeBeforeTransfer=="stopped" and prepareCalls==3 and #attempts==originalAttempts+1,"Prepared portal did not start exactly one transfer")
+
+studio=true;game.GameId=0;game.PlaceId=0
+settings={rehearsal=true,combat=true}
+local rehearsal=gate()
+local _,preview=bind(rehearsal)
+local rehearsed=false
+rehearsal.SetPreparation(function()rehearsed=true;return true end)
+preview(player)
+check(rehearsed and #attempts==originalAttempts+1 and activeRoot.Position.x==8 and player.TravelStatus:find("rehearsal"),
+ "Playable rehearsal skipped cleanup or moved the avatar")
 print("PASS "..count.." travel gate assertions; simulated Roblox transport and events")
 '''
 
@@ -522,6 +559,12 @@ def check_pair_build(builder, flags, names, metadata):
                 nonlocal altered
                 if command[1] == 'build':
                     target = Path(command[-1])
+                    if len(metadata) == 2:
+                        tree = json.loads(Path(command[2]).read_text())['tree']['ServerScriptService']
+                        guard = Path(tree['TravelSettings']['$path']).read_text()
+                        source = Path(tree['Bootstrap']['$path']).read_text()
+                        assert 'combat=true' in guard
+                        assert 'require(script.Parent.TravelGate).SetPreparation(function' in source
                     target.write_bytes((result + ':' + target.name).encode())
                     if target.name.startswith('Hall'):
                         if fail_hall:
@@ -595,6 +638,10 @@ print('PASS paired-build success, failed compile, changed asset, and interrupted
 
 
 if '--negative-controls' in sys.argv:
+    run(GATE.replace('if combat and (not prepare or not prepare(player,character) or not ready()) then return end', ''),
+        'Playable portal skipped missing combat preparation')
+    run(GATE.replace('or not prepare(player,character) or not ready()', 'or not prepare(player,character)'),
+        'Linked portal started travel for a replaced character')
     hall = GATE + HALL_WORLD_SETUP + WORLD
     run(hall.replace('if travelGate then', 'if false then'),
         'Configured Studio Hall rejected its own runtime', checks=HALL_WORLD_CHECKS)
@@ -612,7 +659,7 @@ if '--negative-controls' in sys.argv:
         'Rehearsal advertised a real transfer')
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', 'prompt.ActionText="Preview portal"'),
         'Configured travel prompt lost its action or destination')
-    run(GATE.replace(' or pending[player]',''), 'Duplicate hold or wrong travel target')
+    run(GATE.replace('  if pending[player] then return end',''), 'Duplicate hold or wrong travel target')
     run(GATE.replace('failed(player,data.travelAttempt,','failed(player,pending[player],'), 'Stale failure unlocked a newer pending attempt')
     run(GATE.replace('setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")', ''),
         'A slow portal gave no feedback or started a second transfer')

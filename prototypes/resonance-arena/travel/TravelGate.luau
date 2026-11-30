@@ -10,7 +10,14 @@ local players=game:GetService("Players")
 local transporter=not rehearsal and game:GetService("TeleportService") or nil
 local pending={}
 local serial=0
+local combat=settings.combat==true
 local Travel={}
+local prepare
+
+function Travel.SetPreparation(callback)
+ assert(combat and not prepare and type(callback)=="function","Unexpected playable portal setup")
+ prepare=callback
+end
 
 local function setTravelStatus(player,message)
  player:SetAttribute("TravelStatus",message)
@@ -80,11 +87,17 @@ function Travel.Bind(prompt)
  prompt.KeyboardKeyCode=Enum.KeyCode.F
  if rehearsal then prompt.ActionText="Preview portal" end
  prompt.Triggered:Connect(function(player)
-  if player.Parent~=players or pending[player] or not prompt.Enabled or not prompt.Parent then return end
+  if pending[player] then return end
   local character=player.Character
   local root=character and character:FindFirstChild("HumanoidRootPart")
   local human=character and character:FindFirstChildOfClass("Humanoid")
-  if not root or not human or human.Health<=0 or (root.Position-prompt.Parent.Position).Magnitude>prompt.MaxActivationDistance then return end
+  local function ready()
+   return player.Parent==players and player.Character==character and prompt.Enabled and prompt.Parent
+    and root and root.Parent==character and human and human.Parent==character and human.Health>0
+    and (root.Position-prompt.Parent.Position).Magnitude<=prompt.MaxActivationDistance
+  end
+  if not ready() then return end
+  if combat and (not prepare or not prepare(player,character) or not ready()) then return end
   if rehearsal then
    setTravelStatus(player,"Portal reached. This local rehearsal stays in the same place.")
    return
