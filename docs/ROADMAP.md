@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 bring Eclipse Conductor's Baton Sweep down to the warning lane
+
+- The Conductor now leans from the hips with feet planted and sweeps the baton down across the marked lane at confirmed contact. The raised windup, model and authoritative attack remain in place.
+- Matched disposable zero-ID City runs measured the baton tip at 20.26 studs above the warning with the original pose and 6.08 with the revision. Samples were 0.100 and 0.101 seconds after impact. The tip was inside the 15 × 7 warning footprint in both. The grip drifted less than 0.00005 studs relative to the glove, the rig stayed at 421 parts, and the staged stationary challenger took 77 damage in both runs. Level, position, initial attack selection and camera were staged.
+- Independent review checked the authored geometry and planted-foot pose. The new numeric regression fails with the original keyframe and samples the full 0.6-second recovery for stage penetration. See `build/conductor-contact/native-result.json` and `build/verify-conductor-contact-final.json`. Physical-device visibility and human reaction timing are still open.
+
 ## November 30 explain and enforce the Beams restriction during Test Fly
 
 - The server already rejected beam input during Test Fly. The client now blocks new captures, disarms on flight entry, and shows **Turn Fly off**. Landing removes flight-only notices and leaves Beams OFF until the player re-enables them.
@@ -47,7 +53,7 @@
 - The alternate Pendulum Sweep now crosses the selected player's position at windup instead of running sideways through the boss. The lane stays fixed after commit and is clamped to fit inside the arena. A player near the edge can still start outside it. The 1.5-second tell, 19 damage, and 4.5-second interval are unchanged.
 - Matched zero-ID Studio Play runs staged a level-10 challenger at 22 studs and selected the sideways variant. The baseline sweep resolved for zero damage while the avatar stood still. The candidate resolved for 19 damage (121 to 102 HP). A second candidate run walked 5.36 studs out of the same committed warning and took zero damage. The fixture scripted opt-in, attack selection and movement. Both disposable places closed. See `build/metronome-sweep/native-result.json`.
 - Independent review passed the placement math and reproduced the regression with the prior centered lane. The focused service suite passed 11,866 assertions with the expanded corner checks. Aggregate evidence is in `build/verify-metronome-sweep-final.json`. Unassisted first-boss difficulty, real microphone play and physical controls remain open.
-- The visual audit found that Eclipse Conductor performs Baton Sweep with an empty glove. Next, give the strike a visible baton that stays attached through windup, contact and recovery.
+- The visual audit found an empty glove in Eclipse Conductor’s Baton Sweep. The baton work above addresses that finding.
 
 ## November 30 match boss arrival guidance to beam readiness
 

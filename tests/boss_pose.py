@@ -83,7 +83,7 @@ local size=2.8
 local hand=CFrame.new(v(table.unpack(glove.position))*size)
 local gripCenter=CFrame.new(v(table.unpack(grip.position))*size)
 check((gripCenter.Position-hand.Position).Magnitude<.16*size,'Baton grip is outside the glove')
-local cast={style='BatonSweep',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.66}
+local cast={style='BatonSweep',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
 for _,entry in pairs(baton) do
  local group=Motion.Group('conductor',entry.name,entry.position[1],entry.position[2])
  check(group=='armR','Baton part detached from the right arm')
@@ -95,6 +95,17 @@ for _,entry in pairs(baton) do
   check(same(arm,held),'Baton did not follow the glove')
   check(same(Motion.Pose('conductor',group,now,phase,age,size,true,cast),CFrame.identity),'Reduced Effects moved the baton')
  end
+end
+
+local function batonTip(age,attack,reduced)
+ local pose=Motion.Pose('conductor','armR',102+age,'Recovery',age,size,reduced,attack)
+ return (pose*CFrame.new(v(table.unpack(baton.BatonTip.position))*size)).Position
+end
+local contact=batonTip(.105,cast,false)
+check(contact.Y>=2 and contact.Y<=6 and math.abs(contact.X)<=7.5
+ and contact.Z>=-10.5 and contact.Z<=-3.5,'Conductor baton missed the sweep at avatar height')
+for i=0,60 do
+ check(batonTip(i/100,cast,false).Y>0,'Conductor baton penetrated the stage during recovery')
 end
 local moves={
  aurelia={'AnthemLanes','TridentThrust','armL','armL'},
@@ -547,6 +558,10 @@ run(m=motion.replace('lastGroupFrames[key]=nil','lastGroupFrames[key]=world'),
     expected='boss pose did not retry after a partial bulk write')
 run(m=motion.replace('    lastGroupFrames[key]=nil',''),
     expected='boss pose did not retry after a partial bulk write')
+baton_contact='body={-46,21,-5},armL={-14,0,-19},armR={-14,34,8}'
+assert motion.count(baton_contact)==1
+run(m=motion.replace(baton_contact,'body={-9,21,-5},armL={-14,0,-19},armR={61,50,9}'),
+    expected='Conductor baton missed the sweep at avatar height')
 run(m=motion.replace('armL={38,49,-20}', 'armL={57,49,-10}'),
     expected='Captain cutlass overshoots the broadside warning')
 run(m=motion.replace('armL={38,49,-20}', 'armL={0,49,-20}'),

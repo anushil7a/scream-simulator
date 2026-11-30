@@ -94,7 +94,8 @@ local actions={
   hit={body={-12,0,0},armL={38,2,-16},armR={38,-2,16}}},
  BatonSweep={id="conductor",
   tell={body={5,-22,6},armL={26,5,-19},armR={62,-49,33}},
-  hit={body={-9,21,-5},armL={-14,0,-19},armR={61,50,9}}},
+  -- Lean over the committed lane and sweep at avatar height with the feet planted.
+  hit={body={-46,21,-5},armL={-14,0,-19},armR={-14,34,8}}},
 }
 local radians=math.pi/180
 local zero={0,0,0}
