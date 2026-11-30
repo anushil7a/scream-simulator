@@ -7,6 +7,12 @@ s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 start=s.index('local sprinting=false');end=s.index('local function playerTargetInfo(',start)
 hud_start=s.index('local sprintButton=button(')
 hud=s[hud_start:s.index(';academy.surface(sprintButton)',hud_start)]
+cast_start=s.index('local castButton=button(')
+dodge_start=s.index('local dodgeButton=button(')
+cast_hud=s[cast_start:s.index(';castButton.TextColor3',cast_start)]
+dodge_hud=s[dodge_start:s.index(';academy.surface(dodgeButton)',dodge_start)]
+focus_start_hud=s.index('controls.BackgroundTransparency=1',s.index('local controls=frame('))+len('controls.BackgroundTransparency=1')
+hud_focus_logic=s[focus_start_hud:cast_start]
 setup='''
 local h={Health=100};local attrs={};local character={FindFirstChildOfClass=function()return h end}
 local p={Character=character,GetAttribute=function(_,k)return attrs[k]end}
@@ -15,11 +21,11 @@ local typing=false;local UIS={GetFocusedTextBox=function()return typing and {} o
 local micPanel={Visible=false};local modal={Visible=false};local devPanel={Visible=false};local conversationPanel={Visible=false}
 local workspace={GetServerTimeNow=function()return 10 end}
 local academy={}
-local controls={};local sprintActivation
+local controls={};local activateHud={}
 local UDim2={fromOffset=function()end}
 local function button(parent,name,_,_,_,activate)
  local widget={}
- parent[name]=widget;sprintActivation=activate
+ parent[name]=widget;activateHud[name]=activate
  return widget
 end
 local began,ended,disconnected,menuClosed
@@ -30,7 +36,9 @@ local function connectClient(signal,fn)
 end
 local captureSource;local sustainedControl={armed=false,SetArmed=function(self,armed)self.armed=armed end};local actions={}
 local function toggle()table.insert(actions,'menu')end
-local function beamBlocked()return false end
+local blockedBeam=false
+local function beamBlocked()return blockedBeam end
+local function voiceEligibilityHint()return nil end
 local function notify()table.insert(actions,'voice')end
 local function requestTalk()table.insert(actions,'talk')end
 local function dodge()table.insert(actions,'dodge')end
@@ -89,7 +97,7 @@ local keyboard={Name='Keyboard'}
 local otherSelection={}
 local function sprintFromHud(device,selection)
  GuiService.SelectedObject=selection
- sprintActivation({UserInputType=device},1)
+ activateHud.Sprint({UserInputType=device},1)
 end
 sprintFromHud(primary,sprintButton)
 check(sprinting and GuiService.SelectedObject==nil,'Controller Sprint left walking captured by HUD')
@@ -115,10 +123,27 @@ check(sustainedControl.armed,'Controller did not arm the voice double')
 disconnected(secondary);check(sustainedControl.armed,'An unrelated controller disarmed voice')
 disconnected(primary);check(not sustainedControl.armed,'Arming controller disconnect left voice armed')
 -- The HUD button forwards the Activated input object to the same helper.
-toggleVoice({UserInputType=secondary},1)
+GuiService.SelectedObject=controls.Cast
+activateHud.Cast({UserInputType=secondary},1)
+check(GuiService.SelectedObject==nil,'Automatic Beams left walking captured by HUD')
 check(sustainedControl.armed,'Controller activation did not arm the HUD toggle')
 disconnected(primary);check(sustainedControl.armed,'Unrelated disconnect disarmed the HUD toggle')
 disconnected(secondary);check(not sustainedControl.armed,'HUD arming controller disconnected with Beams still on')
+blockedBeam=true;GuiService.SelectedObject=controls.Cast
+activateHud.Cast({UserInputType=primary},1)
+check(not sustainedControl.armed and not GuiService.SelectedObject,'Unavailable Beams retained HUD focus or armed')
+blockedBeam=false
+GuiService.SelectedObject=otherSelection;activateHud.Cast({UserInputType=primary},1)
+check(sustainedControl.armed and GuiService.SelectedObject==otherSelection,'Automatic Beams cleared unrelated focus')
+GuiService.SelectedObject=controls.Cast;activateHud.Cast({UserInputType={Name='Touch'}},1)
+check(not sustainedControl.armed and GuiService.SelectedObject==controls.Cast,'Touch Beams cleared controller focus')
+GuiService.SelectedObject=controls.Dodge;activateHud.Dodge({UserInputType=primary},1)
+check(not GuiService.SelectedObject and actions[#actions]=='dodge','Controller Dodge left walking captured by HUD or skipped dodge')
+GuiService.SelectedObject=otherSelection;activateHud.Dodge({UserInputType=primary},1)
+check(GuiService.SelectedObject==otherSelection,'Controller Dodge cleared unrelated focus')
+GuiService.SelectedObject=controls.Dodge;activateHud.Dodge({UserInputType={Name='MouseButton1'}},1)
+check(GuiService.SelectedObject==controls.Dodge,'Mouse Dodge cleared controller focus')
+GuiService.SelectedObject=nil
 toggleVoice({UserInputType=secondary},1)
 toggleVoice({UserInputType={Name='Touch'}},1)
 toggleVoice({UserInputType={Name='MouseButton1'}},1)
@@ -170,6 +195,10 @@ check(not sprinting and not academy.sprintSource,'Interruption kept stale sprint
 press(keys.ButtonL3);check(sprinting,'New press after interruption did not recover')
 setSprint(false)
 sustainedControl=nil
+GuiService.SelectedObject=controls.Cast
+activateHud.Cast({UserInputType=primary},1)
+check(GuiService.SelectedObject==controls.Cast and not captureSource,'Legacy Cast activation changed hold capture or focus')
+GuiService.SelectedObject=nil
 press(keys.ButtonR1);check(captureSource==primary,'Legacy capture did not start on controller')
 ended({KeyCode=keys.ButtonR1,UserInputType=secondary})
 check(captureSource==primary,'Secondary controller released legacy capture')
@@ -249,9 +278,9 @@ for _,panel in ipairs({modal,conversationPanel,devPanel}) do
 end
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
-def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end],hud_button=hud):
+def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end],hud_button=hud,cast_button=cast_hud,dodge_button=dodge_hud,hud_focus=hud_focus_logic):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.sprint_input_',dir=root/'tests',delete=False) as f:
-        path=Path(f.name);f.write(setup+voice_handler+controls+hud_button+'\n'+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
+        path=Path(f.name);f.write(setup+voice_handler+controls+hud_focus+'\n'+cast_button+'\n'+dodge_button+'\n'+hud_button+'\n'+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
     try:
         return subprocess.run(['luau',str(path)],cwd=root,text=True,capture_output=True)
     finally:
@@ -299,13 +328,23 @@ for restoration,failure in (
 ):
     result=run(dispatch,focus_handler=focus.replace(close_focus,restoration))
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-hud_focus='inputType and inputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==controls.Sprint'
-assert hud.count(hud_focus)==1
+focus_condition='inputType and inputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==control'
+assert hud_focus_logic.count(focus_condition)==1
 for condition,failure in (
     ('false', 'Controller Sprint left walking captured by HUD'),
     ('inputType and inputType.Name:match("^Gamepad%d+$")', 'Controller Sprint cleared unrelated focus'),
-    ('GuiService.SelectedObject==controls.Sprint', 'Pointer Sprint cleared controller focus'),
+    ('GuiService.SelectedObject==control', 'Pointer Sprint cleared controller focus'),
 ):
-    result=run(dispatch,hud_button=hud.replace(hud_focus,condition))
+    result=run(dispatch,hud_focus=hud_focus_logic.replace(focus_condition,condition))
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-print('PASS 17 controller input negative controls')
+cast_release='if sustainedControl then academy.releaseActionFocus(input,controls.Cast) end'
+dodge_release='academy.releaseActionFocus(input,controls.Dodge)'
+assert cast_hud.count(cast_release)==1 and dodge_hud.count(dodge_release)==1
+for changed,failure in (
+    (dict(cast_button=cast_hud.replace(cast_release,'')), 'Automatic Beams left walking captured by HUD'),
+    (dict(cast_button=cast_hud.replace(cast_release,'academy.releaseActionFocus(input,controls.Cast)')), 'Legacy Cast activation changed hold capture or focus'),
+    (dict(dodge_button=dodge_hud.replace(dodge_release,'')), 'Controller Dodge left walking captured by HUD'),
+):
+    result=run(dispatch,**changed)
+    assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
+print('PASS 20 controller input negative controls')

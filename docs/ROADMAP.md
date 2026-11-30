@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 return controller focus after Dodge and Beams
+
+- The Dodge and automatic Beams HUD buttons release their controller selection on A/Cross, including when an action is unavailable. Sprint uses the same exact-button focus check. The raw bindings and legacy hold-to-cast follow their existing paths.
+- Matched zero-ID City Studio runs staged HUD selection and used the PS5 emulator. Gamepad1/ButtonA moved the avatar about 14 studs with Dodge in both fixtures. The baseline kept Dodge selected and the candidate cleared it. Beams stayed OFF with the same voice-unavailable status in both fixtures, with focus now cleared.
+- Independent review passed. The mocked controller dispatch suite ran 109 checks and 20 negative controls. See `build/action-focus/native-result.json` and `build/verify-action-focus-final.json`. Both local playtests closed. Physical console and real voice remain open.
+
 ## November 30 release controller focus after using the Sprint HUD button
 
 - Cross/A on the selected Sprint button returns control to gameplay and toggles Sprint. The held L3 and Shift paths keep their existing input ownership.

@@ -648,7 +648,16 @@ local function dodge()
  end
 end
 local controls=frame(gui,"Actions",UDim2.fromOffset(260,88),UDim2.new(1,-274,1,-102));controls.BackgroundTransparency=1
-local castButton=button(controls,"Cast","BEAM  [E]",UDim2.fromOffset(260,44),UDim2.fromOffset(0,0),toggleVoice,gold);castButton.TextColor3=dark
+function academy.releaseActionFocus(input,control)
+ local inputType=input and input.UserInputType
+ if inputType and inputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==control then
+  GuiService.SelectedObject=nil
+ end
+end
+local castButton=button(controls,"Cast","BEAM  [E]",UDim2.fromOffset(260,44),UDim2.fromOffset(0,0),function(input)
+ if sustainedControl then academy.releaseActionFocus(input,controls.Cast) end
+ toggleVoice(input)
+end,gold);castButton.TextColor3=dark
 castButton.TextWrapped=true;castButton.Selectable=true
 academy.surface(castButton,gold)
 do
@@ -758,7 +767,10 @@ function academy.updateAimedBossPlate(core,viewport,touch)
 end
 ownClient(function() academy.updateAimedBossPlate() end)
 local reportedReady=nil;local readyReportAt=0
-local dodgeButton=button(controls,"Dodge","DODGE  [Q]",UDim2.fromOffset(108,32),UDim2.fromOffset(0,52),dodge);academy.surface(dodgeButton)
+local dodgeButton=button(controls,"Dodge","DODGE  [Q]",UDim2.fromOffset(108,32),UDim2.fromOffset(0,52),function(input)
+ academy.releaseActionFocus(input,controls.Dodge)
+ dodge()
+end);academy.surface(dodgeButton)
 local sprinting=false
 local nextSprintSend=0
 local function setSprint(requested,source)
@@ -942,10 +954,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
- local inputType=input and input.UserInputType
- if inputType and inputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==controls.Sprint then
-  GuiService.SelectedObject=nil
- end
+ academy.releaseActionFocus(input,controls.Sprint)
  setSprint(not sprinting)
 end);academy.surface(sprintButton)
 do
