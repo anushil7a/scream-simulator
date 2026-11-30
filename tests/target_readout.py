@@ -111,8 +111,8 @@ check(ready and text=='Whispering Metronome · LV 10\\nINCOMING ATTACK · DODGE 
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false)
 check(ready and text=='Whispering Metronome · LV 10\\nOPENING · STRIKE NOW · 140/265','Boss recovery window cue missing')
 local control={armed=false,gate={needsQuiet=true}}
-local function opening(cooling,unavailable)
- return academy.bossOpeningStatus(cooling,control,unavailable,10)
+local function opening(cooling,unavailable,active)
+ return academy.bossOpeningStatus(cooling,control,unavailable,10,active)
 end
 check(opening(false,false)=='BEAMS OFF','Disarmed beam invites a strike')
 check(opening(true,false)=='BEAM COOLDOWN','Cooldown lost priority')
@@ -124,6 +124,15 @@ control.unconfirmedUntil=11
 check(opening(false,false)=='GO QUIET','Failed acknowledgement invites a strike')
 control.unconfirmedUntil=10
 check(opening(false,false)=='STRIKE NOW','Ready beam lost its opening cue')
+control.attack={acknowledged=false}
+check(opening(false,false,false)=='STARTING BEAM','Starting beam invites a second strike')
+control.attack.acknowledged=true
+check(opening(false,false,true)=='KEEP AIMING','Active beam invites a second strike')
+check(opening(true,false,true)=='BEAM COOLDOWN','Stale active packet masks cooldown')
+check(opening(false,true,true)=='BEAM UNAVAILABLE','Active beam masks newly unavailable input')
+control.attack=nil
+check(opening(false,false,true)=='BEAM ENDING','Ending beam invites a second strike')
+check(opening(false,false,false)=='STRIKE NOW','Ready beam did not recover after active packet cleared')
 check(academy.bossOpeningStatus(false,nil,false,10)=='STRIKE NOW','Legacy beam lost its opening cue')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAMS OFF')
 check(ready and text=='Typhon\\nOPENING · BEAMS OFF · 518/565','Recovery hides the off cue')
@@ -221,6 +230,9 @@ if '--negative-controls' in sys.argv:
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
         (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),
+        ('active and control.attack.acknowledged and "KEEP AIMING" or ', '', 'Active beam invites a second strike'),
+        ('or "STARTING BEAM"', 'or "STRIKE NOW"', 'Starting beam invites a second strike'),
+        ('  if active then return "BEAM ENDING" end\n', '', 'Ending beam invites a second strike'),
         ('  if not control.armed then return "BEAMS OFF" end\n', '', 'Disarmed beam invites a strike'),
         (' if unavailable then return "BEAM UNAVAILABLE" end\n', '', 'Unavailable beam invites a strike'),
         ('control.gate.needsQuiet or ', '', 'Quiet gate invites a strike'),

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep boss opening guidance in sync with an active beam (2026-11-29)
+
+- The readout's previous recovery branch said Strike Now while a beam request was pending or a beam was already firing. The target card now says Starting Beam, Keep Aiming during an acknowledged cast, or Beam Ending while the last server-active state clears. Cooldown, mic readiness, cover, shield, and the committed windup responses retain priority.
+- In a disposable native Typhon review, synthetic readiness and power used the normal attack client and server. The avatar, camera and client recovery phase were staged. During the cast Typhon's HP dropped from 565 to 558 and the fitted card said Keep Aiming. Quiet then stopped the cast and the fitted card said Beam Cooldown with 4.97 seconds remaining. The file closed without saving fixture edits. See `build/boss-opening-active-native.json`. Native checks sampled the active and cooldown states. The focused simulated checks covered starting, ending and warning precedence.
+- Independent review found no blocker and identified a duplicate microphone readiness check. The final revision uses the original shared readiness predicate. The focused suite passed 75 assertions and 24 negative controls. All 323 full checks and builds passed with unchanged inputs. Real voice, physical console play and the linked portal round trip remain release checks.
+
+
 ## Prepare the two-way portal for isolated console playtests (2026-11-29)
 
 - The previous linked pair requires Studio. A new Roblox-client test build targets the exact approved nonproduction universe and respective City or Hall place. It uses the Academy Plaza gateway and the Hall's Training City return arch with reciprocal destinations. Both generated roles use temporary profiles and no purchase store.

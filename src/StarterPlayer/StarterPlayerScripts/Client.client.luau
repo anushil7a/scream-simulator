@@ -822,11 +822,15 @@ function academy.bossBeamStatus(origin,aimPoint,bossModel,corePosition,scale,sta
  if closest>stats.range then return "BEYOND CURRENT RANGE" end
  return "BEHIND COVER"
 end
-function academy.bossOpeningStatus(cooling,control,unavailable,now)
+function academy.bossOpeningStatus(cooling,control,unavailable,now,active)
  if cooling then return "BEAM COOLDOWN" end
  if unavailable then return "BEAM UNAVAILABLE" end
  if control then
   if not control.armed then return "BEAMS OFF" end
+  if control.attack then
+   return active and control.attack.acknowledged and "KEEP AIMING" or "STARTING BEAM"
+  end
+  if active then return "BEAM ENDING" end
   if control.gate.needsQuiet or now<(control.unconfirmedUntil or 0) then return "GO QUIET" end
  end
  return "STRIKE NOW"
@@ -3056,7 +3060,7 @@ connectClient(Run.RenderStepped,function(dt)
      local now=os.clock()
      local cooling=(voiceCooldown or 0)>0 or not sustainedControl and now<nextCast
      local unavailable=not windowFocused or beamBlocked() or data.micReady~=true
-     openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now)
+     openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now,voiceActive)
     end
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
