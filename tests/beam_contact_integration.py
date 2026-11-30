@@ -39,6 +39,7 @@ workspace.CurrentCamera={CFrame={Position=Vector3.zero}}
 local GuiService={MenuIsOpen=false};local typing;local UIS={GetFocusedTextBox=function()return typing end}
 local white=Color3.fromRGB(245,252,255)
 local modal={Visible=false,Close={Text='X',TextSize=14,TextColor3=white}};local devPanel={Visible=false};local conversationPanel={Visible=false}
+local conversationView={close={Text='X',TextSize=14,TextColor3=white}}
 local mic={ready=true};local data={voiceEligible=true,settings={reducedShake=false}}
 local clientDestroyed=false;local windowFocused=true;local platformReducedMotion=false
 local gate={Cancel=function(self)self.next=nil end,Step=function(self)local n=self.next;self.next=nil;return n end}
@@ -305,6 +306,28 @@ protectionRemaining=1;hud();protectionRemaining=0;hud()
 check(modal.Close.Text=='X','Menu hit cue replayed after protection')
 modal.Visible=false;gameplayVisible=true;send('SustainedDamageTaken',h);hud()
 check(academy.incomingHit.Visible and modal.Close.Text=='X','Defender cue failed to restore after closing')
+
+make();gameplayVisible=false;conversationPanel.Visible=true;modal.Visible=true
+send('BeamDodged',h);send('BeamBodyBlocked',h);send('SustainedDamageTaken',{});hud()
+check(conversationView.close.Text=='X','Dialogue called an evade, cover, or unrelated hit damage')
+send('SustainedDamageTaken',h);hud()
+check(conversationView.close.Text=='HIT\nCLOSE' and modal.Close.Text=='X' and not academy.incomingHit.Visible,
+ 'Dialogue concealed confirmed damage or updated the underlying menu')
+check(conversationView.close.TextSize==11 and conversationView.close.TextColor3.R>conversationView.close.TextColor3.G,
+ 'Dialogue did not emphasize confirmed damage')
+GuiService.MenuIsOpen=true;hud();check(conversationView.close.Text=='X','Dialogue cue escaped into the Roblox menu')
+GuiService.MenuIsOpen=false;windowFocused=false;hud();check(conversationView.close.Text=='X','Dialogue cue escaped inactive window')
+windowFocused=true;alive=false;hud();check(conversationView.close.Text=='X','Dialogue hit cue appeared after defeat')
+alive=true;hud();check(conversationView.close.Text=='HIT\nCLOSE','Dialogue did not restore an active warning')
+conversationPanel.Visible=false;modal.Visible=false;gameplayVisible=true;hud()
+check(conversationView.close.Text=='X' and academy.incomingHit.Visible,'Closing dialogue did not restore normal damage feedback')
+conversationPanel.Visible=true;gameplayVisible=false;hud()
+clock+=1.5;hud()
+check(conversationView.close.Text=='X' and conversationView.close.TextSize==14 and conversationView.close.TextColor3==white,
+ 'Dialogue kept a stale hit cue after expiry')
+send('SustainedDamageTaken',h);hud();protectionRemaining=1;hud();protectionRemaining=0;hud()
+check(conversationView.close.Text=='X','Dialogue cue replayed after protection')
+conversationPanel.Visible=false;gameplayVisible=true
 
 local rig,id=make();check(sustainedControl.attack.acknowledged,'Real Controls did not acknowledge')
 hit(id,10,anchor);send('SustainedDamageTaken',h);hud();retained(10);frame(1/30)
@@ -597,9 +620,14 @@ def main():
             (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix then','if true then','Steady mixed cover feedback repeated writes'),
             (hud, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
             (hud, 'or origin~=academy.damageOrigin', '', 'Moved aim GUI left the badge offset stale'),
-            (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=false and modal.Visible', 'Open menu concealed confirmed damage'),
-            (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=(hit or dodged or covered) and modal.Visible', 'Menu called an evade, cover, or unrelated hit damage'),
-            (hud, 'alive and not GuiService.MenuIsOpen and not conversationPanel.Visible', 'alive and not conversationPanel.Visible', 'Hit cue escaped into the Roblox system menu'),
+            (hud, 'conversationPanel.Visible and conversationView.close or modal.Visible and modal.Close',
+             'modal.Visible and modal.Close', 'Dialogue concealed confirmed damage'),
+            (hud, 'local activeClose=conversationPanel.Visible and conversationView.close or modal.Visible and modal.Close',
+             'local activeClose=modal.Visible and modal.Close or conversationPanel.Visible and conversationView.close',
+             'Dialogue concealed confirmed damage'),
+            (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=false and windowFocused', 'Open menu concealed confirmed damage'),
+            (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=(hit or dodged or covered) and windowFocused', 'Menu called an evade, cover, or unrelated hit damage'),
+            (hud, 'alive and not GuiService.MenuIsOpen', 'alive', 'Hit cue escaped into the Roblox system menu'),
             (hud, 'dodged and "HIT + DODGE" or "BEAM HIT YOU"', '"BEAM HIT YOU"', 'A recent evade concealed damage'),
             (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
             (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Landed training strike did not appear'),

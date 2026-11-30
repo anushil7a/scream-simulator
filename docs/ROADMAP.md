@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 show confirmed damage inside NPC dialogue
+
+- NPC dialogue uses its existing Close button to show **HIT / CLOSE** after a confirmed hit. The ordinary X returns after the warning. Dialogue stays open and its existing controls still work.
+- In matched zero-ID City Studio runs with two clients, Player2 opened Pau Vidal's dialogue from the PvP grass at Z 128 through the normal Talk remote. Both defenders dropped from 100 to 94 HP and received one private hit signal after a scripted automatic attack through the normal sustained remotes. The baseline showed X throughout. The revised two-line warning fit the rendered 38 × 34 button, then returned to X while dialogue remained open. The fixture staged position, focus, microphone readiness and beam input. See `build/dialogue-hit-feedback/native-result.json`.
+- Independent review cleared the change. The focused integration suite passed 478 assertions and 70 negative controls. Controller and panel callback suites passed 109 and 71 checks respectively. See `build/verify-dialogue-hit-feedback-final.json` for full verification. Real microphone, physical controls, internet multiplayer and linked travel remain open.
+- Next, revisit the opening route from spawn through the first paid upgrade. Prioritize an observed navigation or reward issue and keep unassisted voice and device acceptance as release gates.
+
 ## November 30 confirm hold-to-cast boss hits
 
 - A legacy cast that damages only bosses reports the actual confirmed damage. Existing player knockouts, other hit results and explicit prop messages keep priority.

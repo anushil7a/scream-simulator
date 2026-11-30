@@ -3019,13 +3019,17 @@ connectClient(Run.RenderStepped,function(dt)
   local hit=now<(academy.defenderHitUntil or 0)
   local dodged=now<(academy.defenderDodgeUntil or 0)
   local covered=now<(academy.defenderCoverUntil or 0)
-  local menuHit=hit and modal.Visible and windowFocused and alive and not GuiService.MenuIsOpen and not conversationPanel.Visible
-  local close=modal.Close
-  local closeText=menuHit and "HIT\nCLOSE" or "X"
-  if close.Text~=closeText then
-   close.Text=closeText
-   close.TextSize=menuHit and 11 or 14
-   close.TextColor3=menuHit and Color3.fromRGB(255,157,146) or white
+  local showCloseHit=hit and windowFocused and alive and not GuiService.MenuIsOpen
+  local activeClose=conversationPanel.Visible and conversationView.close or modal.Visible and modal.Close
+  for index=1,2 do
+   local close=index==1 and modal.Close or conversationView.close
+   local closeHit=showCloseHit and close==activeClose
+   local closeText=closeHit and "HIT\nCLOSE" or "X"
+   if close.Text~=closeText then
+    close.Text=closeText
+    close.TextSize=closeHit and 11 or 14
+    close.TextColor3=closeHit and Color3.fromRGB(255,157,146) or white
+   end
   end
   academy.incomingHit.Visible=gameplayVisible and windowFocused and alive and (hit or dodged or covered)
   if academy.incomingHit.Visible then
