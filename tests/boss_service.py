@@ -566,6 +566,41 @@ for i,boss in ipairs(service.bosses) do
  check(boss.model:GetAttribute("BossHealth")==boss.spec.health,"respawn refill replicated")
 end
 check(labelWrites==beforeIdle,"strike/defeat rewrote the identity label")
+-- The Golem must challenge a player in a diagonal gap without chasing their sidestep.
+for i,case in ipairs({{13,15,4,0},{-15,13,0,4},{-13,-15,-4,0},{15,-13,0,-4}}) do
+ local x,z,mx,mz=table.unpack(case)
+ for _,sidestep in ipairs({false,true}) do
+  local fight=Service.new({},service.callbacks)
+  local boss
+  for _,candidate in ipairs(fight.bosses) do if candidate.spec.id=="golem" then boss=candidate;break end end
+  boss.motion.x,boss.motion.z=mx,mz
+  local now=3900
+  local challenger=player(700+i,boss)
+  local context=contexts[challenger.UserId]
+  context.position=boss.center+Vector3.new(x,3,z)
+  check(fight:Hit(boss,challenger,40,now)==40,"Golem rejected eligible diagonal challenger")
+  fight:Step(now)
+  local strike=boss.strike
+  check(strike.style=="FaultLine" and #strike.shapes==2,"Golem lost its two Fault-line bars")
+  check(Patterns.Hits(strike,x,z),"Golem Fault-line missed the stationary diagonal challenger")
+  for _,shape in ipairs(strike.shapes) do
+   check(shape.width==6 and math.abs(math.sin(2*shape.angle))<1e-6,"Golem lost its map-aligned lanes")
+  end
+  if sidestep then
+   local stepX,stepZ=0,0
+   if math.abs(x-mx)<=math.abs(z-mz) then stepX=4 else stepZ=4 end
+   context.position+=Vector3.new(stepX,0,stepZ)
+   fight:Step(now+.25)
+   check(boss.strike==strike and not Patterns.Hits(strike,x+stepX,z+stepZ),"Golem tracked the sidestep or closed its gap")
+  end
+  local before=#damage
+  fight:Step(now+boss.spec.windup)
+  check(#damage==before+(sidestep and 0 or 1),"Golem damage disagreed with the committed hazard")
+  if not sidestep then
+   check(damage[#damage].amount==26 and damage[#damage].p==challenger,"Golem diagonal hit changed damage or target")
+  end
+ end
+end
 -- The warning's visible variant should advance on every committed ranged
 -- attack, including melee fallback. Actual melee must not consume a variant.
 for _,id in ipairs({"metronome","conductor"}) do
@@ -627,6 +662,14 @@ run_service(service)
 if '--negative-controls' in sys.argv:
     run_service(service, 'Metronome sweep missed its stationary target on turn 2',
                 patterns.replace('lane(offset,5,a+(across and math.pi/2 or 0))','lane(0,5,a+(across and math.pi/2 or 0))'))
+    golem_lane='lane(math.clamp(x,-maxOffset,maxOffset),6,0)'
+    assert patterns.count(golem_lane)==1
+    run_service(service, 'Golem Fault-line missed the stationary diagonal challenger',
+                patterns.replace(golem_lane,'lane(0,6,0)'))
+    golem_cross='lane(math.clamp(-z,-maxOffset,maxOffset),6,math.pi/2)'
+    assert patterns.count(golem_cross)==1
+    run_service(service, 'Golem Fault-line missed the stationary diagonal challenger',
+                patterns.replace(golem_cross,'lane(math.clamp(z,-maxOffset,maxOffset),6,math.pi/2)'))
     run_service(service.replace('workspace:GetServerTimeNow()+(b.readyAt-os.clock())','workspace:GetServerTimeNow()+Catalog.Respawn'),
                 'respawn deadline must use server epoch and remaining duration')
     run_service(service.replace('b.model:SetAttribute("BossRespawnAt",nil)',''),

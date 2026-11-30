@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 close the Decibel Golem diagonal safe spot
+
+- Fault-line Quake commits one quarry-aligned lane through the selected challenger at windup. The other lane still crosses the Golem. Both remain fixed until impact. The two-second tell, six-stud lane width, 26 damage and separate Woofer Slam are unchanged.
+- The baseline could not hit a player 14 studs along both home axes at any tested patrol position. In matched zero-ID City Studio runs, the quarry position had a clear line to the boss within the level-30 beam budget. The old attack hit zero warning markers and did zero damage. The revised attack covered the same position with one marker and dropped a stationary avatar from 172 to 146 HP. A separate scripted 4.37-stud sidestep cleared the same frozen warning, with health staying at 172 and no active roll. The probe enrolled the challenger through the actual boss service with staged beam damage. All disposable Studio windows closed after their local save prompts. See `build/golem-diagonal-native/native-result.json`.
+- Independent review recreated the permanent gap and sampled 9,600 revised diagonal and patrol combinations. The four-stud sidestep and arena-corner checks passed in both directions. The focused service suite passed 11,944 assertions, including the old lane and incorrect offset-sign controls. Full results are in `build/verify-golem-diagonal-final.json`. Unassisted camera readability, multiplayer target rotation and real physical input remain open.
+
 ## November 30 retire confirmed boss tells when phase replication lags
 
 - The aimed boss card keeps the short opening for a confirmed, timestamped impact, then returns to ordinary beam guidance while waiting for the replicated phase. A newer windup can still surface when its timing arrives before its serial.

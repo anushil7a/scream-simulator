@@ -35,7 +35,13 @@ function Patterns.Build(id,turn,x,z,radius,leash)
    shapes={disk(0,0,12)}
   else
    name="Fault-line quake · find a corner";style="FaultLine"
-   shapes={lane(0,6,0),lane(0,6,math.pi/2)}
+   -- Keep the quarry grid, but commit the nearer axis through the challenger.
+   local maxOffset=math.max(0,room-3)
+   if math.abs(x)<=math.abs(z) then
+    shapes={lane(math.clamp(x,-maxOffset,maxOffset),6,0),lane(0,6,math.pi/2)}
+   else
+    shapes={lane(0,6,0),lane(math.clamp(-z,-maxOffset,maxOffset),6,math.pi/2)}
+   end
   end
  elseif id=="ignis" then
   if melee then
