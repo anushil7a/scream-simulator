@@ -6,6 +6,9 @@
 - Tremor Slam now uses one depth-tested adornment nested under its existing marker. In a separate native zero-ID Studio Edit probe, the production service created one hazard and a 13-stud rim with a 12.6-stud inner radius. The service invoked the original 37-damage callback for a staged participant at center, then removed the warning and rim. See `build/typhon-rim-native.json`. Both disposable tabs closed.
 - The initial fixture failed the missing-rim assertion. The focused service suite passed 11,786 assertions and 19 service negative controls after the fix. Independent review cleared the diff. See `build/verify-typhon-rim.json` for aggregate checks. Unassisted fights on real devices with overlapping player beams remain open.
 
+- A follow-up in the actual zero-ID Studio Play client at 750 × 381 iPhone 17 Pro pixels observed the replicated rim in all 42 sampled Tremor Slam frames with Reduced Effects on. The hint appeared in 41 samples. Impact lowered the stationary avatar from 176 to 139 HP and removed the replicated rim and warning. Before the slam, a synthetic beam had reduced Typhon from 565 to 441 HP. See `build/typhon-rim-play-native.json`.
+- In that session, aiming up at Typhon from the near side of the stage put the world nameplate partly under the compact target card. The overlap was visible at two staged aim angles. Next test a compact-only fix that restores the world plate when the target card clears. The Studio viewport was restored and the disposable tab closed.
+
 ## November 30 exercise both arena warnings during an active beam
 
 - In a disposable zero-ID City at 750 × 381 iPhone 17 Pro emulator pixels, a synthetic beam lowered Typhon from 565 to 440 HP. All 40 sampled Tremor Cross frames had an active beam and the Step into a gap hint with normal effects. The later Tremor Slam had Leave the circle in 39 of 40 samples with Reduced Effects and no active beam. The stationary avatar finished the sample at 139/206 HP.
