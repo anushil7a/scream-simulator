@@ -1615,6 +1615,16 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow)
  end
  return "Boss unavailable","No boss"
 end
+function academy.questGuideArrival(selection)
+ if selection.kind=="mar" then
+  if academy.marPosition then return "Talk to Mar Soler","Talk Mar" end
+  return "Look for Mar Soler","Find Mar"
+ end
+ if selection.kind~="quest" or selection.id~=data.activeQuest then return end
+ if selection.id=="garden" then return "Use the Water prompt" end
+ if selection.id=="beach" then return "Use the Collect prompt" end
+ if selection.id=="delivery" then return "Use the order prompt" end
+end
 function academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
  local quest=Config.GetQuest(data.activeQuest)
  if quest then
@@ -1633,6 +1643,10 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
  end
  if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
   return "Clear guide\nUse portal prompt","Use\nportal"
+ end
+ if status=="Arrived" and selection.kind=="mar" then
+  local arrival,short=academy.questGuideArrival(selection)
+  return "Clear guide\n"..arrival,short
  end
  local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then
@@ -3059,6 +3073,10 @@ connectClient(Run.RenderStepped,function(dt)
    if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
     status="Use the portal prompt"
     distance=nil
+   end
+   if status=="Arrived" then
+    local interaction=academy.questGuideArrival(selection)
+    if interaction then status=interaction;distance=nil end
    end
    if status=="Arrived" and academy.guideTarget.minimumLevel then
     status=academy.bossGuideArrival(selection.id,academy.guideTarget.minimumLevel,serverNow)

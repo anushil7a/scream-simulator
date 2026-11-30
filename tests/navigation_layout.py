@@ -66,11 +66,11 @@ check(meter.Position.x==14 and meter.Position.y==164 and meter.Position.x+meter.
 meterLayout(750,323,true)
 check(meter.Position.x==-115 and meter.Position.y==-96 and meter.Size.y==84 and meter.RecentAmplitude.Visible,
  'Full meter did not restore after resize')
-local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice)
+local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition)
  local Config={ResonanceLayout=preview and {} or nil}
  local viewport=view or (touch and {X=750,Y=323} or {X=567,Y=241})
  local showQuest,gameplayVisible=true,not paused
- local data={activeQuest=active and 'sprint' or nil,combatChallenges={fighters=progress}}
+ local data={activeQuest=type(active)=='string' and active or active and 'sprint' or nil,combatChallenges={fighters=progress}}
  local sustainedControl=voice and {armed=voice.armed,attack=voice.attack,
   gate={needsQuiet=voice.quiet,onset=voice.onset or 0},
   unconfirmedUntil=voice.retry and (os.clock()+10) or nil}
@@ -92,6 +92,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guideText={}
  academy.guideTarget=selected and {label=selection and selection.id=='hall_portal' and 'PvP Arena Portal' or 'Training courtyard'} or nil
  academy.guideSelection=selection
+ academy.marPosition=marPosition
  academy.trainingGuideFighter=fighterReady~=nil and {Parent={},GetAttribute=function()return fighterReady end} or nil
  academy.guide={GetStatus=function()return routeStatus or 'Follow the markers',42,'N' end}
  academy.trainingGuideButton={}
@@ -140,6 +141,20 @@ _,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arriv
 check(portalArrival=='Use the portal prompt','Compact portal panel omits the next action')
 _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Follow the markers')
 check(portalArrival=='PvP Arena Portal\nFollow the markers · 42 studs N','Portal cue replaced active directions')
+local mar={kind='mar',id='gardens'}
+_,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},mar,'Arrived')
+check(arrival=='Training courtyard\nLook for Mar Soler','Garden fallback fails to identify the quest giver')
+_,_,_,arrival=visibility(false,true,false,true,{X=667,Y=375},mar,'Arrived',nil,nil,nil,nil,{})
+check(arrival=='Talk to Mar Soler','Live Mar arrival lacks the next action')
+for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collect prompt'},{'delivery','Use the order prompt'}}) do
+ local id,expected=case[1],case[2]
+ _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
+ check(arrival=='Training courtyard\n'..expected,'Active '..id..' arrival lacks its interaction')
+ _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
+ check(arrival=='Training courtyard\nArrived · 42 studs N','Inactive '..id..' guide incorrectly prompted a quest action')
+ _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Follow the markers')
+ check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Interaction guidance replaced '..id..' directions before arrival')
+end
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},
  {{ready=true,armed=false,blocked=true},'Check the Beams button'},
@@ -300,6 +315,14 @@ check(b.Text=='CLEAR\nCloser\n1/3','Tight route lost the approach instruction or
 status='Follow the markers'
 check(not academy.trainingNeedsCloser(),'Range hint appeared before arriving at training')
 status='Arrived'
+academy.guideSelection={kind='mar',id='gardens'};academy.marPosition=nil
+refresh(true)
+check(b.Text=='Clear guide\nLook for Mar Soler','Compact Mar guide lost the fallback action')
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nFind Mar','Tight Mar guide hid the fallback action')
+academy.marPosition={};academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nTalk Mar','Tight Mar guide hid the conversation action')
+academy.marPosition=nil;academy.guideSelection={kind='place',id='training'}
 local quietStats=Config.VoiceCombat.Stats(1,0)
 local launchStats=Config.VoiceCombat.Stats(1,.33)
 local loudStats=Config.VoiceCombat.Stats(1,.85)
@@ -426,6 +449,9 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
+    ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
+    ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),
     ('status="Use the portal prompt"', 'status="Arrived"', 'Full portal guide omits the next action'),
     ('return "Clear guide\\nUse portal prompt","Use\\nportal"', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the next action'),
     ('return "Clear guide\\nUse portal prompt","Use\\nportal"', 'return "Clear guide\\nUse portal prompt","Arrived"', 'Tight portal objective omits the next action'),

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show what to do at the end of a starter quest route
+
+- The Gear-to-quest route stopped at generic arrival status. The Mar route now says to look for her at the work area or talk to her when the live NPC is the target. Arriving at the selected active Garden, Beach or coffee delivery marker names its interaction. The shortest active quest layout keeps its existing progress and timer. Its compact Mar guide has space for both the next action and Clear.
+- In a disposable zero-ID Studio City, normal Menu and Gear clicks opened the active Garden route from the Megaphone card. The staged arrival changed directions to Water flowers / Use the Water prompt. The text measured 120 × 24 in a 204 × 54 desktop label. A programmatic hold on the actual 1.5-second prompt advanced server progress to 1/3 and routed to the next bed 30 studs east. The test tab closed without saving the probe. Beach, coffee and the narrow Mar variants passed the layout suite and still need native or physical-device testing.
+- Independent review cleared the change. The focused suite passed 278 assertions and 55 negative controls. All 323 checks and builds passed with unchanged inputs. See `build/verify-academy-quest-arrival.json`. Next validate the full onboarding flow with real microphone input and physical controls when testers are available.
+
 ## November 30 keep the aim preview in step with an active beam
 
 - Leveling up during a cast could show a target as reachable before the server granted the extra range. The aim readout uses the accepted level and gear for that cast and resumes using current progression as soon as the cast ends. If the snapshot arrives in pieces, the readout temporarily uses the conservative level-one range. Attack rules are unchanged.
