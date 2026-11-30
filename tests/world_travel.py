@@ -263,10 +263,48 @@ def run(source, expected=None, setup=SETUP, checks=CHECKS):
         print(result.stdout.strip())
 
 
+server = (ROOT / 'src/ServerScriptService/Bootstrap.server.luau').read_text(encoding='utf-8')
+join_start = server.index(' stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())\n state(p,loadMessage or')
+join_end = server.index('\nend\nlocal function joinTracked', join_start)
+welcome = server[join_start:join_end]
+WELCOME_SETUP = r'''
+local Config={}
+local p,s={},{}
+local function stepVoiceEligibility()end
+local function dispatchVoiceEligibility()end
+local snapshot
+local function state(player,message,conversation,urgent,key)
+ assert(player==p and conversation==nil and urgent==false,'Join changed the State contract')
+ snapshot={message=message,key=key}
+end
+local function join(localFixture,loadMessage)
+'''
+WELCOME_CHECKS = r'''
+ return snapshot
+end
+local city=join(false,nil)
+assert(city.key=="welcome" and city.message:find("explore the coast",1,true),"City welcome changed")
+Config.ResonanceLayout={}
+local hall=join(false,nil)
+assert(hall.key=="welcome" and hall.message:find("spawn shield",1,true)
+ and hall.message:find("Training City",1,true) and not hall.message:find("explore the coast",1,true),
+ "Hall got the City welcome or missing play instructions")
+local recovery=join(false,"Progress may be missing")
+assert(recovery.message=="Progress may be missing" and recovery.key==nil,"Hall welcome masked profile recovery")
+local rehearsal=join(true,"Local sustained prototype · saving disabled")
+assert(rehearsal.message:find("saving disabled",1,true) and rehearsal.key=="welcome","Local fixture lost the saving notice")
+print("PASS 4 world-specific join welcome checks")
+'''
+
+run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
 run(GATE)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
 if '--negative-controls' in sys.argv:
+    run(welcome.replace('Config.ResonanceLayout','false'),
+        'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('loadMessage or (','('),
+        'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', ''),
         'Rehearsal advertised a real transfer')
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', 'prompt.ActionText="Preview portal"'),

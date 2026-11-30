@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Give Resonance Hall its own join guidance (2026-11-29)
+
+- Healthy Hall joins use PvP-floor, spawn-shield and Training City return-portal guidance. City uses its existing welcome. Save/recovery notices and the explicit local-fixture saving-disabled notice still take precedence.
+- Two disposable desktop Studio runs staged a healthy join without enabling persistence. The fixture omitted the local saving-disabled message and delayed the join notice by three seconds to expose the normal welcome. The baseline showed the City coastline copy in the Hall. The candidate showed the Hall message fitted in the same 640 × 44 panel without scrolling. See build/hall-welcome-native.json. Both disposable places closed.
+- Independent review cleared the change. The focused suite passed four join scenarios and two new negative controls. All 323 full checks and builds passed with unchanged inputs. The City candidate audited 99 production sources and the playable City/Hall rehearsal pair rebuilt. An approved read-only GitHub check confirmed the current remote branch at 5111a87bc46f99d34589e530470bf87ac3cc42ab and found no open pull request. This checkpoint stays local pending a delivery destination. Physical devices, live join, real voice and cross-place travel remain release checks.
+
 ## Clear the idle microphone panel from narrow landscape (2026-11-29)
 
 - The iPhone 7 landscape baseline kept a 230 × 84 microphone panel on-screen while Beams were OFF. Narrow landscape touch now shows that meter only when armed. The Beams control retains the toggle prompt and unavailable-input guidance. Voice communication, desktop, controller, portrait and wide tablet behavior retain their existing paths.
