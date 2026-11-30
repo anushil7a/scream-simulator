@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Recheck console HUD on the source-matched City candidate (2026-11-29)
+
+- In a disposable City session, the Xbox One and PS5 presets both reported Gamepad and a 1919 × 1079 camera viewport. Beams, Dodge, Sprint and Menu all fit within the measured 1919 × 992 HUD. The Beams control displayed RB/R1 and Check Roblox Voice. The build artifact, 99 production source hashes, project configuration and referenced assets matched the candidate manifest.
+- Focused simulations passed 83 sprint and controller assertions with nine negative controls, free-aim and target selection checks, 111 modal assertions, and 43 voice-toggle assertions with seven negative controls. This pass measured the native layouts and did not exercise button presses or a headset. Earlier controller-emulator inputs are documented below.
+- Evidence is in `build/console-layout-refresh.json`. The test session closed and Studio returned to its start page. Physical controller and headset acceptance remains open. See [the physical console playtest](RELEASE_HANDOFF.md#physical-console-playtest).
+
 ## Build a playable pair for the isolated City and Hall transfer test (2026-11-29)
 
 - The playable rehearsal stayed in one place, and the configured Studio transfer pair contained only geometry and travel. The build now supports an opt-in City/Hall pair with gameplay for the exact approved test universe and place IDs. Profiles are temporary, commerce is disabled, and the sidecars record both routes and artifact hashes. Hall Rules distinguishes the linked test from the same-place preview.
