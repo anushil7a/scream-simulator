@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain why Rookie beams pause during a dodge or knockdown
+
+- The aimed training card used to stay gold during a dodge or knockdown while the route guide directed the player to check Beams. Both now name the movement restriction. The target card uses its neutral color and restores the gold training cue when the restriction clears. Pad, cover, range, fighter recovery and spawn shield keep their priority. Combat eligibility and cooldown use the existing rules.
+- In paired zero-ID Studio sessions, an actual Rookie Guide click and staged aim showed the old labels during a roll, knockdown and PlatformStand. The revised production HUD showed Finish Dodge or Knockdown with matching guide instructions. Both labels fit, spawn shield still won, and the gold cue returned after recovery. Four compact strings fit on native clones, including both 52 by 46 layouts. The probes staged movement state and used no actual combat, microphone or physical phone. Both disposable places closed. See `build/training-motion-native.json`.
+- Independent review cleared the patch. The target suite passed 109 checks and 43 negative controls. Navigation passed 264 checks and 52 controls. All 323 aggregate checks and builds passed with unchanged inputs. See `build/verify-training-motion-final.json`.
+
 ## November 30 let an automatic beam start on a slow connection
 
 - The client could abandon a server-accepted cast after 400 ms and consume the player's cooldown before it saw the acknowledgement. It now waits up to 900 ms and keeps the existing 125 ms input cadence while acknowledgement is pending. Those ordered samples can only update the matching server-accepted cast. Silence, OFF and a blocked UI still stop locally at once. Server input timeout, damage, duration and cooldown keep their existing rules.

@@ -99,7 +99,26 @@ text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8))
 check(not ready and string.find(text,'BEHIND COVER',1,true),'Pad admission masked cover')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(42.01,5,-8),true)
 check(not ready and text=='Gardener\\nMOVE TOWARD PAD CENTER','Own shield hid the sparring pad restriction')
+sampleTrainingMovement(true,false,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(not ready and text=='Gardener\\nFINISH DODGE','Rolling left the fighter looking attackable')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Motion displaced the spawn shield')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8))
+check(not ready and text=='Gardener\\nBEHIND COVER','Motion concealed cover')
+sampleTrainingMovement(true,true,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(not ready and text=='Gardener\\nKNOCKDOWN','Knockdown left the fighter looking attackable')
+sampleTrainingMovement(false,false,true)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(not ready and text=='Gardener\\nKNOCKDOWN','Platform stand left the fighter looking attackable')
 trainingHome=nil;trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(ready and text=='Gardener\\nCITY RESIDENT','Motion changed ordinary resident guidance')
+trainingTier='rookie';sampleTrainingMovement(false,false,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after motion cleared')
+trainingTier=nil
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
 check(ready and text=='Gardener\\nCITY RESIDENT','Own shield changed ordinary resident guidance')
 residentActive=false;text,ready=residentTargetInfo(resident,h,false,false)
@@ -302,7 +321,12 @@ local function aimedTyphon(bossModel,serverNow)
  return text
 end
 '''
-readout=source[start:end]+layout+aimed
+motion_line=next(line for line in source.splitlines() if 'academy.trainingMovement=' in line)
+motion='''
+local function sampleTrainingMovement(rolling,knocked,platformStand)
+ local humanoid={PlatformStand=platformStand}
+'''+motion_line+'\nend\n'
+readout=source[start:end]+layout+aimed+motion
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
@@ -346,6 +370,10 @@ if '--negative-controls' in sys.argv:
         ('or trainingShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the fighter looking attackable'),
         ('and not trainingShielded and', 'and', 'Own spawn shield left the fighter looking attackable'),
         ('local trainingShielded=training and localShielded', 'local trainingShielded=localShielded', 'Own shield changed ordinary resident guidance'),
+        ('local movement=training and academy.trainingMovement', 'local movement=academy.trainingMovement', 'Motion changed ordinary resident guidance'),
+        ('or rolling and "FINISH DODGE" or nil', 'or nil', 'Rolling left the fighter looking attackable'),
+        ('(knocked or humanoid and humanoid.PlatformStand)', 'knocked', 'Platform stand left the fighter looking attackable'),
+        ('and not covered and not movement', 'and not covered', 'Rolling left the fighter looking attackable'),
         ('typeof(home)=="Vector3" and (position-home).Magnitude>academy.TrainingRules.Radius', 'false', 'Outside the sparring pad looked attackable'),
         ('Magnitude>academy.TrainingRules.Radius', 'Magnitude>=academy.TrainingRules.Radius', 'Exact sparring radius did not match server'),
         ('  or blocked\n  or phase=="Windup" and hint', '  or phase=="Windup" and hint', 'Committed cue masked the active spawn shield'),

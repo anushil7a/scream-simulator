@@ -271,6 +271,12 @@ academy.refreshCompactObjective(true,voiceCooldown,nil,true)
 check(b.Text=='CLEAR\nShield\n1/3','Tight route lost its shield status or Clear')
 protectionRemaining=0;refresh(true)
 check(b.Text=='BEAMS OFF\n1/3 · Clear','Expired shield did not restore the next action')
+academy.trainingMovement='FINISH DODGE';refresh(true)
+check(b.Text=='FINISH DODGE\n1/3 · Clear','Compact route lost its dodge wait instruction')
+academy.trainingMovement='KNOCKDOWN'
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nDown\n1/3','Tight route lost its knockdown cue or Clear')
+academy.trainingMovement=nil
 academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nBeam off\n1/3','Tight route lost the disarmed status or Clear')
 sustainedControl.armed=true;sustainedControl.gate.needsQuiet=true;refresh(true)
@@ -453,6 +459,8 @@ cases = [
     ('status=academy.trainingArrival(ready,false,voiceCooldown,protectionRemaining>0)', 'status=academy.trainingArrival(ready,false,0,protectionRemaining>0)', 'automatic beam availability: Wait for cooldown'),
     ('if shielded then return short', 'if false then return short', 'automatic beam availability: Wait for spawn shield'),
     ('["SPAWN SHIELD"]="Shield"', '["SPAWN SHIELD"]="Guide"', 'Tight route lost its shield status or Clear'),
+    ('local movement=academy.trainingMovement','local movement=nil','Compact route lost its dodge wait instruction'),
+    ('["KNOCKDOWN"]="Down"','["KNOCKDOWN"]="Guide"','Tight route lost its knockdown cue or Clear'),
     ('["GO QUIET"]="Quiet"', '["GO QUIET"]="Guide"', 'Tight row lost the quiet instruction or Clear'),
     ('text="Clear "..count.."\\nAim\\nSpeak"', 'text="CLEAR\\nAim\\n"..count',
      'Tight training guide drops the speak instruction or loses progress and Clear'),

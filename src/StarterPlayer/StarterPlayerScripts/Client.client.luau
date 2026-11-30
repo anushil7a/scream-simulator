@@ -818,10 +818,12 @@ local function residentTargetInfo(model,humanoid,far,currentFar,covered,position
  local trainingTier=model:GetAttribute("TrainingTier")
  local training=trainingTier~=nil
  local trainingShielded=training and localShielded
+ local movement=training and academy.trainingMovement
  local status=outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
   or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
+  or movement
   or (training and "TRAINING FIGHTER" or "CITY RESIDENT")
- local available=not outsidePad and not trainingShielded and not far and not currentFar and not covered
+ local available=not outsidePad and not trainingShielded and not far and not currentFar and not covered and not movement
  if training and available and level then
   for _,tier in ipairs(academy.TrainingRules.Tiers) do
    if tier.id==trainingTier and Config.Progression.RewardFactor(level,academy.TrainingRules.RewardLevel(tier,level))<.5 then
@@ -1547,6 +1549,10 @@ function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if ready==false then return short and "FIGHTER RESTING" or "Fighter recovering" end
  if ready~=true then return short and "SPARRING PAD" or "Sparring pad" end
  if shielded then return short and "SPAWN SHIELD" or "Wait for spawn shield" end
+ local movement=academy.trainingMovement
+ if movement then
+  return short and movement or (movement=="FINISH DODGE" and "Finish your dodge" or "Recovering from knockdown")
+ end
  if not sustainedControl then return short and "HIT TO SPAR" or "Hit the fighter to spar" end
  local _,inputMuted=voiceEligibilityHint(true)
  if inputMuted or not windowFocused or data.micReady~=true or beamBlocked() then
@@ -1631,6 +1637,7 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
    ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
+   ["FINISH DODGE"]="Dodge",["KNOCKDOWN"]="Down",
    ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
@@ -2969,6 +2976,7 @@ connectClient(Run.RenderStepped,function(dt)
  -- Keep the fight readable without hiding a running quest deadline.
  local combatQuest=data.activeQuest=="arena" or data.activeQuest=="dodge" or data.activeQuest=="crowd" or data.activeQuest=="practice_beams" or data.activeQuest=="arena_assist"
  local showQuest=not data.inWarZone or combatQuest or (data.questTime or 0)>0
+ academy.trainingMovement=(knocked or humanoid and humanoid.PlatformStand) and "KNOCKDOWN" or rolling and "FINISH DODGE" or nil
  academy.compactObjective.Visible=academy.shortObjective and gameplayVisible
   and (showQuest or not data.activeQuest and academy.guideTarget and academy.guideTarget.minimumLevel and academy.guide:GetStatus()=="Arrived")
   and not devPanel.Visible and (tracked.Text~="" or academy.guideTarget~=nil)
