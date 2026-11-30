@@ -128,6 +128,47 @@ local updated={id=moving.id,source=moving.source,center=moving.center,scale=1.6}
 changing:Step(Vector3.new(0,32,0),{updated});queued[1]();queued[2]()
 check(#replacements==2 and not replacements[1].Parent,'scale change failed to replace/cancel')
 changing:Destroy()
+local presentation,poseCalls,published={},0,0
+local defended={Parent=true}
+local posed=Controller.new({
+ create=function()
+  local m={Parent="staging",Destroy=function(self)self.Parent=nil end};table.insert(presentation,m);return m
+ end,
+ spawn=function(fn)fn()end,pause=function()end,
+ canBuild=function(source)return not source.defeated end,
+ build=function(model)
+  check(model.Parent=="staging","Unfinished boss entered Workspace")
+  model.built=true;return true
+ end,
+ prepare=function(model)
+  check(model.built and model.Parent=="staging","Boss exposed before motion preparation")
+ end,
+ animate=function(current)
+  poseCalls+=1
+  if not current.shown then check(current.visual.Parent=="staging","Boss exposed before its first pose") end
+  if current.source.invalidPose then return false end
+  current.visual.posed=true;return true
+ end,
+ show=function(model)
+  check(model.built and model.posed,"Boss shown before its first successful pose")
+  published+=1;model.Parent="workspace"
+ end,
+})
+local staged={id='aurelia',source=defended,center=Vector3.new(0,32,0),scale=2.8}
+posed:Step(Vector3.new(0,32,0),{staged})
+check(presentation[1].Parent=="staging" and published==0,"Boss appeared before first animation")
+posed:Animate(10,.03,false)
+check(presentation[1].Parent=="workspace" and published==1,"First successful pose did not reveal boss")
+posed:Animate(11,.03,false)
+check(published==1 and poseCalls==2,"Visible boss was published again instead of animating")
+posed:Clear()
+posed:Step(Vector3.new(0,32,0),{staged});defended.defeated=true
+posed:Animate(12,.03,false)
+check(presentation[2].Parent==nil and published==1 and poseCalls==2,"Defeat before first pose revealed a stale rig")
+defended.defeated=false;defended.invalidPose=true
+posed:Step(Vector3.new(0,32,0),{staged});posed:Animate(13,.03,false)
+check(presentation[3].Parent==nil and published==1,"Failed first pose exposed a broken rig")
+posed:Destroy()
 print('PASS '..checks..' boss visual geometry/lifecycle mock assertions; not native rendering')
 '''
 code=pre+'\nlocal Data=(function()\n'+data+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Controller=(function()\n'+controller+'\nend)()\n'+post
@@ -147,6 +188,11 @@ for old,new,message in [
  ('center+v[1]*scale','center+v[1]','scaled position moved ground'),
  ('math.clamp(height,0,20)','5','ground anchor scaled or hardcoded'),
  ('chosen.center,alive,options.pause,chosen.scale','chosen.center,alive,options.pause','controller lost scale'),
+ ('options.show(current.visual);current.shown=true','current.shown=true','First successful pose did not reveal boss'),
+ ('   local ok,healthy,finished=pcall(options.animate,current,now,dt,reduced)',
+  '   if options.show and not current.shown then options.show(current.visual) end\n   local ok,healthy,finished=pcall(options.animate,current,now,dt,reduced)',
+  'Boss shown before its first successful pose'),
+ ('if options.show and not current.shown and not canBuild(current.source) then self:Clear();return end','','Defeat before first pose revealed a stale rig'),
 ]:
  assert code.count(old)==1,old
  run(code.replace(old,new),message)
@@ -154,5 +200,7 @@ for old,new,message in [
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisuals.client.luau').read_text()
 assert 'Appearance.FromCore(core.Position,specs[model.Name])' in client
 assert 'center=center,scale=scale' in client
+assert 'model.Parent=script;return model end,' in client, 'Boss construction can render before assembly'
+assert 'show=function(model)model.Parent=workspace end,' in client
 assert 'local specs={};for _,spec in ipairs(Catalog.Entries)' in client
 print('PASS normal streamed-client catalog wiring')

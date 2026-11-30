@@ -48,8 +48,12 @@ function Controller.new(options)
   if self.stopped or not current then return end
   if not current.source.Parent or not current.visual.Parent then self:Clear();return end
   if current.ready and options.animate then
+   if options.show and not current.shown and not canBuild(current.source) then self:Clear();return end
    local ok,healthy,finished=pcall(options.animate,current,now,dt,reduced)
-   if not ok or healthy==false or finished==true then self:Clear() end
+   if not ok or healthy==false or finished==true then self:Clear();return end
+   if options.show and not current.shown then
+    options.show(current.visual);current.shown=true
+   end
   end
  end
  function self:Destroy() self.stopped=true;self:Clear() end

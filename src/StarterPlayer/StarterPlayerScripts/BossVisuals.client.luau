@@ -24,7 +24,9 @@ local function bulkMove(parts,frames)
  workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
 end
 controller=Controller.new({
- create=function(id)local model=Instance.new("Model");model.Name="BossVisual_"..id;model.Parent=workspace;return model end,
+ -- Keep construction and the first pose offscreen so streamed bosses appear intact.
+ create=function(id)local model=Instance.new("Model");model.Name="BossVisual_"..id;model.Parent=script;return model end,
+ show=function(model)model.Parent=workspace end,
  spawn=task.spawn,pause=task.wait,build=Appearance.Build,
  canBuild=function(source)
   local state=source:GetAttribute("BossState")

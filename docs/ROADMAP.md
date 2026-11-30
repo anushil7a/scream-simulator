@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Show complete boss rigs from the first frame (2026-11-29)
+
+- Aurelia's client rig previously entered Workspace before its batched construction finished. A staged native approach recorded seven partially assembled frames starting with 33 of 249 parts. New rigs build under the local script, then enter Workspace after the first successful pose. Obsolete, failed and defeated staged rigs are discarded. Construction remains batched.
+- On the paired zero-ID Studio build, the first in-world samples showed all 249 Aurelia parts and all 238 Typhon parts. Moving from Aurelia to Typhon cleaned up Aurelia's visual. The avatar and cameras were staged, and the probe counted on-screen part centers before render. Both local test places closed. See `build/boss-assembly-native.json`.
+- Independent review found no blocker. Focused suites passed 62,247 geometry/lifecycle and 311,705 pose assertions with 23 negative controls. All 323 local checks and builds passed with unchanged inputs. The standard candidate audited 99 production sources. GitHub returned no open PR.
+- The complete rig now enters the renderer in one frame. Check that transition on lower-end phones and physical consoles before drawing performance conclusions. The paired test covered visual assembly and cleanup. Real voice, actual multiplayer encounters and linked City/Hall travel remain open.
+
 ## Keep linked arrivals out of active Hall combat (2026-11-29)
 
 - The playable test builds now distinguish passive arrival guidance from the result of using a portal. Narrow Hall combat defers arrival guidance behind NOTICE. Explicit portal failures use the action-feedback path. Respawn removes the old arrival tip, and pending or failed travel takes precedence.
