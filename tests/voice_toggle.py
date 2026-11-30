@@ -16,7 +16,9 @@ protection=s[protection_start:s.index('\n;(function()',protection_start)]
 setup='''
 local unavailable=false;local windowFocused=true
 local academy={lockLostUntil=0,incomingHit={}} -- Presentation dependency; voice assertions remain unchanged.
-local mic={ready=false}
+local mic={ready=true}
+local data={micReady=true}
+local workspace={GetServerTimeNow=function()return 0 end}
 local flying=false
 local p={GetAttribute=function(_,name)if name=="TestFlight" then return flying end end,
  GetAttributeChangedSignal=function(_,name)assert(name=="TestFlight");return {} end}
@@ -49,6 +51,19 @@ for _,touch in ipairs({false,true}) do
  check(string.find(screamToggleLabel(false,touch),touch and 'Tap to turn on' or '[E] to turn on',1,true)~=nil,'Missing toggle action hint')
 end
 check(string.find(notices[#notices],'Voice chat is unchanged',1,true)~=nil,'Pause notice implies voice mute')
+local pad={UserInputType={Name="Gamepad1"}}
+sustainedControl={armed=false,SetArmed=function(self,v)self.armed=v end}
+windowFocused=true;data.micReady=false;toggleVoice(pad)
+check(not sustainedControl.armed and not academy.beamController,'Pending mic confirmation armed Beams')
+check(notices[#notices]=='Beams stay OFF. Wait for the mic to connect, then turn Beams on.' and noticeKey=='voice',
+ 'Pending mic confirmation omitted the retry guidance')
+data.micReady=true
+check(not sustainedControl.armed,'Mic confirmation armed Beams without another press')
+toggleVoice(pad)
+check(sustainedControl.armed and academy.beamController==pad.UserInputType,'A fresh controller press after confirmation did not arm')
+data.micReady=false;toggleVoice(pad)
+check(not sustainedControl.armed,'Pending mic confirmation prevented turning Beams off')
+data.micReady=true
 local wasPaused={armed=false,SetArmed=function()error('Test Flight allowed arming')end}
 sustainedControl=wasPaused;windowFocused=true;flying=true;toggleVoice()
 check(notices[#notices]=='Turn Fly off to use Beams.' and noticeKey=='testFlight','Test Flight toggle omitted its recovery action')
@@ -198,6 +213,13 @@ def run(payload, expected_failure=None):
 payload=setup+s[a:b]+flight+checks
 run(payload)
 if '--negative-controls' in sys.argv:
+    needle='or beamBlocked() or data.micReady~=true) then'
+    assert payload.count(needle)==1
+    run(payload.replace(needle,'or beamBlocked()) then'), 'Pending mic confirmation armed Beams')
+    needle='if not sustainedControl.armed and (not windowFocused or beamBlocked() or data.micReady~=true) then'
+    assert payload.count(needle)==1
+    run(payload.replace(needle,'if data.micReady~=true or not sustainedControl.armed and (not windowFocused or beamBlocked()) then'),
+        'Pending mic confirmation prevented turning Beams off')
     needle='  notifications:Remove("testFlight");return\n end\n'
     assert payload.count(needle)==1
     run(payload.replace(needle,needle+' if true then return end\n'),

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 wait for microphone confirmation before arming Beams
+
+- If local microphone setup finishes before the server confirms it, pressing Beams shows a wait message and leaves attacks OFF. Once confirmed, a fresh press arms them. Turning Beams OFF remains available through the pending state.
+- Matched zero-ID City Studio runs called the production toggle with a staged Gamepad1 input and staged readiness. The baseline armed and said **Speech can fire** while server readiness was false. The revised client waited, stayed OFF when confirmation arrived, and armed on the next press. It also turned an already armed control OFF with readiness false. The first probe had a missing fixture dependency and was rebuilt without editing game code. All disposable sessions closed. See `build/mic-confirm-toggle-native/native-result.json`.
+- Independent review passed 1,392 focused assertions and 38 negative controls. All 323 local verification and build commands passed. See `build/verify-mic-confirm-toggle-final.json`. Physical gamepad and real headset input remain open.
+- The paired portal audit passed its simulated transport, composition and local movement suites. The existing Studio emulator records cover Xbox X on both rehearsal portals and PS5 Square in City. To verify cross-place travel, use the paired build with an approved isolated universe and both test place IDs.
+
 ## November 30 match the Rookie aim card to beam readiness
 
 - A Rookie in range now shows **CHECK BEAMS** when the microphone or beam input is unavailable, or **TURN ON BEAMS** when input is ready and the toggle is off. Cover, distance, pad and shield cues keep their precedence.

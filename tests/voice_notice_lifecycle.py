@@ -35,6 +35,7 @@ local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
 local shieldUntil=0
 local workspace={GetServerTimeNow=function()return 100 end}
 local mic={ready=true}
+local data={micReady=true}
 local p={CharacterRemoving={},GetAttribute=function(_,name)if name=='TestFlight' then return false end;assert(name=='ProtectionEnds');return shieldUntil end}
 local removalCallback
 local function connectClient(_,fn)removalCallback=fn end

@@ -597,7 +597,7 @@ end
 local function toggleVoice(input)
  if not sustainedControl then return end
  -- Pausing is always allowed; arming must be an available gameplay action.
- if not sustainedControl.armed and (not windowFocused or beamBlocked()) then
+ if not sustainedControl.armed and (not windowFocused or beamBlocked() or data.micReady~=true) then
   local hint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint()
   if inputMuted then academy.muteNoticePending=true end
   if localVoiceRetry then academy.retryNoticePending=true end
@@ -607,6 +607,8 @@ local function toggleVoice(input)
    hint="Turn Fly off to use Beams."
   elseif not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
    hint="Spawn protection blocked that toggle. Turn Beams on when the countdown is gone."
+  elseif not hint and windowFocused and data.micReady~=true and not beamBlocked() then
+   hint="Beams stay OFF. Wait for the mic to connect, then turn Beams on."
   end
   notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or localVoiceStalled and "micStalled" or localVoiceRetry and "micRetry" or flightHint and "testFlight" or "voice");return
  end

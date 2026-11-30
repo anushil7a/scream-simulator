@@ -21,6 +21,7 @@ local typing=false;local UIS={GetFocusedTextBox=function()return typing and {} o
 local micPanel={Visible=false};local modal={Visible=false};local devPanel={Visible=false};local conversationPanel={Visible=false}
 local workspace={GetServerTimeNow=function()return 10 end}
 local academy={}
+local data={micReady=true}
 local controls={};local activateHud={}
 local UDim2={fromOffset=function()end}
 local function button(parent,name,_,_,_,activate)
