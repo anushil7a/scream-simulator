@@ -68,10 +68,11 @@ draw({level=100,sound='cap'},true,{})
 check(cards[1].height==70 and #cards[1].children==3,'Configured equipped sound retained voice-only milestone')
 check(string.find(cards[2].children[1].text,'VOICE ONLY',1,true)~=nil,'Unequipped starter lost its voice-only label')
 local Enum={PreferredInput={Gamepad='gamepad',Touch='touch',KeyboardAndMouse='keyboard'}}
-local function settings(preferredInput,touchSupported,sustainedControl,hall)
+local function settings(preferredInput,touchSupported,sustainedControl,hall,linked)
  messages={};local sustainedRules={MaxDuration=4,Cooldown=5};local mic={status='Microphone ready'}
  local UIS={TouchEnabled=touchSupported,PreferredInput=preferredInput}
  Config.ResonanceLayout=hall
+ Config.ResonanceTravel=linked
  Config.DodgeCooldown=4;Config.SprintDuration=6;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 '''+help+r'''
 return messages
@@ -100,6 +101,14 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
   check(string.find(rows[1],'voice chat is unchanged',1,true),'OFF voice distinction removed')
  else check(string.find(rows[1],'Hold',1,true) and string.find(rows[1],'release',1,true),'Legacy controls mislabeled')end
 end end end
+for _,input in ipairs({'gamepad','touch','keyboard'}) do
+ local standalone=settings(input,true,{},true,false)[4]
+ local linked=settings(input,true,{},true,true)[4]
+ check(string.find(standalone,'Return to arena',1,true) and string.find(standalone,'Training Landing',1,true),
+  'Standalone Hall Settings did not explain both portal directions')
+ check(not string.find(linked,'Return to arena',1,true) and string.find(linked,'training portal',1,true),
+  'Linked Hall Settings advertised the standalone return')
+end
 print('PASS '..checks..' actual copy/renderer rectangle assertions; no native text fit claim')
 '''
 def run(c):
@@ -123,4 +132,11 @@ if '--negative-controls' in sys.argv:
  ]:
   assert old in source
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
- print('PASS 12 copy/layout negative controls')
+ for old,new,message in [
+  ('Config.ResonanceLayout and not Config.ResonanceTravel and', 'Config.ResonanceLayout and false and',
+   'Standalone Hall Settings did not explain both portal directions'),
+  ('Config.ResonanceLayout and not Config.ResonanceTravel and', 'Config.ResonanceLayout and',
+   'Linked Hall Settings advertised the standalone return'),
+ ]:
+  out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
+ print('PASS 14 copy/layout negative controls')

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain the standalone Hall return portal
+
+- Settings now names **Return to arena** on the Training Landing for keyboard, touch and controller users in standalone Hall. City and linked Hall retain their existing directions.
+- In a zero-ID Hall Studio test, the actual prompts took a staged avatar to Z 240 and back to Z 54. The new keyboard instruction fit in its 644 × 34 text box. The test opened Settings and held the prompts programmatically and staged the approach to each portal. Earlier diagnostics failed to initialize and were closed. See `build/hall-return-settings/native-result.json`.
+- Independent review, 636 focused assertions, 14 controls and all 323 local verification and build commands passed. Physical touch, controller and linked City–Hall travel still need an isolated playtest.
+
 ## November 30 verify a sidestep out of Aurelia’s Trident Thrust
 
 - A staged temporary avatar used ordinary Humanoid movement with the Roblox follow camera. In the sidestep run the server measured 10.96 studs from lane center before impact, beyond its 5.5-stud half-width. HP stayed 480 without an active roll. The prior standing control on the same source lost 27 HP. A first roll also cleared the lane, but its timing sample did not rule out dodge protection.
