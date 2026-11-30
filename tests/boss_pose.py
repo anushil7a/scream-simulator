@@ -15,12 +15,17 @@ function CF:VectorToWorldSpace(x)return self.r*x.X+self.u*x.Y+self.b*x.Z end
 CF.__mul=function(a,b)
  return frame(a.Position+a:VectorToWorldSpace(b.Position),a:VectorToWorldSpace(b.r),a:VectorToWorldSpace(b.u),a:VectorToWorldSpace(b.b))
 end
+CF.__eq=function(a,b)
+ return (a.Position-b.Position).Magnitude==0 and (a.r-b.r).Magnitude==0
+  and (a.u-b.u).Magnitude==0 and (a.b-b.b).Magnitude==0
+end
 function CF:Inverse()
  local r=v(self.r.X,self.u.X,self.b.X);local u=v(self.r.Y,self.u.Y,self.b.Y);local b=v(self.r.Z,self.u.Z,self.b.Z)
  local f=frame(v(0,0,0),r,u,b);f.Position=f:VectorToWorldSpace(-self.Position);return f
 end
 function CF:ToObjectSpace(other)return self:Inverse()*other end
-function CF:Lerp(other,t)return frame(self.Position+(other.Position-self.Position)*t,self.r+(other.r-self.r)*t,self.u+(other.u-self.u)*t,self.b+(other.b-self.b)*t)end
+local lerps=0
+function CF:Lerp(other,t)lerps+=1;return frame(self.Position+(other.Position-self.Position)*t,self.r+(other.r-self.r)*t,self.u+(other.u-self.u)*t,self.b+(other.b-self.b)*t)end
 CFrame={new=function(x,y,z,...)
  local p=type(x)=='table' and x or v(x or 0,y or 0,z or 0);local m={...}
  if #m==9 then return frame(p,v(m[1],m[4],m[7]),v(m[2],m[5],m[8]),v(m[3],m[6],m[9]))end
@@ -271,9 +276,10 @@ local visualScale=2.8 -- current production candidate, double the previous 1.4
 for id in pairs(Data)do
  local center=v(20,64,-30);local m=model(center);created={}
  local ok,count=Appearance.Build(m,id,center,function()return true end,function()end,visualScale)
- local batches=0
+ local batches,lastBatch=0,0
  local animation=Motion.new(m,id,center,visualScale,function(parts,frames)
-  check(#parts==#frames and #parts==#created,'bulk frame lost anatomy')
+  check(#parts==#frames and #parts>0 and #parts<=#created,'invalid bulk frame')
+  lastBatch=#parts
   local seen={}
   for slot,p in ipairs(parts) do check(not seen[p],'duplicate bulk write');seen[p]=true;p.CFrame=frames[slot] end
   batches+=1
@@ -281,6 +287,21 @@ for id in pairs(Data)do
  check(ok and count==initialCount and count<=450,'appearance budget')
  local grouped=0;for _,entries in pairs(animation.groups)do grouped+=#entries end
  check(grouped>0 and grouped<=count,'anatomy grouping empty/unbounded')
+ local idle=CFrame.new(center)
+ animation:Step(idle,'Idle',90,1/30,false,90)
+ check(lastBatch==count,'first pose did not initialize the full rig')
+ local oldBatches=batches;lastBatch=0
+ animation:Step(idle,'Idle',90.2,1/30,false,90)
+ local animatesIdle=id=='conductor' or id=='ignis' or id=='metronome'
+ check(animatesIdle and lastBatch>0 and lastBatch<count or not animatesIdle and batches==oldBatches,
+  'idle pose rewrote unchanged boss parts or dropped a moving group')
+ for key,entries in pairs(animation.groups)do
+  local world=idle*Motion.Pose(id,key,90.2,'Idle',.2,visualScale,false)
+  for _,entry in ipairs(entries)do
+   check(same(entry.part.CFrame,world*entry.base),'deduplicated pose changed visible anatomy')
+  end
+ end
+ batches=0
  local target=CFrame.new(v(24,64,-30))
  for i=1,100 do
   check(animation:Step(target,'Moving',100+i/30,1/30,false,100),'moving lifecycle')
@@ -311,12 +332,15 @@ for id in pairs(Data)do
  animation:Step(cast,'Windup',104.1,.033,false,103)
  local quietStart=batches
  animation:Step(cast,'Windup',104.2,.033,true,103)
+ local quietLerps=lerps
  for i=1,20 do animation:Step(cast,'Windup',104.2+i*.033,.033,true,103) end
  check(batches==quietStart+1,'stationary reduced rig rewrote its pose')
+ check(lerps==quietLerps,'stationary reduced rig recomputed its root frame')
  local turned=CFrame.new(v(22,64,-31))*CFrame.Angles(0,1.1,0)
  animation:Step(turned,'Recovery',105,.033,true,104)
  check(batches==quietStart+2 and same(animation.frame,turned),'reduced rig ignored a new server facing')
- animation:Step(turned,'Moving',105.1,.033,true,105)
+ local moving=CFrame.new(v(22.3,64,-31))*CFrame.Angles(0,1.1,0)
+ animation:Step(moving,'Moving',105.1,.033,true,105)
  check(batches==quietStart+3,'reduced movement was skipped')
  animation:Step(turned,'Windup',105.2,.033,false,105)
  check(batches==quietStart+4,'full animation did not resume')
@@ -355,6 +379,38 @@ for id in pairs(Data)do
  for i,p in ipairs(created)do check(same(p.CFrame,castFrames[i]),'stream-in restarted windup')end
  resumed:Destroy();rejoined:Destroy()
  print(id..': '..initialCount..' parts, '..grouped..' posed parts, root grounded')
+end
+do
+ local center=v(20,64,-30);local rig=model(center);created={}
+ Appearance.Build(rig,'leviathan',center,function()return true end,function()end,visualScale)
+ local fail,writes=false,0
+ local pose=Motion.new(rig,'leviathan',center,visualScale,function(parts,frames)
+  writes+=1
+  parts[1].CFrame=frames[1]
+  if fail then error('interrupted bulk write') end
+  for i=2,#parts do parts[i].CFrame=frames[i] end
+ end)
+ local start=CFrame.new(center)
+ local target=CFrame.new(v(22,64,-31))
+ pose:Step(start,'Idle',90,1/30,false,90)
+ for _,reduced in ipairs({false,true}) do
+  for _,resume in ipairs({start,target}) do
+   pose:Step(start,'Idle',91,1/30,reduced,90)
+   fail=true
+   local ok,err=pcall(pose.Step,pose,target,'Idle',92,1/30,reduced,90)
+   check(not ok and string.find(err,'interrupted bulk write'),'interruption was not exercised')
+   fail=false
+   local before=writes
+   pose:Step(resume,'Idle',93,1/30,reduced,90)
+   check(writes==before+1,'boss pose did not retry after a partial bulk write')
+   for _,entries in pairs(pose.groups) do
+    for _,entry in ipairs(entries) do
+     check(same(entry.part.CFrame,resume*entry.base),'retry left boss anatomy in a partial pose')
+    end
+   end
+  end
+ end
+ pose:Destroy();rig:Destroy()
 end
 -- Execute actual controller with in-flight builds while Core position changes.
 local builds,prepares,disposals,steps=0,0,0,0
@@ -428,6 +484,14 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('if lastGroupFrames[key]~=world then','if true then'),
+    expected='idle pose rewrote unchanged boss parts or dropped a moving group')
+run(m=motion.replace('if lastGroupFrames[key]~=world then','if not lastGroupFrames[key] then'),
+    expected='idle pose rewrote unchanged boss parts or dropped a moving group')
+run(m=motion.replace('lastGroupFrames[key]=nil','lastGroupFrames[key]=world'),
+    expected='boss pose did not retry after a partial bulk write')
+run(m=motion.replace('    lastGroupFrames[key]=nil',''),
+    expected='boss pose did not retry after a partial bulk write')
 run(m=motion.replace('armL={38,49,-20}', 'armL={57,49,-10}'),
     expected='Captain cutlass overshoots the broadside warning')
 run(m=motion.replace('armL={38,49,-20}', 'armL={0,49,-20}'),
@@ -447,8 +511,8 @@ run(m=motion.replace('4.13*scale,-.55*scale,-150','4.3*scale,-.55*scale,-150'),e
 run(c=controller.replace('current.id==chosen.id then','current.id==chosen.id and current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
 run(m=motion.replace('if defeated then self.quietTarget=nil;return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
-run(m=motion.replace('if quietTarget and self.quietTarget==quietTarget then return true end',''),expected='stationary reduced rig rewrote its pose')
-run(m=motion.replace('  self.quietTarget=quietTarget','  self.quietTarget=quietTarget or self.quietTarget'),expected='reducing effects after motion did not reset pose')
+run(m=motion.replace('if quietTarget and self.quietTarget==quietTarget then return true end',''),expected='stationary reduced rig recomputed its root frame')
+run(m=motion.replace('  self.quietTarget=nil','').replace('  self.quietTarget=quietTarget','  self.quietTarget=quietTarget or self.quietTarget'),expected='reducing effects after motion did not reset pose')
 run(m=motion.replace('entry.part.LocalTransparencyModifier=fade','entry.part.LocalTransparencyModifier=0'),expected='defeat did not fade through midpoint')
 run(c=controller.replace('canBuild(candidate.source)','true'),expected='built rig for an already defeated boss')
 run(c=controller.replace(' or finished==true',''),expected='fully faded rig held the only visual slot')

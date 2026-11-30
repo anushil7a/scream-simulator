@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 skip repeated boss transforms
+
+- The client still samples nearby boss motion at its existing cadence. It submits only groups whose world transforms changed, and marks a group current after a successful write. An interrupted write leaves the affected groups eligible for retry.
+- In matched detached Studio Edit runs, 20 idle samples submitted 343 transforms instead of 6,860 for the Captain (the initial pose only) and 4,635 instead of 8,340 for the Conductor. All 94,240 corresponding part transforms matched exactly across 124 samples per rig, including turns, walking, windup, impact, and both effects modes. These counts measure work submitted to the engine. Device frame time remains unmeasured.
+- In the rebuilt zero-ID Studio Play fixture, the normal desktop client showed the Captain's blade and the Conductor's bell assembly moving after confirmed server impacts. The staged hits dealt 59 and 58 HP, and both warnings cleared. The disposable windows and places closed.
+- Independent review cleared the fix after partial-write recovery was added. The numeric motion suite passed 311,364 assertions and 30 controls. See `build/boss-pose-write-native.json` and `build/verify-boss-frame-cache-final.json`. For a follow-up opening playtest, verify whether Rookie feedback distinguishes an in-range roll from a missed strike.
+
 ## November 30 align the Seagull Siren Captain’s broadside with its warning
 
 - The Captain now lowers and draws in the cutlass at the peak of the confirmed strike. The server still uses the same 24 × 5 stud danger strip and damage.

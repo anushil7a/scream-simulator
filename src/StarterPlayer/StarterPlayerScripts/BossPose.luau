@@ -206,7 +206,7 @@ function Motion.Pose(id,group,now,state,age,scale,reduced,attack)
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
- local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},stopped=false,parts={},frames={}}
+ local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
  model.WorldPivot=anchor
  for _,part in ipairs(model:GetDescendants()) do
   if part:IsA("BasePart") then
@@ -239,7 +239,7 @@ function Motion.new(model,id,center,scale,bulkMove)
   -- A reduced, stationary rig only needs a pose when the root or effects mode changes.
   local quietTarget=reduced and state~="Moving" and target or nil
   if quietTarget and self.quietTarget==quietTarget then return true end
-  self.quietTarget=quietTarget
+  self.quietTarget=nil
   -- No root offset or extrapolation. Windup and recovery follow the committed server facing.
   local alpha=state=="Moving" and (1-math.exp(-math.clamp(dt,0,.1)*16)) or 1
   self.frame=self.frame:Lerp(target,alpha)
@@ -248,26 +248,37 @@ function Motion.new(model,id,center,scale,bulkMove)
   local action=choose(self.id,actor,attack and attack.style)
   local body=quiet and CFrame.identity or sample(self.id,actor,"body",now,state,age,tell,hit,self.scale,action)
   local parts,frames=self.parts,self.frames
+  local lastGroupFrames,pendingGroupFrames=self.lastGroupFrames,self.pendingGroupFrames
   table.clear(parts);table.clear(frames)
+  table.clear(pendingGroupFrames)
   for key,entries in pairs(self.groups) do
    local pose=key=="body" and body or quiet and CFrame.identity or sample(self.id,actor,key,now,state,age,tell,hit,self.scale,action)
    if not quiet and key~="body" and key~="legL" and key~="legR" then pose=body*pose end
    local world=self.frame*pose
-   for _,entry in ipairs(entries) do
-    if entry.part.Parent then
-     if bulkMove then
-      table.insert(parts,entry.part);table.insert(frames,world*entry.base)
-     else
-      entry.part.CFrame=world*entry.base
+   -- Skip exact repeats without reducing the sampling rate or blending time.
+   if lastGroupFrames[key]~=world then
+    -- A failed submission may have moved some parts, so retry the entire group.
+    lastGroupFrames[key]=nil
+    pendingGroupFrames[key]=world
+    for _,entry in ipairs(entries) do
+     if entry.part.Parent then
+      if bulkMove then
+       table.insert(parts,entry.part);table.insert(frames,world*entry.base)
+      else
+       entry.part.CFrame=world*entry.base
+      end
      end
     end
    end
   end
   if bulkMove and #parts>0 then bulkMove(parts,frames) end
+  for key,world in pairs(pendingGroupFrames) do lastGroupFrames[key]=world end
+  self.quietTarget=quietTarget
   return true
  end
  function self:Destroy()
-  self.stopped=true;table.clear(self.groups);table.clear(self.parts);table.clear(self.frames)
+  self.stopped=true;table.clear(self.groups);table.clear(self.lastGroupFrames);table.clear(self.pendingGroupFrames)
+  table.clear(self.parts);table.clear(self.frames)
  end
  return self
 end
