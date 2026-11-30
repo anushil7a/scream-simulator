@@ -693,7 +693,7 @@ if sustainedControl then
 end
 local aimGui=Instance.new("ScreenGui");aimGui.Name="ScreamAim";aimGui.ResetOnSpawn=false;aimGui.ScreenInsets=Enum.ScreenInsets.None;aimGui.Parent=p.PlayerGui
 ownClient(function() aimGui:Destroy() end);if not clientCheckpoint() then return end
-local reticle=label(aimGui,"+",UDim2.fromOffset(24,24),UDim2.new(.5,-12,.5,-12),22,white);reticle.Name="Crosshair";reticle.TextXAlignment=Enum.TextXAlignment.Center
+local reticle=label(aimGui,"+",UDim2.fromOffset(24,24),UDim2.new(.5,-12,.5,-12),22,white);reticle.Name="Crosshair";reticle.TextXAlignment=Enum.TextXAlignment.Center;reticle.Visible=false
 local hitFeedback=loadClientDependency(script.Parent,"HitFeedback");if not clientCheckpoint() then return end
 hitFeedback=hitFeedback.new();if not clientCheckpoint() then return end
 local hitText=label(aimGui,"",UDim2.fromOffset(0,26),UDim2.new(.5,0,.5,-82),16,gold)
@@ -2911,7 +2911,8 @@ connectClient(Run.RenderStepped,function(dt)
  local showVoiceMeter=viewport.Y>=315 and not (not touch and viewport.X>=820 and talkTarget~=nil)
   and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)
  local compactVoice=not showVoiceMeter
- meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=usesCenterAim() and gameplayVisible
+ local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
+ meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=usesCenterAim() and aimVisible
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
@@ -3172,8 +3173,8 @@ connectClient(Run.RenderStepped,function(dt)
   academy.sprintCaption=sprintCaption
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
- aimInfo.Visible=gameplayVisible
- if layoutChanged and aimInfo.Visible then academy.layoutAimCard(viewport,touch,topDamageLane) end
+ if not aimVisible then aimInfo.Visible=false
+ elseif layoutChanged and aimInfo.Visible then academy.layoutAimCard(viewport,touch,topDamageLane) end
  if sustainedBeams then
   local now=os.clock();sustainedBeams:Expire(now)
   beamFrame+=dt
@@ -3264,7 +3265,7 @@ connectClient(Run.RenderStepped,function(dt)
  attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  aimInfo.Text=""
- if aimInfo.Visible then
+ if aimVisible then
   local beamStats=academy.beamPreviewStats(power,voiceActive)
   local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance
   while object and object~=workspace and not object:GetAttribute("RequiredLevel")
@@ -3343,7 +3344,8 @@ connectClient(Run.RenderStepped,function(dt)
    end
   end
  end
- local aimShown=aimInfo.Visible and aimInfo.Text~=""
+ local aimShown=aimVisible and aimInfo.Text~=""
+ aimInfo.Visible=aimShown
  if aimShown then academy.layoutAimCard(viewport,touch,topDamageLane) end
  aimInfo.BackgroundTransparency=aimShown and .14 or 1
  local aimEdge=aimInfo:FindFirstChild("AimEdge")

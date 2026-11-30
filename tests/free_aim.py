@@ -8,7 +8,10 @@ from tempfile import TemporaryDirectory
 client = Path(__file__).resolve().parents[1] / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 source = client.read_text(encoding='utf-8')
 assert not re.search(r'\b(?:LockOn|LockTarget|LockedTarget|lockContext|lockController|toggleLock|resolveLock|ButtonR3|KeyCode\.R)\b', source), 'Target lock returned'
-assert 'reticle.Visible=usesCenterAim() and gameplayVisible' in source
+reticle_visibility = next(line.strip().split('reticle.Visible=',1)[1] for line in source.splitlines() if 'reticle.Visible=usesCenterAim()' in line)
+target_visibility = next(line.strip().split('=',1)[1] for line in source.splitlines() if line.strip().startswith('aimInfo.Visible='))
+aim_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimVisible='))
+shown_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimShown='))
 assert 'local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance' in source
 assert re.search(r'local function releaseCapture\(source\).*?local _,_,_,point=aimRay\(\).*?aim=point', source, re.S)
 assert 'local _,_,_,point=aimRay()\n   return point' in source, 'Voice cast no longer uses the same aim point as the HUD'
@@ -90,6 +93,32 @@ def run(implementation, expected=None, preamble=setup, verify=checks):
 
 
 run(aim)
+visibility = """
+local function visibility(gameplayVisible,windowFocused,alive,root,text)
+ local aimInfo={Text=text or 'Target'}
+ AIM_GATE
+ SHOWN_GATE
+ return RETICLE,TARGET
+end
+UIS.PreferredInput=Enum.PreferredInput.Gamepad
+local shown,target=visibility(true,true,true,{})
+assert(shown and target,'Gamepad lost its aim UI in gameplay')
+for _,state in ipairs({{true,true,false,{}},{true,true,true,nil},{true,false,true,{}},{false,true,true,{}}}) do
+ shown,target=visibility(table.unpack(state,1,4))
+ assert(not shown and not target,'Aim UI survived an unavailable avatar or gameplay view')
+end
+UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse
+shown,target=visibility(true,true,true,{})
+assert(not shown and target,'Mouse lost its target card or gained a reticle')
+UIS.PreferredInput=Enum.PreferredInput.Gamepad
+shown,target=visibility(true,true,true,{},'')
+assert(shown and not target,'Empty target card resurfaced without a new aim sample')
+print('PASS aim UI visibility across menu, focus, respawn and input modes')
+""".replace('AIM_GATE',aim_gate).replace('SHOWN_GATE',shown_gate).replace('RETICLE',reticle_visibility).replace('TARGET',target_visibility)
+run(aim,verify=visibility)
+assert 'if not aimVisible then aimInfo.Visible=false' in source.split('elapsed+=dt;if elapsed<.15',1)[0], 'Aim card hide waited for the raycast throttle'
+run(aim,'Aim UI survived an unavailable avatar or gameplay view',verify=visibility.replace(aim_gate,'local aimVisible=gameplayVisible'))
+run(aim,'Empty target card resurfaced without a new aim sample',verify=visibility.replace(shown_gate,'local aimShown=aimVisible'))
 head_setup = '''
 local academy={}
 local tagged={}

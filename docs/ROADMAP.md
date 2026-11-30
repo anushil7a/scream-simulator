@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 restore aim UI only when the player can use it
+
+- The reticle and target card used to remain eligible through death, missing avatar parts and lost window focus. The reticle now waits for a living avatar and focused gameplay. The aim card hides immediately and returns only after a fresh nonempty ray sample. Existing visible cards still move into their new layout lane as soon as the viewport changes.
+- In a disposable zero-ID PS5-emulated Studio build, virtual controller input enabled the reticle. It disappeared after staged Humanoid death and returned after normal respawn. The virtual Triangle opened Menu, hid the reticle and selected Gear. Closing Menu cleared selection and restored the reticle with no stale target card. The native replay used the same visibility gates and preceded the final restoration of immediate resize layout. The desktop preset was restored and the emulator and disposable tab closed.
+- The negative controls caught removal of the avatar/focus gate and the fresh target requirement. Review identified the resize regression, which was corrected before all 323 checks and builds passed with unchanged inputs. See `build/verify-aim-avatar-gate-final.json`. Physical console and real voice testing remain open.
+
 ## November 30 explain why a beam is unavailable during a PvP dodge
 
 - The target readout could highlight Arena Opponent while a local dodge or knockdown prevented a beam. It now shows Finish Dodge or Recovering from Knockdown in the neutral color. Zone, spawn shield and opponent dodge warnings keep priority. The card skips cover checks while movement blocks the beam.

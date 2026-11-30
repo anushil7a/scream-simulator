@@ -57,7 +57,7 @@ client=(r/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text
 start=client.index('local function dodge()')
 fragment=client[start:client.index('local controls=',start)]
 start=client.index(' local cd=math.max(0,(p:GetAttribute("DodgeReady")')
-label=client[start:client.index(' aimInfo.Visible=gameplayVisible',start)]
+label=client[start:client.index(' if not aimVisible then aimInfo.Visible=false',start)]
 code += r'''
 local keys={};local blockedNow=false;local calls={};local move=Vector3.new(0,0,0)
 local root={CFrame={RightVector=Vector3.new(1,0,0),LookVector=Vector3.new(0,0,-1)}}
