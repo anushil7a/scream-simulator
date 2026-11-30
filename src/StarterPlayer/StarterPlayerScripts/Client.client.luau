@@ -3068,7 +3068,7 @@ connectClient(Run.RenderStepped,function(dt)
  local columns=(width>=620 or shortLandscape and width>=500) and #academy.menuTabs or 3
  local rows=math.ceil(#academy.menuTabs/columns)
  -- Keep the notice/title strip above both the tab grid and the scrolling cards.
- local sidebar=shortLandscape and width>=424 and viewport.Y>=150 and menuHeight-(tabY+rows*50+18)<88
+ local sidebar=shortLandscape and width>=424 and viewport.Y>=144 and menuHeight-(tabY+rows*50+18)<88
  local sidebarChanged=academy.sidebarMenu~=sidebar
  academy.sidebarMenu=sidebar
  if sidebar then
@@ -3077,8 +3077,9 @@ connectClient(Run.RenderStepped,function(dt)
  end
  local tabWidth=sidebar and (width<468 and 56 or 60) or (width-40-(columns-1)*6)/columns
  local tabLeft,tabGap=sidebar and 12 or 20,sidebar and 4 or 6
+ local tabPitch=sidebar and math.min(50,viewport.Y-12-tabY-44) or 50
  for i,name in ipairs(academy.menuTabs) do
-  local b=tabs[name];b.Size=UDim2.fromOffset(tabWidth,44);b.Position=UDim2.fromOffset(tabLeft+((i-1)%columns)*(tabWidth+tabGap),tabY+math.floor((i-1)/columns)*50);b.TextSize=(width<620 or sidebar) and 12 or 14
+  local b=tabs[name];b.Size=UDim2.fromOffset(tabWidth,44);b.Position=UDim2.fromOffset(tabLeft+((i-1)%columns)*(tabWidth+tabGap),tabY+math.floor((i-1)/columns)*tabPitch);b.TextSize=(width<620 or sidebar) and 12 or 14
   local decoration=academy.tabIcons[name];academy.layoutTab(b,decoration.icon,decoration.padding,tabWidth)
  end
  local previousContentOffset=content.Size.X.Offset

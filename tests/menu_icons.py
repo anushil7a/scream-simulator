@@ -118,6 +118,18 @@ check(renders==layoutRenders+1,'Narrow sidebar rerendered without a change in ca
 layout(424,true,150)
 check(academy.sidebarMenu and content.Position.X.Offset==196 and modal.Size.Y.Offset+content.Size.Y.Offset==86,
  'Shortest supported menu clips the first gear action')
+for height=144,150 do
+ layout(467,true,height)
+ check(academy.sidebarMenu and modal.Size.Y.Offset+content.Size.Y.Offset==height-64,
+  'Very short menu leaves no room for its first gear action')
+ for _,name in ipairs(names) do
+  local tab=tabs[name]
+  check(tab.Size.Y.Offset==44 and tab.Position.Y.Offset+tab.Size.Y.Offset<=modal.Size.Y.Offset,
+   'Very short sidebar clips a tab hit target')
+ end
+ check(tabs.Shop.Position.Y.Offset>=tabs.Style.Position.Y.Offset+tabs.Style.Size.Y.Offset,
+  'Very short tab rows overlap')
+end
 layout(543,true,244)
 check(not academy.sidebarMenu and content.Position.X.Offset==20 and tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset,'Normal menu did not restore at usable height')
 check(#made==allocated,'Layout allocated new icons')
@@ -199,8 +211,12 @@ if __name__=='__main__':
  if '--negative-controls' in sys.argv:
   cases=[('shape("EmitterInk",2,5,6,11,ink,-18,2)','shape("EmitterInk",1,5,6,11,ink,-18,2)','Rotated glyph outside slot'),('icon.Visible=fits','icon.Visible=false','Incorrect fit fallback'),('padding.PaddingRight=UDim.new(0,fits and (width-total)/2 or 0)','padding.PaddingRight=UDim.new(0,0)','Icon/text group outside padded bounds'),('name=="Screams" and "BEAMS"','name=="Screams" and "WRONG"','Tab label changed'),('academy.tabIcon(tabs[name],name)','academy.tabIcon(tabs[name],"Shop")','Duplicate semantic silhouette'),('icon.Interactable=false','icon.Interactable=true','Icon intercepts input'),(' local fits=width>=total+16',' local fits=width>=total+16;Instance.new("Frame")','Layout allocated new icons'),('shortLandscape and width>=500','shortLandscape and width>=620','Wrong compact tab row count'),('local sidebar=shortLandscape and','local sidebar=false and shortLandscape and','Short menu leaves no gear viewport'),('local contentLeft=tabLeft+columns*(tabWidth+tabGap)+4','local contentLeft=tabLeft+columns*(tabWidth+tabGap)','Short menu leaves no gear viewport')]
   cases.extend([
-   ('shortLandscape and width>=424 and viewport.Y>=150',
-    'shortLandscape and width>=456 and viewport.Y>=150','Narrow landscape clips the first gear action'),
+   ('shortLandscape and width>=424 and viewport.Y>=144',
+    'shortLandscape and width>=456 and viewport.Y>=144','Narrow landscape clips the first gear action'),
+   ('shortLandscape and width>=424 and viewport.Y>=144',
+    'shortLandscape and width>=424 and viewport.Y>=150','Very short menu leaves no room for its first gear action'),
+   ('local tabPitch=sidebar and math.min(50,viewport.Y-12-tabY-44) or 50',
+    'local tabPitch=50','Very short sidebar clips a tab hit target'),
    ('columns=(width<456 and viewport.Y>=200) and 2 or 3',
     'columns=3','Narrow landscape failed to make room for card labels'),
    (' or content.Size.X.Offset~=previousContentOffset','',

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the first Gear action on short landscape screens
+
+- At wide enough landscape widths, the sidebar starts at 144 usable pixels high. The two tab rows draw closer only as needed to fit the panel. Each tab keeps its 44-pixel target and the card pane stays scrollable.
+- In a zero-ID City session using the adjusted iPhone 7 landscape preset at 491 × 145 usable pixels, the baseline Gear button began at y162. On the rebuilt place its fitted 112 × 44 button occupied y58–102 inside the 81-pixel pane. All six tab labels fit and the second row ended at y141. A native click selected Mar's route without changing Team Effort or the zero-coin balance. The nearby guide card was hidden at this height. See `build/short-gear/native-result.json`.
+- The old layout failed the first-action regression. Independent review caught a UDim2 test-double mismatch in the first draft. The reviewed revision passed 761 menu assertions and 19 negative controls, plus the Gear checks and their 29 controls. See `build/verify-short-gear-reviewed.json`. The fixture closed and the PS5 preset was restored. Physical touch and heights below the tested band remain open.
+
 ## November 30 keep Mar's switch warning and action visible on short screens
 
 - Short landscape dialogue puts the first fresh switch action right after the reset warning. Its task description follows. Wider layouts restore the normal order. If the destination itself has unfinished progress, its separate restart warning still comes before that action.
