@@ -80,6 +80,46 @@ with tempfile.TemporaryDirectory(prefix="local-report-") as directory:
  # Abrupt stop representation is deliberately nonterminal, not inherited PASS.
  q=Report(root,'build/pass.json',['new unfinished run'])
  check(read(q)['status']=='RUNNING','Old pass survived new initialization');q.log.close()
+ q.data['status']='PASSED'
+ transient=PermissionError('simulated Windows sharing violation')
+ transient.winerror=32
+ replace=os.replace
+ with patch.object(os,'replace') as swapping, patch.object(reporting.time,'sleep') as delay:
+  def replace_after_lock(source,destination):
+   if swapping.call_count<=2:raise transient
+   replace(source,destination)
+  swapping.side_effect=replace_after_lock
+  q.save()
+ check(read(q)['status']=='PASSED' and swapping.call_count==3 and delay.call_count==2,'Transient lock did not recover')
+ q.data['status']='ERROR'
+ for error,attempts in ((transient,6),(OSError('unrelated replacement error'),1)):
+  with patch.object(os,'replace',side_effect=error) as swapping, patch.object(reporting.time,'sleep') as delay:
+   try:q.save()
+   except OSError as caught:check(caught is error,'Replacement changed the terminal error')
+   else:raise AssertionError('Replacement failure returned success')
+  check(swapping.call_count==attempts and delay.call_count==attempts-1,'Incorrect retry bound or unexpected retry')
+  check(read(q)['status']=='PASSED','Failed replacement damaged the prior report')
+ if os.name=='nt':
+  import ctypes
+  from ctypes import wintypes
+  kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+  kernel.CreateFileW.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+  kernel.CreateFileW.restype=wintypes.HANDLE
+  kernel.CloseHandle.argtypes=[wintypes.HANDLE]
+  kernel.CloseHandle.restype=wintypes.BOOL
+  # Open for reading without allowing replacement until the first retry.
+  handle=kernel.CreateFileW(str(q.path),0x80000000,1,None,3,0x80,None)
+  assert handle!=ctypes.c_void_p(-1).value,ctypes.get_last_error()
+  def release_reader(_):
+   global handle
+   assert kernel.CloseHandle(handle),ctypes.get_last_error()
+   handle=None
+  try:
+   with patch.object(reporting.time,'sleep',side_effect=release_reader) as delay:q.save()
+   check(delay.call_count==1 and read(q)['status']=='ERROR','Actual Windows read lock did not recover')
+   print('PASS actual Windows no-delete-share reader conflicts with replacement and recovers on retry')
+  finally:
+   if handle is not None:kernel.CloseHandle(handle)
  check(not list((root/'build').glob('*.tmp')),'Atomic temporary files leaked')
 # Exercise the actual runner entry point without running its aggregate.
 import verify_local

@@ -52,7 +52,16 @@ class Report:
     def save(self):
         tmp=self.path.with_name(self.path.name+"."+uuid.uuid4().hex+".tmp")
         try:
-            tmp.write_text(json.dumps(self.data,indent=2)+"\n",encoding="utf8");os.replace(tmp,self.path)
+            tmp.write_text(json.dumps(self.data,indent=2)+"\n",encoding="utf8")
+            # Windows readers can briefly deny replacement when they omit delete sharing.
+            for attempt in range(6):
+                try:
+                    os.replace(tmp,self.path)
+                    break
+                except PermissionError as exc:
+                    if attempt==5 or getattr(exc,"winerror",None) not in (5,32,33):
+                        raise
+                    time.sleep(0.05)
         finally: tmp.unlink(missing_ok=True)
     def write(self,text): self.log.write(text);self.log.flush()
     def run(self, command, env, quiet=False):

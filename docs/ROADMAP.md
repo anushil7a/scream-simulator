@@ -1,5 +1,10 @@
 # Scream Simulator development roadmap
 
+## November 30 keep local verification running through a brief report lock
+
+- A Windows reader without delete sharing prevented the local verifier from replacing its JSON report and interrupted a previous build check. The reporter now retries the atomic replacement up to five times over 250 ms of retry delay. A lasting lock returns the error and preserves the last complete report. Unrelated errors still fail immediately.
+- The new regression failed before the fix. All 44 focused assertions passed afterward, including an actual Windows file handle and simulated persistent and unrelated errors. Independent review cleared the change. This is a verifier change. The linked portal round trip, physical device playtests and isolated persistence remain release checks.
+- All 323 checks and builds passed with unchanged inputs. See `build/verify-report-sharing-retry.json`.
 
 ## November 30 explain when a trainer cannot advance the Fighters challenge
 
