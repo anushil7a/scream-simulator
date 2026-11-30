@@ -577,9 +577,10 @@ local function toggleVoice(input)
  notify(sustainedControl.armed and "Speech can fire.\nOFF to talk."
   or "Beams OFF. Talk freely without attacking. Voice chat is unchanged.",false,"voice")
 end
-local function screamToggleLabel(armed,touch,status,gamepad)
+local function screamToggleLabel(armed,touch,status,gamepad,narrow)
  local prompt=gamepad and "[RB/R1]" or touch and "Tap" or "[E]"
  local title=armed and "BEAMS: ON" or "BEAMS: OFF"
+ if gamepad and narrow then return title.."\n"..(status or "RB/R1") end
  if gamepad and status then title..=" "..prompt end
  return title.."\n"..(status or prompt..(armed and " to turn off" or " to turn on"))
 end
@@ -2763,7 +2764,8 @@ connectClient(Run.RenderStepped,function(dt)
    or UIS:GetFocusedTextBox()~=nil and (compactVoice and "Typing · paused" or "Typing • attack paused")
    or compactVoice and devPanel.Visible and "Close Test Tools"
    or academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
-   or not sustainedControl.armed and (compactVoice and (academy.gamepad and "Press to turn on" or touch and "Tap to turn on" or "[E] to turn on")
+   or not sustainedControl.armed and (compactVoice and (academy.gamepad and academy.narrowTouchActions and "RB/R1"
+    or academy.gamepad and "Press to turn on" or touch and "Tap to turn on" or "[E] to turn on")
     or touch and "Beams OFF • tap to turn on" or "Beams OFF • E to turn on")
    or voiceCooldown>0 and academy.VoiceReactor.CooldownStatus(voiceCooldown,sustainedControl.gate.needsQuiet,compactVoice,
     not voiceActive and p:GetAttribute("SustainedInterruptedSequence"),p:GetAttribute("SustainedSequence"))
@@ -2942,7 +2944,7 @@ connectClient(Run.RenderStepped,function(dt)
      or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"
    end
   end
-  castButton.Text=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad and not academy.narrowTouchActions)
+  castButton.Text=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad,academy.narrowTouchActions)
   castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
  else
   castButton.Text=protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"

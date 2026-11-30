@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show the beam toggle binding on narrow controller layouts
+
+- When a touch-capable narrow viewport reports controller input, the Beams button now shows RB/R1 while ready. Mic setup, protection, cooldown and other actionable status keep their text lane. The baseline failed the new controller regression. Crossing the narrow-width threshold can retain the old idle hint for one frame.
+- A disposable zero-ID Studio run checked native text bounds with staged widths and states on a clone of the game HUD button. All nine samples fit, including the OFF/ON hints and microphone setup at 96 by 44. See `build/narrow-controller-native/evidence.json`. The test session and disposable places closed.
+- Independent review cleared the diff. The focused checks passed 291 meter assertions, 26 negative controls and 43 toggle checks. All 323 checks and builds passed with unchanged inputs. Verify actual controller and headset use on physical devices.
+
 ## November 30 keep local verification running through a brief report lock
 
 - A Windows reader without delete sharing prevented the local verifier from replacing its JSON report and interrupted a previous build check. The reporter now retries the atomic replacement up to five times over 250 ms of retry delay. A lasting lock returns the error and preserves the last complete report. Unrelated errors still fail immediately.

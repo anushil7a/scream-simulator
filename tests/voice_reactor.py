@@ -182,6 +182,15 @@ check(not gamepadMeter and gamepad=='BEAMS: OFF [RB/R1]\nPress to turn on','Cont
 local _,_,wideGamepad,wideGamepadMeter,wideGamepadText=cue(0,false,false,false,0,false,{gamepad=true})
 check(wideGamepadMeter and wideGamepad=='BEAMS: OFF\n[RB/R1] to turn on' and wideGamepadText:find('Voice chat is unchanged',1,true),
  'Controller full meter shows the wrong input')
+local narrowPad={touch=true,gamepad=true,width=390,height=260,narrow=true}
+local _,_,narrowOff=cue(0,false,false,false,0,false,narrowPad)
+check(narrowOff=='BEAMS: OFF\nRB/R1','Narrow controller OFF lost its binding')
+local _,_,narrowOn=cue(0,false,false,false,0,true,{touch=true,gamepad=true,width=390,height=320,narrow=true})
+check(narrowOn=='BEAMS: ON\nRB/R1','Narrow controller ON uses a touch hint')
+local _,_,narrowTouch=cue(0,false,false,false,0,false,{touch=true,width=390,height=260,narrow=true})
+check(narrowTouch=='BEAMS: OFF\nTap to turn on','Narrow touch lost its action')
+local _,_,narrowNoMic=cue(0,false,false,false,0,false,{touch=true,gamepad=true,width=390,height=260,narrow=true,localReady=false,localEligible=true})
+check(narrowNoMic=='BEAMS: OFF\nCheck Roblox Voice','Narrow binding displaced microphone guidance')
 _,_,desktop,meter=cue(0,true,false,false,0,true,{nearNpc=false})
 check(meter and desktop=='BEAMS: ON\n[E] to turn off','Desktop meter or normal hint did not return')
 _,_,desktop,meter=cue(0,true,false,false,0,true,{width=819,nearNpc=true})
@@ -238,7 +247,7 @@ status_code=r'''
  local function beamBlocked() return not mic.ready or data.voiceEligible~=true or blocked() end
  local captureHint
  local castButton={}
- local meterText,power,academy={},0,{VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,trainingNeedsCloser=function()return state.trainingFar end}
+ local meterText,power,academy={},0,{VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
 ''' + s[s.index(' local showVoiceMeter='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' if sustainedControl then\n  -- Keep the next voice action'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
  return captureHint,meterFill.BackgroundColor3,castButton.Text,showVoiceMeter,meterText.Text,academy.voiceThreshold.Visible
 '''
@@ -270,6 +279,8 @@ if '--negative-controls' in sys.argv:
    'local geometryChanged=sampled','Reduced motion did not immediately use current power'),
   ('compactVoice or protectionRemaining>0 or inputMuted', 'compactVoice or inputMuted', 'Wide Beams button invites arming during spawn protection'),
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
+  ('academy.gamepad and academy.narrowTouchActions and "RB/R1"', 'false', 'Narrow controller OFF lost its binding'),
+  ('(status or "RB/R1")', '(status or "Tap to turn off")', 'Narrow controller ON uses a touch hint'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
   ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
   ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
