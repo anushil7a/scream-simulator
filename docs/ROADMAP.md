@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 keep Talk clear of health in the narrow tester HUD
+
+- At 384 × 315 safe pixels, the collapsed minimap puts Test Tools beside nearby Talk. With the 86-pixel Test Tools launcher, the remaining Talk lane was 42 pixels wide, so Talk fell back over health. In the applicable 356–385-pixel touch landscape band, the shorter 56-pixel Test button gives Talk at least a 44 × 44 target. At 386 pixels the ordinary launcher fits again.
+- The Luau layout checks executed the actual client launcher and notice geometry. The prior geometry failed the new regression. Independent review cleared the layout. Both Dodge negative controls were also rerun after correcting the stale shield mutation. No new Studio/device reading was taken for this narrow band.
+- On a physical phone with tester access, open Test, close it, approach a resident, and confirm Talk and the health card remain readable and independently usable. Keep the physical console and linked-world checks in the release handoff.
+
 ## November 30 keep the input that started sprint in control
 
 - Shift release previously stopped sprint started by L3 or the on-screen toggle. An L3 press could take over a keyboard hold. The first hold now owns its release. Pressing a second input during that hold cannot take over, and a fresh press can start another hold after release. The existing on-screen toggle remains independent.

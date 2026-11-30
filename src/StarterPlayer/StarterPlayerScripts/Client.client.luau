@@ -2812,10 +2812,11 @@ connectClient(Run.RenderStepped,function(dt)
  local splitTalkLane=stackedActions and viewport.Y<205
  local miniLayout=academy.hideMap and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
  local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)
- local testWidth=(splitTalkLane or toolsBesideMap) and 44 or stackedActions and 84 or viewport.X<432 and 86 or 112
+ local compactTestWidth=touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)
+ local testWidth=(splitTalkLane or toolsBesideMap) and 44 or compactTestWidth or stackedActions and 84 or viewport.X<432 and 86 or 112
  testButton.Size=UDim2.fromOffset(testWidth,44)
  testButton.TextSize=stackedActions and 12 or 14
- testButton.Text=(splitTalkLane or toolsBesideMap) and "TEST" or "TEST TOOLS"
+ testButton.Text=(splitTalkLane or toolsBesideMap or compactTestWidth) and "TEST" or "TEST TOOLS"
  if miniMapButton then
   miniMapButton.Size=UDim2.fromOffset(miniLayout.width,miniLayout.height);miniMapButton.Position=UDim2.new(1,-miniLayout.width-14,0,14)
   miniMapHolder.Visible=miniLayout.expanded;miniMapAvailable=miniLayout.available

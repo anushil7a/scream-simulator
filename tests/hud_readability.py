@@ -208,6 +208,12 @@ for _,size in ipairs({{447,162},{510,149}}) do
  local controls,_,_,_,_,stacked=current.actions(size[1],size[2],true)
  check(not stacked and controls.Size.X.Offset==260,'Compact layout was forced below its supported dimensions')
 end
+for _,size in ipairs({{356,315,true},{384,315,true},{385,315,true},{386,315,false},{384,384,false},{384,314,false}}) do
+ local width,height,compact=table.unpack(size)
+ local _,_,_,_,test=current.actions(width,height,true)
+ check(test.Text==(compact and 'TEST' or 'TEST TOOLS') and test.Size.X.Offset==(compact and 56 or 86),
+  'Compact touch Test launcher disagrees with the Talk layout')
+end
 for _,height in ipairs({150,156,161,167,168,180,211,219,220}) do
  local root={x=0,y=0,w=491,h=height}
  local group,beam,_,_,test=current.actions(491,height,false)
@@ -369,6 +375,7 @@ def main():
             ('UDim2.new(1,-102,0,0)', 'UDim2.new(1,-102,0,60)', 'Compact TALK has no safe target'),
             ('talkButton.Position=viewport.Y<205 and', 'talkButton.Position=splitTalkLane and', 'Compact TALK has no safe target'),
             ('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120', 'academy.stackedTouchActions and (viewport.Y<205 and 40 or 84) or noticeLayout.baseTalkWidth or 120', 'Compact TALK has no safe target'),
+            ('touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)', 'false', 'Compact touch Test launcher disagrees with the Talk layout'),
             ('local touchStatusWidth=academy.packedTouchActions', 'local touchStatusWidth=false and academy.packedTouchActions', 'Compact landscape controls cover health and progression'),
             ('compactDesktop and math.min(218,viewport.X-296) or nil', 'nil', 'Compact desktop wallet overlaps Beams'),
             ('coins.TextScaled=narrow', 'coins.TextScaled=false', 'Compact desktop wallet lost its exact currency lane'),

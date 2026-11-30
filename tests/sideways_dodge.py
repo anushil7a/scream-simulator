@@ -129,7 +129,7 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
  for old,new,error in [
-  ('if protected>0 then dodgeStatus="SHIELDED"','if false then dodgeStatus="SHIELDED"','Shielded dodge looked ready'),
+  ('if protected>0 then dodgeStatus=narrowActions and "SHIELD" or "SHIELDED"','if false then dodgeStatus=narrowActions and "SHIELD" or "SHIELDED"','Shielded dodge looked ready'),
   ('elseif humanoid.FloorMaterial==Enum.Material.Air then dodgeStatus="LAND FIRST"','elseif false then dodgeStatus="LAND FIRST"','Airborne dodge looked ready'),
  ]:
   assert code.count(old)==1,old

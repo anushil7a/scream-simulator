@@ -3,10 +3,15 @@ local Layout={}
 function Layout.DesktopTestBesideMap(width,height,map)
  return width>=480 and height<220 and map and map.available
 end
+function Layout.CompactTouchTestWidth(width,height,map)
+ -- Leave room for Talk between the status card and Test beneath collapsed MAP.
+ if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
+end
 function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight)
  local right=width-14
  local mapAvailable=map and map.available
- local testLeft=testTools and width-(width<432 and 100 or 126)
+ local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
+ local testLeft=testTools and width-14-(compactTestWidth or (width<432 and 86 or 112))
  if mapAvailable then right=math.min(right,width-map.width-22) end
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)

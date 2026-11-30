@@ -402,6 +402,12 @@ do
  check(talk.width>=44 and talk.y>=60 and talk.y+44<=110
   and not Layout.Overlaps(talk,{x=14,y=64,width=218,height=78}),'Narrow Talk falls onto the status card when Test Tools uses the top lane')
 end
+for _,width in ipairs({356,384,385,386}) do
+ local map={available=true,width=90,height=44,expanded=false}
+ local layout=Layout.Get(width,315,true,map,true,true,Vector2.new(14,64),Vector2.new(218,78),210,204)
+ check(layout.baseTalkWidth and layout.baseTalkWidth>=44 and layout.baseTalkX>=240 and layout.baseTalkY==60,
+  'Talk fell back across health at the compact Test Tools breakpoint')
+end
 for _,tester in ipairs({false,true}) do
  local map={available=true,width=90,height=44,expanded=false}
  local layout=Layout.Get(391,315,true,map,tester,true,Vector2.new(14,64),Vector2.new(218,78),210,204)
@@ -512,8 +518,10 @@ if a.negative_controls:
      error='Nearby TALK did not fit the reserved top rail')
  run(sources['NoticeLayout'].replace('elseif statusOverlap and height>=299', 'elseif false and height>=299'),
      sources['NoticeView'],error='Narrow Talk falls onto the status card when Test Tools uses the top lane')
+ run(sources['NoticeLayout'].replace('touch and Layout.CompactTouchTestWidth(width,height,map)', 'nil'),
+     sources['NoticeView'],error='Talk fell back across health at the compact Test Tools breakpoint')
  run(sources['NoticeLayout'].replace('or map.height==44','or false'),
-     sources['NoticeView'],error='Collapsed minimap sends nearby Talk across health')
+     sources['NoticeView'],error='Talk fell back across health at the compact Test Tools breakpoint')
  run(sources['NoticeLayout'].replace('mapAvailable and testLeft and testLeft-2 or width-14','width-14'),
      sources['NoticeView'],error='Talk covers Test Tools with a collapsed minimap')
  run(sources['NoticeLayout'].replace('math.max(navRight,zoneRight or 0)+8','navRight+8'),
