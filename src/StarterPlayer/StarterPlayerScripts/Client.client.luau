@@ -560,7 +560,7 @@ local function observeVoiceEligibility(nextData)
  if sustainedControl then sustainedControl:SetArmed(false)
  elseif captureSource then cancelCapture() end
 end
-local function toggleVoice()
+local function toggleVoice(input)
  if not sustainedControl then return end
  -- Pausing is always allowed; arming must be an available gameplay action.
  if not sustainedControl.armed and (not windowFocused or beamBlocked()) then
@@ -571,8 +571,9 @@ local function toggleVoice()
   end
   notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or "voice");return
  end
- academy.beamController=nil
  sustainedControl:SetArmed(not sustainedControl.armed)
+ local inputType=input and input.UserInputType
+ academy.beamController=sustainedControl.armed and inputType and inputType.Name:match("^Gamepad%d+$") and inputType or nil
  notify(sustainedControl.armed and "Speech can fire.\nOFF to talk."
   or "Beams OFF. Talk freely without attacking. Voice chat is unchanged.",false,"voice")
 end
@@ -2339,8 +2340,7 @@ connectClient(UIS.InputBegan,function(input,processed)
   if k==Enum.KeyCode.ButtonY then toggle()
   elseif k==Enum.KeyCode.ButtonR1 then
    if sustainedControl then
-    toggleVoice()
-    if sustainedControl.armed then academy.beamController=inputType end
+    toggleVoice(input)
    else beginCapture(inputType) end
   elseif k==Enum.KeyCode.ButtonL1 then dodge()
   elseif k==Enum.KeyCode.ButtonL2 then requestTalk()

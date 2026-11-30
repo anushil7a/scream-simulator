@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Disarm Beams when the controller that armed them disconnects (2026-11-30)
+
+- Confirming the selectable Beams button with a controller could arm it without recording that controller. The HUD button and RB/R1 now use the same activation input. Disconnecting the controller that armed Beams turns them off. Another controller disconnecting leaves them armed, and mouse, touch or keyboard can rearm without inheriting old controller ownership.
+- The baseline failed the new disconnect regression in an input simulation. The fixed client passed 87 input assertions and 10 negative controls, 43 voice toggle checks and seven negative controls, and 1,221 notice lifecycle assertions and four negative controls. Independent review cleared the change.
+- In the zero-ID Hall fixture, a probe staged HUD selection only. Studio's PS5 Controller Emulator sent Cross to the real selected Cast button as `Gamepad1:ButtonA`. Beams reported unavailable microphone input. The disconnect and rearm outcomes were checked in simulation. Physical consoles and headset voice remain open.
+
 ## Signpost both directions at the Hall arrival apron (2026-11-30)
 
 - The four combat spawns had return directions, while the portal arrival faced the floor with the Training City arch behind it. The existing mixing desk now carries a non-solid sign reading “PvP ahead” and “Training City behind you.”

@@ -4,7 +4,7 @@ import subprocess
 import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
-s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();a=s.index('local function toggleVoice()');b=s.index('local function releaseCapture(',a)
+s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();a=s.index('local function toggleVoice(');b=s.index('local function releaseCapture(',a)
 respawn_line=next(line for line in s.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
 suspend_start=s.index('local function suspendGameplay()')
 suspend=s[suspend_start:s.index('connectClient(UIS.WindowFocusReleased',suspend_start)]

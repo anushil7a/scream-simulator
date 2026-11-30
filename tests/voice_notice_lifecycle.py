@@ -6,7 +6,7 @@ client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_t
 constructor=client[client.index(' sustainedControl=sustainedControl.new('):client.index(' ownClient(function() sustainedControl:Destroy()')]
 constructor=constructor.replace('sustainedControl=sustainedControl.new(', 'sustainedControl=Controls.new(',1)
 
-toggle=client[client.index('local function toggleVoice()'):client.index('local function releaseCapture(')]
+toggle=client[client.index('local function toggleVoice('):client.index('local function releaseCapture(')]
 mute_clear=client[client.index(' if academy.muteNoticePending'):client.index(' tracked.Text=trackedQuestText')]
 removal=next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
 start=client.index('local function suspendGameplay()')

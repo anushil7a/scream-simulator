@@ -21,7 +21,8 @@ local function connectClient(signal,fn)
 end
 local captureSource;local sustainedControl={armed=false,SetArmed=function(self,armed)self.armed=armed end};local actions={}
 local function toggle()table.insert(actions,'menu')end
-local function toggleVoice()sustainedControl:SetArmed(not sustainedControl.armed);table.insert(actions,'voice')end
+local function beamBlocked()return false end
+local function notify()table.insert(actions,'voice')end
 local function requestTalk()table.insert(actions,'talk')end
 local function dodge()table.insert(actions,'dodge')end
 local function closeMenu()modal.Visible=false end
@@ -32,6 +33,7 @@ local function cancelCapture()captureSource=nil;table.insert(actions,'cancel')en
 local messages={};local action={FireServer=function(_,verb,arg)assert(verb=='Sprint');table.insert(messages,arg)end}
 '''
 dispatch=s[s.index('connectClient(UIS.InputBegan,'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
+voice=s[s.index('local function toggleVoice('):s.index('local function screamToggleLabel(')]
 disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope')]
 focus_start=s.index('do\n local scope')
 focus=s[focus_start:s.index('connectClient(p:GetAttributeChangedSignal("ProtectionEnds")',focus_start)]
@@ -85,6 +87,16 @@ check(table.concat(actions,',')=='menu,voice,dodge,talk','Controller actions wer
 check(sustainedControl.armed,'Controller did not arm the voice double')
 disconnected(secondary);check(sustainedControl.armed,'An unrelated controller disarmed voice')
 disconnected(primary);check(not sustainedControl.armed,'Arming controller disconnect left voice armed')
+-- The HUD button forwards the Activated input object to the same helper.
+toggleVoice({UserInputType=secondary},1)
+check(sustainedControl.armed,'Controller activation did not arm the HUD toggle')
+disconnected(primary);check(sustainedControl.armed,'Unrelated disconnect disarmed the HUD toggle')
+disconnected(secondary);check(not sustainedControl.armed,'HUD arming controller disconnected with Beams still on')
+toggleVoice({UserInputType=secondary},1)
+toggleVoice({UserInputType={Name='Touch'}},1)
+toggleVoice({UserInputType={Name='MouseButton1'}},1)
+disconnected(secondary);check(sustainedControl.armed,'Old controller disconnected after mouse re-arming and disarmed Beams')
+toggleVoice()
 modal.Visible=true;press(keys.ButtonB);check(not modal.Visible,'Controller back left Menu open')
 conversationPanel.Visible=true;press(keys.ButtonB);check(not conversationPanel.Visible,'Controller back left conversation open')
 local owned={IsDescendantOf=function(_,root)return root==gui end}
@@ -185,9 +197,9 @@ GuiService.SelectedObject=foreign;modal.Visible=false;academy.updateControllerFo
 check(GuiService.SelectedObject==foreign,'Closing a controller panel cleared Roblox selection')
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
-def run(handler,disconnect_handler=disconnect,focus_handler=focus):
+def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.sprint_input_',dir=root/'tests',delete=False) as f:
-        path=Path(f.name);f.write(setup+s[start:end]+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
+        path=Path(f.name);f.write(setup+voice_handler+s[start:end]+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
     try:
         return subprocess.run(['luau',str(path)],cwd=root,text=True,capture_output=True)
     finally:
@@ -215,4 +227,10 @@ for wrong,correct,failure in (
     assert target.count(wrong)==1,wrong
     result=run(*(part.replace(wrong,correct) if part is target else part for part in (dispatch,disconnect,focus)))
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-print('PASS 9 controller input negative controls')
+ownership='local inputType=input and input.UserInputType\n academy.beamController='
+assert ownership in voice
+# Recreate the old split: RB tracks its device, while HUD activation discards it.
+old_dispatch=dispatch.replace('toggleVoice(input)', 'toggleVoice(); if sustainedControl.armed then academy.beamController=inputType end')
+result=run(old_dispatch,voice_handler=voice.replace(ownership,'local inputType=nil\n academy.beamController='))
+assert result.returncode!=0 and 'HUD arming controller disconnected with Beams still on' in result.stderr,result.stdout+result.stderr
+print('PASS 10 controller input negative controls')
