@@ -19,6 +19,7 @@ local function part(parent,name,size,position,color)
  p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
 end
 local laneEdgeColors={
+ FaultLine=Color3.fromRGB(44,25,52),
  TwinSirens=Color3.fromRGB(37,44,54),
  OrganFlames=Color3.fromRGB(245,225,177),
  AnthemLanes=Color3.fromRGB(255,230,157),

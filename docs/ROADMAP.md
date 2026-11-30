@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 outline the Decibel Golem’s Fault-line Quake
+
+- Thin dark strips run inside both existing warning lanes, using the same ink as Woofer Slam. The server still exposes two direct hazard markers. The eight nested strips cannot collide, intercept rays or cast shadows, and leave with their warning.
+- A fixed-camera Studio comparison on the actual quarry floor showed the old yellow lane losing separation from two crossing Quiet beams. The revised outlines made the edges easier to follow around the glow. The comparison cloned the real markers and applied the current renderer. See `build/golem-edge-native/FaultLineBefore.jpg` and `FaultLineAfter.jpg`.
+- In a separate fresh zero-ID Studio build, the production encounter created two markers and eight strips, resolved 26 damage when the staged challenger held position, and removed the warning after impact. A scripted 4.24-stud walk cleared the same tell with no damage or active roll. Both disposable windows closed. See `build/golem-edge-native/native-result.json`.
+- Independent review reran 11,978 boss service, 1,008 effect and 60 lifecycle assertions with negative controls. All 323 local verification and build commands passed. See `build/verify-golem-warning-edges-final.json`. Next check readability while moving through the quarry on a phone or controller with other players casting.
+
 ## November 30 close the Decibel Golem diagonal safe spot
 
 - Fault-line Quake commits one quarry-aligned lane through the selected challenger at windup. The other lane still crosses the Golem. Both remain fixed until impact. The two-second tell, six-stud lane width, 26 damage and separate Woofer Slam are unchanged.

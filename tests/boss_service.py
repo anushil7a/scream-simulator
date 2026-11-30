@@ -485,18 +485,25 @@ do
  end
 end
 -- Contrast edges outline committed bars without adding hazard markers.
-for i,case in ipairs({{"leviathan",2,{37,44,54}},{"ignis",3,{245,225,177}},{"aurelia",1,{72,49,33}}}) do
- local id,lanes,color=table.unpack(case)
+local edgeCases={
+ {"leviathan",2,{37,44,54},"Find the center gap"},
+ {"ignis",3,{245,225,177},"Step between lanes"},
+ {"aurelia",1,{72,49,33},"Step back or aside"},
+ {"golem",2,{44,25,52},"Step into a gap"},
+}
+for i,case in ipairs(edgeCases) do
+ local id,lanes,color,hint=table.unpack(case)
  local boss=byId[id];local now=4000+i*100
  Rules.Reset(boss,boss.spec,now)
  boss.turn=id=="aurelia" and 1 or 0;boss.nextAttack=0;service.nextStep=0
  local tester=player(122+i,boss)
  contexts[122+i].position=boss.center+Vector3.new(0,3,id=="aurelia" and 7 or 23)
  service:Hit(boss,tester,1,now);service:Step(now)
- check(boss.warning:GetAttribute("BossAttackHint")== (id=="aurelia" and "Step back or aside" or id=="ignis" and "Step between lanes" or "Find the center gap"),"Lane warning omitted its escape instruction")
- local edgeCount=0
+ check(boss.warning:GetAttribute("BossAttackHint")==hint,"Lane warning omitted its escape instruction")
+ local edgeCount,markerCount=0,0
  for _,p in ipairs(created) do
   local marker=p.Parent
+  if marker==boss.warning then markerCount+=1 end
   if p.Name=="LaneEdge" and marker and marker.Parent==boss.warning then
    edgeCount+=1
    local offset=p.CFrame.LocalOffset
@@ -508,7 +515,8 @@ for i,case in ipairs({{"leviathan",2,{37,44,54}},{"ignis",3,{245,225,177}},{"aur
    check(p.Color[1]==color[1] and p.Color[2]==color[2] and p.Color[3]==color[3],"Wrong contrast palette for "..id)
   end
  end
- check(edgeCount==4*lanes and boss.warning:GetAttribute("BossMarkerCount")==lanes,"Lane borders missing or altered hazard roster for "..id)
+ check(edgeCount==4*lanes and markerCount==lanes and boss.warning:GetAttribute("BossMarkerCount")==lanes,
+  "Lane borders missing or altered hazard roster for "..id)
 end
 do
  local boss=byId.conductor
@@ -693,6 +701,8 @@ if '--negative-controls' in sys.argv:
          'b.rangedAttacks=(b.rangedAttacks or 0)+1',
          'Ranged fallback repeated a warning variant: metronome turn 5'),
         ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
+        (' FaultLine=Color3.fromRGB(44,25,52),','',
+         'Lane borders missing or altered hazard roster for golem'),
         (' TridentThrust=Color3.fromRGB(72,49,33),','',
          'Lane borders missing or altered hazard roster for aurelia'),
         (' TridentThrust=Color3.fromRGB(72,49,33),',' TridentThrust=Color3.fromRGB(245,206,118),',
