@@ -74,15 +74,15 @@ local ledger={};recordCredit(ledger,p,100,100,100)
 awardCombatKO(ledger,p,100,100,100,100,nil,TrainingRules.Tiers[3])
 check(s.data.level==100 and s.data.xp==0,'KO did not reach cap')
 check(notices[#notices]:find('+7 XP',1,true)~=nil,'KO nominal base/bonus displayed')
+check(not notices[#notices]:find('XP included',1,true),'XP cap claimed an included challenge bonus')
 check(notices[#notices]:find('challenge completed & renewed',1,true)~=nil,'Zero credit erased completion')
-check(not notices[#notices]:find('includes',1,true),'XP cap claimed an included challenge bonus')
 check(s.data.combatChallenges.fighters==0,'Challenge not renewed')
 check(next(ledger)==nil,'Ledger not consumed')
 s=reset(10,0,0);multiplier=2;once=true;s.data.combatChallenges.fighters=2
 ledger={};recordCredit(ledger,p,100,100,150)
 awardCombatKO(ledger,p,10,100,100,150,nil,TrainingRules.Tiers[1])
 local actual=s.data.xp;for level=10,s.data.level-1 do actual+=Progression.XPToNext(level) end
-check(notices[#notices]:find('+'..actual..' XP',1,true) and notices[#notices]:find('challenge completed & renewed',1,true),'Expiring boost KO notice differs from cumulative awarded progression')
+check(notices[#notices]:find('+'..actual..' XP',1,true),'Expiring boost KO notice differs from cumulative awarded progression')
 local actualChallenge=actual-200
 local expiringNotice=notices[#notices]
 check(calls.xp==2 and calls.coins==1,'Expiring boost feedback reread multiplier or skipped grant')
@@ -150,12 +150,16 @@ bot={health=80,maxHealth=80,training=rookie,credit={}}
 hitBot(p,bot,80,900)
 check(s.data.level==2 and s.data.xp==96-Progression.XPToNext(1) and s.data.coins==1000000000 and notices[#notices]=='Rookie defeated · +96 XP · +2 coins','Rookie win showed nominal coins at cap')
 check(calls.coins==1 and calls.xp==1,'Rookie feedback recomputed payout')
-check(expiringNotice:find('includes +'..actualChallenge..' challenge XP',1,true),
+s=fresh();s.data.combatChallenges.fighters=2
+bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900)
+check(notices[#notices]=='Rookie defeated · +80 XP · +5 coins\nChallenge renewed · +32 XP included',
+ 'Challenge receipt buries the included bonus on the small phone')
+check(expiringNotice:find('Challenge renewed · +'..actualChallenge..' XP included',1,true),
  'Challenge receipt omits or misstates the actual included bonus')
 s=reset(10,0,0);multiplier=2;s.data.combatChallenges.fighters=2
 ledger={};recordCredit(ledger,p,80,80,150)
 awardCombatKO(ledger,p,1,80,48,150,nil,TrainingRules.Tiers[1])
-check(notices[#notices]:find('+196 XP',1,true) and notices[#notices]:find('includes +100 challenge XP',1,true),
+check(notices[#notices]:find('+196 XP',1,true) and notices[#notices]:find('+100 XP included',1,true),
  'Boosted receipt used the nominal challenge bonus')
 '''
 BOSS_CHECKS=r'''
@@ -198,8 +202,9 @@ if __name__=='__main__':
             mutations.append(('then "no XP or coins credited"','then "boss reward earned"','Boss victory claimed a reward at both caps'))
             mutations.extend([
                 ('if bonusXP>0 then challengeNote','if bonus>0 then challengeNote','XP cap claimed an included challenge bonus'),
-                ('..bonusXP.." challenge XP"','..bonus.." challenge XP"','Boosted receipt used the nominal challenge bonus'),
-                ('if bonusXP>0 then challengeNote','if false then challengeNote','Challenge receipt omits or misstates the actual included bonus'),
+                ('..bonusXP.." XP included"','..bonus.." XP included"','Boosted receipt used the nominal challenge bonus'),
+                ('if bonusXP>0 then challengeNote','if false then challengeNote','Challenge receipt buries the included bonus on the small phone'),
+                ('challengeNote="\\nChallenge renewed','challengeNote=" · Challenge renewed','Challenge receipt buries the included bonus on the small phone'),
             ])
             for old,new,expected in mutations:
                 assert old in s,old

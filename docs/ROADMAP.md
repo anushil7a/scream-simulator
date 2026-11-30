@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Fit the sparring challenge receipt on smaller phones (2026-11-30)
+
+- The prior receipt fit in the iPhone 17 Pro Studio preview after the viewport regained focus. The iPhone 7 preview gave the same receipt 47 pixels of visible height and 69 pixels of content, so the included bonus required scrolling. The receipt now puts the credited totals and the included challenge XP on separate, shorter lines.
+- In the matched iPhone 7 preview, the server again credited 80 XP and five coins, including 32 challenge XP, and reset the counter. Both lines fit in the same 252-pixel label. The full scroll area and visible panel both measured 44 pixels, so the sampled receipt needed no scrolling. The guarded fixture staged the first two fighter credits and invoked the normal Rookie award. See `build/training-challenge-compact-native.json`.
+- Independent review cleared the change. The focused tests passed 64 reward checks, 14 negative controls and 23 combat payout checks. This was a Studio device preview with a staged award. Physical-device readability, headset input and combat remain separate checks.
+
 ## Show the included XP on a completed sparring challenge (2026-11-30)
 
 - The existing sparring reward showed one combined XP total and reset the fighter counter at completion. It now identifies how much of that total came from the challenge. The amount comes from the credited award, so expiring boosts and XP caps cannot inflate the receipt. A challenge can still complete and renew at the cap.

@@ -64,7 +64,7 @@ sessions[one].data.level=60;sessions[one].data.combatChallenges={fighters=2,elit
 ledger={};recordCredit(ledger,one,420,420,901);local sent=updates[one];before=sessions[one].data.xp
 awardCombatKO(ledger,one,60,420,420,901,nil,tier)
 check(sessions[one].data.xp==before+570,'KO must award exactly one training challenge')
-check(updates[one]==sent+1 and notices[one]=='Elite defeated · +570 XP · +5 coins · challenge completed & renewed · includes +150 challenge XP','Challenge feedback overwritten or emitted redundant state updates')
+check(updates[one]==sent+1 and notices[one]=='Elite defeated · +570 XP · +5 coins\\nChallenge renewed · +150 XP included','Challenge feedback overwritten or emitted redundant state updates')
 check(sessions[one].data.combatChallenges.fighters==0 and sessions[one].data.combatChallenges.elite==1,'Retired elite counter changed or active challenge did not reset')
 -- No lower-level exclusion: difficult fighters still count for meaningful credit.
 sessions[one].data.level=1;sessions[one].data.combatChallenges.fighters=0
