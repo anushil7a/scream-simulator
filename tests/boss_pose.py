@@ -99,6 +99,29 @@ for id,move in pairs(moves) do
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
+-- Keep the chest speaker seated while preserving its windup compression.
+local function wooferOffset(style,state,now,stateAt,serial,reduced)
+ local scale=2.8
+ local attack={style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=serial,recovery=.6}
+ local body=Motion.Pose('golem','body',now,state,now-stateAt,scale,reduced,attack)
+ local speaker=Motion.Pose('golem','woofer',now,state,now-stateAt,scale,reduced,attack)
+ return body:ToObjectSpace(speaker).Position.Z
+end
+for _,style in ipairs({'FaultLine','WooferSlam'}) do
+ local tell=wooferOffset(style,'Windup',101.9,100,0,false)
+ check(tell>.25,'Golem speaker windup lost its retraction')
+ for i=0,60 do
+  local z=wooferOffset(style,'Recovery',102+i/100,102,3,false)
+  check(z>=-.0001 and z<=tell+.0001,'Golem speaker separated from the chest')
+ end
+ check(math.abs(wooferOffset(style,'Recovery',102.105,102,3,false))<.0001,
+  'Golem speaker did not return to its mount on impact')
+ check(wooferOffset(style,'Recovery',102.105,102,2,false)>0,
+  'Canceled Golem attack snapped to the impact pose')
+ check(math.abs(wooferOffset(style,'Recovery',102.105,102,3,true))<.0001,
+  'Reduced Effects moved the Golem speaker')
+end
+
 local slam={style='TremorSlam',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
 local function maceTip(state,time,stateAt,timing,reduced)
  local scale=2.8
@@ -378,6 +401,10 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('armR={19,-5,30}}},', 'armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},'),
+    expected='Golem speaker separated from the chest')
+run(m=motion.replace('armR={22,-5,16}}},', 'armR={22,-5,16},woofer={0,0,0,0,0,-.22}}},'),
+    expected='Golem speaker separated from the chest')
 run(m=motion.replace('-.85,0},armL={10,0,11},armR={10,0,-11}', '-.27,0},armL={18,8,-15},armR={18,-8,15}'),
     expected='Typhon slam missed the stage at confirmed impact')
 run(m=motion.replace('-.85,0},armL={10,0,11}', '-1.1,0},armL={10,0,11}'),

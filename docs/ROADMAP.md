@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the Decibel Golem’s chest speaker seated
+
+- During Fault-line Quake and Woofer Slam, the chest speaker still retracts during windup and springs back to its resting mount on the confirmed impact. The arms, torso, attack area, timing, and damage are unaffected.
+- The same native 2.8× rig and staged timestamps in zero-ID Studio Edit measured the gap behind the largest ring at 0.812 studs for Fault-line and 0.644 for Slam before the fix. Both returned to the 0.028-stud resting clearance after it. The canceled, settled, Reduced Effects and windup samples matched. The rebuilt Play client registered both server-confirmed impacts with normal effects and measured 0.028 studs for each.
+- See `build/golem-speaker-native.json` and the paired Fault-line JPGs. The Play diagnostic staged the participant. Both disposable fixtures closed. The numeric pose suite passed 312,046 assertions and 24 negative controls, including the original offset for each attack. Independent review cleared the change. See `build/verify-golem-speaker-final.json` for the full local run. Unassisted physical-device combat remains open.
+
 ## November 30 complete the first gear purchase in the phone emulator
 
 - A new zero-coin profile in the disposable City at `75b1ab9` used Gear’s Guide to Mar button, opened the fitted Guide, and completed all three flowerbed prompts. View Rewards led to the Garden claim for 130 XP and 80 coins. The Gear card then showed View Quest and Need 20 Coins, and opened Leave Only Footprints with its Accept button fully in view.
