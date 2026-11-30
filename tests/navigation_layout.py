@@ -80,6 +80,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  local function beamBlocked()return voice and voice.blocked end
  local function voiceEligibilityHint()return nil,voice and voice.muted end
  academy.trainingNeedsCloser=function()return voice and voice.far end
+ local protectionRemaining=voice and voice.protected and 1 or 0
  __ARRIVAL__
  local devPanel={Visible=false}
  local function offset(x,y)return {X={Offset=x},Y={Offset=y}}end
@@ -142,6 +143,7 @@ check(portalArrival=='PvP Arena Portal\nFollow the markers · 42 studs N','Porta
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},
  {{ready=true,armed=false,blocked=true},'Check the Beams button'},
+ {{ready=true,armed=false,blocked=true,protected=true},'Wait for spawn shield'},
  {{ready=true,armed=true,muted=true},'Check the Beams button'},
  {{ready=true,armed=true,inactive=true},'Check the Beams button'},
  {{ready=true,armed=false},'Turn Beams on to spar'},
@@ -184,6 +186,7 @@ local data={training='Rookie',quests={},combatChallenges={fighters=1}}
 data.level=1
 local sustainedControl
 local voiceCooldown=0
+local protectionRemaining=0
 local windowFocused=true
 local function beamBlocked()return false end
 local function voiceEligibilityHint()return nil,false end
@@ -211,7 +214,7 @@ academy.guide={GetStatus=function()return status end}
 ''' + compact_ui + r'''
 local function refresh(gameplayVisible)
 ''' + compact_render + r'''
- if academy.compactObjective.Visible then academy.refreshCompactObjective(false,voiceCooldown) end
+ if academy.compactObjective.Visible then academy.refreshCompactObjective(false,voiceCooldown,nil,protectionRemaining>0) end
 end
 academy.layoutObjectiveNav({X=492,Y=150},true,true)
 local b=academy.compactObjective
@@ -258,6 +261,13 @@ academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nBeams\n1/3','Tight route made the voice check look like a toggle')
 data.micReady=true;refresh(true)
 check(b.Text=='BEAMS OFF\n1/3 · Clear','Ready but disarmed still showed the spar instruction')
+protectionRemaining=1
+refresh(true)
+check(b.Text=='SPAWN SHIELD\n1/3 · Clear','Compact route did not explain spawn protection')
+academy.refreshCompactObjective(true,voiceCooldown,nil,true)
+check(b.Text=='CLEAR\nShield\n1/3','Tight route lost its shield status or Clear')
+protectionRemaining=0;refresh(true)
+check(b.Text=='BEAMS OFF\n1/3 · Clear','Expired shield did not restore the next action')
 academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nBeam off\n1/3','Tight route lost the disarmed status or Clear')
 sustainedControl.armed=true;sustainedControl.gate.needsQuiet=true;refresh(true)
@@ -422,7 +432,9 @@ cases = [
     ('if inputMuted or not windowFocused', 'if not windowFocused', 'Regular guide did not reflect automatic beam availability'),
     ('if voiceCooldown>0 then return short', 'if false then return short', 'automatic beam availability: Wait for cooldown'),
     ('if sustainedControl.gate.needsQuiet or os.clock()', 'if os.clock()', 'automatic beam availability: Go quiet, then speak'),
-    ('status=academy.trainingArrival(ready,false,voiceCooldown)', 'status=academy.trainingArrival(ready,false,0)', 'automatic beam availability: Wait for cooldown'),
+    ('status=academy.trainingArrival(ready,false,voiceCooldown,protectionRemaining>0)', 'status=academy.trainingArrival(ready,false,0,protectionRemaining>0)', 'automatic beam availability: Wait for cooldown'),
+    ('if shielded then return short', 'if false then return short', 'automatic beam availability: Wait for spawn shield'),
+    ('["SPAWN SHIELD"]="Shield"', '["SPAWN SHIELD"]="Guide"', 'Tight route lost its shield status or Clear'),
     ('["GO QUIET"]="Quiet"', '["GO QUIET"]="Guide"', 'Tight row lost the quiet instruction or Clear'),
     ('text="Clear "..count.."\\nAim\\nSpeak"', 'text="CLEAR\\nAim\\n"..count',
      'Tight training guide drops the speak instruction or loses progress and Clear'),

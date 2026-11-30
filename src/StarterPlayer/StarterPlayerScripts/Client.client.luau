@@ -1515,9 +1515,10 @@ function academy.trainingNeedsCloser()
  local launchRange=academy.trainingLaunchStats().range
  return (fighterRoot.Position-previewAttackOrigin(root)).Magnitude>launchRange
 end
-function academy.trainingArrival(ready,short,voiceCooldown)
+function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if ready==false then return short and "FIGHTER RESTING" or "Fighter recovering" end
  if ready~=true then return short and "SPARRING PAD" or "Sparring pad" end
+ if shielded then return short and "SPAWN SHIELD" or "Wait for spawn shield" end
  if not sustainedControl then return short and "HIT TO SPAR" or "Hit the fighter to spar" end
  local _,inputMuted=voiceEligibilityHint(true)
  if inputMuted or not windowFocused or data.micReady~=true or beamBlocked() then
@@ -1562,7 +1563,7 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow)
  end
  return "Boss unavailable","No boss"
 end
-function academy.compactObjectiveText(voiceCooldown,serverNow)
+function academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
  local quest=Config.GetQuest(data.activeQuest)
  if quest then
   local saved=data.quests[quest.id]
@@ -1586,22 +1587,22 @@ function academy.compactObjectiveText(voiceCooldown,serverNow)
   if status=="Arrived" then
    local fighter=academy.trainingGuideFighter
    local ready=fighter and fighter.Parent and fighter:GetAttribute("ResidentActive")
-   heading=academy.trainingArrival(ready,true,voiceCooldown)
+   heading=academy.trainingArrival(ready,true,voiceCooldown,shielded)
   end
   return heading.."\n"..count.."/3 · Clear"
  end
  return heading.."\nClear guide"
 end
-function academy.refreshCompactObjective(limited,voiceCooldown,serverNow)
+function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielded)
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
  objective.TextSize=limited and 11 or 12
- local text,routeShort=academy.compactObjectiveText(voiceCooldown,serverNow)
+ local text,routeShort=academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
  if limited and routeShort then text="CLEAR\n"..routeShort
  elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
-   ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
+   ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
    ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
@@ -2906,7 +2907,7 @@ connectClient(Run.RenderStepped,function(dt)
    if status=="Arrived" and selection.kind=="place" and selection.id=="training" then
     local fighter=academy.trainingGuideFighter
     local ready=fighter and fighter.Parent and fighter:GetAttribute("ResidentActive")
-    status=academy.trainingArrival(ready,false,voiceCooldown)
+    status=academy.trainingArrival(ready,false,voiceCooldown,protectionRemaining>0)
     distance=nil
     if guideUsesTracker then
      heading=""
@@ -3050,7 +3051,7 @@ connectClient(Run.RenderStepped,function(dt)
  questsToggle.Text=hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
  questsToggle.Visible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
  academy.passesToggle.Visible=shop.Visible and gameplayVisible and not devPanel.Visible
- if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow) end
+ if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow,protectionRemaining>0) end
  talkButton.Visible=talkTarget~=nil and gameplayVisible
  talkButton.Size=UDim2.fromOffset(academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120,touch and 44 or 34)
  if academy.stackedTouchActions then

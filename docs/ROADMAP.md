@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain spawn protection in the Rookie route guide
+
+- At a ready fighter, the guide now says to wait for the spawn shield. The compact and tight layouts show the shield while retaining fighter progress and the Clear action. Fighter recovery and active quests retain precedence.
+- In a disposable zero-ID Studio City, a guarded hook selected the regular guide and a server probe staged the avatar and shield deadline. The visible 118 by 24 desktop text said Wait for spawn shield during protection. At the next sample after expiry, the fitted guide reverted to Check the Beams button because no live mic was available. See `build/training-guide-shield-native/evidence.json`. The play session and probe tab closed.
+- The baseline failed the new regression. Independent review cleared the change. All 257 focused assertions, 47 negative controls, and 323 local checks and builds passed. Physical device, real headset and unassisted first-fight validation remain open.
+
 ## November 30 show the beam toggle binding on narrow controller layouts
 
 - When a touch-capable narrow viewport reports controller input, the Beams button now shows RB/R1 while ready. Mic setup, protection, cooldown and other actionable status keep their text lane. The baseline failed the new controller regression. Crossing the narrow-width threshold can retain the old idle hint for one frame.
