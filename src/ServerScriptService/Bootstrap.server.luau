@@ -266,13 +266,13 @@ local function confirmBeamDodge(target,now)
 end
 local function combatChallenge(p,id,quiet)
  local s=sessions[p];if not s then return 0,0 end
- local reward,name=Config.Progression.Advance(s.data.combatChallenges,id,s.data.level)
+ local reward,name,goal=Config.Progression.Advance(s.data.combatChallenges,id,s.data.level)
  local credited=0
  if reward>0 then
   credited=xp(p,reward)
   if not quiet then state(p,name.." · +"..credited.." XP · challenge renewed") end
  end
- return reward,credited
+ return reward,credited,goal
 end
 local function sameCombatMode(a,b)
  return a~=nil and b~=nil and not a.flight and not b.flight and (a.testBaseline~=nil)==(b.testBaseline~=nil)
@@ -313,15 +313,19 @@ local function awardCombatKO(ledger,finisher,targetLevel,maximum,pool,now,victim
    local coinCredit=coins(recipient,math.floor((victim and 20 or 5)*share*factor*repeatFactor))
    if victim and recipient==finisher and underdog then questProgress(recipient,"Underdog") end
    if victim and recipient~=finisher and underdog and meaningful[id] then questProgress(recipient,"ArenaAssist") end
-   local bonus,bonusXP=0,0
+   local bonus,bonusXP,goal=0,0,nil
    if tier and factor>=.5 and meaningful[id] then
-    bonus,bonusXP=combatChallenge(recipient,"fighters",true)
+    bonus,bonusXP,goal=combatChallenge(recipient,"fighters",true)
    end
    local summary=recipient==finisher and "KO" or "Assist"
    if tier then summary=tier.name..(recipient==finisher and " defeated" or " assist") end
    local receipt=tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt" or nil
    local challengeNote=bonus>0 and " · challenge completed & renewed" or ""
-   if bonusXP>0 then challengeNote="\nChallenge renewed · +"..bonusXP.." XP included" end
+   if bonusXP>0 then
+    challengeNote="\nChallenge renewed · +"..bonusXP.." XP included"
+   elseif bonus==0 and goal and receipt and rs.data.level<Config.Progression.MaxLevel then
+    challengeNote=string.format("\nFighters %d/%d · Bonus XP at %d",rs.data.combatChallenges.fighters,goal,goal)
+   end
    state(recipient,summary.." · +"..(credited+bonusXP).." XP"..((tier or coinCredit>0) and " · +"..coinCredit.." coins" or "")
     ..(factor<1 and " · weaker opponent" or "")..challengeNote,nil,hallKnockout,receipt)
   elseif recipient==finisher then state(recipient,"KO · no reward awarded",nil,hallKnockout) end

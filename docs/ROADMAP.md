@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show Fighters bonus progress in paid training receipts
+
+- The first two qualifying training wins or assists now include the updated Fighters count and the bonus goal. The line appears only after authoritative challenge credit and below the level cap. Completion still reports the XP actually included in the payout.
+- A disposable zero-ID Studio probe staged a full Rookie contribution through the regular award helper. The normal State event showed 48 XP, five coins and Fighters 1/3 on the visible desktop notice. The two lines measured 248 by 32 in a 624 by 32 label. Earlier timing-only sampling missed the notice. A client observer attached before the final award captured it. See `build/challenge-progress-native/evidence.json`. The probe closed.
+- The first-win check failed before the fix. Independent review passed 213 focused assertions and 22 controls. All 323 checks and builds passed with unchanged inputs. The compact reward notice and real first fight still need physical-device playtesting.
+
 ## November 30 explain spawn protection in the Rookie route guide
 
 - At a ready fighter, the guide now says to wait for the spawn shield. The compact and tight layouts show the shield while retaining fighter progress and the Clear action. Fighter recovery and active quests retain precedence.

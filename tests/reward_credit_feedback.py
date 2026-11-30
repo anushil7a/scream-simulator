@@ -142,13 +142,13 @@ check(observed[1]==0 and s.data.xp==0 and s.data.coins==0,'Full history payout c
 check(rewardHistory.pairs['1:2']==nil,'Full history created extra pair')
 check(notices[#notices]=='KO · no reward awarded','Full history new pair falsely labeled repeat-limited')
 s=fresh();bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900)
-check(s.data.xp==48 and s.data.coins==5 and notices[#notices]=='Rookie defeated · +48 XP · +5 coins','Rookie win omitted actual reward')
+check(s.data.xp==48 and s.data.coins==5 and notices[#notices]=='Rookie defeated · +48 XP · +5 coins\nFighters 1/3 · Bonus XP at 3','First Rookie win omitted credited reward or challenge progress')
 check(messageKey=='trainingReceipt','Rewarded training win omitted the receipt category')
 check(s.canSave==false and s.testBaseline==nil,'Keep Playing ordinary session changed')
 s=fresh();s.data.coins=999999998;multiplier=2
 bot={health=80,maxHealth=80,training=rookie,credit={}}
 hitBot(p,bot,80,900)
-check(s.data.level==2 and s.data.xp==96-Progression.XPToNext(1) and s.data.coins==1000000000 and notices[#notices]=='Rookie defeated · +96 XP · +2 coins','Rookie win showed nominal coins at cap')
+check(s.data.level==2 and s.data.xp==96-Progression.XPToNext(1) and s.data.coins==1000000000 and notices[#notices]=='Rookie defeated · +96 XP · +2 coins\nFighters 1/3 · Bonus XP at 3','Rookie win showed nominal coins at cap')
 check(calls.coins==1 and calls.xp==1,'Rookie feedback recomputed payout')
 s=fresh();s.data.combatChallenges.fighters=2
 bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900)
@@ -163,9 +163,21 @@ check(notices[#notices]:find('+196 XP',1,true) and notices[#notices]:find('+100 
  'Boosted receipt used the nominal challenge bonus')
 s=fresh();bot={health=40,maxHealth=80,training=rookie,credit={}}
 recordCredit(bot.credit,p,40,80,920);hitBot(helper,bot,40,920)
-check(s.data.xp==24 and s.data.coins==2 and notices[#notices]=='Rookie assist · +24 XP · +2 coins',
+check(s.data.xp==24 and s.data.coins==2 and notices[#notices]:find('Rookie assist · +24 XP · +2 coins',1,true),
  'Rookie assist omitted actual reward')
 check(messageKey=='trainingReceipt','Paid training assist was treated as routine guidance')
+check(notices[#notices]:find('\nFighters 1/3 · Bonus XP at 3',1,true),'Qualifying assist omitted challenge progress')
+s=fresh();s.data.combatChallenges.fighters=1
+bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,940)
+check(s.data.combatChallenges.fighters==2 and notices[#notices]:find('Fighters 2/3 · Bonus XP at 3',1,true),'Second qualifying win omitted actual progress')
+s=fresh();bot={health=4,maxHealth=80,training=rookie,credit={}}
+recordCredit(bot.credit,helper,76,80,950);hitBot(p,bot,4,950)
+check(s.data.xp>0 and s.data.combatChallenges.fighters==nil and not notices[#notices]:find('Bonus XP at',1,true),'Small contribution promised challenge XP')
+s=fresh();s.data.level=100
+local elite=TrainingRules.Tiers[3]
+bot={health=elite.health,maxHealth=elite.health,training=elite,credit={}}
+hitBot(p,bot,elite.health,960)
+check(s.data.coins>0 and s.data.combatChallenges.fighters==1 and not notices[#notices]:find('Bonus XP at',1,true),'Max-level receipt promised challenge XP')
 s=fresh();s.data.level=100;s.data.coins=1000000000
 bot={health=40,maxHealth=80,training=TrainingRules.Tiers[3],credit={}}
 recordCredit(bot.credit,p,40,80,930);hitBot(helper,bot,40,930)
@@ -215,10 +227,12 @@ if __name__=='__main__':
                  'Paid training assist was treated as routine guidance'),
                 ('tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
                  'tier and "trainingReceipt"','Training assist without credited XP or coins showed a receipt'),
-                ('if bonusXP>0 then challengeNote','if bonus>0 then challengeNote','XP cap claimed an included challenge bonus'),
+                ('if bonusXP>0 then\n    challengeNote','if bonus>0 then\n    challengeNote','XP cap claimed an included challenge bonus'),
                 ('..bonusXP.." XP included"','..bonus.." XP included"','Boosted receipt used the nominal challenge bonus'),
-                ('if bonusXP>0 then challengeNote','if false then challengeNote','Challenge receipt buries the included bonus on the small phone'),
+                ('if bonusXP>0 then\n    challengeNote','if false then\n    challengeNote','Challenge receipt buries the included bonus on the small phone'),
                 ('challengeNote="\\nChallenge renewed','challengeNote=" · Challenge renewed','Challenge receipt buries the included bonus on the small phone'),
+                ('elseif bonus==0 and goal and receipt and rs.data.level<Config.Progression.MaxLevel then','elseif false then','First Rookie win omitted credited reward or challenge progress'),
+                ('and rs.data.level<Config.Progression.MaxLevel then','then','Max-level receipt promised challenge XP'),
             ])
             for old,new,expected in mutations:
                 assert old in s,old
