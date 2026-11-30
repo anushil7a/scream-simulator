@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 show late-arriving boss warning accents
+
+- The HUD already kept a committed warning open briefly when a boss attack ran late. Local accents now use that same 250 ms window when the final warning marker arrives. The client still requires a complete warning for the current windup and rejects confirmed impacts, expired warnings, and warnings outside its normal range. The server still owns hazard geometry and damage.
+- The baseline failed the delayed marker regression. In disposable native Studio, a synthetic warning had zero accents while incomplete and eight at the first positive sample 72 ms after its deadline. The HUD hint was present at that sample. Both cleared after the grace window. See `build/boss-late-initial-accent-native.json`. This staged client probe does not measure replication timing on a live network. The disposable session and place closed.
+- Independent review cleared the change. The focused suite passed 1,008 effect assertions, 60 client checks and 25 negative controls. All 323 local checks and builds passed with unchanged inputs. Verify player reactions and warning readability in an unassisted fight on phone and console during the isolated playtest.
+
 ## November 30 show the next action at the City portal
 
 - The selected PvP Arena Portal guide now tells players to use the portal prompt when they reach it. Compact layouts keep Clear explicit on the guide button, and active quests retain priority. Roblox supplies the interaction for the current device.

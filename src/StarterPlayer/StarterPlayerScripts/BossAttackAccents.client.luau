@@ -62,7 +62,7 @@ connection=Run.Heartbeat:Connect(function(dt)
     if s and s.serial~=serial then clear(model);s=nil end
     local deadline=model:GetAttribute("BossAttackAt")
     if not s and type(serial)=="number" and warning and model:GetAttribute("BossState")=="Windup"
-     and type(deadline)=="number" and deadline>now and deadline-now<=4
+     and BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4
      and model:GetAttribute("BossAttackImpactSerial")~=serial then
      -- Replication can expose the folder before all of its committed parts.
      local expected=warning:GetAttribute("BossMarkerCount")

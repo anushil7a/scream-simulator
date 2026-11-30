@@ -254,8 +254,20 @@ a.BossState='Windup';warning=newWarning();warningSerial=8;a.BossAttackSerial=8;a
 callback(.05);check(built==13)
 now=a.BossAttackAt+.26;callback(.05)
 assert(cleared==13 and built==13,'Expired windup retained its local accents while the folder lingered')
-destroy();check(cleared==13 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==13)
+-- A complete current warning can arrive during the same grace window the HUD uses.
+warningSerial=9;a.BossAttackSerial=9;a.BossAttackAt=now+1
+children={marker};now=a.BossAttackAt;callback(.05)
+check(built==13 and not attrs.BossCombatHint)
+children={marker,marker};now+=.1;callback(.05)
+assert(built==14 and attrs.BossCombatHint==hint,'Late complete warning lost its initial accent')
+now=a.BossAttackAt+.25;callback(.05)
+check(built==14 and cleared==14 and not attrs.BossCombatHint)
+warningSerial=10;a.BossAttackSerial=10;a.BossAttackAt=now-.26;callback(.05)
+assert(built==14 and not attrs.BossCombatHint,'Expired late warning allocated a new accent')
+warningSerial=11;a.BossAttackSerial=11;a.BossAttackAt=now-.1;a.BossAttackImpactSerial=11
+callback(.05);check(built==14 and not attrs.BossCombatHint)
+destroy();check(cleared==14 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==14)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -266,7 +278,9 @@ for name,source in [
  ('canceled windup with lingering folder',pre2+client.replace('or model:GetAttribute("BossState")~="Windup" ', '')+post2),
  ('expired windup with lingering folder',pre2+client.replace('or not BossRules.WarningTimeOpen(deadline,now)) then', ') then')+post2),
  ('late live warning accent',pre2+client.replace('not BossRules.WarningTimeOpen(deadline,now)) then', 'deadline<=now) then')+post2),
- ('late live warning HUD',pre2+client.replace('and BossRules.WarningTimeOpen(deadline,now)', 'and deadline>now')+post2),
+ ('late live warning HUD',pre2+client.replace('and BossRules.WarningTimeOpen(deadline,now)\n', 'and deadline>now\n')+post2),
+ ('late initial warning accent',pre2+client.replace('BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4','deadline>now and deadline-now<=4')+post2),
+ ('expired initial warning accent',pre2+client.replace('BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4','deadline-now<=4')+post2),
  ('confirmed impact with delayed timestamp',pre2+client.replace(' or impact==serial or not BossRules.WarningTimeOpen', ' or not BossRules.WarningTimeOpen')+post2),
  ('confirmation accepted past the wait window',pre2+client.replace('s.mode=="awaiting" and now<=s.untilAt','s.mode=="awaiting"')+post2),
  ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if #markers==expected then','if #markers>0 then')+post2),
