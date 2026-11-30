@@ -1,6 +1,12 @@
 # Scream Simulator release handoff
 
-Updated November 13, 2026. Development branch: `feature/microphone-city-redesign`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for pending device/native checks.
+Updated November 30, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+
+## November 30 local playtest bundle
+
+`build/ScreamSimulator-LocalPlaytest-c333df2.zip` contains the ordinary City candidate, both playable portal rehearsals, their provenance, and a short Studio walkthrough. It was built from `c333df28bb81304a80306bb1c5f443c40f17c749`. The ZIP SHA-256 is `2fd63190da867fb34fc6a5d34fbddcacaf7faf2efe345a8b8216943dcf551c89`. The source inputs matched the 323-command verification report, and all three packaged files matched their provenance.
+
+Start with the City candidate to play through training and the first upgrade. Open each portal rehearsal separately to inspect its end of the route. Both rehearsals give local portal feedback without changing places. The next linked test needs an approved isolated Roblox universe and both place IDs. The first real voice run needs two eligible accounts with headsets. The writer-fleet preflight remains blocked pending a reviewed inventory.
 
 ## Last recorded publication
 

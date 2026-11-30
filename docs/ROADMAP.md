@@ -1,5 +1,10 @@
 # Scream Simulator development roadmap
 
+## November 30 prepare a source-matched local playtest bundle
+
+- Rebuilt the ordinary City candidate and both playable portal rehearsals from `c333df2`. The archive includes the three builds, provenance, all binary hashes and the Studio walkthrough. The 323-command report inputs matched current source and the archive payload verified byte for byte. See [the release handoff](RELEASE_HANDOFF.md#november-30-local-playtest-bundle).
+- The next linked playtest needs an approved isolated universe, both place IDs, and two voice-eligible accounts. Physical controls, commerce and durable saves retain separate release checks.
+
 ## November 30 name the Hall portal for its actual destination
 
 - Standalone Hall signs, prompt and Rules now say Training Landing. Its portal moves players to the preview deck in the same file. The paired rehearsal identifies the Training City portal as a preview. Configured linked builds still point to Training City.
