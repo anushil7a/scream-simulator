@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Recheck the save cutover on the current candidate (2026-11-29)
+
+- The City artifact matched its manifest and audited 99 production sources. The current fake-store replay still showed the pinned historical writer discarding the Arena Assist claim while keeping its 50 coins. A second claim then brought the balance to 100. Current City/Hall writers preserved the four tested City quest states and economy.
+- The focused compatibility suite passed 46 assertions and 12 negative controls. The preflight suite passed 36 checks and four negative controls. The preflight against the actual build exited 2 because the reviewed serving and rollback writer inventory is missing. The next cutover step remains identifying the actual writers and proving incompatible instances are excluded. No live storage or runtime was used. See [the cutover review](QUEST_WRITER_ROLLOUT_REVIEW.md#required-rolloutrollback-boundary).
+
+
 ## Keep boss opening guidance in sync with an active beam (2026-11-29)
 
 - The readout's previous recovery branch said Strike Now while a beam request was pending or a beam was already firing. The target card now says Starting Beam, Keep Aiming during an acknowledged cast, or Beam Ending while the last server-active state clears. Cooldown, mic readiness, cover, shield, and the committed windup responses retain priority.
