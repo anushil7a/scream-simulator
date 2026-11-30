@@ -22,6 +22,7 @@ function Motion.Group(id,name,x,y)
   if string.sub(name,1,7)=="Trident" then return "trident" end
   if string.find(name,"Shield") then return right end
  end
+ if id=="conductor" and string.sub(name,1,5)=="Baton" then return right end
  if arms[name] then return x<0 and left or right end
  if id=="metronome" and (name=="Pendulum" or name=="PendulumTip") then return "pendulum" end
  if id=="golem" and name=="ChestSubwoofer" then return "woofer" end

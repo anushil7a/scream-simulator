@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 put a conducting baton in Eclipse Conductor's sweep
+
+- The right glove now carries an ivory baton with a dark grip, gold collar and blue tip, drawn from the approved Conductor palette. Blender generated four native primitives. The Conductor rose from 417 to 421 parts within its 450-part cap, and the export comparison found no other geometry changes. The baton follows the existing right-arm animation as a non-colliding visual.
+- In disposable zero-ID Studio Play, the staged level-95 encounter produced the real Baton Sweep. The visible rig had 421 parts. Across 93 windup and 38 recovery samples, the baton grip's displacement relative to the glove stayed below 0.00006 studs. The tip direction swung about 94 degrees from the final windup sample, and the existing impact dealt 77 damage to the stationary avatar. Level, position, camera and attack selection were staged. The disposable place closed. See `build/conductor-baton/native-result.json` and the editable `build/boss-fidelity/conductor.blend`.
+- Independent review cleared the model and pose assignment. The focused check failed on the empty glove, and negative controls cover missing geometry and detached grouping. Reduced Effects is covered by numeric pose checks. See `build/verify-conductor-baton-final.json` for aggregate results. Physical-device visibility and a human reaction test remain open.
+
 ## November 30 make Metronome's sideways sweep commit across the challenger
 
 - The alternate Pendulum Sweep now crosses the selected player's position at windup instead of running sideways through the boss. The lane stays fixed after commit and is clamped to fit inside the arena. A player near the edge can still start outside it. The 1.5-second tell, 19 damage, and 4.5-second interval are unchanged.

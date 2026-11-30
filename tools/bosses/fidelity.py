@@ -281,6 +281,14 @@ for side in [-1,1]:
  cylinder('GloveCuff',(side*1.73,4.45,-.12),.22,.15,'edge',(side*.5,1,0))
  for k in range(3):rod('GloveFinger',(side*1.82+(k-1)*.075,4.18,-.15),(side*1.85+(k-1)*.075,3.96,-.18),.035,'ivory')
  rod('CoatEmbroideredSeam',(side*.4,3.7,.04),(side*.65,2.2,.04),.03,'gold')
+# A conducting baton projects forward from the right glove. Four native
+# primitives keep it legible without adding wedges to the animated rig.
+baton_grip=Vector((1.80,4.28,-.14))
+baton_axis=Vector((.52,.36,-2.36)).normalized()
+rod('BatonGrip',baton_grip-baton_axis*.27,baton_grip+baton_axis*.32,.145,'dark')
+cylinder('BatonCollar',baton_grip+baton_axis*.32,.17,.18,'edge',baton_axis)
+rod('BatonShaft',baton_grip+baton_axis*.35,baton_grip+baton_axis*2.17,.095,'ivory')
+ball('BatonTip',baton_grip+baton_axis*2.18,(.24,.24,.24),'blue')
 save_group('conductor')
 # AURELIA: polished greaves, layered ivory and gold, a lyre crest, trident and shield.
 armor_legs('ivory',.73)

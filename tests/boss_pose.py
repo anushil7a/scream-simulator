@@ -72,6 +72,30 @@ check(Motion.Group('leviathan','CaptainPeg',1)=='legR','peg gait not grouped')
 check(Motion.Group('leviathan','SirenHorn',2)=='sirens','horn windup missing')
 check(not same(Motion.Pose('leviathan','sirens',10,'Windup',1,1.4,false),CFrame.identity),'horn windup is static')
 check(same(Motion.Pose('leviathan','sirens',10,'Windup',1,1.4,true),CFrame.identity),'reduced effects retained cosmetic pose (horn windup)')
+local baton,glove={},nil
+for _,entry in ipairs(Data.conductor) do
+ if entry.name:sub(1,5)=='Baton' then baton[entry.name]=entry end
+ if entry.name=='Glove' and entry.position[1]>0 then glove=entry end
+end
+local grip=baton.BatonGrip
+check(grip~=nil and baton.BatonCollar~=nil and baton.BatonShaft~=nil and baton.BatonTip~=nil,'Conductor sweep has no complete baton')
+local size=2.8
+local hand=CFrame.new(v(table.unpack(glove.position))*size)
+local gripCenter=CFrame.new(v(table.unpack(grip.position))*size)
+check((gripCenter.Position-hand.Position).Magnitude<.16*size,'Baton grip is outside the glove')
+local cast={style='BatonSweep',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.66}
+for _,entry in pairs(baton) do
+ local group=Motion.Group('conductor',entry.name,entry.position[1],entry.position[2])
+ check(group=='armR','Baton part detached from the right arm')
+ for _,sample in ipairs({{'Idle',0},{'Moving',.2},{'Windup',.4},{'Windup',1.7},{'Recovery',.12},{'Recovery',.5}}) do
+  local phase,age=sample[1],sample[2]
+  local now=(phase=='Recovery' and 102 or 100)+age
+  local arm=Motion.Pose('conductor','armR',now,phase,age,size,false,cast)
+  local held=Motion.Pose('conductor',group,now,phase,age,size,false,cast)
+  check(same(arm,held),'Baton did not follow the glove')
+  check(same(Motion.Pose('conductor',group,now,phase,age,size,true,cast),CFrame.identity),'Reduced Effects moved the baton')
+ end
+end
 local moves={
  aurelia={'AnthemLanes','TridentThrust','armL','armL'},
  typhon={'TremorCross','TremorSlam','armR','armL'},
@@ -512,6 +536,9 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(d=data.replace('["name"]="BatonTip"','["name"]="MissingBatonTip"'),expected='Conductor sweep has no complete baton')
+run(m=motion.replace('if id=="conductor" and string.sub(name,1,5)=="Baton" then return right end',''),
+    expected='Baton part detached from the right arm')
 run(m=motion.replace('if lastGroupFrames[key]~=world then','if true then'),
     expected='idle pose rewrote unchanged boss parts or dropped a moving group')
 run(m=motion.replace('if lastGroupFrames[key]~=world then','if not lastGroupFrames[key] then'),
