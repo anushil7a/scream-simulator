@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 walk the Hall cover loop and return to the portal
+
+- In the zero-ID Hall rehearsal at `576d332`, the avatar walked from the normal arrival pad around the west and east outer lanes and back to the apron. The live Humanoid reached all 13 waypoints at its configured WalkSpeed of 16. The HUD changed from TRAINING PORTAL • SAFE to RESONANCE HALL • PvP ON and back. The path used scripted MoveTo with server-owned character physics.
+- A simulated F hold about six studs from the return anchor produced the local same-place confirmation, with no transfer. A separate straight walk into SpeakerCover stopped at Z=46.11 instead of reaching Z=42. The native ray hit that same cover. The disposable session and tab were closed. See `build/hall-outer-loop-native.json`.
+- Hall map, return portal and paired travel simulation suites passed with controls. The real client round trip still needs the authorized isolated universe and two test place IDs. The walk establishes path and collision behavior in Studio. Physical controller play and live multiplayer performance remain open.
+
 ## November 30 stabilize nearby boss models
 
 - The City client keeps the current boss model through small changes in nearest distance using a 16-stud preference. It still keeps only one model within the strict 180-stud radius. A clear approach to a different boss can switch models. Server combat and boss placements are unaffected.
