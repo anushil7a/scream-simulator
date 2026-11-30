@@ -113,6 +113,14 @@ check(wideInactive=='BEAMS: OFF\nMic inactive','Wide button hid the concrete inp
 local _,_,wideMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true})
 local _,_,talkMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,nearNpc=true})
 check(wideMissing==talkMissing and wideMissing=='BEAMS: OFF\nWaiting for mic input','Nearby TALK changed the microphone readiness cue')
+for _,nearNpc in ipairs({false,true}) do
+ local _,_,pad=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,gamepad=true,nearNpc=nearNpc})
+ check(pad=='BEAMS: OFF [RB/R1]\nCheck Roblox Voice','Controller missing input did not explain how to join voice')
+end
+local _,_,inactivePad=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,gamepad=true,inactiveInput=true})
+check(inactivePad=='BEAMS: OFF [RB/R1]\nMic inactive','Join guidance masked an existing inactive input')
+local _,_,deniedPad=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,gamepad=true,voiceStatus='denied'})
+check(deniedPad=='BEAMS: OFF [RB/R1]\nCheck voice settings','Join guidance masked denied access')
 check(short({localReady=false,mutedInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nUnmute in Roblox','Muted short cue omitted the recovery action')
 check(short({localReady=false,mutedInput=true,detachedInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Detached input retained stale mute guidance')
 check(short({voiceStatus='denied',localReady=false,mutedInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Mute cue masked denied access')
@@ -209,7 +217,8 @@ if '--negative-controls' in sys.argv:
   ('if not mic.ready or serverReady~=true then','if serverReady~=true then','Local mic unavailable reported ready'),
   ('if input.Active==false then return "Mic inactive" end','', 'Inactive input was labeled as connecting'),
   ('if mic.signalUnavailable then return "No mic signal" end','', 'Invalid signal was labeled as connecting'),
-  ('elseif mic.eligible then return "Waiting for mic input" end','end','Missing input was labeled as connecting'),
+  ('elseif mic.eligible then return gamepad and "Check Roblox Voice" or "Waiting for mic input" end','end','Missing input was labeled as connecting'),
+  ('gamepad and "Check Roblox Voice" or ', '', 'Controller missing input did not explain how to join voice'),
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
   ('if eligibilityHint then', 'if false then','Denied short cue suggests arming'),

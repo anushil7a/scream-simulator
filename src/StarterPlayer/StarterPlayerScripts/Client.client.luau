@@ -1969,6 +1969,7 @@ render=function()
    info(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge · %.0fs arena cooldown\nHold L3 while moving to sprint for up to %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
    local worldHelp=Config.ResonanceLayout and "Follow the signs and use the Training City portal prompt." or "LT/L2: talk near a resident. Follow the quest prompts."
    info(worldHelp.."\nY/Triangle: menu · B/Circle: close",80)
+   info("HEADSET SETUP\nOpen Roblox’s in-experience Settings and check Voice Chat. Choose Join Voice if shown. Unmute your mic on your device and in Roblox, then turn Beams on.",90)
   else
    local direction=touch and "move to choose a direction" or "W/A/S/D"
    info(string.format("Third-person camera\n%s: dodge (%s) · %.0fs arena cooldown\n%s: %.0fs moving sprint; %.0fs rest when empty. Refill starts after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
@@ -2640,7 +2641,7 @@ connectClient(Run.RenderStepped,function(dt)
    or rolling and (compactVoice and "Rolling" or "Rolling • attack cancelled")
    or UIS:GetFocusedTextBox()~=nil and (compactVoice and "Typing · paused" or "Typing • attack paused")
    or compactVoice and devPanel.Visible and "Close Test Tools"
-   or academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice)
+   or academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
    or not sustainedControl.armed and (compactVoice and (academy.gamepad and "Press to turn on" or touch and "Tap to turn on" or "[E] to turn on")
     or touch and "Beams OFF • tap to turn on" or "Beams OFF • E to turn on")
    or voiceCooldown>0 and string.format(sustainedControl.gate.needsQuiet and "Cooldown %.1fs · go quiet" or "Cooldown %.1fs",voiceCooldown)

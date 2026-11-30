@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Make controller headset setup actionable (2026-11-29)
+
+- An eligible controller player waiting for a microphone input saw only Waiting for mic input on the Beams control. The control now says Check Roblox Voice. The game’s Settings tab explains where to find Voice Chat in the Roblox menu, use Join Voice if shown and unmute. The input state does not establish why the device is missing. Denied, muted and inactive input retain their own guidance. Movement, aim and combat do not change.
+- Disposable Studio Xbox and PS5 display presets reported Gamepad and a 1919 × 1079 viewport. With voice eligibility and missing input staged, the production HUD displayed a visible, fitted Beams prompt and the headset guidance fit inside its 644 × 70 text area. The desktop prompt stayed Waiting for mic input. The fixture opened Settings directly. See build/console-headset-native.json. Both disposable places closed and Studio returned to the default viewport.
+- Independent review refined the copy so it does not assume a missing device means the player needs to join. The focused suite passed 272 checks and 16 negative controls. All 323 full checks passed with unchanged inputs. The rebuilt standard candidate audited 99 production sources. GitHub DNS prevented verification and the connector returned no open PR. The remaining gate is an approved isolated experience, a physical Xbox and PlayStation, voice-eligible accounts and headsets to verify real beam damage, proximity voice with Beams OFF, controller navigation and TV readability.
+
 ## Keep the boss card visible for an edge hit (2026-11-29)
 
 - The offset Typhon approach exposed a mismatch between the narrow center-ray selection and the beam's width. In the local baseline the center ray missed, the real beam lowered Typhon from 565 to 559 HP, and the card stayed blank. On a center miss, the HUD now checks the existing beam samples, range and cover for a boss in the player's eligible ring. Directly aimed targets remain first in the selection order.
