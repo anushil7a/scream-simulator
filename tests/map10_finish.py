@@ -214,8 +214,13 @@ local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
 local Data=(function()
 '''+(S/'Map10FinishGeometry.luau').read_text()+'''
 end)()
+local BossCatalog=(function()
+'''+(R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text().split('local Layout=',1)[0]+'''
+return Catalog
+end)()
 local script={Parent={Map10FinishGeometry='data'}}
-local function require(k)assert(k=='data');return Data end
+local game={GetService=function(_,name)assert(name=='ReplicatedStorage');return {Shared={BossCatalog='boss'}}end}
+local function require(k)assert(k=='data' or k=='boss');return k=='data' and Data or BossCatalog end
 local mt={__mul=function(a)return a end}
 local function frame(...)return setmetatable({...},mt)end
 local CFrame={new=frame,Angles=frame}
@@ -297,11 +302,25 @@ end
 assert(count==#Data and count>600 and count<=1100,'Total finishing props outside budget')
 assert(deckFaces==5 and pavingAccents==25,'Missing promenade or pier finish')
 assert(labels==9 and inlays==3,'Expected three training inlays alongside six world signs')
-local amphitheatreSign
+local entranceSigns={}
 for _,n in ipairs(nodes) do
- if n.ClassName=='TextLabel' and n.Parent.Parent.Name=='NorthMusicMarquee' then amphitheatreSign=n.Text end
+ if n.ClassName=='TextLabel' then
+  local prop=n.Parent.Parent.Name
+  if prop=='NorthMusicMarquee' or prop=='StadiumMarquee' then
+   entranceSigns[prop]=entranceSigns[prop] or {}
+   entranceSigns[prop][n.Name or 'LandmarkTitle']=n
+  end
+ end
 end
-assert(amphitheatreSign=='AMPHITHEATRE','City marquee disagrees with the Amphitheatre map pin')
+local function verifyEntrance(prop,title,detail)
+ local sign=entranceSigns[prop]
+ assert(sign and sign.LandmarkTitle.Text==title,'City marquee disagrees with its map pin')
+ assert(sign.EncounterDetail and sign.EncounterDetail.Text==detail,'Arena marquee omits boss and level: '..prop)
+ assert(sign.LandmarkTitle.Position[2]+sign.LandmarkTitle.Size[2]<=sign.EncounterDetail.Position[2],
+  'Arena marquee title overlaps encounter details')
+end
+verifyEntrance('NorthMusicMarquee','AMPHITHEATRE','TYPHON · LEVEL 40+')
+verifyEntrance('StadiumMarquee','COASTAL ARENA','AURELIA · LEVEL 20+')
 assert(solids==78,'Expected the authored collision parts')
 print('PASS '..count..' actual finishing props, solid grades preserve collision properties, nine occluded world signs')
 local Layout=(function()
@@ -465,6 +484,9 @@ try:
     subprocess.run(['luau', str(path)], cwd=R, check=True)
     if '--negative-controls' in sys.argv:
         for before, after, expected_error in (
+            ('NorthMusicMarquee="typhon"', 'NorthMusicMarquee="aurelia"',
+             'Arena marquee omits boss and level: NorthMusicMarquee'),
+            ('details,.53,.45', 'details,.4,.45', 'Arena marquee title overlaps encounter details'),
             ('p.Material=material', 'if not p.CanCollide then p.Material=material end',
              'Solid terrain skipped its authored surface grade'),
             ('p.CustomPhysicalProperties=p.CurrentPhysicalProperties', '',

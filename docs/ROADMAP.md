@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Identify the arena bosses before entering (2026-11-29)
+
+- The entrances previously named the venues without identifying their encounters. Aurelia and Typhon were about 122 and 102 studs away, outside the overhead cards' 90-stud range. The Coastal Arena sign now reads Aurelia · Level 20+ below its venue name. The Amphitheatre sign reads Typhon · Level 40+. Names, minimum levels and accents come from the catalog.
+- Final Studio checks found both sign lines on-screen, front-facing, unobstructed and fitted on desktop and iPhone 7 landscape. From the staged phone camera, projected encounter text height was about 18.8 pixels for Aurelia and 12.3 for Typhon. The earlier Typhon revision measured 9.7 pixels. These are projected glyph-box heights. With the normal follow camera and scripted movement from each entrance, the avatar reached the inner approach in 6.53 and 4.96 seconds. All 12 and 9 samples respectively saw the boss core without a solid blocker. See build/arena-walkin-native.json.
+- Independent source review cleared the sign implementation. The map suite passed all 1,100 finishing props and 22 negative controls. The final 323 checks passed with unchanged inputs and the standard build audited 99 production sources. GitHub DNS blocked head reconciliation and the connector found no open PR. All disposable places closed and Studio returned to its start page. Unassisted navigation and combined walk-in and attack animation checks remain open.
+
 ## Keep the target card clear of the phone combat HUD (2026-11-29)
 
 - At 666 × 316 safe pixels, Typhon's previous target card covered 78 × 40 pixels of the health and progression panel and 96 × 21 pixels of Beams. The card now uses Roblox's measured free top-bar area on touch landscape from 540 to 899 safe pixels when the full card fits and the damage cue has its own lane. The reticle remains at center, and the card is input-passive. Layout tests verify fallback when the inset or viewport is too small or the short layout reserves the same lane for damage.
