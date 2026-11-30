@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep Dodge visible during short landscape fights (2026-11-30)
+
+- At 455 by 218 usable touch pixels, the aimed Metronome card covered 109 by 37 pixels of Dodge. The revised compact layout fits the card and damage feedback in separate rows inside the measured Roblox top-bar area. The card remains input-passive. Wider and legacy layouts keep their prior card sizing.
+- The paired zero-ID Studio fixtures used staged camera aim. The revised 283 by 30 card and the 106 by 18 damage sample both fit, with 2px between them and no overlap with Beams, Dodge or Sprint. Damage display was seeded in the fixture. The widest sampled boss card string measured 244px at the compact font size. See `build/short-touch-aim-native.json`. Both disposable places closed and desktop preview was restored.
+- Independent re-review cleared the final diff. The focused suites passed 79 target-readout and 433 beam-contact assertions with their negative controls. All 323 full checks and builds passed with unchanged inputs. GitHub DNS failed and the connector found no open PR. Real touch, microphone combat, physical consoles and linked-place travel remain open.
+
 ## Show boss reward eligibility before a rematch (2026-11-29)
 
 - After a player with an active reward cooldown arrives at their selected boss guide, a live boss shows remaining reward wait time. The server supplies only that player's deadlines and still uses its monotonic reward timer. Level requirements and the boss's public respawn timer retain priority. Payout and combat rules are unchanged.

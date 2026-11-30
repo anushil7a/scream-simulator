@@ -682,8 +682,23 @@ do
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=aimInfo
  local stroke=Instance.new("UIStroke");stroke.Name="AimEdge";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=gold;stroke.Transparency=1;stroke.Thickness=1;stroke.Parent=aimInfo
 end
+function academy.shortAimInset(viewport,touch,topDamageLane)
+ local inset=not Config.ObjectDestruction and topDamageLane and touch and viewport.X>=448 and viewport.X<540 and viewport.X>viewport.Y
+  and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+ return inset and inset.Width>=260 and inset.Height>=58 and inset
+end
 function academy.layoutAimCard(viewport,touch,topDamageLane)
- -- The smaller landscape profile already reserves the top bar for hit feedback.
+ local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
+ if shortArea then
+  local origin=aimGui.AbsolutePosition
+  local width=math.min(310,shortArea.Width-8)
+  aimInfo.Size=UDim2.fromOffset(width,30)
+  aimInfo.TextSize=12
+  if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
+  aimInfo.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-width*.5-origin.X,shortArea.Min.Y+4-origin.Y)
+  return
+ end
+ aimInfo.Size=UDim2.fromOffset(310,40);aimInfo.TextSize=14
  local area=not topDamageLane and touch and viewport.X>=540 and viewport.X<900 and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  if area and area.Width>=318 and area.Height>=48 then
@@ -2656,8 +2671,15 @@ connectClient(Run.RenderStepped,function(dt)
  local topDamageLane=academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300
  hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible then
-  local topbar=touch and viewport.X<540 and viewport.X>viewport.Y and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
-  if topbar and topbar.Width>=148 and topbar.Height>=34 then
+  local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
+  local topbar=not shortArea and touch and viewport.X<540 and viewport.X>viewport.Y
+   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+  hitText.Size=UDim2.fromOffset(0,shortArea and 18 or 26)
+  if shortArea then
+   local origin=aimGui.AbsolutePosition
+   hitText.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-origin.X,shortArea.Min.Y+36-origin.Y)
+   hitText.TextSize=14
+  elseif topbar and topbar.Width>=148 and topbar.Height>=34 then
    -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
    local origin=aimGui.AbsolutePosition
    hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)

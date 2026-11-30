@@ -188,6 +188,19 @@ do
  check(aim.card.Parent==aim.hud,'Target card exceeded top-bar width')
  aim.setInset({Width=502,Height=47});academy.layoutAimCard(phone,true)
  check(aim.card.Parent==aim.hud,'Target card exceeded top-bar height')
+ aim.setInset({Width=291,Height=58,Min={X=164,Y=-58},Max={X=455,Y=0}})
+ academy.layoutAimCard({X=455,Y=218},true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==283 and aim.card.Size[2]==30
+   and aim.card.Position[1]==168 and aim.card.Position[2]==4 and aim.card.TextSize==12,
+   'Short touch card covers the action buttons')
+ check(academy.shortAimInset({X=455,Y=218},true,true)~=nil,'Short touch damage lane did not reserve its own slot')
+ Config.ObjectDestruction=true
+ academy.layoutAimCard({X=455,Y=218},true,true)
+ check(aim.card.Parent==aim.hud,'Legacy three-line destructible card lost its full height')
+ Config.ObjectDestruction=false
+ aim.setInset({Width=291,Height=57,Min={X=164,Y=-57},Max={X=455,Y=0}})
+ academy.layoutAimCard({X=455,Y=218},true,true)
+ check(aim.card.Parent==aim.hud and aim.card.Size[1]==310 and aim.card.TextSize==14,'Short inset overflow or stale target size')
 end
 print('PASS '..checks..' actual target readout checks with mocked replicated state')
 '''
@@ -206,9 +219,10 @@ def run(fragment, expected=None):
         print(result.stdout.strip())
 
 
-layout=source[source.index('function academy.layoutAimCard('):source.index('local reportedReady=nil;')]
+layout=source[source.index('function academy.shortAimInset('):source.index('local reportedReady=nil;')]
 
 setup+='''
+local Config={}
 local gui={}
 local aimGui={AbsolutePosition={X=0,Y=-58}}
 local aimInfo={Parent=gui}
@@ -227,6 +241,7 @@ if '--negative-controls' in sys.argv:
         ('or deadline<=now', '', 'Expired warning supplied a direction'),
         ('or #warning:GetChildren()~=count', '', 'Incomplete warning supplied a direction'),
         ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
+        ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
         (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),

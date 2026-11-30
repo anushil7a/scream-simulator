@@ -142,7 +142,12 @@ check(hitText.Position.X.Offset==251.5 and hitText.Position.Y.Offset==21 and hit
  'Narrow topbar cue did not fit its reduced lane')
 topbar={Min={X=190,Y=-48},Max={X=321,Y=0},Width=131,Height=48};hud()
 check(hitText.Position.X.Scale==.5 and hitText.TextSize==16,'Cue adopted a topbar lane too narrow for its label')
-touch=false;viewport.X=391
+viewport={X=455,Y=218};aimGui.AbsoluteSize.Y=276
+topbar={Min={X=164,Y=-58},Max={X=455,Y=0},Width=291,Height=58};hud()
+check(hitText.Position.Y.Offset==36 and hitText.Size.Y.Offset==18 and hitText.TextSize==14,
+ 'Short touch damage cue overlapped the target lane')
+touch=false;viewport={X=391,Y=315};aimGui.AbsoluteSize.Y=374;hud()
+check(hitText.Size.Y.Offset==26 and hitText.TextSize==16,'Touch damage height leaked into the normal lane')
 attrs.SustainedActive=false;hud()
 check(not hitText.Visible,'Inactive cast showed cover')
 attrs.SustainedActive=true
@@ -449,7 +454,8 @@ def build(client, visual):
     start = client.index('local hitText=label(aimGui,')
     creation = client[start:client.index('\nlocal ', start + len('local hitText'))]
     hud_creation = 'local hitText, aimGui, UDim2, touch, viewport, topbar\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
-    return support.fixture(visual, SETUP + hud_creation + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    shared_inset = client[client.index('function academy.shortAimInset('):client.index('function academy.layoutAimCard(')]
+    return support.fixture(visual, SETUP + hud_creation + shared_inset + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
 
 
 def run(client, visual, expected=None):
@@ -479,7 +485,7 @@ def main():
     if args.negative_controls:
         helpers, event, render, hud = fragments(client)
         cases = [
-            (hud, '*.5-origin.X', '*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
+            (hud, '(topbar.Min.X+topbar.Max.X)*.5-origin.X', '(topbar.Min.X+topbar.Max.X)*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
             (hud, 'topbar.Width>=188 and 16 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
             (hud, 'topbar.Width>=148', 'true', 'Cue adopted a topbar lane too narrow for its label'),
             (event, 'if hitFeedback:Accept(id,aura,os.clock()) then', 'if (function()hitFeedback:Accept(id,aura,os.clock());return true end)() then', 'Duplicate/backward total replayed'),
@@ -512,6 +518,7 @@ def main():
             (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),
             (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end', '', 'Defender cue replayed after protection'),
             (hud, 'aimGui.AbsoluteSize.Y<300', 'false', 'Short combat cue overlapped the Beams control'),
+            (hud, 'shortArea.Min.Y+36-origin.Y', 'shortArea.Min.Y+4-origin.Y', 'Short touch damage cue overlapped the target lane'),
             (hud, 'academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),
             (hud, 'hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)', 'hitText.Visible=gameplayVisible and attackCue', 'Cover hid confirmed damage'),
             (render, 'windowFocused and not beamBlocked() and attack', 'attack', 'Blocked frame retained contact'),
