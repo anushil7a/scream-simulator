@@ -153,11 +153,13 @@ local captain={name='Seagull Siren Captain',xp=103,coins=23}
 s=reset(100,0,1000000000);reward(p,captain,1)
 check(s.data.xp==0 and s.data.coins==1000000000,'Boss zero-credit grant changed')
 check(notices[#notices]=='Seagull Siren Captain defeated · no XP or coins credited','Boss victory claimed a reward at both caps')
+check(messageKey==nil,'Boss victory without credit was treated as a payout')
 s=reset(100,0,999999998);multiplier=2;reward(p,captain,.5)
 check(s.data.coins==1000000000 and notices[#notices]=='Seagull Siren Captain defeated · +0 XP · +2 coins','Boss victory displayed nominal capped coins')
 s=reset(70,0,0);multiplier=2;once=true;reward(p,captain,.5)
 check(s.data.xp==102 and s.data.coins==22 and notices[#notices]=='Seagull Siren Captain defeated · +102 XP · +22 coins','Boss victory lost the credited share or boost')
 check(calls.xp==1 and calls.coins==1,'Boss victory feedback repeated a grant or multiplier lookup')
+check(messageKey=='bossReceipt','Credited boss payout omitted receipt category')
 '''
 def run(source, *, include_boss=True):
     fixture=build(source,include_boss=include_boss)

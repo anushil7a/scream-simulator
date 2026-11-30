@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show earned boss rewards before routine milestone notices (2026-11-29)
+
+- Boss payouts now use the receipt priority when the server credits positive XP or coins. A boss payout can display before an accompanying milestone, while urgent and save warnings take precedence. Awards, cap calculations and boss eligibility are unchanged. The bounded toast queue remains subject to overflow.
+- In matched disposable Studio runs using iPhone 7 landscape, a staged Metronome defeat took the player from level 19 to 20 and credited 100 XP and 35 coins. The baseline showed the milestone first and displayed the fitted payout about 4.05 seconds later. The candidate showed the fitted payout in its first sampled visible state after the level changed, then displayed the milestone about 4.05 seconds later. See build/boss-receipt-native.json. Both disposable places closed and the default viewport was restored.
+- Independent review cleared the change. Reward credit passed 60 assertions, save/notification integration passed 252, and the action feedback suite passed both its 14 action and 13 gear checks. All 323 full checks passed with unchanged inputs. The rebuilt standard candidate audited 99 production sources. GitHub DNS blocked reconciliation and the connector returned no open PR. The Studio fixture used a staged final hit and temporary profile. Real microphone, physical devices, live persistence and multiplayer remain release checks.
+
 ## Show when a defeated boss will return (2026-11-29)
 
 - The guide showed Boss defeated for the full 90-second wait. It now uses the server's respawn deadline to display Returns in Ns when the selected boss is defeated. If the deadline is missing or elapsed while the boss still appears defeated, the guide says Boss defeated. Level requirements still take priority.

@@ -181,6 +181,21 @@ do
  s.canSave=true;s.milestone=nil
 end
 do
+ local reward='Whispering Metronome defeated · +95 XP · +30 coins'
+ notifications=Queue.new()
+ notify('Routine guidance',false,'voice');frame()
+ s.canSave=true;s.milestone='Level 20'
+ state(p,reward,nil,false,'bossReceipt')
+ check(frame()==reward and notifications.active.key=='bossReceipt','Boss payout waited behind routine guidance or a milestone')
+ s.data.xp+=100
+ state(p,reward,nil,false,'bossReceipt')
+ check(#notifications.pending==3,'Equal boss receipts were merged')
+ s.canSave=false
+ state(p,saving,nil,true,'save')
+ check(frame()==saving,'Boss payout outranked the save warning')
+ s.canSave=true;s.milestone=nil
+end
+do
  local packets={}
  stateRemote.FireClient=function(_,_,packet)table.insert(packets,packet)end
  local function periodic() state(p,nil,nil,nil,nil,true) end
@@ -249,10 +264,10 @@ if '--negative-controls' in sys.argv:
  mutate_queue('key=="save" and 2 or urgent and 1 or receipt and .5 or 0','urgent and 1 or receipt and .5 or 0','Save warning evicted before any displayed frame')
  assert payload.count(',nil,true,"save")')==2
  run(payload.replace(',nil,true,"save")',',nil,true)'),'Save warning evicted before any displayed frame')
- needle='messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="welcome") and messageKey or nil'
+ needle='messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="welcome") and messageKey or nil'
  assert payload.count(needle)==1
  run(payload.replace(needle,'messageKey=nil'),'Save warning evicted before any displayed frame')
- needle='(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="welcome") and key or nil'
+ needle='(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="welcome") and key or nil'
  assert payload.count(needle)==1
  run(payload.replace(needle,'nil'),'Save warning evicted before any displayed frame')
  needle='if data.savingAvailable==true and not data.savingDelayed then notifications:Remove("save") end'
@@ -267,6 +282,10 @@ if '--negative-controls' in sys.argv:
               'Training receipt waited behind routine guidance or a milestone')
  run(payload.replace('or data.messageUrgent or key=="trainingReceipt"','or data.messageUrgent'),
      'Training receipt waited behind routine guidance or a milestone')
+ mutate_queue(' or key=="bossReceipt"','',
+              'Boss payout waited behind routine guidance or a milestone')
+ run(payload.replace('or key=="trainingReceipt" or key=="bossReceipt") then','or key=="trainingReceipt") then'),
+     'Boss payout waited behind routine guidance or a milestone')
  run(payload.replace('.." coins · "..q.name','.." coins · Garden"'),'Equal claim receipts merged')
  mutate_queue('if not receipt then','if true then','Equal claim receipts merged')
  mutate_queue('or urgent and 1 or receipt and .5 or 0','or receipt and 1.5 or urgent and 1 or 0','Receipt moved ahead of a queued urgent warning')
