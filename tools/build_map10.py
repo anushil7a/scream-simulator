@@ -81,7 +81,30 @@ terrace('VolcanoPlateau',200,510,-275,135,32,dark,[(200,300,23,57)])
 # Main gentle routes connect all terrace levels, exact endpoints used by QA.
 # GardenCoast spans the full 58..102 notch so the ramp edges support the avatar.
 routes=[('AcademyGarden',[-90,32,-170],[-90,16,-70],36),('GardenCoast',[80,16,150],[80,0,250],44),('GardenArena',[-190,16,110],[-290,0,110],36),('AcademyAmphitheatre',[-70,32,-330],[90,32,-330],32),('VolcanoBridgeNorth',[90,32,-190],[300,32,-180],28),('VolcanoBridgeSouth',[170,16,40],[300,32,40],30),('ShrineAscent',[450,32,-250],[450,64,-420],26),('ShrineApproach',[450,64,-420],[350,64,-420],28)]
+# The western descent connects the Academy flowerbeds to the safe outer shore.
+# Match the plateau lip at z=-100 and stay below the main route grade limit.
+west_high=(-503,32.43,-102)
+west_low=(-503,.08,62)
+routes.append(('WestGardenDescent',west_high,west_low,26))
 for n,a,b,w in routes:ramp(n,a,b,w)
+west_deck=p[-1]
+pitch=west_deck['rotation'][0]
+length=west_deck['size'][2]
+west_x=west_high[0]
+for side in (-1,1):
+ x=west_x+side*12.3
+ box(f'WestGardenRail{side}',[x,west_deck['position'][1]+2.22,west_deck['position'][2]],
+     [1.3,2.6,length-6],[155,124,89],True,[pitch,0,0],material='Sandstone')
+ box(f'WestGardenRailCap{side}',[x,west_deck['position'][1]+3.61,west_deck['position'][2]],
+     [1.65,.32,length-6],[53,107,104],False,[pitch,0,0])
+for index,fraction in enumerate((.24,.48,.72)):
+ top=west_high[1]+(west_low[1]-west_high[1])*fraction-.8
+ z=west_high[2]+(west_low[2]-west_high[2])*fraction
+ box(f'WestGardenPier{index}',[west_x,top/2,z],[18,top,4],rock,True,material='Sandstone')
+for name,z,floor,yaw in (('Beach',-112,32,0),('Gardens',67,0,180)):
+ box(f'WestGarden{name}Sign',[-483,floor+5,z],[12,2.5,.5],[41,70,69],False,[0,yaw,0])
+ for i,x in enumerate((-488,-478)):
+  box(f'WestGarden{name}Post{i}',[x,floor+2,z],[.7,4.1,.75],rock,False,material='Sandstone')
 # Road ribbons and central switchback with planted islands.
 for n,pos,sz in [('AcademySpine',[-300,32.13,-260],[350,.2,26]),('AcademyTraining',[-300,32.14,-400],[360,.2,26]),('GardenSpine',[-10,16.13,110],[360,.2,30]),('GardenNorth',[-30,16.14,-60],[320,.2,28]),('GardenWest',[-90,16.15,20],[28,.2,180]),('GardenEast',[100,16.16,25],[28,.2,180]),('CoastalWalk',[0,.12,420],[960,.2,36]),('CoastArena',[-430,.13,260],[30,.2,280]),('SportsApproach',[300,.14,240],[30,.2,320])]:box(n,pos,sz,cream,False)
 # Academy open pavilions with readable fountain and training clear pads.

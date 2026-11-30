@@ -15,7 +15,7 @@ Layout.Soccer={practiceGoal=V(290,1.05,341.5),center=V(310,1.2,300),origin=V(277
 Layout.Volley={center=V(80,2,340),serve=V(80,3,324),board=V(55,4,319),min=V(60,0,314),max=V(100,0,366),playerMin=V(53,0,307),playerMax=V(107,0,373),netZ=340,netMinX=60,netMaxX=100,minimumCrossingHeight=9.2,floorBallY=1.1}
 Layout.MapLandmarks={{name="1 Academy",x=-300,y=32,z=-260},{name="2 Training",x=-300,y=32,z=-400},{name="3 Stadium",x=-330,y=0,z=120},{name="4 Gardens",x=-460,y=32,z=-160},{name="5 Market",x=-40,y=16,z=120},{name="6 Coast",x=-220,y=0,z=420},{name="7 Nick pitch",x=310,y=0,z=300},{name="8 Amphitheatre",x=90,y=32,z=-330},{name="9 Volcano",x=350,y=32,z=-80},{name="10 Shrine",x=350,y=64,z=-420}}
 Layout.AmphitheatreEntrance=V(112,35,-229)
-Layout.MapRoads={{name="CoastalWalk",x=0,z=420,width=960,depth=36},{name="GardenSpine",x=-30,z=110,width=400,depth=30},{name="AcademySpine",x=-300,z=-260,width=350,depth=26},{name="GardenWest",x=-90,z=20,width=28,depth=180},{name="SportsApproach",x=300,z=240,width=30,depth=320}}
+Layout.MapRoads={{name="CoastalWalk",x=0,z=420,width=960,depth=36},{name="GardenSpine",x=-30,z=110,width=400,depth=30},{name="AcademySpine",x=-300,z=-260,width=350,depth=26},{name="GardenWest",x=-90,z=20,width=28,depth=180},{name="WestGardenDescent",x=-503,z=-20,width=26,depth=164},{name="SportsApproach",x=300,z=240,width=30,depth=320}}
 Layout.MapRegions={
 {name="Academy",x=-290,z=-300,width=460,depth=400,color=Color3.fromRGB(205,184,140)},
 {name="Music",x=90,z=-330,width=310,depth=330,color=Color3.fromRGB(109,67,143)},
@@ -162,6 +162,20 @@ Layout.PartSpecs={
 {id="VolcanoBridgeSouth",position=Vector3.new(235.12215520134322,23.00748898908637,40.0),size=Vector3.new(30,2,130.98091464026353),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-7.016501744722909,90.0,0),material="SmoothPlastic"},
 {id="ShrineAscent",position=Vector3.new(450.0,47.01725894766778,-335.18498655102724),size=Vector3.new(26,2,172.9855485293497),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-10.660348294535334,180.0,0),material="SmoothPlastic"},
 {id="ShrineApproach",position=Vector3.new(400.0,63.08,-420.0),size=Vector3.new(28,2,100.0),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-0.0,-90.0,0),material="SmoothPlastic"},
+{id="WestGardenDescent",position=Vector3.new(-503.0,15.273905042944287,-20.193526962565564),size=Vector3.new(26,2,167.16017019613255),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(11.158685680492333,0.0,0),material="SmoothPlastic"},
+{id="WestGardenRail-1",position=Vector3.new(-515.3,17.493905042944288,-20.193526962565564),size=Vector3.new(1.3,2.6,161.16017019613255),color=Color3.fromRGB(155,124,89),collidable=true,rotation=Vector3.new(11.158685680492333,0,0),material="Sandstone"},
+{id="WestGardenRailCap-1",position=Vector3.new(-515.3,18.88390504294429,-20.193526962565564),size=Vector3.new(1.65,0.32,161.16017019613255),color=Color3.fromRGB(53,107,104),collidable=false,rotation=Vector3.new(11.158685680492333,0,0),material="SmoothPlastic"},
+{id="WestGardenRail1",position=Vector3.new(-490.7,17.493905042944288,-20.193526962565564),size=Vector3.new(1.3,2.6,161.16017019613255),color=Color3.fromRGB(155,124,89),collidable=true,rotation=Vector3.new(11.158685680492333,0,0),material="Sandstone"},
+{id="WestGardenRailCap1",position=Vector3.new(-490.7,18.88390504294429,-20.193526962565564),size=Vector3.new(1.65,0.32,161.16017019613255),color=Color3.fromRGB(53,107,104),collidable=false,rotation=Vector3.new(11.158685680492333,0,0),material="SmoothPlastic"},
+{id="WestGardenPier0",position=Vector3.new(-503,11.933,-62.64),size=Vector3.new(18,23.866,4),color=Color3.fromRGB(156,119,80),collidable=true,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenPier1",position=Vector3.new(-503,8.051,-23.28),size=Vector3.new(18,16.102,4),color=Color3.fromRGB(156,119,80),collidable=true,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenPier2",position=Vector3.new(-503,4.168999999999999,16.08),size=Vector3.new(18,8.337999999999997,4),color=Color3.fromRGB(156,119,80),collidable=true,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenBeachSign",position=Vector3.new(-483,37,-112),size=Vector3.new(12,2.5,0.5),color=Color3.fromRGB(41,70,69),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
+{id="WestGardenBeachPost0",position=Vector3.new(-488,34,-112),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenBeachPost1",position=Vector3.new(-478,34,-112),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenGardensSign",position=Vector3.new(-483,5,67),size=Vector3.new(12,2.5,0.5),color=Color3.fromRGB(41,70,69),collidable=false,rotation=Vector3.new(0,180,0),material="SmoothPlastic"},
+{id="WestGardenGardensPost0",position=Vector3.new(-488,2,67),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenGardensPost1",position=Vector3.new(-478,2,67),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
 {id="AcademySpine",position=Vector3.new(-300,32.13,-260),size=Vector3.new(350,0.2,26),color=Color3.fromRGB(239,219,172),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
 {id="AcademyTraining",position=Vector3.new(-300,32.14,-400),size=Vector3.new(360,0.2,26),color=Color3.fromRGB(239,219,172),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
 {id="GardenSpine",position=Vector3.new(-10,16.13,110),size=Vector3.new(360,0.2,30),color=Color3.fromRGB(239,219,172),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},

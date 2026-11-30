@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 western Garden-to-Beach access
+
+- The standard City pathfinder routed both Garden approaches to the first Beach bottle through 224 sampled studs inside PvP. The new western descent is 26 studs wide with a 19.7% grade. It connects the upper flowerbeds to the shore outside the Stadium and Garden combat boundaries. Stone rails and piers, directional signs at both ends, and a minimap segment mark the route.
+- In matched native Studio path probes, the eastern approach fell from 1,115 to 776 studs and the western approach from 1,210 to 755. Both selected paths had zero sampled PvP exposure. The café approach still measured 457 studs with 26 inside PvP. Both signs fit. A staged avatar walked down and back up at 16 studs/s in 12.32 seconds each way, clearing both landings without entering PvP.
+- Independent review confirmed all 609 prior base geometry records were preserved and the 14 new records matched the generator. The active map contract, ground, render, ramp, and PvP checks passed. This used path sampling and scripted walking on the descent in a local place. Unassisted wayfinding and physical-device or multiplayer traversal remain open.
+
 ## November 30 guide Garden players to the nearest unwatered bed
 
 - At the eastern Rambla flowerbed, the old active quest packet pointed to the far western bed 60.83 studs away. The server now picks the nearest unwatered bed from the avatar position on acceptance and from the bed just watered after each valid prompt. The selected destination stays steady while the player moves. The guide origin lives only for the current attempt.

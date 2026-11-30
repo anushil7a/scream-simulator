@@ -26,6 +26,7 @@ local names={
  CoastDockMarquee="TIMBER PIER",
  EastShrineMarquee="ECLIPSE SHRINE",
 }
+local approachSigns={WestGardenBeachSign="BEACH ACCESS →",WestGardenGardensSign="← GARDENS ACCESS"}
 local encounterSignIds={StadiumMarquee="aurelia",NorthMusicMarquee="typhon"}
 local encounters={}
 for _,spec in ipairs(BossCatalog.Entries) do encounters[spec.id]=spec end
@@ -57,6 +58,7 @@ function Finish.Build(world)
  local pavilions={}
  for _,p in ipairs(world:GetChildren()) do
   if not p:IsA("BasePart") then continue end
+  if approachSigns[p.Name] then mark(p,approachSigns[p.Name]) end
   local pavilion=p.Name:match("^(AcademyPavilion[0-3])")
   if pavilion then
    local model=pavilions[pavilion]
