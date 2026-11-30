@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep players informed during slow portal transfers (2026-11-30)
+
+- A pending transfer could outlast the opening toast, and another hold was intentionally ignored while it was pending. After six seconds the current attempt now posts one still-connecting notice. The timer cannot start another transfer, unlock a pending attempt, or overwrite a newer attempt or reported failure.
+- A guarded zero-ID Hall used the normal F prompt and HUD with a simulated Roblox transport. Opening, still connecting and failure all rendered and fit a 624 by 16 desktop label. The slow notice first rendered 6.05 seconds after opening. A repeated hold made no new request during the delay. After the simulated failure, a new hold made request two. See `build/slow-portal-notice-native.json`. The disposable session and tab closed without saving fixture edits.
+- Independent review cleared the update. The travel suite passed 45 assertions and both new negative controls, the notice suite passed 820 assertions, and all 323 full checks and builds passed with unchanged inputs. Both configured pairs rebuilt with placeholder IDs. A true City to Hall to City test still needs the approved universe and both place IDs. [Roblox transfer failure handling](https://create.roblox.com/docs/projects/teleport#handle-failed-teleports)
+
 ## Let linked Hall test builds start in their configured places (2026-11-30)
 
 - The shared Hall World module admitted only Studio with zero place and universe IDs. Bootstrap required that module even in the approved-ID Studio and Roblox-client test builds, so both failed before gameplay initialization. Paired Hall now uses the same exact runtime, universe and destination guard as its arena script. Standalone Hall still requires zero-ID Studio.

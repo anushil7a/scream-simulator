@@ -93,6 +93,11 @@ function Travel.Bind(prompt)
   local attempt=serial
   pending[player]=attempt
   setTravelStatus(player,"Opening the other world...")
+  task.delay(6,function()
+   if pending[player]==attempt and player.Parent==players then
+    setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")
+   end
+  end)
   local ok=pcall(function()
    local options=Instance.new("TeleportOptions")
    options:SetTeleportData({travelAttempt=attempt})

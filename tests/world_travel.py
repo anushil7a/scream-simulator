@@ -26,8 +26,16 @@ local workspace={}
 local Vector3={zero=vector(0)}
 local clock,afterWait=0,nil
 local os={clock=function()return clock end}
-local task={defer=function(callback,...)callback(...)end,wait=function(seconds)
+local scheduled={}
+local function advance(seconds)
  clock+=seconds
+ for index=#scheduled,1,-1 do
+  local job=scheduled[index]
+  if clock>=job.at then table.remove(scheduled,index);job.callback() end
+ end
+end
+local task={delay=function(seconds,callback)table.insert(scheduled,{at=clock+seconds,callback=callback})end,defer=function(callback,...)callback(...)end,wait=function(seconds)
+ advance(seconds)
  if afterWait then local callback=afterWait;afterWait=nil;callback() end
 end}
 local players={PlayerRemoving=signal(),PlayerAdded=signal(),current={}}
@@ -97,11 +105,31 @@ check(#attempts==1 and attempts[1].id==30 and attempts[1].player==p,"Duplicate h
 local first=attempts[1].options
 check(first:GetTeleportData().travelAttempt==1+1 and next(first:GetTeleportData(),"travelAttempt")==nil,"Travel carried unexpected gameplay data")
 events.emit(p,nil,nil,99,first);activate(p);check(#attempts==1,"Unrelated destination reopened travel")
+advance(5.9)
+check(p.TravelStatus=="Opening the other world...","Delay guidance interrupted a normal transfer")
+advance(.2);activate(p)
+check(p.TravelStatus:find("still connecting",1,true) and #attempts==1,
+ "A slow portal gave no feedback or started a second transfer")
 events.emit(p,nil,nil,30,first);check(p.TravelStatus:find("failed"),"Matching delayed failure did not restore retry")
 activate(p);events.emit(p,nil,nil,30,first);activate(p)
 check(#attempts==2,"Stale failure unlocked a newer pending attempt")
 players.PlayerRemoving.emit(p);p.Parent=nil;activate(p)
 check(#attempts==2 and root.Position.x==8,"Departed character reused the source prompt")
+local departingStatus=p.TravelStatus
+advance(7)
+check(p.TravelStatus==departingStatus,"Delayed guidance wrote after departure")
+local paused=actor(7)
+activate(paused)
+local completed=attempts[#attempts].options
+advance(2)
+events.emit(paused,nil,nil,30,completed)
+check(paused.TravelStatus:find("failed"),"Failed portal did not report its result")
+activate(paused)
+advance(4.1)
+check(paused.TravelStatus=="Opening the other world...","Stale timer changed the newer transfer")
+events.emit(paused,nil,nil,30,attempts[#attempts].options)
+advance(3)
+check(paused.TravelStatus:find("failed"),"Delayed status overwrote the failed result")
 local landing=vector(54)
 local fromPeer={SourceGameId=10,SourcePlaceId=30}
 local direct,directRoot=actor(8)
@@ -489,6 +517,10 @@ if '--negative-controls' in sys.argv:
         'Configured travel prompt lost its action or destination')
     run(GATE.replace(' or pending[player]',''), 'Duplicate hold or wrong travel target')
     run(GATE.replace('failed(player,data.travelAttempt,','failed(player,pending[player],'), 'Stale failure unlocked a newer pending attempt')
+    run(GATE.replace('setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")', ''),
+        'A slow portal gave no feedback or started a second transfer')
+    run(GATE.replace('pending[player]==attempt and player.Parent==players','pending[player] and player.Parent==players'),
+        'Stale timer changed the newer transfer')
     run(GATE.replace('assert(studio~=clientTest and (','assert(('), 'Travel gate accepted live context')
     run(GATE.replace('studio~=clientTest and (','(studio or clientTest) and ('), 'Client test admitted Studio')
     run(GATE.replace('game.PlaceId==settings.source','(clientTest or game.PlaceId==settings.source)'),
