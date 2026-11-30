@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 confirm an effective roll against a training strike
+
+- The server now gives the targeted player a brief **STRIKE DODGED** confirmation when an active roll prevents a strike that would otherwise land. Stepping out of the strike or taking cover does not trigger it. Trainer damage, knockouts, and PvP quest credit follow their existing rules.
+- In the zero-ID Studio baseline the staged in-range roll left the player at 100 HP but produced no result on the HUD. In the rebuilt fixture the same roll left HP at 100 and displayed the new confirmation. A step outside at impact stayed quiet. An unprotected in-range hit still dealt 8 damage and displayed **TRAINER HIT**. The fixture staged positions, called the server dodge directly and advanced the impact deterministically.
+- The iPhone 7 landscape emulator displayed the confirmation in the existing 116 × 18 label, with 100 × 13 text bounds in the 666 × 316 usable HUD. Both places closed and the desktop viewport was restored. Physical touch and unassisted onboarding remain open.
+- Independent review cleared the change. The focused server and client suites passed 81 combined negative controls. See `build/rookie-dodge-native.json` and `build/verify-rookie-dodge-final.json`.
+
 ## November 30 skip repeated boss transforms
 
 - The client still samples nearby boss motion at its existing cadence. It submits only groups whose world transforms changed, and marks a group current after a successful write. An interrupted write leaves the affected groups eligible for retry.

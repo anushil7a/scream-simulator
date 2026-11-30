@@ -2688,7 +2688,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   sustainedBeams:Update(key,os.clock(),pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
   return
  end
- if kind=="SustainedDamageTaken" or kind=="BossHit" or kind=="TrainingHit" or kind=="BeamDodged" or kind=="BeamBodyBlocked" then
+ if kind=="SustainedDamageTaken" or kind=="BossHit" or kind=="TrainingHit" or kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BeamBodyBlocked" then
   local character=p.Character
   if pos and character and character:FindFirstChildOfClass("Humanoid")==pos then
    local now=os.clock()
@@ -2699,10 +2699,11 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
     end
    else
     academy.defenderCoverUntil=nil
-    if kind=="BeamDodged" then
+    if kind=="BeamDodged" or kind=="TrainingDodged" then
      -- A damage cue can be throttled during this window. Do not leave a dodge-only tail.
      local hitUntil=academy.defenderHitUntil
      academy.defenderDodgeUntil=hitUntil and hitUntil>now and hitUntil or expires
+     academy.defenderDodgeText=kind=="TrainingDodged" and "STRIKE DODGED" or nil
     else
      academy.defenderHitUntil=expires
      academy.defenderHitText=kind=="BossHit" and "BOSS HIT YOU" or kind=="TrainingHit" and "TRAINER HIT" or nil
@@ -2931,7 +2932,7 @@ connectClient(Run.RenderStepped,function(dt)
   end
   academy.incomingHit.Visible=gameplayVisible and windowFocused and alive and (hit or dodged or covered)
   if academy.incomingHit.Visible then
-   local text=hit and (academy.defenderHitText or dodged and "HIT + DODGE" or "BEAM HIT YOU") or dodged and "BEAM DODGED" or "BODY BLOCK"
+   local text=hit and (academy.defenderHitText or dodged and "HIT + DODGE" or "BEAM HIT YOU") or dodged and (academy.defenderDodgeText or "BEAM DODGED") or "BODY BLOCK"
    if academy.incomingHit.Text~=text then
     academy.incomingHit.Text=text
     academy.incomingHit.TextColor3=hit and Color3.fromRGB(255,157,146) or dodged and Color3.fromRGB(147,236,192) or Color3.fromRGB(168,221,255)

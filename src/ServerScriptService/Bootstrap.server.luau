@@ -1314,8 +1314,12 @@ local function stepTraining(now)
    if now>=strike.at then
     clearTrainingStrike(bot)
     -- An announced strike resolves against the same character; cover matters at impact.
-    if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,now<s.dodgingUntil)
+    if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false)
      and audible(bot.model,bot.root.Position,r.Position,c) then
+     if now<s.dodgingUntil then
+      effect:FireClient(p,"TrainingDodged",h)
+      continue
+     end
      s.nextHeal=now+Config.HealQuietSeconds
      if h.Health<=bot.training.damage then eject(p,h,bot.training.name)
      else

@@ -189,11 +189,24 @@ bot.trainingTarget=player
 stepTraining(58);assert(bot.strike,"No dodge control strike")
 session.dodgingUntil=60
 stepTraining(58+TrainingRules.Windup)
-assert(#cues==sentBefore and health.Health==before,"Dodged training strike issued hit feedback")
-session.dodgingUntil=0;health.Health=8
-stepTraining(62);assert(bot.strike,"No lethal control strike")
+local dodgeCue=cues[sentBefore+1]
+assert(#cues==sentBefore+1 and dodgeCue[1]==player and dodgeCue[2]=="TrainingDodged" and dodgeCue[3]==health
+ and dodgeCue[4]==before and health.Health==before,"An in-range roll did not confirm a trainer dodge")
+stepTraining(59.3)
+assert(#cues==sentBefore+1,"An old strike repeated its dodge cue")
+stepTraining(62);assert(bot.strike,"No outside roll strike")
+root.Position=Vector3.new(pos.X+5,pos.Y,pos.Z);session.dodgingUntil=64
 stepTraining(62+TrainingRules.Windup)
-assert(#cues==sentBefore and ejections==1,"Training knockout issued extra hit feedback")
+assert(#cues==sentBefore+1 and health.Health==before,"A roll outside the volume falsely confirmed a dodge")
+root.Position=pos
+stepTraining(66);assert(bot.strike,"No line-of-sight roll strike")
+clearSight=false;session.dodgingUntil=68
+stepTraining(66+TrainingRules.Windup)
+assert(#cues==sentBefore+1 and health.Health==before,"A roll behind cover falsely confirmed a dodge")
+clearSight=true;session.dodgingUntil=0;health.Health=8
+stepTraining(70);assert(bot.strike,"No lethal control strike")
+stepTraining(70+TrainingRules.Windup)
+assert(#cues==sentBefore+1 and ejections==1,"Training knockout issued extra hit feedback")
 assert(knockoutSource=="Rookie","Trainer knockout omitted its authoritative source")
 print("PASS training strike visibility, cancellation, targeting, deadlines and cue fencing")
 '''
@@ -233,6 +246,15 @@ args = parser.parse_args()
 source = (ROOT / SOURCE_PATH).read_text(encoding='utf-8')
 run(source)
 if args.negative_controls:
+    dodge_cue='      effect:FireClient(p,"TrainingDodged",h)\n'
+    assert source.count(dodge_cue)==1
+    run(source.replace(dodge_cue,''),'An in-range roll did not confirm a trainer dodge')
+    run(source.replace('TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false)',
+                       '(now<s.dodgingUntil or TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false))',1),
+        'A roll outside the volume falsely confirmed a dodge')
+    run(source.replace('     and audible(bot.model,bot.root.Position,r.Position,c) then',
+                       '     and (now<s.dodgingUntil or audible(bot.model,bot.root.Position,r.Position,c)) then',1),
+        'A roll behind cover falsely confirmed a dodge')
     source_call='eject(p,h,bot.training.name)'
     assert source.count(source_call)==1
     run(source.replace(source_call,'eject(p,h)'),'Trainer knockout omitted its authoritative source')

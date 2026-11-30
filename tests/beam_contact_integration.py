@@ -487,6 +487,18 @@ clock+=2;hud()
 check(not academy.incomingHit.Visible,'Training cue outlived the damage window')
 send('TrainingHit',h);send('BossHit',h);hud()
 check(academy.incomingHit.Text=='BOSS HIT YOU','A newer boss hit retained the training label')
+clock+=2;hud()
+pcall(send,'TrainingDodged',{});hud()
+check(not academy.incomingHit.Visible,'Trainer dodge accepted an obsolete humanoid')
+local trainerDodgeHandled=pcall(send,'TrainingDodged',h);hud()
+check(trainerDodgeHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='STRIKE DODGED',
+ 'Confirmed trainer dodge did not appear')
+send('BeamDodged',h);hud()
+check(academy.incomingHit.Text=='BEAM DODGED','A new beam dodge retained the trainer caption')
+send('TrainingDodged',h);send('TrainingHit',h);hud()
+check(academy.incomingHit.Text=='TRAINER HIT','Trainer dodge hid actual damage')
+protectionRemaining=1;hud();protectionRemaining=0;hud()
+check(not academy.incomingHit.Visible,'Trainer dodge replayed after protection')
 rig,id=make()
 root.Position=idleRoot
 sustainedBeams:Remove(p.UserId)
@@ -572,7 +584,7 @@ def main():
             (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Cover hid confirmed damage'),
             (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
-            (event, 'if kind=="BeamDodged" then','if false then', 'A recent evade concealed damage'),
+            (event, 'if kind=="BeamDodged" or kind=="TrainingDodged" then','if false then', 'A recent evade concealed damage'),
             (hud, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady mixed cover feedback repeated writes'),
             (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix then','if true then','Steady mixed cover feedback repeated writes'),
             (hud, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
@@ -583,6 +595,7 @@ def main():
             (hud, 'dodged and "HIT + DODGE" or "BEAM HIT YOU"', '"BEAM HIT YOU"', 'A recent evade concealed damage'),
             (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
             (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Landed training strike did not appear'),
+            (event, 'kind=="TrainingDodged" and "STRIKE DODGED" or nil', 'nil', 'Confirmed trainer dodge did not appear'),
             (event, 'hitUntil and hitUntil>now and hitUntil or expires','expires','A dodge-only tail outlived the mixed damage window'),
             (event, ' or kind=="BeamBodyBlocked" then', ' then', 'Body cover was not shown'),
             (event, 'if now>=math.max(academy.defenderHitUntil or 0,academy.defenderDodgeUntil or 0) then', 'if true then', 'Body cover outlived a higher-priority hit'),
