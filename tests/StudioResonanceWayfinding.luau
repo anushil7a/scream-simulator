@@ -45,6 +45,16 @@ local prompt=assert(world.Hall:FindFirstChild("TrainingPortal",true))
 local entry=Vector3.new(layout.HallEntry.x,3.8,layout.HallEntry.z)
 assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and layout.IsSafeApron(entry))
 floorAt(entry,"ArenaFloor")
+local marquee=assert(world.Hall:FindFirstChild("TrainingReturnMarquee"),"Missing directions in the Hall arrival view")
+assert(not marquee.CanCollide and not marquee.CanQuery and not marquee.CastShadow)
+local eye=entry+Vector3.yAxis*2
+assert(prompt.Parent.Position.Z>entry.Z and marquee.Position.Z<entry.Z and not cast(eye,marquee.Position-eye),
+ "Mixing desk marquee is obstructed from the arrival apron")
+local marqueeGui=marquee:FindFirstChildOfClass("SurfaceGui")
+assert(marqueeGui and marqueeGui.Face==Enum.NormalId.Back,"Mixing desk marquee faces away from arriving players")
+local directionLines={}
+for _,label in ipairs(marqueeGui:GetChildren()) do directionLines[label.Text]=true end
+assert(directionLines["PVP AHEAD"] and directionLines["TRAINING CITY BEHIND YOU"],"Arrival directions are incomplete")
 assert(not world.Hall:FindFirstChild("TrainingPortalField"), "Hall return camera still looks through a portal pane")
 local headerWaves=0
 for _,part in ipairs(world.Hall:GetChildren()) do

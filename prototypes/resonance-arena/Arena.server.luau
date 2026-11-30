@@ -75,7 +75,7 @@ local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  sub.TextColor3=paper
  sub.Text=body
  sub.Parent=gui
- return plate
+ return plate,sub
 end
 
 local function speaker(parent,x,z,face,spec)
@@ -180,6 +180,10 @@ for _,side in ipairs({-1,1}) do
   box(arena,"ChannelMeter",i*2.6-11.7,5.7,side*4.05,.5,h,.14,gold,false)
  end
 end
+local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
+ console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD","TRAINING CITY BEHIND YOU",blue,Enum.NormalId.Back)
+returnDirection.Position=UDim2.fromScale(.03,.64)
+returnDirection.Size=UDim2.fromScale(.94,.32)
 sign(arena,"HallSign",0,13.3,-73.6,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
 for _,side in ipairs({-1,1}) do
  for i,height in ipairs({1.4,3.2,5.6,8.9,6.5,4.3,2.6}) do

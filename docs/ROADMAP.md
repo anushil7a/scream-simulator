@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Signpost both directions at the Hall arrival apron (2026-11-30)
+
+- The four combat spawns had return directions, while the portal arrival faced the floor with the Training City arch behind it. The existing mixing desk now carries a non-solid sign reading “PvP ahead” and “Training City behind you.”
+- In the rebuilt zero-ID Hall, the arrival was at z54 and the return prompt at z62. Both sign lines fit on screen with a forward-facing camera in desktop Studio and the iPhone 17 Pro simulator. The shorter projected line was 23.6 px on desktop and 10.9 px in the phone viewport. An oblique camera can still put the sign off screen. The native directional and geometry assertions passed and rejected a reversed sign face. See `build/hall-arrival-wayfinding-native.json`.
+- Independent review cleared the change. Physical console and phone checks and actual travel still require the approved test universe and both place IDs.
+
 ## Keep players informed during slow portal transfers (2026-11-30)
 
 - A pending transfer could outlast the opening toast, and another hold was intentionally ignored while it was pending. After six seconds the current attempt now posts one still-connecting notice. The timer cannot start another transfer, unlock a pending attempt, or overwrite a newer attempt or reported failure.
