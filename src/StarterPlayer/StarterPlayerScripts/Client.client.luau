@@ -1333,37 +1333,18 @@ do
  function academy.hitFov()
   if not (data.settings.reducedShake or platformReducedMotion) then hitFovAt=os.clock() end
  end
- function academy.flashHitTarget(pos)
-  if typeof(pos)~="Vector3" or data.settings.reducedShake or platformReducedMotion then return end
-  local best,bestDist=nil,9
-  for _,model in ipairs(game:GetService("CollectionService"):GetTagged("CityResident")) do
-   if model:GetAttribute("ResidentActive")~=false then
-    local r=model:FindFirstChild("HumanoidRootPart")
-    if r then local d=(r.Position-pos).Magnitude;if d<bestDist then best=model;bestDist=d end end
-   end
+ function academy.flashHitTarget(model)
+  if typeof(model)~="Instance" or not model:IsA("Model") or not model:IsDescendantOf(workspace)
+   or data.settings.reducedShake or platformReducedMotion then return end
+  local bossHealth=model:GetAttribute("BossHealth")
+  if model:GetAttribute("ResidentActive")==false or (type(bossHealth)=="number" and bossHealth<=0) then return end
+  if not hitHighlight then
+   hitHighlight=Instance.new("Highlight")
+   hitHighlight.Name="BeamHitFlash";hitHighlight.DepthMode=Enum.HighlightDepthMode.Occluded
+   hitHighlight.FillColor=Color3.fromRGB(255,244,214);hitHighlight.OutlineColor=gold
+   hitHighlight.FillTransparency=1;hitHighlight.OutlineTransparency=1;hitHighlight.Parent=gui
   end
-  if not best then
-   local world=workspace:FindFirstChild("ScreamSimulatorWorld")
-   local encounters=world and world:FindFirstChild("BossEncounters")
-   if encounters then
-    bestDist=18
-    for _,boss in ipairs(encounters:GetChildren()) do
-     local core=boss:FindFirstChild("Core")
-     if core and core:IsA("BasePart") and (boss:GetAttribute("BossHealth") or 0)>0 then
-      local d=(core.Position-pos).Magnitude;if d<bestDist then best=boss;bestDist=d end
-     end
-    end
-   end
-  end
-  if best then
-   if not hitHighlight then
-    hitHighlight=Instance.new("Highlight")
-    hitHighlight.Name="BeamHitFlash";hitHighlight.DepthMode=Enum.HighlightDepthMode.Occluded
-    hitHighlight.FillColor=Color3.fromRGB(255,244,214);hitHighlight.OutlineColor=gold
-    hitHighlight.FillTransparency=1;hitHighlight.OutlineTransparency=1;hitHighlight.Parent=gui
-   end
-   hitHighlight.Adornee=best;hitHighlight.Enabled=true;hitFlashUntil=os.clock()+.12
-  end
+  hitHighlight.Adornee=model;hitHighlight.Enabled=true;hitFlashUntil=os.clock()+.12
  end
  function academy.onLaunchFeedback()
   if windowFocused and not beamBlocked() then playGameplayCue("Launch") end
@@ -2820,7 +2801,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   if hitFeedback:Accept(id,aura,os.clock()) then
    playGameplayCue("Hit");beamScreenFeedback:Hit(os.clock(),screenFeedbackAllowed())
    if screenFeedbackAllowed() and academy.hitFov then academy.hitFov() end
-   if academy.flashHitTarget then academy.flashHitTarget(pos) end
+   if academy.flashHitTarget then academy.flashHitTarget(direction) end
    if id==academy.attackCueSequence then academy.attackCueUntil=nil end
    if sustainedBeams and typeof(pos)=="Vector3" then
     local attack=sustainedControl and sustainedControl.attack

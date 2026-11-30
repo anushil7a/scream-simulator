@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 flash the NPC that actually took beam damage
+
+- Hit flashes use the server-confirmed NPC model. Player and prop hits, missing models, and inactive NPCs do not redirect the flash to a bystander. The damage badge, hit position, and authoritative damage remain unchanged.
+- In two matched zero-ID City Studio runs with Gameplay Effects muted, a scripted sustained beam lowered the defender from 100 to 94 HP and left Pau Vidal unharmed seven studs away. Both runs showed the damage badge. The baseline flashed Pau's model. The revised run did not. In a separate positive control, aiming at Pau lowered his health from 60 to 50, flashed his model, and left the player at 100 HP. The initial ack sample missed the baseline active flag, but both documented PvP runs received two actual server hit packets. See `build/hit-flash-identity/native-result.json`.
+- Independent review and the focused server differential (191 assertions, 11 negative controls) and client contact integration (478 assertions) passed. See `build/verify-hit-flash-identity-final.json` for full verification. Disposable places closed. Next check the first Rookie spar with unassisted voice and physical controls when available.
+
 ## November 30 duck the beam ignition cue during speech
 
 - The existing local ignition sound now shares the quiet gameplay mixer. It follows the combined cue budget, microphone ducking, mute, and character cleanup. The starter has no continuous beam sound, and the owner-selected unlock recordings are unaffected.

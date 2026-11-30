@@ -624,7 +624,7 @@ local function stepSustained(p,s,now)
   end
  end
  local dealt=0;local summaryDamage=0
- local contactPosition,contactChosen
+ local contactPosition,contactModel,contactChosen
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   local dealtBefore=dealt
@@ -686,13 +686,16 @@ local function stepSustained(p,s,now)
    end
   end
   if not target.object then summaryDamage+=dealt-dealtBefore end
-  if dealt>dealtBefore and not contactChosen then contactChosen=true;contactPosition=position end
+  if dealt>dealtBefore and not contactChosen then
+   contactChosen=true;contactPosition=position
+   contactModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)
+  end
  end
  if summaryDamage>0 then recordDamage(p,s,now,summaryDamage) end
  if dealt>0 then
   s.nextHeal=now+Config.HealQuietSeconds
   intent.damageTotal=(intent.damageTotal or 0)+dealt
-  effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5))
+  effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5),contactModel)
  end
 end
 local function cast(p,request)
