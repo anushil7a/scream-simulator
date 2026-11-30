@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show the next beam action during a boss opening (2026-11-29)
+
+- The previous client displayed Strike Now while the Beams toggle was OFF. The recovery card now shows Beam Cooldown, Beam Unavailable, Beams Off or Go Quiet when those conditions apply. A ready player still sees Strike Now. Incoming attacks, cover, range, ring and shield cues retain priority. Independent review caught a legacy readiness gap, and both input modes now require the server's microphone acknowledgement before inviting a strike.
+- Paired native Studio runs at 1919 × 1021 safe pixels reproduced Strike Now with Beams OFF and then showed fitted Beams Off, Go Quiet and Strike Now as the player armed and cleared the quiet gate. The separate Windup cue still said Incoming Attack · Dodge. This was a disposable Xbox display preset with staged boss phase and aim, synthetic microphone input and the production client. See build/typhon-availability-native.json. All disposable places closed and Studio returned to its start page.
+- The focused run passed 55 checks and 14 negative controls. All 323 final checks and builds passed with unchanged inputs, and the normal candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector returned no open PR. An intermediate UI preview exceeded Luau's local limit and the helper was moved to the existing client helper table. Real microphone and physical console checks remain open. Next verify that boss silhouettes and tells stay legible when approaching each arena in ordinary third-person play.
+
 ## Refresh console playability evidence (2026-11-29)
 
 - On the current disposable Studio build, the Xbox One and PS5 display presets reported Large with a 1919 × 1079 camera viewport and a 1919 × 1021 safe HUD. The ready Beams control fit with RB/R1 on both presets. After reselecting Xbox in the Controller Emulator, a Gamepad1 Y press opened Gear and focused its tab. Gamepad1 B closed Gear and cleared game HUD focus when the disposable fixture restored the viewport focus flag after Studio had released it. An emulated right-stick drag turned the camera. Short left-stick drags recorded input without measurable walking, and the PS5 widget button probe did not yield a gameplay event. See build/console-current-native.json.

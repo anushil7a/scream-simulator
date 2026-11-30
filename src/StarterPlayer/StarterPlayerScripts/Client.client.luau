@@ -808,7 +808,16 @@ function academy.bossBeamStatus(origin,aimPoint,bossModel,corePosition,scale,sta
  if closest>stats.range then return "BEYOND CURRENT RANGE" end
  return "BEHIND COVER"
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,cooling)
+function academy.bossOpeningStatus(cooling,control,unavailable,now)
+ if cooling then return "BEAM COOLDOWN" end
+ if unavailable then return "BEAM UNAVAILABLE" end
+ if control then
+  if not control.armed then return "BEAMS OFF" end
+  if control.gate.needsQuiet or now<(control.unconfirmedUntil or 0) then return "GO QUIET" end
+ end
+ return "STRIKE NOW"
+end
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -817,7 +826,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or blocked
   or beamStatus
   or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
-  or phase=="Recovery" and ((cooling and "OPENING · BEAM COOLDOWN" or "OPENING · STRIKE NOW")..hpSuffix)
+  or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked
 end
@@ -2973,9 +2982,16 @@ connectClient(Run.RenderStepped,function(dt)
      beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),hit and hit.Position or ray.Origin+ray.Direction*1000,
       bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
-    local cooling=(voiceCooldown or 0)>0 or not sustainedControl and os.clock()<nextCast
+    local phase=bossModel:GetAttribute("BossState")
+    local openingStatus
+    if phase=="Recovery" then
+     local now=os.clock()
+     local cooling=(voiceCooldown or 0)>0 or not sustainedControl and now<nextCast
+     local unavailable=not windowFocused or beamBlocked() or data.micReady~=true
+     openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now)
+    end
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
-     bossModel:GetAttribute("BossMaxHealth"),bossModel:GetAttribute("BossState"),outsideRing,beamStatus,blocked,cooling)
+     bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end

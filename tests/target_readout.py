@@ -110,11 +110,28 @@ text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup'
 check(ready and text=='Whispering Metronome · LV 10\\nINCOMING ATTACK · DODGE · 265/265','Boss windup warning missing')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false)
 check(ready and text=='Whispering Metronome · LV 10\\nOPENING · STRIKE NOW · 140/265','Boss recovery window cue missing')
-text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,true)
+local control={armed=false,gate={needsQuiet=true}}
+local function opening(cooling,unavailable)
+ return academy.bossOpeningStatus(cooling,control,unavailable,10)
+end
+check(opening(false,false)=='BEAMS OFF','Disarmed beam invites a strike')
+check(opening(true,false)=='BEAM COOLDOWN','Cooldown lost priority')
+check(opening(false,true)=='BEAM UNAVAILABLE','Unavailable beam invites a strike')
+control.armed=true
+check(opening(false,false)=='GO QUIET','Quiet gate invites a strike')
+control.gate.needsQuiet=false
+control.unconfirmedUntil=11
+check(opening(false,false)=='GO QUIET','Failed acknowledgement invites a strike')
+control.unconfirmedUntil=10
+check(opening(false,false)=='STRIKE NOW','Ready beam lost its opening cue')
+check(academy.bossOpeningStatus(false,nil,false,10)=='STRIKE NOW','Legacy beam lost its opening cue')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAMS OFF')
+check(ready and text=='Typhon\\nOPENING · BEAMS OFF · 518/565','Recovery hides the off cue')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,academy.bossOpeningStatus(true,nil,false,10))
 check(ready and text=='Typhon\\nOPENING · BEAM COOLDOWN · 518/565','Boss recovery invites a beam during cooldown')
-text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,true)
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,'BEAM COOLDOWN')
 check(not ready and text=='Typhon\\nBEHIND COVER','Cooldown hides boss cover')
-text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,true)
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,'BEAM COOLDOWN')
 check(ready and text:find('INCOMING ATTACK',1,true),'Cooldown hides incoming boss attack')
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')
@@ -143,7 +160,12 @@ readout=source[start:end]
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
-        ('cooling and "OPENING · BEAM COOLDOWN" or ', '', 'Boss recovery invites a beam during cooldown'),
+        (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),
+        ('  if not control.armed then return "BEAMS OFF" end\n', '', 'Disarmed beam invites a strike'),
+        (' if unavailable then return "BEAM UNAVAILABLE" end\n', '', 'Unavailable beam invites a strike'),
+        ('control.gate.needsQuiet or ', '', 'Quiet gate invites a strike'),
+        ('or now<(control.unconfirmedUntil or 0)', '', 'Failed acknowledgement invites a strike'),
+        ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the opponent looking attackable'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
         ('(model:GetAttribute("TrainingTier")~=nil and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
