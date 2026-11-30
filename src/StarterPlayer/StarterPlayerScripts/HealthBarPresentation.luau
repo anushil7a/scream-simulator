@@ -53,23 +53,48 @@ function Presentation.Boss(model,board,label)
  local fill=Instance.new("Frame");fill.Name="Fill";fill.BorderSizePixel=0
  fill.BackgroundColor3=label.TextColor3;fill.BackgroundTransparency=0
  fill.Size=UDim2.fromScale(1,1);fill.Active=false;fill.Selectable=false;fill.Interactable=false;fill.Parent=track
- local lastRatio,lastVisible
+ local status=Instance.new("TextLabel");status.Name="LocalBossStatus";status.BackgroundTransparency=.15
+ status.BackgroundColor3=track.BackgroundColor3;status.BorderSizePixel=0
+ status.Size=UDim2.fromOffset(130,14);status.Position=UDim2.new(.5,-65,0,nameplateHeight)
+ status.TextColor3=label.TextColor3;status.Font=Enum.Font.GothamMedium;status.TextSize=11
+ status.Active=false;status.Selectable=false;status.Interactable=false;status.Visible=false;status.Parent=board
+ local lastRatio,lastVisible,timer
+ local function stopTimer()
+  if timer then task.cancel(timer);timer=nil end
+ end
  local function refresh()
   if not alive then return end
-  local ratio=Presentation.Value(model:GetAttribute("BossHealth"),model:GetAttribute("BossMaxHealth"),model:GetAttribute("BossState"))
+  stopTimer()
+  local health,state=model:GetAttribute("BossHealth"),model:GetAttribute("BossState")
+  local ratio=Presentation.Value(health,model:GetAttribute("BossMaxHealth"),state)
   local visible=ratio~=nil
   if visible~=lastVisible then row.Visible=visible;lastVisible=visible end
   if visible then
    if ratio~=lastRatio then fill.Size=UDim2.fromScale(ratio,1);lastRatio=ratio end
   end
+  local defeated=health==0 or state=="Defeated"
+  if status.Visible~=defeated then status.Visible=defeated end
+  if defeated then
+   local deadline=model:GetAttribute("BossRespawnAt")
+   local remaining=finite(deadline) and deadline-workspace:GetServerTimeNow() or 0
+   local text="Defeated"
+   if remaining>0 then
+    local seconds=math.ceil(remaining)
+    text=string.format("Returns in %ds",seconds)
+    timer=task.delay(math.max(.05,remaining-seconds+1),function()
+     timer=nil;refresh()
+    end)
+   end
+   if status.Text~=text then status.Text=text end
+  end
  end
  local connections={}
- for _,name in ipairs({"BossHealth","BossMaxHealth","BossState"}) do
+ for _,name in ipairs({"BossHealth","BossMaxHealth","BossState","BossRespawnAt"}) do
   table.insert(connections,model:GetAttributeChangedSignal(name):Connect(refresh))
  end
  refresh()
  return {Destroy=function()
-  if not alive then return end;alive=false;disconnect(connections);row:Destroy()
+  if not alive then return end;alive=false;stopTimer();disconnect(connections);row:Destroy();status:Destroy()
   pcall(function()
    if board.Size==ownedSize then board.Size=originalSize end
    if board.AlwaysOnTop==false then board.AlwaysOnTop=originalTop end

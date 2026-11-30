@@ -29,6 +29,20 @@ local function node(class,name)
 end
 local function add(parent,child)child.Parent=parent;table.insert(parent.children,child);parent.ChildAdded:Fire(child);child.AncestryChanged:Fire(child,parent)end
 local function remove(parent,child)for i,v in ipairs(parent.children)do if v==child then table.remove(parent.children,i);break end end;child.Parent=nil;parent.ChildRemoved:Fire(child);child.AncestryChanged:Fire(child,nil)end
+local testNow=10000
+local workspace={GetServerTimeNow=function()return testNow end}
+local timers={}
+local task={}
+function task.delay(delay,fn)
+ local timer={due=testNow+delay,fn=fn};timers[timer]=true;return timer
+end
+function task.cancel(timer) timers[timer]=nil end
+local function advance(now)
+ testNow=now
+ local ready={}
+ for timer in pairs(timers)do if timer.due<=now then table.insert(ready,timer) end end
+ for _,timer in ipairs(ready)do if timers[timer] then timers[timer]=nil;timer.fn() end end
+end
 local created={};Instance={new=function(c)local o=node(c);created[#created+1]=o;return o end}
 UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
 Color3={fromRGB=function(...)return {...}end}
@@ -50,7 +64,7 @@ local model=node('Model');local core=node('Part');add(model,core)
 local board=node('BillboardGui');add(core,board);board.Size={X={Scale=0,Offset=228},Y={Scale=0,Offset=52}};board.MaxDistance=90;board.AlwaysOnTop=false
 local name=node('TextLabel');add(board,name);name.Text='Whispering Metronome · Lv 10';name.Size={old='name'};name.TextColor3='teal'
 local oldSize,oldLabel=board.Size,name.Size
-local b=P.Boss(model,board,name);local row=created[#created-2];local track=created[#created-1];local fill=created[#created]
+local b=P.Boss(model,board,name);local row,track,fill=created[1],created[2],created[3]
 check(name.Size==oldLabel,'Boss health binder resized the authored name')
 check(board.Size[2]==228 and board.Size[4]==66 and row.Position[2]==52,'Boss health row overlaps the nameplate')
 check(not row.Visible,'Missing authoritative attrs must fail closed')
@@ -58,15 +72,26 @@ model:SetAttribute('BossMaxHealth',320);model:SetAttribute('BossHealth',320);mod
 check(row.Visible and fill.Size[1]==1,'Initial HP not exact')
 model:SetAttribute('BossHealth',160);check(fill.Size[1]==.5,'Server HP update missing')
 model:SetAttribute('BossHealth',0);check(not row.Visible,'Dead boss bar visible')
+local status=created[4]
+check(status and status.Visible and status.Text=='Defeated','Zero HP did not show a defeated nameplate')
+model:SetAttribute('BossRespawnAt',10090)
+check(status.Text=='Returns in 90s','Plate ignored the server respawn deadline')
+advance(10089.1);check(status.Text=='Returns in 1s','Plate countdown did not round up')
+advance(10090);check(status.Text=='Defeated' and next(timers)==nil,'Expired plate countdown kept running')
+model:SetAttribute('BossRespawnAt',10180)
+check(status.Text=='Returns in 90s' and next(timers)~=nil,'Updated deadline did not start bounded ticking')
 model:SetAttribute('BossState','Defeated');model:SetAttribute('BossHealth',320);check(not row.Visible,'Reset health before phase leaked defeated bar')
-model:SetAttribute('BossState','Idle');check(row.Visible and fill.Size[1]==1,'Boss reset not reflected')
+model:SetAttribute('BossState','Idle');check(row.Visible and fill.Size[1]==1 and not status.Visible and next(timers)==nil,'Boss reset not reflected')
 check(name.Text=='Whispering Metronome · Lv 10','Name/level changed')
 check(board.AlwaysOnTop==false and board.MaxDistance==90,'Boss depth/range policy wrong')
-check(#created==3,'Boss presentation grew beyond three nodes')
+check(#created==4,'Boss presentation grew beyond four nodes')
 check(track.Size[1]==130 and track.Size[2]==5 and track.Position[1]==.5 and track.Position[2]==-65,'Boss bar not short and centered')
-for _,node in ipairs(created)do check(node.ClassName~='TextLabel','Added extra boss copy');check(not node.Active and not node.Selectable and not node.Interactable,'Health strip captures input')end
-for i=1,1000 do model:SetAttribute('BossHealth',i%320+1)end;check(#created==3,'Updates allocate GUI')
-b:Destroy();b:Destroy();check(row.destroyed and board.Size==oldSize and name.Size==oldLabel,'Boss teardown did not restore')
+for _,node in ipairs(created)do check(not node.Active and not node.Selectable and not node.Interactable,'Health strip captures input')end
+for i=1,1000 do model:SetAttribute('BossHealth',i%320+1)end;check(#created==4,'Updates allocate GUI')
+model:SetAttribute('BossHealth',0)
+check(next(timers)~=nil,'Defeated plate failed to start timer before teardown')
+b:Destroy();b:Destroy();check(row.destroyed and status.destroyed and board.Size==oldSize and name.Size==oldLabel,'Boss teardown did not restore')
+check(next(timers)==nil,'Destroyed boss plate retained countdown timer')
 check(model:GetAttributeChangedSignal('BossHealth'):Count()==0,'Boss event retained')
 local h=humanoid();h.Parent={};local observer=P.NativePlayer(h)
 check(h.HealthDisplayType=='on','Native strip not enabled')
@@ -117,19 +142,19 @@ players.LocalPlayer=localPlayer
 local require=function(module)return module=='BossCatalog' and catalog or P end
 '''
 CLIENT_POST=r'''
-check(#created==initialNodes+3,'Client did not attach exact existing boss plate')
+check(#created==initialNodes+4,'Client did not attach exact existing boss plate')
 local visibleRow=created[initialNodes+1];check(visibleRow.Visible,'Client HP missing')
 local initial=initialNodes
-folder.ChildAdded:Fire(boss);check(#created==initial+3,'Repeated boss discovery duplicated GUI')
-local ignored=node('Model','not_a_boss');add(folder,ignored);check(#created==initial+3,'Unbounded nonboss model binding')
+folder.ChildAdded:Fire(boss);check(#created==initial+4,'Repeated boss discovery duplicated GUI')
+local ignored=node('Model','not_a_boss');add(folder,ignored);check(#created==initial+4,'Unbounded nonboss model binding')
 boss.DescendantRemoving:Fire(bossCore);remove(boss,bossCore);check(visibleRow.destroyed,'Stream-out retained boss GUI')
-add(boss,bossCore);boss.DescendantAdded:Fire(bossCore);check(#created==initial+6,'Stream-in did not rebuild boss plate')
-remove(folder,boss);check(created[initial+4].destroyed,'Boss removal retained bar')
-add(folder,boss);check(#created==initial+9,'Boss replacement not attached')
-remove(scene,folder);check(created[initial+7].destroyed,'Folder replacement retained bar')
-add(scene,folder);check(#created==initial+12,'Late encounter folder not attached')
-remove(world,scene);check(created[initial+10].destroyed,'World replacement retained bar')
-add(world,scene);check(#created==initial+15,'New world not attached')
+add(boss,bossCore);boss.DescendantAdded:Fire(bossCore);check(#created==initial+8,'Stream-in did not rebuild boss plate')
+remove(folder,boss);check(created[initial+5].destroyed,'Boss removal retained bar')
+add(folder,boss);check(#created==initial+12,'Boss replacement not attached')
+remove(scene,folder);check(created[initial+9].destroyed,'Folder replacement retained bar')
+add(scene,folder);check(#created==initial+16,'Late encounter folder not attached')
+remove(world,scene);check(created[initial+13].destroyed,'World replacement retained bar')
+add(world,scene);check(#created==initial+20,'New world not attached')
 for _,id in ipairs({"aurelia","typhon"}) do
  local arenaBoss=node('Model',id);local arenaCore=node('Part','Core');add(arenaBoss,arenaCore)
  local arenaBoard=node('BillboardGui','BossNameplate')
@@ -139,12 +164,12 @@ for _,id in ipairs({"aurelia","typhon"}) do
  arenaBoss:SetAttribute('BossHealth',40);arenaBoss:SetAttribute('BossMaxHealth',80)
  local before=#created
  add(folder,arenaBoss)
- check(#created==before+3 and created[before+1].Visible and created[before+3].Size[1]==.5,
+ check(#created==before+4 and created[before+1].Visible and created[before+3].Size[1]==.5,
    "Arena boss missing its actual health bar: "..id)
  remove(folder,arenaBoss)
  check(created[before+1].destroyed,'Arena boss removal retained health bar')
 end
-script.Destroying:Fire();check(created[initial+13].destroyed,'Script teardown retained boss GUI')
+script.Destroying:Fire();check(created[initial+17].destroyed,'Script teardown retained boss GUI')
 local count=#created;boss.DescendantAdded:Fire(bossCore);players.PlayerAdded:Fire(remote)
 check(#created==count,'Retired LocalScript installed stale UI')
 for _,s in ipairs(signals)do check(s:Count()==0,'Client integration event leak')end
@@ -168,5 +193,8 @@ if __name__=='__main__':
   run(s.replace('fromOffset(8,nameplateHeight)', 'fromOffset(8,32)',1),True,
       expected='Boss health row overlaps the nameplate')
   run(s.replace(' or state=="Defeated"',''),True)
+  run(s.replace('"BossState","BossRespawnAt"','"BossState"'),True,expected='Plate ignored the server respawn deadline')
+  run(s.replace('math.ceil(remaining)','math.floor(remaining)'),True,expected='Plate countdown did not round up')
+  run(s.replace('alive=false;stopTimer();disconnect(connections)','alive=false;disconnect(connections)'),True,expected='Destroyed boss plate retained countdown timer')
   run(s.replace('humanoid.HealthDisplayType==owned','true'),True)
   run(s.replace('disconnect(record.characterConnections);','',1),True)

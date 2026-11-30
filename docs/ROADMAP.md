@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show the respawn countdown on the arena nameplate (2026-11-29)
+
+- A defeated boss now uses the existing health row for its server-timed countdown. The authored title and plate depth/range rules remain in place. If the deadline is absent or elapsed while the boss still appears defeated, the row says Defeated. Live health returns when the server confirms respawn. The countdown schedules only one update per defeated plate and cancels during teardown.
+- In disposable Studio, a staged Metronome defeat showed fitted 79- and 68-second countdowns on desktop and in iPhone 7 landscape. The status fit inside the board with a four-pixel gap under the title. The emulated phone HUD obscured part of the plate in the deliberately centered staging shot, and a second shot aimed below the title kept it clear. At one second remaining the health row was still hidden. After the natural 90-second respawn, the health row returned at 265 HP and the status hid. See build/boss-nameplate-native.json. The camera and simulator reset and the disposable place closed.
+- Independent review cleared the change. The focused suite passed 488 mocked assertions and eight negative controls. All 323 full steps passed with unchanged inputs. The standard candidate audited 99 production sources. GitHub DNS blocked reconciliation and the connector found no open PR. Human aiming and physical-device readability, including nameplate occlusion across normal camera angles, remain unverified.
+
 ## Skip repeated stationary boss poses with Reduced Effects (2026-11-29)
 
 - A stationary reduced-effects rig reapplied identical part transforms on each animation update. It now reuses the last static pose for an unchanged root transform. Movement, a new position or facing, full effects and defeat keep their existing transitions. Returning from full effects reapplies the static pose.
