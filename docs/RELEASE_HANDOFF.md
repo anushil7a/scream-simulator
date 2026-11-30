@@ -10,7 +10,7 @@ The earlier checkpoint follows for reference.
 
 `build/ScreamSimulator-LocalPlaytest-c333df2.zip` contains the ordinary City candidate, both playable portal rehearsals, their provenance, and a short Studio walkthrough. It was built from `c333df28bb81304a80306bb1c5f443c40f17c749`. The ZIP SHA-256 is `2fd63190da867fb34fc6a5d34fbddcacaf7faf2efe345a8b8216943dcf551c89`. The source inputs matched the 323-command verification report, and all three packaged files matched their provenance.
 
-Start with the City candidate to play through training and the first upgrade. Open each portal rehearsal separately to inspect its end of the route. Both rehearsals give local portal feedback without changing places. The next linked test needs an approved isolated Roblox universe and both place IDs. The first real voice run needs two eligible accounts with headsets. The writer-fleet preflight remains blocked pending a reviewed inventory.
+Use the standalone City candidate for training and the first upgrade. To try the overworld PvP portal, open `CityPlayableTravelRehearsal.rbxl` instead. The cyan Resonance Hall / PvP Arena gate is beside Academy Plaza spawn. Use Menu → Map → PvP Arena Portal → Guide for directions. Open `HallPlayableTravelRehearsal.rbxl` separately to try the Training City return arch. Both rehearsals give local portal feedback. Actual travel in both directions requires an approved isolated Roblox universe, both place IDs, and the configured pair below. The first real voice run needs two eligible accounts with headsets. The writer-fleet preflight remains blocked pending a reviewed inventory.
 
 ## Last recorded publication
 
@@ -129,7 +129,7 @@ In Store, use A/Cross on Boosts and then Passes. Verify the selection follows th
 
 #### Physical console playtest
 
-Use the same approved isolated City and Hall build on an Xbox and a PlayStation. One voice-eligible console account with a working headset and a second nearby voice-eligible account are enough per run. Keep a keyboard and mouse disconnected from the console.
+Use the same approved isolated City and Hall build on an Xbox and a PlayStation. Use two age-checked 13+ accounts in supported regions that Roblox allows to voice chat with each other. Roblox can limit voice between age groups. Start with a working headset on the console and keep a keyboard and mouse disconnected. [Roblox Voice FAQ](https://en.help.roblox.com/hc/en-us/articles/4405807645972-Voice-FAQ)
 
 The build audit checks that both places serialize the Audio API as Enabled and keep default voice enabled. For the approved test universe, separately verify Voice Chat is enabled in Communication and that each place supports at most 100 players. On both consoles, use Roblox's in-experience voice controls and confirm the nearby tester can hear ordinary speech before arming Beams. [Creator Hub voice setup](https://create.roblox.com/docs/chat/voice-chat)
 

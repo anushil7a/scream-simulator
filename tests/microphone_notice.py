@@ -95,6 +95,21 @@ for _,automatic in ipairs({false,true})do
   end
  end
 end
+for _,width in ipairs({390,1280,1920})do
+ gui.AbsoluteSize.X=width;UIS.TouchEnabled=false;UIS.PreferredInput=Enum.PreferredInput.Gamepad
+ selected='Settings';renderedMenuKey=nil;cards={};content.children={};labels={};buttons={};modal.Visible=true
+ render();flush()
+ local headset
+ for _,c in ipairs(cards) do
+  if c.labels[1] and c.labels[1].Text:find('HEADSET SETUP',1,true) then headset=c;break end
+ end
+ check(headset~=nil,'Controller headset guidance missing')
+ local text=headset.labels[1].Text
+ for _,phrase in ipairs({'age-checked 13+','supported region','in-experience Settings','turn on Voice Chat','Join Voice','Unmute in Roblox and on your headset','then turn Beams on'})do
+  check(text:find(phrase,1,true)~=nil,'Headset guidance missing: '..phrase)
+ end
+ check(headset.height>=measured[text]+24,'Headset instructions exceed the card')
+end
 -- With the menu visible, the preserved tab callback selects Settings. Hidden callbacks are tested in shop_modal_lifecycle.py.
 buttons={}
 __TABS__
@@ -116,6 +131,7 @@ else:
  run(code)
  if args.negative_controls:
   cases=[(assemble(settings_text=settings.replace('VOICE SAFETY','OTHER NOTICE')),'VoiceSafety card missing'),(assemble(settings_text=settings.replace('Stopping attacks does not mute voice','Stopping attacks mutes voice')),'Safety notice missing required distinction: Stopping attacks does not mute voice'),(assemble(info_text=info.replace('math.max(height or 70,fit)','height or 70')),'Safety card fails measured height growth'),(assemble(settings_text=settings.replace('Tap MENU to open the tabs or X to close them.','SHOP opens and closes the menu.')),'Settings control help disagrees with the menu launcher')]
+  cases.append((assemble(settings_text=settings.replace('age-checked 13+ Roblox account','Roblox account')),'Headset guidance missing: age-checked 13+'))
   for changed,message in cases:
    assert changed!=code,'Mutation missing: '+message
    run(changed,message)

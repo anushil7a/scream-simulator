@@ -574,7 +574,7 @@ local function voiceEligibilityHint(compact)
   return nil
  end
  if data.voiceStatus=="denied" then
-  return compact and "VOICE ACCESS REQUIRED\nCheck Roblox voice settings" or "Beams OFF: Roblox voice access is not enabled. Check Roblox voice settings; server checks repeat. Voice chat is unchanged."
+  return compact and "VOICE ACCESS REQUIRED\nCheck Roblox voice settings" or "Beams stay OFF. Roblox did not grant voice access. Check Voice Chat in Roblox settings. Voice chat is unchanged."
  end
  if data.voiceStatus=="unavailable" then
   return compact and "VOICE CHECK DELAYED\nWaiting to retry" or "Beams OFF: Voice verification is delayed. The server retries when a check can run. Voice chat is unchanged."
@@ -2168,7 +2168,7 @@ render=function()
    info(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge · %.0fs arena cooldown\nHold L3 while moving to sprint for up to %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
    local worldHelp=Config.ResonanceLayout and "Follow the cyan signs and use the training portal prompt." or "LT/L2: talk near a resident. Follow the quest prompts."
    info(worldHelp.."\nY/Triangle: menu · B/Circle: close",80)
-   info("HEADSET SETUP\nOpen Roblox’s in-experience Settings and check Voice Chat. Choose Join Voice if shown. Unmute your mic on your device and in Roblox, then turn Beams on.",90)
+   info("HEADSET SETUP\nUse an age-checked 13+ Roblox account in a supported region. In Roblox’s in-experience Settings, turn on Voice Chat or choose Join Voice if shown. Unmute in Roblox and on your headset, then turn Beams on.",90)
   else
    local direction=touch and "move to choose a direction" or "W/A/S/D"
    info(string.format("Third-person camera\n%s: dodge (%s) · %.0fs arena cooldown\n%s: %.0fs moving sprint; %.0fs rest when empty. Refill starts after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)

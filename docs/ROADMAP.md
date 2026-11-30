@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 clarify console headset and portal setup
+
+- The console Settings card now covers Roblox Voice Chat eligibility, Join Voice if shown, both mute controls and arming Beams. The access-denied message tells players where to check without guessing why Roblox denied access.
+- The handoff names the City rehearsal, the Academy Plaza gate, Map guidance and the Hall return arch. The existing native PS5 and Xbox One Studio runs verified guide and prompt interaction with no place transfer. The current travel suite passed 56 simulated gate assertions and 35 negative controls.
+- The Settings test passed 429 assertions with mocked text metrics and five negative controls. Independent review repeated that test and compiled the Client. The revised text still needs a native layout and physical headset check. Actual two-way travel needs approved isolated place IDs.
+
 ## November 30 recheck the current two-world portal handoff
 
 - Rebuilt the playable rehearsal pair from `e607225382fb11f9b8d802ba08511bd8933a4fdb`. With staged temporary avatars, two holds each on the actual City Resonance Hall prompt and Hall Training City prompt produced new fitted notices. Both prompts had a configured 0.25-second hold. Neither avatar moved. An additional Hall hold staged at 15 studs left the result unchanged. Both disposable places closed.
