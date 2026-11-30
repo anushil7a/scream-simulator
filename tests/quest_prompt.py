@@ -12,7 +12,7 @@ local sessions={};local workspace={ScreamSimulatorWorld={}}
 local distance=5;local position=setmetatable({},{__sub=function()return {Magnitude=distance}end})
 local root={Position=position};local function parts()return {},root end
 local QuestGuide=require('../src/ReplicatedStorage/Shared/QuestGuide')
-local Config={GetQuest=function(id)return id=='garden' and {id=id,goal=3,event='Garden'} or (id=='sprint' or id=='delivery') and {id=id,goal=1,event=id=='sprint' and 'Race' or 'Delivery',startHint='Use Start 25s dash on the west promenade'} or nil end}
+local Config={GetQuest=function(id)return id=='garden' and {id=id,goal=3,event='Garden'} or id=='beach' and {id=id,goal=6,event='Litter'} or (id=='sprint' or id=='delivery') and {id=id,goal=1,event=id=='sprint' and 'Race' or 'Delivery',startHint='Use Start 25s dash on the west promenade'} or nil end}
 Config.DeliveryStops={{id='Pier',name='pier'}}
 Config.GetDeliveryStop=function()return Config.DeliveryStops[1] end
 local notices={};local function state(_,message,_,_,key) if message then table.insert(notices,{message=message,key=key}) end end
@@ -46,11 +46,11 @@ check(awards==0,'Missing living character awarded progress');root=saved
 interactQuest(p,obj)
 check(awards==1 and session.collected.Bed1,'Valid prompt failed')
 check(#notices==1 and notices[1].message:find('Flowers watered',1,true)==1,'Partial watering did not show feedback')
-check(session.gardenGuideOrigin==marker.Position,'Watering did not advance the Garden origin')
+check(session.questMarkerOrigin==marker.Position,'Watering did not advance the Garden origin')
 local bedOrigin=marker.Position
 marker.Position={};interactQuest(p,obj)
 check(awards==1,'Repeated garden prompt awarded twice')
-check(session.gardenGuideOrigin==bedOrigin,'Repeated prompt moved the Garden origin')
+check(session.questMarkerOrigin==bedOrigin,'Repeated prompt moved the Garden origin')
 marker.Name='Bed2';session.data.quests.garden.progress=2;notices={};interactQuest(p,obj)
 check(awards==2 and session.collected.Bed2 and session.data.quests.garden.progress==3,'Final watering did not complete the quest')
 check(#notices==1 and notices[1].key=='questClaim','Final watering queued routine feedback alongside the claim reminder')
@@ -58,7 +58,14 @@ marker.Name='Bed3';interactQuest(p,obj)
 check(awards==2 and not session.collected.Bed3,'Completed task accepted more progress')
 sessions[p]=nil;interactQuest(p,obj)
 check(awards==2,'Departed player prompt awarded progress')
-sessions[p]=session;session.activeQuest='sprint';session.data.quests.sprint={progress=0}
+sessions[p]=session;session.activeQuest='beach';session.data.quests.beach={progress=0}
+kind='Litter';marker.Name='Bottle4';marker.Position=position
+interactQuest(p,obj)
+check(session.data.quests.beach.progress==1 and session.collected.Bottle4 and session.questMarkerOrigin==position,
+ 'Collecting Bottle4 did not advance the Beach origin')
+marker.Position={};interactQuest(p,obj)
+check(session.data.quests.beach.progress==1 and session.questMarkerOrigin==position,'Repeated bottle prompt moved the Beach origin')
+session.activeQuest='sprint';session.data.quests.sprint={progress=0}
 kind='RaceFinish';interactQuest(p,obj)
 check(notices[#notices].message=='Use Start 25s dash on the west promenade and beat 25 seconds.',
  'Race finish retry pointed away from the real start')

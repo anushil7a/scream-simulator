@@ -61,19 +61,31 @@ local first=resolve('garden');eq(first.position,Layout.QuestMarkers[1].position)
 session.collected.Flowerbed228=true;eq(resolve('garden').position,Layout.QuestMarkers[2].position)
 session.collected.Flowerbed250=true;session.collected.Flowerbed272=true;check(resolve('garden')==nil,'finished markers persist')
 session.collected={}
-session.gardenGuideOrigin=Vector3.new(-429,36,-160)
+session.questMarkerOrigin=Vector3.new(-429,36,-160)
 check(resolve('garden').position.X==-430,'Garden guide skipped the east bed next to the player')
-session.collected.Flowerbed272=true;session.gardenGuideOrigin=Layout.QuestMarkers[3].position
+session.collected.Flowerbed272=true;session.questMarkerOrigin=Layout.QuestMarkers[3].position
 check(resolve('garden').position.X==-460,'Garden guide skipped the nearest unwatered bed')
-session.collected.Flowerbed250=true;session.gardenGuideOrigin=Layout.QuestMarkers[2].position
+session.collected.Flowerbed250=true;session.questMarkerOrigin=Layout.QuestMarkers[2].position
 check(resolve('garden').position.X==-490,'Garden guide did not advance to the last unwatered bed')
 session.collected.Flowerbed228=true;check(resolve('garden')==nil,'Garden guide returned a watered bed')
-session.collected={};session.gardenGuideOrigin=Vector3.new(-489,36,-160)
+session.collected={};session.questMarkerOrigin=Vector3.new(-489,36,-160)
 check(resolve('garden').position.X==-490,'Garden guide ignored the west entrance')
-session.collected.Flowerbed228=true;session.gardenGuideOrigin=Layout.QuestMarkers[1].position
+session.collected.Flowerbed228=true;session.questMarkerOrigin=Layout.QuestMarkers[1].position
 check(resolve('garden').position.X==-460,'West approach did not advance toward the middle bed')
-session.collected={};session.gardenGuideOrigin=nil
+session.collected={};session.questMarkerOrigin=nil
 eq(resolve('beach').position,Layout.QuestMarkers[7].position)
+session.questMarkerOrigin=Vector3.new(150,4,455)
+check(resolve('beach').position.X==140,'Beach guide ignored the nearby east pickup')
+session.collected.Bottle4=true;session.questMarkerOrigin=Vector3.new(140,1.9,455)
+check(resolve('beach').position.X==80,'Beach guide skipped the nearby pickup after Bottle4')
+session.collected.Bottle3=true
+check(resolve('beach').position.X==200,'Beach guide did not select the next closest untouched bottle')
+for index=1,6 do session.collected['Bottle'..index]=true end
+check(resolve('beach')==nil,'Collected beach bottles remained in the route')
+data.activeQuest=nil;session.activeQuest=nil
+data.questNavigation=Nav.QuestTargets(session,givers)
+eq(Nav.Resolve('quest','beach',data).position,givers.beach.position)
+session.collected={};session.questMarkerOrigin=nil
 eq(resolve('delivery').position,Layout.CafePickup)
 session.carrying=true
 for _,stop in ipairs(Layout.DeliveryStops) do session.deliveryStop=stop.id;eq(resolve('delivery').position,stop.position) end

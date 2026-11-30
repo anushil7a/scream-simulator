@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 route Beach Cleanup to a nearby unfinished bottle
+
+- The Beach guide starts from the acceptance position and advances from each confirmed pickup. It keeps its target while the player walks and skips collected bottles. Garden and Beach share the existing per-attempt guide origin. Switching or abandoning clears it.
+- In matched zero-ID City Studio runs starting near Bottle 4, the original server target and active client guide pointed to Bottle 1 at X −180 both before and after pickup. The revised guide began at Bottle 4 at X 140 and advanced to Bottle 3 at X 80. That reduces the along-shore target distance from 320 to 60 studs. The tie between Bottle 3 and Bottle 5 follows catalog order. Both runs advanced Beach Cleanup to 1/6. Quest availability, placement and input were staged, using the real quest acceptance remote and calling the production prompt handler.
+- The original catalog failed the nearby-pickup regression. The revised catalog, 17 acceptance checks, 31 server prompt checks, 30 local presentation checks and five presentation negative controls passed. Independent review cleared the shared origin, duplicate guards and quest transitions. See `build/beach-pickup-guide/native-result.json` and `build/verify-beach-pickup-guide-final.json`. Physical input and unassisted route timing remain open.
+
 ## November 30 sharpen Ignis's Backdraft warning
 
 - Backdraft now uses a thin, dark inset rim around the cyan warning. The edge is visible with Reduced Effects and respects occlusion. The rim follows the same 10-stud hazard and clears with it.

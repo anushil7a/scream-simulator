@@ -8,9 +8,9 @@ a=source.index(' elseif verb=="AcceptQuest" then')+len(' elseif verb=="AcceptQue
 b=source.index(' elseif verb=="AbandonQuest" then',a)
 setup='''
 local p={};local stops=0;local notices={}
-local definitions={garden={id='garden',name='Garden',goal=3},delivery={id='delivery',name='Delivery',goal=1},sprint={id='sprint',name='Race',goal=1}}
+local definitions={beach={id='beach',name='Beach',goal=6},garden={id='garden',name='Garden',goal=3},delivery={id='delivery',name='Delivery',goal=1},sprint={id='sprint',name='Race',goal=1}}
 local Config={GetQuest=function(id)return definitions[id] end}
-local s={activeQuest='garden',questAttempt=1,data={availableQuests={garden=true,delivery=true,sprint=true},quests={garden={progress=1,claimed=false}}},collected={bed=true}}
+local s={activeQuest='garden',questAttempt=1,data={availableQuests={beach=true,garden=true,delivery=true,sprint=true},quests={garden={progress=1,claimed=false}}},collected={bed=true}}
 local root={Position={X=-429,Y=36,Z=-160}}
 local function parts()return nil,root end
 local function state(_,message)table.insert(notices,message)end
@@ -20,11 +20,11 @@ local function stopQuest()stops+=1;QuestLifecycle.Clear(s,Config.GetQuest) end
 checks='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
 local previousOrigin={}
-s.gardenGuideOrigin=previousOrigin
+s.questMarkerOrigin=previousOrigin
 accept(p,s,'garden')
 check(stops==0 and s.data.quests.garden.progress==1 and s.collected.bed,'Duplicate acceptance erased garden progress')
 check(s.questAttempt==1,'Duplicate acceptance invalidated the visible abandon action')
-check(s.gardenGuideOrigin==previousOrigin,'Duplicate acceptance re-anchored Garden guide')
+check(s.questMarkerOrigin==previousOrigin,'Duplicate acceptance re-anchored Garden guide')
 for _,id in ipairs({'delivery','sprint'})do
  s.activeQuest=id;s.data.quests[id]={progress=0,claimed=false};s.questDeadline=90;s.raceStart=65;s.carrying=true;s.deliveryStop='Pier'
  accept(p,s,id)
@@ -35,16 +35,25 @@ check(stops==0 and s.data.quests.sprint.progress==1 and notices[#notices]=='Task
 accept(p,s,'garden')
 check(stops==1 and s.activeQuest=='garden' and s.data.quests.garden.progress==0,'Switching quests stopped working')
 check(s.questAttempt==2,'Switch did not create a new attempt')
-check(s.gardenGuideOrigin==root.Position,'Garden acceptance did not capture the player position')
+check(s.questMarkerOrigin==root.Position,'Garden acceptance did not capture the player position')
 stopQuest()
-check(s.gardenGuideOrigin==nil,'Abandon kept the old Garden guide origin')
+check(s.questMarkerOrigin==nil,'Abandon kept the old Garden guide origin')
 root=nil;accept(p,s,'garden')
-check(stops==3 and s.activeQuest=='garden' and s.gardenGuideOrigin==nil,'Garden could not restart without a living avatar')
+check(stops==3 and s.activeQuest=='garden' and s.questMarkerOrigin==nil,'Garden could not restart without a living avatar')
 check(s.questAttempt==3,'Restart of the same quest reused an old attempt')
 s.data.quests.delivery.claimed=true;accept(p,s,'delivery')
 check(stops==3 and s.activeQuest=='garden','Claimed quest replaced active attempt')
 s.data.availableQuests.sprint=false;accept(p,s,'sprint')
 check(stops==3 and s.activeQuest=='garden','Locked quest replaced active attempt')
+root={Position={X=150,Y=4,Z=455}}
+accept(p,s,'beach')
+local beachStart=root.Position
+check(s.activeQuest=='beach' and s.questMarkerOrigin==beachStart,'Beach acceptance did not anchor the guide')
+root.Position={X=-180,Y=4,Z=455}
+accept(p,s,'beach')
+check(s.questMarkerOrigin==beachStart,'Duplicate Beach acceptance moved the guide')
+accept(p,s,'garden')
+check(s.activeQuest=='garden' and s.questMarkerOrigin==root.Position,'Switching to Garden inherited the Beach anchor')
 print('PASS '..checks..' actual quest acceptance checks with mocked session state')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:

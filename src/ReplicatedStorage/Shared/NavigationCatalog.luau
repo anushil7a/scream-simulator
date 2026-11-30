@@ -83,8 +83,8 @@ function Catalog.QuestTargets(session,givers)
    local destination=giver and target(giver.position,"Talk to "..(q.giver or "quest giver")) or nil
    if q.id=="arena_assist" then destination=target(Config.CityLayout.Teleports.Arena,"Arena · team effort") end
    if session.activeQuest==q.id then
-    if q.id=="garden" then destination=marker("Garden",session.gardenGuideOrigin)
-    elseif q.id=="beach" then destination=marker("Litter")
+    if q.id=="garden" then destination=marker("Garden",session.questMarkerOrigin)
+    elseif q.id=="beach" then destination=marker("Litter",session.questMarkerOrigin)
     elseif q.id=="delivery" then
      if session.carrying then
       local stop=Config.GetDeliveryStop(session.deliveryStop)
