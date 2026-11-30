@@ -1629,7 +1629,7 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow,voiceCooldown,shield
  local encounters=world and world:FindFirstChild("BossEncounters")
  local boss=encounters and encounters:FindFirstChild(id)
  local health=boss and boss:GetAttribute("BossHealth")
- local phase=boss and boss:GetAttribute("BossState")
+ local phase=boss and academy.bossDisplayPhase(boss,serverNow)
  if health==0 or phase=="Defeated" then
   local deadline=boss:GetAttribute("BossRespawnAt")
   if type(deadline)=="number" and deadline>serverNow and deadline<math.huge then
@@ -1639,6 +1639,16 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow,voiceCooldown,shield
   return "Boss defeated","Defeated"
  end
  if health and health>0 and phase then
+  local character=p.Character
+  if not shielded and phase=="Windup"
+   and academy.BossRules.WarningTimeOpen(boss:GetAttribute("BossAttackAt"),serverNow)
+   and academy.BossRules.WarningTargets(character,id,boss:GetAttribute("BossAttackSerial")) then
+   local root=character:FindFirstChild("HumanoidRootPart")
+   local hint=root and not academy.trainingMovement and academy.committedBossHint(boss,serverNow,root.Position)
+   if hint=="Stay in the clear" then return hint,"Stay\nclear","Stay clear" end
+   if hint then return hint,"Move\nclear","Move clear" end
+   return "Incoming attack","Attack"
+  end
   local rewardDeadline=data.bossRewardDeadlines and data.bossRewardDeadlines[id]
   if type(rewardDeadline)=="number" and rewardDeadline>serverNow and rewardDeadline<math.huge then
    local remaining=math.ceil(rewardDeadline-serverNow).."s"

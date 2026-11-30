@@ -186,6 +186,15 @@ local Config={GetQuest=function()return nil end}
 local mode,compact,distance='Arrived',true,8
 local health,state=265,'Moving'
 local serverNow,deadline=10000,nil
+local attackAttrs={}
+local targetSerial
+local root={Position={X=0,Y=0,Z=0}}
+local p={Character={FindFirstChild=function()return root end,GetAttribute=function(_,key)
+ if key=='BossTarget_metronome' then return targetSerial end
+end}}
+local markers={}
+local warningAttrs={BossAttackSerial=9,BossMarkerCount=1,BossAttackHint='Leave the sweep lane'}
+local warning={GetAttribute=function(_,key)return warningAttrs[key]end,GetChildren=function()return markers end}
 local voiceCooldown,protectionRemaining=0,0
 local sustainedControl,voiceActive
 local windowFocused,inputMuted,blocked=true,false,false
@@ -195,7 +204,8 @@ local boss={GetAttribute=function(_,key)
  if key=='BossHealth' then return health end
  if key=='BossState' then return state end
  if key=='BossRespawnAt' then return deadline end
-end}
+ return attackAttrs[key]
+end,FindFirstChild=function(_,name)if name=='DodgeWarning' then return warning end end}
 local encounter=boss
 local bosses={FindFirstChild=function(_,id)
  assert(id=='metronome','Wrong boss queried for arrival')
@@ -244,6 +254,38 @@ sustainedControl.armed=true
 check("Whispering Metronome · Lv 10\nAim at boss and speak")
 academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
 assert(academy.compactObjective.Text=="CLEAR\nAim\nSpeak","Tight boss guide lost how to attack")
+state='Windup'
+attackAttrs={BossAttackSerial=9,BossAttackAt=10001,BossStateAt=9999}
+targetSerial=9
+data.bossRewardDeadlines={metronome=10209}
+check("Whispering Metronome · Lv 10\nIncoming attack")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nAttack","Tight guide hid the incoming targeted strike")
+markers={{Name='Hazard',IsA=function(_,class)return class=='Part' end,
+ CFrame={PointToObjectSpace=function(_,pos)return pos end},Shape={Name='Block'},Size={X=8,Z=24}}}
+check("Whispering Metronome · Lv 10\nLeave the sweep lane")
+academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="Move clear\nClear guide","Compact guide hid how to react")
+root.Position={X=7,Y=0,Z=0}
+check("Whispering Metronome · Lv 10\nStay in the clear")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nStay\nclear","Tight guide told a safe player to move")
+root.Position={X=0,Y=0,Z=0}
+academy.trainingMovement="KNOCKDOWN"
+check("Whispering Metronome · Lv 10\nIncoming attack")
+academy.trainingMovement=nil
+protectionRemaining=2
+check("Whispering Metronome · Lv 10\nReward cooldown 209s")
+protectionRemaining=0
+targetSerial=8
+check("Whispering Metronome · Lv 10\nReward cooldown 209s")
+targetSerial=9
+attackAttrs.BossAttackImpactSerial=9;attackAttrs.BossAttackImpactAt=10001;serverNow=10001.1
+check("Whispering Metronome · Lv 10\nReward cooldown 208s")
+attackAttrs.BossAttackImpactSerial=nil;serverNow=10001.26
+check("Whispering Metronome · Lv 10\nReward cooldown 208s")
+state,serverNow='Moving',10000
+data.bossRewardDeadlines=nil
 voiceCooldown=3
 check("Whispering Metronome · Lv 10\nWait for beam cooldown")
 academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
@@ -324,12 +366,14 @@ compact_start=s.index('academy.bossArrivalVoiceText=')
 compact_end=s.index('function academy.refreshMenuCaption(',compact_start)
 compact_source=s[compact_start:compact_end]
 opening_start=s.index('function academy.bossOpeningStatus(')
-opening_source=s[opening_start:s.index('function academy.bossDisplayPhase(',opening_start)]
+opening_source=s[opening_start:s.index('local function bossTargetInfo(',opening_start)]
+boss_rules=(R/'src/ReplicatedStorage/Shared/BossRules.luau').read_text()
 
 def check_arrival(source, failure=None, compact=compact_source):
  with tempfile.TemporaryDirectory() as directory:
   p=Path(directory)/'guide-arrival.luau'
-  p.write_text(arrival.removesuffix('local function render()\n')+opening_source+compact+
+  p.write_text(arrival.removesuffix('local function render()\n')+
+   'academy.BossRules=(function()\n'+boss_rules+'\nend)()\n'+opening_source+compact+
    'local function render()\n'+source+expected,encoding='utf-8')
   result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
  if failure:
@@ -348,8 +392,18 @@ if '--negative-controls' in sys.argv:
   compact_source.replace('"Aim\\nSpeak"','"Hit boss"'))
  check_arrival(render,'Wait for beam cooldown',
   compact_source.replace('bossOpeningStatus((voiceCooldown or 0)>0,','bossOpeningStatus(false,'))
- check_arrival(render,'Reward cooldown 210s',compact_source.replace('rewardDeadline>serverNow','rewardDeadline<serverNow'))
+ check_arrival(render,'Reward cooldown 209s',compact_source.replace('rewardDeadline>serverNow','rewardDeadline<serverNow'))
  check_arrival(render,'Guide showed Returns in 0s instead of Boss defeated',compact_source.replace('deadline>serverNow','deadline>=serverNow'))
  check_arrival(render,'Guide showed Returns in 2s instead of Returns in 3s',compact_source.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'))
  check_arrival(render,'Compact boss guide lost the level requirement',
   compact_source.replace('and selection.kind=="boss" and target','and false and target'))
+ check_arrival(render,'Incoming attack',
+  compact_source.replace('if not shielded and phase=="Windup"','if false and phase=="Windup"'))
+ check_arrival(render,'Reward cooldown 209s',
+  compact_source.replace('and academy.BossRules.WarningTargets(character,id,boss:GetAttribute("BossAttackSerial")) then','then'))
+ check_arrival(render,'Reward cooldown 208s',
+  compact_source.replace('academy.bossDisplayPhase(boss,serverNow)','boss:GetAttribute("BossState")'))
+ check_arrival(render,'Reward cooldown 208s',
+  compact_source.replace('and academy.BossRules.WarningTimeOpen(boss:GetAttribute("BossAttackAt"),serverNow)',''))
+ check_arrival(render,'Incoming attack',
+  compact_source.replace('root and not academy.trainingMovement and academy.committedBossHint','root and academy.committedBossHint'))

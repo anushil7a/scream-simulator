@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 put the active boss warning in the selected guide
+
+- When a selected boss commits a strike against the player, the arrived guide shows the escape direction or **Stay in the clear**. If the warning geometry is incomplete or the player is already rolling or knocked down, it shows **Incoming attack**. The cue expires with the strike and leaves non-targeted players and shielded players on their existing guidance.
+- In matched zero-ID City Studio runs the actual Metronome service committed Pendulum Sweep to a staged level-10 player. The baseline guide stayed on **Check the Beams button**. The revised guide showed **Leave the sweep lane**, switched to **Stay in the clear** after a scripted move out of the lane, and returned to **Check the Beams button** after impact. HP remained 121 after the staged escape. All measured guide text fit, including the hidden 104 × 46 and 52 × 46 widget copies. Both fixtures closed. See `build/boss-guide-windup-native/native-result.json`.
+- Independent review passed 384 focused assertions and 77 negative controls. A separate aim-readout suite passed 155 assertions and 67 controls. All 323 local verification and build commands passed. See `build/verify-boss-guide-windup-final.json`. Physical controller and touch play, unassisted reaction timing and real microphone input remain open.
+
 ## November 30 name the hold action at City’s PvP portal
 
 - On arrival at the PvP Arena Portal, the full guide shows **Hold F at the portal**, **Hold X/Square at the portal**, or **Hold the portal prompt** based on preferred input. The compact objective retains Clear Guide. At 52 × 46 pixels it uses **Hold prompt** for touch and gamepad, leaving the exact gamepad button to the native prompt.
