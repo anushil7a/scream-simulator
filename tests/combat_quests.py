@@ -35,9 +35,9 @@ local QuestLifecycle=realQuestLifecycle
 local function stopQuest(p)QuestLifecycle.Clear(sessions[p],Config.GetQuest) end
 local fixtureHumanoids={};local evadeCues,attackerCues,openCues={},{},{}
 local function parts(player)return nil,nil,fixtureHumanoids[player] end
-local effect={FireClient=function(_,player,kind,humanoid,sequence)
+local effect={FireClient=function(_,player,kind,humanoid,sequence,lastDamage)
  if kind=="BeamDodged" then table.insert(evadeCues,{player,kind,humanoid})
- elseif kind=="SustainedEvaded" then table.insert(attackerCues,{player,sequence})
+ elseif kind=="SustainedEvaded" then table.insert(attackerCues,{player,sequence,lastDamage})
  elseif kind=="SustainedNoHit" then table.insert(openCues,{player,sequence}) end
 end}
 local task={delay=function()end}
@@ -218,8 +218,12 @@ if confirmBeamDodge then
  stepSustained(p,{sustained={intent={}}},12.6)
  check(#evadeCues==3 and #attackerCues==3 and ds.data.quests.dodge.progress==3,'Mixed hit and evade advertised an attacker dodge')
  fixtureHits=nil
- stepSustained(p,{sustained={intent={damageTotal=3}}},13.8)
- check(#evadeCues==4 and #attackerCues==3,'A cast with prior damage showed attacker dodge feedback')
+ local interrupted={sustained={intent={damageTotal=3.6}}}
+ stepSustained(p,interrupted,13.8)
+ check(#evadeCues==4 and #attackerCues==4 and attackerCues[4][1]==p and attackerCues[4][2]==7
+  and attackerCues[4][3]==4,'A dodge interrupting damage did not send the prior total')
+ stepSustained(p,interrupted,14)
+ check(#evadeCues==4 and #attackerCues==4,'An ongoing dodge repeated the attacker cue')
 
  local open={sustained={intent={}}}
  fixtureBeam={dodged={}}
@@ -263,7 +267,8 @@ if __name__=='__main__':
    ('early open cue',change(2,'if intent.openTicks==4 then','if intent.openTicks==3 then'),'Open cue appeared before four ticks'),
    ('open streak reset on cover',change(2,'+1 or nil\n   if intent.openTicks','+1 or intent.openTicks\n   if intent.openTicks'),'Obstructed tick did not reset the open streak'),
    ('suppress open cue after specific cue',change(2,' and not intent.coverReported and not intent.evadeReported\n   intent.openTicks','\n   intent.openTicks'),'Prior contact or specific cue allowed an open advisory'),
-   ('attacker mixed contact gate',change(2,'local noHit=noContact and not intent.damageTotal','local noHit=not intent.damageTotal'),'Mixed hit and evade advertised an attacker dodge'),
+   ('attacker mixed contact gate',change(2,'if noContact and #beam.dodged>0','if #beam.dodged>0'),'Mixed hit and evade advertised an attacker dodge'),
+   ('dodge after prior damage',change(2,'if noContact and #beam.dodged>0','if noHit and #beam.dodged>0'),'A dodge interrupting damage did not send the prior total'),
    ('missing private dodge cue',change(2,'effect:FireClient(target,"BeamDodged",humanoid)',''),'Actual PvP evade did not send'),
    ('dodge burst rate limit',change(2,'now<(s.nextBeamDodgeCueAt or 0)','false'),'Defender throttle changed quests or attacker feedback'),
    ('cast dodge deduplication',change(2,'if not intent.evaded[target.UserId] then','if true then'),'Cast replay renewed a dodge cue'),

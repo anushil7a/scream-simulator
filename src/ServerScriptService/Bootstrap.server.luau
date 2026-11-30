@@ -586,9 +586,10 @@ local function stepSustained(p,s,now)
   if not intent.volleyHit then intent.volleyHit=BeachVolley.Hit(p,beam.origin,beam.direction,beam.length,beam.width,beam.power)==true end
   local noContact=#hits==0 and not intent.soccerHit and not intent.volleyHit
   local noHit=noContact and not intent.damageTotal
-  if noHit and #beam.dodged>0 and not intent.evadeReported then
+  if noContact and #beam.dodged>0 and not intent.evadeReported then
    intent.evadeReported=true
-   effect:FireClient(p,"SustainedEvaded",nil,p:GetAttribute("SustainedSequence"))
+   local lastDamage=intent.damageTotal and math.floor(intent.damageTotal+.5)
+   effect:FireClient(p,"SustainedEvaded",nil,p:GetAttribute("SustainedSequence"),lastDamage)
   elseif not intent.coverReported and not intent.evadeReported then
    local blocked=beam.obstruction and noContact and #beam.dodged==0
    intent.coverTicks=blocked and (intent.coverTicks or 0)+1 or nil

@@ -2574,11 +2574,12 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   return
  end
  if kind=="SustainedCover" or kind=="SustainedEvaded" or kind=="SustainedNoHit" then
-  -- A new obstruction can end a damaging beam's contact. Old cover cannot override a newer hit.
-  local freshCover=kind=="SustainedCover" and aura==hitFeedback.total
+  -- An interruption can end damaging contact. Its previous total must match the latest hit.
+  local freshInterruption=(kind=="SustainedCover" or kind=="SustainedEvaded") and aura==hitFeedback.total
   if type(id)=="number" and p:GetAttribute("SustainedActive")==true and id==p:GetAttribute("SustainedSequence")
-   and id>hitFeedback.discardedThrough and (id~=hitFeedback.sequence or freshCover) then
+   and id>hitFeedback.discardedThrough and (id~=hitFeedback.sequence or freshInterruption) then
    academy.attackCueSequence=id;academy.attackCueUntil=os.clock()+.9
+   academy.attackCueKind=kind
    academy.attackCueText=kind=="SustainedNoHit" and "NO HIT YET" or kind=="SustainedEvaded" and "OPPONENT DODGED" or "BEAM HIT COVER"
   end
   return
@@ -2759,7 +2760,9 @@ connectClient(Run.RenderStepped,function(dt)
    hitText.TextSize=16
   end
  end
- if confirmed then hitText.Text=string.format("%d DAMAGE",confirmed)
+ if confirmed then
+  local dodgeSuffix=attackCue and academy.attackCueKind=="SustainedEvaded" and " · DODGED" or ""
+  hitText.Text=string.format("%d DAMAGE%s",confirmed,dodgeSuffix)
  elseif attackCue then hitText.Text=academy.attackCueText end
  if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end
  do

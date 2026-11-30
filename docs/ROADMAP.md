@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show when a dodge interrupts an active beam
+
+- A dodge-only tick now reports the evade to the attacker even if their beam already dealt damage. The cue carries the latest confirmed total. A tick that also deals damage or registers an activity hit cannot report an attacker evade. New damage clears the older cue.
+- In a zero-ID Hall test with two local Studio clients, a matched roll held defender HP at 97 until damage resumed and both sequences finished at 84 HP. The old HUD showed 3 Damage and then 6 Damage. The final HUD displayed fitted 3 Damage · Dodged for about 0.47 seconds between those values. A preliminary run received the corrected event but showed no dodge because the damage badge masked it. See `build/midcast-dodge-native/evidence.json`. The disposable Studio clients, server and tab closed.
+- Focused verification passed 187 server assertions with 15 controls and 440 client assertions with 59 controls. Independent review cleared the work. See `build/verify-midcast-dodge-final.json` for full verification. The Studio test used scripted inputs and staged positions. Real headset play, physical devices and live linked travel remain open.
+
 ## November 30 make the first beam hit where the crosshair points
 
 - At an offset third-person angle, the camera crossed Rookie's visible head but sent a farther column as the aim point. A normal head-origin beam missed while the HUD showed Training Fighter. The HUD and beam now share the exact visible head intersection. An earlier solid hit or a tie still wins. A head overlapping the camera cannot produce a zero-length aim point.

@@ -165,6 +165,16 @@ hit(freshCoverId,9,anchor);clock+=.75;hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 send('SustainedCover',nil,freshCoverId,6);hud()
 check(not hitText.Visible,'Cover tagged with older damage showed after a new hit')
+local _,midcastDodgeId=make()
+hit(midcastDodgeId,6,anchor)
+clock+=.4;send('SustainedEvaded',nil,midcastDodgeId,6);hud()
+check(hitText.Visible and hitText.Text=='6 DAMAGE · DODGED','Dodge did not appear alongside confirmed damage')
+clock+=.35;hud()
+check(hitText.Visible and hitText.Text=='OPPONENT DODGED','Fresh dodge after damage was discarded')
+hit(midcastDodgeId,8,anchor);clock+=.75;hud()
+check(not hitText.Visible,'New damage did not clear midcast dodge')
+send('SustainedEvaded',nil,midcastDodgeId,6);hud()
+check(not hitText.Visible,'Dodge tagged with older damage showed after a new hit')
 local _,openId=make()
 send('SustainedNoHit',nil,openId+1);hud()
 check(not hitText.Visible,'Stale open cue appeared')
@@ -499,8 +509,10 @@ def main():
             (event, 'playGameplayCue("Hit");', '', 'Accepted hit lost retained sound/HUD'),
             (event, ' and id==p:GetAttribute("SustainedSequence")', '', 'Stale sequence showed cover'),
             (event, 'aura==hitFeedback.total', 'false', 'Fresh cover after damage was discarded'),
+            (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not appear alongside confirmed damage'),
+            (hud, 'attackCue and academy.attackCueKind=="SustainedEvaded"','false','Dodge did not appear alongside confirmed damage'),
             (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Old cover resurfaced after damage'),
-            (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Opponent dodge cue missing or played a hit effect'),
+            (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
             (event, 'if kind=="BeamDodged" then','if false then', 'A recent evade concealed damage'),
             (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=false and modal.Visible', 'Open menu concealed confirmed damage'),
