@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 release controller focus after using the Sprint HUD button
+
+- Cross/A on the selected Sprint button returns control to gameplay and toggles Sprint. The held L3 and Shift paths keep their existing input ownership.
+- In matched zero-ID PS5 Studio fixtures with staged Sprint selection, Cross activated Sprint in both builds. The baseline retained selection and forward moved focus to Minimap without moving the avatar. The candidate cleared selection immediately. Forward taps registered on the emulator axis, but did not produce measurable movement. Sustained stick movement and physical console play remain open.
+- Independent review passed, including 101 focused checks and 17 negative controls. See `build/sprint-focus-baseline/native-result.json` and `build/verify-sprint-focus-final.json`. Both disposable places closed.
+
 ## November 30 update the Menu binding when input changes
 
 - Menu refreshes its shortcut when Roblox's preferred input changes. The current button width and Gear Ready state still determine the caption layout.

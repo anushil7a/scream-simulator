@@ -5,6 +5,8 @@ import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 start=s.index('local sprinting=false');end=s.index('local function playerTargetInfo(',start)
+hud_start=s.index('local sprintButton=button(')
+hud=s[hud_start:s.index(';academy.surface(sprintButton)',hud_start)]
 setup='''
 local h={Health=100};local attrs={};local character={FindFirstChildOfClass=function()return h end}
 local p={Character=character,GetAttribute=function(_,k)return attrs[k]end}
@@ -13,6 +15,13 @@ local typing=false;local UIS={GetFocusedTextBox=function()return typing and {} o
 local micPanel={Visible=false};local modal={Visible=false};local devPanel={Visible=false};local conversationPanel={Visible=false}
 local workspace={GetServerTimeNow=function()return 10 end}
 local academy={}
+local controls={};local sprintActivation
+local UDim2={fromOffset=function()end}
+local function button(parent,name,_,_,_,activate)
+ local widget={}
+ parent[name]=widget;sprintActivation=activate
+ return widget
+end
 local began,ended,disconnected,menuClosed
 local keys={LeftShift='shift',V='v',ButtonY='y',ButtonB='b',ButtonR1='r1',ButtonL1='l1',ButtonL2='l2',ButtonL3='l3'}
 local Enum={KeyCode=keys};UIS.InputBegan={};UIS.InputEnded={};UIS.GamepadDisconnected={}
@@ -77,6 +86,20 @@ setSprint(false)
 local primary={Name='Gamepad1'}
 local secondary={Name='Gamepad2'}
 local keyboard={Name='Keyboard'}
+local otherSelection={}
+local function sprintFromHud(device,selection)
+ GuiService.SelectedObject=selection
+ sprintActivation({UserInputType=device},1)
+end
+sprintFromHud(primary,sprintButton)
+check(sprinting and GuiService.SelectedObject==nil,'Controller Sprint left walking captured by HUD')
+sprintFromHud(primary,sprintButton)
+check(not sprinting and GuiService.SelectedObject==nil,'Toggling Sprint off left walking captured by HUD')
+sprintFromHud(primary,otherSelection)
+check(sprinting and GuiService.SelectedObject==otherSelection,'Controller Sprint cleared unrelated focus')
+sprintFromHud({Name='MouseButton1'},sprintButton)
+check(not sprinting and GuiService.SelectedObject==sprintButton,'Pointer Sprint cleared controller focus')
+GuiService.SelectedObject=nil
 local function press(key,device,processed)
  began({KeyCode=key,UserInputType=device or primary},processed or false)
 end
@@ -226,9 +249,9 @@ for _,panel in ipairs({modal,conversationPanel,devPanel}) do
 end
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
-def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end]):
+def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end],hud_button=hud):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.sprint_input_',dir=root/'tests',delete=False) as f:
-        path=Path(f.name);f.write(setup+voice_handler+controls+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
+        path=Path(f.name);f.write(setup+voice_handler+controls+hud_button+'\n'+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
     try:
         return subprocess.run(['luau',str(path)],cwd=root,text=True,capture_output=True)
     finally:
@@ -276,4 +299,13 @@ for restoration,failure in (
 ):
     result=run(dispatch,focus_handler=focus.replace(close_focus,restoration))
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-print('PASS 14 controller input negative controls')
+hud_focus='inputType and inputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==controls.Sprint'
+assert hud.count(hud_focus)==1
+for condition,failure in (
+    ('false', 'Controller Sprint left walking captured by HUD'),
+    ('inputType and inputType.Name:match("^Gamepad%d+$")', 'Controller Sprint cleared unrelated focus'),
+    ('GuiService.SelectedObject==controls.Sprint', 'Pointer Sprint cleared controller focus'),
+):
+    result=run(dispatch,hud_button=hud.replace(hud_focus,condition))
+    assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
+print('PASS 17 controller input negative controls')

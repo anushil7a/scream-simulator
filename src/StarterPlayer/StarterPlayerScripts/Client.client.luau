@@ -941,7 +941,13 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
   hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix
 end
-local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function() setSprint(not sprinting) end);academy.surface(sprintButton)
+local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
+ local inputType=input and input.UserInputType
+ if inputType and inputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==controls.Sprint then
+  GuiService.SelectedObject=nil
+ end
+ setSprint(not sprinting)
+end);academy.surface(sprintButton)
 do
  local track=frame(sprintButton,"StaminaTrack",UDim2.new(1,-18,0,3),UDim2.new(0,9,1,-6),dark)
  local fill=frame(track,"Stamina",UDim2.fromScale(1,1),UDim2.new(),Color3.fromRGB(130,211,174))
