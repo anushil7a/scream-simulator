@@ -4,7 +4,7 @@
 
 - The console Settings card now covers Roblox Voice Chat eligibility, Join Voice if shown, both mute controls and arming Beams. The access-denied message tells players where to check without guessing why Roblox denied access.
 - The handoff names the City rehearsal, the Academy Plaza gate, Map guidance and the Hall return arch. The existing native PS5 and Xbox One Studio runs verified guide and prompt interaction with no place transfer. The current travel suite passed 56 simulated gate assertions and 35 negative controls.
-- The Settings test passed 429 assertions with mocked text metrics and five negative controls. Independent review repeated that test and compiled the Client. The revised text still needs a native layout and physical headset check. Actual two-way travel needs approved isolated place IDs.
+- The Settings test passed 429 assertions with mocked text metrics and five negative controls. Independent review repeated that test and compiled the Client. All 323 local checks and builds passed. In the source-matched City rehearsal, the gamepad D-pad reached and scrolled Settings under PS5 and Xbox One Studio emulation. The complete headset text was visible in both 1919 × 1079 viewports. Text measured 632 × 58 in the 644 × 70 label. The initial menu open used the mouse. See `build/console-headset-native.json`. The emulator and rehearsal closed. Physical headset and actual two-way travel tests remain open.
 
 ## November 30 recheck the current two-world portal handoff
 
