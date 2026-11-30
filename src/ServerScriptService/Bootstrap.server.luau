@@ -591,7 +591,8 @@ local function stepSustained(p,s,now)
    intent.evadeReported=true
    local lastDamage=intent.damageTotal and math.floor(intent.damageTotal+.5)
    effect:FireClient(p,"SustainedEvaded",nil,p:GetAttribute("SustainedSequence"),lastDamage)
-  elseif not intent.coverReported and not intent.evadeReported then
+  end
+  if not intent.coverReported then
    local blocked=beam.obstruction and noContact and #beam.dodged==0
    intent.coverTicks=blocked and (intent.coverTicks or 0)+1 or nil
    if intent.coverTicks==2 then

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 report cover after a dodged beam
+
+- A continuous beam can now confirm one dodge and one cover obstruction in either order. Cover still takes two consecutive blocked samples. An evade between those samples resets the count. Damage, eligibility, and rewards use their existing rules.
+- In the baseline two-client Hall rehearsal, a confirmed dodge appeared after initial damage, but the next SpeakerCover phase gave no cover feedback. In the rebuilt rehearsal, cast 1 displayed **9 DAMAGE · DODGED**, then **12 DAMAGE · COVER**. Both labels fit. The defender stayed at 88 HP across the cover phase and damage resumed when the aim returned to an open lane. The fixture timed positions, aim, and dodge immunity and sent synthetic beam requests through the normal server handler. Separate runs had slightly different damage tick timing.
+- Both local multiplayer sessions and their disposable places closed. Independent review cleared the change. The authority path passed 15,511 synthetic assertions and 14 negative controls, including reversed ordering and a split obstruction. See `build/hall-dodge-cover-native.json` and `build/verify-hall-dodge-cover-final.json`. Physical dodge input during this sequence, real voice, and internet multiplayer remain open.
+
 ## November 30 show the actual voice-check state on the microphone meter
 
 - The full meter now distinguishes a pending check, an automatic retry, and Roblox voice denial. A completed local check failure still points to the in-game Settings retry, and a muted input points to Roblox unmute. The Beams button retains its existing states. No eligibility, attack, or voice transport logic changed.
