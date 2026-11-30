@@ -1521,7 +1521,14 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow)
   end
   return "Boss defeated","Defeated"
  end
- if health and health>0 and phase then return "Hit boss to join","Hit boss" end
+ if health and health>0 and phase then
+  local rewardDeadline=data.bossRewardDeadlines and data.bossRewardDeadlines[id]
+  if type(rewardDeadline)=="number" and rewardDeadline>serverNow and rewardDeadline<math.huge then
+   local remaining=math.ceil(rewardDeadline-serverNow).."s"
+   return "Reward cooldown "..remaining,"Loot wait","Loot wait "..remaining
+  end
+  return "Hit boss to join","Hit boss"
+ end
  return "Boss unavailable","No boss"
 end
 function academy.compactObjectiveText(voiceCooldown,serverNow)
@@ -1537,8 +1544,8 @@ function academy.compactObjectiveText(voiceCooldown,serverNow)
  local status=academy.guide:GetStatus()
  local target=academy.guideTarget
  if status=="Arrived" and selection.kind=="boss" and target and target.minimumLevel then
-  local arrival,short=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow)
-  return arrival.."\nClear guide",short
+  local arrival,short,compactArrival=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow)
+  return (compactArrival or arrival).."\nClear guide",short
  end
  local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then

@@ -118,6 +118,10 @@ for _,b in ipairs(service.bosses) do
  check(b.health==0 and b.readyAt==3+Catalog.Respawn,"KO cooldown")
  check(#b.targets==0,"KO retained participant references")
  check(#rewards==before+2,"assist and finisher rewarded")
+ local rewardDeadline=10000+Catalog.RewardCooldown-.25
+ check(service:RewardDeadlines(p.UserId)[b.spec.id]==rewardDeadline
+  and service:RewardDeadlines(q.UserId)[b.spec.id]==rewardDeadline
+  and service:RewardDeadlines(800)==nil,"reward deadlines are stable, private, and in the synced epoch")
  check(rewards[#rewards].coins+rewards[#rewards-1].coins<=b.spec.coins,"bounded coin pot")
  check(rewards[#rewards].xp+rewards[#rewards-1].xp<=b.spec.xp,"bounded XP pot")
  check(service:Hit(b,p,100,4)==0 and #rewards==before+2,"no duplicate KO")
@@ -135,8 +139,11 @@ for _,b in ipairs(service.bosses) do
  check(#cooldowns==noticesBefore+1 and cooldowns[#cooldowns].id==p.UserId and cooldowns[#cooldowns].boss==b.spec.id
   and cooldowns[#cooldowns].remaining==3+Catalog.RewardCooldown-repeatAt,"repeat defeat explains the remaining reward cooldown")
  check(service:Hit(b,p,hp,repeatAt+.25)==0 and #cooldowns==noticesBefore+1,"duplicate KO repeated the cooldown notice")
+ check(service:RewardDeadlines(p.UserId)[b.spec.id]==rewardDeadline,"repeat defeat changed the published deadline")
  local expiry=3+Catalog.RewardCooldown
  service:Step(expiry);check(b.health==hp,"second respawn")
+ local deadlines=service:RewardDeadlines(p.UserId)
+ check(not deadlines or deadlines[b.spec.id]==nil,"expired reward deadline retained")
  service:Hit(b,p,hp,expiry)
  check(#rewards==before+4 and rewards[#rewards].id==p.UserId and #cooldowns==noticesBefore+1,"repeat defeat must not extend reward cooldown")
 end
@@ -555,8 +562,8 @@ if '--negative-controls' in sys.argv:
         ('self.callbacks.rewardCoolingDown(player,b.spec,remaining)', '',
          'repeat defeat explains the remaining reward cooldown'),
         ('self.callbacks.rewardCoolingDown(player,b.spec,remaining)',
-         'self.callbacks.rewardCoolingDown(player,b.spec,remaining);self.cooldowns[key]=now+Catalog.RewardCooldown',
-         'repeat defeat must not extend reward cooldown'),
+         'self.callbacks.rewardCoolingDown(player,b.spec,remaining);cooldown.expiresAt=now+Catalog.RewardCooldown',
+         'expired reward deadline retained'),
         ('if committed and not hasParticipant then', 'if #targets==0 and b.strike then',
          'Late entrant kept an orphaned boss warning'),
         ('m.yaw=math.atan2(-strike.aimX,-strike.aimZ)\n    pose(b)',

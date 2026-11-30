@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show boss reward eligibility before a rematch (2026-11-29)
+
+- After a player with an active reward cooldown arrives at their selected boss guide, a live boss shows remaining reward wait time. The server supplies only that player's deadlines and still uses its monotonic reward timer. Level requirements and the boss's public respawn timer retain priority. Payout and combat rules are unchanged.
+- A disposable native Studio session showed Hit boss to join, Returns in 88s after a staged defeat, then Reward cooldown 292s after accelerating only respawn. The 455 by 218 touch canvas exposed 128px of text spilling from a 104px guide. The rebuilt fixture fit the shorter label in 81px of that button after opening and closing the reward receipt. With the receipt shortcut present, the 52px guide fit Loot wait in 46px. See `build/boss-guide-rewards-native.json`. Both test places closed and desktop preview was restored.
+- Independent review cleared the server and guide behavior. Focused boss and navigation regressions and negative controls passed, followed by all 323 commands and builds with unchanged inputs. Timed expiry was checked in simulation. Physical devices, real voice combat, and linked-place travel remain open. GitHub DNS failed and the connector found no open PR.
+
 ## Explain repeat boss reward cooldowns (2026-11-29)
 
 - Boss respawn and reward eligibility use separate timers. Eligible repeat contributors now get a private notice with the seconds remaining at defeat. The notice grants no XP or coins and does not extend the prior timer. A teammate whose own cooldown is clear still receives the ordinary payout.

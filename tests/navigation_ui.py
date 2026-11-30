@@ -152,7 +152,17 @@ academy.refreshCompactObjective(true,0,serverNow)
 assert(academy.compactObjective.Text=="CLEAR\nHit boss","Tight boss guide lost the action to join")
 compact=false
 check("Whispering Metronome · Lv 10\nHit boss to join")
+data.bossRewardDeadlines={metronome=10209.25}
+check("Whispering Metronome · Lv 10\nReward cooldown 210s")
+academy.refreshCompactObjective(false,0,serverNow)
+assert(academy.compactObjective.Text=="Loot wait 210s\nClear guide","Compact boss cooldown needs a shorter label")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nLoot wait","Tight boss guide hides the reward cooldown")
 compact=true
+check("Reward cooldown 210s")
+serverNow=10209.25
+check("Hit boss to join")
+serverNow=10000
 health=0
 check("Boss defeated")
 deadline=10090
@@ -171,7 +181,7 @@ academy.refreshCompactObjective(true,0,serverNow)
 assert(academy.compactObjective.Text=="CLEAR\nDefeated","Tight boss guide lost the defeated state")
 serverNow=10089.99
 state="Idle"
-check("Hit boss to join")
+check("Reward cooldown 120s")
 encounter=nil
 check("Boss unavailable")
 academy.refreshCompactObjective(true,0,serverNow)
@@ -211,6 +221,7 @@ def check_arrival(source, failure=None, compact=compact_source):
 
 check_arrival(render)
 if '--negative-controls' in sys.argv:
+ check_arrival(render,'Reward cooldown 210s',compact_source.replace('rewardDeadline>serverNow','rewardDeadline<serverNow'))
  check_arrival(render,'Guide showed Returns in 0s instead of Boss defeated',compact_source.replace('deadline>serverNow','deadline>=serverNow'))
  check_arrival(render,'Guide showed Returns in 2s instead of Returns in 3s',compact_source.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'))
  check_arrival(render,'Compact boss guide lost the level requirement',

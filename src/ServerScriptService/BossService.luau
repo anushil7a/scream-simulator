@@ -98,6 +98,17 @@ function Service.new(parent,callbacks)
   return c
  end
  function self:CanHit(b,p,now) return b.health>0 and now>=b.readyAt and self:Valid(b,p,now)~=nil end
+ function self:RewardDeadlines(userId)
+  local deadlines
+  for _,b in ipairs(self.bosses) do
+   local cooldown=self.cooldowns[b.spec.id..":"..userId]
+   if cooldown then
+    deadlines=deadlines or {}
+    deadlines[b.spec.id]=cooldown.displayUntil
+   end
+  end
+  return deadlines
+ end
  function self:Hit(b,p,damage,now)
   if not self:CanHit(b,p,now) then return 0 end
   local c=self:Valid(b,p,now)
@@ -113,11 +124,14 @@ function Service.new(parent,callbacks)
     local player=self.callbacks.player(id);local identity=player and self.callbacks.rewardIdentity(player)
     local key=b.spec.id..":"..id
     if identity and Rules.Eligible(entry,identity,b.spec,now) then
-     local remaining=(self.cooldowns[key] or now)-now
+     local cooldown=self.cooldowns[key]
+     local remaining=cooldown and cooldown.expiresAt-now or 0
      if remaining>0 then
       self.callbacks.rewardCoolingDown(player,b.spec,remaining)
      else
-      self.cooldowns[key]=now+Catalog.RewardCooldown;self.callbacks.reward(player,b.spec,math.min(1,entry.damage/b.spec.health))
+      local expiresAt=now+Catalog.RewardCooldown
+      self.cooldowns[key]={expiresAt=expiresAt,displayUntil=workspace:GetServerTimeNow()+(expiresAt-os.clock())}
+      self.callbacks.reward(player,b.spec,math.min(1,entry.damage/b.spec.health))
      end
     end
    end
@@ -128,7 +142,7 @@ function Service.new(parent,callbacks)
  function self:Step(now)
   if now<(self.nextStep or 0) then return end;self.nextStep=now+.1
   local dt=math.clamp(now-(self.lastStep or now),0,.25);self.lastStep=now
-  for key,expiry in pairs(self.cooldowns) do if now>=expiry then self.cooldowns[key]=nil end end
+  for key,cooldown in pairs(self.cooldowns) do if now>=cooldown.expiresAt then self.cooldowns[key]=nil end end
   for _,b in ipairs(self.bosses) do
    if b.health<=0 then
     if now>=b.readyAt then
