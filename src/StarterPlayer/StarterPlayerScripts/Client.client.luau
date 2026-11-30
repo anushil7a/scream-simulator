@@ -2740,30 +2740,42 @@ connectClient(Run.RenderStepped,function(dt)
  local attackCue=alive and windowFocused and p:GetAttribute("SustainedActive")==true
   and p:GetAttribute("SustainedSequence")==academy.attackCueSequence and os.clock()<(academy.attackCueUntil or 0)
  local topDamageLane=academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300
- hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)
- if hitText.Visible then
+ local showDamage=gameplayVisible and (confirmed~=nil or attackCue)
+ if hitText.Visible~=showDamage then hitText.Visible=showDamage end
+ if showDamage then
   local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
   local topbar=not shortArea and touch and viewport.X<540 and viewport.X>viewport.Y
    and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
-  hitText.Size=UDim2.fromOffset(0,shortArea and 18 or 26)
-  if shortArea then
-   local origin=aimGui.AbsolutePosition
-   hitText.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-origin.X,shortArea.Min.Y+36-origin.Y)
-   hitText.TextSize=14
-  elseif topbar and topbar.Width>=148 and topbar.Height>=34 then
-   -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
-   local origin=aimGui.AbsolutePosition
-   hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
-   hitText.TextSize=topbar.Width>=188 and 16 or 12
+  local useTopbar=topbar and topbar.Width>=148 and topbar.Height>=34
+  local lane=shortArea and "short" or useTopbar and "inset" or topDamageLane and "top" or "center"
+  local area=shortArea or (useTopbar and topbar or nil)
+  local origin=area and aimGui.AbsolutePosition
+  if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then
+   academy.damageLane,academy.damageInset,academy.damageOrigin=lane,area,origin
+   hitText.Size=UDim2.fromOffset(0,shortArea and 18 or 26)
+   if shortArea then
+    hitText.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-origin.X,shortArea.Min.Y+36-origin.Y)
+    hitText.TextSize=14
+   elseif useTopbar then
+    -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
+    hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
+    hitText.TextSize=topbar.Width>=188 and 16 or 12
+   else
+    hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
+    hitText.TextSize=16
+   end
+  end
+  if confirmed then
+   local dodgeSuffix=attackCue and academy.attackCueKind=="SustainedEvaded" and " · DODGED" or ""
+   if confirmed~=academy.badgeTotal or dodgeSuffix~=academy.badgeDodgeSuffix then
+    academy.badgeTotal,academy.badgeDodgeSuffix=confirmed,dodgeSuffix
+    hitText.Text=string.format("%d DAMAGE%s",confirmed,dodgeSuffix)
+   end
   else
-   hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
-   hitText.TextSize=16
+   academy.badgeTotal=nil
+   if hitText.Text~=academy.attackCueText then hitText.Text=academy.attackCueText end
   end
  end
- if confirmed then
-  local dodgeSuffix=attackCue and academy.attackCueKind=="SustainedEvaded" and " · DODGED" or ""
-  hitText.Text=string.format("%d DAMAGE%s",confirmed,dodgeSuffix)
- elseif attackCue then hitText.Text=academy.attackCueText end
  if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end
  do
   local now=os.clock()

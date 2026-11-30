@@ -59,6 +59,7 @@ local beamScreenFeedback={Hit=function()screenHits+=1 end,Begin=function()end,Cl
 local function playGameplayCue(kind)check(kind=='Hit','Hit changed sound cue');cues+=1 end
 local beamFrame=0;local gameplayVisible=true
 local protectionRemaining=0;local alive=true
+local badgeWrites=0
 '''
 
 HUD_SETUP = r'''
@@ -75,7 +76,8 @@ local Enum={AutomaticSize={X='X'},TextXAlignment={Center='Center'},Font={GothamB
 local decorations={}
 local Instance={new=function(class)local item={};decorations[class]=item;return item end}
 local function label(parent,value,size,position,textSize,color)
- return {Parent=parent,Text=value,Size=size,Position=position,TextSize=textSize,TextColor3=color,BackgroundTransparency=1}
+ local properties={Parent=parent,Text=value,Size=size,Position=position,TextSize=textSize,TextColor3=color,BackgroundTransparency=1}
+ return setmetatable({},{__index=properties,__newindex=function(_,key,v)badgeWrites+=1;properties[key]=v end})
 end
 '''
 HUD_CHECKS = r'''
@@ -137,6 +139,10 @@ topbar={Min={X=164,Y=-58},Max={X=391,Y=0},Width=227,Height=58}
 hud()
 check(hitText.Position.X.Scale==0 and hitText.Position.X.Offset==286.5 and hitText.Position.Y.Offset==16 and hitText.TextSize==16,
  'Phone beam cue ignored the clear topbar inset or its coordinate origin')
+local originalInset=topbar
+topbar={Min={X=172,Y=-58},Max={X=399,Y=0},Width=227,Height=58};hud()
+check(hitText.Position.X.Offset==294.5,'Shifted inset left the badge in its old position')
+topbar=originalInset;hud()
 topbar={Min={X=164,Y=-48},Max={X=321,Y=0},Width=157,Height=48};viewport.X=321;hud()
 check(hitText.Position.X.Offset==251.5 and hitText.Position.Y.Offset==21 and hitText.TextSize==12,
  'Narrow topbar cue did not fit its reduced lane')
@@ -146,6 +152,11 @@ viewport={X=455,Y=218};aimGui.AbsoluteSize.Y=276
 topbar={Min={X=164,Y=-58},Max={X=455,Y=0},Width=291,Height=58};hud()
 check(hitText.Position.Y.Offset==36 and hitText.Size.Y.Offset==18 and hitText.TextSize==14,
  'Short touch damage cue overlapped the target lane')
+local shortBadgeX=hitText.Position.X.Offset
+local originalAimOrigin=aimGui.AbsolutePosition
+aimGui.AbsolutePosition={X=originalAimOrigin.X+10,Y=originalAimOrigin.Y};hud()
+check(hitText.Position.X.Offset==shortBadgeX-10,'Moved aim GUI left the badge offset stale')
+aimGui.AbsolutePosition=originalAimOrigin;hud()
 touch=false;viewport={X=391,Y=315};aimGui.AbsoluteSize.Y=374;hud()
 check(hitText.Size.Y.Offset==26 and hitText.TextSize==16,'Touch damage height leaked into the normal lane')
 attrs.SustainedActive=false;hud()
@@ -175,6 +186,21 @@ hit(midcastDodgeId,8,anchor);clock+=.75;hud()
 check(not hitText.Visible,'New damage did not clear midcast dodge')
 send('SustainedEvaded',nil,midcastDodgeId,6);hud()
 check(not hitText.Visible,'Dodge tagged with older damage showed after a new hit')
+local _,stableId=make()
+hit(stableId,6,anchor)
+local before=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==before,'Steady damage badge repeated writes')
+send('SustainedEvaded',nil,stableId,6);hud()
+check(hitText.Text=='6 DAMAGE · DODGED' and badgeWrites==before+1,'Dodge transition did not make exactly one badge write')
+before=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==before,'Steady mixed feedback repeated writes')
+clock+=1;hud()
+check(not hitText.Visible and badgeWrites==before+1,'Expired badge did not hide once')
+before=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==before,'Hidden badge repeated writes')
 local _,openId=make()
 send('SustainedNoHit',nil,openId+1);hud()
 check(not hitText.Visible,'Stale open cue appeared')
@@ -515,6 +541,10 @@ def main():
             (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
             (event, 'if kind=="BeamDodged" then','if false then', 'A recent evade concealed damage'),
+            (hud, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady damage badge repeated writes'),
+            (hud, 'if confirmed~=academy.badgeTotal or dodgeSuffix~=academy.badgeDodgeSuffix then','if true then','Steady damage badge repeated writes'),
+            (hud, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
+            (hud, 'or origin~=academy.damageOrigin', '', 'Moved aim GUI left the badge offset stale'),
             (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=false and modal.Visible', 'Open menu concealed confirmed damage'),
             (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=(hit or dodged or covered) and modal.Visible', 'Menu called an evade, cover, or unrelated hit damage'),
             (hud, 'alive and not GuiService.MenuIsOpen and not conversationPanel.Visible', 'alive and not conversationPanel.Visible', 'Hit cue escaped into the Roblox system menu'),
@@ -532,7 +562,7 @@ def main():
             (hud, 'aimGui.AbsoluteSize.Y<300', 'false', 'Short combat cue overlapped the Beams control'),
             (hud, 'shortArea.Min.Y+36-origin.Y', 'shortArea.Min.Y+4-origin.Y', 'Short touch damage cue overlapped the target lane'),
             (hud, 'academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),
-            (hud, 'hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)', 'hitText.Visible=gameplayVisible and attackCue', 'Cover hid confirmed damage'),
+            (hud, 'local showDamage=gameplayVisible and (confirmed~=nil or attackCue)', 'local showDamage=gameplayVisible and attackCue', 'Cover hid confirmed damage'),
             (render, 'windowFocused and not beamBlocked() and attack', 'attack', 'Blocked frame retained contact'),
             (render, 'attack and attack.acknowledged', 'attack', 'Current-state frame gate retained contact: lost acknowledgement'),
             (render, 'and p:GetAttribute("SustainedActive")==true', '', 'Current-state frame gate retained contact: inactive'),

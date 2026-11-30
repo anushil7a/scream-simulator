@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 avoid redundant combat badge updates
+
+- The damage badge updates only when visibility, position, size or displayed feedback changes. Simulated checks cover steady, mixed damage and dodge, expiration, and changes to the safe inset and GUI origin. The 449 focused assertions and 63 negative controls passed. Independent review and standalone client compilation cleared the change.
+- In a disposable zero-ID Studio file, the original and updated render blocks agreed for 14 staged states using native TextLabel, Rect and Vector2 values. The isolated median dropped from 1.42 to 0.55 microseconds per desktop update, 1.85 to 0.72 for the phone inset, and 1.92 to 0.68 for the short touch lane. These are code-block timings from nine batches of 2,400 updates, without rendering the labels. The test tab closed. See `build/hud-damage-dedup-native.json` and `build/verify-damage-badge-final.json`.
+- End-to-end frame rate on physical devices, live voice and the real City–Hall round trip remain release checks. The local portal audit reconfirmed both prompts and the reciprocal configuration guards. The stand-alone City candidate still lacks a configured Hall destination.
+
 ## November 30 show when a dodge interrupts an active beam
 
 - A dodge-only tick now reports the evade to the attacker even if their beam already dealt damage. The cue carries the latest confirmed total. A tick that also deals damage or registers an activity hit cannot report an attacker evade. New damage clears the older cue.
