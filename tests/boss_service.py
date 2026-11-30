@@ -484,16 +484,16 @@ do
   end
  end
 end
--- Both palettes outline committed bars without adding hazard markers.
-for i,case in ipairs({{"leviathan",2,{37,44,54}},{"ignis",3,{245,225,177}}}) do
+-- Contrast edges outline committed bars without adding hazard markers.
+for i,case in ipairs({{"leviathan",2,{37,44,54}},{"ignis",3,{245,225,177}},{"aurelia",1,{72,49,33}}}) do
  local id,lanes,color=table.unpack(case)
  local boss=byId[id];local now=4000+i*100
  Rules.Reset(boss,boss.spec,now)
- boss.turn=0;boss.nextAttack=0;service.nextStep=0
+ boss.turn=id=="aurelia" and 1 or 0;boss.nextAttack=0;service.nextStep=0
  local tester=player(122+i,boss)
- contexts[122+i].position=boss.center+Vector3.new(0,3,23)
+ contexts[122+i].position=boss.center+Vector3.new(0,3,id=="aurelia" and 7 or 23)
  service:Hit(boss,tester,1,now);service:Step(now)
- check(boss.warning:GetAttribute("BossAttackHint")== (id=="ignis" and "Step between lanes" or "Find the center gap"),"Lane warning omitted its escape instruction")
+ check(boss.warning:GetAttribute("BossAttackHint")== (id=="aurelia" and "Step back or aside" or id=="ignis" and "Step between lanes" or "Find the center gap"),"Lane warning omitted its escape instruction")
  local edgeCount=0
  for _,p in ipairs(created) do
   local marker=p.Parent
@@ -650,6 +650,10 @@ if '--negative-controls' in sys.argv:
          'b.rangedAttacks=(b.rangedAttacks or 0)+1',
          'Ranged fallback repeated a warning variant: metronome turn 5'),
         ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
+        (' TridentThrust=Color3.fromRGB(72,49,33),','',
+         'Lane borders missing or altered hazard roster for aurelia'),
+        (' TridentThrust=Color3.fromRGB(72,49,33),',' TridentThrust=Color3.fromRGB(245,206,118),',
+         'Wrong contrast palette for aurelia'),
         ('if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end','',
          'Bell Cascade lost its six nested rims or original marker count'),
         ('if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end','',

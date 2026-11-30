@@ -22,6 +22,7 @@ local laneEdgeColors={
  TwinSirens=Color3.fromRGB(37,44,54),
  OrganFlames=Color3.fromRGB(245,225,177),
  AnthemLanes=Color3.fromRGB(255,230,157),
+ TridentThrust=Color3.fromRGB(72,49,33),
  TremorCross=Color3.fromRGB(230,194,255),
 }
 local escapeHints={

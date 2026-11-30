@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 outline Aurelia’s Trident Thrust
+
+- The gold melee warning now has four thin, dark, nonphysical edges inside its existing 11 × 15 footprint. The warning still uses one hazard marker and retains its step-back cue, timing and authoritative shape.
+- In matched zero-ID Studio Edit captures, two staged Quiet yellow beams washed out sections of the old boundary. The revised dark edge was easier to follow where the beams did not directly obscure it. Both compiled BossService versions reported 27 damage and 4.5 push in the staged callback. The first comparison misplaced cloned strips and was rerun with every strip aligned. See `build/trident-edge/TridentBefore.jpg`, `TridentAfter.jpg` and `native-result.json`.
+- A separate zero-ID City Play test triggered the real encounter with a staged entry. The avatar dropped from 480 to 453 HP, the client saw four edges, and the warning cleared on both server and client at impact serial 1. Independent review cleared the footprint and lifecycle. The focused suites passed 12,089 assertions and 29 controls. See `build/verify-trident-edge-final.json`.
+- Next sample the warning with moving avatars and ordinary cameras. The overlap captures used fixed geometry and the Play check used a stationary avatar. Real microphones, physical devices and linked play remain open.
+
 ## November 30 distinguish level 80, 90 and 100 Quiet beams
 
 - Quiet beams near the observer use the existing matte collar slot for three launch shapes. Level 80 gets a 0.45-stud round ring, level 90 gets a 0.70-stud square rolled around the beam, and level 100 keeps the 1.15-stud round ring. The angular crest fits the old radial envelope. All three keep the authoritative tint and four-part limit.
