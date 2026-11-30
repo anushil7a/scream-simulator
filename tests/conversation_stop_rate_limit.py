@@ -26,6 +26,7 @@ local reserved=s.conversationBot
 for i=1,30 do dispatch(p,'Unknown')end
 check(s.requestCount==30 and not canCapture(p,s,now),'Saturation setup failed')
 local academy={refreshTestLauncher=function()end};local sends=0;local conversationPanel={Visible=true};local conversationNPC={};local conversationRevision=0
+local conversationView={products={}}
 -- Actual client helper and synchronous transport; no native network scheduling claim.
 local serverClose=closeConversation
 local action={FireServer=function(_,verb,arg)sends+=1;dispatch(p,verb,arg)end}
@@ -33,6 +34,7 @@ local closeConversation
 '''+client+r'''
 closeConversation()
 check(not conversationPanel.Visible and sends==1,'Client close did not hide/send once')
+check(conversationView.products==nil,'Closed vendor retained its button bindings')
 check(s.conversationBot==nil and reserved.talkingTo==nil and reserved.socialUntil==0,'Saturated close retained conversation')
 check(canCapture(p,s,now),'Closed UI still blocks capture')
 check(s.requestCount==30 and s.requestWindow==100 and s.nextTalk==102 and s.voice.nextCast==105,'Close reset quota or talk/attack cooldown')

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 show whether vendor gear is available before buying
+
+- With 80 coins, the vendor offered Buy Academy Megaphone at 100 coins and closed the dialogue on a request the server could only decline. The dialogue now displays the live shortfall, unlock level or owned state. An unavailable item is skipped by controller selection and keeps the dialogue open. If an offer becomes unavailable while selected, focus moves to Close before the offer is disabled. An available offer uses the established purchase and receipt path.
+- In zero-ID desktop Studio, a temporary wallet at 80 coins showed Need 20 more and a level-one profile saw the Mosaic Studio Mic's level-15 lock. Three staged wallet updates changed the same open offer between available and unavailable. Native selection moved to Close. A normal Studio click spent exactly 100 in-game coins and equipped the Megaphone. The text fit. Both disposable places closed. This used staged proximity, wallet and controller selection, with no physical device or live service. See `build/vendor-offers-studio.json`.
+- Independent review cleared the source change. The panel suite passed 71 checks and 14 negative controls. The action-feedback suite passed 27 checks and 11 controls. Aggregate replay exposed two mocked fixtures that needed the new conversation fields; the conversation-stop suite passed 21 checks and six controls after the stubs were corrected.
+- The final aggregate passed all 323 checks and builds with unchanged inputs. See `build/verify-vendor-offers-release.json`.
+
 ## November 30 explain why Rookie beams pause during a dodge or knockdown
 
 - The aimed training card used to stay gold during a dodge or knockdown while the route guide directed the player to check Beams. Both now name the movement restriction. The target card uses its neutral color and restores the gold training cue when the restriction clears. Pad, cover, range, fighter recovery and spawn shield keep their priority. Combat eligibility and cooldown use the existing rules.

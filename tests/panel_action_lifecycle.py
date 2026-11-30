@@ -112,12 +112,23 @@ function f.dialogue(id,complete)
 end
 function f.npcAction()return buttons.Choice.callback end
 function f.closeNpc()closeConversation()end
+function f.vendor(coins)
+ s.data.coins=coins;snapshot()
+ showConversation({npc={GetAttribute=function()return "academy-vendor" end},name='Vendor',line='Hello',hint='Hint',products=Config.Gear.Products(data)})
+ return buttons.VendorMegaphone,buttons.VendorMosaic
+end
+function f.wallet(coins,refresh)
+ s.data.coins=coins;snapshot()
+ if refresh then __VENDOR_STATE_REFRESH__ end
+end
+function f.selectVendor(b)GuiService.SelectedObject=b end
 return f
 end
 '''
 # Choice buttons share names, so capture by visible quest text in the raw mock.
 # This observes actual registrations, not a recreated production callback.
 setup=setup.replace('buttons[name]=b;return b','buttons[name]=b;if name=="Choice" and (text:find("Accept: ",1,true) or text:find("Restart: ",1,true) or text:find("Claim: ",1,true))then buttons.QuestChoice=b end;return b')
+setup=setup.replace('buttons.QuestChoice=b end;return b','buttons.QuestChoice=b end;if name=="Choice" and text:find("Academy Megaphone",1,true)then buttons.VendorMegaphone=b elseif name=="Choice" and text:find("Mosaic Studio Mic",1,true)then buttons.VendorMosaic=b end;return b')
 def tail(case):
  return r'''
 local f=fixture();f.open('Quests');local old=f.button('ActiveQuestAction');f.close();f.s.activeQuest='practice_beams';old()
@@ -126,6 +137,30 @@ f=fixture();f.s.activeQuest=nil;f.dialogue('garden');old=f.npcAction();f.closeNp
 check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'Stale NPC accept erased newer attempt')
 ''' if case=='baseline' else checks
 checks=r'''
+do
+ local f=fixture();local offer,locked=f.vendor(80)
+ check(offer.Text=='Academy Megaphone\n100 coins · Need 20 more' and not offer.Interactable and not offer.Selectable,
+  'Vendor advertised an unaffordable purchase')
+ offer.callback()
+ check(f.conversation.Visible and #f.sent==0,'Unavailable vendor tap closed dialogue or sent a request')
+ check(locked.Text=='Mosaic Studio Mic\nUnlocks at level 15' and not locked.Interactable,
+  'Vendor did not explain the level lock')
+ f.wallet(100,true)
+ check(offer.Text=='Buy Academy Megaphone\n100 coins' and offer.Interactable and offer.Selectable,
+  'Open vendor did not refresh after earning enough coins')
+ f.selectVendor(offer);f.wallet(80,true)
+ check(not offer.Interactable and f.focus()~=offer,'Unavailable vendor offer retained controller focus')
+ f.wallet(100,true);f.wallet(80,false)
+ offer.callback()
+ check(f.conversation.Visible and #f.sent==0,'A stale affordable offer sent a rejected purchase')
+ f.wallet(100,true);offer.callback();offer.callback()
+ check(not f.conversation.Visible and #f.sent==2 and f.sent[1][1]=='VendorPurchase'
+  and f.sent[1][2].npc=='academy-vendor' and f.sent[1][2].product=='Megaphone' and f.sent[2][1]=='EndConversation',
+  'Affordable vendor action did not send one purchase before closing')
+ f=fixture();offer=f.vendor(100);f.s.data.megaphoneOwned=true;f.wallet(100,true)
+ check(offer.Text=='Academy Megaphone\nOwned · See Gear' and not offer.Interactable,
+  'Open vendor did not reflect a confirmed ownership update')
+end
 for _,mode in ipairs({'hidden','close','reopen','replace','sameReplace','destroy'})do
  local f=fixture();f.open('Quests');local old=f.button('ActiveQuestAction');f.s.activeQuest='practice_beams'
  if mode=='hidden'then f.modal.Visible=false elseif mode=='close'then f.close()elseif mode=='reopen'then f.close();f.open('Quests')elseif mode=='replace' or mode=='sameReplace'then f.rerender()else f.destroy()end
@@ -234,6 +269,8 @@ print('PASS',n,'registered panel callbacks with actual quest/style server helper
 '''
 def run(client,error=None,case=None,server=server):
  code=assemble(client,server).replace('return buttons.Choice.callback','return buttons.QuestChoice.callback')
+ refresh=client[client.index(' if data.conversation then showConversation(data.conversation)'):client.index(' if modal.Visible then render() end\nend)',client.index(' if data.conversation then showConversation(data.conversation)'))] if ' if data.conversation then showConversation(data.conversation)' in client else ''
+ code=code.replace('__VENDOR_STATE_REFRESH__',refresh)
  if not a.baseline:
   choice_start=client.index(' local function choice(text,callback)')
   choice_end=client.index('\n', client.index('\n end', choice_start)+1)
@@ -276,6 +313,12 @@ else:
   gear_intent='action:FireServer("Gear",{id=item.id,intent=canBuy and "buy" or equipped and "unequip" or "equip"})'
   assert c.count(gear_intent)==1
   run(c.replace(gear_intent,'action:FireServer("Gear",item.id)'),'Repeated Buy & Equip removed the purchased gear')
+  run(c.replace('if not canBuy then conversationView.refreshProducts();return end','if false then return end'),
+      'Unavailable vendor tap closed dialogue or sent a request')
+  run(c.replace(' elseif conversationPanel.Visible then conversationView.refreshProducts() end',' end'),
+      'Open vendor did not refresh after earning enough coins')
+  run(c.replace('if not canBuy and GuiService.SelectedObject==control then GuiService.SelectedObject=conversationView.close end',''),
+      'Unavailable vendor offer retained controller focus')
   for scope,word,error in [('modal','clientDestroyed or ','Menu stale abandon: destroy'),('modal','not modal.Visible or ','Menu stale abandon: hidden'),('modal',' or revision~=renderRevision','Menu stale abandon: reopen'),('conversation','clientDestroyed or ','NPC stale accept: destroy'),('conversation','not conversationPanel.Visible or ','NPC stale accept: hidden'),('conversation',' or revision~=conversationRevision','NPC stale accept: reopen')]:
    guard='if clientDestroyed or not '+('modal.Visible or revision~=renderRevision' if scope=='modal' else 'conversationPanel.Visible or revision~=conversationRevision')+' then return end'
    assert c.count(guard)==1;run(c.replace(guard,guard.replace(word,'')),error)

@@ -2195,10 +2195,29 @@ function conversationView.orderOptions()
  conversationView.intro.LayoutOrder=conversationView.compact and conversationView.secondaryOrder or 1
  conversationView.hint.LayoutOrder=conversationView.compact and conversationView.secondaryOrder+1 or 2
 end
+function conversationView.vendorOffer(item)
+ if Config.Gear.Owned(data,item.id) then return item.name.."\nOwned · See Gear",false end
+ if data.level<item.level then return item.name.."\nUnlocks at level "..item.level,false end
+ local shortfall=item.price-data.coins
+ if shortfall>0 then return item.name.."\n"..item.price.." coins · Need "..shortfall.." more",false end
+ return "Buy "..item.name.."\n"..item.price.." coins",true
+end
+function conversationView.refreshProducts()
+ if not conversationView.products then return end
+ for item,control in pairs(conversationView.products) do
+  local text,canBuy=conversationView.vendorOffer(item)
+  if control.Text~=text then control.Text=text end
+  if control.Interactable~=canBuy then
+   if not canBuy and GuiService.SelectedObject==control then GuiService.SelectedObject=conversationView.close end
+   control.Interactable=canBuy;control.Active=canBuy;control.AutoButtonColor=canBuy;control.Selectable=canBuy
+   control.TextColor3=canBuy and white or muted
+  end
+ end
+end
 closeConversation=function()
  conversationRevision+=1
  if conversationPanel.Visible then action:FireServer("EndConversation") end
- conversationPanel.Visible=false;conversationNPC=nil
+ conversationPanel.Visible=false;conversationNPC=nil;conversationView.products=nil
  academy.testLauncherBlocked=false;academy.refreshTestLauncher()
 end
 local function refreshConversation()
@@ -2242,15 +2261,20 @@ showConversation=function(info)
   end);b.TextWrapped=true;b.LayoutOrder=order;return b
  end
  local hint=choice("Tell me about this neighborhood",function() line.Text=info.hint end)
+ conversationView.products=info.products and {} or nil
  for _,product in ipairs(info.products or {}) do
+  local item=Config.Gear.Get(product.id)
+  if not item then continue end
   words(product.description,muted)
-  local b=choice(product.owned and (product.name.." · owned") or ("Buy "..product.name.." · "..product.price.." coins"),function()
-   if not product.owned and conversationNPC then
-    action:FireServer("VendorPurchase",{npc=conversationNPC:GetAttribute("NpcId"),product=product.id});closeConversation()
-   end
+  local text=conversationView.vendorOffer(item)
+  local b=choice(text,function()
+   local _,canBuy=conversationView.vendorOffer(item)
+   if not canBuy then conversationView.refreshProducts();return end
+   if conversationNPC then action:FireServer("VendorPurchase",{npc=conversationNPC:GetAttribute("NpcId"),product=item.id});closeConversation() end
   end)
-  b.Active=not product.owned;b.AutoButtonColor=not product.owned
+  conversationView.products[item]=b
  end
+ conversationView.refreshProducts()
  local fromAttempt=data.questAttempt
  if data.activeQuest then words("Starting another task resets unfinished progress on your current task.",muted) end
  for _,q in ipairs(info.quests or {}) do
@@ -2423,7 +2447,8 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
   academy.starterGearReady=gearReady
   academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled)
  end
- if data.conversation then showConversation(data.conversation) end
+ if data.conversation then showConversation(data.conversation)
+ elseif conversationPanel.Visible then conversationView.refreshProducts() end
  if modal.Visible then render() end
 end)
 connectClient(UIS.InputBegan,function(input,processed)
