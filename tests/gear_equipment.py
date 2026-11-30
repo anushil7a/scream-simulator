@@ -318,7 +318,15 @@ team.availableQuests.beach=false
 buttons.Megaphone.press()
 assert(#sent==0 and #links==1,'A stale solo suggestion changed the quest or navigated')
 _,buttons=renderStyle(team,true,567)
-assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 20 COINS','Team quest lost its route when no solo alternative was unlocked')
+assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE TO MAR\nNEED 20 COINS','An undiscovered solo task lost its guide to Mar')
+local newChallenger={level=1,coins=0,aura='Gold',activeQuest='arena_assist',quests={arena_assist={progress=0}},questNavigation={arena_assist=true}}
+_,buttons,sent,links=renderStyle(newChallenger,true,567)
+assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE TO MAR\nNEED 100 COINS','Fresh Team Effort player was sent to the arena for starter coins')
+buttons.Megaphone.press()
+assert(#sent==0 and links[1]=='mar:gardens' and links[2]=='close' and newChallenger.activeQuest=='arena_assist','Mar guide changed the active team task')
+newChallenger.quests.garden={claimed=true};newChallenger.quests.beach={claimed=true}
+_,buttons=renderStyle(newChallenger,true,567)
+assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 100 COINS','Team quest lost its route after solo tasks were claimed')
 team.availableQuests.beach=true;team.quests.arena_assist.progress=1
 _,buttons=renderStyle(team,true,567)
 assert(buttons.Megaphone.text=='VIEW REWARDS\nNEED 20 COINS','Solo suggestion displaced an earned team reward')
@@ -405,7 +413,8 @@ if '--negative-controls' in sys.argv:
   ('if item~=starter and item~=nextUpgrade then','if item~=starter then','Next upgrade was duplicated'),
   ('if Config.ResonanceLayout then return end','if false then return end','Arena exposes a city quest shortcut'),
   ('Earn coins from PvP KOs" or coinAction','Earn coins from training or quests" or coinAction','Arena gear points to unavailable training or quests'),
-  ('if canGuide and not active then','if canGuide then','Starter shortcut displaced an active quest'),
+  ('if canGuide and (not active or teamQuest) then','if canGuide then','Starter shortcut displaced an active quest'),
+  ('if canGuide and (not active or teamQuest) then','if canGuide and not active then','An undiscovered solo task lost its guide to Mar'),
   ('if unlocked and (not active or teamQuest) then','if false then','Unlocked Beach still points back to Mar'),
   ('if objective and not teamQuest then','if objective then','A team-only route displaced the unlocked solo upgrade quest'),
   ('toggleTab("Quests",true,questId)','toggleTab("Quests",true,"garden")','Gear shortcut did not open exactly the unlocked Beach quest'),

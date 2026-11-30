@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 guide fresh Team Effort players to Mar for starter coins
+
+- With Team Effort active and an unclaimed solo task still undiscovered, the Megaphone card now offers **Guide to Mar**. Unlocked solo tasks and earned rewards keep their priority. If Mar's tasks are exhausted or the City route is unavailable, Gear can still show the Team Effort route.
+- A fresh zero-coin Studio profile accepted Team Effort through the regular server action. The visible **Guide to Mar / Need 100 Coins** fit the 135 × 44 button. A mouse click showed Mar's work area 188 studs away and kept Team Effort on attempt 1. After a staged arrival, the guide said **Talk to Mar Soler**. The actual Talk key unlocked both solo quests. Mar displayed the existing reset warning, and clicking **Accept** switched to Garden on attempt 2. The wallet stayed at zero.
+- The fixture scripted the initial acceptance and positioned the avatar near Mar. It did not measure the walk, discovery time or physical controls. The disposable place closed. The focused regression failed before the correction, and independent review cleared the final route, reward priority and stale action guards. See `build/first-mar-route/native-result.json` and `build/verify-first-mar-route-final.json`.
+
 ## November 30 put a conducting baton in Eclipse Conductor's sweep
 
 - The right glove now carries an ivory baton with a dark grip, gold collar and blue tip, drawn from the approved Conductor palette. Blender generated four native primitives. The Conductor rose from 417 to 421 parts within its 450-part cap, and the export comparison found no other geometry changes. The baton follows the existing right-arm animation as a non-colliding visual.

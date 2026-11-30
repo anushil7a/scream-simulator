@@ -1876,8 +1876,8 @@ function academy.starterCoinAction(data)
   end
  end
  if unlocked and (not active or teamQuest) then return teamQuest and "soloQuest" or "quest",unlocked end
+ if canGuide and (not active or teamQuest) then return "guide" end
  if objective then return "objective" end
- if canGuide and not active then return "guide" end
 end
 local function menuKey()
  local fields
