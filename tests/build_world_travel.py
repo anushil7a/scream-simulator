@@ -11,6 +11,14 @@ HALL = ROOT / 'prototypes/resonance-arena'
 TRAVEL = HALL / 'travel'
 
 
+def validate_test_ids(parser, ids):
+    universe, city, hall = ids
+    if not all(0 < value < 2**53 for value in ids) or city == hall:
+        parser.error('Use a positive approved test universe ID and distinct positive test place IDs.')
+    if universe in {10769005350, 10767534975} or {city, hall} & {90337242377543, 122465114514497}:
+        parser.error('The travel test pair cannot target known production IDs.')
+
+
 def place(role, universe, source, destination, temporary, out):
     rehearsal = universe == 0
     settings = temporary / f'{role}Settings.luau'
@@ -44,8 +52,8 @@ def main(output_dir=None):
     parser.add_argument('--test-ids', type=int, nargs=3, metavar=('UNIVERSE', 'CITY', 'HALL'))
     args = parser.parse_args()
     universe, city, hall = args.test_ids or (0, 0, 0)
-    if args.test_ids and (not all(0 < n < 2**53 for n in (universe, city, hall)) or city == hall):
-        parser.error('Use a positive approved test universe ID and distinct positive test place IDs.')
+    if args.test_ids:
+        validate_test_ids(parser, args.test_ids)
     out = output_dir or ROOT / 'build' / 'world-travel'
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='world-travel-', dir=out) as directory:

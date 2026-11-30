@@ -543,6 +543,26 @@ for flag in ("--travel-studio-ids", "--travel-client-ids"):
         assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
 print("PASS fourteen linked gameplay build input guards")
 
+with tempfile.TemporaryDirectory(prefix='travel-id-guard-') as directory:
+    output = Path(directory)
+    for ids in ((10769005350, 99000000002, 99000000003),
+                (10767534975, 99000000002, 99000000003),
+                (99000000001, 90337242377543, 99000000003),
+                (99000000001, 99000000002, 122465114514497)):
+        with patch.object(sys, 'argv', ['build_world_travel.py', '--test-ids', *map(str, ids)]), \
+             patch.object(build_world_travel.subprocess, 'run', side_effect=AssertionError(
+                 'Geometry-only builder reached the compiler for known production IDs')) as compiler, \
+             patch.object(sys.stderr, 'write') as messages:
+            try:
+                build_world_travel.main(output)
+            except SystemExit as error:
+                assert error.code == 2 and any('known production IDs' in call.args[0] for call in messages.call_args_list)
+            else:
+                raise AssertionError('Geometry-only builder accepted known production IDs')
+            compiler.assert_not_called()
+            assert not list(output.iterdir()), 'Rejected test IDs left build artifacts'
+print('PASS four geometry-only production ID guards')
+
 # Drive the actual builders against isolated output directories. A tool failure
 # after writing half an artifact must preserve both previous published files.
 def check_pair_build(builder, flags, names, metadata):
@@ -637,6 +657,8 @@ for flag, suffix in (('--travel-studio-ids', 'StudioTest'), ('--travel-client-id
     check_pair_build(build_sustained_review, [flag, '99000000001', '99000000002', '99000000003'],
                      tuple(name + '.rbxl' for name in names), tuple(name + '.provenance.json' for name in names))
 check_pair_build(build_world_travel, [], ('CityTravelRehearsal.rbxl', 'HallTravelRehearsal.rbxl'), ('rehearsal.json',))
+check_pair_build(build_world_travel, ['--test-ids', '99000000001', '99000000002', '99000000003'],
+                 ('CityTravelStudioTest.rbxl', 'HallTravelStudioTest.rbxl'), ('studio-test.json',))
 print('PASS paired-build success, failed compile, changed asset, and interrupted replacement checks')
 
 

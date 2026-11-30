@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import tempfile
 
+from build_world_travel import validate_test_ids
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def absolute_paths(node):
@@ -61,10 +63,7 @@ def main(output_dir=None):
         parser.error("The playable travel pair is a separate fixture")
     universe, city, hall = travel_ids or (0, 0, 0)
     if travel_ids:
-        if not all(0 < value < 2**53 for value in (universe, city, hall)) or city == hall:
-            parser.error("Use a positive approved test universe ID and distinct positive test place IDs.")
-        if universe in {10769005350, 10767534975} or {city, hall} & {90337242377543, 122465114514497}:
-            parser.error("The playable travel pair cannot target known production IDs.")
+        validate_test_ids(parser, travel_ids)
     if args.resonance_local_qa and any((args.test_beam_damage_local_qa, args.central_pvp_local_qa,
                                       args.combat_readouts_local_qa, args.boss_arena_local_qa,
                                       args.transport_mutation, args.test_tools_local)):

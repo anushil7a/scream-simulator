@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 reject known production IDs in both portal test builders
+
+- The geometry-only rehearsal builder previously reached the compiler with a known production universe. It now shares the same approved test-ID validation as the playable Studio and Roblox-client builders. The guard rejects known production universes and places before writing outputs.
+- Four geometry-only cases and fourteen playable input cases passed. The geometry builder rebuilt its rehearsal during verification. All three configured modes also built six local artifacts with synthetic IDs, and their binary hashes matched their manifests. Actual Roblox travel still needs an approved isolated universe and both place IDs.
+- Independent review cleared the change. All 323 checks and builds passed with unchanged inputs. See `build/verify-travel-test-id-guard.json`.
+
 ## November 30 skip unchanged combat button captions
 
 - Beams, Dodge and Sprint write their captions only when the text changes. The actual client paths attempted 180 writes across 60 identical frames before the change and three first-frame writes afterward. State transitions still use the same captions and timers.
