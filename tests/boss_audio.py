@@ -1,6 +1,6 @@
 """Actual audio adapter and event gate with fake services; no native playback claim."""
 from pathlib import Path
-import ast,tempfile,subprocess
+import ast,sys,tempfile,subprocess
 R=Path(__file__).resolve().parents[1]
 tree=ast.parse((R/'tests/gameplay_audio.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='setup' for t in n.targets))
@@ -37,13 +37,19 @@ local gone=Audio.new();before=attempts;gone:Destroy();loadJobs();check(attempts=
 local muted=Audio.new();muted:SetEnabled(false);loadJobs();check(not muted:Play('metronome_tell_1',10,42),'Late load unmuted');muted:Destroy()
 print('PASS '..n..' actual boss adapter bounded-loading/mix checks')
 '''
-def run(text):
+def run(text, expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=R/'tests',delete=False)as f:f.write(text);p=Path(f.name)
- try:subprocess.run(['luau',str(p)],cwd=R,check=True)
+ try:
+  if expected:
+   result=subprocess.run(['luau',str(p)],cwd=R,capture_output=True,text=True)
+   assert result.returncode and expected in result.stderr,result.stdout+result.stderr
+   print('PASS negative control:',expected)
+  else:
+   subprocess.run(['luau',str(p)],cwd=R,check=True)
  finally:p.unlink()
 run(setup+source+checks)
-run(r'''
-local Events=require('../src/StarterPlayer/StarterPlayerScripts/BossAudioEvents')
+events_require="local Events=require('../src/StarterPlayer/StarterPlayerScripts/BossAudioEvents')"
+event_checks=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local calls={};local cancels=0
 local gate=Events.new(function(...)table.insert(calls,{...})end,function()cancels+=1 end)
@@ -72,8 +78,38 @@ check(#played==3,'Previous positive timestamp played/consumed new impact')
 g:Step(m,'golem',2,5,2,5,'Recovery',5.05,{},true)
 check(#played==4 and played[4][2]=='impact','New timestamp did not rescue pending impact')
 g:Step(m,'golem',2,5,2,5,'Recovery',5.1,{},true);check(#played==4,'Retried impact duplicated')
+local started={};local stopped=0
+local split=Events.new(function(_,stage)table.insert(started,stage)end,function()stopped+=1 end)
+local function push(serial,deadline,impact,at,state,now)
+ split:Step(m,'golem',serial,deadline,impact,at,state,now,{},true)
+end
+push(0,0,0,0,'Idle',0)
+push(1,3,1,0,'Windup',2.95)
+check(#started==0,'Confirmed impact started a late tell from stale Windup')
+push(1,3,0,0,'Windup',2.97)
+check(#started==0,'Pending tell admission returned after confirmed impact was observed')
+push(1,3,1,3,'Recovery',3.04)
+check(#started==1 and started[1]=='impact','Fresh impact did not follow delayed timestamp')
+push(1,3,1,3,'Recovery',3.09)
+check(#started==1,'Split order duplicated the impact')
+push(2,5,1,3,'Windup',4.65)
+check(#started==2 and started[2]=='tell','New ordinary windup lost its tell')
+local cancelBefore=stopped
+push(2,5,2,3,'Windup',5.03)
+check(stopped==cancelBefore+1 and #started==2,'Confirmed impact left the active tell running until timestamp')
+push(2,5,2,5,'Recovery',5.07)
+check(#started==3 and started[3]=='impact','Confirmed late impact did not play once')
 print('PASS '..n..' actual boss event serial/split/stale/cancellation checks')
-''')
+'''
+run(events_require+event_checks)
+if '--negative-controls' in sys.argv:
+ events=(R/'src/StarterPlayer/StarterPlayerScripts/BossAudioEvents.luau').read_text()
+ for old,new,expected in (
+  ("if confirmed then entry.tell=true", "if false then entry.tell=true", "Confirmed impact started a late tell from stale Windup"),
+  ("(confirmed or state~='Windup')", "(state~='Windup')", "Confirmed impact left the active tell running until timestamp"),
+ ):
+  assert events.count(old)==1
+  run("local Events=(function()\n"+events.replace(old,new)+"\nend)()"+event_checks,expected)
 service=(R/'src/ServerScriptService/BossService.luau').read_text()
 assert 'phase(b,"Windup",startAt)' in service
 listener=(R/'src/StarterPlayer/StarterPlayerScripts/BossAttackAudio.client.luau').read_text()

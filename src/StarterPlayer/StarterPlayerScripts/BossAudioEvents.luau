@@ -14,8 +14,11 @@ function Events.new(play,cancel)
   if current>entry.serial then
    entry.serial=current;entry.tell=false;entry.pendingAt=now;entry.expectedAt=nil
   end
+  -- The impact serial can arrive before the phase or impact timestamp.
+  local confirmed=impact>0 and impact==entry.serial
   if not entry.tell then
-   if state=='Windup' and type(deadline)=='number' and deadline>now and deadline-now<=4 then
+   if confirmed then entry.tell=true
+   elseif state=='Windup' and type(deadline)=='number' and deadline>now and deadline-now<=4 then
     entry.tell=true;entry.expectedAt=deadline
     if eligible then play(id,'tell',current,position,now) end
    elseif now-(entry.pendingAt or now)>.3 then entry.tell=true end
@@ -30,7 +33,7 @@ function Events.new(play,cancel)
     if eligible and impact==entry.serial then cancel(id);play(id,'impact',impact,position,now) end
    elseif now-(entry.impactSeenAt or now)>.3 then entry.impact=impact end
   end
-  if not eligible or (state~='Windup' and entry.impact~=entry.serial) then cancel(id) end
+  if not eligible or ((confirmed or state~='Windup') and entry.impact~=entry.serial) then cancel(id) end
  end
  function self:RemoveAbsent(present)
   for id in pairs(self.seen) do if not present[id] then cancel(id,true);self.seen[id]=nil end end

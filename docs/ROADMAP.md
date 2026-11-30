@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 stop the boss tell on confirmed impact
+
+- A matching impact serial can arrive before the phase and timestamp. The audio gate now stops a playing tell and consumes any pending tell for that serial immediately. A fresh impact timestamp can still start one impact cue. Mute, voice duck, range, and mixer limits are unchanged.
+- The unchanged gate failed the reordered metadata regression. Focused verification passed 26 adapter checks, 23 ordering checks, both negative controls, and the preference and metadata checks. A disposable Studio client loaded the actual event module and recorded Tell 1, Stop Tell, Impact 1, Impact 2 with staged fields and recording callbacks. Independent review and all 323 local checks and builds passed. The Studio fixture closed.
+- The separate production-mixer probe allocated no Golem emitters. All six unique packaged sound URLs returned AssetFetchStatus.Failure in this Windows Studio session. The five boss themes still have empty custom IDs, and Aurelia and Typhon have no audio theme entries. The HUD and ground warnings remain available. See `build/boss-audio-order-native.json` and [boss audio configuration](BOSS_AUDIO_REVIEW.md). Cue availability and listening balance require approved assets and an actual player test.
+
 ## November 30 keep boss dodge cues through a late impact
 
 - Boss HUD directions and local warning accents used to cut out at the advertised deadline even if the matching attack, complete warning, and server windup were still live. These cues now allow up to 250 ms past that deadline while the committed warning remains valid. Phase, serial, and impact checks still clear it. A confirmed impact can clear it before its timestamp finishes replicating. Server damage and attack timing are unchanged.
