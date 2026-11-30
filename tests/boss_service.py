@@ -332,17 +332,18 @@ for _,spec in ipairs(Catalog.Entries) do
  service:Hit(boss,attacker,1,2302);service:Step(2302)
  check(boss.strike.kind=="Melee" and boss.warning:GetAttribute("BossAttackHint")==expectedHints[boss.strike.style],
   "Melee warning omitted its escape instruction: "..boss.strike.style)
- if spec.id=="typhon" or spec.id=="golem" then
+ local rimCases={typhon={13,"TremorRim","Tremor Slam"},golem={12,"WooferRim","Woofer Slam"},
+  ignis={10,"BackdraftRim","Backdraft"}}
+ local rimCase=rimCases[spec.id]
+ if rimCase then
   local warning=boss.warning
-  local radius=spec.id=="typhon" and 13 or 12
-  local rimName=spec.id=="typhon" and "TremorRim" or "WooferRim"
-  local styleName=spec.id=="typhon" and "Tremor" or "Woofer"
+  local radius,rimName,styleName=table.unpack(rimCase)
   local markers,rims=0,0
   for _,node in ipairs(created) do
    if node.Parent==warning then
     markers+=1
     check(node.Name=="Hazard" and node.Shape==Enum.PartType.Cylinder and node.Size.Y==2*radius
-     and not node.CanCollide and not node.CanTouch and not node.CanQuery,styleName.." Slam footprint or physics changed")
+     and not node.CanCollide and not node.CanTouch and not node.CanQuery,styleName.." footprint or physics changed")
    end
    local marker=node.Parent
    if node.Name==rimName and marker and marker.Parent==warning then
@@ -354,7 +355,7 @@ for _,spec in ipairs(Catalog.Entries) do
    end
   end
   check(markers==1 and rims==1 and warning:GetAttribute("BossMarkerCount")==1,
-   styleName.." Slam needs one nested rim and one hazard marker")
+   styleName.." needs one nested rim and one hazard marker")
  end
 end
 -- A late entrant cannot inherit a warning that no original participant can receive.
@@ -655,6 +656,8 @@ if '--negative-controls' in sys.argv:
          'Tremor Slam needs one nested rim and one hazard marker'),
         ('if strike.style=="WooferSlam" then markWarningRim(marker,"WooferRim",.4) end','',
          'Woofer Slam needs one nested rim and one hazard marker'),
+        ('if strike.style=="Backdraft" then markWarningRim(marker,"BackdraftRim",.4) end','',
+         'Backdraft needs one nested rim and one hazard marker'),
         ('rim.AlwaysOnTop=false','rim.AlwaysOnTop=true',
          'rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',

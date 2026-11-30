@@ -267,6 +267,7 @@ function Service.new(parent,callbacks)
      if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end
      if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end
      if strike.style=="WooferSlam" then markWarningRim(marker,"WooferRim",.4) end
+     if strike.style=="Backdraft" then markWarningRim(marker,"BackdraftRim",.4) end
     end
     warning.Parent=b.model;b.warning=warning
    end

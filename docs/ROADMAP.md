@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 sharpen Ignis's Backdraft warning
+
+- Backdraft now uses a thin, dark inset rim around the cyan warning. The edge is visible with Reduced Effects and respects occlusion. The rim follows the same 10-stud hazard and clears with it.
+- In zero-ID City Studio, the original fill was visible but its bloom softened the circle edge. Two player-height screenshots compared the frozen engine-generated warning with and without the inset rim. Separate baseline and rebuilt encounters each dealt 43 damage to the staged stationary player. Both used Reduced Effects. The revised warning had one depth-tested rim from 9.6 to 10 studs and cleared when impact serial 1 resolved. See `build/ignis-backdraft/native-result.json`.
+- Independent review cleared the change. The focused boss suite passed 11,870 service assertions and negative controls for a missing rim and an outline drawn through geometry. See `build/verify-ignis-backdraft-final.json` for the full check and build. Physical-device readability and overlapping beams remain open.
+
 ## November 30 bring Eclipse Conductor's Baton Sweep down to the warning lane
 
 - The Conductor now leans from the hips with feet planted and sweeps the baton down across the marked lane at confirmed contact. The raised windup, model and authoritative attack remain in place.
