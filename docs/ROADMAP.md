@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Prepare the two-way portal for isolated console playtests (2026-11-29)
+
+- The previous linked pair requires Studio. A new Roblox-client test build targets the exact approved nonproduction universe and respective City or Hall place. It uses the Academy Plaza gateway and the Hall's Training City return arch with reciprocal destinations. Both generated roles use temporary profiles and no purchase store.
+- Independent review identified a gap excluding only one production universe. Both known production universes are now rejected, including configurations for different places in those universes. Both configured modes reject the two known production place IDs and ambiguous or invalid fixture arguments.
+- A fictitious-ID pair was inspected in Studio. Embedded destinations were reciprocal, and neither generated profile nor commerce module had a DataStoreService reference. Both detached Play attempts logged the guard refusal before either world or the combat remotes appeared. Both disposable tabs closed. See `build/linked-client-detached-native.json`. This was a refusal test. Actual Roblox-client access, headset combat and the round trip require an approved test experience, exact IDs and testers.
+- Final local verification passed 323 commands with unchanged inputs, including 99 production compilations and all standard builds. The client pair rebuilt separately. Focused verification passed 36 simulated travel assertions, 14 rejected build invocations and 22 negative controls. Independent re-review cleared the corrected guard. GitHub returned no open PR.
+
+
 ## Keep controller focus when Settings updates (2026-11-29)
 
 - In the PS5 Controller Emulator, Cross changed City Audio from 55% to 80% and focus jumped from the volume control to the Settings tab. The refreshed Settings panel now restores the same named control when it still exists. If a control disappears, focus falls back to Settings.

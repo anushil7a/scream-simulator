@@ -140,6 +140,21 @@ players.current={rehearsalPlayer}
 settings={rehearsal=true};game.GameId=0;game.PlaceId=0
 gate().BindArrival(landing,"Safe arrival")
 check(rehearsalRoot.Position.x==54 and rehearsalPlayer.TravelArrivalStatus=="Arrival rehearsal. Safe arrival","Zero-ID rehearsal did not stage the same landing")
+local servicesBefore,requestsBefore=contacted,#attempts
+settings={clientTest=true,universe=10,source=20,destination=30}
+game.GameId=10;game.PlaceId=20
+check(not pcall(gate) and contacted==servicesBefore,"Client test admitted Studio")
+studio=false;game.GameId=99
+check(not pcall(gate) and contacted==servicesBefore,"Client test admitted wrong experience")
+game.GameId=10;game.PlaceId=30
+check(not pcall(gate) and contacted==servicesBefore,"Client test admitted the other endpoint")
+game.PlaceId=20
+local clientTraveler=actor(8)
+local _,departCity=bind(gate());departCity(clientTraveler)
+check(#attempts==requestsBefore+1 and attempts[#attempts].id==30,"Configured Roblox client City could not reach Hall")
+settings={clientTest=true,universe=10,source=30,destination=20};game.PlaceId=30
+local _,departHall=bind(gate());departHall(clientTraveler)
+check(#attempts==requestsBefore+2 and attempts[#attempts].id==20,"Configured Roblox client Hall could not return to City")
 print("PASS "..count.." travel gate assertions; simulated Roblox transport and events")
 '''
 
@@ -306,19 +321,21 @@ run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
 run(GATE)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
-for ids, extra, message in (
-    ((0, 99000000002, 99000000003), (), "positive approved test universe ID"),
-    ((99000000001, 99000000002, 99000000002), (), "distinct positive test place IDs"),
-    ((10769005350, 99000000002, 99000000003), (), "known production IDs"),
-    ((99000000001, 90337242377543, 99000000003), (), "known production IDs"),
-    ((99000000001, 99000000002, 122465114514497), (), "known production IDs"),
-    ((99000000001, 99000000002, 99000000003), ("--travel-local-qa",), "separate fixture"),
-):
-    result = subprocess.run([sys.executable, str(ROOT / "tests/build_sustained_review.py"),
-                             "--travel-studio-ids", *map(str, ids), *extra],
-                            capture_output=True, text=True, timeout=10)
-    assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
-print("PASS six linked gameplay build input guards")
+for flag in ("--travel-studio-ids", "--travel-client-ids"):
+    for ids, extra, message in (
+        ((0, 99000000002, 99000000003), (), "positive approved test universe ID"),
+        ((99000000001, 99000000002, 99000000002), (), "distinct positive test place IDs"),
+        ((10769005350, 99000000002, 99000000003), (), "known production IDs"),
+        ((10767534975, 99000000002, 99000000003), (), "known production IDs"),
+        ((99000000001, 90337242377543, 99000000003), (), "known production IDs"),
+        ((99000000001, 99000000002, 122465114514497), (), "known production IDs"),
+        ((99000000001, 99000000002, 99000000003), ("--travel-local-qa",), "separate fixture"),
+    ):
+        result = subprocess.run([sys.executable, str(ROOT / "tests/build_sustained_review.py"),
+                                 flag, *map(str, ids), *extra],
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
+print("PASS fourteen linked gameplay build input guards")
 
 if '--negative-controls' in sys.argv:
     run(welcome.replace('Config.ResonanceLayout','false'),
@@ -331,7 +348,10 @@ if '--negative-controls' in sys.argv:
         'Configured travel prompt lost its action or destination')
     run(GATE.replace(' or pending[player]',''), 'Duplicate hold or wrong travel target')
     run(GATE.replace('failed(player,data.travelAttempt,','failed(player,pending[player],'), 'Stale failure unlocked a newer pending attempt')
-    run(GATE.replace('assert(studio and (','assert(('), 'Travel gate accepted live context')
+    run(GATE.replace('assert(studio~=clientTest and (','assert(('), 'Travel gate accepted live context')
+    run(GATE.replace('studio~=clientTest and (','(studio or clientTest) and ('), 'Client test admitted Studio')
+    run(GATE.replace('game.PlaceId==settings.source','(clientTest or game.PlaceId==settings.source)'),
+        'Client test admitted the other endpoint')
     run(GATE.replace(' or from.SourcePlaceId~=settings.destination',''), 'Arrival trusted a different place or payload')
     run(GATE.replace('player.CharacterAdded:Once(land)','player.CharacterAdded:Connect(land)'), 'Respawn replayed inbound arrival')
     run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n    end', '\n   end'), 'Arrival guidance survived character removal')

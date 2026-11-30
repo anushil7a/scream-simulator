@@ -54,6 +54,12 @@ This creates `CityPlayableTravelStudioTest.rbxl`, `HallPlayableTravelStudioTest.
 An isolated run needs owner approval, the universe ID, both place IDs, and authorized access to associate the matching files with those Studio places. Keep API access disabled. This pair tests Studio transfer with gameplay. Production cross-place progression and shared saves, real voice on Roblox clients and purchases have separate release gates.
 
 
+### Isolated Roblox-client transfer test pair
+
+Run `python tests/build_sustained_review.py --travel-client-ids UNIVERSE CITY HALL` to build `CityPlayableTravelClientTest.rbxl`, `HallPlayableTravelClientTest.rbxl`, and their manifests in `build/`. Use two distinct places in the same approved nonproduction experience. The server and gameplay client require their exact configured runtime, universe and place. The builder rejects both known production universes and source place IDs. Both profile and purchase-store acquisition are removed from these artifacts. Profiles reset on transfer, and the shop has no configured products.
+
+Upload to the two isolated places only after explicit approval, and verify the manifest against each destination and its built file hash. Confirm the tester accounts can join on both console families under the approved access configuration. Include a nearby voice-eligible listener and enabled Roblox voice and microphone access. Verify City → Hall → City, a fresh join and respawn, and voice damage and ordinary voice with Beams OFF. The existing Studio transport pair remains available for testing without making the experience available in the Roblox client. Production publication and shared-save rollout require separate approval and verification. [Roblox place access and teleport testing](https://create.roblox.com/docs/projects/teleport)
+
 ## Owner's readiness bar
 
 Pause development and notify the owner only after one identified candidate passes these checks:

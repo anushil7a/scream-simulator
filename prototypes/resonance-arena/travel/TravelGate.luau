@@ -1,10 +1,11 @@
--- Only the explicitly built travel rehearsal includes this module and its settings.
+-- Only explicit travel test builds include this module and its settings.
 local settings=require(script.Parent.TravelSettings)
 local studio=game:GetService("RunService"):IsStudio()
 local rehearsal=settings.rehearsal
-assert(studio and (rehearsal and game.GameId==0 and game.PlaceId==0
+local clientTest=settings.clientTest==true
+assert(studio~=clientTest and (rehearsal and not clientTest and game.GameId==0 and game.PlaceId==0
  or not rehearsal and game.GameId==settings.universe and game.PlaceId==settings.source),
- "Open this travel-only build in its configured Studio test place")
+ "Open this travel test build in its configured place and runtime")
 local players=game:GetService("Players")
 local transporter=not rehearsal and game:GetService("TeleportService") or nil
 local pending={}
