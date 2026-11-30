@@ -179,6 +179,23 @@ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAMS
 check(ready and text=='Typhon\\nOPENING · BEAMS OFF · 518/565','Recovery hides the off cue')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,academy.bossOpeningStatus(true,nil,false,10))
 check(ready and text=='Typhon\\nOPENING · BEAM COOLDOWN · 518/565','Boss recovery invites a beam during cooldown')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Idle',false,nil,nil,nil,nil,'FINISH DODGE')
+check(not ready and text=='Typhon\\nFINISH DODGE','Boss idle cue invited a beam mid-dodge')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAM COOLDOWN',nil,'KNOCKDOWN')
+check(not ready and text=='Typhon\\nRECOVERING FROM KNOCKDOWN','Boss recovery hid the player knockdown')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,'Step into a gap','FINISH DODGE')
+check(not ready and text=='Typhon\\nSTEP INTO A GAP · 518/565','Rolling hid the committed warning or looked attackable')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,'BEHIND COVER',nil,nil,nil,'FINISH DODGE')
+check(not ready and text=='Typhon\\nINCOMING ATTACK · 518/565','Rolling hid the backup incoming warning or suggested another dodge')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,nil,'KNOCKDOWN')
+check(not ready and text=='Typhon\\nINCOMING ATTACK · 518/565','Knockdown fallback invited an unavailable dodge')
+local idleBoss={GetAttribute=function(_,key)return ({BossState='Idle',BossHealth=518,BossMaxHealth=565})[key] end}
+sampleTrainingMovement(true,false,false)
+check(aimedTyphon(idleBoss,10)=='Typhon\\nFINISH DODGE','Aimed boss did not receive the movement restriction')
+sampleTrainingMovement(false,false,true)
+check(aimedTyphon(idleBoss,10)=='Typhon\\nRECOVERING FROM KNOCKDOWN','PlatformStand was missing from the aimed boss readout')
+sampleTrainingMovement(false,false,false)
+check(aimedTyphon(idleBoss,10)=='Typhon\\nBOSS · HIT TO FIGHT · 518/565','Boss stayed unavailable after movement recovered')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'ImpactConfirmed',false,'BEHIND COVER')
 check(not ready and text=='Typhon\\nBEHIND COVER','Pending impact timestamp concealed cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,'BEAM COOLDOWN')
@@ -330,7 +347,11 @@ readout=source[start:end]+layout+aimed+motion
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
-        ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Beam range hid the committed escape cue'),
+        ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
+        ('  or phase~="Windup" and movement and (movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
+        ('or (phase~="Windup" or not movement) and beamStatus', 'or beamStatus', 'Rolling hid the backup incoming warning or suggested another dodge'),
+        ('movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE"', '"INCOMING ATTACK · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
+        (',academy.trainingMovement)', ')', 'Aimed boss did not receive the movement restriction'),
         ('local phase=academy.bossDisplayPhase(bossModel,serverNow)', 'local phase=bossModel:GetAttribute("BossState")',
          'Confirmed impact still told the player to dodge'),
         ('or model:GetAttribute("BossAttackImpactSerial")~=serial', '',
@@ -339,8 +360,8 @@ if '--negative-controls' in sys.argv:
          'Old impact concealed a newer windup'),
         (' or now<deadline-.05', '', 'New windup timing inherited an old impact'),
         ('impactAt>=deadline-.05 and ', '', 'Pre-deadline impact claimed a new recovery'),
-        ('  or beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
-         '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or beamStatus',
+        ('  or (phase~="Windup" or not movement) and beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
+         '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or (phase~="Windup" or not movement) and beamStatus',
          'Pending impact timestamp concealed cover'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
         ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
@@ -378,6 +399,7 @@ if '--negative-controls' in sys.argv:
         ('Magnitude>academy.TrainingRules.Radius', 'Magnitude>=academy.TrainingRules.Radius', 'Exact sparring radius did not match server'),
         ('  or blocked\n  or phase=="Windup" and hint', '  or phase=="Windup" and hint', 'Committed cue masked the active spawn shield'),
         ('and not beamStatus and not blocked','and not blocked','Out-of-range boss looked attackable'),
+        ('and not blocked and not movement','and not blocked','Boss idle cue invited a beam mid-dodge'),
     ]:
         assert readout.count(old)==1
         run(readout.replace(old,new),expected)

@@ -903,7 +903,7 @@ function academy.committedBossHint(model,now,position)
  local hint=warning:GetAttribute("BossAttackHint")
  return type(hint)=="string" and hint~="" and academy.BossRules.DodgeHint(hint,children,position) or nil
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint)
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -911,12 +911,13 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or outsideRing and "STEP INTO RING TO FIGHT"
   or blocked
   or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)
-  or beamStatus
+  or phase~="Windup" and movement and (movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement)
+  or (phase~="Windup" or not movement) and beamStatus
   or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
-  or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
+  or phase=="Windup" and ((movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE")..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
- return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked
+ return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function() setSprint(not sprinting) end);academy.surface(sprintButton)
 do
@@ -3318,9 +3319,8 @@ connectClient(Run.RenderStepped,function(dt)
     local blocked=data.testSession==true and not localFlightTools and "REJOIN TO FIGHT"
      or p:GetAttribute("TestFlight")==true and "TURN OFF TEST FLIGHT"
      or protectionRemaining>0 and "YOUR SPAWN SHIELD"
-     or knocked and "RECOVERING FROM KNOCKDOWN"
     local beamStatus
-    if not beamEdge and not blocked and not outsideRing and data.level>=reqLevel then
+    if not beamEdge and not blocked and not academy.trainingMovement and not outsideRing and data.level>=reqLevel then
      beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),aimPoint,
       bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
@@ -3334,7 +3334,7 @@ connectClient(Run.RenderStepped,function(dt)
     end
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil)
+     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end

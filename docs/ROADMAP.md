@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show when movement blocks a beam during a boss fight
+
+- The boss aim card could offer Hit to Fight while the player was dodging and could miss a knockdown when PlatformStand was set before its timer arrived. It now identifies both states and resumes the ordinary cue on recovery. During a windup the committed escape instruction stays visible. If that instruction is unavailable and the player cannot dodge, the fallback says Incoming Attack.
+- In the final disposable zero-ID Studio build, staged aim at Typhon showed Hit to Fight, Finish Dodge, Recovering from Knockdown with only PlatformStand set, and then Hit to Fight again. All four samples fit at 224 × 28 in the 310 × 40 desktop card. The test used staged movement state and camera, and the windup priority was tested with state doubles. Both disposable tabs closed.
+- Independent review identified the need for neutral fallback wording during a restricted windup. The final focused suite passed 117 checks and 48 negative controls. See `build/verify-boss-motion-gate-final.json` for full checks. Next observe the warnings in complete fights with real voice and physical controls.
+
 ## November 30 show what to do at the end of a starter quest route
 
 - The Gear-to-quest route stopped at generic arrival status. The Mar route now says to look for her at the work area or talk to her when the live NPC is the target. Arriving at the selected active Garden, Beach or coffee delivery marker names its interaction. The shortest active quest layout keeps its existing progress and timer. Its compact Mar guide has space for both the next action and Clear.
