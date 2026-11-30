@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 expose the active route at the top of compact Map
+
+- When an active route is open in the sidebar Map layout, its destination and **Clear** appear above the normal Map cards. Opening that layout resets the Map scroll so the current route is visible immediately. The idle Map keeps its normal card order and remembered scroll. Clear leaves the menu and active quest open and refuses callbacks from retired renders or older route selections.
+- In zero-ID Studio with 491 × 145 usable pixels on the adjusted iPhone 7 preset, the staged Map reopened from scroll 300 to 0. **GUIDING / Mar's work area** fit, and the 76 × 44 Clear target fit at y60–104. Clicking it cleared Mar's route, kept Map open and left Team Effort on attempt 1 with zero coins. The initial quest, guide and scroll were staged. The disposable places closed and the PS5 preset was restored.
+- Independent review identified and cleared the same-route reopen callback edge. The focused navigation and modal suites passed with negative controls. The first aggregate overlapped the revision correction and detected changed inputs, so the reviewed version ran in a fresh verification. See `build/short-map-route/native-result.json` and `build/verify-short-map-route-reviewed.json`. Physical touch, controller reach and actual linked travel remain unverified.
+
 ## November 30 keep the first Gear action on short landscape screens
 
 - At wide enough landscape widths, the sidebar starts at 144 usable pixels high. The two tab rows draw closer only as needed to fit the panel. Each tab keeps its 44-pixel target and the card pane stays scrollable.

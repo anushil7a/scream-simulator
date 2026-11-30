@@ -102,6 +102,78 @@ assert 'selectGuide' not in state and 'academy.refreshGuide()' in state
 assert 'academy.guide:Step' in s
 print('PASS explicit-only wiring, stage refresh, ownership and HUD source contracts')
 
+route_menu=s[s.index('academy.guideMenu=function('):s.index('-- On landscape phones')]
+map_start=s.index('  title.Text="CITY & COAST"')
+map_start_cards=s[map_start:s.index('  for _,id in ipairs({"training","hall_portal"}) do',map_start)]
+map_end_start=s.index('  if Config.CompactCity~=false then',map_start)
+map_end_cards=s[map_end_start:s.index('  info("OPTIONAL DESTINATIONS',map_end_start)]
+map_toggle=s[s.index('local function toggleTab('):s.index('local function toggle()',s.index('local function toggleTab('))]
+map_setup=r'''
+local Config={CompactCity=true}
+local title,subtitle,data={},{},{activeQuest='arena_assist'}
+local academy={sidebarMenu=true,guideSelection={kind='mar',id='gardens'},guideTarget={label="Mar's work area"}}
+local cards,labels,clear,redraws={},{},nil,0
+local modal={Visible=true}
+local selected,renderedTab,renderedMenuKey,renderRevision='Map','Map','old',0
+local function card(height) table.insert(cards,height);return {} end
+local function label(_,text)table.insert(labels,text);return {}end
+local Enum={TextTruncate={AtEnd=true}}
+local UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end}
+local function button(_,_,text,size,position,click)clear={text=text,size=size,pos=position,click=click}end
+academy.clearGuide=function()academy.guideSelection=nil;academy.guideTarget=nil end
+local function render()redraws+=1;renderRevision+=1 end
+local function closeMenu()modal.Visible=false end
+'''
+map_checks=r'''
+local function draw()
+ cards,labels,clear={},{},nil
+ drawMap()
+end
+draw()
+assert(cards[1]==60 and labels[1]:find("Mar's work area",1,true),'Selected route was below the first short Map view')
+assert(clear.size[2]==44 and clear.pos[4]+44<=cards[1],'Short route Clear was clipped')
+assert(#cards==2,'Active route card was duplicated')
+local firstClear=clear.click
+modal.Visible=false;firstClear()
+assert(academy.guideSelection and redraws==0,'Hidden Map Clear removed the route')
+toggleTab('Map')
+assert(modal.Visible and not renderedTab and not renderedMenuKey,'Short Map reopened at the old scroll with an active route')
+redraws=0
+firstClear()
+assert(academy.guideSelection and redraws==0,'Reopened Map accepted a stale Clear action')
+draw()
+firstClear=clear.click
+academy.guideSelection={kind='boss',id='aurelia'}
+firstClear()
+assert(academy.guideSelection and academy.guideSelection.id=='aurelia' and redraws==0,'Stale Map Clear removed a newer route')
+draw();clear.click()
+assert(not academy.guideSelection and data.activeQuest=='arena_assist' and redraws==1,'Map Clear changed the active quest or failed to clear the route')
+draw()
+assert(cards[1]==300,'Idle Map no longer puts its normal destinations first')
+modal.Visible=false;renderedTab='Map';renderedMenuKey='idle';toggleTab('Map')
+assert(renderedTab=='Map' and renderedMenuKey=='idle','Idle Map lost its remembered scroll')
+print('PASS active short Map route, clear ownership and idle ordering')
+'''
+def check_map(position=map_start_cards, menu=route_menu, toggle=map_toggle, failure=None):
+ fragment=map_setup+menu+toggle+'\nlocal function drawMap()\n'+position+'\ncard(300)\n'+map_end_cards+'\nend\nend\n'+map_checks
+ with tempfile.TemporaryDirectory() as directory:
+  path=Path(directory)/'map-guide.luau'
+  path.write_text(fragment,encoding='utf-8')
+  result=subprocess.run(['luau',str(path)],capture_output=True,text=True)
+ if failure:
+  assert result.returncode and failure in result.stderr,result.stdout+result.stderr
+  print('PASS negative control:',failure)
+ else:
+  assert not result.returncode,result.stderr
+  print(result.stdout,end='')
+
+check_map()
+if '--negative-controls' in sys.argv:
+ check_map(map_start_cards.replace('if routeOnTop then','if false then'),failure='Selected route was below the first short Map view')
+ check_map(menu=route_menu.replace(' or academy.guideSelection~=selection',''),failure='Stale Map Clear removed a newer route')
+ check_map(menu=route_menu.replace(' or revision~=renderRevision',''),failure='Reopened Map accepted a stale Clear action')
+ check_map(toggle=map_toggle.replace('and academy.guideTarget then resetScroll=true','and false then resetScroll=true'),failure='Short Map reopened at the old scroll with an active route')
+
 # Render the actual HUD block with a selected guide and staged routing/level state.
 render=s[s.index(' local guideUsesTracker=false'):s.index('\n tracked.Visible=')]
 arrival=r'''

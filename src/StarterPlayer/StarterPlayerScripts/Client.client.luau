@@ -283,6 +283,7 @@ local function toggleTab(name,resetScroll,focusQuest)
    if nextUpgrade~=academy.nextGearUpgrade then resetScroll=true end
    academy.nextGearUpgrade=nextUpgrade
   end
+  if name=="Map" and Config.CompactCity~=false and academy.sidebarMenu and academy.guideTarget then resetScroll=true end
   if resetScroll then renderedTab=nil;renderedMenuKey=nil end
   if name=="Shop" then action:FireServer("ShopRefresh") end
   if closeConversation then closeConversation() end
@@ -1805,10 +1806,19 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  academy.compactObjective.Position=UDim2.fromOffset(nextX,0)
  return x,y,width,height,canShare,centerTracker
 end
-academy.guideMenu=function()
- local c=card(110)
- label(c,academy.guideTarget and ("GUIDING: "..academy.guideTarget.label) or "Choose a guide below. Nothing is selected automatically.",UDim2.new(1,-28,0,48),UDim2.fromOffset(14,6),14,gold)
- button(c,"ClearGuide","CLEAR GUIDE",UDim2.fromOffset(140,44),UDim2.fromOffset(14,58),function() academy.clearGuide();render() end)
+academy.guideMenu=function(compact)
+ local selection=academy.guideSelection
+ local revision=renderRevision
+ local c=card(compact and 60 or 110)
+ local target=academy.guideTarget
+ local heading=label(c,target and ((compact and "GUIDING\n" or "GUIDING: ")..target.label) or "Choose a guide below. Nothing is selected automatically.",
+  UDim2.new(1,compact and -104 or -28,0,48),UDim2.fromOffset(14,6),14,gold)
+ if compact then heading.TextTruncate=Enum.TextTruncate.AtEnd end
+ button(c,"ClearGuide",compact and "CLEAR" or "CLEAR GUIDE",UDim2.fromOffset(compact and 76 or 140,44),
+  compact and UDim2.new(1,-84,0,8) or UDim2.fromOffset(14,58),function()
+   if not modal.Visible or revision~=renderRevision or academy.guideSelection~=selection then return end
+   academy.clearGuide();render()
+  end)
 end
 -- On landscape phones the left rail may have no room above touch controls.
 function academy.trackerLayout(viewport,touch,defaultY)
@@ -2169,6 +2179,8 @@ render=function()
  elseif selected=="Map" then
   title.Text="CITY & COAST"
   subtitle.Text="Red: PvP • Pale café path: safe."
+  local routeOnTop=Config.CompactCity~=false and academy.sidebarMenu and academy.guideTarget~=nil
+  if routeOnTop then academy.guideMenu(true) end
   for _,id in ipairs({"training","hall_portal"}) do
    local destination=academy.resolveGuide("place",id)
    if destination then
@@ -2202,7 +2214,7 @@ render=function()
   info(CityMap.legend,CityMap.legendHeight)
   info(CityMap.activityHelp,86)
   if Config.CompactCity~=false then
-  academy.guideMenu()
+  if not routeOnTop then academy.guideMenu() end
   info("OPTIONAL DESTINATIONS · A guide does not accept quests, start fights or teleport you. Boss entry requires the listed minimum level.",90)
   for _,boss in ipairs(academy.BossCatalog.Entries) do
    local c=card(narrow and 112 or 72)
