@@ -177,7 +177,13 @@ for _,rehearsal in ipairs({false,true})do
  check((portal:find("stays in the Hall",1,true)~=nil)==rehearsal,"Hall Rules describe the wrong travel mode")
  check((portal:find("return portal",1,true)~=nil)==not rehearsal,"Hall Rules give the wrong route back")
 end
-print("PASS Hall combat and portal rules in both playable modes")
+Config.ResonanceTravel=true
+Config.ResonanceTravelLinked=true
+renderRules()
+local _,linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+check(linked and linked:find("enter Training City",1,true) and not linked:find("stays in the Hall",1,true),
+ "Linked Hall Rules still advertise a same-place preview")
+print("PASS Hall combat and portal rules in all three playable modes")
 '''
 def run(c, hall=False):
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:p=Path(f.name)

@@ -300,6 +300,20 @@ run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
 run(GATE)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
+for ids, extra, message in (
+    ((0, 99000000002, 99000000003), (), "positive approved test universe ID"),
+    ((99000000001, 99000000002, 99000000002), (), "distinct positive test place IDs"),
+    ((10769005350, 99000000002, 99000000003), (), "known production IDs"),
+    ((99000000001, 90337242377543, 99000000003), (), "known production IDs"),
+    ((99000000001, 99000000002, 122465114514497), (), "known production IDs"),
+    ((99000000001, 99000000002, 99000000003), ("--travel-local-qa",), "separate fixture"),
+):
+    result = subprocess.run([sys.executable, str(ROOT / "tests/build_sustained_review.py"),
+                             "--travel-studio-ids", *map(str, ids), *extra],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
+print("PASS six linked gameplay build input guards")
+
 if '--negative-controls' in sys.argv:
     run(welcome.replace('Config.ResonanceLayout','false'),
         'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)

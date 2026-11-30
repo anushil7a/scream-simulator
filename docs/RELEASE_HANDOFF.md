@@ -23,7 +23,7 @@ Never publish a disposable fixture. Older root-level or `CityPreviewLatest` bina
 
 Full local verification also builds `ResonanceArenaLocalDraft.rbxl` (geometry and portals) and `ResonanceCombatLocalReview.rbxl` (guarded combat). Both are Studio-only. The Hall uses the 176 × 152 stud sound-themed arena and a separate, local 72 × 48 stud training landing. The blue route and actual prompts take a player from the Hall to the landing and back within the same file. The City remains the current training world and release priority.
 
-The requested playable connection still needs two deployment-shaped builds for an approved nonproduction experience. The Hall review guard requires Studio and zero place/universe IDs, and its profile store is disabled. For the future shared-save contract, the Hall's generated configuration now retains the canonical City quest catalog for profile sanitization and keeps its active quest catalog empty. Hall state packets omit City quest progress and discoveries. An isolated profile test preserved partial, completed-unclaimed, claimed and discovered-only City state through Hall acquisition, release and City reload. Removing the retained catalog reproduced the previous loss while keeping economy values. This verifies the configured catalog boundary in simulation. It does not exercise real cross-place persistence or clear the historical writer-fleet gate.
+An opt-in playable Studio test pair can now be generated for an approved nonproduction experience. The Hall review guard requires Studio and zero place/universe IDs, and its profile store is disabled. For the future shared-save contract, the Hall's generated configuration now retains the canonical City quest catalog for profile sanitization and keeps its active quest catalog empty. Hall state packets omit City quest progress and discoveries. An isolated profile test preserved partial, completed-unclaimed, claimed and discovered-only City state through Hall acquisition, release and City reload. Removing the retained catalog reproduced the previous loss while keeping economy values. This verifies the configured catalog boundary in simulation. It does not exercise real cross-place persistence or clear the historical writer-fleet gate.
 
 Start with travel-only testing. Roblox documents `TeleportAsync` in Studio Test and Team Test for two places with the same `GameId`. Use approved City and Hall test place IDs and keep Studio API access disabled or inject temporary profiles for this pass. The current profile code can attempt the Studio store when connected to nonzero IDs. Verify intended arrivals both ways. Verify failed initialization leaves the avatar in the source place and the prompt can be used again. Record the source and destination builds and join metadata. Studio teleport support does not make the zero-ID preview a two-place build. [Roblox teleport testing](https://create.roblox.com/docs/projects/teleport#test-teleports-in-studio)
 
@@ -39,7 +39,19 @@ For an approved nonproduction experience, `python tests/build_world_travel.py --
 
 Run `python tests/build_sustained_review.py --travel-local-qa` to create `CityPlayableTravelRehearsal.rbxl` and `HallPlayableTravelRehearsal.rbxl` in `build/`. The City uses the regular Academy training, quests and gameplay UI. The Hall uses the regular combat runtime, local PvP rules and safe apron. Follow the blue route to the Training City arch. The Hall's Rules tab explains the route and the Map tab is hidden. Open each file separately and use the portal prompt to verify its destination and local feedback.
 
-The playable pair requires Studio with place and universe IDs zero. Each file uses temporary profiles, refuses configured commerce IDs and has no transport service access. Progress is local to the open file. Continue to use the separate travel-only test-ID pair for authorized cross-place checks. These playable builds do not exercise transfer, shared progression or real persistence.
+The zero-ID pair uses temporary profiles, refuses configured commerce IDs and has no transport service access. Progress is local to the open file.
+
+### Playable Studio transfer test pair
+
+For two approved test places in one separate nonproduction experience, run:
+
+```text
+python tests/build_sustained_review.py --travel-studio-ids UNIVERSE CITY HALL
+```
+
+This creates `CityPlayableTravelStudioTest.rbxl`, `HallPlayableTravelStudioTest.rbxl` and their provenance sidecars in `build/`. Each sidecar lists the artifact hash and reciprocal destination IDs. The files only run in Studio with the configured universe and source place IDs. Opening a detached file triggers the guard. In these builds each join starts a temporary profile, commerce is disabled, and progress will reset across a transfer. Use the normal City training and Hall combat code to verify both actual arrival points, leaving and returning, failed-transfer retries, and the next action after each arrival.
+
+An isolated run needs owner approval, the universe ID, both place IDs, and authorized access to associate the matching files with those Studio places. Keep API access disabled. This pair tests Studio transfer with gameplay. Production cross-place progression and shared saves, real voice on Roblox clients and purchases have separate release gates.
 
 
 ## Owner's readiness bar

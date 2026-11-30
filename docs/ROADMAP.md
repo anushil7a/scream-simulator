@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Build a playable pair for the isolated City and Hall transfer test (2026-11-29)
+
+- The playable rehearsal stayed in one place, and the configured Studio transfer pair contained only geometry and travel. The build now supports an opt-in City/Hall pair with gameplay for the exact approved test universe and place IDs. Profiles are temporary, commerce is disabled, and the sidecars record both routes and artifact hashes. Hall Rules distinguishes the linked test from the same-place preview.
+- Built the pair with fictitious IDs. Native Studio inspection showed reciprocal routes, exact Bootstrap guards and no DataStore lookup in either generated Profiles module. Detached zero-ID play logged the guard refusals and started neither world nor combat remotes. See build/playable-linked-guard-native.json. Both test windows closed. Actual transfer and joined gameplay require the approved environment and matching association. No live DataStores, purchases or publication.
+- Independent source review found no blocker. Focused travel tests passed six linked-builder input guards and 28 mocked transport assertions, and Hall Rules covered all three modes. All 323 full checks passed with unchanged inputs. The standard local City candidate audited 99 production sources. The previously verified GitHub destination has no open PR. See [the isolated playtest command and required IDs](RELEASE_HANDOFF.md#playable-studio-transfer-test-pair).
+
 ## Give Resonance Hall its own join guidance (2026-11-29)
 
 - Healthy Hall joins use PvP-floor, spawn-shield and Training City return-portal guidance. City uses its existing welcome. Save/recovery notices and the explicit local-fixture saving-disabled notice still take precedence.

@@ -1756,6 +1756,7 @@ render=function()
   title.Text="RESONANCE HALL";subtitle.Text="Combat & travel"
   local travel=Config.ResonanceTravel and "Follow the cyan portal signs. This preview stays in the Hall."
    or "Follow the cyan portal signs. Use the return portal to come back."
+  if Config.ResonanceTravelLinked then travel="Follow the cyan portal signs to enter Training City." end
   info("PVP FLOOR\nFight past the safe apron once your spawn shield ends.\n\nTRAINING CITY\n"..travel,92)
  elseif selected=="Quests" then
   title.Text="QUESTS & COMBAT";subtitle.Text="Beam combat first. One active task."
