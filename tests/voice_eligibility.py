@@ -213,6 +213,11 @@ local muteHint,isMuted=voiceEligibilityHint(false)
 check(isMuted and muteHint:find('Unmute in Roblox',1,true),'Muted toggle notice omitted the recovery action')
 mic.input.Parent=nil
 check(voiceEligibilityHint()==nil,'Detached input retained the mute notice')
+mic.ready=false;mic.eligible=false;mic.checkPending=false
+local retryHint,retryMuted,localRetry=voiceEligibilityHint(false)
+check(beamBlocked() and localRetry and not retryMuted and retryHint:find('Retry Voice Access',1,true),'Toggle refusal omitted the Settings retry')
+mic.checkPending=true
+check(voiceEligibilityHint()==nil,'An in-flight local check directed retry')
 print('PASS',n,'actual client eligibility transition assertions; no native text-fit claim')
 """
 def run(code):

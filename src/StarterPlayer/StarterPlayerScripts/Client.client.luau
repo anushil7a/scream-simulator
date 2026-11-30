@@ -541,6 +541,10 @@ local function voiceEligibilityHint(compact)
   if input and input.Parent and input.Muted then
    return compact and "MIC MUTED\nUnmute in Roblox" or "Beams stay OFF. Unmute in Roblox, then turn Beams on.",true
   end
+  if mic.eligible==false and mic.checkPending==false then
+   return compact and "Retry in Settings"
+    or "Beams stay OFF. Open Menu, then Settings, and choose Retry Voice Access.",false,true
+  end
   return nil
  end
  if data.voiceStatus=="denied" then
@@ -2683,7 +2687,7 @@ connectClient(Run.RenderStepped,function(dt)
 
  local showTouchControls=originalTouchControls and not GuiService.MenuIsOpen and not modal.Visible and not conversationPanel.Visible
  if UIS.TouchEnabled and GuiService.TouchControlsEnabled~=showTouchControls then lastTouchControls=showTouchControls;GuiService.TouchControlsEnabled=showTouchControls end
- local eligibilityHint,inputMuted=voiceEligibilityHint(true)
+ local eligibilityHint,inputMuted,localVoiceRetry=voiceEligibilityHint(true)
  if academy.muteNoticePending and not inputMuted then
   notifications:Remove("micMuted")
   academy.muteNoticePending=false
@@ -2941,6 +2945,8 @@ connectClient(Run.RenderStepped,function(dt)
    status=captureHint
    if inputMuted then
     status="Unmute in Roblox"
+   elseif localVoiceRetry then
+    status=academy.narrowTouchActions and "Retry voice" or eligibilityHint
    elseif eligibilityHint then
     status=data.voiceStatus=="denied" and "Check voice settings"
      or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"

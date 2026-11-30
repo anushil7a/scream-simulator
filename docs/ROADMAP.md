@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 point players to the local voice retry
+
+- When server voice is allowed but the local check finishes unsuccessfully, Beams now says Retry in Settings. On a narrow control it says Retry voice. A blocked attempt points to Menu, Settings, and Retry Voice Access. Mic mute and server eligibility messages retain their priority. A pending check remains Connecting microphone.
+- The prior client failed the new retry-caption assertion. Focused suites passed 298 voice presentation assertions, 123 eligibility assertions and 55 retry callback assertions. Independent review found no blocker. All 323 local checks and builds passed with unchanged inputs.
+- Disposable zero-ID desktop Studio staged the failed and pending outcomes on the actual client. Both captions fit in the 260 by 44 button and Beams stayed OFF. The disposable file closed without saving staged changes. See `build/local-voice-retry-native.json`. The refusal toast may remain briefly after a new check begins. Physical headset recovery and unassisted first-upgrade play still need an approved test experience.
+
 ## November 30 keep the active notice shortcut through quest updates
 
 - The State receiver could replace NOTICE with a quest count until the next render. The render loop also scanned the quest catalog and assigned caption and visibility every frame. Count the rewards on State updates and let render choose the current role. Only changed shortcut properties are written.

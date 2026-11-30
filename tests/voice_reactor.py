@@ -132,6 +132,11 @@ check(short({voiceStatus='unavailable'},0,false,false,false,0,false)=='BEAMS: OF
 check(short({voiceStatus='checking'},0,false,false,false,0,false)=='BEAMS: OFF\nChecking voice','Checking short cue missing')
 check(short({voiceStatus='checking',voiceEligible=true})=='BEAMS: ON\nAim and speak','Eligible player was treated as still checking')
 check(short({localReady=false},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Local mic unavailable reported ready')
+check(short({localReady=false,localCheckPending=false},0,false,false,false,0,false)=='BEAMS: OFF\nRetry in Settings','Completed local voice check failed to direct retry')
+check(short({localReady=false,localCheckPending=true},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Pending local check invited retry')
+check(short({localReady=false,localCheckPending=false,voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Local retry masked server voice denial')
+check(short({localReady=false,localCheckPending=false,narrow=true},0,false,false,false,0,false)=='BEAMS: OFF\nRetry voice','Narrow local retry lost its short cue')
+
 check(short({localReady=false,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nMic inactive','Inactive input was labeled as connecting')
 check(short({localReady=false,invalidSignal=true},0,false,false,false,0,false)=='BEAMS: OFF\nNo mic signal','Invalid signal was labeled as connecting')
 check(short({localReady=false,localEligible=true},0,false,false,false,0,false)=='BEAMS: OFF\nWaiting for mic input','Missing input was labeled as connecting')
@@ -139,6 +144,8 @@ check(short({localReady=false,localEligible=true,detachedInput=true,invalidSigna
 check(short({localReady=false,mutedInput=true,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nUnmute in Roblox','Inactive input masked mute guidance')
 local _,_,wideInactive=cue(0,false,false,false,0,false,{localReady=false,inactiveInput=true})
 check(wideInactive=='BEAMS: OFF\nMic inactive','Wide button hid the concrete input problem')
+local _,_,retryPad=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=false,gamepad=true})
+check(retryPad=='BEAMS: OFF [RB/R1]\nRetry in Settings','Controller local check failed to direct retry')
 local _,_,wideMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true})
 local _,_,talkMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,nearNpc=true})
 check(wideMissing==talkMissing and wideMissing=='BEAMS: OFF\nWaiting for mic input','Nearby TALK changed the microphone readiness cue')
@@ -234,7 +241,7 @@ status_code=r'''
  local viewport={X=state.width or 1280,Y=state.height or 381}
  local talkTarget=state.nearNpc and {} or nil
  local alive,windowFocused,protectionRemaining,knocked,rolling,touch=true,true,state.protection or 0,false,false,state.touch==true
- local mic={ready=state.localReady~=false,eligible=state.localEligible==true,signalUnavailable=state.invalidSignal==true,
+ local mic={ready=state.localReady~=false,eligible=state.localEligible==true,checkPending=state.localCheckPending,signalUnavailable=state.invalidSignal==true,
   input=(state.mutedInput or state.inactiveInput or state.invalidSignal) and
    {Muted=state.mutedInput,Active=not state.inactiveInput,Parent=not state.detachedInput} or nil}
  local devPanel={Visible=state.tools==true}
@@ -242,7 +249,7 @@ status_code=r'''
  local humanoid={PlatformStand=false}
  local data={micReady=state.serverReady~=false,voiceStatus=state.voiceStatus,voiceEligible=state.voiceEligible==true or state.voiceStatus==nil}
 ''' + s[s.index('local function voiceEligibilityHint('):s.index('-- Process every server transition')] + '''
- local eligibilityHint,inputMuted=voiceEligibilityHint(true)
+ local eligibilityHint,inputMuted,localVoiceRetry=voiceEligibilityHint(true)
  local p={GetAttribute=function(_,key)
   if key=='SustainedSequence' then return state.sequence or 3 end
   if key=='SustainedInterruptedSequence' then return state.interrupted end
@@ -292,6 +299,8 @@ if '--negative-controls' in sys.argv:
   ('academy.gamepad and academy.narrowTouchActions and "RB/R1"', 'false', 'Narrow controller OFF lost its binding'),
   ('(status or "RB/R1")', '(status or "Tap to turn off")', 'Narrow controller ON uses a touch hint'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
+  ('mic.checkPending==false','mic.checkPending==true','Completed local voice check failed to direct retry'),
+  ('academy.narrowTouchActions and "Retry voice" or eligibilityHint','eligibilityHint','Narrow local retry lost its short cue'),
   ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
   ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),
