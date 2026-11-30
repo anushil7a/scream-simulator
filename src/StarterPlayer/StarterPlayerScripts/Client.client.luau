@@ -3035,8 +3035,8 @@ connectClient(Run.RenderStepped,function(dt)
  local questShortcut=notice~="" and (not noticeLayout.available or noticeDeferred) and gameplayVisible and windowFocused and "NOTICE" or questLauncherText()
  -- Keep navigation in MENU. A pending claim or inaccessible notice gets a shortcut.
  academy.noticeShortcut=questShortcut=="NOTICE"
- local hiddenWin=questShortcut=="NOTICE" and notifications.active and notifications.active.key=="trainingReceipt"
- questsToggle.Text=hiddenWin and "WIN" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
+ local hiddenTrainingReward=questShortcut=="NOTICE" and notifications.active and notifications.active.key=="trainingReceipt"
+ questsToggle.Text=hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
  questsToggle.Visible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
  academy.passesToggle.Visible=shop.Visible and gameplayVisible and not devPanel.Visible
  if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow) end

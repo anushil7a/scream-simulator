@@ -161,6 +161,15 @@ ledger={};recordCredit(ledger,p,80,80,150)
 awardCombatKO(ledger,p,1,80,48,150,nil,TrainingRules.Tiers[1])
 check(notices[#notices]:find('+196 XP',1,true) and notices[#notices]:find('+100 XP included',1,true),
  'Boosted receipt used the nominal challenge bonus')
+s=fresh();bot={health=40,maxHealth=80,training=rookie,credit={}}
+recordCredit(bot.credit,p,40,80,920);hitBot(helper,bot,40,920)
+check(s.data.xp==24 and s.data.coins==2 and notices[#notices]=='Rookie assist · +24 XP · +2 coins',
+ 'Rookie assist omitted actual reward')
+check(messageKey=='trainingReceipt','Paid training assist was treated as routine guidance')
+s=fresh();s.data.level=100;s.data.coins=1000000000
+bot={health=40,maxHealth=80,training=TrainingRules.Tiers[3],credit={}}
+recordCredit(bot.credit,p,40,80,930);hitBot(helper,bot,40,930)
+check(messageKey==nil,'Training assist without credited XP or coins showed a receipt')
 '''
 BOSS_CHECKS=r'''
 local captain={name='Seagull Siren Captain',xp=103,coins=23}
@@ -201,6 +210,11 @@ if __name__=='__main__':
             mutations.append(('tier or coinCredit>0','tier or victim','PvP notice showed a coin line at the wallet cap'))
             mutations.append(('then "no XP or coins credited"','then "boss reward earned"','Boss victory claimed a reward at both caps'))
             mutations.extend([
+                ('tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
+                 'tier and recipient==finisher and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
+                 'Paid training assist was treated as routine guidance'),
+                ('tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
+                 'tier and "trainingReceipt"','Training assist without credited XP or coins showed a receipt'),
                 ('if bonusXP>0 then challengeNote','if bonus>0 then challengeNote','XP cap claimed an included challenge bonus'),
                 ('..bonusXP.." XP included"','..bonus.." XP included"','Boosted receipt used the nominal challenge bonus'),
                 ('if bonusXP>0 then challengeNote','if false then challengeNote','Challenge receipt buries the included bonus on the small phone'),

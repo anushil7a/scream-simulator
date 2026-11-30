@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 prioritize paid training assist receipts
+
+- Paid training assists now use the same receipt priority as paid solo wins. The receipt keeps the Assist wording and exact credited XP and coins. The compact Reward button opens either receipt. Save warnings and urgent errors stay higher priority. Reward amounts, credit eligibility and the queue limit are unchanged.
+- The baseline credited 24 XP and two coins for a split Rookie defeat without a receipt category. In the disposable native Studio test, the actual server award function used a staged 40/80-damage ledger and a simulated finisher. The real State event rendered Rookie assist with the credited amounts ahead of routine spar guidance. The text measured 223 by 16 in a 624 by 16 label. The fixture closed. See `build/assist-receipt-native/evidence.json`. The compact disclosure was tested with GUI doubles.
+- Independent review cleared the change. Focused checks passed 67 reward, 826 notice, and 252 queue and State assertions with their negative controls. All 323 local checks and builds passed with unchanged inputs. A real cooperative spar and physical-device readability remain open.
+
 ## November 30 keep the training warning visible through a late strike
 
 - A trainer can resolve a strike after its advertised timestamp on the next combat step. The HUD and local ring use a shared 250 ms grace window while the marked strike remains active. The timing ring holds its final radius. Clearing the marker ends the cues, and stale metadata expires at the window boundary. Server damage, range, dodge checks and timing are unchanged.

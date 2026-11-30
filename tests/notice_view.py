@@ -233,9 +233,18 @@ notifications=Queue.new()
 notifications:Push('Speech can fire.',false,'voice')
 local sparAward='Rookie defeated · +48 XP · +5 coins'
 notifications:Push(sparAward,false,'trainingReceipt');frame()
-check(questsToggle.Visible and questsToggle.Text=='WIN' and not noticeView.root.Visible,'Hidden training reward did not offer its win shortcut')
+check(questsToggle.Visible and questsToggle.Text=='REWARD' and not noticeView.root.Visible,'Hidden training reward did not offer its reward shortcut')
 questsToggle.callback();frame()
-check(modal.Visible and noticeView.root.Visible and noticeView.text.Text==sparAward,'Win shortcut did not show the actual reward first')
+check(modal.Visible and noticeView.root.Visible and noticeView.text.Text==sparAward,'Reward shortcut did not show the actual win first')
+closeMenu();notifications=Queue.new()
+notifications:Push('Speech can fire.',false,'voice')
+local assistAward='Rookie assist · +24 XP · +2 coins'
+notifications:Push(assistAward,false,'trainingReceipt');frame()
+check(questsToggle.Visible and questsToggle.Text=='REWARD' and not noticeView.root.Visible,
+ 'Hidden training assist did not offer its reward shortcut')
+questsToggle.callback();frame()
+check(modal.Visible and noticeView.root.Visible and noticeView.text.Text==assistAward,
+ 'Reward shortcut did not show the actual assist first')
 closeMenu();notifications=Queue.new()
 -- The narrow Hall header shares a strip with notices. Defer only ambient traffic.
 academy.hideMap=true;local viewportBefore=viewport
@@ -501,8 +510,8 @@ if a.negative_controls:
   assert old in sources['NoticeLayout'];run(sources['NoticeLayout'].replace(old,new),sources['NoticeView'],error=error)
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('or questLauncherText()', 'or "QUESTS"'),'Frame erased actual receiver reward count')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(' and questShortcut~="QUESTS"',''),'Modal exit failed to restore grouped navigation')
- run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenWin and "WIN" or',''),
-     'Hidden training reward did not offer its win shortcut')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenTrainingReward and "REWARD" or',''),
+     'Hidden training reward did not offer its reward shortcut')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('),toggle,gold);shop.TextColor3', '),function()toggleTab("Shop")end,gold);shop.TextColor3'),'Menu toggle did not reopen the last tab')
  for old,new,error in [
      ('elseif academy.starterGearReady then toggleTab("Style",true)', 'elseif academy.starterGearReady then toggleTab(selected)', 'Gear-ready Menu reopened Quests instead of Gear'),
