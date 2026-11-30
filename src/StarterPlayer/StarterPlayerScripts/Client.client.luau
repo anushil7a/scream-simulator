@@ -2314,6 +2314,11 @@ function conversationView.orderOptions()
  if not conversationView.intro then return end
  conversationView.intro.LayoutOrder=conversationView.compact and conversationView.secondaryOrder or 1
  conversationView.hint.LayoutOrder=conversationView.compact and conversationView.secondaryOrder+1 or 2
+ if conversationView.switchAction then
+  local detailOrder=conversationView.switchOrder
+  conversationView.switchAction.LayoutOrder=detailOrder+(conversationView.compact and 0 or 1)
+  conversationView.switchDescription.LayoutOrder=detailOrder+(conversationView.compact and 1 or 0)
+ end
 end
 function conversationView.vendorOffer(item)
  if Config.Gear.Owned(data,item.id) then return item.name.."\nOwned · See Gear",false end
@@ -2398,16 +2403,18 @@ showConversation=function(info)
  local fromAttempt=data.questAttempt
  local activeQuest=data.activeQuest
  local switchWarningShown=false
+ conversationView.switchAction,conversationView.switchDescription=nil,nil
  for _,q in ipairs(info.quests or {}) do
   local spec=Config.GetQuest(q.id);local progress=data.quests[q.id]
   local restarting=not q.claimed and not q.complete and spec and progress and progress.progress>0 and progress.progress<spec.goal and data.activeQuest~=q.id
   local switching=activeQuest and activeQuest~=q.id and not q.claimed and not q.complete
+  local firstSwitch=switching and not switchWarningShown
   if switching and not switchWarningShown then
    local current=Config.GetQuest(activeQuest)
    words("Switching ends "..(current and current.name or "your current task")..". Unfinished progress resets.",muted)
    switchWarningShown=true
   end
-  words(q.description..(restarting and "\n\nRestarting resets this unfinished progress." or ""),muted)
+  local description=words(q.description..(restarting and "\n\nRestarting resets this unfinished progress." or ""),muted)
   if not q.claimed and not q.complete and data.activeQuest==q.id then
    if academy.NavigationCatalog.Resolve("quest",q.id,data) then
     choice("Continue: "..q.name,function()
@@ -2426,6 +2433,11 @@ showConversation=function(info)
     closeConversation()
    end
   end)
+  -- A restart's own reset disclosure must stay above its action.
+  if firstSwitch and not restarting then
+   conversationView.switchAction,conversationView.switchDescription=b,description
+   conversationView.switchOrder=description.LayoutOrder
+  end
   b.Active=not q.claimed;b.AutoButtonColor=not q.claimed
   if academy.NavigationCatalog.Resolve("quest",q.id,data) then
    choice("Guide me: "..q.name,function() academy.selectGuide("quest",q.id);closeConversation() end)

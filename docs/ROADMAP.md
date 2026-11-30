@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep Mar's switch warning and action visible on short screens
+
+- Short landscape dialogue puts the first fresh switch action right after the reset warning. Its task description follows. Wider layouts restore the normal order. If the destination itself has unfinished progress, its separate restart warning still comes before that action.
+- In matched zero-ID Studio sessions, the adjusted iPhone 7 landscape preset gave a 491 × 145 usable HUD and 77-pixel dialogue window. At scroll zero, the baseline Garden switch occupied y54–102 and clipped its last 25 pixels. The candidate put it at y20–68 with the warning at y0–14 and the description starting at y74. Clicking the fitted button in the emulator activated Garden on attempt 2. Temporary quest state, the Talk request, and character and NPC positions were staged.
+- Independent review cleared the reorder and reran 168 dialogue assertions with 12 negative controls. Both disposable places closed and the PS5 preset was restored. See `build/compact-switch/native-result.json` and `build/verify-compact-switch-final.json`. Physically measured touch and narrower layouts with longer or multiple reset warnings remain open.
+
 ## November 30 name the task a dialogue switch will replace
 
 - NPC dialogue now says **Switch to** when a choice would replace the active task. The warning names that task and says unfinished progress resets. Claim, Continue and a standalone Restart keep distinct labels. The server still checks the attempt captured when the dialogue rendered.

@@ -86,6 +86,19 @@ if not historical then
  texts={};buttons={};sent={};closed=0
  showConversation({name='Mar Soler',line='Hello',hint='Hint',quests={beach}})
  for _,l in ipairs(texts)do check(not l.Text:find('Unfinished progress resets.',1,true),'Earned claims displayed a switch warning')end
+ if conversationView.layout then
+  texts={};buttons={};data.quests={}
+  showConversation(dialogue)
+  local warning,detail,choice=texts[2],texts[3],buttons[2]
+  conversationView.layout({X=491,Y=145})
+  check(warning.LayoutOrder<choice.LayoutOrder and choice.LayoutOrder<detail.LayoutOrder,'Short dialogue clipped the first switch behind the description')
+  conversationView.layout({X=800,Y=375})
+  check(warning.LayoutOrder<detail.LayoutOrder and detail.LayoutOrder<choice.LayoutOrder,'Wider dialogue did not restore the description before the switch')
+  texts={};buttons={};data.quests={garden={progress=1}}
+  showConversation(dialogue)
+  conversationView.layout({X=491,Y=145})
+  check(texts[3].LayoutOrder<buttons[2].LayoutOrder and texts[3].Text:find('Restarting resets',1,true),'Short dialogue moved a second reset warning after the switch')
+ end
  data.activeQuest=nil;data.questAttempt=nil;data.quests={}
 end
 -- The server supplies unlocked dialogue choices; absent/locked choices stay absent.
@@ -141,4 +154,7 @@ else:
    ('action:FireServer("ClaimQuest",q.id)','action:FireServer("AcceptQuest",{id=q.id,fromAttempt=fromAttempt})','Action contract changed')]:
    assert f.count(old)==1,old;run(f.replace(old,new),error)
 
-if a.negative_controls and not a.baseline: run(f.replace('  conversationView.orderOptions()', '  conversationView.secondaryOrder=-5;conversationView.orderOptions()'), 'Compact dialogue did not prioritize quest')
+if a.negative_controls and not a.baseline:
+ run(f.replace('  conversationView.orderOptions()', '  conversationView.secondaryOrder=-5;conversationView.orderOptions()'), 'Compact dialogue did not prioritize quest')
+ run(f.replace('if firstSwitch and not restarting then','if false then'),'Short dialogue clipped the first switch behind the description')
+ run(f.replace('if firstSwitch and not restarting then','if firstSwitch then'),'Short dialogue moved a second reset warning after the switch')
