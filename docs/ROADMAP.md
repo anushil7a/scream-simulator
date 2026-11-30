@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 show the first gear bonus at half mic input
+
+- Gear now compares a clear sustained beam at 50% mic input with and without the selected gear, or previews the Academy Megaphone before purchase. At level one the Megaphone example goes from 21.00 to 21.54 studs and from 10.9 to 11.1 sustained DPS. Gear boosts the beam after voice triggers it. The separate Beam Collection readout now identifies the displayed full-power damage rate as the maximum.
+- The card and existing sustained damage ticks share the contact-rate calculation. Deterministic server-adapter casts verified both reach values and 43 versus 44 whole damage over four seconds. The legacy Gear card order and copy passed their existing checks. Independent review cleared the final change after the initial build exposed the legacy card ordering regression.
+- In a disposable zero-ID Studio place, the actual Gear panel text measured 329 by 58 in a 644 by 96 label. A 194 by 142 native clone fit the compact text. A normal Buy & Equip click debited 100 test coins. Subsequent clear shots with staged aim and synthetic half input produced native server beam lengths of 21.54 and 21.00 studs before and after unequipping. The server shots did not measure target damage. Both disposable tabs closed. See `build/gear-preview-studio.json`.
+- The final 323 aggregate checks and builds passed with unchanged inputs, including the updated startup fixture. The rebuilt local Studio file matched the tested binary. See `build/verify-gear-preview-release.json`. A separate source audit found that a level-up during a cast may affect aim preview before it changes authoritative range. Reproduce that with a matched cast before changing behavior.
+
 ## November 30 show whether vendor gear is available before buying
 
 - With 80 coins, the vendor offered Buy Academy Megaphone at 100 coins and closed the dialogue on a request the server could only decline. The dialogue now displays the live shortfall, unlock level or owned state. An unavailable item is skipped by controller selection and keeps the dialogue open. If an offer becomes unavailable while selected, focus moves to Close before the offer is disabled. An available offer uses the established purchase and receipt path.

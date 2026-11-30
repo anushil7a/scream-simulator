@@ -18,7 +18,7 @@ local UDim2={new=function()return {}end,fromOffset=function()return {}end,fromSc
 local Enum={Font={GothamMedium=1},AutomaticSize={Y=1},PreferredInput={Touch={Name="Touch"},Gamepad={Name="Gamepad"},KeyboardAndMouse={Name="KeyboardAndMouse"}}};local TextService={GetTextSize=function()return {Y=30}end}
 local buttons={};local function button(parent,name,text,size,pos,callback,color)local b=node();b.Text=text;b.callback=callback;b.color=color;buttons[name]=b;return b end
 local function card()return node()end;local function label(_,text)local n=node();n.Text=text;return n end;local function frame()return node()end;local function info()end
-local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,Auras={Gold={}},Progression={Challenges={}},Quests={}}
+local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,Auras={Gold={}},Progression={Challenges={}},Quests={}}
 for _,id in ipairs({'garden','practice_beams'})do table.insert(Config.Quests,{id=id,name=id,description='Task',goal=3,event='PracticeBeam',xp=60,coins=25,menuAvailable=id=='practice_beams'})end
 function Config.GetQuest(id)for _,q in ipairs(Config.Quests)do if q.id==id then return q end end end
 local p={};local s={activeQuest='garden',questAttempt=1,data={coins=2000,xp=0,aura='Blue',useCustomColor=false,amplifierOwned=false,amplifierEquipped=false,availableQuests={garden=true},quests={garden={progress=1,claimed=false},practice_beams={progress=2,claimed=false}},achievements={}}}
@@ -70,7 +70,7 @@ local effects={retry=0,calibrate=0,cancel=0,disarm=0,sprint=0}
 local function cancelCapture()effects.cancel+=1 end
 local function setSprint()effects.sprint+=1 end
 local mic={status="unavailable",eligible=false,checkPending=false,Check=function()effects.retry+=1 end,Calibrate=function()effects.calibrate+=1 end}
-local sustainedControl={SetArmed=function()effects.disarm+=1 end};local sustainedRules={MaxDuration=4,Cooldown=5}
+local sustainedControl={SetArmed=function()effects.disarm+=1 end};local sustainedRules=require("../src/ReplicatedStorage/Shared/SustainedAttack")
 local UIS={TouchEnabled=false,PreferredInput=Enum.PreferredInput.KeyboardAndMouse};Config.DodgeCooldown=3;Config.SprintDuration=4;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 local attackAudio={level='NORMAL'};local gameplayAudio={enabled=true};local gameplayAudioSettings={Ready=function()return false end}
 '''

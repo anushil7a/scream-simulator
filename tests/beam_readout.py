@@ -42,6 +42,7 @@ for _,level in ipairs({1,10,50,100}) do
    local _,count=string.gsub(text,'FULL%-POWER LIMITS','')
    check(count==1,'Stats repeated as individual sound properties')
    check(string.find(text,'Sound styles change audio, not damage or range.',1,true)~=nil,'Sound/level distinction missing')
+   check(string.find(text,'Maximum DPS requires full power',1,true)~=nil,'Readout implies weaker voices deal no sustained damage')
    local stats=Combat.Stats(level,1,false)
    check(string.find(text,string.format('%.1f DPS · %.2f studs',stats.maxDps,stats.maxRange),1,true)~=nil,'Summary does not match authoritative caps')
    check(not string.find(text,'cooldown',1,true) and not string.find(text,'max attack',1,true),'Attack description still includes timing')
@@ -51,6 +52,25 @@ end
 draw({level=100,sound='one'},false,nil)
 check(string.find(table.concat(messages,'\\n'),'28 damage',1,true)~=nil,'Legacy damage mislabeled DPS')
 check(not string.find(table.concat(messages,'\\n'),'cooldown',1,true),'Legacy attack description still includes timing')
+-- The fixed half-input Gear example matches a complete server-resolved clear cast.
+for index,multiplier in ipairs({1,1.06}) do
+ local context={origin=0,character={},level=1,gearMultiplier=multiplier}
+ local s=Adapter.New()
+ check(Adapter.Begin(s,0,{sequence=1,aim=10,power=.5},context),'Gear example cast did not start')
+ local expectedReach=index==1 and 21 or 21.54
+ local expectedDamage=index==1 and 43 or 44
+ local total=0
+ for tick=1,20 do
+  local now=tick*.2
+  if tick<20 then assert(Adapter.Pulse(s,now,{sequence=1,sample=tick,aim=10,power=.5},context)) end
+  local hits=Adapter.Step(s,now,context,function(_,_,actual)
+   check(near(actual.range,expectedReach),'Half-input gear example diverged from server reach')
+   return {'target'},{}
+  end)
+  for _,hit in ipairs(hits)do total+=hit.damage end
+ end
+ check(total==expectedDamage,'Half-input gear example diverged from server damage')
+end
 -- Actual adapter/protocol: resolved range, amplified power and integer damage.
 for _,level in ipairs({1,10,50,100}) do
  for _,power in ipairs({.08,.5,1}) do

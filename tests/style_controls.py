@@ -216,6 +216,8 @@ local function info(text)table.insert(infoTexts,text)end
 local ShopUI={ColorMixer=function(data,ui,action)end}
 local academy={starterCoinAction=function()end}
 Config.Gear=require("../src/ReplicatedStorage/Shared/GearCatalog");Config.MegaphonePrice=100;Config.MicroSpeakerPrice=200;Config.MovementPassId=0
+Config.VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat")
+local sustainedRules=require("../src/ReplicatedStorage/Shared/SustainedAttack")
 local function renderStyle(data)
  buttons={};actions={};labels={};infoTexts={}
 """
@@ -236,10 +238,23 @@ for _,small in ipairs({false,true})do
   end
  end
 end
+renderStyle({level=1,coins=100,aura='Gold'})
+local intro=table.concat(infoTexts,'\n')
+check(intro:find('AT 50% MIC INPUT',1,true) and intro:find('No gear: 21.00 studs · 10.9 DPS',1,true)
+ and intro:find('Academy Megaphone: 21.54 studs · 11.1 DPS',1,true),'Starter gear preview did not reflect actual range and damage')
+check(intro:find('after your voice starts the attack',1,true),'Preview implies that gear can start the beam')
+renderStyle({level=15,coins=0,aura='Gold',gearOwned={MosaicMic=true},gearEquipped='MosaicMic'})
+local chosen=table.concat(infoTexts,'\n')
+check(chosen:find('Mosaic Studio Mic:',1,true) and not chosen:find('Academy Megaphone:',1,true),'Equipped gear did not replace the starter preview')
+sustainedRules=nil
+renderStyle({level=1,coins=0,aura='Gold'})
+check(not table.concat(infoTexts,'\n'):find(' DPS',1,true),'Legacy gear advertised sustained DPS')
 print('PASS '..checks..' actual Style renderer assertions; narrow/wide mocks only')
 """
  style_code=setup+style_setup+style+style_checks
  run(style_code)
  if args.negative_controls:
+  run(style_code.replace('1+previewGear.bonus','1'),'Starter gear preview did not reflect actual range and damage')
+  run(style_code.replace('local previewGear=selectedGear or starter','local previewGear=starter'),'Equipped gear did not replace the starter preview')
   run(style_code.replace('action:FireServer("SetAura","Gold")','action:FireServer("SetAura","Blue")'),'Base card selects wrong aura')
   run(style_code.replace('data.aura~="Gold" and not data.useCustomColor','false'),'Legacy current selection notice incorrect')

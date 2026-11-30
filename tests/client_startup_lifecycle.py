@@ -103,7 +103,8 @@ for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamG
 end
 modules.TestBeamTools=RealTestBeamTools
 modules.DodgeVisuals={Destroy=function()end,Play=function()end}
-modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
+modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
+modules.SustainedAttack=require("../src/ReplicatedStorage/Shared/SustainedAttack")
 modules.Config.Quests={}
 function modules.Config.GetQuest(id) for _,quest in ipairs(modules.Config.Quests) do if quest.id==id then return quest end end end
 modules.DamageReadout.new=function(parent) return {root=object("DamageReadout",parent),Clear=function()end} end

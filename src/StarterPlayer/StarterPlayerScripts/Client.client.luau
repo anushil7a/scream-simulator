@@ -1882,7 +1882,7 @@ render=function()
    combatSummary..=string.format("\nAT LEVEL %d: %d HP · %s",nextStyle.level,nextStats.health,forecast)
   end
   info(combatSummary,narrow and 112 or 82)
-  info("Sound styles change audio, not damage or range. These limits use your current level for the next attack. Lower voice power and cover shorten reach. DPS requires full power and continuous contact.",narrow and 150 or 96)
+  info("Sound styles change audio, not damage or range. These limits use your current level for the next attack. Lower voice power and cover shorten reach. Maximum DPS requires full power and continuous contact.",narrow and 150 or 96)
   for _,s in ipairs(Config.Sounds) do
    local c=card(sustainedRules and (narrow and 108 or 64) or (narrow and 150 or 76))
    if data.signalDeckPass==true then ShopUI.SignalDeckSkin(c) end
@@ -2044,8 +2044,18 @@ render=function()
   local nextUpgrade=academy.nextGearUpgrade
   if nextUpgrade then gearCard(nextUpgrade,false) end
   if starter then gearCard(starter,true) end
+  local previewGear=selectedGear or starter
+  if sustainedRules and previewGear then
+   local noGear=Config.VoiceCombat.Stats(data.level,.5,false,false,1)
+   local geared=Config.VoiceCombat.Stats(data.level,.5,false,false,1+previewGear.bonus)
+   info(string.format("AT 50%% MIC INPUT · CLEAR SHOT\nNo gear: %.2f studs · %.1f DPS\n%s: %.2f studs · %.1f DPS\nGear boosts beams after your voice starts the attack.",
+    noGear.range,sustainedRules.ContactDps(noGear.maxDps,noGear.power),
+    previewGear.name,geared.range,sustainedRules.ContactDps(geared.maxDps,geared.power)),narrow and 154 or 116)
+  end
   shopUsed=true;ShopUI.ColorMixer(data,{card=card,frame=frame,label=label,button=button},action)
-  info("Gear boosts reach and damage below full power. The bonus applies once your voice triggers an attack. Equip one item at a time.",90)
+  if not sustainedRules then
+   info("Gear boosts reach and damage below full power. The bonus applies once your voice triggers an attack. Equip one item at a time.",90)
+  end
   for _,item in ipairs(Config.Gear.Items) do
    if item~=starter and item~=nextUpgrade then gearCard(item,false) end
   end
