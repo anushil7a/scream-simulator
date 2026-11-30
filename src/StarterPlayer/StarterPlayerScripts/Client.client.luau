@@ -1314,7 +1314,14 @@ do
   end
  end
 end
-function academy.bossAt(ray,distance)
+function academy.bossInsideRing(position,spec,corePosition)
+ local x,z=spec and spec.x or corePosition.X,spec and spec.z or corePosition.Z
+ local y=spec and (spec.y or 0) or corePosition.Y-14
+ local dx,dz=position.X-x,position.Z-z
+ local radius=spec and spec.radius or 38
+ return math.abs(position.Y-y)<=(spec and spec.engageHeight or 12) and dx*dx+dz*dz<=radius*radius
+end
+function academy.bossAt(ray,distance,root,aimPoint,stats,level)
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
  local encounters=world and world:FindFirstChild("BossEncounters")
  if not encounters then return nil end
@@ -1341,7 +1348,22 @@ function academy.bossAt(ray,distance)
    if enter<=leave and enter<bestEnter then picked=boss;bestEnter=enter end
   end
  end
- return picked
+ if picked or not root then return picked end
+ -- The center ray can miss the visual selection box while the beam's width still reaches.
+ local position=root.Position
+ local inPvp=Config.InArena(position)
+ local origin
+ for _,spec in ipairs(academy.BossCatalog.Entries) do
+  if level>=spec.level and (not inPvp or spec.stadium) and academy.bossInsideRing(position,spec) then
+   local boss=encounters:FindFirstChild(spec.id)
+   local core=boss and boss:FindFirstChild("Core")
+   local health=boss and boss:GetAttribute("BossHealth")
+   if core and core:IsA("BasePart") and type(health)=="number" and health>0 and boss:GetAttribute("BossState")~="Defeated" then
+    origin=origin or previewAttackOrigin(root)
+    if not academy.bossBeamStatus(origin,aimPoint,boss,core.Position,spec.scale,stats) then return boss,true end
+   end
+  end
+ end
 end
 academy.NavigationGuide=loadClientDependency(script.Parent,"NavigationGuide");if not clientCheckpoint() then return end
 academy.guide=academy.NavigationGuide.new(gui,function(ground)
@@ -2986,9 +3008,10 @@ connectClient(Run.RenderStepped,function(dt)
    end
    aimInfo.TextColor3=(data.level<required or far or currentFar) and muted or gold
   elseif ray then
-   local bossModel=academy.bossAt(ray,hit and hit.Distance or 1000)
-   local bossCore=bossModel and bossModel:FindFirstChild("Core")
    local bossRoot=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+   local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000
+   local bossModel,beamEdge=academy.bossAt(ray,hit and hit.Distance or 1000,bossRoot,aimPoint,beamStats,data.level)
+   local bossCore=bossModel and bossModel:FindFirstChild("Core")
    if bossModel and bossCore and bossRoot then
     local spec
     for _,entry in ipairs(academy.BossCatalog.Entries) do
@@ -2996,18 +3019,14 @@ connectClient(Run.RenderStepped,function(dt)
     end
     local labelText=spec and (spec.name.." · LV "..spec.level) or bossModel.Name
     local reqLevel=spec and spec.level or 1
-    local radius=spec and spec.radius or 38
-    local bx,bz=spec and spec.x or bossCore.Position.X,spec and spec.z or bossCore.Position.Z
-    local by=spec and (spec.y or 0) or (bossCore.Position.Y-(spec and spec.aimHeight or 14))
-    local dx,dy,dz=bossRoot.Position.X-bx,bossRoot.Position.Y-by,bossRoot.Position.Z-bz
-    local outsideRing=math.abs(dy)>(spec and spec.engageHeight or 12) or dx*dx+dz*dz>radius*radius
+    local outsideRing=not academy.bossInsideRing(bossRoot.Position,spec,bossCore.Position)
     local blocked=data.testSession==true and not localFlightTools and "REJOIN TO FIGHT"
      or p:GetAttribute("TestFlight")==true and "TURN OFF TEST FLIGHT"
      or protectionRemaining>0 and "YOUR SPAWN SHIELD"
      or knocked and "RECOVERING FROM KNOCKDOWN"
     local beamStatus
-    if not blocked and not outsideRing and data.level>=reqLevel then
-     beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),hit and hit.Position or ray.Origin+ray.Direction*1000,
+    if not beamEdge and not blocked and not outsideRing and data.level>=reqLevel then
+     beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),aimPoint,
       bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
     local phase=bossModel:GetAttribute("BossState")

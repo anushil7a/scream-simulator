@@ -20,6 +20,7 @@ function mt.__index(a,k)
  if k=='Unit'then return a*(1/a.Magnitude)end
  if k=='Dot'then return function(b,c)return b.X*c.X+b.Y*c.Y+b.Z*c.Z end end
 end
+function mt.__div(a,k)return a*(1/k)end
 local V=Vector3.new
 local bossRules=(function()
 '''+rules+'''
@@ -79,6 +80,44 @@ assert(academy.bossBeamStatus(origin,V(20,14,20),model,center,2.8,stats)=="LINE 
 assert(academy.bossBeamStatus(origin,upper,model,center,2.8,{range=15,maxRange=35,width=4.6})=="BEYOND CURRENT RANGE","Current range ignored")
 assert(academy.bossBeamStatus(origin,upper,model,center,2.8,{range=15,maxRange=16,width=4.6})=="OUT OF MAX RANGE","Maximum range ignored")
 print('PASS boss HUD partial cover, full cover, beam alignment, and exact range')
+local pv=false
+local Config={InArena=function()return pv end}
+local function previewAttackOrigin(root)return root.Position end
+local health,phase=100,"Idle"
+core.Size=V(12,16,10);core.CFrame={
+ PointToObjectSpace=function(_,p)return p-core.Position end,
+ VectorToObjectSpace=function(_,v)return v end,
+}
+function core:IsA(k)return k=="BasePart"end
+function model:GetAttribute(k)if k=="BossHealth" then return health elseif k=="BossState" then return phase end end
+function model:FindFirstChild(k)if k=="Core" then return core end end
+local encounters={}
+function encounters:GetChildren()return {model} end
+function encounters:FindFirstChild(k)if k=="edge" then return model end end
+function world:FindFirstChild(k)
+ if k=="ScreamSimulatorWorld" then return {FindFirstChild=function()return encounters end} end
+end
+local spec={id="edge",x=0,y=0,z=20,scale=2.8,radius=33,engageHeight=12,level=20}
+academy.BossCatalog={Entries={spec}}
+'''+client[client.index('function academy.bossInsideRing('):client.index('academy.NavigationGuide=',client.index('function academy.bossAt('))]+'''
+local edgeRay={Origin=V(7.5,14,0),Direction=V(0,0,1)}
+local root={Position=V(7.5,9,0)}
+local edgePoint=V(7.5,9,100)
+local reach={range=32,maxRange=35,width=4.6}
+local picked,reachable=academy.bossAt(edgeRay,100,root,edgePoint,reach,20)
+assert(picked==model and reachable,"Reachable edge hit did not show a target")
+local direct={Origin=V(0,14,0),Direction=V(0,0,1)}
+picked,reachable=academy.bossAt(direct,100,root,edgePoint,{range=3,maxRange=3,width=1},1)
+assert(picked==model and not reachable,"Direct target lost priority")
+assert(not academy.bossAt(edgeRay,100,root,edgePoint,{range=32,maxRange=35,width=1},20),"Narrow beam claimed an edge hit")
+assert(not academy.bossAt(edgeRay,100,root,edgePoint,{range=15,maxRange=35,width=4.6},20),"Short beam claimed an edge hit")
+assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,19),"Locked boss appeared for edge aim")
+pv=true;assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"PvP-only exclusion was ignored");pv=false
+phase="Defeated";assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"Defeated boss appeared for edge aim");phase="Idle"
+wallTop=30;assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"Cover admitted an edge hit");wallTop=-math.huge
+spec.radius=18;assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"Boss outside the ring appeared for edge aim")
+print("PASS reachable edge, direct priority, weak/range miss, cover and eligibility")
+
 '''
 assert 'bosses:CanHit(boss,ctx.player,now) and bossInBeam(' in bootstrap
 assert 'bosses:CanHit(boss,p,now) and bossInBeam(' in bootstrap
@@ -98,6 +137,8 @@ def run(source, failure=None):
 run(body)
 if '--negative-controls' in sys.argv:
  for old,new,failure in [
+   ('if picked or not root then return picked end','if true then return picked end', 'Reachable edge hit did not show a target'),
+   ('and (not inPvp or spec.stadium) and academy.bossInsideRing(position,spec)','and academy.bossInsideRing(position,spec)','PvP-only exclusion was ignored'),
    ('workspace:Raycast(origin,sample-origin,params)','workspace:Raycast(origin,corePosition-origin,params)','Exposed upper hit was labeled blocked'),
    ('clip=obstruction and obstruction.Distance or stats.range','clip=stats.range','Solid wall allowed the boss readout'),
  ]:

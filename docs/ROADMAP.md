@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep the boss card visible for an edge hit (2026-11-29)
+
+- The offset Typhon approach exposed a mismatch between the narrow center-ray selection and the beam's width. In the local baseline the center ray missed, the real beam lowered Typhon from 565 to 559 HP, and the card stayed blank. On a center miss, the HUD now checks the existing beam samples, range and cover for a boss in the player's eligible ring. Directly aimed targets remain first in the selection order.
+- In the candidate the center ray still missed while the card identified Typhon and the server lowered him from 565 to 558 HP. Looking away and adding a solid local cover wall both cleared the card. The boss patrolled between runs, so offset and damage values are individual observations. See build/boss-edge-aim-native.json. The test used staged camera aim and synthetic microphone power in disposable Studio.
+- Independent review cleared the change. The focused beam checks and 69 target readout checks passed, with 25 total negative controls. All 323 full checks and builds passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector found no open PR. Both disposable places closed and Studio returned to its start page. Human free aim on touch and controller, real voice and external release gates remain open.
+
 ## Show the committed escape direction on boss targets (2026-11-29)
 
 - The aimed boss card previously showed a generic dodge instruction while the ground marker and zone badge identified a specific escape path. It now uses that instruction once all warning markers for the current attack have arrived. A missing, incomplete, old, expired or already impacted warning falls back to generic guidance. Level, ring, cover and player restrictions retain priority.
