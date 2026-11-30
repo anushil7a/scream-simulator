@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Verify the first earned gear on a fresh City profile (2026-11-29)
+
+- One native Studio session ran from Academy Plaza to the Rookie reward, then through Mar, Garden and Beach. Two synthetic microphone casts earned five coins. Three flowerbeds and six bottles paid 80 and 50 coins through ordinary quest claims, bringing the wallet to 135. Buy & Equip spent 100 coins and mounted the Academy Megaphone. The normal respawn following a staged death restored the equipped rig and showed 35 coins. See `build/fresh-journey-to-megaphone-native.json`.
+- Scripted walking used the live Humanoid at 16 studs/s, and camera aim was scripted. The first Garden dialogue acceptance did not visibly take effect. The Quests menu accepted it and native F holds registered all nine interactions. No dialogue defect was established. The first Beach objective was 69.67 seconds of walking from the last flowerbed. Capture unassisted discovery and pacing with human testers, then check headset input, console, cross-place transfer and durable rejoin in an approved environment.
+- The temporary profile ran with place and universe IDs of zero. The fixture hash matched the existing verified City candidate, and the disposable tab closed without saving. Production gameplay source was unchanged.
+
 ## Match the Rookie target preview to the first beam (2026-11-29)
 
 - A fresh profile used Guide from spawn and walked to Rookie at 16 studs/s without repositioning. At the pad the guide said Aim at the fighter and speak while the idle aimed readout said Beyond Current Range. The subsequent beam hit from that position. The idle automatic-voice target now previews at least the activation power for training fighters. The same power feeds the range guidance on arrival. Pending and active casts keep their live range, and the existing cover, pad, maximum range and other target rules retain their priority.
