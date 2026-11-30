@@ -332,6 +332,27 @@ for _,spec in ipairs(Catalog.Entries) do
  service:Hit(boss,attacker,1,2302);service:Step(2302)
  check(boss.strike.kind=="Melee" and boss.warning:GetAttribute("BossAttackHint")==expectedHints[boss.strike.style],
   "Melee warning omitted its escape instruction: "..boss.strike.style)
+ if spec.id=="typhon" then
+  local warning=boss.warning
+  local markers,rims=0,0
+  for _,node in ipairs(created) do
+   if node.Parent==warning then
+    markers+=1
+    check(node.Name=="Hazard" and node.Shape==Enum.PartType.Cylinder and node.Size.Y==26
+     and not node.CanCollide and not node.CanTouch and not node.CanQuery,"Tremor Slam footprint or physics changed")
+   end
+   local marker=node.Parent
+   if node.Name=="TremorRim" and marker and marker.Parent==warning then
+    rims+=1
+    check(node.ClassName=="CylinderHandleAdornment" and node.Adornee==marker and not node.AlwaysOnTop,
+     "Tremor rim must stay depth-tested on its own marker")
+    check(node.Radius==13 and math.abs(node.InnerRadius-12.6)<1e-6 and node.Angle==360
+     and node.CFrame.Position.X-node.Height/2>marker.Size.X/2,"Tremor rim must outline the committed circle")
+   end
+  end
+  check(markers==1 and rims==1 and warning:GetAttribute("BossMarkerCount")==1,
+   "Tremor Slam needs one nested rim and one hazard marker")
+ end
 end
 -- A late entrant cannot inherit a warning that no original participant can receive.
 for _,id in ipairs({"aurelia","typhon"}) do
@@ -606,10 +627,12 @@ if '--negative-controls' in sys.argv:
          'b.rangedAttacks=(b.rangedAttacks or 0)+1',
          'Ranged fallback repeated a warning variant: metronome turn 5'),
         ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
-        ('if strike.style=="BellCascade" then markBellRim(marker) end','',
+        ('if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end','',
          'Bell Cascade lost its six nested rims or original marker count'),
+        ('if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end','',
+         'Tremor Slam needs one nested rim and one hazard marker'),
         ('rim.AlwaysOnTop=false','rim.AlwaysOnTop=true',
-         'Bell rim must stay depth-tested on its own marker'),
+         'Tremor rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',
          'Melee warning omitted its escape instruction: BatonSweep'),
         ('FaultLine="Step into a gap",','',
