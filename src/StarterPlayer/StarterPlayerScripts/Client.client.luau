@@ -2501,6 +2501,10 @@ do
    end
   end
  end
+ connectClient(GuiService.MenuClosed,function()
+  -- Roblox can leave a gameplay HUD button selected when its menu closes.
+  if not modal.Visible and not conversationPanel.Visible and not devPanel.Visible then restoreFocus() end
+ end)
  ownClient(function()
   local selection=GuiService.SelectedObject
   if selection and selection:IsDescendantOf(gui) then GuiService.SelectedObject=nil end

@@ -8,16 +8,16 @@ start=s.index('local sprinting=false');end=s.index('local function playerTargetI
 setup='''
 local h={Health=100};local attrs={};local character={FindFirstChildOfClass=function()return h end}
 local p={Character=character,GetAttribute=function(_,k)return attrs[k]end}
-local windowFocused=true;local mic={ready=true};local GuiService={MenuIsOpen=false};local gui={}
+local windowFocused=true;local mic={ready=true};local GuiService={MenuIsOpen=false,MenuClosed={}};local gui={}
 local typing=false;local UIS={GetFocusedTextBox=function()return typing and {} or nil end}
 local micPanel={Visible=false};local modal={Visible=false};local devPanel={Visible=false};local conversationPanel={Visible=false}
 local workspace={GetServerTimeNow=function()return 10 end}
 local academy={}
-local began,ended,disconnected
+local began,ended,disconnected,menuClosed
 local keys={LeftShift='shift',V='v',ButtonY='y',ButtonB='b',ButtonR1='r1',ButtonL1='l1',ButtonL2='l2',ButtonL3='l3'}
 local Enum={KeyCode=keys};UIS.InputBegan={};UIS.InputEnded={};UIS.GamepadDisconnected={}
 local function connectClient(signal,fn)
- if signal==UIS.InputBegan then began=fn elseif signal==UIS.InputEnded then ended=fn else disconnected=fn end
+ if signal==UIS.InputBegan then began=fn elseif signal==UIS.InputEnded then ended=fn elseif signal==GuiService.MenuClosed then menuClosed=fn else disconnected=fn end
 end
 local captureSource;local sustainedControl={armed=false,SetArmed=function(self,armed)self.armed=armed end};local actions={}
 local function toggle()table.insert(actions,'menu')end
@@ -207,6 +207,23 @@ check(GuiService.SelectedObject==nil,'Closing a controller panel kept a prior au
 modal.Visible=true;academy.updateControllerFocus()
 GuiService.SelectedObject=foreign;modal.Visible=false;academy.updateControllerFocus()
 check(GuiService.SelectedObject==foreign,'Closing a controller panel cleared Roblox selection')
+local function closeSystemMenu()
+ if menuClosed then menuClosed() end
+end
+GuiService.SelectedObject=launcher
+closeSystemMenu()
+check(GuiService.SelectedObject==nil,'Roblox menu close retained gameplay HUD focus')
+GuiService.SelectedObject=foreign
+closeSystemMenu()
+check(GuiService.SelectedObject==foreign,'Roblox menu close cleared unrelated focus')
+for _,panel in ipairs({modal,conversationPanel,devPanel}) do
+ panel.Visible=true
+ local selected=widget(panel)
+ GuiService.SelectedObject=selected
+ closeSystemMenu()
+ check(GuiService.SelectedObject==selected,'Roblox menu close stole focus from an open game panel')
+ panel.Visible=false
+end
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
 def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end]):
@@ -251,4 +268,12 @@ start_owner='elseif not sprinting then academy.sprintSource=source end'
 assert s.count(start_owner)==1
 result=run(dispatch,controls=s[start:end].replace(start_owner,'elseif source then academy.sprintSource=source end'))
 assert result.returncode!=0 and 'Keyboard release canceled the on-screen sprint toggle' in result.stderr,result.stdout+result.stderr
-print('PASS 12 controller input negative controls')
+close_focus='if not modal.Visible and not conversationPanel.Visible and not devPanel.Visible then restoreFocus() end'
+assert focus.count(close_focus)==1
+for restoration,failure in (
+    ('', 'Roblox menu close retained gameplay HUD focus'),
+    ('restoreFocus()', 'Roblox menu close stole focus from an open game panel'),
+):
+    result=run(dispatch,focus_handler=focus.replace(close_focus,restoration))
+    assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
+print('PASS 14 controller input negative controls')

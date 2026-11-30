@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 return gameplay focus after the Roblox menu closes
+
+- Closing the Roblox system menu now clears a selected gameplay HUD button when no game panel is open. Selection outside the gameplay UI and focus inside an open game menu, dialogue or Test Tools are preserved. The existing system-menu sprint stop and Beam disarm stay in effect.
+- In guarded City Studio Play, a simulated Start opened the actual system menu. After closing, the original client selected Cast. The candidate finished with no selected gameplay button. Closing the system overlay above an open game menu kept its Close button selected. Studio reported the injected Start as a keyboard event. This did not measure left-stick movement or exercise a physical controller. The disposable play session and tab closed. See `build/system-menu-focus-native.json`.
+- Independent review cleared the change. Focused checks passed 97 input assertions, 483 startup/lifecycle scenarios and 26 negative controls. See `build/verify-system-menu-focus-final.json` for the aggregate. Physical console input, real microphone behavior and linked travel remain release checks.
+
 ## November 30 return controller focus after clearing the Rookie Guide
 
 - Clearing a route from the full or compact gameplay HUD now releases focus when the Clear button owns it. The compact button can return to the Rookie objective. The Map menu and automatic route clears still preserve the current focus.
