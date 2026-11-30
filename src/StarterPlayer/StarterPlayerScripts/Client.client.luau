@@ -675,11 +675,25 @@ do
  local padding=Instance.new("UIPadding");padding.PaddingLeft=UDim.new(0,10);padding.PaddingRight=padding.PaddingLeft;padding.Parent=hitText
 end
 local aimInfo=label(gui,"",UDim2.fromOffset(310,40),UDim2.new(.5,-155,.5,-56),14,gold);aimInfo.TextXAlignment=Enum.TextXAlignment.Center
+aimInfo.Name="TargetReadout";aimInfo.Active=false;aimInfo.Selectable=false;aimInfo.Interactable=false
 aimInfo.Font=Enum.Font.GothamBold;aimInfo.BackgroundColor3=dark;aimInfo.BackgroundTransparency=1
 aimInfo.TextStrokeColor3=dark;aimInfo.TextStrokeTransparency=.12
 do
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=aimInfo
  local stroke=Instance.new("UIStroke");stroke.Name="AimEdge";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=gold;stroke.Transparency=1;stroke.Thickness=1;stroke.Parent=aimInfo
+end
+function academy.layoutAimCard(viewport,touch,topDamageLane)
+ -- The smaller landscape profile already reserves the top bar for hit feedback.
+ local area=not topDamageLane and touch and viewport.X>=540 and viewport.X<900 and viewport.X>viewport.Y
+  and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+ if area and area.Width>=318 and area.Height>=48 then
+  local origin=aimGui.AbsolutePosition
+  if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
+  aimInfo.Position=UDim2.fromOffset((area.Min.X+area.Max.X)*.5-155-origin.X,(area.Min.Y+area.Max.Y)*.5-20-origin.Y)
+ else
+  if aimInfo.Parent~=gui then aimInfo.Parent=gui end
+  aimInfo.Position=UDim2.new(.5,-155,.5,-56)
+ end
 end
 local reportedReady=nil;local readyReportAt=0
 local dodgeButton=button(controls,"Dodge","DODGE  [Q]",UDim2.fromOffset(108,32),UDim2.fromOffset(0,52),dodge);academy.surface(dodgeButton)
@@ -2536,6 +2550,7 @@ connectClient(Run.RenderStepped,function(dt)
  local confirmed=hitFeedback:Read(os.clock())
  local attackCue=alive and windowFocused and p:GetAttribute("SustainedActive")==true
   and p:GetAttribute("SustainedSequence")==academy.attackCueSequence and os.clock()<(academy.attackCueUntil or 0)
+ local topDamageLane=academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300
  hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible then
   local topbar=touch and viewport.X<540 and viewport.X>viewport.Y and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
@@ -2545,7 +2560,7 @@ connectClient(Run.RenderStepped,function(dt)
    hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
    hitText.TextSize=topbar.Width>=188 and 16 or 12
   else
-   hitText.Position=(academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300) and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
+   hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
    hitText.TextSize=16
   end
  end
@@ -2826,6 +2841,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  aimInfo.Visible=gameplayVisible
+ if layoutChanged and aimInfo.Visible then academy.layoutAimCard(viewport,touch,topDamageLane) end
  if sustainedBeams then
   local now=os.clock();sustainedBeams:Expire(now)
   beamFrame+=dt
@@ -2997,6 +3013,7 @@ connectClient(Run.RenderStepped,function(dt)
   end
  end
  local aimShown=aimInfo.Visible and aimInfo.Text~=""
+ if aimShown then academy.layoutAimCard(viewport,touch,topDamageLane) end
  aimInfo.BackgroundTransparency=aimShown and .14 or 1
  local aimEdge=aimInfo:FindFirstChild("AimEdge")
  if aimEdge then aimEdge.Transparency=aimShown and .35 or 1 end

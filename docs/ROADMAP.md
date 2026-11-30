@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep the target card clear of the phone combat HUD (2026-11-29)
+
+- At 666 × 316 safe pixels, Typhon's previous target card covered 78 × 40 pixels of the health and progression panel and 96 × 21 pixels of Beams. The card now uses Roblox's measured free top-bar area on touch landscape from 540 to 899 safe pixels when the full card fits and the damage cue has its own lane. The reticle remains at center, and the card is input-passive. Layout tests verify fallback when the inset or viewport is too small or the short layout reserves the same lane for damage.
+- In paired Studio fixtures, the corrected 310 × 40 card fit entirely inside the measured inset and cleared all sampled HUD controls. The iPhone portrait and Xbox samples still used their original placement. During a native Typhon windup, the production UI simultaneously fit Incoming Attack · Dodge and 7 Damage in disjoint lanes. Synthetic microphone power and staged movement took Typhon from 565 to 517 HP while the temporary player moved 4.94 studs and kept 206 HP. See build/mobile-boss-aim-native.json.
+- Independent review caught and cleared the short-layout slot conflict. Focused checks passed 63 target readout and layout assertions, 17 negative controls, and 422 beam-contact integration assertions. All 323 full checks and builds passed with unchanged inputs. The normal candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector found no open PR. Both disposable places closed and Studio returned to its start page. Real touch, voice hardware and unassisted player approaches remain open. Next check the composed boss approach and attack silhouettes through the ordinary camera.
+
 ## Fit arena boss names and show their health (2026-11-29)
 
 - Native Studio reproduced overflowing names on desktop and iPhone 7 landscape. Aurelia needed 372 pixels and Typhon 310 pixels inside a 280-pixel label. The bosses were visible along the sampled near and ring-side sightlines. The revised 212 × 44 label fits the full names and levels in two lines inside a narrower, rounded plate.

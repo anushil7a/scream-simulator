@@ -139,6 +139,28 @@ text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN
 check(not ready and string.find(text,'YOUR SPAWN SHIELD',1,true),'Boss looked vulnerable during own spawn shield')
 text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Idle',false,'LINE UP THE BEAM')
 check(not ready and string.find(text,'LINE UP THE BEAM',1,true),'Misaligned boss looked attackable')
+do
+ local aim=aimLayoutFixture
+ local phone={X=666,Y=316}
+ aim.setInset({Width=502,Height=58,Min={X=164,Y=-58},Max={X=666,Y=0}})
+ academy.layoutAimCard(phone,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Position[1]==260 and aim.card.Position[2]==9,
+   'Phone target card stayed over combat HUD')
+ academy.layoutAimCard({X=666,Y=220},true,true)
+ check(aim.card.Parent==aim.hud,'Target card stole the short viewport damage lane')
+ academy.layoutAimCard({X=539,Y=316},true)
+ check(aim.card.Parent==aim.hud and aim.card.Position[1]==.5,'Narrow damage lane was taken by target card')
+ academy.layoutAimCard({X=374,Y=608},true)
+ check(aim.card.Parent==aim.hud,'Portrait target card left the reticle lane')
+ academy.layoutAimCard(phone,false)
+ check(aim.card.Parent==aim.hud,'Desktop target card left the reticle lane')
+ academy.layoutAimCard({X=959,Y=400},true)
+ check(aim.card.Parent==aim.hud,'Wide target card left the reticle lane')
+ aim.setInset({Width=317,Height=58,Min={X=200,Y=-58},Max={X=517,Y=0}});academy.layoutAimCard(phone,true)
+ check(aim.card.Parent==aim.hud,'Target card exceeded top-bar width')
+ aim.setInset({Width=502,Height=47});academy.layoutAimCard(phone,true)
+ check(aim.card.Parent==aim.hud,'Target card exceeded top-bar height')
+end
 print('PASS '..checks..' actual target readout checks with mocked replicated state')
 '''
 def run(fragment, expected=None):
@@ -156,10 +178,25 @@ def run(fragment, expected=None):
         print(result.stdout.strip())
 
 
-readout=source[start:end]
+layout=source[source.index('function academy.layoutAimCard('):source.index('local reportedReady=nil;')]
+
+setup+='''
+local gui={}
+local aimGui={AbsolutePosition={X=0,Y=-58}}
+local aimInfo={Parent=gui}
+local UDim2={fromOffset=function(...)return {...}end,new=function(...)return {...}end}
+local inset
+local Enum={ScreenInsets={TopbarSafeInsets=1}}
+local GuiService={GetInsetArea=function()return inset end}
+local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
+'''
+readout=source[start:end]+layout
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
+        ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
+        ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
+        ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
         (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),
         ('  if not control.armed then return "BEAMS OFF" end\n', '', 'Disarmed beam invites a strike'),
         (' if unavailable then return "BEAM UNAVAILABLE" end\n', '', 'Unavailable beam invites a strike'),
