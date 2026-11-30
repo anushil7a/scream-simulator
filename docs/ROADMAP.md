@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep controller selection visible across Store shortcuts
+
+- Boosts and Passes already scrolled the Store, but focus stayed attached to the offscreen source. With a controller and the source shortcut selected, the game now moves focus to the visible return shortcut. The requested scroll accounts for a short viewport and is assigned after focus so Roblox does not override it.
+- A zero-ID Studio probe ran the normal jump with staged focus and simulated activation. The no-transfer control left focus 1,344 pixels above the visible window. In the corrected build, Boosts and Passes both displayed the selected button within the window, including Passes with a reduced 190-pixel scroll window. See `build/store-section-focus-native.json`. The emulator and test tab closed.
+- Focused verification passed 141 modal assertions with 20 controls and 214 price assertions with 23 controls. Independent review cleared the final ordering. See `build/verify-store-section-focus-final.json` for the aggregate. Physical controller activation, TV visibility, real headset combat and City–Hall travel remain release checks.
+
 ## November 30 keep controller focus on Store actions during refresh
 
 - A Store redraw sent the controller from Boosts back to the Store tab. Same-panel redraws now retain a matching visible, selectable and interactive action. Missing or disabled controls fall back to the tab. Unavailable saved-boost actions are disabled for pointer and controller.

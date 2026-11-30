@@ -133,8 +133,9 @@ function Shop.Render(data,ui,action)
  local narrow=ui.narrow
  local revision=generation
  local function shortcut(parent,name,text,size,position,target,tint)
-  local button=ui.button(parent,name,text,size,position,function()
-   if revision==generation then ui.jump(target) end
+  local button
+  button=ui.button(parent,name,text,size,position,function()
+   if revision==generation then ui.jump(target,button) end
   end,ink)
   button.TextSize=12;button.TextColor3=tint;stroke(button,tint)
  end

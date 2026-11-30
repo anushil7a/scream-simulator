@@ -125,6 +125,8 @@ A separate two-client replay at the same simulated latency used RB to disable an
 
 On each physical console, verify sustained stick movement, TV safe areas, headset-triggered damage while aiming, ordinary voice while Beams are off, and controller-only access to the Guide, Talk, portal, and shop. Check commerce in an approved test environment. Console access settings require separate approval. [Roblox gamepad input](https://create.roblox.com/docs/input/gamepad)
 
+In Store, use A/Cross on Boosts and then Passes. Verify the selection follows the scroll in both directions and stays visible at the TV safe area.
+
 #### Physical console playtest
 
 Use the same approved isolated City and Hall build on an Xbox and a PlayStation. One voice-eligible console account with a working headset and a second nearby voice-eligible account are enough per run. Keep a keyboard and mouse disconnected from the console.

@@ -74,6 +74,9 @@ local openMicSetup;local micSetupOpen=false;local micPanel={Visible=false}
    line=next(line for line in c.splitlines() if 'ShopUI.'+verb+'(' in line)
    prefix=line.split('ShopUI.'+verb+'(')[0].strip()
    renderbody=renderbody.replace('ShopUI.'+verb+'(',prefix+'ShopUI.'+verb+'(')
+ if 'local function jump(to' in c:
+  jump=c[c.index('  local function jump(to'):c.index('  shopUsed=true;ShopUI.Render',c.index('  local function jump(to'))]
+  renderbody=renderbody.replace("then shopUsed","then\n"+jump+"f.runJump=jump;shopUsed",1)
  finish=r'''
 f.closeX=function() XCLOSE end
 f.closeDev=function() DEVCLOSE end
@@ -135,6 +138,42 @@ f.redrawShopAction=function(mode)
   return f.destination
  end
  return "other"
+end
+f.jumpBetweenSections=function(mode)
+ local down,up
+ for _,link in ipairs(f.links)do
+  if link.Name=="BrowseTimedBoosts" then down=link end
+  if link.Name=="BrowseSpectrumFeature" then up=link end
+  link.Selectable=true;link.Interactable=true;link.Visible=true;link.AbsoluteSize={Y=44}
+ end
+ local spectrum={AbsolutePosition={Y=60},FindFirstChild=function(_,name)return name==down.Name and down or nil end}
+ local boosts={AbsolutePosition={Y=475},FindFirstChild=function(_,name)return name==up.Name and up or nil end}
+ content.AbsolutePosition={Y=100}
+ content.FindFirstChild=function(_,name)if name=="BoostsSection" then return boosts elseif name=="SpectrumFeature" then return spectrum end end
+ up.AbsolutePosition={Y=485}
+ down.AbsolutePosition={Y=298}
+ academy.gamepad=mode~="pointer"
+ if mode=="disabled" then up.Interactable=false end
+ GuiService.MenuIsOpen=mode=="system"
+ local focused=mode=="unrelated" and tabs.Shop or down
+ setmetatable(GuiService,{
+  __index=function(_,name)if name=="SelectedObject" then return focused end end,
+  __newindex=function(self,name,value)
+   if name=="SelectedObject" then focused=value;content.CanvasPosition=Vector2.zero
+   else rawset(self,name,value)end
+  end,
+ })
+ ui.jump=assert(f.runJump)
+ down.callback()
+ local after=GuiService.SelectedObject
+ local scroll=content.CanvasPosition.Y
+ if mode=="gamepad" or mode=="short gamepad" then
+  spectrum.AbsolutePosition.Y=content.AbsolutePosition.Y-scroll
+  down.AbsolutePosition.Y=spectrum.AbsolutePosition.Y+(mode=="short gamepad" and 238 or 30)
+  up.callback()
+  return scroll,after==up,content.CanvasPosition.Y,GuiService.SelectedObject==down
+ end
+ return scroll,after==(mode=="unrelated" and tabs.Shop or down)
 end
 f.addSavedBoost=function()data.shop.inventory.xp=1 end
 f.tick=function()ShopUI.Tick()end
@@ -208,6 +247,19 @@ for _,mode in ipairs({"same","missing","disabled","unavailable boost"})do
  if mode=="same" then check(focus=="BoostsSection","Store redraw lost the selected Boosts action")
  else check(focus=="tab","Store restored focus to a missing or disabled action: "..mode)end
 end
+for _,mode in ipairs({"gamepad","short gamepad","pointer","disabled","unrelated","system"})do
+ local store=fixture();store.tab("Shop")
+ local scroll,focus,returnScroll,returnFocus=store.jumpBetweenSections(mode)
+ if mode=="gamepad" or mode=="short gamepad" then
+  check(focus,"Boosts shortcut left focus in the offscreen source section")
+  check(scroll==400,"Boosts shortcut lost the clamped scroll: "..mode)
+  check(returnFocus,"Passes shortcut left focus in the boosts section")
+  check(returnScroll==(mode=="short gamepad" and 82 or 0),"Passes shortcut did not scroll the focused action into view")
+ else
+  check(focus,"Boosts shortcut stole unrelated or unavailable selection: "..mode)
+  check(scroll==400,"Boosts shortcut lost the clamped scroll: "..mode)
+ end
+end
 print('PASS',n,'actual modal callback/cache + Shop price/style lifecycle assertions; mocked UI/API')
 '''
 def run(c,error=None):
@@ -231,6 +283,10 @@ else:
    ('   GuiService.SelectedObject=tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
    ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
+   ('GuiService.SelectedObject=destination','do end','Boosts shortcut left focus in the offscreen source section'),
+   ('candidate.Selectable and candidate.Interactable','candidate.Selectable','Boosts shortcut stole unrelated or unavailable selection: disabled'),
+   ('if destination then GuiService.SelectedObject=destination end\n   content.CanvasPosition=scroll','content.CanvasPosition=scroll\n   if destination then GuiService.SelectedObject=destination end','Boosts shortcut lost the clamped scroll: gamepad'),
+   ('offset=math.clamp(offset,minimum,top)','do end','Passes shortcut did not scroll the focused action into view'),
    ('replacement.Selectable and replacement.Interactable','replacement.Selectable','Store restored focus to a missing or disabled action: disabled'),
   ]
   for old,new,error in mutants:

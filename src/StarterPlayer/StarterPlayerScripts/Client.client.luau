@@ -1797,12 +1797,26 @@ render=function()
  for name,b in pairs(tabs) do b.BackgroundColor3=name==selected and Color3.fromRGB(64,93,99) or panel end
  if selected=="Shop" then
   title.Text="PASS SHOP";subtitle.Text="Permanent unlocks and 30-minute boosts"
-  local function jump(to)
+  local function jump(to,source)
    local target=content:FindFirstChild(to)
    if not target then return end
-   local offset=content.CanvasPosition.Y+target.AbsolutePosition.Y-content.AbsolutePosition.Y
-   local maximum=math.max(0,content.AbsoluteCanvasSize.Y-content.AbsoluteWindowSize.Y)
+   local origin=content.CanvasPosition.Y-content.AbsolutePosition.Y
+   local offset=target.AbsolutePosition.Y+origin
+   local windowHeight=content.AbsoluteWindowSize.Y
+   local destination
+   if academy.gamepad and not GuiService.MenuIsOpen and GuiService.SelectedObject==source then
+    local candidate=target:FindFirstChild(to=="BoostsSection" and "BrowseSpectrumFeature" or "BrowseTimedBoosts")
+    if candidate and candidate.Visible and candidate.Selectable and candidate.Interactable then
+     destination=candidate
+     local top=candidate.AbsolutePosition.Y+origin
+     local minimum=math.min(top,top+candidate.AbsoluteSize.Y-windowHeight)
+     offset=math.clamp(offset,minimum,top)
+    end
+   end
+   local maximum=math.max(0,content.AbsoluteCanvasSize.Y-windowHeight)
    scroll=Vector2.new(0,math.clamp(offset,0,maximum))
+   -- Roblox can scroll on selection, so apply the measured offset last.
+   if destination then GuiService.SelectedObject=destination end
    content.CanvasPosition=scroll
   end
   shopUsed=true;ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,info=info,jump=jump,narrow=narrow,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)},action)
