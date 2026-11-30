@@ -11,6 +11,8 @@ SPECS={
  'ignis':('Ignis','organ-pipe warning and fire crackle',.85,.78),
  'leviathan':('Seagull Siren Captain','maritime horn and cutlass slash; not a sea monster',1.0,.62),
  'conductor':('Conductor','harmonic bell and resonant downbeat',.82,1.05),
+ 'aurelia':('Aurelia, Dame of the Deadly Anthem','ascending lyre plucks and a bright trident chord',.82,.72),
+ 'typhon':('Typhon, the Tremor Gladiator','double drum warning and a falling tremor strike',.77,.94),
 }
 def tone(t,f):return math.sin(math.tau*f*t)
 def decay(t,start,length):
@@ -36,6 +38,32 @@ def synth(key,stage,duration):
    else:
     # Cutlass: short bright sweep plus metal ring, not monster vocalization.
     value=.5*noise*math.exp(-((t-.12)/.07)**2)+(.25*tone(t,1300)+.14*tone(t,1950))*math.exp(-t*9)
+  elif key=='aurelia':
+   if stage=='tell':
+    # Stagger three bright lyre plucks so the warning reads in mono.
+    value=0
+    for start,pitch in ((.03,510),(.23,627),(.45,792)):
+     age=t-start
+     attack=max(0,min(1,age/.008))
+     value+=attack*decay(t,start,.37)*(.64*tone(age,pitch)+.23*tone(age,2*pitch)+.13*tone(age,3*pitch))
+   else:
+    # Let the paired high partials ring behind a short trident strike.
+    value=sum(gain*tone(t,pitch)*math.exp(-t*rate) for gain,pitch,rate in
+              ((.52,392,5.5),(.34,590,6.8),(.22,783,7.2),(.17,1179,9.5)))
+    value+=(.17*noise+.12*tone(t,1660))*math.exp(-t*32)
+  elif key=='typhon':
+   if stage=='tell':
+    # The second drum answers higher, with a short midrange head strike.
+    value=0
+    for start,pitch,gain in ((.035,155,.72),(.31,196,1)):
+     age=max(0,t-start)
+     attack=min(1,age/.01)
+     value+=gain*attack*decay(t,start,.42)*(.62*tone(age,pitch)+.29*tone(age,2.35*pitch)+.21*last)
+   else:
+    # Falling drum body plus upper partials and a short dusty onset.
+    phase=124*t+1.9*(1-math.exp(-12*t))
+    value=(.76*tone(phase,1)+.30*tone(phase,2.32)+.15*tone(phase,4.1)+.21*last)*math.exp(-t*5.3)
+    value+=.15*noise*math.exp(-t*33)
   else:
    if stage=='tell':value=sum(a*tone(t,f)*math.exp(-t*d) for a,f,d in [( .6,660,2),(.3,1320,4),(.15,1980,6)])
    else:value=sum(a*tone(t,f)*math.exp(-t*d) for a,f,d in [(.6,330,3),(.25,660,5),(.2,990,6),(.12,1650,8)])+.05*noise*math.exp(-t*30)
@@ -57,19 +85,22 @@ def synth(key,stage,duration):
  return raw,audit
 README='''# Original boss warning and impact cues
 
-Ten original procedural mono 16-bit PCM WAVs, 24 kHz. Generated entirely with
+Fourteen original procedural mono 16-bit PCM WAVs, 24 kHz. Generated entirely with
 Python standard-library oscillators and seeded noise, without downloaded samples,
 recordings, speech, or borrowed melodies. Each warning has a visually paired runtime
 cue; sound must never be the only attack warning. Tell/impact distinction comes from
 rhythm, spectrum and envelope rather than higher volume. The `leviathan` routing key
-is the Seagull Siren Captain: maritime horn/cutlass identity, not a sea monster.
+is the Seagull Siren Captain. Aurelia's warning uses rising lyre plucks and
+the impact uses a bright chord. Typhon's warning uses two drums and the impact
+uses a deeper falling strike.
 
 Peak <= 0.46 full scale, tapered starts/ends, near-zero DC. Peak-safe source files do
 not establish safe playback loudness or good game mixing. Runtime warning priority,
 concurrency caps, spatial attenuation, cleanup and actual-device listening remain
 integration responsibilities. No Roblox asset IDs assigned and no uploads performed.
-These WAVs are delivery sources, not yet audible custom Roblox assets; keep approved
-runtime fallback until the owner authorizes import/upload and the IDs are verified.
+These WAVs are local source files. Use owner-approved uploads and verified
+experience permissions before enabling custom playback. The Aurelia and Typhon
+files have no runtime cue entries or IDs yet.
 
 Rebuild: python tools/make_boss_audio.py
 Verify deterministic bytes and audits: python tools/make_boss_audio.py --check
@@ -83,9 +114,13 @@ def main():
  outputs['manifest.json']=(json.dumps({'generator':'make_boss_audio.py','originalProcedural':True,'uploaded':False,'cues':entries},indent=2)+'\n').encode()
  outputs['README.md']=README.encode()
  if args.check:
-  for name,data in outputs.items():assert (ROOT/name).read_bytes()==data,'Non-deterministic or modified asset: '+name
+  for name,data in outputs.items():
+   actual=(ROOT/name).read_bytes()
+   if name.endswith(('.json','.md')):
+    actual=actual.replace(b'\r\n',b'\n')
+   assert actual==data,'Non-deterministic or modified asset: '+name
  else:
   ROOT.mkdir(parents=True,exist_ok=True)
   for name,data in outputs.items():(ROOT/name).write_bytes(data)
- print(('CHECK PASS' if args.check else 'BUILT')+': 10 original WAVs; peak <= .46, |DC| < .00001, silent endpoints; no upload')
+ print(('CHECK PASS' if args.check else 'BUILT')+f': {len(entries)} original WAVs; peak <= .46, |DC| < .00001, silent endpoints; no upload')
 if __name__=='__main__':main()

@@ -2,7 +2,7 @@
 
 ## November 30 Studio audio availability
 
-All six configured packaged URLs returned `AssetFetchStatus.Failure` in one disposable Windows Studio session, and a staged Golem cue sequence allocated no emitters. The configured themes are Metronome, Golem, Ignis, Captain, and Conductor. Aurelia and Typhon still need their own cues. The staging run exercised the event module separately with recording callbacks. It verified single delivery after an impact timestamp arrived, with no playback or listening claim.
+All six configured packaged URLs returned `AssetFetchStatus.Failure` in one disposable Windows Studio session, and a staged Golem cue sequence allocated no emitters. The configured themes are Metronome, Golem, Ignis, Captain, and Conductor. Aurelia and Typhon each have [two original WAV sources](../assets/audio/bosses/README.md) ready for local audition. Their runtime entries and asset IDs are pending. The staging run exercised the event module separately with recording callbacks. It verified single delivery after an impact timestamp arrived, with no playback or listening claim.
 
 Use the owner-approved asset IDs and verify access in the intended isolated Roblox experience before evaluating cue audibility and balance. The playtest should include an eligible voice listener and actual headphones or speakers.
 

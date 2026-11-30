@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 add Aurelia and Typhon audio source files
+
+- Aurelia has an ascending three-pluck warning and bright trident impact chord. Typhon has a two-hit drum warning and falling tremor impact. The four original, local WAVs are listed in the [source manifest](../assets/audio/bosses/manifest.json). No runtime cue entries or asset IDs are assigned.
+- The generator now accepts Windows CRLF for its text outputs while checking every WAV byte. Independent review matched all ten previous WAVs and audit records. All 14 files passed deterministic regeneration, peak and DC bounds, silent endpoints, and the new warning pulse checks. Corruption controls rejected altered WAV bytes and a changed manifest.
+- The next playback test needs owner-approved assets, matching experience permissions, and actual listening alongside speech. The earlier Studio fallback fetch failures remain open.
+
 ## November 30 stop the boss tell on confirmed impact
 
 - A matching impact serial can arrive before the phase and timestamp. The audio gate now stops a playing tell and consumes any pending tell for that serial immediately. A fresh impact timestamp can still start one impact cue. Mute, voice duck, range, and mixer limits are unchanged.
