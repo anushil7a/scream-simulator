@@ -509,6 +509,29 @@ local function beginCapture(source)
  if sustainedControl or captureSource or beamBlocked() or os.clock()<nextCast then return end
  if mic:Begin() then sequence+=1;captureSource=source;action:FireServer("BeginCast",sequence) end
 end
+function academy.trainingHeadAt(ray,distance)
+ local picked
+ for _,head in ipairs(game:GetService("CollectionService"):GetTagged("TrainingAimHead")) do
+  local model=head.Parent
+  if not model or model:GetAttribute("ResidentActive")==false then continue end
+  local origin=head.CFrame:PointToObjectSpace(ray.Origin)
+  local direction=head.CFrame:VectorToObjectSpace(ray.Direction)
+  local half=head.Size/2
+  local enter,leave=0,distance
+  for _,axis in ipairs({"X","Y","Z"}) do
+   local start,speed,extent=origin[axis],direction[axis],half[axis]
+   if math.abs(speed)<.00001 then
+    if math.abs(start)>extent then enter=math.huge;break end
+   else
+    local a,b=(-extent-start)/speed,(extent-start)/speed
+    enter=math.max(enter,math.min(a,b));leave=math.min(leave,math.max(a,b))
+    if enter>leave then break end
+   end
+  end
+  if enter>.01 and enter<=leave and enter<distance then picked=model;distance=enter end
+ end
+ return picked,distance
+end
 local function usesCenterAim()
  local input=UIS.PreferredInput
  return input==Enum.PreferredInput.Touch or input==Enum.PreferredInput.Gamepad
@@ -519,7 +542,11 @@ local function aimRay()
  local location=usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation()
  local ray=camera:ViewportPointToRay(location.X,location.Y)
  local params=RaycastParams.new();params.FilterDescendantsInstances={p.Character};params.FilterType=Enum.RaycastFilterType.Exclude;params.RespectCanCollide=true
- return ray,workspace:Raycast(ray.Origin,ray.Direction*1000,params)
+ local hit=workspace:Raycast(ray.Origin,ray.Direction*1000,params)
+ -- Heads are noncollidable. Sample only a head the original camera ray enters before cover.
+ local trainer,distance=academy.trainingHeadAt(ray,hit and hit.Distance or 1000)
+ local point=trainer and (ray.Origin+ray.Direction*distance) or hit and hit.Position or (ray.Origin+ray.Direction*1000)
+ return ray,hit,trainer,point
 end
 if remotes:GetAttribute("AutomaticVoice")==true then
  sustainedRules=loadClientDependency(RS.Shared,"SustainedAttack");if not clientCheckpoint() then return end
@@ -529,9 +556,8 @@ if remotes:GetAttribute("AutomaticVoice")==true then
   function(verb,arg) if verb=="SustainedStop" or not clientDestroyed then action:FireServer(verb,arg) end end,
   function()
    if not workspace.CurrentCamera then return nil end
-   local ray,hit=aimRay()
-   if not ray then return nil end
-   return hit and hit.Position or ray.Origin+ray.Direction*1000
+   local _,_,_,point=aimRay()
+   return point
   end,function() notifications:Remove("voice") end)
  ownClient(function() sustainedControl:Destroy() end);if not clientCheckpoint() then return end
 end
@@ -592,9 +618,9 @@ local function releaseCapture(source)
  captureSource=nil
  if beamBlocked() then cancelCapture();return end
  local power,reason=mic:Release();if power<.08 then action:FireServer("CancelCast");notify(reason or "Use your voice while holding attack.",true,"capture");return end
- local ray,hit=aimRay()
- if not ray then action:FireServer("CancelCast");return end
- action:FireServer("Cast",{sequence=sequence,power=power,aim=hit and hit.Position or ray.Origin+ray.Direction*1000})
+ local _,_,_,point=aimRay()
+ if not point then action:FireServer("CancelCast");return end
+ action:FireServer("Cast",{sequence=sequence,power=power,aim=point})
  nextCast=os.clock()+4
 end
 local function dodge()
@@ -717,29 +743,6 @@ function academy.layoutAimCard(viewport,touch,topDamageLane)
 end
 local reportedReady=nil;local readyReportAt=0
 local dodgeButton=button(controls,"Dodge","DODGE  [Q]",UDim2.fromOffset(108,32),UDim2.fromOffset(0,52),dodge);academy.surface(dodgeButton)
-function academy.trainingHeadAt(ray,distance)
- local picked
- for _,head in ipairs(game:GetService("CollectionService"):GetTagged("TrainingAimHead")) do
-  local model=head.Parent
-  if not model or model:GetAttribute("ResidentActive")==false then continue end
-  local origin=head.CFrame:PointToObjectSpace(ray.Origin)
-  local direction=head.CFrame:VectorToObjectSpace(ray.Direction)
-  local half=head.Size/2
-  local enter,leave=0,distance
-  for _,axis in ipairs({"X","Y","Z"}) do
-   local start,speed,extent=origin[axis],direction[axis],half[axis]
-   if math.abs(speed)<.00001 then
-    if math.abs(start)>extent then enter=math.huge;break end
-   else
-    local a,b=(-extent-start)/speed,(extent-start)/speed
-    enter=math.max(enter,math.min(a,b));leave=math.min(leave,math.max(a,b))
-    if enter>leave then break end
-   end
-  end
-  if enter<=leave and enter<distance then picked=model;distance=enter end
- end
- return picked
-end
 local sprinting=false
 local nextSprintSend=0
 local function setSprint(requested,source)
@@ -3135,10 +3138,9 @@ connectClient(Run.RenderStepped,function(dt)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  aimInfo.Text=""
  if aimInfo.Visible then
-  local ray,hit=aimRay();local object=hit and hit.Instance
+  local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance
   while object and object~=workspace and not object:GetAttribute("RequiredLevel")
    and not (object:IsA("Model") and (Players:GetPlayerFromCharacter(object) or object:GetAttribute("NpcId"))) do object=object.Parent end
-  if ray and (not object or object==workspace) then object=academy.trainingHeadAt(ray,hit and hit.Distance or 1000) end
   local targetPlayer=object and object~=workspace and object:IsA("Model") and Players:GetPlayerFromCharacter(object)
   if targetPlayer and targetPlayer~=p then
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -3156,7 +3158,6 @@ connectClient(Run.RenderStepped,function(dt)
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
    local npcRoot=object:FindFirstChild("HumanoidRootPart")
    if root and npcRoot then
-    local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000
     local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,object:GetAttribute("TrainingTier")~=nil)
     local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
     local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level)
@@ -3181,7 +3182,6 @@ connectClient(Run.RenderStepped,function(dt)
    aimInfo.TextColor3=(data.level<required or far or currentFar) and muted or gold
   elseif ray then
    local bossRoot=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000
    local bossModel,beamEdge=academy.bossAt(ray,hit and hit.Distance or 1000,bossRoot,aimPoint,beamStats,data.level)
    local bossCore=bossModel and bossModel:FindFirstChild("Core")
    if bossModel and bossCore and bossRoot then

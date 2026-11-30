@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 make the first beam hit where the crosshair points
+
+- At an offset third-person angle, the camera crossed Rookie's visible head but sent a farther column as the aim point. A normal head-origin beam missed while the HUD showed Training Fighter. The HUD and beam now share the exact visible head intersection. An earlier solid hit or a tie still wins. A head overlapping the camera cannot produce a zero-length aim point.
+- At a staged 13-stud distance in disposable Studio, both 0.45-power synthetic casts reached the actual server. The old point passed 3.76 studs from the fighter's center and dealt no damage. The corrected point passed 1.56 studs away and brought Rookie from 80 to 76 HP. A solid camera obstruction hid the Rookie card, which returned when the obstacle was removed. See `build/training-head-aim-native.json`. The emulator and disposable tab closed.
+- Independent review cleared the change. Focused checks passed seven free-aim controls and 93 readout assertions with 33 controls. Full verification is in `build/verify-training-head-aim-final.json`. Native aim and power were staged. Unassisted aim with a real headset on phone or console, first-upgrade discovery and linked travel remain open.
+
 ## November 30 protect an active quest from a stale Switch request
 
 - In the baseline, an old Accept or Switch action could discard progress from a newer task. The Quests card and NPC dialogue now send the attempt shown when the action was offered. A mismatch keeps the current progress and asks the player to review Quests. A fresh Switch still resets the old unfinished task as disclosed.

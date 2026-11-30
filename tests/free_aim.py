@@ -9,20 +9,18 @@ client = Path(__file__).resolve().parents[1] / 'src/StarterPlayer/StarterPlayerS
 source = client.read_text(encoding='utf-8')
 assert not re.search(r'\b(?:LockOn|LockTarget|LockedTarget|lockContext|lockController|toggleLock|resolveLock|ButtonR3|KeyCode\.R)\b', source), 'Target lock returned'
 assert 'reticle.Visible=usesCenterAim() and gameplayVisible' in source
-assert re.search(r'if aimInfo.Visible then\s+local ray,hit=aimRay\(\)', source)
-assert re.search(r'local function releaseCapture\(source\).*?local ray,hit=aimRay\(\)', source, re.S)
-assert 'return hit and hit.Position or ray.Origin+ray.Direction*1000' in source
-hud = source[source.index(' if aimInfo.Visible then'):source.index(' local targetPlayer=object', source.index(' if aimInfo.Visible then'))]
-assert 'if ray and (not object or object==workspace) then' in hud, 'HUD fallback must preserve direct targets'
-assert 'academy.trainingHeadAt(ray,hit and hit.Distance or 1000)' in hud, 'HUD fallback must stop at existing solid cover'
-assert 'local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000' in source, 'Training head selection changed the free aim point'
+assert 'local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance' in source
+assert re.search(r'local function releaseCapture\(source\).*?local _,_,_,point=aimRay\(\).*?aim=point', source, re.S)
+assert 'local _,_,_,point=aimRay()\n   return point' in source, 'Voice cast no longer uses the same aim point as the HUD'
 head_start = 'function academy.trainingHeadAt('
-head_end = 'local sprinting=false'
+head_end = 'local function usesCenterAim()'
 assert head_start in source, 'Training heads are invisible to the aim HUD'
 head_helper = source[source.index(head_start):source.index(head_end,source.index(head_start))]
 aim = source[source.index("local function usesCenterAim()"):source.index('if remotes:GetAttribute("AutomaticVoice")')]
 setup = """
 local cast, projected, hit, ray
+local traceModel,traceDistance,checkedLimit
+local academy={trainingHeadAt=function(_,limit)checkedLimit=limit;return traceModel,traceDistance end}
 local p={Character={}}
 local mouse={X=125,Y=61}
 local UIS={PreferredInput='mouse',GetMouseLocation=function()return mouse end}
@@ -33,7 +31,7 @@ local viewport=setmetatable({X=640,Y=360},{__div=function(_,divisor)
 end})
 local camera={ViewportSize=viewport,ViewportPointToRay=function(_,x,y)
  projected={x,y}
- ray={Origin={},Direction=setmetatable({},{__mul=function(_,distance)return distance end})}
+ ray={Origin=setmetatable({},{__add=function(_,distance)return distance+1000 end}),Direction=setmetatable({},{__mul=function(_,distance)return distance end})}
  return ray
 end}
 local workspace={Raycast=function(_,origin,distance,params)
@@ -56,6 +54,12 @@ assert(projected[1]==125 and projected[2]==61,'Mouse aim moved off the cursor')
 assert(cast.origin==ray.Origin and cast.distance==1000,'Camera ray range changed')
 assert(cast.params.FilterType=='exclude' and cast.params.FilterDescendantsInstances[1]==p.Character
  and cast.params.RespectCanCollide==true,'Free aim stopped respecting avatar exclusion or cover')
+traceModel={};traceDistance=7
+hit.Distance=9
+local aimedRay,solid,headModel,point=aimRay()
+assert(aimedRay==ray and solid==hit and headModel==traceModel and point==1007 and checkedLimit==9,
+ 'Visible training head did not use the exact camera ray entry')
+traceModel=nil
 local first=sampled
 mouse.X=430
 hit=nil
@@ -112,7 +116,11 @@ tagged={far,inactive,offAxis,behind,near,{Parent=nil}}
 assert(academy.trainingHeadAt(ray,1000)==near.Parent,'Nearest active intersected head was not selected')
 assert(academy.trainingHeadAt(ray,6)==nil,'Solid cover was ignored')
 assert(academy.trainingHeadAt(ray,7)==nil,'Head tied with solid geometry won')
-assert(academy.trainingHeadAt(ray,7.25)==near.Parent,'Turned head used the wrong local axis')
+local model,distance=academy.trainingHeadAt(ray,7.25)
+assert(model==near.Parent and distance==7,'Turned head used the wrong local axis')
+local cameraOverlap=head('camera overlap',0,0,0,false,true)
+tagged={cameraOverlap,near}
+assert(academy.trainingHeadAt(ray,1000)==near.Parent,'Camera inside a head produced a zero-distance aim point')
 tagged={inactive,offAxis,behind}
 assert(academy.trainingHeadAt(ray,1000)==nil,'Inactive or missed head selected')
 tagged={}
@@ -124,8 +132,12 @@ if '--negative-controls' in sys.argv:
     run(head_helper, 'Turned head used the wrong local axis', head_setup.replace('if rotated then','if false then'), head_checks)
     run(head_helper.replace(' local picked',' distance=1000\n local picked',1),
         'Solid cover was ignored', head_setup, head_checks)
+    run(head_helper.replace('enter>.01 and ', ''),
+        'Camera inside a head produced a zero-distance aim point', head_setup, head_checks)
     run(head_helper.replace('if not model or model:GetAttribute("ResidentActive")==false then','if not model then'),
         'Nearest active intersected head was not selected', head_setup, head_checks)
+    run(aim.replace('local point=trainer and (ray.Origin+ray.Direction*distance) or','local point='),
+        'Visible training head did not use the exact camera ray entry')
     run(aim.replace(' or input==Enum.PreferredInput.Gamepad', ''), 'Gamepad aim reused a parked mouse')
     run(aim.replace('usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation()', 'camera.ViewportSize/2'),
         'Mouse aim moved off the cursor')
