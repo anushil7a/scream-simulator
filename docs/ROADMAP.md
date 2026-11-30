@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Make the sparring signs work across input devices (2026-11-30)
+
+- In the disposable PS5 Studio preview, the Rookie sign told players to press E while the HUD showed RB/R1. All three sparring signs now tell players to hit with a beam to start and move out of red rings. The HUD continues to show the current input binding.
+- The rebuilt Rookie sign fit all four lines in desktop, PS5 and touch previews. Studio measured 183 by 48 pixels of text in the existing 280 by 76 label. The local probe staged the camera and avatar near the pad. Native layout evidence is in `build/training-pad-copy-native.json`.
+- The focused regression failed on the old keyboard-only copy, then passed 149 mocked checks, four source contracts and 11 negative controls. Independent review cleared the change. Physical display legibility, real microphone onboarding and live linked travel still need the approved playtest.
+
 ## Disarm Beams when the controller that armed them disconnects (2026-11-30)
 
 - Confirming the selectable Beams button with a controller could arm it without recording that controller. The HUD button and RB/R1 now use the same activation input. Disconnecting the controller that armed Beams turns them off. Another controller disconnecting leaves them armed, and mouse, touch or keyboard can rearm without inheriting old controller ownership.

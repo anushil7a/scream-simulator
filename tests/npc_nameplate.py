@@ -7,6 +7,8 @@ def build(world=w,client=c):
  helper=world[world.index('local function billboard('):world.index('local function vehicle(')]
  update=world[world.index('function World.UpdateBot('):world.index('return World',world.index('function World.UpdateBot('))]
  speech=world[world.index('    local nameLabel,nameplateHealth,'):world.index('    local bot = {id =',world.index('    local nameLabel,nameplateHealth,'))]
+ sign_start=world.index('        local sign=part(parent,"TrainingSign_')
+ training_sign=world[sign_start:world.index('        local bot=makeBot(',sign_start)]
  select=client[client.index('local function refreshResidentLabels('):client.index('local function requestTalk()')]
  return r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
@@ -64,6 +66,12 @@ local speechBottom=-speech.Parent.Size.Y.Offset*speech.Parent.SizeOffset.Y+speec
 local plateTop=-nameLabel.Parent.Size.Y.Offset/2
 check(plateTop-speechBottom==6,'Fixed speech gap changed')
 check(speech.Text=='' and not speech.Visible and speech.TextSize==12 and speech.Parent.MaxDistance==24 and speech.Parent.AlwaysOnTop==false,'Speech semantics changed')
+local function part(_,name)return {Name=name}end
+for _,tier in ipairs(academy.TrainingRules.Tiers) do
+'''+training_sign+r'''
+ check(not words.Text:find('[E]',1,true),'Training sign gives keyboard-only instructions')
+ check(words.Text:find('Hit with a beam to start sparring',1,true) and words.Text:find('Move out of red rings',1,true),'Training sign omits how to start or avoid a strike')
+end
 local InteractionRules={CanReachNpc=function(_,bot)return bot.reachable~=false end}
 '''+select+r'''
 local root={Position=Vector3.zero,Parent={}};local camera={WorldToViewportPoint=function(_,p)return {},p.Z==0 end}
@@ -123,6 +131,7 @@ if '--negative-controls' in sys.argv:
  cases=[(w.replace('gui.AlwaysOnTop=false;gui.MaxDistance=18','gui.AlwaysOnTop=true;gui.MaxDistance=18'),c,'Visibility property changed'),(w.replace('bot.nameplateHealth.Visible=showHealth','bot.nameplateHealth.Visible=false'),c,'Damaged health/identity incorrect'),(w.replace('bot.label.Text=bot.alive and bot.name or "RECOVERING"','bot.label.Text="UNKNOWN"'),c,'Full health identity wrong'),(w.replace('math.clamp(bot.health/nameplateMaximum,0,1)','bot.health/nameplateMaximum'),c,'Health ratio unclamped'),(w,c.replace('if distance<18 or typeof(home)','if distance<19 or typeof(home)'),'Damaged visibility boundary changed'),(w,c.replace('local nearest,best=nil,13','local nearest,best=nil,14'),'Interaction boundary changed')]
  cases.extend([(w.replace('speech.Parent.SizeOffset=Vector2.new(0,1.25)','speech.Parent.SizeOffset=Vector2.new(0,0)'),c,'Speech size offset lost'),(w.replace('health.TextSize=14','health.TextSize=11'),c,'Readable health lane geometry changed')])
  cases.extend([
+  (w.replace('Hit with a beam to start sparring','[E] Beams'),c,'Training sign gives keyboard-only instructions'),
   (w,c.replace(' or typeof(home)=="Vector3" and (root.Position-home).Magnitude<=academy.TrainingRules.Radius','',1),'First spar lost HP at valid beam range'),
   (w,c.replace(' and (root.Position-home).Magnitude<=academy.TrainingRules.Radius','',1),'Off-pad avatar gained extended training HP'),
  ])

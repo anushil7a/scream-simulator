@@ -992,7 +992,7 @@ function World.Build()
         local pad=part(parent,"TrainingPad_"..tier.id,Vector3.new(64,.2,64),Vector3.new(tier.x,Config.CompactCity and (tier.y or 0)+.1 or 1.1,tier.z),padColor,Enum.Material.SmoothPlastic)
         if finishMap10 then pad.Transparency=1;pad.CastShadow=false end
         local sign=part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false);sign.Transparency=1
-        local words=billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\n[E] Beams · hit to spar · dodge red rings",Vector3.zero,280)
+        local words=billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\nMove out of red rings",Vector3.zero,280)
         words.Parent.Size=UDim2.fromOffset(280,76);words.Parent.MaxDistance=100
         local bot=makeBot(parent,#World.Bots+1,tier.x,tier.z,"Fighter",nil,tier)
         local padSurface=pad.Position.Y+pad.Size.Y/2
