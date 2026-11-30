@@ -40,6 +40,13 @@ check(p.attributes.DodgeEnds==0 and p.attributes.DodgeStarted==0 and p.attribute
 check(s.nextDodge==64 and s.sprintCharge==3,'KO reset movement budgets')
 check(protected==1 and s.protectedUntil==55 and s.nextHeal==60 and messages==1,'KO protection/heal/status changed')
 check(lastMessage=='Knocked out · back at the safe hub','City knockout destination changed')
+World.SafeSpawnLabel='Academy Plaza'
+eject(p,h,'Rookie')
+check(lastMessage=='Rookie knocked you out · back at Academy Plaza' and character.position=='hub',
+ 'Trainer knockout omitted the source or destination')
+eject(p,h,'Aurelia, Dame of the Deadly Anthem')
+check(lastMessage=='Aurelia, Dame of the Deadly Anthem knocked you out · back at Academy Plaza',
+ 'Boss knockout omitted the source or destination')
 World.SafeSpawn='hallApron';World.SafeSpawnLabel='the Training City portal'
 Config.ResonanceLayout={}
 notices=Queue.new()

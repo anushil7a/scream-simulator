@@ -50,14 +50,15 @@ local Color3={fromRGB=function(...)return {...}end}
 local serverClock=50
 local workspace={GetServerTimeNow=function()return serverClock end}
 local TrainingRules=require("../src/ReplicatedStorage/Shared/TrainingRules")
-local bot={training={y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player}
+local bot={training={name='Rookie',y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player}
 local World={Bots={bot}}
 local function state()end
 local cues={}
 local effect={FireClient=function(_,recipient,kind,humanoid)
  table.insert(cues,{recipient,kind,humanoid,humanoid.Health})
 end}
-local ejections=0;local function eject()ejections+=1 end
+local ejections=0;local knockoutSource
+local function eject(_,_,name)ejections+=1;knockoutSource=name end
 '''
 checks = r'''
 stepTraining(10)
@@ -193,6 +194,7 @@ session.dodgingUntil=0;health.Health=8
 stepTraining(62);assert(bot.strike,"No lethal control strike")
 stepTraining(62+TrainingRules.Windup)
 assert(#cues==sentBefore and ejections==1,"Training knockout issued extra hit feedback")
+assert(knockoutSource=="Rookie","Trainer knockout omitted its authoritative source")
 print("PASS training strike visibility, cancellation, targeting, deadlines and cue fencing")
 '''
 
@@ -231,6 +233,9 @@ args = parser.parse_args()
 source = (ROOT / SOURCE_PATH).read_text(encoding='utf-8')
 run(source)
 if args.negative_controls:
+    source_call='eject(p,h,bot.training.name)'
+    assert source.count(source_call)==1
+    run(source.replace(source_call,'eject(p,h)'),'Trainer knockout omitted its authoritative source')
     cue='      effect:FireClient(p,"TrainingHit",h)\n'
     assert source.count(cue)==1
     run(source.replace(cue,''),'Spar damage did not notify only the affected player after reducing health')

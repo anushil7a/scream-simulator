@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 identify the trainer or boss that knocked the player out
+
+- Lethal trainer and boss attacks previously sent a generic knockout notice. The existing server notice now names the training tier or boss and still identifies the safe hub. Health restoration, relocation, protection and ordinary Hall/PvP notice behavior retain their established paths.
+- A disposable zero-ID Studio test staged a lethal Rookie strike through the normal training step and separately invoked Aurelia's normal lethal damage callback. Both restored 100 HP at the safe spawn and applied protection. The two source-and-destination notices fit the 640 × 44 desktop notice panel. See `build/knockout-source-native/evidence.json`. The Studio test stopped and the place closed.
+- Independent review cleared the change. Three new checks failed against the baseline, and the two attribution-removal controls failed as expected. Focused recovery, training and boss checks passed. All 323 full checks and builds passed with unchanged inputs. Physical phone/TV readability, unassisted fights, headset input and live linked travel remain open.
+
 ## November 30 show spawn protection on the aimed training fighter
 
 - Before the fix, aiming at an in-range Rookie during spawn protection showed the gold Training Fighter card while attack starts were blocked. The training card now says Your Spawn Shield in neutral white and restores the ordinary in-range card after expiry. An off-pad player still sees Move Toward Pad Center. City resident guidance and server attack eligibility are unchanged.

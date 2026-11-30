@@ -362,13 +362,14 @@ local function resetMovement(p,s,h,root)
   if not root.Anchored then root:SetNetworkOwnershipAuto() end
  end
 end
-local function eject(p,h)
+local function eject(p,h,attackerName)
  local s=sessions[p];local character=p.Character;local root=character and character:FindFirstChild("HumanoidRootPart")
  h.Health=Config.HealthForLevel(s.data.level)
  resetMovement(p,s,h,root)
  character:PivotTo(World.SafeSpawn);protect(p,s)
  s.nextHeal=os.clock()+Config.HealQuietSeconds
- state(p,"Knocked out · back at "..(World.SafeSpawnLabel or "the safe hub"),nil,Config.ResonanceLayout~=nil)
+ local message=attackerName and (attackerName.." knocked you out") or "Knocked out"
+ state(p,message.." · back at "..(World.SafeSpawnLabel or "the safe hub"),nil,Config.ResonanceLayout~=nil)
 end
 local function audible(c,origin,target,targetModel)
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c,targetModel};params.RespectCanCollide=true
@@ -1254,7 +1255,7 @@ if Config.CompactCity then
    if not s or not r or not h or now<s.dodgingUntil or now<s.protectedUntil then return end
    if not audible(c,boss.root.Position,r.Position,boss.model) then return end
    s.nextHeal=now+Config.HealQuietSeconds
-   if h.Health<=amount then eject(p,h);return end
+   if h.Health<=amount then eject(p,h,boss.spec.name);return end
    h.Health-=amount
    effect:FireClient(p,"BossHit",h)
    if strike.push and not r.Anchored and not h.Sit and not h.SeatPart and h.FloorMaterial~=Enum.Material.Air then
@@ -1296,7 +1297,7 @@ local function stepTraining(now)
     if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,now<s.dodgingUntil)
      and audible(bot.model,bot.root.Position,r.Position,c) then
      s.nextHeal=now+Config.HealQuietSeconds
-     if h.Health<=bot.training.damage then eject(p,h)
+     if h.Health<=bot.training.damage then eject(p,h,bot.training.name)
      else
       h.Health-=bot.training.damage
       effect:FireClient(p,"TrainingHit",h)

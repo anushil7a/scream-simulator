@@ -621,13 +621,14 @@ local function canDamageBots(s)return s~=nil and not s.flight and (s.testBaselin
 local function parts(p)return {},p.root,p.h end
 local rewards={coins=0,xp=0};local function coins(_,n)rewards.coins+=n;return n end;local function xp(_,n)rewards.xp+=n;return n end
 local notices={};local function state(_,message,_,urgent,key)if message then table.insert(notices,{message=message,urgent=urgent,key=key}) end end
-local ejected=0;local function eject()ejected+=1 end
+local ejected=0;local knockoutSource
+local function eject(_,_,name)ejected+=1;knockoutSource=name end
 local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
 local bosses
 '''
 post=r'''
 local p={root={Position=V(0,3,0),CFrame=CFrame.new(V(0,3,0))},h={Health=100}}
-local boss={root={Position=V(0,14,0)},model={}}
+local boss={root={Position=V(0,14,0)},model={},spec={name="Aurelia, Dame of the Deadly Anthem"}}
 local ranged,melee={}, {push=4}
 sessions[p]={data={level=95},rewardIdentity={},micReady=false,protectedUntil=0,dodgingUntil=0}
 local identity=sessions[p].rewardIdentity
@@ -663,6 +664,7 @@ p.h.FloorMaterial=nil;query=V(4,3,0)
 callbacks.damage(p,20,1,boss,melee)
 check(p.h.Health==40 and shoves==1 and p.root.CFrame.Position==query and p.root.AssemblyLinearVelocity==Vector3.zero,"valid grounded melee shifts once")
 callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1 and #cues==3,"lethal damage only uses existing safe ejection")
+check(knockoutSource==boss.spec.name,"Boss knockout omitted its authoritative source")
 callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
 check(rewards.coins==10 and rewards.xp==31,"fractional share rounded down")
 check(#notices==1 and notices[1].key=="bossReceipt","paid defeat retains its receipt")
@@ -694,6 +696,9 @@ def run_adapter(adapter, expected=None):
         print(result.stdout,end='')
 run_adapter(block)
 if '--negative-controls' in sys.argv:
+    source_call='eject(p,h,boss.spec.name)'
+    assert block.count(source_call)==1
+    run_adapter(block.replace(source_call,'eject(p,h)'),'Boss knockout omitted its authoritative source')
     cue='   effect:FireClient(p,"BossHit",h)\n'
     assert block.count(cue)==1
     run_adapter(block.replace(cue,''),'Landed boss hit missed its private current-humanoid cue')
