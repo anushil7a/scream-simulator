@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Find the PvP Hall gateway from the City Map (2026-11-29)
+
+- City Map now shows a dedicated PvP Arena Portal Guide alongside training when the City gateway is bound. The guide uses the replicated position of the actual prompt anchor and remains usable while its geometry streams. Standard City without a gateway keeps its regular Map, and the Hall still uses Rules without a Map tab.
+- On the guarded native City fixture, desktop M opened the Map and both the portal label and Guide button fit. The actual mouse click closed the menu and showed Follow the markers 32 studs east. A scripted Humanoid walk went 27.18 studs and reached 4.89 studs from the anchor. The guide showed Arrived and the regular keyboard F hold produced local rehearsal feedback. A synthetic ButtonA probe stayed in keyboard mode and did not activate; the new card still needs controller playtesting. The fixture tabs closed. See `build/city-portal-guide-native.json`.
+- Independent review cleared the final guide. Focused travel verification passed six new map/guide cases and 24 negative controls. All 323 full commands and builds passed with unchanged inputs. GitHub showed no open PR. Real two-way travel still needs an approved linked City/Hall test experience.
+
 ## Accept the first quest directly from Mar (2026-11-29)
 
 - Opening Talk used the same 150 ms server cooldown as the quest choice. A quick accept could be ignored while the client closed the dialogue. Talk now has its own 150 ms cooldown after the global 30-request gate. The existing reach, resident reservation, successful-talk cooldown, quest and vendor checks still apply.

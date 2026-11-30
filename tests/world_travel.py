@@ -184,6 +184,7 @@ function world:FindFirstChild(name,recursive)
  return {Position=Vector3.new(-292,32.13,-260),Size=Vector3.new(350,.2,26)}
 end
 local workspace={}
+function workspace:SetAttribute(key,value)self[key]=value end
 function workspace:Raycast(origin,_,params)
  assert(origin.X==-292 and origin.Z==-260 and params.RespectCanCollide
   and params.FilterDescendantsInstances[1]==world,"Gateway ground probe left the Academy portal location")
@@ -220,6 +221,7 @@ assert(prompt.Parent.Name=="HallPortalAnchor" and prompt.Parent.Position.X==-292
  and prompt.Parent.Position.Y==35 and prompt.Parent.Position.Z==-260
  and prompt.HoldDuration==.25 and prompt.MaxActivationDistance==10 and not prompt.RequiresLineOfSight,
  "Gateway changed the original prompt")
+assert(workspace.PvPHallPortalPosition==prompt.Parent.Position,"Guide target does not match the bound portal")
 assert(prompt.UIOffset and prompt.UIOffset.X==0 and prompt.UIOffset.Y==72,
  "City portal prompt lost its HUD clearance offset")
 assert(prompt.attributes.LandscapeUIOffset==prompt.UIOffset and prompt.tags.CityTravelPortal,
@@ -266,6 +268,46 @@ prompt.offset=nil;prompt.UIOffset=offset
 apply(prompt,portrait);assert(prompt.UIOffset==offset,"Unmarked prompt changed")
 print("PASS 5 mocked City prompt orientation checks")
 '''
+
+guide_start = client.index('function academy.resolveGuide(')
+guide = client[guide_start:client.index('academy.refreshGuide=function()', guide_start)]
+cards_start = client.index('  for _,id in ipairs({"training","hall_portal"}) do')
+cards = client[cards_start:client.index('  local height=300', cards_start)]
+GUIDE_SETUP = r'''
+local function typeof(v)return type(v)=="table" and v.kind or type(v)end
+local data={}
+local academy={NavigationCatalog={Resolve=function(_,id)
+ assert(id=="training","Unpublished Hall route leaked into the City catalog")
+ return {label="Rookie Training"}
+end}}
+local actions,labels,selection,closes={},{},nil,0
+academy.selectGuide=function(kind,id)selection={kind,id}end
+local function closeMenu()closes+=1 end
+local function card()return {}end
+local function label(_,text)table.insert(labels,text)end
+local function button(_,id,_,_,_,activate)actions[id]=activate end
+local UDim2={new=function()end,fromOffset=function()end}
+'''
+GUIDE_CHECKS = r'''
+local function draw()
+ actions,labels={},{}
+ buildCards()
+end
+draw()
+assert(actions.GuidePlace_training and not actions.GuidePlace_hall_portal,"Standard City advertised a missing gateway")
+academy.hallPortalPosition="not a position";draw()
+assert(not actions.GuidePlace_hall_portal,"Invalid portal position appeared in Map")
+local published={kind="Vector3",X=-292,Y=35,Z=-260}
+academy.hallPortalPosition=published;draw()
+assert(labels[1]=="Rookie Training" and labels[2]=="PvP Arena Portal","Portal lacked a distinct map destination")
+assert(academy.resolveGuide("place","hall_portal").position==published,"Portal guided to a different position")
+actions.GuidePlace_hall_portal()
+assert(selection[1]=="place" and selection[2]=="hall_portal" and closes==1,"Portal Guide used the wrong destination")
+academy.hallPortalPosition=nil;draw()
+assert(not actions.GuidePlace_hall_portal and not academy.resolveGuide("place","hall_portal"),"Stale portal route remained available")
+print("PASS six portal map and guide assertions")
+'''
+guide_cards = guide + '\nlocal function buildCards()\n' + cards + '\nend'
 
 
 def run(source, expected=None, setup=SETUP, checks=CHECKS):
@@ -321,6 +363,7 @@ run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
 run(GATE)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
+run(guide_cards, setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
 for flag in ("--travel-studio-ids", "--travel-client-ids"):
     for ids, extra, message in (
         ((0, 99000000002, 99000000003), (), "positive approved test universe ID"),
@@ -338,6 +381,10 @@ for flag in ("--travel-studio-ids", "--travel-client-ids"):
 print("PASS fourteen linked gameplay build input guards")
 
 if '--negative-controls' in sys.argv:
+    run(PORTAL.replace('workspace:SetAttribute("PvPHallPortalPosition",portal.Position)', ''),
+        'Guide target does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(guide_cards.replace('"PvP Arena Portal"', '"Arena"'),
+        'Portal lacked a distinct map destination', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
     run(welcome.replace('Config.ResonanceLayout','false'),
         'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),

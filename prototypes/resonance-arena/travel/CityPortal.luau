@@ -77,6 +77,7 @@ local function bind(world,spawnPosition)
  prompt:AddTag("CityTravelPortal")
  prompt.RequiresLineOfSight=false;prompt.MaxActivationDistance=10;prompt.Parent=portal
  travel.Bind(prompt)
+ workspace:SetAttribute("PvPHallPortalPosition",portal.Position)
  local arrival=groundPosition+Vector3.new(-8,3.8,0)
  travel.BindArrival(CFrame.lookAt(arrival,arrival-Vector3.zAxis),
   "Academy arrival. Find the training courts to the north.")

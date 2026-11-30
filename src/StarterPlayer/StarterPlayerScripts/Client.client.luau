@@ -1386,6 +1386,11 @@ academy.clearGuide=function()
 end
 button(academy.guidePanel,"ClearGuide","CLEAR",UDim2.fromOffset(72,44),UDim2.new(1,-78,.5,-22),academy.clearGuide)
 function academy.resolveGuide(kind,id)
+ if kind=="place" and id=="hall_portal" then
+  local position=academy.hallPortalPosition
+  if typeof(position)=="Vector3" then return {position=position,label="PvP Arena Portal"} end
+  return nil
+ end
  if kind~="mar" then return academy.NavigationCatalog.Resolve(kind,id,data) end
  local area=academy.NavigationCatalog.Resolve("place","gardens",data)
  if not area then return nil end
@@ -1679,7 +1684,7 @@ local function menuKey()
   fields={gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
  elseif selected=="Shop" then fields={featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),spectrum=data.spectrumPass,movement=data.movementPass,encore=data.encorePass,afterimage=data.afterimagePass,cityGlow=data.cityGlowPass,signalDeck=data.signalDeckPass,cityCrest=data.cityCrestPass,pulseFrame=data.pulseFramePass,routeLights=data.routeLightsPass,harborBadge=data.harborBadgePass,sprintRibbon=data.sprintRibbonPass,inventory=data.shop and data.shop.inventory,ends=data.shop and data.shop.ends,ready=data.shop and data.shop.ready,saving=data.savingAvailable}
  elseif selected=="Settings" then fields={input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
- elseif selected=="Map" then fields={level=data.level,cityCrest=data.cityCrestPass}
+ elseif selected=="Map" then fields={level=data.level,cityCrest=data.cityCrestPass,hallPortal=typeof(academy.hallPortalPosition)=="Vector3"}
  else fields={} end
  return selected..":"..gui.AbsoluteSize.X..":"..content.Size.X.Offset..":"..tostring(academy.sidebarMenu==true)..":"..game:GetService("HttpService"):JSONEncode(fields)
 end
@@ -1929,11 +1934,13 @@ render=function()
  elseif selected=="Map" then
   title.Text="CITY & COAST"
   subtitle.Text="Red: PvP • Pale café path: safe."
-  local trainingTarget=academy.NavigationCatalog.Resolve("place","training",data)
-  if trainingTarget then
-   local trainingCard=card(narrow and 106 or 70)
-   label(trainingCard,trainingTarget.label,UDim2.new(1,narrow and -28 or -160,0,44),UDim2.fromOffset(14,8),14,gold)
-   button(trainingCard,"GuidePlace_training","GUIDE",UDim2.fromOffset(116,44),UDim2.new(1,-130,0,narrow and 54 or 13),function() academy.selectGuide("place","training");closeMenu() end)
+  for _,id in ipairs({"training","hall_portal"}) do
+   local destination=academy.resolveGuide("place",id)
+   if destination then
+    local destinationCard=card(narrow and 106 or 70)
+    label(destinationCard,destination.label,UDim2.new(1,narrow and -28 or -160,0,44),UDim2.fromOffset(14,8),14,gold)
+    button(destinationCard,"GuidePlace_"..id,"GUIDE",UDim2.fromOffset(116,44),UDim2.new(1,-130,0,narrow and 54 or 13),function() academy.selectGuide("place",id);closeMenu() end)
+   end
   end
   local height=300
   local c=card(height)
@@ -3094,6 +3101,12 @@ end)()
 if not clientCheckpoint() then return end
 action:FireServer("Sync")
 
+academy.hallPortalPosition=workspace:GetAttribute("PvPHallPortalPosition")
+connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalPosition"),function()
+ academy.hallPortalPosition=workspace:GetAttribute("PvPHallPortalPosition")
+ academy.refreshGuide()
+ if modal.Visible and selected=="Map" then render() end
+end)
 connectClient(UIS:GetPropertyChangedSignal("PreferredInput"),function()
  if modal.Visible and selected=="Settings" then render() end
 end)
