@@ -28,7 +28,8 @@ def callbacks(c):
  elif 'local function closeMenu()' in c: state+=re.search(r'script.Destroying:Connect\(function\(\)[^\n]*gui:Destroy\(\) end\)',c).group(0)+'\n'
  key=c[c.index('local function menuKey()'):c.index('render=function()')]
  head=c[c.index('render=function()'):];head=head[:head.index(' if selected=="Shop" then')]
- tail=c[c.index(' -- Restore only after AutomaticCanvasSize'):registration_start(c)]
+ tail_start=next((line for line in (' -- Settings and Store',' -- Settings button names') if line in c),' -- Restore only after AutomaticCanvasSize')
+ tail=c[c.index(tail_start):registration_start(c)]
  return x,toggle,dev,recal,convo,state,key,head,tail
 
 def registration_start(c):
@@ -85,12 +86,13 @@ f.destroy=function()for _,fn in ipairs(destroyed)do fn()end end
 f.activateTab=function(name)tabs[name].callback()end
 f.selected=function()return selected end
 f.redrawFocus=function(mode)
- local card={IsA=function()return true end,IsDescendantOf=function(_,ancestor)return ancestor==content end}
+ local card={Name="RemovedAction",IsA=function()return true end,IsDescendantOf=function(_,ancestor)return ancestor==content end}
  function tabs.Settings:IsDescendantOf()return false end
  function card:Destroy()
   if GuiService.SelectedObject==self then GuiService.SelectedObject=tabs.Settings end
  end
  content.GetChildren=function()return {card}end
+ content.FindFirstChild=function()return nil end
  academy.gamepad=mode~='mouse'
  GuiService.MenuIsOpen=mode=='system'
  GuiService.SelectedObject=mode=='other tab' and tabs.Settings or card
@@ -98,6 +100,43 @@ f.redrawFocus=function(mode)
  render()
  return GuiService.SelectedObject==tabs[selected]
 end
+f.redrawShopAction=function(mode)
+ local buttons=mode=="unavailable boost" and f.buttons or f.links
+ local name=mode=="unavailable boost" and "ActivateXP" or "BrowseTimedBoosts"
+ local old
+ for _,button in ipairs(buttons)do if button.Name==name then old=button end end
+ assert(old)
+ function old:IsA(name)return name=="GuiButton" or name=="GuiObject"end
+ function old:IsDescendantOf(root)return root==content end
+ function old:Destroy()if GuiService.SelectedObject==self then GuiService.SelectedObject=tabs.Settings end end
+ local originalCount=#buttons
+ content.GetChildren=function()return {old}end
+ content.FindFirstChild=function(_,name,recursive)
+  assert(recursive)
+  if mode=="missing" then return nil end
+  for i=originalCount+1,#buttons do
+   local link=buttons[i]
+   if link.Name==name then
+    link.IsA=old.IsA;link.Visible=true
+    if link.Interactable==nil then link.Interactable=mode~="disabled" end
+    if link.Selectable==nil then link.Selectable=true end
+    return link
+   end
+  end
+ end
+ if mode=="unavailable boost" then data.shop.ready=false end
+ academy.gamepad=true;GuiService.MenuIsOpen=false;GuiService.SelectedObject=old
+ renderedMenuKey=nil
+ render()
+ local focused=GuiService.SelectedObject
+ if focused==tabs.Shop then return "tab" end
+ if focused~=old and focused.Name==old.Name then
+  focused.callback()
+  return f.destination
+ end
+ return "other"
+end
+f.addSavedBoost=function()data.shop.inventory.xp=1 end
 f.tick=function()ShopUI.Tick()end
 f.flushScroll=function()for _,job in ipairs(f.jobs)do if #job.args==0 and coroutine.status(job.co)=='suspended'then assert(coroutine.resume(job.co))end end end
 f.priceJobs=function()local out={};for _,job in ipairs(f.jobs)do if #job.args>0 then table.insert(out,job)end end;return out end
@@ -163,6 +202,12 @@ check(fresh.redrawFocus('gamepad'),'Redrawing a focused card jumped to a differe
 check(not fresh.redrawFocus('other tab'),'Redraw stole intentional focus on another tab')
 check(not fresh.redrawFocus('mouse'),'Redraw forced controller focus in mouse mode')
 check(not fresh.redrawFocus('system'),'Redraw stole focus during a Roblox menu')
+for _,mode in ipairs({"same","missing","disabled","unavailable boost"})do
+ local store=fixture();store.addSavedBoost();store.tab("Shop")
+ local focus=store.redrawShopAction(mode)
+ if mode=="same" then check(focus=="BoostsSection","Store redraw lost the selected Boosts action")
+ else check(focus=="tab","Store restored focus to a missing or disabled action: "..mode)end
+end
 print('PASS',n,'actual modal callback/cache + Shop price/style lifecycle assertions; mocked UI/API')
 '''
 def run(c,error=None):
@@ -183,8 +228,10 @@ else:
    ('local selected="Style";local render','local selected="Shop";local render','Fresh menu did not open earned gear first'),
    ('if selected~=name then toggleTab(name) end','if selected~=name then selected=name;render() end','Moving to Shop missed its refresh'),
    ('if selected~=name then toggleTab(name) end','toggleTab(name)','Tapping selected Shop closed or refreshed it'),
-   ('if focused and focused:IsDescendantOf(content) then GuiService.SelectedObject=tabs[selected] end','',
+   ('   GuiService.SelectedObject=tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
+   ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
+   ('replacement.Selectable and replacement.Interactable','replacement.Selectable','Store restored focus to a missing or disabled action: disabled'),
   ]
   for old,new,error in mutants:
    assert client.count(old)==(2 if old=="renderedMenuKey=nil;renderRevision+=1" else 1),old;run(client.replace(old,new,1),error)

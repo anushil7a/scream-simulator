@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep controller focus on Store actions during refresh
+
+- A Store redraw sent the controller from Boosts back to the Store tab. Same-panel redraws now retain a matching visible, selectable and interactive action. Missing or disabled controls fall back to the tab. Unavailable saved-boost actions are disabled for pointer and controller.
+- In a disposable zero-ID City with the Xbox Controller Emulator, a probe staged Boosts selection and changed a local field through the actual Store renderer. Both builds replaced the button. The baseline selected Store. The patched client selected the new Boosts button and showed its focus outline. Xbox A activation did not register in this run. The emulator and disposable tab closed. See `build/store-focus-native/evidence.json`.
+- Independent review cleared the fix. The focused mock suites passed 119 modal, 214 price and 29,074 boost layout/behavior assertions, with 55 combined controls. All 323 local checks and builds passed with unchanged inputs. See `build/verify-store-controller-focus-checkpoint.json`. Physical controller navigation, TV visibility, headset voice, portal travel and real commerce remain open.
+
 ## November 30 show feedback on repeat City portal holds
 
 - A repeated Portal reached result reused the same attribute value, so a second hold after the toast expired could appear to do nothing. Each confirmed result now has its own revision. The client ignores a consumed revision when arrival guidance clears.

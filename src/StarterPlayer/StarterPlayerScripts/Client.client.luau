@@ -1770,8 +1770,8 @@ render=function()
  local key=menuKey()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
- local refreshSettings=renderedTab==selected and selected=="Settings"
- local settingsFocus
+ local restoreAction=renderedTab==selected and (selected=="Settings" or selected=="Shop")
+ local actionFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
  -- Card callbacks belong to this visible render, not a later reopened panel.
@@ -1789,7 +1789,7 @@ render=function()
   local focused=GuiService.SelectedObject
   -- Move focus before the selected card is destroyed and Roblox picks a neighboring tab.
   if focused and focused:IsDescendantOf(content) then
-   if refreshSettings and focused:IsA("GuiButton") then settingsFocus=focused.Name end
+   if restoreAction and focused:IsA("GuiButton") then actionFocus=focused.Name end
    GuiService.SelectedObject=tabs[selected]
   end
  end
@@ -2108,9 +2108,9 @@ render=function()
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
- -- Settings button names are unique within this panel, including when retry disappears.
- if settingsFocus and GuiService.SelectedObject==tabs.Settings then
-  local replacement=content:FindFirstChild(settingsFocus,true)
+ -- Settings and Store have unique button names. Leave focus on the tab if an action disappeared.
+ if actionFocus and GuiService.SelectedObject==tabs[selected] then
+  local replacement=content:FindFirstChild(actionFocus,true)
   if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then
    GuiService.SelectedObject=replacement
   end

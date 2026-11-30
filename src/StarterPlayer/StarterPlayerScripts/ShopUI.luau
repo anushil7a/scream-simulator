@@ -247,7 +247,9 @@ function Shop.Render(data,ui,action)
    local revision=generation;local b
    b=ui.button(c,"Activate"..key,"USE SAVED ("..count..")",UDim2.new(.5,-22,0,44),UDim2.new(.5,6,0,y),function()
     if revision==generation and b and b.Parent and shop.ready then action:FireServer("ActivateBoost",item.boost) end
-   end,ink);b.TextSize=13;b.TextColor3=tint;b.AutoButtonColor=shop.ready==true
+   end,ink);b.TextSize=13;b.TextColor3=tint
+   local ready=shop.ready==true
+   b.AutoButtonColor=ready;b.Interactable=ready;b.Selectable=ready
   end
  end
  local footer=ui.info("New boosts activate automatically on confirmed delivery and stack time, not multiplier. Previously saved boosts remain usable.")
