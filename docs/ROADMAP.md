@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 point Aurelia’s trident into the strike lane
+
+- The old thrust moved Aurelia’s arm forward while the upright trident pitched backward. At confirmed impact the arm now uses its authored forward drive, and the weapon pivots around the existing grip. The tines point into the lane. The committed warning and damage still use the server’s timing and geometry.
+- A disposable zero-ID Studio Edit probe staged the same peak pose with both source versions and the real 249-part visual. The original shaft pointed backward with a local Z component of +0.875. The revised shaft points forward at −0.838 and the central tip is 0.72 studs off the lane centerline. Two tines project about one stud beyond the far edge of the warning. Grip drift stayed below 0.00001 studs at the revised peak, and cancel, Reduced Motion and settled samples matched the baseline. See `build/aurelia-thrust-native.json` and the paired JPEGs. The fixture closed.
+- Independent review cleared the change. The pose suite passed 311,850 assertions and 20 negative controls, including the direction, width, grip and shoulder seam checks. The first aggregate detected edits to its inputs. The fresh run passed all 323 checks and builds with unchanged inputs. See `build/verify-aurelia-thrust-final.json`. Follow up with an unassisted fight to verify the thrust reads clearly at normal gameplay distance and on physical devices.
+
 ## November 30 keep aimed boss cards in sync with confirmed impacts
 
 - A confirmed impact could put the aimed card back on Incoming attack while it waited for Recovery. The card now displays Impact confirmed while the matching timestamp is in transit, and Opening after it receives timing consistent with the current windup. An older attack cannot open a newer windup. Cover and other beam restrictions keep their explanatory copy.

@@ -99,6 +99,43 @@ for id,move in pairs(moves) do
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
+-- The weapon is held upright at rest while the arm extends down from its shoulder.
+-- A forward swing of the arm alone drives the blade backward.
+local scale=2.8
+local thrust={style='TridentThrust',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.66}
+local function thrustPose(group,age,attack,reduced)
+ return Motion.Pose('aurelia',group,102+age,'Recovery',age,scale,reduced,attack)
+end
+local grip=CFrame.new(-2.17*scale,4.13*scale,-.55*scale)
+local arm=thrustPose('armL',.105,thrust)
+local weapon=thrustPose('trident',.105,thrust)
+local blade=weapon*CFrame.new(-2.17*scale,8.62*scale,-.65*scale)
+local axis=(blade.Position-(weapon*grip).Position)
+check(axis.Z/axis.Magnitude<-.75,'Aurelia thrust blade does not point toward the warning lane')
+for _,tip in ipairs({v(-2.17,8.62,-.65),v(-2.69,8.2,-.65),v(-1.65,8.2,-.65)}) do
+ check(math.abs((weapon*CFrame.new(tip*scale)).Position.X)<5.5,'Aurelia thrust tip misses the warning lane')
+end
+for _,name in ipairs({'TridentShaft','TridentBranch','TridentBlade'}) do
+ check(Motion.Group('aurelia',name,-2.17)=='trident','Aurelia trident split across groups')
+end
+local joint=CFrame.new(-1.39*scale,5.8*scale,0)
+local body=thrustPose('body',.105,thrust)
+local shoulderTravel=body:ToObjectSpace(arm*joint).Position-joint.Position
+check(math.abs(shoulderTravel.Z+.38*scale)<.00001,'Aurelia lost the authored forward drive')
+for index=0,66 do
+ local age=index*.01
+ local movingArm=thrustPose('armL',age,thrust)
+ local movingWeapon=thrustPose('trident',age,thrust)
+ check(((movingArm*grip).Position-(movingWeapon*grip).Position).Magnitude<.00001,'Aurelia let go of the trident')
+ local localBody=thrustPose('body',age,thrust)
+ local pauldron=movingArm*CFrame.new(-1.39*scale,5.8*scale,.01*scale)
+ local witness=pauldron:ToObjectSpace(localBody*CFrame.new(-1.04*scale,5.56*scale,-.2*scale)).Position/scale
+ check((witness.X/.71)^2+(witness.Y/.475)^2+(witness.Z/.68)^2<1,'Aurelia shoulder armor separated from the cuirass')
+end
+local stale=table.clone(thrust);stale.impactSerial=2
+check(same(thrustPose('trident',.105,stale),thrustPose('armL',.105,stale)),'Aurelia swung her weapon on a canceled cast')
+check(same(thrustPose('trident',.105,thrust,true),CFrame.identity),'Aurelia ignored reduced motion')
+check(same(thrustPose('trident',.66,thrust),CFrame.identity),'Aurelia did not return the trident to rest')
 -- The existing leg translations and body lean must keep a real joint seam.
 for id,shape in pairs({
  metronome={waist='ClockworkWaist',torso='ClockCase',stride=.79},
@@ -310,6 +347,10 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('-150*hit*radians,0,-54*hit*radians','0,0,0'),expected='Aurelia thrust blade does not point toward the warning lane')
+run(m=motion.replace('-54*hit*radians','0'),expected='Aurelia thrust tip misses the warning lane')
+run(m=motion.replace('then arm=CFrame.new(x,y,z)*arm end','then arm=arm end'),expected='Aurelia lost the authored forward drive')
+run(m=motion.replace('4.13*scale,-.55*scale,-150','4.3*scale,-.55*scale,-150'),expected='Aurelia let go of the trident')
 run(c=controller.replace('self.current.id==chosen.id then','self.current.id==chosen.id and self.current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
 run(m=motion.replace('if defeated then self.quietTarget=nil;return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')

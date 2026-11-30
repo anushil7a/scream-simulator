@@ -19,7 +19,7 @@ function Motion.Group(id,name,x,y)
  -- The crescent's tip crosses the centerline, but the whole blade belongs to the left hand.
  if name=="SickleHandle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
  if id=="aurelia" then
-  if string.sub(name,1,7)=="Trident" then return left end
+  if string.sub(name,1,7)=="Trident" then return "trident" end
   if string.find(name,"Shield") then return right end
  end
  if arms[name] then return x<0 and left or right end
@@ -138,6 +138,8 @@ local function attackTimes(state,now,stateAt,attack)
  return age,0,0
 end
 local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
+ local trident=group=="trident"
+ if trident then group=left end
  local a=action.tell[group] or zero
  local b=action.hit[group] or zero
  local rx,ry,rz=(a[1]*tell+b[1]*hit)*radians,(a[2]*tell+b[2]*hit)*radians,(a[3]*tell+b[3]*hit)*radians
@@ -157,7 +159,14 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
  elseif group=="body" then
   return CFrame.new(x,y,z)*around(0,actor.hip*scale,0,rx+math.cos(phase*2)*.03*gait,ry+swing*.07*gait,rz+swing*actor.sway*gait)
  elseif group==left or group==right then
-  return around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx-swing*side*actor.swing*gait,ry,rz)
+  local arm=around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx-swing*side*actor.swing*gait,ry,rz)
+  if x~=0 or y~=0 or z~=0 then arm=CFrame.new(x,y,z)*arm end
+  if trident and action==actions.TridentThrust and hit>0 then
+   -- The upright shaft would swing backward as the hand comes forward.
+   -- Pitch around the grip so the blade drives into the committed lane.
+   return arm*around(-2.17*scale,4.13*scale,-.55*scale,-150*hit*radians,0,-54*hit*radians)
+  end
+  return arm
  elseif group=="pendulum" then
   return around(0,4.35*scale,-1.3*scale,rx,ry,rz+math.sin(now*3.6)*.23*idle)
  elseif group=="flame" then
