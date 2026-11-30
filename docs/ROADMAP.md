@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 preserve the authored timing of custom gameplay sounds
+
+- The Roblox adapter applied each bundled fallback's speed even when configured to play a different recording. Custom hit, dodge, break and level-up audio now plays at 1×. The exact bundled fallback keeps its tuned speed. The focused fixture failed with the original adapter and passed 28 adapter and six client wiring checks after the fix. Independent review also replayed the failure and cleared the change.
+- In a disposable zero-ID City, the production adapter reported that each bundled fallback loaded and played at its intended speed. Hit was 1.22×, dodge 1.16×, break 0.96× and level-up 1.24×. Those properties were measured on actual Sound instances invoked by the local probe. This was not a listening or custom upload test.
+- The separate blank zero-ID Rojo place had zero scripts and Sounds in Edit. Its local Play session with a default avatar emitted the same three warning lines for asset 203785492. No runtime Sound in the blank client's visible data model had that ID. The warning does not require any Scream Simulator code or content. The exact Roblox object is still unidentified. Both disposable tabs closed.
+- See `build/verify-gameplay-cue-speed.json` for the full verification. Next record a listening pass with the owner's approved cue assets and nearby headset voice.
+
 ## November 30 restore aim UI only when the player can use it
 
 - The reticle and target card used to remain eligible through death, missing avatar parts and lost window focus. The reticle now waits for a living avatar and focused gameplay. The aim card hides immediately and returns only after a fresh nonempty ray sample. Existing visible cards still move into their new layout lane as soon as the viewport changes.

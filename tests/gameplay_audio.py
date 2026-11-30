@@ -41,6 +41,8 @@ local script={Parent={WaitForChild=function()return "mix" end}}
 local require=function(name)return name=="settings" and settings or RealMix end
 local Enum={RollOffMode={InverseTapered="tapered"},AssetFetchStatus={Success="Success"}}
 local Vector3={one={}}
+local originalTypeof=typeof
+local typeof=function(value)return value==game and "Instance" or originalTypeof(value) end
 local Audio=(function()
 '''
 checks='''
@@ -88,6 +90,15 @@ local suppressed=Audio.new();suppressed:SetContext(false,true);before=#nodes;loa
 check(#nodes==before and not suppressed:Play("Hit",30),"Late preload played during calibration")
 suppressed:SetContext(false,false);check(suppressed:Play("Hit",31),"Calibrated preload could not serve a fresh request")
 suppressed:Destroy()
+settings.Asset=function(kind)
+ if kind=="Hit" then return settings.Fallbacks.Hit.Asset end
+end
+local fallback=Audio.new()
+check(fallback:Play("Hit",40),"Packaged hit fallback did not play")
+local fallbackSound=nodes[#nodes]
+check(fallbackSound.SoundId==settings.Fallbacks.Hit.Asset and fallbackSound.PlaybackSpeed==settings.Fallbacks.Hit.Speed,
+ "Packaged fallback lost its tuned playback speed")
+fallback:Destroy()
 print("PASS "..checks.." actual gameplay audio adapter checks with mocked instances")
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.gameplay_audio_',dir=root/'tests',delete=False) as f:
