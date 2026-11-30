@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 reattach equipped gear after an avatar mount is replaced
+
+- Gear sync now compares the current hand or torso to the part it mounted against. It retires a detached model and restores the same equipped item when the replacement arrives. An explicit mount reference keeps authored internal welds from causing repeated rebuilds. Gameplay gear ownership, stats, and saves use their existing paths.
+- In disposable zero-ID Studio Edit, the old visual survived limb removal and had zero welds to the replacement. The corrected visual disappeared during the gap, then restored 13 welds for the fallback Megaphone hand, 13 for the fallback Organ torso, and two for an authored arm model with its own internal weld. All three remounted when replacement happened between two syncs and kept the same model when the mount was stable. The probe used native parts and staged limb replacement. It did not play an avatar loading or respawn sequence. See `build/gear-mount-native.json`. The tab closed.
+- Independent review cleared the final implementation. The focused gear suite passed 27 negative controls. See `build/verify-gear-mount-final.json` for the aggregate. Live avatar loading, physical headset and console play, and the City–Hall transfer remain release checks.
+
 ## November 30 return gameplay focus after the Roblox menu closes
 
 - Closing the Roblox system menu now clears a selected gameplay HUD button when no game panel is open. Selection outside the gameplay UI and focus inside an open game menu, dialogue or Test Tools are preserved. The existing system-menu sprint stop and Beam disarm stay in effect.

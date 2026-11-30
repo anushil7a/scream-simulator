@@ -81,18 +81,21 @@ function Equipment.SyncGear(player,item)
  local character=player.Character;if not character then return end
  local id=item and item.id
  local current=character:FindFirstChild("ProgressionGear")
- if current and current:GetAttribute("GearId")~=id then current:Destroy();current=nil end
  Equipment.Sync(player,false);Equipment.SyncMegaphone(player,false)
- if not item then return end
- if current then return end
+ local back=item and item.mount=="back"
+ local mount=item and (if back then (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
+  else (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")))
+ if current then
+  local fitted=current:FindFirstChild("EquippedMount")
+  if mount and current:GetAttribute("GearId")==id and fitted and fitted:IsA("ObjectValue") and fitted.Value==mount then return end
+  current:Destroy()
+ end
+ if not mount then return end
  local templates=game:GetService("ServerStorage"):FindFirstChild("GearTemplates")
  local template=templates and templates:FindFirstChild(item.template)
- local back=item.mount=="back"
- local mount=if back then (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
-  else (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
- if not mount then return end
+ local model
  if template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart",true) then
-  local model=template:Clone();model.Name="ProgressionGear";model:SetAttribute("GearId",id);model:SetAttribute("MountKind",back and "back" or "hand")
+  model=template:Clone();model.Name="ProgressionGear";model:SetAttribute("GearId",id);model:SetAttribute("MountKind",back and "back" or "hand")
   local palmDepth=template:GetAttribute("PalmSurfaceGrip")==true and (-mount.Size.Z/2+.06) or -.25
   local offset=back and CFrame.new(0,0,.8) or CFrame.new(0,-mount.Size.Y/2+.15,palmDepth)
   model:PivotTo(mount.CFrame*offset)
@@ -104,15 +107,19 @@ function Equipment.SyncGear(player,item)
   end
   model.Parent=character
  elseif back then
-  local model=Instance.new("Model");model.Name="ProgressionGear"
+  model=Instance.new("Model");model.Name="ProgressionGear"
   model:SetAttribute("GearId",id);model:SetAttribute("FallbackVisual",true);model:SetAttribute("MountKind","back")
   buildOrganPack(model,mount)
   model.Parent=character
  else
   -- Explicit temporary old art, never presented as an imported Blender model.
   if id=="Megaphone" then Equipment.SyncMegaphone(player,true) else Equipment.Sync(player,true) end
-  local model=character:FindFirstChild(id=="Megaphone" and "AcademyMegaphoneAccessory" or "MicroSpeakerAccessory")
+  model=character:FindFirstChild(id=="Megaphone" and "AcademyMegaphoneAccessory" or "MicroSpeakerAccessory")
   if model then model.Name="ProgressionGear";model:SetAttribute("GearId",id);model:SetAttribute("FallbackVisual",true);model:SetAttribute("MountKind","hand") end
+ end
+ if model then
+  -- Record the avatar part chosen by this builder, independent of authored internal welds.
+  local fitted=Instance.new("ObjectValue");fitted.Name="EquippedMount";fitted.Value=mount;fitted.Parent=model
  end
 end
 return Equipment

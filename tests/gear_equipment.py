@@ -40,13 +40,15 @@ end
 local character=node('Model');local hand=node('Part','RightHand');hand.Parent=character;local torso=node('Part','UpperTorso');torso.Parent=character
 local player={Character=character}
 for _,item in ipairs(G.Items)do
- local template=node('Model',item.template);local mesh=node('MeshPart','Authored');mesh.Parent=template;template.Parent=templates
+ local template=node('Model',item.template)
+ local internal=node('WeldConstraint');internal.Parent=template
+ local mesh=node('MeshPart','Authored');mesh.Parent=template;template.Parent=templates
  Equipment.SyncGear(player,item)
  local model=character:FindFirstChild('ProgressionGear');assert(model and model:GetAttribute('GearId')==item.id and not model:GetAttribute('FallbackVisual'))
  assert(model:GetAttribute('MountKind')==(item.mount=='back' and 'back' or 'hand'))
  local part=model:FindFirstChild('Authored');assert(not part.Anchored and not part.CanCollide and not part.CanQuery and not part.CanTouch and part.Massless)
  local weld=part:FindFirstChild('WeldConstraint');assert(weld.Part0==(item.mount=='back' and torso or hand) and weld.Part1==part)
- Equipment.SyncGear(player,item);assert(character:FindFirstChild('ProgressionGear')==model,'Repeated sync duplicated model')
+ Equipment.SyncGear(player,item);assert(character:FindFirstChild('ProgressionGear')==model,'Repeated sync duplicated model or followed an authored internal weld')
  Equipment.SyncGear(player,nil);assert(not character:FindFirstChild('ProgressionGear'))
  template:Destroy()
 end
@@ -80,6 +82,7 @@ for _,torsoName in ipairs({'UpperTorso','Torso'}) do
   and fallback:GetAttribute('MountKind')=='back','Organ fallback lost its back mount')
  assert(fallback:FindFirstChild('OrganPipe3'),'Organ fallback lost its pipe silhouette')
  for _,part in ipairs(fallback.children) do
+  if not part:IsA('BasePart') then continue end
   local weld=part:FindFirstChild('WeldConstraint')
   assert(weld and weld.Part0==back and weld.Part1==part,'Organ part is not welded to the torso')
   assert(part.CFrame.Z>back.Size.Z/2,'Organ part center is inside the torso')
@@ -99,9 +102,31 @@ for _,case in ipairs({{'RightHand',.6275},{'Right Arm',1},{'RightHand',1.5}})do
  assert(bracket.CFrame.Z-bracket.Size.Z/2<=rear.CFrame.Z+rear.Size.X/2
   and bracket.CFrame.Z+bracket.Size.Z/2>=grip.CFrame.Z,'Megaphone bracket no longer spans mouthpiece and grip')
 end
+for _,case in ipairs({{megaphone,'RightHand','Right Arm'}, {organ,'UpperTorso','Torso'}}) do
+ local item,firstName,nextName=table.unpack(case)
+ local rig=node('Model');local first=node('Part',firstName);first.Parent=rig;player.Character=rig
+ Equipment.SyncGear(player,item)
+ local initial=assert(rig:FindFirstChild('ProgressionGear'))
+ first:Destroy()
+ Equipment.SyncGear(player,item)
+ assert(initial.destroyed and not rig:FindFirstChild('ProgressionGear'),'Equipment survived after its mount disappeared')
+ local replacement=node('Part',nextName);replacement.Parent=rig
+ Equipment.SyncGear(player,item)
+ local remounted=assert(rig:FindFirstChild('ProgressionGear'),'Equipment did not return after replacement mount arrived')
+ local weld=assert(remounted:FindFirstChildWhichIsA('WeldConstraint',true))
+ assert(weld.Part0==replacement and remounted:GetAttribute('GearId')==item.id,'Equipment did not use the new mount')
+ local sameNameReplacement=node('Part',nextName)
+ replacement:Destroy();sameNameReplacement.Parent=rig
+ Equipment.SyncGear(player,item)
+ local updated=assert(rig:FindFirstChild('ProgressionGear'))
+ assert(remounted.destroyed and updated:FindFirstChildWhichIsA('WeldConstraint',true).Part0==sameNameReplacement,
+  'Replacement arriving in the same frame retained the old weld')
+ Equipment.SyncGear(player,item)
+ assert(rig:FindFirstChild('ProgressionGear')==updated,'Healthy remount was unnecessarily rebuilt')
+end
 local respawn=node('Model');local arm=node('Part','Right Arm');arm.Parent=respawn;player.Character=respawn
 Equipment.SyncGear(player,G.Get('MosaicMic'));assert(respawn:FindFirstChild('ProgressionGear'))
-print('PASS actual equipment lifecycle, Organ torso readiness, R15/R6 welds and three Megaphone grip depths; synthetic transforms')
+print('PASS actual equipment lifecycle, missing and replaced mounts, Organ torso readiness, R15/R6 welds and three Megaphone grip depths; synthetic transforms')
 '''
 def run_equipment(payload, expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
@@ -118,10 +143,16 @@ def run_equipment(payload, expected=None):
 run_equipment(code)
 if '--negative-controls' in sys.argv:
  for old,new,reason in [
+  ('if mount and current:GetAttribute("GearId")==id and fitted and fitted:IsA("ObjectValue") and fitted.Value==mount then return end',
+   'if item and current:GetAttribute("GearId")==id then return end','Equipment survived after its mount disappeared'),
+  ('and fitted.Value==mount then return end','then return end','Replacement arriving in the same frame retained the old weld'),
+  ('local fitted=current:FindFirstChild("EquippedMount")\n  if mount and current:GetAttribute("GearId")==id and fitted and fitted:IsA("ObjectValue") and fitted.Value==mount then return end',
+   'local weld=current:FindFirstChildWhichIsA("WeldConstraint",true)\n  if mount and current:GetAttribute("GearId")==id and weld and weld.Part0==mount then return end',
+   'Repeated sync duplicated model or followed an authored internal weld'),
   ('math.max(0,hand.Size.Z/2-.02)','0','Megaphone mouthpiece crosses the palm'),
   ('Vector3.new(.16,.18,.24+forward)','Vector3.new(.16,.18,.24)','Megaphone bracket no longer spans mouthpiece and grip'),
   ('template:GetAttribute("PalmSurfaceGrip")==true and (-mount.Size.Z/2+.06) or -.25','-.25','Prepared palm grip does not follow hand depth'),
-  ('elseif back then\n  local model=Instance.new("Model");model.Name="ProgressionGear"','elseif false then\n  local model=Instance.new("Model");model.Name="ProgressionGear"','Organ fallback lost its back mount'),
+  ('elseif back then\n  model=Instance.new("Model");model.Name="ProgressionGear"','elseif false then\n  model=Instance.new("Model");model.Name="ProgressionGear"','Organ fallback lost its back mount'),
   ('character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))','character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("RightHand"))','Organ mounted before the torso was ready'),
  ]:
   assert code.count(old)==1,old
