@@ -39,22 +39,29 @@ def place(role, universe, source, destination, temporary, out):
             'sourcePlaceId': source, 'destinationPlaceId': destination}
 
 
-def main():
+def main(output_dir=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--test-ids', type=int, nargs=3, metavar=('UNIVERSE', 'CITY', 'HALL'))
     args = parser.parse_args()
     universe, city, hall = args.test_ids or (0, 0, 0)
     if args.test_ids and (not all(0 < n < 2**53 for n in (universe, city, hall)) or city == hall):
         parser.error('Use a positive approved test universe ID and distinct positive test place IDs.')
-    out = ROOT / 'build' / 'world-travel'
+    out = output_dir or ROOT / 'build' / 'world-travel'
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='world-travel-') as directory:
+    with tempfile.TemporaryDirectory(prefix='world-travel-', dir=out) as directory:
         temporary = Path(directory)
-        artifacts = [place('City', universe, city, hall, temporary, out), place('Hall', universe, hall, city, temporary, out)]
-    manifest = {'mode': 'studio-test' if args.test_ids else 'zero-id-rehearsal', 'universeId': universe,
-                'artifacts': artifacts, 'scope': 'Map geometry and travel only. No gameplay profiles or commerce.'}
-    suffix = 'studio-test' if args.test_ids else 'rehearsal'
-    (out / f'{suffix}.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        artifacts = [place('City', universe, city, hall, temporary, temporary),
+                     place('Hall', universe, hall, city, temporary, temporary)]
+        manifest = {'mode': 'studio-test' if args.test_ids else 'zero-id-rehearsal', 'universeId': universe,
+                    'artifacts': artifacts, 'scope': 'Map geometry and travel only. No gameplay profiles or commerce.'}
+        suffix = 'studio-test' if args.test_ids else 'rehearsal'
+        filename = f'{suffix}.json'
+        (temporary / filename).write_text(json.dumps(manifest, indent=2) + '\n')
+        (out / filename).unlink(missing_ok=True)
+        for artifact in artifacts:
+            name = artifact['file']
+            (temporary / name).replace(out / name)
+        (temporary / filename).replace(out / filename)
 
 
 if __name__ == '__main__':

@@ -1,8 +1,14 @@
 """Actual Studio-only travel gate with engine and transport doubles."""
 from pathlib import Path
+from unittest.mock import patch
+import hashlib
+import json
 import subprocess
 import tempfile
 import sys
+
+import build_sustained_review
+import build_world_travel
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = (ROOT / 'prototypes/resonance-arena/travel/TravelGate.luau').read_text(encoding='utf-8-sig')
@@ -496,6 +502,97 @@ for flag in ("--travel-studio-ids", "--travel-client-ids"):
                                 capture_output=True, text=True, timeout=10)
         assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
 print("PASS fourteen linked gameplay build input guards")
+
+# Drive the actual builders against isolated output directories. A tool failure
+# after writing half an artifact must preserve both previous published files.
+def check_pair_build(builder, flags, names, metadata):
+    with tempfile.TemporaryDirectory(prefix='travel-pair-regression-') as directory:
+        output = Path(directory)
+        expected = {name: ('verified ' + name).encode() for name in (*names, *metadata)}
+        for name, raw in expected.items():
+            (output / name).write_bytes(raw)
+
+        def build(result, fail_hall=False, change_asset=False, fail_replace=False):
+            altered = False
+            read_bytes = Path.read_bytes
+            replace = Path.replace
+            referenced_asset = ROOT / 'assets/vfx/FireBeam.rbxm'
+
+            def tool(command, **kwargs):
+                nonlocal altered
+                if command[1] == 'build':
+                    target = Path(command[-1])
+                    target.write_bytes((result + ':' + target.name).encode())
+                    if target.name.startswith('Hall'):
+                        if fail_hall:
+                            raise subprocess.CalledProcessError(1, command)
+                        altered = change_asset
+                return subprocess.CompletedProcess(command, 0)
+
+            def staged_read(path):
+                raw = read_bytes(path)
+                return raw + b'asset changed' if altered and path == referenced_asset else raw
+
+            def staged_replace(path, target):
+                if fail_replace and path.name == names[1]:
+                    raise PermissionError('Simulated open Hall artifact')
+                return replace(path, target)
+
+            with (patch.object(sys, 'argv', ['build'] + flags),
+                  patch.object(builder.subprocess, 'run', side_effect=tool),
+                  patch.object(Path, 'read_bytes', staged_read),
+                  patch.object(Path, 'replace', staged_replace)):
+                builder.main(output)
+
+        try:
+            build('partial', fail_hall=True)
+        except subprocess.CalledProcessError:
+            pass
+        else:
+            raise AssertionError('Injected Hall failure did not stop the build')
+        assert {p.name: p.read_bytes() for p in output.iterdir()} == expected, (
+            'Failed Hall build replaced the previous verified pair', builder.__name__)
+
+        if len(metadata) == 2:
+            try:
+                build('changed asset', change_asset=True)
+            except RuntimeError as error:
+                assert 'sources changed' in str(error)
+            else:
+                raise AssertionError('A bundled asset changed without invalidating the staged pair')
+            assert {p.name: p.read_bytes() for p in output.iterdir()} == expected
+
+        build('complete')
+        assert set(p.name for p in output.iterdir()) == set(expected)
+        if len(metadata) == 2:
+            manifests = [json.loads((output / name).read_text()) for name in metadata]
+            hashes = [entry['artifactSha256'] for entry in manifests]
+            assert manifests[0]['sourceSha256'] == manifests[1]['sourceSha256']
+            assert [(entry['sourcePlaceId'], entry['destinationPlaceId']) for entry in manifests] == [
+                (99000000002, 99000000003), (99000000003, 99000000002)]
+        else:
+            manifest = json.loads((output / metadata[0]).read_text())
+            assert [entry['file'] for entry in manifest['artifacts']] == list(names)
+            hashes = [entry['sha256'] for entry in manifest['artifacts']]
+        assert hashes == [hashlib.sha256((output / file).read_bytes()).hexdigest() for file in names]
+
+        try:
+            build('interrupted replacement', fail_replace=True)
+        except PermissionError as error:
+            assert 'open Hall' in str(error)
+        else:
+            raise AssertionError('Injected Hall replacement failure did not stop the build')
+        assert all(not (output / name).exists() for name in metadata), (
+            'An interrupted replacement advertised an incomplete pair', builder.__name__)
+
+
+for flag, suffix in (('--travel-studio-ids', 'StudioTest'), ('--travel-client-ids', 'ClientTest')):
+    names = tuple(role + 'PlayableTravel' + suffix for role in ('City', 'Hall'))
+    check_pair_build(build_sustained_review, [flag, '99000000001', '99000000002', '99000000003'],
+                     tuple(name + '.rbxl' for name in names), tuple(name + '.provenance.json' for name in names))
+check_pair_build(build_world_travel, [], ('CityTravelRehearsal.rbxl', 'HallTravelRehearsal.rbxl'), ('rehearsal.json',))
+print('PASS paired-build success, failed compile, changed asset, and interrupted replacement checks')
+
 
 if '--negative-controls' in sys.argv:
     hall = GATE + HALL_WORLD_SETUP + WORLD

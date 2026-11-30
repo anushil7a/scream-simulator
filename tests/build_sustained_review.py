@@ -15,18 +15,23 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 def absolute_paths(node):
+    files = set()
     if isinstance(node, dict):
         for key, value in node.items():
             if key == "$path":
-                node[key] = str(ROOT / value)
+                path = ROOT / value
+                node[key] = str(path)
+                if path.is_file():
+                    files.add(path)
             else:
-                absolute_paths(value)
+                files.update(absolute_paths(value))
     elif isinstance(node, list):
         for value in node:
-            absolute_paths(value)
+            files.update(absolute_paths(value))
+    return files
 
 
-def main():
+def main(output_dir=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--transport-mutation', choices=('drop-stop', 'corrupt-replay'),
                         help='Build only an intentionally broken, guarded transport negative control')
@@ -82,7 +87,7 @@ def main():
         # templates. The production project and both asset files are untouched.
         templates = project["tree"]["ReplicatedStorage"]["VfxTemplates"]
         del templates["FireBeam"], templates["StarterBeam"]
-    absolute_paths(project)
+    referenced_files = absolute_paths(project)
     source = ROOT / "src/ServerScriptService"
     server = project["tree"]["ServerScriptService"]
     del server["$path"]
@@ -107,11 +112,7 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
           "StudioSustainedDestruction.server.luau", "StudioSustainedPvp.server.luau", "StudioProgression.server.luau", "StudioFirstBeam.server.luau",
           "StudioTrainingRoam.server.luau", "StudioPerformance.server.luau", "StudioVoiceTransport.server.luau", "StudioVoiceTransport.client.luau", "support/HeartbeatSummary.luau"]),
     })
-    if args.test_tools_local:
-        fingerprint_paths = sorted(set(fingerprint_paths) | {
-            ROOT / "assets/vfx/HollowPurpleBeam.rbxmx",
-            ROOT / "assets/review/MosaicFountain.rbxmx",
-        })
+    fingerprint_paths = sorted(set(fingerprint_paths) | referenced_files)
     if args.test_beam_damage_local_qa:
         fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioTestBeamDamageReview.server.luau"})
     if args.central_pvp_local_qa:
@@ -145,10 +146,11 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
             digest.update(path.read_bytes() + b"\0")
         return digest.hexdigest()
     source_hash = source_fingerprint()
-    output = ROOT / "build"
+    output = output_dir or ROOT / "build"
     output.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="scream-review-") as temp:
+    with tempfile.TemporaryDirectory(prefix="scream-review-", dir=output if travel_pair else None) as temp:
         temp = Path(temp)
+        artifacts_dir = temp if travel_pair else output
         transport_fixture = (ROOT / "tests/StudioVoiceTransport.server.luau").read_text()
         builds = [("SustainedLocalPlay", ""), ("SustainedNativeFixture", fixture), ("PerformanceReview", performance), ("VoiceTransportReview", transport_fixture), ("TrainingRoamReview", (ROOT / "tests/StudioTrainingRoam.server.luau").read_text())]
         if travel_pair:
@@ -186,7 +188,8 @@ end)
             project = copy.deepcopy(template)
             server = project["tree"]["ServerScriptService"]
             script = temp / "Bootstrap.server.luau"
-            provenance = output / (name + ".provenance.json")
+            artifact = artifacts_dir / (name + ".rbxl")
+            provenance = artifacts_dir / (name + ".provenance.json")
             provenance.unlink(missing_ok=True)
             stamp = f'workspace:SetAttribute("ReviewBuildName", "{name}")\nworkspace:SetAttribute("ReviewSourceSha256", "{source_hash}")\n'
             hall_mode = args.resonance_local_qa or name.startswith("HallPlayableTravel")
@@ -359,12 +362,12 @@ end
             project["name"] = name + ("_ISOLATED_TEST_ONLY" if client_travel else "_DO_NOT_PUBLISH")
             project_path = temp / "review.project.json"
             project_path.write_text(json.dumps(project, indent=2))
-            subprocess.run([rojo, "build", str(project_path), "-o", str(output / (name + ".rbxl"))], check=True)
+            subprocess.run([rojo, "build", str(project_path), "-o", str(artifact)], check=True)
             if source_fingerprint() != source_hash:
                 raise RuntimeError("Review sources changed during build; rebuild before testing")
             provenance.write_text(json.dumps({
                 "build": name, "sourceSha256": source_hash, "mutation": args.transport_mutation,
-                "artifactSha256": hashlib.sha256((output / (name + ".rbxl")).read_bytes()).hexdigest(),
+                "artifactSha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
                 "scope": ("Playable isolated transfer test with temporary profiles and commerce disabled. Not executed."
                           if travel_ids else "Compiled disposable local fixture; not executed or published"),
                 **({"universeId": universe, "sourcePlaceId": source_place, "destinationPlaceId": destination,
@@ -372,6 +375,15 @@ end
                    if travel_ids else {}),
                 **({"proceduralFallback": ["FireBeam", "StarterBeam"]} if args.test_tools_local else {}),
             }, indent=2) + "\n")
+        if travel_pair:
+            # Once staging succeeds, publish both artifacts before their sidecars.
+            # An interrupted replacement leaves the pair missing verification.
+            for name, _ in builds:
+                (output / (name + ".provenance.json")).unlink(missing_ok=True)
+            for extension in (".rbxl", ".provenance.json"):
+                for name, _ in builds:
+                    filename = name + extension
+                    (temp / filename).replace(output / filename)
     if travel_ids:
         print("Built both playable isolated transfer tests; no Roblox test was run.")
     elif args.travel_local_qa:

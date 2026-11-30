@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 verify City and Hall builds as a pair
+
+- A simulated Hall build failure wrote partial bytes after City succeeded. The old builder replaced the verified City file while Hall and its metadata were incomplete. The playable and travel-only builders now stage both files and their metadata in the destination build folder before replacing the previous outputs. They write verification metadata after the binaries. If final replacement is interrupted, only a pair with complete matching metadata can be accepted.
+- The playable fingerprint now includes four files referenced by the build project: three beam templates and the mosaic fountain. The injected asset change and Hall failure both preserved the previous pair. An injected Hall-file lock during final replacement left verification metadata unavailable. Real Rojo builds produced the two Studio and two Roblox-client artifacts with fictitious IDs. The sidecars had reciprocal endpoints and matching per-mode source and artifact hashes.
+- Independent review, focused travel checks, and all 323 local checks and builds passed with unchanged verification inputs. See the [pair verification rule](RELEASE_HANDOFF.md#resonance-hall-and-the-two-world-goal). Final replacement is sequential. Each output pair should have one build at a time. Live teleport, physical-console voice and shared persistence still require the approved isolated environment.
+
 ## November 30 add Aurelia and Typhon audio source files
 
 - Aurelia has an ascending three-pluck warning and bright trident impact chord. Typhon has a two-hit drum warning and falling tremor impact. The four original, local WAVs are listed in the [source manifest](../assets/audio/bosses/manifest.json). No runtime cue entries or asset IDs are assigned.
