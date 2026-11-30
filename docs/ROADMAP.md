@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain a body-blocked beam to the attacker
+
+- A valid defender screened by another avatar contributes to the existing two-tick **Beam hit cover** cue if the beam has no target contact or confirmed dodge. The private **Body block** cue has its own throttle. The blocking avatar's identity is absent from the attacker result.
+- In matched zero-ID Hall Studio runs with three clients, a spawn-protected avatar's UpperTorso blocked the ray to the far target. Both stayed at 100 HP. The baseline attacker received no result during the sampled cast, while the candidate showed **BEAM HIT COVER** once. Only the far defender showed **BODY BLOCK** in both. One candidate attempt never acknowledged the synthetic cast and was excluded from the comparison. See `build/hall-body-feedback/native-result.json`.
+- Independent review cleared the combat and privacy checks. The focused suite passed 15,527 assertions and 16 negative controls, including missing attacker feedback and coupling it to the defender throttle. See `build/verify-hall-body-feedback-final.json`. The cast used scripted aim and power through the normal remote. Real microphone, physical controls and internet multiplayer remain open.
+
 ## November 30 give armed Hall players a next action on the safe apron
 
 - The Beams HUD says **Step onto the PvP floor** while armed and ready on the safe apron. Compact layouts use **Enter PvP floor**. Spawn shield, microphone setup, cooldown, quiet reset and active attack feedback retain priority.

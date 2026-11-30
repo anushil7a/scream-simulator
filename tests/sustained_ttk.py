@@ -50,7 +50,7 @@ local workspace={Raycast=function(_,origin,delta,params)
 end}
 local VoiceEligibility={Allowed=function(s)return s==true end}
 local sustained=Adapter.new(Attack,VoiceCombat,function(origin,aim)return (aim-origin).Unit end)
-local dodgeCues,coverCues,evadedCues,bodyCues={},{},{},{}
+local dodgeCues,coverCues,evadedCues,bodyCues,missCues={},{},{},{},{}
 local visualRecipients,visualColor
 local colorReads=0
 local effect={FireClient=function(_,p,kind,humanoid,sequence,total)
@@ -58,6 +58,7 @@ local effect={FireClient=function(_,p,kind,humanoid,sequence,total)
  elseif kind=='BeamBodyBlocked' then table.insert(bodyCues,{p,humanoid,sequence})
  elseif kind=='SustainedCover' then table.insert(coverCues,{p,sequence,clock,total})
  elseif kind=='SustainedEvaded' then table.insert(evadedCues,{p,sequence,clock})
+ elseif kind=='SustainedNoHit' then table.insert(missCues,{p,sequence})
  elseif kind=='SustainedBeam' and visualRecipients then table.insert(visualRecipients,{p,total}) end
 end,FireAllClients=function()end}
 local function sustainedEnd()end
@@ -255,6 +256,25 @@ do
  blocker=nil
  ids,targets,packet=resolve(a,5)
  check(#bodyCues==2 and #ids==2 and targets['player:2'].humanoid==b.h and packet.length==54.75,'Unblocked beam changed damage eligibility or emitted cover')
+ -- A shielded front avatar still blocks the far player's sight ray.
+ local shooter=sessions[a]
+ shooter.micReady=true;shooter.voiceEligibility=true;shooter.data={level=1};shooter.sustained=sustained.New()
+ roster={a,b,c}
+ sessions[c].protectedUntil=20
+ b.h.Health=480;c.h.Health=480
+ blocker=body;coverCues,bodyCues,missCues={},{},{}
+ clock=10
+ check(sustained.Begin(shooter.sustained,clock,{sequence=1,power=1,aim=b.root.Position},sustainedContext(a,shooter,clock)),'Body-block fixture did not start')
+ for i=1,5 do
+  clock=10+i*.21
+  sustained.Pulse(shooter.sustained,clock,{sequence=1,sample=i,power=1,aim=b.root.Position},sustainedContext(a,shooter,clock))
+  stepSustained(a,shooter,clock)
+  if i==1 then check(#coverCues==0,'Body block cue emitted before two blocked ticks') end
+ end
+ check(b.h.Health==480 and c.h.Health==480,'Shielded body block allowed damage')
+ check(#bodyCues==1 and bodyCues[1][1]==b,'Shielded body block did not preserve private defender feedback')
+ check(#coverCues==1 and coverCues[1][1]==a,'Body-blocked attacker did not receive the cover cue')
+ check(#missCues==0,'Body-blocked attacker received a generic miss')
  sightRay=nil;roster=nil
 end
 print('PASS '..n..' actual authority-path TTK/guard assertions; synthetic scheduling, geometry and humanoid endpoint')
@@ -289,7 +309,7 @@ if '--negative-controls' in sys.argv:
   out=run(code.replace(before,'  '+branch))
   assert out.returncode and expected in out.stderr,(out.stdout,out.stderr)
  print('PASS 2 dodge-to-cover transition negative controls')
- failure=run(code.replace('beam.obstruction and noContact','beam.obstruction and noHit'))
+ failure=run(code.replace('obstructed and noContact','obstructed and noHit'))
  assert failure.returncode!=0 and 'Missing/duplicate or public cover cue' in failure.stderr,failure.stderr
  print('PASS obstruction after damage negative control')
  for old,new,message in [('sameCombatMode(sessions[ctx.player],ts)','true','Guard allowed damage mixedMode'),('now>=targetProtectedUntil','true','Guard allowed damage protected'),('intent.coverTicks==2','intent.coverTicks==1','Cover cue emitted before two blocked ticks'),('intent.coverReported=true','intent.coverTicks=nil','Missing/duplicate or public cover cue'),('intent.evadeReported=true','intent.evadeReported=false','Attacker dodge cue incorrectly routed or repeated')]:
@@ -303,11 +323,20 @@ if '--negative-controls' in sys.argv:
  for old,new,message in [
   ('effect:FireClient(p,"BeamBodyBlocked",h)','effect:FireClient(ctx.player,"BeamBodyBlocked",h)','Eligible body cover did not send one private defender cue'),
   ('ts.nextBeamBodyBlockCueAt=now+1','ts.nextBeamBodyBlockCueAt=now','Different beam bypassed defender cooldown'),
-  ('now>=ts.dodgingUntil and now>=(ts.nextBeamBodyBlockCueAt or 0)','now>=(ts.nextBeamBodyBlockCueAt or 0)','Body cover cue leaked to dodge'),
+  ('elseif hit and h and now>=ts.dodgingUntil then','elseif hit and h then','Body cover cue leaked to dodge'),
   ('if blocker and blocker~=p and blocker~=ctx.player and blocker.Character==ancestor then','if ancestor:IsA("Model") then','Body cover cue leaked to geometry or NPC'),
  ]:
   assert old in code
   out=run(code.replace(old,new));assert out.returncode and message in out.stderr,(old,out.stdout,out.stderr)
+ old='local obstructed=beam.obstruction or beam.bodyBlocked'
+ assert code.count(old)==1
+ out=run(code.replace(old,'local obstructed=beam.obstruction'))
+ assert out.returncode and 'Body-blocked attacker did not receive the cover cue' in out.stderr,out.stderr
+ old='       bodyBlocked=true\n       if now>=(ts.nextBeamBodyBlockCueAt or 0) then'
+ assert code.count(old)==1
+ out=run(code.replace(old,'       if now>=(ts.nextBeamBodyBlockCueAt or 0) then\n        bodyBlocked=true'))
+ assert out.returncode and 'Body-blocked attacker did not receive the cover cue' in out.stderr,out.stderr
+ print('PASS controls for missing attacker cover and coupling it to the defender throttle')
  old='tint=tint or beamColor(p,s)'
  assert code.count(old)==1
  out=run(code.replace(old,'tint=beamColor(p,s)'))

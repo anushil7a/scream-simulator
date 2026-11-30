@@ -480,6 +480,7 @@ local function sustainedContext(p,s,now)
 end
 local function resolveSustained(ctx,direction,stats,now)
  local ids,details,dodged={},{},{}
+ local bodyBlocked=false
  local function add(id,detail)
   if not details[id] then table.insert(ids,id);details[id]=detail end
  end
@@ -495,13 +496,16 @@ local function resolveSustained(ctx,direction,stats,now)
     if clear then
      if now<ts.dodgingUntil and not ts.premiumRoll then table.insert(dodged,p)
      else add("player:"..p.UserId,{player=p,session=ts,humanoid=h}) end
-    elseif hit and h and now>=ts.dodgingUntil and now>=(ts.nextBeamBodyBlockCueAt or 0) then
+    elseif hit and h and now>=ts.dodgingUntil then
      local ancestor=hit.Instance
      while ancestor and ancestor~=workspace do
       local blocker=ancestor:IsA("Model") and Players:GetPlayerFromCharacter(ancestor)
       if blocker and blocker~=p and blocker~=ctx.player and blocker.Character==ancestor then
-       ts.nextBeamBodyBlockCueAt=now+1
-       effect:FireClient(p,"BeamBodyBlocked",h)
+       bodyBlocked=true
+       if now>=(ts.nextBeamBodyBlockCueAt or 0) then
+        ts.nextBeamBodyBlockCueAt=now+1
+        effect:FireClient(p,"BeamBodyBlocked",h)
+       end
        break
       end
       ancestor=ancestor.Parent
@@ -529,7 +533,7 @@ local function resolveSustained(ctx,direction,stats,now)
    end
   end
  end
- return ids,details,{origin=ctx.origin,direction=direction,length=length,width=stats.width,power=stats.power,obstruction=obstruction,dodged=dodged}
+ return ids,details,{origin=ctx.origin,direction=direction,length=length,width=stats.width,power=stats.power,obstruction=obstruction,dodged=dodged,bodyBlocked=bodyBlocked}
 end
 local function clearTrainingStrike(bot)
  local strike=bot.strike
@@ -587,13 +591,14 @@ local function stepSustained(p,s,now)
   if not intent.volleyHit then intent.volleyHit=BeachVolley.Hit(p,beam.origin,beam.direction,beam.length,beam.width,beam.power)==true end
   local noContact=#hits==0 and not intent.soccerHit and not intent.volleyHit
   local noHit=noContact and not intent.damageTotal
+  local obstructed=beam.obstruction or beam.bodyBlocked
   if noContact and #beam.dodged>0 and not intent.evadeReported then
    intent.evadeReported=true
    local lastDamage=intent.damageTotal and math.floor(intent.damageTotal+.5)
    effect:FireClient(p,"SustainedEvaded",nil,p:GetAttribute("SustainedSequence"),lastDamage)
   end
   if not intent.coverReported then
-   local blocked=beam.obstruction and noContact and #beam.dodged==0
+   local blocked=obstructed and noContact and #beam.dodged==0
    intent.coverTicks=blocked and (intent.coverTicks or 0)+1 or nil
    if intent.coverTicks==2 then
     intent.coverReported=true
@@ -602,7 +607,7 @@ local function stepSustained(p,s,now)
    end
   end
   if not intent.openMissReported then
-   local open=noHit and not beam.obstruction and #beam.dodged==0 and not intent.coverReported and not intent.evadeReported
+   local open=noHit and not obstructed and #beam.dodged==0 and not intent.coverReported and not intent.evadeReported
    intent.openTicks=open and (intent.openTicks or 0)+1 or nil
    if intent.openTicks==4 then
     intent.openMissReported=true
