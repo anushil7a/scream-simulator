@@ -426,7 +426,7 @@ for _,spec in ipairs(Catalog.Entries) do
  end
  local x,z=a.x,a.z;Motion.Step(a,spec,100)
  check(math.sqrt((a.x-x)^2+(a.z-z)^2)<=spec.moveSpeed*.25+.0001,"stall cannot teleport")
- for turn=1,2 do
+ for turn=1,3 do
   local pattern=Patterns.Build(spec.id,turn,22,0,spec.radius,spec.moveLeash)
   for _,shape in ipairs(pattern.shapes) do
    if shape.kind=="disk" then
@@ -589,14 +589,26 @@ for _,id in ipairs({"metronome","conductor"}) do
     or math.atan2(shape.x-strike.x,shape.z-strike.z)-math.pi/3
    local expected=variant*(id=="metronome" and math.pi/2 or math.pi/6)
    check(strike.kind=="Ranged" and math.abs(offset-expected)<.001,"Ranged fallback repeated a warning variant: "..id.." turn "..turn)
+   if id=="metronome" then
+    local position=ctx.position-boss.center
+    check(Patterns.Hits(strike,position.X,position.Z),"Metronome sweep missed its stationary target on turn "..turn)
+    local exit=Vector3.new(math.cos(shape.angle),0,-math.sin(shape.angle))*(shape.width/2+.2)
+    ctx.position+=exit
+    check(not Patterns.Hits(strike,position.X+exit.X,position.Z+exit.Z),"Metronome sweep lost its sidestep")
+    if turn~=5 then ctx.position-=exit end
+   end
   end
+  local previousHits=#damage
   isolated:Step(now+boss.spec.windup+.11)
+  if id=="metronome" and variant~=-1 then
+   check(#damage==previousHits+(turn==5 and 0 or 1),"Metronome swing did not match its committed footprint")
+  end
  end
 end
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
-def run_service(source, expected=None):
-    code=setup+'\nlocal Layout=(function()\n'+layout+'\nend)()\nlocal script={Parent={CompactLayout="CompactLayout"}}\nlocal function require(name) assert(name=="CompactLayout");return Layout end\nlocal Catalog=(function()\n'+cat+'\nend)()\nlocal Rules=(function()\n'+rules+'\nend)()\nlocal Motion=(function()\n'+motion+'\nend)()\nlocal Patterns=(function()\n'+patterns+'\nend)()\nlocal Service=(function()\nlocal Service={}\nlocal os={clock=function()return testClock end}'+source+'\nend)()\n'+tests
+def run_service(source, expected=None, pattern_source=patterns):
+    code=setup+'\nlocal Layout=(function()\n'+layout+'\nend)()\nlocal script={Parent={CompactLayout="CompactLayout"}}\nlocal function require(name) assert(name=="CompactLayout");return Layout end\nlocal Catalog=(function()\n'+cat+'\nend)()\nlocal Rules=(function()\n'+rules+'\nend)()\nlocal Motion=(function()\n'+motion+'\nend)()\nlocal Patterns=(function()\n'+pattern_source+'\nend)()\nlocal Service=(function()\nlocal Service={}\nlocal os={clock=function()return testClock end}'+source+'\nend)()\n'+tests
     with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
         f.write(code);name=f.name
     try:
@@ -612,6 +624,8 @@ def run_service(source, expected=None):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service, 'Metronome sweep missed its stationary target on turn 2',
+                patterns.replace('lane(offset,5,a+(across and math.pi/2 or 0))','lane(0,5,a+(across and math.pi/2 or 0))'))
     run_service(service.replace('workspace:GetServerTimeNow()+(b.readyAt-os.clock())','workspace:GetServerTimeNow()+Catalog.Respawn'),
                 'respawn deadline must use server epoch and remaining duration')
     run_service(service.replace('b.model:SetAttribute("BossRespawnAt",nil)',''),

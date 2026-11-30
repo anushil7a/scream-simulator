@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 make Metronome's sideways sweep commit across the challenger
+
+- The alternate Pendulum Sweep now crosses the selected player's position at windup instead of running sideways through the boss. The lane stays fixed after commit and is clamped to fit inside the arena. A player near the edge can still start outside it. The 1.5-second tell, 19 damage, and 4.5-second interval are unchanged.
+- Matched zero-ID Studio Play runs staged a level-10 challenger at 22 studs and selected the sideways variant. The baseline sweep resolved for zero damage while the avatar stood still. The candidate resolved for 19 damage (121 to 102 HP). A second candidate run walked 5.36 studs out of the same committed warning and took zero damage. The fixture scripted opt-in, attack selection and movement. Both disposable places closed. See `build/metronome-sweep/native-result.json`.
+- Independent review passed the placement math and reproduced the regression with the prior centered lane. The focused service suite passed 11,866 assertions with the expanded corner checks. Aggregate evidence is in `build/verify-metronome-sweep-final.json`. Unassisted first-boss difficulty, real microphone play and physical controls remain open.
+- The visual audit found that Eclipse Conductor performs Baton Sweep with an empty glove. Next, give the strike a visible baton that stays attached through windup, contact and recovery.
+
 ## November 30 match boss arrival guidance to beam readiness
 
 - Arriving at a boss with automatic beams now shows the same beam readiness as the aim card. The route gives a next action for unavailable and disarmed voice, cooldown, quiet gating, and active beams. Level requirements, defeated bosses and reward timers keep their existing priority.

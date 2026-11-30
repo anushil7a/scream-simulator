@@ -23,7 +23,11 @@ function Patterns.Build(id,turn,x,z,radius,leash)
    shapes={forward(5.5,8,8)}
   else
    name="Pendulum sweep · step sideways";style="PendulumSweep"
-   shapes={lane(0,5,a+((turn-1)/2%2)*math.pi/2)}
+   local across=(turn-1)/2%2==1
+   -- The sideways variant crosses the target's committed position. Keep a
+   -- margin inside the reserved circle so its ends stay on the arena floor.
+   local offset=across and -math.min(math.sqrt(x*x+z*z),math.max(0,room-3)) or 0
+   shapes={lane(offset,5,a+(across and math.pi/2 or 0))}
   end
  elseif id=="golem" then
   if melee then
