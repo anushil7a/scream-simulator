@@ -503,7 +503,15 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    if quietCollar then
     -- Use the normally hidden shell slot for a short, still cue at the caster.
     local offset=math.min(length*.2,.7)
-    line(rig,origin+dir*offset,origin+dir*math.min(length,offset+1.15),radius*.72,color,.42,Enum.Material.SmoothPlastic)
+    local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
+    if tier==9 then
+     -- Roll the square around the beam; its corners fit the round collar's radius.
+     local side=radius*.72/math.sqrt(2)
+     local pose=basis*CFrame.new(0,0,-(offset+span*.5))*CFrame.Angles(0,math.pi/2,0)*CFrame.Angles(math.pi/4,0,0)
+     draw(rig,Enum.PartType.Block,Vector3.new(span,side,side),pose,color,.42,Enum.Material.SmoothPlastic)
+    else
+     line(rig,origin+dir*offset,origin+dir*(offset+span),radius*.72,color,.42,Enum.Material.SmoothPlastic)
+    end
    else
     line(rig,origin,finish,radius*.72,color,.83,Enum.Material.SmoothPlastic)
    end

@@ -141,7 +141,8 @@ for _,width in ipairs({1,7})do
      local first=r.parts[1]
      if level>=80 then
       check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
-       and near(first.Size.X,1.15) and first.Color==color,'Quiet high-tier launch collar missing or emissive')
+       and near(first.Size.X,if level<90 then .45 elseif level<100 then .7 else 1.15)
+       and first.Shape==(level>=90 and level<100 and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,'Quiet high-tier launch collar missing or emissive')
      else
       check(first.LocalTransparencyModifier==1,'Quiet starter or mid-tier shell became visible')
      end

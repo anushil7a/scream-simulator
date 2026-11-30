@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 distinguish level 80, 90 and 100 Quiet beams
+
+- Quiet beams near the observer use the existing matte collar slot for three launch shapes. Level 80 gets a 0.45-stud round ring, level 90 gets a 0.70-stud square rolled around the beam, and level 100 keeps the 1.15-stud round ring. The angular crest fits the old radial envelope. All three keep the authoritative tint and four-part limit.
+- In a zero-ID Studio Edit comparison using both actual renderers with the same input width and yellow tint, the original rings all measured 1.15 studs. The new shapes measured 0.45, 0.70 and 1.15 studs. The level-90 local X axis matched the beam direction and its span stayed inside a 0.05-stud test beam in three directions. See `build/quiet-crest/native-result.json` and `QuietBeamCrestsBeforeAfter.jpg` in that folder. The image uses a fixed staged camera, not a match with moving players.
+- Independent review cleared geometry, tint and reuse. The focused suites passed 13,572 assertions and 44 negative controls. See `build/verify-quiet-crest-final.json` for full verification and builds. Next check these shapes with ordinary player cameras and overlapping beams near boss warnings.
+
 ## November 30 retire Garden and Beach interactions after their rewards
 
 - Claimed Garden beds keep their scenery and lose the Water prompt for the claimant. Claimed Beach bottles stay hidden with no Collect prompt. Another player's view and the shared server prompts stay available. A stale interaction no longer tells the claimant to accept the finished quest.

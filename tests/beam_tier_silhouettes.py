@@ -71,7 +71,12 @@ for _,e in ipairs(cases)do
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
   radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
   Visuals.Animate(r,r.born+age,Vector3.zero,true)
-  check(#r.parts==4 and near(r.parts[1].Size.Y,radius*.72) and r.parts[1].Transparency==(level>=80 and .42 or .83) and near(r.parts[1].Size.X,level>=80 and 1.15 or 40),'Reduced geometry changed')
+  local collarLength=if s.tier==8 then .45 elseif s.tier==9 then .7 elseif s.tier==10 then 1.15 else 40
+  check(#r.parts==4 and near(r.parts[1].Size.X,collarLength),'Quiet tiers share a launch profile')
+  local square=s.tier==9
+  local shape=square and Enum.PartType.Block or Enum.PartType.Cylinder
+  check(r.parts[1].Shape==shape and near(r.parts[1].Size.Y,radius*.72/(square and math.sqrt(2) or 1))
+   and r.parts[1].Transparency==(level>=80 and .42 or .83),'Quiet crest escaped its existing radius or lost its tier shape')
   for i,p in ipairs(r.parts)do check(p.Material==(i==3 and Enum.Material.Neon or Enum.Material.SmoothPlastic),'Reduced material changed')end
   Visuals.Animate(r,r.born+age,vec(0,0,111),false)
   check(#r.parts==4 and near(r.parts[1].Size.Y,radius*1.65) and r.parts[1].Transparency==.68,'Far geometry changed')
@@ -101,6 +106,9 @@ def main():
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
   cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('local offset=collarOffset','local offset=offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
+  cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
+            (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
+            (style,visual.replace('radius*.72/math.sqrt(2)','radius*.72'),'Quiet crest escaped its existing radius')]
   cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('.16+tier*.012,support and color','.055+tier*.008,support and color'),'Readable collar thickness missing')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
