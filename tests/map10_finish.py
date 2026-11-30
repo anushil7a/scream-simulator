@@ -346,6 +346,8 @@ end
 Finish.Build(finishedParent)
 local standalone,finished={},{}
 local pavilionCounts={}
+local shelterModel
+local shelterParts=0
 for index=firstMapNode,#nodes do
  local node=nodes[index]
  local parent=node.Parent
@@ -361,12 +363,20 @@ for index=firstMapNode,#nodes do
   pavilionCounts[parent]=(pavilionCounts[parent] or 0)+1
   parent=parent.Parent
  end
+ if node.Name and (node.Name:match("^DockShelter.+") or node.Name=="CoastDeckSurfaceDockShelterPlatform") and parent~=baseParent then
+  assert(parent.Name=="DockShelter" and parent.ClassName=="Model","Dock shelter streamed separately: "..node.Name)
+  assert(parent.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,"Dock shelter must be Atomic")
+  assert(not shelterModel or shelterModel==parent,"Dock shelter was split across models")
+  shelterModel=parent;shelterParts+=1
+  parent=parent.Parent
+ end
  if parent==baseParent then standalone[node.Name]=node
  elseif parent==finishedParent then finished[node.Name]=node end
 end
 local pavilionModels=0
 for _,count in pairs(pavilionCounts) do assert(count==27,'Pavilion must include eight structural and 19 trim parts');pavilionModels+=1 end
 assert(pavilionModels==4,'Expected four independent pavilion models')
+assert(shelterParts==10 and shelterModel.Parent==finishedParent,"Dock shelter missing its structure or deck finish")
 print('PASS four complete Atomic pavilions, including all 76 trim parts')
 local omitted=0
 for _,spec in ipairs(Layout.PartSpecs) do
@@ -501,10 +511,14 @@ try:
              'Training inlay label is not on the top face'),
             ('NorthTrainingInlayRookie="ROOKIE"', 'NorthTrainingInlayRookie="BRAWLER"',
              'Training inlay does not name its pad'),
-            ('model.Name=pavilion;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic',
-             'model.Name=pavilion;model.ModelStreamingMode=Enum.ModelStreamingMode.Default', 'Pavilion must be Atomic'),
-            ('p.Parent=(pavilion and pavilions["Academy"..pavilion]) or district',
+            ('model.Name=structure;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic',
+             'model.Name=structure;model.ModelStreamingMode=Enum.ModelStreamingMode.Default', 'Pavilion must be Atomic'),
+            ('p.Parent=(structure and structures[structure]) or district',
              'p.Parent=district', 'Pavilion streamed separately: NorthPavilion'),
+            (' or (starts(p.Name,"DockShelter") and "DockShelter")',
+             '', 'Dock shelter streamed separately: DockShelterPlatform'),
+            (' or id=="CoastDeckSurfaceDockShelterPlatform" and "DockShelter"',
+             '', 'Dock shelter streamed separately: CoastDeckSurfaceDockShelterPlatform'),
             (' or id:match("^Speaker[0-2]%d%d$")', '', 'Finished Map10 allocated replaced scenery Speaker046'),
             ('if bottle then dressBottle(p,index) end', 'if false then dressBottle(p,index) end', 'Bottle still has the placeholder block'),
             ('layer("Leaves",.29', 'layer("Leaves",1.5', 'Garden foliage floats above soil'),

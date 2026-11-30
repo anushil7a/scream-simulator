@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the dock shelter together during streaming
+
+- An earlier City sweep saw part of the dock shelter without its roof. The finished City now streams its nine structural parts and deck finish together in one Atomic model. Authored geometry, collision flags and the standalone map are unchanged.
+- In a disposable zero-ID Studio sweep with the usual 64/512 radii, the client recorded 319 empty samples and 329 complete samples, with zero partial samples. It observed two stream-ins and one stream-out. A collision ray still hit the shelter platform, and another hit the sloped roof. The sweep used staged avatar positions on one desktop client. The fixture closed.
+- The focused Map10 test failed on the previous flat hierarchy. The fixed test and all 24 negative controls passed, including separate removal of the shelter structure and deck finish from the group. Independent review cleared the change. See `build/verify-dock-shelter-streaming.json` for aggregate verification. Physical-device streaming and crowded client performance remain separate gates.
+
 ## November 30 preserve the authored timing of custom gameplay sounds
 
 - The Roblox adapter applied each bundled fallback's speed even when configured to play a different recording. Custom hit, dodge, break and level-up audio now plays at 1×. The exact bundled fallback keeps its tuned speed. The focused fixture failed with the original adapter and passed 28 adapter and six client wiring checks after the fix. Independent review also replayed the failure and cleared the change.

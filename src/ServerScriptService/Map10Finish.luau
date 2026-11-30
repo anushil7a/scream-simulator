@@ -55,16 +55,16 @@ local function mark(part,title,face,encounter)
  gui.Parent=part
 end
 function Finish.Build(world)
- local pavilions={}
+ local structures={}
  for _,p in ipairs(world:GetChildren()) do
   if not p:IsA("BasePart") then continue end
   if approachSigns[p.Name] then mark(p,approachSigns[p.Name]) end
-  local pavilion=p.Name:match("^(AcademyPavilion[0-3])")
-  if pavilion then
-   local model=pavilions[pavilion]
+  local structure=p.Name:match("^(AcademyPavilion[0-3])") or (starts(p.Name,"DockShelter") and "DockShelter")
+  if structure then
+   local model=structures[structure]
    if not model then
-    model=Instance.new("Model");model.Name=pavilion;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
-    pavilions[pavilion]=model
+    model=Instance.new("Model");model.Name=structure;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    structures[structure]=model
    end
    p.Parent=model
   end
@@ -100,7 +100,8 @@ function Finish.Build(world)
   p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth
   p.CFrame=CFrame.new(pos)*CFrame.Angles(0,math.rad(rot.Y),0)*CFrame.Angles(math.rad(rot.X),0,math.rad(rot.Z))
   local pavilion=id:match("^North(Pavilion[0-3])")
-  p.Parent=(pavilion and pavilions["Academy"..pavilion]) or district
+  local structure=pavilion and "Academy"..pavilion or id=="CoastDeckSurfaceDockShelterPlatform" and "DockShelter"
+  p.Parent=(structure and structures[structure]) or district
   if names[id] then mark(p,names[id],nil,encounters[encounterSignIds[id]])
   elseif trainingNames[id] then mark(p,trainingNames[id],Enum.NormalId.Top) end
   if material=="Neon" and (id:match("^CoastLanternGlass") or id:match("^CoastBeaconLens") or id=="NorthPylonCore" or id=="NorthTotemCrystal") then
@@ -109,7 +110,7 @@ function Finish.Build(world)
   end
  end
  -- Attach the finished columns, roofs and their trim as a single streaming unit.
- for _,model in pairs(pavilions) do model.Parent=world end
+ for _,model in pairs(structures) do model.Parent=world end
  return root
 end
 return Finish
