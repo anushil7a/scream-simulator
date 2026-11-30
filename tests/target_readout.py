@@ -254,6 +254,8 @@ do
  check(aimedTyphon(boss,17):find('IMPACT CONFIRMED',1,true),'Pre-deadline impact claimed a new recovery')
  attrs.BossAttackSerial=6;attrs.BossAttackAt=12
  check(aimedTyphon(boss,12.05):find('INCOMING ATTACK',1,true),'Nonmatching impact concealed the current windup')
+ local bystander=aimedTyphon(boss,12.05,true)
+ check(bystander:find('BOSS ATTACK IN PROGRESS',1,true) and not bystander:find('DODGE',1,true),'Bystander aim card gave a personal dodge order')
  attrs.BossAttackSerial=5
  attrs.BossAttackImpactSerial=nil;table.remove(children)
  check(not academy.committedBossHint(boss,10),'Incomplete warning supplied a direction')
@@ -372,7 +374,9 @@ assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level)
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
-local function aimedTyphon(bossModel,serverNow)
+local function aimedTyphon(bossModel,serverNow,bystander)
+ bossModel.Name="typhon"
+ local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
  local labelText,reqLevel="Typhon",40
  local data={level=40,micReady=true}
  local bossRoot={Position={X=0,Y=3,Z=0}}
@@ -413,6 +417,7 @@ if '--negative-controls' in sys.argv:
          'Pending impact timestamp concealed cover'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
         ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
+        ('phase=="Windup" and not academy.BossRules.WarningTargets', 'false and not academy.BossRules.WarningTargets', 'Bystander aim card gave a personal dodge order'),
         ('academy.BossRules.DodgeHint(hint,children,position)','hint','Aim card ignored the clear warning position'),
         ('not academy.BossRules.WarningTimeOpen(deadline,now)', 'deadline<=now', 'Live windup lost its aimed cue before impact'),
         ('or #children~=count', '', 'Incomplete warning supplied a direction'),

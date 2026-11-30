@@ -125,6 +125,10 @@ local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact)
  built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end}
 end}
 local attrs={BossReducedEffects=false}
+local targetAttrs={}
+local function character()
+ return {FindFirstChild=function()return {Position=pos}end,GetAttribute=function(_,k)return targetAttrs[k] end}
+end
 local player={Character={FindFirstChild=function()return {Position=pos}end},GetAttribute=function(_,k)return attrs[k]end,
  SetAttribute=function(_,k,v)attrs[k]=v end}
 local Enum={PartType={Cylinder={Name='Cylinder'},Block={Name='Block'}}}
@@ -183,7 +187,7 @@ warning=newWarning();warningSerial=3;a.BossAttackSerial=3;callback(.05);check(bu
 attrs.BossReducedEffects=true;callback(.05);check(cleared==4)
 attrs.BossReducedEffects=false;callback(.05);check(built==5)
 player.Character=nil;callback(.05);check(cleared==5)
-player.Character={FindFirstChild=function()return {Position=pos}end};callback(.05);check(built==6)
+player.Character=character();callback(.05);check(built==6)
 a.BossAttackAt=now;warning=nil;callback(.05);check(cleared==6 and built==6)
 a.BossAttackImpactSerial=3;a.BossAttackImpactAt=now;callback(.05);check(built==7 and cleared==6)
 now+=1;callback(.05);check(cleared==7)
@@ -194,6 +198,10 @@ expected=6;callback(.05);check(not attrs.BossCombatHint and cleared==8)
 children={marker,marker,marker,marker,marker,marker};warningSerial=3
 callback(.05);check(not attrs.BossCombatHint)
 warningSerial=4;callback(.05)
+assert(not attrs.BossCombatHint,'Bystander received a personal boss warning')
+targetAttrs.BossTarget_conductor=3;callback(.05)
+assert(not attrs.BossCombatHint,'Previous strike warned a bystander')
+targetAttrs.BossTarget_conductor=4;callback(.05)
 check(attrs.BossCombatHint==hint and built==8 and not attrs.ArenaBossCombatHint)
 a.BossStadium=true;callback(.05);check(attrs.ArenaBossCombatHint==hint)
 local previousHint=hint
@@ -238,6 +246,7 @@ a.BossAttackImpactSerial=nil;warning=nil;callback(.05);check(not attrs.BossComba
 warning=active;callback(.05);check(attrs.BossCombatHint==hint)
 for _,case in ipairs({{'ignis','Step between lanes',3},{'leviathan','Find the center gap',2}}) do
  model.Name,hint,expected=table.unpack(case);hintRange=43
+ targetAttrs['BossTarget_'..model.Name]=4
  children={marker,marker}
  if expected==3 then table.insert(children,marker) end
  delta.X=42;callback(.05);check(attrs.BossCombatHint==hint)
@@ -274,6 +283,7 @@ now=a.BossAttackAt+.26;callback(.05)
 assert(cleared==13 and built==13,'Expired windup retained its local accents while the folder lingered')
 -- A complete current warning can arrive during the same grace window the HUD uses.
 warningSerial=9;a.BossAttackSerial=9;a.BossAttackAt=now+1
+targetAttrs['BossTarget_'..model.Name]=9
 children={marker};now=a.BossAttackAt;callback(.05)
 check(built==13 and not attrs.BossCombatHint)
 children={marker,marker};now+=.1;callback(.05)
@@ -293,6 +303,7 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
+ ('personal warning for a bystander',pre2+client.replace('BossRules.WarningTargets(player.Character,model.Name,serial) and ','')+post2),
  ('canceled windup with lingering folder',pre2+client.replace('or model:GetAttribute("BossState")~="Windup" ', '')+post2),
  ('expired windup with lingering folder',pre2+client.replace('or not BossRules.WarningTimeOpen(deadline,now)) then', ') then')+post2),
  ('late live warning accent',pre2+client.replace('not BossRules.WarningTimeOpen(deadline,now)) then', 'deadline<=now) then')+post2),

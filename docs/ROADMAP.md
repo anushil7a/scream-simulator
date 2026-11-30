@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show personal boss guidance to the targets of the current strike
+
+- Only a character enrolled in the current windup receives a personal escape instruction. Bystanders still get the public ground warning. The aimed readout can say **Boss attack in progress**, with the existing range, access, and movement guidance taking priority. Server damage and reward rules are unchanged.
+- In the two-client City baseline, the late entrant saw **Step between lanes** despite taking no damage from Aurelia. The rebuilt replay showed **Arena • PvP on** for that visitor and fitted lane guidance for the committed challenger. The next strike reversed the roles and the guidance followed the new challenger. Both builds dealt 22 damage only to the committed target in each round.
+- Independent review cleared the change. Focused warning effects, boss service and aimed readout checks passed with negative controls for stale and untargeted guidance. The local fixture staged level, positions and timing and disabled streaming to match marker availability. See `build/boss-target-guidance-final/native-result.json` and `build/verify-boss-target-guidance-final.json`. Both disposable places and clients closed. Live streaming order, physical-device play and human reactions remain open.
+
 ## November 30 confirm an effective roll against an overworld boss
 
 - **STRIKE DODGED** now confirms a boss attack that an active roll prevented. The boss service still requires a valid participant in the committed strike footprint. The damage callback checks protection and cover before confirming the player's roll. Confirmed damage retains priority when both cues arrive.

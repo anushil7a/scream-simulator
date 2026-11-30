@@ -935,6 +935,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or (phase~="Windup" or not movement) and beamStatus
   or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
   or phase=="Windup" and ((movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE")..hpSuffix)
+  or phase=="UntargetedWindup" and ("BOSS ATTACK IN PROGRESS"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
@@ -3377,6 +3378,9 @@ connectClient(Run.RenderStepped,function(dt)
       bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
     local phase=academy.bossDisplayPhase(bossModel,serverNow)
+    if phase=="Windup" and not academy.BossRules.WarningTargets(p.Character,bossModel.Name,bossModel:GetAttribute("BossAttackSerial")) then
+     phase="UntargetedWindup"
+    end
     local openingStatus
     if phase=="Recovery" then
      local now=os.clock()

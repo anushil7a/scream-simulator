@@ -4,6 +4,13 @@ local Rules={}
 function Rules.WarningTimeOpen(deadline,now)
  return type(deadline)=="number" and now<deadline+.25
 end
+function Rules.WarningTargetAttribute(bossId)
+ return "BossTarget_"..bossId
+end
+function Rules.WarningTargets(character,bossId,serial)
+ return character~=nil and type(serial)=="number" and serial>0
+  and character:GetAttribute(Rules.WarningTargetAttribute(bossId))==serial
+end
 -- Use the actual warning parts and keep the escape cue near their edges.
 function Rules.DodgeHint(hint,markers,position)
  if not position then return hint end

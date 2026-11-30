@@ -228,8 +228,14 @@ function Service.new(parent,callbacks)
     -- Commit the ground shapes once. Never follow a target during the tell.
     for _,shape in ipairs(strike.shapes) do shape.x+=m.x;shape.z+=m.z end
     strike.x=m.x;strike.z=m.z;strike.participants={}
-    for _,target in ipairs(targets) do strike.participants[target.player.UserId]=target.context.identity end
     b.attackSerial=(b.attackSerial or 0)+1;strike.serial=b.attackSerial
+    local targetAttribute=Rules.WarningTargetAttribute(b.spec.id)
+    for _,target in ipairs(targets) do
+     strike.participants[target.player.UserId]=target.context.identity
+     -- The current character and serial scope this hint to one committed strike.
+     local character=target.player.Character
+     if character then character:SetAttribute(targetAttribute,strike.serial) end
+    end
     local startAt=workspace:GetServerTimeNow()
     b.model:SetAttribute("BossAttackKind",strike.kind)
     b.model:SetAttribute("BossAttackStyle",strike.style)

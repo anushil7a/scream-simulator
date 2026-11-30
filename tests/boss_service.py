@@ -77,7 +77,7 @@ local expected={metronome=10,aurelia=20,golem=30,typhon=40,ignis=50,leviathan=70
 local count=0;for id,level in pairs(expected) do count+=1;check(byId[id] and byId[id].spec.level==level,"exact requested boss level: "..id) end
 check(#service.bosses==count,"exact roster")
 local function player(id,b,level)
- local p={UserId=id};local identity={};users[id]=p;rewardIdentities[id]=identity
+ local p={UserId=id,Character=Instance.new("Model")};local identity={};users[id]=p;rewardIdentities[id]=identity
  contexts[id]={identity=identity,position=b.center+Vector3.new(0,3,8),level=level or b.spec.level};return p
 end
 for _,id in ipairs({"aurelia","typhon","golem"}) do
@@ -367,6 +367,9 @@ for _,id in ipairs({"aurelia","typhon"}) do
  contexts[701].position=inRing;contexts[702].position=inRing
  service:Hit(boss,original,2,2402);service:Step(2402)
  local serial=boss.strike.serial
+ check(Rules.WarningTargets(original.Character,id,serial) and not Rules.WarningTargets(nextPlayer.Character,id,serial),
+  "Personal warning did not match committed participants")
+ check(not Rules.WarningTargets(Instance.new("Model"),id,serial),"Replacement avatar inherited a personal warning")
  local warning=boss.warning
  local oldImpact=boss.model:GetAttribute("BossAttackImpactSerial")
  service:Hit(boss,nextPlayer,3,2402.1)
@@ -381,6 +384,8 @@ for _,id in ipairs({"aurelia","typhon"}) do
  service:Step(2404.3)
  check(boss.warning and boss.strike.serial>serial and boss.strike.participants[702]==contexts[702].identity
   and not boss.strike.participants[701],"Next warning did not commit a fresh participant set")
+ check(Rules.WarningTargets(nextPlayer.Character,id,boss.strike.serial) and not Rules.WarningTargets(original.Character,id,boss.strike.serial),
+  "Next warning kept the previous target")
  local shape=boss.strike.shapes[1]
  local firstHit=#damage
  contexts[702].position=boss.center+Vector3.new(shape.x,3,shape.z)
