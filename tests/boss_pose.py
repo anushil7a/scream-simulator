@@ -99,6 +99,33 @@ for id,move in pairs(moves) do
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
+-- The forward tip of the confirmed broadside should land in its marked strip.
+local broadside={style='CutlassBroadside',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
+local function cutlassTip(age,timing,reduced)
+ local scale=2.8
+ local pose=Motion.Pose('leviathan','armL',102+age,'Recovery',age,scale,reduced,timing)
+ local tip=v(0,0,math.huge)
+ for _,entry in ipairs(Data.leviathan) do
+  if entry.name=='CutlassBlade' then
+   for _,vertex in ipairs(entry.vertices) do
+    local p=(pose*CFrame.new(v(table.unpack(vertex))*scale)).Position
+    if p.Z<tip.Z then tip=p end
+   end
+  end
+ end
+ return tip
+end
+local cutlassImpact=cutlassTip(.105,broadside,false)
+check(cutlassImpact.Z>=-10.5,'Captain cutlass overshoots the broadside warning')
+check(cutlassImpact.Z<=-9 and math.abs(cutlassImpact.X)<=12 and cutlassImpact.Y>0 and cutlassImpact.Y<6,
+ 'Captain cutlass does not strike through the marked strip at avatar height')
+for i=0,math.round(broadside.recovery*100) do
+ check(cutlassTip(i/100,broadside,false).Z>=-10.5,'Captain cutlass overshoots the broadside warning')
+end
+local abortedBroadside=table.clone(broadside);abortedBroadside.impactSerial=2
+check((cutlassTip(.105,abortedBroadside,false)-cutlassImpact).Magnitude>2,'Canceled broadside played the confirmed strike')
+check((cutlassTip(.105,broadside,true)-cutlassImpact).Magnitude>2,'Reduced Effects retained the broadside strike')
+
 -- Keep the chest speaker seated while preserving its windup compression.
 local function wooferOffset(style,state,now,stateAt,serial,reduced)
  local scale=2.8
@@ -401,6 +428,10 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('armL={38,49,-20}', 'armL={57,49,-10}'),
+    expected='Captain cutlass overshoots the broadside warning')
+run(m=motion.replace('armL={38,49,-20}', 'armL={0,49,-20}'),
+    expected='Captain cutlass does not strike through the marked strip at avatar height')
 run(m=motion.replace('armR={19,-5,30}}},', 'armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},'),
     expected='Golem speaker separated from the chest')
 run(m=motion.replace('armR={22,-5,16}}},', 'armR={22,-5,16},woofer={0,0,0,0,0,-.22}}},'),

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 align the Seagull Siren Captain’s broadside with its warning
+
+- The Captain now lowers and draws in the cutlass at the peak of the confirmed strike. The server still uses the same 24 × 5 stud danger strip and damage.
+- In matched detached Studio Edit shots, the 2.8× rig projected its original cutlass tip 3.80 studs beyond the far edge and 8.39 above the floor. The updated tip sits 0.14 studs inside the far edge and 3.97 above the floor at the same instant. The staged floor marker represents the actual server footprint.
+- In the updated zero-ID Studio Play fixture, a staged participant took 59 damage inside the strip and zero damage when placed about 3.8 studs beyond the far edge. Both warnings cleared at impact. The normal desktop client showed the assembled rig moving during the first confirmed recovery. Both disposable places closed.
+- Independent review cleared the production diff. The pose test rejects both the original overshoot and a shortened strike that falls outside its target range. See `build/cutlass-broadside-native.json`, the paired JPGs, and `build/verify-cutlass-final.json`. Unassisted combat and physical-device viewing remain open.
+
 ## November 30 clarify the Decibel Golem’s Woofer Slam boundary
 
 - Woofer Slam now draws a dark, depth-tested outline just inside its 12-stud warning circle. The existing hazard boundary and attack timing are unchanged.

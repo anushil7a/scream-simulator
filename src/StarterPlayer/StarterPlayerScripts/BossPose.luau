@@ -87,7 +87,7 @@ local actions={
   hit={body={5,0,3,0,0,.07},armL={16,0,-12},armR={39,-14,12},sirens={-4,0,0,0,0,.14}}},
  CutlassBroadside={id="leviathan",
   tell={body={7,22,-6},armL={28,-52,-25},armR={28,6,22}},
-  hit={body={-11,-20,5},armL={57,49,-10},armR={-16,-8,19}}},
+  hit={body={-11,-20,5},armL={38,49,-20},armR={-16,-8,19}}},
  BellCascade={id="conductor",
   tell={body={4,0,0},armL={105,10,-27},armR={105,-10,27}},
   hit={body={-12,0,0},armL={38,2,-16},armR={38,-2,16}}},
