@@ -3,7 +3,8 @@
 ## November 30 route hidden gear receipts to Gear on short screens
 
 - A purchase receipt that cannot fit in the HUD now uses GEAR in the existing notice slot. The shortcut opens the Gear tab with the receipt visible. A save warning keeps its ordinary NOTICE route, including when it replaces a receipt between the last rendered frame and the tap.
-- The short-screen regression failed before the label and route change. Independent review reproduced the stale click and cleared the correction. The final focused suite passed 832 assertions and 60 negative controls with simulated GUI sizing and input. Native testing of the compact shortcut and a purchase on a physical phone remain open.
+- The short-screen regression failed before the label and route change. Independent review reproduced the stale click and cleared the correction. The final focused suite passed 832 assertions and 60 negative controls with simulated GUI sizing and input.
+- A disposable Studio touch preview at 455 by 218 safe pixels used a staged 135-coin wallet and the regular Gear remote. The fitted 45 by 46 GEAR shortcut opened the Gear tab via Studio mouse input. The fitted receipt read Academy Megaphone equipped and 100 coins spent, the wallet showed 35 coins, and the gear action was UNEQUIP. The preset was restored and the fixture closed. See `build/gear-purchase-native/compact-evidence.json`. Physical phone use remains open.
 - All 323 checks and builds passed with unchanged inputs. See `build/verify-compact-gear-receipt-final.json`.
 
 ## November 30 confirm paid gear purchases promptly
