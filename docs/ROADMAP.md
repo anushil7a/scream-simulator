@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 leave room to choose the PvP portal from City spawn
+
+- In the original playable City rehearsal, holding F at a stationary fresh spawn activated the portal from 8.02 studs away. Move the entrance six studs east so the ten-stud prompt requires a short approach. Preserve the north-facing return landing and the marquee's PvP Arena arrow.
+- In a matching desktop Studio run, holding F at spawn 14.01 studs away produced no portal response. The Map guide pointed 14 studs east. A short D hold moved the avatar into range at 7.10 studs. The guide and portal plaque were visible, the guide text fit, and holding F produced the expected local rehearsal response. Both disposable fixtures closed. See `build/city-first-join-portal-native.json`.
+- Independent review cleared the change. The focused suite passed 54 gate assertions and 34 negative controls. A Windows report-file lock interrupted the first aggregate run, and a fresh report run passed all 323 checks and builds with unchanged inputs. The rebuilt City rehearsal binary matched the one tested in Studio. Live cross-place travel and physical-device behavior remain open.
+
 ## November 30 preserve the last verified standalone City build
 
 - An injected partial compiler write reproduced the loss of the previous verified City file and its provenance. The standalone builder now stages its XML audit, binary, and sidecar before replacing the prior output. It replaces the binary first and the sidecar second. A stale sidecar after an interrupted replacement fails artifact hash verification.

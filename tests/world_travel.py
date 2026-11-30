@@ -345,9 +345,9 @@ end
 local workspace={}
 function workspace:SetAttribute(key,value)self[key]=value end
 function workspace:Raycast(origin,_,params)
- assert(origin.X==-292 and origin.Z==-260 and params.RespectCanCollide
+ assert(origin.Z==-260 and params.RespectCanCollide
   and params.FilterDescendantsInstances[1]==world,"Gateway ground probe left the Academy portal location")
- return {Position=Vector3.new(-292,32,-260)}
+ return {Position=Vector3.new(origin.X,32,origin.Z)}
 end
 local nodes={}
 local Instance={new=function(class)
@@ -364,7 +364,8 @@ local bind=(function()
 '''
 PORTAL_CHECKS = r'''
 end)()
-bind(world,Vector3.new(-300,36,-260))
+local spawn=Vector3.new(-300,36,-260)
+bind(world,spawn)
 local labels={};local direction
 for _,node in ipairs(nodes) do
  if node.Name=="ArenaDirection" then direction=node end
@@ -376,7 +377,9 @@ for _,node in ipairs(nodes) do
   end
  elseif node.class=="TextLabel" then labels[node.Text]=true end
 end
-assert(prompt.Parent.Name=="HallPortalAnchor" and prompt.Parent.Position.X==-292
+assert(prompt.Parent.Position.X-spawn.X>prompt.MaxActivationDistance,
+ "Fresh City spawn is already in portal activation range")
+assert(prompt.Parent.Name=="HallPortalAnchor" and prompt.Parent.Position.X==-286
  and prompt.Parent.Position.Y==35 and prompt.Parent.Position.Z==-260
  and prompt.HoldDuration==.25 and prompt.MaxActivationDistance==10 and not prompt.RequiresLineOfSight,
  "Gateway changed the original prompt")
@@ -683,8 +686,10 @@ if '--negative-controls' in sys.argv:
         'Portal result retained superseded arrival guidance')
     run(PORTAL.replace('part.CanQuery=false', 'part.CanQuery=true'), 'Gateway art changes collision or rays',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
-    run(PORTAL.replace('prompt.MaxActivationDistance=10', 'prompt.MaxActivationDistance=14'),
+    run(PORTAL.replace('prompt.MaxActivationDistance=10', 'prompt.MaxActivationDistance=13'),
         'Gateway changed the original prompt', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(PORTAL.replace('spawnPosition+Vector3.new(14,0,0)', 'spawnPosition+Vector3.new(8,0,0)'),
+        'Fresh City spawn is already in portal activation range', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('prompt.UIOffset=Vector2.new(0,72)', 'prompt.UIOffset=Vector2.new(0,0)'),
         'City portal prompt lost its HUD clearance offset', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('prompt:AddTag("CityTravelPortal")', ''),
