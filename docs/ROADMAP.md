@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Accept the first quest directly from Mar (2026-11-29)
+
+- Opening Talk used the same 150 ms server cooldown as the quest choice. A quick accept could be ignored while the client closed the dialogue. Talk now has its own 150 ms cooldown after the global 30-request gate. The existing reach, resident reservation, successful-talk cooldown, quest and vendor checks still apply.
+- On the old City fixture, Mar offered Garden. A scripted immediate Accept and End left the quest inactive. The delayed retry activated it. In the rebuilt fixture the same immediate sequence activated Garden and the visible tracker fit at 0/3. Both sessions used temporary profiles and posed the avatar five studs from Mar. Both disposable tabs closed. See `build/dialogue-quest-acceptance-native.json`. This used real Studio remotes with scripted timing.
+- Independent review cleared the final diff. The actual dispatcher regression failed before the fix and passed after it. Conversation checks passed 20 assertions and six negative controls. All 323 full commands and builds passed with unchanged inputs. GitHub showed no open PR and local Git could not resolve its hostname. Real device, headset, linked travel and durable saves remain release checks.
+
 ## Verify the first earned gear on a fresh City profile (2026-11-29)
 
 - One native Studio session ran from Academy Plaza to the Rookie reward, then through Mar, Garden and Beach. Two synthetic microphone casts earned five coins. Three flowerbeds and six bottles paid 80 and 50 coins through ordinary quest claims, bringing the wallet to 135. Buy & Equip spent 100 coins and mounted the Academy Megaphone. The normal respawn following a staged death restored the equipped rig and showed 35 coins. See `build/fresh-journey-to-megaphone-native.json`.

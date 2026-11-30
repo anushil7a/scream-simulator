@@ -51,7 +51,9 @@ check(s.conversationBot==nil and foreign.talkingTo==stranger and foreign.socialU
 dispatch(p,'Talk','npc');dispatch(p,'BeginCast',1);dispatch(p,'VendorPurchase',{})
 check(talkCalls==0 and beginCalls==0 and vendorCalls==0,'Start or purchase bypassed saturated quota')
 now=101.01;dispatch(p,'Talk','npc');check(talkCalls==1,'Window did not recover')
-dispatch(p,'Talk','npc');dispatch(p,'VendorPurchase',{});check(talkCalls==1 and vendorCalls==0,'Action cooldown bypassed')
+dispatch(p,'Talk','npc');check(talkCalls==1,'Talk cooldown bypassed')
+dispatch(p,'VendorPurchase',{});check(vendorCalls==1,'Talk consumed the vendor action cooldown')
+dispatch(p,'VendorPurchase',{});check(vendorCalls==1,'Vendor action cooldown bypassed')
 now=102.1;s.conversationBot=bot(p);local malformedOwner=s.conversationBot;dispatch(p,'EndConversation',false)
 check(s.conversationBot==malformedOwner,'Unsaturated malformed close cleared reservation')
 -- Nil close retains existing current-conversation semantics; no protocol ID added.
@@ -75,5 +77,6 @@ if args.negative_controls:
  ('if verb=="EndConversation" and arg==nil then','if verb=="EndConversation" then','Malformed close bypassed quota'),
  ('if s.conversationBot then closeConversation(p) end','closeConversation(p)','Repeated close amplifies state/output'),
  ('if bot and bot.talkingTo==p then','if bot then','Close stole foreign reservation'),
- ('s.requestCount>30','s.requestCount>3000','Start or purchase bypassed saturated quota')]:
+ ('s.requestCount>30','s.requestCount>3000','Start or purchase bypassed saturated quota'),
+ ('if now<(s.nextTalkRequest or 0) then return end','if false then return end','Talk cooldown bypassed')]:
   assert s.count(old)==1,old;run(s.replace(old,new),error)

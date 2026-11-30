@@ -1068,9 +1068,14 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   end
   return
  elseif verb=="Sprint" then if type(arg)=="boolean" then s.sprintRequested=arg end;return end
- local now=os.clock();if now<s.nextAction then return end;s.nextAction=now+0.15
+ -- Opening dialogue must not consume the cooldown for its first choice.
+ if verb=="Talk" then
+  if now<(s.nextTalkRequest or 0) then return end
+  s.nextTalkRequest=now+0.15
+  talk(p,arg);return
+ end
+ if now<s.nextAction then return end;s.nextAction=now+0.15
  if verb=="Sync" then state(p)
- elseif verb=="Talk" then talk(p,arg)
  elseif verb=="DevCommand" then dev(p,arg)
  elseif verb=="EquipSound" then local sound=type(arg)=="string" and Config.GetSound(arg);if sound and sound.level<=s.data.level then s.data.sound=sound.id;state(p,sound.name.." equipped") end
  elseif verb=="Gear" then

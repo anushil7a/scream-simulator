@@ -39,3 +39,60 @@ with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete
  path=Path(f.name);f.write(setup+'\nlocal function accept(p,s,arg)\n'+source[a:b]+'\nend\n'+checks)
 try: subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally: path.unlink()
+
+# Execute the real dispatcher with an explicit clock so the first choice
+# can reach the server before its ordinary action cooldown expires.
+dispatcher=source[source.index('action.OnServerEvent:Connect(function'):source.index('\nlocal function arrivedFromAnotherPlace')]
+dispatch_setup='''
+local now=0
+local os={clock=function()return now end}
+local dispatch
+local action={OnServerEvent={Connect=function(_,handler)dispatch=handler end}}
+local player={}
+local sessions={}
+local talkCalls,closeCalls,syncCalls=0,0,0
+local function talk(p,id)
+ talkCalls+=1
+ if id=='Mar' then
+  local s=sessions[p]
+  s.data.availableQuests.garden=true
+  s.conversationBot={}
+ end
+end
+local function closeConversation(p)
+ closeCalls+=1
+ sessions[p].conversationBot=nil
+end
+local state=function(_,message)if not message then syncCalls+=1 end end
+'''
+dispatch_checks='''
+local s={nextAction=0,data={availableQuests={},quests={}}}
+sessions[player]=s
+dispatch(player,'AcceptQuest','garden')
+assert(not s.activeQuest,'Locked quest accepted before discovery')
+now=1
+dispatch(player,'Talk','Mar')
+assert(talkCalls==1 and s.conversationBot and s.data.availableQuests.garden,'Mar did not offer the quest')
+now=1.01
+dispatch(player,'AcceptQuest','garden')
+dispatch(player,'EndConversation')
+assert(s.activeQuest=='garden' and closeCalls==1 and not s.conversationBot,'Quick dialogue choice was lost on close')
+now=1.02
+dispatch(player,'Talk','Mar')
+dispatch(player,'Sync')
+assert(talkCalls==1 and syncCalls==0,'A rapid retry bypassed its throttle')
+now=1.17
+dispatch(player,'Sync')
+dispatch(player,'Talk','Mar')
+assert(talkCalls==2 and syncCalls==1,'Both action lanes should recover independently')
+for _=1,24 do dispatch(player,'Unknown') end
+assert(s.requestCount==30,'Quota setup did not reach exactly 30 requests')
+now=1.4
+dispatch(player,'Talk','Mar')
+assert(talkCalls==2,'Talk bypassed the global quota')
+print('PASS quick dialogue choice, close, per-action cooldowns and global quota')
+'''
+with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
+ path=Path(f.name);f.write(setup+dispatch_setup+dispatcher+'\n'+dispatch_checks)
+try: subprocess.run(['luau',str(path)],cwd=root,check=True)
+finally: path.unlink()
