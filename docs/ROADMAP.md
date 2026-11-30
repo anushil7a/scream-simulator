@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 distinguish beam style sounds from launch cues
+
+- Settings now labels the style recording control **Beam Style SFX**. The help explains that **Gameplay SFX** controls short cues, including beam launch and boss warning sounds. The Beam Collection says **No Style Sound** on the starter, which has no equipped style recording.
+- The actual Settings and Collection renderer fit all revised labels at 1919 × 992 and at 415 × 171 safe pixels in the iPhone landscape simulator. An initial scratch resize failed and was replaced by Studio device emulation. The PS5 preset was restored and both disposable tabs closed. See `build/audio-control-scope-native/native-result.json`.
+- Independent review passed 481 settings/mixer assertions, 2,148 LOW-mix comparisons and 636 copy/layout assertions with 25 negative controls. The change is presentation only. See `build/verify-audio-control-scope-final.json` for full local verification. Actual listening balance and real headset play remain open.
+
 ## November 30 offer a solo route to the Megaphone during player-dependent arena quests
 
 - When a player is short of coins with **Underdog** or **Can't Touch This** active, Gear offers the unlocked solo quest or the existing guide to Mar just as it does for Team Effort. An earned reward still takes priority, and the original arena route remains available when there is no solo alternative.

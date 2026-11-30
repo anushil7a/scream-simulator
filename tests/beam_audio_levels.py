@@ -82,11 +82,11 @@ end
 for _,small in ipairs({false,true})do
  narrow=small;attackAudio:SetLevel('NORMAL')
  for _,expected in ipairs({'NORMAL','LOW','OFF','NORMAL','LOW','OFF'})do
- draw();local b=buttons.AttackAudio;check(b and b.Text=='BEAM SFX: '..expected,'Beam level label or reopen incorrect')
+ draw();local b=buttons.AttackAudio;check(b and b.Text=='BEAM STYLE SFX: '..expected,'Beam style label or reopen incorrect')
  check(attackAudio.level==expected,'Drawing settings changed level')
- local help=table.concat(notes,' ');check(string.find(help,'Session only',1,true) and string.find(help,'Starter beam has no SFX',1,true) and string.find(help,'voice chat unchanged',1,true),'Beam setting limitations missing')
+ local help=table.concat(notes,' ');check(string.find(help,'Session only',1,true) and string.find(help,'starter beam has no style sound',1,true) and string.find(help,'Gameplay SFX controls its launch cue',1,true),'Beam setting scope or launch cue routing missing')
  b.call();local nextLevel=expected=='NORMAL' and 'LOW' or expected=='LOW' and 'OFF' or 'NORMAL'
- check(attackAudio.level==nextLevel and b.Text=='BEAM SFX: '..nextLevel,'Beam level cycle incorrect')
+ check(attackAudio.level==nextLevel and b.Text=='BEAM STYLE SFX: '..nextLevel,'Beam level cycle incorrect')
 end
 end
 print('PASS '..checks..' actual beam audio mix/settings/control assertions; synthetic handles only')
@@ -103,6 +103,9 @@ if args.baseline:run(code,'Default NORMAL missing')
 else:
  run(code)
  if args.negative_controls:
+  run(code.replace('"BEAM STYLE SFX: "..attackAudio.level', '"BEAM SFX: "..attackAudio.level'),'Beam style label or reopen incorrect')
+  run(code.replace('Gameplay SFX controls its launch cue. Session only."', 'The starter beam has no SFX. Session only."'),
+      'Beam setting scope or launch cue routing missing')
   cases=[(code.replace('level="NORMAL",duck=1','level="LOW",duck=1'),'Default NORMAL missing'),(code.replace('if voiceActive then budget=math.min(budget,self.settings.LowVolume) end',''),'Voice-active ceiling exceeds previous budget'),(code.replace('budget/math.max(1,audible)','budget').replace('budget/math.max(1,self.count)','budget'),'Concurrent mix exceeds total budget'),(code.replace('if not self.enabled then self:Clear() end',''),'OFF did not clear immediately'),(code.replace('local pitch=1','local pitch=1.2'),'Pitch or tier altered'),(code.replace('local gain=calibrating and 0 or','local gain='),'Calibration not silent'),(code.replace('attackAudio.level=="NORMAL" and "LOW"','attackAudio.level=="NORMAL" and "OFF"'),'Beam level cycle incorrect'),(code.replace('local budget=self.level=="LOW" and self.settings.LowVolume or self.settings.TotalVolume','local budget=self.settings.TotalVolume'),'Concurrent mix exceeds total budget')]
   for changed,error in cases:
    assert changed!=code,'Mutation did not match: '+error

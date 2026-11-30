@@ -38,9 +38,9 @@ for _,width in ipairs({288,328,358,592,672})do
  check(top.children[1].text==(level==100 and (automatic and 'BEAM SOUNDS' or 'BEAM STYLES') or (automatic and 'NEXT SOUND' or 'NEXT STYLE')),'Milestone heading was wrong')
  check(top.children[2].text==(level==100 and 'All unlocked' or 'Cap · Lv 100'),'Next unlock or cap was wrong')
  if automatic then
-  check(top.children[4].text=='NOW · VOICE ONLY','Missing starter sound status')
-  check(string.find(cards[1].children[1].text,'VOICE ONLY',1,true)~=nil,'Starter card did not disclose missing sound')
-  check(string.find(cards[2].children[1].text,'VOICE ONLY',1,true)==nil,'Configured sound was mislabeled')
+  check(top.children[4].text=='NOW · NO STYLE SOUND','Missing starter sound status')
+  check(string.find(cards[1].children[1].text,'NO STYLE SOUND',1,true)~=nil,'Starter card did not disclose missing sound')
+  check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)==nil,'Configured sound was mislabeled')
  end
  check(top.children[3].text=='VIEW GEAR' and top.children[3].size[2]==(narrow and 92 or 112) and top.children[3].size[4]==44,'Gear shortcut was removed')
  nextTab=nil;top.children[3].callback()
@@ -65,8 +65,8 @@ for _,width in ipairs({288,328,358,592,672})do
  end end
 end
 draw({level=100,sound='cap'},true,{})
-check(cards[1].height==70 and #cards[1].children==3,'Configured equipped sound retained voice-only milestone')
-check(string.find(cards[2].children[1].text,'VOICE ONLY',1,true)~=nil,'Unequipped starter lost its voice-only label')
+check(cards[1].height==70 and #cards[1].children==3,'Configured equipped sound retained no-style-sound milestone')
+check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)~=nil,'Unequipped starter lost its no-style-sound label')
 local Enum={PreferredInput={Gamepad='gamepad',Touch='touch',KeyboardAndMouse='keyboard'}}
 local function settings(preferredInput,touchSupported,sustainedControl,hall,linked)
  messages={};local sustainedRules={MaxDuration=4,Cooldown=5};local mic={status='Microphone ready'}
@@ -123,9 +123,9 @@ if '--negative-controls' in sys.argv:
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
  out=run(source.replace('if not sustainedRules then\n   label(c,s.description,','if true then\n   label(c,s.description,'));assert out.returncode and 'Unexpected description row' in out.stderr,out.stderr
  for old,new,message in [
-   ('local milestone=card(voiceOnlyEquipped and 86 or 70)','local milestone=card(140)','Next unlock must share the first card with Gear'),
+   ('local milestone=card(noStyleSoundEquipped and 86 or 70)','local milestone=card(140)','Next unlock must share the first card with Gear'),
    ('function() toggleTab("Style") end)','function() toggleTab("Map") end)','Gear shortcut did not open Gear'),
-   ('label(milestone,"NOW · VOICE ONLY",','label(milestone,"",','Missing starter sound status'),
+   ('label(milestone,"NOW · NO STYLE SOUND",','label(milestone,"",','Missing starter sound status'),
    ('gamepad and "RB/R1" or touch and "Tap BEAMS"', 'touch and "Tap BEAMS"', 'Controller beam key missing'),
    ('local touch=UIS.PreferredInput==Enum.PreferredInput.Touch', 'local touch=UIS.TouchEnabled', 'Keyboard help wrong on hybrid device'),
    ('sustainedRules and not attackAudioSettings.AssetForLevel(s.level)','sustainedRules','Configured sound was mislabeled'),

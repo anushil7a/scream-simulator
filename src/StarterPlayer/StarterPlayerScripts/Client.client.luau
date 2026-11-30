@@ -1969,14 +1969,14 @@ render=function()
   shopUsed=true;ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,info=info,jump=jump,narrow=narrow,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)},action)
  elseif selected=="Screams" then
   title.Text="BEAM COLLECTION"
-  local nextStyle,voiceOnlyEquipped
+  local nextStyle,noStyleSoundEquipped
   for _,style in ipairs(Config.Sounds) do
    if style.level>data.level and (not nextStyle or style.level<nextStyle.level) then nextStyle=style end
    if sustainedRules and style.id==data.sound then
-    voiceOnlyEquipped=not attackAudioSettings.AssetForLevel(style.level)
+    noStyleSoundEquipped=not attackAudioSettings.AssetForLevel(style.level)
    end
   end
-  local milestone=card(voiceOnlyEquipped and 86 or 70)
+  local milestone=card(noStyleSoundEquipped and 86 or 70)
   milestone.Name="BeamMilestone"
   if data.signalDeckPass==true then ShopUI.SignalDeckSkin(milestone) end
   local heading=sustainedRules and "BEAM SOUNDS" or "BEAM STYLES"
@@ -1987,8 +1987,8 @@ render=function()
   label(milestone,heading,UDim2.new(1,-textInset,0,19),UDim2.fromOffset(14,8),12,gold)
   label(milestone,detail,UDim2.new(1,-textInset,0,34),UDim2.fromOffset(14,28),15)
   button(milestone,"OpenBeamGear","VIEW GEAR",UDim2.fromOffset(gearWidth,44),UDim2.new(1,-gearWidth-14,.5,-22),function() toggleTab("Style") end)
-  if voiceOnlyEquipped then
-   label(milestone,"NOW · VOICE ONLY",UDim2.new(1,-textInset,0,16),UDim2.fromOffset(14,62),11,muted)
+  if noStyleSoundEquipped then
+   label(milestone,"NOW · NO STYLE SOUND",UDim2.new(1,-textInset,0,16),UDim2.fromOffset(14,62),11,muted)
   end
   local maximum=Config.VoiceCombat.Stats(data.level,1,data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier)
   local combatSummary=sustainedRules and string.format("CURRENT BEAM · LEVEL %d\nFULL-POWER LIMITS: %.1f DPS · %.2f studs",data.level,maximum.maxDps,maximum.maxRange)
@@ -2003,8 +2003,8 @@ render=function()
   for _,s in ipairs(Config.Sounds) do
    local c=card(sustainedRules and (narrow and 108 or 64) or (narrow and 150 or 76))
    if data.signalDeckPass==true then ShopUI.SignalDeckSkin(c) end
-   local voiceOnly=sustainedRules and not attackAudioSettings.AssetForLevel(s.level)
-   label(c,s.name.."  /  LEVEL "..s.level..(voiceOnly and "\nVOICE ONLY" or ""),UDim2.new(1,narrow and -28 or -156,0,(narrow or sustainedRules) and 44 or 26),UDim2.fromOffset(14,8),17,gold)
+   local noStyleSound=sustainedRules and not attackAudioSettings.AssetForLevel(s.level)
+   label(c,s.name.."  /  LEVEL "..s.level..(noStyleSound and "\nNO STYLE SOUND" or ""),UDim2.new(1,narrow and -28 or -156,0,(narrow or sustainedRules) and 44 or 26),UDim2.fromOffset(14,8),17,gold)
    if not sustainedRules then
    label(c,s.description,UDim2.new(1,narrow and -28 or -158,0,narrow and 40 or 25),UDim2.fromOffset(14,narrow and 54 or 36),13)
    end
@@ -2284,17 +2284,17 @@ render=function()
    info("City audio controls surf and street music.",42)
   end
   local audioCard=card(58);local audioButton
-  local function audioLabel()return "BEAM SFX: "..attackAudio.level end
+  local function audioLabel()return "BEAM STYLE SFX: "..attackAudio.level end
   audioButton=button(audioCard,"AttackAudio",audioLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    attackAudio:SetLevel(attackAudio.level=="NORMAL" and "LOW" or attackAudio.level=="LOW" and "OFF" or "NORMAL");audioButton.Text=audioLabel()
   end)
-  info("NORMAL boosts effects; LOW keeps the old mix; OFF mutes them. Starter beam has no SFX. Session only; mic and voice chat unchanged.",narrow and 100 or 68)
+  info("NORMAL is louder than LOW. OFF mutes style sounds. The starter beam has no style sound. Gameplay SFX controls its launch cue. Session only.",narrow and 100 or 68)
   local cueCard=card(58);local cueButton
   local function cueLabel()return "GAMEPLAY SFX: "..(not gameplayAudio.enabled and "OFF" or "LOW") end
   cueButton=button(cueCard,"GameplayAudio",cueLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext();cueButton.Text=cueLabel()
   end)
-  info("This also mutes boss warnings. Packaged boss fallbacks play only when available; custom hit/dodge/level cues still await upload.",72)
+  info("Controls short cues, including beam launches and boss warning sounds, when available. Session only.",72)
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end

@@ -115,9 +115,9 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  observe("settings");checkAudioFits()
  for _,level in ipairs({"LOW","OFF","NORMAL"}) do
   press("AttackAudio");check(attackAudio.level==level,"Wrong audio level")
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM SFX: "..level,"Wrong beam label");checkAudioFits()
+  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Wrong beam label");checkAudioFits()
   modal.Visible=false;selected="Settings";modal.Visible=true;render();settle()
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM SFX: "..level,"Reopen reset beam level");checkAudioFits()
+  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Reopen reset beam level");checkAudioFits()
  end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  press("GameplayAudio");check(not gameplayAudio.enabled,"Gameplay cues not OFF")
