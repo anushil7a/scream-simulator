@@ -190,6 +190,20 @@ for id in pairs(Data)do
    check(same(entry.part.CFrame,cast*entry.base),'reduced effects retained cosmetic pose')
   end end
  end
+ animation:Step(cast,'Windup',104.1,.033,false,103)
+ local quietStart=batches
+ animation:Step(cast,'Windup',104.2,.033,true,103)
+ for i=1,20 do animation:Step(cast,'Windup',104.2+i*.033,.033,true,103) end
+ check(batches==quietStart+1,'stationary reduced rig rewrote its pose')
+ local turned=CFrame.new(v(22,64,-31))*CFrame.Angles(0,1.1,0)
+ animation:Step(turned,'Recovery',105,.033,true,104)
+ check(batches==quietStart+2 and same(animation.frame,turned),'reduced rig ignored a new server facing')
+ animation:Step(turned,'Moving',105.1,.033,true,105)
+ check(batches==quietStart+3,'reduced movement was skipped')
+ animation:Step(turned,'Windup',105.2,.033,false,105)
+ check(batches==quietStart+4,'full animation did not resume')
+ animation:Step(turned,'Windup',105.3,.033,true,105)
+ check(batches==quietStart+5,'reducing effects after motion did not reset pose')
  animation:Step(cast,'Windup',105,.033,false,104)
  local finalPose={};for p in pairs(posed)do finalPose[p]=p.CFrame end
  local defeatBatches=batches
@@ -298,7 +312,9 @@ def run(m=motion,c=controller,d=data,expected=None):
 run()
 run(c=controller.replace('self.current.id==chosen.id then','self.current.id==chosen.id and self.current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
-run(m=motion.replace('if defeated then return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
+run(m=motion.replace('if defeated then self.quietTarget=nil;return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
+run(m=motion.replace('if quietTarget and self.quietTarget==quietTarget then return true end',''),expected='stationary reduced rig rewrote its pose')
+run(m=motion.replace('  self.quietTarget=quietTarget','  self.quietTarget=quietTarget or self.quietTarget'),expected='reducing effects after motion did not reset pose')
 run(m=motion.replace('entry.part.LocalTransparencyModifier=fade','entry.part.LocalTransparencyModifier=0'),expected='defeat did not fade through midpoint')
 run(c=controller.replace('canBuild(candidate.source)','true'),expected='built rig for an already defeated boss')
 run(c=controller.replace(' or finished==true',''),expected='fully faded rig held the only visual slot')

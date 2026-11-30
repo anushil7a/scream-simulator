@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Skip repeated stationary boss poses with Reduced Effects (2026-11-29)
+
+- A stationary reduced-effects rig reapplied identical part transforms on each animation update. It now reuses the last static pose for an unchanged root transform. Movement, a new position or facing, full effects and defeat keep their existing transitions. Returning from full effects reapplies the static pose.
+- A matched disposable Studio Edit-mode probe ran the production Typhon rig through 300 calls with freshly constructed native CFrames. The baseline sent 300 BulkMoveTo batches with 71,400 part transforms. The candidate sent one batch with 238 transforms. Rotation, translation, movement, full effects and returning to reduced effects each sent a new batch in both builds. See build/boss-quiet-rig-native.json. This measures the rig update path in isolation. Both benchmark models and disposable places were removed and the original Studio window returned to its start page.
+- Independent review found no blocker. The focused numeric suite passed 311,705 assertions and 16 negative controls. All 323 full checks passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked remote verification and the connector returned no open PR. Full-scene frame time, physical consoles and phones, real voice and live multiplayer remain separate checks.
+
 ## Fade out and retire defeated boss rigs (2026-11-29)
 
 - In the baseline, all 275 Metronome rig parts remained visible at zero HP. A defeated boss now holds its last pose and fades out over 0.45 seconds, or disappears on the next visual update under reduced motion. The client releases the rig after the fade. Defeated bosses also skip new client construction, so an invisible actor cannot occupy the only visual slot. The nameplate and server-controlled respawn remain available.

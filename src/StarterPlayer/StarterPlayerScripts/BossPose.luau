@@ -225,7 +225,11 @@ function Motion.new(model,id,center,scale,bulkMove)
    end
   end
   -- Hold the last pose during the fade and skip posing the hidden rig.
-  if defeated then return true,fade==1 end
+  if defeated then self.quietTarget=nil;return true,fade==1 end
+  -- A reduced, stationary rig only needs a pose when the root or effects mode changes.
+  local quietTarget=reduced and state~="Moving" and target or nil
+  if quietTarget and self.quietTarget==quietTarget then return true end
+  self.quietTarget=quietTarget
   -- No root offset or extrapolation. Windup and recovery follow the committed server facing.
   local alpha=state=="Moving" and (1-math.exp(-math.clamp(dt,0,.1)*16)) or 1
   self.frame=self.frame:Lerp(target,alpha)
