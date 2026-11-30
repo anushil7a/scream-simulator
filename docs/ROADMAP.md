@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 offer a solo route to the Megaphone during player-dependent arena quests
+
+- When a player is short of coins with **Underdog** or **Can't Touch This** active, Gear offers the unlocked solo quest or the existing guide to Mar just as it does for Team Effort. An earned reward still takes priority, and the original arena route remains available when there is no solo alternative.
+- In zero-ID Studio with 80 temporary coins and Beach unlocked, both baseline buttons read **Guide Quest**. Both updated buttons fit **Solo Quest · Need 20 coins** at 135 × 44 pixels. Real Studio mouse clicks opened Beach with **Switch** visible and left the wallet, active PvP quest and attempt intact. A separate Switch click accepted Beach and advanced the attempt from 2 to 3 while preserving the balance. The session staged the wallet and quest unlocks. See `build/first-upgrade-pvp-alternatives-native/native-result.json`. The test tab closed.
+- Independent review confirmed that the two quests receive credit from player opponents. The focused tests passed, including controls that removed each PvP classification in turn. See `build/verify-first-upgrade-pvp-alternatives-final.json` for full local verification. Unassisted first-upgrade play, physical controls and voice remain open.
+
 ## November 30 keep the backup boss warning ahead of beam restrictions
 
 - A targeted boss windup now shows **Incoming attack** when the committed ground-marker cue is unavailable, even if the player's beam is out of range, behind cover, or misaligned. Valid escape directions retain priority. Bystanders and confirmed impacts keep their existing cover guidance.

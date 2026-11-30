@@ -173,6 +173,8 @@ code=r'''
 local Gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
 local function renderStyle(data,narrow,width,window)
  local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=50},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,event='ArenaAssist',menuAvailable=true},{id='no_reward',goal=1,coins=0}}
+ table.insert(catalog,{id='arena',goal=1,coins=80,event='Underdog'})
+ table.insert(catalog,{id='dodge',goal=3,coins=70,event='Evade'})
  local quests={}
  for _,q in ipairs(catalog) do quests[q.id]=q end
  local Config={Gear=Gear,Quests=catalog,MovementPassId=0,ResonanceLayout=data.hall and {},Auras={Gold='gold'},GetQuest=function(id)return quests[id]end}
@@ -330,6 +332,19 @@ assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\n
 team.availableQuests.beach=true;team.quests.arena_assist.progress=1
 _,buttons=renderStyle(team,true,567)
 assert(buttons.Megaphone.text=='VIEW REWARDS\nNEED 20 COINS','Solo suggestion displaced an earned team reward')
+for _,quest in ipairs({{id='arena',goal=1},{id='dodge',goal=3}}) do
+ local pvp={level=1,coins=80,aura='Gold',activeQuest=quest.id,availableQuests={beach=true,[quest.id]=true},
+  quests={garden={claimed=true},[quest.id]={progress=0}},questNavigation={[quest.id]=true}}
+ cards,buttons,sent,links=renderStyle(pvp,true,567)
+ assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='SOLO QUEST\nNEED 20 COINS',
+  'Player-dependent '..quest.id..' displaced a solo upgrade quest')
+ buttons.Megaphone.press()
+ assert(#sent==0 and #links==1 and links[1]=='Quests:true:beach' and pvp.activeQuest==quest.id,
+  'PvP shortcut automatically switched the quest or failed to focus Beach')
+ pvp.quests[quest.id].progress=quest.goal
+ _,buttons=renderStyle(pvp,true,567)
+ assert(buttons.Megaphone.text=='VIEW REWARDS\nNEED 20 COINS','Earned PvP reward lost priority over the solo option')
+end
 local active={level=1,coins=80,aura='Gold',activeQuest='garden',quests={garden={progress=1}},questNavigation={garden=true,beach=true}}
 cards,buttons,sent,links=renderStyle(active,true,567)
 assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 20 COINS','Active starter quest has no gear shortcut')
@@ -413,10 +428,12 @@ if '--negative-controls' in sys.argv:
   ('if item~=starter and item~=nextUpgrade then','if item~=starter then','Next upgrade was duplicated'),
   ('if Config.ResonanceLayout then return end','if false then return end','Arena exposes a city quest shortcut'),
   ('Earn coins from PvP KOs" or coinAction','Earn coins from training or quests" or coinAction','Arena gear points to unavailable training or quests'),
-  ('if canGuide and (not active or teamQuest) then','if canGuide then','Starter shortcut displaced an active quest'),
-  ('if canGuide and (not active or teamQuest) then','if canGuide and not active then','An undiscovered solo task lost its guide to Mar'),
-  ('if unlocked and (not active or teamQuest) then','if false then','Unlocked Beach still points back to Mar'),
-  ('if objective and not teamQuest then','if objective then','A team-only route displaced the unlocked solo upgrade quest'),
+  ('if canGuide and (not active or pvpQuest) then','if canGuide then','Starter shortcut displaced an active quest'),
+  ('if canGuide and (not active or pvpQuest) then','if canGuide and not active then','An undiscovered solo task lost its guide to Mar'),
+  ('if unlocked and (not active or pvpQuest) then','if false then','Unlocked Beach still points back to Mar'),
+  ('if objective and not pvpQuest then','if objective then','A team-only route displaced the unlocked solo upgrade quest'),
+  (' or quest.event=="Underdog"','', 'Player-dependent arena displaced a solo upgrade quest'),
+  (' or quest.event=="Evade"','', 'Player-dependent dodge displaced a solo upgrade quest'),
   ('toggleTab("Quests",true,questId)','toggleTab("Quests",true,"garden")','Gear shortcut did not open exactly the unlocked Beach quest'),
   ('then return "claim" end','then return "guide" end','A ready reward lost priority over Mar'),
   ('local objective=openQuest and', 'local objective=active~="garden" and openQuest and','Active starter quest has no gear shortcut'),

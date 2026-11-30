@@ -1878,8 +1878,8 @@ function academy.starterCoinAction(data)
  local quest=Config.GetQuest(active)
  local openQuest=quest and not quest.retired and quest.coins>0
  local objective=openQuest and academy.NavigationCatalog.Resolve("quest",active,data)
- local teamQuest=openQuest and quest.event=="ArenaAssist"
- if objective and not teamQuest then return "objective" end
+ local pvpQuest=openQuest and (quest.event=="ArenaAssist" or quest.event=="Underdog" or quest.event=="Evade")
+ if objective and not pvpQuest then return "objective" end
  if not academy.NavigationCatalog.Resolve("place","gardens",data) then
   return objective and "objective" or nil
  end
@@ -1893,8 +1893,8 @@ function academy.starterCoinAction(data)
    if not unlocked and (data.availableQuests or {})[id] then unlocked=id end
   end
  end
- if unlocked and (not active or teamQuest) then return teamQuest and "soloQuest" or "quest",unlocked end
- if canGuide and (not active or teamQuest) then return "guide" end
+ if unlocked and (not active or pvpQuest) then return pvpQuest and "soloQuest" or "quest",unlocked end
+ if canGuide and (not active or pvpQuest) then return "guide" end
  if objective then return "objective" end
 end
 local function menuKey()
