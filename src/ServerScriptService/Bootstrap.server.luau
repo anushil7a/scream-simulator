@@ -763,7 +763,14 @@ local function cast(p,request)
      if th.Health<=sound.damage then
       awardCombatKO(ts.credit,p,ts.data.level,th.MaxHealth,Config.PlayerKOXP(ts.data.level),now,target)
       eject(target,th,p.DisplayName);knockoutMessage="Player knockout"
-     else th.Health-=sound.damage;state(target) end
+     else
+      th.Health-=sound.damage
+      if now>=(ts.nextBeamCueAt or 0) then
+       ts.nextBeamCueAt=now+1
+       effect:FireClient(target,"SustainedDamageTaken",th)
+      end
+      state(target)
+     end
     end
    end
   end

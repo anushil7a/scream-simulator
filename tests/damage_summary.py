@@ -1,6 +1,7 @@
 """Actual private telemetry module/Bootstrap adapter and legacy cast with engine doubles."""
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 root=Path(__file__).resolve().parents[1]
@@ -98,9 +99,9 @@ local function canCapture()return true end
 local function beamColor()end
 local object={health=100}
 local function beamObstruction()return {Instance=object,Distance=12}end
-local dodgeCues={}
+local defenderCues={}
 local effect={FireAllClients=function()end,FireClient=function(_,player,kind,humanoid)
- table.insert(dodgeCues,{player,kind,humanoid})
+ table.insert(defenderCues,{player,kind,humanoid})
 end}
 local Soccer={Hit=function()end};local BeachVolley={Hit=function()end}
 local Destruction={Damage=function(o,_,d)o.health-=d;return {health=o.health,model={GetAttribute=function()return "fixture"end}}end}
@@ -135,18 +136,43 @@ oldTime+=5
 defense.dodgingUntil=oldTime+1
 bosses.bosses[1].accepted=0
 cast(owner,{aim=vector,power=1,sequence=2})
-check(#dodgeCues==1 and dodgeCues[1][1]==defended and dodgeCues[1][2]=='BeamDodged' and dodgeCues[1][3]==h,
+check(#defenderCues==1 and defenderCues[1][1]==defended and defenderCues[1][2]=='BeamDodged' and defenderCues[1][3]==h,
  "Confirmed legacy beam evade failed private defender cue")
 stepDamageSummary(owner,s,oldTime)
 amount(12,owner,"active",0,14)
 check(s.damageSummary.lastHit==50 and object.health==20,"legacy dodge, rejection or destruction wrongly extended telemetry")
+check(#defenderCues==1,"Lethal legacy hit sent a nonlethal cue")
+oldTime+=5;defense.dodgingUntil=0
+cast(owner,{aim=vector,power=1,sequence=3})
+check(h.Health==60 and #defenderCues==2 and defenderCues[2][1]==defended and defenderCues[2][2]=='SustainedDamageTaken' and defenderCues[2][3]==h,
+ "Nonlethal legacy hit did not send a private current-avatar cue")
+oldTime+=.5
+cast(owner,{aim=vector,power=1,sequence=4})
+check(h.Health==20 and #defenderCues==2,"Legacy defender cue was not throttled independently of damage")
 print("PASS "..n.." actual private damage summary/legacy cast assertions")
 '''
 code=setup+wire+timecases+legacy_setup+evade+legacy+legacy_checks
-with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
-    f.write(code)
-    path=Path(f.name)
-try:
-    subprocess.run(['luau',str(path)],cwd=root,check=True)
-finally:
-    path.unlink()
+def run(payload, expected=None):
+    with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
+        f.write(payload)
+        path=Path(f.name)
+    try:
+        result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
+        if expected:
+            assert result.returncode and expected in result.stderr,result.stdout+result.stderr
+            print('PASS control: '+expected)
+        else:
+            assert result.returncode==0,result.stdout+result.stderr
+            print(result.stdout,end='')
+    finally:
+        path.unlink()
+
+run(code)
+if '--negative-controls' in sys.argv:
+    cue='effect:FireClient(target,"SustainedDamageTaken",th)'
+    assert code.count(cue)==1
+    for replaced in ('','effect:FireClient(p,"SustainedDamageTaken",th)'):
+        run(code.replace(cue,replaced),'Nonlethal legacy hit did not send a private current-avatar cue')
+    throttle='if now>=(ts.nextBeamCueAt or 0) then'
+    assert code.count(throttle)==1
+    run(code.replace(throttle,'if true then'),'Legacy defender cue was not throttled independently of damage')

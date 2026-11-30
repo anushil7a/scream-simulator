@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show hit feedback for hold-to-cast beams
+
+- A nonlethal legacy beam hit uses the existing private defender cue, with the same one-second throttle as automatic beams. Damage and cooldown are unchanged.
+- Both zero-ID City Studio fixtures dealt 18 damage through the normal hold-to-cast remotes. The baseline defender received no cue. The revised defender received one and its visible text fit the HUD. Neither attacker received the defender cue. The two native Studio clients used scripted aim and power. See `build/legacy-hit-feedback/native-result.json`.
+- Independent review cleared the change. The focused regression passed 28 checks and three negative controls. See `build/verify-legacy-hit-feedback-final.json` for the full verification and builds. Real microphone, physical controller and internet multiplayer play remain open.
+
 ## November 30 explain a body-blocked beam to the attacker
 
 - A valid defender screened by another avatar contributes to the existing two-tick **Beam hit cover** cue if the beam has no target contact or confirmed dodge. The private **Body block** cue has its own throttle. The blocking avatar's identity is absent from the attacker result.
