@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep controller focus when Settings updates (2026-11-29)
+
+- In the PS5 Controller Emulator, Cross changed City Audio from 55% to 80% and focus jumped from the volume control to the Settings tab. The refreshed Settings panel now restores the same named control when it still exists. If a control disappears, focus falls back to Settings.
+- On the rebuilt City rehearsal, repeated Cross inputs changed 55% → 80% → 100% without renavigating. Reduced Effects changed from OFF to ON and retained focus. Both disposable sessions closed and the desktop viewport was restored. Focused checks passed 50 assertions, eight mutation controls and five historical baseline controls. All 323 full checks and builds passed with unchanged inputs under test.
+- The rebuilt City rehearsal shows the cyan Resonance Hall / PvP Arena gate beside Academy Plaza spawn. The stock F hold at 8.04 studs returned the expected same-place rehearsal response. See `build/console-settings-and-city-portal-native.json`. The Hall has the reciprocal Training City arch in the rehearsal pair. The standard City candidate does not include the portal. Actual two-way travel needs the [configured isolated pair](RELEASE_HANDOFF.md#playable-studio-transfer-test-pair). Physical headset and controls, live saves and launch configuration remain open.
+
+
 ## Follow an active coin-paying quest from the first Gear card (2026-11-29)
 
 - When the Megaphone is unaffordable, Gear can now open the current objective for any active coin-paying City quest with a valid route. Ready rewards keep priority. Missing, retired and nonpaying targets stay unavailable. The shortcut uses the existing local Guide and does not claim or spend.

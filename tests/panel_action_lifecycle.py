@@ -30,6 +30,29 @@ ui=r'''
 local sent={};local action={FireServer=function(_,verb,arg)table.insert(sent,{verb,arg});dispatch(verb,arg)end}
 local clientDestroyed=false;local modal=node();modal.Visible=false;local gui={AbsoluteSize={X=720}}
 local content=node();content.CanvasPosition={X=0,Y=40};content.AbsoluteCanvasSize={Y=600};content.AbsoluteWindowSize={Y=200}
+local GuiService={MenuIsOpen=false}
+function content:FindFirstChild(name,recursive)
+ local target=buttons[name]
+ return recursive and target and target.inContent and target.Visible and target or nil
+end
+function content:GetChildren()
+ local children={}
+ for _,b in pairs(buttons)do if b.inContent then table.insert(children,b) end end
+ return children
+end
+local createButton=button
+button=function(parent,name,text,size,pos,callback,color)
+ local b=createButton(parent,name,text,size,pos,callback,color)
+ b.Name=name;b.Selectable=true;b.Interactable=true
+ b.inContent=parent~=modal
+ b.IsA=function(_,class)return class=="GuiButton" or class=="GuiObject" end
+ function b:Destroy()
+  if buttons[name]==self then buttons[name]=nil end
+  self.Parent=nil
+ end
+ b.IsDescendantOf=function(_,ancestor)return ancestor==content and b.inContent end
+ return b
+end
 
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={menuContentWidth=function()return 684 end,damageReadout={available=false},refreshTestLauncher=function()end,guideMenu=function()end,NavigationCatalog={Resolve=function()return nil end},tabIcons={},tabIcon=function()return {},{} end,gearUpgrade=function()return nil end}
@@ -73,6 +96,12 @@ function f.tab(tab)tabs[tab].callback()end
 function f.rerender()snapshot();render()end
 function f.button(name)return buttons[name].callback end
 function f.close()closeMenu()end
+function f.selectSetting(name)
+ academy.gamepad=true;GuiService.SelectedObject=buttons[name]
+ return buttons[name]
+end
+function f.focus() return GuiService.SelectedObject end
+function f.finishMicCheck() mic.checkPending=true end
 function f.gearRequest(arg)dispatch("Gear",arg)end
 function f.destroy()clientDestroyed=true end
 function f.dialogue(id,complete)
@@ -161,6 +190,12 @@ for _,mode in ipairs({'close','replace','destroy'})do
  old();check(f.effects.retry==0,'Stale access retry reached controller: '..mode)
 end
 f=fixture();f.open('Settings');f.button('RetryVoiceAccess')();check(f.effects.retry==1 and f.modal.Visible,'Current access retry blocked')
+f=fixture();f.open('Settings');local oldVolume=f.selectSetting('Volume');f.rerender()
+check(f.focus()~=oldVolume and f.focus().Name=='Volume','Settings refresh discarded controller focus')
+f=fixture();f.open('Settings');f.selectSetting('RetryVoiceAccess');f.finishMicCheck();f.rerender()
+check(f.focus().Name=='Settings','Removed setting did not fall back to its tab')
+f=fixture();f.open('Settings');f.selectSetting('Volume');f.open('Style')
+check(f.focus().Name=='Style','Settings focus leaked to another tab')
 print('PASS',n,'registered panel callbacks with actual quest/style server helpers; mocked GUI/session')
 '''
 def run(client,error=None,case=None):
@@ -189,6 +224,9 @@ if a.baseline:
 else:
  run(c)
  if a.negative_controls:
+  restore='GuiService.SelectedObject=replacement'
+  assert c.count(restore)==1
+  run(c.replace(restore,'GuiService.SelectedObject=tabs.Settings'),'Settings refresh discarded controller focus')
   gear_intent='action:FireServer("Gear",{id=item.id,intent=canBuy and "buy" or equipped and "unequip" or "equip"})'
   assert c.count(gear_intent)==1
   run(c.replace(gear_intent,'action:FireServer("Gear",item.id)'),'Repeated Buy & Equip removed the purchased gear')

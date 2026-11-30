@@ -1677,6 +1677,8 @@ render=function()
  local key=menuKey()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
+ local refreshSettings=renderedTab==selected and selected=="Settings"
+ local settingsFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
  -- Card callbacks belong to this visible render, not a later reopened panel.
@@ -1693,7 +1695,10 @@ render=function()
  if academy.gamepad and modal.Visible and not GuiService.MenuIsOpen then
   local focused=GuiService.SelectedObject
   -- Move focus before the selected card is destroyed and Roblox picks a neighboring tab.
-  if focused and focused:IsDescendantOf(content) then GuiService.SelectedObject=tabs[selected] end
+  if focused and focused:IsDescendantOf(content) then
+   if refreshSettings and focused:IsA("GuiButton") then settingsFocus=focused.Name end
+   GuiService.SelectedObject=tabs[selected]
+  end
  end
  for _,c in ipairs(content:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
  for name,b in pairs(tabs) do b.BackgroundColor3=name==selected and Color3.fromRGB(64,93,99) or panel end
@@ -2006,6 +2011,13 @@ render=function()
   info("This also mutes boss warnings. Packaged boss fallbacks play only when available; custom hit/dodge/level cues still await upload.",72)
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
+ end
+ -- Settings button names are unique within this panel, including when retry disappears.
+ if settingsFocus and GuiService.SelectedObject==tabs.Settings then
+  local replacement=content:FindFirstChild(settingsFocus,true)
+  if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then
+   GuiService.SelectedObject=replacement
+  end
  end
  -- Restore only after AutomaticCanvasSize has measured the replacement cards.
  task.spawn(function()
