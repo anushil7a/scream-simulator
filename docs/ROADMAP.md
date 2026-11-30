@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Clear the idle microphone panel from narrow landscape (2026-11-29)
+
+- The iPhone 7 landscape baseline kept a 230 × 84 microphone panel on-screen while Beams were OFF. Narrow landscape touch now shows that meter only when armed. The Beams control retains the toggle prompt and unavailable-input guidance. Voice communication, desktop, controller, portrait and wide tablet behavior retain their existing paths.
+- Matched disposable Studio tests used the 666 × 374 iPhone 7 landscape viewport and staged microphone readiness. Emulated clicks on the actual Beams button restored the live meter while armed and hid it after disarming. The fitted button kept Waiting for mic input when the fixture staged a missing device. See build/compact-landscape-beams-native.json. Both disposable places closed and Studio returned to the default viewport.
+- Independent review checked the status priority and flagged mixed input. The final predicate preserves the previous meter with a controller on a touch-capable device. Focused checks passed 278 assertions and 18 negative controls. All 323 full checks and builds passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked reconciliation and the connector returned no open PR. Real microphone, physical touch and normal-player onboarding remain release checks.
+
 ## Show the respawn countdown on the arena nameplate (2026-11-29)
 
 - A defeated boss now uses the existing health row for its server-timed countdown. The authored title and plate depth/range rules remain in place. If the deadline is absent or elapsed while the boss still appears defeated, the row says Defeated. Live health returns when the server confirms respawn. The countdown schedules only one update per defeated plate and cancels during teardown.

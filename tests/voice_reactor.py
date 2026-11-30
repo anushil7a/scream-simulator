@@ -130,6 +130,18 @@ check(short({serverReady=false},0,false)=='BEAMS: ON\nConnecting mic','Server mi
 check(short({tools=true},0,false)=='BEAMS: ON\nClose Test Tools','Blocked test tools reported ready')
 check(short({protection=1.6},0,false)=='BEAMS: ON\nProtected 1.6s','Protection reported ready')
 check(short({unconfirmed=true},0,true)=='BEAMS: ON\nGo quiet, then retry','Short rejected attempt hides recovery')
+local _,_,touchOff,offMeter=cue(0,false,false,false,0,false,{touch=true,width=666,height=316})
+check(not offMeter and touchOff=='BEAMS: OFF\nTap to turn on','Narrow landscape OFF retains a redundant meter or loses the toggle action')
+local _,_,touchMuted,mutedTouchMeter=cue(0,false,false,false,0,false,{touch=true,width=666,height=316,localReady=false,mutedInput=true})
+check(not mutedTouchMeter and touchMuted=='BEAMS: OFF\nUnmute in Roblox','Hiding the OFF meter lost muted recovery guidance')
+local _,_,_,touchOnMeter=cue(0,false,false,false,0,true,{touch=true,width=666,height=316})
+check(touchOnMeter,'Narrow landscape lost live voice feedback when armed')
+local _,_,_,mixedMeter=cue(0,false,false,false,0,false,{touch=true,gamepad=true,width=666,height=316})
+check(mixedMeter,'Touch-capable controller lost its existing meter')
+local _,_,_,touchPortraitMeter=cue(0,false,false,false,0,false,{touch=true,width=390,height=700})
+check(touchPortraitMeter,'Landscape rule removed the portrait meter')
+local _,_,_,wideTouchMeter=cue(0,false,false,false,0,false,{touch=true,width=900,height=650})
+check(wideTouchMeter,'Landscape rule removed the wide tablet meter')
 local _,_,desktop,meter=cue(0,true,false,false,0,true,{width=820,nearNpc=true})
 check(not meter and desktop=='BEAMS: ON\nGo quiet','Desktop TALK hides the quiet cue')
 _,_,desktop,meter=cue(4.9,true,false,false,0,true,{nearNpc=true})
@@ -212,6 +224,9 @@ if '--negative-controls' in sys.argv:
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),
+  (' and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)', '', 'Narrow landscape OFF retains a redundant meter'),
+  ('sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820',
+   'sustainedControl and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820', 'Narrow landscape lost live voice feedback when armed'),
   ('viewport.Y>=315','viewport.Y>=314','Short cue disappears one pixel early'),
   ('viewport.Y>=315','viewport.Y>=316','Short cue leaks into full meter layout'),
   ('if not mic.ready or serverReady~=true then','if serverReady~=true then','Local mic unavailable reported ready'),
