@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show the included XP on a completed sparring challenge (2026-11-30)
+
+- The existing sparring reward showed one combined XP total and reset the fighter counter at completion. It now identifies how much of that total came from the challenge. The amount comes from the credited award, so expiring boosts and XP caps cannot inflate the receipt. A challenge can still complete and renew at the cap.
+- In a guarded zero-ID Studio City, a probe seeded two prior fighter credits and invoked the normal award for Rookie. The server granted 80 XP and five coins, advanced the player to level two, and reset the counter to zero. The desktop receipt rendered the included 32 challenge XP and reported `TextFits=true` in its 624 by 32 text area. The phone preview showed the new balance and level, but the live receipt was not captured there. No combat or voice input was exercised by this probe. See `build/training-challenge-receipt-native.json`.
+- Independent review cleared the change. The focused suites passed 63 credited-reward checks, 13 negative controls and 23 combat payout checks. Physical devices and the actual first-session journey remain separate acceptance checks.
+
 ## Keep the voice instruction on the narrow training guide (2026-11-30)
 
 - When a notice or reward shared the row, the selected training guide shortened “Aim & speak” to “Aim.” The 52-pixel Guide now shows Clear and fighter progress together, with Aim and Speak on their own lines. The copy only appears in the existing arrived, armed, ready and in-range state.

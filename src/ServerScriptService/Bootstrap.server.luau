@@ -319,8 +319,10 @@ local function awardCombatKO(ledger,finisher,targetLevel,maximum,pool,now,victim
    local summary=recipient==finisher and "KO" or "Assist"
    if tier then summary=tier.name..(recipient==finisher and " defeated" or " assist") end
    local receipt=tier and recipient==finisher and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt" or nil
+   local challengeNote=bonus>0 and " · challenge completed & renewed" or ""
+   if bonusXP>0 then challengeNote..=" · includes +"..bonusXP.." challenge XP" end
    state(recipient,summary.." · +"..(credited+bonusXP).." XP"..((tier or coinCredit>0) and " · +"..coinCredit.." coins" or "")
-    ..(bonus>0 and " · challenge completed & renewed" or "")..(factor<1 and " · weaker opponent" or ""),nil,hallKnockout,receipt)
+    ..challengeNote..(factor<1 and " · weaker opponent" or ""),nil,hallKnockout,receipt)
   elseif recipient==finisher then state(recipient,"KO · no reward awarded",nil,hallKnockout) end
  end
 end
