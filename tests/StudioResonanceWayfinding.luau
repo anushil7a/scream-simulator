@@ -54,7 +54,8 @@ local marqueeGui=marquee:FindFirstChildOfClass("SurfaceGui")
 assert(marqueeGui and marqueeGui.Face==Enum.NormalId.Back,"Mixing desk marquee faces away from arriving players")
 local directionLines={}
 for _,label in ipairs(marqueeGui:GetChildren()) do directionLines[label.Text]=true end
-assert(directionLines["PVP AHEAD"] and directionLines["TRAINING CITY BEHIND YOU"],"Arrival directions are incomplete")
+assert(directionLines["PVP AHEAD"] and directionLines["TRAINING LANDING BEHIND YOU"] and prompt.ObjectText=="TRAINING LANDING",
+ "Arrival directions do not match the local training portal")
 assert(not world.Hall:FindFirstChild("TrainingPortalField"), "Hall return camera still looks through a portal pane")
 local headerWaves=0
 for _,part in ipairs(world.Hall:GetChildren()) do
@@ -107,7 +108,7 @@ for _,sx in ipairs({-1,1}) do
   local arrow=spawn.CFrame.RightVector:Dot(walkDirection)<0 and "←" or "→"
   local matchingArrow,safeFirst=false,false
   for _,label in board:GetDescendants() do
-   if label:IsA("TextLabel") and label.Text:find("TRAINING CITY",1,true) then
+   if label:IsA("TextLabel") and label.Text:find("TRAINING LANDING",1,true) then
     matchingArrow=label.Text:find(arrow,1,true)==1
    elseif label:IsA("TextLabel") then
     safeFirst=label.Text:find("SAFE AT PORTAL",1,true)==1

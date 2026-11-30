@@ -9,7 +9,9 @@ local Map={
  mapHelp="Gold arrow: you. Cyan: protected portal areas.",
  legend=travel and "RESONANCE HALL · red shows the PvP floor." or "RESONANCE HALL · red shows the PvP floor.\nTRAINING LANDING · local practice preview.",
  legendHeight=66,
- activityHelp=travel and "The cyan portal leads to City training. This rehearsal stays in the current Studio file." or "Use the cyan Training City portal to leave the Hall. Use the return portal at the landing to come back.",
+ activityHelp=Config.ResonanceTravelLinked and "Use the cyan portal to enter Training City."
+  or travel and "Use the cyan Training City portal to rehearse. This preview stays in the current Studio file."
+  or "Use the cyan training portal to reach the local landing. Use the return portal at the landing to come back.",
 }
 local background=Color3.fromRGB(20,28,38)
 local red=Color3.fromRGB(104,57,65)

@@ -512,7 +512,8 @@ assert(city.key=="welcome" and city.message:find("explore the coast",1,true),"Ci
 Config.ResonanceLayout={}
 local hall=join(false,nil)
 assert(hall.key=="welcome" and hall.message:find("spawn shield",1,true)
- and hall.message:find("Training City",1,true) and not hall.message:find("explore the coast",1,true),
+ and hall.message:find("cyan training portal",1,true) and hall.message:find("safe apron",1,true)
+ and not hall.message:find("explore the coast",1,true),
  "Hall got the City welcome or missing play instructions")
 local recovery=join(false,"Progress may be missing")
 assert(recovery.message=="Progress may be missing" and recovery.key==nil,"Hall welcome masked profile recovery")

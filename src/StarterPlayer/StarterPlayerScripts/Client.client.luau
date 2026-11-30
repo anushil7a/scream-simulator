@@ -1854,7 +1854,8 @@ render=function()
   local travel=Config.ResonanceTravel and "Follow the cyan portal signs. This preview stays in the Hall."
    or "Follow the cyan portal signs. Use the return portal to come back."
   if Config.ResonanceTravelLinked then travel="Follow the cyan portal signs to enter Training City." end
-  info("PVP FLOOR\nFight past the safe apron once your spawn shield ends.\n\nTRAINING CITY\n"..travel,92)
+  local destination=Config.ResonanceTravel and "TRAINING CITY" or "TRAINING LANDING"
+  info("PVP FLOOR\nFight past the safe apron once your spawn shield ends.\n\n"..destination.."\n"..travel,92)
  elseif selected=="Quests" then
   title.Text="QUESTS & COMBAT";subtitle.Text="Beam combat first. One active task."
   local current=Config.GetQuest(data.activeQuest)
@@ -2067,14 +2068,14 @@ render=function()
   info("VOICE SAFETY\nAvoid profanity. Roblox's profanity rules depend on the game's rating and settings; harassment, threats and hate speech are not allowed. Rule violations may restrict voice or your account.\nRoblox records voice for moderation. The beam mechanic reads volume, not words. Stopping attacks does not mute voice. Use Roblox's mic control to mute, or Report Abuse for violations.",100)
   if gamepad then
    info(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge · %.0fs arena cooldown\nHold L3 while moving to sprint for up to %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
-   local worldHelp=Config.ResonanceLayout and "Follow the signs and use the Training City portal prompt." or "LT/L2: talk near a resident. Follow the quest prompts."
+   local worldHelp=Config.ResonanceLayout and "Follow the cyan signs and use the training portal prompt." or "LT/L2: talk near a resident. Follow the quest prompts."
    info(worldHelp.."\nY/Triangle: menu · B/Circle: close",80)
    info("HEADSET SETUP\nOpen Roblox’s in-experience Settings and check Voice Chat. Choose Join Voice if shown. Unmute your mic on your device and in Roblox, then turn Beams on.",90)
   else
    local direction=touch and "move to choose a direction" or "W/A/S/D"
    info(string.format("Third-person camera\n%s: dodge (%s) · %.0fs arena cooldown\n%s: %.0fs moving sprint; %.0fs rest when empty. Refill starts after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
    if Config.ResonanceLayout then
-    info(touch and "Touch and hold the Training City portal prompt. Follow the signs around the Hall." or "F: hold at the Training City portal · B: toggle menu",touch and 80 or 54)
+    info(touch and "Touch and hold the training portal prompt. Follow the cyan signs around the Hall." or "F: hold at the training portal · B: toggle menu",touch and 80 or 54)
    else
     info(touch and "Tap TALK near a resident. Follow the on-screen quest prompts. Tap MENU to open the tabs or X to close them." or "T: talk · F: quest interactions · M: map · B: toggle menu",touch and 80 or 54)
    end

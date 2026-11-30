@@ -84,7 +84,7 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
   check(has(1,'RB/R1'),'Controller beam key missing')
   check(has(3,'Left stick') and has(3,'Right stick') and has(3,'LB/L1') and has(3,'L3'),'Controller movement keys missing')
   check(has(4,'Y/Triangle') and has(4,'B/Circle'),'Controller menu keys missing')
-  check(hall and has(4,'Training City') or not hall and has(4,'LT/L2'),'Controller world help wrong')
+  check(hall and has(4,'cyan signs') and has(4,'training portal prompt') or not hall and has(4,'LT/L2'),'Controller world help wrong')
   check(not has(3,'W/A/S/D') and not has(4,'F:'),'Controller help leaked keyboard keys')
  elseif input=='touch' then
   check(has(1,automatic and 'Tap BEAMS' or 'Hold BEAM') and has(4,hall and 'Touch and hold' or 'Tap TALK'),'Touch help wrong')

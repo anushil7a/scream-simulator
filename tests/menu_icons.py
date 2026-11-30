@@ -174,6 +174,7 @@ for _,rehearsal in ipairs({false,true})do
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
  check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
  check(portal:find("cyan portal",1,true),"Hall Rules lost portal guidance")
+ check(portal:find(rehearsal and "TRAINING CITY" or "TRAINING LANDING",1,true),"Hall Rules misnamed the destination")
  check((portal:find("stays in the Hall",1,true)~=nil)==rehearsal,"Hall Rules describe the wrong travel mode")
  check((portal:find("return portal",1,true)~=nil)==not rehearsal,"Hall Rules give the wrong route back")
 end

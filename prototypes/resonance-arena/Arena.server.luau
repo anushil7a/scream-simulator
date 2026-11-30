@@ -1,6 +1,7 @@
 -- Standalone arena and portal-layout playtest.
 local travelGate=script.Parent:FindFirstChild("TravelGate")
 local crossPlace=travelGate and require(travelGate)
+local trainingDestination=crossPlace and "TRAINING CITY" or "TRAINING LANDING"
 if not crossPlace then
  assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0,
   "Open the unpublished Resonance Arena draft in Studio")
@@ -181,7 +182,7 @@ for _,side in ipairs({-1,1}) do
  end
 end
 local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
- console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD","TRAINING CITY BEHIND YOU",blue,Enum.NormalId.Back)
+ console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD",trainingDestination.." BEHIND YOU",blue,Enum.NormalId.Back)
 returnDirection.Position=UDim2.fromScale(.03,.64)
 returnDirection.Size=UDim2.fromScale(.94,.32)
 sign(arena,"HallSign",0,13.3,-73.6,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
@@ -205,7 +206,7 @@ for _,xSide in ipairs({-1,1}) do
   spawn.Size=Vector3.new(5,.2,5)
   spawn.CFrame=CFrame.lookAt(Vector3.new(x,.1,z),Vector3.new(x-xSide*10,.1,z-zSide*10))
   local outerSpeaker=Layout.Speakers[1]
-  local direction=xSide==1 and "← TRAINING CITY" or "→ TRAINING CITY"
+  local direction=(xSide==1 and "← " or "→ ")..trainingDestination
   local center=Vector3.new(xSide*outerSpeaker.x,8.5,zSide*outerSpeaker.z)
   local corner=Vector3.new(x,center.Y,z)
   local outward=(corner-center).Unit
@@ -226,7 +227,7 @@ for _,xSide in ipairs({-1,1}) do
 end
 
 local arrival=Layout.PracticeEntry
-portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),"TRAINING CITY",
+portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),trainingDestination,
  crossPlace and "CITY TRAINING" or "RETURN TO PRACTICE","Return to training",
  CFrame.lookAt(Vector3.new(arrival.x,3.5,arrival.z),Vector3.new(Layout.PracticePortal.x,3.5,Layout.PracticePortal.z)),Layout.ApronFootprint())
 if crossPlace then
@@ -234,7 +235,7 @@ if crossPlace then
  local entry=Layout.HallEntry
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "Safe arrival. The blue line marks the arena. The portal behind you leads to City training.")
+  "Safe arrival. The blue line marks the arena. The Training City portal is behind you.")
  return
 end
 
@@ -248,7 +249,7 @@ for _,side in ipairs({-1,1}) do
  box(training,"SideRail",practice.x+side*(practice.width/2-1),railHeight/2,practice.z,2,railHeight,practice.depth,ink,true)
  box(training,"EndRail",practice.x,railHeight/2,practice.z+side*(practice.depth/2-1),practice.width-4,railHeight,2,ink,true)
 end
-sign(training,"ArrivalSign",-20,10,258,25,4.8,"TRAINING CITY","LOCAL PREVIEW",blue)
+sign(training,"ArrivalSign",-20,10,258,25,4.8,"TRAINING LANDING","LOCAL PREVIEW",blue)
 local entry=Layout.HallEntry
 portal(training,"ArenaPortal",Vector3.new(Layout.PracticePortal.x,0,Layout.PracticePortal.z),"RESONANCE HALL","RETURN TO THE ARENA","Return to arena",
  CFrame.lookAt(Vector3.new(entry.x,3.5,entry.z),Vector3.new(entry.x,3.5,0)))

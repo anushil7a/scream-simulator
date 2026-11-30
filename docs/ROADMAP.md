@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 name the Hall portal for its actual destination
+
+- Standalone Hall signs, prompt and Rules now say Training Landing. Its portal moves players to the preview deck in the same file. The paired rehearsal identifies the Training City portal as a preview. Configured linked builds still point to Training City.
+- Desktop Studio verified four spawn signs and six marked route legs. A scripted Humanoid walked the marked route in 11.05 seconds. Both marquee lines fit, and normal E holds moved the avatar to the local landing at z240 and back to the Hall at z54. The disposable place closed. See `build/hall-training-destination-native.json`.
+- The standalone label and Rules regressions failed before the correction. Independent review cleared the final wayfinding fixture. The physical-device and linked-place tests remain open.
+- All 323 checks and builds passed with unchanged inputs after the controller help fixture adopted the new wording. The rebuilt standalone Hall matched the tested binary by SHA-256.
+
 ## November 30 reject known production IDs in both portal test builders
 
 - The geometry-only rehearsal builder previously reached the compiler with a known production universe. It now shares the same approved test-ID validation as the playable Studio and Roblox-client builders. The guard rejects known production universes and places before writing outputs.
