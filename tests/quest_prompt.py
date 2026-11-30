@@ -5,18 +5,26 @@ import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 a=s.index('local function interactQuest(p,obj)');b=s.index('for _,obj in ipairs(workspace.ScreamSimulatorWorld:GetDescendants())',a)
+progress=s[s.index('local function questProgress('):s.index('local function confirmBeamDodge(')]
 setup='''
 local now=0;local os={clock=function()return now end}
 local sessions={};local workspace={ScreamSimulatorWorld={}}
 local distance=5;local position=setmetatable({},{__sub=function()return {Magnitude=distance}end})
 local root={Position=position};local function parts()return {},root end
-local Config={GetQuest=function(id)return id=='garden' and {id=id,goal=3} or (id=='sprint' or id=='delivery') and {id=id,goal=1} or nil end}
+local Config={GetQuest=function(id)return id=='garden' and {id=id,goal=3,event='Garden'} or (id=='sprint' or id=='delivery') and {id=id,goal=1,event=id=='sprint' and 'Race' or 'Delivery'} or nil end}
 Config.DeliveryStops={{id='Pier',name='pier'}}
 Config.GetDeliveryStop=function()return Config.DeliveryStops[1] end
-local messages=0;local function state()messages+=1 end
-local awards=0;local function questProgress(p)awards+=1;sessions[p].data.quests[sessions[p].activeQuest].progress+=1 end
+local notices={};local function state(_,message,_,_,key) if message then table.insert(notices,{message=message,key=key}) end end
+local awards=0
 '''
 checks='''
+local applyProgress=questProgress
+local function questProgress(p,...)
+ local entry=sessions[p].data.quests[sessions[p].activeQuest]
+ local before=entry.progress
+ applyProgress(p,...)
+ awards+=entry.progress-before
+end
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
 local p={};local session={activeQuest='garden',collected={},data={quests={garden={progress=0}}}}
 sessions[p]=session
@@ -36,15 +44,19 @@ obj.Parent=marker;local saved=root;root=nil;interactQuest(p,obj)
 check(awards==0,'Missing living character awarded progress');root=saved
 interactQuest(p,obj)
 check(awards==1 and session.collected.Bed1,'Valid prompt failed')
+check(#notices==1 and notices[1].message:find('Flowers watered',1,true)==1,'Partial watering did not show feedback')
 check(session.gardenGuideOrigin==marker.Position,'Watering did not advance the Garden origin')
 local bedOrigin=marker.Position
 marker.Position={};interactQuest(p,obj)
 check(awards==1,'Repeated garden prompt awarded twice')
 check(session.gardenGuideOrigin==bedOrigin,'Repeated prompt moved the Garden origin')
-marker.Name='Bed2';session.data.quests.garden.progress=3;interactQuest(p,obj)
-check(awards==1 and not session.collected.Bed2,'Completed task accepted more progress')
+marker.Name='Bed2';session.data.quests.garden.progress=2;notices={};interactQuest(p,obj)
+check(awards==2 and session.collected.Bed2 and session.data.quests.garden.progress==3,'Final watering did not complete the quest')
+check(#notices==1 and notices[1].key=='questClaim','Final watering queued routine feedback alongside the claim reminder')
+marker.Name='Bed3';interactQuest(p,obj)
+check(awards==2 and not session.collected.Bed3,'Completed task accepted more progress')
 sessions[p]=nil;interactQuest(p,obj)
-check(awards==1,'Departed player prompt awarded progress')
+check(awards==2,'Departed player prompt awarded progress')
 sessions[p]=session;session.activeQuest='sprint';session.data.quests.sprint={progress=0}
 kind='RaceStart';now=50;interactQuest(p,obj)
 check(session.raceStart==50 and session.questDeadline==75,'Race failed to start with one consistent deadline')
@@ -79,7 +91,8 @@ check(not session.carrying,'Completed delivery allowed another pickup before rew
 print('PASS '..checks..' actual quest prompt checks with mocked instances')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-    path=Path(f.name);f.write(setup+s[a:b]+checks)
+    path=Path(f.name);receiver, assertions = checks.split('local checks=0;',1)
+    f.write(setup+progress+receiver+s[a:b]+'local checks=0;'+assertions)
 try:
     subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally:

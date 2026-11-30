@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 show one clear action after the final Garden bed
+
+- Partial watering still shows “Flowers watered.” The final bed now publishes the completed quest and its claim reminder in one update, without queuing routine watering feedback after it.
+- The regression failed on the previous server code. Independent review ran 28 server and 30 client prompt assertions, five presentation controls, and the 255 notification priority assertions with 26 controls. All 323 local checks and builds passed with unchanged inputs.
+- In a disposable zero-ID desktop Studio place, the avatar was staged by each bed and held F on the regular prompts. The client received watering notices at 1/3 and 2/3, and only the claim reminder at 3/3. Two scripted regular claim requests credited 130 XP and 80 coins once. The displayed receipt fit, the test closed, and the tested binary matched the rebuilt standalone City candidate. See `build/garden-completion-native.json`.
+- The next release test is an unassisted first-upgrade run with real voice and physical devices in an approved isolated experience. The live City/Hall round trip remains open.
+
 ## November 30 prepare a source-matched local playtest bundle
 
 - Rebuilt the ordinary City candidate and both playable portal rehearsals from `c333df2`. The archive includes the three builds, provenance, all binary hashes and the Studio walkthrough. The 323-command report inputs matched current source and the archive payload verified byte for byte. See [the release handoff](RELEASE_HANDOFF.md#november-30-local-playtest-bundle).

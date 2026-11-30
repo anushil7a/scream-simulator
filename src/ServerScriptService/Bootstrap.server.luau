@@ -247,13 +247,13 @@ local function xp(p,amount)
  end
  return credited
 end
-local function questProgress(p,event,amount)
+local function questProgress(p,event,amount,progressMessage)
  local s=sessions[p];if not s or not s.activeQuest then return end
  local q=Config.GetQuest(s.activeQuest);if not q or q.retired==true or q.event~=event then return end
  local v=s.data.quests[q.id];if not v or v.claimed or v.progress>=q.goal then return end
  v.progress=math.min(q.goal,v.progress+(amount or 1))
  if v.progress==q.goal then state(p,"Quest complete! Claim your reward in Quests.",nil,false,"questClaim")
- else state(p) end
+ else state(p,progressMessage) end
 end
 local function confirmBeamDodge(target,now)
  questProgress(target,"Evade")
@@ -961,7 +961,7 @@ local function interactQuest(p,obj)
    if s.collected[marker.Name] then state(p,"This bed is already watered.");return end
    s.collected[marker.Name]=true
    s.gardenGuideOrigin=marker.Position
-   questProgress(p,"Garden");state(p,"Flowers watered · thanks for helping the neighborhood!")
+   questProgress(p,"Garden",1,"Flowers watered · thanks for helping the neighborhood!")
   elseif kind=="Litter" and s.activeQuest=="beach" then
    if s.collected[marker.Name] then state(p,"Already collected this bottle.");return end
    s.collected[marker.Name]=true;questProgress(p,"Litter")
