@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 complete the first gear purchase in the phone emulator
+
+- A new zero-coin profile in the disposable City at `75b1ab9` used Gear’s Guide to Mar button, opened the fitted Guide, and completed all three flowerbed prompts. View Rewards led to the Garden claim for 130 XP and 80 coins. The Gear card then showed View Quest and Need 20 Coins, and opened Leave Only Footprints with its Accept button fully in view.
+- Six real bottle prompts made Beach claimable for 100 XP and 50 coins. Gear Ready reopened Gear with a fitted 135 × 44 Buy & Equip control. The regular purchase path spent 100 of the 130 earned coins, equipped the Academy Megaphone at 1.06× beam power, and showed Unequip. The server receipt confirmed the amount, and the final balance was 30 coins at level 3. No progression values were seeded.
+- This used the iPhone 7 landscape emulator at 666 × 316 usable pixels. The camera and positions were staged, Mar’s conversation and Garden acceptance used scripted actions, and the prompt holds used F. The first bed and first bottle were retried after staging. See `build/first-gear-full-touch-preview.json`. Focused quest and gear checks passed. The default viewport was restored and the disposable tab closed. An unassisted playthrough and physical input remain unverified.
+
 ## November 30 verify an in-lane touch dodge during a beam
 
 - Two zero-ID Studio clients ran the current Hall rehearsal at `850c8ed`. The defender used the normal client in the iPhone 7 landscape emulator (666 × 374 camera pixels). An injected pointer click on the live Dodge button registered as Touch 0.612 seconds into the second round and the server started the roll at 0.632 seconds. The preceding attempt clicked too early and served only to check input delivery.
