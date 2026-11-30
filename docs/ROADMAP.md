@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 name the player who landed a PvP knockout
+
+- Ordinary automatic and hold-release beams now name the server-confirmed finisher in the defender's return notice. The existing destination text and protected recovery use the same path as before.
+- In two local Hall clients, the baseline showed **Knocked out · back at the Training City portal**. The rebuilt HUD showed **Player1 knocked you out · back at the Training City portal**, with text fitting and the safe apron status visible. Both runs restored the defender to 100 HP at the protected apron. The attacker saw **KO · no reward awarded** in both runs because the fixture staged a one-HP defender.
+- Independent review cleared the patch. The focused payout suite distinguished the last hit from the largest contributor and passed the attribution mutation; recovery assertions also passed. See `build/hall-ko-source-final/native-result.json` and `build/verify-pvp-ko-source-reviewed.json`. The Hall replay used synthetic beam requests and staged positions. Hold-release wiring was checked in source. Physical devices and online combat remain open. Both test sessions closed.
+
 ## November 30 offer a solo route to the first gear upgrade
 
 - When Team Effort is active and a starter solo quest is unlocked, the Megaphone card offers **Solo Quest**. It opens the existing quest details with the same explicit **Switch** and progress-reset warning. Earned claims take priority and the team route is available from Quests.

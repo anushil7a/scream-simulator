@@ -1,6 +1,6 @@
 """Actual payout helpers and sustained PvP handler, mocked players/health."""
 from pathlib import Path
-import subprocess,tempfile
+import subprocess,sys,tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 helpers=s[s.index('local function combatChallenge('):s.index('local function stopQuest(')]
@@ -12,20 +12,20 @@ local Progression=require('../src/ReplicatedStorage/Shared/Progression')
 local TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')
 local Config={Progression=Progression,HealQuietSeconds=12,PlayerKOXP=function()return 100 end}
 local rewardHistory={pairs={}}
-local one={UserId=1};local two={UserId=2};local victim={UserId=3,DisplayName='Opponent'}
+local one={UserId=1,DisplayName='First Challenger'};local two={UserId=2,DisplayName='Finishing Challenger'};local victim={UserId=3,DisplayName='Opponent'}
 local players={[1]=one,[2]=two,[3]=victim}
 local Players={GetPlayerByUserId=function(_,id)return players[id]end}
 local localFixture=false
 local sessions={}
 for _,p in pairs(players) do sessions[p]={rewardIdentity={},data={level=20,xp=0,coins=0,combatChallenges={}},credit={}} end
-local notices={};local urgent={};local updates={};local quests={};local ejections=0
+local notices={};local urgent={};local updates={};local quests={};local ejections=0;local knockoutSource
 local effect={FireClient=function(_,player,kind)assert(player==victim and kind=="SustainedDamageTaken")end}
 local function state(p,message,_,priority)notices[p]=message;urgent[p]=priority;updates[p]=(updates[p] or 0)+1 end
 local Commerce={Multiplier=function()return 1 end}
 local function coins(p,amount)sessions[p].data.coins+=amount;return amount end
 local function xp(p,amount)sessions[p].data.xp+=amount;return amount end
 local function questProgress(_,event)quests[event]=(quests[event] or 0)+1 end
-local function eject(_,h)ejections+=1;h.Health=h.MaxHealth end
+local function eject(_,h,name)ejections+=1;knockoutSource=name;h.Health=h.MaxHealth end
 """
 wrapper="""
 local function hitPlayer(p,target,damage,now)
@@ -41,6 +41,7 @@ local target={player=victim,humanoid=h,session=sessions[victim]}
 check(hitPlayer(one,target,70,100)==70 and h.Health==30,'Nonlethal damage wrong')
 check(sessions[one].data.xp==0 and sessions[victim].nextHeal==112,'Per-hit XP or missing heal delay')
 check(hitPlayer(two,target,50,101)==30 and h.Health==100 and ejections==1,'Overkill credit or ejection wrong')
+check(knockoutSource==two.DisplayName,'PvP knockout omitted the player who landed the final hit')
 check(sessions[one].data.xp==70 and sessions[two].data.xp==30,'Assist pool not damage-proportional')
 check(sessions[one].data.coins==14 and sessions[two].data.coins==6 and quests.Underdog==1 and quests.ArenaAssist==1,'Coins/underdog/assist events wrong')
 check(notices[one]=='Assist · +70 XP · +14 coins' and notices[two]=='KO · +30 XP · +6 coins','Assist/KO feedback missing')
@@ -90,7 +91,22 @@ hitPlayer(two,target,100,2002)
 check(urgent[two] and notices[two]=='KO · no reward awarded','Hall repeat KO feedback lost priority')
 print('PASS '..checks..' actual combat payouts and PvP damage checks (mocked services)')
 """
-with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False,encoding='utf-8') as f:
- path=Path(f.name);f.write(setup+helpers+wrapper+s[a:b]+checks)
-try: subprocess.run(['luau',str(path)],cwd=root,check=True)
-finally: path.unlink()
+def run(adapter, failure=None):
+ with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False,encoding='utf-8') as f:
+  path=Path(f.name);f.write(setup+helpers+wrapper+adapter+checks)
+ try:
+  result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True,encoding='utf-8')
+  if failure:
+   assert result.returncode and failure in result.stderr,result.stdout+result.stderr
+   print('PASS negative control: '+failure)
+  else:
+   assert result.returncode==0,result.stderr
+   print(result.stdout,end='')
+ finally: path.unlink()
+
+run(s[a:b])
+assert 'eject(target,th,p.DisplayName);knockoutMessage=' in s, 'Legacy PvP knockout omitted the finisher'
+if '--negative-controls' in sys.argv:
+ assert s[a:b].count('eject(target.player,h,p.DisplayName)')==1
+ run(s[a:b].replace('eject(target.player,h,p.DisplayName)','eject(target.player,h)'),
+     'PvP knockout omitted the player who landed the final hit')

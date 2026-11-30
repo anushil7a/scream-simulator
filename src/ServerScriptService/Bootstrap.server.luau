@@ -637,7 +637,7 @@ local function stepSustained(p,s,now)
    ts.nextHeal=now+Config.HealQuietSeconds
    if h.Health<=hit.damage then
     awardCombatKO(ts.credit,p,ts.data.level,h.MaxHealth,Config.PlayerKOXP(ts.data.level),now,target.player)
-    eject(target.player,h)
+    eject(target.player,h,p.DisplayName)
    else
     local previous=h.Health
     h.Health-=hit.damage
@@ -757,7 +757,7 @@ local function cast(p,request)
      ts.credit=ts.credit or {};recordCredit(ts.credit,p,math.min(sound.damage,th.Health),th.MaxHealth,now)
      if th.Health<=sound.damage then
       awardCombatKO(ts.credit,p,ts.data.level,th.MaxHealth,Config.PlayerKOXP(ts.data.level),now,target)
-      eject(target,th);knockoutMessage="Player knockout"
+      eject(target,th,p.DisplayName);knockoutMessage="Player knockout"
      else th.Health-=sound.damage;state(target) end
     end
    end

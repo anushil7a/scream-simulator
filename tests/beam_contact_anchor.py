@@ -153,6 +153,9 @@ if __name__=='__main__':
  new=new.replace(boss_branch,'',1)
  # Separate private damage telemetry is exercised by its own tests, not part of old feedback comparison.
  new=new.replace('  if not target.object then summaryDamage+=dealt-dealtBefore end\n','',1)
+ # PvP payout tests cover the new presentation-only finisher argument.
+ assert new.count('eject(target.player,h,p.DisplayName)')==1
+ new=new.replace('eject(target.player,h,p.DisplayName)','eject(target.player,h)',1)
  new=new.replace('''   else
     local previous=h.Health
     h.Health-=hit.damage
@@ -167,7 +170,7 @@ if __name__=='__main__':
  print('PASS unchanged damage/reward branch source contract')
  result=run(source);print(result.stdout,end='');assert result.returncode==0,result.stderr
  if '--negative-controls' in sys.argv:
-  mutations=[('"SustainedHit",contactPosition,','"SustainedHit",nil,','Wrong/pre-eject contact'),('dealt>dealtBefore and not contactChosen','true','Wrong/pre-eject contact'),('not contactChosen','true','Wrong/pre-eject contact'),('contactPosition=position','contactPosition=targetRoot and targetRoot.Position','Wrong/pre-eject contact'),(' or not VoiceCombat.IsFinite(position.Y)','', 'Malformed/object first contact'),('math.floor(intent.damageTotal+.5)','math.floor(intent.damageTotal+1.5)','Damage/state/call order differs')]
+  mutations=[('"SustainedHit",contactPosition,','"SustainedHit",nil,','Wrong/pre-eject contact'),('dealt>dealtBefore and not contactChosen','true','Wrong/pre-eject contact'),('not contactChosen','true','Wrong/pre-eject contact'),('contactPosition=position','contactPosition=targetRoot and targetRoot.Position','Wrong/pre-eject contact'),(' or not VoiceCombat.IsFinite(position.Y)','', 'Malformed/object first contact'),('effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5))','effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+1.5))','Damage/state/call order differs')]
   mutations.extend([
    ('h.Health<previous and now>=(ts.nextBeamCueAt or 0)','hit.firstHit and h.Health<previous','Incorrect defender cue count: reentry'),
    ('h.Health<previous and now>=(ts.nextBeamCueAt or 0)','h.Health<previous','Incorrect defender cue count: repeat'),
