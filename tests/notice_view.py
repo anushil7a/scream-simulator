@@ -246,6 +246,23 @@ questsToggle.callback();frame()
 check(modal.Visible and noticeView.root.Visible and noticeView.text.Text==assistAward,
  'Reward shortcut did not show the actual assist first')
 closeMenu();notifications=Queue.new()
+local purchase='Academy Megaphone equipped\n100 coins spent'
+notifications:Push(purchase,false,'gearReceipt');frame()
+check(questsToggle.Visible and questsToggle.Text=='GEAR' and not noticeView.root.Visible,
+ 'Hidden gear receipt did not offer the Gear shortcut')
+questsToggle.callback();frame()
+check(selected=='Style' and modal.Visible and noticeView.root.Visible and noticeView.text.Text==purchase,
+ 'Gear receipt shortcut did not open Gear with the receipt')
+closeMenu();frame()
+check(questsToggle.Text=='GEAR','Closed Gear lost its pending receipt shortcut')
+notifications:Push(samples[3],true,'save')
+questsToggle.callback();frame()
+check(selected=='Quests' and modal.Visible and noticeView.text.Text==samples[3],'New urgent notice used the stale Gear route')
+closeMenu();frame()
+check(questsToggle.Text=='NOTICE','Urgent notice was mislabeled as Gear')
+questsToggle.callback();frame()
+check(selected=='Quests' and modal.Visible and noticeView.text.Text==samples[3],'Urgent notice routed to Gear')
+closeMenu();notifications=Queue.new()
 -- The narrow Hall header shares a strip with notices. Defer only ambient traffic.
 academy.hideMap=true;local viewportBefore=viewport
 for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
@@ -518,7 +535,11 @@ if a.negative_controls:
      ('elseif academy.starterGearReady then toggleTab("Style",true)', 'elseif academy.starterGearReady then toggleTab("Style")', 'Gear-ready Menu preserved scroll below the upgrade'),
  ]:
   assert old in checks;run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(old,new),error)
- run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('toggleTab("Quests",true)','toggleTab("Quests")'),'Ready reward shortcut preserved stale scroll')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('toggleTab(gear and "Style" or "Quests",true)','toggleTab(gear and "Style" or "Quests")'),'Ready reward shortcut preserved stale scroll')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenGearReceipt and "GEAR" or',''),
+     'Hidden gear receipt did not offer the Gear shortcut')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('toggleTab(gear and "Style" or "Quests",true)','toggleTab("Quests",true)'),
+     'Gear receipt shortcut did not open Gear with the receipt')
  run(sources['NoticeLayout'].replace('local statusOverlap=status and Layout.Overlaps(status,talk)','local statusOverlap=false'),
      sources['NoticeView'],error='Touch TALK covered health and progress without a notice')
  run(sources['NoticeLayout'].replace('sideWidth>=44','sideWidth>=120'),sources['NoticeView'],

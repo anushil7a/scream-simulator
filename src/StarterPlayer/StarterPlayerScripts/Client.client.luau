@@ -296,9 +296,12 @@ local function toggle()
  else toggleTab(selected) end
 end
 local shop=button(top,"ShopToggle","MENU [B]",UDim2.fromOffset(125,36),UDim2.fromOffset(0,0),toggle,gold);shop.TextColor3=dark
+local notifications
 local questsToggle=button(top,"QuestsToggle","QUESTS",UDim2.fromOffset(95,36),UDim2.fromOffset(134,0),function()
  academy.menuNoticeRequested=academy.noticeShortcut
- toggleTab("Quests",true)
+ local active=notifications and notifications.active
+ local gear=academy.noticeShortcut and active and active.key=="gearReceipt"
+ toggleTab(gear and "Style" or "Quests",true)
 end)
 questsToggle.Visible=false
 academy.surface(shop);academy.surface(questsToggle)
@@ -447,7 +450,7 @@ local saveNotice=label(gui,"",UDim2.fromOffset(250,28),UDim2.new(.5,-125,0,40),1
 saveNotice.BackgroundColor3=dark;saveNotice.BackgroundTransparency=.08
 do local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=saveNotice end
 academy.surface(saveNotice,gold)
-local notifications=loadClientDependency(script.Parent,"NotificationQueue");if not clientCheckpoint() then return end
+notifications=loadClientDependency(script.Parent,"NotificationQueue");if not clientCheckpoint() then return end
 notifications=notifications.new();if not clientCheckpoint() then return end
 local toastWidth=0
 local NoticeLayout=loadClientDependency(script.Parent,"NoticeLayout");if not clientCheckpoint() then return end
@@ -3047,8 +3050,9 @@ connectClient(Run.RenderStepped,function(dt)
  local questShortcut=notice~="" and (not noticeLayout.available or noticeDeferred) and gameplayVisible and windowFocused and "NOTICE" or questLauncherText()
  -- Keep navigation in MENU. A pending claim or inaccessible notice gets a shortcut.
  academy.noticeShortcut=questShortcut=="NOTICE"
+ local hiddenGearReceipt=academy.noticeShortcut and notifications.active and notifications.active.key=="gearReceipt"
  local hiddenTrainingReward=questShortcut=="NOTICE" and notifications.active and notifications.active.key=="trainingReceipt"
- questsToggle.Text=hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
+ questsToggle.Text=hiddenGearReceipt and "GEAR" or hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
  questsToggle.Visible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
  academy.passesToggle.Visible=shop.Visible and gameplayVisible and not devPanel.Visible
  if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow,protectionRemaining>0) end
