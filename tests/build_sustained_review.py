@@ -303,8 +303,12 @@ return Config'''))
                 client_copy = temp / "Client.client.luau"
                 client_copy.write_text(role_guard.split("workspace:SetAttribute", 1)[0] + client_source + """
 do
+ local lastStatusUpdate
  local function travelNotice()
-  local result=p:GetAttribute("TravelStatus")
+  local update=p:GetAttribute("TravelStatus")
+  if update and update==lastStatusUpdate then return end
+  lastStatusUpdate=update
+  local result=type(update)=="string" and update:gsub("^%d+|","",1)
   local message=result or p:GetAttribute("TravelArrivalStatus")
   if message then
    local key=result and "travel" or "travelArrival"

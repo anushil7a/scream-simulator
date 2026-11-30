@@ -10,6 +10,7 @@ local players=game:GetService("Players")
 local transporter=not rehearsal and game:GetService("TeleportService") or nil
 local pending={}
 local serial=0
+local statusSerial=0
 local combat=settings.combat==true
 local Travel={}
 local prepare
@@ -20,7 +21,9 @@ function Travel.SetPreparation(callback)
 end
 
 local function setTravelStatus(player,message)
- player:SetAttribute("TravelStatus",message)
+ -- Carry the revision with the message so identical portal results still change the attribute.
+ statusSerial+=1
+ player:SetAttribute("TravelStatus",statusSerial.."|"..message)
  player:SetAttribute("TravelArrivalStatus",nil)
 end
 

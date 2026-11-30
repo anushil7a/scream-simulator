@@ -96,6 +96,9 @@ local prompt,activate=bind(gate());activate(p)
 check(contacted==0 and #attempts==0 and p.TravelStatus:find("rehearsal"),"Zero-ID rehearsal attempted service access")
 check(prompt.KeyboardKeyCode=="F" and root.Position.x==8,"Rehearsal did not leave avatar at source")
 check(prompt.ActionText=="Preview portal" and prompt.ObjectText=="TRAINING CITY","Rehearsal advertised a real transfer")
+local previewStatus=p.TravelStatus
+activate(p)
+check(p.TravelStatus~=previewStatus and p.TravelStatus:find("rehearsal"),"Repeated preview reused the same status attribute")
 settings={universe=10,source=20,destination=30}
 game.GameId=10;game.PlaceId=20
 studio=false;check(not pcall(gate) and contacted==0,"Travel gate accepted live context")
@@ -112,7 +115,7 @@ local first=attempts[1].options
 check(first:GetTeleportData().travelAttempt==1+1 and next(first:GetTeleportData(),"travelAttempt")==nil,"Travel carried unexpected gameplay data")
 events.emit(p,nil,nil,99,first);activate(p);check(#attempts==1,"Unrelated destination reopened travel")
 advance(5.9)
-check(p.TravelStatus=="Opening the other world...","Delay guidance interrupted a normal transfer")
+check(p.TravelStatus:match("^%d+|(.+)$")=="Opening the other world...","Delay guidance interrupted a normal transfer")
 advance(.2);activate(p)
 check(p.TravelStatus:find("still connecting",1,true) and #attempts==1,
  "A slow portal gave no feedback or started a second transfer")
@@ -132,10 +135,16 @@ events.emit(paused,nil,nil,30,completed)
 check(paused.TravelStatus:find("failed"),"Failed portal did not report its result")
 activate(paused)
 advance(4.1)
-check(paused.TravelStatus=="Opening the other world...","Stale timer changed the newer transfer")
+check(paused.TravelStatus:match("^%d+|(.+)$")=="Opening the other world...","Stale timer changed the newer transfer")
 events.emit(paused,nil,nil,30,attempts[#attempts].options)
 advance(3)
 check(paused.TravelStatus:find("failed"),"Delayed status overwrote the failed result")
+mode="throw"
+local repeatedFailure=actor(8)
+activate(repeatedFailure);local firstFailure=repeatedFailure.TravelStatus
+activate(repeatedFailure)
+check(repeatedFailure.TravelStatus~=firstFailure and repeatedFailure.TravelStatus:find("failed"),"Repeated failures reused the same status attribute")
+mode=nil
 local landing=vector(54)
 local fromPeer={SourceGameId=10,SourcePlaceId=30}
 local direct,directRoot=actor(8)
@@ -678,6 +687,8 @@ print('PASS paired-build success, failed compile, disabled Hall voice, changed a
 
 
 if '--negative-controls' in sys.argv:
+    run(GATE.replace('statusSerial.."|"..message','message'),
+        'Repeated preview reused the same status attribute')
     run(GATE.replace('if combat and (not prepare or not prepare(player,character) or not ready()) then return end', ''),
         'Playable portal skipped missing combat preparation')
     run(GATE.replace('or not prepare(player,character) or not ready()', 'or not prepare(player,character)'),

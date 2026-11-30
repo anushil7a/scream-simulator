@@ -145,7 +145,7 @@ local GuiService={MenuIsOpen=false}
 academy={surface=function()end,compactObjective={},damageReadout={},gearUpgrade=function()return nil end,presentTalk=function()end} -- The extracted tab handler shares the Client UI namespace.
 local renderedTab,renderedMenuKey
 HALL_NOTICE_POLICY
-local travelStatus,travelArrival
+local travelStatus,travelArrival,lastStatusUpdate
 local p={GetAttribute=function(_,key)
  if key=="TravelStatus" then return travelStatus end
  assert(key=="TravelArrivalStatus");return travelArrival
@@ -330,6 +330,15 @@ check(not noticeView.root.Visible and questsToggle.Text=="NOTICE","Linked arriva
 travelStatus="Travel failed. You can try the portal again.";travelNotice()
 frame()
 check(noticeView.root.Visible and noticeView.message==travelStatus,"Linked portal failure was deferred or overwritten")
+local failureText=travelStatus
+notifications:Remove("travel")
+travelStatus="41|"..failureText;travelNotice();frame()
+check(noticeView.message==failureText,"Portal result exposed the update prefix")
+notifications:Remove("travel")
+travelNotice();frame()
+check(notifications.active==nil,"Unchanged portal result replayed after an arrival update")
+travelStatus="42|"..failureText;travelNotice();frame()
+check(noticeView.message==failureText,"New portal attempt did not show its repeated result")
 
 arenaActive=false;touch=true
 academy.hideMap=false;viewport=viewportBefore;modal.Visible=false;gameplayVisible=true
@@ -588,6 +597,10 @@ if a.negative_controls:
      ('if not ambient(entry) then return false end','if false then return false end','Queued action feedback was trapped'),
      ('academy.menuNoticeRequested=academy.noticeShortcut','academy.menuNoticeRequested=false','NOTICE failed to expose deferred Hall guidance'),
      ('entry.key=="travelArrival"','(entry.key=="travelArrival" or entry.key=="travel")','Explicit portal result was deferred'),
+     ('if update and update==lastStatusUpdate then return end','',
+      'Unchanged portal result replayed after an arrival update'),
+     ('type(update)=="string" and update:gsub("^%d+|","",1)','update',
+      'Portal result exposed the update prefix'),
      ('local key=result and "travel" or "travelArrival"','local key=message:find("Arrival rehearsal. ",1,true)==1 and "travelArrival" or "travel"','Linked arrival obscured active Hall combat'),
      ('notifications:Remove(key=="travel" and "travelArrival" or "travel")','','Explicit portal result was deferred'),
  ]:

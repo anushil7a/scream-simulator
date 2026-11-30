@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 show feedback on repeat City portal holds
+
+- A repeated Portal reached result reused the same attribute value, so a second hold after the toast expired could appear to do nothing. Each confirmed result now has its own revision. The client ignores a consumed revision when arrival guidance clears.
+- The regression failed on the baseline. Focused checks passed 56 travel assertions and 35 negative controls, plus 837 notice assertions and 64 negative controls. Independent review cleared the change. See `build/verify-repeat-portal.json` for full local verification.
+- In the disposable zero-ID City rehearsal, two native F holds showed the same fitted notice. The first expired after about four seconds before the second hold. See `build/portal-repeat-native/evidence.json`. The Studio test tab closed. Real City–Hall round trips still require an approved isolated experience with both place IDs.
+
 ## November 30 preserve fresh boss impact cues across split updates
 
 - A simulated fresh impact was lost when its confirmation and timestamp arrived before the matching attack number. The event gate now waits for that match inside the existing freshness window. A pending impact that is observed while audio is disabled, suppressed or out of range stays silent after it becomes eligible. That suppression ends with the impact serial.
