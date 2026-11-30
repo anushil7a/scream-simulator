@@ -294,6 +294,16 @@ refresh(true);modal.Visible=true;b.Activated();check(not academy.guideSelection,
 modal.Visible=false;devPanel.Visible=true;refresh(true);check(not b.Visible,'Compact objective covered the tester panel');devPanel.Visible=false
 academy.layoutObjectiveNav({X=509,Y=220},true,true);refresh(true)
 check(b.Visible,'The compact objective disappeared inside the stacked band')
+showQuest=false
+academy.guideSelection={kind='boss',id='aurelia'}
+academy.guideTarget={minimumLevel=20}
+status='Arrived';refresh(true)
+check(b.Visible and b.Text=='Requires Lv 20\nClear guide','Stadium hid an arrived, explicitly selected boss guide')
+status='Follow the markers';refresh(true)
+check(not b.Visible,'An approaching boss guide crossed the PvP HUD boundary')
+status='Arrived';data.activeQuest='sprint';refresh(true)
+check(not b.Visible,'The boss guide displaced an unrelated quest in PvP')
+data.activeQuest=nil;academy.guideTarget=nil;academy.guideSelection=nil;showQuest=true
 academy.layoutObjectiveNav({X=509,Y=241},true,false);refresh(true)
 check(b.Visible and b.Size.y>=44,'Short touch viewport lost the Rookie action')
 b.Activated();refresh(true)
@@ -377,6 +387,8 @@ cases = [
     ('math.max(defaultY,h-91)','defaultY','Tracker enters combat lane'),
     ('math.min(290,w-274-8-16)','290','Short desktop tracker does not fit its rail'),
     ('and not data.activeQuest and showQuest','and showQuest','Selected route covered an active quest timer'),
+    ('and (showQuest or not data.activeQuest and academy.guideTarget and academy.guideTarget.minimumLevel and academy.guide:GetStatus()=="Arrived")',
+     'and showQuest','Stadium hid an arrived, explicitly selected boss guide'),
     ('and not (guideUsesTracker and academy.guidePanel.Visible)','and true','Selected route does not replace idle progress'),
     ('w-274>=314 and defaultY+50<=h-102','true','Tracker enters thumbstick lane'),
     (' and h<346 and w-274>=314',' and w-274>=314','Landscape guide clear button overlaps Talk on taller narrow screens'),

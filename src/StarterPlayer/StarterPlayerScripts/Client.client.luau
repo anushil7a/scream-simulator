@@ -1506,7 +1506,25 @@ function academy.trainingArrival(ready,short,voiceCooldown)
  if academy.trainingNeedsCloser() then return short and "MOVE CLOSER" or "Move closer to the fighter" end
  return short and "AIM & SPEAK" or "Aim at the fighter and speak"
 end
-function academy.compactObjectiveText(voiceCooldown)
+function academy.bossGuideArrival(id,minimumLevel,serverNow)
+ if data.level<minimumLevel then return "Requires Lv "..minimumLevel,"Lv "..minimumLevel.."+" end
+ local world=workspace:FindFirstChild("ScreamSimulatorWorld")
+ local encounters=world and world:FindFirstChild("BossEncounters")
+ local boss=encounters and encounters:FindFirstChild(id)
+ local health=boss and boss:GetAttribute("BossHealth")
+ local phase=boss and boss:GetAttribute("BossState")
+ if health==0 or phase=="Defeated" then
+  local deadline=boss:GetAttribute("BossRespawnAt")
+  if type(deadline)=="number" and deadline>serverNow and deadline<math.huge then
+   local remaining=math.ceil(deadline-serverNow).."s"
+   return "Returns in "..remaining,"Back "..remaining
+  end
+  return "Boss defeated","Defeated"
+ end
+ if health and health>0 and phase then return "Hit boss to join","Hit boss" end
+ return "Boss unavailable","No boss"
+end
+function academy.compactObjectiveText(voiceCooldown,serverNow)
  local quest=Config.GetQuest(data.activeQuest)
  if quest then
   local saved=data.quests[quest.id]
@@ -1517,6 +1535,11 @@ function academy.compactObjectiveText(voiceCooldown)
  local selection=academy.guideSelection
  if not selection then return string.upper(data.training or "Rookie").." GUIDE\n"..count.."/3 fighters" end
  local status=academy.guide:GetStatus()
+ local target=academy.guideTarget
+ if status=="Arrived" and selection.kind=="boss" and target and target.minimumLevel then
+  local arrival,short=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow)
+  return arrival.."\nClear guide",short
+ end
  local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then
   if status=="Arrived" then
@@ -1528,12 +1551,13 @@ function academy.compactObjectiveText(voiceCooldown)
  end
  return heading.."\nClear guide"
 end
-function academy.refreshCompactObjective(limited,voiceCooldown)
+function academy.refreshCompactObjective(limited,voiceCooldown,serverNow)
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
  objective.TextSize=limited and 11 or 12
- local text=academy.compactObjectiveText(voiceCooldown)
- if limited then
+ local text,bossShort=academy.compactObjectiveText(voiceCooldown,serverNow)
+ if limited and bossShort then text="CLEAR\n"..bossShort
+ elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
    ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
@@ -2798,7 +2822,8 @@ connectClient(Run.RenderStepped,function(dt)
  -- Keep the fight readable without hiding a running quest deadline.
  local combatQuest=data.activeQuest=="arena" or data.activeQuest=="dodge" or data.activeQuest=="crowd" or data.activeQuest=="practice_beams" or data.activeQuest=="arena_assist"
  local showQuest=not data.inWarZone or combatQuest or (data.questTime or 0)>0
- academy.compactObjective.Visible=academy.shortObjective and gameplayVisible and showQuest
+ academy.compactObjective.Visible=academy.shortObjective and gameplayVisible
+  and (showQuest or not data.activeQuest and academy.guideTarget and academy.guideTarget.minimumLevel and academy.guide:GetStatus()=="Arrived")
   and not devPanel.Visible and (tracked.Text~="" or academy.guideTarget~=nil)
  local guideUsesTracker=false
  do
@@ -2826,25 +2851,7 @@ connectClient(Run.RenderStepped,function(dt)
     end
    end
    if status=="Arrived" and academy.guideTarget.minimumLevel then
-    local minimumLevel=academy.guideTarget.minimumLevel
-    if data.level<minimumLevel then
-     status="Requires Lv "..minimumLevel
-    else
-     local world=workspace:FindFirstChild("ScreamSimulatorWorld")
-     local encounters=world and world:FindFirstChild("BossEncounters")
-     local boss=encounters and encounters:FindFirstChild(selection.id)
-     local health=boss and boss:GetAttribute("BossHealth")
-     local phase=boss and boss:GetAttribute("BossState")
-     if health==0 or phase=="Defeated" then
-      local deadline=boss:GetAttribute("BossRespawnAt")
-      status=type(deadline)=="number" and deadline>serverNow and deadline<math.huge
-       and string.format("Returns in %ds",math.ceil(deadline-serverNow)) or "Boss defeated"
-     elseif health and health>0 and phase then
-      status="Hit boss to join"
-     else
-      status="Boss unavailable"
-     end
-    end
+    status=academy.bossGuideArrival(selection.id,academy.guideTarget.minimumLevel,serverNow)
     distance=nil
    end
    if compact and status=="Route unavailable" then status="No route" end
@@ -2976,7 +2983,7 @@ connectClient(Run.RenderStepped,function(dt)
  questsToggle.Text=hiddenWin and "WIN" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
  questsToggle.Visible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
  academy.passesToggle.Visible=shop.Visible and gameplayVisible and not devPanel.Visible
- if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown) end
+ if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow) end
  talkButton.Visible=talkTarget~=nil and gameplayVisible
  talkButton.Size=UDim2.fromOffset(academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120,touch and 44 or 34)
  if academy.stackedTouchActions then

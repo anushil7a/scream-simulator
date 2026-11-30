@@ -108,6 +108,7 @@ local UDim2={fromOffset=function(...)return {...} end}
 local viewport,touch,tracked,devPanel={},true,{Position={Y={Offset=0}}},{Visible=false}
 local showQuest,gameplayVisible=true,true
 local data={level=9}
+local Config={GetQuest=function()return nil end}
 local mode,compact,distance='Arrived',true,8
 local health,state=265,'Moving'
 local serverNow,deadline=10000,nil
@@ -126,6 +127,7 @@ local workspace={FindFirstChild=function(_,name) if name=='ScreamSimulatorWorld'
 local academy={
  guideLayout=function()return 0,0,245,44,compact end,
  guidePanel={},guideText={},
+ compactObjective={},
  guideTarget={label="Whispering Metronome · Lv 10",minimumLevel=10},
  guideSelection={kind="boss",id="metronome"},
  guide={GetStatus=function()return mode,distance,distance==8 and 'NW' or nil end},
@@ -140,8 +142,14 @@ local function check(text)
  n+=1
 end
 check("Requires Lv 10")
+academy.refreshCompactObjective(false,0,serverNow)
+assert(academy.compactObjective.Text=="Requires Lv 10\nClear guide","Compact boss guide lost the level requirement")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nLv 10+","Tight boss guide lost the level requirement")
 data.level=10
 check("Hit boss to join")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nHit boss","Tight boss guide lost the action to join")
 compact=false
 check("Whispering Metronome · Lv 10\nHit boss to join")
 compact=true
@@ -149,6 +157,8 @@ health=0
 check("Boss defeated")
 deadline=10090
 check("Returns in 90s")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nBack 90s","Tight boss guide lost the return countdown")
 serverNow=10087.01
 check("Returns in 3s")
 health,state=265,"Defeated"
@@ -157,11 +167,15 @@ serverNow=10089.99
 check("Returns in 1s")
 serverNow=10090
 check("Boss defeated")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nDefeated","Tight boss guide lost the defeated state")
 serverNow=10089.99
 state="Idle"
 check("Hit boss to join")
 encounter=nil
 check("Boss unavailable")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nNo boss","Tight boss guide reported an unavailable boss as ready")
 encounter=boss
 health,state=265,nil
 check("Boss unavailable")
@@ -178,10 +192,15 @@ academy.guideTarget={label="Coast"}
 check("Arrived")
 print("PASS",n,"actual guide HUD state checks")
 '''
-def check_arrival(source, failure=None):
+compact_start=s.index('function academy.bossGuideArrival(')
+compact_end=s.index('function academy.refreshMenuCaption(',compact_start)
+compact_source=s[compact_start:compact_end]
+
+def check_arrival(source, failure=None, compact=compact_source):
  with tempfile.TemporaryDirectory() as directory:
   p=Path(directory)/'guide-arrival.luau'
-  p.write_text(arrival+source+expected,encoding='utf-8')
+  p.write_text(arrival.removesuffix('local function render()\n')+compact+
+   'local function render()\n'+source+expected,encoding='utf-8')
   result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
  if failure:
   assert result.returncode and failure in result.stderr,result.stdout+result.stderr
@@ -192,5 +211,7 @@ def check_arrival(source, failure=None):
 
 check_arrival(render)
 if '--negative-controls' in sys.argv:
- check_arrival(render.replace('deadline>serverNow','deadline>=serverNow'),'Guide showed Returns in 0s instead of Boss defeated')
- check_arrival(render.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'),'Guide showed Returns in 2s instead of Returns in 3s')
+ check_arrival(render,'Guide showed Returns in 0s instead of Boss defeated',compact_source.replace('deadline>serverNow','deadline>=serverNow'))
+ check_arrival(render,'Guide showed Returns in 2s instead of Returns in 3s',compact_source.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'))
+ check_arrival(render,'Compact boss guide lost the level requirement',
+  compact_source.replace('and selection.kind=="boss" and target','and false and target'))

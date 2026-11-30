@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep boss arrival instructions visible on small screens (2026-11-29)
+
+- The compact HUD reduced boss arrivals to Arrived and then hid the guide in the PvP stadium. The wide and compact guides now share the same level, join, defeated, respawn and unavailable checks. The compact PvP exception requires that the player explicitly selected a boss, arrived and has no active quest. The button still clears the route.
+- In disposable iPhone 7 emulation at 558 × 201 safe pixels, the pre-visibility-fix build hid the selected guide inside the stadium. The matched final build showed fitted Requires Lv 20 at 104 × 46, and fitted Hit boss, Back 90s, Defeated and No boss at 52 × 46. A fixture selected the real route, staged the avatar and boss attributes, and used guarded level commands. See `build/compact-boss-guide-native.json`. This was a UI test with staged encounter state. Both tabs closed and the default viewport was restored.
+- Independent review cleared the change. Focused tests passed 48 selection and 16 regular HUD assertions plus six compact state checks, 246 layout assertions and 41 layout negative controls. All 323 checked commands and builds passed with unchanged inputs. GitHub returned no open PR. Physical touch, real voice combat and live round-trip travel remain release checks.
+
 ## Verify the City gateway guide with both console presets (2026-11-29)
 
 - On the source-matched City rehearsal, native PS5 and Xbox One Studio emulation opened the game menu, reached Map with the D-pad, selected the PvP Arena Portal Guide and cleared menu focus. Left stick moved the avatar about 6.4 studs on PS5 and 5.6 studs on Xbox. Holding Square or X triggered the same-place portal response. The Xbox guide fit and said Arrived. See `build/city-portal-guide-controller-native.json`.
