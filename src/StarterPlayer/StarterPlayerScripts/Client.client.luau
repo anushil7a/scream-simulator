@@ -949,6 +949,9 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or phase=="Windup" and ((movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE")..hpSuffix)
   or phase=="UntargetedWindup" and ("BOSS ATTACK IN PROGRESS"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
+  or openingStatus and ((openingStatus=="STRIKE NOW" and "AIM & SPEAK"
+   or openingStatus=="BEAM UNAVAILABLE" and "CHECK BEAMS"
+   or openingStatus=="BEAMS OFF" and "TURN ON BEAMS" or openingStatus)..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
   hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix
@@ -3402,10 +3405,10 @@ connectClient(Run.RenderStepped,function(dt)
      phase="UntargetedWindup"
     end
     local openingStatus
-    if phase=="Recovery" then
+    if phase=="Recovery" or sustainedControl and (phase=="Idle" or phase=="Moving") then
      local now=os.clock()
      local cooling=(voiceCooldown or 0)>0 or not sustainedControl and now<nextCast
-     local unavailable=not windowFocused or beamBlocked() or data.micReady~=true
+     local unavailable=inputMuted or not windowFocused or beamBlocked() or data.micReady~=true
      openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now,voiceActive)
     end
     local text,available,showsHealth=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),

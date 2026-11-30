@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 match the boss aim card to beam readiness
+
+- The automatic beam card now gives the next input for idle and moving bosses. It points to Beams when voice is unavailable, asks players to turn Beams on when disarmed, and reflects cooldown, quiet gating and active casts. Boss escape, range, cover and movement cues retain priority.
+- In matched zero-ID City Studio with the PS5 viewport preset, Typhon's aimed card switched from **BOSS · HIT TO FIGHT · 565/565** to **CHECK BEAMS · 565/565**. The Beams button said **Check Roblox Voice** in both runs, and the text fit the 310 × 40 card. The fixture staged level, placement and camera, and both places closed.
+- Independent review cleared 139 focused checks and 59 negative controls. See `build/boss-ready/native-result.json` and `build/verify-boss-ready-final.json`. Physical input and live voice remain open. The reviewer separately reproduced an unavailable dodge instruction when the targeted windup arrives before the warning markers and Dodge is cooling down. Rehearse the unavailable-dodge fallback before changing it.
+
 ## November 30 return controller focus after Dodge and Beams
 
 - The Dodge and automatic Beams HUD buttons release their controller selection on A/Cross, including when an action is unavailable. Sprint uses the same exact-button focus check. The raw bindings and legacy hold-to-cast follow their existing paths.

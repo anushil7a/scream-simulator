@@ -204,6 +204,16 @@ sampleTrainingMovement(false,false,true)
 check(aimedTyphon(idleBoss,10)=='Typhon\\nRECOVERING FROM KNOCKDOWN','PlatformStand was missing from the aimed boss readout')
 sampleTrainingMovement(false,false,false)
 check(aimedTyphon(idleBoss,10)=='Typhon\\nBOSS · HIT TO FIGHT · 518/565','Boss stayed unavailable after movement recovered')
+local bossControl={armed=false,gate={}}
+check(aimedTyphon(idleBoss,10,false,bossControl,false,0)=='Typhon\\nCHECK BEAMS · 518/565','Unavailable voice offered a boss attack')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0)=='Typhon\\nTURN ON BEAMS · 518/565','Disarmed voice offered a boss attack')
+bossControl.armed=true
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0)=='Typhon\\nAIM & SPEAK · 518/565','Ready voice lost its boss action')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,2)=='Typhon\\nBEAM COOLDOWN · 518/565','Idle boss hid beam cooldown')
+bossControl.gate.needsQuiet=true
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0)=='Typhon\\nGO QUIET · 518/565','Idle boss ignored quiet gate')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0,true)=='Typhon\\nCHECK BEAMS · 518/565','Muted voice offered a boss attack')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0,false,'BEHIND COVER')=='Typhon\\nBEHIND COVER','Voice cue concealed boss cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'ImpactConfirmed',false,'BEHIND COVER')
 check(not ready and text=='Typhon\\nBEHIND COVER','Pending impact timestamp concealed cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,'BEAM COOLDOWN')
@@ -374,16 +384,16 @@ assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level)
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
-local function aimedTyphon(bossModel,serverNow,bystander)
+local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus)
  bossModel.Name="typhon"
  local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
  local labelText,reqLevel="Typhon",40
- local data={level=40,micReady=true}
+ local data={level=40,micReady=micReady~=false}
  local bossRoot={Position={X=0,Y=3,Z=0}}
  local windowFocused=true
  local function beamBlocked()return false end
- local sustainedControl,voiceActive
- local voiceCooldown=1
+ local voiceActive
+ local voiceCooldown=cooldown or 1
 ''' + source[aimed_start:aimed_end] + '''
  return text
 end
@@ -438,6 +448,9 @@ if '--negative-controls' in sys.argv:
         (' if unavailable then return "BEAM UNAVAILABLE" end\n', '', 'Unavailable beam invites a strike'),
         ('control.gate.needsQuiet or ', '', 'Quiet gate invites a strike'),
         ('or now<(control.unconfirmedUntil or 0)', '', 'Failed acknowledgement invites a strike'),
+        (' or sustainedControl and (phase=="Idle" or phase=="Moving")', '', 'Unavailable voice offered a boss attack'),
+        ('local unavailable=inputMuted or not windowFocused', 'local unavailable=not windowFocused', 'Muted voice offered a boss attack'),
+        ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Local movement hid the spawn shield'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
