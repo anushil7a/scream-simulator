@@ -921,8 +921,9 @@ function academy.bossDisplayPhase(model,now)
  local impactAt=model:GetAttribute("BossAttackImpactAt")
  -- New windup deadlines and state times can arrive before their serial.
  if type(impactAt)=="number" and impactAt>=deadline-.05 and impactAt<=now+.05
-  and (type(stateAt)~="number" or impactAt>=stateAt-.05)
-  and academy.BossRules.WarningTimeOpen(impactAt,now) then return "Recovery" end
+  and (type(stateAt)~="number" or impactAt>=stateAt-.05) then
+  return academy.BossRules.WarningTimeOpen(impactAt,now) and "Recovery" or "Moving"
+ end
  if academy.BossRules.WarningTimeOpen(deadline,now)
   and (type(stateAt)~="number" or academy.BossRules.WarningTimeOpen(deadline,stateAt)) then return "ImpactConfirmed" end
  return phase

@@ -253,6 +253,13 @@ do
  check(result:find('IMPACT CONFIRMED',1,true),'Confirmed impact still told the player to dodge')
  attrs.BossAttackImpactAt=12.05
  check(aimedTyphon(boss,12.06):find('OPENING · BEAM COOLDOWN',1,true),'Fresh impact did not show the actionable opening')
+ for _,now in ipairs({12.31,12.80,14.50}) do
+  local delayed=aimedTyphon(boss,now)
+  check(not delayed:find('INCOMING ATTACK',1,true) and not delayed:find('OPENING',1,true),
+   'Confirmed strike revived after its impact window')
+ end
+ attrs.BossStateAt=14.9
+ check(aimedTyphon(boss,14.95):find('INCOMING ATTACK',1,true),'Old impact concealed a newer phase before its deadline')
  attrs.BossStateAt=15
  check(aimedTyphon(boss,12.08):find('INCOMING ATTACK',1,true),'Old impact concealed a newer windup')
  attrs.BossAttackAt=17
@@ -429,10 +436,14 @@ if '--negative-controls' in sys.argv:
          'Confirmed impact still told the player to dodge'),
         ('or model:GetAttribute("BossAttackImpactSerial")~=serial', '',
          'Nonmatching impact concealed the current windup'),
+        ('and "Recovery" or "Moving"', 'and "Recovery" or phase',
+         'Confirmed strike revived after its impact window'),
+        ('and "Recovery" or "Moving"', 'and "Recovery" or "Recovery"',
+         'Confirmed strike revived after its impact window'),
         ('type(stateAt)~="number" or impactAt>=stateAt-.05', 'true',
-         'Old impact concealed a newer windup'),
+         'Old impact concealed a newer phase before its deadline'),
         (' or now<deadline-.05', '', 'New windup timing inherited an old impact'),
-        ('impactAt>=deadline-.05 and ', '', 'Pre-deadline impact claimed a new recovery'),
+        ('impactAt>=deadline-.05 and ', '', 'Stale impact timestamp claimed a new recovery'),
         ('  or (phase~="Windup" or not movement) and beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
          '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or (phase~="Windup" or not movement) and beamStatus',
          'Pending impact timestamp concealed cover'),

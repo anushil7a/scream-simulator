@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 retire confirmed boss tells when phase replication lags
+
+- The aimed boss card keeps the short opening for a confirmed, timestamped impact, then returns to ordinary beam guidance while waiting for the replicated phase. A newer windup can still surface when its timing arrives before its serial.
+- In zero-ID Studio Play, the old phase function showed **INCOMING ATTACK · DODGE** for Typhon at 0.70 seconds after a confirmed impact when the locally staged phase still said Windup. The revised function showed **AIM & SPEAK**. Both showed **OPENING · STRIKE NOW** at 0.10 seconds after impact. The new windup showed the dodge cue before and after its serial arrived. All six samples fit the cloned 310 × 40 production label. See `build/boss-finished-windup-native.json`. This staged attribute order and used production readout functions. Network and physical-device play remain open.
+- The regression failed on the old code. Independent review cleared the final diff and reran 149 focused checks and 64 negative controls. See `build/verify-boss-finished-windup-final.json` for the complete build and checks. Next audit whether the Decibel Golem's fixed zones leave a permanent attack position within normal beam range.
+
 ## November 30 show the knockout before routine City guidance
 
 - Arena, trainer, boss and other knockout recoveries now use the existing urgent notice tier in City as well as Hall. When the notice panel can render, an unread routine guide yields and stays queued. Save warnings keep higher priority.
