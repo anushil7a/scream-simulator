@@ -139,6 +139,22 @@ f.redrawShopAction=function(mode)
  end
  return "other"
 end
+f.redrawGearAction=function(enabled)
+ local function gearControl()
+  return {Name="Megaphone",Visible=true,Selectable=true,Interactable=enabled,
+   IsA=function(_,class)return class=="GuiObject" or class=="GuiButton" end,
+   IsDescendantOf=function(_,root)return root==content end,
+   Destroy=function()end}
+ end
+ local old,replacement=gearControl(),gearControl()
+ content.GetChildren=function()return {old}end
+ content.FindFirstChild=function(_,name,recursive)assert(recursive);return name==replacement.Name and replacement or nil end
+ academy.gamepad=true;GuiService.MenuIsOpen=false;GuiService.SelectedObject=old
+ renderedMenuKey=nil;render()
+ if GuiService.SelectedObject==replacement then return "action" end
+ if GuiService.SelectedObject==tabs.Style then return "tab" end
+ return "other"
+end
 f.jumpBetweenSections=function(mode)
  local down,up
  for _,link in ipairs(f.links)do
@@ -247,6 +263,11 @@ for _,mode in ipairs({"same","missing","disabled","unavailable boost"})do
  if mode=="same" then check(focus=="BoostsSection","Store redraw lost the selected Boosts action")
  else check(focus=="tab","Store restored focus to a missing or disabled action: "..mode)end
 end
+do
+ local gear=fixture();gear.tab("Style")
+ check(gear.redrawGearAction(true)=="action","Gear purchase redraw lost the selected item")
+ check(gear.redrawGearAction(false)=="tab","Gear redraw selected a disabled item")
+end
 for _,mode in ipairs({"gamepad","short gamepad","pointer","disabled","unrelated","system"})do
  local store=fixture();store.tab("Shop")
  local scroll,focus,returnScroll,returnFocus=store.jumpBetweenSections(mode)
@@ -282,6 +303,7 @@ else:
    ('if selected~=name then toggleTab(name) end','toggleTab(name)','Tapping selected Shop closed or refreshed it'),
    ('   GuiService.SelectedObject=tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
+   ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
    ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
    ('GuiService.SelectedObject=destination','do end','Boosts shortcut left focus in the offscreen source section'),
    ('candidate.Selectable and candidate.Interactable','candidate.Selectable','Boosts shortcut stole unrelated or unavailable selection: disabled'),

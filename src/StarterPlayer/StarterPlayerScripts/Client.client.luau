@@ -1877,7 +1877,7 @@ render=function()
  local key=menuKey()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
- local restoreAction=renderedTab==selected and (selected=="Settings" or selected=="Shop" or selected=="Map")
+ local restoreAction=renderedTab==selected and (selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style")
  local actionFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
@@ -2255,7 +2255,7 @@ render=function()
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
- -- Settings and Store actions and Map guides have unique names. Keep tab focus if an action disappeared.
+ -- Settings and Store actions, Gear items and Map guides have unique names. Keep tab focus if an action disappeared.
  if actionFocus and GuiService.SelectedObject==tabs[selected] then
   local replacement=content:FindFirstChild(actionFocus,true)
   if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then

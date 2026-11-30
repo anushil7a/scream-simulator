@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep controller focus on the gear the player equipped
+
+- The Gear panel now uses the menu's existing same-action selection restore. It falls back to the Gear tab if the replacement action cannot be selected.
+- In matched zero-ID PS5-emulated Studio sessions, a normal Gear request spent 100 temporary coins. The baseline moved focus from Megaphone to the Gear tab. The candidate kept it on Megaphone through purchase, unequip and re-equip. The respective card actions fit, and the wallet stayed at 35 coins after both equipment changes. The fixture staged controller selection and submitted the normal request directly. Emulated Cross did not register on the baseline fixture.
+- Independent review passed. The modal suite ran 144 assertions and 21 negative controls. See `build/gear-action-focus/native-result.json` and `build/verify-gear-action-focus-final.json`. Both disposable Studio sessions closed. Physical controller purchase navigation and live save/rejoin remain open.
+
 ## November 30 walk out of Typhon's committed Tremor Cross
 
 - In a disposable City build, a staged level-40 player walked 4.54 studs into the gap during the actual Tremor Cross windup. The server still had the same warning and confirmed impact. HP stayed at 206. In the stationary control, the same move lowered HP from 206 to 176.
