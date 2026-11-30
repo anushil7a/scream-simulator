@@ -29,4 +29,23 @@ local countAtDestroy=created
 beams:Destroy();beams:Clear();beams:Remove(101);beams:Expire(7)
 assert(not beams:Update(102,7,"late callback"),"Late callback recreated destroyed manager")
 assert(created==countAtDestroy and destroyed==created and beams.count==0,"Teardown leaked or recreated beam visuals")
+local removed={}
+local owner=1001
+local crowded=Beams.new(function()return {} end,function(visual,key)visual.key=key end,function(visual)
+ assert(not removed[visual.key],"Priority admission destroyed a rig twice")
+ removed[visual.key]=true
+end,owner)
+for id=1,Beams.Limit do assert(crowded:Update(id,id*.005,id)) end
+assert(not crowded:Update(99,.14,99),"A new remote beam displaced an existing visual")
+assert(crowded:Update(owner,.14,owner),"Local beam was dropped at full visual capacity")
+assert(removed[1] and crowded.count==Beams.Limit,"Local beam did not replace the least recently refreshed remote")
+assert(crowded:Update(2,.17,2),"An existing remote beam could not refresh at capacity")
+local testKey="test:"..owner
+assert(crowded:Update(testKey,.18,testKey),"Local test beam was dropped at full visual capacity")
+assert(crowded.entries[owner] and crowded.entries[testKey] and removed[3] and not removed[2],
+ "Test beam displaced the local beam or a more recently updated remote")
+assert(not crowded:Update("test:2001",.19,"test:2001"),"Another player's test beam gained local priority")
+assert(crowded.count==Beams.Limit,"Priority admission exceeded the global beam limit")
+crowded:Destroy()
+assert(crowded.count==0 and removed[owner] and removed[testKey],"Priority entries survived manager cleanup")
 print("PASS sustained beam reuse, capacity, stop, timeout and terminal teardown checks (mock visuals)")

@@ -2534,7 +2534,7 @@ local beamFrame=0
 local sustainedBeams
 if sustainedControl then
  sustainedBeams=loadClientDependency(script.Parent,"SustainedBeams");if not clientCheckpoint() then return end
- sustainedBeams=sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy)
+ sustainedBeams=sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId)
  ownClient(function() sustainedBeams:Destroy() end);if not clientCheckpoint() then return end
  connectClient(p.CharacterRemoving,function() sustainedBeams:Clear() end)
  connectClient(p.CharacterRemoving,function() attackAudio:Clear() end)

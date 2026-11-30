@@ -28,10 +28,11 @@ local BeamVisuals=Visuals
 local Hits=require('../src/StarterPlayer/StarterPlayerScripts/HitFeedback')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local Beams=require('../src/StarterPlayer/StarterPlayerScripts/SustainedBeams')
-local hitFeedback=Hits.new();local sustainedBeams=Beams.new(BeamVisuals.Create,BeamVisuals.Update,BeamVisuals.Destroy)
+local hitFeedback=Hits.new()
 local attrs={};local idleRoot=vec(12,0,0);local root={Position=idleRoot};local h={Health=100,PlatformStand=false}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return h end}
 local p={UserId=7,Character=character,GetAttribute=function(_,key)return attrs[key]end}
+local sustainedBeams=__MANAGER_INIT__
 workspace.GetServerTimeNow=function()return clock end
 workspace.CurrentCamera={CFrame={Position=Vector3.zero}}
 local GuiService={MenuIsOpen=false};local typing;local UIS={GetFocusedTextBox=function()return typing end}
@@ -43,7 +44,7 @@ local gate={Cancel=function(self)self.next=nil end,Step=function(self)local n=se
 local sent={};local sustainedControl=Controls.new(gate,function(verb,arg)table.insert(sent,{verb,arg})end,function()return {}end)
 local callbacks={};local function connectClient(signal,callback)callbacks[signal]=callback end
 local remotes={Effect={OnClientEvent={}}};local gold=color
-local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9) and {} or nil end}
+local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<124) and {} or nil end}
 local academy={testToolsAllowed=function()return true end,incomingHit={}}
 local legacy=Color3.fromRGB(146,226,181)
 local base=Color3.fromRGB(255,203,99)
@@ -480,6 +481,17 @@ clock+=2;hud()
 check(not academy.incomingHit.Visible,'Training cue outlived the damage window')
 send('TrainingHit',h);send('BossHit',h);hud()
 check(academy.incomingHit.Text=='BOSS HIT YOU','A newer boss hit retained the training label')
+rig,id=make()
+sustainedBeams:Remove(p.UserId)
+for remote=100,123 do clock+=.005;beam(remote)end
+frame(1/30)
+check(sustainedBeams.count==Beams.Limit and not sustainedBeams.entries[p.UserId],'Could not stage a saturated remote scene')
+beam()
+local crowdedOwn=sustainedBeams.entries[p.UserId]
+check(crowdedOwn and not sustainedBeams.entries[100] and sustainedBeams.count==Beams.Limit,
+ 'Client did not prioritize its own beam at capacity')
+hit(id,6,anchor);frame(1/30)
+check(#crowdedOwn.visual.parts>5 and #crowdedOwn.visual.contact.parts==16,'Full scene hid the local beam or confirmed damage')
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
@@ -491,7 +503,11 @@ def build(client, visual):
     creation = client[start:client.index('\nlocal ', start + len('local hitText'))]
     hud_creation = 'local hitText, aimGui, UDim2, touch, viewport, topbar\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
     shared_inset = client[client.index('function academy.shortAimInset('):client.index('function academy.layoutAimCard(')]
-    return support.fixture(visual, SETUP + hud_creation + shared_inset + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    init = next(line.strip().split('=', 1)[1] for line in client.splitlines()
+                if 'sustainedBeams=sustainedBeams.new(' in line)
+    setup = SETUP.replace('__MANAGER_INIT__', init.replace('sustainedBeams.new', 'Beams.new')
+                          .replace('createOwnedBeam', 'BeamVisuals.Create'))
+    return support.fixture(visual, setup + hud_creation + shared_inset + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
 
 
 def run(client, visual, expected=None):
@@ -582,6 +598,9 @@ def main():
             assert client.count(fragment) == 1
             run(client.replace(fragment, fragment.replace(old, new)), visual, expected)
         for old, new, expected in [
+            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId)',
+             'sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy)',
+             'Client did not prioritize its own beam at capacity'),
             ('hitText.BackgroundTransparency=.08', 'hitText.BackgroundTransparency=1', 'Combat cue lost its contrast backing'),
             ('hitText.AutomaticSize=Enum.AutomaticSize.X', 'hitText.AutomaticSize=nil', 'Combat cue must fit its text'),
             ('UDim2.new(.5,0,.5,-82),16,gold)', 'UDim2.new(.5,0,.5,-48),16,gold)', 'Combat cue dropped into the training nameplate lane'),

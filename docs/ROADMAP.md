@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the player's beam visible at the visual cap
+
+- With 24 active remote effects, the client could discard its own beam visual even while that attack dealt damage. A local beam or local Test Beam now replaces the least recently refreshed remote visual at capacity. Existing remote effects can still refresh, and new remote effects do not evict each other.
+- In a disposable zero-ID Hall Studio Edit probe, the original manager admitted no local rig after 24 staged remote rigs. The candidate admitted it, released the evicted rig, drew 77 normal local parts and 16 confirmed-contact parts, and used four local parts with Reduced Effects. The candidate held 24 rigs, allocated 208 of the 512 procedural parts, and returned to zero on cleanup. See `build/beam-owner-limit-native.json`. This used native Instances and scripted render updates, without a 25-player session or frame-rate measurement. The test tab closed.
+- Independent review cleared the change. The pool suite passed 115,443 assertions and 10 controls, and client integration passed 454 expectations with 64 controls. See `build/verify-beam-owner-limit-final.json` for the aggregate. Real crowded play, lower-end phone frame time, headset input and the linked City–Hall portal remain release checks.
+
 ## November 30 reattach equipped gear after an avatar mount is replaced
 
 - Gear sync now compares the current hand or torso to the part it mounted against. It retires a detached model and restores the same equipped item when the replacement arrives. An explicit mount reference keeps authored internal welds from causing repeated rebuilds. Gameplay gear ownership, stats, and saves use their existing paths.

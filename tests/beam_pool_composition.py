@@ -78,6 +78,28 @@ audit(false,Vector3.zero);b:Clear();local x,y=Visuals.Budget();check(x==y,'clear
 check(update(99),'reusable clear');audit(false,Vector3.zero);b:Destroy()
 local before=made;check(not update(100) and made==before,'terminal manager recreated');b:Destroy()
 Visuals.Clear();check(Visuals.Budget()==0 and dead==made,'final destruction');Visuals.Clear()
+local own=1001
+local crowded=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy,own)
+local function cast(id,t)
+ return crowded:Update(id,t,Vector3.zero,Vector3.yAxis,40,7,color,100,false)
+end
+for id=1,24 do
+ check(cast(id,id*.005),'Remote admission changed below cap')
+ local rig=crowded.entries[id].visual
+ Visuals.Animate(rig,rig.born+.2,Vector3.zero,false,false,true)
+end
+local oldest=crowded.entries[1].visual
+check(not cast(31,.14),'Remote churned a full scene')
+check(cast(own,.14),'Local beam was dropped at full visual capacity')
+local rig=crowded.entries[own].visual
+Visuals.Animate(rig,rig.born+.2,Vector3.zero,false,false)
+check(#rig.parts>5 and #oldest.parts==0 and not crowded.entries[1],'Local priority did not release the last refreshed remote')
+check(crowded.count==24 and Visuals.Budget()<=512,'Local priority exceeded a visual budget')
+check(Visuals.Contact(rig,vec(0,20,0),rig.born+.25,21),'Local priority lost contact admission')
+Visuals.Animate(rig,rig.born+.26,Vector3.zero,false,true)
+check(#rig.contact.parts==16 and crowded.count==24 and Visuals.Budget()<=512,'Local priority lost its reserved hit feedback')
+crowded:Destroy();Visuals.Clear()
+check(Visuals.Budget()==0 and dead==made,'Priority cleanup leaked rigs')
 print('PASS',checks,'composed assertions; peak',peak,'created',made,'destroyed',dead)
 '''
 def run(s,expected=None):
@@ -99,6 +121,9 @@ if args.negative_controls:
   ('visual','partKind[part]=nil;inUse[kind]-=1','partKind[part]=nil','core starved'),
   ('manager','if now>=entry.expires then','if now>entry.expires then','expiry boundary'),
   ('manager','if self.destroyed then return false end','if false then return false end','terminal manager recreated'),
+  ('manager',' and (id==self.ownerId or id==self.ownerTestKey)',' and false','Local beam was dropped at full visual capacity'),
+  ('manager',' and (id==self.ownerId or id==self.ownerTestKey)',' and self.ownerId~=nil','Remote churned a full scene'),
+  ('manager','local oldest,deadline=nil,math.huge','local oldest,deadline=nil,-math.huge','Local beam was dropped at full visual capacity'),
   ('visual','for _,part in ipairs(pool) do part:Destroy() end','for _,part in ipairs(pool) do end','final destruction'),
  ]:
   assert source[file].count(old)==1,old
