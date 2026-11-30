@@ -85,6 +85,22 @@ check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Own spawn shield left 
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after shield expiry')
 
+local disarmed={armed=false}
+local armed={armed=true}
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
+check(not ready and text=='Gardener\\nCHECK BEAMS','Unavailable mic left an in-range fighter ready')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,false)
+check(not ready and text=='Gardener\\nTURN ON BEAMS','Disarmed beam left an in-range fighter ready')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Armed fighter lost its ready cue')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,1,disarmed,true)
+check(not ready and text=='Gardener\\nBEHIND COVER','Voice cue hid the cover restriction')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true,1,disarmed,true)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Voice cue hid the spawn shield')
+trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
+check(ready and text=='Gardener\\nCITY RESIDENT','Voice cue leaked to an ordinary resident')
+trainingTier='rookie'
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,44)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Last level in the Rookie challenge band was excluded')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,45)
@@ -394,7 +410,7 @@ local GuiService={GetInsetArea=function()return inset end}
 local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
-assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level)'), 'Aimed fighter did not receive the live shield state'
+assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable)'), 'Aimed fighter did not receive live shield and beam state'
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
@@ -422,6 +438,9 @@ readout=source[start:end]+layout+aimed+motion
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
+        ('or movement or voiceStatus','or movement','Unavailable mic left an in-range fighter ready'),
+        ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
+        ('voiceStatus=training and voiceControl and','voiceStatus=voiceControl and','Voice cue leaked to an ordinary resident'),
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
         ('  or phase~="Windup" and academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
         ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),

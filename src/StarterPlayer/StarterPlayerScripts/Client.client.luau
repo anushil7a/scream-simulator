@@ -847,7 +847,7 @@ local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,curren
  return string.format("%s\n%s",name,status),
   inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered
 end
-local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level)
+local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
  if not humanoid or humanoid.Health<=0 then return nil,false end
  local home=model:GetAttribute("TrainingHome")
@@ -856,11 +856,12 @@ local function residentTargetInfo(model,humanoid,far,currentFar,covered,position
  local training=trainingTier~=nil
  local trainingShielded=training and localShielded
  local movement=training and academy.trainingMovement
+ local voiceStatus=training and voiceControl and (voiceUnavailable and "CHECK BEAMS" or not voiceControl.armed and "TURN ON BEAMS")
  local status=outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
   or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
-  or movement
+  or movement or voiceStatus
   or (training and "TRAINING FIGHTER" or "CITY RESIDENT")
- local available=not outsidePad and not trainingShielded and not far and not currentFar and not covered and not movement
+ local available=not outsidePad and not trainingShielded and not far and not currentFar and not covered and not movement and not voiceStatus
  if training and available and level then
   for _,tier in ipairs(academy.TrainingRules.Tiers) do
    if tier.id==trainingTier and Config.Progression.RewardFactor(level,academy.TrainingRules.RewardLevel(tier,level))<.5 then
@@ -3423,9 +3424,11 @@ connectClient(Run.RenderStepped,function(dt)
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
    local npcRoot=object:FindFirstChild("HumanoidRootPart")
    if root and npcRoot then
-    local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,object:GetAttribute("TrainingTier")~=nil)
+    local training=object:GetAttribute("TrainingTier")~=nil
+    local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,training)
     local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
-    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level)
+    local voiceUnavailable=training and sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
+    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then

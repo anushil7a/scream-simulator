@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 match the Rookie aim card to beam readiness
+
+- A Rookie in range now shows **CHECK BEAMS** when the microphone or beam input is unavailable, or **TURN ON BEAMS** when input is ready and the toggle is off. Cover, distance, pad and shield cues keep their precedence.
+- In zero-ID Studio Play the baseline showed a gold **TRAINING FIGHTER** card alongside **Check the Beams button**. The revised client displayed both white cues and both fit the 310 × 40 card with staged inputs. The fixture did not sustain the armed state. See `build/rookie-voice-readout-native/native-result.json`. Real microphone and physical controller play remain open.
+- Independent review reran 155 target readout assertions and 67 negative controls, covering the ready/armed branch as well. All 323 local verification and build commands passed. See `build/verify-rookie-voice-readout-final.json`.
+
 ## November 30 label the compact knockout disclosure
 
 - When the full knockout message cannot fit during gameplay, the existing shortcut reads **KNOCK OUT** and opens its notice. Save warnings still take precedence with their existing label. The same message states who landed the knockout and where the player returned.
