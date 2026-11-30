@@ -69,18 +69,35 @@ function Reactor.new(parent)
  local track=frame("Track",UDim2.new(1,-20,0,3),UDim2.new(0,10,1,-5),theme.Well,root)
  local fill=frame("Fill",UDim2.fromScale(0,1),UDim2.new(),theme.Edge,track)
  local self={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
+ local heights=table.create(#bars,2)
+ local lastPower,lastReduced,lastEnabled=0,false,false
  function self:Step(power,dt,reduced,enabled)
-  power=Reactor.Power(power);self.fill.Size=UDim2.fromScale(power,1)
+  power=Reactor.Power(power)
+  reduced=not not reduced;enabled=not not enabled
+  local powerChanged=power~=lastPower
+  if powerChanged then self.fill.Size=UDim2.fromScale(power,1) end
   self.elapsed+=math.clamp(type(dt)=="number" and dt==dt and dt or 0,0,.2)
-  if self.elapsed>=.04 then
+  local sampled=self.elapsed>=.04
+  if sampled then
    self.elapsed=0;table.remove(self.history,1);table.insert(self.history,power)
   end
-  for i,bar in ipairs(self.bars) do
-   -- Reduced motion shows a static bank whose heights only follow current input.
-   local amplitude=reduced and power or self.history[i]
-   bar.Size=UDim2.new(1/28,-3,0,2+amplitude*20)
-   bar.BackgroundColor3=not enabled and Reactor.Theme.Quiet or (i<=18 and Reactor.Theme.Cyan or Reactor.Theme.Violet)
+  -- Normal motion changes on history samples. Reduced motion follows current input.
+  local geometryChanged=reduced~=lastReduced or (reduced and powerChanged or not reduced and sampled)
+  local paletteChanged=enabled~=lastEnabled
+  if geometryChanged or paletteChanged then
+   for i,bar in ipairs(self.bars) do
+    if geometryChanged then
+     local amplitude=reduced and power or self.history[i]
+     local height=2+amplitude*20
+     if height~=heights[i] then
+      bar.Size=UDim2.new(1/28,-3,0,height)
+      heights[i]=height
+     end
+    end
+    if paletteChanged then bar.BackgroundColor3=enabled and (i<=18 and theme.Cyan or theme.Violet) or theme.Quiet end
+   end
   end
+  lastPower,lastReduced,lastEnabled=power,reduced,enabled
  end
  return self
 end

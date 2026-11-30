@@ -12,7 +12,20 @@ UDim2.fromOffset=function(x,y)return UDim2.new(0,x,0,y)end
 UDim2.fromScale=function(x,y)return UDim2.new(x,0,y,0)end
 Vector2={new=function(x,y)return {X=x,Y=y}end}
 Enum={Font={GothamMedium='GothamMedium'},TextXAlignment={Left='Left'}}
-Instance={new=function(class)local o={ClassName=class};table.insert(objects,o);return o end}
+local sizeWrites,colorWrites=0,0
+Instance={new=function(class)
+ local properties={ClassName=class}
+ local object=setmetatable({},{
+  __index=properties,
+  __newindex=function(_,key,value)
+   if key=='Size' then sizeWrites+=1 end
+   if key=='BackgroundColor3' then colorWrites+=1 end
+   properties[key]=value
+  end,
+ })
+ table.insert(objects,object)
+ return object
+end}
 local Reactor=(function()
 '''
 checks=r'''
@@ -23,6 +36,22 @@ check(Reactor.Power(nil)==0,'Missing power')
 local r=Reactor.new({})
 check(#r.bars==28 and #r.history==28,'Incorrect sample bank')
 check(not r.root.Active,'Decorative view intercepts input')
+sizeWrites,colorWrites=0,0
+for _=1,60 do r:Step(0,1/60,false,false) end
+check(sizeWrites==0 and colorWrites==0,
+ string.format('Silent meter wrote %d sizes and %d colors over 60 frames',sizeWrites,colorWrites))
+r:Step(.25,.04,false,true)
+check(sizeWrites==2 and colorWrites==28,'First sample did not change exactly the fill, one bar and the palette')
+sizeWrites,colorWrites=0,0
+r:Step(.25,.01,false,true)
+check(sizeWrites==0 and colorWrites==0,'Unsampled steady input rewrote the meter')
+r:Step(.5,.01,true,true)
+check(r.fill.Size.X.Scale==.5 and r.bars[1].Size.Y.Offset==12 and r.bars[28].Size.Y.Offset==12,
+ 'Reduced motion did not immediately use current power')
+r:Step(.5,0,false,false)
+check(r.bars[1].Size.Y.Offset==2 and r.bars[28].Size.Y.Offset==7 and r.bars[28].BackgroundColor3==Reactor.Theme.Quiet,
+ 'Leaving reduced motion did not restore stored history and inactive palette')
+r=Reactor.new({})
 r:Step(.8,.04,false,true)
 check(r.history[28]==.8 and r.history[27]==0,'History not actual samples')
 check(r.bars[28].Size.Y.Offset==18 and r.bars[27].Size.Y.Offset==2,'Amplitude geometry incorrect')
@@ -232,6 +261,13 @@ def run(source, expected=None):
 run(payload)
 if '--negative-controls' in sys.argv:
  for old,new,expected in [
+  ('if powerChanged then self.fill.Size=UDim2.fromScale(power,1) end',
+   'self.fill.Size=UDim2.fromScale(power,1)','Silent meter wrote 60 sizes and 0 colors'),
+  ('local paletteChanged=enabled~=lastEnabled','local paletteChanged=true',
+   'Silent meter wrote 0 sizes and 1680 colors'),
+  ('if height~=heights[i] then','if true then','Silent meter wrote'),
+  ('local geometryChanged=reduced~=lastReduced or (reduced and powerChanged or not reduced and sampled)',
+   'local geometryChanged=sampled','Reduced motion did not immediately use current power'),
   ('compactVoice or protectionRemaining>0 or inputMuted', 'compactVoice or inputMuted', 'Wide Beams button invites arming during spawn protection'),
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),

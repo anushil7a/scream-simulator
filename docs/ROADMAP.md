@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 avoid rewriting steady mic meter graphics
+
+- The mic meter no longer sets the fill, waveform heights or palette when their values are unchanged. Normal motion still samples the same history. Reduced motion immediately follows the live reading, with the history retained for switching back. Mic eligibility, attack gating and cooldown are outside this presentation change.
+- The baseline attempted 1,740 size writes and 1,680 color writes over 60 quiet frames in UI doubles. The new code attempted zero. The focused suite passed 287 assertions and 24 negative controls. A disposable native Studio probe checked 4,200 bar sizes, 4,200 colors and 150 fill states over synthetic power/availability/motion transitions. See `build/voice-meter-writes-native.json`. The fixture closed. This does not measure frame time or use actual mic input.
+- Independent review cleared the change. All 323 local checks and builds passed with unchanged inputs, and the rebuilt standard City candidate matched the file tested in Studio. Measure actual handset frame time and test headset input during the isolated playtest.
+
 ## November 30 restore route guidance when players step away
 
 - A pending path calculation could replace Arrived while the player was still in range. After leaving, the previous arrival instruction could persist during a path retry. Completed calculations now check current proximity before changing the guide. Leaving the radius immediately restores the retained route or shows Finding route. A blocked retained route clears its markers and leaves the arrival state intact while in range.
