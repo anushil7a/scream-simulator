@@ -803,14 +803,18 @@ local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,curren
  return string.format("%s\n%s",name,status),
   inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not far and not currentFar and not covered
 end
-local function residentTargetInfo(model,humanoid,far,currentFar,covered,position)
+local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
  if not humanoid or humanoid.Health<=0 then return nil,false end
  local home=model:GetAttribute("TrainingHome")
  local outsidePad=typeof(home)=="Vector3" and (position-home).Magnitude>academy.TrainingRules.Radius
- local status=outsidePad and "MOVE TOWARD PAD CENTER" or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
-  or (model:GetAttribute("TrainingTier")~=nil and "TRAINING FIGHTER" or "CITY RESIDENT")
- return string.format("%s\n%s",model:GetAttribute("DisplayName") or model.Name,status),not outsidePad and not far and not currentFar and not covered
+ local training=model:GetAttribute("TrainingTier")~=nil
+ local trainingShielded=training and localShielded
+ local status=outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
+  or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
+  or (training and "TRAINING FIGHTER" or "CITY RESIDENT")
+ return string.format("%s\n%s",model:GetAttribute("DisplayName") or model.Name,status),
+  not outsidePad and not trainingShielded and not far and not currentFar and not covered
 end
 function academy.bossBeamStatus(origin,aimPoint,bossModel,corePosition,scale,stats)
  local aim=aimPoint-origin
@@ -3081,7 +3085,7 @@ connectClient(Run.RenderStepped,function(dt)
     local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000
     local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,object:GetAttribute("TrainingTier")~=nil)
     local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
-    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position)
+    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then

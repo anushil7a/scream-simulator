@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 show spawn protection on the aimed training fighter
+
+- Before the fix, aiming at an in-range Rookie during spawn protection showed the gold Training Fighter card while attack starts were blocked. The training card now says Your Spawn Shield in neutral white and restores the ordinary in-range card after expiry. An off-pad player still sees Move Toward Pad Center. City resident guidance and server attack eligibility are unchanged.
+- In a disposable desktop Studio place, a scripted camera aimed at Rookie from a staged six-stud position. Both the white Your Spawn Shield and gold Training Fighter cards fit; the latter was sampled 0.314 seconds after the staged server-clock deadline. The moving control lost range later in the run, so the final replay held Rookie at its pad. See `build/rookie-shield-native/evidence.json`. The session stopped and its place closed.
+- Independent review cleared the change. The baseline failed the new regression. Focused checks passed 83 target readout assertions, three new negative controls and 80 cover assertions. The full 323-command run, including 99 production compilations and rebuilds, passed with unchanged verification inputs. Physical headsets, unassisted discovery and linked-place travel remain open.
+
 ## November 30 keep Talk clear of health in the narrow tester HUD
 
 - At 384 × 315 safe pixels, the collapsed minimap puts Test Tools beside nearby Talk. With the 86-pixel Test Tools launcher, the remaining Talk lane was 42 pixels wide, so Talk fell back over health. In the applicable 356–385-pixel touch landscape band, the shorter 56-pixel Test button gives Talk at least a 44 × 44 target. At 386 pixels the ordinary launcher fits again.

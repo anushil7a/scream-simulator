@@ -70,6 +70,10 @@ check(not ready and string.find(text,'BEYOND CURRENT RANGE',1,true),'Resident cu
 trainingTier='rookie'
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
 check(ready and string.find(text,'TRAINING FIGHTER',1,true),'Training tier did not identify a fighter')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Own spawn shield left the fighter looking attackable')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after shield expiry')
 trainingHome=position(10,5,-8)
 text,ready=residentTargetInfo(resident,h,false,false,false,position(42.01,5,-8))
 check(not ready and string.find(text,'MOVE TOWARD PAD CENTER',1,true),'Outside the sparring pad looked attackable')
@@ -79,7 +83,11 @@ text,ready=residentTargetInfo(resident,h,false,false,false,position(42,6,-8))
 check(not ready and string.find(text,'MOVE TOWARD PAD CENTER',1,true),'Training pad check ignored height')
 text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8))
 check(not ready and string.find(text,'BEHIND COVER',1,true),'Pad admission masked cover')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(42.01,5,-8),true)
+check(not ready and text=='Gardener\\nMOVE TOWARD PAD CENTER','Own shield hid the sparring pad restriction')
 trainingHome=nil;trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
+check(ready and text=='Gardener\\nCITY RESIDENT','Own shield changed ordinary resident guidance')
 residentActive=false;text,ready=residentTargetInfo(resident,h,false,false)
 check(text==nil and not ready,'Recovering resident with live Humanoid retained readout')
 residentActive=true
@@ -232,6 +240,8 @@ local Enum={ScreenInsets={TopbarSafeInsets=1}}
 local GuiService={GetInsetArea=function()return inset end}
 local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
 '''
+candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
+assert candidate_call.endswith(',root.Position,protectionRemaining>0)'), 'Aimed fighter did not receive the live shield state'
 readout=source[start:end]+layout
 run(readout)
 if '--negative-controls' in sys.argv:
@@ -255,8 +265,11 @@ if '--negative-controls' in sys.argv:
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the opponent looking attackable'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
-        ('(model:GetAttribute("TrainingTier")~=nil and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
+        ('(training and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
         ('model:GetAttribute("TrainingTier")~=nil', 'false', 'Training tier did not identify a fighter'),
+        ('or trainingShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the fighter looking attackable'),
+        ('and not trainingShielded and', 'and', 'Own spawn shield left the fighter looking attackable'),
+        ('local trainingShielded=training and localShielded', 'local trainingShielded=localShielded', 'Own shield changed ordinary resident guidance'),
         ('typeof(home)=="Vector3" and (position-home).Magnitude>academy.TrainingRules.Radius', 'false', 'Outside the sparring pad looked attackable'),
         ('Magnitude>academy.TrainingRules.Radius', 'Magnitude>=academy.TrainingRules.Radius', 'Exact sparring radius did not match server'),
         ('  or blocked\n  or beamStatus', '  or beamStatus', 'Boss looked vulnerable during own spawn shield'),
