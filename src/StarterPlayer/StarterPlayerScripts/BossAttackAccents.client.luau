@@ -17,19 +17,21 @@ local function updateHint(player,root,models,now)
  if root and models then
   local nearest=math.huge
   for _,model in ipairs(models) do
-   local core=model:FindFirstChild("Core")
-   local warning=core and model:FindFirstChild("DodgeWarning")
+   local warning=model:FindFirstChild("DodgeWarning")
    local hint=warning and warning:GetAttribute("BossAttackHint")
    if type(hint)~="string" or model:GetAttribute("BossState")~="Windup" then continue end
    local serial=model:GetAttribute("BossAttackSerial")
    local deadline=model:GetAttribute("BossAttackAt")
+   local center=warning:GetAttribute("BossHintCenter")
    local range=warning:GetAttribute("BossHintRange")
-   local delta=root.Position-core.Position
+   local height=warning:GetAttribute("BossHintHeight")
+   if typeof(center)~="Vector3" or type(range)~="number" or type(height)~="number" then continue end
+   local delta=root.Position-center
    local distance=delta.X^2+delta.Z^2
    local expected=warning:GetAttribute("BossMarkerCount")
    if type(serial)=="number" and warning:GetAttribute("BossAttackSerial")==serial
     and model:GetAttribute("BossAttackImpactSerial")~=serial and type(deadline)=="number" and deadline>now
-    and type(range)=="number" and math.abs(delta.Y)<=14 and distance<=range^2 and distance<nearest
+    and math.abs(delta.Y)<=height and distance<=range^2 and distance<nearest
     and type(expected)=="number" and expected>=1 and expected<=16 and #warning:GetChildren()==expected then
     message=hint;arenaHint=model:GetAttribute("BossStadium")==true and hint or nil;nearest=distance
    end

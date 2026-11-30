@@ -297,7 +297,9 @@ for _,spec in ipairs(Catalog.Entries) do
   CutlassBroadside="Step back or aside",BatonSweep="Step back or aside",
   TridentThrust="Step back or aside",AnthemLanes="Step between lanes",TremorSlam="Leave the circle",TremorCross="Step into a gap"}
  check(boss.strike.kind=="Ranged" and hint==expectedHints[boss.strike.style],"Wrong escape instruction for the committed pattern")
- check(warning:GetAttribute("BossHintRange")== (hint and spec.radius+spec.moveLeash+1 or nil),"Escape range should include patrol reach")
+ check(warning:GetAttribute("BossHintCenter")==boss.center
+  and warning:GetAttribute("BossHintRange")==spec.radius
+  and warning:GetAttribute("BossHintHeight")==spec.engageHeight,"Warning bounds differ from combat admission")
  contexts[90].position=boss.center+Vector3.new(spec.radius+1,3,0)
  service:Step(2002.2)
  check(not boss.strike and not boss.warning and warning.destroyed,"empty encounter cancels before impact")

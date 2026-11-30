@@ -239,8 +239,10 @@ function Service.new(parent,callbacks)
     local hint=escapeHints[strike.style]
     if hint then
      warning:SetAttribute("BossAttackHint",hint)
-     -- The visible Core can patrol away from someone still inside the arena.
-     warning:SetAttribute("BossHintRange",b.spec.radius+b.spec.moveLeash+1)
+     -- The HUD follows the same fixed arena bounds as combat eligibility.
+     warning:SetAttribute("BossHintCenter",b.center)
+     warning:SetAttribute("BossHintRange",b.spec.radius)
+     warning:SetAttribute("BossHintHeight",b.spec.engageHeight)
     end
     local edgeColor=laneEdgeColors[strike.style]
     for _,shape in ipairs(strike.shapes) do

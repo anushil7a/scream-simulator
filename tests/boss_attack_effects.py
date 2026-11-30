@@ -113,8 +113,14 @@ print('PASS visibility/reduced/cancel/stale/teardown and server-only impact sour
 pre2='''
 local n=0;local function check(v)assert(v);n+=1 end
 local now=0;local callback;local destroy;local built=0;local cleared=0;local lastMarkerCount
-local delta={Magnitude=10,X=10,Y=-10,Z=0}
-local pos=setmetatable({},{__sub=function()return delta end})
+local delta={Magnitude=10,X=10,Y=3,Z=0}
+local center={}
+local coreOffset={X=0,Y=14,Z=0}
+local pos=setmetatable({},{__sub=function(_,anchor)
+ if anchor==center then return delta end
+ return {Magnitude=delta.Magnitude,X=delta.X-coreOffset.X,Y=delta.Y-coreOffset.Y,Z=delta.Z-coreOffset.Z}
+end})
+local typeof=function(value)return value==center and 'Vector3' or type(value)end
 local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact)
  built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end}
 end}
@@ -127,12 +133,15 @@ local a={BossAttackSerial=1,BossState='Windup',BossAttackAt=2}
 local children={marker, marker}
 local expected,warningSerial,hint=2,1,nil
 local hintRange=30
+local hintHeight=12
 local function newWarning()
  return {GetChildren=function()return children end,GetAttribute=function(_,key)
   if key=='BossMarkerCount' then return expected end
   if key=='BossAttackSerial' then return warningSerial end
   if key=='BossAttackHint' then return hint end
   if key=='BossHintRange' then return hintRange end
+  if key=='BossHintCenter' then return center end
+  if key=='BossHintHeight' then return hintHeight end
  end}
 end
 local warning=newWarning()
@@ -179,8 +188,18 @@ warningSerial=4;callback(.05)
 check(attrs.BossCombatHint==hint and built==8 and not attrs.ArenaBossCombatHint)
 a.BossStadium=true;callback(.05);check(attrs.ArenaBossCombatHint==hint)
 a.BossStadium=nil;callback(.05);check(not attrs.ArenaBossCombatHint and attrs.BossCombatHint==hint)
-delta.Y=15;callback(.05);check(not attrs.BossCombatHint);delta.Y=-10
-delta.X=31;callback(.05);check(not attrs.BossCombatHint);delta.X=10
+delta.Y=-1;callback(.05)
+assert(attrs.BossCombatHint==hint,'An admitted player below the arena center lost the windup warning')
+delta.Y=12;callback(.05);check(attrs.BossCombatHint==hint)
+delta.Y=12.01;callback(.05)
+assert(not attrs.BossCombatHint,'A player above boss engagement received a dodge warning')
+delta.Y=-12;callback(.05);check(attrs.BossCombatHint==hint)
+delta.Y=-12.01;callback(.05);check(not attrs.BossCombatHint);delta.Y=3
+coreOffset.X=4;delta.X=31;callback(.05)
+assert(not attrs.BossCombatHint,'Core patrol extended the warning outside the combat ring')
+coreOffset.X=-4;delta.X=30;callback(.05)
+assert(attrs.BossCombatHint==hint,'Core patrol hid the warning at the combat ring edge')
+coreOffset.X=0;delta.X=10
 callback(.05);check(attrs.BossCombatHint==hint)
 player.Character=nil;callback(.05);check(not attrs.BossCombatHint);player.Character=savedCharacter
 callback(.05);check(attrs.BossCombatHint==hint)
@@ -236,6 +255,9 @@ for name,source in [
  ('stale-warning admission',pre2+client.replace('and model:GetAttribute("BossState")=="Windup"','')+post2),
  ('reduced effects hiding the hint',pre2+client.replace(' updateHint(player,root,models,now)',' if not reduced() then updateHint(player,root,models,now) end')+post2),
  ('fixed 30-stud hint radius',pre2+client.replace('distance<=range^2','distance<=30^2')+post2),
+ ('boss core as hint anchor',pre2+client.replace('local delta=root.Position-center','local delta=root.Position-model:FindFirstChild("Core").Position')+post2),
+ ('permissive warning height',pre2+client.replace('math.abs(delta.Y)<=height','math.abs(delta.Y)<=14')+post2),
+ ('warning range padded for patrol',pre2+client.replace('distance<=range^2','distance<=(range+4)^2')+post2),
  ('Aurelia fallback would reuse captain streaks',pre+module.replace('  if id=="aurelia" then','  if false then')+post),
  ('Typhon fallback would reuse captain streaks',pre+module.replace('  elseif id=="typhon" then','  elseif false then')+post),
  ('Typhon warning loses contrast',pre+module.replace('local typhonWindup=id=="typhon" and not impact','local typhonWindup=false')+post),

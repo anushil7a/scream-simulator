@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+
+## November 30 boss warning range
+
+- Dodge guidance follows the same fixed center, horizontal radius and height band as the server's boss arena checks. Before the fix, a position one stud below the center could be eligible for damage while the HUD hid the warning. The old moving-model check could also warn above the arena or outside the ring.
+- Luau regressions cover both vertical boundaries, the horizontal ring edge and core displacement. Negative controls restore the moving anchor, excess height or patrol padding separately. Independent review confirmed that the geometry and committed-warning checks agree with the server.
+- The disposable Studio run staged a single grounded player in each arena. The client displayed Aurelia's lane warning before a server-confirmed 22 HP hit, and Typhon's gap warning before a 30 HP hit. Boundary positions were exercised in Luau fixtures. A human reaction and physical-device pass remain open.
+
 ## Fit the sparring challenge receipt on smaller phones (2026-11-30)
 
 - The prior receipt fit in the iPhone 17 Pro Studio preview after the viewport regained focus. The iPhone 7 preview gave the same receipt 47 pixels of visible height and 69 pixels of content, so the included bonus required scrolling. The receipt now puts the credited totals and the included challenge XP on separate, shorter lines.
