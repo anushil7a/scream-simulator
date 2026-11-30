@@ -2531,10 +2531,15 @@ local function createOwnedBeam(...)
  beamVisualsUsed=true;return BeamVisuals.Create(...)
 end
 local beamFrame=0
+function academy.beamViewerPosition()
+ local character=p.Character
+ local root=character and character:FindFirstChild("HumanoidRootPart")
+ return root and root.Position
+end
 local sustainedBeams
 if sustainedControl then
  sustainedBeams=loadClientDependency(script.Parent,"SustainedBeams");if not clientCheckpoint() then return end
- sustainedBeams=sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId)
+ sustainedBeams=sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition)
  ownClient(function() sustainedBeams:Destroy() end);if not clientCheckpoint() then return end
  connectClient(p.CharacterRemoving,function() sustainedBeams:Clear() end)
  connectClient(p.CharacterRemoving,function() attackAudio:Clear() end)

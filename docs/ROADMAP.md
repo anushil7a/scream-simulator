@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep new incoming beams visible in saturated fights
+
+- At the 24-rig limit, a new beam that crosses the defender can replace the oldest unrelated remote visual. Admission uses the finite rendered path and the avatar's current position. It preserves the local beam and any earlier incoming beams. When every eligible slot already shows an incoming beam, new arrivals wait for a slot. A near miss or remote Test Beam cannot displace one. Server damage and the global visual limits keep their existing rules.
+- In a disposable zero-ID Hall Studio probe, the baseline dropped the new crossing beam. The candidate drew four low-glare parts, kept the earlier crossing beam and local beam, and retired the oldest unrelated rig. Both revisions used 24 rigs and 191 allocated procedural parts in this staged scene. A beam ending short and an unrelated Test Beam were rejected. This used native parts and scripted updates in Edit. It did not measure device frame rates or live multiplayer. The test tab closed. See `build/beam-incoming-cap-native.json`.
+- Independent review cleared the change. Pool composition passed 115,477 assertions and 14 negative controls. Client integration passed 456 assertions and 65 controls. See `build/verify-beam-incoming-cap-final.json` for the aggregate. Real multiplayer, headset and device checks and the linked City–Hall transfer remain open.
+
 ## November 30 keep the player's beam visible at the visual cap
 
 - With 24 active remote effects, the client could discard its own beam visual even while that attack dealt damage. A local beam or local Test Beam now replaces the least recently refreshed remote visual at capacity. Existing remote effects can still refresh, and new remote effects do not evict each other.

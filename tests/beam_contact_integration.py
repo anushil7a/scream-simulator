@@ -32,6 +32,7 @@ local hitFeedback=Hits.new()
 local attrs={};local idleRoot=vec(12,0,0);local root={Position=idleRoot};local h={Health=100,PlatformStand=false}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return h end}
 local p={UserId=7,Character=character,GetAttribute=function(_,key)return attrs[key]end}
+local academy={beamViewerPosition=function()return root.Position end}
 local sustainedBeams=__MANAGER_INIT__
 workspace.GetServerTimeNow=function()return clock end
 workspace.CurrentCamera={CFrame={Position=Vector3.zero}}
@@ -44,8 +45,8 @@ local gate={Cancel=function(self)self.next=nil end,Step=function(self)local n=se
 local sent={};local sustainedControl=Controls.new(gate,function(verb,arg)table.insert(sent,{verb,arg})end,function()return {}end)
 local callbacks={};local function connectClient(signal,callback)callbacks[signal]=callback end
 local remotes={Effect={OnClientEvent={}}};local gold=color
-local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<124) and {} or nil end}
-local academy={testToolsAllowed=function()return true end,incomingHit={}}
+local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<125) and {} or nil end}
+academy.testToolsAllowed=function()return true end;academy.incomingHit={}
 local legacy=Color3.fromRGB(146,226,181)
 local base=Color3.fromRGB(255,203,99)
 local Config={Auras={Gold=base,Mint=legacy},GetSound=function()return nil end}
@@ -482,6 +483,7 @@ check(not academy.incomingHit.Visible,'Training cue outlived the damage window')
 send('TrainingHit',h);send('BossHit',h);hud()
 check(academy.incomingHit.Text=='BOSS HIT YOU','A newer boss hit retained the training label')
 rig,id=make()
+root.Position=idleRoot
 sustainedBeams:Remove(p.UserId)
 for remote=100,123 do clock+=.005;beam(remote)end
 frame(1/30)
@@ -492,6 +494,14 @@ check(crowdedOwn and not sustainedBeams.entries[100] and sustainedBeams.count==B
  'Client did not prioritize its own beam at capacity')
 hit(id,6,anchor);frame(1/30)
 check(#crowdedOwn.visual.parts>5 and #crowdedOwn.visual.contact.parts==16,'Full scene hid the local beam or confirmed damage')
+local r=root.Position
+send('SustainedBeam',vec(r.X,r.Y,r.Z-15),124,'Gold',Vector3.zAxis,40,7,nil,100)
+frame(1/30)
+local danger=sustainedBeams.entries[124]
+check(danger and #danger.visual.parts==4 and not sustainedBeams.entries[101],
+ 'Incoming packet at capacity did not show the beam crossing the defender')
+check(sustainedBeams.entries[p.UserId]==crowdedOwn and #crowdedOwn.visual.contact.parts==16,
+ 'Incoming admission hid the local beam or confirmed hit')
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
@@ -598,9 +608,11 @@ def main():
             assert client.count(fragment) == 1
             run(client.replace(fragment, fragment.replace(old, new)), visual, expected)
         for old, new, expected in [
-            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId)',
+            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition)',
              'sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy)',
              'Client did not prioritize its own beam at capacity'),
+            (',p.UserId,academy.beamViewerPosition)', ',p.UserId)',
+             'Incoming packet at capacity did not show the beam crossing the defender'),
             ('hitText.BackgroundTransparency=.08', 'hitText.BackgroundTransparency=1', 'Combat cue lost its contrast backing'),
             ('hitText.AutomaticSize=Enum.AutomaticSize.X', 'hitText.AutomaticSize=nil', 'Combat cue must fit its text'),
             ('UDim2.new(.5,0,.5,-82),16,gold)', 'UDim2.new(.5,0,.5,-48),16,gold)', 'Combat cue dropped into the training nameplate lane'),

@@ -100,6 +100,28 @@ Visuals.Animate(rig,rig.born+.26,Vector3.zero,false,true)
 check(#rig.contact.parts==16 and crowded.count==24 and Visuals.Budget()<=512,'Local priority lost its reserved hit feedback')
 crowded:Destroy();Visuals.Clear()
 check(Visuals.Budget()==0 and dead==made,'Priority cleanup leaked rigs')
+local viewer=vec(0,20,0)
+local defended=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy,1001,function()return viewer end)
+local function path(id,t,x,length)
+ return defended:Update(id,t,vec(x,0,0),Vector3.yAxis,length,4,color,10,false)
+end
+check(path(1001,.01,0,40) and path(1,.02,0,40),'Threat fixture could not set up local and incoming beams')
+for id=2,23 do check(path(id,.02+id*.005,12,40),'Threat fixture missed a remote slot') end
+check(not path(24,.16,0,18),'Ray continuation outside the finite beam displaced an existing visual')
+check(not path("test:2001",.17,0,40),'Remote Test Beam displaced a live visual')
+check(path(25,.18,0,40),'Incoming beam at capacity stayed invisible')
+check(defended.count==24 and defended.entries[1001] and defended.entries[1] and not defended.entries[2],
+ 'Incoming beam evicted the owner, a live threat, or a fresher unrelated effect')
+check(not path(26,.19,3.01,40),'Near miss displaced an existing visual')
+check(path(26,.20,3,40),'Touching the beam width boundary did not admit the threat')
+viewer=vec(12,20,0)
+check(path(27,.21,12,40),'Threat admission used a stale defender position')
+check(not defended.entries[1] and defended.entries[25] and defended.entries[4],'Victim selection did not use the latest defender position')
+for id in pairs(defended.entries) do path(id,.22,12,40) end
+check(not path(28,.23,12,40),'An incoming beam displaced another incoming beam with no spare slot')
+check(defended.count==24,'Threat admission exceeded the cap')
+defended:Destroy();Visuals.Clear()
+check(Visuals.Budget()==0 and dead==made,'Incoming admission leaked effects')
 print('PASS',checks,'composed assertions; peak',peak,'created',made,'destroyed',dead)
 '''
 def run(s,expected=None):
@@ -121,9 +143,14 @@ if args.negative_controls:
   ('visual','partKind[part]=nil;inUse[kind]-=1','partKind[part]=nil','core starved'),
   ('manager','if now>=entry.expires then','if now>entry.expires then','expiry boundary'),
   ('manager','if self.destroyed then return false end','if false then return false end','terminal manager recreated'),
-  ('manager',' and (id==self.ownerId or id==self.ownerTestKey)',' and false','Local beam was dropped at full visual capacity'),
-  ('manager',' and (id==self.ownerId or id==self.ownerTestKey)',' and self.ownerId~=nil','Remote churned a full scene'),
-  ('manager','local oldest,deadline=nil,math.huge','local oldest,deadline=nil,-math.huge','Local beam was dropped at full visual capacity'),
+  ('manager','local own=id==self.ownerId or id==self.ownerTestKey','local own=false','Local beam was dropped at full visual capacity'),
+  ('manager','local own=id==self.ownerId or id==self.ownerTestKey','local own=self.ownerId~=nil','Remote churned a full scene'),
+  ('manager',' and crosses(point,...)',' and false','Incoming beam at capacity stayed invisible'),
+  ('manager',' or depth>length','','Ray continuation outside the finite beam displaced an existing visual'),
+  ('manager','point and type(id)=="number" and crosses(point,...)','point and crosses(point,...)','Remote Test Beam displaced a live visual'),
+  ('manager','local incoming=point~=nil and type(otherId)=="number" and crosses(point,rig.origin,rig.direction,rig.length,rig.width)',
+   'local incoming=false','Incoming beam evicted the owner, a live threat, or a fresher unrelated effect'),
+  ('manager','if (own or not incoming) and','if true and','An incoming beam displaced another incoming beam with no spare slot'),
   ('visual','for _,part in ipairs(pool) do part:Destroy() end','for _,part in ipairs(pool) do end','final destruction'),
  ]:
   assert source[file].count(old)==1,old
