@@ -274,6 +274,23 @@ check(questsToggle.Text=='NOTICE','Urgent notice was mislabeled as Gear')
 questsToggle.callback();frame()
 check(selected=='Quests' and modal.Visible and noticeView.text.Text==samples[3],'Urgent notice routed to Gear')
 closeMenu();notifications=Queue.new()
+viewport=Vector2.new(455,218);talkTarget=nil
+notifications:Push('Follow the route to the Rookie court.')
+local knockout='Rookie knocked you out · back at Academy Plaza'
+notifications:Push(knockout,true,'knockout');frame()
+check(not noticeView.root.Visible and questsToggle.Visible and questsToggle.Text=='KNOCK\nOUT',
+ 'Hidden knockout did not label its disclosure')
+questsToggle.callback();frame()
+check(modal.Visible and selected=='Quests' and noticeView.root.Visible and noticeView.text.Text==knockout,
+ 'Knockout shortcut did not expose its cause and destination')
+closeMenu()
+notifications:Push(samples[3],true,'save');frame()
+check(questsToggle.Visible and questsToggle.Text=='NOTICE','Knockout mislabeled the higher-priority save warning')
+notifications:Remove('save');frame()
+check(questsToggle.Visible and questsToggle.Text=='KNOCK\nOUT','Knockout did not return after save warning cleared')
+notifications:Remove('knockout');frame()
+check(questsToggle.Text=='NOTICE','Knockout caption stuck to routine guidance')
+notifications=Queue.new()
 -- The narrow Hall header shares a strip with notices. Defer only ambient traffic.
 academy.hideMap=true;local viewportBefore=viewport
 for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
@@ -568,6 +585,8 @@ if a.negative_controls:
  ]:
   assert old in checks;run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(old,new),error)
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('toggleTab(gear and "Style" or "Quests",true)','toggleTab(gear and "Style" or "Quests")'),'Ready reward shortcut preserved stale scroll')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenKnockout and "KNOCK\\nOUT" or ', ''),
+     'Hidden knockout did not label its disclosure')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenGearReceipt and "GEAR" or',''),
      'Hidden gear receipt did not offer the Gear shortcut')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('toggleTab(gear and "Style" or "Quests",true)','toggleTab("Quests",true)'),

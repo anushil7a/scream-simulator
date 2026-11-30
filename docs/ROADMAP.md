@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 label the compact knockout disclosure
+
+- When the full knockout message cannot fit during gameplay, the existing shortcut reads **KNOCK OUT** and opens its notice. Save warnings still take precedence with their existing label. The same message states who landed the knockout and where the player returned.
+- In matched zero-ID Studio Play at 677 × 280 safe pixels with Samsung Galaxy S22 Ultra landscape, a staged lethal Rookie strike returned the avatar to full health at the safe spawn. The baseline showed **NOTICE** after the viewport regained focus. The revised 78 × 46 shortcut fit **KNOCK OUT** and a real Studio mouse click showed the full Rookie message. The routine route notice resumed after it. An earlier iPhone 7 pass had a taller 666 × 316 HUD and could show notices directly. Both disposable windows closed. See `build/knockout-shortcut-native/native-result.json`.
+- Independent review reran 24 recovery and 842 notice assertions with negative controls, including the shortest mocked layout and save-warning precedence. The server-to-client key was also observed in the revised Studio run. See `build/verify-knockout-shortcut-final.json`. Physical touch and unassisted microphone play remain open.
+
 ## November 30 keep arrival actions on short quest trackers
 
 - At the selected active quest’s destination, the compact button now shows **Water**, **Collect**, **Pick up** or **Deliver** with the progress count. The Delivery countdown stays visible and the regular-width guide names the Deliver prompt at the drop-off. The button still opens the quest details.

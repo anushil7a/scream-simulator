@@ -12,8 +12,8 @@ local Config={HealthForLevel=function(level)return level==100 and 135 or 100 end
 local World={SafeSpawn='hub'};local messages,protected=0,0
 local Queue=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')
 local notices=Queue.new()
-local lastMessage
-local state=function(_,message,_,urgent)messages+=1;lastMessage=message;notices:Push(message,urgent) end
+local lastMessage,lastKey
+local state=function(_,message,_,urgent,key)messages+=1;lastMessage=message;lastKey=key;notices:Push(message,urgent,key) end
 local protect=function(p,s)protected+=1;s.protectedUntil=55 end
 local sessions={}
 '''
@@ -39,7 +39,7 @@ check(s.dodgingUntil==0 and s.knockedUntil==0 and not s.premiumRoll and not s.sp
 check(p.attributes.DodgeEnds==0 and p.attributes.DodgeStarted==0 and p.attributes.KnockdownEnds==0 and p.attributes.Sprinting==false,'KO retained animation attributes')
 check(s.nextDodge==64 and s.sprintCharge==3,'KO reset movement budgets')
 check(protected==1 and s.protectedUntil==55 and s.nextHeal==60 and messages==1,'KO protection/heal/status changed')
-check(lastMessage=='Knocked out · back at the safe hub','City knockout destination changed')
+check(lastMessage=='Knocked out · back at the safe hub' and lastKey=='knockout','City knockout lost its destination or notice key')
 World.SafeSpawnLabel='Academy Plaza'
 notices=Queue.new()
 local cityGuide='Follow the route to the Rookie court.'

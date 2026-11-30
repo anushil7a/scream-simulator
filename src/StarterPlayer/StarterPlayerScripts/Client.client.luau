@@ -2572,7 +2572,7 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  local key=data.messageKey
  if data.message and (not newMilestone or data.messageUrgent or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt") then
   if key~="questClaim" or unclaimed>0 then
-   notify(data.message,data.messageUrgent,(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt" or key=="welcome") and key or nil)
+   notify(data.message,data.messageUrgent,(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt" or key=="knockout" or key=="welcome") and key or nil)
   end
  end
  local gearReady=false
@@ -3366,7 +3366,8 @@ connectClient(Run.RenderStepped,function(dt)
  academy.noticeShortcut=questShortcut=="NOTICE"
  local hiddenGearReceipt=academy.noticeShortcut and notifications.active and notifications.active.key=="gearReceipt"
  local hiddenTrainingReward=questShortcut=="NOTICE" and notifications.active and notifications.active.key=="trainingReceipt"
- local shortcutText=hiddenGearReceipt and "GEAR" or hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
+ local hiddenKnockout=academy.noticeShortcut and notifications.active and notifications.active.key=="knockout"
+ local shortcutText=hiddenKnockout and "KNOCK\nOUT" or hiddenGearReceipt and "GEAR" or hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
  if questsToggle.Text~=shortcutText then questsToggle.Text=shortcutText end
  local shortcutVisible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
  if questsToggle.Visible~=shortcutVisible then questsToggle.Visible=shortcutVisible end
