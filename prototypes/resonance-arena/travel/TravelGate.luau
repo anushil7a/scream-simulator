@@ -45,26 +45,30 @@ function Travel.BindArrival(destination,message)
    if from.SourceGameId~=settings.universe or from.SourcePlaceId~=settings.destination then return end
   end
   seen[player]=true
-  local function land(character)
-   if player.Parent~=players or player.Character~=character then return end
-   local root=character:WaitForChild("HumanoidRootPart",5)
-   local deadline=os.clock()+5
-   while root and not character:IsDescendantOf(workspace) and os.clock()<deadline
-    and player.Parent==players and player.Character==character do task.wait() end
-   local humanoid=character:FindFirstChildOfClass("Humanoid")
-   if not root or root.Parent~=character or not humanoid or humanoid.Health<=0
-    or player.Parent~=players or player.Character~=character or not character:IsDescendantOf(workspace) then return end
-   character:PivotTo(destination)
-   root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
-   local arrivalStatus=(rehearsal and "Arrival rehearsal. " or "")..message
-   player:SetAttribute("TravelArrivalStatus",arrivalStatus)
-   player.CharacterRemoving:Once(function(removed)
-    if removed==character and player:GetAttribute("TravelArrivalStatus")==arrivalStatus then
-     player:SetAttribute("TravelArrivalStatus",nil)
+  local function land()
+   local deadline=os.clock()+10
+   repeat
+    if player.Parent~=players or not seen[player] then return end
+    local character=player.Character
+    local root=character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+    if root and root.Parent==character and humanoid and humanoid.Health>0 and character:IsDescendantOf(workspace) then
+     character:PivotTo(destination)
+     root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+     local arrivalStatus=(rehearsal and "Arrival rehearsal. " or "")..message
+     player:SetAttribute("TravelArrivalStatus",arrivalStatus)
+     player.CharacterRemoving:Once(function(removed)
+      if removed==character and player:GetAttribute("TravelArrivalStatus")==arrivalStatus then
+       player:SetAttribute("TravelArrivalStatus",nil)
+      end
+     end)
+     return
     end
-   end)
+    -- The first character can die or be replaced before it is usable.
+    task.wait(.05)
+   until os.clock()>=deadline
   end
-  if player.Character then task.defer(land,player.Character)
+  if player.Character then task.defer(land)
   else player.CharacterAdded:Once(land) end
  end
  players.PlayerRemoving:Connect(function(player)seen[player]=nil end)

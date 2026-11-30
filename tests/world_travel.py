@@ -24,7 +24,12 @@ local function vector(x)
 end
 local workspace={}
 local Vector3={zero=vector(0)}
-local task={defer=function(callback,...)callback(...)end}
+local clock,afterWait=0,nil
+local os={clock=function()return clock end}
+local task={defer=function(callback,...)callback(...)end,wait=function(seconds)
+ clock+=seconds
+ if afterWait then local callback=afterWait;afterWait=nil;callback() end
+end}
 local players={PlayerRemoving=signal(),PlayerAdded=signal(),current={}}
 function players:GetPlayers() return self.current end
 local events=signal()
@@ -60,7 +65,6 @@ local function actor(x)
  local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return human end}
  local p={Parent=players,Character=character,CharacterAdded=signal(),CharacterRemoving=signal(),join={}}
  root.Parent=character
- function character:WaitForChild() if self.onWait then self.onWait() end;return root end
  function character:IsDescendantOf(world) return world==workspace end
  function character:PivotTo(destination)root.Position=destination end
  function p:SetAttribute(key,value)self[key]=value end
@@ -132,9 +136,38 @@ local respawn,respawnRoot=actor(4);traveler.Character=respawn.Character
 traveler.CharacterAdded.emit(traveler.Character);players.PlayerAdded.emit(traveler)
 check(respawnRoot.Position.x==4,"Respawn replayed inbound arrival")
 local replaced,replacedRoot=actor(7);replaced.join=fromPeer
-replaced.Character.onWait=function()replaced.Character=respawn.Character end
+local oldCharacter=replaced.Character
+function oldCharacter:FindFirstChild() return nil end
+local nextCharacter,nextRoot=actor(4)
+afterWait=function()replaced.Character=nextCharacter.Character end
 players.PlayerAdded.emit(replaced)
-check(replacedRoot.Position.x==7 and respawnRoot.Position.x==4,"Arrival moved a replaced character")
+check(replacedRoot.Position.x==7 and nextRoot.Position.x==54,"Arrival moved a replaced character or skipped the new one")
+local interrupted,interruptedRoot,interruptedHumanoid=actor(5);interrupted.join=fromPeer
+local replacement,replacementRoot=actor(6)
+local interruptedCharacter=interrupted.Character
+interrupted.Character=nil
+players.PlayerAdded.emit(interrupted)
+interrupted.Character=interruptedCharacter
+interruptedHumanoid.Health=0
+afterWait=function()
+ interrupted.Character=replacement.Character
+ interrupted.CharacterAdded.emit(replacement.Character)
+end
+interrupted.CharacterAdded.emit(interruptedCharacter)
+check(interruptedRoot.Position.x==5 and replacementRoot.Position.x==54
+ and interrupted.TravelArrivalStatus=="Safe arrival","Interrupted first spawn lost the portal landing")
+local timed,timedRoot,timedHumanoid=actor(7);timed.join=fromPeer
+timedHumanoid.Health=0
+local started=clock
+players.PlayerAdded.emit(timed)
+timedHumanoid.Health=100;timed.CharacterAdded.emit(timed.Character)
+check(clock-started>=10 and clock-started<=10.05 and timedRoot.Position.x==7 and timed.TravelArrivalStatus==nil,
+ "Arrival waited past its bounded retry window or warped a late respawn")
+local departed,departedRoot,departedHumanoid=actor(8);departed.join=fromPeer
+departedHumanoid.Health=0
+afterWait=function()players.PlayerRemoving.emit(departed);departedHumanoid.Health=100 end
+players.PlayerAdded.emit(departed)
+check(departedRoot.Position.x==8 and departed.TravelArrivalStatus==nil,"Departure did not cancel pending arrival")
 local rehearsalPlayer,rehearsalRoot=actor(6)
 players.current={rehearsalPlayer}
 settings={rehearsal=true};game.GameId=0;game.PlaceId=0
@@ -401,9 +434,13 @@ if '--negative-controls' in sys.argv:
         'Client test admitted the other endpoint')
     run(GATE.replace(' or from.SourcePlaceId~=settings.destination',''), 'Arrival trusted a different place or payload')
     run(GATE.replace('player.CharacterAdded:Once(land)','player.CharacterAdded:Connect(land)'), 'Respawn replayed inbound arrival')
-    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n    end', '\n   end'), 'Arrival guidance survived character removal')
-    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n    end',
-                     'player:SetAttribute("TravelArrivalStatus",nil);player:SetAttribute("TravelStatus",nil)\n    end'),
+    run(GATE.replace('    task.wait(.05)','    do return end'), 'Arrival moved a replaced character or skipped the new one')
+    run(GATE.replace(' or not seen[player]', ''), 'Departure did not cancel pending arrival')
+    run(GATE.replace('local deadline=os.clock()+10', 'local deadline=os.clock()+20'),
+        'Arrival waited past its bounded retry window or warped a late respawn')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n      end', '\n   end'), 'Arrival guidance survived character removal')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n      end',
+                     'player:SetAttribute("TravelArrivalStatus",nil);player:SetAttribute("TravelStatus",nil)\n      end'),
         'Character removal cleared newer travel feedback')
     run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\nend', 'end'),
         'Portal result retained superseded arrival guidance')

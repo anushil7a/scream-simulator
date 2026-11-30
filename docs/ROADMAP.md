@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Land portal arrivals after an interrupted first spawn (2026-11-30)
+
+- The paired City and Hall builds previously consumed the arrival when the first avatar was dead or replaced during spawn. The arrival now waits up to ten seconds from the first character, places the current living avatar once, and cancels on departure. A later ordinary respawn does not replay the landing or its message.
+- In the disposable zero-ID City rehearsal, the test staged an expired first avatar and used two real Studio character loads. The replacement arrived on the staged marker, and the ordinary respawn was 20.38 studs from it with the portal message cleared. See `build/portal-arrival-retry-native.json`. The disposable play session and tab closed.
+- Independent review cleared the change. The focused suites passed 39 travel and 16 local portal assertions and 30 combined negative controls. All 323 full checks and builds passed with unchanged inputs. Linked City to Hall to City travel still requires the approved nonproduction universe and both place IDs. The standard City candidate has no live Hall destination configured.
+
 ## Sync the verified playable candidate (2026-11-30)
 
 - Fast-forwarded the existing GitHub development branch `feature/standout-vertical-slice` from `5111a87` to tested gameplay commit `a5b2368bdd990cafbaa2fc8f5d00e524db47cf8d`. A remote read confirmed the update and main still at `5111a87`. GitHub returned no PR for the development branch.
