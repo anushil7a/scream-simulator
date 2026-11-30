@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 keep the training warning visible through a late strike
+
+- A trainer can resolve a strike after its advertised timestamp on the next combat step. The HUD and local ring use a shared 250 ms grace window while the marked strike remains active. The timing ring holds its final radius. Clearing the marker ends the cues, and stale metadata expires at the window boundary. Server damage, range, dodge checks and timing are unchanged.
+- The old HUD failed the delayed-impact regression. In disposable native Studio, staged strike metadata kept the fitted Move or Dodge instruction and ring visible 65 ms past the deadline. Removing the deadline cleared both, and a deliberately stale marker expired normally. See `build/training-strike-grace-native.json`. This exercised native rendering with staged strike metadata. The disposable session closed.
+- Independent review cleared the change. The focused HUD suite passed 15,162 assertions with 17 controls, and 11 server strike controls passed. All 323 local checks and builds passed with unchanged inputs. Live network timing and player reactions in an unassisted spar remain open.
+
 ## November 30 avoid rewriting steady mic meter graphics
 
 - The mic meter no longer sets the fill, waveform heights or palette when their values are unchanged. Normal motion still samples the same history. Reduced motion immediately follows the live reading, with the history retained for switching back. Mic eligibility, attack gating and cooldown are outside this presentation change.

@@ -17,6 +17,10 @@ function Training.ContainsStrike(center,position)
  local x,y,z=position.X-center.X,position.Y-center.Y,position.Z-center.Z
  return y>=0 and y<=Training.StrikeHeight and x*x+z*z<=Training.StrikeRadius^2
 end
+-- A committed strike resolves on the next server training step.
+function Training.WarningTimeOpen(deadline,now)
+ return type(deadline)=="number" and deadline<math.huge and now<deadline+.25
+end
 function Training.Hits(center,position,protected,dodging)
  return not protected and not dodging and Training.ContainsStrike(center,position)
 end

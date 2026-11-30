@@ -128,7 +128,14 @@ humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dea
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')
 bossHint=nil
-now=11;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Expired training cue retained')
+now=11.1;academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Training cue disappeared before a delayed impact')
+attributes.TrainingStrikeAt=nil;academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Cleared training strike retained grace')
+attributes.TrainingStrikeAt=11
+now=11.25;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Expired training cue retained')
+attributes.TrainingStrikeAt=math.huge;academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Invalid training deadline retained the cue')
+attributes.TrainingStrikeAt=nil
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Cafe path HUD unsafe')
 root.Position=Vector3.new(0,35,0);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','HUD ignores height band')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,(Layout.ZoneMin.Y+Layout.ZoneMax.Y)/2,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
@@ -227,7 +234,9 @@ if __name__=='__main__':
    ('arenaBossHint and ("PvP ON • "..arenaBossHint)', 'false', 'Stadium boss warning disappeared under the PvP label'),
    ('academy.TrainingRules.ContainsStrike(center,position)','true','Leaving the circle retained the training cue'),
    ('academy.TrainingRules.ContainsStrike(center,position)','academy.TrainingRules.ContainsStrike(center,Vector3.new(position.X,center.Y+3,position.Z))','Ground warning retained above the damage band'),
-   ('workspace:GetServerTimeNow()<strikeAt','true','Expired training cue retained'),
+   ('academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow())',
+    'type(strikeAt)=="number" and workspace:GetServerTimeNow()<strikeAt','Training cue disappeared before a delayed impact'),
+   ('academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow())','true','Cleared training strike retained grace'),
    ('or pvpAhead and "SAFE • PvP AHEAD"', 'or false and "SAFE • PvP AHEAD"', 'Approach did not distinguish safe now from upcoming PvP'),
    ('value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"',
     'value="RESONANCE HALL • PvP ON"', 'Hall PvP badge omitted active spawn shield'),

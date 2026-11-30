@@ -401,7 +401,7 @@ function academy.refreshZone()
  local bossHint=not enabled and position and p:GetAttribute("BossCombatHint")
  local strikeAt=not enabled and not bossHint and position and character:GetAttribute("TrainingStrikeAt")
  local trainingHint=false
- if type(strikeAt)=="number" and workspace:GetServerTimeNow()<strikeAt then
+ if academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow()) then
   local center=character:GetAttribute("TrainingStrikeCenter")
   local humanoid=character:FindFirstChildOfClass("Humanoid")
   if typeof(center)=="Vector3" and humanoid and humanoid.Health>0 then
@@ -1310,7 +1310,7 @@ do
    appliedFovOffset=desired
   end
   local strikeAt=character and alive and not arenaActive and character:GetAttribute("TrainingStrikeAt")
-  local strikeCenter=type(strikeAt)=="number" and serverNow<strikeAt and character:GetAttribute("TrainingStrikeCenter")
+  local strikeCenter=academy.TrainingRules.WarningTimeOpen(strikeAt,serverNow) and character:GetAttribute("TrainingStrikeCenter")
   if typeof(strikeCenter)=="Vector3" then
    ensureStrikeRing()
    local radius=academy.TrainingRules.StrikeRadius
