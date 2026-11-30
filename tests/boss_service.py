@@ -35,12 +35,13 @@ end}
 tests=r'''
 local checks=0
 local function check(v,message)assert(v,message);checks+=1 end
-local users={};local contexts={};local rewards={};local damage={};local rewardIdentities={}
+local users={};local contexts={};local rewards={};local cooldowns={};local damage={};local rewardIdentities={}
 Catalog.Entries[1].y=32 -- exercise elevated terrain without changing production catalog
 local service=Service.new({}, {
  player=function(id)return users[id]end,
  context=function(p)return contexts[p.UserId]end,
  rewardIdentity=function(p)return rewardIdentities[p.UserId]end,
+ rewardCoolingDown=function(p,spec,remaining)table.insert(cooldowns,{id=p.UserId,boss=spec.id,remaining=remaining})end,
  reward=function(p,spec,share)table.insert(rewards,{id=p.UserId,coins=math.floor(spec.coins*share),xp=math.floor(spec.xp*share)})end,
  damage=function(p,amount,now,b,strike)table.insert(damage,{p=p,amount=amount,push=strike.push,kind=strike.kind,serial=strike.serial})end,
 })
@@ -123,8 +124,21 @@ for _,b in ipairs(service.bosses) do
  local respawn=4+Catalog.Respawn
  service:Step(respawn);check(b.health==hp,"respawn")
  check(b.model:GetAttribute("BossRespawnAt")==nil,"respawn did not clear the completed deadline")
- service:Hit(b,p,hp,respawn+1);check(#rewards==before+2,"per-player cooldown")
- service:Step(respawn+Catalog.Respawn+2);check(b.health==hp,"second respawn")
+ local repeatAt=respawn+1
+ local noticesBefore=#cooldowns
+ service:Hit(b,p,hp*.6,repeatAt-.25)
+ local newcomer=player(73,b)
+ local ineligible=player(74,b)
+ service:Hit(b,ineligible,1,repeatAt-.125)
+ service:Hit(b,newcomer,hp,repeatAt)
+ check(#rewards==before+3 and rewards[#rewards].id==newcomer.UserId,"repeat defeat pays only newly eligible contributors")
+ check(#cooldowns==noticesBefore+1 and cooldowns[#cooldowns].id==p.UserId and cooldowns[#cooldowns].boss==b.spec.id
+  and cooldowns[#cooldowns].remaining==3+Catalog.RewardCooldown-repeatAt,"repeat defeat explains the remaining reward cooldown")
+ check(service:Hit(b,p,hp,repeatAt+.25)==0 and #cooldowns==noticesBefore+1,"duplicate KO repeated the cooldown notice")
+ local expiry=3+Catalog.RewardCooldown
+ service:Step(expiry);check(b.health==hp,"second respawn")
+ service:Hit(b,p,hp,expiry)
+ check(#rewards==before+4 and rewards[#rewards].id==p.UserId and #cooldowns==noticesBefore+1,"repeat defeat must not extend reward cooldown")
 end
 -- In a melee cadence slot, a close participant wins over the distant
 -- rotation target; if both are distant, the boss casts a ranged tell.
@@ -538,6 +552,11 @@ if '--negative-controls' in sys.argv:
                 'respawn did not clear the completed deadline')
     run_service(service.replace('label.TextWrapped=true','label.TextWrapped=false',1),'long boss name spills past its nameplate')
     for old,new,expected in (
+        ('self.callbacks.rewardCoolingDown(player,b.spec,remaining)', '',
+         'repeat defeat explains the remaining reward cooldown'),
+        ('self.callbacks.rewardCoolingDown(player,b.spec,remaining)',
+         'self.callbacks.rewardCoolingDown(player,b.spec,remaining);self.cooldowns[key]=now+Catalog.RewardCooldown',
+         'repeat defeat must not extend reward cooldown'),
         ('if committed and not hasParticipant then', 'if #targets==0 and b.strike then',
          'Late entrant kept an orphaned boss warning'),
         ('m.yaw=math.atan2(-strike.aimX,-strike.aimZ)\n    pose(b)',
@@ -592,7 +611,7 @@ local Players={GetPlayerByUserId=function(_,id)return id end}
 local function canDamageBots(s)return s~=nil and not s.flight and (s.testBaseline==nil or fixture)end
 local function parts(p)return {},p.root,p.h end
 local rewards={coins=0,xp=0};local function coins(_,n)rewards.coins+=n;return n end;local function xp(_,n)rewards.xp+=n;return n end
-local function state()end
+local notices={};local function state(_,message,_,urgent,key)if message then table.insert(notices,{message=message,urgent=urgent,key=key}) end end
 local ejected=0;local function eject()ejected+=1 end
 local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
 local bosses
@@ -637,6 +656,15 @@ check(p.h.Health==40 and shoves==1 and p.root.CFrame.Position==query and p.root.
 callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1 and #cues==3,"lethal damage only uses existing safe ejection")
 callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
 check(rewards.coins==10 and rewards.xp==31,"fractional share rounded down")
+check(#notices==1 and notices[1].key=="bossReceipt","paid defeat retains its receipt")
+callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
+check(#notices==2 and notices[2].message=="Boss defeated · Reward cooldown 2s"
+ and notices[2].key==nil and not notices[2].urgent,"cooldown notice states remaining time without reward priority")
+check(rewards.coins==10 and rewards.xp==31,"cooldown notice cannot credit XP or coins")
+sessions[p].testBaseline={}
+callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
+check(#notices==2,"test session must not show the ordinary reward cooldown")
+sessions[p].testBaseline=nil
 p.root.Position.arena=true;check(callbacks.context(p,1).inPvp==true,"Arena context did not reach encounter-specific admission")
 check(callbacks.rewardIdentity(p)==identity,"arena entry erased a prior reward owner")
 sessions[p]=nil;check(callbacks.rewardIdentity(p)==nil,"departed session can collect")

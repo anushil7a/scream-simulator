@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Explain repeat boss reward cooldowns (2026-11-29)
+
+- Boss respawn and reward eligibility use separate timers. Eligible repeat contributors now get a private notice with the seconds remaining at defeat. The notice grants no XP or coins and does not extend the prior timer. A teammate whose own cooldown is clear still receives the ordinary payout.
+- In a disposable desktop Studio test, Whispering Metronome awarded 100 XP and 35 coins on the first defeat. A repeat defeat showed a fitted reward cooldown notice for about four seconds, with progress still at 100 XP and 35 coins. Both notices fit their 624 × 16 labels. The fixture staged hits and advanced only the respawn deadline. See `build/boss-repeat-reward-native.json`. The play session and fixture tab closed.
+- Independent review found no production blocker. The boss service suite passed 11,741 assertions, including the mixed contributor and exact-expiry checks. Both new mutants failed as expected. The full verification passed 323 commands with unchanged inputs. Real combat balance, physical consoles and cross-place travel still need an approved playtest. GitHub DNS failed and the connector found no open PR.
+
 ## Verify a full Aurelia fight, payout and natural respawn (2026-11-29)
 
 - A staged level-40 avatar with 206 HP defeated full-health Aurelia through three ordinary sustained beam casts. The local Test Tools profile earned no reward as intended. The server set the 90-second deadline and restored 350 HP about 0.047 seconds after it elapsed. After a scripted reposition for HUD observation, the fitted compact guide showed Back 1s and returned to Hit boss.

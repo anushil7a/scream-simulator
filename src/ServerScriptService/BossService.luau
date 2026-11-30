@@ -112,8 +112,13 @@ function Service.new(parent,callbacks)
    for id,entry in pairs(b.credit) do
     local player=self.callbacks.player(id);local identity=player and self.callbacks.rewardIdentity(player)
     local key=b.spec.id..":"..id
-    if identity and Rules.Eligible(entry,identity,b.spec,now) and now>=(self.cooldowns[key] or 0) then
-     self.cooldowns[key]=now+Catalog.RewardCooldown;self.callbacks.reward(player,b.spec,math.min(1,entry.damage/b.spec.health))
+    if identity and Rules.Eligible(entry,identity,b.spec,now) then
+     local remaining=(self.cooldowns[key] or now)-now
+     if remaining>0 then
+      self.callbacks.rewardCoolingDown(player,b.spec,remaining)
+     else
+      self.cooldowns[key]=now+Catalog.RewardCooldown;self.callbacks.reward(player,b.spec,math.min(1,entry.damage/b.spec.health))
+     end
     end
    end
    b.credit={};table.clear(b.targets)

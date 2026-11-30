@@ -1224,6 +1224,10 @@ if Config.CompactCity then
     or now<s.protectedUntil or now<(s.knockedUntil or 0) then return nil end
    return {position=r.Position,level=s.data.level,identity=s.rewardIdentity,inPvp=Config.InArena(r.Position)}
   end,
+  rewardCoolingDown=function(p,_,remaining)
+   if sessions[p].testBaseline then return end
+   state(p,"Boss defeated · Reward cooldown "..math.ceil(remaining).."s")
+  end,
   reward=function(p,spec,share)
    if sessions[p].testBaseline then return end
    local coinCredit=coins(p,math.floor(spec.coins*share))
