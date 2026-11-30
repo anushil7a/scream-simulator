@@ -1522,6 +1522,24 @@ end)
 academy.compactObjective.Visible=false
 academy.compactObjective.TextSize=12
 academy.surface(academy.compactObjective,gold)
+function academy.beamPreviewStats(power,active)
+ local combat=Config.VoiceCombat
+ if active then
+  -- Level and gear are fixed on the server for each accepted cast.
+  local profile=p:GetAttribute("SustainedRangeProfile")
+  if type(profile)=="string" then
+   local sequence,level,multiplier=profile:match("^(%d+)|(%d+)|([^|]+)$")
+   level,multiplier=tonumber(level),tonumber(multiplier)
+   if sequence and tonumber(sequence)==p:GetAttribute("SustainedSequence")
+    and level and level>=1 and level<=combat.MaxLevel and multiplier and multiplier>=1 and multiplier<=1.32 then
+    return combat.Stats(level,power,false,false,multiplier)
+   end
+  end
+  -- A partial acknowledgement must not borrow reach from newer inventory state.
+  return combat.Stats(1,power,false)
+ end
+ return combat.Stats(data.level,power,data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier)
+end
 function academy.trainingLaunchStats()
  return Config.VoiceCombat.Stats(data.level,sustainedControl.gate.OnPower,
   data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier)
@@ -2877,8 +2895,6 @@ connectClient(Run.RenderStepped,function(dt)
  meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=usesCenterAim() and gameplayVisible
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
- local beamStats=Config.VoiceCombat.Stats(data.level,power,data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier)
- local range=beamStats.range
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
  local captureHint=captureSource and (captureRemaining>0 and string.format("Speak now • %.1fs left",captureRemaining) or "Window ended • release to fire") or "Hold attack before speaking"
  if sustainedControl then
@@ -3226,6 +3242,7 @@ connectClient(Run.RenderStepped,function(dt)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  aimInfo.Text=""
  if aimInfo.Visible then
+  local beamStats=academy.beamPreviewStats(power,voiceActive)
   local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance
   while object and object~=workspace and not object:GetAttribute("RequiredLevel")
    and not (object:IsA("Model") and (Players:GetPlayerFromCharacter(object) or object:GetAttribute("NpcId"))) do object=object.Parent end
@@ -3254,9 +3271,9 @@ connectClient(Run.RenderStepped,function(dt)
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then
    local required=object:GetAttribute("RequiredLevel");local hp=object:GetAttribute("ObjectHealth") or 0
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   local rangeLimit=Config.VoiceCombat.Stats(data.level,1,data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier).maxRange
+   local rangeLimit=beamStats.maxRange
    local far=root and (hit.Position-root.Position).Magnitude>rangeLimit+2
-   local currentFar=root and (hit.Position-root.Position).Magnitude>range+2
+   local currentFar=root and (hit.Position-root.Position).Magnitude>beamStats.range+2
    local kind=object:GetAttribute("ObjectName") or object:GetAttribute("DestructibleType") or object.Name
    aimInfo.Text=string.format("%s · LEVEL %d\n%s",kind,required,data.level<required and "LOCKED" or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or string.format("%d / %d durability",hp,object:GetAttribute("ObjectMaxHealth") or hp))
    local repairSeconds=math.max(0,math.ceil((object:GetAttribute("RepairAt") or 0)-workspace:GetServerTimeNow()))

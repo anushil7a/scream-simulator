@@ -9,6 +9,9 @@ render = client[start:client.index(' elseif selected=="Quests"',start)]
 assert 'for _,s in ipairs(Config.Sounds)' in render
 endfn = server[server.index('local function sustainedEnd('):server.index('local function cancelSustained(')]
 bar = client[client.index(' local fraction\n',client.index('voiceTimeTrack.Visible=')):client.index('\n end\n if academy.setBeamFace then',client.index('voiceTimeTrack.Visible='))]
+preview = client[client.index('function academy.beamPreviewStats('):client.index('function academy.trainingLaunchStats()')]
+preview_call = next(line for line in client.splitlines() if line.strip().startswith('local beamStats='))
+publish_profile = next(line for line in server.splitlines() if 'p:SetAttribute("SustainedRangeProfile",string.format' in line)
 setup = '''
 local Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local attackAudioSettings=require('../src/ReplicatedStorage/Shared/AttackAudioConfig')
@@ -111,6 +114,41 @@ local released=Adapter.New()
 check(Adapter.Begin(released,0,{sequence=2,aim=10,power=.5},context),'Release setup did not start')
 sustainedEnd(p,Adapter.Stop(released,.3,2),.3)
 check(p.attrs.SustainedInterruptedSequence==nil,'Normal quiet release showed an interruption')
+local academy={}
+local data={level=1,gearMultiplier=1.06}
+function p:GetAttribute(key)return self.attrs[key] end
+'''+preview+'''
+local function previewRange(power,voiceActive)
+'''+preview_call+'''
+ return beamStats.range
+end
+local context={origin=0,character={},level=1,gearMultiplier=1.06}
+local casting=Adapter.New()
+check(Adapter.Begin(casting,0,{sequence=15,aim=10,power=.5},context),'Mid-cast level regression did not start')
+p.attrs.SustainedSequence=15
+local function publish(intent,arg)
+'''+publish_profile+'''
+end
+context.level=10;data.level=10
+context.gearMultiplier=1.12;data.gearMultiplier=1.12
+publish(casting.intent,{sequence=15})
+check(Adapter.Pulse(casting,.125,{sequence=15,sample=1,aim=10,power=.5},context),'Mid-cast level regression did not pulse')
+local actualRange
+Adapter.Step(casting,.2,context,function(_,_,stats)actualRange=stats.range;return {},{} end)
+check(actualRange and actualRange<22 and Combat.Stats(data.level,.5,false,false,data.gearMultiplier).range>22,'Target must lie between the old and new ranges')
+check(near(previewRange(.5,true),actualRange),'Active HUD promised range outside the server cast after a level change')
+check(near(previewRange(.5,false),Combat.Stats(10,.5,false,false,1.12).range),'Idle HUD held on to the completed cast')
+p.attrs.SustainedSequence=16
+check(near(previewRange(.5,true),21),'A different sequence reused stale cast data')
+p.attrs.SustainedRangeProfile='16|10|1.12'
+check(near(previewRange(.5,true),previewRange(.5,false)),'Next cast did not pick up the updated stats')
+sustainedEnd(p,Adapter.Stop(casting,.3,15),.3)
+check(p.attrs.SustainedRangeProfile==nil,'Ended cast left its range profile replicated')
+check(near(previewRange(.5,true),21),'Missing profile advertised reach during partial acknowledgement')
+for _,profile in ipairs({'16|nan|1','16|10|inf','16|10|2','16|101|1','16|10.5|1','16|10|0'}) do
+ p.attrs.SustainedRangeProfile=profile
+ check(near(previewRange(.5,true),21),'Malformed cast profile advertised reach')
+end
 local function fill(voiceCooldown)
  local voiceActive=false;local sustainedRules=Attack;local voiceTimeFill={};local serverNow=100
 '''+bar+'''
@@ -142,3 +180,6 @@ if __name__=='__main__':
   run(code.replace('voiceCooldown/sustainedRules.Cooldown','voiceCooldown/10'),'UI cooldown bar denominator incorrect')
   run(code.replace('ended.reason=="timeout" and ended.sequence or nil','nil'),'Actual timeout did not replicate its sequence')
   run(code.replace('ended.reason=="timeout" and ended.sequence or nil','ended.sequence'),'Normal quiet release showed an interruption')
+  run(code.replace('academy.beamPreviewStats(power,voiceActive)','Combat.Stats(data.level,power,false,false,data.gearMultiplier)'),'Active HUD promised range outside the server cast after a level change')
+  run(code.replace('tonumber(sequence)==p:GetAttribute("SustainedSequence")','true'),'A different sequence reused stale cast data')
+  run(code.replace('p:SetAttribute("SustainedRangeProfile",nil)',''),'Ended cast left its range profile replicated')

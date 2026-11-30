@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the aim preview in step with an active beam
+
+- Leveling up during a cast could show a target as reachable before the server granted the extra range. The aim readout uses the accepted level and gear for that cast and resumes using current progression as soon as the cast ends. If the snapshot arrives in pieces, the readout temporarily uses the conservative level-one range. Attack rules are unchanged.
+- The regression failed on the original HUD. A synthetic cast verified 21.54 studs of server reach against a target 22 studs away after the session advanced to level 10 and stronger gear. The readout suite passed 1,268 assertions and 10 negative controls. The dispatcher suite verified publication from an accepted remote Begin. Independent review cleared the production logic. All 323 checks and builds passed with unchanged inputs. See `build/verify-active-cast-range-final2.json`.
+- A disposable zero-ID Studio transport fixture ran normal client and server controls with synthetic microphone input and a staged level-up. The client received level one for the active cast while the session had level 10. The profile cleared on stop, and the fixture passed all 53 assertions. The disposable tab closed without saving its probe. The exact target boundary was tested in Luau. Real voice, physical devices and the linked City–Hall round trip remain open.
+
 ## November 30 show the first gear bonus at half mic input
 
 - Gear now compares a clear sustained beam at 50% mic input with and without the selected gear, or previews the Academy Megaphone before purchase. At level one the Megaphone example goes from 21.00 to 21.54 studs and from 10.9 to 11.1 sustained DPS. Gear boosts the beam after voice triggers it. The separate Beam Collection readout now identifies the displayed full-power damage rate as the maximum.

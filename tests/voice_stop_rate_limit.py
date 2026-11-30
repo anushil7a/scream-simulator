@@ -25,7 +25,7 @@ local VoiceCombat={Cancel=function(v)cancels+=1;v.capture=nil end}
 local sustained=Adapter.new(Attack,Combat,function()return 1 end)
 local sessions={};local dispatch
 local action={OnServerEvent={Connect=function(_,f)dispatch=f end}}
-local context={origin=0,character={},level=1,amplifier=false}
+local context={origin=0,character={},level=1,gearMultiplier=1,amplifier=false}
 local function sustainedContext(p,s,t)if s.micReady then return context end end
 ''' + helpers+dispatcher+r'''
 local checks=0
@@ -33,10 +33,13 @@ local function check(v,m)assert(v,m);checks+=1 end
 local function request(seq)return {sequence=seq,power=.8,aim=20}end
 local function fresh()
  now=0;broadcasts=0;attributes=0;cancels=0
- local p={UserId=42,SetAttribute=function()attributes+=1 end}
+ local p={UserId=42,attrs={},SetAttribute=function(self,key,value)attributes+=1;self.attrs[key]=value end}
  local s={sustained=sustained.New(),micReady=true,voice={},data={sound='Default'},nextAction=100}
  sessions[p]=s
  dispatch(p,'SustainedBegin',request(1));check(s.sustained.protocol.active~=nil,'Begin precondition')
+ if not BASELINE then
+  check(p.attrs.SustainedRangeProfile=='1|1|1','Accepted remote begin did not publish its range profile')
+ end
  for i=1,29 do dispatch(p,'Unknown',nil)end
  check(s.requestCount==30,'Window not saturated exactly')
  return p,s
