@@ -10,7 +10,7 @@ def assemble(server,fixture):
  branch=server[start:server.index(' state(p,castMessage)',start)]
  expected=re.findall(r'assert\(message=="([^"\n]+)"',fixture)
  assert len(expected)==4,('Native feedback oracle inventory changed',expected)
- setup='local function feedback(totalHits,obstruction)\n local castMessage,knockoutMessage;local evades=0;local sound={damage=18}\n'
+ setup='local function feedback(totalHits,obstruction)\n local castMessage,knockoutMessage;local evades,bossDamage=0,0;local sound={damage=18}\n'
  code=setup+branch+' return castMessage\nend\n'
  for i,expression in enumerate(['feedback(0,nil)','feedback(0,{})','feedback(0,{})','feedback(1,nil)']):
   code+='assert('+expression+'=='+json.dumps(expected[i],ensure_ascii=False)+','+json.dumps('Native cast feedback expectation '+str(i+1)+' diverges from actual server branch')+')\n'

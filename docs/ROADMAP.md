@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 confirm hold-to-cast boss hits
+
+- A legacy cast that damages only bosses reports the actual confirmed damage. Existing player knockouts, other hit results and explicit prop messages keep priority.
+- In matched zero-ID Studio City tests, the Whispering Metronome went from 265 to 246 HP in both builds. The visible baseline toast said **Beam missed**. The revised toast said **Boss hit · 19 damage** and fit its label. A server-staged capture exercised the real cast and boss service after an initial remote-driven attempt acknowledged capture without applying damage. See `build/legacy-boss-feedback/native-result.json`.
+- Independent review cleared the final priority guard. The damage suite passed 31 assertions and six negative controls. The cast feedback contract passed four cases and three controls. See `build/verify-legacy-boss-feedback-final.json`. Real microphone, physical controls and linked travel remain open.
+- Next, reproduce the swarm's report that NPC dialogue can hide incoming damage when talking from the City PvP side of the safe border. Test the actual dialogue and defender HUD before changing behavior.
+
 ## November 30 show hit feedback for hold-to-cast beams
 
 - A nonlethal legacy beam hit uses the existing private defender cue, with the same one-second throttle as automatic beams. Damage and cooldown are unchanged.

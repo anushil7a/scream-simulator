@@ -98,7 +98,7 @@ local function attackOrigin()return vector end
 local function canCapture()return true end
 local function beamColor()end
 local object={health=100}
-local function beamObstruction()return {Instance=object,Distance=12}end
+local function beamObstruction()return object and {Instance=object,Distance=12}end
 local defenderCues={}
 local effect={FireAllClients=function()end,FireClient=function(_,player,kind,humanoid)
  table.insert(defenderCues,{player,kind,humanoid})
@@ -116,7 +116,9 @@ local function canDamageBots()return true end
 local function recordCredit()end
 local function awardCombatKO()end
 local function knockOutBot(o)o.alive=false end
-local function coins()end;local function xp()end;local function state()end
+local function coins()end;local function xp()end
+local attackMessage
+local function state(player,message)if player==owner then attackMessage=message end end
 local function questProgress()end
 local workspace={GetServerTimeNow=function()return oldTime end}
 local bosses={bosses={{},{}},CanHit=function()return true end,Hit=function(_,b)return b.accepted or 0 end}
@@ -149,6 +151,22 @@ check(h.Health==60 and #defenderCues==2 and defenderCues[2][1]==defended and def
 oldTime+=.5
 cast(owner,{aim=vector,power=1,sequence=4})
 check(h.Health==20 and #defenderCues==2,"Legacy defender cue was not throttled independently of damage")
+oldTime+=5
+object=nil
+Players.GetPlayers=function()return {owner}end
+bosses.bosses[1].accepted=3
+bosses.bosses[2].accepted=2
+cast(owner,{aim=vector,power=1,sequence=5})
+check(attackMessage=="Boss hit · 5 damage","Boss-only legacy cast did not report applied damage: "..tostring(attackMessage))
+oldTime+=5
+bosses.bosses[1].accepted=0;bosses.bosses[2].accepted=0
+cast(owner,{aim=vector,power=1,sequence=6})
+check(attackMessage=="Beam missed","Rejected legacy boss damage was reported as a hit")
+oldTime+=5
+object={health=100}
+bosses.bosses[1].accepted=3
+cast(owner,{aim=vector,power=1,sequence=7})
+check(attackMessage=="fixture hit · 60 durability left","Boss confirm replaced an explicit prop result")
 print("PASS "..n.." actual private damage summary/legacy cast assertions")
 '''
 code=setup+wire+timecases+legacy_setup+evade+legacy+legacy_checks
@@ -176,3 +194,8 @@ if '--negative-controls' in sys.argv:
     throttle='if now>=(ts.nextBeamCueAt or 0) then'
     assert code.count(throttle)==1
     run(code.replace(throttle,'if true then'),'Legacy defender cue was not throttled independently of damage')
+    boss_confirm='elseif bossDamage>0 and not castMessage then castMessage=string.format("Boss hit · %g damage",bossDamage)'
+    assert code.count(boss_confirm)==1
+    run(code.replace(boss_confirm,''),'Boss-only legacy cast did not report applied damage')
+    run(code.replace('bossDamage>0 and not castMessage then castMessage','bossDamage>=0 and not castMessage then castMessage'),'Rejected legacy boss damage was reported as a hit')
+    run(code.replace("bossDamage>0 and not castMessage", "bossDamage>0"), "Boss confirm replaced an explicit prop result")

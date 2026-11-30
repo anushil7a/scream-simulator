@@ -726,7 +726,7 @@ local function cast(p,request)
    end
   end
  end
- local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0
+ local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0;local bossDamage=0
  for _,bot in ipairs(World.Bots) do
   if canDamageBots(s) and bot.alive and bot.root.Parent and (not bot.training or (r.Position-bot.start).Magnitude<=TrainingRules.Radius) and Rules.InBeam(origin,direction,bot.root.Position,length,sound.width,1) and audible(c,origin,bot.root.Position,bot.model) then
    hits+=1;summaryDamage+=math.min(sound.damage,bot.health)
@@ -746,7 +746,7 @@ local function cast(p,request)
   for _,boss in ipairs(bosses.bosses) do
    if bosses:CanHit(boss,p,now) and bossInBeam(boss,c,origin,direction,length,sound.width) then
     local actual=bosses:Hit(boss,p,sound.damage,now)
-    if actual>0 then summaryDamage+=actual;s.nextHeal=now+Config.HealQuietSeconds end
+    if actual>0 then bossDamage+=actual;summaryDamage+=actual;s.nextHeal=now+Config.HealQuietSeconds end
    end
   end
  end
@@ -780,6 +780,7 @@ local function cast(p,request)
  if totalHits>0 then s.nextHeal=now+Config.HealQuietSeconds end
  if knockoutMessage then castMessage=knockoutMessage
  elseif totalHits>0 then castMessage=string.format("Hit %d %s · %d damage each",totalHits,totalHits==1 and "target" or "targets",sound.damage)
+ elseif bossDamage>0 and not castMessage then castMessage=string.format("Boss hit · %g damage",bossDamage)
  elseif not castMessage then castMessage=evades>0 and "Beam dodged" or obstruction and "Beam stopped by cover" or "Beam missed" end
  state(p,castMessage)
 end
