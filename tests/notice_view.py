@@ -158,6 +158,17 @@ local storeSignal={}
 local function frame(_,name)check(name=='StoreSignal','Unexpected store launcher decoration');return storeSignal end
 MENU_BUTTON
 QUEST_BUTTON
+local shortcutWrites=0
+local shortcutProperties={Text=questsToggle.Text,Visible=questsToggle.Visible}
+questsToggle.Text=nil;questsToggle.Visible=nil
+setmetatable(questsToggle,{
+ __index=shortcutProperties,
+ __newindex=function(self,key,value)
+  if key=='Text' or key=='Visible' then
+   shortcutWrites+=1;shortcutProperties[key]=value
+  else rawset(self,key,value) end
+ end,
+})
 PASS_BUTTON
 check(storeSignal.Interactable==false and storeSignal.Active==false and storeSignal.Selectable==false,'Store signal intercepted activation')
 local Config={Quests={{id='a',goal=3},{id='b',goal=2}}};data.quests={}
@@ -472,7 +483,12 @@ modal.Visible=false;talkTarget=nil;viewport=Vector2.new(640,360);notifications=Q
 receiveQuests({a={progress=3,claimed=false},b={progress=2,claimed=false}});frame();check(questsToggle.Text=='QUESTS 2' and questsToggle.Visible,'Frame erased actual receiver reward count')
 notifications:Push('Ordinary notice',false);frame();check(questsToggle.Text=='QUESTS 2','Ordinary notice erased reward count')
 viewport=Vector2.new(320,315);talkTarget={};frame();check(questsToggle.Text=='NOTICE','Reward count prevented fallback disclosure')
-receiveQuests({a={progress=3,claimed=true},b={progress=2,claimed=false}});frame();check(questsToggle.Text=='NOTICE','Receiver displaced active disclosure')
+receiveQuests({a={progress=3,claimed=true},b={progress=2,claimed=false}})
+check(questsToggle.Text=='NOTICE','State update displaced active disclosure before render')
+local shortcutBefore=shortcutWrites
+for _=1,60 do frame() end
+check(shortcutWrites==shortcutBefore,'Unchanged shortcut wrote GUI properties across 60 frames')
+check(questsToggle.Text=='NOTICE','Receiver displaced active disclosure')
 notifications:Remove(nil);notifications=Queue.new();frame();check(questsToggle.Text=='QUESTS 1','Recovery restored stale reward count')
 notifications:Push(samples[1],true,'save');frame();viewport=Vector2.new(640,360);frame();check(questsToggle.Text=='QUESTS 1','Resize restored stale reward count')
 receiveQuests({a={progress=3,claimed=true},b={progress=2,claimed=true}});frame();check(questsToggle.Text=='QUESTS' and not questsToggle.Visible,'Claimed reward count persisted')
@@ -526,6 +542,13 @@ if a.negative_controls:
  for old,new,error in [('h>=44','h>=1','Tiny viewport claimed safe access'),('width-map.width-22','width-14','Notice overlaps actionable target'),('result.talkY=14','result.talkY=height-143','TALK moved into native thumbstick zone')]:
   assert old in sources['NoticeLayout'];run(sources['NoticeLayout'].replace(old,new),sources['NoticeView'],error=error)
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('or questLauncherText()', 'or "QUESTS"'),'Frame erased actual receiver reward count')
+ run(sources['NoticeLayout'],sources['NoticeView'],
+     checks.replace('local questColor=unclaimed', 'questsToggle.Text=questLauncherText();local questColor=unclaimed'),
+     'State update displaced active disclosure before render')
+ run(sources['NoticeLayout'],sources['NoticeView'],
+     checks.replace('if questsToggle.Text~=shortcutText then questsToggle.Text=shortcutText end', 'questsToggle.Text=shortcutText'),
+     'Unchanged shortcut wrote GUI properties across 60 frames')
+
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(' and questShortcut~="QUESTS"',''),'Modal exit failed to restore grouped navigation')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenTrainingReward and "REWARD" or',''),
      'Hidden training reward did not offer its reward shortcut')

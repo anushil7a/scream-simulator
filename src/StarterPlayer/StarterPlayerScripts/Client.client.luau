@@ -315,12 +315,7 @@ do
  signal.Interactable=false;signal.Active=false;signal.Selectable=false
 end
 local function questLauncherText()
- local count=0
- for _,quest in ipairs(Config.Quests)do
-  local progress=data.quests and data.quests[quest.id]
-  if progress and not progress.claimed and progress.progress>=quest.goal then count+=1 end
- end
- return count>0 and ("QUESTS "..count) or "QUESTS"
+ return academy.questLauncherCaption or "QUESTS"
 end
 local hud=frame(gui,"CompactHUD",UDim2.fromOffset(242,94),UDim2.new(0,14,1,-108));hud.BackgroundTransparency=.04
 academy.surface(hud,gold)
@@ -2326,8 +2321,9 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
   if progress and not progress.claimed and progress.progress>=quest.goal then unclaimed+=1 end
  end
  if unclaimed==0 then notifications:Remove("questClaim") end
- questsToggle.Text=unclaimed>0 and ("QUESTS "..unclaimed) or "QUESTS"
- questsToggle.TextColor3=unclaimed>0 and gold or white
+ academy.questLauncherCaption=unclaimed>0 and ("QUESTS "..unclaimed) or nil
+ local questColor=unclaimed>0 and gold or white
+ if questsToggle.TextColor3~=questColor then questsToggle.TextColor3=questColor end
  refreshQuestObjects();stats.Text="LEVEL "..data.level;coins.Text=data.coins.." coins";refreshHealth()
  xpText.Text=progressLabel(gui.AbsoluteSize.X<820);xf.Size=UDim2.fromScale(data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext,1)
  academy.refreshZone()
@@ -3068,8 +3064,10 @@ connectClient(Run.RenderStepped,function(dt)
  academy.noticeShortcut=questShortcut=="NOTICE"
  local hiddenGearReceipt=academy.noticeShortcut and notifications.active and notifications.active.key=="gearReceipt"
  local hiddenTrainingReward=questShortcut=="NOTICE" and notifications.active and notifications.active.key=="trainingReceipt"
- questsToggle.Text=hiddenGearReceipt and "GEAR" or hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
- questsToggle.Visible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
+ local shortcutText=hiddenGearReceipt and "GEAR" or hiddenTrainingReward and "REWARD" or academy.shortObjective and questShortcut~="NOTICE" and questShortcut~="QUESTS" and "REWARD" or questShortcut
+ if questsToggle.Text~=shortcutText then questsToggle.Text=shortcutText end
+ local shortcutVisible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
+ if questsToggle.Visible~=shortcutVisible then questsToggle.Visible=shortcutVisible end
  academy.passesToggle.Visible=shop.Visible and gameplayVisible and not devPanel.Visible
  if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow,protectionRemaining>0) end
  talkButton.Visible=talkTarget~=nil and gameplayVisible

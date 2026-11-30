@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the active notice shortcut through quest updates
+
+- The State receiver could replace NOTICE with a quest count until the next render. The render loop also scanned the quest catalog and assigned caption and visibility every frame. Count the rewards on State updates and let render choose the current role. Only changed shortcut properties are written.
+- The regression reproduced the early overwrite on the previous client. The corrected callback retained NOTICE immediately, restored the latest quest count on dismissal, and made zero caption or visibility assignments over 60 identical simulated frames. The notice suite passed 834 assertions and 62 controls, including both reintroduced failures. Independent review also passed 255 notification-priority assertions and 26 controls.
+- See `build/verify-quest-shortcut-caption.json` for the full verification. The write count is from the actual client logic with mocked GUI and State delivery. Live frame timing and the physical first-upgrade run remain open.
+
 ## November 30 show one clear action after the final Garden bed
 
 - Partial watering still shows “Flowers watered.” The final bed now publishes the completed quest and its claim reminder in one update, without queuing routine watering feedback after it.
