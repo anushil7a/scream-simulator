@@ -1638,6 +1638,9 @@ end
 function academy.starterCoinAction(data)
  if Config.ResonanceLayout then return end
  if academy.questReward(data) then return "claim" end
+ local active=data.activeQuest
+ local quest=Config.GetQuest(active)
+ if quest and not quest.retired and quest.coins>0 and academy.NavigationCatalog.Resolve("quest",active,data) then return "objective" end
  if not academy.NavigationCatalog.Resolve("place","gardens",data) then return end
  local canGuide=false
  local unlocked
@@ -1649,8 +1652,6 @@ function academy.starterCoinAction(data)
    if not unlocked and (data.availableQuests or {})[id] then unlocked=id end
   end
  end
- local active=data.activeQuest
- if (active=="garden" or active=="beach") and academy.NavigationCatalog.Resolve("quest",active,data) then return "objective" end
  if canGuide and not active then
   if unlocked then return "quest",unlocked end
   return "guide"

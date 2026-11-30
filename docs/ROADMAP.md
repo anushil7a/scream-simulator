@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Follow an active coin-paying quest from the first Gear card (2026-11-29)
+
+- When the Megaphone is unaffordable, Gear can now open the current objective for any active coin-paying City quest with a valid route. Ready rewards keep priority. Missing, retired and nonpaying targets stay unavailable. The shortcut uses the existing local Guide and does not claim or spend.
+- With Coffee on the Coast active and 40 coins, paired disposable Studio fixtures at 666 × 316 reproduced the disabled Need 60 Coins label, then showed a fitted Guide Quest action. Clicking closed Gear and drew 18 route dots. The wider HUD confirmed Pick up coffee and then coastal music stop after the test staged the pickup state. The wallet remained 40 coins, with zero quest progress and no gear owned. Both fixtures closed. See `build/delivery-gear-native.json`.
+- Independent review cleared the change. Focused gear tests passed 24 negative controls. All 323 local checks passed with unchanged inputs. GitHub returned no open PR. The native session staged quest state. A full unassisted run still needs to collect, deliver, claim and equip through normal play.
+
 ## Confirm trainer damage in the first spar (2026-11-29)
 
 - A confirmed nonlethal strike from a training fighter now displays TRAINER HIT in the affected player's health HUD. The event uses the current humanoid and follows the damage debit. Dodged, blocked, canceled and lethal strikes follow their existing paths. The most recent confirmed damage sets the cue when sources overlap.

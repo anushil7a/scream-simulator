@@ -141,7 +141,7 @@ menu_tabs=next(line for line in client.splitlines() if line.startswith('academy.
 code=r'''
 local Gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
 local function renderStyle(data,narrow,width,window)
- local catalog={{id='garden',goal=3},{id='beach',goal=6},{id='delivery',goal=1},{id='practice_beams',goal=3,retired=true},{id='arena_assist',goal=1,menuAvailable=true}}
+ local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=50},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,menuAvailable=true},{id='no_reward',goal=1,coins=0}}
  local quests={}
  for _,q in ipairs(catalog) do quests[q.id]=q end
  local Config={Gear=Gear,Quests=catalog,MovementPassId=0,ResonanceLayout=data.hall and {},Auras={Gold='gold'},GetQuest=function(id)return quests[id]end}
@@ -296,6 +296,21 @@ for _,data in ipairs({{noCity=true},{quests={garden={claimed=true},beach={claime
  buttons.Megaphone.press()
  assert(not buttons.Megaphone.Interactable and buttons.Megaphone.text=='NEED 95 COINS' and #sent==0 and #links==0,'Starter shortcut replaced an active quest or offered unavailable rewards')
 end
+local deliveryInProgress={level=1,coins=40,aura='Gold',activeQuest='delivery',quests={delivery={progress=0}},
+ questNavigation={delivery={label='Collect café order'}}}
+cards,buttons,sent,links=renderStyle(deliveryInProgress,true,567)
+assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 60 COINS','Active delivery has no Gear navigation shortcut')
+deliveryInProgress.questNavigation.delivery={label='Deliver to the waterfront'}
+buttons.Megaphone.press()
+assert(#sent==0 and #links==2 and links[1]=='quest:delivery' and links[2]=='close','Delivery shortcut did not guide the current objective without a purchase')
+deliveryInProgress.questNavigation.delivery=nil
+buttons.Megaphone.press()
+assert(#sent==0 and #links==2,'Missing delivery objective still triggered navigation')
+for _,id in ipairs({'no_reward','practice_beams','unknown'})do
+ deliveryInProgress.activeQuest=id;deliveryInProgress.questNavigation[id]={label='Unavailable'}
+ _,buttons=renderStyle(deliveryInProgress,true,567)
+ assert(not buttons.Megaphone.Interactable,'Gear suggested an inactive or unpaid quest')
+end
 print('PASS starter coin route, claim priority and no implicit spend or claim; mocked UI')
 local function view(w,h)
  local viewport={X=w,Y=h}
@@ -351,6 +366,9 @@ if '--negative-controls' in sys.argv:
   ('toggleTab("Quests",true,questId)','toggleTab("Quests",true,"garden")','Gear shortcut did not open exactly the unlocked Beach quest'),
   ('then return "claim" end','then return "guide" end','A ready reward lost priority over Mar'),
   ('then return "objective" end','then return end','Active starter quest has no gear shortcut'),
+  ('quest and not quest.retired and quest.coins>0 and academy.NavigationCatalog.Resolve("quest",active,data)',
+   '(active=="garden" or active=="beach") and academy.NavigationCatalog.Resolve("quest",active,data)','Active delivery has no Gear navigation shortcut'),
+  ('quest and not quest.retired and quest.coins>0 and ', 'quest and not quest.retired and ', 'Gear suggested an inactive or unpaid quest'),
   ('and academy.NavigationCatalog.Resolve("quest",active,data) then return "objective"', 'then return "objective"', 'Stale shortcut navigated or sent an action'),
   ('academy.selectGuide("quest",data.activeQuest);closeMenu()', 'academy.selectGuide("quest","garden");closeMenu()', 'Shortcut did not route to the current quest'),
   ('if readyToClaim(quest) then return quest end','if not data.activeQuest and readyToClaim(quest) then return quest end','An earned reward vanished while another quest was active'),
