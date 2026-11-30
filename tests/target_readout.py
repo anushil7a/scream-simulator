@@ -160,6 +160,8 @@ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAMS
 check(ready and text=='Typhon\\nOPENING · BEAMS OFF · 518/565','Recovery hides the off cue')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,academy.bossOpeningStatus(true,nil,false,10))
 check(ready and text=='Typhon\\nOPENING · BEAM COOLDOWN · 518/565','Boss recovery invites a beam during cooldown')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'ImpactConfirmed',false,'BEHIND COVER')
+check(not ready and text=='Typhon\\nBEHIND COVER','Pending impact timestamp concealed cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,'BEAM COOLDOWN')
 check(not ready and text=='Typhon\\nBEHIND COVER','Cooldown hides boss cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,'BEAM COOLDOWN')
@@ -171,7 +173,7 @@ check(not ready and text:find('STAY IN THE CLEAR',1,true),'Beam alignment hid th
 text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE','YOUR SPAWN SHIELD',nil,'Step between lanes')
 check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'Committed cue masked the active spawn shield')
 do
- local attrs={BossAttackSerial=5,BossAttackAt=12}
+ local attrs={BossAttackSerial=5,BossAttackAt=12,BossState='Windup',BossStateAt=10,BossHealth=518,BossMaxHealth=565}
  local warningAttrs={BossAttackSerial=5,BossAttackHint="Step into a gap",BossMarkerCount=2}
  local children={{},{}}
  local warning={GetAttribute=function(_,key)return warningAttrs[key]end,GetChildren=function()return children end}
@@ -193,6 +195,22 @@ do
  check(not academy.committedBossHint(boss,12.25),'Expired warning supplied a direction')
  attrs.BossAttackImpactSerial=5
  check(not academy.committedBossHint(boss,10),'Impacted warning supplied a direction')
+ local result=aimedTyphon(boss,12.05)
+ check(result:find('IMPACT CONFIRMED',1,true),'Confirmed impact still told the player to dodge')
+ attrs.BossAttackImpactAt=12.05
+ check(aimedTyphon(boss,12.06):find('OPENING · BEAM COOLDOWN',1,true),'Fresh impact did not show the actionable opening')
+ attrs.BossStateAt=15
+ check(aimedTyphon(boss,12.08):find('INCOMING ATTACK',1,true),'Old impact concealed a newer windup')
+ attrs.BossAttackAt=17
+ check(aimedTyphon(boss,15):find('INCOMING ATTACK',1,true),'New windup timing inherited an old impact')
+ attrs.BossStateAt=10
+ check(aimedTyphon(boss,15):find('INCOMING ATTACK',1,true),'Future deadline inherited an old impact')
+ check(aimedTyphon(boss,17):find('IMPACT CONFIRMED',1,true),'Stale impact timestamp claimed a new recovery')
+ attrs.BossAttackImpactAt=16.9
+ check(aimedTyphon(boss,17):find('IMPACT CONFIRMED',1,true),'Pre-deadline impact claimed a new recovery')
+ attrs.BossAttackSerial=6;attrs.BossAttackAt=12
+ check(aimedTyphon(boss,12.05):find('INCOMING ATTACK',1,true),'Nonmatching impact concealed the current windup')
+ attrs.BossAttackSerial=5
  attrs.BossAttackImpactSerial=nil;table.remove(children)
  check(not academy.committedBossHint(boss,10),'Incomplete warning supplied a direction')
 end
@@ -269,11 +287,37 @@ local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(va
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
 assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level)'), 'Aimed fighter did not receive the live shield state'
-readout=source[start:end]+layout
+aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
+aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
+aimed='''
+local function aimedTyphon(bossModel,serverNow)
+ local labelText,reqLevel="Typhon",40
+ local data={level=40,micReady=true}
+ local bossRoot={Position={X=0,Y=3,Z=0}}
+ local windowFocused=true
+ local function beamBlocked()return false end
+ local sustainedControl,voiceActive
+ local voiceCooldown=1
+''' + source[aimed_start:aimed_end] + '''
+ return text
+end
+'''
+readout=source[start:end]+layout+aimed
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Beam range hid the committed escape cue'),
+        ('local phase=academy.bossDisplayPhase(bossModel,serverNow)', 'local phase=bossModel:GetAttribute("BossState")',
+         'Confirmed impact still told the player to dodge'),
+        ('or model:GetAttribute("BossAttackImpactSerial")~=serial', '',
+         'Nonmatching impact concealed the current windup'),
+        ('type(stateAt)~="number" or impactAt>=stateAt-.05', 'true',
+         'Old impact concealed a newer windup'),
+        (' or now<deadline-.05', '', 'New windup timing inherited an old impact'),
+        ('impactAt>=deadline-.05 and ', '', 'Pre-deadline impact claimed a new recovery'),
+        ('  or beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
+         '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or beamStatus',
+         'Pending impact timestamp concealed cover'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
         ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
         ('academy.BossRules.DodgeHint(hint,children,position)','hint','Aim card ignored the clear warning position'),

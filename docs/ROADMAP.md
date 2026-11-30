@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep aimed boss cards in sync with confirmed impacts
+
+- A confirmed impact could put the aimed card back on Incoming attack while it waited for Recovery. The card now displays Impact confirmed while the matching timestamp is in transit, and Opening after it receives timing consistent with the current windup. An older attack cannot open a newer windup. Cover and other beam restrictions keep their explanatory copy.
+- A disposable zero-ID City Studio session reproduced the original Dodge message. The real HUD label cloned at 310 by 40 pixels fit all five staged samples, including confirmation, cover, cooldown during the opening and the next windup. The Academy PvP Map guide matched the portal anchor, and holding F at 6.81 studs produced the local preview confirmation. The disposable place closed. See `build/boss-aim-impact-native.json`. Network arrival order was staged, and actual City–Hall travel needs two approved test places in the same experience.
+- The target readout suite passed 102 checks and 39 negative controls. All 323 aggregate checks and builds passed with unchanged inputs. Follow up separately on the trident thrust pose, whose arm transform currently omits the authored forward offset.
+
 ## November 30 keep new incoming beams visible in saturated fights
 
 - At the 24-rig limit, a new beam that crosses the defender can replace the oldest unrelated remote visual. Admission uses the finite rendered path and the avatar's current position. It preserves the local beam and any earlier incoming beams. When every eligible slot already shows an incoming beam, new arrivals wait for a slot. A near miss or remote Test Beam cannot displace one. Server damage and the global visual limits keep their existing rules.

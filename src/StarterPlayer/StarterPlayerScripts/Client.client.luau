@@ -872,6 +872,22 @@ function academy.bossOpeningStatus(cooling,control,unavailable,now,active)
  end
  return "STRIKE NOW"
 end
+function academy.bossDisplayPhase(model,now)
+ local phase=model:GetAttribute("BossState")
+ if phase~="Windup" then return phase end
+ local serial=model:GetAttribute("BossAttackSerial")
+ if type(serial)~="number" or serial<=0 or model:GetAttribute("BossAttackImpactSerial")~=serial then return phase end
+ local stateAt,deadline=model:GetAttribute("BossStateAt"),model:GetAttribute("BossAttackAt")
+ if type(deadline)~="number" or now<deadline-.05 then return phase end
+ local impactAt=model:GetAttribute("BossAttackImpactAt")
+ -- New windup deadlines and state times can arrive before their serial.
+ if type(impactAt)=="number" and impactAt>=deadline-.05 and impactAt<=now+.05
+  and (type(stateAt)~="number" or impactAt>=stateAt-.05)
+  and academy.BossRules.WarningTimeOpen(impactAt,now) then return "Recovery" end
+ if academy.BossRules.WarningTimeOpen(deadline,now)
+  and (type(stateAt)~="number" or academy.BossRules.WarningTimeOpen(deadline,stateAt)) then return "ImpactConfirmed" end
+ return phase
+end
 function academy.committedBossHint(model,now,position)
  local warning=model:FindFirstChild("DodgeWarning")
  if not warning then return nil end
@@ -894,6 +910,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or blocked
   or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)
   or beamStatus
+  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
   or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
@@ -3228,7 +3245,7 @@ connectClient(Run.RenderStepped,function(dt)
      beamStatus=academy.bossBeamStatus(previewAttackOrigin(bossRoot),aimPoint,
       bossModel,bossCore.Position,spec and spec.scale or 1,beamStats)
     end
-    local phase=bossModel:GetAttribute("BossState")
+    local phase=academy.bossDisplayPhase(bossModel,serverNow)
     local openingStatus
     if phase=="Recovery" then
      local now=os.clock()
