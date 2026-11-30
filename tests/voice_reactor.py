@@ -98,6 +98,10 @@ text,color=cue(0,true,false,false,0,true)
 check(text=='Go quiet' and color=='muted','Reset state encourages speech or looks ready')
 text,color=cue(0,false,false,false,0,true)
 check(text=='Aim and speak' and color=='gold','Ready cue does not give the next action')
+local apron={hallApron=true}
+check(cue(0,false,false,nil,0,true,apron)=='Step onto the PvP floor','Armed Hall apron invites an ineffective attack')
+check(cue(2,false,false,nil,0,true,apron):find('2.0s',1,true)~=nil,'Apron guide hid cooldown')
+check(cue(0,true,false,nil,0,true,apron)=='Go quiet','Apron guide hid quiet gate')
 text=cue(0,false,false,false,.1,true)
 check(text=='Voice detected • keep speaking','Onset cue changed')
 text,color=cue(0,false,true,true,0,true)
@@ -118,6 +122,7 @@ local _,_,_,_,_,thresholdUnavailable=cue(0,false,false,false,0,true,{serverReady
 check(thresholdReady and not thresholdCooling and not thresholdOff and not thresholdUnavailable,'Start threshold must reflect beam availability')
 check(short({},0,true)=='BEAMS: ON\nGo quiet','Short reset hides the quiet cue')
 check(short({},0,false)=='BEAMS: ON\nAim and speak','Short ready cue lost')
+check(short({hallApron=true},0,false)=='BEAMS: ON\nEnter PvP floor','Short apron lost its next action')
 check(short({trainingFar=true},0,false)=='BEAMS: ON\nMove closer','Short beam cue contradicted the training guide')
 check(short({trainingFar=true},2,false)=='BEAMS: ON\nCooldown 2.0s','Training distance hid the beam cooldown')
 check(short({height=314},0,false)=='BEAMS: ON\nAim and speak','Short cue disappears one pixel early')
@@ -277,6 +282,7 @@ status_code=r'''
  local function blocked() return false end
  local function beamBlocked() return not mic.ready or data.voiceEligible~=true or blocked() end
  local captureHint
+ local hallApron=state.hallApron==true
  local castButton=state.button or {}
  local meterText,power,academy={},0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
  state.academy=academy
@@ -313,6 +319,8 @@ if '--negative-controls' in sys.argv:
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('academy.gamepad and academy.narrowTouchActions and "RB/R1"', 'false', 'Narrow controller OFF lost its binding'),
   ('(status or "RB/R1")', '(status or "Tap to turn off")', 'Narrow controller ON uses a touch hint'),
+  ('or hallApron and (compactVoice and "Enter PvP floor" or "Step onto the PvP floor")', '',
+   'Armed Hall apron invites an ineffective attack'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
   ('mic.checkPending==false','mic.checkPending==true','Local check failure hid the game retry action'),
   ('academy.narrowTouchActions and "Retry voice" or eligibilityHint','eligibilityHint','Narrow local retry lost its short cue'),

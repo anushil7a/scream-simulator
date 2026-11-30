@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 give armed Hall players a next action on the safe apron
+
+- The Beams HUD says **Step onto the PvP floor** while armed and ready on the safe apron. Compact layouts use **Enter PvP floor**. Spawn shield, microphone setup, cooldown, quiet reset and active attack feedback retain priority.
+- In matched zero-ID Hall Studio runs, an armed player at Z 54 saw **Aim and speak** before the fix and **Step onto the PvP floor** afterward. At Z 47, both displayed **Aim and speak** and the server and HUD agreed the player was on the PvP floor. The live meter text fit. Native font measurement for the compact two-line cue was 85 × 24 pixels at size 12. Positions, microphone readiness, focus and expired protection were staged.
+- Independent review cleared the placement and status priority. The focused voice suite passed 310 assertions and 32 controls, including reproducing the old apron hint. See `build/hall-apron-guide/native-result.json` and `build/verify-hall-apron-guide-final.json`. Actual headset input, physical controls and linked transfers remain open.
+
 ## November 30 route Beach Cleanup to a nearby unfinished bottle
 
 - The Beach guide starts from the acceptance position and advances from each confirmed pickup. It keeps its target while the player walks and skips collected bottles. Garden and Beach share the existing per-attempt guide origin. Switching or abandoning clears it.

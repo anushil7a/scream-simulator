@@ -396,6 +396,7 @@ function academy.refreshZone()
  local enabled=position and Config.InArena(position)==true or false
  local garden=enabled and Config.InGardenPvp and Config.InGardenPvp(position)==true
  local layout=Config.ResonanceLayout
+ local hallApron=layout and position and not enabled and layout.Contains(layout.Hall,position) and layout.IsSafeApron(position)
  local arenaBossHint=enabled and not garden and not layout and p:GetAttribute("ArenaBossCombatHint")
  local bossHint=not enabled and position and p:GetAttribute("BossCombatHint")
  local strikeAt=not enabled and not bossHint and position and character:GetAttribute("TrainingStrikeAt")
@@ -416,13 +417,13 @@ function academy.refreshZone()
  if layout and position then
   if enabled then value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"
   elseif not Config.ResonanceTravel and layout.Contains(layout.Practice,position) then value="TRAINING LANDING • SAFE"
-  elseif layout.Contains(layout.Hall,position) and layout.IsSafeApron(position) then value="TRAINING PORTAL • SAFE" end
+  elseif hallApron then value="TRAINING PORTAL • SAFE" end
  end
  if zone.Text~=value then
   zone.Text=value
   zone.TextColor3=hallShield and gold or (enabled or trainingHint) and Color3.fromRGB(255,140,139) or (bossHint or pvpAhead) and gold or white
  end
- return enabled
+ return enabled,hallApron
 end
 function academy.layoutZone(viewport,touch)
  if touch or viewport.X<820 then
@@ -2958,7 +2959,7 @@ connectClient(Run.RenderStepped,function(dt)
   local routeLights=data.routeLightsPass==true and root~=nil and not Config.InArena(root.Position)
   academy.guide:Step(root,os.clock(),gameplayVisible and alive and not devPanel.Visible,routeLights)
  end
- local arenaActive=academy.refreshZone()
+ local arenaActive,hallApron=academy.refreshZone()
 
  local showTouchControls=originalTouchControls and not GuiService.MenuIsOpen and not modal.Visible and not conversationPanel.Visible
  if UIS.TouchEnabled and GuiService.TouchControlsEnabled~=showTouchControls then lastTouchControls=showTouchControls;GuiService.TouchControlsEnabled=showTouchControls end
@@ -3064,6 +3065,7 @@ connectClient(Run.RenderStepped,function(dt)
    or os.clock()<(sustainedControl.unconfirmedUntil or 0) and (compactVoice and "Go quiet, then retry" or "Not confirmed • quiet, then retry")
    or sustainedControl.gate.needsQuiet and "Go quiet"
    or sustainedControl.gate.onset>0 and (compactVoice and "Keep speaking" or "Voice detected • keep speaking")
+   or hallApron and (compactVoice and "Enter PvP floor" or "Step onto the PvP floor")
    or academy.trainingNeedsCloser() and "Move closer"
    or "Aim and speak"
   meterFill.BackgroundColor3=voiceActive and Color3.fromRGB(104,222,157)
