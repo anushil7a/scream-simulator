@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 clarify the Decibel Golem’s Woofer Slam boundary
+
+- Woofer Slam now draws a dark, depth-tested outline just inside its 12-stud warning circle. The existing hazard boundary and attack timing are unchanged.
+- In a matched Studio comparison, the original yellow fill was visible on the pale path, and the inset outline made its edge easier to see. In the rebuilt zero-ID Studio fixture, the server produced one warning marker with one outline, the “Leave the circle” hint fit, and the marker cleared on impact. The staged player went from 172 to 141 HP. A separate windup retained the outline after Reduced Effects was enabled.
+- Independent review cleared the change. The targeted boss runner passed 23 negative controls, and the full local check and build passed. See `build/woofer-rim-native.json`, the paired JPGs, and `build/verify-woofer-rim-final.json`. The disposable places were closed. Physical-device readability and unassisted combat remain open.
+
 ## November 30 keep the Decibel Golem’s chest speaker seated
 
 - During Fault-line Quake and Woofer Slam, the chest speaker still retracts during windup and springs back to its resting mount on the confirmed impact. The arms, torso, attack area, timing, and damage are unaffected.
