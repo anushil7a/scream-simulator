@@ -10,6 +10,7 @@ rules=(root/'src/ReplicatedStorage/Shared/BossRules.luau').read_text()
 service=(root/'src/ServerScriptService/BossService.luau').read_text().split('local Service={}',1)[1]
 setup=r'''
 workspace={GetServerTimeNow=function()return 10000 end}
+local testClock=0
 local V={};V.__index=function(t,k) if k=="Magnitude" then return math.sqrt(t.X*t.X+t.Y*t.Y+t.Z*t.Z) elseif k=="Unit" then return t/t.Magnitude else return V[k] end end
 V.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 V.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
@@ -108,7 +109,11 @@ for _,b in ipairs(service.bosses) do
  check(service:Hit(b,p,-1,1)==0,"negative")
  local q=player(2,b)
  local before=#rewards
- service:Hit(b,p,hp*.6,2);service:Hit(b,q,hp,3)
+ testClock=3.25
+ service:Hit(b,p,hp*.6,2)
+ check(b.model:GetAttribute("BossRespawnAt")==nil,"surviving boss published a respawn deadline")
+ service:Hit(b,q,hp,3)
+ check(b.model:GetAttribute("BossRespawnAt")==10000+Catalog.Respawn-.25,"respawn deadline must use server epoch and remaining duration")
  check(b.health==0 and b.readyAt==3+Catalog.Respawn,"KO cooldown")
  check(#b.targets==0,"KO retained participant references")
  check(#rewards==before+2,"assist and finisher rewarded")
@@ -117,6 +122,7 @@ for _,b in ipairs(service.bosses) do
  check(service:Hit(b,p,100,4)==0 and #rewards==before+2,"no duplicate KO")
  local respawn=4+Catalog.Respawn
  service:Step(respawn);check(b.health==hp,"respawn")
+ check(b.model:GetAttribute("BossRespawnAt")==nil,"respawn did not clear the completed deadline")
  service:Hit(b,p,hp,respawn+1);check(#rewards==before+2,"per-player cooldown")
  service:Step(respawn+Catalog.Respawn+2);check(b.health==hp,"second respawn")
 end
@@ -510,7 +516,7 @@ check(labelWrites==beforeIdle,"strike/defeat rewrote the identity label")
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
 def run_service(source, expected=None):
-    code=setup+'\nlocal Layout=(function()\n'+layout+'\nend)()\nlocal script={Parent={CompactLayout="CompactLayout"}}\nlocal function require(name) assert(name=="CompactLayout");return Layout end\nlocal Catalog=(function()\n'+cat+'\nend)()\nlocal Rules=(function()\n'+rules+'\nend)()\nlocal Motion=(function()\n'+motion+'\nend)()\nlocal Patterns=(function()\n'+patterns+'\nend)()\nlocal Service=(function()\nlocal Service={}'+source+'\nend)()\n'+tests
+    code=setup+'\nlocal Layout=(function()\n'+layout+'\nend)()\nlocal script={Parent={CompactLayout="CompactLayout"}}\nlocal function require(name) assert(name=="CompactLayout");return Layout end\nlocal Catalog=(function()\n'+cat+'\nend)()\nlocal Rules=(function()\n'+rules+'\nend)()\nlocal Motion=(function()\n'+motion+'\nend)()\nlocal Patterns=(function()\n'+patterns+'\nend)()\nlocal Service=(function()\nlocal Service={}\nlocal os={clock=function()return testClock end}'+source+'\nend)()\n'+tests
     with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
         f.write(code);name=f.name
     try:
@@ -526,6 +532,10 @@ def run_service(source, expected=None):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service.replace('workspace:GetServerTimeNow()+(b.readyAt-os.clock())','workspace:GetServerTimeNow()+Catalog.Respawn'),
+                'respawn deadline must use server epoch and remaining duration')
+    run_service(service.replace('b.model:SetAttribute("BossRespawnAt",nil)',''),
+                'respawn did not clear the completed deadline')
     run_service(service.replace('label.TextWrapped=true','label.TextWrapped=false',1),'long boss name spills past its nameplate')
     for old,new,expected in (
         ('if committed and not hasParticipant then', 'if #targets==0 and b.strike then',

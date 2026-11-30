@@ -2798,7 +2798,9 @@ connectClient(Run.RenderStepped,function(dt)
      local health=boss and boss:GetAttribute("BossHealth")
      local phase=boss and boss:GetAttribute("BossState")
      if health==0 or phase=="Defeated" then
-      status="Boss defeated"
+      local deadline=boss:GetAttribute("BossRespawnAt")
+      status=type(deadline)=="number" and deadline>serverNow and deadline<math.huge
+       and string.format("Returns in %ds",math.ceil(deadline-serverNow)) or "Boss defeated"
      elseif health and health>0 and phase then
       status="Hit boss to join"
      else

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show when a defeated boss will return (2026-11-29)
+
+- The guide showed Boss defeated for the full 90-second wait. It now uses the server's respawn deadline to display Returns in Ns when the selected boss is defeated. If the deadline is missing or elapsed while the boss still appears defeated, the guide says Boss defeated. Level requirements still take priority.
+- In disposable Studio, a staged hit through the real boss service KO'd the Whispering Metronome at 265 HP. The visible guide fit at 204 pixels on desktop and at the iPhone 7 landscape preset. It showed Returns in 82s, 43s, 22s and 1s during the unmodified 90-second wait. Once the real server respawned the boss at 265 HP and removed the deadline, the guide returned to Hit boss to join. See build/boss-return-native.json. Studio returned to its default viewport and the disposable place closed.
+- Independent review found no blocker. The focused suites passed 11,720 boss-service assertions and 16 guide states, with 14 service and three navigation negative controls. All 323 full checks passed with unchanged inputs. The standard candidate audited 99 production sources. GitHub DNS blocked remote verification and the connector found no open PR. This staged test did not verify human voice, a physical device or live network replication. Next check whether the boss reward cue tells eligible contributors what they earned without competing with the end of the fight.
+
 ## Make controller headset setup actionable (2026-11-29)
 
 - An eligible controller player waiting for a microphone input saw only Waiting for mic input on the Beams control. The control now says Check Roblox Voice. The game’s Settings tab explains where to find Voice Chat in the Roblox menu, use Join Voice if shown and unmute. The input state does not establish why the device is missing. Denied, muted and inactive input retain their own guidance. Movement, aim and combat do not change.

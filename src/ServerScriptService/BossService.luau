@@ -104,8 +104,11 @@ function Service.new(parent,callbacks)
   local actual=Rules.Hit(b,b.spec,p.UserId,c.identity,damage,now)
   if actual>0 then b.model:SetAttribute("BossHealth",b.health) end
   if b.health<=0 then
+   b.readyAt=now+Catalog.Respawn
+   -- Publish the clock-relative deadline in the epoch the client can read.
+   b.model:SetAttribute("BossRespawnAt",workspace:GetServerTimeNow()+(b.readyAt-os.clock()))
    phase(b,"Defeated")
-   if b.warning then b.warning:Destroy();b.warning=nil end;b.strike=nil;b.readyAt=now+Catalog.Respawn
+   if b.warning then b.warning:Destroy();b.warning=nil end;b.strike=nil
    for id,entry in pairs(b.credit) do
     local player=self.callbacks.player(id);local identity=player and self.callbacks.rewardIdentity(player)
     local key=b.spec.id..":"..id
@@ -123,7 +126,11 @@ function Service.new(parent,callbacks)
   for key,expiry in pairs(self.cooldowns) do if now>=expiry then self.cooldowns[key]=nil end end
   for _,b in ipairs(self.bosses) do
    if b.health<=0 then
-    if now>=b.readyAt then Rules.Reset(b,b.spec,now);b.model:SetAttribute("BossHealth",b.health);b.motion=Motion.New();pose(b);phase(b,"Idle") end
+    if now>=b.readyAt then
+     Rules.Reset(b,b.spec,now);b.model:SetAttribute("BossHealth",b.health)
+     b.model:SetAttribute("BossRespawnAt",nil)
+     b.motion=Motion.New();pose(b);phase(b,"Idle")
+    end
     continue
    end
    if now-b.lastHit>Catalog.ResetAfter and b.health<b.spec.health then

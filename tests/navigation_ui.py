@@ -110,9 +110,11 @@ local showQuest,gameplayVisible=true,true
 local data={level=9}
 local mode,compact,distance='Arrived',true,8
 local health,state=265,'Moving'
+local serverNow,deadline=10000,nil
 local boss={GetAttribute=function(_,key)
  if key=='BossHealth' then return health end
  if key=='BossState' then return state end
+ if key=='BossRespawnAt' then return deadline end
 end}
 local encounter=boss
 local bosses={FindFirstChild=function(_,id)
@@ -145,8 +147,17 @@ check("Whispering Metronome · Lv 10\nHit boss to join")
 compact=true
 health=0
 check("Boss defeated")
+deadline=10090
+check("Returns in 90s")
+serverNow=10087.01
+check("Returns in 3s")
 health,state=265,"Defeated"
+check("Returns in 3s")
+serverNow=10089.99
+check("Returns in 1s")
+serverNow=10090
 check("Boss defeated")
+serverNow=10089.99
 state="Idle"
 check("Hit boss to join")
 encounter=nil
@@ -167,7 +178,19 @@ academy.guideTarget={label="Coast"}
 check("Arrived")
 print("PASS",n,"actual guide HUD state checks")
 '''
-with tempfile.TemporaryDirectory() as directory:
- p=Path(directory)/'guide-arrival.luau'
- p.write_text(arrival+render+expected,encoding='utf-8')
- subprocess.run(['luau',str(p)],check=True)
+def check_arrival(source, failure=None):
+ with tempfile.TemporaryDirectory() as directory:
+  p=Path(directory)/'guide-arrival.luau'
+  p.write_text(arrival+source+expected,encoding='utf-8')
+  result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
+ if failure:
+  assert result.returncode and failure in result.stderr,result.stdout+result.stderr
+  print('PASS negative control:', failure)
+ else:
+  assert not result.returncode,result.stderr
+  print(result.stdout,end='')
+
+check_arrival(render)
+if '--negative-controls' in sys.argv:
+ check_arrival(render.replace('deadline>serverNow','deadline>=serverNow'),'Guide showed Returns in 0s instead of Boss defeated')
+ check_arrival(render.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'),'Guide showed Returns in 2s instead of Returns in 3s')
