@@ -5,7 +5,7 @@ import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
 source=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-start=source.index('local function playerTargetInfo(')
+start=source.index('function academy.attackMovementStatus(')
 end=source.index('local sprintButton=',start)
 setup='''
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules'),
@@ -21,6 +21,14 @@ local h={Health=72.5,MaxHealth=135};local checks=0
 local function check(v,msg)assert(v,msg);checks+=1 end
 local text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(ready and text=='Test Player · LV 100\\nARENA OPPONENT','Opponent name/level/status text incorrect')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,'FINISH DODGE')
+check(not ready and text=='Test Player · LV 100\\nFINISH DODGE','PvP target looked attackable during the local dodge')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,'KNOCKDOWN')
+check(not ready and text=='Test Player · LV 100\\nRECOVERING FROM KNOCKDOWN','PvP target looked attackable during local knockdown')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,'FINISH DODGE')
+check(not ready and text=='Test Player · LV 100\\nYOUR SPAWN SHIELD','Local movement hid the spawn shield')
+text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,'FINISH DODGE')
+check(not ready and text=='Test Player · LV 100\\nTARGET OUTSIDE PvP','Local movement hid the target zone boundary')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true)
 check(not ready and text=='Test Player · LV 100\\nYOUR SPAWN SHIELD','Own spawn shield left the opponent looking attackable')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false)
@@ -348,7 +356,9 @@ run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
-        ('  or phase~="Windup" and movement and (movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
+        ('  or phase~="Windup" and academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
+        ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
+        ('and not rolling and not movement and not far', 'and not rolling and not far', 'PvP target looked attackable during the local dodge'),
         ('or (phase~="Windup" or not movement) and beamStatus', 'or beamStatus', 'Rolling hid the backup incoming warning or suggested another dodge'),
         ('movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE"', '"INCOMING ATTACK · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
         (',academy.trainingMovement)', ')', 'Aimed boss did not receive the movement restriction'),
@@ -381,7 +391,7 @@ if '--negative-controls' in sys.argv:
         ('control.gate.needsQuiet or ', '', 'Quiet gate invites a strike'),
         ('or now<(control.unconfirmedUntil or 0)', '', 'Failed acknowledgement invites a strike'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
-        ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the opponent looking attackable'),
+        ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Local movement hid the spawn shield'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
         ('(training and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
         ('trainingTier~=nil', 'false', 'Training tier did not identify a fighter'),

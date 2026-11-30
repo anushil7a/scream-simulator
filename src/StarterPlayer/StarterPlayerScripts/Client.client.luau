@@ -796,7 +796,10 @@ local function targetCovered(origin,targetRoot,targetModel,aimPoint)
  local obstruction=academy.previewObstruction(origin,direction,projection,targetModel)
  return obstruction~=nil and obstruction.Distance<projection
 end
-local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded)
+function academy.attackMovementStatus(movement)
+ return movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement
+end
+local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
  local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
@@ -804,11 +807,12 @@ local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,curren
   or not targetInPvp and "TARGET OUTSIDE PvP"
   or localShielded and "YOUR SPAWN SHIELD"
   or protection>0 and string.format("PROTECTED · %.1fs",protection)
-  or rolling and "DODGING" or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER" or "ARENA OPPONENT"
+  or rolling and "DODGING" or academy.attackMovementStatus(movement)
+  or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER" or "ARENA OPPONENT"
  local level=target:GetAttribute("ScreamLevel")
  local name=target.DisplayName..(type(level)=="number" and string.format(" · LV %d",level) or "")
  return string.format("%s\n%s",name,status),
-  inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not far and not currentFar and not covered
+  inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered
 end
 local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
@@ -911,7 +915,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or outsideRing and "STEP INTO RING TO FIGHT"
   or blocked
   or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)
-  or phase~="Windup" and movement and (movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement)
+  or phase~="Windup" and academy.attackMovementStatus(movement)
   or (phase~="Windup" or not movement) and beamStatus
   or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
   or phase=="Windup" and ((movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE")..hpSuffix)
@@ -3272,10 +3276,10 @@ connectClient(Run.RenderStepped,function(dt)
    if root and targetRoot and humanoid then
     local inPvp,targetInPvp=Config.InArena(root.Position),Config.InArena(targetRoot.Position)
     local localShielded=protectionRemaining>0
-    local canFight=inPvp and targetInPvp and not localShielded
+    local canFight=inPvp and targetInPvp and not localShielded and not academy.trainingMovement
     local far,currentFar,origin=beamTargetRange(root,targetRoot,hit.Position,beamStats,true)
     local covered=canFight and not far and not currentFar and targetCovered(origin,targetRoot,object,hit.Position)
-    local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,localShielded)
+    local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,localShielded,academy.trainingMovement)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:IsA("Model") and object:GetAttribute("NpcId") then

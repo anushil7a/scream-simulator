@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain why a beam is unavailable during a PvP dodge
+
+- The target readout could highlight Arena Opponent while a local dodge or knockdown prevented a beam. It now shows Finish Dodge or Recovering from Knockdown in the neutral color. Zone, spawn shield and opponent dodge warnings keep priority. The card skips cover checks while movement blocks the beam.
+- In a disposable two-client Studio Garden PvP session, the actual card identified the second local player at 8 studs. As the observer's local movement state was changed on the server, the card showed Arena Opponent, Finish Dodge, Recovering from Knockdown with only PlatformStand set, and Arena Opponent again. All four fitted the 310 × 40 label. The longest measured 215 × 28. The camera and movement states were staged. The server, both clients and the disposable tab closed.
+- Independent review cleared the change. The target suite passed 121 checks and 50 negative controls. All 323 checks and builds passed with unchanged inputs. See `build/verify-pvp-motion-readout.json`. Next verify the interaction during a real microphone match and on physical consoles.
+
 ## November 30 show when movement blocks a beam during a boss fight
 
 - The boss aim card could offer Hit to Fight while the player was dodging and could miss a knockdown when PlatformStand was set before its timer arrived. It now identifies both states and resumes the ordinary cue on recovery. During a windup the committed escape instruction stays visible. If that instruction is unavailable and the player cannot dodge, the fallback says Incoming Attack.
