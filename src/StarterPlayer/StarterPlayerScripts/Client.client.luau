@@ -2470,10 +2470,21 @@ showConversation=function(info)
  conversationList.CanvasPosition=Vector2.zero;conversationPanel.Visible=true
  academy.testLauncherBlocked=false;academy.refreshTestLauncher()
 end
-local function refreshQuestObject(object)
+local function refreshQuestObject(object,onlyRetired)
  if not object:IsA("BasePart") then return end
  local action=object:GetAttribute("QuestAction")
- local collected=data.collected and data.collected[object.Name]==true
+ local quests=data.quests
+ local gardenClaimed=quests and quests.garden and quests.garden.claimed==true
+ local beachClaimed=quests and quests.beach and quests.beach.claimed==true
+ -- A claimed marker can stream in before QuestAction; use its authored marker ID.
+ if not action and (not onlyRetired or gardenClaimed or beachClaimed) and Config.CityLayout and Config.CityLayout.QuestMarkers then
+  for _,spec in ipairs(Config.CityLayout.QuestMarkers) do
+   if spec.id==object.Name then action=spec.action;break end
+  end
+ end
+ local collected=(data.collected and data.collected[object.Name]==true)
+  or (action=="Garden" and gardenClaimed) or (action=="Litter" and beachClaimed)
+ if onlyRetired and not collected then return end
  if action~="Litter" and action~="Garden" and (action~=nil or not collected) then return end
  -- A collected marker may stream in before its QuestAction attribute.
  local bottle=action~="Garden" and object:FindFirstChild("BottleVisual")
@@ -2506,14 +2517,13 @@ end
 connectClient(game:GetService("ProximityPromptService").PromptShown,function(prompt)
  academy.layoutCityTravelPrompt(prompt,gui.AbsoluteSize)
  local object=prompt.Parent
- if not object or not data.collected or data.collected[object.Name]~=true then return end
+ if not object or not object.Parent or object.Parent.Name~="QuestObjects" then return end
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
  local objects=world and world:FindFirstChild("QuestObjects")
- if objects and object.Parent==objects then refreshQuestObject(object) end
+ if objects and object.Parent==objects then refreshQuestObject(object,true) end
 end)
 -- Streamed markers, prompts and bottle art may arrive in separate events.
 connectClient(workspace.DescendantAdded,function(piece)
- if not data.collected or not next(data.collected) then return end
  local parent=piece.Parent
  if not parent then return end
  local marker
@@ -2521,10 +2531,10 @@ connectClient(workspace.DescendantAdded,function(piece)
  elseif piece:IsA("BasePart") then
   if parent.Name=="BottleVisual" then marker=parent.Parent else marker=piece end
  end
- if not marker or not data.collected[marker.Name] then return end
+ if not marker or not marker.Parent or marker.Parent.Name~="QuestObjects" then return end
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
  local objects=world and world:FindFirstChild("QuestObjects")
- if objects and marker.Parent==objects then refreshQuestObject(marker) end
+ if objects and marker.Parent==objects then refreshQuestObject(marker,true) end
 end)
 local function saveStatus()
  if data.testSession then return "TEST SESSION · progress is temporary" end

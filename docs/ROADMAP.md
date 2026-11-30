@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 retire Garden and Beach interactions after their rewards
+
+- Claimed Garden beds keep their scenery and lose the Water prompt for the claimant. Claimed Beach bottles stay hidden with no Collect prompt. Another player's view and the shared server prompts stay available. A stale interaction no longer tells the claimant to accept the finished quest.
+- Both matched zero-ID Studio builds credited 80 Garden coins and 50 Beach coins using the regular acceptance and claim remotes. The baseline claimant's last Flowerbed272 and Bottle6 prompts returned and a stale interaction produced the accept hint for each. The revised client disabled both, left the flowerbed's local transparency unchanged and hid Bottle6. The other client and server prompts stayed enabled. The fixture staged quest availability and positions and called the production prompt handler directly. An initial baseline Beach claim was too close to acceptance for the action cooldown. See `build/claimed-quest-markers/native-result.json`.
+- Independent review cleared the change including restoration after a test-session reset with delayed marker metadata. The focused suites passed 71 assertions and nine negative controls. See `build/verify-claimed-quest-markers-final.json`. Native live reload and unassisted opening-route play remain open.
+- Next, use the existing opening playtest route for acceptance with eligible voice and physical controls when available. Continue local scene and combat readability checks with staged input in the meantime.
+
 ## November 30 show confirmed damage inside NPC dialogue
 
 - NPC dialogue uses its existing Close button to show **HIT / CLOSE** after a confirmed hit. The ordinary X returns after the warning. Dialogue stays open and its existing controls still work.

@@ -99,15 +99,38 @@ check(awards==before+1 and not session.carrying and not session.deliveryStop and
 interactQuest(p,obj);check(awards==before+1,'Duplicate dropoff awarded twice')
 kind='Pickup';interactQuest(p,obj)
 check(not session.carrying,'Completed delivery allowed another pickup before reward claim')
+session.activeQuest=nil;session.collected={}
+session.data.quests.garden.claimed=true;session.data.quests.beach.claimed=true
+local priorNotices=#notices
+kind='Garden';interactQuest(p,obj)
+kind='Litter';interactQuest(p,obj)
+check(#notices==priorNotices,'Claimed marker told player to accept an exhausted quest')
+kind='Litter';session.data.quests.beach.claimed=false;interactQuest(p,obj)
+check(#notices==priorNotices+1 and notices[#notices].message=='Accept the matching quest from the Quests menu first.',
+ 'An unclaimed inactive quest lost its accept hint')
 print('PASS '..checks..' actual quest prompt checks with mocked instances')
 '''
-with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-    path=Path(f.name);receiver, assertions = checks.split('local checks=0;',1)
-    f.write(setup+progress+receiver+s[a:b]+'local checks=0;'+assertions)
-try:
-    subprocess.run(['luau',str(path)],cwd=root,check=True)
-finally:
-    path.unlink()
+def run_server(handler, failure=None):
+    with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False,encoding='utf-8') as f:
+        path=Path(f.name)
+        receiver, assertions = checks.split('local checks=0;',1)
+        f.write(setup+progress+receiver+handler+'local checks=0;'+assertions)
+    try:
+        result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True,timeout=15)
+        if failure:
+            assert result.returncode and failure in result.stderr,result.stdout+result.stderr
+            print('PASS negative control: '+failure)
+        else:
+            assert result.returncode==0,result.stderr
+            print(result.stdout,end='')
+    finally:
+        path.unlink()
+
+handler=s[a:b]
+run_server(handler)
+guard='if markerProgress and markerProgress.claimed then return end'
+assert handler.count(guard)==1
+run_server(handler.replace(guard,''),'Claimed marker told player to accept an exhausted quest')
 
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
 refresh=client[client.index('local function refreshQuestObject('):client.index('local function saveStatus()')]
@@ -121,7 +144,8 @@ local function connectClient(signal,callback)
  if signal=="DescendantAdded" then added=callback else shown=callback end
 end
 local data={}
-local folder={children={}};function folder:GetChildren()return self.children end
+local Config={CityLayout={QuestMarkers={{id='Bed1',action='Garden'},{id='Bottle1',action='Litter'}}}}
+local folder={Name="QuestObjects",children={}};function folder:GetChildren()return self.children end
 local world={FindFirstChild=function(_,name)if name=="QuestObjects" then return folder end end}
 local workspace={DescendantAdded="DescendantAdded",FindFirstChild=function(_,name)if name=="ScreamSimulatorWorld" then return world end end}
 local function marker(name,action,parent)
@@ -210,6 +234,27 @@ local lateArt=bottleVisual(lateBottle)
 added(lateArt[4])
 check(lateArt[4].LocalTransparencyModifier==1 and not lateBottlePrompt.Enabled,
  "Streamed bottle art waited for its QuestAction attribute")
+data.collected={};data.quests={garden={claimed=true},beach={claimed=true}}
+refreshQuestObjects()
+check(not bedPrompt.Enabled and not otherPrompt.Enabled and bed.LocalTransparencyModifier==.2,"Claimed garden restored watering prompts")
+check(not bottlePrompt.Enabled and bottle.LocalTransparencyModifier==1 and bottlePieces[4].LocalTransparencyModifier==1,"Claimed beach restored collected bottles")
+check(racePrompt.Enabled and race.LocalTransparencyModifier==.2,"Claim changed unrelated markers")
+local claimedBottle,claimedPrompt=marker("Bottle1","Litter",folder)
+shown(claimedPrompt)
+check(not claimedPrompt.Enabled,"Claimed beach prompt reappeared on streaming")
+local delayedBottle,delayedPrompt=marker("Bottle1",nil,folder)
+local delayedPieces=bottleVisual(delayedBottle)
+added(delayedPieces[4])
+check(not delayedPrompt.Enabled and delayedPieces[4].LocalTransparencyModifier==1,"Claimed bottle waited for its attribute")
+local delayedBed,delayedBedPrompt=marker("Bed1",nil,folder)
+added(delayedBed)
+check(not delayedBedPrompt.Enabled and delayedBed.LocalTransparencyModifier==.2,"Claimed garden waited for its attribute")
+folder.children={bed,otherBed,bottle,race,delayedBottle,delayedBed}
+data.quests={beach={progress=6,claimed=false}}
+refreshQuestObjects()
+check(bedPrompt.Enabled and bottlePrompt.Enabled and bottlePieces[4].LocalTransparencyModifier==0,"Unclaimed profile retained another profile's retirement")
+check(delayedBedPrompt.Enabled and delayedPrompt.Enabled and delayedPieces[4].LocalTransparencyModifier==0,
+ "Quest reset left a marker retired before its attribute arrived")
 print("PASS "..checks.." local quest prompt presentation checks")
 '''
 
@@ -230,11 +275,17 @@ def run_client(source, failure=None):
 
 run_client(refresh)
 for old,new,failure in [
+    ('or (action=="Garden" and gardenClaimed) or (action=="Litter" and beachClaimed)',
+     '', 'Claimed garden restored watering prompts'),
+    ('if not action and (not onlyRetired or gardenClaimed or beachClaimed) and Config.CityLayout and Config.CityLayout.QuestMarkers then',
+     'if false then', 'Claimed bottle waited for its attribute'),
+    ('(not onlyRetired or gardenClaimed or beachClaimed)',
+     '(gardenClaimed or beachClaimed)', 'Quest reset left a marker retired before its attribute arrived'),
     ('action~="Litter" and action~="Garden"','action~="Litter"','Only the watered bed should retire its prompt'),
     ('if piece:IsA("BasePart") then piece.LocalTransparencyModifier=transparency end','if false then piece.LocalTransparencyModifier=transparency end','Collected bottle art remained visible'),
-    ('if objects and object.Parent==objects then refreshQuestObject(object) end','if false then refreshQuestObject(object) end','Late-loaded bottle art appeared after collection'),
-    ('if objects and marker.Parent==objects then refreshQuestObject(marker) end',
-     'if false then refreshQuestObject(marker) end','Bottle art arriving after its prompt was visible'),
+    ('if objects and object.Parent==objects then refreshQuestObject(object,true) end','if false then refreshQuestObject(object,true) end','Late-loaded bottle art appeared after collection'),
+    ('if objects and marker.Parent==objects then refreshQuestObject(marker,true) end',
+     'if false then refreshQuestObject(marker,true) end','Bottle art arriving after its prompt was visible'),
     ('if piece:IsA("ProximityPrompt") then marker=parent','if false then marker=parent',
      'Streamed collected prompt waited for its QuestAction attribute'),
 ]:

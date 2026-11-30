@@ -968,11 +968,15 @@ local function interactQuest(p,obj)
   if not obj.Enabled or not obj:IsDescendantOf(workspace.ScreamSimulatorWorld) then return end
   local s=sessions[p];local _,r=parts(p);local marker=obj.Parent
   if not s or s.flight or not r or not marker or not marker:IsA("BasePart") or (r.Position-marker.Position).Magnitude>12 then return end
+  local kind=marker:GetAttribute("QuestAction")
+  local markerQuest=kind=="Garden" and "garden" or kind=="Litter" and "beach"
+  local markerProgress=markerQuest and s.data.quests[markerQuest]
+  if markerProgress and markerProgress.claimed then return end
   local active=Config.GetQuest(s.activeQuest)
   local progress=active and s.data.quests[active.id]
   if progress and progress.claimed then return end
   if progress and progress.progress>=active.goal then state(p,"Task complete · claim your reward in Quests.",nil,false,"questClaim");return end
-  local kind=marker:GetAttribute("QuestAction")
+
   if kind=="Garden" and s.activeQuest=="garden" then
    if s.collected[marker.Name] then state(p,"This bed is already watered.");return end
    s.collected[marker.Name]=true
