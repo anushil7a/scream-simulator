@@ -263,7 +263,19 @@ check(b.Text=='CLEAR\nCloser\n1/3','Tight route lost the approach instruction or
 status='Follow the markers'
 check(not academy.trainingNeedsCloser(),'Range hint appeared before arriving at training')
 status='Arrived'
-measuredDistance=Config.VoiceCombat.Stats(1,.33).range
+local quietStats=Config.VoiceCombat.Stats(1,0)
+local launchStats=Config.VoiceCombat.Stats(1,.33)
+local loudStats=Config.VoiceCombat.Stats(1,.85)
+local resolved=(academy.trainingPreviewStats or function(stats) return stats end)
+check(resolved(quietStats,0,false,true).range==launchStats.range,
+ 'Idle training preview used silence instead of the start threshold')
+check(resolved(loudStats,.85,false,true)==loudStats,'Idle training preview clamped audible input')
+check(resolved(quietStats,0,false,false)==quietStats,'City resident used a training-only range floor')
+check(resolved(quietStats,0,true,true)==quietStats,'Replicated active cast used the idle range floor')
+sustainedControl.attack={}
+check(resolved(quietStats,0,false,true)==quietStats,'Pending cast used the idle range floor')
+sustainedControl.attack=nil
+measuredDistance=launchStats.range
 refresh(true);check(b.Text=='AIM & SPEAK\n1/3 · Clear','An in-range fighter kept the approach instruction')
 sustainedControl=nil
 academy.trainingGuideFighter.GetAttribute=function()return false end;refresh(true)
@@ -382,6 +394,16 @@ cases = [
     ('if academy.trainingNeedsCloser() then return short','if false then return short',
      'Regular guide did not reflect automatic beam availability: Move closer to the fighter'),
     ('Magnitude>launchRange','Magnitude>30','Compact training guide invited an out-of-range beam'),
+    ('  return academy.trainingLaunchStats()\n','  return stats\n',
+     'Idle training preview used silence instead of the start threshold'),
+    ('if training and sustainedControl and not active and not sustainedControl.attack',
+     'if sustainedControl and not active and not sustainedControl.attack',
+     'City resident used a training-only range floor'),
+    ('if training and sustainedControl and not active and not sustainedControl.attack',
+     'if training and sustainedControl and not sustainedControl.attack',
+     'Replicated active cast used the idle range floor'),
+    ('not sustainedControl.attack and power<sustainedControl.gate.OnPower',
+     'power<sustainedControl.gate.OnPower','Pending cast used the idle range floor'),
     ('if count then text..="\\n"..count end','if false then text..="\\n"..count end',
      'Tight row concealed the active route clear action'),
     ('compact and 58 or 0', 'compact and 44 or 0', 'Compact objective overlaps a navigation sibling'),

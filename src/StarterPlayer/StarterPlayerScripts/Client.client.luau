@@ -1456,6 +1456,16 @@ end)
 academy.compactObjective.Visible=false
 academy.compactObjective.TextSize=12
 academy.surface(academy.compactObjective,gold)
+function academy.trainingLaunchStats()
+ return Config.VoiceCombat.Stats(data.level,sustainedControl.gate.OnPower,
+  data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier)
+end
+function academy.trainingPreviewStats(stats,power,active,training)
+ if training and sustainedControl and not active and not sustainedControl.attack and power<sustainedControl.gate.OnPower then
+  return academy.trainingLaunchStats()
+ end
+ return stats
+end
 function academy.trainingNeedsCloser()
  local selection=academy.guideSelection
  local fighter=academy.trainingGuideFighter
@@ -1466,8 +1476,7 @@ function academy.trainingNeedsCloser()
  local root=character and character:FindFirstChild("HumanoidRootPart")
  if not root or not fighterRoot then return false end
  -- Give the player a good position for a beam that just clears the voice gate.
- local launchRange=Config.VoiceCombat.Stats(data.level,sustainedControl.gate.OnPower,
-  data.amplifierEquipped,data.megaphoneEquipped,data.gearMultiplier).range
+ local launchRange=academy.trainingLaunchStats().range
  return (fighterRoot.Position-previewAttackOrigin(root)).Magnitude>launchRange
 end
 function academy.trainingArrival(ready,short,voiceCooldown)
@@ -3011,7 +3020,8 @@ connectClient(Run.RenderStepped,function(dt)
    local npcRoot=object:FindFirstChild("HumanoidRootPart")
    if root and npcRoot then
     local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000
-    local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,beamStats,false)
+    local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,object:GetAttribute("TrainingTier")~=nil)
+    local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
     local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Match the Rookie target preview to the first beam (2026-11-29)
+
+- A fresh profile used Guide from spawn and walked to Rookie at 16 studs/s without repositioning. At the pad the guide said Aim at the fighter and speak while the idle aimed readout said Beyond Current Range. The subsequent beam hit from that position. The idle automatic-voice target now previews at least the activation power for training fighters. The same power feeds the range guidance on arrival. Pending and active casts keep their live range, and the existing cover, pad, maximum range and other target rules retain their priority.
+- The corrected fresh profile walked 188.30 studs in 11.93 seconds. With the live fighter 12.59 studs from the head, the fitted target card said Training Fighter while the guide said Aim at the fighter and speak. Silent range was 12 studs and activation range was 17.94. A native E toggle armed the candidate. Two synthetic casts through the production client and server earned 48 XP and five coins, advanced Fighters to 1/3, and left the player at 76 HP. Movement, camera aim and input power were scripted. Both disposable tabs closed. See `build/fresh-training-range-native.json`.
+- Independent review cleared the change. Focused verification passed 243 navigation assertions, 40 negative controls and 75 target readout checks. All 323 full checks and builds passed with unchanged inputs. GitHub returned no open PR, and local Git could not resolve github.com. Continue human discovery, headset, console and cross-place playtests in the approved environment.
+
+
 ## Reject rollback writers that lose earned gear (2026-11-29)
 
 - The recorded City Preview v19 source snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` failed the existing isolated quest probe. Giving that historical writer the current quest catalog passed the previous preflight, but removed the Academy Megaphone, Mosaic Studio Mic and equipped selection during acquisition while keeping the 400-coin debit. Current source passed the expanded probe.
