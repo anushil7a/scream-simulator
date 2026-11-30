@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 show when players have stepped out of a boss warning
+
+- Boss windup guidance now reads the committed block and circle markers for the player’s position. The escape instruction stays within one stud of a marked footprint. Beyond that margin the zone and aimed cards say Stay in the clear. Unknown shapes keep the original wording. Warning timing, ground shapes and damage stay server-authoritative.
+- The new suite reproduced the stale escape direction on the previous client. Independent review caught an unsupported-shape fallback and verified the corrected behavior. Focused checks passed 1,008 effects assertions, 60 client warning checks, and 90 target-readout checks, plus the relevant controls.
+- In disposable zero-ID desktop Studio with the final fallback applied in memory, the regular boss diagnostic moved a temporary avatar 2.60 studs out of Ignis’s Organ Flames and 14.79 studs out of the Conductor’s Bell Cascade. Both visible zone labels fit, switched to Stay in the clear before impact and reverted after it. Both inflicted zero damage and shove. The disposable file closed. See `build/boss-footprint-hint-native.json`.
+- Full verification restarted after the fallback change and is recorded in `build/verify-boss-footprint-hint-final.json`. The native pass used scripted movement and checked the desktop zone label. Aimed-card fit, reaction timing and physical-device usability still need an unassisted playtest.
+
 ## November 30 reject playable builds that disable Roblox voice
 
 - The standalone candidate previously passed its source audit when the serialized place omitted VoiceChatService. Audit the Rojo XML for explicit Audio API enablement and default voice before replacing the City candidate or either playable City/Hall pair. Geometry-only previews are outside this check.

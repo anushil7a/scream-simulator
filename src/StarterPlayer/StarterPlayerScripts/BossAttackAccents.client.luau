@@ -31,11 +31,13 @@ local function updateHint(player,root,models,now)
    local delta=root.Position-center
    local distance=delta.X^2+delta.Z^2
    local expected=warning:GetAttribute("BossMarkerCount")
+   local children=warning:GetChildren()
    if type(serial)=="number" and warning:GetAttribute("BossAttackSerial")==serial
     and model:GetAttribute("BossAttackImpactSerial")~=serial and BossRules.WarningTimeOpen(deadline,now)
     and math.abs(delta.Y)<=height and distance<=range^2 and distance<nearest
-    and type(expected)=="number" and expected>=1 and expected<=16 and #warning:GetChildren()==expected then
-    message=hint;arenaHint=model:GetAttribute("BossStadium")==true and hint or nil;nearest=distance
+    and type(expected)=="number" and expected>=1 and expected<=16 and #children==expected then
+    message=BossRules.DodgeHint(hint,children,root.Position)
+    arenaHint=model:GetAttribute("BossStadium")==true and message or nil;nearest=distance
    end
   end
  end

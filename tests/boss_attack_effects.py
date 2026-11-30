@@ -127,8 +127,10 @@ end}
 local attrs={BossReducedEffects=false}
 local player={Character={FindFirstChild=function()return {Position=pos}end},GetAttribute=function(_,k)return attrs[k]end,
  SetAttribute=function(_,k,v)attrs[k]=v end}
-local Enum={PartType={Cylinder='Cylinder'}}
-local marker={Name='Hazard',Position=pos,IsA=function(_,class)return class=='Part' end}
+local Enum={PartType={Cylinder={Name='Cylinder'},Block={Name='Block'}}}
+local localPoint={X=0,Y=0,Z=0}
+local marker={Name='Hazard',Position=pos,Shape=Enum.PartType.Block,IsA=function(_,class)return class=='Part' end,
+ CFrame={PointToObjectSpace=function()return localPoint end},Size={X=4,Y=8,Z=10}}
 local a={BossAttackSerial=1,BossState='Windup',BossAttackAt=2}
 local children={marker, marker}
 local expected,warningSerial,hint=2,1,nil
@@ -194,6 +196,22 @@ callback(.05);check(not attrs.BossCombatHint)
 warningSerial=4;callback(.05)
 check(attrs.BossCombatHint==hint and built==8 and not attrs.ArenaBossCombatHint)
 a.BossStadium=true;callback(.05);check(attrs.ArenaBossCombatHint==hint)
+local previousHint=hint
+hint='Step between lanes'
+localPoint.X=2.5;callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Near the edge stopped showing the escape direction')
+localPoint.X=4;callback(.05)
+assert(attrs.ArenaBossCombatHint=='Stay in the clear','A player clear of a committed lane was told to leave their position')
+localPoint.X=0;callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Returning to a marked lane did not restore the escape direction')
+marker.Shape=Enum.PartType.Cylinder
+localPoint.X=100;localPoint.Y=0;localPoint.Z=0;callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Disk warning used its local thickness as a ground coordinate')
+localPoint.Y=6;callback(.05)
+assert(attrs.ArenaBossCombatHint=='Stay in the clear','Disk warning did not recognize a clear position')
+marker.Shape={Name='Ball'};callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Unexpected marker shape reported a clear position')
+marker.Shape=Enum.PartType.Block;localPoint.X=0;localPoint.Y=0;hint=previousHint
 a.BossStadium=nil;callback(.05);check(not attrs.ArenaBossCombatHint and attrs.BossCombatHint==hint)
 delta.Y=-1;callback(.05)
 assert(attrs.BossCombatHint==hint,'An admitted player below the arena center lost the windup warning')
@@ -286,6 +304,7 @@ for name,source in [
  ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if #markers==expected then','if #markers>0 then')+post2),
  ('stale warning folder',pre2+client.replace('warning:GetAttribute("BossAttackSerial")==serial and ','')+post2),
  ('stale-warning admission',pre2+client.replace('and model:GetAttribute("BossState")=="Windup"','')+post2),
+ ('always shows the escape action',pre2+client.replace('BossRules.DodgeHint(hint,children,root.Position)','hint')+post2),
  ('reduced effects hiding the hint',pre2+client.replace(' updateHint(player,root,models,now)',' if not reduced() then updateHint(player,root,models,now) end')+post2),
  ('fixed 30-stud hint radius',pre2+client.replace('distance<=range^2','distance<=30^2')+post2),
  ('boss core as hint anchor',pre2+client.replace('local delta=root.Position-center','local delta=root.Position-model:FindFirstChild("Core").Position')+post2),

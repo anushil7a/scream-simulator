@@ -869,17 +869,18 @@ function academy.bossOpeningStatus(cooling,control,unavailable,now,active)
  end
  return "STRIKE NOW"
 end
-function academy.committedBossHint(model,now)
+function academy.committedBossHint(model,now,position)
  local warning=model:FindFirstChild("DodgeWarning")
  if not warning then return nil end
  local serial=model:GetAttribute("BossAttackSerial")
  local deadline=model:GetAttribute("BossAttackAt")
  local count=warning:GetAttribute("BossMarkerCount")
+ local children=warning:GetChildren()
  if type(serial)~="number" or warning:GetAttribute("BossAttackSerial")~=serial
   or model:GetAttribute("BossAttackImpactSerial")==serial or not academy.BossRules.WarningTimeOpen(deadline,now)
-  or type(count)~="number" or count<1 or count>16 or #warning:GetChildren()~=count then return nil end
+  or type(count)~="number" or count<1 or count>16 or #children~=count then return nil end
  local hint=warning:GetAttribute("BossAttackHint")
- return type(hint)=="string" and hint~="" and hint or nil
+ return type(hint)=="string" and hint~="" and academy.BossRules.DodgeHint(hint,children,position) or nil
 end
 local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
@@ -3185,7 +3186,7 @@ connectClient(Run.RenderStepped,function(dt)
     end
     local text,available=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     phase=="Windup" and academy.committedBossHint(bossModel,serverNow) or nil)
+     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
    end
   end

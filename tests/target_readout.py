@@ -174,6 +174,12 @@ do
  check(hint=="Step into a gap",'Committed warning lost its exact movement instruction')
  text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,hint)
  check(ready and text=='Typhon\\nSTEP INTO A GAP · 518/565','Boss card lost committed movement instruction')
+ local marker={Name='Hazard',Shape={Name='Block'},Size={X=4,Z=10},
+  IsA=function(_,kind)return kind=='Part' end,CFrame={PointToObjectSpace=function(_,where)return where end}}
+ children={marker,marker}
+ local clear=academy.committedBossHint(boss,10,{X=4,Y=3,Z=0})
+ check(clear=='Stay in the clear','Aim card ignored the clear warning position')
+ check(academy.committedBossHint(boss,10,{X=2.5,Y=3,Z=0})==hint,'Aim card dropped the edge warning')
  warningAttrs.BossAttackSerial=4
  check(not academy.committedBossHint(boss,10),'Stale warning supplied a direction')
  warningAttrs.BossAttackSerial=5
@@ -264,8 +270,9 @@ if '--negative-controls' in sys.argv:
         ('hint and string.upper(hint) or ', '', 'Boss card lost committed movement instruction'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
         ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
+        ('academy.BossRules.DodgeHint(hint,children,position)','hint','Aim card ignored the clear warning position'),
         ('not academy.BossRules.WarningTimeOpen(deadline,now)', 'deadline<=now', 'Live windup lost its aimed cue before impact'),
-        ('or #warning:GetChildren()~=count', '', 'Incomplete warning supplied a direction'),
+        ('or #children~=count', '', 'Incomplete warning supplied a direction'),
         ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
         ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
