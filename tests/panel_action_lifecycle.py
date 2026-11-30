@@ -21,7 +21,7 @@ local function card()return node()end;local function label(_,text)local n=node()
 local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,Auras={Gold={}},Progression={Challenges={}},Quests={}}
 for _,id in ipairs({'garden','practice_beams'})do table.insert(Config.Quests,{id=id,name=id,description='Task',goal=3,event='PracticeBeam',xp=60,coins=25,menuAvailable=id=='practice_beams'})end
 function Config.GetQuest(id)for _,q in ipairs(Config.Quests)do if q.id==id then return q end end end
-local p={};local s={activeQuest='garden',data={coins=2000,xp=0,aura='Blue',useCustomColor=false,amplifierOwned=false,amplifierEquipped=false,availableQuests={garden=true},quests={garden={progress=1,claimed=false},practice_beams={progress=2,claimed=false}},achievements={}}}
+local p={};local s={activeQuest='garden',questAttempt=1,data={coins=2000,xp=0,aura='Blue',useCustomColor=false,amplifierOwned=false,amplifierEquipped=false,availableQuests={garden=true},quests={garden={progress=1,claimed=false},practice_beams={progress=2,claimed=false}},achievements={}}}
 local sessions={[p]=s};local Soccer={Cancel=function()end};local Commerce={Multiplier=function()return 1 end}
 local function parts()return nil,nil end
 local function state()end;local function coins(_,v)s.data.coins+=v;return v end;local function xp(_,v)s.data.xp+=v;return v end
@@ -60,7 +60,7 @@ local academy={menuContentWidth=function()return 684 end,damageReadout={availabl
 local title,subtitle={},{};local selected='Quests';local render;local tabs={};local devPanel=node();local narrow=false
 local conversationPanel=node();conversationPanel.Visible=false;local showConversation,closeConversation;local conversationName=node();local conversationList=node()
 local muted,gold,panel,white={},{},{},{};local version=0;local data
-local function snapshot()data=copy(s.data);data.activeQuest=s.activeQuest;data.level=1;data.settings={volume=.5,reducedShake=false};version+=1 end
+local function snapshot()data=copy(s.data);data.activeQuest=s.activeQuest;data.questAttempt=s.questAttempt;data.level=1;data.settings={volume=.5,reducedShake=false};version+=1 end
 snapshot()
 local function menuKey()return selected..version end
 local ShopUI={Clear=function()end,ColorMixer=function(_,ui)ui.button({},'Forward','Forward',{}, {},function(...)return ... end)end}
@@ -74,7 +74,7 @@ local sustainedControl={SetArmed=function()effects.disarm+=1 end};local sustaine
 local UIS={TouchEnabled=false,PreferredInput=Enum.PreferredInput.KeyboardAndMouse};Config.DodgeCooldown=3;Config.SprintDuration=4;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 local attackAudio={level='NORMAL'};local gameplayAudio={enabled=true};local gameplayAudioSettings={Ready=function()return false end}
 '''
-def assemble(client):
+def assemble(client,server):
  shop_lifecycle=client[client.index('local shopUsed=false'):client.index('ownClient(clearShop)')] if 'local shopUsed=false' in client else ''
  open_helper=client[client.index('openMicSetup=function()'):client.index('local talkTarget')] if 'openMicSetup=function()' in client else ''
  close=client[client.index('local renderedMenuKey,renderedTab'):client.index('button(modal,"Close","X"')]
@@ -103,6 +103,7 @@ function f.selectSetting(name)
 end
 function f.focus() return GuiService.SelectedObject end
 function f.finishMicCheck() mic.checkPending=true end
+function f.questRequest(verb,arg)dispatch(verb,arg)end
 function f.gearRequest(arg)dispatch("Gear",arg)end
 function f.destroy()clientDestroyed=true end
 function f.dialogue(id,complete)
@@ -127,7 +128,7 @@ checks=r'''
 for _,mode in ipairs({'hidden','close','reopen','replace','sameReplace','destroy'})do
  local f=fixture();f.open('Quests');local old=f.button('ActiveQuestAction');f.s.activeQuest='practice_beams'
  if mode=='hidden'then f.modal.Visible=false elseif mode=='close'then f.close()elseif mode=='reopen'then f.close();f.open('Quests')elseif mode=='replace' or mode=='sameReplace'then f.rerender()else f.destroy()end
- old();check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'Menu stale abandon: '..mode)
+ old();check(#f.sent==0 and f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==2,'Menu stale abandon: '..mode)
 end
 for _,mode in ipairs({'hidden','close','reopen','replace','sameReplace','destroy'})do
  local f=fixture();f.s.activeQuest=nil;f.dialogue('garden');local old=f.npcAction();f.s.activeQuest='practice_beams'
@@ -140,6 +141,21 @@ for _,name in ipairs({'MicroSpeaker','BaseColor'})do
   if mode=='close'then f.close()elseif mode=='reopen'then f.close();f.open('Style')elseif mode=='replace' or mode=='sameReplace'then f.rerender()else f.destroy()end
   old();check(f.s.data.coins==2000 and not f.s.data.amplifierOwned and f.s.data.aura=='Blue','Stale Style changed economy/color: '..mode..name)
  end
+end
+for _,replacement in ipairs({'practice_beams','garden'})do
+ local f=fixture();f.open('Quests');local abandon=f.button('ActiveQuestAction')
+ f.questRequest("AcceptQuest","practice_beams")
+ if replacement=="garden" then f.questRequest("AcceptQuest","garden") end
+ f.s.data.quests[replacement].progress=1
+ local progress=f.s.data.quests[replacement].progress
+ abandon()
+ check(f.s.activeQuest==replacement and f.s.data.quests[replacement].progress==progress,'Stale visible Abandon cleared active attempt: '..replacement)
+ f.rerender();f.button('ActiveQuestAction')()
+ check(f.s.activeQuest==nil,'Current Abandon after state refresh was rejected: '..replacement)
+end
+for _,arg in ipairs({{}, {id='garden'}, {id='garden',attempt='1'}, {id='practice_beams',attempt=1}, 'garden'})do
+ local f=fixture();f.questRequest('AbandonQuest',arg)
+ check(f.s.activeQuest=='garden' and f.s.data.quests.garden.progress==1,'Malformed Abandon reset progress')
 end
 local f=fixture();f.open('Quests');f.button('ActiveQuestAction')();check(f.s.activeQuest==nil and f.s.data.quests.garden.progress==0,'Current abandon blocked')
 f.rerender();f.button('practice_beams')();check(f.s.activeQuest=='practice_beams' and f.s.data.quests.practice_beams.progress==0,'Current accept blocked')
@@ -199,8 +215,8 @@ f=fixture();f.open('Settings');f.selectSetting('Volume');f.open('Style')
 check(f.focus().Name=='Style','Settings focus leaked to another tab')
 print('PASS',n,'registered panel callbacks with actual quest/style server helpers; mocked GUI/session')
 '''
-def run(client,error=None,case=None):
- code=assemble(client).replace('return buttons.Choice.callback','return buttons.QuestChoice.callback')
+def run(client,error=None,case=None,server=server):
+ code=assemble(client,server).replace('return buttons.Choice.callback','return buttons.QuestChoice.callback')
  if not a.baseline:
   choice_start=client.index(' local function choice(text,callback)')
   choice_end=client.index('\n', client.index('\n end', choice_start)+1)
@@ -215,16 +231,25 @@ def run(client,error=None,case=None):
  if error:assert r.returncode and error in out,out;print('PASS expected failure:',error)
  else:print(out,end='');assert r.returncode==0
 if a.baseline:
- old=subprocess.check_output(['git','show','edc9442:'+path],cwd=R,text=True,encoding='utf-8');run(old,'Stale menu abandon erased newer attempt','baseline')
- run(old,'Menu stale abandon: hidden')
+ historical_server=subprocess.check_output(['git','show','edc9442:src/ServerScriptService/Bootstrap.server.luau'],cwd=R,text=True,encoding='utf-8')
+ old_abandon=re.search(r' elseif verb=="AbandonQuest" then[^\n]*',historical_server).group(0)
+ current_abandon=server[server.index(' elseif verb=="AbandonQuest" then'):server.index('\n elseif verb=="ClaimQuest" then')]
+ def historical(client,error,case=None):
+  run(client,error,case,server=server.replace(current_abandon,old_abandon))
+ old=subprocess.check_output(['git','show','edc9442:'+path],cwd=R,text=True,encoding='utf-8');historical(old,'Stale menu abandon erased newer attempt','baseline')
+ historical(old,'Menu stale abandon: hidden')
  # Isolate NPC/Style baseline cases so the first known failure cannot mask them.
  saved=checks
- checks=checks[checks.index("for _,mode in ipairs",checks.index("for _,mode in ipairs")+1):];run(old,'NPC stale accept: hidden')
- checks=saved[saved.index("for _,name in ipairs({'MicroSpeaker','BaseColor'})"):];run(old,'Stale Style changed economy/color: closeMicroSpeaker')
- checks=checks.replace("{'MicroSpeaker','BaseColor'}","{'BaseColor','MicroSpeaker'}");run(old,'Stale Style changed economy/color: closeBaseColor')
+ checks=checks[checks.index("for _,mode in ipairs",checks.index("for _,mode in ipairs")+1):];historical(old,'NPC stale accept: hidden')
+ checks=saved[saved.index("for _,name in ipairs({'MicroSpeaker','BaseColor'})"):];historical(old,'Stale Style changed economy/color: closeMicroSpeaker')
+ checks=checks.replace("{'MicroSpeaker','BaseColor'}","{'BaseColor','MicroSpeaker'}");historical(old,'Stale Style changed economy/color: closeBaseColor')
 else:
  run(c)
  if a.negative_controls:
+  attempt_guard='s.activeQuest~=arg.id or s.questAttempt~=arg.attempt'
+  assert server.count(attempt_guard)==1
+  run(c,'Stale visible Abandon cleared active attempt: garden',server=server.replace(attempt_guard,'s.activeQuest~=arg.id'))
+  run(c,'Malformed Abandon reset progress',server=server.replace(attempt_guard,'s.questAttempt~=arg.attempt'))
   restore='GuiService.SelectedObject=replacement'
   assert c.count(restore)==1
   run(c.replace(restore,'GuiService.SelectedObject=tabs.Settings'),'Settings refresh discarded controller focus')

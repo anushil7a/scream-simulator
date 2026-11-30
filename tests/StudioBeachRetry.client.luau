@@ -27,7 +27,7 @@ task.spawn(function()
   check(bottle.LocalTransparencyModifier==1 and not bottle:FindFirstChildOfClass("ProximityPrompt").Enabled,"Collected bottle hidden")
   local clone=bottle:Clone();clone.LocalTransparencyModifier=0;clone:FindFirstChildOfClass("ProximityPrompt").Enabled=true;clone.Parent=objects
   task.wait(.8);check(clone.LocalTransparencyModifier==1 and not clone:FindFirstChildOfClass("ProximityPrompt").Enabled,"Newly appearing collected bottle resynchronized");clone:Destroy()
-  send("AbandonQuest")
+  send("AbandonQuest",{id="beach",attempt=data.questAttempt})
   check(data.activeQuest==nil and data.quests.beach.progress==0,"Abandon cleared progress")
   check(bottle.LocalTransparencyModifier==0 and bottle:FindFirstChildOfClass("ProximityPrompt").Enabled,"Abandon restored bottle")
   send("AcceptQuest","beach")

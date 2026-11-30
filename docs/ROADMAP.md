@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 protect quest progress from an old Abandon action
+
+- The baseline Abandon request cleared whichever quest was active when it arrived. The card now captures its quest ID and the server's session attempt number. A switch or restart changes the attempt. The server refreshes stale cards without changing the newer attempt. The attempt number is not stored in the profile.
+- In zero-ID Studio with staged progress and a temporary profile, normal acceptance reported Garden attempt 1, Beach attempt 2 and restarted Garden attempt 3. Repeating the old Garden request preserved one progress point in Beach and the restarted Garden. Clicking the fitted current Abandon button cleared the current unfinished progress and removed the card. See `build/quest-abandon-native.json`. The disposable tab closed.
+- Independent review cleared the change. Focused verification passed 59 panel checks, 10 negative controls and five historical reproductions, plus 14 quest acceptance and 1,822 quest UI assertions. See `build/verify-quest-abandon-attempt-final.json` for the aggregate. This uses the matched client/server build. The unassisted first-upgrade run, real headset play, linked travel and durable saves remain release checks.
+
 ## November 30 keep controller selection visible across Store shortcuts
 
 - Boosts and Passes already scrolled the Store, but focus stayed attached to the offscreen source. With a controller and the source shortcut selected, the game now moves focus to the visible return shortcut. The requested scroll accounts for a short viewport and is assigned after focus so Roblox does not override it.

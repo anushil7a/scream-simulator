@@ -31,7 +31,7 @@ task.spawn(function()
   check(latest.activeQuest=="nick" and latest.questTime>0,"Nick stage and timer active")
   local attemptName="SoccerAttempt_"..player.UserId
   check(workspace.ScreamSimulatorWorld:FindFirstChild(attemptName)~=nil,"Personal attempt replicated")
-  send("AbandonQuest")
+  send("AbandonQuest",{id="nick",attempt=latest.questAttempt})
   check(latest.activeQuest==nil and latest.questTime==0,"Abandon clears tracked timer")
   check(workspace.ScreamSimulatorWorld:FindFirstChild(attemptName)==nil,"Abandon destroys actual soccer attempt")
   send("AcceptQuest","nick");send("DevCommand","ResetQuests")
