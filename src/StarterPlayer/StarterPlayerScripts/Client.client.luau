@@ -944,7 +944,7 @@ function academy.committedBossHint(model,now,position)
  local hint=warning:GetAttribute("BossAttackHint")
  return type(hint)=="string" and hint~="" and academy.BossRules.DodgeHint(hint,children,position) or nil
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue)
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -952,10 +952,10 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or outsideRing and "STEP INTO RING TO FIGHT"
   or blocked
   or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)
-  or phase~="Windup" and academy.attackMovementStatus(movement)
-  or (phase~="Windup" or not movement) and beamStatus
+  or phase=="Windup" and ("INCOMING ATTACK"..(movement and "" or dodgeCue or " · DODGE")..(tightWarning and "" or hpSuffix))
+  or academy.attackMovementStatus(movement)
+  or beamStatus
   or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
-  or phase=="Windup" and ("INCOMING ATTACK"..(movement and "" or dodgeCue or " · DODGE")..hpSuffix)
   or phase=="UntargetedWindup" and ("BOSS ATTACK IN PROGRESS"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or openingStatus and ((openingStatus=="STRIKE NOW" and "AIM & SPEAK"
@@ -3503,9 +3503,10 @@ connectClient(Run.RenderStepped,function(dt)
      openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now,voiceActive)
     end
     local dodgeCue=dodgeWaiting and "" or (cd>0 or dodgeStatus~=nil) and " · MOVE CLEAR" or " · DODGE"
+    local tightWarning=phase=="Windup" and academy.shortAimInset(viewport,touch,topDamageLane)
     local text,available,showsHealth=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue)
+     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue,tightWarning)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
     if showsHealth then aimedBossCore=bossCore end
    end

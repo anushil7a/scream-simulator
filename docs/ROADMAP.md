@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the backup boss warning ahead of beam restrictions
+
+- A targeted boss windup now shows **Incoming attack** when the committed ground-marker cue is unavailable, even if the player's beam is out of range, behind cover, or misaligned. Valid escape directions retain priority. Bystanders and confirmed impacts keep their existing cover guidance.
+- In zero-ID Studio a 310 × 40 clone fit all 14 staged samples from the old and revised readout. At the 252 × 30 minimum inset, the Conductor's health fraction made the new warning fail text fit. The tight fallback now leaves health on the boss nameplate. All seven boss warnings fit in the native clone with the final helper. The fixture tab closed. See `build/boss-fallback-priority-native/native-result.json`.
+- Independent review passed 160 focused assertions and 69 negative controls, including the stock and narrow inset branches. Full local evidence is in `build/verify-boss-fallback-priority-final.json`. Actual network ordering, phone readability in a fight, and physical controls remain open.
+
 ## November 30 put the active boss warning in the selected guide
 
 - When a selected boss commits a strike against the player, the arrived guide shows the escape direction or **Stay in the clear**. If the warning geometry is incomplete or the player is already rolling or knocked down, it shows **Incoming attack**. The cue expires with the strike and leaves non-targeted players and shielded players on their existing guidance.

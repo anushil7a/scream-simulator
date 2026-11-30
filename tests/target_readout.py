@@ -240,6 +240,12 @@ text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT R
 check(not ready and text:find('STEP BETWEEN LANES',1,true),'Beam range hid the committed escape cue')
 text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'LINE UP THE BEAM',nil,nil,'Stay in the clear')
 check(not ready and text:find('STAY IN THE CLEAR',1,true),'Beam alignment hid the clear-position cue')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE',nil,nil,nil,nil,' · MOVE CLEAR')
+check(not ready and text:find('INCOMING ATTACK · MOVE CLEAR',1,true),'Beam range hid the fallback attack warning')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,'BEHIND COVER')
+check(not ready and text:find('INCOMING ATTACK · DODGE',1,true),'Beam cover hid the fallback attack warning')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'UntargetedWindup',false,'BEHIND COVER')
+check(not ready and text:find('BEHIND COVER',1,true),'Bystander lost cover guidance')
 text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE','YOUR SPAWN SHIELD',nil,'Step between lanes')
 check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'Committed cue masked the active spawn shield')
 do
@@ -296,6 +302,10 @@ do
  check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,0,'LAND FIRST')=='Typhon\\nINCOMING ATTACK · MOVE CLEAR · 518/565','Airborne dodge was still suggested by the boss card')
  check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,true)=='Typhon\\nINCOMING ATTACK · 518/565','Immobile player was told to move clear')
  check(aimedTyphon(boss,10)=='Typhon\\nINCOMING ATTACK · DODGE · 518/565','Ready dodge lost its fallback cue')
+ aimLayoutFixture.setInset({Width=260,Height=58})
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,false,true)=='Typhon\\nINCOMING ATTACK · MOVE CLEAR',
+  'Shortest actual aim layout carried the health fraction')
+ aimLayoutFixture.setInset(nil)
  check(aimedTyphon(boss,10,true,nil,nil,0,nil,nil,3.0)=='Typhon\\nBOSS ATTACK IN PROGRESS · 518/565','Cooling bystander received personal guidance')
  table.insert(children,marker)
  check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nSTEP INTO A GAP · 518/565','Cooling dodge hid the committed escape cue')
@@ -312,6 +322,10 @@ _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false,'BEHIND COVER
 check(not showsHealth,'Cover cue suppressed the only boss HP display')
 _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Windup',false,nil,nil,nil,'Leave the circle')
 check(showsHealth,'Windup with HP did not replace the overhead HP')
+local narrowText,narrowReady,narrowHealth=bossTargetInfo('Eclipse Conductor',95,95,1800,1800,'Windup',false,
+ 'BEYOND CURRENT RANGE',nil,nil,nil,nil,' · MOVE CLEAR',true)
+check(not narrowReady and not narrowHealth and narrowText=='Eclipse Conductor\\nINCOMING ATTACK · MOVE CLEAR',
+ 'Tight fallback carried the health fraction or hid the warning')
 do
  local aim=aimLayoutFixture
  local phone={X=666,Y=316}
@@ -414,7 +428,7 @@ assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
-local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting)
+local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting,touchLayout)
  bossModel.Name="typhon"
  local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
  local labelText,reqLevel="Typhon",40
@@ -424,6 +438,8 @@ local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micRea
  local function beamBlocked()return false end
  local voiceActive
  local voiceCooldown=cooldown or 1
+ local viewport={X=455,Y=218}
+ local touch,topDamageLane=touchLayout==true,true
  cd=cd or 0
 ''' + source[aimed_start:aimed_end] + '''
  return text
@@ -442,12 +458,18 @@ if '--negative-controls' in sys.argv:
         ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
         ('voiceStatus=training and voiceControl and','voiceStatus=voiceControl and','Voice cue leaked to an ordinary resident'),
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
-        ('  or phase~="Windup" and academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
+        ('  or academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
         ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
         ('and not rolling and not movement and not far', 'and not rolling and not far', 'PvP target looked attackable during the local dodge'),
-        ('or (phase~="Windup" or not movement) and beamStatus', 'or beamStatus', 'Rolling hid the backup incoming warning or suggested another dodge'),
+        ('  or phase=="Windup" and ("INCOMING ATTACK"',
+         '  or phase=="Windup" and not movement and beamStatus\n  or phase=="Windup" and ("INCOMING ATTACK"',
+         'Beam range hid the fallback attack warning'),
         ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
-        (',academy.trainingMovement,dodgeCue)', ',nil,dodgeCue)', 'Aimed boss did not receive the movement restriction'),
+        (',academy.trainingMovement,dodgeCue,tightWarning)', ',nil,dodgeCue,tightWarning)', 'Aimed boss did not receive the movement restriction'),
+        ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout carried the health fraction'),
+        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local text,available,showsHealth',
+         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local text,available,showsHealth',
+         'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'dodgeStatus~=nil', 'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
         ('dodgeWaiting and "" or (cd>0', '(cd>0', 'Immobile player was told to move clear'),
@@ -463,8 +485,8 @@ if '--negative-controls' in sys.argv:
          'Old impact concealed a newer phase before its deadline'),
         (' or now<deadline-.05', '', 'New windup timing inherited an old impact'),
         ('impactAt>=deadline-.05 and ', '', 'Stale impact timestamp claimed a new recovery'),
-        ('  or (phase~="Windup" or not movement) and beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
-         '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or (phase~="Windup" or not movement) and beamStatus',
+        ('  or beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
+         '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or beamStatus',
          'Pending impact timestamp concealed cover'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
         ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
