@@ -51,10 +51,12 @@ check(service.bosses[1].center.Y==32 and service.bosses[1].root.Position.Y==32+C
 check(service.bosses[1].root.Transparency==1,"obsolete box body visible")
 local function nameplates()
  for _,b in ipairs(service.bosses) do
-  check(b.label.Name=="NameAndLevel" and b.label.Text==b.spec.name.." · Lv "..b.spec.level and not b.label.TextWrapped,
+  check(b.label.Name=="NameAndLevel" and b.label.Text==b.spec.name.." · Lv "..b.spec.level,
     "nameplate contains descriptive or transient boss copy")
-  check(b.label.Parent.Size[1]==296 and b.label.Parent.Size[2]==32 and b.label.Size[2]==-16
-    and b.label.Position[1]==8,"nameplate lost the measured glyph/padding budget")
+  check(b.label.TextWrapped,"long boss name spills past its nameplate")
+  check(b.label.Parent.Size[1]==228 and b.label.Parent.Size[2]==52 and b.label.Size[2]==-16
+    and b.label.Size[3]==0 and b.label.Size[4]==44 and b.label.Position[1]==8 and b.label.Position[2]==4,
+    "nameplate lost the two-line glyph/padding budget")
  end
 end
 nameplates()
@@ -524,6 +526,7 @@ def run_service(source, expected=None):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service.replace('label.TextWrapped=true','label.TextWrapped=false',1),'long boss name spills past its nameplate')
     for old,new,expected in (
         ('if committed and not hasParticipant then', 'if #targets==0 and b.strike then',
          'Late entrant kept an orphaned boss warning'),

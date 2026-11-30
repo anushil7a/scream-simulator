@@ -3,7 +3,6 @@
 local stopped=false
 local playersController
 local connections,records={},{}
-local bossIds={metronome=true,golem=true,ignis=true,leviathan=true,conductor=true}
 local recordCount=0
 local worldConnections,folderConnections={},{}
 local function clearConnections(list)
@@ -25,11 +24,15 @@ local function stop()
 end
 connections[#connections+1]=script.Destroying:Connect(stop)
 local Presentation=require(script.Parent:WaitForChild("HealthBarPresentation"))
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Catalog=require(Shared:WaitForChild("BossCatalog"))
 if stopped then return end
+local bossIds={}
+for _,spec in ipairs(Catalog.Entries) do bossIds[spec.id]=true end
 local Players=game:GetService("Players")
 playersController=Presentation.Players(Players,Players.LocalPlayer,workspace)
 local function add(model)
- if stopped or not model:IsA("Model") or not bossIds[model.Name] or recordCount>=5 or records[model] then return end
+ if stopped or not model:IsA("Model") or not bossIds[model.Name] or recordCount>=#Catalog.Entries or records[model] then return end
  local record={connections={}};records[model]=record;recordCount+=1
  local function reconcile()
   if stopped or records[model]~=record then return end

@@ -37,15 +37,15 @@ end
 function Presentation.Boss(model,board,label)
  if board:FindFirstChild("LocalBossHealth") then return nil end
  local alive=true
- local originalSize,originalLabelSize=board.Size,label.Size
+ local originalSize=board.Size
  local originalTop,originalDistance=board.AlwaysOnTop,board.MaxDistance
- local ownedSize=UDim2.fromOffset(296,46)
- local ownedLabelSize=UDim2.new(1,-16,0,32)
- board.Size=ownedSize;label.Size=ownedLabelSize
+ local nameplateHeight=originalSize.Y.Offset
+ local ownedSize=UDim2.new(originalSize.X.Scale,originalSize.X.Offset,originalSize.Y.Scale,nameplateHeight+14)
+ board.Size=ownedSize
  board.AlwaysOnTop=false;board.MaxDistance=math.min(originalDistance>0 and originalDistance or 90,90)
  local ownedDistance=board.MaxDistance
  local row=Instance.new("Frame");row.Name="LocalBossHealth";row.BackgroundTransparency=1
- row.Size=UDim2.new(1,-16,0,12);row.Position=UDim2.fromOffset(8,32);row.Active=false;row.Selectable=false;row.Interactable=false;row.Parent=board
+ row.Size=UDim2.new(1,-16,0,12);row.Position=UDim2.fromOffset(8,nameplateHeight);row.Active=false;row.Selectable=false;row.Interactable=false;row.Parent=board
  local track=Instance.new("Frame");track.Name="Track";track.BorderSizePixel=0
  track.BackgroundColor3=Color3.fromRGB(6,10,18);track.BackgroundTransparency=.12
  track.Size=UDim2.fromOffset(130,5);track.Position=UDim2.new(.5,-65,.5,-2)
@@ -75,7 +75,6 @@ function Presentation.Boss(model,board,label)
    if board.AlwaysOnTop==false then board.AlwaysOnTop=originalTop end
    if board.MaxDistance==ownedDistance then board.MaxDistance=originalDistance end
   end)
-  pcall(function()if label.Size==ownedLabelSize then label.Size=originalLabelSize end end)
  end}
 end
 -- Event-driven binding: no WaitForChild task may install a stale respawn observer.

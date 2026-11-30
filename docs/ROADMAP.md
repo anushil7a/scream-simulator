@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Fit arena boss names and show their health (2026-11-29)
+
+- Native Studio reproduced overflowing names on desktop and iPhone 7 landscape. Aurelia needed 372 pixels and Typhon 310 pixels inside a 280-pixel label. The bosses were visible along the sampled near and ring-side sightlines. The revised 212 × 44 label fits the full names and levels in two lines inside a narrower, rounded plate.
+- The health binder used an original five-boss allowlist and skipped both arena bosses. It now uses the shared boss catalog. The binder extends the authored billboard and places health 4 pixels below the title. The engine reported fitted labels and a 4-pixel gap in all ten sampled Aurelia, Typhon and Metronome shots. A staged server attribute replay filled Aurelia's bar to 175/350 and Typhon's to 282/565, then restored their values. See build/boss-approach-native.json.
+- Independent review cleared the final change. The focused suites passed 11,699 boss service assertions, 22 bootstrap assertions, 169 knockback assertions and 433 health presentation/discovery assertions, with 17 negative controls across the reports. All 323 full checks and builds passed with unchanged inputs. The normal candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector found no open PR. All disposable places closed and Studio returned to its start page. The cameras were staged and this did not validate an unassisted walk-in, attack animations at entry, or play on physical devices. Next inspect close-range mobile aim HUD overlap under the normal camera and measure tells during a full approach.
+
 ## Show the next beam action during a boss opening (2026-11-29)
 
 - The previous client displayed Strike Now while the Beams toggle was OFF. The recovery card now shows Beam Cooldown, Beam Unavailable, Beams Off or Go Quiet when those conditions apply. A ready player still sees Strike Now. Incoming attacks, cover, range, ring and shield cues retain priority. Independent review caught a legacy readiness gap, and both input modes now require the server's microphone acknowledgement before inviting a strike.
