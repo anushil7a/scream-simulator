@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 point Boardwalk Dash to the west promenade
+
+- Map10 quest details, tracker and premature-finish message now point to the actual **Start 25s dash** prompt on the west promenade at (-220, 2, 420). The timed route still runs east to (220, 2, 420). The legacy map keeps its tower as the landmark.
+- The original code failed both tracker and finish-retry assertions. The final suites passed 59 quest prompt checks, 190 combat quest assertions and the stale-start negative control. Independent review caught a compatibility-fixture failure in the first implementation and cleared the revision after the writer checks passed.
+- In a disposable zero-ID Studio place, staged NPC interaction accepted the quest, and the live State event carried the west-promenade prompt. A simulated keyboard hold on **Finish dash** before starting returned the same directions. A hold on **Start 25s dash** switched live guidance east with 25 seconds remaining. This covered the native prompt path with staged positions. The full timed run, physical devices and live multiplayer remain unverified. The disposable Studio tab was closed.
+
 ## November 30 remove the duplicate boss readout on compact touch
 
 - On compact landscape touch, aiming at a boss now hides its overhead plate while the target card shows that boss’s HP. Restriction copy without HP keeps the overhead plate, including cover, level and ring warnings. The client restores its plate on look-away, menu, teardown or viewport changes. Independently disabled plates stay disabled.

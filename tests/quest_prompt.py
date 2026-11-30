@@ -11,7 +11,8 @@ local now=0;local os={clock=function()return now end}
 local sessions={};local workspace={ScreamSimulatorWorld={}}
 local distance=5;local position=setmetatable({},{__sub=function()return {Magnitude=distance}end})
 local root={Position=position};local function parts()return {},root end
-local Config={GetQuest=function(id)return id=='garden' and {id=id,goal=3,event='Garden'} or (id=='sprint' or id=='delivery') and {id=id,goal=1,event=id=='sprint' and 'Race' or 'Delivery'} or nil end}
+local QuestGuide=require('../src/ReplicatedStorage/Shared/QuestGuide')
+local Config={GetQuest=function(id)return id=='garden' and {id=id,goal=3,event='Garden'} or (id=='sprint' or id=='delivery') and {id=id,goal=1,event=id=='sprint' and 'Race' or 'Delivery',startHint='Use Start 25s dash on the west promenade'} or nil end}
 Config.DeliveryStops={{id='Pier',name='pier'}}
 Config.GetDeliveryStop=function()return Config.DeliveryStops[1] end
 local notices={};local function state(_,message,_,_,key) if message then table.insert(notices,{message=message,key=key}) end end
@@ -58,6 +59,9 @@ check(awards==2 and not session.collected.Bed3,'Completed task accepted more pro
 sessions[p]=nil;interactQuest(p,obj)
 check(awards==2,'Departed player prompt awarded progress')
 sessions[p]=session;session.activeQuest='sprint';session.data.quests.sprint={progress=0}
+kind='RaceFinish';interactQuest(p,obj)
+check(notices[#notices].message=='Use Start 25s dash on the west promenade and beat 25 seconds.',
+ 'Race finish retry pointed away from the real start')
 kind='RaceStart';now=50;interactQuest(p,obj)
 check(session.raceStart==50 and session.questDeadline==75,'Race failed to start with one consistent deadline')
 now=52;interactQuest(p,obj)

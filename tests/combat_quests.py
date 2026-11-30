@@ -59,6 +59,14 @@ local n=0;local function check(v,m)assert(v,m);n+=1 end
 check(Config.GetQuest('practice_beams')~=nil and Config.GetQuest('arena_assist')~=nil,'Additive combat quest IDs missing')
 local legacy={nick={1,1800,1200,'Soccer'},garden={3,130,80,'Garden'},beach={6,100,50,'Litter'},delivery={1,120,60,'Delivery'},crowd={1,100,40,'Crowd'},sprint={1,120,50,'Race'},dodge={3,160,70,'Evade'},arena={1,180,80,'Underdog'}}
 check(#Config.Quests==10,'Unexpected quest catalog size')
+local dash=Config.GetQuest('sprint')
+local start=realGuide.Step(dash,0)
+check(start=='Use Start 25s dash on the west promenade'
+ and dash.description:find(start,1,true)==1,'Compact Boardwalk Dash still pointed away from the start')
+check(realGuide.Step(dash,0,false,true)=='Run east along the promenade!',
+ 'Running dash lost its finish direction')
+check(realGuide.Step({id='sprint',goal=1},0)=='Start beside the lifeguard tower',
+ 'Legacy dash guide lost the fallback landmark')
 local crowd=Config.GetQuest('crowd').description
 check(crowd:find('3 different NPCs',1,true) and crowd:find('residents or training fighters',1,true) and crowd:find('during one beam',1,true) and crowd:find('do not need to be hit at the same instant',1,true),'Crowd copy lost distinct-target/non-simultaneous clarification')
 for _,row in ipairs({{'crowd','Hit 3 different NPCs during one beam'},{'arena_assist','Assist an equal/higher-level player KO'}})do
@@ -264,6 +272,7 @@ if __name__=='__main__':
     values[which]=values[which].replace(old,new,1);return tuple(values)
    return mutate
   controls=[
+   ('stale Boardwalk start',change(0,'sprint.startHint="Use Start 25s dash on the west promenade"','sprint.startHint="Start beside the lifeguard tower"'),'Compact Boardwalk Dash still pointed away from the start'),
    ('early open cue',change(2,'if intent.openTicks==4 then','if intent.openTicks==3 then'),'Open cue appeared before four ticks'),
    ('open streak reset on cover',change(2,'+1 or nil\n   if intent.openTicks','+1 or intent.openTicks\n   if intent.openTicks'),'Obstructed tick did not reset the open streak'),
    ('suppress open cue after specific cue',change(2,' and not intent.coverReported and not intent.evadeReported\n   intent.openTicks','\n   intent.openTicks'),'Prior contact or specific cue allowed an open advisory'),

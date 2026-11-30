@@ -981,7 +981,7 @@ local function interactQuest(p,obj)
    s.raceStart=os.clock();s.questDeadline=s.raceStart+25;state(p,"Go! Follow the promenade east to the finish · 25s")
   elseif kind=="RaceFinish" and s.activeQuest=="sprint" then
    if s.raceStart and os.clock()-s.raceStart>=3 and s.questDeadline and os.clock()<=s.questDeadline then s.questDeadline=nil;s.raceStart=nil;questProgress(p,"Race")
-   else state(p,"Start at the lifeguard tower and beat 25 seconds.") end
+   else state(p,QuestGuide.Step(active,0).." and beat 25 seconds.") end
   else state(p,"Accept the matching quest from the Quests menu first.") end
 end
 for _,obj in ipairs(workspace.ScreamSimulatorWorld:GetDescendants()) do

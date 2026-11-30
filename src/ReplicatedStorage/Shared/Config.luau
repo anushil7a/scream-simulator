@@ -97,6 +97,11 @@ function Config.GetSound(id)
  end
 end
 function Config.GetQuest(id) for _,q in ipairs(Config.Quests) do if q.id==id then return q end end end
+if Config.CompactCity then
+ local sprint=Config.GetQuest("sprint")
+ sprint.startHint="Use Start 25s dash on the west promenade"
+ sprint.description=sprint.startHint.." and follow the promenade east to the finish in 25 seconds."
+end
 if Config.HasGardenPvp() then
  local beach=Config.GetQuest("beach")
  beach.description..=" Watch for PvP on the marked lower Garden terraces on the way."
