@@ -269,6 +269,13 @@ do
  attrs.BossAttackSerial=5
  attrs.BossAttackImpactSerial=nil;table.remove(children)
  check(not academy.committedBossHint(boss,10),'Incomplete warning supplied a direction')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nINCOMING ATTACK · MOVE CLEAR · 518/565','Cooling dodge was still suggested by the boss card')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,0,'LAND FIRST')=='Typhon\\nINCOMING ATTACK · MOVE CLEAR · 518/565','Airborne dodge was still suggested by the boss card')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,true)=='Typhon\\nINCOMING ATTACK · 518/565','Immobile player was told to move clear')
+ check(aimedTyphon(boss,10)=='Typhon\\nINCOMING ATTACK · DODGE · 518/565','Ready dodge lost its fallback cue')
+ check(aimedTyphon(boss,10,true,nil,nil,0,nil,nil,3.0)=='Typhon\\nBOSS ATTACK IN PROGRESS · 518/565','Cooling bystander received personal guidance')
+ table.insert(children,marker)
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nSTEP INTO A GAP · 518/565','Cooling dodge hid the committed escape cue')
 end
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')
@@ -384,7 +391,7 @@ assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level)
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
-local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus)
+local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting)
  bossModel.Name="typhon"
  local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
  local labelText,reqLevel="Typhon",40
@@ -394,6 +401,7 @@ local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micRea
  local function beamBlocked()return false end
  local voiceActive
  local voiceCooldown=cooldown or 1
+ cd=cd or 0
 ''' + source[aimed_start:aimed_end] + '''
  return text
 end
@@ -412,8 +420,11 @@ if '--negative-controls' in sys.argv:
         ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
         ('and not rolling and not movement and not far', 'and not rolling and not far', 'PvP target looked attackable during the local dodge'),
         ('or (phase~="Windup" or not movement) and beamStatus', 'or beamStatus', 'Rolling hid the backup incoming warning or suggested another dodge'),
-        ('movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE"', '"INCOMING ATTACK · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
-        (',academy.trainingMovement)', ')', 'Aimed boss did not receive the movement restriction'),
+        ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
+        (',academy.trainingMovement,dodgeCue)', ',nil,dodgeCue)', 'Aimed boss did not receive the movement restriction'),
+        ('cd>0 or dodgeStatus~=nil', 'dodgeStatus~=nil', 'Cooling dodge was still suggested by the boss card'),
+        ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
+        ('dodgeWaiting and "" or (cd>0', '(cd>0', 'Immobile player was told to move clear'),
         ('local phase=academy.bossDisplayPhase(bossModel,serverNow)', 'local phase=bossModel:GetAttribute("BossState")',
          'Confirmed impact still told the player to dodge'),
         ('or model:GetAttribute("BossAttackImpactSerial")~=serial', '',

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 match the fallback boss warning to Dodge availability
+
+- While a targeted windup waits for its ground markers, the aim card says **Dodge** if the control is ready, **Move Clear** if the player can move but cannot roll, and **Incoming Attack** if the player is immobilized. Complete ground instructions and neutral bystander messages retain priority.
+- In zero-ID City Studio with staged windup state, Typhon's old card said **Dodge** with 2.9 seconds left. The candidate said **Move Clear** with 2.7 seconds left, suggested **Dodge** at readiness, showed **Step Into a Gap** after the marker arrived, and showed **Boss Attack in Progress** for the bystander. **Move Clear** fit at 268 × 28 inside the 310 × 40 card. Both local fixtures closed.
+- Independent review passed 145 focused checks and 62 negative controls. See `build/boss-roll/native-result.json` and `build/verify-boss-roll-reviewed.json`. Airborne and immobilized cases were checked with doubles. Actual network timing, human reactions and physical devices remain open.
+
 ## November 30 match the boss aim card to beam readiness
 
 - The automatic beam card now gives the next input for idle and moving bosses. It points to Beams when voice is unavailable, asks players to turn Beams on when disarmed, and reflects cooldown, quiet gating and active casts. Boss escape, range, cover and movement cues retain priority.

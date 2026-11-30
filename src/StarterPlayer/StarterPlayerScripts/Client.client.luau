@@ -935,7 +935,7 @@ function academy.committedBossHint(model,now,position)
  local hint=warning:GetAttribute("BossAttackHint")
  return type(hint)=="string" and hint~="" and academy.BossRules.DodgeHint(hint,children,position) or nil
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement)
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -946,7 +946,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or phase~="Windup" and academy.attackMovementStatus(movement)
   or (phase~="Windup" or not movement) and beamStatus
   or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
-  or phase=="Windup" and ((movement and "INCOMING ATTACK" or "INCOMING ATTACK · DODGE")..hpSuffix)
+  or phase=="Windup" and ("INCOMING ATTACK"..(movement and "" or dodgeCue or " · DODGE")..hpSuffix)
   or phase=="UntargetedWindup" and ("BOSS ATTACK IN PROGRESS"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or openingStatus and ((openingStatus=="STRIKE NOW" and "AIM & SPEAK"
@@ -3211,10 +3211,11 @@ connectClient(Run.RenderStepped,function(dt)
  end
  local cd=math.max(0,(p:GetAttribute("DodgeReady") or 0)-now)
  local dodgeStatus
+ local dodgeWaiting=not alive or not root or root.Anchored or rolling or knocked or humanoid.PlatformStand or humanoid.Sit or humanoid.SeatPart
  local narrowActions=academy.narrowTouchActions
  if protected>0 then dodgeStatus=narrowActions and "SHIELD" or "SHIELDED"
  elseif cd<=0 then
-  if not alive or not root or root.Anchored or rolling or knocked or humanoid.PlatformStand or humanoid.Sit or humanoid.SeatPart then
+  if dodgeWaiting then
    dodgeStatus="WAIT"
   elseif humanoid.FloorMaterial==Enum.Material.Air then dodgeStatus="LAND FIRST" end
  end
@@ -3411,9 +3412,10 @@ connectClient(Run.RenderStepped,function(dt)
      local unavailable=inputMuted or not windowFocused or beamBlocked() or data.micReady~=true
      openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now,voiceActive)
     end
+    local dodgeCue=dodgeWaiting and "" or (cd>0 or dodgeStatus~=nil) and " · MOVE CLEAR" or " · DODGE"
     local text,available,showsHealth=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement)
+     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
     if showsHealth then aimedBossCore=bossCore end
    end
