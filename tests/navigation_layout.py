@@ -89,7 +89,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guideMayUseTracker=shared
  academy.guidePanel={}
  academy.guideText={}
- academy.guideTarget=selected and {label='Training courtyard'} or nil
+ academy.guideTarget=selected and {label=selection and selection.id=='hall_portal' and 'PvP Arena Portal' or 'Training courtyard'} or nil
  academy.guideSelection=selection
  academy.trainingGuideFighter=fighterReady~=nil and {Parent={},GetAttribute=function()return fighterReady end} or nil
  academy.guide={GetStatus=function()return routeStatus or 'Follow the markers',42,'N' end}
@@ -132,6 +132,13 @@ _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='place',id='g
 check(arrival=='Training courtyard\nArrived · 42 studs N','Another destination showed fight instructions')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='quest',id='training'},'Arrived')
 check(arrival=='Training courtyard\nArrived · 42 studs N','Another guide type showed fight instructions')
+local portal={kind='place',id='hall_portal'}
+local _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Arrived')
+check(portalArrival=='PvP Arena Portal\nUse the portal prompt','Full portal guide omits the next action')
+_,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived')
+check(portalArrival=='Use the portal prompt','Compact portal panel omits the next action')
+_,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Follow the markers')
+check(portalArrival=='PvP Arena Portal\nFollow the markers · 42 studs N','Portal cue replaced active directions')
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},
  {{ready=true,armed=false,blocked=true},'Check the Beams button'},
@@ -233,6 +240,14 @@ b.Activated();refresh(true)
 check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Compact training route missing progress or Clear')
 academy.refreshCompactObjective(true);check(b.Text=='CLEAR\nEn route\n1/3','Tight row concealed the active route clear action')
 status='Arrived'
+academy.guideSelection={kind='place',id='hall_portal'}
+refresh(true);check(b.Text=='Clear guide\nUse portal prompt','Compact portal objective omits the next action')
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nUse\nportal','Tight portal objective omits the next action')
+data.activeQuest='sprint';refresh(true)
+check(b.Text=='VIEW QUEST\n0/3','Portal arrival covered an active quest')
+data.activeQuest=nil
+academy.guideSelection={kind='place',id='training'}
 academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end,FindFirstChild=function()return fighterRoot end}
 refresh(true)
 check(b.Text=='HIT TO SPAR\n1/3 · Clear','Compact arrival lost its instruction')
@@ -377,6 +392,9 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    ('status="Use the portal prompt"', 'status="Arrived"', 'Full portal guide omits the next action'),
+    ('return "Clear guide\\nUse portal prompt","Use\\nportal"', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the next action'),
+    ('return "Clear guide\\nUse portal prompt","Use\\nportal"', 'return "Clear guide\\nUse portal prompt","Arrived"', 'Tight portal objective omits the next action'),
     ('if academy.touchActionRail and w<448 and width>=196 and y+height<=h-95 then', 'if false then', 'Packed landscape Guide activation lost status and Clear'),
     ('width=math.min(width,academy.touchActionRail-x)', 'width=width', 'Landscape tracker overlaps combat'),
     ('text=destination..(shortTitle or "GUIDE")', 'text=(shortTitle or "GUIDE")',

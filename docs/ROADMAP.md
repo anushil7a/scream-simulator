@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 show the next action at the City portal
+
+- The selected PvP Arena Portal guide now tells players to use the portal prompt when they reach it. Compact layouts keep Clear explicit on the guide button, and active quests retain priority. Roblox supplies the interaction for the current device.
+- In the rebuilt zero-ID City Studio rehearsal, opening Map with M and clicking Guide displayed the new instruction 7.63 studs from the portal. The text fit at 120 by 24 inside its 204 by 54 label. Holding F produced the local rehearsal response. The two narrower strings fit in native cloned widgets, 103 by 24 inside 104 by 46 and 32 by 32 inside 52 by 46. The clone checks measure text fit only. See `build/city-portal-guide-arrival-native.json`. The disposable session and tab closed.
+- Independent review cleared the change. The focused suite passed 253 assertions and 45 negative controls. All 323 local checks and builds passed with unchanged inputs. Physical-device readability and the actual two-place round trip remain release gates.
+
 ## November 30 stop active casts at linked portal prompts
 
 - Both playable worlds now run the existing combat preparation when a portal accepts a player. It ends the current voice or test beam and preserves the normal cooldown. The portal checks the same living avatar and prompt range again before requesting travel.

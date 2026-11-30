@@ -1568,6 +1568,9 @@ function academy.compactObjectiveText(voiceCooldown,serverNow)
   local arrival,short,compactArrival=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow)
   return (compactArrival or arrival).."\nClear guide",short
  end
+ if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
+  return "Clear guide\nUse portal prompt","Use\nportal"
+ end
  local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then
   if status=="Arrived" then
@@ -1583,8 +1586,8 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow)
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
  objective.TextSize=limited and 11 or 12
- local text,bossShort=academy.compactObjectiveText(voiceCooldown,serverNow)
- if limited and bossShort then text="CLEAR\n"..bossShort
+ local text,routeShort=academy.compactObjectiveText(voiceCooldown,serverNow)
+ if limited and routeShort then text="CLEAR\n"..routeShort
  elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
@@ -2898,6 +2901,10 @@ connectClient(Run.RenderStepped,function(dt)
      heading=""
      status..="\nFighters "..((data.combatChallenges or {}).fighters or 0).."/3"
     end
+   end
+   if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
+    status="Use the portal prompt"
+    distance=nil
    end
    if status=="Arrived" and academy.guideTarget.minimumLevel then
     status=academy.bossGuideArrival(selection.id,academy.guideTarget.minimumLevel,serverNow)
