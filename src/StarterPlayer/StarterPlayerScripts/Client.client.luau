@@ -1660,19 +1660,27 @@ function academy.questGuideArrival(selection)
   return "Look for Mar Soler","Find Mar"
  end
  if selection.kind~="quest" or selection.id~=data.activeQuest then return end
- if selection.id=="garden" then return "Use the Water prompt" end
- if selection.id=="beach" then return "Use the Collect prompt" end
- if selection.id=="delivery" then return "Use the order prompt" end
+ if selection.id=="garden" then return "Use the Water prompt","Water" end
+ if selection.id=="beach" then return "Use the Collect prompt","Collect" end
+ if selection.id=="delivery" then
+  if (data.questTime or 0)>0 then return "Use the Deliver prompt","Deliver" end
+  return "Use the order prompt","Pick up"
+ end
 end
 function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
+ local selection=academy.guideSelection
  local quest=Config.GetQuest(data.activeQuest)
  if quest then
   local saved=data.quests[quest.id]
   local timer=data.questTime or 0
-  return string.format("VIEW QUEST\n%d/%d%s",saved and saved.progress or 0,quest.goal,timer>0 and string.format(" · %ds",timer) or "")
+  local progress=string.format("%d/%d%s",saved and saved.progress or 0,quest.goal,timer>0 and string.format(" · %ds",timer) or "")
+  if selection and selection.kind=="quest" and academy.guideTarget and academy.guide:GetStatus()=="Arrived" then
+   local _,cue=academy.questGuideArrival(selection)
+   if cue then return progress,nil,cue end
+  end
+  return "VIEW QUEST\n"..progress
  end
  local count=(data.combatChallenges or {}).fighters or 0
- local selection=academy.guideSelection
  if not selection then return string.upper(data.training or "Rookie").." GUIDE\n"..count.."/3 fighters" end
  local status=academy.guide:GetStatus()
  local target=academy.guideTarget
@@ -1702,8 +1710,9 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
  objective.TextSize=limited and 11 or 12
- local text,routeShort=academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
- if limited and routeShort then text="CLEAR\n"..routeShort
+ local text,routeShort,questCue=academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
+ if questCue then text=(limited and "QUEST" or "VIEW QUEST").."\n"..questCue.."\n"..text
+ elseif limited and routeShort then text="CLEAR\n"..routeShort
  elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",

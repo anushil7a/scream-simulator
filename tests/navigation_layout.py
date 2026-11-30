@@ -207,8 +207,8 @@ local protectionRemaining=0
 local windowFocused=true
 local function beamBlocked()return false end
 local function voiceEligibilityHint()return nil,false end
-local quest={id='sprint',goal=3}
-local Config={CompactCity=true,GetQuest=function(id)return id=='sprint' and quest or nil end}
+local quests={sprint={id='sprint',goal=3},garden={id='garden',goal=3},beach={id='beach',goal=6},delivery={id='delivery',goal=1}}
+local Config={CompactCity=true,GetQuest=function(id)return quests[id] end}
 Config.VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local measuredDistance=10
 local fighterRoot={Position=setmetatable({},{__sub=function()return {Magnitude=measuredDistance}end})}
@@ -219,7 +219,7 @@ local GuiService={MenuIsOpen=false};local modal,devPanel,conversationPanel={},{}
 local gold={}
 local showQuest=true
 local tracked={Text='Only draw this once state arrives'}
-local function toggleTab(tab,reset,focus)check(tab=='Quests' and reset and focus=='sprint','Compact quest opened the wrong task');modal.Visible=true end
+local function toggleTab(tab,reset,focus)check(tab=='Quests' and reset and focus==data.activeQuest,'Compact quest opened the wrong task');modal.Visible=true end
 local function button(_,_,_,size,pos,callback)return {Size=size,Position=pos,Activated=callback}end
 local UDim2={fromOffset=function(x,y)return {x=x,y=y}end,new=function()return {}end}
 academy.surface=function()end
@@ -347,6 +347,29 @@ data.activeQuest='sprint';data.quests.sprint={progress=2};data.questTime=37
 refresh(true);check(b.Text=='VIEW QUEST\n2/3 · 37s','Compact guide covered the active quest timer')
 data.questTime=120;academy.refreshCompactObjective(true);check(b.Text=='2/3\n120s' and b.Size.x==52 and b.Size.y==46,'Tight row lost quest timing or its touch target')
 b.Activated();check(modal.Visible and academy.guideSelection~=nil,'Quest click cleared the selected guide')
+modal.Visible=false
+data.activeQuest='garden';data.questTime=0;data.quests.garden={progress=1}
+academy.guideSelection={kind='quest',id='garden'};academy.guideTarget={}
+status='Arrived';refresh(true)
+check(b.Text=='VIEW QUEST\nWater\n1/3','Compact Garden arrival hid the Water prompt cue')
+academy.refreshCompactObjective(true)
+check(b.Text=='QUEST\nWater\n1/3' and b.Size.x==52 and b.Size.y==46,'Tight Garden arrival lost the cue or progress')
+b.Activated();check(modal.Visible and academy.guideSelection.id=='garden','Garden cue changed the quest button action')
+modal.Visible=false
+status='Follow the markers';refresh(true)
+check(b.Text=='VIEW QUEST\n1/3','Garden cue appeared before arrival')
+status='Arrived';academy.guideTarget=nil;refresh(true)
+check(b.Text=='VIEW QUEST\n1/3','Garden cue appeared without a current route target')
+academy.guideTarget={};academy.guideSelection={kind='mar',id='garden'};refresh(true)
+check(b.Text=='VIEW QUEST\n1/3','Unrelated Mar route replaced the active Garden cue')
+data.activeQuest='beach';academy.guideSelection={kind='quest',id='beach'};academy.refreshCompactObjective(true)
+check(b.Text=='QUEST\nCollect\n0/6','Tight Beach arrival hid the Collect prompt cue')
+data.activeQuest='delivery';academy.guideSelection.id='delivery';refresh(true)
+check(b.Text=='VIEW QUEST\nPick up\n0/1','Compact delivery pickup omitted its prompt cue')
+data.questTime=90;academy.refreshCompactObjective(true)
+check(b.Text=='QUEST\nDeliver\n0/1 · 90s','Tight delivery drop-off hid the timer or retained the pickup cue')
+check(academy.questGuideArrival(academy.guideSelection)=='Use the Deliver prompt','Full delivery arrival still told the courier to pick up')
+data.questTime=0;academy.guideSelection={kind='place',id='training'};academy.guideTarget=nil
 modal.Visible=false;data.activeQuest=nil
 GuiService.SelectedObject=b
 b.Activated();refresh(true);check(b.Text=='ROOKIE GUIDE\n1/3 fighters','Clearing the compact guide did not restore the goal')
@@ -449,6 +472,14 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    ('if cue then return progress,nil,cue end', 'if false then return progress,nil,cue end',
+     'Compact Garden arrival hid the Water prompt cue'),
+    ('and academy.guideTarget and academy.guide:GetStatus()=="Arrived"', 'and academy.guideTarget',
+     'Garden cue appeared before arrival'),
+    ('selection.kind=="quest" and academy.guideTarget and academy.guide:GetStatus()=="Arrived"',
+     'selection.kind=="quest" and academy.guide:GetStatus()=="Arrived"', 'Garden cue appeared without a current route target'),
+    ('then return "Use the Deliver prompt","Deliver" end', 'then return "Use the order prompt","Pick up" end',
+     'Tight delivery drop-off hid the timer or retained the pickup cue'),
     ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
     ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
     ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),

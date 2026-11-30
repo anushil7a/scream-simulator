@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep arrival actions on short quest trackers
+
+- At the selected active quest’s destination, the compact button now shows **Water**, **Collect**, **Pick up** or **Deliver** with the progress count. The Delivery countdown stays visible and the regular-width guide names the Deliver prompt at the drop-off. The button still opens the quest details.
+- The original compact Garden case failed the focused regression. Independent review reran 289 navigation and tracker assertions and 59 negative controls, covering the current target, approach, unrelated routes, Delivery timing and the quest button. All 323 local checks and builds passed. See `build/verify-compact-quest-cues-final.json`.
+- In zero-ID Studio Play, the actual NavigationGuide reported Arrived at the flowerbed, bottle, café and coastal drop-off with staged temporary quest state. Cloned native buttons fit all eight samples at 104 × 46 and 52 × 46. The tight drop-off text measured 40 × 32 and still contained the 88-second timer. The first scratch fixture failed at its frame sampler and the corrected retry passed with identical game source. Both windows closed. See `build/compact-quest-cue-native/native-result.json`. Next confirm route selection, prompt use and the first upgrade during unassisted physical touch play.
+
 ## November 30 outline the Decibel Golem’s Fault-line Quake
 
 - Thin dark strips run inside both existing warning lanes, using the same ink as Woofer Slam. The server still exposes two direct hazard markers. The eight nested strips cannot collide, intercept rays or cast shadows, and leave with their warning.
