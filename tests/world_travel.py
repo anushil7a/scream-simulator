@@ -63,8 +63,8 @@ local function actor(x)
  function character:WaitForChild() if self.onWait then self.onWait() end;return root end
  function character:IsDescendantOf(world) return world==workspace end
  function character:PivotTo(destination)root.Position=destination end
- function p:SetAttribute(_,status)self.status=status end
- function p:GetAttribute()return self.status end
+ function p:SetAttribute(key,value)self[key]=value end
+ function p:GetAttribute(key)return self[key] end
  function p:GetJoinData()return self.join end
  return p,root,human
 end
@@ -75,7 +75,7 @@ local function bind(module)
 end
 local p,root,human=actor(8)
 local prompt,activate=bind(gate());activate(p)
-check(contacted==0 and #attempts==0 and p.status:find("rehearsal"),"Zero-ID rehearsal attempted service access")
+check(contacted==0 and #attempts==0 and p.TravelStatus:find("rehearsal"),"Zero-ID rehearsal attempted service access")
 check(prompt.KeyboardKeyCode=="F" and root.Position.x==8,"Rehearsal did not leave avatar at source")
 check(prompt.ActionText=="Preview portal" and prompt.ObjectText=="TRAINING CITY","Rehearsal advertised a real transfer")
 settings={universe=10,source=20,destination=30}
@@ -87,13 +87,13 @@ game.GameId=10;prompt,activate=bind(gate())
 check(prompt.ActionText=="Return to training" and prompt.ObjectText=="TRAINING CITY","Configured travel prompt lost its action or destination")
 root.Position=vector(11);activate(p);check(#attempts==0,"Out of range started travel")
 root.Position=vector(8);human.Health=0;activate(p);check(#attempts==0,"Defeated character started travel")
-human.Health=100;mode="throw";activate(p);check(p.status:find("failed") and root.Position.x==8,"Thrown initialization left source in pending travel")
+human.Health=100;mode="throw";activate(p);check(p.TravelStatus:find("failed") and root.Position.x==8,"Thrown initialization left source in pending travel")
 mode=nil;activate(p);activate(p)
 check(#attempts==1 and attempts[1].id==30 and attempts[1].player==p,"Duplicate hold or wrong travel target")
 local first=attempts[1].options
 check(first:GetTeleportData().travelAttempt==1+1 and next(first:GetTeleportData(),"travelAttempt")==nil,"Travel carried unexpected gameplay data")
 events.emit(p,nil,nil,99,first);activate(p);check(#attempts==1,"Unrelated destination reopened travel")
-events.emit(p,nil,nil,30,first);check(p.status:find("failed"),"Matching delayed failure did not restore retry")
+events.emit(p,nil,nil,30,first);check(p.TravelStatus:find("failed"),"Matching delayed failure did not restore retry")
 activate(p);events.emit(p,nil,nil,30,first);activate(p)
 check(#attempts==2,"Stale failure unlocked a newer pending attempt")
 players.PlayerRemoving.emit(p);p.Parent=nil;activate(p)
@@ -104,7 +104,7 @@ local direct,directRoot=actor(8)
 local existing,existingRoot=actor(9);existing.join=fromPeer
 players.current={direct,existing}
 gate().BindArrival(landing,"Safe arrival")
-check(existingRoot.Position.x==54 and existing.status=="Safe arrival","Already-spawned peer did not reach arrival")
+check(existingRoot.Position.x==54 and existing.TravelArrivalStatus=="Safe arrival","Already-spawned peer did not reach arrival")
 check(existingRoot.AssemblyLinearVelocity==Vector3.zero,"Arrival retained spawn velocity")
 check(directRoot.Position.x==8,"Direct join moved to peer arrival")
 for _,source in ipairs({{SourceGameId=10,SourcePlaceId=20},{SourceGameId=99,SourcePlaceId=30},
@@ -118,10 +118,16 @@ players.PlayerAdded.emit(traveler);players.PlayerAdded.emit(traveler)
 traveler.Character=firstCharacter;traveler.CharacterAdded.emit(firstCharacter)
 check(firstRoot.Position.x==54,"Deferred peer arrival missed its first character")
 traveler.CharacterRemoving.emit(firstCharacter)
-check(traveler.status==nil,"Arrival guidance survived character removal")
+check(traveler.TravelArrivalStatus==nil,"Arrival guidance survived character removal")
 existing:SetAttribute("TravelStatus","Opening the other world...")
 existing.CharacterRemoving.emit(existing.Character)
-check(existing.status=="Opening the other world...","Character removal cleared newer travel feedback")
+check(existing.TravelStatus=="Opening the other world...","Character removal cleared newer travel feedback")
+check(existing.TravelArrivalStatus==nil,"Character removal retained passive guidance beside newer travel feedback")
+local returning,returningRoot=actor(4);returning.join=fromPeer
+players.PlayerAdded.emit(returning)
+check(returning.TravelArrivalStatus=="Safe arrival","Returning player did not receive passive guidance")
+returningRoot.Position=vector(8);mode="throw";activate(returning);mode=nil
+check(returning.TravelArrivalStatus==nil and returning.TravelStatus:find("failed"),"Portal result retained superseded arrival guidance")
 local respawn,respawnRoot=actor(4);traveler.Character=respawn.Character
 traveler.CharacterAdded.emit(traveler.Character);players.PlayerAdded.emit(traveler)
 check(respawnRoot.Position.x==4,"Respawn replayed inbound arrival")
@@ -133,7 +139,7 @@ local rehearsalPlayer,rehearsalRoot=actor(6)
 players.current={rehearsalPlayer}
 settings={rehearsal=true};game.GameId=0;game.PlaceId=0
 gate().BindArrival(landing,"Safe arrival")
-check(rehearsalRoot.Position.x==54 and rehearsalPlayer.status=="Arrival rehearsal. Safe arrival","Zero-ID rehearsal did not stage the same landing")
+check(rehearsalRoot.Position.x==54 and rehearsalPlayer.TravelArrivalStatus=="Arrival rehearsal. Safe arrival","Zero-ID rehearsal did not stage the same landing")
 print("PASS "..count.." travel gate assertions; simulated Roblox transport and events")
 '''
 
@@ -328,8 +334,12 @@ if '--negative-controls' in sys.argv:
     run(GATE.replace('assert(studio and (','assert(('), 'Travel gate accepted live context')
     run(GATE.replace(' or from.SourcePlaceId~=settings.destination',''), 'Arrival trusted a different place or payload')
     run(GATE.replace('player.CharacterAdded:Once(land)','player.CharacterAdded:Connect(land)'), 'Respawn replayed inbound arrival')
-    run(GATE.replace('player:SetAttribute("TravelStatus",nil)', ''), 'Arrival guidance survived character removal')
-    run(GATE.replace(' and player:GetAttribute("TravelStatus")==arrivalStatus', ''), 'Character removal cleared newer travel feedback')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n    end', '\n   end'), 'Arrival guidance survived character removal')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n    end',
+                     'player:SetAttribute("TravelArrivalStatus",nil);player:SetAttribute("TravelStatus",nil)\n    end'),
+        'Character removal cleared newer travel feedback')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\nend', 'end'),
+        'Portal result retained superseded arrival guidance')
     run(PORTAL.replace('part.CanQuery=false', 'part.CanQuery=true'), 'Gateway art changes collision or rays',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('prompt.MaxActivationDistance=10', 'prompt.MaxActivationDistance=14'),

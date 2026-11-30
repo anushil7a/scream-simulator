@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep linked arrivals out of active Hall combat (2026-11-29)
+
+- The playable test builds now distinguish passive arrival guidance from the result of using a portal. Narrow Hall combat defers arrival guidance behind NOTICE. Explicit portal failures use the action-feedback path. Respawn removes the old arrival tip, and pending or failed travel takes precedence.
+- Paired disposable Studio tests staged the avatar on the PvP floor and the linked-arrival text through the server attributes. At 566 × 240 safe pixels the older Hall showed the tip over combat. The corrected Hall kept NOTICE visible with the tip hidden and rendered the staged portal failure with fitted text. Both places closed and Studio returned to its start page. See `build/linked-arrival-notice-native.json`.
+- Independent review cleared the change. Focused tests passed 820 notice, 31 simulated travel and 20 knockout assertions, with mutation controls for notice priority, respawn and action replacement. The full build and verification passed all 323 commands with unchanged inputs. The standard City candidate audited 99 production sources. GitHub returned no open PR. The actual linked round trip still requires an approved isolated City and Hall pair.
+
 ## Recheck console HUD on the source-matched City candidate (2026-11-29)
 
 - In a disposable City session, the Xbox One and PS5 presets both reported Gamepad and a 1919 × 1079 camera viewport. Beams, Dodge, Sprint and Menu all fit within the measured 1919 × 992 HUD. The Beams control displayed RB/R1 and Check Roblox Voice. The build artifact, 99 production source hashes, project configuration and referenced assets matched the candidate manifest.

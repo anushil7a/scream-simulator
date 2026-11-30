@@ -145,8 +145,11 @@ local GuiService={MenuIsOpen=false}
 academy={surface=function()end,compactObjective={},damageReadout={},gearUpgrade=function()return nil end,presentTalk=function()end} -- The extracted tab handler shares the Client UI namespace.
 local renderedTab,renderedMenuKey
 HALL_NOTICE_POLICY
-local travelStatus
-local p={GetAttribute=function(_,key)assert(key=="TravelStatus");return travelStatus end}
+local travelStatus,travelArrival
+local p={GetAttribute=function(_,key)
+ if key=="TravelStatus" then return travelStatus end
+ assert(key=="TravelArrivalStatus");return travelArrival
+end}
 local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
 TRAVEL_NOTICE
 TOGGLE
@@ -239,7 +242,7 @@ academy.hideMap=true;local viewportBefore=viewport
 for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
  viewport=size;notifications=Queue.new();modal.Visible=false;gameplayVisible=true
  notifications:Push("Fresh Hall welcome",false,"welcome")
- travelStatus="Arrival rehearsal. Safe arrival.";travelNotice()
+ travelStatus=nil;travelArrival="Arrival rehearsal. Safe arrival.";travelNotice()
  local welcome=notifications.active
  shop.callback();gameplayVisible=false
  for i=1,100 do frame() end
@@ -262,12 +265,12 @@ for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
  travelStatus="Portal reached. This local rehearsal stays in the same place.";travelNotice()
  frame();check(noticeView.root.Visible and noticeView.message==travelStatus,
   "Explicit portal result was deferred like passive arrival")
- travelStatus=nil;travelNotice();frame()
+ travelStatus,travelArrival=nil,nil;travelNotice();frame()
  check(noticeView.message=="","Clearing travel status left an obsolete notice")
  shop.callback()
 end
 viewport=Vector2.new(567,299);notifications=Queue.new();modal.Visible=false;gameplayVisible=true;touch=false
-travelStatus="Arrival rehearsal. Safe arrival.";travelNotice()
+travelStatus=nil;travelArrival="Arrival rehearsal. Safe arrival.";travelNotice()
 frame();check(noticeView.root.Visible,"Safe Hall arrival was hidden")
 local arrival=notifications.active;local dwell=arrival.remaining
 arenaActive=true
@@ -275,7 +278,7 @@ for i=1,20 do frame() end
 check(not noticeView.root.Visible and arrival.remaining==dwell,"Passive Hall arrival obscured live combat or consumed unread dwell")
 check(questsToggle.Visible and questsToggle.Text=="NOTICE","Hall combat lost its deferred notice shortcut")
 questsToggle.callback();gameplayVisible=false;frame()
-check(modal.Visible and noticeView.root.Visible and noticeView.message==travelStatus,"Explicit Hall combat notice reveal failed")
+check(modal.Visible and noticeView.root.Visible and noticeView.message==travelArrival,"Explicit Hall combat notice reveal failed")
 shop.callback();gameplayVisible=true;frame()
 check(not noticeView.root.Visible,"Closing the notice reopened it over Hall combat")
 arenaActive=false;frame();check(noticeView.root.Visible,"Leaving Hall combat did not restore arrival guidance")
@@ -283,6 +286,14 @@ arenaActive=true;notifications:Push("Saving unavailable",true,"save");frame()
 check(noticeView.root.Visible and noticeView.message=="Saving unavailable","Hall combat suppressed an urgent save notice")
 notifications:Remove("save");travelStatus="Portal reached. This local rehearsal stays in the same place.";travelNotice();frame()
 check(noticeView.root.Visible and noticeView.message==travelStatus,"Hall combat suppressed portal confirmation")
+notifications=Queue.new()
+travelStatus=nil;travelArrival="Safe arrival. The blue line marks the arena.";travelNotice()
+frame()
+check(not noticeView.root.Visible and questsToggle.Text=="NOTICE","Linked arrival obscured active Hall combat")
+travelStatus="Travel failed. You can try the portal again.";travelNotice()
+frame()
+check(noticeView.root.Visible and noticeView.message==travelStatus,"Linked portal failure was deferred or overwritten")
+
 arenaActive=false;touch=true
 academy.hideMap=false;viewport=viewportBefore;modal.Visible=false;gameplayVisible=true
 -- The baseline safe HUD measured 567 × 242 even though the camera was taller.
@@ -516,6 +527,7 @@ if a.negative_controls:
      ('if not ambient(entry) then return false end','if false then return false end','Queued action feedback was trapped'),
      ('academy.menuNoticeRequested=academy.noticeShortcut','academy.menuNoticeRequested=false','NOTICE failed to expose deferred Hall guidance'),
      ('entry.key=="travelArrival"','(entry.key=="travelArrival" or entry.key=="travel")','Explicit portal result was deferred'),
+     ('local key=result and "travel" or "travelArrival"','local key=message:find("Arrival rehearsal. ",1,true)==1 and "travelArrival" or "travel"','Linked arrival obscured active Hall combat'),
      ('notifications:Remove(key=="travel" and "travelArrival" or "travel")','','Explicit portal result was deferred'),
  ]:
   assert old in checks

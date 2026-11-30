@@ -282,10 +282,10 @@ return Config'''))
                 client_copy.write_text(role_guard.split("workspace:SetAttribute", 1)[0] + client_source + """
 do
  local function travelNotice()
-  local message=p:GetAttribute("TravelStatus")
+  local result=p:GetAttribute("TravelStatus")
+  local message=result or p:GetAttribute("TravelArrivalStatus")
   if message then
-   -- Only the guarded rehearsal's passive spawn message may wait behind the menu.
-   local key=message:find("Arrival rehearsal. ",1,true)==1 and "travelArrival" or "travel"
+   local key=result and "travel" or "travelArrival"
    notifications:Remove(key=="travel" and "travelArrival" or "travel")
    notify(message,false,key)
   else
@@ -294,6 +294,7 @@ do
   end
  end
  connectClient(p:GetAttributeChangedSignal("TravelStatus"),travelNotice)
+ connectClient(p:GetAttributeChangedSignal("TravelArrivalStatus"),travelNotice)
  travelNotice()
 end
 """, encoding="utf-8")

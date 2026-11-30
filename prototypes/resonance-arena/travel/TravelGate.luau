@@ -11,10 +11,15 @@ local pending={}
 local serial=0
 local Travel={}
 
+local function setTravelStatus(player,message)
+ player:SetAttribute("TravelStatus",message)
+ player:SetAttribute("TravelArrivalStatus",nil)
+end
+
 local function failed(player,attempt,message)
  if pending[player]~=attempt then return end
  pending[player]=nil
- player:SetAttribute("TravelStatus",message)
+ setTravelStatus(player,message)
 end
 
 if transporter then
@@ -51,10 +56,10 @@ function Travel.BindArrival(destination,message)
    character:PivotTo(destination)
    root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
    local arrivalStatus=(rehearsal and "Arrival rehearsal. " or "")..message
-   player:SetAttribute("TravelStatus",arrivalStatus)
+   player:SetAttribute("TravelArrivalStatus",arrivalStatus)
    player.CharacterRemoving:Once(function(removed)
-    if removed==character and player:GetAttribute("TravelStatus")==arrivalStatus then
-     player:SetAttribute("TravelStatus",nil)
+    if removed==character and player:GetAttribute("TravelArrivalStatus")==arrivalStatus then
+     player:SetAttribute("TravelArrivalStatus",nil)
     end
    end)
   end
@@ -76,13 +81,13 @@ function Travel.Bind(prompt)
   local human=character and character:FindFirstChildOfClass("Humanoid")
   if not root or not human or human.Health<=0 or (root.Position-prompt.Parent.Position).Magnitude>prompt.MaxActivationDistance then return end
   if rehearsal then
-   player:SetAttribute("TravelStatus","Portal reached. This local rehearsal stays in the same place.")
+   setTravelStatus(player,"Portal reached. This local rehearsal stays in the same place.")
    return
   end
   serial+=1
   local attempt=serial
   pending[player]=attempt
-  player:SetAttribute("TravelStatus","Opening the other world...")
+  setTravelStatus(player,"Opening the other world...")
   local ok=pcall(function()
    local options=Instance.new("TeleportOptions")
    options:SetTeleportData({travelAttempt=attempt})
