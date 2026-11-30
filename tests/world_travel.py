@@ -451,17 +451,19 @@ local academy={NavigationCatalog={Resolve=function(_,id)
  assert(id=="training","Unpublished Hall route leaked into the City catalog")
  return {label="Rookie Training"}
 end}}
-local actions,labels,selection,closes={},{},nil,0
-academy.selectGuide=function(kind,id)selection={kind,id}end
+local actions,labels,buttonText,closes,clears,redraws={},{},{},0,0,0
+local function render()redraws+=1 end
+academy.selectGuide=function(kind,id)academy.guideSelection={kind=kind,id=id}end
+academy.clearGuide=function()academy.guideSelection=nil;clears+=1 end
 local function closeMenu()closes+=1 end
 local function card()return {}end
 local function label(_,text)table.insert(labels,text)end
-local function button(_,id,_,_,_,activate)actions[id]=activate end
+local function button(_,id,text,_,_,activate)actions[id]=activate;buttonText[id]=text end
 local UDim2={new=function()end,fromOffset=function()end}
 '''
 GUIDE_CHECKS = r'''
 local function draw()
- actions,labels={},{}
+ actions,labels,buttonText={},{},{}
  buildCards()
 end
 draw()
@@ -473,10 +475,25 @@ academy.hallPortalPosition=published;draw()
 assert(labels[1]=="Rookie Training" and labels[2]=="PvP Arena Portal","Portal lacked a distinct map destination")
 assert(academy.resolveGuide("place","hall_portal").position==published,"Portal guided to a different position")
 actions.GuidePlace_hall_portal()
-assert(selection[1]=="place" and selection[2]=="hall_portal" and closes==1,"Portal Guide used the wrong destination")
+assert(academy.guideSelection.kind=="place" and academy.guideSelection.id=="hall_portal" and closes==1,
+ "Portal Guide used the wrong destination")
+data.activeQuest="garden";draw()
+assert(buttonText.GuidePlace_hall_portal=="CLEAR" and buttonText.GuidePlace_training=="GUIDE",
+ "Map did not offer Clear for the selected portal")
+actions.GuidePlace_hall_portal()
+assert(not academy.guideSelection and clears==1 and redraws==1 and closes==1 and data.activeQuest=="garden",
+ "Clearing the portal guide closed Map or changed active quest")
+draw()
+assert(buttonText.GuidePlace_hall_portal=="GUIDE","Cleared portal did not return to Guide")
+academy.guideSelection={kind="boss",id="hall_portal"};draw()
+assert(buttonText.GuidePlace_hall_portal=="GUIDE","Map treated a different guide kind as selected")
+academy.guideSelection={kind="place",id="hall_portal"};draw()
+local stale=actions.GuidePlace_hall_portal
+academy.guideSelection={kind="place",id="training"};stale()
+assert(academy.guideSelection and academy.guideSelection.id=="training" and clears==1,"Stale portal Clear removed a newer guide")
 academy.hallPortalPosition=nil;draw()
 assert(not actions.GuidePlace_hall_portal and not academy.resolveGuide("place","hall_portal"),"Stale portal route remained available")
-print("PASS six portal map and guide assertions")
+print("PASS eleven portal map and guide assertions")
 '''
 guide_cards = guide + '\nlocal function buildCards()\n' + cards + '\nend'
 
@@ -702,6 +719,11 @@ if '--negative-controls' in sys.argv:
         'Guide target does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(guide_cards.replace('"PvP Arena Portal"', '"Arena"'),
         'Portal lacked a distinct map destination', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+    run(guide_cards.replace('isGuiding and "CLEAR" or "GUIDE"', '"GUIDE"'),
+        'Map did not offer Clear for the selected portal', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+    run(guide_cards.replace('if current and current.kind=="place" and current.id==id then academy.clearGuide() end',
+                            'academy.clearGuide()'),
+        'Stale portal Clear removed a newer guide', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
     run(welcome.replace('Config.ResonanceLayout','false'),
         'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),

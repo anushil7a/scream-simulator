@@ -1837,7 +1837,7 @@ render=function()
  local key=menuKey()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
- local restoreAction=renderedTab==selected and (selected=="Settings" or selected=="Shop")
+ local restoreAction=renderedTab==selected and (selected=="Settings" or selected=="Shop" or selected=="Map")
  local actionFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
@@ -2111,7 +2111,17 @@ render=function()
    if destination then
     local destinationCard=card(narrow and 106 or 70)
     label(destinationCard,destination.label,UDim2.new(1,narrow and -28 or -160,0,44),UDim2.fromOffset(14,8),14,gold)
-    button(destinationCard,"GuidePlace_"..id,"GUIDE",UDim2.fromOffset(116,44),UDim2.new(1,-130,0,narrow and 54 or 13),function() academy.selectGuide("place",id);closeMenu() end)
+    local selection=academy.guideSelection
+    local isGuiding=selection and selection.kind=="place" and selection.id==id
+    button(destinationCard,"GuidePlace_"..id,isGuiding and "CLEAR" or "GUIDE",UDim2.fromOffset(116,44),UDim2.new(1,-130,0,narrow and 54 or 13),function()
+     if isGuiding then
+      local current=academy.guideSelection
+      if current and current.kind=="place" and current.id==id then academy.clearGuide() end
+      render()
+     else
+      academy.selectGuide("place",id);closeMenu()
+     end
+    end)
    end
   end
   local height=300
@@ -2204,7 +2214,7 @@ render=function()
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
- -- Settings and Store have unique button names. Leave focus on the tab if an action disappeared.
+ -- Settings and Store actions and Map guides have unique names. Keep tab focus if an action disappeared.
  if actionFocus and GuiService.SelectedObject==tabs[selected] then
   local replacement=content:FindFirstChild(actionFocus,true)
   if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 clear a PvP route without interrupting a quest
+
+- City Map now changes the selected portal or training card from Guide to Clear. Clear keeps Map open and resets to Guide. It uses the existing route cleanup and leaves the active quest alone. A callback from an older render cannot clear a newer destination.
+- The pre-fix destination-card test failed because the selected portal still said Guide. The fixed travel suite passed eleven Map assertions and 37 travel negative controls. Navigation passed 278 assertions and 55 negative controls. Independent review caught a fixture boundary affected by a comment edit. The corrected shop lifecycle suite passed 141 assertions and all 20 controls.
+- In the zero-ID City rehearsal with iPhone 17 Pro landscape emulation (750 × 381), Garden was activated with scripted requests through the ordinary local remotes after positioning near Mar. Real UI clicks selected the portal guide, reopened Map to Clear it, and showed Guide again with Map still open. After closing Map, the HUD still showed Garden 0/3 on attempt 1. The native fixture precedes a source-comment correction only. See `build/compact-portal-clear/native.json`. The default viewport was restored and the disposable tab closed.
+- Full verification is recorded in `build/verify-compact-portal-clear-final.json`. Physical touch, physical console focus, real microphone and the isolated City–Hall transfer remain open.
+
 ## November 30 clarify console headset and portal setup
 
 - The console Settings card now covers Roblox Voice Chat eligibility, Join Voice if shown, both mute controls and arming Beams. The access-denied message tells players where to check without guessing why Roblox denied access.
