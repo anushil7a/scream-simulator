@@ -1818,8 +1818,13 @@ function academy.starterCoinAction(data)
  if academy.questReward(data) then return "claim" end
  local active=data.activeQuest
  local quest=Config.GetQuest(active)
- if quest and not quest.retired and quest.coins>0 and academy.NavigationCatalog.Resolve("quest",active,data) then return "objective" end
- if not academy.NavigationCatalog.Resolve("place","gardens",data) then return end
+ local openQuest=quest and not quest.retired and quest.coins>0
+ local objective=openQuest and academy.NavigationCatalog.Resolve("quest",active,data)
+ local teamQuest=openQuest and quest.event=="ArenaAssist"
+ if objective and not teamQuest then return "objective" end
+ if not academy.NavigationCatalog.Resolve("place","gardens",data) then
+  return objective and "objective" or nil
+ end
  local canGuide=false
  local unlocked
  for _,id in ipairs({"garden","beach"}) do
@@ -1830,10 +1835,9 @@ function academy.starterCoinAction(data)
    if not unlocked and (data.availableQuests or {})[id] then unlocked=id end
   end
  end
- if canGuide and not active then
-  if unlocked then return "quest",unlocked end
-  return "guide"
- end
+ if unlocked and (not active or teamQuest) then return teamQuest and "soloQuest" or "quest",unlocked end
+ if objective then return "objective" end
+ if canGuide and not active then return "guide" end
 end
 local function menuKey()
  local fields
@@ -2068,6 +2072,7 @@ render=function()
     or coinAction=="claim" and ("VIEW REWARDS\n"..shortfall) or coinAction=="guide" and ("GUIDE TO MAR\n"..shortfall)
     or coinAction=="objective" and ("GUIDE QUEST\n"..shortfall)
     or coinAction=="quest" and ("VIEW QUEST\n"..shortfall)
+    or coinAction=="soloQuest" and ("SOLO QUEST\n"..shortfall)
     or remaining>0 and shortfall or ("BUY & EQUIP\n"..item.price.." COINS")
    local c=card(sidebarGear and 96 or compactGear and 72 or narrow and 116 or 110)
    label(c,string.upper(item.name),UDim2.new(1,sidebarGear and -142 or narrow and -168 or -28,0,sidebarGear and 38 or compactGear and 20 or narrow and 44 or 28),
@@ -2075,7 +2080,7 @@ render=function()
    local status=equipped and "Equipped · " or owned and "Owned · " or not canBuy and (item.price.." coins · ") or ""
    local detail=Config.Gear.BonusLabel(item).."\n"..status..data.coins.." coins in wallet"
    if starter and not canAct then
-    detail..=Config.ResonanceLayout and "\nEarn coins from PvP KOs" or coinAction=="claim" and "\nClaim coins in Quests" or coinAction=="guide" and "\nEarn coins with Mar's quests" or coinAction=="objective" and "\nFollow your current quest" or coinAction=="quest" and "\nOpen an unlocked quest" or "\nEarn coins from training or quests"
+    detail..=Config.ResonanceLayout and "\nEarn coins from PvP KOs" or coinAction=="claim" and "\nClaim coins in Quests" or coinAction=="guide" and "\nEarn coins with Mar's quests" or coinAction=="objective" and "\nFollow your current quest" or coinAction=="quest" and "\nOpen an unlocked quest" or coinAction=="soloQuest" and "\nSolo option for earning coins" or "\nEarn coins from training or quests"
    end
    label(c,detail,UDim2.new(1,(sidebarGear or narrow and not compactGear) and -28 or -170,0,sidebarGear and 44 or compactGear and 42 or 48),
     UDim2.fromOffset(sidebarGear and 12 or 15,sidebarGear and 50 or compactGear and 26 or narrow and 57 or 34),sidebarGear and 12 or 13)
@@ -2088,7 +2093,7 @@ render=function()
     if coinAction and currentAction==coinAction then
      if coinAction=="claim" then toggleTab("Quests",true)
      elseif coinAction=="objective" then academy.selectGuide("quest",data.activeQuest);closeMenu()
-     elseif coinAction=="quest" then toggleTab("Quests",true,questId)
+     elseif coinAction=="quest" or coinAction=="soloQuest" then toggleTab("Quests",true,questId)
      else academy.selectGuide("mar","gardens");closeMenu() end
     end
    end)

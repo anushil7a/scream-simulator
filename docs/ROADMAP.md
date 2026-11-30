@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 offer a solo route to the first gear upgrade
+
+- When Team Effort is active and a starter solo quest is unlocked, the Megaphone card offers **Solo Quest**. It opens the existing quest details with the same explicit **Switch** and progress-reset warning. Earned claims take priority and the team route is available from Quests.
+- In a disposable City Studio session with a staged 80-coin wallet and completed Garden claim, the old Gear action opened the arena route. After a normal desktop click on the new action, **Leave Only Footprints** opened and Team Effort stayed active on attempt 1. Clicking **Switch** activated the beach task on attempt 2 with 80 coins. The final label measured 96 × 28 in a native 112 × 44 clone, after a longer draft exceeded its width.
+- Independent review cleared the action logic. Gear and Quests checks passed with negative controls for active and earned quest priorities. See `build/solo-gear-final/native-result.json` and `build/verify-solo-gear-reviewed.json`. Both Studio fixtures closed. The compact fit probe used a native button clone. Physical input and a fresh, unassisted earning run remain open.
+
 ## November 30 keep a checked training route visible during refresh
 
 - The guide requests a replacement after five seconds and keeps the checked trail until the replacement's first marker passes the normal clearance and floor checks. If the saved trail expires or the player leaves it before a usable replacement is ready, the markers clear and the status says **Finding route**.

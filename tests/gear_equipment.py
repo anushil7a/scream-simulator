@@ -172,7 +172,7 @@ menu_tabs=next(line for line in client.splitlines() if line.startswith('academy.
 code=r'''
 local Gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
 local function renderStyle(data,narrow,width,window)
- local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=50},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,menuAvailable=true},{id='no_reward',goal=1,coins=0}}
+ local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=50},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,event='ArenaAssist',menuAvailable=true},{id='no_reward',goal=1,coins=0}}
  local quests={}
  for _,q in ipairs(catalog) do quests[q.id]=q end
  local Config={Gear=Gear,Quests=catalog,MovementPassId=0,ResonanceLayout=data.hall and {},Auras={Gold='gold'},GetQuest=function(id)return quests[id]end}
@@ -309,6 +309,19 @@ assert(#sent==0 and #links==1 and links[1]=='Quests:true:beach','Gear shortcut d
 between.availableQuests.beach=false
 buttons.Megaphone.press()
 assert(#sent==0 and #links==1,'Stale quest shortcut opened a locked objective')
+local team={level=1,coins=80,aura='Gold',activeQuest='arena_assist',availableQuests={garden=true,beach=true},quests={garden={progress=3,claimed=true},arena_assist={progress=0}},questNavigation={arena_assist=true}}
+cards,buttons,sent,links=renderStyle(team,true,567)
+assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='SOLO QUEST\nNEED 20 COINS','A team-only route displaced the unlocked solo upgrade quest')
+buttons.Megaphone.press()
+assert(#sent==0 and #links==1 and links[1]=='Quests:true:beach' and team.activeQuest=='arena_assist','Solo suggestion changed the active quest or failed to focus Beach')
+team.availableQuests.beach=false
+buttons.Megaphone.press()
+assert(#sent==0 and #links==1,'A stale solo suggestion changed the quest or navigated')
+_,buttons=renderStyle(team,true,567)
+assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 20 COINS','Team quest lost its route when no solo alternative was unlocked')
+team.availableQuests.beach=true;team.quests.arena_assist.progress=1
+_,buttons=renderStyle(team,true,567)
+assert(buttons.Megaphone.text=='VIEW REWARDS\nNEED 20 COINS','Solo suggestion displaced an earned team reward')
 local active={level=1,coins=80,aura='Gold',activeQuest='garden',quests={garden={progress=1}},questNavigation={garden=true,beach=true}}
 cards,buttons,sent,links=renderStyle(active,true,567)
 assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 20 COINS','Active starter quest has no gear shortcut')
@@ -393,14 +406,14 @@ if '--negative-controls' in sys.argv:
   ('if Config.ResonanceLayout then return end','if false then return end','Arena exposes a city quest shortcut'),
   ('Earn coins from PvP KOs" or coinAction','Earn coins from training or quests" or coinAction','Arena gear points to unavailable training or quests'),
   ('if canGuide and not active then','if canGuide then','Starter shortcut displaced an active quest'),
-  ('if unlocked then return "quest",unlocked end','if false then return "quest",unlocked end','Unlocked Beach still points back to Mar'),
+  ('if unlocked and (not active or teamQuest) then','if false then','Unlocked Beach still points back to Mar'),
+  ('if objective and not teamQuest then','if objective then','A team-only route displaced the unlocked solo upgrade quest'),
   ('toggleTab("Quests",true,questId)','toggleTab("Quests",true,"garden")','Gear shortcut did not open exactly the unlocked Beach quest'),
   ('then return "claim" end','then return "guide" end','A ready reward lost priority over Mar'),
-  ('then return "objective" end','then return end','Active starter quest has no gear shortcut'),
-  ('quest and not quest.retired and quest.coins>0 and academy.NavigationCatalog.Resolve("quest",active,data)',
-   '(active=="garden" or active=="beach") and academy.NavigationCatalog.Resolve("quest",active,data)','Active delivery has no Gear navigation shortcut'),
-  ('quest and not quest.retired and quest.coins>0 and ', 'quest and not quest.retired and ', 'Gear suggested an inactive or unpaid quest'),
-  ('and academy.NavigationCatalog.Resolve("quest",active,data) then return "objective"', 'then return "objective"', 'Stale shortcut navigated or sent an action'),
+  ('local objective=openQuest and', 'local objective=active~="garden" and openQuest and','Active starter quest has no gear shortcut'),
+  ('local objective=openQuest and', 'local objective=active~="delivery" and openQuest and','Active delivery has no Gear navigation shortcut'),
+  ('local openQuest=quest and not quest.retired and quest.coins>0', 'local openQuest=quest and not quest.retired', 'Gear suggested an inactive or unpaid quest'),
+  ('local objective=openQuest and academy.NavigationCatalog.Resolve("quest",active,data)', 'local objective=openQuest', 'Stale shortcut navigated or sent an action'),
   ('academy.selectGuide("quest",data.activeQuest);closeMenu()', 'academy.selectGuide("quest","garden");closeMenu()', 'Shortcut did not route to the current quest'),
   ('if readyToClaim(quest) then return quest end','if not data.activeQuest and readyToClaim(quest) then return quest end','An earned reward vanished while another quest was active'),
   ('if readyToClaim(quest) then return quest end','if (quest.id=="garden" or quest.id=="beach") and readyToClaim(quest) then return quest end','Earned Coffee on the Coast reward was hidden'),
