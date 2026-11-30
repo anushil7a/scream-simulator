@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 explain and enforce the Beams restriction during Test Fly
+
+- The server already rejected beam input during Test Fly. The client now blocks new captures, disarms on flight entry, and shows **Turn Fly off**. Landing removes flight-only notices and leaves Beams OFF until the player re-enables them.
+- Reproduced the missing gate by running the new assertion against the prior client. The corrected client passed 24 capture checks, 50 voice toggle checks and nine toggle negative controls. Independent review caught the stale queued notice and the lifecycle fixture mock. The fix includes a dedicated notice key and a landing negative control.
+- In zero-ID City Studio with the console layout, **BEAMS: OFF [RB/R1] / Turn Fly off** fit during native server-authorized flight. Landing restored the existing voice-access caption. The fixture invoked client helpers and the real flight RemoteEvent. The microphone never reached ready, so native arming and actual microphone input remain unverified. See `build/test-flight-review/native-result.json` and `build/verify-test-flight-voice-reviewed.json`.
+
 ## November 30 expose the active route at the top of compact Map
 
 - When an active route is open in the sidebar Map layout, its destination and **Clear** appear above the normal Map cards. Opening that layout resets the Map scroll so the current route is visible immediately. The idle Map keeps its normal card order and remembered scroll. Clear leaves the menu and active quest open and refuses callbacks from retired renders or older route selections.

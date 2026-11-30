@@ -169,7 +169,7 @@ def client_cases(mutation=None):
 CLIENT_SETUP=r"""
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local Gate=require('../src/ReplicatedStorage/Shared/VoiceActivation')
-local p={SetAttribute=function()end} -- Local cosmetic preference publication, independent of eligibility.
+local p={SetAttribute=function()end,GetAttribute=function(_,name)assert(name=="TestFlight");return false end} -- Local cosmetic preference publication, independent of eligibility.
 local data={voiceEligible=false,voiceStatus='checking'};local voiceAccessInterrupted=false
 local academy={refreshGuide=function()end,lockLostUntil=0,pulseFrame={Visible=false}} -- Presentation dependency; eligibility assertions remain unchanged.
 local unavailable=false;local function blocked()return unavailable end

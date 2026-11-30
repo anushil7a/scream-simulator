@@ -500,7 +500,7 @@ local function blocked()
  return GuiService.MenuIsOpen or UIS:GetFocusedTextBox()~=nil or (conversationPanel and conversationPanel.Visible) or modal.Visible or (devPanel and devPanel.Visible) or now<(p:GetAttribute("ProtectionEnds") or 0) or now<(p:GetAttribute("DodgeEnds") or 0) or now<(p:GetAttribute("KnockdownEnds") or 0)
 end
 local function beamBlocked()
- return not mic.ready or data.voiceEligible~=true or blocked()
+ return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()
 end
 local function screenFeedbackAllowed()
  return not clientDestroyed and windowFocused and sustainedControl~=nil and sustainedControl.armed
@@ -601,10 +601,13 @@ local function toggleVoice(input)
   if inputMuted then academy.muteNoticePending=true end
   if localVoiceRetry then academy.retryNoticePending=true end
   if localVoiceStalled then academy.stalledNoticePending=true end
-  if not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
+  local flightHint=not hint and p:GetAttribute("TestFlight")==true
+  if flightHint then
+   hint="Turn Fly off to use Beams."
+  elseif not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
    hint="Spawn protection blocked that toggle. Turn Beams on when the countdown is gone."
   end
-  notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or localVoiceStalled and "micStalled" or localVoiceRetry and "micRetry" or "voice");return
+  notify(hint or "Beams stay OFF. Wait for live microphone input and gameplay to be ready, then turn them on.",true,inputMuted and "micMuted" or localVoiceStalled and "micStalled" or localVoiceRetry and "micRetry" or flightHint and "testFlight" or "voice");return
  end
  sustainedControl:SetArmed(not sustainedControl.armed)
  local inputType=input and input.UserInputType
@@ -2655,6 +2658,13 @@ local function suspendGameplay()
 end
 connectClient(UIS.WindowFocusReleased,function() windowFocused=false;suspendGameplay() end)
 connectClient(GuiService.MenuOpened,suspendGameplay)
+connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
+ if p:GetAttribute("TestFlight")~=true then
+  notifications:Remove("testFlight");return
+ end
+ if sustainedControl then sustainedControl:SetArmed(false)
+ elseif captureSource then cancelCapture() end
+end)
 connectClient(UIS.GamepadDisconnected,function(inputType)
  if academy.sprintSource==inputType then setSprint(false) end
  if captureSource==inputType then cancelCapture() end
@@ -3033,6 +3043,7 @@ connectClient(Run.RenderStepped,function(dt)
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
+ local testFlying=p:GetAttribute("TestFlight")==true
  local captureHint=captureSource and (captureRemaining>0 and string.format("Speak now • %.1fs left",captureRemaining) or "Window ended • release to fire") or "Hold attack before speaking"
  if sustainedControl then
   captureHint=not alive and (compactVoice and "Respawning" or "Respawning • beams OFF")
@@ -3041,6 +3052,7 @@ connectClient(Run.RenderStepped,function(dt)
    or (knocked or humanoid.PlatformStand) and (compactVoice and "Recovering" or "Recovering • attack unavailable")
    or rolling and (compactVoice and "Rolling" or "Rolling • attack cancelled")
    or UIS:GetFocusedTextBox()~=nil and (compactVoice and "Typing · paused" or "Typing • attack paused")
+   or testFlying and "Turn Fly off"
    or compactVoice and devPanel.Visible and "Close Test Tools"
    or academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
    or not sustainedControl.armed and (compactVoice and (academy.gamepad and academy.narrowTouchActions and "RB/R1"
@@ -3235,10 +3247,10 @@ connectClient(Run.RenderStepped,function(dt)
      or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"
    end
   end
-  castCaption=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad,academy.narrowTouchActions)
+  castCaption=screamToggleLabel(sustainedControl.armed,touch,testFlying and "Turn Fly off" or status,academy.gamepad,academy.narrowTouchActions)
   castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
  else
-  castCaption=protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"
+  castCaption=testFlying and "TURN FLY OFF" or protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"
  end
  if castCaption~=academy.castCaption then
   castButton.Text=castCaption

@@ -35,7 +35,7 @@ local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
 local shieldUntil=0
 local workspace={GetServerTimeNow=function()return 100 end}
 local mic={ready=true}
-local p={CharacterRemoving={},GetAttribute=function(_,name)assert(name=='ProtectionEnds');return shieldUntil end}
+local p={CharacterRemoving={},GetAttribute=function(_,name)if name=='TestFlight' then return false end;assert(name=='ProtectionEnds');return shieldUntil end}
 local removalCallback
 local function connectClient(_,fn)removalCallback=fn end
 local hitFeedback={DiscardThrough=function()end};local function setSprint()end
@@ -118,7 +118,9 @@ if '--negative-controls' in sys.argv:
  run(payload.replace('notifications:Remove("micMuted")',''),'Recovered input left a stale mute notice')
  run(payload.replace('notifications:Remove("micRetry")',''),'Stale retry survived or clearing it removed another active notice')
  run(payload.replace('notifications:Remove("micStalled")',''),'Stale stalled-check guidance survived or removed a save warning')
- run(payload.replace('localVoiceRetry and "micRetry" or "voice"', '"voice"'),'Stale retry survived or clearing it removed another active notice')
+ retry_key='localVoiceRetry and "micRetry" or '
+ assert payload.count(retry_key)==1
+ run(payload.replace(retry_key,''),'Stale retry survived or clearing it removed another active notice')
  needle='function() notifications:Remove("voice") end'
  assert payload.count(needle)==1
  run(payload.replace(needle,'function() end'),'respawn: stale queued voice notice')

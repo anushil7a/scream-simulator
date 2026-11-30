@@ -5,6 +5,8 @@ import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();a=s.index('local function toggleVoice(');b=s.index('local function releaseCapture(',a)
+flight_start=s.index('connectClient(p:GetAttributeChangedSignal("TestFlight")')
+flight=s[flight_start:s.index('connectClient(UIS.GamepadDisconnected',flight_start)]
 respawn_line=next(line for line in s.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
 suspend_start=s.index('local function suspendGameplay()')
 suspend=s[suspend_start:s.index('connectClient(UIS.WindowFocusReleased',suspend_start)]
@@ -15,11 +17,20 @@ setup='''
 local unavailable=false;local windowFocused=true
 local academy={lockLostUntil=0,incomingHit={}} -- Presentation dependency; voice assertions remain unchanged.
 local mic={ready=false}
+local flying=false
+local p={GetAttribute=function(_,name)if name=="TestFlight" then return flying end end,
+ GetAttributeChangedSignal=function(_,name)assert(name=="TestFlight");return {} end}
+local flightChanged
+local function connectClient(_,callback)flightChanged=callback end
+local captureSource;local cancels=0
+local function cancelCapture()cancels+=1;captureSource=nil end
 local blocked=function()return unavailable end
-local beamBlocked=blocked;local voiceEligibilityHint=function()return nil end
+local beamBlocked=function()return flying or blocked() end;local voiceEligibilityHint=function()return nil end
 local calls=0;local sustainedControl={armed=false}
 function sustainedControl:SetArmed(v)self.armed=v;calls+=1 end
-local notices={};local function notify(message)table.insert(notices,message)end
+local notices={};local noticeKey;local removedKey
+local notifications={Remove=function(_,key)removedKey=key end}
+local function notify(message,_,key)table.insert(notices,message);noticeKey=key end
 '''
 checks='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
@@ -38,6 +49,20 @@ for _,touch in ipairs({false,true}) do
  check(string.find(screamToggleLabel(false,touch),touch and 'Tap to turn on' or '[E] to turn on',1,true)~=nil,'Missing toggle action hint')
 end
 check(string.find(notices[#notices],'Voice chat is unchanged',1,true)~=nil,'Pause notice implies voice mute')
+local wasPaused={armed=false,SetArmed=function()error('Test Flight allowed arming')end}
+sustainedControl=wasPaused;windowFocused=true;flying=true;toggleVoice()
+check(notices[#notices]=='Turn Fly off to use Beams.' and noticeKey=='testFlight','Test Flight toggle omitted its recovery action')
+flying=false
+sustainedControl={armed=true,SetArmed=function(self,v)self.armed=v end}
+flying=true;flightChanged()
+check(not sustainedControl.armed,'Test Flight did not disarm live voice')
+flying=false;flightChanged()
+check(removedKey=='testFlight','Landing left stale Fly guidance queued')
+check(not sustainedControl.armed,'Landing automatically re-armed live voice')
+sustainedControl=nil;captureSource="keyboard"
+flying=true;flightChanged()
+check(captureSource==nil and cancels==1,'Test Flight did not cancel legacy capture')
+flying=false
 -- Use the actual toggle helper, controller, gate and server adapter together.
 local Gate=require('../src/ReplicatedStorage/Shared/VoiceActivation')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
@@ -170,9 +195,15 @@ def run(payload, expected_failure=None):
     finally:
         path.unlink()
 
-payload=setup+s[a:b]+checks
+payload=setup+s[a:b]+flight+checks
 run(payload)
 if '--negative-controls' in sys.argv:
+    needle='  notifications:Remove("testFlight");return\n end\n'
+    assert payload.count(needle)==1
+    run(payload.replace(needle,needle+' if true then return end\n'),
+        'Test Flight did not disarm live voice')
+    run(payload.replace(needle,'  return\n end\n'),
+        'Landing left stale Fly guidance queued')
     # Isolated fault injection into actual controller instances; production files untouched.
     needle="toggleVoice()\ncheck(not sustainedControl.armed and not sustainedControl.attack and not server.protocol.active"
     assert payload.count(needle)==1
