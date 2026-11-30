@@ -171,10 +171,15 @@ check(not hitText.Visible,'Old cover resurfaced after damage')
 local _,freshCoverId=make()
 hit(freshCoverId,6,anchor)
 clock+=.4;send('SustainedCover',nil,freshCoverId,6);hud()
-check(hitText.Visible and hitText.Text=='6 DAMAGE','Fresh cover replaced damage too early')
+check(hitText.Visible and hitText.Text=='6 DAMAGE · COVER','Fresh cover did not appear alongside confirmed damage')
+local coverWrites=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==coverWrites,'Steady mixed cover feedback repeated writes')
 clock+=.35;hud()
 check(hitText.Visible and hitText.Text=='BEAM HIT COVER','Fresh cover after damage was discarded')
-hit(freshCoverId,9,anchor);clock+=.75;hud()
+hit(freshCoverId,9,anchor);hud()
+check(hitText.Text=='9 DAMAGE','Restored contact kept the previous cover cue')
+clock+=.75;hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 send('SustainedCover',nil,freshCoverId,6);hud()
 check(not hitText.Visible,'Cover tagged with older damage showed after a new hit')
@@ -560,15 +565,16 @@ def main():
             (event, 'and windowFocused and not beamBlocked()', '', 'Blocked hit created contact'),
             (event, 'playGameplayCue("Hit");', '', 'Accepted hit lost retained sound/HUD'),
             (event, ' and id==p:GetAttribute("SustainedSequence")', '', 'Stale sequence showed cover'),
-            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover after damage was discarded'),
+            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover did not appear alongside confirmed damage'),
             (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not appear alongside confirmed damage'),
-            (hud, 'attackCue and academy.attackCueKind=="SustainedEvaded"','false','Dodge did not appear alongside confirmed damage'),
-            (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Old cover resurfaced after damage'),
+            (hud, 'academy.attackCueKind=="SustainedEvaded" and " · DODGED"', 'false', 'Dodge did not appear alongside confirmed damage'),
+            (hud, 'or academy.attackCueKind=="SustainedCover" and " · COVER"', '', 'Fresh cover did not appear alongside confirmed damage'),
+            (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Cover hid confirmed damage'),
             (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
             (event, 'if kind=="BeamDodged" then','if false then', 'A recent evade concealed damage'),
-            (hud, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady damage badge repeated writes'),
-            (hud, 'if confirmed~=academy.badgeTotal or dodgeSuffix~=academy.badgeDodgeSuffix then','if true then','Steady damage badge repeated writes'),
+            (hud, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady mixed cover feedback repeated writes'),
+            (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix then','if true then','Steady mixed cover feedback repeated writes'),
             (hud, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
             (hud, 'or origin~=academy.damageOrigin', '', 'Moved aim GUI left the badge offset stale'),
             (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=false and modal.Visible', 'Open menu concealed confirmed damage'),

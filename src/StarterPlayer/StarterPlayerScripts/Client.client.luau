@@ -2795,10 +2795,11 @@ connectClient(Run.RenderStepped,function(dt)
    end
   end
   if confirmed then
-   local dodgeSuffix=attackCue and academy.attackCueKind=="SustainedEvaded" and " · DODGED" or ""
-   if confirmed~=academy.badgeTotal or dodgeSuffix~=academy.badgeDodgeSuffix then
-    academy.badgeTotal,academy.badgeDodgeSuffix=confirmed,dodgeSuffix
-    hitText.Text=string.format("%d DAMAGE%s",confirmed,dodgeSuffix)
+   local suffix=attackCue and (academy.attackCueKind=="SustainedEvaded" and " · DODGED"
+    or academy.attackCueKind=="SustainedCover" and " · COVER") or ""
+   if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix then
+    academy.badgeTotal,academy.badgeSuffix=confirmed,suffix
+    hitText.Text=string.format("%d DAMAGE%s",confirmed,suffix)
    end
   else
    academy.badgeTotal=nil

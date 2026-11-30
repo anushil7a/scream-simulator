@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## November 30 show cover immediately after beam contact
+
+- A confirmed beam hit followed by cover left only the previous damage total visible for the rest of its display window. The badge now shows Damage and Cover together while both results are current. It returns to the short cover-only message when the total expires, clears the cover suffix when a newer hit lands, and retains its existing dodge cue. Damage, timing, audio and server validation follow their existing paths.
+- The focused Client integration suite reproduced the baseline and passed 458 checks with 66 negative controls after the change. Independent review reran the suite and cleared it. Steady combined feedback stays on the existing change-only write path.
+- A disposable zero-ID Studio Client probe cloned the real HUD badge and staged the exact baseline and candidate render blocks. The revised 6 damage label measured 129 pixels in the 148-pixel inset, and a four-digit total measured 148 pixels there. All seven rendered rows fit, including short touch, desktop, renewed contact and cover alone. Ending the cast hid the badge. The disposable place closed. See `build/beam-cover-native.json`. Physical devices and human voice were outside this staged check.
+- The first aggregate detected the test edits made during its run. The fresh run passed all 323 checks and builds with unchanged inputs. See `build/verify-beam-cover-complete.json`.
+
 ## November 30 point Aurelia’s trident into the strike lane
 
 - The old thrust moved Aurelia’s arm forward while the upright trident pitched backward. At confirmed impact the arm now uses its authored forward drive, and the weapon pivots around the existing grip. The tines point into the lane. The committed warning and damage still use the server’s timing and geometry.
