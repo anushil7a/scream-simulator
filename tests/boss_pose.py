@@ -99,6 +99,37 @@ for id,move in pairs(moves) do
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
+local slam={style='TremorSlam',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
+local function maceTip(state,time,stateAt,timing,reduced)
+ local scale=2.8
+ local leftTip,rightTip=math.huge,math.huge
+ for _,entry in ipairs(Data.typhon) do
+  if entry.name=='MaceSpikes' then
+   local x=entry.vertices[1][1]
+   local group=Motion.Group('typhon',entry.name,x)
+   local pose=Motion.Pose('typhon',group,time,state,time-stateAt,scale,reduced,timing)
+   for _,vertex in ipairs(entry.vertices) do
+    local tip=(pose*CFrame.new(v(table.unpack(vertex))*scale)).Position.Y
+    if x<0 then leftTip=math.min(leftTip,tip) else rightTip=math.min(rightTip,tip) end
+   end
+  end
+ end
+ return leftTip,rightTip
+end
+local l,r=maceTip('Recovery',102.105,102,slam,false)
+check(l<.35 and r<.35,'Typhon slam missed the stage at confirmed impact')
+for i=0,60 do
+ l,r=maceTip('Recovery',102+i/100,102,slam,false)
+ check(l>-.15 and r>-.15,'Typhon slam penetrated the stage during recovery')
+end
+local canceled=table.clone(slam);canceled.impactSerial=2
+local cases={{'Windup',101.9,100,slam,false},{'Recovery',102.105,102,canceled,false},
+ {'Recovery',102.105,102,slam,true},{'Recovery',102.6,102,slam,false}}
+for _,case in ipairs(cases) do
+ l,r=maceTip(table.unpack(case))
+ check(l>3 and r>3,'Typhon mace contacted the stage outside confirmed impact')
+end
+
 -- The weapon is held upright at rest while the arm extends down from its shoulder.
 -- A forward swing of the arm alone drives the blade backward.
 local scale=2.8
@@ -347,6 +378,10 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('-.85,0},armL={10,0,11},armR={10,0,-11}', '-.27,0},armL={18,8,-15},armR={18,-8,15}'),
+    expected='Typhon slam missed the stage at confirmed impact')
+run(m=motion.replace('-.85,0},armL={10,0,11}', '-1.1,0},armL={10,0,11}'),
+    expected='Typhon slam penetrated the stage during recovery')
 run(m=motion.replace('-150*hit*radians,0,-54*hit*radians','0,0,0'),expected='Aurelia thrust blade does not point toward the warning lane')
 run(m=motion.replace('-54*hit*radians','0'),expected='Aurelia thrust tip misses the warning lane')
 run(m=motion.replace('then arm=CFrame.new(x,y,z)*arm end','then arm=arm end'),expected='Aurelia lost the authored forward drive')

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 bring Typhon’s maces down on Tremor Slam
+
+- The confirmed strike pose now dips Typhon’s torso and drives both maces toward the stage. The windup, canceled strike, Reduced Effects and settled poses follow their existing paths. The server’s hit timing, area and damage are unaffected.
+- A matched zero-ID Studio Edit comparison using the 2.8× rig measured the bottom of each mace sphere at 4.37 studs over the reference floor before and 0.65 after. The lowest spike bounds moved from 3.82 to 0.13 studs. Boots, windup, cancel, Reduced Effects and settled measurements matched. During an actual server-confirmed slam in the rebuilt zero-ID Play fixture, both mace heads came within 0.69 studs of the authored MusicStage with normal effects. The diagnostic staged the participant. Both fixtures closed.
+- The focused numeric pose suite passed 311,916 assertions and 22 negative controls, including restoring the hovering strike and forcing stage penetration. Independent review cleared the change. See `build/verify-typhon-slam-pose-final.json`, `build/typhon-slam-pose-native.json` and the paired pose JPGs. Unassisted fights and physical-device viewing remain open.
+
 ## November 30 walk the Hall cover loop and return to the portal
 
 - In the zero-ID Hall rehearsal at `576d332`, the avatar walked from the normal arrival pad around the west and east outer lanes and back to the apron. The live Humanoid reached all 13 waypoints at its configured WalkSpeed of 16. The HUD changed from TRAINING PORTAL • SAFE to RESONANCE HALL • PvP ON and back. The path used scripted MoveTo with server-owned character physics.

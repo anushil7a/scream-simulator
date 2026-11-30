@@ -68,7 +68,7 @@ local actions={
   hit={body={-12,0,0},armL={23,12,-29},armR={23,-12,29}}},
  TremorSlam={id="typhon",
   tell={body={11,0,0},armL={126,0,-10},armR={126,0,10}},
-  hit={body={-22,0,0,0,-.27,0},armL={18,8,-15},armR={18,-8,15}}},
+  hit={body={-22,0,0,0,-.85,0},armL={10,0,11},armR={10,0,-11}}},
  FaultLine={id="golem",
   tell={body={11,0,0,0,-.09,0},armL={57,0,-27},armR={57,0,27},woofer={0,0,0,0,0,.12}},
   hit={body={-10,0,0,0,-.12,0},armL={19,5,-30},armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},
