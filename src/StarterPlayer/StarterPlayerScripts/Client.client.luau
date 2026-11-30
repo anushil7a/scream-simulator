@@ -2936,6 +2936,7 @@ connectClient(Run.RenderStepped,function(dt)
  zone.Visible=gameplayVisible
  academy.trainingGuideButton.Visible=tracked.Visible and not devPanel.Visible and academy.canGuideTraining()
  local now=workspace:GetServerTimeNow();local protected=math.max(0,(p:GetAttribute("ProtectionEnds") or 0)-now)
+ local castCaption
  if sustainedControl then
   -- Keep the next voice action on the toggle when the meter has no lane.
   local status
@@ -2948,10 +2949,14 @@ connectClient(Run.RenderStepped,function(dt)
      or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"
    end
   end
-  castButton.Text=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad,academy.narrowTouchActions)
+  castCaption=screamToggleLabel(sustainedControl.armed,touch,status,academy.gamepad,academy.narrowTouchActions)
   castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
  else
-  castButton.Text=protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"
+  castCaption=protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"
+ end
+ if castCaption~=academy.castCaption then
+  castButton.Text=castCaption
+  academy.castCaption=castCaption
  end
  -- Keep attack duration/cooldown distinct from live microphone loudness.
  voiceTimeTrack.Visible=sustainedControl~=nil and alive and protected<=0 and (voiceActive or (voiceCooldown or 0)>0)
@@ -2982,15 +2987,25 @@ connectClient(Run.RenderStepped,function(dt)
   elseif humanoid.FloorMaterial==Enum.Material.Air then dodgeStatus="LAND FIRST" end
  end
  dodgeButton.TextSize=narrowActions and 11 or dodgeStatus and 12 or 14
- if dodgeStatus then dodgeButton.Text="DODGE\n"..(narrowActions and dodgeStatus=="LAND FIRST" and "LAND" or dodgeStatus)
- elseif cd>0 then dodgeButton.Text=string.format(narrowActions and "DODGE\n%.1fs" or "DODGE %.1fs",cd)
- else dodgeButton.Text=academy.gamepad and not narrowActions and "DODGE [LB/L1]" or touch and "DODGE" or "DODGE [Q]" end
+ local dodgeCaption
+ if dodgeStatus then dodgeCaption="DODGE\n"..(narrowActions and dodgeStatus=="LAND FIRST" and "LAND" or dodgeStatus)
+ elseif cd>0 then dodgeCaption=string.format(narrowActions and "DODGE\n%.1fs" or "DODGE %.1fs",cd)
+ else dodgeCaption=academy.gamepad and not narrowActions and "DODGE [LB/L1]" or touch and "DODGE" or "DODGE [Q]" end
+ if dodgeCaption~=academy.dodgeCaption then
+  dodgeButton.Text=dodgeCaption
+  academy.dodgeCaption=dodgeCaption
+ end
  local rest=p:GetAttribute("SprintCooldown") or 0;local charge=p:GetAttribute("SprintCharge") or Config.SprintDuration
  sprintButton.TextSize=narrowActions and 11 or 14
+ local sprintCaption
  if narrowActions then
-  sprintButton.Text=string.format(rest>0 and "REST\n%.1fs" or "SPRINT\n%.1fs",rest>0 and rest or charge)
+  sprintCaption=string.format(rest>0 and "REST\n%.1fs" or "SPRINT\n%.1fs",rest>0 and rest or charge)
  else
-  sprintButton.Text=rest>0 and string.format("REST %.1fs",rest) or string.format("SPRINT %.1fs",charge)..(academy.gamepad and " [L3]" or touch and "" or " [SHIFT]")
+  sprintCaption=rest>0 and string.format("REST %.1fs",rest) or string.format("SPRINT %.1fs",charge)..(academy.gamepad and " [L3]" or touch and "" or " [SHIFT]")
+ end
+ if sprintCaption~=academy.sprintCaption then
+  sprintButton.Text=sprintCaption
+  academy.sprintCaption=sprintCaption
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  aimInfo.Visible=gameplayVisible

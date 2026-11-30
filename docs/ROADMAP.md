@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 skip unchanged combat button captions
+
+- Beams, Dodge and Sprint write their captions only when the text changes. The actual client paths attempted 180 writes across 60 identical frames before the change and three first-frame writes afterward. State transitions still use the same captions and timers.
+- The focused suites passed 293 voice checks and 27 controls, plus 106 dodge geometry and 13 HUD checks with four controls. Independent review cleared the change. A disposable desktop Studio place displayed fitted idle, dodge cooldown, sprint recovery and replenished charge captions using staged attributes. The fixture closed. See `build/action-caption-native.json`. Write counts do not establish frame-time gains on devices.
+- All 323 local checks and builds passed with unchanged inputs. The rebuilt City candidate matched the tested Studio file by SHA-256.
+
 ## November 30 route hidden gear receipts to Gear on short screens
 
 - A purchase receipt that cannot fit in the HUD now uses GEAR in the existing notice slot. The shortcut opens the Gear tab with the receipt visible. A save warning keeps its ordinary NOTICE route, including when it replaces a receipt between the last rendered frame and the tap.

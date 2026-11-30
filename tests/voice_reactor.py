@@ -182,6 +182,15 @@ check(not gamepadMeter and gamepad=='BEAMS: OFF [RB/R1]\nPress to turn on','Cont
 local _,_,wideGamepad,wideGamepadMeter,wideGamepadText=cue(0,false,false,false,0,false,{gamepad=true})
 check(wideGamepadMeter and wideGamepad=='BEAMS: OFF\n[RB/R1] to turn on' and wideGamepadText:find('Voice chat is unchanged',1,true),
  'Controller full meter shows the wrong input')
+local caption,writes=nil,0
+local stable={button=setmetatable({},{
+ __index=function(_,key)if key=='Text' then return caption end end,
+ __newindex=function(_,key,value)if key=='Text' then writes+=1;caption=value end end,
+})}
+for _=1,60 do cue(0,false,false,false,0,false,stable) end
+check(writes==1,'Settled Beams caption was repeatedly written: '..writes)
+cue(0,false,false,false,0,true,stable)
+check(writes==2 and caption=='BEAMS: ON\n[E] to turn off','Arming did not refresh the Beams caption')
 local narrowPad={touch=true,gamepad=true,width=390,height=260,narrow=true}
 local _,_,narrowOff=cue(0,false,false,false,0,false,narrowPad)
 check(narrowOff=='BEAMS: OFF\nRB/R1','Narrow controller OFF lost its binding')
@@ -246,9 +255,10 @@ status_code=r'''
  local function blocked() return false end
  local function beamBlocked() return not mic.ready or data.voiceEligible~=true or blocked() end
  local captureHint
- local castButton={}
- local meterText,power,academy={},0,{VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
-''' + s[s.index(' local showVoiceMeter='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' if sustainedControl then\n  -- Keep the next voice action'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
+ local castButton=state.button or {}
+ local meterText,power,academy={},0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
+ state.academy=academy
+''' + s[s.index(' local showVoiceMeter='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' local castCaption\n'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
  return captureHint,meterFill.BackgroundColor3,castButton.Text,showVoiceMeter,meterText.Text,academy.voiceThreshold.Visible
 '''
 toggle_label=s[s.index('local function screamToggleLabel('):s.index('local function releaseCapture(')]
@@ -296,6 +306,7 @@ if '--negative-controls' in sys.argv:
   ('elseif mic.eligible then return gamepad and "Check Roblox Voice" or "Waiting for mic input" end','end','Missing input was labeled as connecting'),
   ('gamepad and "Check Roblox Voice" or ', '', 'Controller missing input did not explain how to join voice'),
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
+  ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
   ('if eligibilityHint then', 'if false then','Denied short cue suggests arming'),
   ('if inputMuted then','if false then','Inactive input masked mute guidance'),
