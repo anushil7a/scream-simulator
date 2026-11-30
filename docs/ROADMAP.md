@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 confirm an effective roll against an overworld boss
+
+- **STRIKE DODGED** now confirms a boss attack that an active roll prevented. The boss service still requires a valid participant in the committed strike footprint. The damage callback checks protection and cover before confirming the player's roll. Confirmed damage retains priority when both cues arrive.
+- In disposable City Studio, Aurelia's Anthem Lanes and Typhon's Tremor Cross both left the player at 480 HP during the staged roll, with no visible result in the baseline. The rebuilt HUD showed the fitted confirmation on desktop and in iPhone 7 landscape at 666 × 316 usable pixels. Outside-footprint and behind-cover cases stayed quiet. Unprotected hits did 22 and 30 damage respectively in all three runs.
+- The fixture used real boss windup selection, strike resolution and HUD handlers with staged levels, position, impact timing and roll deadline. Independent review cleared the patch. See `build/boss-dodge-final/native-result.json` and `build/verify-boss-dodge-cue-final.json`. Both fixtures closed and the desktop preset was restored. Human reaction timing, physical controls and live multiplayer remain open.
+
 ## November 30 explain a stalled microphone check on the Beams control
 
 - When server voice access is allowed but the local check still owns its request after 10 seconds, the Beams button now says **Voice check stuck**. The full meter uses **Wait or rejoin**, and selecting the button advises waiting and rejoining if it stays stuck. The notice clears when that state no longer applies. Roblox's existing request slot and the attack gate still control what can happen next.

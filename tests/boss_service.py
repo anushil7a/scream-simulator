@@ -710,8 +710,14 @@ p.root=root;sessions[p].knockedUntil=10
 check(callbacks.rewardIdentity(p)==identity,"knockback erased the reward owner")
 sessions[p].knockedUntil=nil
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"protected players unharmed")
+check(#cues==0,"Spawn protection showed a boss result")
 sessions[p].protectedUntil=0;sessions[p].dodgingUntil=10
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"dodge avoids hazard")
+check(#cues==1 and cues[1][1]==p and cues[1][2]=="BossDodged" and cues[1][3]==p.h
+ and shoves==0 and not sessions[p].nextHeal,"Effective boss dodge missed its private cue or changed combat")
+table.clear(cues)
+cover=true;callbacks.damage(p,20,1,boss,melee)
+check(#cues==0,"Taking cover during a roll showed a false boss dodge")
 sessions[p].dodgingUntil=0;cover=true
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100 and shoves==0,"cover blocks melee damage and shove")
 check(#cues==0,"Blocked, protected or dodged attack showed a hit")
@@ -764,9 +770,16 @@ if '--negative-controls' in sys.argv:
     cue='   effect:FireClient(p,"BossHit",h)\n'
     assert block.count(cue)==1
     run_adapter(block.replace(cue,''),'Landed boss hit missed its private current-humanoid cue')
+    dodge_cue='    effect:FireClient(p,"BossDodged",h)\n'
+    assert block.count(dodge_cue)==1
+    run_adapter(block.replace(dodge_cue,''),'Effective boss dodge missed its private cue or changed combat')
+    cover_gate='   if not audible(c,boss.root.Position,r.Position,boss.model) then return end\n'
+    dodge_gate='   if now<s.dodgingUntil then\n'+dodge_cue+'    return\n   end\n'
+    assert block.count(cover_gate+dodge_gate)==1
+    run_adapter(block.replace(cover_gate+dodge_gate,dodge_gate+cover_gate),'Taking cover during a roll showed a false boss dodge')
     early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')
     assert early!=block
-    run_adapter(early,'Blocked, protected or dodged attack showed a hit')
+    run_adapter(early,'Effective boss dodge missed its private cue or changed combat')
 assert 'add("boss:"..boss.spec.id,{boss=boss})' in server
 assert 'dealt+=bosses:Hit(target.boss,p,hit.damage,now)' in server
 assert 'bosses:Hit(boss,p,sound.damage,now)' in server

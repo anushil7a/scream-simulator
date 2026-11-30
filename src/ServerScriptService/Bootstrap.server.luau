@@ -1273,8 +1273,12 @@ if Config.CompactCity then
   end,
   damage=function(p,amount,now,boss,strike)
    local s=sessions[p];local c,r,h=parts(p)
-   if not s or not r or not h or now<s.dodgingUntil or now<s.protectedUntil then return end
+   if not s or not r or not h or now<s.protectedUntil then return end
    if not audible(c,boss.root.Position,r.Position,boss.model) then return end
+   if now<s.dodgingUntil then
+    effect:FireClient(p,"BossDodged",h)
+    return
+   end
    s.nextHeal=now+Config.HealQuietSeconds
    if h.Health<=amount then eject(p,h,boss.spec.name);return end
    h.Health-=amount

@@ -2693,7 +2693,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   sustainedBeams:Update(key,os.clock(),pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
   return
  end
- if kind=="SustainedDamageTaken" or kind=="BossHit" or kind=="TrainingHit" or kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BeamBodyBlocked" then
+ if kind=="SustainedDamageTaken" or kind=="BossHit" or kind=="TrainingHit" or kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" or kind=="BeamBodyBlocked" then
   local character=p.Character
   if pos and character and character:FindFirstChildOfClass("Humanoid")==pos then
    local now=os.clock()
@@ -2704,11 +2704,11 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
     end
    else
     academy.defenderCoverUntil=nil
-    if kind=="BeamDodged" or kind=="TrainingDodged" then
+    if kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" then
      -- A damage cue can be throttled during this window. Do not leave a dodge-only tail.
      local hitUntil=academy.defenderHitUntil
      academy.defenderDodgeUntil=hitUntil and hitUntil>now and hitUntil or expires
-     academy.defenderDodgeText=kind=="TrainingDodged" and "STRIKE DODGED" or nil
+     academy.defenderDodgeText=kind~="BeamDodged" and "STRIKE DODGED" or nil
     else
      academy.defenderHitUntil=expires
      academy.defenderHitText=kind=="BossHit" and "BOSS HIT YOU" or kind=="TrainingHit" and "TRAINER HIT" or nil
