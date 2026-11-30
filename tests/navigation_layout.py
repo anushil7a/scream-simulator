@@ -255,6 +255,9 @@ academy.refreshCompactObjective(true,voiceCooldown)
 check(b.Text=='CLEAR\nWait\n1/3','Tight row lost cooldown or Clear')
 voiceCooldown=0;sustainedControl.gate.needsQuiet=false;refresh(true)
 check(b.Text=='AIM & SPEAK\n1/3 · Clear','Ready and armed did not show the aiming and voice handoff')
+academy.refreshCompactObjective(true,voiceCooldown)
+check(b.Text=='Clear 1/3\nAim\nSpeak' and b.Size.x==52 and b.Size.y==46,
+ 'Tight training guide drops the speak instruction or loses progress and Clear')
 measuredDistance=21.93
 refresh(true)
 check(b.Text=='MOVE CLOSER\n1/3 · Clear','Compact training guide invited an out-of-range beam')
@@ -403,6 +406,8 @@ cases = [
     ('if sustainedControl.gate.needsQuiet or os.clock()', 'if os.clock()', 'automatic beam availability: Go quiet, then speak'),
     ('status=academy.trainingArrival(ready,false,voiceCooldown)', 'status=academy.trainingArrival(ready,false,0)', 'automatic beam availability: Wait for cooldown'),
     ('["GO QUIET"]="Quiet"', '["GO QUIET"]="Guide"', 'Tight row lost the quiet instruction or Clear'),
+    ('text="Clear "..count.."\\nAim\\nSpeak"', 'text="CLEAR\\nAim\\n"..count',
+     'Tight training guide drops the speak instruction or loses progress and Clear'),
     ('if academy.trainingNeedsCloser() then return short','if false then return short',
      'Regular guide did not reflect automatic beam availability: Move closer to the fighter'),
     ('Magnitude>launchRange','Magnitude>30','Compact training guide invited an out-of-range beam'),

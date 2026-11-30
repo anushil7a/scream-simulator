@@ -1,5 +1,10 @@
 # Scream Simulator development roadmap
 
+## Keep the voice instruction on the narrow training guide (2026-11-30)
+
+- When a notice or reward shared the row, the selected training guide shortened “Aim & speak” to “Aim.” The 52-pixel Guide now shows Clear and fighter progress together, with Aim and Speak on their own lines. The copy only appears in the existing arrived, armed, ready and in-range state.
+- The focused test reproduced the missing word and passed 247 assertions and 42 negative controls after the change. Independent review cleared the patch. In the iPhone Studio preview, the exact before-and-after renderer functions ran on clones of the game’s button with staged arrival data. The new text measured 40–42 by 32 pixels in the existing 52 by 46 target for 1/3 and 3/3. See `build/tight-training-guide-native.json`. Real voice and physical touch remain separate checks.
+
 ## Make the sparring signs work across input devices (2026-11-30)
 
 - In the disposable PS5 Studio preview, the Rookie sign told players to press E while the HUD showed RB/R1. All three sparring signs now tell players to hit with a beam to start and move out of red rings. The HUD continues to show the current input binding.

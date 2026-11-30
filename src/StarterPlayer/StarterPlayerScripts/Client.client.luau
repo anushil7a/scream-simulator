@@ -1584,14 +1584,18 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow)
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
    ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
-   ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["AIM & SPEAK"]="Aim",["MOVE CLOSER"]="Closer"})[headline]
+   ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
   elseif not data.activeQuest and academy.guideSelection then
    local routeStatus=({["FOLLOW GUIDE"]="En route",["NO ROUTE"]="No route",["ARRIVED"]="Arrived"})[headline]
    local count=detail:match("^%d+/%d+")
-   text="CLEAR\n"..(routeStatus or shortTitle or "Guide")
-   if count then text..="\n"..count end
+   if headline=="AIM & SPEAK" and count then
+    text="Clear "..count.."\nAim\nSpeak"
+   else
+    text="CLEAR\n"..(routeStatus or shortTitle or "Guide")
+    if count then text..="\n"..count end
+   end
   else
    local footer=detail:match("^[%d/]+") or ""
    local destination=not data.activeQuest and (data.training or "Rookie").."\n" or ""
