@@ -889,8 +889,9 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
  local status=locked and ("REQUIRES LV "..requiredLevel)
   or outsideRing and "STEP INTO RING TO FIGHT"
   or blocked
+  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)
   or beamStatus
-  or phase=="Windup" and ((hint and string.upper(hint) or "INCOMING ATTACK · DODGE")..hpSuffix)
+  or phase=="Windup" and ("INCOMING ATTACK · DODGE"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked

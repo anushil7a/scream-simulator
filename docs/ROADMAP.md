@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep the committed warning on the boss target card
+
+- In the iPhone 7 landscape Studio baseline, Ignis's zone label said Step between lanes while the target card said Beyond current range. The target card now prioritizes a committed windup cue over range, cover or alignment advice. Level, arena limits, spawn shield and other combat restrictions retain priority. Range and cover still govern attack availability.
+- At 666 × 316 safe pixels in the matched diagnostic, both labels fit without overlapping the Beams control. The target card showed Step between lanes, then Stay in the clear during the normal scripted sidestep, and Beyond current range after impact. The avatar took zero damage. See `build/compact-boss-warning-native.json`. Studio returned to the desktop preset and the disposable file closed.
+- The focused regression failed before the fix. Independent review reran 93 target-readout assertions and 33 controls. See `build/verify-compact-boss-warning.json` for full checks. This used scripted movement and camera. Real voice and unassisted phone and console play remain open.
+
 ## November 30 show when players have stepped out of a boss warning
 
 - Boss windup guidance now reads the committed block and circle markers for the player’s position. The escape instruction stays within one stud of a marked footprint. Beyond that margin the zone and aimed cards say Stay in the clear. Unknown shapes keep the original wording. Warning timing, ground shapes and damage stay server-authoritative.

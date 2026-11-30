@@ -164,6 +164,12 @@ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER'
 check(not ready and text=='Typhon\\nBEHIND COVER','Cooldown hides boss cover')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,'BEAM COOLDOWN')
 check(ready and text:find('INCOMING ATTACK',1,true),'Cooldown hides incoming boss attack')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE',nil,nil,'Step between lanes')
+check(not ready and text:find('STEP BETWEEN LANES',1,true),'Beam range hid the committed escape cue')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'LINE UP THE BEAM',nil,nil,'Stay in the clear')
+check(not ready and text:find('STAY IN THE CLEAR',1,true),'Beam alignment hid the clear-position cue')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE','YOUR SPAWN SHIELD',nil,'Step between lanes')
+check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'Committed cue masked the active spawn shield')
 do
  local attrs={BossAttackSerial=5,BossAttackAt=12}
  local warningAttrs={BossAttackSerial=5,BossAttackHint="Step into a gap",BossMarkerCount=2}
@@ -267,7 +273,7 @@ readout=source[start:end]+layout
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
-        ('hint and string.upper(hint) or ', '', 'Boss card lost committed movement instruction'),
+        ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Beam range hid the committed escape cue'),
         ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
         ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
         ('academy.BossRules.DodgeHint(hint,children,position)','hint','Aim card ignored the clear warning position'),
@@ -298,7 +304,7 @@ if '--negative-controls' in sys.argv:
         ('local trainingShielded=training and localShielded', 'local trainingShielded=localShielded', 'Own shield changed ordinary resident guidance'),
         ('typeof(home)=="Vector3" and (position-home).Magnitude>academy.TrainingRules.Radius', 'false', 'Outside the sparring pad looked attackable'),
         ('Magnitude>academy.TrainingRules.Radius', 'Magnitude>=academy.TrainingRules.Radius', 'Exact sparring radius did not match server'),
-        ('  or blocked\n  or beamStatus', '  or beamStatus', 'Boss looked vulnerable during own spawn shield'),
+        ('  or blocked\n  or phase=="Windup" and hint', '  or phase=="Windup" and hint', 'Committed cue masked the active spawn shield'),
         ('and not beamStatus and not blocked','and not blocked','Out-of-range boss looked attackable'),
     ]:
         assert readout.count(old)==1
