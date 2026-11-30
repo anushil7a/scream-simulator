@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 guide Garden players to the nearest unwatered bed
+
+- At the eastern Rambla flowerbed, the old active quest packet pointed to the far western bed 60.83 studs away. The server now picks the nearest unwatered bed from the avatar position on acceptance and from the bed just watered after each valid prompt. The selected destination stays steady while the player moves. The guide origin lives only for the current attempt.
+- Matched disposable Studio fixtures staged Mar and the avatar at the same eastern approach. The revised state packet pointed 1.97 studs to the east bed. Scripted holds of the three native prompts advanced progress from 0 to 3 and routed east, middle, west. The ordinary server claim awarded 80 coins and reached level 2 with 59 XP. The avatar was positioned at the beds by the probe, so this does not establish unassisted traversal.
+- Focused catalog, acceptance, prompt, panel and combat quest suites passed. Negative controls caught the old ordering and independently omitted the acceptance, watering and reset updates. Independent review cleared the change. Physical player navigation and the larger release gates remain open.
+
 ## November 30 resume an active quest from resident dialogue
 
 - Talking to Mar with the Garden task already active showed Accept again. It sent a redundant request and closed the conversation. An active task with an available route now offers Continue and opens the existing guide. If the route is unavailable it displays In progress. A stale Continue action leaves the dialogue open and sends no quest request.

@@ -36,7 +36,11 @@ obj.Parent=marker;local saved=root;root=nil;interactQuest(p,obj)
 check(awards==0,'Missing living character awarded progress');root=saved
 interactQuest(p,obj)
 check(awards==1 and session.collected.Bed1,'Valid prompt failed')
-interactQuest(p,obj);check(awards==1,'Repeated garden prompt awarded twice')
+check(session.gardenGuideOrigin==marker.Position,'Watering did not advance the Garden origin')
+local bedOrigin=marker.Position
+marker.Position={};interactQuest(p,obj)
+check(awards==1,'Repeated garden prompt awarded twice')
+check(session.gardenGuideOrigin==bedOrigin,'Repeated prompt moved the Garden origin')
 marker.Name='Bed2';session.data.quests.garden.progress=3;interactQuest(p,obj)
 check(awards==1 and not session.collected.Bed2,'Completed task accepted more progress')
 sessions[p]=nil;interactQuest(p,obj)

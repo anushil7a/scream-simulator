@@ -65,10 +65,17 @@ function Catalog.QuestTargets(session,givers)
  if not Config.CompactCity then return result end
  local data=session.data
  local eligibility={quests=data.quests,availableQuests=data.availableQuests,activeQuest=session.activeQuest}
- local function marker(action)
+ local function marker(action,origin)
+  local nearest,nearestDistance=nil,math.huge
   for _,m in ipairs(Config.CityLayout.QuestMarkers) do
-   if m.action==action and not (session.collected or {})[m.id] then return target(m.position,m.text) end
+   if m.action==action and not (session.collected or {})[m.id] then
+    if not origin then return target(m.position,m.text) end
+    local x,z=m.position.X-origin.X,m.position.Z-origin.Z
+    local distance=x*x+z*z
+    if distance<nearestDistance then nearest,nearestDistance=m,distance end
+   end
   end
+  if nearest then return target(nearest.position,nearest.text) end
  end
  for _,q in ipairs(Config.Quests) do
   if eligible(q,eligibility) then
@@ -76,7 +83,7 @@ function Catalog.QuestTargets(session,givers)
    local destination=giver and target(giver.position,"Talk to "..(q.giver or "quest giver")) or nil
    if q.id=="arena_assist" then destination=target(Config.CityLayout.Teleports.Arena,"Arena · team effort") end
    if session.activeQuest==q.id then
-    if q.id=="garden" then destination=marker("Garden")
+    if q.id=="garden" then destination=marker("Garden",session.gardenGuideOrigin)
     elseif q.id=="beach" then destination=marker("Litter")
     elseif q.id=="delivery" then
      if session.carrying then

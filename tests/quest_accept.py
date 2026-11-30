@@ -11,13 +11,19 @@ local p={};local stops=0;local notices={}
 local definitions={garden={id='garden',name='Garden',goal=3},delivery={id='delivery',name='Delivery',goal=1},sprint={id='sprint',name='Race',goal=1}}
 local Config={GetQuest=function(id)return definitions[id] end}
 local s={activeQuest='garden',data={availableQuests={garden=true,delivery=true,sprint=true},quests={garden={progress=1,claimed=false}}},collected={bed=true}}
+local root={Position={X=-429,Y=36,Z=-160}}
+local function parts()return nil,root end
 local function state(_,message)table.insert(notices,message)end
-local function stopQuest()stops+=1;s.activeQuest=nil;s.questDeadline=nil;s.raceStart=nil;s.carrying=false;s.deliveryStop=nil;s.collected={} end
+local QuestLifecycle=require('../src/ReplicatedStorage/Shared/QuestLifecycle')
+local function stopQuest()stops+=1;QuestLifecycle.Clear(s,Config.GetQuest) end
 '''
 checks='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
+local previousOrigin={}
+s.gardenGuideOrigin=previousOrigin
 accept(p,s,'garden')
 check(stops==0 and s.data.quests.garden.progress==1 and s.collected.bed,'Duplicate acceptance erased garden progress')
+check(s.gardenGuideOrigin==previousOrigin,'Duplicate acceptance re-anchored Garden guide')
 for _,id in ipairs({'delivery','sprint'})do
  s.activeQuest=id;s.data.quests[id]={progress=0,claimed=false};s.questDeadline=90;s.raceStart=65;s.carrying=true;s.deliveryStop='Pier'
  accept(p,s,id)
@@ -27,8 +33,11 @@ s.data.quests.sprint.progress=1;accept(p,s,'sprint')
 check(stops==0 and s.data.quests.sprint.progress==1 and notices[#notices]=='Task complete · claim your reward.','Completed reward was reset')
 accept(p,s,'garden')
 check(stops==1 and s.activeQuest=='garden' and s.data.quests.garden.progress==0,'Switching quests stopped working')
-stopQuest();accept(p,s,'garden')
-check(stops==3 and s.activeQuest=='garden','Abandoned quest could not restart')
+check(s.gardenGuideOrigin==root.Position,'Garden acceptance did not capture the player position')
+stopQuest()
+check(s.gardenGuideOrigin==nil,'Abandon kept the old Garden guide origin')
+root=nil;accept(p,s,'garden')
+check(stops==3 and s.activeQuest=='garden' and s.gardenGuideOrigin==nil,'Garden could not restart without a living avatar')
 s.data.quests.delivery.claimed=true;accept(p,s,'delivery')
 check(stops==3 and s.activeQuest=='garden','Claimed quest replaced active attempt')
 s.data.availableQuests.sprint=false;accept(p,s,'sprint')

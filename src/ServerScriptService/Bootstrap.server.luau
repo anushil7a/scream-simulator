@@ -948,7 +948,9 @@ local function interactQuest(p,obj)
   local kind=marker:GetAttribute("QuestAction")
   if kind=="Garden" and s.activeQuest=="garden" then
    if s.collected[marker.Name] then state(p,"This bed is already watered.");return end
-   s.collected[marker.Name]=true;questProgress(p,"Garden");state(p,"Flowers watered · thanks for helping the neighborhood!")
+   s.collected[marker.Name]=true
+   s.gardenGuideOrigin=marker.Position
+   questProgress(p,"Garden");state(p,"Flowers watered · thanks for helping the neighborhood!")
   elseif kind=="Litter" and s.activeQuest=="beach" then
    if s.collected[marker.Name] then state(p,"Already collected this bottle.");return end
    s.collected[marker.Name]=true;questProgress(p,"Litter")
@@ -1106,7 +1108,14 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if q then local v=s.data.quests[q.id];if not v then v={progress=0,claimed=false};s.data.quests[q.id]=v end
    if not v.claimed and v.progress>=q.goal then state(p,"Task complete · claim your reward.",nil,false,"questClaim");return end
    if s.activeQuest==q.id then state(p,"Task already active · continue your current attempt.");return end
-   if not v.claimed then stopQuest(p);v.progress=0;s.activeQuest=q.id;state(p,q.name.." accepted")
+   if not v.claimed then
+    stopQuest(p);v.progress=0;s.activeQuest=q.id
+    if q.id=="garden" then
+     -- Keep the same next bed while the player walks. Watering advances the origin.
+     local _,root=parts(p)
+     s.gardenGuideOrigin=root and root.Position or nil
+    end
+    state(p,q.name.." accepted")
     if q.id=="nick" then Soccer.Start(p,function(message) state(p,message) end,function()
      if sessions[p]==s and s.activeQuest=="nick" then s.questDeadline=nil;questProgress(p,"Soccer");state(p,"Nick: WE DID IT!") end
     end,function() if sessions[p]==s and s.activeQuest=="nick" then stopQuest(p);state(p,"Nick: Attempt ended. Return to the court and accept my task to try again.") end end) end
