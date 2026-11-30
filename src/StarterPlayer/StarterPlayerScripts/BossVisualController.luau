@@ -1,5 +1,7 @@
 -- One nearby boss at a time; tokens cancel stale asynchronous visual construction.
 local Controller={}
+local VISUAL_RANGE=180
+local SWITCH_ADVANTAGE=16
 function Controller.new(options)
  local self={current=nil,generation=0,stopped=false}
  local canBuild=options.canBuild or function()return true end
@@ -12,17 +14,20 @@ function Controller.new(options)
  end
  function self:Step(origin,candidates)
   if self.stopped then return end
-  local chosen,best=nil,180
+  local current=self.current
+  local chosen,best=nil,VISUAL_RANGE
   if origin then
    for _,candidate in ipairs(candidates) do
     local distance=((candidate.home or candidate.center)-origin).Magnitude
-    if distance<best and (canBuild(candidate.source) or self.current and self.current.ready and self.current.source==candidate.source) then
-     chosen=candidate;best=distance
+    local same=current and current.source==candidate.source and current.scale==candidate.scale and current.id==candidate.id
+    local rank=same and distance-SWITCH_ADVANTAGE or distance
+    if distance<VISUAL_RANGE and rank<best and (canBuild(candidate.source) or current and current.ready and current.source==candidate.source) then
+     chosen=candidate;best=rank
     end
    end
   end
-  if self.current and chosen and self.current.source==chosen.source and self.current.scale==chosen.scale and self.current.id==chosen.id then
-   self.current.candidate=chosen;return
+  if current and chosen and current.source==chosen.source and current.scale==chosen.scale and current.id==chosen.id then
+   current.candidate=chosen;return
   end
   self:Clear()
   if not chosen then return end

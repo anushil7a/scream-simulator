@@ -119,6 +119,29 @@ ctl:Step(Vector3.new(300,3,0),{a,b});check(models[1].destroyed and #models==2,'s
 pending[2]();ctl:Step(nil,{a,b});check(models[2].destroyed and ctl.current==nil,'respawn cleanup')
 ctl:Step(Vector3.new(300,3,0),{b});b.source.Parent=nil;pending[3]();check(ctl.current==nil,'stream-out during build')
 ctl:Destroy();ctl:Step(Vector3.new(0,35,0),{a});check(ctl.current==nil,'destroyed controller restarted')
+local handoffs={}
+local stable=Controller.new({
+ create=function(id)
+  table.insert(handoffs,id)
+  return {Parent=true,Destroy=function(self)self.Parent=nil end}
+ end,
+ spawn=function(fn)fn()end,build=function()return true end,
+})
+local west={id='aurelia',source={Parent=true},center=Vector3.new(0,0,0)}
+local east={id='golem',source={Parent=true},center=Vector3.new(250,0,0)}
+local pair={west,east}
+stable:Step(Vector3.new(120,0,0),pair)
+for _,x in ipairs({130,120,130,120,130}) do stable:Step(Vector3.new(x,0,0),pair) end
+check(#handoffs==1 and stable.current.id=='aurelia','Small midpoint crossings rebuilt nearby bosses')
+stable:Step(Vector3.new(145,0,0),pair)
+check(#handoffs==2 and stable.current.id=='golem','Boss failed to switch after a clear approach')
+stable:Step(Vector3.new(120,0,0),pair)
+check(#handoffs==2 and stable.current.id=='golem','Return crossing lost the current boss too early')
+stable:Step(Vector3.new(120,0,0),{west})
+check(#handoffs==3 and stable.current.id=='aurelia','Missing current source blocked a replacement')
+stable:Step(Vector3.new(180,0,0),{west})
+check(stable.current==nil,'Boss stayed resident at the hard distance limit')
+stable:Destroy()
 local queued={};local replacements={}
 local changing=Controller.new({create=function()local m={Parent=true,Destroy=function(self)self.Parent=nil end};table.insert(replacements,m);return m end,
  spawn=function(fn)table.insert(queued,fn)end,pause=function()end,build=function(_,_,_,alive,_,scale)check(alive() and scale==1.6,'stale scale build');return true end})
@@ -184,6 +207,9 @@ def run(body, expected=None):
   print(result.stdout.strip())
 run(code)
 for old,new,message in [
+ ('local SWITCH_ADVANTAGE=16','local SWITCH_ADVANTAGE=0','Small midpoint crossings rebuilt nearby bosses'),
+ ('local SWITCH_ADVANTAGE=16','local SWITCH_ADVANTAGE=64','Boss failed to switch after a clear approach'),
+ ('distance<VISUAL_RANGE and rank<best','rank<best','Boss stayed resident at the hard distance limit'),
  ('p.Size=Vector3.new(table.unpack(entry.size))*scale','p.Size=Vector3.new(table.unpack(entry.size))','scaled dimensions wrong'),
  ('center+v[1]*scale','center+v[1]','scaled position moved ground'),
  ('math.clamp(height,0,20)','5','ground anchor scaled or hardcoded'),

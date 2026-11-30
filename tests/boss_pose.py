@@ -351,7 +351,7 @@ run(m=motion.replace('-150*hit*radians,0,-54*hit*radians','0,0,0'),expected='Aur
 run(m=motion.replace('-54*hit*radians','0'),expected='Aurelia thrust tip misses the warning lane')
 run(m=motion.replace('then arm=CFrame.new(x,y,z)*arm end','then arm=arm end'),expected='Aurelia lost the authored forward drive')
 run(m=motion.replace('4.13*scale,-.55*scale,-150','4.3*scale,-.55*scale,-150'),expected='Aurelia let go of the trident')
-run(c=controller.replace('self.current.id==chosen.id then','self.current.id==chosen.id and self.current.center==chosen.center then'),expected='movement rebuilt pending appearance')
+run(c=controller.replace('current.id==chosen.id then','current.id==chosen.id and current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
 run(m=motion.replace('if defeated then self.quietTarget=nil;return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
 run(m=motion.replace('if quietTarget and self.quietTarget==quietTarget then return true end',''),expected='stationary reduced rig rewrote its pose')

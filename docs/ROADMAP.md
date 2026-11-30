@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 stabilize nearby boss models
+
+- The City client keeps the current boss model through small changes in nearest distance using a 16-stud preference. It still keeps only one model within the strict 180-stud radius. A clear approach to a different boss can switch models. Server combat and boss placements are unaffected.
+- In the disposable Studio baseline, alternating across six staged positions at two points on the stadium tiers about ten studs apart switched the live client between Aurelia (249 descendants) and the Decibel Golem (292) five times. Physics raycasts from those points had a clear path toward Aurelia and hit stadium geometry toward the Golem. Repeating the same positions in the rebuilt fixture kept Aurelia loaded for all five crossings. Staging a clear move toward the Golem switched once, and moving out of range removed the model. Both fixtures were closed.
+- Independent review cleared the change. The focused suites passed 62,252 renderer/lifecycle assertions and 311,850 pose/controller assertions using mocks, with negative controls for removing the margin, making it too large, or allowing it past the range cap. See `build/verify-boss-handoff-final.json` for aggregate evidence. Selection still uses distance. Unassisted play on the tiers and physical device frame time during multi-player fights remain open.
+
 ## November 30 avoid recommending weaker starter gear
 
 - Gear Ready now clears when the player already owns gear with a higher beam power bonus, even when that item is unequipped. The existing affordability cue still works for a first upgrade. The Megaphone remains in the catalog.
