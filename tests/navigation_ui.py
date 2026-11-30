@@ -114,6 +114,11 @@ local Config={GetQuest=function()return nil end}
 local mode,compact,distance='Arrived',true,8
 local health,state=265,'Moving'
 local serverNow,deadline=10000,nil
+local voiceCooldown,protectionRemaining=0,0
+local sustainedControl,voiceActive
+local windowFocused,inputMuted,blocked=true,false,false
+local function voiceEligibilityHint()return nil,inputMuted end
+local function beamBlocked()return blocked end
 local boss={GetAttribute=function(_,key)
  if key=='BossHealth' then return health end
  if key=='BossState' then return state end
@@ -154,6 +159,45 @@ academy.refreshCompactObjective(true,0,serverNow)
 assert(academy.compactObjective.Text=="CLEAR\nHit boss","Tight boss guide lost the action to join")
 compact=false
 check("Whispering Metronome · Lv 10\nHit boss to join")
+sustainedControl={armed=false,gate={needsQuiet=false}}
+data.micReady=false
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nBeams","Tight boss guide lost the microphone cue")
+data.micReady=true
+check("Whispering Metronome · Lv 10\nTurn Beams on")
+academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="Turn Beams on\nClear guide","Compact boss guide lost the arming cue")
+sustainedControl.armed=true
+check("Whispering Metronome · Lv 10\nAim at boss and speak")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nAim\nSpeak","Tight boss guide lost how to attack")
+voiceCooldown=3
+check("Whispering Metronome · Lv 10\nWait for beam cooldown")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nWait","Tight boss guide lost the cooldown")
+voiceCooldown=0; sustainedControl.gate.needsQuiet=true
+check("Whispering Metronome · Lv 10\nGo quiet, then speak")
+sustainedControl.gate.needsQuiet=false; sustainedControl.attack={}
+check("Whispering Metronome · Lv 10\nStarting beam…")
+sustainedControl.attack.acknowledged=true; voiceActive=true
+check("Whispering Metronome · Lv 10\nKeep aiming")
+sustainedControl.attack=nil
+check("Whispering Metronome · Lv 10\nBeam ending")
+voiceActive=false;protectionRemaining=2
+check("Whispering Metronome · Lv 10\nWait for spawn shield")
+protectionRemaining=0;academy.trainingMovement="FINISH DODGE"
+check("Whispering Metronome · Lv 10\nFinish your dodge")
+academy.trainingMovement="KNOCKDOWN"
+check("Whispering Metronome · Lv 10\nRecovering from knockdown")
+academy.trainingMovement=nil
+inputMuted=true
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+inputMuted=false;blocked=true
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+blocked=false;windowFocused=false
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+windowFocused=true;sustainedControl=nil
 data.bossRewardDeadlines={metronome=10209.25}
 check("Whispering Metronome · Lv 10\nReward cooldown 210s")
 academy.refreshCompactObjective(false,0,serverNow)
@@ -204,14 +248,16 @@ academy.guideTarget={label="Coast"}
 check("Arrived")
 print("PASS",n,"actual guide HUD state checks")
 '''
-compact_start=s.index('function academy.bossGuideArrival(')
+compact_start=s.index('academy.bossArrivalVoiceText=')
 compact_end=s.index('function academy.refreshMenuCaption(',compact_start)
 compact_source=s[compact_start:compact_end]
+opening_start=s.index('function academy.bossOpeningStatus(')
+opening_source=s[opening_start:s.index('function academy.bossDisplayPhase(',opening_start)]
 
 def check_arrival(source, failure=None, compact=compact_source):
  with tempfile.TemporaryDirectory() as directory:
   p=Path(directory)/'guide-arrival.luau'
-  p.write_text(arrival.removesuffix('local function render()\n')+compact+
+  p.write_text(arrival.removesuffix('local function render()\n')+opening_source+compact+
    'local function render()\n'+source+expected,encoding='utf-8')
   result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
  if failure:
@@ -223,6 +269,13 @@ def check_arrival(source, failure=None, compact=compact_source):
 
 check_arrival(render)
 if '--negative-controls' in sys.argv:
+ check_arrival(render,'Check the Beams button',
+  compact_source.replace('if not sustainedControl then return "Hit boss to join","Hit boss" end',
+                         'if true then return "Hit boss to join","Hit boss" end'))
+ check_arrival(render,'Tight boss guide lost how to attack',
+  compact_source.replace('"Aim\\nSpeak"','"Hit boss"'))
+ check_arrival(render,'Wait for beam cooldown',
+  compact_source.replace('bossOpeningStatus((voiceCooldown or 0)>0,','bossOpeningStatus(false,'))
  check_arrival(render,'Reward cooldown 210s',compact_source.replace('rewardDeadline>serverNow','rewardDeadline<serverNow'))
  check_arrival(render,'Guide showed Returns in 0s instead of Boss defeated',compact_source.replace('deadline>serverNow','deadline>=serverNow'))
  check_arrival(render,'Guide showed Returns in 2s instead of Returns in 3s',compact_source.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'))

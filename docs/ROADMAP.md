@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 match boss arrival guidance to beam readiness
+
+- Arriving at a boss with automatic beams now shows the same beam readiness as the aim card. The route gives a next action for unavailable and disarmed voice, cooldown, quiet gating, and active beams. Level requirements, defeated bosses and reward timers keep their existing priority.
+- With a staged level-10 character and camera in disposable zero-ID Studio Play, the real Metronome route changed from **Follow the markers** to **Check the Beams button** on arrival. The visible aim card said **CHECK BEAMS · 265/265**. The guide fit in 204 × 54 at a 1919 × 992 safe viewport. Native TextService measured all eight tight labels within 52 × 46. These are font measurements for the tight layout. The session did not exercise a physical phone, headset or controller and the disposable place was closed.
+- The pre-fix regression offered **Hit boss to join** with unavailable voice. Independent review cleared the correction and reran 48 selection checks, 33 guide states and eight negative controls. See `build/boss-arrival/native-result.json` and `build/verify-boss-arrival-final.json`.
+
 ## November 30 return controller focus after talking to Rookie
 
 - Pressing A/Cross on the selected Talk HUD button now returns focus to gameplay. Rookie's sparring tip does not open a conversation, so the old button could stay selected. The direct LT/L2 Talk binding retains its existing behavior.

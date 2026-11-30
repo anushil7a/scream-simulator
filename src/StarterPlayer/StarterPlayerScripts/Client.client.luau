@@ -1634,7 +1634,17 @@ function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if academy.trainingNeedsCloser() then return short and "MOVE CLOSER" or "Move closer to the fighter" end
  return short and "AIM & SPEAK" or "Aim at the fighter and speak"
 end
-function academy.bossGuideArrival(id,minimumLevel,serverNow)
+academy.bossArrivalVoiceText={
+ ["BEAM COOLDOWN"]={"Wait for beam cooldown","Wait","Beam cooldown"},
+ ["BEAM UNAVAILABLE"]={"Check the Beams button","Beams","Check Beams"},
+ ["BEAMS OFF"]={"Turn Beams on","Beam off"},
+ ["GO QUIET"]={"Go quiet, then speak","Quiet"},
+ ["STARTING BEAM"]={"Starting beam…","Starting"},
+ ["KEEP AIMING"]={"Keep aiming","Aim"},
+ ["BEAM ENDING"]={"Beam ending","Ending"},
+ ["STRIKE NOW"]={"Aim at boss and speak","Aim\nSpeak","Aim & speak"},
+}
+function academy.bossGuideArrival(id,minimumLevel,serverNow,voiceCooldown,shielded,voiceActive)
  if data.level<minimumLevel then return "Requires Lv "..minimumLevel,"Lv "..minimumLevel.."+" end
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
  local encounters=world and world:FindFirstChild("BossEncounters")
@@ -1655,7 +1665,16 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow)
    local remaining=math.ceil(rewardDeadline-serverNow).."s"
    return "Reward cooldown "..remaining,"Loot wait","Loot wait "..remaining
   end
-  return "Hit boss to join","Hit boss"
+  if not sustainedControl then return "Hit boss to join","Hit boss" end
+  if shielded then return "Wait for spawn shield","Shield","Spawn shield" end
+  local motion=academy.trainingMovement
+  if motion=="FINISH DODGE" then return "Finish your dodge","Dodge" end
+  if motion=="KNOCKDOWN" then return "Recovering from knockdown","Down","Knocked down" end
+  local _,inputMuted=voiceEligibilityHint(true)
+  local unavailable=not windowFocused or beamBlocked() or data.micReady~=true or inputMuted
+  local cue=academy.bossOpeningStatus((voiceCooldown or 0)>0,sustainedControl,unavailable,os.clock(),voiceActive)
+  local labels=academy.bossArrivalVoiceText[cue]
+  return labels[1],labels[2],labels[3]
  end
  return "Boss unavailable","No boss"
 end
@@ -1669,7 +1688,7 @@ function academy.questGuideArrival(selection)
  if selection.id=="beach" then return "Use the Collect prompt" end
  if selection.id=="delivery" then return "Use the order prompt" end
 end
-function academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
+function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
  local quest=Config.GetQuest(data.activeQuest)
  if quest then
   local saved=data.quests[quest.id]
@@ -1682,7 +1701,7 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
  local status=academy.guide:GetStatus()
  local target=academy.guideTarget
  if status=="Arrived" and selection.kind=="boss" and target and target.minimumLevel then
-  local arrival,short,compactArrival=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow)
+  local arrival,short,compactArrival=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow,voiceCooldown,shielded,voiceActive)
   return (compactArrival or arrival).."\nClear guide",short
  end
  if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
@@ -1703,11 +1722,11 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
  end
  return heading.."\nClear guide"
 end
-function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielded)
+function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielded,voiceActive)
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
  objective.TextSize=limited and 11 or 12
- local text,routeShort=academy.compactObjectiveText(voiceCooldown,serverNow,shielded)
+ local text,routeShort=academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
  if limited and routeShort then text="CLEAR\n"..routeShort
  elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
@@ -3153,7 +3172,7 @@ connectClient(Run.RenderStepped,function(dt)
     if interaction then status=interaction;distance=nil end
    end
    if status=="Arrived" and academy.guideTarget.minimumLevel then
-    status=academy.bossGuideArrival(selection.id,academy.guideTarget.minimumLevel,serverNow)
+    status=academy.bossGuideArrival(selection.id,academy.guideTarget.minimumLevel,serverNow,voiceCooldown,protectionRemaining>0,voiceActive)
     distance=nil
    end
    if compact and status=="Route unavailable" then status="No route" end
@@ -3311,7 +3330,7 @@ connectClient(Run.RenderStepped,function(dt)
  local shortcutVisible=shop.Visible and not modal.Visible and questShortcut~="QUESTS"
  if questsToggle.Visible~=shortcutVisible then questsToggle.Visible=shortcutVisible end
  academy.passesToggle.Visible=shop.Visible and gameplayVisible and not devPanel.Visible
- if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow,protectionRemaining>0) end
+ if academy.compactObjective.Visible then academy.refreshCompactObjective(questsToggle.Visible,voiceCooldown,serverNow,protectionRemaining>0,voiceActive) end
  talkButton.Visible=talkTarget~=nil and gameplayVisible
  talkButton.Size=UDim2.fromOffset(academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120,touch and 44 or 34)
  if academy.stackedTouchActions then
