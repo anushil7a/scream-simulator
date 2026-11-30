@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Verify a full Aurelia fight, payout and natural respawn (2026-11-29)
+
+- A staged level-40 avatar with 206 HP defeated full-health Aurelia through three ordinary sustained beam casts. The local Test Tools profile earned no reward as intended. The server set the 90-second deadline and restored 350 HP about 0.047 seconds after it elapsed. After a scripted reposition for HUD observation, the fitted compact guide showed Back 1s and returned to Hit boss.
+- A fresh temporary profile staged at level 40 without entering Test Tools defeated Aurelia again through three beam casts, with 108 player HP left. The server credited one receipt for 150 XP and 50 coins. At 558 × 201 safe pixels, clicking the fitted Notice button opened the full fitted receipt. Two level-20 scripted attempts were knocked out first with 19 and 13 boss HP remaining. These paths used staged aim and synthetic mic input. They do not establish player difficulty or real voice performance.
+- Focused boss service and guide checks passed with their negative controls. Gameplay source remained unchanged. The evidence and fixture hash are in `build/aurelia-full-fight-native.json`. Studio was restored to its default viewport and the disposable place closed. GitHub returned no open PR. Human boss combat, physical devices and voice still require the approved playtest.
+
 ## Keep boss arrival instructions visible on small screens (2026-11-29)
 
 - The compact HUD reduced boss arrivals to Arrived and then hid the guide in the PvP stadium. The wide and compact guides now share the same level, join, defeated, respawn and unavailable checks. The compact PvP exception requires that the player explicitly selected a boss, arrived and has no active quest. The button still clears the route.
