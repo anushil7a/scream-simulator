@@ -66,8 +66,10 @@ check(meter.Position.x==14 and meter.Position.y==164 and meter.Position.x+meter.
 meterLayout(750,323,true)
 check(meter.Position.x==-115 and meter.Position.y==-96 and meter.Size.y==84 and meter.RecentAmplitude.Visible,
  'Full meter did not restore after resize')
-local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition)
+local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput)
  local Config={ResonanceLayout=preview and {} or nil}
+ local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
+ local UIS={PreferredInput=preferredInput or (touch and 'touch' or 'keyboard')}
  local viewport=view or (touch and {X=750,Y=323} or {X=567,Y=241})
  local showQuest,gameplayVisible=true,not paused
  local data={activeQuest=type(active)=='string' and active or active and 'sprint' or nil,combatChallenges={fighters=progress}}
@@ -136,9 +138,13 @@ _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='quest',id='t
 check(arrival=='Training courtyard\nArrived · 42 studs N','Another guide type showed fight instructions')
 local portal={kind='place',id='hall_portal'}
 local _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Arrived')
-check(portalArrival=='PvP Arena Portal\nUse the portal prompt','Full portal guide omits the next action')
+check(portalArrival=='PvP Arena Portal\nHold F at the portal','Full portal guide omits the keyboard hold')
 _,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived')
-check(portalArrival=='Use the portal prompt','Compact portal panel omits the next action')
+check(portalArrival=='Hold the portal prompt','Compact portal panel omits the touch hold')
+_,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived',nil,nil,nil,nil,nil,'pad')
+check(portalArrival=='Hold X/Square at the portal','Controller portal guide omits the hold on a touch-capable device')
+_,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived',nil,nil,nil,nil,nil,'keyboard')
+check(portalArrival=='Hold F at the portal','Preferred keyboard received the touch instruction')
 _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Follow the markers')
 check(portalArrival=='PvP Arena Portal\nFollow the markers · 42 studs N','Portal cue replaced active directions')
 local mar={kind='mar',id='gardens'}
@@ -209,6 +215,8 @@ local function beamBlocked()return false end
 local function voiceEligibilityHint()return nil,false end
 local quests={sprint={id='sprint',goal=3},garden={id='garden',goal=3},beach={id='beach',goal=6},delivery={id='delivery',goal=1}}
 local Config={CompactCity=true,GetQuest=function(id)return quests[id] end}
+local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
+local UIS={PreferredInput='touch'}
 Config.VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local measuredDistance=10
 local fighterRoot={Position=setmetatable({},{__sub=function()return {Magnitude=measuredDistance}end})}
@@ -262,9 +270,18 @@ check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Compact training route missing progr
 academy.refreshCompactObjective(true);check(b.Text=='CLEAR\nEn route\n1/3','Tight row concealed the active route clear action')
 status='Arrived'
 academy.guideSelection={kind='place',id='hall_portal'}
-refresh(true);check(b.Text=='Clear guide\nUse portal prompt','Compact portal objective omits the next action')
+refresh(true);check(b.Text=='Clear guide\nHold prompt','Compact portal objective omits the touch hold')
 academy.refreshCompactObjective(true)
-check(b.Text=='CLEAR\nUse\nportal','Tight portal objective omits the next action')
+check(b.Text=='CLEAR\nHold\nprompt','Tight portal objective omits the touch hold')
+UIS.PreferredInput='pad';refresh(true)
+check(b.Text=='Clear guide\nHold X/Square','Compact portal objective did not update for controller')
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nHold\nprompt','Tight controller portal objective omitted the hold')
+UIS.PreferredInput='keyboard';refresh(true)
+check(b.Text=='Clear guide\nHold F','Compact portal objective did not update for keyboard')
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nHold F','Tight keyboard portal objective omitted the binding')
+UIS.PreferredInput='touch'
 data.activeQuest='sprint';refresh(true)
 check(b.Text=='VIEW QUEST\n0/3','Portal arrival covered an active quest')
 data.activeQuest=nil
@@ -483,9 +500,10 @@ cases = [
     ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
     ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
     ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),
-    ('status="Use the portal prompt"', 'status="Arrived"', 'Full portal guide omits the next action'),
-    ('return "Clear guide\\nUse portal prompt","Use\\nportal"', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the next action'),
-    ('return "Clear guide\\nUse portal prompt","Use\\nportal"', 'return "Clear guide\\nUse portal prompt","Arrived"', 'Tight portal objective omits the next action'),
+    ('status=academy.portalPromptHint()', 'status="Arrived"', 'Full portal guide omits the keyboard hold'),
+    ('return "Clear guide\\n"..hold,tight', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the touch hold'),
+    ('return "Clear guide\\n"..hold,tight', 'return "Clear guide\\n"..hold,"Arrived"', 'Tight portal objective omits the touch hold'),
+    ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
     ('if academy.touchActionRail and w<448 and width>=196 and y+height<=h-95 then', 'if false then', 'Packed landscape Guide activation lost status and Clear'),
     ('width=math.min(width,academy.touchActionRail-x)', 'width=width', 'Landscape tracker overlaps combat'),
     ('text=destination..(shortTitle or "GUIDE")', 'text=(shortTitle or "GUIDE")',

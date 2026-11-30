@@ -1670,6 +1670,16 @@ function academy.questGuideArrival(selection)
   return "Use the order prompt","Pick up"
  end
 end
+function academy.portalPromptHint()
+ local input=UIS.PreferredInput
+ if input==Enum.PreferredInput.Gamepad then
+  return "Hold X/Square at the portal","Hold X/Square","Hold\nprompt"
+ end
+ if input==Enum.PreferredInput.Touch then
+  return "Hold the portal prompt","Hold prompt","Hold\nprompt"
+ end
+ return "Hold F at the portal","Hold F","Hold F"
+end
 function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
  local selection=academy.guideSelection
  local quest=Config.GetQuest(data.activeQuest)
@@ -1692,7 +1702,8 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
   return (compactArrival or arrival).."\nClear guide",short
  end
  if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
-  return "Clear guide\nUse portal prompt","Use\nportal"
+  local _,hold,tight=academy.portalPromptHint()
+  return "Clear guide\n"..hold,tight
  end
  if status=="Arrived" and selection.kind=="mar" then
   local arrival,short=academy.questGuideArrival(selection)
@@ -3208,7 +3219,7 @@ connectClient(Run.RenderStepped,function(dt)
     end
    end
    if status=="Arrived" and selection.kind=="place" and selection.id=="hall_portal" then
-    status="Use the portal prompt"
+    status=academy.portalPromptHint()
     distance=nil
    end
    if status=="Arrived" then

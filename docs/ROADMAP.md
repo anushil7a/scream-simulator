@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 name the hold action at City’s PvP portal
+
+- On arrival at the PvP Arena Portal, the full guide shows **Hold F at the portal**, **Hold X/Square at the portal**, or **Hold the portal prompt** based on preferred input. The compact objective retains Clear Guide. At 52 × 46 pixels it uses **Hold prompt** for touch and gamepad, leaving the exact gamepad button to the native prompt.
+- In zero-ID City Studio Play the actual guide arrived at the native portal from a staged position. It displayed all three full labels at 204 × 54 pixels with staged input preferences. The initial compact touch text measured 109 pixels in a 104-pixel button. **Hold prompt** measured 72 × 24 in the same cloned native widget. The native F / ButtonX prompt required a 0.25-second hold, and a scripted hold produced the expected local rehearsal response. See `build/portal-hold-hints-native/native-result.json`. The final rebuild fit all nine samples. Closed both fixture tabs and restored Studio’s start page.
+- Independent review passed 295 guide, layout and objective assertions and 60 negative controls, plus the travel suite. Full build evidence is in `build/verify-portal-hold-hints-final.json`. Physical controls and the linked City–Hall round trip remain open. The latter needs an approved isolated universe and both test place IDs.
+
 ## November 30 wait for microphone confirmation before arming Beams
 
 - If local microphone setup finishes before the server confirms it, pressing Beams shows a wait message and leaves attacks OFF. Once confirmed, a fresh press arms them. Turning Beams OFF remains available through the pending state.
