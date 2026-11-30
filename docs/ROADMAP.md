@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 explain when a trainer cannot advance the Fighters challenge
+
+- The aimed training card now shows No Challenge Credit when the shared reward factor falls below the server's challenge cutoff. The fighter can still take damage and pay ordinary XP and coins. Range, cover, pad boundaries and spawn protection retain priority.
+- In a disposable desktop Studio fixture, the same Rookie target showed Training Fighter at level 44 and No Challenge Credit at level 45. The new two-line card measured 148 by 28 in a 310 by 40 allocation. This used staged level, position, and aim. It did not play out a new fight. See `build/training-band-native/evidence.json`. The fixture closed.
+- Independent review cleared the change. The focused suite passed 88 assertions and 32 controls. All 323 local checks and builds passed with unchanged inputs. Verify comprehension in an unassisted device playtest.
+
 ## November 30 prioritize paid training assist receipts
 
 - Paid training assists now use the same receipt priority as paid solo wins. The receipt keeps the Assist wording and exact credited XP and coins. The compact Reward button opens either receipt. Save warnings and urgent errors stay higher priority. Reward amounts, credit eligibility and the queue limit are unchanged.

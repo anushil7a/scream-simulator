@@ -10,6 +10,7 @@ end=source.index('local sprintButton=',start)
 setup='''
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules'),
  BossRules=require('../src/ReplicatedStorage/Shared/BossRules')}
+local Progression=require('../src/ReplicatedStorage/Shared/Progression')
 local vectorMeta={__sub=function(a,b)return {Magnitude=vector.magnitude(a.value-b.value)}end}
 local function position(x,y,z)return setmetatable({value=vector.create(x,y,z)},vectorMeta)end
 local function typeof(v)return type(v)=='table' and getmetatable(v)==vectorMeta and 'Vector3' or type(v)end
@@ -75,6 +76,18 @@ text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),tru
 check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Own spawn shield left the fighter looking attackable')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after shield expiry')
+
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,44)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Last level in the Rookie challenge band was excluded')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,45)
+check(ready and text=='Gardener\\nNO CHALLENGE CREDIT','Outleveled Rookie looked like a qualifying fight')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,45)
+check(not ready and text=='Gardener\\nBEHIND COVER','Challenge guidance displaced a combat restriction')
+trainingTier='brawler'
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,45)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Same-level Brawler appeared to be ineligible')
+trainingTier='rookie'
+
 trainingHome=position(10,5,-8)
 text,ready=residentTargetInfo(resident,h,false,false,false,position(42.01,5,-8))
 check(not ready and string.find(text,'MOVE TOWARD PAD CENTER',1,true),'Outside the sparring pad looked attackable')
@@ -232,7 +245,7 @@ def run(fragment, expected=None):
 layout=source[source.index('function academy.shortAimInset('):source.index('local reportedReady=nil;')]
 
 setup+='''
-local Config={}
+local Config={Progression=Progression}
 local gui={}
 local aimGui={AbsolutePosition={X=0,Y=-58}}
 local aimInfo={Parent=gui}
@@ -243,7 +256,7 @@ local GuiService={GetInsetArea=function()return inset end}
 local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
-assert candidate_call.endswith(',root.Position,protectionRemaining>0)'), 'Aimed fighter did not receive the live shield state'
+assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level)'), 'Aimed fighter did not receive the live shield state'
 readout=source[start:end]+layout
 run(readout)
 if '--negative-controls' in sys.argv:
@@ -269,7 +282,10 @@ if '--negative-controls' in sys.argv:
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the opponent looking attackable'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
         ('(training and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
-        ('model:GetAttribute("TrainingTier")~=nil', 'false', 'Training tier did not identify a fighter'),
+        ('trainingTier~=nil', 'false', 'Training tier did not identify a fighter'),
+        ('status="NO CHALLENGE CREDIT"', 'status="TRAINING FIGHTER"', 'Outleveled Rookie looked like a qualifying fight'),
+        ('RewardLevel(tier,level))<.5', 'RewardLevel(tier,level))<=.5', 'Last level in the Rookie challenge band was excluded'),
+        ('if training and available and level then', 'if training and level then', 'Challenge guidance displaced a combat restriction'),
         ('or trainingShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the fighter looking attackable'),
         ('and not trainingShielded and', 'and', 'Own spawn shield left the fighter looking attackable'),
         ('local trainingShielded=training and localShielded', 'local trainingShielded=localShielded', 'Own shield changed ordinary resident guidance'),
