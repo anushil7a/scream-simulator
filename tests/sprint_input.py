@@ -70,6 +70,10 @@ for i=1,20 do began(shift,false);ended(shift) end
 check(not sprinting and #messages==sent+41,'Tap dispatch lost starts/stops')
 began(shift,true);check(not sprinting,'Processed key started sprint')
 began({KeyCode=Enum.KeyCode.V},false);check(not sprinting,'Removed view key changed sprint')
+setSprint(true) -- Same transition as the on-screen toggle.
+began(shift,false);ended(shift)
+check(sprinting,'Keyboard release canceled the on-screen sprint toggle')
+setSprint(false)
 local primary={Name='Gamepad1'}
 local secondary={Name='Gamepad2'}
 local keyboard={Name='Keyboard'}
@@ -121,17 +125,25 @@ check(GuiService.SelectedObject==foreign,'Back released selection outside our HU
 GuiService.SelectedObject=nil;press(keys.ButtonB)
 
 press(keys.ButtonL3);local padSent=#messages
-check(sprinting and academy.sprintController==primary,'Controller did not start sprint')
+check(sprinting and academy.sprintSource==primary,'Controller did not start sprint')
 press(keys.ButtonL3)
 ended({KeyCode=keys.ButtonL3,UserInputType=secondary})
 disconnected(secondary)
 check(sprinting and #messages==padSent,'Another controller interrupted sprint or repeat sent another start')
+began(shift,false);ended(shift)
+check(sprinting and #messages==padSent,'Keyboard release canceled the controller hold')
 ended({KeyCode=keys.ButtonL3,UserInputType=primary})
 check(not sprinting and messages[#messages]==false,'Controller release left sprint active')
+began(shift,false);press(keys.ButtonL3)
+ended({KeyCode=keys.ButtonL3,UserInputType=primary})
+check(sprinting,'Controller release canceled the keyboard hold')
+disconnected(primary)
+check(sprinting,'Unrelated disconnect canceled the keyboard hold')
+ended(shift);check(not sprinting,'Keyboard owner no longer stopped sprint')
 press(keys.ButtonL3);disconnected(primary)
-check(not sprinting and not academy.sprintController,'Controller disconnect left sprint active')
+check(not sprinting and not academy.sprintSource,'Controller disconnect left sprint active')
 press(keys.ButtonL3);windowFocused=false;setSprint(true);windowFocused=true
-check(not sprinting and not academy.sprintController,'Interruption kept stale sprint controller')
+check(not sprinting and not academy.sprintSource,'Interruption kept stale sprint controller')
 press(keys.ButtonL3);check(sprinting,'New press after interruption did not recover')
 setSprint(false)
 sustainedControl=nil
@@ -197,9 +209,9 @@ GuiService.SelectedObject=foreign;modal.Visible=false;academy.updateControllerFo
 check(GuiService.SelectedObject==foreign,'Closing a controller panel cleared Roblox selection')
 print('PASS '..count..' actual sprint and controller input checks with mocked UI/character state')
 '''
-def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice):
+def run(handler,disconnect_handler=disconnect,focus_handler=focus,voice_handler=voice,controls=s[start:end]):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.sprint_input_',dir=root/'tests',delete=False) as f:
-        path=Path(f.name);f.write(setup+voice_handler+s[start:end]+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
+        path=Path(f.name);f.write(setup+voice_handler+controls+handler+disconnect_handler+checks.replace("-- FOCUS IMPLEMENTATION", focus_handler))
     try:
         return subprocess.run(['luau',str(path)],cwd=root,text=True,capture_output=True)
     finally:
@@ -216,7 +228,9 @@ for wrong,correct,failure in (
     ('if selection and selection:IsDescendantOf(gui) then\n   -- A launcher', 'if selection and selection:IsDescendantOf(scope) then\n   -- A launcher', 'Closing a controller panel kept a prior automatic HUD selection'),
     ('visibleSelection(preview,active) and preview or commands.XP', 'commands.XP', 'Controller did not focus the first visible beam control'),
     ('k==Enum.KeyCode.ButtonY then toggle()', 'k==Enum.KeyCode.ButtonY then return', 'Controller actions were not dispatched'),
-    ('academy.sprintController==input.UserInputType', 'academy.sprintController~=input.UserInputType', 'Another controller interrupted sprint'),
+    ('academy.sprintSource==input.UserInputType', 'academy.sprintSource~=input.UserInputType', 'Another controller interrupted sprint'),
+    ('input.KeyCode==Enum.KeyCode.LeftShift and academy.sprintSource==Enum.KeyCode.LeftShift',
+     'input.KeyCode==Enum.KeyCode.LeftShift','Keyboard release canceled the on-screen sprint toggle'),
     ('academy.beamController==inputType', 'academy.beamController~=inputType', 'An unrelated controller disarmed voice'),
     ('if selection and selection:IsDescendantOf(gui) then GuiService.SelectedObject=nil end',
      'if false then GuiService.SelectedObject=nil end', 'Back left ordinary HUD selection active'),
@@ -233,4 +247,8 @@ assert ownership in voice
 old_dispatch=dispatch.replace('toggleVoice(input)', 'toggleVoice(); if sustainedControl.armed then academy.beamController=inputType end')
 result=run(old_dispatch,voice_handler=voice.replace(ownership,'local inputType=nil\n academy.beamController='))
 assert result.returncode!=0 and 'HUD arming controller disconnected with Beams still on' in result.stderr,result.stdout+result.stderr
-print('PASS 10 controller input negative controls')
+start_owner='elseif not sprinting then academy.sprintSource=source end'
+assert s.count(start_owner)==1
+result=run(dispatch,controls=s[start:end].replace(start_owner,'elseif source then academy.sprintSource=source end'))
+assert result.returncode!=0 and 'Keyboard release canceled the on-screen sprint toggle' in result.stderr,result.stdout+result.stderr
+print('PASS 12 controller input negative controls')

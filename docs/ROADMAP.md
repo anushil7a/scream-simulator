@@ -1,6 +1,12 @@
 # Scream Simulator development roadmap
 
 
+## November 30 keep the input that started sprint in control
+
+- Shift release previously stopped sprint started by L3 or the on-screen toggle. An L3 press could take over a keyboard hold. The first hold now owns its release. Pressing a second input during that hold cannot take over, and a fresh press can start another hold after release. The existing on-screen toggle remains independent.
+- In disposable Studio with scripted mixed input and actual client, server and Humanoid movement, Shift release left a controller-started sprint at 25 studs/s. L3 release and disconnection left a keyboard-started sprint at 25. Both owner releases returned to 16. Opening Menu stopped the held sprint and closing it left the avatar walking.
+- The verified baseline failed the new input regression. Independent review and 92 input assertions, 12 negative controls, and the focused sprint authority, recovery and movement suites passed. No physical keyboard/controller combination or console was tested.
+
 ## November 30 explain interrupted beams
 
 - A silent gap in automatic beam updates ends the cast on the server. Previously the HUD presented this as an ordinary cooldown. It now shows Beam interrupted with the server countdown for the matching ended cast. The timer, damage, eligibility and release rules are unchanged.

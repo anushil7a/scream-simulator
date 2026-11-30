@@ -738,13 +738,14 @@ function academy.trainingHeadAt(ray,distance)
 end
 local sprinting=false
 local nextSprintSend=0
-local function setSprint(requested)
+local function setSprint(requested,source)
  local character=p.Character;local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  if requested and (not windowFocused or GuiService.MenuIsOpen or UIS:GetFocusedTextBox()~=nil
   or modal.Visible or (devPanel and devPanel.Visible) or (conversationPanel and conversationPanel.Visible)
   or not humanoid or humanoid.Health<=0 or humanoid.PlatformStand or humanoid.Sit or humanoid.SeatPart
   or workspace:GetServerTimeNow()<(p:GetAttribute("KnockdownEnds") or 0)) then requested=false end
- if not requested then academy.sprintController=nil end
+ if not requested then academy.sprintSource=nil
+ elseif not sprinting then academy.sprintSource=source end
  -- Reconcile a held request after a transient quota rejection; never retry OFF.
  local now=os.clock()
  if sprinting==requested and (not requested or now<nextSprintSend) then return end
@@ -2359,9 +2360,7 @@ connectClient(UIS.InputBegan,function(input,processed)
    else beginCapture(inputType) end
   elseif k==Enum.KeyCode.ButtonL1 then dodge()
   elseif k==Enum.KeyCode.ButtonL2 then requestTalk()
-  elseif k==Enum.KeyCode.ButtonL3 and not academy.sprintController then
-   setSprint(true)
-   if sprinting then academy.sprintController=inputType end
+  elseif k==Enum.KeyCode.ButtonL3 then setSprint(true,inputType)
   elseif k==Enum.KeyCode.ButtonB then
    if modal.Visible then closeMenu()
    elseif conversationPanel and conversationPanel.Visible then closeConversation()
@@ -2375,15 +2374,15 @@ connectClient(UIS.InputBegan,function(input,processed)
  end
  if k==Enum.KeyCode.E then if sustainedControl then toggleVoice() else beginCapture("keyboard") end elseif k==Enum.KeyCode.Q then dodge() elseif k==Enum.KeyCode.B then toggle()
  elseif k==Enum.KeyCode.M then toggleTab("Map")
- elseif k==Enum.KeyCode.LeftShift then setSprint(true)
+ elseif k==Enum.KeyCode.LeftShift then setSprint(true,k)
  elseif k==Enum.KeyCode.T then requestTalk() end
 end)
 connectClient(UIS.InputEnded,function(input)
  if input.KeyCode==Enum.KeyCode.E then releaseCapture("keyboard")
  elseif input.KeyCode==Enum.KeyCode.ButtonR1 and captureSource and captureSource==input.UserInputType then releaseCapture(captureSource)
  elseif captureSource==input or (typeof(captureSource)=="Instance" and captureSource.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1) then releaseCapture(captureSource) end
- if input.KeyCode==Enum.KeyCode.ButtonL3 and academy.sprintController and academy.sprintController==input.UserInputType then setSprint(false) end
- if input.KeyCode==Enum.KeyCode.LeftShift then setSprint(false) end
+ if input.KeyCode==Enum.KeyCode.ButtonL3 and academy.sprintSource and academy.sprintSource==input.UserInputType then setSprint(false) end
+ if input.KeyCode==Enum.KeyCode.LeftShift and academy.sprintSource==Enum.KeyCode.LeftShift then setSprint(false) end
 end)
 connectClient(p.CharacterRemoving,function() academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.attackCueUntil=nil;academy.incomingHit.Visible=false;hitFeedback:DiscardThrough(sustainedControl and sustainedControl.sequence or hitFeedback.sequence);setSprint(false);if sustainedControl then sustainedControl:SetArmed(false) end;cancelCapture();if closeConversation then closeConversation() end end)
 connectClient(UIS.WindowFocused,function() windowFocused=true end)
@@ -2394,7 +2393,7 @@ end
 connectClient(UIS.WindowFocusReleased,function() windowFocused=false;suspendGameplay() end)
 connectClient(GuiService.MenuOpened,suspendGameplay)
 connectClient(UIS.GamepadDisconnected,function(inputType)
- if academy.sprintController==inputType then setSprint(false) end
+ if academy.sprintSource==inputType then setSprint(false) end
  if captureSource==inputType then cancelCapture() end
  if sustainedControl and academy.beamController==inputType then
   academy.beamController=nil
