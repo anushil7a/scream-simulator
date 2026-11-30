@@ -2503,6 +2503,14 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
   local item=Config.Gear.Get("Megaphone")
   local ready=item and not data.testSession and data.level>=item.level
    and data.coins>=item.price and not Config.Gear.Owned(data,item.id)
+  if ready then
+   for _,ownedGear in ipairs(Config.Gear.Items) do
+    if ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id) then
+     ready=false
+     break
+    end
+   end
+  end
   gearReady=ready==true
   if not ready then
    starterGear.pending=nil

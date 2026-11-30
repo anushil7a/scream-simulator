@@ -145,6 +145,11 @@ reset();update(80);update(130,nil,'Reward');update(90)
 check(not waitFor(hint) and frame()=='' and not academy.starterGearReady,'Falling below price left a queued hint')
 reset();update(80);update(130,nil,'Reward');update(130,{megaphoneOwned=true})
 check(not waitFor(hint) and frame()=='','Ownership did not cancel a pending hint')
+reset();update(80,{amplifierOwned=true,amplifierEquipped=true});update(130,{amplifierOwned=true,amplifierEquipped=true})
+check(frame()=='' and not academy.starterGearReady,'Stronger legacy gear advertised a downgrade')
+reset();update(80);update(130,nil,'Reward');update(130,{gearOwned={MosaicMic=true}})
+check(not waitFor(hint) and shop.Text=='MENU [B]' and not academy.starterGearReady,
+ 'Higher gear purchase left a queued starter hint or Menu override')
 reset();update(80);update(130,{testSession=true})
 check(frame()=='' and not academy.starterGearReady,'Temporary test coins advertised the gear')
 update(130)
@@ -163,6 +168,8 @@ if '--negative-controls' in sys.argv:
         ('   starterGear.pending=nil\n   notifications:Remove("starterGear")', '   notifications:Remove("starterGear")', 'Falling below price left a queued hint'),
         ('   notifications:Remove("starterGear")', '', 'Buying the item left stale affordability text'),
         ('not starterGear.shown and starterGear.lastCoins', 'starterGear.lastCoins', 'Repeated crossing replayed'),
+        ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'false', 'Stronger legacy gear advertised a downgrade'),
+        ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'ownedGear.id==data.gearEquipped', 'Stronger legacy gear advertised a downgrade'),
         ('gearReady=ready==true', 'gearReady=ready==true and not notifications.active', 'Reward queue delayed the Menu gear cue'),
         ('  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled)', '', 'Reward queue delayed the Menu gear cue'),
     ):

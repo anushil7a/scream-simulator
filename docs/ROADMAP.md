@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 avoid recommending weaker starter gear
+
+- Gear Ready now clears when the player already owns gear with a higher beam power bonus, even when that item is unequipped. The existing affordability cue still works for a first upgrade. The Megaphone remains in the catalog.
+- Two disposable zero-ID play sessions started with 300 seeded coins and used the real Gear action. Both spent 200 coins and equipped Micro-speaker for 1.12× power. Before the fix the visible button still said MENU [B] / GEAR READY. On the rebuilt client it said MENU [B]. Buying the optional Megaphone then spent the remaining 100 local coins and equipped it at 1.06×. The setup seeded a temporary wallet and used scripted input. Both fixtures closed.
+- The focused suite failed before the fix and passed 29 action/queue checks and 13 negative controls after it. Independent review cleared the change and reran gear equipment, notification and Client compilation checks. Aggregate evidence is in `build/verify-starter-gear-final.json`. Real first-player progression and physical-device acceptance remain open.
+
 ## November 30 point Boardwalk Dash to the west promenade
 
 - Map10 quest details, tracker and premature-finish message now point to the actual **Start 25s dash** prompt on the west promenade at (-220, 2, 420). The timed route still runs east to (220, 2, 420). The legacy map keeps its tower as the landmark.
