@@ -192,6 +192,61 @@ print("PASS "..count.." travel gate assertions; simulated Roblox transport and e
 '''
 
 
+WORLD = (ROOT / 'prototypes/resonance-arena/CombatWorld.luau').read_text(encoding='utf-8')
+HALL_WORLD_SETUP = r'''
+end
+local linked=false
+local travelModule,layoutModule={},{}
+local layoutReads=0
+local getService=game.GetService
+function game:GetService(name)
+ if name=="ReplicatedStorage" then
+  layoutReads+=1
+  return {Shared={ResonanceLayout=layoutModule}}
+ end
+ return getService(self,name)
+end
+local function combatWorld()
+ local script={Parent={FindFirstChild=function(_,name)
+  assert(name=="TravelGate")
+  return linked and travelModule or nil
+ end}}
+ local function require(module)
+  if module==travelModule then return gate() end
+  assert(module==layoutModule)
+  return {HallEntry={x=0,z=54},PracticeEntry={x=0,z=260},
+   PracticePortal={x=0,z=250},Hall={z=0,depth=152},Practice={z=250,depth=48}}
+ end
+ local Vector3={new=function(...)return {...}end}
+ local CFrame={lookAt=function(position)return position end}
+'''
+HALL_WORLD_CHECKS = r'''
+end
+local function rejected(message)
+ local before=layoutReads
+ local ok=pcall(combatWorld)
+ check(not ok and layoutReads==before,message)
+end
+check(pcall(combatWorld),"Zero-ID standalone Hall failed to load")
+game.GameId=10;game.PlaceId=30
+rejected("Standalone Hall accepted configured IDs without a travel gate")
+linked=true;settings={rehearsal=false,universe=10,source=30,destination=20}
+local ok,world=pcall(combatWorld)
+check(ok and world.SafeSpawn[3]==54,"Configured Studio Hall rejected its own runtime")
+settings.clientTest=true;studio=false
+ok,world=pcall(combatWorld)
+check(ok and world.SafeSpawn[3]==54,"Configured Roblox-client Hall rejected its own runtime")
+studio=true
+rejected("Hall adapter bypassed its configured runtime")
+studio=false;game.PlaceId=20
+rejected("Hall adapter accepted the City endpoint")
+game.PlaceId=30;game.GameId=99
+rejected("Hall adapter accepted the wrong universe")
+game.GameId=0;game.PlaceId=0;studio=true;settings={rehearsal=true}
+check(pcall(combatWorld),"Zero-ID Hall rehearsal failed to load")
+print("PASS "..count.." composed Hall adapter and travel guard assertions")
+'''
+
 PORTAL = (ROOT / 'prototypes/resonance-arena/travel/CityPortal.luau').read_text(encoding='utf-8')
 PORTAL_SETUP = r'''
 local vector={}
@@ -394,6 +449,7 @@ print("PASS 4 world-specific join welcome checks")
 
 run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
 run(GATE)
+run(GATE + HALL_WORLD_SETUP + WORLD, checks=HALL_WORLD_CHECKS)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
 run(guide_cards, setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
@@ -414,6 +470,11 @@ for flag in ("--travel-studio-ids", "--travel-client-ids"):
 print("PASS fourteen linked gameplay build input guards")
 
 if '--negative-controls' in sys.argv:
+    hall = GATE + HALL_WORLD_SETUP + WORLD
+    run(hall.replace('if travelGate then', 'if false then'),
+        'Configured Studio Hall rejected its own runtime', checks=HALL_WORLD_CHECKS)
+    run(hall.replace(' require(travelGate)', ''),
+        'Hall adapter bypassed its configured runtime', checks=HALL_WORLD_CHECKS)
     run(PORTAL.replace('workspace:SetAttribute("PvPHallPortalPosition",portal.Position)', ''),
         'Guide target does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(guide_cards.replace('"PvP Arena Portal"', '"Arena"'),

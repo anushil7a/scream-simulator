@@ -1,7 +1,12 @@
--- World adapter for the disposable combat build only.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+-- The standalone Hall is local-only. Paired builds use the same guard as the arena.
+local travelGate=script.Parent:FindFirstChild("TravelGate")
+if travelGate then
+ require(travelGate)
+else
+ assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+end
 local Layout=require(game:GetService("ReplicatedStorage").Shared.ResonanceLayout)
-local hasPractice=not script.Parent:FindFirstChild("TravelGate")
+local hasPractice=not travelGate
 local entry=Layout.HallEntry
 local practice=Layout.PracticeEntry
 local practiceSpawn=CFrame.lookAt(Vector3.new(practice.x,3.8,practice.z),Vector3.new(Layout.PracticePortal.x,3.8,Layout.PracticePortal.z))

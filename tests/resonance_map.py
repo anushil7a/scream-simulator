@@ -93,13 +93,17 @@ local world=(function()
  local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z} end}
  local CFrame={lookAt=function(position,target)return {Position=position,Target=target} end}
  local studio={IsStudio=function()return true end}
- local script={Parent={FindFirstChild=function()return travelOnly end}}
+ local gate={}
+ local script={Parent={FindFirstChild=function()return travelOnly and gate or nil end}}
  local storage={Shared={ResonanceLayout={}}}
  local game={PlaceId=0,GameId=0,GetService=function(_,name)
   if name=="RunService" then return studio end
   assert(name=="ReplicatedStorage");return storage
  end}
- local function require(module)assert(module==storage.Shared.ResonanceLayout);return layout end
+ local function require(module)
+  if module==gate then return {} end
+  assert(module==storage.Shared.ResonanceLayout);return layout
+ end
 '''
 recovery_checks=r'''
 end)()

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Let linked Hall test builds start in their configured places (2026-11-30)
+
+- The shared Hall World module admitted only Studio with zero place and universe IDs. Bootstrap required that module even in the approved-ID Studio and Roblox-client test builds, so both failed before gameplay initialization. Paired Hall now uses the same exact runtime, universe and destination guard as its arena script. Standalone Hall still requires zero-ID Studio.
+- The composed regression reproduced the failure and passed eight runtime checks after the fix. It rejects the wrong runtime, City endpoint and wrong universe before loading the Hall layout. Both new negative controls failed as intended. Rebuilt all four configured artifacts with placeholder IDs and verified their manifest hashes and reciprocal targets. Full verification passed 323 commands and builds with unchanged inputs.
+- In a disposable zero-ID Studio Hall, the world initialized, the level-one avatar landed safely at z54, the arena floor reported PvP enabled and the Training City return prompt existed. See `build/linked-hall-startup-native.json`. The session and tab closed. Independent review cleared the diff. Real City to Hall to City transfer still requires the approved test universe and both place IDs.
+
 ## Land portal arrivals after an interrupted first spawn (2026-11-30)
 
 - The paired City and Hall builds previously consumed the arrival when the first avatar was dead or replaced during spawn. The arrival now waits up to ten seconds from the first character, places the current living avatar once, and cancels on departure. A later ordinary respawn does not replay the landing or its message.
