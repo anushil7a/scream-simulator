@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 make Aurelia's Anthem Lanes trident read from the arena
+
+- Aurelia raises the three tines clear of her helmet and conducts forward over the lanes on confirmed impact. The rotation follows her hand throughout. A canceled cast relaxes from its tell without the forward strike. Reduced Effects returns the original rest pose.
+- In disposable zero-ID Studio Edit with the production 249-part appearance and a fixed three-quarter camera, the trident's forward-axis component changed from +0.819 to −0.214 in the held windup and +0.909 to −0.895 at impact. Local −Z is forward. Grip drift stayed below 0.000003 studs at the sampled candidate poses. A 241-pose native CFrame sample found no shaft-centerline or tine-vertex overlap with the three approximate helmet bounds. Both renders used staged timing and reference lanes.
+- Independent review cleared the pose. The focused suite passed 311,614 CFrame assertions and 32 negative controls. See `build/anthem-lanes-pose/native-result.json`, the before/after JPEGs, and `build/verify-anthem-lanes-final.json`. The disposable place closed. Live animation timing, the full arena fight and physical devices were outside this pass.
+
 ## November 30 match the fallback boss warning to Dodge availability
 
 - While a targeted windup waits for its ground markers, the aim card says **Dodge** if the control is ready, **Move Clear** if the player can move but cannot roll, and **Incoming Attack** if the player is immobilized. Complete ground instructions and neutral bystander messages retain priority.

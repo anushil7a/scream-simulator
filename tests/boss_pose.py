@@ -222,6 +222,34 @@ local stale=table.clone(thrust);stale.impactSerial=2
 check(same(thrustPose('trident',.105,stale),thrustPose('armL',.105,stale)),'Aurelia swung her weapon on a canceled cast')
 check(same(thrustPose('trident',.105,thrust,true),CFrame.identity),'Aurelia ignored reduced motion')
 check(same(thrustPose('trident',.66,thrust),CFrame.identity),'Aurelia did not return the trident to rest')
+
+-- Anthem Lanes reads as a raised conductor's cue followed by a forward sweep.
+local anthem={style='AnthemLanes',serial=4,startAt=100,attackAt=101.8,impactAt=101.8,impactSerial=4,recovery=.6}
+local anthemTip=CFrame.new(-2.17*scale,8.62*scale,-.65*scale)
+local function anthemDirection(state,now,age,cast,reduced)
+ local weapon=Motion.Pose('aurelia','trident',now,state,age,scale,reduced,cast)
+ local arm=Motion.Pose('aurelia','armL',now,state,age,scale,reduced,cast)
+ local hold=(weapon*grip).Position
+ check((hold-(arm*grip).Position).Magnitude<.00001,'Anthem trident separated from its grip')
+ local axis=(weapon*anthemTip).Position-hold
+ return axis/axis.Magnitude
+end
+do
+ local raised=anthemDirection('Windup',101.6,1.6,anthem)
+ check(raised.Y>.8 and raised.X<-.25 and raised.Z<-.1,'Anthem windup hid the tines behind Aurelia')
+ local forward=anthemDirection('Recovery',101.905,.105,anthem)
+ check(forward.Z<-.75 and forward.Y>.2,'Anthem strike did not sweep forward over the lanes')
+ local interrupted=table.clone(anthem);interrupted.impactSerial=3
+ for frame=0,60 do
+  local age=frame*.01
+  anthemDirection('Windup',100+age*3,age*3,anthem)
+  anthemDirection('Recovery',101.8+age,age,anthem)
+  local canceled=anthemDirection('Recovery',101.8+age,age,interrupted)
+  check(canceled.Y>.7,'Canceled Anthem released the forward sweep')
+ end
+ check(same(Motion.Pose('aurelia','trident',101.6,'Windup',1.6,scale,true,anthem),CFrame.identity),'Anthem changed Reduced Effects pose')
+ check(same(Motion.Pose('aurelia','trident',102.4,'Recovery',.6,scale,false,anthem),CFrame.identity),'Anthem did not settle to rest')
+end
 -- The existing leg translations and body lean must keep a real joint seam.
 for id,shape in pairs({
  metronome={waist='ClockworkWaist',torso='ClockCase',stride=.79},
@@ -525,3 +553,8 @@ run(d=data.replace('["name"]="ClockworkWaist"','["name"]="MissingWaist"'),expect
 run(d=data.replace('["size"]={2.56,1.06,1.66}','["size"]={2.56,0.3,1.66}'),expected='Waist is detached from torso for metronome')
 run(m=motion.replace('ShoulderMusicStaff=true,',''),expected='Ignis shoulder detail is detached: ShoulderMusicStaff')
 run(m=motion.replace('math.abs(x)>1','math.abs(x)>2'),expected='Ignis pipe flames must track the shoulders independently of the helm')
+
+run(m=motion.replace('(-85*tell-130*hit)*radians,0,50*tell*radians','0,0,0'),
+    expected='Anthem windup hid the tines behind Aurelia')
+run(m=motion.replace('-85*tell-130*hit','-85*tell'),
+    expected='Anthem strike did not sweep forward over the lanes')

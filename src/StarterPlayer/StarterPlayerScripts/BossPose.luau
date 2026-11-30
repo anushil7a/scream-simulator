@@ -166,6 +166,9 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
    -- The upright shaft would swing backward as the hand comes forward.
    -- Pitch around the grip so the blade drives into the committed lane.
    return arm*around(-2.17*scale,4.13*scale,-.55*scale,-150*hit*radians,0,-54*hit*radians)
+  elseif trident and action==actions.AnthemLanes and tell+hit>0 then
+   -- Raise the tines outside the helmet, then conduct forward over the three lanes.
+   return arm*around(-2.17*scale,4.13*scale,-.55*scale,(-85*tell-130*hit)*radians,0,50*tell*radians)
   end
   return arm
  elseif group=="pendulum" then
