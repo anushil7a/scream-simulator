@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 verify a sidestep out of Aurelia’s Trident Thrust
+
+- A staged temporary avatar used ordinary Humanoid movement with the Roblox follow camera. In the sidestep run the server measured 10.96 studs from lane center before impact, beyond its 5.5-stud half-width. HP stayed 480 without an active roll. The prior standing control on the same source lost 27 HP. A first roll also cleared the lane, but its timing sample did not rule out dodge protection.
+- With two locally staged level-80 and level-100 Quiet beams, the native HUD showed **PvP ON • Step back or aside**, then **PvP ON • Stay in the clear**, and returned to **ARENA • PvP ON** after cleanup. Both warning messages fit. At least one edge center projected on screen in 63 of 63 samples as the camera moved 11.34 studs. Projection does not establish that a player could see the line through overlapping effects.
+- See `build/trident-dodge/native-result.json`. Both disposable sessions closed. No game source changed. Next evaluate unassisted timing and readability with real microphone input and physical devices when available.
+
 ## November 30 outline Aurelia’s Trident Thrust
 
 - The gold melee warning now has four thin, dark, nonphysical edges inside its existing 11 × 15 footprint. The warning still uses one hazard marker and retains its step-back cue, timing and authoritative shape.
