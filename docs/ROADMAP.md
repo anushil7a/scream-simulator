@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 name the task a dialogue switch will replace
+
+- NPC dialogue now says **Switch to** when a choice would replace the active task. The warning names that task and says unfinished progress resets. Claim, Continue and a standalone Restart keep distinct labels. The server still checks the attempt captured when the dialogue rendered.
+- In a fresh zero-ID City Studio run with Team Effort active, the native Mar panel displayed **Switching ends Team Effort. Unfinished progress resets.** in a fitted 414 × 14 label. Both switch buttons fit at 414 × 48. A native click on **Switch to: A Little More Color** moved the server from Team Effort attempt 1 to Garden attempt 2. Initial Team Effort acceptance, position and camera were staged. The test place closed.
+- The baseline failed the switch-label assertion. Independent review caught a lifecycle fixture still looking for the old button prefix. After correcting the fixture, 165 dialogue assertions, ten dialogue negative controls, 71 panel assertions, 14 panel negative controls and 14 quest acceptance checks passed. See `build/dialogue-switch-label/native-result.json` and `build/verify-dialogue-switch-label-reviewed.json`. Small-screen native fit and physical console navigation remain open.
+
 ## November 30 guide fresh Team Effort players to Mar for starter coins
 
 - With Team Effort active and an unclaimed solo task still undiscovered, the Megaphone card now offers **Guide to Mar**. Unlocked solo tasks and earned rewards keep their priority. If Mar's tasks are exhausted or the City route is unavailable, Gear can still show the Team Effort route.

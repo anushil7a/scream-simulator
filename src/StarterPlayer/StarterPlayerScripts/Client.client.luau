@@ -2396,10 +2396,17 @@ showConversation=function(info)
  end
  conversationView.refreshProducts()
  local fromAttempt=data.questAttempt
- if data.activeQuest then words("Starting another task resets unfinished progress on your current task.",muted) end
+ local activeQuest=data.activeQuest
+ local switchWarningShown=false
  for _,q in ipairs(info.quests or {}) do
   local spec=Config.GetQuest(q.id);local progress=data.quests[q.id]
   local restarting=not q.claimed and not q.complete and spec and progress and progress.progress>0 and progress.progress<spec.goal and data.activeQuest~=q.id
+  local switching=activeQuest and activeQuest~=q.id and not q.claimed and not q.complete
+  if switching and not switchWarningShown then
+   local current=Config.GetQuest(activeQuest)
+   words("Switching ends "..(current and current.name or "your current task")..". Unfinished progress resets.",muted)
+   switchWarningShown=true
+  end
   words(q.description..(restarting and "\n\nRestarting resets this unfinished progress." or ""),muted)
   if not q.claimed and not q.complete and data.activeQuest==q.id then
    if academy.NavigationCatalog.Resolve("quest",q.id,data) then
@@ -2412,7 +2419,7 @@ showConversation=function(info)
    end
    continue
   end
-  local b=choice(q.claimed and (q.name.." · completed") or ((q.complete and "Claim: " or restarting and "Restart: " or "Accept: ")..q.name),function()
+  local b=choice(q.claimed and (q.name.." · completed") or ((q.complete and "Claim: " or switching and "Switch to: " or restarting and "Restart: " or "Accept: ")..q.name),function()
    if not q.claimed then
     if q.complete then action:FireServer("ClaimQuest",q.id)
     else action:FireServer("AcceptQuest",{id=q.id,fromAttempt=fromAttempt}) end

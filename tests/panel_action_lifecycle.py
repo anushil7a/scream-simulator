@@ -127,7 +127,7 @@ end
 '''
 # Choice buttons share names, so capture by visible quest text in the raw mock.
 # This observes actual registrations, not a recreated production callback.
-setup=setup.replace('buttons[name]=b;return b','buttons[name]=b;if name=="Choice" and (text:find("Accept: ",1,true) or text:find("Restart: ",1,true) or text:find("Claim: ",1,true))then buttons.QuestChoice=b end;return b')
+setup=setup.replace('buttons[name]=b;return b','buttons[name]=b;if name=="Choice" and (text:find("Accept: ",1,true) or text:find("Restart: ",1,true) or text:find("Claim: ",1,true) or text:find("Switch to: ",1,true))then buttons.QuestChoice=b end;return b')
 setup=setup.replace('buttons.QuestChoice=b end;return b','buttons.QuestChoice=b end;if name=="Choice" and text:find("Academy Megaphone",1,true)then buttons.VendorMegaphone=b elseif name=="Choice" and text:find("Mosaic Studio Mic",1,true)then buttons.VendorMosaic=b end;return b')
 def tail(case):
  return r'''

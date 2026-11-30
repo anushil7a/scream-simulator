@@ -18,7 +18,9 @@ local function button(_,name,text,size,pos,callback)local b={Text=text,callback=
 local function cancelCapture()end;local function closeConversation()closed+=1 end
 local function closeMenu()modal.Visible=false end -- Lifecycle exercised separately by shop_modal_lifecycle.py
 local action={FireServer=function(_,verb,id)table.insert(sent,{verb,id})end}
-local goals={garden=3,practice_beams=3,beach=6,delivery=1};local Config={GetQuest=function(id)return goals[id] and {goal=goals[id]}end}
+local goals={garden=3,practice_beams=3,beach=6,delivery=1,arena_assist=1}
+local names={arena_assist='Team Effort'}
+local Config={GetQuest=function(id)return goals[id] and {goal=goals[id],name=names[id]}end}
 local data={quests={}}
 local route,selected
 local academy={
@@ -68,6 +70,24 @@ route='garden';data.activeQuest='beach'
 click()
 check(#sent==0 and closed==0 and not selected,'Switched quest kept a stale continue action')
 route=nil;data.activeQuest=nil
+if not historical then
+ texts={};buttons={};sent={};closed=0
+ data.activeQuest='arena_assist';data.questAttempt=17;data.quests={garden={progress=1},beach={progress=6}}
+ local beach={id='beach',name='Leave Only Footprints',description='Collect litter.',complete=true}
+ showConversation({name='Mar Soler',line='Hello',hint='Hint',quests={garden,beach}})
+ check(buttons[2].Text=='Switch to: Rambla Gardens','Dialogue hid that accepting replaces an active quest')
+ check(buttons[3].Text=='Claim: Leave Only Footprints','Dialogue called an earned claim a switch')
+ local copy='';for _,l in ipairs(texts)do copy..=l.Text..'\n' end
+ check(copy:find('Switching ends Team Effort. Unfinished progress resets.',1,true)~=nil,'Dialogue hid the name or cost of the replaced quest')
+ check(copy:find('Restarting resets this unfinished progress.',1,true)~=nil,'Switching hid the reset of the destination quest')
+ check(#sent==0 and closed==0,'Rendering a switch changed quest state')
+ buttons[2].callback()
+ check(#sent==1 and sent[1][1]=='AcceptQuest' and sent[1][2].id=='garden' and sent[1][2].fromAttempt==17 and closed==1,'Switch omitted the rendered attempt')
+ texts={};buttons={};sent={};closed=0
+ showConversation({name='Mar Soler',line='Hello',hint='Hint',quests={beach}})
+ for _,l in ipairs(texts)do check(not l.Text:find('Unfinished progress resets.',1,true),'Earned claims displayed a switch warning')end
+ data.activeQuest=nil;data.questAttempt=nil;data.quests={}
+end
 -- The server supplies unlocked dialogue choices; absent/locked choices stay absent.
 texts={};buttons={};sent={};showConversation({name='NPC',line='Hello',hint='Hint',quests={}})
 check(#buttons==3 and #sent==0,'Renderer invented locked quest choice')
@@ -103,12 +123,16 @@ def run(fragment,error=None):
  if error:assert r.returncode and error in out,out;print('PASS expected failure:',error)
  else:print(out,end='');assert r.returncode==0
 if a.baseline:
+ setup+='\nlocal historical=true\n'
  checks=checks.replace("(kind=='complete' and sent[1][2]==id or kind~='complete' and sent[1][2].id==id)","sent[1][2]==id")
  run(f,'Restart disclosure mismatch garden partial')
 else:
  run(f)
  if a.negative_controls:
   for old,new,error in [
+   ('switching and "Switch to: " or ','','Dialogue hid that accepting replaces an active quest'),
+   ('current and current.name or "your current task"','"your current task"','Dialogue hid the name or cost of the replaced quest'),
+   ('if switching and not switchWarningShown then','if activeQuest and not switchWarningShown then','Earned claims displayed a switch warning'),
    ('restarting and "\\n\\nRestarting resets this unfinished progress."','false and "\\n\\nRestarting resets this unfinished progress."','Restart disclosure mismatch garden partial'),
    ('restarting and "Restart: "','false and "Restart: "','Restart label mismatch garden partial'),
    ('if not q.claimed and not q.complete and data.activeQuest==q.id then','if false then','Active task without a route offered a duplicate action'),
