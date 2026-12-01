@@ -2,6 +2,14 @@
 
 November 16, 2026. Addresses the owner's screenshot of the cyan rectangular Metronome, not just a loose mesh export.
 
+## Whispering Metronome's sickle
+
+At arena distance the original cyan blade crossed both shins and looked like a streak on the floor. A Blender study turned the hook outward and joined its gold body to the grip with a ferrule. The selected version uses a tapered, four-section bronze shell and a cyan spine. Its edge remains visible in profile; viewed edge-on, the hook still foreshortens against the leg. The other six exported actors are byte-identical. [Front, oblique, side and field views](images/metronome-sickle-2026-12-01/comparison.jpg).
+
+Native Studio counted 275 parts for the original actor, 403 for the first hook and 326 for the selected version. The selected sickle uses 62 parts and follows the left hand. Eight timed batches of twenty moving pose steps after one warm-up batch yielded median times of 0.370, 0.536 and 0.432 ms per step respectively, with BulkMoveTo in separate local Studio sessions. This measures local posing work. Physical-phone frame time and GPU cost remain open.
+
+In the phone profile, an instrumented level-80 encounter used synthetic microphone power and camera tracking. Eleven gold-beam updates reduced boss health from 265 to 109. The player took 19 damage. An earlier fixed-aim baseline shot missed the moving target. [Player camera during the encounter](images/metronome-sickle-2026-12-01/encounter.mp4). For a closer look the fixture moved the player into melee range and tracked the actor with an observer camera. Across 195 sampled frames, including PendulumSweep and ResonanceKick windup and recovery, maximum relative translation from handle to sickle pieces was 0.000132 studs. Independent visual review found the hook remained associated with the hand in the sampled frames. The low player camera can still be obscured by the player or combat effects. [Close motion view](images/metronome-sickle-2026-12-01/close-motion.mp4).
+
 ## Pyro-Tenor Ignis's organ shoulders and flame crest
 
 The original shoulder pipes looked like parallel pins at arena distance. The revised shoulders use angled iron housings, inset musical staffs and three graduated pipes per side. Each mouth has a brass rim and a dark bore. The first shoulder study left the central flame looking detached. A brass socket and fanned orange crest now seat it on the helmet. These changes use the existing arm and flame poses. [Matched front, oblique and field views](images/ignis-review-2026-12-01/ignis-selected-comparison.jpg).

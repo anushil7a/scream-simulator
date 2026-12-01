@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [Metronome sickle study](BOSS_FIDELITY_REVIEW.md#whispering-metronomes-sickle) passed the native silhouette and moving-pose review. Investigate the cyan wash seen from the player camera during PendulumSweep.
+
 The [phone resident interaction check](PLAYTEST_BACKLOG.md#identifying-the-first-resident-on-a-phone) covers crowded spawn, switching conversation targets and native simulated touch. Check physical-phone readability while walking.
 
 The [first-session microphone check](PLAYTEST_BACKLOG.md#arriving-without-a-microphone-input) measured discovery and verified actionable overworld guidance in Studio. Next, test a physical microphone disconnect and reconnect with Beams off.

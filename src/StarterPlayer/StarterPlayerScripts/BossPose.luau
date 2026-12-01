@@ -16,8 +16,8 @@ local arms={
 local bells={BellGoldLip=true,BellDarkInterior=true,Clapper=true,BellCrown=true,BellRune=true}
 function Motion.Group(id,name,x,y)
  if legs[name] then return x<0 and "legL" or "legR" end
- -- The crescent's tip crosses the centerline, but the whole blade belongs to the left hand.
- if name=="SickleHandle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
+ -- Every sickle component follows the same hand pose as the bronze blade.
+ if string.sub(name,1,6)=="Sickle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
  if id=="aurelia" then
   if string.sub(name,1,7)=="Trident" then return "trident" end
   if string.find(name,"Shield") then return right end

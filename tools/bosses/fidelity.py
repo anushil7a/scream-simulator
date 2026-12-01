@@ -114,8 +114,36 @@ for x,y,r in [(0,4.35,.62),(.8,4.05,.35),(-.7,4.7,.32)]:
   a=k*math.tau/8;box('GearTooth',(x+(r+.08)*math.cos(a),y+(r+.08)*math.sin(a),-1.05),(.18,.18,.15),'edge')
  cylinder('GearHub',(x,y,-1.18),r*.28,.16,'edge')
 rod('Pendulum',(0,4.35,-1.3),(.75,6.6,-1.3),.065,'gold');ball('PendulumTip',(.75,6.6,-1.3),(.3,.4,.12),'cyan')
-rod('SickleHandle',(-2.85,3.5,-.6),(-2.85,2,-.6),.12,'gold')
-panel('CrescentBlade',[(-3.55,2.4),(-3.05,1.4),(-1.2,.8),(.9,.95),(1.6,1.35),(-.6,1.2),(-2.25,1.8)],-.6,.12,'cyan')
+grip=(-2.93,3.66,-.30)
+socket=(-3.32,2.48,-.63)
+rod('SickleHandle',grip,socket,.16,'gold')
+rod('SickleGrip',(-2.96,3.54,-.34),(-3.16,2.94,-.51),.19,'dark')
+rod('SickleFerrule',(-3.25,2.70,-.57),(-3.44,2.30,-.70),.27,'edge')
+# A closed bronze hook sweeps outward and forward. Its cyan spine remains
+# visible when the shoulder turns side-on.
+hook=[
+ ((-3.29,2.30),(-3.50,2.67),-.63,.25),
+ ((-4.38,1.80),(-4.28,2.44),-1.02,.30),
+ ((-5.53,2.29),(-4.99,2.69),-1.53,.21),
+ ((-5.42,3.64),(-5.29,3.46),-1.78,.035),
+]
+blade=[]
+for outer,inner,z,half in hook:
+ blade.extend([(*outer,z-half),(*inner,z-half),(*inner,z+half),(*outer,z+half)])
+blade_faces=[[0,1,2,3]]
+for station in range(len(hook)-1):
+ start=station*4
+ for corner in range(4):
+  a=start+corner
+  b=start+(corner+1)%4
+  blade_faces.append([a,a+4,b+4,b])
+blade_faces.append(list(range(len(blade)-1,len(blade)-5,-1)))
+mesh('CrescentBlade',blade,blade_faces,'gold')
+heel=(-4.38,1.80,-1.02)
+bend=(-5.53,2.29,-1.53)
+rod('SickleEdge',heel,bend,.10,'cyan')
+rod('SickleEdge',bend,(-5.43,3.47,-1.75),.10,'cyan')
+ball('SickleEdgeJoint',bend,(.2,.2,.2),'cyan')
 # Restrained clock-face engraving and dimensional cheek guard; brightest areas remain visor/blade.
 for side in [-1,1]:
  rod('VisorBrow',(side*.05,7.32,-1.38),(side*.42,7.42,-1.33),.055,'edge')

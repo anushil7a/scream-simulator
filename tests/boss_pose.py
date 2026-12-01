@@ -69,7 +69,26 @@ check(names.SirenHorn==2 and names.SirenDriver==2,'paired sirens missing')
 check(not names.LowerJaw and not names.DorsalFin,'retired sea creature leaked')
 check(nativeBudget<=435,'Seagull exceeded old budget')
 check(Motion.Group('leviathan','CutlassBlade',-1)=='armL','cutlass not attached to arm')
-check(Motion.Group('metronome','CrescentBlade',.9)=='armL','crescent blade split across arms')
+local sickleParts,sickleNames=0,{}
+for _,entry in ipairs(Data.metronome) do
+ if entry.name=='CrescentBlade' or entry.name:sub(1,6)=='Sickle' then
+  sickleNames[entry.name]=true
+  check(Motion.Group('metronome',entry.name,.9)=='armL','sickle component split across arms: '..entry.name)
+  sickleParts+=entry.kind=='Surface' and #entry.triangles*2 or 1
+  if entry.name=='CrescentBlade' then
+   local minZ,maxZ=math.huge,-math.huge
+   for _,point in ipairs(entry.vertices) do
+    check(point[1]<-3,'sickle blade crosses back over the shins')
+    minZ,maxZ=math.min(minZ,point[3]),math.max(maxZ,point[3])
+   end
+   check(maxZ-minZ>1.2,'sickle blade has no depth in profile')
+  end
+ end
+end
+for _,name in ipairs({'SickleHandle','SickleGrip','SickleFerrule','CrescentBlade','SickleEdge'}) do
+ check(sickleNames[name],'missing sickle component: '..name)
+end
+check(sickleParts<=65,'sickle exceeded its focused visual budget')
 check(Motion.Group('leviathan','CaptainHook',2)=='armR','hook not attached to arm')
 check(Motion.Group('leviathan','CaptainPeg',1)=='legR','peg gait not grouped')
 check(Motion.Group('leviathan','SirenHorn',2)=='sirens','horn windup missing')
@@ -928,6 +947,8 @@ run(c=controller.replace('(candidate.home or candidate.center)','candidate.cente
 
 run(d=data.replace('["name"]="ClockworkWaist"','["name"]="MissingWaist"'),expected='Missing one-part waist joint for metronome')
 run(d=data.replace('["size"]={2.56,1.06,1.66}','["size"]={2.56,0.3,1.66}'),expected='Waist is detached from torso for metronome')
+run(m=motion.replace('string.sub(name,1,6)=="Sickle"', 'name=="SickleHandle"'),
+    expected='sickle component split across arms: SickleGrip')
 run(m=motion.replace('ShoulderMusicStaff=true,',''),expected='Ignis shoulder detail is detached: ShoulderMusicStaff')
 run(m=motion.replace('math.abs(x)>1','math.abs(x)>2'),expected='Ignis pipe flames must track the shoulders independently of the helm')
 run(m=motion.replace('CFrame.new(x,y,z)*around(0,7.55*scale','CFrame.new(x,y+.6*scale,z)*around(0,7.55*scale'),
