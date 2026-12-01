@@ -72,6 +72,8 @@ services.ProximityPromptService.PromptShown=signal('PromptShown')
 local player=object('Player',services.Players);services.Players.LocalPlayer=player
 player.CameraMode='original';player.CameraMinZoomDistance=.5;player.CameraMaxZoomDistance=12
 player.PlayerGui=object('PlayerGui',player);player.Character=nil
+player.PlayerGui.ChildAdded=signal('PlayerGui.ChildAdded')
+player.PlayerGui.ChildRemoved=signal('PlayerGui.ChildRemoved')
 services.GuiService.TouchControlsEnabled=true;services.GuiService.ReducedMotionEnabled=false
 local scriptParent=object('PlayerScripts',player);local script=object('Client',scriptParent)
 local shared=object('Shared',services.ReplicatedStorage);services.ReplicatedStorage.Shared=shared

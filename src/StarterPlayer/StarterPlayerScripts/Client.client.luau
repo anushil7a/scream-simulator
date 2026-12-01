@@ -772,6 +772,7 @@ function academy.shortAimInset(viewport,touch,topDamageLane)
  return inset and inset.Width>=260 and inset.Height>=58 and inset
 end
 function academy.layoutAimCard(viewport,touch,topDamageLane)
+ academy.actionAimDirty=false
  local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
  if shortArea then
   local origin=aimGui.AbsolutePosition
@@ -791,7 +792,19 @@ function academy.layoutAimCard(viewport,touch,topDamageLane)
   aimInfo.Position=UDim2.fromOffset((area.Min.X+area.Max.X)*.5-155-origin.X,(area.Min.Y+area.Max.Y)*.5-20-origin.Y)
  else
   if aimInfo.Parent~=gui then aimInfo.Parent=gui end
-  aimInfo.Position=UDim2.new(.5,-155,.5,-56)
+  local actions=touch and academy.shiftedActions
+  local left,top=viewport.X*.5-155,viewport.Y*.5-56
+  if actions and left+310>actions.x and left<actions.x+actions.width and top+40>actions.y and top<actions.y+actions.height then
+   local above=actions.y-48
+   -- Short tablets still need the status badges and an unobstructed Cast target.
+   if above<74 and not Config.ObjectDestruction then
+    aimInfo.Size=UDim2.fromOffset(310,30);aimInfo.TextSize=12
+    above=actions.y-34
+   end
+   aimInfo.Position=UDim2.new(.5,-155,0,above)
+  else
+   aimInfo.Position=UDim2.new(.5,-155,.5,-56)
+  end
  end
 end
 function academy.updateAimedBossPlate(core,viewport,touch)
@@ -1040,7 +1053,7 @@ function academy.layoutActions(viewport,touch,shortLandscape)
  local height=touch and 44 or 32
  local dodgeWidth=stacked and width or packed and math.min(84,math.floor((width-8)/2)) or compact and 84 or 108
  local sprintWidth=stacked and width or width-dodgeWidth-8
- controls.Position=stacked and UDim2.new(1,-width-106,0,6)
+ academy.actionBasePosition=stacked and UDim2.new(1,-width-106,0,6)
   or UDim2.new(1,-width-14,1,touch and -195 or -102)
  controls.Size=UDim2.fromOffset(width,stacked and 144 or touch and 96 or 88)
  castButton.Size=UDim2.fromOffset(width,44)
@@ -1057,7 +1070,79 @@ function academy.layoutActions(viewport,touch,shortLandscape)
  academy.packedTouchActions=packed
  return stacked
 end
+function academy.placeActions(viewport,touch,visible,layoutChanged)
+ if layoutChanged then academy.stockJumpDirty=true end
+ if not visible or not academy.stockJumpDirty then return end
+ academy.stockJumpDirty=false
+ local position=academy.actionBasePosition
+ local shifted
+ local jump=academy.stockJump
+ local frame=jump and jump.Parent
+ local screen=frame and frame.Parent
+ if screen and screen.Parent==playerGui and frame.Name=="TouchControlFrame" and screen.Name=="TouchGui"
+  and touch and viewport.X>=820 and viewport.Y>=300 and GuiService.TouchControlsEnabled
+  and jump.Visible and frame.Visible and screen.Enabled then
+  local origin=gui.AbsolutePosition
+  local left,top=jump.AbsolutePosition.X-origin.X,jump.AbsolutePosition.Y-origin.Y
+  local jumpSize=jump.AbsoluteSize
+  local width,height=controls.Size.X.Offset,controls.Size.Y.Offset
+  local x,y=viewport.X*position.X.Scale+position.X.Offset,viewport.Y*position.Y.Scale+position.Y.Offset
+  local beside=math.floor(left-width-8)
+  -- Keep the bottom action row and leave the stock left movement region free.
+  if jumpSize.X>0 and jumpSize.Y>0 and beside>=math.ceil(viewport.X*.4)+8
+   and x+width>left-8 and x<left+jumpSize.X and y+height>top and y<top+jumpSize.Y then
+   position=UDim2.new(position.X.Scale,beside-viewport.X*position.X.Scale,position.Y.Scale,position.Y.Offset)
+   shifted={x=beside,y=y,width=width,height=height}
+  end
+ end
+ academy.shiftedActions=shifted
+ if controls.Position~=position then
+  controls.Position=position;academy.actionAimDirty=true
+ end
+end
 local talkTarget
+do
+ local jumpConnections={}
+ local stockScreen,stockFrame
+ local function clearJumpConnections()
+  for _,connection in ipairs(jumpConnections) do connection:Disconnect() end
+  table.clear(jumpConnections)
+ end
+ local function dirtyJump() academy.stockJumpDirty=true end
+ local function watchChild(parent,name,callback)
+  local function changed(child) if child.Name==name then callback() end end
+  table.insert(jumpConnections,parent.ChildAdded:Connect(changed))
+  table.insert(jumpConnections,parent.ChildRemoved:Connect(changed))
+ end
+ local function bindStockJump()
+  local screen=playerGui:FindFirstChild("TouchGui")
+  if screen and not screen:IsA("ScreenGui") then screen=nil end
+  local frame=screen and screen:FindFirstChild("TouchControlFrame")
+  if frame and not frame:IsA("GuiObject") then frame=nil end
+  local jump=frame and frame:FindFirstChild("JumpButton")
+  if jump and not jump:IsA("GuiButton") then jump=nil end
+  if screen==stockScreen and frame==stockFrame and jump==academy.stockJump then return end
+  clearJumpConnections()
+  stockScreen,stockFrame=screen,frame
+  academy.stockJump=jump;dirtyJump()
+  -- Direct child signals also fire when Roblox reparents a control within PlayerGui.
+  if screen then watchChild(screen,"TouchControlFrame",bindStockJump) end
+  if frame then watchChild(frame,"JumpButton",bindStockJump) end
+  if not jump then return end
+  table.insert(jumpConnections,screen:GetPropertyChangedSignal("Enabled"):Connect(dirtyJump))
+  table.insert(jumpConnections,frame:GetPropertyChangedSignal("Visible"):Connect(dirtyJump))
+  for _,property in ipairs({"Visible","AbsolutePosition","AbsoluteSize"}) do
+   table.insert(jumpConnections,jump:GetPropertyChangedSignal(property):Connect(dirtyJump))
+  end
+ end
+ local function touchGuiChanged(child) if child.Name=="TouchGui" then bindStockJump() end end
+ connectClient(playerGui.ChildAdded,touchGuiChanged)
+ connectClient(playerGui.ChildRemoved,touchGuiChanged)
+ connectClient(gui:GetPropertyChangedSignal("AbsolutePosition"),dirtyJump)
+ connectClient(GuiService:GetPropertyChangedSignal("TouchControlsEnabled"),dirtyJump)
+ ownClient(clearJumpConnections)
+ bindStockJump()
+end
 local nextResidentUi=0
 local function refreshResidentLabels(root,camera,residents)
  local nearest,best=nil,13
@@ -3319,6 +3404,7 @@ connectClient(Run.RenderStepped,function(dt)
   devPanel.Size=UDim2.fromOffset(panelWidth,math.min(330,math.max(120,viewport.Y-14-bottomReserve)))
  end
  end
+ academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)
  hud.Visible=gameplayVisible;controls.Visible=gameplayVisible
  -- Keep the fight readable without hiding a running quest deadline.
  local combatQuest=data.activeQuest=="arena" or data.activeQuest=="dodge" or data.activeQuest=="crowd" or data.activeQuest=="practice_beams" or data.activeQuest=="arena_assist"
@@ -3453,7 +3539,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  if not aimVisible then aimInfo.Visible=false;academy.updateAimedBossPlate()
- elseif layoutChanged and aimInfo.Visible then
+ elseif (layoutChanged or academy.actionAimDirty) and aimInfo.Visible then
   academy.layoutAimCard(viewport,touch,topDamageLane)
   academy.updateAimedBossPlate(academy.hiddenBossPlate and academy.hiddenBossPlate.Parent,viewport,touch)
  end

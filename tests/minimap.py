@@ -85,9 +85,11 @@ client_checks=''
 if not args.baseline:
  a=client.index('local miniMapButton=');creation=client[a:client.index('local function card(',a)]
  a=client.index(' local stackedActions=academy.layoutActions');layout=client[a:client.index(' hud.Position=',a)]
+ layout+='\n academy.placeActions(viewport,touch,true,true)\n'
  a=client.index(' local miniVisible=');visibility=client[a:client.index('\nend)',a)]
  client_setup=r'''
 local gui={};local tracked={};local activated;local opens={};local allocations=0
+local playerGui={}
 local testButton={};local data={devAccess=false}
 local Config={CompactCity=true};local top,shop,questsToggle={}, {}, {}
 local controls,castButton,dodgeButton,sprintButton={}, {FindFirstChild=function()end}, {}, {}

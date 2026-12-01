@@ -39,6 +39,7 @@ def client_body(b):
  s=once(s,'local shared=RS:WaitForChild("Shared");if not clientCheckpoint() then return end','if not clientCheckpoint() then return end')
  s=once(s,'mic=mic.new()',mock_mic);s=once(s,original_remotes,mock_remotes);s=once(s,original_gui,mock_gui)
  s=s.replace('workspace.CurrentCamera.ViewportSize','Vector2.new(1280,640)').replace('UIS.TouchEnabled','fixtureTouch')
+ s=s.replace('UIS.PreferredInput','(fixtureTouch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse)')
  assert 'loadClientDependency' not in s and not re.search(r'\brequire\s*\(',s)
  return s+'\n'
 assert client_body(raw['After'])==current_body,'Custom binding differs from recognized preview transformation'
