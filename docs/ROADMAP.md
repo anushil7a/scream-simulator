@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Match Rookie training instructions to an incoming strike
+
+- The selected training guide shares the zone badge's existing player-position and strike-window check. It says **Move or dodge** instead of inviting the player to fire from inside a committed strike. The most compact button says **Dodge** and retains progress and Clear.
+- Paired zero-ID Studio runs staged the player on the Rookie pad and set the strike attributes. The old zone badge warned **Move or dodge** while the live guide and both compact clones invited a shot. The corrected live guide warned at the center and resumed **Aim at the fighter and speak** after moving five studs east or expiring the strike. Both settled compact clones fit at 104 × 46 and 52 × 46 pixels. The first compact sample immediately after staging showed **Sparring pad**. See `build/rookie-strike-guide-native/native-result.json`.
+- Independent review cleared the change. The focused guide suite passed 319 assertions and 64 negative controls, and the map and zone suite passed 15,164 assertions. See `build/verify-rookie-strike-guide-final.json` for the full local verification. Studio staged the strike and microphone state. Human reaction timing and physical controls remain open.
+
+- Next local controller check: reproduce the Quests tab losing focus when an unchanged Guide button is rebuilt by a progress refresh. Preserve the established tab fallback when Accept or Claim changes to a different action. The first report used the real render functions with mocked GUI state.
+
 ## Keep Ignis’s flame warnings clear of crater scenery
 
 - Moved all ten matte crater plates outward three studs and routed the western lava branch around the 38-stud fight area. The generated City finish retains 1,100 pieces, and the boss attack pattern, damage footprint and collision settings are unchanged.

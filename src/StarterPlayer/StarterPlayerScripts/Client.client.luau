@@ -408,6 +408,7 @@ function academy.refreshZone()
    trainingHint=academy.TrainingRules.ContainsStrike(center,position)
   end
  end
+ academy.trainingWarning=trainingHint
  local hallShield=layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)
  local pvpAhead=not layout and not enabled and not bossHint and not trainingHint and position
   and academy.guide and academy.guide:HasPvPAhead()
@@ -1607,6 +1608,7 @@ function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if movement then
   return short and movement or (movement=="FINISH DODGE" and "Finish your dodge" or "Recovering from knockdown")
  end
+ if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end
  if not sustainedControl then return short and "HIT TO SPAR" or "Hit the fighter to spar" end
  local _,inputMuted=voiceEligibilityHint(true)
  if inputMuted or not windowFocused or data.micReady~=true or beamBlocked() then
@@ -1757,7 +1759,7 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
    ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
-   ["FINISH DODGE"]="Dodge",["KNOCKDOWN"]="Down",
+   ["FINISH DODGE"]="Dodge",["KNOCKDOWN"]="Down",["MOVE OR DODGE"]="Dodge",
    ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds

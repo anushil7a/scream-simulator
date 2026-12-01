@@ -82,6 +82,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  local function beamBlocked()return voice and voice.blocked end
  local function voiceEligibilityHint()return nil,voice and voice.muted end
  academy.trainingNeedsCloser=function()return voice and voice.far end
+ academy.trainingWarning=voice and voice.strike or false
  local protectionRemaining=voice and voice.protected and 1 or 0
  __ARRIVAL__
  local devPanel={Visible=false}
@@ -175,6 +176,9 @@ for _,case in ipairs({
  {{ready=true,armed=true,attack={acknowledged=true}},'Beam in progress'},
  {{ready=true,armed=true,onset=.1},'Keep speaking'},
  {{ready=true,armed=true,far=true},'Move closer to the fighter'},
+ {{ready=true,armed=true,strike=true},'Move or dodge'},
+ {{ready=true,armed=true,strike=true,attack={acknowledged=true}},'Move or dodge'},
+ {{ready=true,armed=true,strike=true,protected=true},'Wait for spawn shield'},
  {{ready=true,armed=true},'Aim at the fighter and speak'},
 })do
  _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true,1,case[1])
@@ -326,6 +330,12 @@ check(b.Text=='AIM & SPEAK\n1/3 · Clear','Ready and armed did not show the aimi
 academy.refreshCompactObjective(true,voiceCooldown)
 check(b.Text=='Clear 1/3\nAim\nSpeak' and b.Size.x==52 and b.Size.y==46,
  'Tight training guide drops the speak instruction or loses progress and Clear')
+academy.trainingWarning=true;refresh(true)
+check(b.Text=='MOVE OR DODGE\n1/3 · Clear','Compact guide invited an attack during an incoming strike')
+academy.refreshCompactObjective(true,voiceCooldown)
+check(b.Text=='CLEAR\nDodge\n1/3','Tight guide lost the incoming strike or Clear')
+academy.trainingWarning=false;refresh(true)
+check(b.Text=='AIM & SPEAK\n1/3 · Clear','Training guide kept a warning after leaving the strike')
 measuredDistance=21.93
 refresh(true)
 check(b.Text=='MOVE CLOSER\n1/3 · Clear','Compact training guide invited an out-of-range beam')
@@ -513,6 +523,8 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    (' if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end', '',
+     'Regular guide did not reflect automatic beam availability: Move or dodge'),
     ('if cue then return progress,nil,cue end', 'if false then return progress,nil,cue end',
      'Compact Garden arrival hid the Water prompt cue'),
     ('and academy.guideTarget and academy.guide:GetStatus()=="Arrived"', 'and academy.guideTarget',
