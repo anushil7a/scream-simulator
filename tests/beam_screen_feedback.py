@@ -5,8 +5,18 @@ R=Path(__file__).resolve().parents[1];p=argparse.ArgumentParser();p.add_argument
 s=(R/'src/StarterPlayer/StarterPlayerScripts/BeamScreenFeedback.luau').read_text(encoding='utf-8-sig')
 setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
-local count=0;local destroyed=0;local instances={}
-local Instance={new=function(kind)count+=1;local x={kind=kind};function x:Destroy()destroyed+=1;self.Parent=nil end;table.insert(instances,x);return x end}
+local count=0;local destroyed=0;local writes=0;local instances={}
+local Instance={new=function(kind)
+ count+=1
+ local properties={kind=kind}
+ function properties:Destroy()destroyed+=1;self.Parent=nil end
+ local x=setmetatable({},{
+  __index=properties,
+  __newindex=function(_,key,value)writes+=1;properties[key]=value end,
+ })
+ table.insert(instances,x)
+ return x
+end}
 local Vector2={new=function(x,y)return {X=x,Y=y}end}
 local UDim2={new=function(xs,xo,ys,yo)return {X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}}end}
 function UDim2.fromScale(x,y)return UDim2.new(x,0,y,0)end
@@ -30,6 +40,13 @@ local function clearCenter(v)
 end
 local F=load();local f=F.new({});check(count==13 and #f.rays==8 and #f.marks==4,'Pool size wrong')
 check(not f.root.Visible,'Overlay visible initially')
+local idleWrites=writes
+for i=1,300 do f:Step(i*.001,true,false) end
+check(writes==idleWrites,'Idle feedback wrote '..(writes-idleWrites)..' GUI properties over 300 frames')
+for i=301,400 do f:Step(i*.001,false,false) end
+check(writes==idleWrites,'Hidden idle feedback kept rewriting GUI properties')
+for i=401,500 do f:Step(i*.001,true,true) end
+check(writes==idleWrites,'Reduced idle feedback kept rewriting GUI properties')
 for _,v in ipairs(instances)do check(v.Active==false and v.Selectable==false and v.Interactable==false and v.ZIndex==0,'Interactive or foreground overlay')end
 for _,v in ipairs(f.marks)do
  local x,y=v.Position.X.Offset,v.Position.Y.Offset
@@ -40,7 +57,10 @@ for _,v in ipairs(f.marks)do
 end
 for _,v in ipairs(f.rays)do check(v.Position.X.Scale<.1 or v.Position.X.Scale>.9 or v.Position.Y.Scale<.1 or v.Position.Y.Scale>.9,'Launch not peripheral')end
 local color=Color3.fromRGB(120,200,255)
-check(f:Begin(1,1,color,true),'Start rejected');f:Step(1,true,false)
+check(f:Begin(1,1,color,true),'Start rejected')
+local launchWrites=writes
+f:Step(1,true,false)
+check(writes-launchWrites==17,'Launch updated idle hit marks or missed ray writes')
 check(f.root.Visible and math.abs(f.rays[1].BackgroundTransparency-.88)<1e-9 and f.rays[1].BackgroundColor3==color,'Start appearance wrong')
 check(f.rays[1].Size.X.Offset==26 and f.rays[1].Size.Y.Offset==2,'Launch initial size wrong')
 check(not f:Begin(1,1.1,color,true) and not f:Begin(0,1.1,color,true),'Duplicate start accepted')
@@ -74,6 +94,9 @@ for _,t in ipairs({-1,math.huge,0/0,'6',false,{}})do check(not f:Hit(t,true),'Ma
 check(not f:Begin(5,4,color,true) and not f:Begin(5,6,color,true),'Backdated start replayed')
 f:Begin(6,7,color,true);f:Step(0/0,true,false);check(not f.root.Visible,'Invalid Step left feedback visible')
 check(f:Begin(7,7.5,color,true),'Mid-fade clear start failed');f:Step(7.7,true,false);check(f.rays[1].Size.X.Offset<26,'Mid-fade launch size unchanged');f:Clear();check(f.rays[1].Size.X.Offset==26,'Clear left stale launch geometry')
+local settledWrites=writes
+for i=1,90 do f:Clear();f:Step(7.7+i*.001,true,false) end
+check(writes==settledWrites,'Settled Clear or Step rewrote GUI properties')
 local startCount=count
 for i=1,10000 do local t=8+i*.01;f:Begin(i+7,t,color,true);f:Hit(t,true);f:Step(t,true,false)end
 check(count==startCount,'Events grew instance pool')
@@ -104,7 +127,10 @@ if args.negative_controls:
  ('HIT_OFFSET+HIT_TRAVEL*(1-hit)','HIT_OFFSET','Hit kick/taper wrong'),
  ('hitColor(hit),1-.4*hit','HIT_ONSET_COLOR,1-.4*hit','Hit tail gold transition wrong'),
  ('RAY_MIN_LEN+RAY_PULSE_LEN*launch','RAY_MIN_LEN+RAY_PULSE_LEN','Launch taper wrong'),
- ('if self.root then self.root.Visible=false end\n applyRays(self,RAY_MIN_LEN+RAY_PULSE_LEN,1)\n applyMarks(self,HIT_OFFSET,HIT_MIN_LEN+HIT_PULSE_LEN,HIT_ONSET_COLOR,1)','if self.root then self.root.Visible=false end\n for _,ray in ipairs(self.rays)do ray.BackgroundTransparency=1 end\n for _,mark in ipairs(self.marks)do mark.BackgroundTransparency=1 end','Clear left stale hit geometry'),
+ ('paint(self,0,0)','if self.root and self.root.Visible then self.root.Visible=false end','Clear left stale hit geometry'),
+ ('if self.root and self.root.Visible~=visible then','if self.root then','Idle feedback wrote 300 GUI properties over 300 frames'),
+ ('if launch~=self.lastLaunch then','if true then','Idle feedback wrote 4800 GUI properties over 300 frames'),
+ ('if hit~=self.lastHit then','if true then','Idle feedback wrote 4800 GUI properties over 300 frames'),
  ]:
   assert s.count(old)==1,old;run(s.replace(old,new),message)
 assert not any(v in s for v in ('TweenService','CurrentCamera','FieldOfView','FireServer','task.spawn','task.delay','Connect('))

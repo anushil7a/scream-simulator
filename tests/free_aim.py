@@ -119,6 +119,62 @@ run(aim,verify=visibility)
 assert 'if not aimVisible then aimInfo.Visible=false' in source.split('elapsed+=dt;if elapsed<.15',1)[0], 'Aim card hide waited for the raycast throttle'
 run(aim,'Aim UI survived an unavailable avatar or gameplay view',verify=visibility.replace(aim_gate,'local aimVisible=gameplayVisible'))
 run(aim,'Empty target card resurfaced without a new aim sample',verify=visibility.replace(shown_gate,'local aimShown=aimVisible'))
+# Run the real throttled target-selection block against counted UI properties.
+sample_start = source.index('elapsed+=dt;if elapsed<.15 then return end;elapsed=0')
+sample_start = source.index('\n', sample_start)
+sample_end = source.index('\n local miniVisible=',sample_start)
+sample = source[sample_start:sample_end]
+sample_setup = """
+local original={Text='',TextColor3='gold',Visible=false,BackgroundTransparency=1}
+local writes={Text=0,TextColor3=0}
+local aimEdge={Transparency=1}
+local aimInfo=setmetatable({FindFirstChild=function()return aimEdge end},{
+ __index=function(_,key)return original[key] end,
+ __newindex=function(_,key,value)
+  if writes[key] then writes[key]+=1 end
+  original[key]=value
+ end,
+})
+local focus={word='Rookie',ready=true,active=true}
+local academy={
+ beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
+ updateAimedBossPlate=function()end,layoutAimCard=function()end,bossAt=function()end,
+}
+local body={GetAttribute=function(_,key)
+ if key=='NpcId' then return 'rookie' end
+end,IsA=function()return true end,FindFirstChild=function()return {}end,FindFirstChildOfClass=function()return {}end}
+local p={Character={FindFirstChild=function()return {Position={}}end},GetAttribute=function()end}
+local Players={GetPlayerFromCharacter=function()end}
+local gold,white='gold','white'
+local data={level=1,micReady=true}
+local workspace={}
+local power,voiceActive,protectionRemaining=1,false,0
+local function aimRay()if focus.active then return {},nil,body,{} end end
+local function beamTargetRange()end
+local function targetCovered()return false end
+local function residentTargetInfo()return focus.word,focus.ready end
+local function step(aimVisible)
+"""
+sample_checks = """
+end
+step(true)
+assert(original.Text=='Rookie' and original.Visible and original.TextColor3=='gold','Target was not shown')
+writes.Text,writes.TextColor3=0,0
+for _=1,120 do step(true) end
+assert(writes.Text==0 and writes.TextColor3==0, string.format('Stationary aim rewrote %d texts and %d colors',writes.Text,writes.TextColor3))
+focus.word='Rookie · cooldown';focus.ready=false
+step(true)
+assert(original.Text==focus.word and original.TextColor3=='white' and writes.Text==1 and writes.TextColor3==1,'Aim feedback failed to update')
+focus.active=false;step(true)
+assert(original.Text=='' and not original.Visible,'Aim miss left stale text')
+writes.Text,writes.TextColor3=0,0
+step(false);step(false)
+assert(writes.Text==0 and writes.TextColor3==0,'Hidden aim card rewrote text')
+focus.active=true;step(true)
+assert(original.Text==focus.word and original.Visible,'Aim card did not recover after a miss')
+print('PASS native-source aim card block with 120 unchanged samples and transition checks (mock GUI)')
+"""
+run(sample, preamble=sample_setup, verify=sample_checks)
 head_setup = '''
 local academy={}
 local tagged={}
@@ -158,6 +214,10 @@ print('PASS fighter head selection, nearest geometry, cover and inactive targets
 '''
 run(head_helper, preamble=head_setup, verify=head_checks)
 if '--negative-controls' in sys.argv:
+    run(sample.replace(' local aimText,aimColor=""', ' aimInfo.Text=""\n local aimText,aimColor=""'),
+        'Stationary aim rewrote 240 texts and 0 colors', sample_setup, sample_checks)
+    run(sample.replace('aimColor and aimInfo.TextColor3~=aimColor', 'aimColor'),
+        'Stationary aim rewrote 0 texts and 120 colors', sample_setup, sample_checks)
     run(head_helper, 'Turned head used the wrong local axis', head_setup.replace('if rotated then','if false then'), head_checks)
     run(head_helper.replace(' local picked',' distance=1000\n local picked',1),
         'Solid cover was ignored', head_setup, head_checks)

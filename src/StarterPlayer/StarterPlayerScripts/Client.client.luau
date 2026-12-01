@@ -3534,7 +3534,7 @@ connectClient(Run.RenderStepped,function(dt)
  -- Audio consumes frame dt; keep ducking/calibration/fades outside the slow HUD gate.
  attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
- aimInfo.Text=""
+ local aimText,aimColor=""
  local aimedBossCore
  if aimVisible then
   local voiceCooling=(voiceCooldown or 0)>0
@@ -3557,7 +3557,7 @@ connectClient(Run.RenderStepped,function(dt)
     local voiceUnavailable=sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
     local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,
      localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),offCenter,interrupted)
-    aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
+    aimText=text or "";aimColor=available and gold or white
    end
   elseif object and object~=workspace and object:IsA("Model") and object:GetAttribute("NpcId") then
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -3568,7 +3568,7 @@ connectClient(Run.RenderStepped,function(dt)
     local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
     local voiceUnavailable=training and sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
     local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)
-    aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
+    aimText=text or "";aimColor=available and gold or white
    end
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then
    local required=object:GetAttribute("RequiredLevel");local hp=object:GetAttribute("ObjectHealth") or 0
@@ -3577,16 +3577,16 @@ connectClient(Run.RenderStepped,function(dt)
    local far=root and (hit.Position-root.Position).Magnitude>rangeLimit+2
    local currentFar=root and (hit.Position-root.Position).Magnitude>beamStats.range+2
    local kind=object:GetAttribute("ObjectName") or object:GetAttribute("DestructibleType") or object.Name
-   aimInfo.Text=string.format("%s · LEVEL %d\n%s",kind,required,data.level<required and "LOCKED" or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or string.format("%d / %d durability",hp,object:GetAttribute("ObjectMaxHealth") or hp))
+   aimText=string.format("%s · LEVEL %d\n%s",kind,required,data.level<required and "LOCKED" or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or string.format("%d / %d durability",hp,object:GetAttribute("ObjectMaxHealth") or hp))
    local repairSeconds=math.max(0,math.ceil((object:GetAttribute("RepairAt") or 0)-workspace:GetServerTimeNow()))
    if hp<(object:GetAttribute("ObjectMaxHealth") or hp) then
     if object:GetAttribute("RepairBlocked")==true then
-     aimInfo.Text..="\nRepair waiting · clear the area"
+     aimText..="\nRepair waiting · clear the area"
     elseif repairSeconds>0 then
-     aimInfo.Text..=string.format("\nRepair in %d:%02d",math.floor(repairSeconds/60),repairSeconds%60)
+     aimText..=string.format("\nRepair in %d:%02d",math.floor(repairSeconds/60),repairSeconds%60)
     end
    end
-   aimInfo.TextColor3=(data.level<required or far or currentFar) and muted or gold
+   aimColor=(data.level<required or far or currentFar) and muted or gold
   elseif ray then
    local bossRoot=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
    local bossModel,beamEdge=academy.bossAt(ray,hit and hit.Distance or 1000,bossRoot,aimPoint,beamStats,data.level)
@@ -3623,11 +3623,13 @@ connectClient(Run.RenderStepped,function(dt)
     local text,available,showsHealth=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
      phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue,tightWarning)
-    aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or (data.level<reqLevel and muted or white)
+    aimText=text or "";aimColor=available and gold or (data.level<reqLevel and muted or white)
     if showsHealth then aimedBossCore=bossCore end
    end
   end
  end
+ if aimInfo.Text~=aimText then aimInfo.Text=aimText end
+ if aimColor and aimInfo.TextColor3~=aimColor then aimInfo.TextColor3=aimColor end
  local aimShown=aimVisible and aimInfo.Text~=""
  aimInfo.Visible=aimShown
  academy.updateAimedBossPlate(aimedBossCore,viewport,touch)

@@ -527,7 +527,7 @@ local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(va
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
 assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)'), 'Aimed fighter did not receive live shield and beam state'
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
-aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
+aimed_end=source.index('    aimText=text or "";',aimed_start)
 aimed='''
 local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting,touchLayout)
  bossModel.Name="typhon"

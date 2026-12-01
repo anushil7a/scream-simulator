@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Skip redundant combat HUD writes
+
+- Beam screen feedback leaves its resting frames alone. Only the active launch rays or active hit marks update. Each group returns to its original resting appearance when it expires, is blocked, or clears. Existing timing, hit limits, reduced effects and cast color remain intact.
+- The aimed-target card now applies the final text and color only if either changed. Raycast cadence and all target, range, warning, cooldown and boss-health decisions keep their existing rules.
+- Counted GUI doubles measured 9,900 writes before and zero after across 300 idle beam-feedback frames. The same steady aimed target went from 240 text and 120 color writes to zero across 120 aim samples. An independent 1,800-frame mixed-effect replay matched all visual properties and timing fields while reducing writes from 60,395 to 33,363. The replay used 60 Hz frames, launch attempts every 19 frames, hit attempts every 11, periodic Clear, hidden and reduced states. Matching properties and assignment counts were verified in the mock runtime. Frame-time impact remains unmeasured.
+- Focused checks passed 126 beam-feedback assertions, 101 client hookup assertions and 200 aimed-readout assertions, with negative controls for idle work and lost HUD feedback. See build/verify-combat-hud-writes-final.json. Studio had no connected test session. Next compare normal and reduced effects in a signed-in Studio run with overlapping casts and representative devices.
+
+
 ## Hand controller focus to the first-upgrade quest
 
 - Using View Quest or Solo Quest from the Megaphone card now takes a controller from the selected Gear shortcut to the promoted quest’s Accept, Switch, or Restart button. That button still requires a separate press. A disabled or unavailable action, pointer activation, and an open Roblox system menu leave focus on the Quests tab.
