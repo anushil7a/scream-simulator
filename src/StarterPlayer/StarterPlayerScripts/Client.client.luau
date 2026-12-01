@@ -835,12 +835,14 @@ end
 function academy.attackMovementStatus(movement)
  return movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement
 end
-local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling)
+local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
  local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
  local voiceStatus=voiceControl and (voiceUnavailable and "CHECK BEAMS"
-  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and "BEAM COOLDOWN")
+  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and "BEAM COOLDOWN"
+  or not voiceActive and not voiceControl.attack
+   and (voiceControl.gate.needsQuiet or localNow<(voiceControl.unconfirmedUntil or 0)) and "GO QUIET")
  local status=not inPvp and (targetInPvp and "YOU ARE OUTSIDE PvP" or "BOTH OUTSIDE PvP")
   or not targetInPvp and "TARGET OUTSIDE PvP"
   or localShielded and "YOUR SPAWN SHIELD"
@@ -3489,7 +3491,7 @@ connectClient(Run.RenderStepped,function(dt)
     local covered=canFight and not far and not currentFar and targetCovered(origin,targetRoot,object,hit.Position)
     local voiceUnavailable=sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
     local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,
-     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0)
+     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock())
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:IsA("Model") and object:GetAttribute("NpcId") then

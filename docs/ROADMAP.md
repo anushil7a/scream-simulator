@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Explain the quiet reset on the aimed PvP card
+
+- The opponent card now says **Go quiet** while the armed voice gate is waiting for silence or a failed start acknowledgement is still in its retry delay. Aiming at an otherwise reachable opponent returns to gold after the reset. Cooldown, shields, range and cover continue to take precedence where applicable.
+- Matched zero-ID Studio runs with two local clients reproduced the old gold cue during both quiet and retry states. The corrected live card showed neutral **Go quiet** in both, returned to gold after quiet input, and retained **Beam cooldown** and **Your spawn shield**. All five samples fit the 310 × 40 card. See `build/pvp-voice-reset-native/native-result.json`.
+- Independent review cleared the change. Passed 181 focused assertions, 76 negative controls and all 323 verification commands including Rojo builds. See `build/verify-pvp-quiet-final.json`. Studio staged the microphone amplitude and retry deadline. Physical microphones, console and phone hardware, and live multiplayer remain unverified.
+
 ## Match the aimed PvP card to current beam readiness
 
 - An otherwise reachable PvP target now shows **Check Beams**, **Turn on Beams**, or **Beam cooldown** in the neutral color while the player cannot fire. Zone, protection, movement, range and cover cues retain priority. The gold opponent cue returns when the local beam is armed and ready.

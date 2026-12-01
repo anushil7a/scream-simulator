@@ -66,21 +66,37 @@ text,ready=playerTargetInfo(target,h,true,true,true,10,true)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Current range hid absolute cap')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false)
 check(ready and string.find(text,'ARENA OPPONENT',1,true),'In-range target stayed unavailable')
-local beams={armed=false}
-text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false)
+local beams={armed=false,gate={needsQuiet=false}}
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
 check(not ready and text:find('TURN ON BEAMS',1,true),'Disarmed PvP readout left an opponent highlighted')
-text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,true,false)
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,true,false,false,20)
 check(not ready and text:find('CHECK BEAMS',1,true),'Unavailable voice did not explain the PvP block')
 beams.armed=true
-text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true)
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20)
 check(not ready and text:find('BEAM COOLDOWN',1,true),'PvP cooldown left an opponent highlighted')
-text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false)
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
 check(ready and text:find('ARENA OPPONENT',1,true),'Armed PvP readout stayed blocked')
-text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,true,true)
+beams.gate.needsQuiet=true
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'PvP quiet reset left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'Quiet reset displaced the PvP cooldown')
+beams.gate.needsQuiet=false
+beams.unconfirmedUntil=21
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'PvP failed acknowledgement left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,21)
+check(ready and text:find('ARENA OPPONENT',1,true),'Expired retry delay still blocked the opponent')
+beams.gate.needsQuiet=true
+beams.attack={acknowledged=true}
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,true,20)
+check(ready and text:find('ARENA OPPONENT',1,true),'Active beam showed a misleading quiet reset')
+beams.attack=nil
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,true,true,false,20)
 check(not ready and text:find('BEHIND COVER',1,true),'PvP readiness displaced cover')
-text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,nil,beams,true,true)
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,nil,beams,true,true,false,20)
 check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'PvP readiness displaced the spawn shield')
-text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,nil,beams,true,true)
+text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,nil,beams,true,true,false,20)
 check(not ready and text:find('TARGET OUTSIDE PvP',1,true),'PvP readiness displaced the arena boundary')
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
@@ -551,6 +567,9 @@ if '--negative-controls' in sys.argv:
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or voiceStatus or "ARENA OPPONENT"','or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
         ('or voiceCooling and "BEAM COOLDOWN"','', 'PvP cooldown left an opponent highlighted'),
+        ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
+        ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),
+        ('or not voiceActive and not voiceControl.attack', 'or true', 'Active beam showed a misleading quiet reset'),
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Local movement hid the spawn shield'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
         ('(training and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
