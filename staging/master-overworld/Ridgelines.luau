@@ -54,6 +54,7 @@ return function()
     Terrain.WaterWaveSize = .12
     Terrain.WaterWaveSpeed = 9
     Terrain:FillBlock(CFrame.new(0,-10,0),Vector3.new(2560,12,2560),Enum.Material.Water)
+    require(script.Parent.StormbreakCove)(Terrain)
     ridge(-960,-400,92,188,{{-806,-242,147,147,241},{-788,-80,150,186,284},{-750,186,138,156,200},{-788,54,130,135,239}},Enum.Material.Rock)
     ridge(-400,-940,180,82,{{-220,-776,151,140,219},{-65,-784,147,145,257},{114,-760,164,123,228}},Enum.Material.Limestone)
     ridge(620,-560,84,168,{{776,-404,138,148,204},{798,-252,140,148,244},{777,-85,124,166,267},{802,6,130,98,202}},Enum.Material.Basalt)

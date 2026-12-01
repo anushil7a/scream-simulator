@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Stormbreak cove below the harbor lookout
+
+V04, medium complexity. The old island edge exposed three rectangular cliff ends and open water between them. The [matched Studio views](images/stormbreak-2026-12-01/shoreline.jpg) show the new terrain from the lookout, the lighthouse approach and offshore. The beach fits a 100 × 40 stud footprint. Three cliff foundations retain their footprint and bottom under the graded shore.
+
+The first candidate left a straight material seam and a ridge up to 1.7 studs above the shelf. Lowering the upper samples and adding an irregular sandstone band brought the surface at X394/Z484 to 0.06 studs. Terra approved the revised shoreline. The offshore view still has a broad sandy foreground. A cyan strip in the first capture disappeared after streaming settled; cold-streaming behavior needs separate evaluation.
+
+In a local Studio server, four cross-shore profiles passed dry-to-wet checks, and four exterior terrain columns retained open water. Two no-jump paths crossed between shelf and beach. An avatar walked at X397 from Z472 toward Z504 and back in 2.15 and 2.17 seconds, ending within 1.20 studs on both legs. A temporary raised block made the shelf probe fail as expected. Removing it restored the pass. The existing four gatehouse routes, deck, guards and beam clearance also passed. Run check_stormbreak_cove.luau on a loaded zero-ID staging server. Physical devices, multiplayer and frame time remain open.
+
 ## Stormbreak gatehouse and guarded shore lookout
 
 V04, medium complexity. The first ground-level approach showed two bastions joined by a solid wall. A Studio character walked from Z451 toward Z475 at X413 and stopped at Z462.89, over 12 studs short. An agent of radius 2 and height 5 could reach the destination only by detouring to X431. The former screenshot from above water did not establish the route.
@@ -8,7 +16,7 @@ The staging gatehouse opens a 10.8-stud passage with at least 8.475 studs of hea
 
 The [native walk](images/stormbreak-2026-12-01/gate-crossing.mp4) crossed the gate without jumping. Eight waypoints stayed on X413. A repeat on the [landscape phone profile](images/stormbreak-2026-12-01/phone-approach.jpg) ended 0.90 studs from the destination in 1.60 seconds. The staging server check (check_stormbreak.luau) verified opening clearance in both directions, solid flanks, deck and guards, and no-jump routes from the survey crystal to the Captain and from both to the gate. Reintroducing the old wall in the new opening caused NoPath; removing it restored all four routes. These were Studio character and geometric probes. Physical touch, multiplayer and the Captain defeat reward were not exercised. On both the first prototype and the final gate, the normal crystal prompt attuned region 4. Activating the Nexus dial from its front returned the character to X370/Z446.
 
-The waterline beyond the new lookout still shows the straight outer island edge and gaps between slab ends. Review it as a separate shoreline treatment.
+The waterline beyond the new lookout still shows the straight outer island edge and gaps between slab ends. See the subsequent cove study above.
 
 ## Keep boss warnings visible on landscape phones
 

@@ -6,7 +6,7 @@ Chronos now has a traversable clock court. Boss labels, notifications and tablet
 
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 
-The [Stormbreak gatehouse](PLAYTEST_BACKLOG.md#stormbreak-gatehouse-and-guarded-shore-lookout) now connects the harbor approach to the shore lookout. Desktop and landscape phone-profile traversal passed. Next evaluate the abrupt island edge at the waterline.
+The [Stormbreak gatehouse](PLAYTEST_BACKLOG.md#stormbreak-gatehouse-and-guarded-shore-lookout) now connects the harbor approach to the shore lookout. Desktop and landscape phone-profile traversal passed. The [cove beneath the lookout](PLAYTEST_BACKLOG.md#stormbreak-cove-below-the-harbor-lookout) now slopes to the sea and back. Next test crossed boss warnings from an ordinary phone camera.
 
 ## Master Overworld staging playtest
 

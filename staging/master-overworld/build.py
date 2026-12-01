@@ -25,7 +25,7 @@ def build():
         server = work / "src/ServerScriptService"
         shared = work / "src/ReplicatedStorage/Shared"
         client = work / "src/StarterPlayer/StarterPlayerScripts"
-        for name in ("Arena", "Regions", "Nexus", "Expedition", "Ridgelines", "Districts"):
+        for name in ("Arena", "Regions", "Nexus", "Expedition", "Ridgelines", "Districts", "StormbreakCove"):
             shutil.copy2(STAGE / f"{name}.luau", server)
         shutil.copy2(STAGE / "Atmosphere.client.luau", client)
         shutil.copy2(STAGE / "Survey.client.luau", client)
