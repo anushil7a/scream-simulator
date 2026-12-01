@@ -116,8 +116,8 @@ end
 
 local function caldera(m,o)
 	local rock=Color3.fromRGB(68,53,57)
-	-- The distant cone occupies the back corner of the existing basalt plateau.
-	local peak=o*CF(56,0,-112)
+	-- Keep the shrine ascent and its tether clear at the plateau's northern edge.
+	local peak=o*CF(-40,0,-35)
 	for tier,ring in ipairs({{24,23,20},{14.2,13.6,15},{7,7.1,8}}) do
 		local base=({0,20,35})[tier]
 		local radius,width,height=table.unpack(ring)

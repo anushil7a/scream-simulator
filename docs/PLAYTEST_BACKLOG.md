@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Walking from the caldera to the Shrine Ascent
+
+The summit buried the marked ramp entrance. At X450/Z−252 the bridge was at Y32.4, beneath a crater flank at Y57. A Studio character walking north from (450,32,−192) stopped near Z−228 and reached neither target in fourteen seconds. The Guide could find a detour, so a successful route calculation alone had missed this obstruction.
+
+Moving the summit to (361,32,−163) opens the original route and leaves the eastern shrine tether visible. An intermediate placement freed the ramp but intersected several chain links and was discarded. In the final local build the character walked to Z−328 in 8.5 seconds and returned in 8.3 seconds using synthetic movement. The no-jump Guide found a 36-waypoint route with zero lateral deviation. The Conductor’s 421-part model appeared as the avatar approached. A separate walk from the upper slope to the inner arena passed the Astral crystal with the stock camera active.
+
+Run `staging/master-overworld/check_shrine_ascent.luau` on the local staging server. It checked 130 floor rays, 64 tether parts and the Guide path. Putting the cone back at either rejected placement made the corresponding check fail. [Matched before/after and two close views](images/ascent-route-2026-12-01/lower-ascent.jpg) passed visual review. The ramp remains conspicuously plain. Human wayfinding, mobile frame time and physical touch input remain open.
+
 ## One level requirement on compact touch screens
 
 A level-80 player aiming at the level-95 Conductor saw both a level-lock card and the overhead boss name. The compact touch layout now keeps the requirement card while it is visible, then restores the overhead label when aim moves away or the card’s host screen turns off. Eligible cover and range cues preserve the overhead HP bar. [Matched local Studio phone views](images/boss-lock-2026-12-01/aimed-level-locked.jpg)
