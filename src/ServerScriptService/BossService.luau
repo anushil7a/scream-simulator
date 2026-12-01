@@ -23,7 +23,9 @@ local function part(parent,name,size,position,color)
  p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
 end
 local aureliaLaneEdge=Color3.fromRGB(72,49,33)
+local topWarningNames={FaultLine="FaultLineTop",PendulumSweep="PendulumSweepTop"}
 local laneEdgeColors={
+ PendulumSweep=Color3.fromRGB(28,48,62),
  FaultLine=Color3.fromRGB(44,25,52),
  TwinSirens=Color3.fromRGB(37,44,54),
  OrganFlames=Color3.fromRGB(245,225,177),
@@ -265,17 +267,18 @@ function Service.new(parent,callbacks)
      warning:SetAttribute("BossHintHeight",b.spec.engageHeight)
     end
     local edgeColor=laneEdgeColors[strike.style]
+    local topName=topWarningNames[strike.style]
     for _,shape in ipairs(strike.shapes) do
      local pos=b.center+Vector3.new(shape.x,.5,shape.z)
      local size=shape.kind=="disk" and Vector3.new(.12,shape.radius*2,shape.radius*2) or Vector3.new(shape.width,.12,shape.length)
      local marker=part(warning,"Hazard",size,pos,Color3.fromRGB(table.unpack(b.spec.color)))
      if shape.kind=="disk" then marker.Shape=Enum.PartType.Cylinder;marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)
      else marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,shape.angle,0) end
-     if strike.style=="FaultLine" then
+     if topName then
       -- The underside must not cover the scene when the camera grazes the floor.
       marker.Transparency=1;marker.CastShadow=false
       local surface=Instance.new("SurfaceGui")
-      surface.Name="FaultLineTop";surface.Face=Enum.NormalId.Top
+      surface.Name=topName;surface.Face=Enum.NormalId.Top
       surface.AlwaysOnTop=false;surface.Active=false;surface.LightInfluence=0
       local fill=Instance.new("Frame")
       fill.Name="Fill";fill.Size=UDim2.fromScale(1,1);fill.BorderSizePixel=0

@@ -74,6 +74,7 @@ local function nameplates()
  end
 end
 nameplates()
+local metroLaneService=Service.new({},service.callbacks)
 local beforeIdle=labelWrites
 for tick=1,100 do service:Step(tick*.11) end
 check(labelWrites==beforeIdle,"identity labels rewritten in idle")
@@ -503,15 +504,21 @@ local edgeCases={
  {"aurelia",1,{72,49,33},"Step back or aside","TridentThrust",1,7},
  {"aurelia",3,{72,49,33},"Step between lanes","AnthemLanes",0,23},
  {"golem",2,{44,25,52},"Clear both lines"},
+ {"metronome",1,{28,48,62},"Leave the sweep lane","PendulumSweep"},
 }
 for i,case in ipairs(edgeCases) do
  local id,lanes,color,hint,style,turn,range=table.unpack(case)
+ local battle=service
  local boss=byId[id];local now=4000+i*100
+ if id=="metronome" then
+  battle=metroLaneService
+  for _,candidate in ipairs(battle.bosses) do if candidate.spec.id==id then boss=candidate;break end end
+ end
  Rules.Reset(boss,boss.spec,now)
- boss.turn=turn or 0;boss.nextAttack=0;service.nextStep=0
+ boss.turn=turn or 0;boss.nextAttack=0;battle.nextStep=0
  local tester=player(122+i,boss)
  contexts[122+i].position=boss.center+Vector3.new(0,3,range or 23)
- service:Hit(boss,tester,1,now);service:Step(now)
+ battle:Hit(boss,tester,1,now);battle:Step(now)
  check(boss.warning:GetAttribute("BossAttackHint")==hint,"Lane warning omitted its escape instruction")
  if style then check(boss.strike.style==style,"Committed lane warning missed "..style) end
  local edgeCount,markerCount=0,0
@@ -519,6 +526,32 @@ for i,case in ipairs(edgeCases) do
   local marker=p.Parent
   if marker==boss.warning then
    markerCount+=1
+   if style=="PendulumSweep" then
+    local shape=boss.strike.shapes[markerCount]
+    check(p.Name=="Hazard" and p.Size.X==shape.width and p.Size.Y==.12 and p.Size.Z==shape.length
+     and p.Position.X==boss.center.X+shape.x and p.Position.Z==boss.center.Z+shape.z
+     and not p.CanCollide and not p.CanTouch and not p.CanQuery,"Pendulum Sweep footprint changed")
+    check(p.Transparency==1 and p.Material~=Enum.Material.Neon and not p.CastShadow,
+     "Pendulum Sweep can wash the view from below")
+    local surfaceCount=0
+    for _,surface in ipairs(created) do
+     if surface.Parent==p and surface.ClassName=="SurfaceGui" then
+      surfaceCount+=1
+      check(surface.Name=="PendulumSweepTop" and surface.Face==Enum.NormalId.Top and not surface.AlwaysOnTop
+       and not surface.Active,"Pendulum Sweep fill is not confined to the depth-tested top")
+      local fillCount=0
+      for _,fill in ipairs(created) do
+       if fill.Parent==surface then
+        fillCount+=1
+        check(fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1 and fill.BorderSizePixel==0
+         and fill.BackgroundColor3==p.Color and fill.BackgroundTransparency==.45,"Pendulum Sweep lost its top fill")
+       end
+      end
+      check(fillCount==1,"Pendulum Sweep needs exactly one fill")
+     end
+    end
+    check(surfaceCount==1,"Pendulum Sweep needs exactly one top surface")
+   end
    if style=="AnthemLanes" then
     local shape=boss.strike.shapes[markerCount]
     check(p.Size.X==3.5 and p.Size.Y==.12 and p.Size.Z==shape.length and shape.width==3.5
@@ -776,12 +809,16 @@ if '--negative-controls' in sys.argv:
          'rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',
          'Melee warning omitted its escape instruction: BatonSweep'),
+        (',PendulumSweep="PendulumSweepTop"','',
+         'Pendulum Sweep can wash the view from below'),
+        (' PendulumSweep=Color3.fromRGB(28,48,62),','',
+         'Lane borders missing or altered hazard roster for metronome'),
         ('marker.Transparency=1;marker.CastShadow=false','marker.Transparency=.45;marker.CastShadow=false',
-         'Fault-line marker can wash the view from below'),
+         'Pendulum Sweep can wash the view from below'),
         ('surface.Face=Enum.NormalId.Top','surface.Face=Enum.NormalId.Bottom',
-         'Fault-line gold fill is not confined to its depth-tested top'),
+         'Pendulum Sweep fill is not confined to the depth-tested top'),
         ('surface.AlwaysOnTop=false','surface.AlwaysOnTop=true',
-         'Fault-line gold fill is not confined to its depth-tested top'),
+         'Pendulum Sweep fill is not confined to the depth-tested top'),
         ('FaultLine="Clear both lines",','FaultLine="Step into a gap",',
          'Wrong escape instruction for the committed pattern'),
         ('TremorCross="Clear both lines",','TremorCross="Step into a gap",',

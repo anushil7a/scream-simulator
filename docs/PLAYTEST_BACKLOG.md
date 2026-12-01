@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Seeing the Metronome through Pendulum Sweep
+
+From below the warning, the original cyan bar covered the screen. Changing only a copy of the live marker to magenta changed the wash to magenta. Hiding that copy revealed the boss. The revised cyan fill draws on the top face; four dark borders trace its footprint. With the marker and camera at matched transforms, high-cyan pixels occupied 71.59% of the original low view and 0.09% of the revised view. From above, the ground shows through the fill and the borders remain visible. [Matched Studio views](images/metronome-sweep-2026-12-01/views.jpg).
+
+Two single-player Studio encounters on the 750 × 381 landscape profile used synthetic voice power and camera tracking. In the [original recording](images/metronome-sickle-2026-12-01/encounter.mp4), 15 of 66 frames exceeded 35% high-cyan coverage (peak 57.0%). In the [revised recording](images/metronome-sweep-2026-12-01/revised-encounter.mp4), none of 66 exceeded it (peak 2.7%). This is a color threshold across the whole frame, not a player visibility or performance score. Both runs produced eleven beam updates, a boss hit and a counterattack. Other moving elements differ between takes. The revised fight ended at 112/265 boss health and 357/376 player health.
+
+The footprint stayed 5 × 66.813 studs with the original rotation logic and escape hint. The server still uses the attack shape for damage. Each live sweep adds four anchored, nonphysical edge parts, one SurfaceGui and one Frame. A low camera can still be blocked by the boss model. Human dodge comprehension, device GPU cost and real multiplayer input remain open.
+
 ## Identifying the first resident on a phone
 
 Three fresh Studio spawns in the 750 × 381 landscape profile displayed a generic TALK prompt near Alex. In the [crowded first approach](images/resident-talk-2026-12-01/before.jpg), Alex, Sam and Jordan were 2, 5 and 9 studs away. The button obscured Alex's world label. The [revised prompt](images/resident-talk-2026-12-01/after.jpg) names Alex and outlines the selected resident in gold. At this scale, the independent visual reviewer could associate the text and the actor; some body overlap remains.
