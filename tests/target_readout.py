@@ -98,6 +98,12 @@ text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,nil,bea
 check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'PvP readiness displaced the spawn shield')
 text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,nil,beams,true,true,false,20)
 check(not ready and text:find('TARGET OUTSIDE PvP',1,true),'PvP readiness displaced the arena boundary')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,true,20,true)
+check(not ready and text:find('AIM AT CENTER',1,true),'Off-axis opponent still looked attackable')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,false,false,true,20,true)
+check(not ready and text:find('BEHIND COVER',1,true),'Off-axis aim masked cover')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20,true)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'Off-axis aim masked cooldown')
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
 local residentActive=true;local trainingHome,trainingTier
@@ -583,13 +589,15 @@ if '--negative-controls' in sys.argv:
         ('local unavailable=inputMuted or not windowFocused', 'local unavailable=not windowFocused', 'Muted voice offered a boss attack'),
         ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
-        ('or voiceStatus or "ARENA OPPONENT"','or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
+        ('or voiceStatus or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
         ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
          'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow)',
          'Cooling beam left Rookie highlighted'),
         ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
          'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow)',
          'Quiet reset left Rookie highlighted'),
+        ('or offCenter and "AIM AT CENTER"', '', 'Off-axis opponent still looked attackable'),
+        ('and not voiceStatus and not offCenter', 'and not voiceStatus', 'Off-axis opponent still looked attackable'),
         ('or voiceCooling and "BEAM COOLDOWN"','', 'PvP cooldown left an opponent highlighted'),
         ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
         ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),

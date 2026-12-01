@@ -808,11 +808,15 @@ end
 local function beamTargetRange(root,targetRoot,aimPoint,stats,pvp)
  local origin=previewAttackOrigin(root)
  local aim=aimPoint-origin
- local projection=aim.Magnitude>=.01 and (targetRoot.Position-origin):Dot(aim.Unit) or math.huge
+ local direction=aim.Magnitude>=.01 and aim.Unit
+ local delta=targetRoot.Position-origin
+ local projection=direction and delta:Dot(direction) or math.huge
  local rootDistance=pvp and (targetRoot.Position-root.Position).Magnitude or 0
  local far=projection<0 or projection>stats.maxRange or rootDistance>stats.maxRange+2
  local currentFar=projection>stats.range or rootDistance>stats.range+2
- return far,currentFar,origin
+ -- The server tests the humanoid root against the beam, even when the camera hits an outer limb.
+ local offCenter=pvp and not far and not currentFar and (delta-direction*projection).Magnitude>stats.width/2+1
+ return far,currentFar,origin,offCenter
 end
 function academy.previewObstruction(origin,direction,length,targetModel)
  -- Match the server's beam-shortening ray. Actor sightlines are separate.
@@ -847,7 +851,7 @@ function academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voic
   or not voiceActive and not voiceControl.attack
    and (voiceControl.gate.needsQuiet or localNow<(voiceControl.unconfirmedUntil or 0)) and "GO QUIET")
 end
-local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
+local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,offCenter)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
  local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
@@ -857,11 +861,11 @@ local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,curren
   or localShielded and "YOUR SPAWN SHIELD"
   or protection>0 and string.format("PROTECTED · %.1fs",protection)
   or rolling and "DODGING" or academy.attackMovementStatus(movement)
-  or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER" or voiceStatus or "ARENA OPPONENT"
+  or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER" or voiceStatus or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"
  local level=target:GetAttribute("ScreamLevel")
  local name=target.DisplayName..(type(level)=="number" and string.format(" · LV %d",level) or "")
  return string.format("%s\n%s",name,status),
-  inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered and not voiceStatus
+  inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered and not voiceStatus and not offCenter
 end
 local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
@@ -3506,11 +3510,11 @@ connectClient(Run.RenderStepped,function(dt)
     local inPvp,targetInPvp=Config.InArena(root.Position),Config.InArena(targetRoot.Position)
     local localShielded=protectionRemaining>0
     local canFight=inPvp and targetInPvp and not localShielded and not academy.trainingMovement
-    local far,currentFar,origin=beamTargetRange(root,targetRoot,hit.Position,beamStats,true)
+    local far,currentFar,origin,offCenter=beamTargetRange(root,targetRoot,hit.Position,beamStats,true)
     local covered=canFight and not far and not currentFar and targetCovered(origin,targetRoot,object,hit.Position)
     local voiceUnavailable=sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
     local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,
-     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock())
+     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock(),offCenter)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:IsA("Model") and object:GetAttribute("NpcId") then

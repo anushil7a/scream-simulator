@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Give players an aim correction at the edge of a PvP target
+
+- The aim card used to show a gold **Arena opponent** label if the camera ray hit a player model inside range and clear of cover. A beam could still miss if the opponent's root was outside the beam cylinder. The card now says **Aim at center** in white when that happens. Shield, movement, range, cover and beam readiness keep their existing priority.
+- The lane check reproduced the mismatch before the fix and compares the actual client preview to the server's inclusive beam-width rule at two widths. Independent review passed 282 focused checks and 89 negative controls. See `build/verify-pvp-aim-edge-final.json` for the aggregate. Aim feedback estimates current positions. The server still determines damage using its own positions at the time it processes the attack.
+- Matched two-client, zero-ID Hall Studio runs fired through the actual Action remote with staged positions, a fixture part on the target avatar, native raycasts and synthetic mic power. The off-center cast left the target at 100 HP in both runs. The old card was gold and the revised card showed **Aim at center** in white. Centered shots damaged the target in both runs. Post-stop cards showed **Beam cooldown**, and all eight labels fit. See `build/pvp-edge-native/native-result.json`. Physical aim and real microphone input remain untested in this pass.
+
 ## Keep optional Megaphone purchases out of stronger gear guidance
 
 - Gear now shows the Megaphone cost and coin shortfall without sending players to Mar when they already own stronger gear. Fresh players still get the route, and players with enough coins can intentionally buy and equip the Megaphone.
