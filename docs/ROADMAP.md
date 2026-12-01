@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [landscape phone status strip](PLAYTEST_BACKLOG.md#reading-zone-warnings-on-a-landscape-phone) now uses 15 px text. Four phone profiles and one tablet passed native Studio fit checks.
+
 The [moving Bell Cascade check](PLAYTEST_BACKLOG.md#crossing-a-bell-cascade-warning-while-firing) verified that the aimed warning and zone status agree across a committed circle boundary. Human safe-route selection under beam effects remains open.
 
 The [Eclipse Conductor wardrobe](BOSS_FIDELITY_REVIEW.md#eclipse-conductors-coat-and-bells) passed matched Studio visual review and a local scripted beam hit against the active boss.

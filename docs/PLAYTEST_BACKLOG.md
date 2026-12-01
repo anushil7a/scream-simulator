@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading zone warnings on a landscape phone
+
+On the iPhone 17 Pro Studio profile the warning beneath the menu used an 11 px font in a 190 by 14 box. During the Conductor encounter its instruction was visibly smaller than the controls on either side. Landscape touch viewports at least 448 pixels wide and under 540 pixels high now use 15 px text across the 242 px status rail. The full menu and pass button hitboxes end at y48, where the status begins. It ends one pixel above the health card. Independent visual review confirmed improved readability in the [matched combat captures](images/conductor-warnings-2026-12-01/compact-status.jpg).
+
+In native Studio, 38 warning and area-status strings fitted a clone of the live label in each landscape profile: Galaxy A16 (685 by 338), iPhone 7 (666 by 374), iPhone 13 (749 by 388), iPhone 17 Pro (750 by 381), and Galaxy Tab A9+ (959 by 599). The widest test string used 196 of 242 pixels on the phones. The tablet kept its existing 190 by 14 layout and all strings fitted. These are simulated device viewports. Actual viewing distance, glancability during play, and physical touch remain to be tested.
+
 ## Crossing a Bell Cascade warning while firing
 
 In a local Studio phone-landscape simulation, the Conductor target card said to step off the circles while the zone status said to stay in the clear. A separate synthetic test moved the avatar across a committed disk boundary while a level-100 beam fired. In 2 of 18 comparable rendered frames, the card said the player was clear while the zone warned them to move. Both directions of disagreement were observed across the two checks. [Before and after during a moving shot](images/conductor-warnings-2026-12-01/crossing.jpg).

@@ -201,7 +201,7 @@ attributes.TrainingStrikeAt=nil;ahead=false;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Advance warning remained after dangerous markers cleared')
 local saveNotice={Size={X={Offset=250},Y={Offset=28}},
  Position=UDim2.new(.5,-125,0,40),Text='Temporary progress · saving unavailable',Visible=true}
-for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=820,Y=359},{X=820,Y=360},{X=844,Y=390},
+for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=447,Y=220},{X=448,Y=220},{X=750,Y=381},{X=820,Y=359},{X=820,Y=360},{X=844,Y=390},
  {X=820,Y=539},{X=820,Y=540},{X=1179,Y=765},{X=820,Y=1110},{X=1280,Y=720},{X=1920,Y=819}})do
  for _,touch in ipairs({false,true})do
   academy.layoutZone(viewport,touch,saveNotice)
@@ -225,9 +225,18 @@ for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=820,Y=359},{X=820,Y=360
   else
    check(saveX==(viewport.X-250)/2 and saveY==40,'Compact/short saving status moved from existing slot')
   end
+  local touchLandscape=touch and viewport.X>=448 and viewport.X>viewport.Y and viewport.Y<540
   if touch or viewport.X<820 then
-   check(y-48>=1 and 64-y-zone.Size.Y.Offset>=1 and x+zone.Size.X.Offset<=viewport.X-120,'Compact zone overlaps existing top buttons/HUD/right launcher lane')
+   check(y>=48 and 64-y-zone.Size.Y.Offset>=1 and x+zone.Size.X.Offset<=viewport.X-120,
+    'Compact zone overlaps existing top buttons/HUD/right launcher lane')
    check(160-y-zone.Size.Y.Offset>=97,'Compact zone intrudes quest lane')
+   if touchLandscape then
+    check(zone.TextSize==15 and zone.Size.X.Offset==242 and zone.Size.Y.Offset==15,
+     'Landscape touch zone lost its readable warning bounds')
+   else
+    check(y==49 and zone.TextSize==11 and zone.Size.X.Offset<=190,
+     'Expanded zone leaked to a different layout')
+   end
   elseif viewport.Y<360 then check(saveY-y-zone.Size.Y.Offset>=4,'Short desktop zone touches save status')end
  end
 end
@@ -265,6 +274,10 @@ if __name__=='__main__':
     'value="RESONANCE HALL • PvP ON"', 'Hall PvP badge omitted active spawn shield'),
    ('layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)',
     'layout and enabled', 'Hall badge retained an expired spawn shield'),
+   ('zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15',
+    'zone.Position=UDim2.fromOffset(14,48);zone.TextSize=11','Landscape touch zone lost its readable warning bounds'),
+   ('zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15',
+    'zone.Position=UDim2.fromOffset(14,44);zone.TextSize=15','Compact zone overlaps existing top buttons'),
    ('local leftRail=not touch and viewport.X>=820 and viewport.Y>=360','local leftRail=false',
     'Status badges overlap the centered boss nameplate lane'),
    ('local tabletSave=touch and viewport.X>=820 and viewport.Y>=540','local tabletSave=false',

@@ -463,7 +463,12 @@ function academy.layoutZone(viewport,touch,saveNotice)
  local leftRail=not touch and viewport.X>=820 and viewport.Y>=360
  -- A tall touch layout has space below Guide and above the native movement controls.
  local tabletSave=touch and viewport.X>=820 and viewport.Y>=540
- if touch or viewport.X<820 then
+ local touchLandscape=touch and viewport.X>=448 and viewport.X>viewport.Y and viewport.Y<540
+ if touchLandscape then
+  -- The full navigation hitboxes end at y48 and CompactHUD begins at y64.
+  zone.Size=UDim2.fromOffset(242,15)
+  zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15
+ elseif touch or viewport.X<820 then
   zone.Size=UDim2.fromOffset(math.min(190,math.max(120,viewport.X-140)),14)
   zone.Position=UDim2.fromOffset(14,49);zone.TextSize=11
  else
