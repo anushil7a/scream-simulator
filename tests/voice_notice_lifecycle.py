@@ -8,6 +8,7 @@ compact_landscape=reactor[reactor.index('function Reactor.CompactLandscape('):re
 constructor=client[client.index(' sustainedControl=sustainedControl.new('):client.index(' ownClient(function() sustainedControl:Destroy()')]
 constructor=constructor.replace('sustainedControl=sustainedControl.new(', 'sustainedControl=Controls.new(',1)
 
+beam_blocked=client[client.index('local function beamBlocked()'):client.index('local function screenFeedbackAllowed()')]
 toggle=client[client.index('local function castVoiceTitle('):client.index('local function releaseCapture(')]
 notice_clear=client[client.index(' if academy.muteNoticePending'):client.index(' -- The optional gear hint')]
 removal=next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
@@ -34,7 +35,7 @@ end}
 local notifications=Queue.new();local sustainedControl;local windowFocused=true
 local action={FireServer=function()end};local unavailable=false
 local function blocked()return unavailable end
-local beamBlocked=blocked;local inputMuted=false
+local inputMuted=false
 local retryAvailable=false
 local stalled=false
 local stalledText="Beams stay OFF. Wait for the voice check. If it stays stuck, leave and rejoin."
@@ -48,13 +49,14 @@ local function notify(text,urgent,key)notifications:Push(text,urgent,key)end
 local shieldUntil=0
 local workspace={GetServerTimeNow=function()return 100 end}
 local mic={ready=true}
-local data={micReady=true}
+local Config={CompactCity=true}
+local data={micReady=true,voiceEligible=true}
 local p={CharacterRemoving={},GetAttribute=function(_,name)if name=='TestFlight' then return false end;assert(name=='ProtectionEnds');return shieldUntil end}
 local removalCallback
 local function connectClient(_,fn)removalCallback=fn end
 local hitFeedback={DiscardThrough=function()end};local function setSprint()end
 local function cancelCapture()end;local closeConversation=nil
-'''+constructor+toggle+removal+suspend+'\nlocal function renderVoiceNotice()\n local localVoiceRetry,localVoiceStalled=retryAvailable,stalled\n'+notice_clear+'\nend\n'+'''
+'''+beam_blocked+constructor+toggle+removal+suspend+'\nlocal function renderVoiceNotice()\n local localVoiceRetry,localVoiceStalled=retryAvailable,stalled\n'+notice_clear+'\nend\n'+'''
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local function noVoice(reason)
  check(not (notifications.active and notifications.active.key=='voice'),reason..': stale active voice notice')
@@ -107,6 +109,20 @@ unavailable=true;stalled=true;toggleVoice();renderVoiceNotice()
 check(not sustainedControl.armed and notifications.pending[1] and notifications.pending[1].text==stalledText,'Stall tap had no recovery guidance or armed')
 stalled=false;renderVoiceNotice()
 check(#notifications.pending==0 and notifications.active.key=='save','Stale stalled-check guidance survived or removed a save warning')
+notifications=Queue.new();unavailable=false;mic.ready=false;mic.missingInput=true;data.micReady=false
+toggleVoice()
+check(not sustainedControl.armed and notifications.active.text:find('Roblox mic controls',1,true)
+ and notifications.active.text:find('residents',1,true),'Missing input omitted device guidance or overworld alternative')
+notifications=Queue.new();Config.ResonanceLayout=true;toggleVoice()
+check(not notifications.active.text:find('residents',1,true) and notifications.active.text:find('Roblox mic controls',1,true),
+ 'Missing input sent an arena player to overworld residents')
+notifications=Queue.new();notify("Saving is unavailable",true,"save");toggleVoice()
+check(notifications.pending[1] and notifications.pending[1].key=="micMissing","Missing advice not queued behind save")
+mic.missingInput=false;renderVoiceNotice()
+check(#notifications.pending==0 and notifications.active.key=="save","Recovered input left stale advice or removed save")
+Config.ResonanceLayout=nil;mic.missingInput=false;notifications=Queue.new();toggleVoice()
+check(not notifications.active.text:find('Roblox mic controls',1,true),'Initial connection gave premature missing-device advice')
+data.micReady=true;mic.ready=true
 notifications=Queue.new();unavailable=true;shieldUntil=103
 toggleVoice()
 check(not sustainedControl.armed and notifications.active.text:find('Spawn protection blocked',1,true),
@@ -175,6 +191,8 @@ def run(source,failure=None):
  finally:path.unlink()
 run(payload)
 if '--negative-controls' in sys.argv:
+ run(payload.replace('windowFocused and mic.missingInput then','windowFocused and mic.missingInput and not beamBlocked() then'),'Missing input omitted device guidance')
+ run(payload.replace('notifications:Remove("micMissing")',''),'Recovered input left stale advice or removed save')
  run(payload.replace('if not inline then','if true then'),'Fitting phone toggle retained stale voice guidance')
  run(payload.replace('button.AbsoluteSize.X>=fit.width','true'),'Missing routine fallback for narrow')
  run(payload.replace('math.max(onBounds.X,offBounds.X)+16','math.max(onBounds.X,offBounds.X)-16'),'Missing routine fallback for intermediate')

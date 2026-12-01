@@ -18,7 +18,12 @@ local task={delay=function(_,fn)table.insert(timeouts,fn)end,spawn=function(fn) 
 local disconnected=false
 local run={Heartbeat={Connect=function(_,fn)return {Disconnect=function()disconnected=true end}end}}
 local player={UserId=1,input={Parent=true,Muted=false,Active=true}}
-function player:FindFirstChildWhichIsA()return self.input end
+local inputScans=0
+function player:FindFirstChildWhichIsA(class,recursive)
+ assert(class=="AudioDeviceInput" and recursive)
+ inputScans+=1
+ return self.input
+end
 local players={LocalPlayer=player}
 local voice={IsVoiceEnabledForUserIdAsync=function()return true end}
 local shared={WaitForChild=function()return 'power'end}
@@ -38,6 +43,27 @@ checks = r'''
 end
 local Mic=loadMicrophone();local checks=0
 local function check(value,message)assert(value,message);checks+=1 end
+do
+ local original=player.input;player.input=nil
+ local absent=Mic.new()
+ local quietBefore,spokenBefore=absent.quiet,absent.spoken
+ local baseline=inputScans
+ for _=1,120 do now+=1/60;absent:Step(1/60) end
+ local scans=inputScans-baseline
+ print("Eligible mic absent for 120 frames: "..scans.." recursive scans")
+ check(scans>=1 and scans<=4,"Absent mic performed repeated Heartbeat descendant scans: "..scans)
+ check(absent.quiet==quietBefore and absent.spoken==spokenBefore,"Absent mic repeatedly cleared empty calibration tables")
+ check(not absent.missingInput,"Normal input connection grace was labeled missing")
+ now+=.1;absent:Step(.05)
+ check(absent.missingInput and string.find(absent.status,"Roblox Voice",1,true),"Confirmed absent input lacked actionable guidance")
+ local beforeExplicit=inputScans
+ player.input={Parent=true,Muted=true,Active=true}
+ absent:Calibrate()
+ check(inputScans==beforeExplicit+1 and absent.input==player.input and not absent.missingInput and not absent.ready,
+  "Explicit calibration waited for polling or misclassified the muted replacement")
+ absent:Destroy()
+ player.input=original
+end
 local m=Mic.new();m:Step(.05)
 check(m.eligible and m.ready and not m.model.calibrated and m.analyzer~=nil,'Finite live input did not become ready without calibration')
 local function samples(phase,rms)
@@ -100,7 +126,7 @@ local disconnectedAnalyzer=m.analyzer
 player.input.Parent=nil;player.input=nil;m:Step(.05)
 check(m.phase==nil and #m.quiet==0 and #m.spoken==0 and not m.ready,'Disconnected input retained calibration samples')
 check(disconnectedAnalyzer.destroyed and m.analyzer==nil,'Disconnect retained old analyzer')
-player.input={Parent=true,Muted=false,Active=true};m:Step(.05)
+player.input={Parent=true,Muted=false,Active=true};now+=.5;m:Step(.05)
 check(not m.model.calibrated and m.ready,'Reconnected finite input retained calibration or stayed unavailable')
 m:Calibrate();samples('quiet',.001);samples('voice',.08)
 check(m.ready,'Fresh calibration after interrupted input failed')

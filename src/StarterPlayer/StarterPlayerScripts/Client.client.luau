@@ -669,6 +669,13 @@ local function toggleVoice(input)
    hint="Turn Fly off to use Beams."
   elseif not hint and mic.ready and (p:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow() then
    hint="Spawn protection blocked that toggle. Turn Beams on when the countdown is gone."
+  elseif not hint and windowFocused and mic.missingInput then
+   academy.missingNoticePending=true
+   hint="Check your Roblox mic controls and selected microphone."
+   if Config.CompactCity and not Config.ResonanceLayout then
+    hint=hint.." Visit residents for quests with Beams off."
+   end
+   notify(hint,true,"micMissing");return
   elseif not hint and windowFocused and data.micReady~=true and not beamBlocked() then
    hint="Beams stay OFF. Wait for the mic to connect, then turn Beams on."
   end
@@ -3290,6 +3297,10 @@ connectClient(Run.RenderStepped,function(dt)
  if academy.muteNoticePending and not inputMuted then
   notifications:Remove("micMuted")
   academy.muteNoticePending=false
+ end
+ if academy.missingNoticePending and (not mic.missingInput or data.voiceEligible~=true) then
+  notifications:Remove("micMissing")
+  academy.missingNoticePending=false
  end
  if academy.retryNoticePending and not localVoiceRetry then
   notifications:Remove("micRetry")

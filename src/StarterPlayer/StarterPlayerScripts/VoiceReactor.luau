@@ -27,7 +27,11 @@ function Reactor.InputStatus(mic,serverReady,compact,gamepad)
   if input and input.Parent then
    if input.Active==false then return "Mic inactive" end
    if mic.signalUnavailable then return "No mic signal" end
-  elseif mic.eligible then return gamepad and "Check Roblox Voice" or "Waiting for mic input" end
+  elseif mic.eligible then
+   if gamepad then return "Check Roblox Voice" end
+   if mic.missingInput then return compact and "No mic · check Voice" or "No Roblox mic · check Voice" end
+   return "Waiting for mic input"
+  end
  end
  if not mic.ready or serverReady~=true then
   return compact and "Connecting mic" or "Connecting microphone…"

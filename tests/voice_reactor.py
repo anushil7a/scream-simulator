@@ -157,6 +157,10 @@ check(short({localReady=false,localCheckPending=false,narrow=true},0,false,false
 check(short({localReady=false,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nMic inactive','Inactive input was labeled as connecting')
 check(short({localReady=false,invalidSignal=true},0,false,false,false,0,false)=='BEAMS: OFF\nNo mic signal','Invalid signal was labeled as connecting')
 check(short({localReady=false,localEligible=true},0,false,false,false,0,false)=='BEAMS: OFF\nWaiting for mic input','Missing input was labeled as connecting')
+check(short({localReady=false,localEligible=true,missingInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nNo mic · check Voice',
+ 'Confirmed missing input lacked Roblox Voice guidance')
+check(short({localReady=false,localEligible=true,missingInput=true,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nMic inactive',
+ 'Missing input displaced the existing inactive input guidance')
 check(short({localReady=false,localEligible=true,detachedInput=true,invalidSignal=true},0,false,false,false,0,false)=='BEAMS: OFF\nWaiting for mic input','Detached input retained an invalid-signal label')
 check(short({localReady=false,mutedInput=true,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nUnmute in Roblox','Inactive input masked mute guidance')
 local _,_,wideInactive=cue(0,false,false,false,0,false,{localReady=false,inactiveInput=true})
@@ -306,7 +310,7 @@ status_code=r'''
  local viewport={X=state.width or 1280,Y=state.height or 381}
  local talkTarget=state.nearNpc and {} or nil
  local alive,windowFocused,protectionRemaining,knocked,rolling,touch=true,true,state.protection or 0,false,false,state.touch==true
- local mic={ready=state.localReady~=false,eligible=state.localEligible==true,checkPending=state.localCheckPending,signalUnavailable=state.invalidSignal==true,
+ local mic={ready=state.localReady~=false,eligible=state.localEligible==true,checkPending=state.localCheckPending,signalUnavailable=state.invalidSignal==true,missingInput=state.missingInput==true,
   checkStalled=state.localCheckStalled,
   input=(state.mutedInput or state.inactiveInput or state.invalidSignal) and
    {Muted=state.mutedInput,Active=not state.inactiveInput,Parent=not state.detachedInput} or nil}
@@ -382,8 +386,9 @@ if '--negative-controls' in sys.argv:
   ('if not mic.ready or serverReady~=true then','if serverReady~=true then','Local mic unavailable reported ready'),
   ('if input.Active==false then return "Mic inactive" end','', 'Inactive input was labeled as connecting'),
   ('if mic.signalUnavailable then return "No mic signal" end','', 'Invalid signal was labeled as connecting'),
-  ('elseif mic.eligible then return gamepad and "Check Roblox Voice" or "Waiting for mic input" end','end','Missing input was labeled as connecting'),
-  ('gamepad and "Check Roblox Voice" or ', '', 'Controller missing input did not explain how to join voice'),
+  ('elseif mic.eligible then','elseif false then','Missing input was labeled as connecting'),
+  ('if gamepad then return "Check Roblox Voice" end', '', 'Controller missing input did not explain how to join voice'),
+  ('if mic.missingInput then','if false then','Confirmed missing input lacked Roblox Voice guidance'),
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
   ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),

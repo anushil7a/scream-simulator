@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [first-session microphone check](PLAYTEST_BACKLOG.md#arriving-without-a-microphone-input) measured discovery and verified actionable overworld guidance in Studio. Next, test a physical microphone disconnect and reconnect with Beams off.
+
 The [Ignis organ and crest study](BOSS_FIDELITY_REVIEW.md#pyro-tenor-igniss-organ-shoulders-and-flame-crest) passed the scoped native visual review. The [quiet-stop timing follow-up](reviews/BEAM_MILESTONES_2026_11_16.md#quiet-stop-timing-follow-up) measured five Golem encounters; all ended by explicit stop. Physical-device input and frame-time checks remain open.
 
 The [Golem warning and high-tier beam review](PLAYTEST_BACKLOG.md#seeing-the-golem-during-a-high-tier-beam) records the corrected low-camera wash. The [level-100 capstone comparison](reviews/BEAM_MILESTONES_2026_11_16.md#galactic-singularity-at-level-100) distinguishes its paired rails from level-90 lightning. Physical-phone recognition from a moving player's camera remains open.

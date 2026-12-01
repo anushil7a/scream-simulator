@@ -3,6 +3,7 @@ local Voice=game:GetService('VoiceChatService')
 local Run=game:GetService('RunService')
 local Power=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MicPower"))
 local Microphone={};Microphone.__index=Microphone
+local DISCOVERY_INTERVAL, MISSING_INPUT_GRACE=.5,2
 function Microphone.new()
  local self=setmetatable({model=Power.new(),power=0,eligible=false,ready=false,status='Checking Roblox voice access…',captureStarted=nil,phase=nil,quiet={},spoken={},generation=0,interruptionEpoch=0},Microphone)
  self.connection=Run.Heartbeat:Connect(function(dt) self:Step(dt) end)
@@ -16,6 +17,7 @@ function Microphone:Check()
   return
  end
  self:Interrupt()
+ self.nextInputSearchAt=nil;self.inputMissingSince=nil;self.missingInput=false
  self.generation+=1;local generation=self.generation
  self.status='Checking Roblox voice access…';self.eligible=false;self.ready=false;self.checkPending=true;self.checkStalled=false;self.checkStarted=os.clock();self:CancelCalibration();self:Cancel()
  -- One actual call owns the slot until return, including after the notice timeout.
@@ -35,18 +37,29 @@ end
 function Microphone:CancelCalibration()
  self.phase=nil;self.phaseStarted=nil;self.quiet={};self.spoken={}
 end
-function Microphone:FindInput()
+function Microphone:FindInput(background)
  if self.destroyed then return nil end
  if self.input and self.input.Parent and self.analyzer and self.analyzer.Parent
   and self.wire and self.wire.Parent==self.analyzer
   and self.wire.SourceInstance==self.input and self.wire.TargetInstance==self.analyzer then return self.input end
- if self.input or self.analyzer or self.wire or self.ready then self:Interrupt();self.model=Power.new() end
- self.input=nil
- self:Cancel();self:CancelCalibration();self.ready=false
- if self.wire then self.wire:Destroy();self.wire=nil end
- if self.analyzer then self.analyzer:Destroy();self.analyzer=nil end
+ local hadGraph=self.input or self.analyzer or self.wire or self.ready
+ if hadGraph then
+  -- Loss must fence the current cast even if this frame finds a replacement.
+  self:Interrupt();self.model=Power.new()
+  self.input=nil
+  if self.wire then self.wire:Destroy();self.wire=nil end
+  if self.analyzer then self.analyzer:Destroy();self.analyzer=nil end
+ end
+ local now=os.clock()
+ -- Only empty background polls wait. Explicit input requests and graph loss probe immediately.
+ if background and not hadGraph and now<(self.nextInputSearchAt or 0) then return nil end
  local input=Players.LocalPlayer:FindFirstChildWhichIsA('AudioDeviceInput',true)
- if not input then return nil end
+ if not input then
+  self.nextInputSearchAt=now+DISCOVERY_INTERVAL
+  if self.eligible and not self.inputMissingSince then self.inputMissingSince=now end
+  return nil
+ end
+ self.nextInputSearchAt=nil;self.inputMissingSince=nil;self.missingInput=false
  self.input=input
  local analyzer=Instance.new('AudioAnalyzer');analyzer.Name='ScreamInputMeter';analyzer.SpectrumEnabled=false;analyzer.Parent=Players.LocalPlayer
  local wire=Instance.new('Wire');wire.SourceInstance=input;wire.TargetInstance=analyzer;wire.Parent=analyzer
@@ -109,8 +122,13 @@ function Microphone:Step(dt)
   self.status='Voice access check is still pending. Wait for it to finish; if it stays stuck, leave and rejoin.'
  end
  if not self.eligible then self.power=0;return end
- local input=self:FindInput()
- if not input then self.status='Waiting for Roblox mic input. The experience needs Voice Chat and the Audio API enabled.';self.power=0;return end
+ local input=self:FindInput(true)
+ if not input then
+  self.missingInput=self.missingInput or (self.inputMissingSince~=nil and os.clock()-self.inputMissingSince>=MISSING_INPUT_GRACE)
+  self.status=self.missingInput and 'No Roblox microphone input found. Check the microphone controls in Roblox Voice.'
+   or 'Waiting for Roblox microphone input…'
+  self.power=0;return
+ end
  if input.Muted then
   self:HandleMute();return
  end
@@ -151,6 +169,6 @@ function Microphone:Destroy()
  self.connection:Disconnect()
  if self.wire then self.wire:Destroy();self.wire=nil end
  if self.analyzer then self.analyzer:Destroy();self.analyzer=nil end
- self.input=nil
+ self.input=nil;self.inputMissingSince=nil;self.nextInputSearchAt=nil;self.missingInput=false
 end
 return Microphone

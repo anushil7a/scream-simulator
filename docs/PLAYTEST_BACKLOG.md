@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Arriving without a microphone input
+
+On a disposable Studio phone profile, the eligible client had 506 player descendants and no AudioDeviceInput. The [original toggle](images/onboarding-mic-2026-12-01/arrival-missing-device-before.jpg) still said “Waiting for mic input” at 60 seconds. In 5.016 seconds it recursively searched all 296 Heartbeats. The revised client searched 10 times in 300 Heartbeats over 5.015 seconds. This measures discovery calls only. Explicit requests probe immediately. After two seconds the [toggle](images/onboarding-mic-2026-12-01/arrival-missing-device-after.jpg) directs players to Roblox Voice.
+
+Invoking the production toggle callback in the disposable client yielded [microphone settings and resident quest guidance](images/onboarding-mic-2026-12-01/arrival-missing-device-guidance.jpg) with Beams OFF. The arena omits the overworld quest suggestion. Simulated recovery clears queued device advice without displacing a save warning. Independent review caught a fixture bypassing the actual readiness gate; it now uses the production predicate. Visual review confirmed both lines fit in the sampled landscape layout. Physical touch, microphone connection/reconnection, proximity voice, multiplayer transport and physical-device frame time remain open.
+
 ## Seeing the Golem during a high-tier beam
 
 From floor height, looking up at Decibel Golem during FaultLine turned the world yellow. In the [original Studio recording](images/golem-warning-2026-12-01/gold-warning-identity.mp4), changing only the warning parts to blue turned the entire wash blue. Hiding the hit flash left it yellow. The revised marker draws gold on its upper face and retains the existing perimeter, crossing footprint and dodge hint. From below, players can see the boss and read the hint; an edge-on view still hides the shape of the safe gaps. From above, the two danger lanes remain visible on either side of the beam. [Revised low camera](images/golem-warning-2026-12-01/gold-lane-fixed-low.mp4) · [Revised elevated camera](images/golem-warning-2026-12-01/gold-lane-fixed-above.mp4).
