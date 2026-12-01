@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Stop HUD sprint when its controller disconnects
+
+- Using A or Cross on the selected Sprint button now ties the toggle to that controller. It stays on after an L3 release, then sends Sprint OFF once if the owning controller disconnects. Disconnects from other controllers leave it alone. The ordinary L3 hold, keyboard hold and touch toggle keep their existing release behavior.
+- The baseline left sprint on after the owning controller disconnected. Independent review reproduced the failure and passed the correction. The focused run exercised 119 actual client callback assertions and 25 negative controls using simulated input. See the full build report at build/verify-hud-sprint-disconnect-final.json.
+- Matched zero-ID City Studio sessions staged the HUD activation and controller disconnect callbacks. The baseline kept the client toggle and server sprint request on after both disconnects. The candidate stayed on after Gamepad2 disconnected and turned both states off after Gamepad1 disconnected. The real local Action RemoteEvent carried the requests. See build/sprint-disconnect-native/native-result.json. The first probe failed because its fixture used a shadowed variable and was rebuilt before the comparison.
+- The local City and Hall travel rehearsals still contain the two portal prompts. The travel replay passed 60 simulated gate assertions, 8 adapter and guard checks and 12 map-guide checks. Confirm the round trip with the approved isolated place pair. Test actual controller disconnect on physical hardware.
+
+
 ## Explain a timed-out beam while aiming
 
 - The aimed PvP and training cards now say **Beam interrupted** during cooldown when the replicated timeout belongs to the matching ended cast. A normal release keeps **Beam cooldown**. Cover, spawn protection, and an incoming training strike retain their priority.

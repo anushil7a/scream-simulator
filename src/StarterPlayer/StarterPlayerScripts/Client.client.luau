@@ -991,7 +991,10 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
  academy.releaseActionFocus(input,controls.Sprint)
- setSprint(not sprinting)
+ local inputType=input and input.UserInputType
+ -- A HUD toggle survives stick release but ends when its controller disconnects.
+ local source=inputType and inputType.Name:match("^Gamepad%d+$") and {controller=inputType} or nil
+ setSprint(not sprinting,source)
 end);academy.surface(sprintButton)
 do
  local track=frame(sprintButton,"StaminaTrack",UDim2.new(1,-18,0,3),UDim2.new(0,9,1,-6),dark)
@@ -2762,7 +2765,10 @@ connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
 end)
 connectClient(UIS.GamepadDisconnected,function(inputType)
  academy.noticeTriggerDown[inputType]=nil
- if academy.sprintSource==inputType then setSprint(false) end
+ local sprintSource=academy.sprintSource
+ if sprintSource==inputType or type(sprintSource)=="table" and sprintSource.controller==inputType then
+  setSprint(false)
+ end
  if captureSource==inputType then cancelCapture() end
  if sustainedControl and academy.beamController==inputType then
   academy.beamController=nil

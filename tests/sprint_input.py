@@ -219,6 +219,17 @@ check(sprinting,'Unrelated disconnect canceled the keyboard hold')
 ended(shift);check(not sprinting,'Keyboard owner no longer stopped sprint')
 press(keys.ButtonL3);disconnected(primary)
 check(not sprinting and not academy.sprintSource,'Controller disconnect left sprint active')
+sprintFromHud(primary,sprintButton)
+local toggleSent=#messages
+ended({KeyCode=keys.ButtonL3,UserInputType=primary})
+disconnected(secondary)
+check(sprinting and #messages==toggleSent,'Unrelated disconnect or L3 release canceled the HUD toggle')
+disconnected(primary)
+check(not sprinting and messages[#messages]==false,'HUD Sprint survived its controller disconnect')
+activateHud.Sprint({UserInputType={Name='Touch'}},1)
+disconnected(primary)
+check(sprinting,'Controller disconnect canceled touch sprint')
+setSprint(false)
 press(keys.ButtonL3);windowFocused=false;setSprint(true);windowFocused=true
 check(not sprinting and not academy.sprintSource,'Interruption kept stale sprint controller')
 press(keys.ButtonL3);check(sprinting,'New press after interruption did not recover')
@@ -376,7 +387,15 @@ for changed,failure in (
 ):
     result=run(dispatch,**changed)
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
-print('PASS 20 controller input negative controls')
+hud_sprint_owner='setSprint(not sprinting,source)'
+assert hud.count(hud_sprint_owner)==1
+for replacement,failure in (
+    ('setSprint(not sprinting)', 'HUD Sprint survived its controller disconnect'),
+    ('setSprint(not sprinting,inputType)', 'Unrelated disconnect or L3 release canceled the HUD toggle'),
+):
+    result=run(dispatch,hud_button=hud.replace(hud_sprint_owner,replacement))
+    assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
+print('PASS 22 controller input negative controls')
 
 for old,new,failure in (
     ('if input.KeyCode==Enum.KeyCode.ButtonR2 then academy.pageNoticeTrigger(input,processed);return end','',
