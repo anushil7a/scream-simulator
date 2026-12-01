@@ -1,5 +1,6 @@
 """Adjust legacy geometry around the staged landmarks."""
 import re
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -49,6 +50,47 @@ def blend_astral_approach(path):
     path.write_text(source.replace(approach, approach.replace("239,219,172", "101,71,132"), 1), encoding="utf-8")
 
 
+def turn_astral_decor(path):
+    names = (
+        {f"EastPortal{part}{side}" for side in (-1, 1)
+         for part in ("Foot", "Pillar", "Flute", "Capital", "Crown", "CrownTrim")}
+        | {f"EastPortalRune{index}" for index in range(5)}
+        | {f"EastCrystal{index}{part}" for index in range(4)
+           for part in ("Facet0", "Facet1", "Facet2", "Facet3", "Facet4", "Inclusion")}
+        | {"EastShrineMarquee"}
+    )
+    candidate = re.compile(r'^\s*\{"(EastPortal[^"]*|EastCrystal[^"]*|EastShrineMarquee)"')
+    number = r"-?\d+(?:\.\d+)?"
+    vector = rf"Vector3\.new\({number},{number},{number}\)"
+    row = re.compile(
+        rf'(?P<start>\s*\{{"[^"]+",Vector3\.new\()(?P<x>{number}),(?P<y>{number}),(?P<z>{number})'
+        rf'(?P<body>\),{vector},Color3\.fromRGB\(\d+,\d+,\d+\),Vector3\.new\({number},)'
+        rf'(?P<yaw>{number})(?P<end>,{number}\),"(?:SmoothPlastic|Slate|Metal|Neon)","Block"\}},)'
+    )
+    seen = set()
+    output = []
+    for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
+        name_match = candidate.match(line)
+        if not name_match:
+            output.append(line)
+            continue
+        name = name_match[1]
+        match = row.fullmatch(line.removesuffix("\n"))
+        if match is None or name not in names or name in seen:
+            raise ValueError(f"Unexpected Astral decoration row: {name}")
+
+        # Roblox yaw +90 maps local (x,z) to (z,-x) around the arena home.
+        x = 350 + (Decimal(match["z"]) + 420)
+        z = -420 - (Decimal(match["x"]) - 350)
+        yaw = Decimal(match["yaw"]) + 90
+        newline = "\n" if line.endswith("\n") else ""
+        output.append(f'{match["start"]}{x:f},{match["y"]},{z:f}{match["body"]}{yaw:f}{match["end"]}{newline}')
+        seen.add(name)
+    if missing := names - seen:
+        raise ValueError(f"Missing Astral decoration rows: {', '.join(sorted(missing))}")
+    path.write_text("".join(output), encoding="utf-8")
+
+
 def omit_rows(path, prefix, names):
     lines = Path(path).read_text(encoding="utf-8").splitlines(keepends=True)
     keys = {prefix + name + '"' for name in names}
@@ -60,6 +102,7 @@ def omit_rows(path, prefix, names):
 def apply(shared, server):
     lower_stormbreak_facets(shared / "CompactLayout.luau")
     blend_astral_approach(shared / "CompactLayout.luau")
+    turn_astral_decor(server / "Map10FinishGeometry.luau")
     omit_rows(shared / "CompactLayout.luau", '{id="',
               ["Crystal0","Crystal1","Crystal2","VolcanicRidge10","VolcanicRidge11"])
     omit_rows(server / "Map10FinishGeometry.luau", '{"',

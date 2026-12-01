@@ -160,25 +160,46 @@ local function caldera(m,o)
 	sparks.Parent=vent
 end
 
-local function fallingLight(m,o,x,y,z)
-	local top=piece(m,"Suspended slate island",V(10,2.3,7),o*CF(x,y,z)*A(0,.28,0),basalt,stone,false)
-	piece(m,"Island underside",V(9,6,6),o*CF(x,y-3.5,z)*A(0,.28,pi),blue,stone,false,"Wedge")
-	crystal(m,o*CF(x+2,y+1,z),3.6,purple)
+local function fallingLight(m,o,frame,wide)
+	local crown=Color3.fromRGB(139,123,174)
+	local fracture=Color3.fromRGB(100,91,144)
+	local silver=Color3.fromRGB(190,175,151)
+	local channel=Color3.fromRGB(101,145,173)
+	local f=o*frame
+	local width=wide and 12 or 8.5
+	local depth=wide and 7 or 8.5
+	piece(m,"Amethyst shelf",V(width,1.8,depth),f*A(0,0,wide and .09 or -.1),crown,stone,false)
+	piece(m,"Fractured shoulder",V(wide and 5.3 or 4.5,2.8,depth-.5),
+		f*CF(width*.36,-.72,-1)*A(0,pi*.62,.16),fracture,stone,false,"Wedge")
+	piece(m,"Outer fracture",V(wide and 3.7 or 4.6,2.3,5),
+		f*CF(-width*.42,-.88,wide and -1.1 or 1.5)*A(0,-pi*.64,-.16),crown,stone,false,"Wedge")
+	piece(m,"Sheltered fault",V(width-1.5,3.1,depth-1.05),f*CF(.1,-1.78,-.3)*A(0,.16,-.13),fracture,stone,false)
+	piece(m,"Tapered keel",V(wide and 6.65 or 5.65,wide and 5 or 7.2,depth-1.2),
+		f*CF(wide and 1.05 or -1.0,wide and -3.7 or -4.7,0)*A(pi,wide and .44 or -.24,0),blue,stone,false,"Wedge")
+	piece(m,"Broken keel face",V(3.9,wide and 4.8 or 5.5,depth-2.35),
+		f*CF(wide and -2.2 or 1.7,-3.45,-.85)*A(pi,-.48,-.22),basalt,stone,false,"Wedge")
+
+	piece(m,"Crystal socket",V(.65,3.7,3.7),f*CF(-1.1,1.05,-1.2)*A(0,0,pi/2),silver,metal,false,"Disc")
+	crystal(m,f*CF(-1.1,1.25,-1.2),wide and 4 or 4.7,purple)
+	-- A narrow spillway connects the spring beneath the crystal to the dressed lip.
+	local lipZ=depth/2+.34
+	piece(m,"Aether runnel",V(1.75,.24,lipZ+1.18),f*CF(-1.1,1.04,(lipZ-1.18)/2),channel,Enum.Material.SmoothPlastic,false)
+	local lip=piece(m,"Silver spillway lip",V(3.15,.64,1.15),f*CF(-1.1,.97,lipZ),silver,metal,false)
 	local outlet=Instance.new("Attachment")
-	outlet.Position=V(0,1.2,3.5); outlet.Parent=top
+	outlet.Position=V(0,.16,.59); outlet.Parent=lip
 	local foot=Instance.new("Attachment")
-	foot.Position=V(0,-15,5.5); foot.Parent=top
+	foot.Position=V(wide and -.65 or .6,-(wide and 14 or 18),2.6); foot.Parent=lip
 	local stream=Instance.new("Beam")
 	stream.Name="Aether cascade"; stream.Attachment0=outlet; stream.Attachment1=foot
-	stream.Width0=2.7; stream.Width1=1.4; stream.FaceCamera=true; stream.Segments=3
+	stream.Width0=1.65; stream.Width1=.9; stream.FaceCamera=true; stream.Segments=3
 	stream.Color=ColorSequence.new(Color3.fromRGB(141,203,223),purple); stream.LightEmission=.3
 	stream.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.18),NumberSequenceKeypoint.new(.7,.4),NumberSequenceKeypoint.new(1,1)})
-	stream.Parent=top
+	stream.Parent=lip
 end
 
 local function sanctuary(m,o)
-	fallingLight(m,o,-32,31,27)
-	fallingLight(m,o,27,40,21)
+	fallingLight(m,o,CF(-32,31,27)*A(0,.28,0),true)
+	fallingLight(m,o,CF(27,40,21)*A(0,-.38,0),false)
 	local silver=Color3.fromRGB(164,183,210)
 	local dusk=Color3.fromRGB(55,56,88)
 	-- Suspend the astrolabe inside the existing EastPortal pillars and crown.
@@ -281,7 +302,7 @@ end
 local sites={
 	golem={"Titan Stadium",titan,-60,0,90},
 	ignis={"Inferno Caldera",caldera,51,-48,0},
-	conductor={"Astral Sanctuary",sanctuary,0,-38,180},
+	conductor={"Astral Sanctuary",sanctuary,-38,0,270},
 	leviathan={"Stormbreak Coast",coast,26,44,0},
 	metronome={"Chronos District",chronos,-21,-58,180},
 }

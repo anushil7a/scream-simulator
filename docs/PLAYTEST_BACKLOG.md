@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Seeing the Eclipse Shrine from the causeway
+
+From the ascent the portal used to appear edge-on, behind a stepped crystal formation. The shrine, marquee, crystal clusters and suspended islands now frame the Conductor from the west rim. The two islands have different fractured undersides and a crystal-fed spillway apiece. [Matched approach and rim views](images/astral-shrine-2026-12-01/shrine-and-islands.jpg) show the visible destination from the entrance. [Detail views](images/astral-shrine-2026-12-01/crystal-shelves.jpg) show the two island silhouettes. Independent review approved both. Distant terrain still looks sparse, and the two crystals share a similar shape.
+
+In the staged place the sign faces east. The closest solid arch masonry is 36.5 studs from the center of the 25-stud combat area. Five horizontal probes at different heights found no arch obstruction between the crystal and the far edge of the combat area. Native paths from the ascent and crystal returned Success with 27 and 18 waypoints. Each island has 13 anchored nonphysical parts and one Beam, adding 14 parts across the pair. Streaming arrival timing and device frame cost are unmeasured.
+
+A separate local encounter with a simulated level-100 voice input produced eleven gold beam updates and one beam end. The Conductor went from 1,570 to 1,334 health. Real voice and human play remain open. Another phone-profile observation: an under-level player can see the Conductor’s name in both the aiming card and the overhead health label. Verify ordinary play and restore behavior before changing the HUD.
+
 ## Astral Sanctuary arrival and warning floor
 
 The cream Shrine Approach reached halfway across the Eclipse Conductor’s arena, splitting the background underneath Bell Cascade. The staged overworld now carries the plum shrine-floor color onto that approach. The path still leads from the ascent past the Astral crystal into the arena. [Before and after from the same two Studio camera positions](images/boss-floor-warnings-2026-12-01/astral-landing.jpg) show the footprint and the entrance. The approach remains visible from the ascent, though its join with the platform has less contrast. Independent visual review approved these angles.
