@@ -25,7 +25,7 @@ Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identif
 | Upstream | Stars | License | Installation / decision | Agent | Use and limits |
 |---|---:|---|---|---|---|
 | [microsoft/TRELLIS](https://github.com/microsoft/TRELLIS) | 14,438 | MIT | Unsupported on native Windows for upstream recipe | Terra | Pinokio references only; Linux/CUDA setup and model terms require a separate asset trial. |
-| [Stability-AI/stable-fast-3d](https://github.com/Stability-AI/stable-fast-3d) | 1,968 | Stability AI Community License | Pinned source staged under work/toolchain/stable-fast-3d | Terra | Await authenticated gated-model access and a Windows build and inference check. |
+| [Stability-AI/stable-fast-3d](https://github.com/Stability-AI/stable-fast-3d) | 1,968 | Stability AI Community License | Isolated sf3d-runtime · Windows CUDA inference tested | Terra | Reconstruct a textured GLB from a transparent prop image. Inspect silhouette and triangle budget before Studio import. |
 | [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | 149,472 | GPL-3.0 | Desktop 0.8.24.0 / backend 0.18.0 · desktop app | Terra | Installed; GPU generation and custom nodes unverified. Review node code and each weight license. |
 | [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer) | 9,007 | MIT | Future | Terra | Try mesh simplification on copies with collision and silhouette comparisons. |
 | [donmccurdy/glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | 2,113 | MIT | Future | Terra | Inspect and reduce glTF asset sizes before Studio import; test materials and rigs. |
