@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep the Siren Captain's horns inside the Twin Sirens warning lanes
+
+- Reduced the Captain's body roll during the Twin Sirens windup from -4 to -1.5 degrees and at confirmed impact from +3 to +2 degrees. The horns still follow the body. Warning geometry, cast timing and server damage use the existing rules.
+- The Luau pose fixture reproduced the right horn pointing outside its lane at full windup and the left horn mouth sitting outside its lane at confirmed impact. At the far edge, the right windup centerline moved from +8.72 to +7.91 studs in the [4, 8] lane. At impact, the left mouth moved from -8.02 to -7.82 studs in the [-8, -4] lane.
+- The regression checks both horns at full windup and confirmed impact, from the lip centroid to the lane's far edge. Restoring either original roll fails its corresponding check. This measures the authored transforms in a numeric Luau fixture. Studio review of the animation, warning readability and full horn silhouette is pending.
+
+
 ## Skip redundant combat HUD writes
 
 - Beam screen feedback leaves its resting frames alone. Only the active launch rays or active hit marks update. Each group returns to its original resting appearance when it expires, is blocked, or clears. Existing timing, hit limits, reduced effects and cast color remain intact.

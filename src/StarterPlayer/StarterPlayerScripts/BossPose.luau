@@ -85,8 +85,9 @@ local actions={
   tell={body={7,21,5},armL={-25,-22,-17},armR={51,-18,18},legR={-22,0,0,0,.42,0},flame={0,0,-8,0,.11,0}},
   hit={body={-16,-19,-4},armL={63,32,-9},armR={-20,-11,17},flame={0,0,12,0,.22,-.10}}},
  TwinSirens={id="leviathan",
-  tell={body={9,0,-4},armL={17,-5,-22},armR={62,-34,13},sirens={11,0,0}},
-  hit={body={5,0,3,0,0,.07},armL={16,0,-12},armR={39,-14,12},sirens={-4,0,0,0,0,.14}}},
+  -- Keep the shoulder-mounted horns centered over their narrow ground lanes.
+  tell={body={9,0,-1.5},armL={17,-5,-22},armR={62,-34,13},sirens={11,0,0}},
+  hit={body={5,0,2,0,0,.07},armL={16,0,-12},armR={39,-14,12},sirens={-4,0,0,0,0,.14}}},
  CutlassBroadside={id="leviathan",
   tell={body={7,22,-6},armL={28,-52,-25},armR={28,6,22}},
   hit={body={-11,-20,5},armL={38,49,-20},armR={-16,-8,19}}},

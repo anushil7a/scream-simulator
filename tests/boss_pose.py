@@ -43,6 +43,7 @@ data=(R/'src/ReplicatedStorage/Shared/BossVisualData.luau').read_text()
 render=(R/'src/StarterPlayer/StarterPlayerScripts/BossAppearance.luau').read_text().split('local Appearance=',1)[1]
 motion=(R/'src/StarterPlayer/StarterPlayerScripts/BossPose.luau').read_text()
 controller=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisualController.luau').read_text()
+patterns=(R/'src/ReplicatedStorage/Shared/BossPatterns.luau').read_text()
 checks=r'''
 local function same(a,b)return (a.Position-b.Position).Magnitude<.00001 and (a.r-b.r).Magnitude<.00001 and (a.u-b.u).Magnitude<.00001 end
 local function model(center)
@@ -139,6 +140,37 @@ for id,move in pairs(moves) do
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
+-- Align the two mouth centers and their forward projections with their own lanes.
+local sirenScale=2.8
+local sirenCast={style='TwinSirens',serial=3,startAt=100,attackAt=102.25,impactAt=102.25,impactSerial=3,recovery=.6}
+local twin=Patterns.Build('leviathan',1,0,-6,38,4)
+check(twin.style==sirenCast.style and #twin.shapes==2,'Twin Sirens fixture needs two committed lanes')
+local function checkSirenPose(state,now,stateAt)
+ local pose=Motion.Pose('leviathan','sirens',now,state,now-stateAt,sirenScale,false,sirenCast)
+ local axis=pose:VectorToWorldSpace(v(0,0,-1))
+ for _,side in ipairs({-1,1}) do
+  local center,count=v(0,0,0),0
+  for _,entry in ipairs(Data.leviathan) do
+   if entry.name=='SirenLip' and entry.position[1]*side>0 then
+    check(Motion.Group('leviathan',entry.name,entry.position[1])=='sirens','Siren lip detached from the horn')
+    center+=v(table.unpack(entry.position));count+=1
+   end
+  end
+  check(count==8,'Twin Sirens fixture needs a complete lip ring per horn')
+  local mouth=(pose*CFrame.new(center*(sirenScale/count))).Position
+  local lane=twin.shapes[side==-1 and 2 or 1]
+  check(axis.Z<0,'Twin Sirens horn no longer points forward')
+  -- Use the far end of this negative-Z lane with a small boundary-rounding inset.
+  local farZ=lane.z-lane.length/2+1e-6
+  for _,distance in ipairs({0,(farZ-mouth.Z)/axis.Z}) do
+   local point=mouth+axis*distance
+   check(Patterns.Contains(lane,point.X,point.Z),'Twin Sirens '..state..' projects outside its marked lane')
+  end
+ end
+end
+checkSirenPose('Windup',102,100)
+checkSirenPose('Recovery',102.355,102.25)
+
 -- The forward tip of the confirmed broadside should land in its marked strip.
 local broadside={style='CutlassBroadside',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
 local function cutlassTip(age,timing,reduced)
@@ -723,7 +755,7 @@ run_cadence(cadence_gate.replace('math.min(elapsed,.1)','math.min(cadence,.1)'),
             'Boss smoothing used carried cadence instead of elapsed time')
 
 def run(m=motion,c=controller,d=data,expected=None):
- code=pre+'\nlocal Data=(function()\n'+d+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Motion=(function()\n'+m+'\nend)()\nlocal Controller=(function()\n'+c+'\nend)()\n'+checks
+ code=pre+'\nlocal Data=(function()\n'+d+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Motion=(function()\n'+m+'\nend)()\nlocal Controller=(function()\n'+c+'\nend)()\n'+'\nlocal Patterns=(function()\n'+patterns+'\nend)()\n'+checks
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False)as f:f.write(code);p=Path(f.name)
  try:result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
  finally:p.unlink()
@@ -731,6 +763,10 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('body={9,0,-1.5},armL={17,-5,-22}', 'body={9,0,-4},armL={17,-5,-22}'),
+    expected='Twin Sirens Windup projects outside its marked lane')
+run(m=motion.replace('body={5,0,2,0,0,.07},armL={16,0,-12}', 'body={5,0,3,0,0,.07},armL={16,0,-12}'),
+    expected='Twin Sirens Recovery projects outside its marked lane')
 run(m=motion.replace('legL={-12,0,0,0,.22,0}', 'legL={0,0,0,0,.22,0}'),
     expected='Metronome kick has no backward anticipation')
 run(m=motion.replace('legL={32,0,0}', 'legL={0,0,0,0,.63,-1.15}'),
