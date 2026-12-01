@@ -19,6 +19,20 @@ Source inspection: October 2, 2026. Applies to `feature/microphone-city-redesign
 - The absence of custom animation IDs avoids a missing-upload dependency; it does **not** establish finished animation quality or compatibility with every avatar. R6/R15 physical controls, blending, interruption and equipment grips remain release checks.
 - Player avatars and Roblox's injected character scripts may reference platform assets at runtime. A source-only scan does not inventory each player's accessories or the platform's default animation assets.
 
+## Current beam template textures
+
+The standalone City build packages Starter Beam, FireBeam and Hollow Purple. The table reports cloned effects from the current renderer at levels 1, 50 and 100. It covers the central Hollow Purple example used in play.
+
+| Family | Successful native texture requests | Distinct texture IDs |
+| --- | ---: | ---: |
+| Starter Beam | 25 / 25 | 16 |
+| FireBeam | 53 / 53 | 19 |
+| Hollow Purple | 9 / 9 | 9 |
+
+All 44 distinct IDs also fetched when attached to temporary Decals after the main probe. Hollow Purple's named core layers fetched as `107624017803706` (CoreSpine) and `13135259077` (CoreFlow). These are local zero-ID Studio fetch results. Verify permission and reuse rights for the actual destination before release. [IDs, source hashes and local results](../tests/evidence/beam-texture-fetch-native-2026-11-30.json)
+
+The generic Studio warning for `203785492` also occurs in the [blank-place control](ROADMAP.md#november-30-preserve-the-authored-timing-of-custom-gameplay-sounds). Roblox renders a solid line while a Beam texture is invalid or loading. The game also retains a procedural spine. Fetch success leaves rendered contrast, cold-client latency and published experience permissions open. [Roblox Beam texture behavior](https://create.roblox.com/docs/reference/engine/classes/Beam#Texture)
+
 ## Audio
 
 - November 9 owner-selected attack audio: ten external Roblox IDs are mapped to equipped tiers 10 through 100 in `AttackAudioConfig`. The [audio inventory and exact mapping](../assets/audio/README.md) records durations and playback behavior. All ten passed silent Studio preload/IsLoaded checks in a disposable local place; [evidence](../tests/evidence/attack-audio-assets-2026-11-09.json). Creator/licensing metadata, City Preview universe access, gameplay playback and human voice balance remain unverified. Runtime creates only local Sound/emitter objects from source; no downloaded model or embedded asset scripts are imported. These effects accompany live voice.

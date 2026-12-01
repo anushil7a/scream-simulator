@@ -1,0 +1,93 @@
+{
+  "sourceCommit": "027aff501aeaf0bef0408e9e59380fa909b6d3f5",
+  "scope": "Guarded zero-ID local native client using actual production renderer plus all three unchanged template assets, Roblox ContentProvider texture fetch evidence. No live experience permissions or physical devices.",
+  "inputWidthStuds": 5.5,
+  "successInstanceRequests": 87,
+  "successUniqueDecalRequests": 44,
+  "sourceSha256": {
+    "src/StarterPlayer/StarterPlayerScripts/BeamVisuals.luau": "b9a5231e50dcb00a9c3f613174972a6398b64c89f68aa9249b1f520ed6ded344",
+    "src/ReplicatedStorage/Shared/BeamStyle.luau": "33979ea1256a67a95e0cb9fddf4fdfdfab4a93fcbcc5580ad66305274995a18a",
+    "assets/vfx/StarterBeam.rbxm": "8fae8b4adf817a6003cf6881d122d8d912b6ca3c525e98ade61ddfbb82d14927",
+    "assets/vfx/FireBeam.rbxm": "b50ef30fad199bbfe590aa6b5eb0ae53d7ff622cf715c20a27ad425289a224ea",
+    "assets/vfx/HollowPurpleBeam.rbxmx": "d297b691d388fbd7974716d570db580071cdbec4efce0021e80efd9b0982d5cc"
+  },
+  "families": {
+    "starter": {
+      "level": 1,
+      "successfulInstanceRequests": 25,
+      "textureIds": [
+        "rbxassetid://112506020137102",
+        "rbxassetid://12779603482",
+        "rbxassetid://132233428079987",
+        "rbxassetid://137097904100100",
+        "rbxassetid://13780268621",
+        "rbxassetid://14002381549",
+        "rbxassetid://15539803911",
+        "rbxassetid://16030589018",
+        "rbxassetid://16512044971",
+        "rbxassetid://16878171762",
+        "rbxassetid://16892384522",
+        "rbxassetid://16892453445",
+        "rbxassetid://16892471050",
+        "rbxassetid://16892512753",
+        "rbxassetid://86749440197584",
+        "rbxassetid://91804963265247"
+      ],
+      "coreBeamTextureIds": {
+        "Beam11": "rbxassetid://16892453445",
+        "Beam91": "rbxassetid://86749440197584"
+      },
+      "maxEnabledBeamEndpointWidth": 3.299999952316284
+    },
+    "firebeam": {
+      "level": 50,
+      "successfulInstanceRequests": 53,
+      "textureIds": [
+        "rbxassetid://10196107097",
+        "rbxassetid://10240434007",
+        "rbxassetid://104971932995181",
+        "rbxassetid://106333249010550",
+        "rbxassetid://11627077002",
+        "rbxassetid://11857153748",
+        "rbxassetid://120465821342768",
+        "rbxassetid://129799098294780",
+        "rbxassetid://131958542548800",
+        "rbxassetid://132896267631926",
+        "rbxassetid://14152113700",
+        "rbxassetid://15938018250",
+        "rbxassetid://16512031962",
+        "rbxassetid://16877832428",
+        "rbxassetid://17006200673",
+        "rbxassetid://18406755478",
+        "rbxassetid://71502623444447",
+        "rbxassetid://82129102639045",
+        "rbxassetid://88115745752792"
+      ],
+      "coreBeamTextureIds": {
+        "Beam86": "rbxassetid://82129102639045",
+        "BeamFire wave": "rbxassetid://15938018250"
+      },
+      "maxEnabledBeamEndpointWidth": 7.590000152587891
+    },
+    "hollow_purple": {
+      "level": 100,
+      "successfulInstanceRequests": 9,
+      "textureIds": [
+        "rbxassetid://107624017803706",
+        "rbxassetid://10816141940",
+        "rbxassetid://12781852245",
+        "rbxassetid://127905207342396",
+        "rbxassetid://13135259077",
+        "rbxassetid://137634638920986",
+        "rbxassetid://79998832137235",
+        "rbxassetid://94781084807364",
+        "rbxassetid://9988507605"
+      ],
+      "coreBeamTextureIds": {
+        "CoreSpine": "rbxassetid://107624017803706",
+        "CoreFlow": "rbxassetid://13135259077"
+      },
+      "maxEnabledBeamEndpointWidth": 13.529999732971191
+    }
+  }
+}

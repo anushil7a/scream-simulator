@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Verify beam template texture loading in Studio
+
+- A disposable zero-ID Studio client cloned the production effects at levels 1, 50 and 100. All 87 Beam and ParticleEmitter texture requests succeeded, as did a subsequent Decal check for all 44 distinct IDs. Both Hollow Purple core layers fetched. The generic `203785492` warning also occurred in the existing blank-place control. See the [asset inventory](ASSET_INVENTORY.md#current-beam-template-textures) and `build/beam-texture-native/native-result.json`.
+- The widest enabled native Beam endpoint at a staged combat width of 5.5 studs measured 3.30 studs for Starter Beam, 7.59 for FireBeam and 13.53 for Hollow Purple. These are textured plane dimensions. Pixels, contrast and overlap still need gameplay-camera comparison before changing the authored scaling.
+- Independent source review confirmed the texture dependencies and existing solid-line and procedural fallbacks. Game source and assets were preserved. Next verify visual contrast and fetch permissions in the approved isolated experience before release.
+
 ## Reuse steady tint and ring calculations during beam effects
 
 - The client computes shared ring appearance once per ring and reuses tints for filaments, details and confirmed-hit strokes. The same colors, geometry, opacity and cleanup rules apply across regular, crowded and Reduced Effects paths.
