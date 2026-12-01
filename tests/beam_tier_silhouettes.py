@@ -110,16 +110,26 @@ for _,e in ipairs(cases)do
   else
   local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local radial=rr
-  if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif e[5]=='star' then radial*=.72+.28*(.5+.5*math.cos(angle*5)) end
+  local depth=travel*40
+  if s.tier>=9 then
+   local lead,tail=math.min(40*.18,7*.72),math.min(40*.10,7*.46)
+   depth=lead+travel*(40-lead-tail)
+   local envelope=math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .94 or 1.10),(40-depth)*.55)
+   radial=math.min(radial,envelope/radialByTier[s.tier])
+  end
+  if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif s.tier==9 then radial*=.70+.30*math.abs(math.cos(2*angle))
+  elseif e[5]=='star' then radial*=.72+.28*(.5+.5*math.cos(angle*5)) end
   local sweep=e[5]=='diamond' and math.cos(angle)*radial*.75 or 0
   radial*=radialByTier[s.tier]
   if s.tier==3 then radial*=.73+.27*math.abs(math.cos(2*angle))
   elseif s.tier==6 then radial*=.75+.25*math.abs(math.sin(3*angle))
   elseif s.tier==8 then radial*=.85+.15*math.cos(2*angle)
-  elseif s.tier>=9 then sweep+=math.sin(2*angle)*radial*.44 end
+  elseif s.tier>=9 then
+   sweep=math.sin(2*angle)*math.min(depth*.35,(40-depth)*.5,radial*(s.tier==9 and .28 or .36))/sweepByTier[s.tier]
+  end
   local endPoint=r.parts[6].CFrame.Target
   check(near(endPoint.X,math.cos(angle)*radial) and near(endPoint.Y,math.sin(angle)*radial),'Actual collar ignores authored silhouette')
-  check(near(endPoint.Z,travel*40+sweep*sweepByTier[s.tier]),'Side-view collar sweep missing')
+  check(near(endPoint.Z,depth+sweep*sweepByTier[s.tier]),'Side-view collar sweep missing')
   check(near(r.parts[6].Size.Y,.16+s.tier*.012),'Readable collar thickness missing')
   if level>=80 then
    for i=16,5+s.rings*10 do check(near(r.parts[i].Size.Y,.1) and near(r.parts[i].Size.Z,.1),'Supporting collar thickness changed')end
@@ -132,7 +142,13 @@ for _,e in ipairs(cases)do
      local phase=strand*math.pi*2/s.strands+t*s.turns+age*.35
      local taper=if s.tier==5 then t^.7 elseif s.tier==6 then math.sin(t*math.pi)^.5
       elseif s.tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
-     local distance=radius*(i%2==0 and .95 or .48)*taper*radialByTier[s.tier]
+     local shoulder=i%2==0 and .95 or .48
+     local distance=radius*shoulder*taper*radialByTier[s.tier]
+     if s.tier>=9 then
+      local depth=40*t
+      local envelope=math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .94 or 1.10),(40-depth)*.55)
+      distance=math.min(radius*taper*radialByTier[s.tier],envelope)*shoulder
+     end
      local part=r.parts[5+s.rings*10+(strand-1)*12+i];local endpoint=part.CFrame.Target
      check(near(endpoint.X,math.cos(phase)*distance) and near(endpoint.Y,math.sin(phase)*distance) and near(endpoint.Z,40*t),'Actual ribbon ignores authored silhouette')
     end
@@ -160,6 +176,37 @@ for _,e in ipairs(cases)do
   for i,p in ipairs(r.parts)do check(p.Material==(i==3 and Enum.Material.Neon or Enum.Material.SmoothPlastic),'Reduced material changed')end
   Visuals.Animate(r,r.born+age,vec(0,0,111),false)
   check(#r.parts==4 and near(r.parts[1].Size.Y,radius*1.65) and r.parts[1].Transparency==.68,'Far geometry changed')
+  Visuals.Destroy(r)
+ end
+end
+-- Sample full-detail muzzle wraps and 30 distinct ages on both short and long casts.
+for _,level in ipairs({90,100}) do
+ for _,length in ipairs({4,22,40,72}) do
+  local r=Visuals.Create()
+  Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,7,color,level,false)
+  for step=1,30 do
+   Visuals.Animate(r,r.born+step*.125,Vector3.zero,false)
+   local spec=StyleSource.Detail(level,false,0)
+   local function radial(p)return math.sqrt(p.X*p.X+p.Y*p.Y) end
+   for i=6,25 do
+    local part=r.parts[i];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
+    check(a.Z>0 and b.Z>0 and a.Z<length and b.Z<length,'High-tier collar swept behind the origin or across contact')
+    check(radial(a)<=math.min(a.Z*.27,7*1.10)+.001 and radial(b)<=math.min(b.Z*.27,7*1.10)+.001,
+     'High-tier collar aperture clips the launch')
+   end
+   for strand=1,spec.strands do
+    local previous=Vector3.zero
+    local biggest=0
+    for segment=1,12 do
+     local part=r.parts[25+(strand-1)*12+segment];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
+     check((a-previous).Magnitude<.00001 and b.Z>a.Z,'High-tier lightning detached or reversed')
+     check(radial(b)<=b.Z*.22+.001,'High-tier lightning opens too wide at the muzzle')
+     biggest=math.max(biggest,radial(b))
+     previous=b
+    end
+    check(biggest>=math.min(length*.065,2.2) and radial(previous)<.00001,'High-tier lightning lost forward expansion or contact convergence')
+   end
+  end
   Visuals.Destroy(r)
  end
 end
@@ -202,6 +249,12 @@ def main():
             (style,visual.replace('radius*.91,(width*.49-thickness*.5)/1.08,length*.19','radius*.16,(width*.49-thickness*.5)/1.08,length*.19'),'Fork lost the open midsection'),
             (style,visual.replace('i==spec.forkSegments and 0 or math.sin(t*math.pi)','i==spec.forkSegments and .1 or math.sin(t*math.pi)'),'Fork strands failed to converge at impact'),
             (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
+  cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),
+             'Actual ribbon ignores'),
+            (style,visual.replace('if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end', ''),
+             'Actual ribbon ignores'),
+            (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),
+             'Actual collar ignores')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
   print('PASS',len(cases),'targeted silhouette controls')

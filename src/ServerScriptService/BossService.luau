@@ -271,7 +271,19 @@ function Service.new(parent,callbacks)
      local marker=part(warning,"Hazard",size,pos,Color3.fromRGB(table.unpack(b.spec.color)))
      if shape.kind=="disk" then marker.Shape=Enum.PartType.Cylinder;marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)
      else marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,shape.angle,0) end
-     marker.Material=Enum.Material.Neon;marker.Transparency=strike.kind=="Melee" and .27 or .45
+     if strike.style=="FaultLine" then
+      -- The underside must not cover the scene when the camera grazes the floor.
+      marker.Transparency=1;marker.CastShadow=false
+      local surface=Instance.new("SurfaceGui")
+      surface.Name="FaultLineTop";surface.Face=Enum.NormalId.Top
+      surface.AlwaysOnTop=false;surface.Active=false;surface.LightInfluence=0
+      local fill=Instance.new("Frame")
+      fill.Name="Fill";fill.Size=UDim2.fromScale(1,1);fill.BorderSizePixel=0
+      fill.BackgroundColor3=marker.Color;fill.BackgroundTransparency=.45;fill.Parent=surface
+      surface.Parent=marker
+     else
+      marker.Material=Enum.Material.Neon;marker.Transparency=strike.kind=="Melee" and .27 or .45
+     end
      if edgeColor then markLaneEdges(marker,edgeColor) end
      if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end
      if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end

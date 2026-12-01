@@ -21,7 +21,7 @@ Vector2={new=function(x,y)return {X=x,Y=y}end}
 Color3={fromRGB=function(...)return {...}end};UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
 local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position},CF) end
 CFrame={new=function(pos,y,z)return setmetatable({Position=type(pos)=="number" and Vector3.new(pos,y,z) or pos},CF)end,Angles=function(...)return setmetatable({},CF)end}
-Enum={Material={Neon=1,SmoothPlastic=2},PartType={Cylinder=1}}
+Enum={Material={Neon=1,SmoothPlastic=2},PartType={Cylinder=1},NormalId={Top=1,Bottom=2}}
 local labelWrites=0;local created={}
 Instance={new=function(class)
  local attrs={}
@@ -618,6 +618,37 @@ for i,case in ipairs({{13,15,4,0},{-15,13,0,4},{-13,-15,-4,0},{15,-13,0,-4}}) do
   for _,shape in ipairs(strike.shapes) do
    check(shape.width==6 and math.abs(math.sin(2*shape.angle))<1e-6,"Golem lost its map-aligned lanes")
   end
+  local markerCount=0
+  for _,marker in ipairs(created) do
+   if marker.Parent==boss.warning then
+    markerCount+=1
+    local shape=strike.shapes[markerCount]
+    check(marker.Name=="Hazard" and marker.Size.X==shape.width and marker.Size.Y==.12 and marker.Size.Z==shape.length
+     and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z
+     and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery,"Fault-line marker no longer represents its hazard")
+    check(marker.Transparency==1 and marker.Material~=Enum.Material.Neon and not marker.CastShadow,
+     "Fault-line marker can wash the view from below")
+    local surfaceCount=0
+    for _,surface in ipairs(created) do
+     if surface.Parent==marker and surface.ClassName=="SurfaceGui" then
+      surfaceCount+=1
+      check(surface.Name=="FaultLineTop" and surface.Face==Enum.NormalId.Top and not surface.AlwaysOnTop
+       and not surface.Active,"Fault-line gold fill is not confined to its depth-tested top")
+      local fillCount=0
+      for _,fill in ipairs(created) do
+       if fill.Parent==surface then
+        fillCount+=1
+        check(fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1 and fill.BorderSizePixel==0
+         and fill.BackgroundColor3==marker.Color and fill.BackgroundTransparency==.45,"Fault-line top lost its readable gold footprint")
+       end
+      end
+      check(fillCount==1,"Fault-line top fill missing or duplicated")
+     end
+    end
+    check(surfaceCount==1,"Fault-line needs exactly one visible top surface per marker")
+   end
+  end
+  check(markerCount==2 and boss.warning:GetAttribute("BossMarkerCount")==2,"Fault-line changed marker roster")
   if sidestep then
    local stepX,stepZ=0,0
    if math.abs(x-mx)<=math.abs(z-mz) then stepX=4 else stepZ=4 end
@@ -745,6 +776,12 @@ if '--negative-controls' in sys.argv:
          'rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',
          'Melee warning omitted its escape instruction: BatonSweep'),
+        ('marker.Transparency=1;marker.CastShadow=false','marker.Transparency=.45;marker.CastShadow=false',
+         'Fault-line marker can wash the view from below'),
+        ('surface.Face=Enum.NormalId.Top','surface.Face=Enum.NormalId.Bottom',
+         'Fault-line gold fill is not confined to its depth-tested top'),
+        ('surface.AlwaysOnTop=false','surface.AlwaysOnTop=true',
+         'Fault-line gold fill is not confined to its depth-tested top'),
         ('FaultLine="Clear both lines",','FaultLine="Step into a gap",',
          'Wrong escape instruction for the committed pattern'),
         ('TremorCross="Clear both lines",','TremorCross="Step into a gap",',

@@ -625,8 +625,16 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local semanticCollarEnd=5
   if detailed and not suppressSecondary then
    local function offset(angle,r) return (right*math.cos(angle)+up*math.sin(angle))*r end
-   local function collarOffset(angle,r)
+   local crown=tier>=9
+   local function crownRadius(depth)
+    -- High-tier detail emerges from the shaft as it gains distance from the camera.
+    -- Limit the widest span near the caster and reconverge near the target.
+    return math.min(depth*(tier==9 and .18 or .22),width*(tier==9 and .94 or 1.10),(length-depth)*.55)
+   end
+   local function collarOffset(angle,r,depth)
+    if crown then r=math.min(r,crownRadius(depth)/spec.motif.radial) end
     if spec.collar=="diamond" then r/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
+    elseif tier==9 then r*=.70+.30*math.abs(math.cos(2*angle))
     elseif spec.collar=="star" then r*=.72+.28*(.5+.5*math.cos(angle*5)) end
     local sweep=spec.collar=="diamond" and math.cos(angle)*r*.75 or 0
     local motif=spec.motif
@@ -634,7 +642,10 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     if tier==3 then r*=.73+.27*math.abs(math.cos(2*angle))
     elseif tier==6 then r*=.75+.25*math.abs(math.sin(3*angle))
     elseif tier==8 then r*=.85+.15*math.cos(2*angle)
-    elseif tier>=9 then sweep+=math.sin(2*angle)*r*.44 end
+    elseif crown then
+     local reach=math.min(depth*.35,(length-depth)*.5,r*(tier==9 and .28 or .36))
+     return offset(angle,r)+dir*(math.sin(2*angle)*reach)
+    end
     return offset(angle,r)+dir*(sweep*motif.sweep)
    end
    local supportColor=high and spec.rings>1 and color:Lerp(black,.2) or color
@@ -647,7 +658,13 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    end
    for ring=1,spec.waveSegments and 0 or spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
-    local center=origin+dir*(travel*length)
+    local depth=travel*length
+    if crown then
+     local lead=math.min(length*.18,width*.72)
+     local tail=math.min(length*.10,width*.46)
+     depth=lead+travel*(length-lead-tail)
+    end
+    local center=origin+dir*depth
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
     local phase=age*spec.motif.drift+ring*.6
     local support=high and ring>1
@@ -659,7 +676,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      -- Broken collars leave clear channels instead of stacking opaque hoops.
      -- One bright collar carries high tiers; supporting contours stay readable
      -- without stacking luminous hoops over the target and contact burst.
-     line(rig,center+collarOffset((i-1)*math.pi/5+phase,r),center+collarOffset((i-.28)*math.pi/5+phase,r),ringWidth,ringColor,ringAlpha,ringMaterial)
+     line(rig,center+collarOffset((i-1)*math.pi/5+phase,r,depth),center+collarOffset((i-.28)*math.pi/5+phase,r,depth),ringWidth,ringColor,ringAlpha,ringMaterial)
     end
    end
    local strandColor=spec.strands>0 and color:Lerp(white,.35)
@@ -672,8 +689,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
      local taper=if tier==5 then t^.7 elseif tier==6 then math.sin(t*math.pi)^.5
       elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
-     local radial=radius*(i%2==0 and .95 or .48)*taper*spec.motif.radial
-     local point=origin+dir*(length*t)+offset(phase,radial)
+     local shoulder=i%2==0 and .95 or .48
+     local depth=length*t
+     local radial=radius*shoulder*taper*spec.motif.radial
+     if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end
+     local point=origin+dir*depth+offset(phase,radial)
      line(rig,previous,point,.075+tier*.012,strandColor,.22,Enum.Material.Neon);previous=point
     end
    end
