@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Explain a timed-out beam while aiming
+
+- The aimed PvP and training cards now say **Beam interrupted** during cooldown when the replicated timeout belongs to the matching ended cast. A normal release keeps **Beam cooldown**. Cover, spawn protection, and an incoming training strike retain their priority.
+- The regression reproduced the generic cooldown on both target cards. The beam control and aim card now share the sequence comparison. See `build/verify-beam-interrupt-aim-final.json`.
+- Matched zero-ID City Studio fixtures used Rookie's native aim ray and the real server timeout after a scripted start. With about 4.58 seconds of cooldown remaining, the revised white label said **Beam interrupted**. A scripted stop and a deliberately staged older timeout marker used **Beam cooldown**. All eight samples fit the 310 × 40 card. The fixture used synthetic mic readiness and a staged input sequence. The Beams control continued to show its local retry caption in the fixture. See `build/beam-interrupt-aim-native/native-result.json`.
+- Independent review cleared the change with 200 aim checks and 86 negative controls plus the VoiceReactor and server deadline suites. Both disposable Studio sessions closed. Physical controls and live input interruptions remain open.
+
 ## Answer a repeated portal hold while the transfer is pending
 
 - A valid repeat hold now re-shows the current opening or connecting notice while a transport attempt is pending. It returns before combat preparation and keeps the original attempt. The existing queue leaves an identical visible notice alone. A matching failure still allows a fresh hold to start a new attempt.

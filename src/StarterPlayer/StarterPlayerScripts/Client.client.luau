@@ -845,17 +845,17 @@ end
 function academy.attackMovementStatus(movement)
  return movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement
 end
-function academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
+function academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)
  return voiceControl and (voiceUnavailable and "CHECK BEAMS"
-  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and "BEAM COOLDOWN"
+  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and (interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN")
   or not voiceActive and not voiceControl.attack
    and (voiceControl.gate.needsQuiet or localNow<(voiceControl.unconfirmedUntil or 0)) and "GO QUIET")
 end
-local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,offCenter)
+local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,offCenter,interrupted)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
  local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
- local voiceStatus=academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
+ local voiceStatus=academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)
  local status=not inPvp and (targetInPvp and "YOU ARE OUTSIDE PvP" or "BOTH OUTSIDE PvP")
   or not targetInPvp and "TARGET OUTSIDE PvP"
   or localShielded and "YOUR SPAWN SHIELD"
@@ -867,7 +867,7 @@ local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,curren
  return string.format("%s\n%s",name,status),
   inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered and not voiceStatus and not offCenter
 end
-local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
+local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
  if not humanoid or humanoid.Health<=0 then return nil,false end
  local home=model:GetAttribute("TrainingHome")
@@ -876,7 +876,7 @@ local function residentTargetInfo(model,humanoid,far,currentFar,covered,position
  local training=trainingTier~=nil
  local trainingShielded=training and localShielded
  local movement=training and academy.trainingMovement
- local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
+ local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)
  local incoming=training and academy.trainingWarning and not trainingShielded and not movement
  local status=incoming and "MOVE OR DODGE" or outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
   or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
@@ -3510,6 +3510,9 @@ connectClient(Run.RenderStepped,function(dt)
  aimInfo.Text=""
  local aimedBossCore
  if aimVisible then
+  local voiceCooling=(voiceCooldown or 0)>0
+  local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
+   p:GetAttribute("SustainedInterruptedSequence"),p:GetAttribute("SustainedSequence"))
   local beamStats=academy.beamPreviewStats(power,voiceActive)
   local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance
   while object and object~=workspace and not object:GetAttribute("RequiredLevel")
@@ -3526,7 +3529,7 @@ connectClient(Run.RenderStepped,function(dt)
     local covered=canFight and not far and not currentFar and targetCovered(origin,targetRoot,object,hit.Position)
     local voiceUnavailable=sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
     local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,
-     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock(),offCenter)
+     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),offCenter,interrupted)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:IsA("Model") and object:GetAttribute("NpcId") then
@@ -3537,7 +3540,7 @@ connectClient(Run.RenderStepped,function(dt)
     local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,training)
     local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
     local voiceUnavailable=training and sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
-    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock())
+    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then

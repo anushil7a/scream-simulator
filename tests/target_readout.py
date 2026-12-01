@@ -104,6 +104,10 @@ text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,bea
 check(not ready and text:find('BEHIND COVER',1,true),'Off-axis aim masked cover')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20,true)
 check(not ready and text:find('BEAM COOLDOWN',1,true),'Off-axis aim masked cooldown')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20,false,true)
+check(not ready and text:find('BEAM INTERRUPTED',1,true),'Timed-out beam looked like an ordinary cooldown on the PvP card')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,false,true,false,20,false,true)
+check(not ready and text:find('BEHIND COVER',1,true),'Beam interruption hid cover')
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
 local residentActive=true;local trainingHome,trainingTier
@@ -221,6 +225,12 @@ trainingTier='rookie'
 academy.trainingWarning=false
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Leaving the strike did not restore the ready cue')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20,true)
+check(not ready and text:find('BEAM INTERRUPTED',1,true),'Timed-out beam looked like an ordinary cooldown on the training card')
+academy.trainingWarning=true
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20,true)
+check(not ready and text:find('MOVE OR DODGE',1,true),'Beam interruption hid the ongoing training strike')
+academy.trainingWarning=false
 trainingTier=nil
 residentActive=false;text,ready=residentTargetInfo(resident,h,false,false)
 check(text==nil and not ready,'Recovering resident with live Humanoid retained readout')
@@ -515,7 +525,7 @@ local GuiService={GetInsetArea=function()return inset end}
 local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
-assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock())'), 'Aimed fighter did not receive live shield and beam state'
+assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)'), 'Aimed fighter did not receive live shield and beam state'
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
@@ -615,15 +625,20 @@ if '--negative-controls' in sys.argv:
         ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or voiceStatus or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
-        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
-         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow)',
+        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow,interrupted)',
          'Cooling beam left Rookie highlighted'),
-        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
-         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow)',
+        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow,interrupted)',
          'Quiet reset left Rookie highlighted'),
         ('or offCenter and "AIM AT CENTER"', '', 'Off-axis opponent still looked attackable'),
         ('and not voiceStatus and not offCenter', 'and not voiceStatus', 'Off-axis opponent still looked attackable'),
-        ('or voiceCooling and "BEAM COOLDOWN"','', 'PvP cooldown left an opponent highlighted'),
+        ('or voiceCooling and (interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN")','', 'PvP cooldown left an opponent highlighted'),
+        ('interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN"', '"BEAM COOLDOWN"',
+         'Timed-out beam looked like an ordinary cooldown on the PvP card'),
+        ('local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
+         'Timed-out beam looked like an ordinary cooldown on the training card'),
         ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
         ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),
         ('or not voiceActive and not voiceControl.attack', 'or true', 'Active beam showed a misleading quiet reset'),
