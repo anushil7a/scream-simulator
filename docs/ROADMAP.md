@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Give Decibel Golem’s Woofer Slam ground contact
+
+- Both fists now drive down into the marked circle and rise from the floor during recovery. The change uses the existing confirmed impact and preserves the windup, warning footprint, reduced-effects pose and server damage.
+- Matched zero-ID City Studio runs used a staged level-30 avatar and the live 292-part rig. Each fist’s lowest sampled point went from 5.96 studs above the floor to 0.37. Both runs dealt 31 damage and recorded zero foot drift after the committed turn settled. The first baseline sampled the turn itself, so the matched runs started the foot measurement late in windup. See build/golem-woofer-native/native-result.json.
+- The numeric pose suite passed 313,625 assertions and four new negative controls covering missed contact, floor penetration, foot drift and shoulder separation. The lowest fist or knuckle at the exact authored contact was 0.168 studs above the floor and 9.62 studs from the center of the 12-stud warning circle. See build/verify-golem-woofer-final.json.
+- Next, review whether an automatic beam should start on the Hall’s safe apron. A synthetic playthrough reproduced a full cooldown from a harmless apron cast just before entering the floor. The tablet preset reported no connected controller, so native hybrid movement remains open.
+
+
 ## Stop HUD sprint when its controller disconnects
 
 - Using A or Cross on the selected Sprint button now ties the toggle to that controller. It stays on after an L3 release, then sends Sprint OFF once if the owning controller disconnects. Disconnects from other controllers leave it alone. The ordinary L3 hold, keyboard hold and touch toggle keep their existing release behavior.

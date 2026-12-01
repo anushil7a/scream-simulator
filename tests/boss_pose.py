@@ -189,6 +189,59 @@ for _,style in ipairs({'FaultLine','WooferSlam'}) do
   'Reduced Effects moved the Golem speaker')
 end
 
+do
+ local cast={style='WooferSlam',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
+ local scale=2.8
+ local parts={armL={},armR={}}
+ for _,entry in ipairs(Data.golem) do
+  if entry.name=='Fist' or entry.name=='Knuckle' then
+   local x,y,z=table.unpack(entry.position)
+   local group=Motion.Group('golem',entry.name,x,y)
+   check(entry.kind=='Block' and parts[group],'Golem fist detached from its arm')
+   local frame=CFrame.new(x*scale,y*scale,z*scale,table.unpack(entry.rotation))
+   for _,dx in ipairs({-1,1}) do
+    for _,dy in ipairs({-1,1}) do
+     for _,dz in ipairs({-1,1}) do
+      table.insert(parts[group],frame*CFrame.new(dx*entry.size[1]*scale/2,dy*entry.size[2]*scale/2,dz*entry.size[3]*scale/2))
+     end
+    end
+   end
+  end
+ end
+ local function lowestPoint(group,state,age,attack,reduced)
+  local now=(state=='Windup' and 100 or 102)+age
+  local pose=Motion.Pose('golem',group,now,state,age,scale,reduced,attack)
+  local lowest
+  for _,corner in ipairs(parts[group]) do
+   local point=(pose*corner).Position
+   if not lowest or point.Y<lowest.Y then lowest=point end
+  end
+  return lowest
+ end
+ for _,group in ipairs({'armL','armR'}) do
+  local contact=lowestPoint(group,'Recovery',.105,cast,false)
+  check(contact.Y<.35 and contact.Z<-4 and math.sqrt(contact.X^2+contact.Z^2)<12,
+   'Golem slam fists missed the marked ground at confirmed impact')
+  local canceled=table.clone(cast);canceled.impactSerial=2
+  check(lowestPoint(group,'Windup',1.9,cast,false).Y>12
+   and lowestPoint(group,'Recovery',.105,canceled,false).Y>5
+   and lowestPoint(group,'Recovery',.105,cast,true).Y>5
+   and lowestPoint(group,'Recovery',.6,cast,false).Y>5,'Golem slam showed false contact outside impact')
+  for step=0,120 do
+   local age=step/200
+   check(lowestPoint(group,'Recovery',age,cast,false).Y>-.04,'Golem slam fist penetrated the floor')
+   local leg=group=='armL' and 'legL' or 'legR'
+   check(same(Motion.Pose('golem',leg,102+age,'Recovery',age,scale,false,cast),CFrame.identity),
+    'Golem slam moved a planted foot')
+   local shoulder=CFrame.new((group=='armL' and -2.1 or 2.1)*scale,6.05*scale,0)
+   local body=Motion.Pose('golem','body',102+age,'Recovery',age,scale,false,cast)
+   local arm=Motion.Pose('golem',group,102+age,'Recovery',age,scale,false,cast)
+   check(((body*shoulder).Position-(arm*shoulder).Position).Magnitude<.00001,
+    'Golem slam detached an arm from its shoulder')
+  end
+ end
+end
+
 local slam={style='TremorSlam',serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
 local function maceTip(state,time,stateAt,timing,reduced)
  local scale=2.8
@@ -707,8 +760,19 @@ run(m=motion.replace('armL={38,49,-20}', 'armL={0,49,-20}'),
     expected='Captain cutlass does not strike through the marked strip at avatar height')
 run(m=motion.replace('armR={19,-5,30}}},', 'armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},'),
     expected='Golem speaker separated from the chest')
-run(m=motion.replace('armR={22,-5,16}}},', 'armR={22,-5,16},woofer={0,0,0,0,0,-.22}}},'),
+run(m=motion.replace('armR={47,-5,12}}},', 'armR={47,-5,12},woofer={0,0,0,0,0,-.22}}},'),
     expected='Golem speaker separated from the chest')
+woofer_contact='body={-60,0,0,0,-1.10,.33},armL={47,5,-12},armR={47,-5,12}'
+assert motion.count(woofer_contact)==1
+for replacement,failure in (
+    ('body={-21,0,0,0,-.29,-.13},armL={22,5,-16},armR={22,-5,16}',
+     'Golem slam fists missed the marked ground at confirmed impact'),
+    (woofer_contact.replace('-1.10','-1.25'), 'Golem slam fist penetrated the floor'),
+    (woofer_contact+',legL={0,0,0,0,.25,0}', 'Golem slam moved a planted foot'),
+    (woofer_contact.replace('armL={47,5,-12}', 'armL={47,5,-12,.08,0,0}'),
+     'Golem slam detached an arm from its shoulder'),
+):
+    run(m=motion.replace(woofer_contact,replacement),expected=failure)
 run(m=motion.replace('-.85,0},armL={10,0,11},armR={10,0,-11}', '-.27,0},armL={18,8,-15},armR={18,-8,15}'),
     expected='Typhon slam missed the stage at confirmed impact')
 run(m=motion.replace('-.85,0},armL={10,0,11}', '-1.1,0},armL={10,0,11}'),

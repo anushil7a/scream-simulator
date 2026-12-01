@@ -76,7 +76,8 @@ local actions={
   hit={body={-10,0,0,0,-.12,0},armL={19,5,-30},armR={19,-5,30}}},
  WooferSlam={id="golem",
   tell={body={13,0,0},armL={118,-4,-9},armR={118,4,9},woofer={0,0,0,0,0,.1}},
-  hit={body={-21,0,0,0,-.29,-.13},armL={22,5,-16},armR={22,-5,16}}},
+  -- Keep the legs planted while the torso folds and both fists meet the warning disk.
+  hit={body={-60,0,0,0,-1.10,.33},armL={47,5,-12},armR={47,-5,12}}},
  OrganFlames={id="ignis",
   tell={body={8,-10,-3},armL={18,-18,-21},armR={86,-15,8},flame={0,0,4,0,.13,0}},
   hit={body={-10,8,3},armL={23,-7,-23},armR={64,-13,7},flame={0,0,-7,0,.24,-.10}}},
