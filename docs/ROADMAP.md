@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Explain when the next beam is available at Rookie training
+
+- The aimed training card now says **Beam cooldown** or **Go quiet** when the beam is throttled or needs a reset. It matches the sparring guide and shares the PvP card's beam status checks. Shield, range, cover and movement retain their priority.
+- In matched zero-ID City Studio fixtures, the old card stayed gold during cooldown, quiet reset and retry even though the guide said to wait. The corrected card showed the three neutral restrictions and returned to gold on readiness. All four labels fit the 310 × 40 card. See `build/rookie-readiness-native/native-result.json`.
+- Independent review passed 187 readout assertions with 78 negative controls, 80 cover checks and 310 VoiceReactor checks. See `build/verify-rookie-readiness-final.json`. The probe staged aim and microphone states. Unassisted real-voice play from spawn through the first upgrade still needs eligible players on physical devices.
+
 ## Show the response when a player uses the PvP portal
 
 - Actionable portal updates now interrupt ordinary receipts and guidance. Save warnings and urgent notices still take priority. The latest portal result replaces older progress messages, and the suspended receipt resumes afterward. Passive arrival guidance keeps its ordinary priority.

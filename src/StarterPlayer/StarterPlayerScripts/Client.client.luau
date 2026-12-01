@@ -835,14 +835,17 @@ end
 function academy.attackMovementStatus(movement)
  return movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement
 end
+function academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
+ return voiceControl and (voiceUnavailable and "CHECK BEAMS"
+  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and "BEAM COOLDOWN"
+  or not voiceActive and not voiceControl.attack
+   and (voiceControl.gate.needsQuiet or localNow<(voiceControl.unconfirmedUntil or 0)) and "GO QUIET")
+end
 local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
  local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
- local voiceStatus=voiceControl and (voiceUnavailable and "CHECK BEAMS"
-  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and "BEAM COOLDOWN"
-  or not voiceActive and not voiceControl.attack
-   and (voiceControl.gate.needsQuiet or localNow<(voiceControl.unconfirmedUntil or 0)) and "GO QUIET")
+ local voiceStatus=academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
  local status=not inPvp and (targetInPvp and "YOU ARE OUTSIDE PvP" or "BOTH OUTSIDE PvP")
   or not targetInPvp and "TARGET OUTSIDE PvP"
   or localShielded and "YOUR SPAWN SHIELD"
@@ -854,7 +857,7 @@ local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,curren
  return string.format("%s\n%s",name,status),
   inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered and not voiceStatus
 end
-local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable)
+local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
  if not humanoid or humanoid.Health<=0 then return nil,false end
  local home=model:GetAttribute("TrainingHome")
@@ -863,7 +866,7 @@ local function residentTargetInfo(model,humanoid,far,currentFar,covered,position
  local training=trainingTier~=nil
  local trainingShielded=training and localShielded
  local movement=training and academy.trainingMovement
- local voiceStatus=training and voiceControl and (voiceUnavailable and "CHECK BEAMS" or not voiceControl.armed and "TURN ON BEAMS")
+ local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
  local status=outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
   or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
   or movement or voiceStatus
@@ -3519,7 +3522,7 @@ connectClient(Run.RenderStepped,function(dt)
     local stats=academy.trainingPreviewStats(beamStats,power,voiceActive,training)
     local far,currentFar,origin=beamTargetRange(root,npcRoot,aimPoint,stats,false)
     local voiceUnavailable=training and sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
-    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable)
+    local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock())
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then

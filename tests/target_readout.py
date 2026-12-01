@@ -118,13 +118,31 @@ text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),fal
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after shield expiry')
 
 local disarmed={armed=false}
-local armed={armed=true}
+local armed={armed=true,gate={needsQuiet=false}}
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
 check(not ready and text=='Gardener\\nCHECK BEAMS','Unavailable mic left an in-range fighter ready')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,false)
 check(not ready and text=='Gardener\\nTURN ON BEAMS','Disarmed beam left an in-range fighter ready')
-text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Armed fighter lost its ready cue')
+armed.gate.needsQuiet=true
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'Cooling beam left Rookie highlighted')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'Quiet reset left Rookie highlighted')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text:find('BEHIND COVER',1,true),'Quiet reset displaced training cover')
+armed.attack={acknowledged=true}
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,true,20)
+check(ready and text:find('TRAINING FIGHTER',1,true),'Active beam lost its ready fighter cue')
+armed.attack=nil
+armed.gate.needsQuiet=false
+armed.unconfirmedUntil=21
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'Unconfirmed start left Rookie highlighted')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,21)
+check(ready and text:find('TRAINING FIGHTER',1,true),'Expired retry delay still blocked Rookie')
+
 text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,1,disarmed,true)
 check(not ready and text=='Gardener\\nBEHIND COVER','Voice cue hid the cover restriction')
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true,1,disarmed,true)
@@ -470,7 +488,7 @@ local GuiService={GetInsetArea=function()return inset end}
 local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
-assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable)'), 'Aimed fighter did not receive live shield and beam state'
+assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0,voiceActive,os.clock())'), 'Aimed fighter did not receive live shield and beam state'
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimInfo.Text=text or "";',aimed_start)
 aimed='''
@@ -502,7 +520,7 @@ if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('or movement or voiceStatus','or movement','Unavailable mic left an in-range fighter ready'),
         ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
-        ('voiceStatus=training and voiceControl and','voiceStatus=voiceControl and','Voice cue leaked to an ordinary resident'),
+        ('voiceStatus=training and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
         ('  or academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
         ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
@@ -566,6 +584,12 @@ if '--negative-controls' in sys.argv:
         ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or voiceStatus or "ARENA OPPONENT"','or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
+        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
+         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow)',
+         'Cooling beam left Rookie highlighted'),
+        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
+         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow)',
+         'Quiet reset left Rookie highlighted'),
         ('or voiceCooling and "BEAM COOLDOWN"','', 'PvP cooldown left an opponent highlighted'),
         ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
         ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),
