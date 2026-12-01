@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Measure warmed beam update time in a matched Studio run
+
+- A zero-ID Studio client compared the renderer from `d604b71` with the current renderer at `34fb18f`. Both ran 24 scripted level-100 beams at the same camera, 1919 × 1079 viewport and saved quality preference. Each mode ran four alternating-order pairs, with seven warmup events and 30 measured events per block. Parts, enabled beams and enabled emitters matched in every pair. Both pools cleared.
+- Median of the four block medians in milliseconds per 24 renderer calls was **4.135 → 3.967** for regular effects, **0.923 → 0.828** for crowded effects, and **0.309 → 0.249** for reduced effects. All 12 candidate block medians were lower. The block p95 was lower in 10 of 12 pairs. See `build/beam-native-timing/native-result.json` and `build/beam-native-timing/probe.luau`.
+- These timings cover only the synchronous animation calls during warmed Studio render events. They include natural garbage collection and scheduling variation. Whole-frame cost, GPU work, real voice, network play and physical-device performance remain open. The disposable fixture closed. No gameplay source changed.
+
 ## Bind the local playtest ZIP to the verified build outputs
 
 - The local verification report now hashes the explicit file inputs of root Rojo projects. The previous report stayed green when a referenced binary model changed during a test session.
