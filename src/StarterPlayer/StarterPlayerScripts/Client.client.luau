@@ -639,6 +639,23 @@ local function observeVoiceEligibility(nextData)
  if sustainedControl then sustainedControl:SetArmed(false)
  elseif captureSource then cancelCapture() end
 end
+local function castVoiceTitle(academy,button,viewport,touch,gamepad,armed)
+ local reactor=academy.VoiceReactor
+ if not reactor or not button or not button.Visible or not button.Parent or not button.Parent.Visible
+  or not reactor.CompactLandscape(viewport.X,viewport.Y,touch,gamepad) then return nil end
+ local size,font=button.TextSize,button.Font
+ local on,off="BEAMS ON · Speech can fire · OFF to talk","BEAMS: OFF · Talk freely"
+ local fit=academy.castVoiceFit
+ if not fit or fit.size~=size or fit.font~=font then
+  local bounds=Vector2.new(1000,1000)
+  local onBounds=TextService:GetTextSize(on,size,font,bounds)
+  local offBounds=TextService:GetTextSize(off,size,font,bounds)
+  fit={size=size,font=font,width=math.max(onBounds.X,offBounds.X)+16,
+   height=math.max(onBounds.Y,offBounds.Y)*2+16}
+  academy.castVoiceFit=fit
+ end
+ if button.AbsoluteSize.X>=fit.width and button.AbsoluteSize.Y>=fit.height then return armed and on or off end
+end
 local function toggleVoice(input)
  if not sustainedControl then return end
  -- Pausing is always allowed; arming must be an available gameplay action.
@@ -660,12 +677,18 @@ local function toggleVoice(input)
  sustainedControl:SetArmed(not sustainedControl.armed)
  local inputType=input and input.UserInputType
  academy.beamController=sustainedControl.armed and inputType and inputType.Name:match("^Gamepad%d+$") and inputType or nil
- notify(sustainedControl.armed and "Speech can fire.\nOFF to talk."
-  or "Beams OFF. Talk freely without attacking. Voice chat is unchanged.",false,"voice")
+ local inline=academy.castButton and gui.Enabled and not GuiService.MenuIsOpen and not modal.Visible
+  and not (conversationPanel and conversationPanel.Visible)
+  and castVoiceTitle(academy,academy.castButton,gui.AbsoluteSize,UIS.TouchEnabled,
+   UIS.PreferredInput==Enum.PreferredInput.Gamepad,sustainedControl.armed)
+ if not inline then
+  notify(sustainedControl.armed and "Speech can fire.\nOFF to talk."
+   or "Beams OFF. Talk freely without attacking. Voice chat is unchanged.",false,"voice")
+ end
 end
-local function screamToggleLabel(armed,touch,status,gamepad,narrow)
+local function screamToggleLabel(armed,touch,status,gamepad,narrow,inlineTitle)
  local prompt=gamepad and "[RB/R1]" or touch and "Tap" or "[E]"
- local title=armed and "BEAMS: ON" or "BEAMS: OFF"
+ local title=inlineTitle or (armed and "BEAMS: ON" or "BEAMS: OFF")
  if gamepad and narrow then return title.."\n"..(status or "RB/R1") end
  if gamepad and status then title..=" "..prompt end
  return title.."\n"..(status or prompt..(armed and " to turn off" or " to turn on"))
@@ -710,10 +733,12 @@ local castButton=button(controls,"Cast","BEAM  [E]",UDim2.fromOffset(260,44),UDi
  if sustainedControl then academy.releaseActionFocus(input,controls.Cast) end
  toggleVoice(input)
 end,gold);castButton.TextColor3=dark
+academy.castButton=castButton
 castButton.TextWrapped=true;castButton.Selectable=true
 academy.surface(castButton,gold)
 do
  local mark=academy.mark(castButton,"voice",UDim2.fromOffset(15,12),20,muted)
+ academy.castVoiceMark=mark
  mark.Visible=sustainedControl~=nil
  if sustainedControl then
   castButton.TextColor3=white
@@ -3630,8 +3655,11 @@ connectClient(Run.RenderStepped,function(dt)
     status="Tap to turn on · Voice chat unchanged"
    end
   end
-  castCaption=screamToggleLabel(sustainedControl.armed,touch,testFlying and "Turn Fly off" or status,academy.gamepad,academy.narrowTouchActions)
   castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
+  local inlineTitle=castVoiceTitle(academy,castButton,viewport,touch,academy.gamepad,sustainedControl.armed)
+  local showMark=not inlineTitle and not academy.stackedTouchActions and not academy.narrowTouchActions
+  if academy.castVoiceMark and academy.castVoiceMark.Visible~=showMark then academy.castVoiceMark.Visible=showMark end
+  castCaption=screamToggleLabel(sustainedControl.armed,touch,testFlying and "Turn Fly off" or status,academy.gamepad,academy.narrowTouchActions,inlineTitle)
  else
   castCaption=testFlying and "TURN FLY OFF" or protected>0 and "PROTECTED "..math.ceil(protected).."s" or os.clock()<nextCast and string.format("BEAM %.1fs",nextCast-os.clock()) or captureSource and (captureRemaining>0 and "SPEAK • RELEASE" or "RELEASE TO FIRE") or academy.gamepad and "HOLD BEAM [RB/R1]" or "HOLD BEAM [E]"
  end

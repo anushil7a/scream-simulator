@@ -3,10 +3,12 @@ from pathlib import Path
 import subprocess,sys,tempfile
 root=Path(__file__).resolve().parents[1]
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
+reactor=(root/'src/StarterPlayer/StarterPlayerScripts/VoiceReactor.luau').read_text()
+compact_landscape=reactor[reactor.index('function Reactor.CompactLandscape('):reactor.index('function Reactor.Layout(')]
 constructor=client[client.index(' sustainedControl=sustainedControl.new('):client.index(' ownClient(function() sustainedControl:Destroy()')]
 constructor=constructor.replace('sustainedControl=sustainedControl.new(', 'sustainedControl=Controls.new(',1)
 
-toggle=client[client.index('local function toggleVoice('):client.index('local function releaseCapture(')]
+toggle=client[client.index('local function castVoiceTitle('):client.index('local function releaseCapture(')]
 notice_clear=client[client.index(' if academy.muteNoticePending'):client.index(' -- The optional gear hint')]
 removal=next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
 start=client.index('local function suspendGameplay()')
@@ -16,8 +18,19 @@ payload='''
 local Queue=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local VoiceActivation=require('../src/ReplicatedStorage/Shared/VoiceActivation')
+local Reactor={}
+'''+compact_landscape+'''
 local clientDestroyed=false
 local academy={lockLostUntil=0,incomingHit={}} -- Presentation dependency; voice-notice assertions remain unchanged.
+local gui={Enabled=true,AbsoluteSize={X=750,Y=381}}
+local GuiService={MenuIsOpen=false}
+local modal={Visible=false}
+local UIS={TouchEnabled=true,PreferredInput="Touch"}
+local Enum={PreferredInput={Gamepad="Gamepad"}}
+local Vector2={new=function(x,y)return {X=x,Y=y}end}
+local TextService={GetTextSize=function(_,text,size)
+ return {X=(utf8.len(text) or #text)*size*.46,Y=size}
+end}
 local notifications=Queue.new();local sustainedControl;local windowFocused=true
 local action={FireServer=function()end};local unavailable=false
 local function blocked()return unavailable end
@@ -100,6 +113,53 @@ check(not sustainedControl.armed and notifications.active.text:find('Spawn prote
  'Shielded toggle omitted the reason or armed early')
 shieldUntil=100;unavailable=false;toggleVoice()
 check(sustainedControl.armed and notifications.active.text:find('Speech can fire',1,true),'Shield rejection persisted after expiry')
+academy.VoiceReactor=Reactor
+local cast={TextSize=13,Font="GothamBold",Visible=true,Parent={Visible=true},AbsoluteSize={X=260,Y=44}}
+academy.castButton=cast
+notifications=Queue.new()
+sustainedControl:SetArmed(false)
+notify('Old setup warning',true,'voice')
+notify('Confirmed reward',false,'questReceipt')
+toggleVoice()
+check(sustainedControl.armed and notifications.active.key=='questReceipt' and #notifications.pending==0,
+ 'Fitting phone toggle retained stale voice guidance or disturbed a reward')
+local function header()
+ return castVoiceTitle(academy,cast,gui.AbsoluteSize,UIS.TouchEnabled,UIS.PreferredInput=="Gamepad",sustainedControl.armed)
+end
+check(screamToggleLabel(true,true,'Firing · 2.0s',false,false,header())==
+ 'BEAMS ON · Speech can fire · OFF to talk\\nFiring · 2.0s','Inline ON masked the independent firing line')
+toggleVoice()
+check(not sustainedControl.armed and header()=='BEAMS: OFF · Talk freely'
+ and notifications.active.key=='questReceipt' and #notifications.pending==0,'Inline OFF lost state or queued an overlay')
+for _,layout in ipairs({'narrow','intermediate','portrait','gamepad','hidden','disabled','desktop'}) do
+ notifications=Queue.new()
+ sustainedControl:SetArmed(false)
+ cast.AbsoluteSize.X=layout=='narrow' and 170 or layout=='intermediate' and 230 or 260
+ gui.AbsoluteSize=layout=='portrait' and {X=381,Y=750} or {X=750,Y=381}
+ UIS.PreferredInput=layout=='gamepad' and "Gamepad" or "Touch"
+ UIS.TouchEnabled=layout~='desktop'
+ cast.Parent.Visible=layout~='hidden'
+ gui.Enabled=layout~='disabled'
+ toggleVoice()
+ check(sustainedControl.armed and notifications.active and notifications.active.key=='voice',
+  'Missing routine fallback for '..layout)
+ if layout=='intermediate' then
+  check(screamToggleLabel(true,true,'Aim and speak',false,false,header())=='BEAMS: ON\\nAim and speak',
+   'Intermediate width replaced the ordinary Cast label')
+ end
+end
+gui.Enabled=true;UIS.TouchEnabled=true
+check(header()=='BEAMS ON · Speech can fire · OFF to talk','Returning to a suitable phone did not restore the title')
+cast.AbsoluteSize.X=310
+check(header()=='BEAMS ON · Speech can fire · OFF to talk','Wide button dropped the explicit Beams label')
+cast.AbsoluteSize.Y=36
+check(not header(),'Short button hid the regular voice notice without room for two lines')
+cast.AbsoluteSize.Y=44
+notifications=Queue.new()
+sustainedControl:SetArmed(false);unavailable=true;inputMuted=true
+toggleVoice()
+check(not sustainedControl.armed and notifications.active.key=='micMuted' and notifications.active.urgent,
+ 'Inline layout lost urgent microphone guidance')
 print('PASS '..checks..' voice notice lifecycle assertions; synthetic timing and callbacks')
 '''
 def run(source,failure=None):
@@ -115,6 +175,9 @@ def run(source,failure=None):
  finally:path.unlink()
 run(payload)
 if '--negative-controls' in sys.argv:
+ run(payload.replace('if not inline then','if true then'),'Fitting phone toggle retained stale voice guidance')
+ run(payload.replace('button.AbsoluteSize.X>=fit.width','true'),'Missing routine fallback for narrow')
+ run(payload.replace('math.max(onBounds.X,offBounds.X)+16','math.max(onBounds.X,offBounds.X)-16'),'Missing routine fallback for intermediate')
  run(payload.replace('Spawn protection blocked that toggle. Turn Beams on when the countdown is gone.', 'Wait for gameplay.'),'Shielded toggle omitted the reason or armed early')
  run(payload.replace('notifications:Remove("micMuted")',''),'Recovered input left a stale mute notice')
  run(payload.replace('notifications:Remove("micRetry")',''),'Stale retry survived or clearing it removed another active notice')

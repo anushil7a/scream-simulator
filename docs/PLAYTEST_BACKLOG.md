@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Keep voice guidance beside the Beams control on landscape phones
+
+V06, high player impact. The routine voice toast covered the boss torso during both Typhon's Tremor Cross and the Golem's Fault Line. In compact landscape touch layouts, the visible Beams button now shows the play/talk guidance in its first line if the full title fits. Its second line retains firing, cooldown, microphone and recovery status. Small or hidden controls and other layouts use the ordinary toast; urgent warnings and reward messages keep their existing queue. [Same Typhon windup in Studio before and after](images/beam-review-2026-12-01/voice-guidance-phone.jpg).
+
+On the iPhone 17 Pro landscape profile (750 × 381), two emulated presses on the 260 × 44 button switched OFF and ON once each and left the central toast hidden. Both titles and the long microphone recovery status fit. With synthetic ready input, the second line showed “Aim and speak,” and a staged cooldown showed “Cooldown 3.7s.” Opening and closing a menu hid and restored the full button caption. An unrelated urgent test warning remained visible through an inline toggle. The 666 × 374 iPhone 7 profile also fitted the full title. In the default 2042 × 872 desktop viewport, arming still produced the ordinary central notice. Narrow fallback and portrait/gamepad decisions were exercised in the Luau fixtures. Physical touch, assistive technology, real microphone and in-session device rotation need owner testing. Terra approved the scoped improvement in the matched native encounter.
+
 ## Decibel Golem forearm silhouette
 
 V05, medium complexity. Terra passed the revised speaker gauntlets at close range and in Fault Line. The [asset review and native evidence](BOSS_FIDELITY_REVIEW.md#decibel-golems-speaker-gauntlets) record the rejected first revision, movement and cost. The broader shape is still subtle at long range. Physical-phone performance and player recognition remain open. In two boss encounters, the temporary voice guidance covered the torso on landscape phones. Investigate warning placement while preserving microphone guidance and critical notices.

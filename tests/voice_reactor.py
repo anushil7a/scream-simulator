@@ -336,7 +336,7 @@ status_code=r'''
 ''' + s[s.index(' local dockVoice='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' local castCaption\n'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
  return captureHint,meterFill.BackgroundColor3,castButton.Text,showVoiceMeter,meterText.Text,academy.voiceThreshold.Visible,academy.reactor.track
 '''
-toggle_label=s[s.index('local function screamToggleLabel('):s.index('local function releaseCapture(')]
+toggle_label=s[s.index('local function castVoiceTitle('):s.index('local function toggleVoice(')] + s[s.index('local function screamToggleLabel('):s.index('local function releaseCapture(')]
 payload=setup+module+checks.replace('local function cue(',toggle_label+'local function cue(').replace('__STATUS_CODE__',status_code)
 
 def run(source, expected=None):
