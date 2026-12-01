@@ -1693,6 +1693,7 @@ function academy.questGuideArrival(selection)
  if selection.kind~="quest" or selection.id~=data.activeQuest then return end
  if selection.id=="garden" then return "Use the Water prompt","Water" end
  if selection.id=="beach" then return "Use the Collect prompt","Collect" end
+ if selection.id=="crowd" then return "Hit 3 NPCs in one beam","3 NPCs" end
  if selection.id=="delivery" then
   if (data.questTime or 0)>0 then return "Use the Deliver prompt","Deliver" end
   return "Use the order prompt","Pick up"

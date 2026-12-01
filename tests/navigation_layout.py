@@ -153,7 +153,7 @@ _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},mar,'Arrived')
 check(arrival=='Training courtyard\nLook for Mar Soler','Garden fallback fails to identify the quest giver')
 _,_,_,arrival=visibility(false,true,false,true,{X=667,Y=375},mar,'Arrived',nil,nil,nil,nil,{})
 check(arrival=='Talk to Mar Soler','Live Mar arrival lacks the next action')
-for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collect prompt'},{'delivery','Use the order prompt'}}) do
+for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collect prompt'},{'delivery','Use the order prompt'},{'crowd','Hit 3 NPCs in one beam'}}) do
  local id,expected=case[1],case[2]
  _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
  check(arrival=='Training courtyard\n'..expected,'Active '..id..' arrival lacks its interaction')
@@ -415,6 +415,11 @@ end
 guideClears=0;academy.guideTarget={}
 data.activeQuest='beach';academy.guideSelection={kind='quest',id='beach'};academy.refreshCompactObjective(true)
 check(b.Text=='QUEST\nCollect\n0/6','Tight Beach arrival hid the Collect prompt cue')
+quests.crowd={id='crowd',goal=1}
+data.activeQuest='crowd';data.quests.crowd={progress=0};academy.guideSelection.id='crowd';refresh(true)
+check(b.Text=='VIEW QUEST\n3 NPCs\n0/1','Compact Crowd arrival lacked the group cue')
+academy.refreshCompactObjective(true)
+check(b.Text=='QUEST\n3 NPCs\n0/1','Tight Crowd arrival lost the group cue')
 data.activeQuest='delivery';academy.guideSelection.id='delivery';refresh(true)
 check(b.Text=='VIEW QUEST\nPick up\n0/1','Compact delivery pickup omitted its prompt cue')
 data.questTime=90;academy.refreshCompactObjective(true)
@@ -523,6 +528,8 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    (' if selection.id=="crowd" then return "Hit 3 NPCs in one beam","3 NPCs" end', '',
+     'Active crowd arrival lacks its interaction'),
     (' if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end', '',
      'Regular guide did not reflect automatic beam availability: Move or dodge'),
     ('if cue then return progress,nil,cue end', 'if false then return progress,nil,cue end',

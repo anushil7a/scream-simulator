@@ -57,6 +57,15 @@ local function resolve(id)
  session.activeQuest=id;data.activeQuest=id;data.questNavigation=Nav.QuestTargets(session,givers)
  return Nav.Resolve('quest',id,data)
 end
+local beforeCrowd=Nav.QuestTargets(session,givers).crowd
+eq(beforeCrowd.position,givers.crowd.position)
+check(beforeCrowd.label=='Talk to '..Config.GetQuest('crowd').giver,'Crowd unlock lost Eric')
+local activeCrowd=resolve('crowd')
+check(activeCrowd.label=='West courtyard','Active Crowd still asks the player to talk to Eric')
+eq(activeCrowd.position,Vector3.new(-355,35,-240))
+data.quests.crowd={progress=1}
+check(resolve('crowd')==nil,'Completed Crowd kept an objective route')
+data.quests.crowd=nil
 local first=resolve('garden');eq(first.position,Layout.QuestMarkers[1].position)
 session.collected.Flowerbed228=true;eq(resolve('garden').position,Layout.QuestMarkers[2].position)
 session.collected.Flowerbed250=true;session.collected.Flowerbed272=true;check(resolve('garden')==nil,'finished markers persist')
@@ -122,7 +131,11 @@ local function compare()
  for _,q in ipairs(Config.Quests) do
   local a,b=before[q.id],after[q.id]
   check((a==nil)==(b==nil),'target availability changed '..q.id)
-  if a then eq(a.position,b.position);check(a.label==b.label,'label changed '..q.id) end
+  if a and q.id=='crowd' and session.activeQuest==q.id then
+   eq(b.position,Layout.CrowdApproach);check(b.label=='West courtyard','Active Crowd did not route to the courtyard')
+  elseif a then
+   eq(a.position,b.position);check(a.label==b.label,'label changed '..q.id)
+  end
  end
 end
 for _,q in ipairs(Config.Quests) do data.availableQuests[q.id]=true end

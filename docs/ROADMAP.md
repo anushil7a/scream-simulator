@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Guide the active Crowd quest into the west courtyard
+
+- Before acceptance, the route still leads to Eric Sol to unlock Three’s a Crowd. An active quest, including the Guide Quest shortcut on the Megaphone card, now leads farther into the west courtyard. The arrival says **Hit 3 NPCs in one beam** and the compact objective keeps a short cue and quest progress.
+- The zero-ID Studio baseline arrived at Eric and still said **Talk to Eric Sol**. The corrected native guide reported a route about 12 studs from the staged start near Eric. Roblox pathfinding succeeded and a scripted Humanoid walk arrived on Academy Plateau. The live guide and both 104 × 46 and 52 × 46 compact clones fit. See `build/crowd-route-native/native-result.json`.
+- Independent review checked quest and Gear behavior. The navigation catalog suite, 324 guide and compact assertions, 65 layout controls, and 190 combat quest checks passed. See `build/verify-crowd-route-final.json` for full local verification. The courtyard is a search area for roaming NPCs. Human voice, finding three targets and completing the quest unassisted were outside this staged route check.
+
 ## Preserve controller focus on a quest Guide through progress updates
 
 - Quests restores focus to the same quest's Guide after a redraw. If a new reward card moves it, the scroll adjusts to keep the selected button fully visible. Removed guides and transactional actions such as Claim continue to fall back to the Quests tab.
