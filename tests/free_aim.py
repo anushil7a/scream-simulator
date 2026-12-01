@@ -159,10 +159,24 @@ local aimInfo=setmetatable({FindFirstChild=function()return aimEdge end},{
  end,
 })
 local focus={word='Rookie',ready=true,active=true}
+local lastBossLayout
+local recapReflows={}
 local academy={
+ damageReadout={phase='recap'},
  beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
- updateAimedBossPlate=function()end,layoutAimCard=function()end,bossAt=function()end,
+ updateAimedBossPlate=function()end,
+ bossAt=function(hit)return hit,true end,
+ bossInsideRing=function()return true end,bossDisplayPhase=function()return 'Idle' end,
+ BossCatalog={Entries={{id='test-boss',name='Tester',level=1}}},
 }
+academy.layoutAimCard=function(_,_,_,boss)
+ lastBossLayout=boss
+ academy.bossAimOnRail=boss==true
+end
+academy.stepDamageReadout=function(_,dt,available)
+ table.insert(recapReflows,{dt=dt,available=available,boss=academy.bossAimOnRail and original.Visible})
+end
+local boss={Name='test-boss',FindFirstChild=function()return {}end,GetAttribute=function()end}
 local body={GetAttribute=function(_,key)
  if key=='NpcId' then return 'rookie' end
 end,IsA=function()return true end,FindFirstChild=function()return {}end,FindFirstChildOfClass=function()return {}end}
@@ -172,10 +186,18 @@ local gold,white='gold','white'
 local data={level=1,micReady=true}
 local workspace={}
 local power,voiceActive,protectionRemaining=1,false,0
-local function aimRay()if focus.active then return {},nil,body,{} end end
+local gameplayVisible,windowFocused,alive=true,true,true
+local noticeNow,devPanel=1,{Visible=false}
+local cd=0
+local function aimRay()
+ if not focus.active then return end
+ if focus.boss then return {},nil,nil,{},boss end
+ return {},nil,body,{}
+end
 local function beamTargetRange()end
 local function targetCovered()return false end
 local function residentTargetInfo()return focus.word,focus.ready end
+local function bossTargetInfo()return focus.word,focus.ready,false end
 local function step(aimVisible)
 """
 sample_checks = """
@@ -195,6 +217,16 @@ step(false);step(false)
 assert(writes.Text==0 and writes.TextColor3==0,'Hidden aim card rewrote text')
 focus.active=true;step(true)
 assert(original.Text==focus.word and original.Visible,'Aim card did not recover after a miss')
+focus.boss=true;focus.word='Boss · waiting';step(true)
+assert(original.Visible and original.Text==focus.word and lastBossLayout==true,
+ 'Boss card without a health fraction did not use the boss layout')
+assert(#recapReflows==1 and recapReflows[1].boss and recapReflows[1].dt==0 and recapReflows[1].available,
+ 'Fight recap did not move in the same frame as boss aim')
+focus.boss=false;focus.word='Rookie';step(true)
+assert(original.Visible and original.Text==focus.word and lastBossLayout==false,
+ 'Boss-to-trainer transition retained the boss layout')
+assert(#recapReflows==2 and not recapReflows[2].boss and recapReflows[2].dt==0 and recapReflows[2].available,
+ 'Fight recap did not restore in the same frame as boss aim cleared')
 print('PASS native-source aim card block with 120 unchanged samples and transition checks (mock GUI)')
 """
 run(sample, preamble=sample_setup, verify=sample_checks)
@@ -241,6 +273,12 @@ if '--negative-controls' in sys.argv:
         'Stationary aim rewrote 240 texts and 0 colors', sample_setup, sample_checks)
     run(sample.replace('aimColor and aimInfo.TextColor3~=aimColor', 'aimColor'),
         'Stationary aim rewrote 0 texts and 120 colors', sample_setup, sample_checks)
+    run(sample.replace('bossCard=text~=nil','bossCard=showsHealth'),
+        'Boss card without a health fraction did not use the boss layout', sample_setup, sample_checks)
+    run(sample.replace('aimShown and bossCard==true','aimShown and (bossCard==true or academy.bossAimCard)'),
+        'Boss-to-trainer transition retained the boss layout', sample_setup, sample_checks)
+    run(sample.replace('if academy.damageReadout.phase and hadBossRail~=','if false and hadBossRail~='),
+        'Fight recap did not move in the same frame as boss aim', sample_setup, sample_checks)
     run(head_helper, 'Turned head used the wrong local axis', head_setup.replace('if rotated then','if false then'), head_checks)
     run(head_helper.replace(' local picked',' distance=1000\n local picked',1),
         'Solid cover was ignored', head_setup, head_checks)

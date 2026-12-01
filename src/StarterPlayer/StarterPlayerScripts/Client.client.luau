@@ -774,8 +774,9 @@ function academy.shortAimInset(viewport,touch,topDamageLane)
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  return inset and inset.Width>=260 and inset.Height>=58 and inset
 end
-function academy.layoutAimCard(viewport,touch,topDamageLane)
+function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard)
  academy.actionAimDirty=false
+ academy.bossAimOnRail=false
  local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
  if shortArea then
   local origin=aimGui.AbsolutePosition
@@ -786,7 +787,8 @@ function academy.layoutAimCard(viewport,touch,topDamageLane)
   aimInfo.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-width*.5-origin.X,shortArea.Min.Y+4-origin.Y)
   return
  end
- aimInfo.Size=UDim2.fromOffset(310,40);aimInfo.TextSize=14
+ local cardHeight=40
+ aimInfo.Size=UDim2.fromOffset(310,cardHeight);aimInfo.TextSize=14
  local area=not topDamageLane and touch and viewport.X>=540 and viewport.X<900 and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  if area and area.Width>=318 and area.Height>=48 then
@@ -795,6 +797,13 @@ function academy.layoutAimCard(viewport,touch,topDamageLane)
   aimInfo.Position=UDim2.fromOffset((area.Min.X+area.Max.X)*.5-155-origin.X,(area.Min.Y+area.Max.Y)*.5-20-origin.Y)
  else
   if aimInfo.Parent~=gui then aimInfo.Parent=gui end
+  -- At 640px, a notice below the status badges ends at y476 and the card starts at y484.
+  if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then
+   local anchor=hud.Position
+   aimInfo.Position=UDim2.new(anchor.X.Scale,anchor.X.Offset,anchor.Y.Scale,anchor.Y.Offset-cardHeight-8)
+   academy.bossAimOnRail=true
+   return
+  end
   local actions=touch and academy.shiftedActions
   local left,top=viewport.X*.5-155,viewport.Y*.5-56
   if actions and left+310>actions.x and left<actions.x+actions.width and top+40>actions.y and top<actions.y+actions.height then
@@ -3118,6 +3127,10 @@ local elapsed=0
 local lastViewport,lastTouch,lastDevAccess
 -- Visible modal buttons keep the pointer available while interacting with panels.
 modal.Close.Modal=true;conversationPanel.Close.Modal=true
+function academy.stepDamageReadout(now,dt,available)
+ academy.damageReadout:Step(now,dt,available,gui,hud,tracked,academy.guidePanel,
+  academy.bossAimOnRail and aimInfo or nil,testButton,noticeView.root,talkButton,meter,controls,zone,saveNotice,miniMapButton)
+end
 connectClient(Run.RenderStepped,function(dt)
  local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
  if academy.muteNoticePending and not inputMuted then
@@ -3558,7 +3571,7 @@ connectClient(Run.RenderStepped,function(dt)
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  if not aimVisible then aimInfo.Visible=false;academy.updateAimedBossPlate()
  elseif (layoutChanged or academy.actionAimDirty) and aimInfo.Visible then
-  academy.layoutAimCard(viewport,touch,topDamageLane)
+  academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard)
   academy.updateAimedBossPlate(academy.hiddenBossPlate and academy.hiddenBossPlate.Parent,viewport,touch)
  end
  if sustainedBeams then
@@ -3642,8 +3655,7 @@ connectClient(Run.RenderStepped,function(dt)
   if noticeView:Overlaps(passive,gui) or noticeView:Overlaps(passive,gui,talkButton) then passive.Visible=false end
  end
  if academy.damageReadout.phase then
-  academy.damageReadout:Step(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible,
-   gui,hud,tracked,academy.guidePanel,testButton,noticeView.root,talkButton,meter,controls,zone,saveNotice,miniMapButton)
+  academy.stepDamageReadout(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end
  beamScreenFeedback:Step(os.clock(),screenFeedbackAllowed(),data.settings.reducedShake or platformReducedMotion)
  if academy.stepCombatFeedback then academy.stepCombatFeedback(serverNow,alive,arenaActive,character) end
@@ -3651,8 +3663,9 @@ connectClient(Run.RenderStepped,function(dt)
  -- Audio consumes frame dt; keep ducking/calibration/fades outside the slow HUD gate.
  attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
+ local hadBossRail=academy.bossAimOnRail==true and aimInfo.Visible
  local aimText,aimColor=""
- local aimedBossCore
+ local aimedBossCore,bossCard
  if aimVisible then
   local voiceCooling=(voiceCooldown or 0)>0
   local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
@@ -3741,6 +3754,7 @@ connectClient(Run.RenderStepped,function(dt)
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
      phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue,tightWarning)
     aimText=text or "";aimColor=available and gold or (data.level<reqLevel and muted or white)
+    bossCard=text~=nil
     if showsHealth then aimedBossCore=bossCore end
    end
   end
@@ -3748,9 +3762,13 @@ connectClient(Run.RenderStepped,function(dt)
  if aimInfo.Text~=aimText then aimInfo.Text=aimText end
  if aimColor and aimInfo.TextColor3~=aimColor then aimInfo.TextColor3=aimColor end
  local aimShown=aimVisible and aimInfo.Text~=""
+ academy.bossAimCard=aimShown and bossCard==true
  aimInfo.Visible=aimShown
  academy.updateAimedBossPlate(aimedBossCore,viewport,touch)
- if aimShown then academy.layoutAimCard(viewport,touch,topDamageLane) end
+ if aimShown then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end
+ if academy.damageReadout.phase and hadBossRail~=(academy.bossAimOnRail==true and aimShown) then
+  academy.stepDamageReadout(noticeNow,0,gameplayVisible and windowFocused and alive and not devPanel.Visible)
+ end
  aimInfo.BackgroundTransparency=aimShown and .14 or 1
  local aimEdge=aimInfo:FindFirstChild("AimEdge")
  if aimEdge then aimEdge.Transparency=aimShown and .35 or 1 end

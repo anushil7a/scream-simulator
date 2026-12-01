@@ -444,6 +444,33 @@ do
  check(aim.card.Parent==aim.hud,'Desktop target card left the reticle lane')
  academy.layoutAimCard({X=959,Y=400},true)
  check(aim.card.Parent==aim.hud,'Wide target card left the reticle lane')
+ for _,sample in ipairs({{2042,872,false,true},{1280,720,false,true},{1000,640,false,true},
+  {999,720,false,false},{1280,639,false,false},{1000,600,false,false},{1280,720,true,false}}) do
+  local w,h,touch,wide=table.unpack(sample)
+  academy.layoutAimCard({X=w,Y=h},touch,false,true)
+  local pos=aim.card.Position
+  if wide then
+   check(aim.card.Parent==aim.hud and pos[1]==0 and pos[2]==14 and pos[3]==1 and pos[4]==-156
+    and aim.card.Size[2]==40,'Wide boss target card did not clear CompactHUD by eight pixels')
+   local viewport={X=w,Y=h}
+   academy.layoutZone(viewport,false,aim.saveNotice)
+   local _,guideTop,_,guideHeight=academy.guideLayout(viewport,false,64)
+   local note=aim.noticeLayout.Get(w,h,false,{available=true,width=160,height=172},true,false,
+    {X=14,Y=h-108},{X=242,Y=94},guideTop+guideHeight,0,academy.statusBadgeArea)
+   check(note.available and note.y+note.height+8<=pos[3]*h+pos[4],
+    'Full-height desktop notice overlaps the relocated boss target card')
+  else
+   check(pos[1]==.5 and pos[2]==-155 and pos[3]==.5 and pos[4]==-56,
+    'Wide boss placement leaked into touch or a short/narrow window')
+  end
+  academy.layoutAimCard({X=w,Y=h},touch,false,false)
+  check(aim.card.Position[1]==.5 and aim.card.Position[4]==-56,'Ordinary target kept the wide boss placement')
+ end
+ aim.compactHud.Position={X={Scale=0,Offset=18},Y={Scale=1,Offset=-112}}
+ academy.layoutAimCard({X=1280,Y=720},false,false,true)
+ check(aim.card.Position[2]==18 and aim.card.Position[4]==-160,'Wide boss target card ignored the CompactHUD anchor')
+ academy.layoutAimCard({X=1280,Y=720},false)
+ check(aim.card.Position[1]==.5 and aim.card.Position[4]==-56,'Missing target category kept the wide boss placement')
  aim.setInset({Width=317,Height=58,Min={X=200,Y=-58},Max={X=517,Y=0}});academy.layoutAimCard(phone,true)
  check(aim.card.Parent==aim.hud,'Target card exceeded top-bar width')
  aim.setInset({Width=502,Height=47});academy.layoutAimCard(phone,true)
@@ -511,18 +538,24 @@ def run(fragment, expected=None):
 
 
 layout=source[source.index('function academy.shortAimInset('):source.index('local reportedReady=nil;')]
+layout+=source[source.index('function academy.layoutZone('):source.index('\nlocal tracked=',source.index('function academy.layoutZone('))]
+layout+='\n'+source[source.index('academy.guideLayout=function('):source.index('function academy.questReward(',source.index('academy.guideLayout=function('))]
 
 setup+='''
 local function ownClient()end
 local Config={Progression=Progression}
 local gui={}
+local hud={Position={X={Scale=0,Offset=14},Y={Scale=1,Offset=-108}}}
 local aimGui={AbsolutePosition={X=0,Y=-58}}
 local aimInfo={Parent=gui}
-local UDim2={fromOffset=function(...)return {...}end,new=function(...)return {...}end}
+local UDim2={fromOffset=function(x,y)return {x,y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end,
+ new=function(xs,x,ys,y)return {xs,x,ys,y,X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end}
+local zone={}
 local inset
 local Enum={ScreenInsets={TopbarSafeInsets=1}}
 local GuiService={GetInsetArea=function()return inset end}
-local aimLayoutFixture={card=aimInfo,hud=gui,overlay=aimGui,setInset=function(value)inset=value end}
+local aimLayoutFixture={card=aimInfo,hud=gui,compactHud=hud,overlay=aimGui,setInset=function(value)inset=value end,
+ saveNotice={Size=UDim2.fromOffset(250,28)},noticeLayout=require('../src/StarterPlayer/StarterPlayerScripts/NoticeLayout')}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
 assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)'), 'Aimed fighter did not receive live shield and beam state'
@@ -606,6 +639,10 @@ if '--negative-controls' in sys.argv:
         ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
         ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
+        ('if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then','if false then',
+         'Wide boss target card did not clear CompactHUD by eight pixels'),
+        ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
+         'Wide boss placement leaked into touch or a short/narrow window'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
         ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Compact aim left two copies of the boss readout'),
         ('hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix', 'true', 'Cover cue suppressed the only boss HP display'),

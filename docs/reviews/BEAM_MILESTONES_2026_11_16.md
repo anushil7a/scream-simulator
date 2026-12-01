@@ -1,5 +1,15 @@
 # Beam milestone candidate, November 16
 
+## Boss contact and the combat HUD
+
+On a non-touch HUD with at least 1000 × 640 usable pixels, boss guidance moves above the health panel. NPC and player targets retain the regular aim layout. On shorter windows the ordinary placement leaves room for a long notification. Combat Stats, when enabled, places its damage and recap card beside the boss card and yields the space if higher-priority controls occupy it.
+
+Before the companion placement, enabling Combat Stats in Settings produced a 6,000-square-pixel overlap during a live local fight. On the final HD 720 profile (1279 × 662 usable HUD), the boss card began at (14, 506), its size was 310 × 40, and the optional 150 × 44 card began at (332, 504). Both remained visible with zero overlap on 908 sampled active-damage frames and 301 recap frames. The recap displayed 59 total damage. The independent reviewer could see the contact point and read both cards. Some near-floor space is still behind the lower HUD. The trident can overlap the world nameplate in this camera view.
+
+[HD 720 with Combat Stats enabled](../images/beam-review-2026-12-01/anthem-card-stats-final.jpg) · [iPhone landscape profile](../images/beam-review-2026-12-01/anthem-card-phone.jpg)
+
+The iPhone 17 Pro profile retained its top guidance card and displayed the warning and hit number. The Xbox One resolution profile exercised the wide layout with keyboard/mouse input. The phone and Xbox checks preceded the stats companion change. Physical touch, controller use and human voice remain separate test gates.
+
 ## Aurelia's ranged warning on pale paving
 
 Aurelia's three Anthem lanes now use the dark bronze border from her trident thrust. The fill remains gold. In this [matched Studio comparison](../images/beam-review-2026-12-01/anthem-lanes-comparison.jpg), the same cloned server warning is shown on the original floor, from a fixed camera, with the former edge color on the left and bronze on the right.

@@ -6,7 +6,10 @@ p=argparse.ArgumentParser();p.add_argument('--baseline',action='store_true');p.a
 name='src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 client=subprocess.check_output(['git','show','327e1dd:'+name],cwd=root,text=True,encoding='utf-8') if args.baseline else (root/name).read_text(encoding='utf-8')
 a=client.index(' cueContext();gameplayAudio:Step(os.clock(),dt)',client.index('connectClient(Run.RenderStepped'))
-fragment=client[a:client.index(' local aimText,aimColor=',a)]
+# Include both sides of the old cadence ordering so the frozen baseline still
+# exercises audio after the throttle without collecting unrelated HUD state.
+b=max(client.index(' attackAudio:Step(',a),client.index(' elapsed+=dt;',a))
+fragment=client[a:client.index('\n',b)+1]
 context=client[client.index('local function cueContext()'):client.index('local function playGameplayCue(')]
 setup=r'''
 local Mix=require('../src/StarterPlayer/StarterPlayerScripts/BeamAudioMix')
