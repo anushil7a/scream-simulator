@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 match the selected boss guide to expired windup feedback
+
+- The selected boss guide now says **Watch the boss** after an expired, unconfirmed windup. Existing reward cooldowns, shields and movement prompts retain priority. Guidance resumes when the server confirms a late impact or updates the phase.
+- In zero-ID Studio, the live selected Metronome guide previously said **Aim at boss and speak** with the staged expired windup. The candidate showed **Watch the boss** in the 204 × 54 guide. The two cloned compact controls fit **Watch the boss / Clear guide** at 104 × 46 and **Clear / Watch** at 52 × 46. The fixture staged approach, timestamps and beam readiness. See `build/boss-guide-expiry-native/native-result.json`.
+- Independent review passed 408 navigation checks and 83 negative controls. See `build/verify-boss-guide-expiry-final.json` for full local tests. The disposable Studio tab closed. Live latency and physical-device reaction timing remain open.
+
 ## November 30 clear expired dodge orders from the boss aim card
 
 - When a coherent boss windup deadline passes its 250 ms warning grace without impact, the aim card shows **Watch the boss** or the current beam restriction. A newly replicated windup keeps its warning while its deadline catches up. A late confirmed impact can still show its actual opening.

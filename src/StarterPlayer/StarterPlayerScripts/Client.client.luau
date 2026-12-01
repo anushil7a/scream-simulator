@@ -1667,6 +1667,9 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow,voiceCooldown,shield
    local remaining=math.ceil(rewardDeadline-serverNow).."s"
    return "Reward cooldown "..remaining,"Loot wait","Loot wait "..remaining
   end
+  if phase=="WindupExpired" and not shielded and not academy.trainingMovement then
+   return "Watch the boss","Watch"
+  end
   if not sustainedControl then return "Hit boss to join","Hit boss" end
   if shielded then return "Wait for spawn shield","Shield","Spawn shield" end
   local motion=academy.trainingMovement

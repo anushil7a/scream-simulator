@@ -284,6 +284,24 @@ attackAttrs.BossAttackImpactSerial=9;attackAttrs.BossAttackImpactAt=10001;server
 check("Whispering Metronome · Lv 10\nReward cooldown 208s")
 attackAttrs.BossAttackImpactSerial=nil;serverNow=10001.26
 check("Whispering Metronome · Lv 10\nReward cooldown 208s")
+data.bossRewardDeadlines=nil
+check("Whispering Metronome · Lv 10\nWatch the boss")
+academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="Watch the boss\nClear guide","Compact guide lost the expired-windup cue")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nWatch","Tight guide lost the expired-windup cue")
+protectionRemaining=2
+check("Whispering Metronome · Lv 10\nWait for spawn shield")
+protectionRemaining=0;academy.trainingMovement="FINISH DODGE"
+check("Whispering Metronome · Lv 10\nFinish your dodge")
+academy.trainingMovement=nil
+attackAttrs.BossAttackImpactSerial=9;attackAttrs.BossAttackImpactAt=10001.29;serverNow=10001.30
+check("Whispering Metronome · Lv 10\nAim at boss and speak")
+attackAttrs.BossAttackImpactSerial=nil;attackAttrs.BossAttackImpactAt=nil
+attackAttrs.BossStateAt=10002;serverNow=10002.01
+check("Whispering Metronome · Lv 10\nAim at boss and speak")
+attackAttrs.BossAttackAt=10004
+check("Whispering Metronome · Lv 10\nLeave the sweep lane")
 state,serverNow='Moving',10000
 data.bossRewardDeadlines=nil
 voiceCooldown=3
@@ -385,6 +403,12 @@ def check_arrival(source, failure=None, compact=compact_source):
 
 check_arrival(render)
 if '--negative-controls' in sys.argv:
+ check_arrival(render,'Watch the boss',
+  compact_source.replace('if phase=="WindupExpired" and not shielded and not academy.trainingMovement then','if false then'))
+ check_arrival(render,'Wait for spawn shield',
+  compact_source.replace('phase=="WindupExpired" and not shielded and not academy.trainingMovement','phase=="WindupExpired"'))
+ check_arrival(render,'Finish your dodge',
+  compact_source.replace('phase=="WindupExpired" and not shielded and not academy.trainingMovement','phase=="WindupExpired" and not shielded'))
  check_arrival(render,'Check the Beams button',
   compact_source.replace('if not sustainedControl then return "Hit boss to join","Hit boss" end',
                          'if true then return "Hit boss to join","Hit boss" end'))
@@ -403,7 +427,7 @@ if '--negative-controls' in sys.argv:
   compact_source.replace('and academy.BossRules.WarningTargets(character,id,boss:GetAttribute("BossAttackSerial")) then','then'))
  check_arrival(render,'Reward cooldown 208s',
   compact_source.replace('academy.bossDisplayPhase(boss,serverNow)','boss:GetAttribute("BossState")'))
- check_arrival(render,'Reward cooldown 208s',
+ check_arrival(render,'instead of Whispering Metronome · Lv 10\nAim at boss and speak',
   compact_source.replace('and academy.BossRules.WarningTimeOpen(boss:GetAttribute("BossAttackAt"),serverNow)',''))
  check_arrival(render,'Incoming attack',
   compact_source.replace('root and not academy.trainingMovement and academy.committedBossHint','root and academy.committedBossHint'))
