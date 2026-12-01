@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [moving Bell Cascade check](PLAYTEST_BACKLOG.md#crossing-a-bell-cascade-warning-while-firing) verified that the aimed warning and zone status agree across a committed circle boundary. Human safe-route selection under beam effects remains open.
+
 The [Eclipse Conductor wardrobe](BOSS_FIDELITY_REVIEW.md#eclipse-conductors-coat-and-bells) passed matched Studio visual review and a local scripted beam hit against the active boss.
 
 The [Caldera–Astral viaduct](PLAYTEST_BACKLOG.md#recognizing-the-calderaastral-viaduct) now marks the ascent and shrine turn. The [cleared passage](PLAYTEST_BACKLOG.md#walking-from-the-caldera-to-the-shrine-ascent) retains its original walking surfaces and tether clearance.

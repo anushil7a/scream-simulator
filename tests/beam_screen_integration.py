@@ -179,5 +179,5 @@ if args.negative_controls:
    assert hook.count(old)==1,old;run(c[:hook_start]+hook.replace(old,new)+c[hook_end:],error)
   else:
    assert c.count(old)==1,old;run(c.replace(old,new),error)
- line=next(s for s in c.splitlines()if s.strip().startswith('beamScreenFeedback:Step('));gate=' elapsed+=dt;if elapsed<.15 then return end;elapsed=0'
+ line=next(s for s in c.splitlines()if s.strip().startswith('beamScreenFeedback:Step('));gate=next(s for s in c.splitlines() if s.strip().startswith('elapsed+=dt;if elapsed<.15'))
  assert gate in c;run(c.replace(line+'\n','').replace(gate,gate+'\n'+line),'Screen feedback throttled')

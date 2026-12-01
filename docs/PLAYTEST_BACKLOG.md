@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Crossing a Bell Cascade warning while firing
+
+In a local Studio phone-landscape simulation, the Conductor target card said to step off the circles while the zone status said to stay in the clear. A separate synthetic test moved the avatar across a committed disk boundary while a level-100 beam fired. In 2 of 18 comparable rendered frames, the card said the player was clear while the zone warned them to move. Both directions of disagreement were observed across the two checks. [Before and after during a moving shot](images/conductor-warnings-2026-12-01/crossing.jpg).
+
+The visible target card now updates its existing warning text when the player crosses the boundary for that boss and attack serial. Its displayed health stays intact until the next ordinary aim sample. Four fresh encounters produced zero conflicting frames out of 2, 22, 22 and 16 comparable frames respectively. Each shot hit, delivered 11 beam updates, and ended. Fixture instrumentation recorded a minimum accumulated HUD aim-sample interval of 154 ms across the runs (150 ms gate). Focused regressions cover both crossing directions, stale warnings, changed serials and absence of additional targeting rays.
+
+A boss-tracking camera can frame the boss and sky without showing the ground; text agreement alone does not establish that a person can choose a safe path. The movement, camera pointing and microphone levels were scripted. First display and removal of the aimed warning can still take one ordinary aim sample. Physical touch, controller, real microphone and human route-choice tests remain open.
+
 ## Recognizing the Caldera–Astral viaduct
 
 The long cream ramp was visible from the plateau but gave little indication of its grade, support or upper turn. Four paving bays now run from charcoal to plum. A sill marks the lower entrance, silver coping follows both shoulders, and a single west-facing inlay points toward the shrine. Three piers carry the deck down to the island shelf. Independent review of the [four matched native views](images/astral-viaduct-2026-12-01/viaduct.jpg) found the first dark threshold hard to separate from basalt. Exposing the coping and adding a contrasting sill resolved that finding in the final views.

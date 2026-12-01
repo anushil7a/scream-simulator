@@ -172,7 +172,7 @@ run(early, preamble=early_setup, verify=early_checks)
 run(early.replace('or not (aimInfo.Parent and aimInfo.Parent.Enabled)',''),
     'Changing to a disabled host did not restore the plate before the next aim sample',early_setup,early_checks)
 # Run the real throttled target-selection block against counted UI properties.
-sample_start = source.index('elapsed+=dt;if elapsed<.15 then return end;elapsed=0')
+sample_start = source.index('elapsed+=dt;if elapsed<.15')
 sample_start = source.index('\n', sample_start)
 sample_end = source.index('\n local miniVisible=',sample_start)
 sample = source[sample_start:sample_end]

@@ -100,6 +100,7 @@ local character={FindFirstChild=function()return root end,FindFirstChildOfClass=
 local p={Character=character,GetAttribute=function(_,name)
  if name=='ProtectionEnds' then return protectionEnds end
  if name=='ArenaBossCombatHint' then return arenaBossHint end
+ if name=='BossCombatHintSource' then return nil end
  return bossHint
 end}
 local now=10

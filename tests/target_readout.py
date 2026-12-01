@@ -422,6 +422,14 @@ check(lockText=='Eclipse Conductor\\nREQUIRES LV 95' and not lockReady and lockR
  'Level-lock card did not replace duplicate overhead boss identity')
 local _,_,defeatReplaces=bossTargetInfo('Eclipse Conductor',95,80,0,1570,'Defeated',false)
 check(not defeatReplaces,'Defeated card suppressed the overhead respawn timer')
+local function patchable(level,phase,blocked,outside)
+ local _,_,_,warningHP=bossTargetInfo("Eclipse Conductor",95,level,1500,1570,phase,outside,nil,blocked,nil,"Step off the circles")
+ return warningHP
+end
+check(patchable(95,"Windup")== " · 1500/1570","Visible warning lost its sampled HP suffix")
+check(not patchable(80,"Windup") and not patchable(95,"Windup","YOUR SPAWN SHIELD")
+ and not patchable(95,"UntargetedWindup") and not patchable(95,"Windup",nil,true),
+ "A higher priority boss status was eligible for a live cue patch")
 local _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false)
 check(showsHealth,'Focused boss health did not replace the overhead HP')
 _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false,'BEHIND COVER')
@@ -612,8 +620,8 @@ if '--negative-controls' in sys.argv:
         ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
         (',academy.trainingMovement,dodgeCue,tightWarning)', ',nil,dodgeCue,tightWarning)', 'Aimed boss did not receive the movement restriction'),
         ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout carried the health fraction'),
-        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local text,available,replacesPlate',
-         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local text,available,replacesPlate',
+        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local hint=',
+         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local hint=',
          'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'dodgeStatus~=nil', 'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
@@ -651,6 +659,9 @@ if '--negative-controls' in sys.argv:
         ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
          'Wide boss placement leaked into touch or a short/narrow window'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
+        ('local visibleWarning=not locked and not outsideRing and not blocked and phase=="Windup" and hint',
+         'local visibleWarning=hint',
+         'A higher priority boss status was eligible for a live cue patch'),
         ('locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix)',
          'hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix',
          'Level-lock card did not replace duplicate overhead boss identity'),

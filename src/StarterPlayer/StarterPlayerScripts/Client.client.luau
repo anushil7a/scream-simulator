@@ -417,15 +417,19 @@ function academy.refreshZone()
  local hallApron=layout and position and not enabled and layout.Contains(layout.Hall,position) and layout.IsSafeApron(position)
  local arenaBossHint=enabled and not garden and not layout and p:GetAttribute("ArenaBossCombatHint")
  local bossHint=not enabled and position and p:GetAttribute("BossCombatHint")
- if position and (bossHint or arenaBossHint) and p:GetAttribute("BossCombatHintSource")=="typhon" then
+ academy.zoneBoss=nil;academy.zoneBossCue=nil;academy.zoneBossSerial=nil
+ local source=(bossHint or arenaBossHint) and p:GetAttribute("BossCombatHintSource")
+ if type(source)=="string" and source~="" then
   local world=workspace:FindFirstChild("ScreamSimulatorWorld")
   local encounters=world and world:FindFirstChild("BossEncounters")
-  local boss=encounters and encounters:FindFirstChild("typhon")
-  if boss and boss:GetAttribute("BossState")=="Windup" then
-   local cue=academy.committedBossHint(boss,workspace:GetServerTimeNow(),position)
-   if bossHint then bossHint=cue or bossHint end
-   if arenaBossHint and boss:GetAttribute("BossStadium")==true then arenaBossHint=cue or arenaBossHint end
+  local boss=encounters and encounters:FindFirstChild(source)
+  local cue=boss and (not arenaBossHint or boss:GetAttribute("BossStadium")==true)
+   and academy.liveBossZoneCue(boss,character,position,workspace:GetServerTimeNow())
+  if cue then
+   academy.zoneBoss=boss;academy.zoneBossCue=cue;academy.zoneBossSerial=boss:GetAttribute("BossAttackSerial")
   end
+  if bossHint then bossHint=cue end
+  if arenaBossHint then arenaBossHint=cue end
  end
  local strikeAt=not enabled and not bossHint and position and character:GetAttribute("TrainingStrikeAt")
  local trainingHint=false
@@ -1164,10 +1168,32 @@ function academy.committedBossHint(model,now,position)
  end
  return cue
 end
+-- Revalidate the accent-selected encounter before using its live position cue.
+function academy.liveBossZoneCue(boss,character,position,now)
+ if not boss:IsA("Model") or boss:GetAttribute("BossState")~="Windup"
+  or not academy.BossRules.WarningTargets(character,boss.Name,boss:GetAttribute("BossAttackSerial")) then return nil end
+ local warning=boss:FindFirstChild("DodgeWarning")
+ if not warning then return nil end
+ local center=warning:GetAttribute("BossHintCenter")
+ local range=warning:GetAttribute("BossHintRange")
+ local height=warning:GetAttribute("BossHintHeight")
+ if typeof(center)~="Vector3" or type(range)~="number" or type(height)~="number" then return nil end
+ local delta=position-center
+ if not (math.abs(delta.Y)<=height and delta.X^2+delta.Z^2<=range^2) then return nil end
+ return academy.committedBossHint(boss,now,position)
+end
+function academy.refreshVisibleBossCue()
+ local card=academy.aimedBossWarning
+ local cue=academy.zoneBossCue
+ if not card or not cue or card.model~=academy.zoneBoss or card.serial~=academy.zoneBossSerial or card.hint==cue then return end
+ aimInfo.Text=card.label.."\n"..string.upper(cue)..card.hpSuffix
+ card.hint=cue
+end
 local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
+ local visibleWarning=not locked and not outsideRing and not blocked and phase=="Windup" and hint
  local status=locked and ("REQUIRES LV "..requiredLevel)
   or outsideRing and "STEP INTO RING TO FIGHT"
   or blocked
@@ -1184,7 +1210,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
    or openingStatus=="BEAMS OFF" and "TURN ON BEAMS" or openingStatus)..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
-  locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix)
+  locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix),visibleWarning and hpSuffix
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
  academy.releaseActionFocus(input,controls.Sprint)
@@ -3859,10 +3885,12 @@ connectClient(Run.RenderStepped,function(dt)
  cueContext();gameplayAudio:Step(os.clock(),dt)
  -- Audio consumes frame dt; keep ducking/calibration/fades outside the slow HUD gate.
  attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
+ if academy.aimedBossWarning and aimVisible and aimInfo.Visible and protectionRemaining<=0 and not p:GetAttribute("TestFlight")
+  and (data.testSession~=true or localFlightTools) then academy.refreshVisibleBossCue() end
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  local hadBossRail=academy.bossAimOnRail==true and aimInfo.Visible
  local aimText,aimColor=""
- local aimedBossCore,bossCard
+ local aimedBossCore,bossCard,aimedWarning
  if aimVisible then
   local voiceCooling=(voiceCooldown or 0)>0
   local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
@@ -3947,11 +3975,16 @@ connectClient(Run.RenderStepped,function(dt)
     end
     local dodgeCue=dodgeWaiting and "" or (cd>0 or dodgeStatus~=nil) and " · MOVE CLEAR" or " · DODGE"
     local tightWarning=phase=="Windup" and academy.shortAimInset(viewport,touch,topDamageLane)
-    local text,available,replacesPlate=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
+    local hint=phase=="Windup" and (academy.zoneBoss==bossModel and academy.zoneBossCue
+     or academy.committedBossHint(bossModel,serverNow,bossRoot.Position)) or nil
+    local text,available,replacesPlate,warningHP=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue,tightWarning)
+     hint,academy.trainingMovement,dodgeCue,tightWarning)
     aimText=text or "";aimColor=available and gold or (data.level<reqLevel and muted or white)
     bossCard=text~=nil
+    if warningHP then
+     aimedWarning={model=bossModel,serial=bossModel:GetAttribute("BossAttackSerial"),hint=hint,label=labelText,hpSuffix=warningHP}
+    end
     if replacesPlate then aimedBossCore=bossCore end
    end
   end
@@ -3963,6 +3996,7 @@ connectClient(Run.RenderStepped,function(dt)
  if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end
  local aimShown=hasAimCard and aimInfo.Parent and aimInfo.Parent.Enabled
  aimInfo.Visible=aimShown==true
+ academy.aimedBossWarning=aimShown and aimedWarning or nil
  academy.updateAimedBossPlate(aimShown and aimedBossCore or nil,viewport,touch)
  if academy.damageReadout.phase and hadBossRail~=(academy.bossAimOnRail==true and aimShown) then
   academy.stepDamageReadout(noticeNow,0,gameplayVisible and windowFocused and alive and not devPanel.Visible)
