@@ -9,8 +9,8 @@ CHECKS='''
 local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.00001 end
 local expected={
- {1,1,0,0,'round','lightning',1.5},{10,1,1,0,'diamond','lightning',1.7},
- {20,1,1,2,'diamond','lightning',1.9},{30,1,1,4,'diamond','lightning',2.1},
+ {1,1,0,0,'round','lightning',1.5},{10,1,0,0,'sonic','lightning',1.7},
+ {20,2,0,2,'sonic','lightning',1.9},{30,3,0,2,'sonic','lightning',2.1},
  {40,1,2,4,'diamond','lightning',2.3},{50,1,2,6,'diamond','lightning',2.5},
  {60,1,2,8,'diamond','lightning',2.7},{70,2,3,8,'diamond','lightning',2.9},
  {80,2,3,10,'star','lightning',3.1},{90,2,3,12,'star','lightning',3.3},
@@ -37,8 +37,45 @@ for _,e in ipairs(cases)do
   local r=Visuals.Create();Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
   local age=.6;local radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,false)
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
-  check(#r.parts==5+s.rings*10+s.strands*12+s.sparks,'Actual geometry count mismatches profile')
+  check(#r.parts==5+s.rings*(s.waveSegments or 10)+s.strands*12+s.sparks,'Actual geometry count mismatches profile')
   check(r.parts[1].Transparency==(level>=80 and .78 or .55) and r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
+  if e[5]=='sonic' then
+   local previousCenter,previousRadius
+   for wave=1,s.rings do
+    local first=5+(wave-1)*s.waveSegments+1
+    local last=first+s.waveSegments-1
+    local depthStart,depthEnd,maxSide=math.huge,-math.huge,0
+    local firstPoint,previousPoint,waveRadius
+    local middle=r.parts[first+math.floor(s.waveSegments/2)-1]
+    for i=first,last do
+     local p=r.parts[i];local point=p.CFrame.Target
+     local start=p.CFrame.Position*2-point
+     local radial=math.sqrt(point.X*point.X+point.Y*point.Y)
+     if previousPoint then check((start-previousPoint).Magnitude<.00001,'Sonic wave has disconnected strokes') end
+     firstPoint=firstPoint or start
+     previousPoint=point;waveRadius=radial
+     depthStart=math.min(depthStart,start.Z,point.Z);depthEnd=math.max(depthEnd,start.Z,point.Z)
+     maxSide=math.max(maxSide,math.abs(point.Y))
+     check(p.Shape==Enum.PartType.Cylinder and radial+p.Size.Y*.5<=7*.5+1,'Sonic wave exceeded its safe radial budget')
+     check(p.Material==Enum.Material.Neon and math.abs(p.Color.R/p.Color.G-tint.R/tint.G)<.00001
+      and p.Transparency<.75,'Sonic wave lost the equipped tint or became invisible')
+    end
+    check((firstPoint-previousPoint).Magnitude>waveRadius*.35,'Sonic wave closed its opening')
+    check(depthEnd-depthStart>=7 and maxSide>=2.4,'Sonic wave lacks side-view depth or silhouette height')
+    local mid=middle.CFrame.Target
+    local midRadius=math.sqrt(mid.X*mid.X+mid.Y*mid.Y)
+    check(waveRadius<midRadius*.67 and math.sqrt(firstPoint.X^2+firstPoint.Y^2)<midRadius*.67,
+     'Sonic wave ends float above the beam shaft')
+    check(r.parts[first].Size.Y<middle.Size.Y*.70 and r.parts[last].Size.Y<middle.Size.Y*.70
+     and r.parts[first].Transparency>middle.Transparency+.15 and r.parts[last].Transparency>middle.Transparency+.15
+     and middle.Transparency<.42,'Sonic wave ends lost their tapered fade')
+    check(depthStart>=0 and depthEnd<=40,'Sonic wave escaped the axial segment')
+    local waveCenter=(depthStart+depthEnd)*.5
+    if previousCenter then check(previousCenter-waveCenter>4 and previousRadius>waveRadius*1.1,
+     'Sonic harmonics lost spacing or taper') end
+    previousCenter,previousRadius=waveCenter,waveRadius
+   end
+  else
   local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local radial=rr
   if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif e[5]=='star' then radial*=.72+.28*(.5+.5*math.cos(angle*5)) end
@@ -55,6 +92,7 @@ for _,e in ipairs(cases)do
   if level>=80 then
    for i=16,5+s.rings*10 do check(near(r.parts[i].Size.Y,.1) and near(r.parts[i].Size.Z,.1),'Supporting collar thickness changed')end
   end
+  end
   if s.strands>0 then
    for strand=1,s.strands do
     for i=1,12 do
@@ -67,6 +105,11 @@ for _,e in ipairs(cases)do
      check(near(endpoint.X,math.cos(phase)*distance) and near(endpoint.Y,math.sin(phase)*distance) and near(endpoint.Z,40*t),'Actual ribbon ignores authored silhouette')
     end
    end
+  end
+  if e[5]=='sonic' then
+   local previousZ=r.parts[6].CFrame.Target.Z
+   Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
+   check(r.parts[6].CFrame.Target.Z>previousZ+1.8,'Sonic wave did not travel')
   end
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
   radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
@@ -105,12 +148,20 @@ def main():
   plain=visual.replace(fade,'').replace('color,.26+.74*fade)','color,.26+travel*.32)')
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
-  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('local offset=collarOffset','local offset=offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
+  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
             (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
-            (style,visual.replace('radius*.72/math.sqrt(2)','radius*.72'),'Quiet crest escaped its existing radius')]
-  cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('.16+tier*.012,support and color','.055+tier*.008,support and color'),'Readable collar thickness missing')]
+            (style,visual.replace('collarRadius/math.sqrt(2)','collarRadius'),'Quiet crest escaped its existing radius')]
+  cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('local ringWidth=support and .1 or .16+tier*.012','local ringWidth=support and .1 or .055+tier*.008'),'Readable collar thickness missing')]
+  cases += [(style,visual.replace('local depth=math.min(length*.20,r*1.25)','local depth=0'),'Sonic wave lacks side-view depth'),
+            (style,visual.replace('local taper=1-(wave-1)*.13','local taper=1'),'Sonic harmonics lost spacing or taper'),
+            (style,visual.replace('local waveColor=color:Lerp(black,.12)','local waveColor=color:Lerp(white,.65)'),'Sonic wave lost the equipped tint'),
+            (style,visual.replace('local travel=(age*.70)%1','local travel=.42'),'Sonic wave did not travel'),
+            (style,visual.replace('fraction*math.pi*1.81','fraction*math.pi*2'),'Sonic wave closed its opening'),
+            (style,visual.replace('local radiusTaper=1-.4*(2*fraction-1)^2','local radiusTaper=1'),'Sonic wave ends float above the beam shaft'),
+            (style,visual.replace('(.42+.58*stroke)','1'),'Sonic wave ends lost their tapered fade'),
+            (style,visual.replace('(.48+.52*stroke)','1'),'Sonic wave ends lost their tapered fade')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
-  print('PASS 7 targeted silhouette controls')
+  print('PASS',len(cases),'targeted silhouette controls')
 if __name__=='__main__':main()

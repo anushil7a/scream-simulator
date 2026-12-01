@@ -1,5 +1,15 @@
 # Beam milestone candidate, November 16
 
+## December 1 early unlock correction
+
+The starter beam now has a gold body at full detail. Levels 10, 20 and 30 carry one, two and three traveling open waves. Compare the five rows (levels 1 through 40) on pale and dark surfaces in the [baseline](../images/beam-review-2026-12-01/early-family-baseline.jpg), [revised frame](../images/beam-review-2026-12-01/early-family-D.jpg) and [native motion capture](../images/beam-review-2026-12-01/early-family-D-motion.mp4).
+
+On this Studio client, enabling only the failed FireBeam slash texture reproduced the opaque squares. Removing it from each runtime clone cleared the squares while preserving the fine helix. The gallery contained zero failed and six healthy slash beams in Workspace. ReplicatedStorage retained three of each. The independent static review accepted this correction and the early unlock distinction on both gallery surfaces. [Texture isolation frames](../images/beam-review-2026-12-01/fire-compare.jpg)
+
+The [City gameplay recording](../images/beam-review-2026-12-01/early-gameplay.mp4) shows levels 1 and 10 above levels 20 and 30, all at the same side camera and aim. A zero-ID Studio session injected power 0/.65, used the ordinary Beams button and ran the production attack and replicated-effect paths. The four shots produced four server starts, 63 pulses, four stops and 40 client beam updates across the expected four levels. From behind the avatar the level-10 wave reads as a halo. From the side the starter and wave family are distinct, but pale paving reduces contrast and the sign post obscures the endpoint. The visual reviewer could not reliably distinguish levels 20 and 30 in the reduced gameplay frames. Next compare full-resolution unoccluded shots against a boss telegraph and on mobile. Physical microphone, hardware performance and multiplayer remain open.
+
+Independent functional review cleared clone isolation, wave phase, distance and crowd fallbacks. The milestone rendering fixture passed 8,682 assertions and 38 negative controls. One packet test still assumed every wave had ten segments. Using the authored segment count retained the independent packet-level width and length checks; 495 assertions passed. The final local run passed 29 pure/synthetic suites, 169 mocked suites, 99 production compiles and Rojo review builds. Renderer SHA-256 was `5d5d66e7a63a68043ad94eee9bde2713b9652f87ee2804a61d7429b20eeea80d`.
+
 ## December 1 current-renderer comparison
 
 [Native motion clip](../images/beam-review-2026-12-01/base-gold-motion.mp4) · [All milestone frames](../images/beam-review-2026-12-01/base-gold-milestones.jpg)

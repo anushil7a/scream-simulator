@@ -34,7 +34,14 @@ end
 local prior
 for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99,100})do
  local current=StyleSource.Detail(level,false,0);local old=OldStyle.Detail(level,false,0)
- for _,key in ipairs({'tier','rings','strands','sparks','collar','ribbon','turns'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
+ for _,key in ipairs({'tier','ribbon','turns'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
+ if level>=10 and level<40 then
+  check(current.collar=='sonic' and current.rings==current.tier and current.strands==0
+   and current.waveSegments==(level>=30 and 8 or 10) and current.sparks==(level>=20 and 2 or 0),
+   'Early wave profile changed')
+ else
+  for _,key in ipairs({'rings','strands','sparks','collar'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
+ end
  local identity=current.rings..current.strands..current.sparks..current.collar..current.ribbon..current.turns
  if level==1 or level%10==0 then check(identity~=prior,'Ten-level identity collapsed');prior=identity end
 end
@@ -115,7 +122,7 @@ def main():
             ('local support=high and ring>1', 'local support=false', 'High-tier collar material hierarchy lost'),
             ('support and .1 or .16+tier*.012', 'support and .2 or .16+tier*.012', 'High-tier collar thickness hierarchy lost'),
             ('support and .6+travel*.25', 'support and .3+travel*.25', 'High-tier support alpha changed'),
-            ('color:Lerp(white,.35),.22,Enum.Material.Neon', 'color:Lerp(white,.8),.22,Enum.Material.Neon', 'Original beam property changed'),
+            ('local strandColor=spec.strands>0 and color:Lerp(white,.35)', 'local strandColor=spec.strands>0 and color:Lerp(white,.8)', 'Original beam property changed'),
             ('high and .55 or .3', 'high and .3 or .3', 'High-tier corona competed with contact'),
             ('radius*(detailed and .10 or .28)', 'radius*(detailed and .11 or .28)', 'Original beam property changed'),
             ('rig.contactPosition-contactDir*.7', 'rig.contactPosition-contactDir*.6', 'Contact stroke left target front plane'),

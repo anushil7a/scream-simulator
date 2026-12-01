@@ -62,6 +62,7 @@ local function trackBeam(vfx,beam,isCore,minLightEmission)
   baseCurve0=beam.CurveSize0,
   baseCurve1=beam.CurveSize1,
   baseTextureSpeed=beam.TextureSpeed,
+  baseLightEmission=beam.LightEmission,
   isCore=isCore,
  })
 end
@@ -182,6 +183,12 @@ local function buildFireBeamVfx(template)
     for _,b in ipairs(ch:GetChildren()) do
      if b:IsA("Beam") and b.Attachment1 and b.Attachment1:IsA("Attachment") then
       slashIdx+=1
+      -- This unavailable texture draws opaque quads under the retained mesh.
+      -- Keep the loaded sibling at its existing slot.
+      if b.Texture=="rbxassetid://129799098294780" then
+       b:Destroy()
+       continue
+      end
       local aL=Instance.new("Attachment");local aR=Instance.new("Attachment")
       local frac=math.clamp(.22+(slashIdx%3)*.26,.15,.85)
       local sign=slashIdx%2==0 and 1 or -1
@@ -357,11 +364,15 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  if rescale then vfx.lastBucket=bucket end
  local visibilityChanged=vfx.showSecondary~=showSecondary
  local motionChanged=vfx.far~=far
- if visibilityChanged or motionChanged or rescale then
+ local starterGlow=styleId=="starter" and showSecondary
+ local glowChanged=styleId=="starter" and vfx.starterGlow~=starterGlow
+ if glowChanged then vfx.starterGlow=starterGlow end
+ if visibilityChanged or motionChanged or rescale or glowChanged then
   for _,entry in ipairs(vfx.beams) do
    local b=entry.inst
    if visibilityChanged then b.Enabled=showSecondary or entry.isCore end
    if motionChanged then b.TextureSpeed=far and 0 or entry.baseTextureSpeed end
+   if glowChanged then b.LightEmission=starterGlow and .2 or entry.baseLightEmission end
    if rescale then
     local factor=entry.isCore and wScale or (styleId=="hollow_purple" and entry.baseCurve0~=0 and wScale*.58 or wScale)
     b.Width0=entry.baseW0*factor
@@ -444,6 +455,39 @@ local function line(rig,a,b,thickness,color,alpha,material,kind)
  local direction=delta/length
  draw(rig,Enum.PartType.Cylinder,Vector3.new(length,thickness,thickness),
   CFrame.lookAt((a+b)*.5,b,math.abs(direction.Y)>.98 and Vector3.zAxis or Vector3.yAxis)*CFrame.Angles(0,math.pi/2,0),color,alpha,material,kind)
+end
+local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+ -- Paired and tripled open waves use the early tiers' existing collar and filament slots.
+ local r=math.min(radius*2.1,width*.5+.65,length*.38)
+ local depth=math.min(length*.20,r*1.25)
+ local spacing=math.min(length*.18,r*1.55)
+ local spread=(spec.rings-1)*spacing*.5
+ local travel=(age*.70)%1
+ local margin=depth+spread
+ local center=margin+(length-margin*2)*travel
+ local edge=1-math.sin(travel*math.pi)^.55
+ local thickness=math.min(.24+width*.06,r*.32)
+ local waveColor=color:Lerp(black,.12)
+ for wave=1,spec.rings do
+  local waveCenter=center+spread-(wave-1)*spacing
+  local taper=1-(wave-1)*.13
+  local alpha=.12+(wave-1)*.08
+  local previous
+  for i=0,spec.waveSegments do
+   local fraction=i/spec.waveSegments
+   local angle=.58+age*.38+(wave-1)*.22+fraction*math.pi*1.81
+   local cosine,sine=math.cos(angle),math.sin(angle)
+   local radiusTaper=1-.4*(2*fraction-1)^2
+   local along=waveCenter+depth*taper*(.83*sine+.55*cosine)
+   local point=origin+dir*along+(right*cosine+up*sine)*(r*taper*radiusTaper)
+   if previous then
+    local stroke=1-((2*i-1)/spec.waveSegments-1)^2
+    local opacity=(1-alpha)*(1-edge)*(.48+.52*stroke)
+    line(rig,previous,point,thickness*taper*(.42+.58*stroke),waveColor,1-opacity)
+   end
+   previous=point
+  end
+ end
 end
 function Visuals.IsCrowded(entries,viewer)
  local nearby=0
@@ -550,6 +594,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    -- Thin axial ignition streak, never a launch sphere.
    line(rig,origin,origin+dir*math.min(length,1.5),radius*.12,color,.18,Enum.Material.SmoothPlastic)
   end
+  local semanticCollarEnd=5
   if detailed and not suppressSecondary then
    local function offset(angle,r) return (right*math.cos(angle)+up*math.sin(angle))*r end
    local function collarOffset(angle,r)
@@ -565,7 +610,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     return offset(angle,r)+dir*(sweep*motif.sweep)
    end
    local supportColor=high and spec.rings>1 and color:Lerp(black,.2) or color
-   for ring=1,spec.rings do
+   if spec.collar=="sonic" then
+    sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+    semanticCollarEnd=rig.used
+   end
+   for ring=1,spec.collar=="sonic" and 0 or spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
     local center=origin+dir*(travel*length)
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
@@ -650,7 +699,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      p.LocalTransparencyModifier=1
     elseif partKind[p]=="detail" then
      -- Native templates must not erase the ten-level lightning progression.
-     p.Color=detailTint;p.LocalTransparencyModifier=0
+     if i>semanticCollarEnd then p.Color=detailTint end
+     p.LocalTransparencyModifier=0
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35
     elseif i==3 then

@@ -2,7 +2,7 @@
 
 The owner activated [Adaptive Swarm V3](SWARM.md) on December 1. The [staging audit and improvement queue](PLAYTEST_BACKLOG.md#december-1-staging-audit) track native evidence, reviewer findings and outstanding gates. Visual work comes first.
 
-Chronos now has a traversable clock court. Boss labels, notifications and tablet action placement have matched Studio evidence in the staging audit. A local basalt shelf study passed visual and traversal checks on EastLava11. The wider channel still needs an approved surface treatment. The next beam review compares current base-Gold milestone silhouettes in motion.
+Chronos now has a traversable clock court. Boss labels, notifications and tablet action placement have matched Studio evidence in the staging audit. A local basalt shelf study passed visual and traversal checks on EastLava11. The wider channel still needs an approved surface treatment. The early base-Gold waves and FireBeam slash correction have native evidence. Next compare levels 20 and 30 against a boss telegraph with an unobstructed impact point.
 
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 

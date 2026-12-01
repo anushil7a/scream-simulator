@@ -70,7 +70,16 @@ local p=make('Part','Part',starter);beam(p,1.5);beam(p,.7)
 local a=make('Attachment','Attachment',p);emitter(a)
 local e=make('Part','Part1',starter);emitter(make('Attachment','Attachment',e))
 local fire=make('Folder','FireBeam',templates)
-local f=make('MeshPart','Beam',fire);beam(f,15);beam(f,8);make('MeshPart','Beam',f)
+local f=make('MeshPart','Beam',fire);beam(f,15);beam(f,8)
+local fireInner=make('MeshPart','Beam',f)
+local fireLeft=make('Attachment','Left',fireInner);local fireRight=make('Attachment','Right',fireInner)
+local unavailableSlash='rbxassetid://129799098294780'
+local retainedSlash='rbxassetid://132896267631926'
+for index,slashWidth in ipairs({10,3,20,5,5,20}) do
+ local slash=beam(fireLeft,slashWidth,'Beam Slash 1')
+ slash.Attachment0=fireLeft;slash.Attachment1=fireRight
+ slash.Texture=(index==2 or index==4 or index==5) and retainedSlash or unavailableSlash
+end
 for i=1,4 do emitter(f) end
 local hollow=make('Folder','HollowPurpleBeam',templates)
 local h=make('Part','Hollow Purple',hollow)
@@ -97,14 +106,53 @@ for _,width in ipairs({1,7})do
    local r=manager.entries[id].visual
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    local v=r.vfx;check(v and v.styleId==StyleSource.StyleForLevel(level).id,'native family missing')
+   if level>=40 and level<80 then
+    local retained=0
+    for _,entry in ipairs(v.beams) do
+     local slash=entry.inst
+     if slash.Texture==retainedSlash then
+      retained+=1
+      local index=({2,4,5})[retained]
+      local expected=.22+(index%3)*.26-.08
+      local matched=false
+      for _,offset in ipairs(v.attOffsets) do
+       if offset.att==slash.Attachment0 then matched=near(offset.midFrac,expected) end
+      end
+      check(matched and not entry.isCore,'Healthy FireBeam slash lost its original slot or role')
+     end
+    end
+    for _,descendant in ipairs(v.root:GetDescendants()) do
+     check(not descendant:IsA('Beam') or descendant.Texture~=unavailableSlash,
+      'Unavailable FireBeam slash remained in the cloned render tree')
+    end
+    local sourceFailed=0
+    for _,sourceSlash in ipairs(fireLeft:GetChildren()) do
+     if sourceSlash.Texture==unavailableSlash then sourceFailed+=1 end
+    end
+    check(retained==3 and #fireLeft:GetChildren()==6 and sourceFailed==3,
+     'FireBeam slash exclusion altered healthy siblings or the source template')
+   end
    local widest=0;for _,entry in ipairs(v.beams)do widest=math.max(widest,entry.inst.Width0,entry.inst.Width1)end
    check(near(widest,width*.6*StyleSource.WidthScale(level,false)),'native milestone width lost')
    if id==11 then check(widest>prior,'native decade did not grow');prior=widest end
    local spec=StyleSource.Detail(level,false,0)
-   check(#r.parts==5+spec.rings*10+spec.strands*12+spec.sparks,'native part recipe mismatch')
+   check(#r.parts==5+spec.rings*(spec.waveSegments or 10)+spec.strands*12+spec.sparks,'native part recipe mismatch')
    for i,part in ipairs(r.parts)do
     check(part.Shape~=Enum.PartType.Ball,'sphere returned')
     if i>5 then check(part.LocalTransparencyModifier==0,'native hides milestone decoration')end
+   end
+   if level<40 then
+    for _,entry in ipairs(v.beams) do check(entry.inst.LightEmission==.2,'Early near-template glow washed out the tint') end
+   end
+   if spec.waveSegments then
+    for i=6,5+spec.rings*spec.waveSegments do
+     local wave=r.parts[i]
+     check(wave.Material==Enum.Material.Neon and near(wave.Color.R,color.R*.88)
+      and near(wave.Color.G,color.G*.88) and near(wave.Color.B,color.B*.88),'Native tint diluted the sonic wave')
+    end
+    Visuals.Animate(r,r.born+.6,vec(0,width*.66,12),false,true,false,false,true)
+    check(#r.parts==4 and r.proximityQuiet,'Close camera retained the first unlock collar')
+    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    end
    for _,o in ipairs(v.root:GetDescendants())do check(not o:IsA('Script'),'script cloned')end
    if level>=80 then
@@ -147,6 +195,11 @@ for _,width in ipairs({1,7})do
      and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
    end
    for _,entry in ipairs(v.emitters)do check(not entry.inst.Enabled,'Crowded mode kept particles')end
+   if level<40 and width==7 then
+    for _,entry in ipairs(v.beams) do
+     check(entry.inst.LightEmission==entry.baseLightEmission,'Crowded starter retained altered glow')
+    end
+   end
    check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    check(#r.parts>5 and r.parts[4].Transparency==.58 and r.parts[1].LocalTransparencyModifier==1,
@@ -382,6 +435,12 @@ controls=[
  ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
  ('strandColor,.22,Enum.Material.Neon','color:Lerp(white,.35),.22,Enum.Material.Neon','repeat tint calculations'),
  ('p.Color=detailTint','p.Color=color:Lerp(accent,.35)','repeat tint calculations'),
+ ('if i>semanticCollarEnd then p.Color=detailTint end','p.Color=detailTint','Native tint diluted the sonic wave'),
+ ('starterGlow and .2 or entry.baseLightEmission','entry.baseLightEmission','Early near-template glow washed out the tint'),
+ ('       b:Destroy()\n       continue','       continue',
+  'Unavailable FireBeam slash remained in the cloned render tree'),
+ ('slashIdx+=1','if b.Texture~="rbxassetid://129799098294780" then slashIdx+=1 end',
+  'Healthy FireBeam slash lost its original slot or role'),
  ('cp.Color=i%2==1 and contactShadow or contactTint','cp.Color=i%2==1 and color:Lerp(black,.8) or color:Lerp(white,.45)','repeat tint calculations'),
  (' -- Apply native visibility once, after the beam and contact geometry are drawn.',
   ' if isRoblox then part.LocalTransparencyModifier=0 end','Procedural transparency was written more than once per part'),
@@ -407,7 +466,7 @@ controls=[
  ('b.TextureSpeed=far and 0 or entry.baseTextureSpeed','b.TextureSpeed=entry.baseTextureSpeed','distance template motion'),
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),
  ('local hasVfx=not quiet and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
- ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode kept particles'),
+ ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode hid a core or kept a secondary template'),
  ('local crowded=not far and suppressSecondary','local crowded=false','Crowded native texture retained the broad firing width'),
  ('local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58','local endAlpha=.58','Crowded mode retained the opaque endpoint lens'),
  ('local visibilityChanged=vfx.showSecondary~=showSecondary','local visibilityChanged=true','Steady mode rewrote template properties'),
@@ -420,5 +479,5 @@ controls=[
 ]
 for old,new,message in controls:
  assert old in s
- result=run(s.replace(old,new));assert result.returncode and message in result.stderr,result.stdout+result.stderr
+ result=run(s.replace(old,new));assert result.returncode and message in result.stderr,(old,result.stdout+result.stderr)
 print(f'PASS {len(controls)} native-path negative controls')
