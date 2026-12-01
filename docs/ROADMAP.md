@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep Ignis’s flame warnings clear of crater scenery
+
+- Moved all ten matte crater plates outward three studs and routed the western lava branch around the 38-stud fight area. The generated City finish retains 1,100 pieces, and the boss attack pattern, damage footprint and collision settings are unchanged.
+- In a zero-ID Studio fixture the two crater plates covered the warning at (387, −80) and (313, −80). The western molten strip covered the fill at (313.625, −86.1875). With the generated fix loaded, the same casts still hit those coordinates, the floor still measured Y = 32, and 18,125 half-stud-spaced native rays found none of the 64 inspected decorations above the warning fill plane inside the arena. See `build/ignis-clearance-native/native-result.json`.
+- Independent review passed the generator parity check, both prior-position negative controls and 32,230 floor and clearance samples. See `build/verify-ignis-clearance-final.json` for full local verification. The Studio check used staged casts and raycasts. Rendered readability on player devices remains open.
+
 ## Keep boss animation cadence steady across frame rates
 
 - The boss animation loop now carries fractional scheduling time toward its 30 Hz target. It still sends actual elapsed time to root smoothing, capped at 100 ms, and runs at most one update per heartbeat.

@@ -21,9 +21,9 @@ def add(box, disk, line):
     # narrow incandescent center. Flat, nonphysical art never becomes damage.
     channels = [
         ((330, -210), (320, -165), 8),
-        ((320, -165), (315, -115), 7),
-        ((315, -115), (308, -74), 7),
-        ((308, -74), (310, -40), 8),
+        ((320, -165), (312, -115), 7),
+        ((312, -115), (305, -74), 7),
+        ((305, -74), (310, -40), 8),
         ((310, -40), (280, 5), 7),
         ((310, -40), (335, 0), 6),
         ((335, 0), (355, 75), 8),
@@ -33,14 +33,13 @@ def add(box, disk, line):
         ((393, -75), (420, -135), 7),
         ((420, -135), (395, -185), 7),
         ((320, -165), (269, -125), 4),
-        ((308, -74), (274, -60), 4),
+        ((305, -74), (274, -60), 4),
         ((335, 0), (369, 18), 4),
         ((405, 5), (449, -12), 4),
         ((420, -135), (456, -158), 4),
         ((395, -185), (365, -215), 4),
     ]
     for i, (a, b, width) in enumerate(channels):
-        # This source deliberately skirts the full existing radius32 boss pad.
         for layer, extra, y, color, mat in [
             ('Shoulder', 5, 32.48, [60, 40, 45], 'Slate'),
             ('Melt', 0, 32.58, [184, 62, 22], 'SmoothPlastic'),
@@ -49,11 +48,11 @@ def add(box, disk, line):
             line(f'EastLava{i}{layer}', [a[0], y, a[1]],
                  [b[0], y, b[1]], width + extra, .10, color, material=mat)
 
-    # Broken crater lip frames the reserved boss pad without entering its
-    # radius32 floor. Dark matte plates, not a second neon combat boundary.
+    # Keep the crater rim outside Ignis's 38-stud combat area so it cannot
+    # cover the ends of ground warnings. The plates extend inward by about 3 studs.
     for i in range(10):
         a = i * math.tau / 10
-        x, z = 350 + math.cos(a) * 39, -80 + math.sin(a) * 39
+        x, z = 350 + math.cos(a) * 42, -80 + math.sin(a) * 42
         box(f'EastCraterLip{i}', [x, 32.8, z], [6, 1.3, 15],
             [83, 65, 69] if i % 3 else [106, 80, 72],
             rot=[0, -math.degrees(a), (i % 3 - 1) * 5], material='Slate')

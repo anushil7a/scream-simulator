@@ -1,5 +1,7 @@
 """Actual production Catalog/Layout arena geometry; analytically test floor and headroom, not native physics."""
 from math import sin, cos, radians, hypot, ceil
+import json
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -65,6 +67,50 @@ def intersects(x,z,start,part):
 def clearance(x,z,r):
     a,b,c,d=r
     return hypot(max(0,a-x,x-c),max(0,b-z,z-d))
+
+def assert_ignis_warning_clear(part, x, y, z, radius):
+    name = part['id']
+    px, py, pz = part['position']
+    matrix_rows = matrix(part['rotation'])
+    half = tuple(side / 2 for side in part['size'])
+    if py + sum(abs(axis) * size for axis, size in zip(matrix_rows[1], half)) <= y + .56:
+        return
+
+    # All authored crater rocks and lava use yaw with optional roll. Project
+    # the roll into a conservative local X half-width in the horizontal plane.
+    rx, ry, rz = map(radians, part['rotation'])
+    assert rx == 0 and part['shape'] in (None, 'Block'), name
+    half_width = abs(cos(rz)) * half[0] + abs(sin(rz)) * half[1]
+    dx, dz = px - x, pz - z
+    local_x = cos(ry) * dx - sin(ry) * dz
+    local_z = sin(ry) * dx + cos(ry) * dz
+    nearest = hypot(max(0, abs(local_x) - half_width), max(0, abs(local_z) - half[2]))
+    assert nearest >= radius, (name, 'finish overlaps Ignis warning area', nearest, radius)
+
+
+_, ignis_x, ignis_y, ignis_z, ignis_radius, _ = next(b for b in bosses if b[0] == 'ignis')
+finish = json.loads((root/'prototypes/map10/finish_geometry.json').read_text())['parts']
+ignis_decor = {part['id']: part for part in finish if part['id'].startswith(('EastCraterLip', 'EastLava'))}
+assert sum(name.startswith('EastCraterLip') for name in ignis_decor) == 10
+assert sum(name.startswith('EastLava') for name in ignis_decor) == 54
+for part in ignis_decor.values():
+    assert_ignis_warning_clear(part, ignis_x, ignis_y, ignis_z, ignis_radius)
+print('PASS: Ignis warning area is clear of crater rocks and raised lava layers')
+if '--negative-controls' in sys.argv:
+    for name, pos, yaw, length in (
+        ('EastCraterLip0', [389, 32.8, -80], 0, 15),
+        ('EastLava2Melt', [311.5, 32.58, -94.5], -9.688787, 41.593269),
+    ):
+        part = ignis_decor[name]
+        altered = {**part, 'position': pos, 'rotation': [0, yaw, part['rotation'][2]],
+                   'size': [*part['size'][:2], length]}
+        try:
+            assert_ignis_warning_clear(altered, ignis_x, ignis_y, ignis_z, ignis_radius)
+        except AssertionError as exc:
+            assert exc.args[0][:2] == (name, 'finish overlaps Ignis warning area'), exc
+            print('PASS negative control:', name)
+        else:
+            raise AssertionError(f'Accepted previous position of {name}')
 
 assert sorted(b[0] for b in bosses)==['aurelia','conductor','golem','ignis','leviathan','metronome','typhon']
 for name,x,y,z,r,h in bosses:
