@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 clear expired dodge orders from the boss aim card
+
+- When a coherent boss windup deadline passes its 250 ms warning grace without impact, the aim card shows **Watch the boss** or the current beam restriction. A newly replicated windup keeps its warning while its deadline catches up. A late confirmed impact can still show its actual opening.
+- In zero-ID Studio, the baseline Typhon label still showed **Incoming attack · Dodge** at the cutoff. The candidate showed **Watch the boss** at 168 × 28 in the 310 × 40 clone, **Behind cover** when staged behind cover, and **Opening · Strike now** after the matching late impact. Both versions preserved a fresh warning when its phase arrived ahead of its deadline. All 14 staged label samples fit. See `build/boss-expired-windup-native/native-result.json`.
+- Independent review passed 169 readout checks, 71 negative controls, 1,008 effect checks and 60 lifecycle checks. See `build/verify-boss-expired-windup-final.json` for the full local checks. The disposable Studio tab closed. The selected guide retains its existing expiry behavior. Actual network delivery and physical-device reaction timing remain open.
+
 ## November 30 keep Mar's solo upgrade guide visible on compact HUDs
 
 - An explicitly selected Mar route keeps its directions and Clear action while Team Effort, Underdog or Can't Touch This is active without a timer. Clearing the route brings the PvP quest back to the compact control. Timed quests and active solo quest interactions retain priority.

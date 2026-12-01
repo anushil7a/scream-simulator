@@ -917,19 +917,23 @@ end
 function academy.bossDisplayPhase(model,now)
  local phase=model:GetAttribute("BossState")
  if phase~="Windup" then return phase end
- local serial=model:GetAttribute("BossAttackSerial")
- if type(serial)~="number" or serial<=0 or model:GetAttribute("BossAttackImpactSerial")~=serial then return phase end
  local stateAt,deadline=model:GetAttribute("BossStateAt"),model:GetAttribute("BossAttackAt")
  if type(deadline)~="number" or now<deadline-.05 then return phase end
+ local warningOpen=academy.BossRules.WarningTimeOpen(deadline,now)
+ -- A newer windup's phase can arrive before its deadline.
+ local currentDeadline=type(stateAt)~="number" or stateAt<=deadline
+ local fallback=not warningOpen and currentDeadline and "WindupExpired" or phase
+ local serial=model:GetAttribute("BossAttackSerial")
+ if type(serial)~="number" or serial<=0 or model:GetAttribute("BossAttackImpactSerial")~=serial then return fallback end
  local impactAt=model:GetAttribute("BossAttackImpactAt")
  -- New windup deadlines and state times can arrive before their serial.
  if type(impactAt)=="number" and impactAt>=deadline-.05 and impactAt<=now+.05
   and (type(stateAt)~="number" or impactAt>=stateAt-.05) then
   return academy.BossRules.WarningTimeOpen(impactAt,now) and "Recovery" or "Moving"
  end
- if academy.BossRules.WarningTimeOpen(deadline,now)
+ if warningOpen
   and (type(stateAt)~="number" or academy.BossRules.WarningTimeOpen(deadline,stateAt)) then return "ImpactConfirmed" end
- return phase
+ return fallback
 end
 function academy.committedBossHint(model,now,position)
  local warning=model:FindFirstChild("DodgeWarning")
@@ -956,6 +960,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
   or academy.attackMovementStatus(movement)
   or beamStatus
   or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)
+  or phase=="WindupExpired" and ("WATCH THE BOSS"..hpSuffix)
   or phase=="UntargetedWindup" and ("BOSS ATTACK IN PROGRESS"..hpSuffix)
   or phase=="Recovery" and ("OPENING · "..(openingStatus or "STRIKE NOW")..hpSuffix)
   or openingStatus and ((openingStatus=="STRIKE NOW" and "AIM & SPEAK"

@@ -269,6 +269,20 @@ do
  warningAttrs.BossAttackSerial=5
  check(academy.committedBossHint(boss,12.1)=="Step into a gap",'Live windup lost its aimed cue before impact')
  check(not academy.committedBossHint(boss,12.25),'Expired warning supplied a direction')
+ local openingControl={armed=true,gate={}}
+ local exact=aimedTyphon(boss,12.249,false,openingControl,true)
+ check(exact:find('STEP INTO A GAP',1,true),'Boss aim discarded a live grace-window warning')
+ for _,now in ipairs({12.25,13,30}) do
+  for _,bystander in ipairs({false,true}) do
+   local expired=aimedTyphon(boss,now,bystander,openingControl,true)
+   check(expired=='Typhon\\nWATCH THE BOSS · 518/565','Expired unconfirmed windup retained an attack cue')
+  end
+ end
+ check(aimedTyphon(boss,13,false,openingControl,true,0,false,'BEHIND COVER')=='Typhon\\nBEHIND COVER',
+  'Expired unconfirmed windup hid the current beam restriction')
+ attrs.BossAttackImpactSerial=5;attrs.BossAttackImpactAt=12.32
+ check(aimedTyphon(boss,12.33):find('OPENING',1,true),'Late confirmed impact lost its real recovery cue')
+ attrs.BossAttackImpactSerial=nil;attrs.BossAttackImpactAt=nil
  attrs.BossAttackImpactSerial=5
  check(not academy.committedBossHint(boss,10),'Impacted warning supplied a direction')
  local result=aimedTyphon(boss,12.05)
@@ -474,9 +488,13 @@ if '--negative-controls' in sys.argv:
         ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
         ('dodgeWaiting and "" or (cd>0', '(cd>0', 'Immobile player was told to move clear'),
         ('local phase=academy.bossDisplayPhase(bossModel,serverNow)', 'local phase=bossModel:GetAttribute("BossState")',
-         'Confirmed impact still told the player to dodge'),
+         'Expired unconfirmed windup retained an attack cue'),
         ('or model:GetAttribute("BossAttackImpactSerial")~=serial', '',
-         'Nonmatching impact concealed the current windup'),
+         'Boss aim discarded a live grace-window warning'),
+        ('local fallback=not warningOpen and currentDeadline and "WindupExpired" or phase',
+         'local fallback=phase','Expired unconfirmed windup retained an attack cue'),
+        ('not warningOpen and currentDeadline and "WindupExpired"', 'not warningOpen and "WindupExpired"',
+         'Old impact concealed a newer phase before its deadline'),
         ('and "Recovery" or "Moving"', 'and "Recovery" or phase',
          'Confirmed strike revived after its impact window'),
         ('and "Recovery" or "Moving"', 'and "Recovery" or "Recovery"',
