@@ -137,7 +137,8 @@ with tempfile.TemporaryDirectory(prefix="local-report-") as directory:
  check(not any(k.startswith(('.', 'tmp')) for k in snapshot(root)),'Hidden/tmp project inputs included')
  check('fake.project.json' not in snapshot(root),'Directory included as project')
  from unittest.mock import patch
- target=root/'link.project.json';target.write_text('{}')
+ # snapshot canonicalizes its root; TEMP may use an 8.3 alias on Windows.
+ target=root.resolve()/'link.project.json';target.write_text('{}')
  original_link=Path.is_symlink
  with patch.object(Path,'is_symlink',lambda p:p==target or original_link(p)):
   try:snapshot(root)

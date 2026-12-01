@@ -1,5 +1,39 @@
 # Owner playtest batches — November 11, 2026
 
+## December 1 staging audit
+
+Baseline checkout `256081b`, master-overworld local fixture with temporary progress. A one-player desktop Studio run rendered the first arrival at level 1 with 100 health, Beams OFF, a Rookie Fighters 0/3 objective and a visible minimap. Automatic graphics, client viewport reported 2042 × 872; captured frames are 1920 × 819. The runtime world folder contained 3,238 BaseParts, 19 Humanoids and two ParticleEmitters. This count excludes objects outside that folder. It does not measure frame time.
+
+Local evidence in `build/visual-audit/`: `arrival-before.jpg`, `arrival-before.mp4` and six `*-region.jpg` captures. The region captures are from the first fountain candidate, which changed only Nexus. An earlier set named `*-before.jpg` for the regions showed the spawn repeatedly and was rejected. Region cameras used a server-side character move, client streaming request and explicit view. The coast camera is over water; the Chronos foreground and Astral boss obscure details.
+
+Provisional visual scale: 1 = unusable, 4 = readable but generic or substantially obstructed, 6 = distinct and usable with visible gaps, 8 = cohesive across approaches and representative devices, 10 = sustained excellence across tested contexts. Independent reviewer Terra assessed the desktop evidence. Offline geometry alone cannot establish lighting or animation quality.
+
+| Original → current baseline | Evidence and remaining verification |
+|---|---|
+| First impression / wayfinding 4 → 4 | The fountain orb is difficult to distinguish against the pavilion and a tall direction board competes with it. The first crown candidate touched the temporary-progress HUD. |
+| Map / density 4 → 4 | Meridian has legible turf but plain stands; sparse plazas and abrupt shoreline transitions remain. Check each approach on foot. |
+| Environment assets / architecture 5 → 5 | Clear lighthouse and clock silhouettes; repeated box facades, shore slabs and minimal dressing. |
+| Terrain / materials / lighting 5 → 5 | Titan and Astral read as distinct regions; Inferno lava appears as straight luminous stripes. Moving-camera and small-screen comparisons remain. |
+| UI 6 → 6, desktop arrival only | Health, safe state, objective, minimap and beam state visible simultaneously. Verify text, safe area and focus in other menus and devices. |
+| Boss models, NPCs, combat animation, beams | Native regional stills establish visible bosses and NPCs. Tier-by-tier and encounter motion samples are needed before rating. |
+| Audio, movement and combat | See BOSS_AUDIO_REVIEW and COMBAT_PLAYTEST_QA. Synthetic attack gates and preload checks cannot establish acoustic balance, human voice or controller feel. |
+| Progression, quests, new-player learning | Entry objective visible. Stage survey checks cover six routes; timed first-session checkpoints through 30 minutes remain unmeasured. |
+| Social, replayability, retention and monetization | Single-player material cannot establish repeat visits or cooperative play. Existing commerce fixtures use simulated stores. No purchase trials. |
+| Performance, stability, security and maintainability | Existing native measurements and source checks are scoped to their fixtures. No current mobile or multiplayer benchmark; quest-writer fleet remains an open release gate. |
+
+### Improvement queue
+
+| ID / priority / effort | Observation, action and benefit | Owner / dependencies | Implementation, test and verdict |
+|---|---|---|---|
+| V01 High / medium | Give the Nexus fountain an angular musical silhouette and reduce competition from the training board. Preserve the rookie arrow, sightlines and clear routes. | Forge + Atlas; Terra and Sentinel | Rejected tall prongs and face-obstructing posts were corrected. Terra approved the low bronze cradle and readable signs at desktop spawn. Scripted character traversed 15 waypoints to within 1.26 studs of its target. |
+| V02 High / medium | Give Meridian's spectators a recognizable shared architectural silhouette. Keep center turf open and combat boundaries intact. | Atlas + Forge; Terra and Sentinel | Four covered terraces, 24 decorative parts. All four deck routes returned native pathfinding Success. Terra approved the local shelter form on approach; wider field identity remains open. |
+| V03 Medium / medium | Capture an unobstructed Chronos approach before changing its plaza. | Atlas / Terra | New native capture at (-439,42,-323) shows clock face and isolated facades. Rework the plaza hierarchy after inspecting nearby sightlines. |
+| V04 Medium / medium | Clarify transitions at the coast and caldera. Preserve routes and the lighthouse and volcano silhouettes. | Atlas / Terra | Native baseline only. |
+| V05 High / medium | Compare five boss rigs, NPCs and each yellow beam milestone during movement and impact; prioritize visible readability defects. | Volt / Forge / Terra | Historical evidence only for most motion; recapture required. |
+| V06 High / medium | Audit phone, tablet and controller layouts and input plus regional lighting in combat. | Sentinel / Terra | Desktop baseline only; hardware gates remain. |
+
+Desktop evidence: [original arrival](images/overworld-arrival-2026-12-01/arrival-before.jpg), [revised arrival](images/overworld-arrival-2026-12-01/arrival-verified.jpg), [original bowl](images/overworld-arrival-2026-12-01/meridian-region.jpg), [revised bowl](images/overworld-arrival-2026-12-01/meridian-final.jpg), [terrace approach](images/overworld-arrival-2026-12-01/meridian-terrace.jpg). Moving NPCs differ between the two arrival frames. Functional review passed for this patch. Local aggregate passed 29 synthetic suites, 169 mocked-service suites and 99 production compiles. A fixture compared a Windows short-path alias with its resolved path; correcting that comparison restored its simulated symlink rejection check. Both stage-specific suites and the separate Rojo staging build passed. Device, multiplayer and visual-phase approval remain open.
+
 Latest owner directions supersede earlier conflicting plans. Keep reviewable batches, reproduce before behavior fixes, preserve concurrent work/entitlements and push verified work to existing draft PR #1 when GitHub authentication is available. No publication or live DataStore access. This is a backlog, not a claim of completion or scheduled background work.
 
 ## Latest November 12 checkpoint

@@ -6,6 +6,7 @@ local slate = Color3.fromRGB(108, 117, 119)
 local limestone = Color3.fromRGB(194, 185, 155)
 local bronze = Color3.fromRGB(158, 115, 71)
 local signal = Color3.fromRGB(213, 95, 73)
+local canopy = Color3.fromRGB(48, 66, 72)
 
 return function(parent)
 	local center = layout.MasterArenaCenter
@@ -55,6 +56,14 @@ return function(parent)
 		local rear = radius+16.25
 		piece(gallery,"Viewing deck",v(24,5.1,4.8),face*CFrame.new(0,2.55,rear),slate,Enum.Material.Slate,true)
 		piece(gallery,"Rear parapet",v(24,2.7,1),face*CFrame.new(0,6.45,rear+2),limestone,Enum.Material.Limestone,true)
+		-- The folded roof lifts at the corners, with ribs seated on the existing parapet.
+		for _, side in {-1,1} do
+			local wing = face*CFrame.new(side*6,12.6,rear-.8)*CFrame.Angles(0,0,math.rad(side*11))
+			piece(gallery,"Folded acoustic canopy",v(12.3,.56,7.2),wing,canopy,Enum.Material.Metal,false)
+			piece(gallery,"Coral canopy fascia",v(12.3,.28,.16),wing*CFrame.new(0,.04,-3.64),signal,Enum.Material.SmoothPlastic,false)
+			local rib = face*CFrame.new(side*9,10.45,rear+.72)*CFrame.Angles(math.rad(-23),0,0)
+			piece(gallery,"Bronze cantilever rib",v(.8,6.45,1.05),rib,bronze,Enum.Material.Metal,false)
+		end
 		piece(gallery,"Broadcast standard",v(.45,15,.45),face*CFrame.new(9,12.6,rear+1),bronze,Enum.Material.Metal,true)
 		piece(gallery,"Woven pennant",v(4.5,3,.16),face*CFrame.new(6.53,18.4,rear+1),i%2==0 and signal or basalt,Enum.Material.Fabric,false)
 		gallery.Parent=bowl

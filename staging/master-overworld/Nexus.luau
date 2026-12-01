@@ -112,6 +112,21 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon)
 end
 
+local function fountainCrown(root)
+	local _, part = lot(root,"AcademyResonator",-300,-300)
+	local bronze = rgb(183,128,78)
+	local diagonal = CFrame.Angles(0,math.rad(45),0)
+	part("BronzeYoke",v(4.6,.72,4.6),v(0,9.4,0),bronze,mat.SmoothPlastic,false,diagonal)
+	-- Four rising arms read as a low cradle from both plaza axes.
+	local rise = CFrame.Angles(0,0,math.rad(-45))
+	for quarter = 0,3 do
+		local turn = CFrame.Angles(0,math.rad(45 + quarter*90),0)
+		part("BronzeArm",v(1.25,5.42,2.1),turn*v(3.47,11.13,0),bronze,mat.SmoothPlastic,false,turn*rise)
+		part("IvoryRib",v(.24,3.1,1.22),turn*v(3.15,11.78,0),ivory,mat.Marble,false,turn*rise)
+		part("TealTip",v(1.05,.42,1.58),turn*v(5.5,13.16,0),rgb(49,106,106),mat.Metal,false,turn*rise)
+	end
+end
+
 local function rankings(root)
 	local model, part = lot(root,"NexusForum",-270,-211)
 	for _, side in {-1,1} do
@@ -171,6 +186,7 @@ return function(parent)
 	local root = Instance.new("Folder")
 	root.Name = "NexusCity"
 	root.Parent = parent
+	fountainCrown(root)
 	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
 	arcade(root,"ColourHouse","COLOUR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
 	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))

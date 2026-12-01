@@ -64,7 +64,7 @@ local function syncHealth(p,full)""")
         apply_atlas(shared)
         apply_arena(shared, client)
         clear_old_planting_trim(server / "Map10FinishGeometry.luau")
-        apply_nexus(shared, client)
+        apply_nexus(server, client)
         project = json.loads((ROOT / "default.project.json").read_text())
         project["name"] = "MasterOverworld_LocalReview"
         project["tree"]["Workspace"]["$attributes"] = {"LocalSustainedPrototype": True}
