@@ -285,6 +285,45 @@ do
  check(same(Motion.Pose('aurelia','trident',101.6,'Windup',1.6,scale,true,anthem),CFrame.identity),'Anthem changed Reduced Effects pose')
  check(same(Motion.Pose('aurelia','trident',102.4,'Recovery',.6,scale,false,anthem),CFrame.identity),'Anthem did not settle to rest')
 end
+-- A committed kick pivots the same boot that draws back, with the other foot planted.
+do
+ local scale=2.8
+ local boot
+ for _,entry in ipairs(Data.metronome) do
+  if entry.name=='Boot' and entry.position[1]<0 then boot=entry;break end
+ end
+ assert(boot)
+ local kick={style='ResonanceKick',serial=4,startAt=100,attackAt=102,impactAt=102,impactSerial=4,recovery=.66}
+ local function pose(state,age,attack,group,reduced)
+  return Motion.Pose('metronome',group or 'legL',(state=='Windup' and 100 or 102)+age,state,age,scale,reduced,attack or kick)
+ end
+ local windup=pose('Windup',2)
+ local strike=pose('Recovery',.105)
+ check(windup.u.Z<-.15,'Metronome kick has no backward anticipation')
+ check(strike.u.Z>.45,'Metronome kick slides without a forward hinge')
+ local x,y,z=table.unpack(boot.position)
+ local sx,sy,sz=table.unpack(boot.size)
+ local toe=(strike*CFrame.new(x*scale,y*scale,(z-sz/2)*scale)).Position
+ check(math.abs(toe.X)<=4 and toe.Z>=-9.5 and toe.Z<=-1.5 and toe.Y>2 and toe.Y<5,
+  'Metronome kick missed the committed lane at avatar height')
+ local canceled=table.clone(kick);canceled.impactSerial=3
+ for i=0,66 do
+  local age=i/100
+  local after=pose('Recovery',age)
+  local prepared=pose('Windup',age*3)
+  for _,cf in ipairs({after,prepared}) do
+   for _,tip in ipairs({z-sz/2,z+sz/2}) do
+    check((cf*CFrame.new(x*scale,(y-sy/2)*scale,tip*scale)).Position.Y>=0,
+     'Metronome kick boot sank through the floor')
+   end
+  end
+  check(same(pose('Recovery',age,kick,'legR'),CFrame.identity),'Metronome kick shifted the planted foot')
+  check(pose('Recovery',age,canceled).u.Z<=0,'Canceled Metronome kick released forward')
+ end
+ check(same(pose('Recovery',.66),CFrame.identity),'Metronome kick did not settle')
+ check(same(pose('Recovery',.105,kick,'legL',true),CFrame.identity),'Metronome kick ignored Reduced Effects')
+end
+
 -- The existing leg translations and body lean must keep a real joint seam.
 for id,shape in pairs({
  metronome={waist='ClockworkWaist',torso='ClockCase',stride=.79},
@@ -599,6 +638,14 @@ def run(m=motion,c=controller,d=data,expected=None):
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
 run()
+run(m=motion.replace('legL={-12,0,0,0,.22,0}', 'legL={0,0,0,0,.22,0}'),
+    expected='Metronome kick has no backward anticipation')
+run(m=motion.replace('legL={32,0,0}', 'legL={0,0,0,0,.63,-1.15}'),
+    expected='Metronome kick slides without a forward hinge')
+run(m=motion.replace('legL={32,0,0}', 'legL={70,0,0}'),
+    expected='Metronome kick missed the committed lane at avatar height')
+run(m=motion.replace('legL={-12,0,0,0,.22,0}', 'legL={-12,0,0}'),
+    expected='Metronome kick boot sank through the floor')
 run(d=data.replace('["name"]="BatonTip"','["name"]="MissingBatonTip"'),expected='Conductor sweep has no complete baton')
 run(m=motion.replace('if id=="conductor" and string.sub(name,1,5)=="Baton" then return right end',''),
     expected='Baton part detached from the right arm')

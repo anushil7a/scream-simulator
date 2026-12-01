@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Make Metronome's Resonance Kick read as a kick
+
+- The left boot and greave now draw back, swing forward from the hip at confirmed impact and settle. The supporting foot stays planted. The client uses the existing attack stages and preserves the server's warning lane and damage.
+- Matched zero-ID City Studio runs staged the same strike against a level-10 avatar. The old boot stayed vertical. The new boot pitched about 12 degrees in windup and 32 degrees in follow-through. Its toe reached 7.38 studs forward at 4.16 studs high, with no supporting-foot displacement during the sampled strike. Both runs used the native 275-part boss rig and dealt 23 damage. See `build/metronome-kick-native/native-result.json`.
+- Independent review passed 312,637 pose/controller assertions and the four new negative controls for missing anticipation, translation-only impact, overrotation and floor penetration. See `build/verify-metronome-kick-final.json`. Physical-device readability and unassisted play remain open. Next local candidate: reproduce an actionable portal result queued behind an unread training receipt, preserving save-warning priority.
+
 ## Let controllers read long notices without leaving menu focus
 
 - **RT / R2** pages an overflowing notice with overlapping lines. The notice still needs bottom exposure and reading time before the queue advances. A press works with digital or analog controller events and pages once per release cycle. Pointer and touch scrolling still work.

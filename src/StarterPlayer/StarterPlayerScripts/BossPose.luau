@@ -56,8 +56,8 @@ local actions={
   tell={body={5,15,-5},armL={-24,-35,-15},armR={23,0,11},pendulum={0,0,-38}},
   hit={body={-9,-18,3},armL={54,38,-9},armR={-19,0,15},pendulum={0,0,38}}},
  ResonanceKick={id="metronome",
-  tell={body={8,-12,5},legL={0,0,0,0,.30,.29},armL={16,-15,-13},armR={21,0,12},pendulum={0,0,26}},
-  hit={body={-9,7,-7},legL={0,0,0,0,.63,-1.15},armL={-17,-12,-18},armR={-24,8,15},pendulum={0,0,-28}}},
+  tell={body={8,-12,5},legL={-12,0,0,0,.22,0},armL={16,-15,-13},armR={21,0,12},pendulum={0,0,26}},
+  hit={body={-9,7,-7},legL={32,0,0},armL={-17,-12,-18},armR={-24,8,15},pendulum={0,0,-28}}},
  AnthemLanes={id="aurelia",
   tell={body={7,16,2},armL={53,-34,-12},armR={26,-9,15}},
   hit={body={-9,-14,-2},armL={80,24,-12},armR={15,10,9}}},
@@ -158,7 +158,10 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
   local step=swing*side
   local lift=actor.lift
   if id=="leviathan" and side==1 then lift*=.58 end -- the peg follows a lower swing arc
-  return CFrame.new(x,y+math.max(0,step)*lift*scale*gait,z-math.cos(phase)*side*actor.stride*scale*gait)
+  local stride=CFrame.new(x,y+math.max(0,step)*lift*scale*gait,z-math.cos(phase)*side*actor.stride*scale*gait)
+  -- An authored kick pitches the boot and greave together around the hip.
+  if rx~=0 then return stride*around(side*scale,actor.hip*scale,0,rx,0,0) end
+  return stride
  elseif group=="body" then
   return CFrame.new(x,y,z)*around(0,actor.hip*scale,0,rx+math.cos(phase*2)*.03*gait,ry+swing*.07*gait,rz+swing*actor.sway*gait)
  elseif group==left or group==right then
