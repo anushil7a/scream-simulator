@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Astral Sanctuary arrival and warning floor
+
+The cream Shrine Approach reached halfway across the Eclipse Conductor’s arena, splitting the background underneath Bell Cascade. The staged overworld now carries the plum shrine-floor color onto that approach. The path still leads from the ascent past the Astral crystal into the arena. [Before and after from the same two Studio camera positions](images/boss-floor-warnings-2026-12-01/astral-landing.jpg) show the footprint and the entrance. The approach remains visible from the ascent, though its join with the platform has less contrast. Independent visual review approved these angles.
+
+In local Studio, 50 downward raycasts at two-stud intervals hit the solid approach at height 64.08. Native pathfinding from the approach to the arena center returned Success with 27 waypoints. Physical-device navigation and changing lighting remain untested.
+
 ## Reading boss warnings at floor level
 
 Typhon’s Cross and Slam used to fill the camera with pink when viewed just below the warning. [Matched low and elevated views](images/boss-floor-warnings-2026-12-01/typhon-angles.jpg) show isolated markers from a local encounter. The revised fill appears only on the upward face. Circular attacks use a circular mask. Five pale rectangular attacks also get a dark inset about 0.42 studs wide so their edges stay visible against light paving.
