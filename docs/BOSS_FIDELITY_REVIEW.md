@@ -2,6 +2,16 @@
 
 November 16, 2026. Addresses the owner's screenshot of the cyan rectangular Metronome, not just a loose mesh export.
 
+## Pyro-Tenor Ignis's organ shoulders and flame crest
+
+The original shoulder pipes looked like parallel pins at arena distance. The revised shoulders use angled iron housings, inset musical staffs and three graduated pipes per side. Each mouth has a brass rim and a dark bore. The first shoulder study left the central flame looking detached. A brass socket and fanned orange crest now seat it on the helmet. These changes use the existing arm and flame poses. [Matched front, oblique and field views](images/ignis-review-2026-12-01/ignis-selected-comparison.jpg).
+
+The original model built 269 native parts. The shoulder study built 277, and the first connected crest built 318. The selected model uses 302. It retains the 318-part version's outer flame contour while simplifying the inset and crest faces. Native inspection counted six pipes and twelve lip/bore parts. All 302 parts were anchored with collision, touch and query disabled. The six other boss exports stayed byte-identical.
+
+On the 750 × 381 Studio phone profile, synthetic voice input produced 11 gold beam updates and reduced Ignis from 700 to 462 health. The player took 35 damage. The separate close-range check staged the avatar in the arena center after a real hit and observed both OrganFlames and Backdraft in windup and recovery. Terra cleared the selected silhouette at the captured sizes and saw no detached crest or obstruction of the cyan lanes during the sampled fight. At longer range the individual brass rims remain small. [OrganFlames fight](images/ignis-review-2026-12-01/ignis-organ-selected.mp4) · [Backdraft pose check](images/ignis-review-2026-12-01/ignis-crest-melee-test.mp4).
+
+For a local pose-cost check, each version ran the actual moving pose and BulkMoveTo in eight measured batches of twenty steps after a warm-up batch. Median elapsed time per step was 0.609 ms for 269 parts, 0.438 ms for 318 and 0.535 ms for 302. The nonmonotonic results and separate Studio sessions do not support a speedup claim. Physical-device frame time, real voice transport and multiplayer remain unmeasured.
+
 ## Decibel Golem's speaker gauntlets
 
 The original Golem had box forearms, flush speakers and a rectangular striking face. The first Blender revision used 20 additional runtime parts. Terra rejected it at arena distance: the rim improved in close-up, but the hands still read as blocks. The selected revision has a wider upper housing, a recessed dark driver, a narrow wrist, and a thumb crossing into the palm. It uses 310 parts versus the original 292, with nine construction batches for both. The six other bosses and the 58 Golem records outside the forearms and hands matched the source. All 310 visual parts were anchored with collision, touch and query disabled in Studio.

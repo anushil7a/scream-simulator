@@ -501,6 +501,65 @@ end
 check(Motion.Group('ignis','AzureFlame',-1.9)=='armL' and Motion.Group('ignis','AzureFlame',1.9)=='armR'
  and Motion.Group('ignis','AzureFlame',.15)=='flame' and Motion.Group('ignis','HelmFlameCore',.1)=='flame',
  'Ignis pipe flames must track the shoulders independently of the helm')
+do
+ local socket,fan,flame
+ local shoulderTop=-math.huge
+ for _,entry in ipairs(Data.ignis) do
+  if entry.name=="HelmCrestSocket" then socket=entry
+  elseif entry.name=="HelmCrestBlade" then fan=entry
+  elseif entry.name=="AzureFlame" then
+   if math.abs(entry.vertices[1][1]) < 1 then flame=entry
+   else for _,point in ipairs(entry.vertices) do shoulderTop=math.max(shoulderTop,point[2]) end end
+  end
+ end
+ check(socket and fan and flame,"Ignis crest geometry incomplete")
+ check(Motion.Group("ignis",socket.name,0)=="body" and Motion.Group("ignis",fan.name,0)=="body",
+  "Ignis crest root must track the helmet")
+ check(socket.position[2]-socket.size[1]/2<7.7 and socket.position[2]+socket.size[1]/2>7.65,
+  "Ignis crown socket lost its overlap with the helmet and the fan")
+ local function renderedVertices(entry)
+  local points={}
+  for _,triangle in ipairs(entry.triangles) do
+   for _,index in ipairs(triangle) do points[index+1]=entry.vertices[index+1] end
+  end
+  return points
+ end
+ local crownTop,crownBottom=-math.huge,math.huge
+ for _,point in pairs(renderedVertices(fan)) do
+  crownTop,crownBottom=math.max(crownTop,point[2]),math.min(crownBottom,point[2])
+ end
+ local crownFloor=math.max(crownBottom+.04,socket.position[2]+socket.size[1]/2)
+ local flamePoints=renderedVertices(flame)
+ local flameTop,flameBase=-math.huge,math.huge
+ for _,point in pairs(flamePoints) do
+  flameTop,flameBase=math.max(flameTop,point[2]),math.min(flameBase,point[2])
+ end
+ check(flameTop-shoulderTop>.55,"Ignis central flame no longer rises above its shoulder plumes")
+ local roots={}
+ for _,point in pairs(flamePoints) do
+  if point[2]==flameBase then table.insert(roots,point) end
+ end
+ local function seam(state,now,age,cast,reduced)
+  local body=Motion.Pose("ignis","body",now,state,age,1,reduced,cast)
+  local motion=Motion.Pose("ignis","flame",now,state,age,1,reduced,cast)
+  local overlap=false
+  for _,point in ipairs(roots) do
+   local vertex=body:ToObjectSpace(motion*CFrame.new(table.unpack(point))).Position
+   if math.abs(vertex.X)<.28 and vertex.Z>-.26 and vertex.Z<.04
+    and vertex.Y>crownFloor and vertex.Y<crownTop-.04 then overlap=true;break end
+  end
+  check(overlap,"Ignis central flame root left the visible crown bounds during "..state)
+ end
+ seam("Idle",90,0,nil,true)
+ for step=0,30 do seam("Moving",90+step*.1,step*.1) end
+ for _,style in ipairs({"OrganFlames","Backdraft"}) do
+  local cast={style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
+  for step=0,20 do
+   seam("Windup",100+step*.1,step*.1,cast)
+   seam("Recovery",102+step*.03,step*.03,cast)
+  end
+ end
+end
 local visualScale=2.8 -- current production candidate, double the previous 1.4
 local function poseTop(id,groups)
  local top=-math.huge
@@ -871,6 +930,10 @@ run(d=data.replace('["name"]="ClockworkWaist"','["name"]="MissingWaist"'),expect
 run(d=data.replace('["size"]={2.56,1.06,1.66}','["size"]={2.56,0.3,1.66}'),expected='Waist is detached from torso for metronome')
 run(m=motion.replace('ShoulderMusicStaff=true,',''),expected='Ignis shoulder detail is detached: ShoulderMusicStaff')
 run(m=motion.replace('math.abs(x)>1','math.abs(x)>2'),expected='Ignis pipe flames must track the shoulders independently of the helm')
+run(m=motion.replace('CFrame.new(x,y,z)*around(0,7.55*scale','CFrame.new(x,y+.6*scale,z)*around(0,7.55*scale'),
+    expected='Ignis central flame root left the visible crown bounds')
+run(m=motion.replace('CFrame.new(x,y,z)*around(0,7.55*scale','CFrame.new(x,y-.7*scale,z)*around(0,7.55*scale'),
+    expected='Ignis central flame root left the visible crown bounds')
 
 run(m=motion.replace('(-85*tell-130*hit)*radians,0,50*tell*radians','0,0,0'),
     expected='Anthem windup hid the tines behind Aurelia')

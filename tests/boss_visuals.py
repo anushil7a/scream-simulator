@@ -24,6 +24,30 @@ Instance={new=function(class)local o={ClassName=class};table.insert(created,o);r
 '''
 post=r'''
 local function model()return {SetAttribute=function(self,k,v)self[k]=v end}end
+-- Ignis's shoulder banks need visible splay, three stepped bell mouths and seated staff lines.
+for _,side in ipairs({-1,1}) do
+ local pipes,brass,bores,staff,lines={},{},{},nil,0
+ for _,entry in ipairs(Data.ignis) do
+  if entry.position and entry.position[1]*side>0 then
+   if entry.name=="OrganPipe" then table.insert(pipes,entry)
+   elseif entry.name=="PipeMouth" and entry.color[1]>200 then table.insert(brass,entry)
+   elseif entry.name=="PipeMouth" and entry.color[1]<40 then table.insert(bores,entry)
+   elseif entry.name=="ShoulderMusicStaff" then staff=entry
+   elseif entry.name=="StaffLine" and entry.rotation[4]*side>.16 and entry.size[2]>=.045 then lines+=1 end
+  end
+ end
+ check(#pipes==3 and #brass==3 and #bores==3,"Ignis lost its three paired brass lips and dark bores")
+ check(staff and staff.rotation[4]*side>.16 and staff.size[3]>=.18 and lines==3,
+  "Ignis shoulder staff flattened or separated from its housing")
+ for i,pipe in ipairs(pipes) do
+  local lip,bore=brass[i],bores[i]
+  local rise=(bore.position[2]-lip.position[2])
+  check(pipe.kind=="Cylinder" and pipe.rotation[1]*side>.05 and (i==1 or pipe.size[2]>pipes[i-1].size[2]),
+   "Ignis organ pipes lost their outward splay or width progression")
+  check(rise>.06 and bore.size[2]<lip.size[2]*.8 and bore.size[2]>lip.size[2]*.6
+   and (i==1 or lip.position[2]>brass[i-1].position[2]+.2),"Ignis mouth lost a graduated contrasting bore")
+ end
+end
 local materials={}
 for id,entries in pairs(Data) do
  created={};local pauses=0
@@ -222,6 +246,10 @@ for old,new,message in [
 ]:
  assert code.count(old)==1,old
  run(code.replace(old,new),message)
+run(code.replace('local Controller=(function()',"""for _,pipe in ipairs(Data.ignis) do
+ if pipe.name=="OrganPipe" then pipe.rotation[1]=0 end
+end
+local Controller=(function()""",1),'Ignis organ pipes lost their outward splay or width progression')
 # Wiring contracts complement executable anchor/controller/renderer tests.
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisuals.client.luau').read_text()
 assert 'Appearance.FromCore(core.Position,specs[model.Name])' in client

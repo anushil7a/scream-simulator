@@ -170,19 +170,37 @@ profile('ArmoredTorso',[(0,3.1,0,.85,.55),(0,4.5,0,.85,.6),(0,6.1,0,1.2,.65)],'i
 for side in [-1,1]:
  panel('SkirtArmor',[(side*.15,4),(side*1.05,4.3),(side*1.55,2.1),(side*.4,1.55)],-.45,.3,'orange')
  rod('SkirtTrim',(side*.3,3.8,-.65),(side*.6,1.8,-.65),.09,'silver')
- ball('ShoulderArmor',(side*1.55,5.9,0),(1.6,1.3,1.3),'silver');ball('ShoulderInset',(side*1.55,5.9,-.1),(1.3,1.1,1.2),'iron')
- for k in range(3):
-  x=side*(1.2+k*.3);top=6.9+(1-k*.35)
-  rod('OrganPipe',(x,6.1,0),(x,top,0),.14,'orange');cylinder('PipeMouth',(x,top+.02,0),.1,.03,'dark',(0,1,0))
+ # Stack the organ chamber and its raked front staff on the same arm assembly.
+ shoulder_axis=(1,side*.22,0)
+ primitive('ShoulderArmor',(side*1.56,5.92,.02),(1.58,.81,1.38),'iron',axis=shoulder_axis)
+ primitive('ShoulderInset',(side*1.60,6.20,.01),(1.53,.25,1.30),'silver',axis=shoulder_axis)
+ for k,(base_x,tip_x,height,bore) in enumerate(((1.24,1.32,7.26,.158),(1.56,1.74,7.57,.185),(1.88,2.13,7.89,.22))):
+  base=Vector((side*base_x,6.19+.05*k,.03))
+  tip=Vector((side*tip_x,height,.14+.05*k))
+  axis=(tip-base).normalized()
+  rod('OrganPipe',base,tip,bore*.83,'orange')
+  cylinder('PipeMouth',tip-axis*.035,bore,.15,'edge',axis)
+  cylinder('PipeMouth',tip+axis*.045,bore*.72,.021,'dark',axis)
  rod('UpperArm',(side*1.6,5.6,0),(side*1.95,4.5,-.1),.4,'iron');rod('Gauntlet',(side*1.95,4.5,-.1),(side*2.1,3.7,-.3),.44,'orange')
- box('ShoulderMusicStaff',(side*1.55,6.1,-.7),(1.4,.5,.07),'dark')
- for k in [-1,0,1]:box('StaffLine',(side*1.55,6.1+k*.12,-.76),(1.35,.025,.03),'silver')
- cylinder('ShoulderNote',(side*1.2,5.9,-.85),.3,.08,'silver')
+ primitive('ShoulderMusicStaff',(side*1.57,6.06,-.665),(1.46,.51,.20),'dark',axis=shoulder_axis)
+ for k in [-1,0,1]:
+  primitive('StaffLine',(side*1.57,6.06+k*.137,-.775),(1.32,.05,.06),'silver',axis=shoulder_axis)
+ cylinder('ShoulderNote',(side*1.24,5.96,-.84),.25,.14,'edge')
+ cylinder('ShoulderNote',(side*1.24,5.96,-.92),.15,.032,'orange')
 profile('VisoredHelm',[(0,6.25,0,.4,.4),(0,7.3,0,.66,.5),(0,7.7,0,.25,.32)],'orange')
 panel('FaceMask',[(-.5,7.2),(0,6.45),(.5,7.2),(0,7.45)],-.55,.09,'dark')
 for side in [-1,1]:rod('FlameEye',(side*.08,7.1,-.65),(side*.37,7.2,-.64),.06,'cyan')
 cylinder('VoiceCore',(0,5.25,-.74),.58,.16,'silver');cylinder('VoiceCoreInset',(0,5.25,-.85),.46,.12,'teal');wave('VoiceWave',0,5.25,-.94,.73)
-for x,y in [(0,8.3),(-1.9,7.7),(1.9,7.7)]:
+# The crown fan bridges the helmet and the separately animated central flame.
+cylinder('HelmCrestSocket',(0,7.68,-.08),.24,.29,'edge',(0,1,0))
+crest=[(-.17,7.65,-.20),(.17,7.65,-.20),(0,7.86,-.30),
+       (-.43,8.17,-.03),(0,8.34,-.03),(.43,8.17,-.03)]
+mesh('HelmCrestFan',crest,[(0,3,4),(4,5,1)],'gold')
+mesh('HelmCrestBlade',crest,[(0,4,2),(2,4,1)],'orange')
+panel('AzureFlame',[(-.18,7.96),(-.48,8.18),(-.52,8.46),(-.31,8.38),
+                    (-.36,8.66),(-.13,8.94),(-.09,9.24),(.17,9.02),
+                    (.19,8.69),(.40,8.82),(.49,8.52),(.33,8.16),(.15,7.96)],-.04,.10,'blue')
+for x,y in [(-1.9,7.7),(1.9,7.7)]:
  panel('AzureFlame',[(x-.3,y-.4),(x-.52,y+.1),(x-.12,y+.8),(x+.04,y+.3),(x+.32,y+.6),(x+.4,y-.1),(x+.2,y-.4)],0,.13,'blue')
 rod('ForkGrip',(-2.1,3.8,-.3),(-2.8,2.6,-.7),.14,'gold')
 for d in [-.28,.28]:rod('TuningForkTine',(-2.7+d,2.8,-.75),(-3.3+d,.75,-.9),.12,'orange')
@@ -194,7 +212,7 @@ for side in [-1,1]:
  rod('BreastplateRib',(side*.48,4.3,-.64),(side*.95,4.95,-.7),.06,'gold')
  cylinder('CuffBand',(side*2.1,3.8,-.28),.45,.13,'silver',(side*.3,1,.2))
  panel('FlameCore',[(side*1.9-.12,7.3),(side*1.9,8),(side*1.9+.18,7.3)],-.12,.03,'cyan')
-panel('HelmFlameCore',[(-.14,7.95),(.05,8.85),(.23,7.95)],-.13,.03,'cyan')
+panel('HelmFlameCore',[(-.09,8.02),(-.33,8.32),(.02,8.96),(.29,8.48),(.10,8.02)],-.14,.03,'cyan')
 save_group('ignis')
 # SEAGULL SIREN CAPTAIN: stable leviathan save/encounter key; original concept-derived art.
 # Broad coat mass, readable hooked bill, tricorn and paired open brass horns first.
