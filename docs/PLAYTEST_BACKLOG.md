@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Recognizing the Caldera–Astral viaduct
+
+The long cream ramp was visible from the plateau but gave little indication of its grade, support or upper turn. Four paving bays now run from charcoal to plum. A sill marks the lower entrance, silver coping follows both shoulders, and a single west-facing inlay points toward the shrine. Three piers carry the deck down to the island shelf. Independent review of the [four matched native views](images/astral-viaduct-2026-12-01/viaduct.jpg) found the first dark threshold hard to separate from basalt. Exposing the coping and adding a contrasting sill resolved that finding in the final views.
+
+All 34 additions are static, noncolliding, nontouching and nonqueryable. The original 26-stud ramp carries players. A Studio character under synthetic movement went from the lower plateau to the inner arena in 19.2 seconds and returned in 19.1 seconds. The server check covers the two original collision decks on opposite sides of the elbow, the lower ascent and its eastern tether. Making a paving bay queryable caused the added check to fail. Late streaming can expose the bare deck temporarily. Hardware frame time and human wayfinding remain open.
+
 ## Walking from the caldera to the Shrine Ascent
 
 The summit buried the marked ramp entrance. At X450/Z−252 the bridge was at Y32.4, beneath a crater flank at Y57. A Studio character walking north from (450,32,−192) stopped near Z−228 and reached neither target in fourteen seconds. The Guide could find a detour, so a successful route calculation alone had missed this obstruction.

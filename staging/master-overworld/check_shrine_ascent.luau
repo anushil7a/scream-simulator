@@ -35,6 +35,17 @@ for _, part in world:GetDescendants() do
 	end
 end
 assert(links > 0, "Missing eastern shrine tether")
+local viaduct = world.MasterOverworld:FindFirstChild("Astral Viaduct")
+assert(viaduct and #viaduct:GetChildren() > 0, "Missing viaduct dressing")
+for _, part in viaduct:GetChildren() do
+	assert(part:IsA("BasePart") and part.Anchored and not part.CanCollide
+		and not part.CanQuery and not part.CanTouch, "Gameplay-affecting viaduct part: " .. part.Name)
+end
+-- Both branches of the elbow should land on their original collision deck.
+for _, sample in {{446, -417, world.ShrineApproach}, {452, -419, entrance}} do
+	local hit = workspace:Raycast(Vector3.new(sample[1], 85, sample[2]), Vector3.new(0, -30, 0), ground)
+	assert(hit and hit.Instance == sample[3], "Changed footing at the viaduct turn")
+end
 local path = game:GetService("PathfindingService"):CreatePath({AgentRadius = 3, AgentHeight = 6, AgentCanJump = false})
 path:ComputeAsync(Vector3.new(450, 35, -192), Vector3.new(450, 50, -328))
 local status, points = path.Status, path:GetWaypoints()

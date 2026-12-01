@@ -1,8 +1,8 @@
 # Scream Simulator development roadmap
 
-The [caldera-to-shrine passage](PLAYTEST_BACKLOG.md#walking-from-the-caldera-to-the-shrine-ascent) now passes bidirectional character traversal and tether clearance checks. Its bridge deck is still visually plain. Keep future art outside the verified travel corridor.
+The [Caldera–Astral viaduct](PLAYTEST_BACKLOG.md#recognizing-the-calderaastral-viaduct) now marks the ascent and shrine turn. The [cleared passage](PLAYTEST_BACKLOG.md#walking-from-the-caldera-to-the-shrine-ascent) retains its original walking surfaces and tether clearance.
 
-The [Eclipse Shrine arrival](PLAYTEST_BACKLOG.md#seeing-the-eclipse-shrine-from-the-causeway) passed native approach, combat and visual checks. The next compact HUD check is whether to suppress the duplicate boss name while its level requirement is already on screen.
+The [Eclipse Shrine arrival](PLAYTEST_BACKLOG.md#seeing-the-eclipse-shrine-from-the-causeway) passed native approach, combat and visual checks. The [compact level-lock card](PLAYTEST_BACKLOG.md#one-level-requirement-on-compact-touch-screens) now restores the overhead label on loss of aim or host visibility.
 
 The [boss warning roster](PLAYTEST_BACKLOG.md#reading-boss-warnings-at-floor-level) covers all fourteen patterns in local Studio. The next field check is whether players can identify a safe route while the camera and boss move, especially on the light paving at the coliseum.
 

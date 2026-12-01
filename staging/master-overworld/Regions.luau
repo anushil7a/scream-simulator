@@ -160,6 +160,82 @@ local function caldera(m,o)
 	sparks.Parent=vent
 end
 
+-- Fit the viaduct to the live collision deck after CompactCity builds it.
+local function shrineViaduct(parent)
+	local world=parent.Parent
+	local ramp=world:FindFirstChild("ShrineAscent")
+	local landing=world:FindFirstChild("ShrineApproach")
+	local shelf=world:FindFirstChild("IslandCore5")
+	assert(ramp and ramp:IsA("BasePart") and ramp.CanCollide and landing and landing:IsA("BasePart")
+		and landing.CanCollide and shelf and shelf:IsA("BasePart"),"Missing Shrine Ascent geometry")
+
+	local model=Instance.new("Model")
+	model.Name="Astral Viaduct"
+	local rampFrame=ramp.CFrame
+	local halfWidth,deckY,halfLength=ramp.Size.X/2,ramp.Size.Y/2,ramp.Size.Z/2
+	local silver=Color3.fromRGB(190,183,198)
+	local beamStone=Color3.fromRGB(74,67,91)
+	local deckStone=Color3.fromRGB(84,75,105)
+	ramp.Color=deckStone
+	local deckColors={
+		Color3.fromRGB(80,72,91),Color3.fromRGB(84,73,100),
+		Color3.fromRGB(86,73,109),Color3.fromRGB(101,71,132),
+	}
+	for i,color in ipairs(deckColors) do
+		local span=ramp.Size.Z/#deckColors
+		local z=-halfLength+(i-.5)*span
+		piece(model,"Dressed paving bay",V(ramp.Size.X-2.6,.055,span-.12),
+			rampFrame*CF(0,deckY+.035,z),color,stone,false).CastShadow=false
+	end
+	for _,side in {-1,1} do
+		local shoulder=side*(halfWidth-.65)
+		piece(model,"Basalt edge beam",V(1.3,1.55,ramp.Size.Z),
+			rampFrame*CF(shoulder,-deckY-.65,0),beamStone,stone,false)
+		piece(model,"Silver shoulder coping",V(1.2,.24,ramp.Size.Z-.8),
+			rampFrame*CF(side*(halfWidth-.6),deckY,0),silver,Enum.Material.SmoothPlastic,false).CastShadow=false
+		-- Low gate piers sit beyond the clear deck and leave the portal in view.
+		local threshold=side*(halfWidth+1.1)
+		piece(model,"Entrance pier base",V(2.15,1.05,3),rampFrame*CF(threshold,.04,-halfLength+4),basalt,stone,false)
+		piece(model,"Entrance pier",V(1.45,3.4,2.2),rampFrame*CF(threshold,2.3,-halfLength+4),beamStone,stone,false)
+		piece(model,"Entrance pier cap",V(1.9,.38,2.65),rampFrame*CF(threshold,4.18,-halfLength+4),bronze,metal,false)
+	end
+	-- The sill marks the pavement change at the low approach, with no doorstep.
+	local gateZ=-halfLength+4
+	piece(model,"Silver entrance sill",V(ramp.Size.X-2.65,.055,1.7),
+		rampFrame*CF(0,deckY+.075,gateZ),silver,Enum.Material.SmoothPlastic,false).CastShadow=false
+	piece(model,"Bronze sill inlay",V(ramp.Size.X-3.55,.04,.42),
+		rampFrame*CF(0,deckY+.105,gateZ),bronze,Enum.Material.SmoothPlastic,false).CastShadow=false
+	-- Three footings rise from the island shelf to transverse bearing caps.
+	local grade=shelf.Position.Y+shelf.Size.Y/2
+	for _,station in {-.33,.16,.64} do
+		local z=halfLength*station
+		local bearing=(rampFrame*CF(0,-deckY-1.5,z)).Position
+		local height=bearing.Y-grade
+		assert(height>0,"Viaduct support fell below island shelf")
+		local footing=CF(bearing.X,grade,bearing.Z)
+		piece(model,"Dressed pier plinth",V(11,3,8),footing*CF(0,1.2,0),basalt,stone,false)
+		piece(model,"Viaduct pier",V(7.3,height,5.3),footing*CF(0,height/2,0),beamStone,stone,false)
+		piece(model,"Transverse bearing",V(24,2.25,5),rampFrame*CF(0,-deckY-1.5,z),beamStone,stone,false)
+		piece(model,"Bronze bearing band",V(24.15,.30,5.12),rampFrame*CF(0,-deckY-.49,z),bronze,metal,false)
+	end
+	-- The outside turn gets a short elbow fascia, with the arena landing left open.
+	local turn=landing.CFrame*CF(0,0,-landing.Size.Z/2)
+	piece(model,"Landing crosshead",V(landing.Size.X,.95,.8),
+		turn*CF(0,-landing.Size.Y/2+.25,.36),beamStone,stone,false)
+	piece(model,"Landing turn coping",V(1.15,.46,19),
+		turn*CF(-landing.Size.X/2+.6,landing.Size.Y/2-.17,9.5),silver,metal,false)
+	piece(model,"Landing turn bead",V(1.24,.2,19),
+		turn*CF(-landing.Size.X/2+.6,landing.Size.Y/2-.38,9.5),bronze,metal,false)
+	-- Local +Z is west along the landing. A single inlaid arrow repeats the turn.
+	local inlay=turn*CF(-4,landing.Size.Y/2+.025,9.5)
+	piece(model,"Turn arrow stem",V(.78,.045,7.7),inlay,silver,Enum.Material.SmoothPlastic,false).CastShadow=false
+	for _,side in {-1,1} do
+		piece(model,"Turn arrow head",V(.78,.045,3.65),inlay*CF(side*1.2,0,2.75)*A(0,-side*.75,0),
+			silver,Enum.Material.SmoothPlastic,false).CastShadow=false
+	end
+	model.Parent=parent
+end
+
 local function fallingLight(m,o,frame,wide)
 	local crown=Color3.fromRGB(139,123,174)
 	local fracture=Color3.fromRGB(100,91,144)
@@ -308,6 +384,7 @@ local sites={
 }
 
 return function(parent)
+	shrineViaduct(parent)
 	for _,boss in ipairs(Catalog.Entries) do
 		local site=sites[boss.id]
 		if site then
