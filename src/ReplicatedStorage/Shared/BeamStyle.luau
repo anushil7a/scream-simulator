@@ -71,14 +71,16 @@ Style.SpecialBeams={
   emitterCount=48,
  },
 }
-function Style.StyleForLevel(level)
- local tier=Style.Tier(level)
+local function styleForTier(tier)
  if tier>=8 then
   return Style.Styles.hollow_purple
  elseif tier>=4 then
   return Style.Styles.firebeam
  end
  return Style.Styles.starter
+end
+function Style.StyleForLevel(level)
+ return styleForTier(Style.Tier(level))
 end
 -- Shape cues from the approved concept sheets, independent of tint and hit width.
 local motifs={
@@ -94,13 +96,18 @@ local motifs={
  {radial=1.52,sweep=1.25,drift=.5},
  {radial=1.68,sweep=1.40,drift=.55},
 }
+-- Detail is read every animation step. Reuse immutable descriptions across rigs.
+local fullDetail,quietDetail={},{}
+for tier,profile in pairs(profiles) do
+ local styleId=styleForTier(tier).id
+ fullDetail[tier]=table.freeze({tier=tier,rings=profile.rings,strands=profile.strands,sparks=profile.sparks,
+  collar=tier>=8 and "star" or tier>=1 and "diamond" or "round",
+  ribbon="lightning",turns=1.5+tier*.2,style=styleId,motif=table.freeze(motifs[tier])})
+ quietDetail[tier]=table.freeze({tier=tier,rings=0,strands=0,sparks=0,style=styleId})
+end
 function Style.Detail(level,reduced,distance)
  local tier=Style.Tier(level)
- local styleId=Style.StyleForLevel(level).id
- if reduced or distance>Style.FarDistance then return {tier=tier,rings=0,strands=0,sparks=0,style=styleId} end
- local profile=profiles[tier]
- return {tier=tier,rings=profile.rings,strands=profile.strands,sparks=profile.sparks,
-  collar=tier>=8 and "star" or tier>=1 and "diamond" or "round",
-  ribbon="lightning",turns=1.5+tier*.2,style=styleId,motif=motifs[tier]}
+ if reduced or distance>Style.FarDistance then return quietDetail[tier] end
+ return fullDetail[tier]
 end
 return Style

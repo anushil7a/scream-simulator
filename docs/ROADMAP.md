@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 reuse beam visual profiles and write opacity once
+
+- The 30 Hz renderer shares 22 immutable style profiles across tiers and detail modes. Each active procedural beam and contact part now receives its final native opacity once per step.
+- In zero-ID Studio Play, 1,296 descriptor requests produced 1,296 distinct tables before and 22 after. All 800 descriptor comparisons matched, along with rendered part and imported beam properties in 168 samples across 24 rigs. The sweep covered full, crowded, reduced, far, culled and restored effects, contacts and pooled part reuse. Peak allocation stayed at the existing 512-part cap and both pools cleared. See `build/beam-render-reuse-native/native-result.json`.
+- The independent 24-beam Instance-double comparison counted 384 opacity assignments before and 192 after, with identical final opacity. The revised milestone test passed 7,513 assertions and 30 controls. See `build/verify-beam-render-reuse-final.json` for full local checks. Native frame time and physical-device performance remain unmeasured.
+
 ## November 30 match the selected boss guide to expired windup feedback
 
 - The selected boss guide now says **Watch the boss** after an expired, unconfirmed windup. Existing reward cooldowns, shields and movement prompts retain priority. Guidance resumes when the server confirms a late impact or updates the phase.

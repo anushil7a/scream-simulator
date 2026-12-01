@@ -434,7 +434,7 @@ local function draw(rig,shape,size,cf,color,alpha,material,kind)
  rig.used=nextIndex
  -- A pooled slot may previously have been a non-emissive shell or a Neon detail.
  part.Material=material or Enum.Material.Neon
- if isRoblox then part.LocalTransparencyModifier=0 end
+ -- Apply native visibility once, after the beam and contact geometry are drawn.
  part.Shape=shape;part.Size=size;part.CFrame=cf;part.Color=color;part.Transparency=alpha;part.Parent=workspace
 end
 local function line(rig,a,b,thickness,color,alpha,material,kind)

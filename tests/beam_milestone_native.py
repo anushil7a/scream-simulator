@@ -204,6 +204,10 @@ local function countWrites(object,keys)
    if watched[k] then writes+=1;values[k]=v else original.__newindex(self,k,v) end
   end,
  })
+ return function()
+  setmetatable(object,original)
+  for key in pairs(watched) do rawset(object,key,values[key]) end
+ end
 end
 manager:Update(1,0,Vector3.zero,Vector3.zAxis,40,7,color,100,true)
 local r=manager.entries[1].visual
@@ -225,6 +229,20 @@ for _,mode in ipairs({{false,false},{false,true},{true,false},{false,false}}) do
  check(v.emitters[1].inst.clearCount==clears,'Steady mode cleared particles again')
 end
 check(v.emitters[1].inst.clearCount==initialClears+1 and v.emitters[1].inst.Enabled,'Particle transition failed to clear or restore')
+Visuals.Contact(r,Vector3.zAxis*40,r.born+.81,1)
+Visuals.Animate(r,r.born+.82,Vector3.zero,false,true,false)
+check(#r.contact.parts>0,'Transparency write sample did not create contact parts')
+local restore={}
+for _,parts in ipairs({r.parts,r.contact.parts}) do
+ for _,part in ipairs(parts) do table.insert(restore,countWrites(part,{'LocalTransparencyModifier'})) end
+end
+writes=0
+Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
+local visibleParts=#r.parts+#r.contact.parts
+check(writes==visibleParts,'Procedural transparency was written more than once per part')
+check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.25
+ and r.contact.parts[1].LocalTransparencyModifier==0,'Beam transparency did not settle to its native values')
+for _,reset in ipairs(restore) do reset() end
 local tint=Color3.fromRGB(32,235,88)
 local base=Color3.fromRGB(255,203,99)
 local light=tint:Lerp(Color3.fromRGB(245,252,255),.32)
@@ -351,6 +369,8 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ (' -- Apply native visibility once, after the beam and contact geometry are drawn.',
+  ' if isRoblox then part.LocalTransparencyModifier=0 end','Procedural transparency was written more than once per part'),
  ('if vfx and not spareVfx[vfx.styleId] then','if vfx and false then','Ended cast did not release a reusable detached root'),
  ('if vfx and not spareVfx[vfx.styleId] then','if vfx then','Idle template cap retained a second spare'),
  ('if speedChanged then em.Speed=','if rescale then em.Speed=','Moving endpoint left particle speed at the old travel distance'),
