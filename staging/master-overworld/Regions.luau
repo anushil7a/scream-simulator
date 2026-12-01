@@ -198,17 +198,46 @@ local function sanctuary(m,o)
 end
 
 local function seaFort(m,o)
-	local masonry=Color3.fromRGB(126,132,126)
-	for _,x in {-12,12} do
-		piece(m,"Sea bastion",V(7,12,9),o*CF(x,6,0),masonry,Enum.Material.Limestone,true)
-		piece(m,"Bastion coping",V(8,1,10),o*CF(x,12.5,0),basalt,stone,true)
-		for _,z in {-3.4,3.4} do
-			piece(m,"Bastion merlon",V(6.4,2.8,2.2),o*CF(x,14.4,z),masonry,stone,true)
+	local masonry=Color3.fromRGB(141,146,132)
+	local dressed=Color3.fromRGB(173,169,149)
+	local footing=Color3.fromRGB(87,99,96)
+	local timber=Color3.fromRGB(105,73,49)
+	local shingle=Color3.fromRGB(67,93,97)
+	for _,x in {-9.4,9.4} do
+		piece(m,"Gate pier footing",V(8,2,9),o*CF(x,1,0),footing,stone,true)
+		piece(m,"Limestone gate pier",V(7.2,9,8),o*CF(x,6.2,0),masonry,Enum.Material.Limestone,true)
+		piece(m,"Cut-stone shoulder",V(7.7,1.05,8.65),o*CF(x,10.15,0),dressed,Enum.Material.Limestone,false)
+		for _,side in {-1,1} do
+			local face=o*CF(x,0,side*4)
+			piece(m,"Battered pier face",V(4.8,6.4,1.65),face*CF(0,3.95,side*.46)*A(-side*.102,0,0),dressed,Enum.Material.Limestone,false)
+			piece(m,"Batter coping",V(5.2,.55,1.30),face*CF(0,7.16,side*.43),dressed,stone,false)
+			piece(m,"Signal recess",V(1.45,2.05,.28),face*CF(0,8.55,side*.12),footing,stone,false)
 		end
-		piece(m,"Gunport recess",V(2.6,2.4,.22),o*CF(x,8,-4.56),basalt,metal,false)
 	end
-	piece(m,"Sea wall",V(17,7,3),o*CF(0,3.5,1),masonry,Enum.Material.Limestone,true)
-	piece(m,"Sea wall cap",V(17,.9,4),o*CF(0,7.45,1),pale,stone,true)
+	piece(m,"Timber gate lintel",V(18.7,1.65,9.65),o*CF(0,9.55,0),timber,Enum.Material.Wood,true)
+	for _,side in {-1,1} do
+		piece(m,"Pitched sea-slate roof",V(10.95,.66,10.4),o*CF(side*4.9,12.25,0)*A(0,0,-side*.42),shingle,stone,true)
+		for _,z in {-4.65,4.65} do
+			rod(m,"Exposed gable brace",o,V(side*5.55,10.05,z),V(0,14.22,z),.52,timber,Enum.Material.Wood)
+		end
+	end
+	piece(m,"Ridge flashing",V(.65,.36,10.5),o*CF(0,14.62,0),dressed,metal,false)
+
+	-- The hoist is attached to the lighthouse-side pier, outside the open gate.
+	rod(m,"Hoist upright",o,V(9.4,1.8,-4.75),V(9.4,9.65,-4.75),.64,timber,Enum.Material.Wood)
+	rod(m,"Hoist jib",o,V(9.4,9.57,-3.9),V(9.4,9.57,-7.15),.68,timber,Enum.Material.Wood)
+	rod(m,"Hoist knee brace",o,V(9.4,7.5,-4.44),V(9.4,9.38,-6.64),.48,timber,Enum.Material.Wood)
+	rod(m,"Hoist rope",o,V(9.4,9.4,-6.95),V(9.4,5.50,-6.95),.13,bronze,metal)
+	piece(m,"Hoist hook block",V(.45,.65,.40),o*CF(9.4,5.28,-6.95),footing,metal,false)
+	piece(m,"Hoist winding drum",V(.55,2.45,2.45),o*CF(9.4,4.3,-5.12)*A(0,pi/2,0),bronze,metal,false,"Disc")
+	piece(m,"Drum hub",V(.68,.85,.85),o*CF(9.4,4.3,-5.31)*A(0,pi/2,0),footing,metal,false,"Disc")
+
+	-- A single level threshold runs straight through to the guarded shore edge.
+	piece(m,"Shore lookout deck",V(13,.65,19),o*CF(0,-.075,3.5),timber,Enum.Material.WoodPlanks,true)
+	for _,x in {-6.2,6.2} do
+		piece(m,"Lookout side parapet",V(.6,2.7,8.85),o*CF(x,1.6,8.575),footing,stone,true)
+	end
+	piece(m,"Seaward parapet",V(13,2.7,.65),o*CF(0,1.6,12.675),footing,stone,true)
 end
 
 local function riggedCutter(m,o)

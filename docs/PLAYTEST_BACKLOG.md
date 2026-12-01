@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Stormbreak gatehouse and guarded shore lookout
+
+V04, medium complexity. The first ground-level approach showed two bastions joined by a solid wall. A Studio character walked from Z451 toward Z475 at X413 and stopped at Z462.89, over 12 studs short. An agent of radius 2 and height 5 could reach the destination only by detouring to X431. The former screenshot from above water did not establish the route.
+
+The staging gatehouse opens a 10.8-stud passage with at least 8.475 studs of headroom. A level plank deck leads to the guarded outlook. The flat-roof version passed traversal but looked like a shelter. Terra approved the revised timber gables, limestone piers and braced cargo hoist in [three player-height views](images/stormbreak-2026-12-01/gate-approaches.jpg). The gatehouse grew from 12 to 37 parts; the entire regional model grew from 40 to 65. The lighthouse and cutter keep their positions. Frame-time impact is unmeasured.
+
+The [native walk](images/stormbreak-2026-12-01/gate-crossing.mp4) crossed the gate without jumping. Eight waypoints stayed on X413. A repeat on the [landscape phone profile](images/stormbreak-2026-12-01/phone-approach.jpg) ended 0.90 studs from the destination in 1.60 seconds. The staging server check (check_stormbreak.luau) verified opening clearance in both directions, solid flanks, deck and guards, and no-jump routes from the survey crystal to the Captain and from both to the gate. Reintroducing the old wall in the new opening caused NoPath; removing it restored all four routes. These were Studio character and geometric probes. Physical touch, multiplayer and the Captain defeat reward were not exercised. On both the first prototype and the final gate, the normal crystal prompt attuned region 4. Activating the Nexus dial from its front returned the character to X370/Z446.
+
+The waterline beyond the new lookout still shows the straight outer island edge and gaps between slab ends. Review it as a separate shoreline treatment.
+
 ## Keep boss warnings visible on landscape phones
 
 V06, high priority. In the 750 × 381 iPhone 17 Pro landscape Studio profile, the 230 × 84 microphone card occupied (260,227) through (490,311). During a controlled shoulder-camera approach both projected feet lay inside the card. The 260 × 44 Beams control now contains the live input rail and state. The settings recovery message includes the reason. The lower rail still shows attack time and cooldown. The touch stick, Jump, Dodge and Sprint retain their positions. On supported wider landscape layouts the standalone meter retains its prior visibility.

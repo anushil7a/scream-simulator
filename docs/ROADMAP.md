@@ -6,6 +6,8 @@ Chronos now has a traversable clock court. Boss labels, notifications and tablet
 
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 
+The [Stormbreak gatehouse](PLAYTEST_BACKLOG.md#stormbreak-gatehouse-and-guarded-shore-lookout) now connects the harbor approach to the shore lookout. Desktop and landscape phone-profile traversal passed. Next evaluate the abrupt island edge at the waterline.
+
 ## Master Overworld staging playtest
 
 Build the separate local place with `python staging/master-overworld/build.py` and open `build/MasterOverworld-Studio.rbxl` in Studio. Press Play to construct the world. The stage uses temporary progress and the existing combat, voice, gear, boss, and quest systems.
