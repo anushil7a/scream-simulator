@@ -23,7 +23,9 @@ local function part(parent,name,size,position,color)
  p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
 end
 local aureliaLaneEdge=Color3.fromRGB(72,49,33)
-local topWarningNames={FaultLine="FaultLineTop",PendulumSweep="PendulumSweepTop"}
+local defaultBrightnessStyles={FaultLine=true,PendulumSweep=true}
+local insetWarningStyles={AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+local insetWarningColor=Color3.fromRGB(42,31,34)
 local laneEdgeColors={
  PendulumSweep=Color3.fromRGB(28,48,62),
  FaultLine=Color3.fromRGB(44,25,52),
@@ -267,26 +269,41 @@ function Service.new(parent,callbacks)
      warning:SetAttribute("BossHintHeight",b.spec.engageHeight)
     end
     local edgeColor=laneEdgeColors[strike.style]
-    local topName=topWarningNames[strike.style]
+    local fillAlpha=strike.kind=="Melee" and .27 or .45
     for _,shape in ipairs(strike.shapes) do
      local pos=b.center+Vector3.new(shape.x,.5,shape.z)
      local size=shape.kind=="disk" and Vector3.new(.12,shape.radius*2,shape.radius*2) or Vector3.new(shape.width,.12,shape.length)
      local marker=part(warning,"Hazard",size,pos,Color3.fromRGB(table.unpack(b.spec.color)))
      if shape.kind=="disk" then marker.Shape=Enum.PartType.Cylinder;marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)
      else marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,shape.angle,0) end
-     if topName then
-      -- The underside must not cover the scene when the camera grazes the floor.
-      marker.Transparency=1;marker.CastShadow=false
-      local surface=Instance.new("SurfaceGui")
-      surface.Name=topName;surface.Face=Enum.NormalId.Top
-      surface.AlwaysOnTop=false;surface.Active=false;surface.LightInfluence=0
-      local fill=Instance.new("Frame")
-      fill.Name="Fill";fill.Size=UDim2.fromScale(1,1);fill.BorderSizePixel=0
-      fill.BackgroundColor3=marker.Color;fill.BackgroundTransparency=.45;fill.Parent=surface
-      surface.Parent=marker
-     else
-      marker.Material=Enum.Material.Neon;marker.Transparency=strike.kind=="Melee" and .27 or .45
+     -- A horizontal surface keeps the fill out of a camera below the warning.
+     marker.Transparency=1;marker.CastShadow=false
+     local disk=shape.kind=="disk"
+     local surface=Instance.new("SurfaceGui")
+     surface.Name=strike.style.."Top"
+     -- The cylinder's positive X face points up after its quarter turn.
+     surface.Face=disk and Enum.NormalId.Right or Enum.NormalId.Top
+     surface.AlwaysOnTop=false;surface.Active=false;surface.LightInfluence=0
+     if not defaultBrightnessStyles[strike.style] then surface.Brightness=2.5 end
+     local fill=Instance.new("Frame")
+     fill.Name="Fill";fill.Size=UDim2.fromScale(1,1);fill.BorderSizePixel=0
+     fill.BackgroundColor3=marker.Color;fill.BackgroundTransparency=fillAlpha
+     if disk then
+      surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+      surface.CanvasSize=Vector2.new(128,128)
+      local corner=Instance.new("UICorner")
+      corner.CornerRadius=UDim.new(.5,0);corner.Parent=fill
+     elseif insetWarningStyles[strike.style] then
+      surface.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
+      surface.PixelsPerStud=12
+      local outline=Instance.new("UIStroke")
+      outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+      outline.BorderStrokePosition=Enum.BorderStrokePosition.Inner
+      outline.LineJoinMode=Enum.LineJoinMode.Miter
+      outline.Thickness=5;outline.Color=insetWarningColor
+      outline.Parent=fill
      end
+     fill.Parent=surface;surface.Parent=marker
      if edgeColor then markLaneEdges(marker,edgeColor) end
      if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end
      if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end

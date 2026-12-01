@@ -19,9 +19,11 @@ V.__div=function(a,b)return Vector3.new(a.X/b,a.Y/b,a.Z/b)end
 Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end}
 Vector2={new=function(x,y)return {X=x,Y=y}end}
 Color3={fromRGB=function(...)return {...}end};UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
-local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position},CF) end
-CFrame={new=function(pos,y,z)return setmetatable({Position=type(pos)=="number" and Vector3.new(pos,y,z) or pos},CF)end,Angles=function(...)return setmetatable({},CF)end}
-Enum={Material={Neon=1,SmoothPlastic=2},PartType={Cylinder=1},NormalId={Top=1,Bottom=2}}
+UDim={new=function(scale,offset)return {Scale=scale,Offset=offset}end}
+local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position,Rotation=b and b.Rotation},CF) end
+CFrame={new=function(pos,y,z)return setmetatable({Position=type(pos)=="number" and Vector3.new(pos,y,z) or pos},CF)end,Angles=function(...)return setmetatable({Rotation={...}},CF)end}
+Enum={Material={Neon=1,SmoothPlastic=2},PartType={Cylinder=1},NormalId={Top=1,Bottom=2,Right=3},SurfaceGuiSizingMode={FixedSize=1,PixelsPerStud=2},
+ ApplyStrokeMode={Border=1},BorderStrokePosition={Inner=1,Outer=2},LineJoinMode={Miter=1}}
 local labelWrites=0;local created={}
 Instance={new=function(class)
  local attrs={}
@@ -267,6 +269,82 @@ for index,mode in ipairs({"outside","protected","knocked","uncached character","
   and share.xp==math.floor(b.spec.xp*amount/b.spec.health),"earned share changed while inactive: "..mode) end
 end
 Rules.Reset(b,b.spec,0);b.readyAt=0;service.nextStep=0
+local insetWarningStyles={AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+local function checkTopWarning(boss)
+ local strike=boss.strike
+ local legacy=strike.style=="FaultLine" or strike.style=="PendulumSweep"
+ local alpha=strike.kind=="Melee" and .27 or .45
+ local inset=insetWarningStyles[strike.style]==true
+ local count=0
+ for _,marker in ipairs(created) do
+  if marker.Parent~=boss.warning then continue end
+  count+=1
+  local shape=strike.shapes[count]
+  local disk=shape.kind=="disk"
+  local label=strike.style..(disk and " disk" or " bar")
+  local rotation=marker.CFrame.Rotation
+  check(marker.Name=="Hazard" and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery
+   and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z,
+   label.." changed marker placement or physics")
+  if disk then
+   check(marker.Shape==Enum.PartType.Cylinder and marker.Size.X==.12
+    and marker.Size.Y==shape.radius*2 and marker.Size.Z==shape.radius*2
+    and rotation[1]==0 and rotation[2]==0 and rotation[3]==math.pi/2,
+    label.." requires its original footprint with local right pointing up")
+  else
+   check(marker.Shape~=Enum.PartType.Cylinder and marker.Size.X==shape.width and marker.Size.Y==.12
+    and marker.Size.Z==shape.length and rotation[1]==0 and rotation[2]==shape.angle and rotation[3]==0,
+    label.." requires its original width, length and yaw")
+  end
+  check(marker.Transparency==1 and marker.Material~=Enum.Material.Neon and not marker.CastShadow,
+   label.." can wash the view from below")
+  local surfaces=0
+  for _,surface in ipairs(created) do
+   if surface.Parent~=marker or surface.ClassName~="SurfaceGui" then continue end
+   surfaces+=1
+   check(surface.Name==strike.style.."Top" and surface.Face==(disk and Enum.NormalId.Right or Enum.NormalId.Top)
+    and not surface.AlwaysOnTop and not surface.Active,label.." fill is not confined to the depth-tested top")
+   check(surface.LightInfluence==0 and (legacy and surface.Brightness==nil or not legacy and surface.Brightness==2.5),
+    label.." changed warning contrast")
+   local fills=0
+   for _,fill in ipairs(created) do
+    if fill.Parent~=surface then continue end
+    fills+=1
+    check(fill.Name=="Fill" and fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1
+     and fill.BorderSizePixel==0 and fill.BackgroundColor3==marker.Color and fill.BackgroundTransparency==alpha,
+     label.." lost its original warning color or alpha")
+    local corners,outlines=0,0
+    for _,detail in ipairs(created) do
+     if detail.Parent~=fill then continue end
+     if detail.ClassName=="UIStroke" then
+      outlines+=1
+      check(detail.ApplyStrokeMode==Enum.ApplyStrokeMode.Border and detail.BorderStrokePosition==Enum.BorderStrokePosition.Inner
+       and detail.LineJoinMode==Enum.LineJoinMode.Miter and detail.Thickness==5,
+       label.." outline must stay inside its hazard footprint")
+      check(detail.Color[1]==42 and detail.Color[2]==31 and detail.Color[3]==34,label.." lost the dark outline")
+     else
+      corners+=1
+      check(detail.ClassName=="UICorner" and detail.CornerRadius.Scale==.5 and detail.CornerRadius.Offset==0,
+       label.." fill must be a true circle")
+     end
+    end
+    check(corners==(disk and 1 or 0),label.." wrong fill shape")
+    check(outlines==(inset and 1 or 0),label.." wrong inset outline count")
+    if inset then
+     check(surface.SizingMode==Enum.SurfaceGuiSizingMode.PixelsPerStud and surface.PixelsPerStud==12,
+      label.." outline thickness must track world size")
+    end
+    if disk then
+     check(surface.SizingMode==Enum.SurfaceGuiSizingMode.FixedSize and surface.CanvasSize.X==surface.CanvasSize.Y,
+      label.." needs a square canvas to render a circle")
+    end
+   end
+   check(fills==1,label.." needs exactly one fill")
+  end
+  check(surfaces==1,label.." needs exactly one top surface")
+ end
+ check(count==#strike.shapes,strike.style.." changed marker count")
+end
 -- Every shape's true corners/circumference stay inside the public boundary.
 for _,spec in ipairs(Catalog.Entries) do
  check(spec.scale==2.8 and spec.aimHeight==14 and spec.engageHeight==12,"shared scale/range definition")
@@ -310,6 +388,7 @@ for _,spec in ipairs(Catalog.Entries) do
   CutlassBroadside="Step back or aside",BatonSweep="Step back or aside",
   TridentThrust="Step back or aside",AnthemLanes="Step between lanes",TremorSlam="Leave the circle",TremorCross="Clear both lines"}
  check(boss.strike.kind=="Ranged" and hint==expectedHints[boss.strike.style],"Wrong escape instruction for the committed pattern")
+ checkTopWarning(boss)
  check(warning:GetAttribute("BossHintCenter")==boss.center
   and warning:GetAttribute("BossHintRange")==spec.radius
   and warning:GetAttribute("BossHintHeight")==spec.engageHeight,"Warning bounds differ from combat admission")
@@ -345,6 +424,7 @@ for _,spec in ipairs(Catalog.Entries) do
  service:Hit(boss,attacker,1,2302);service:Step(2302)
  check(boss.strike.kind=="Melee" and boss.warning:GetAttribute("BossAttackHint")==expectedHints[boss.strike.style],
   "Melee warning omitted its escape instruction: "..boss.strike.style)
+ checkTopWarning(boss)
  local rimCases={typhon={13,"TremorRim","Tremor Slam"},golem={12,"WooferRim","Woofer Slam"},
   ignis={10,"BackdraftRim","Backdraft"}}
  local rimCase=rimCases[spec.id]
@@ -521,6 +601,7 @@ for i,case in ipairs(edgeCases) do
  battle:Hit(boss,tester,1,now);battle:Step(now)
  check(boss.warning:GetAttribute("BossAttackHint")==hint,"Lane warning omitted its escape instruction")
  if style then check(boss.strike.style==style,"Committed lane warning missed "..style) end
+ checkTopWarning(boss)
  local edgeCount,markerCount=0,0
  for _,p in ipairs(created) do
   local marker=p.Parent
@@ -531,34 +612,13 @@ for i,case in ipairs(edgeCases) do
     check(p.Name=="Hazard" and p.Size.X==shape.width and p.Size.Y==.12 and p.Size.Z==shape.length
      and p.Position.X==boss.center.X+shape.x and p.Position.Z==boss.center.Z+shape.z
      and not p.CanCollide and not p.CanTouch and not p.CanQuery,"Pendulum Sweep footprint changed")
-    check(p.Transparency==1 and p.Material~=Enum.Material.Neon and not p.CastShadow,
-     "Pendulum Sweep can wash the view from below")
-    local surfaceCount=0
-    for _,surface in ipairs(created) do
-     if surface.Parent==p and surface.ClassName=="SurfaceGui" then
-      surfaceCount+=1
-      check(surface.Name=="PendulumSweepTop" and surface.Face==Enum.NormalId.Top and not surface.AlwaysOnTop
-       and not surface.Active,"Pendulum Sweep fill is not confined to the depth-tested top")
-      local fillCount=0
-      for _,fill in ipairs(created) do
-       if fill.Parent==surface then
-        fillCount+=1
-        check(fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1 and fill.BorderSizePixel==0
-         and fill.BackgroundColor3==p.Color and fill.BackgroundTransparency==.45,"Pendulum Sweep lost its top fill")
-       end
-      end
-      check(fillCount==1,"Pendulum Sweep needs exactly one fill")
-     end
-    end
-    check(surfaceCount==1,"Pendulum Sweep needs exactly one top surface")
    end
    if style=="AnthemLanes" then
     local shape=boss.strike.shapes[markerCount]
     check(p.Size.X==3.5 and p.Size.Y==.12 and p.Size.Z==shape.length and shape.width==3.5
      and p.Position.X==boss.center.X+shape.x and p.Position.Z==boss.center.Z+shape.z,
      "Anthem lane footprint changed")
-    check(p.Color[1]==245 and p.Color[2]==206 and p.Color[3]==118 and p.Transparency==.45
-     and p.Material==Enum.Material.Neon,"Anthem lane lost its gold fill")
+    check(p.Color[1]==245 and p.Color[2]==206 and p.Color[3]==118,"Anthem lane lost its gold fill")
    end
   end
   if p.Name=="LaneEdge" and marker and marker.Parent==boss.warning then
@@ -651,6 +711,7 @@ for i,case in ipairs({{13,15,4,0},{-15,13,0,4},{-13,-15,-4,0},{15,-13,0,-4}}) do
   for _,shape in ipairs(strike.shapes) do
    check(shape.width==6 and math.abs(math.sin(2*shape.angle))<1e-6,"Golem lost its map-aligned lanes")
   end
+  checkTopWarning(boss)
   local markerCount=0
   for _,marker in ipairs(created) do
    if marker.Parent==boss.warning then
@@ -659,26 +720,6 @@ for i,case in ipairs({{13,15,4,0},{-15,13,0,4},{-13,-15,-4,0},{15,-13,0,-4}}) do
     check(marker.Name=="Hazard" and marker.Size.X==shape.width and marker.Size.Y==.12 and marker.Size.Z==shape.length
      and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z
      and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery,"Fault-line marker no longer represents its hazard")
-    check(marker.Transparency==1 and marker.Material~=Enum.Material.Neon and not marker.CastShadow,
-     "Fault-line marker can wash the view from below")
-    local surfaceCount=0
-    for _,surface in ipairs(created) do
-     if surface.Parent==marker and surface.ClassName=="SurfaceGui" then
-      surfaceCount+=1
-      check(surface.Name=="FaultLineTop" and surface.Face==Enum.NormalId.Top and not surface.AlwaysOnTop
-       and not surface.Active,"Fault-line gold fill is not confined to its depth-tested top")
-      local fillCount=0
-      for _,fill in ipairs(created) do
-       if fill.Parent==surface then
-        fillCount+=1
-        check(fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1 and fill.BorderSizePixel==0
-         and fill.BackgroundColor3==marker.Color and fill.BackgroundTransparency==.45,"Fault-line top lost its readable gold footprint")
-       end
-      end
-      check(fillCount==1,"Fault-line top fill missing or duplicated")
-     end
-    end
-    check(surfaceCount==1,"Fault-line needs exactly one visible top surface per marker")
    end
   end
   check(markerCount==2 and boss.warning:GetAttribute("BossMarkerCount")==2,"Fault-line changed marker roster")
@@ -809,16 +850,35 @@ if '--negative-controls' in sys.argv:
          'rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',
          'Melee warning omitted its escape instruction: BatonSweep'),
-        (',PendulumSweep="PendulumSweepTop"','',
-         'Pendulum Sweep can wash the view from below'),
         (' PendulumSweep=Color3.fromRGB(28,48,62),','',
          'Lane borders missing or altered hazard roster for metronome'),
-        ('marker.Transparency=1;marker.CastShadow=false','marker.Transparency=.45;marker.CastShadow=false',
-         'Pendulum Sweep can wash the view from below'),
-        ('surface.Face=Enum.NormalId.Top','surface.Face=Enum.NormalId.Bottom',
-         'Pendulum Sweep fill is not confined to the depth-tested top'),
+        ('marker.Transparency=1;marker.CastShadow=false',
+         'marker.Transparency=strike.style=="TremorSlam" and .45 or 1;marker.CastShadow=false',
+         'TremorSlam disk can wash the view from below'),
+        ('marker.Transparency=1;marker.CastShadow=false',
+         'marker.Transparency=strike.style=="TremorCross" and .45 or 1;marker.CastShadow=false',
+         'TremorCross bar can wash the view from below'),
+        ('disk and Enum.NormalId.Right or Enum.NormalId.Top','Enum.NormalId.Top',
+         'WooferSlam disk fill is not confined to the depth-tested top'),
+        ('disk and Enum.NormalId.Right or Enum.NormalId.Top','disk and Enum.NormalId.Right or Enum.NormalId.Bottom',
+         'PendulumSweep bar fill is not confined to the depth-tested top'),
+        ('AnthemLanes=true,TridentThrust=true,','TridentThrust=true,',
+         'AnthemLanes bar wrong inset outline count'),
+        ('BatonSweep=true}','BatonSweep=true,ResonanceKick=true}',
+         'ResonanceKick bar wrong inset outline count'),
+        ('Enum.BorderStrokePosition.Inner','Enum.BorderStrokePosition.Outer',
+         'outline must stay inside its hazard footprint'),
+        ('surface.PixelsPerStud=12','surface.PixelsPerStud=24',
+         'outline thickness must track world size'),
+        ('corner.CornerRadius=UDim.new(.5,0)','corner.CornerRadius=UDim.new(0,0)',
+         'WooferSlam disk fill must be a true circle'),
+        ('marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)',
+         'marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,-math.pi/2)',
+         'WooferSlam disk requires its original footprint with local right pointing up'),
+        ('surface.Brightness=2.5','surface.Brightness=1',
+         'ResonanceKick bar changed warning contrast'),
         ('surface.AlwaysOnTop=false','surface.AlwaysOnTop=true',
-         'Pendulum Sweep fill is not confined to the depth-tested top'),
+         'PendulumSweep bar fill is not confined to the depth-tested top'),
         ('FaultLine="Clear both lines",','FaultLine="Step into a gap",',
          'Wrong escape instruction for the committed pattern'),
         ('TremorCross="Clear both lines",','TremorCross="Step into a gap",',

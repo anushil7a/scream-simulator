@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [boss warning roster](PLAYTEST_BACKLOG.md#reading-boss-warnings-at-floor-level) covers all fourteen patterns in local Studio. The next field check is whether players can identify a safe route while the camera and boss move, especially on the light paving at the coliseum.
+
 The [Metronome sickle study](BOSS_FIDELITY_REVIEW.md#whispering-metronomes-sickle) passed the native silhouette and moving-pose review. The [Pendulum Sweep camera check](PLAYTEST_BACKLOG.md#seeing-the-metronome-through-pendulum-sweep) records the corrected low-angle wash and the remaining physical-device checks.
 
 The [phone resident interaction check](PLAYTEST_BACKLOG.md#identifying-the-first-resident-on-a-phone) covers crowded spawn, switching conversation targets and native simulated touch. Check physical-phone readability while walking.

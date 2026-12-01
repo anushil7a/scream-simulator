@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading boss warnings at floor level
+
+Typhon’s Cross and Slam used to fill the camera with pink when viewed just below the warning. [Matched low and elevated views](images/boss-floor-warnings-2026-12-01/typhon-angles.jpg) show isolated markers from a local encounter. The revised fill appears only on the upward face. Circular attacks use a circular mask. Five pale rectangular attacks also get a dark inset about 0.42 studs wide so their edges stay visible against light paving.
+
+Studio generated all fourteen melee and ranged patterns across seven encounters. For each pattern two simulated participant positions were picked from the rendered marker geometry. Neither took damage before impact. At impact the inside position alone received damage and the warning disappeared. [First four boss pairs](images/boss-floor-warnings-2026-12-01/roster-1.jpg) and [remaining three pairs](images/boss-floor-warnings-2026-12-01/roster-2.jpg) show these markers held on their actual arena floors in a 750 × 381 emulated viewport. These fixed views isolate the footprint. Physical-phone contrast during movement, multiplayer streaming and GPU cost remain open. The six-disk Bell Cascade adds eighteen GUI descendants while active.
+
 ## Seeing the Metronome through Pendulum Sweep
 
 From below the warning, the original cyan bar covered the screen. Changing only a copy of the live marker to magenta changed the wash to magenta. Hiding that copy revealed the boss. The revised cyan fill draws on the top face; four dark borders trace its footprint. With the marker and camera at matched transforms, high-cyan pixels occupied 71.59% of the original low view and 0.09% of the revised view. From above, the ground shows through the fill and the borders remain visible. [Matched Studio views](images/metronome-sweep-2026-12-01/views.jpg).
