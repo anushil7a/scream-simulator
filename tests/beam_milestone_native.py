@@ -17,6 +17,12 @@ assert {name: texture for name,texture in roles.items() if name.startswith('Core
 }, roles
 ENV=r'''
 function V.__eq(a,b)return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
+local tintLerps=0
+local lerpTint=Colors.Lerp
+function Colors:Lerp(color,alpha)
+ tintLerps+=1
+ return lerpTint(self,color,alpha)
+end
 local objects={}
 local methods={}
 local mt={__index=function(self,k)if k=='Parent' then return rawget(self,'_parent')end;return methods[k]end,
@@ -237,8 +243,10 @@ for _,parts in ipairs({r.parts,r.contact.parts}) do
  for _,part in ipairs(parts) do table.insert(restore,countWrites(part,{'LocalTransparencyModifier'})) end
 end
 writes=0
+tintLerps=0
 Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
 local visibleParts=#r.parts+#r.contact.parts
+local warmTintLerps=tintLerps
 check(writes==visibleParts,'Procedural transparency was written more than once per part')
 check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.25
  and r.contact.parts[1].LocalTransparencyModifier==0,'Beam transparency did not settle to its native values')
@@ -354,6 +362,8 @@ end
 Visuals.Clear()
 for _,root in ipairs(spareRoots) do check(root.dead,'Clear left an idle imported root') end
 check(Visuals.Budget()==0,'Template reuse changed procedural cleanup')
+check(warmTintLerps<=10,'Full beam and contact repeat tint calculations: '..warmTintLerps)
+print('Warm level-100 beam and contact tint blends: '..warmTintLerps)
 print('PASS '..checks..' native-builder/manager milestone checks; Instance doubles, NOT native Studio')
 '''
 def run(source):
@@ -369,6 +379,10 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
+ ('strandColor,.22,Enum.Material.Neon','color:Lerp(white,.35),.22,Enum.Material.Neon','repeat tint calculations'),
+ ('p.Color=detailTint','p.Color=color:Lerp(accent,.35)','repeat tint calculations'),
+ ('cp.Color=i%2==1 and contactShadow or contactTint','cp.Color=i%2==1 and color:Lerp(black,.8) or color:Lerp(white,.45)','repeat tint calculations'),
  (' -- Apply native visibility once, after the beam and contact geometry are drawn.',
   ' if isRoblox then part.LocalTransparencyModifier=0 end','Procedural transparency was written more than once per part'),
  ('if vfx and not spareVfx[vfx.styleId] then','if vfx and false then','Ended cast did not release a reusable detached root'),

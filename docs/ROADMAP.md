@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Reuse steady tint and ring calculations during beam effects
+
+- The client computes shared ring appearance once per ring and reuses tints for filaments, details and confirmed-hit strokes. The same colors, geometry, opacity and cleanup rules apply across regular, crowded and Reduced Effects paths.
+- A warmed level-100 beam with confirmed contact took 147 tint blends before and 10 afterward in the instrumented renderer with Instance doubles. The 7,514 milestone checks and 34 negative controls passed. Four new controls restore repeated tint work in individual effect paths. See `build/verify-beam-tint-reuse-final.json`.
+- Matched zero-ID Studio runs checked 55 native property snapshots across 11 levels and five effect modes. Part, beam and emitter counts matched in all 12 alternating timing pairs. Each block measured 30 warmed samples of 24 level-100 beams at 1919 × 1079. The median of block medians changed from 4.126 to 3.828 ms with regular effects, 0.860 to 0.863 ms in crowded mode and 0.261 to 0.263 ms with Reduced Effects. All four regular medians and p95s fell. Crowded and Reduced Effects timings showed no clear gain. Both pools cleared. See `build/beam-tint-native/native-result.json`.
+- Independent review cleared the renderer change. The native comparison measures synchronous scripting time on this PC. GPU work, whole-frame time, real multiplayer and physical-device performance remain open.
+
 ## Move controller focus from Gear to the earned reward
 
 - Activating **View Rewards** from the selected Gear button with a controller now focuses the live **Claim** action in Quests. A separate activation still claims the reward. Pointer and touch activation retain the normal Quests opening behavior. The handoff avoids taking focus from another selected control or from the Roblox menu.

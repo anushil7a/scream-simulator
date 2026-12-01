@@ -10,6 +10,7 @@ local limits={core=coreLimit,contact=contactLimit,detail=Style.MaxParts-coreLimi
 local inUse={core=0,contact=0,detail=0}
 local partKind={}
 local white=Color3.fromRGB(245,252,255)
+local black=Color3.fromRGB(0,0,0)
 local isRoblox=typeof(game)=="Instance"
 local cachedTemplatesFolder=nil
 local function getVfxTemplates()
@@ -524,7 +525,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    line(rig,finish-dir*math.min(length,.12),finish,radius*.34,color,.78,Enum.Material.SmoothPlastic)
   else
    if not launchCollar then
-    line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(Color3.fromRGB(0,0,0),.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
+    line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(black,.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
    end
    line(rig,origin,finish,radius*.85,color,detailed and (high and .7 or .18) or .12,detailed and Enum.Material.SmoothPlastic or nil)
    line(rig,origin,finish,radius*(detailed and .10 or .28),detailed and color:Lerp(white,.72) or white,.08)
@@ -556,20 +557,25 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     elseif tier>=9 then sweep+=math.sin(2*angle)*r*.44 end
     return offset(angle,r)+dir*(sweep*motif.sweep)
    end
+   local supportColor=high and spec.rings>1 and color:Lerp(black,.2) or color
    for ring=1,spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
     local center=origin+dir*(travel*length)
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
-    local offset=collarOffset
+    local phase=age*spec.motif.drift+ring*.6
+    local support=high and ring>1
+    local ringColor=support and supportColor or color
+    local ringWidth=support and .1 or .16+tier*.012
+    local ringAlpha=support and .6+travel*.25 or .26+travel*.32
+    local ringMaterial=support and Enum.Material.SmoothPlastic or nil
     for i=1,10 do
-     local phase=age*spec.motif.drift+ring*.6
      -- Broken collars leave clear channels instead of stacking opaque hoops.
      -- One bright collar carries high tiers; supporting contours stay readable
      -- without stacking luminous hoops over the target and contact burst.
-     local support=high and ring>1
-     line(rig,center+offset((i-1)*math.pi/5+phase,r),center+offset((i-.28)*math.pi/5+phase,r),support and .1 or .16+tier*.012,support and color:Lerp(Color3.fromRGB(0,0,0),.2) or color,support and .6+travel*.25 or .26+travel*.32,support and Enum.Material.SmoothPlastic or nil)
+     line(rig,center+collarOffset((i-1)*math.pi/5+phase,r),center+collarOffset((i-.28)*math.pi/5+phase,r),ringWidth,ringColor,ringAlpha,ringMaterial)
     end
    end
+   local strandColor=spec.strands>0 and color:Lerp(white,.35)
    for strand=1,spec.strands do
     local previous=origin
     for i=1,12 do
@@ -581,7 +587,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
      local radial=radius*(i%2==0 and .95 or .48)*taper*spec.motif.radial
      local point=origin+dir*(length*t)+offset(phase,radial)
-     line(rig,previous,point,.075+tier*.012,color:Lerp(white,.35),.22,Enum.Material.Neon);previous=point
+     line(rig,previous,point,.075+tier*.012,strandColor,.22,Enum.Material.Neon);previous=point
     end
    end
    for i=1,spec.sparks do
@@ -591,7 +597,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,finish+offset(phase,radius*.25),finish-dir*back+offset(phase,width*.42),.08+tier*.006,color,high and .55 or .3,high and Enum.Material.SmoothPlastic or nil)
    end
   end
+  local contactShadow
   if rig.contactPosition then
+   contactShadow=color:Lerp(black,.8)
    local quietContact=quiet or distance>Style.FarDistance
    local progress=math.clamp((now-rig.contactBorn)/.28,0,1)
    local ease=1-(1-progress)^3
@@ -612,7 +620,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local angle=(i-.5)*math.pi*2/count
     local radial=contactRight*math.cos(angle)+contactUp*math.sin(angle)
     local from=center+radial*inner;local to=center+radial*extent
-    line(rig.contact,from,to,backThickness,color:Lerp(Color3.fromRGB(0,0,0),.8),quietContact and .15 or .1+fade*.82,Enum.Material.SmoothPlastic,"contact")
+    line(rig.contact,from,to,backThickness,contactShadow,quietContact and .15 or .1+fade*.82,Enum.Material.SmoothPlastic,"contact")
     line(rig.contact,from-contactDir*.12,to-contactDir*.12,coreThickness,coreColor,quietContact and .3 or .05+fade*.9,Enum.Material.Neon,"contact")
    end
   end
@@ -626,6 +634,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary)
    end
    local hasVfx=not quiet and rig.vfx~=nil
+   local detailTint=rig.used>5 and color:Lerp(accent,.35)
    for i=1,rig.used do
     local p=rig.parts[i]
     if i==1 then
@@ -634,7 +643,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      p.LocalTransparencyModifier=1
     elseif partKind[p]=="detail" then
      -- Native templates must not erase the ten-level lightning progression.
-     p.Color=color:Lerp(accent,.35);p.LocalTransparencyModifier=0
+     p.Color=detailTint;p.LocalTransparencyModifier=0
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35
     elseif i==3 then
@@ -645,10 +654,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      p.Color=color;p.LocalTransparencyModifier=.2
     end
    end
+   local contactTint=rig.contact.used>0 and color:Lerp(white,.45)
    for i=1,rig.contact.used do
     local cp=rig.contact.parts[i]
     cp.LocalTransparencyModifier=0
-    cp.Color=i%2==1 and color:Lerp(Color3.fromRGB(0,0,0),.8) or color:Lerp(white,.45)
+    cp.Color=i%2==1 and contactShadow or contactTint
    end
   end
  elseif isRoblox then
