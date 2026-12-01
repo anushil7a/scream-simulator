@@ -98,20 +98,21 @@ for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99
    local regular=not mode[1] and mode[2]==0
    local motif=regular and StyleSource.Detail(level,false,0) or nil
    local reference=old.parts
-   local sonicWave=motif and motif.waveSegments
-   if sonicWave then
+   local sonicDetail=motif and motif.waveSegments
+   if sonicDetail then
     -- Only decoration changed in this mode. Keep the five original shaft pieces
     -- under the frozen oracle and verify the new waves stay put after contact.
     unchanged(table.move(reference,1,5,1,{}),table.move(r.parts,1,5,1,{}),nil,.58,nil)
     motif=nil
    end
-   if mode[1] or sonicWave then
+   local fork=motif and motif.forkSegments
+   if mode[1] or sonicDetail or fork then
     reference={}
     for i,part in ipairs(r.parts)do reference[i]=table.clone(part) end
    end
-   unchanged(reference,r.parts,highSpec,regular and .58,motif);check(#r.contact.parts==0,'Endpoint alone produced contact')
+   unchanged(reference,r.parts,highSpec,regular and not fork and .58,motif);check(#r.contact.parts==0,'Endpoint alone produced contact')
    check(Visuals.Contact(r,vec(2,1,24),time,level),'Valid contact rejected')
-   Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and .86,motif)
+   Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and not fork and .86,motif)
    check(#r.contact.parts==(mode[2]>180 and 0 or (mode[1] or mode[2]>110) and 8 or 16),'Contact complexity changed')
    Baseline.Destroy(old);Visuals.Destroy(r)
   end

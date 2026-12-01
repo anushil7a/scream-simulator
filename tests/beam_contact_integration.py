@@ -427,7 +427,8 @@ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
   local visual=sustainedBeams.entries[attacker].visual
   local spec=StyleSource.Detail(level,false,0)
   check(visual.level==level and visual.width==7 and visual.length==40,'Packet lost attacker level or changed gameplay dimensions')
-  check(#visual.parts==5+spec.rings*(spec.waveSegments or 10)+spec.strands*12+spec.sparks,'Packet milestone recipe lost')
+  check(#visual.parts==5+spec.rings*(spec.waveSegments or 10)+2*(spec.forkSegments or 0)+spec.strands*12+spec.sparks,
+   'Packet milestone recipe lost')
  end
 end
 rig,id=make()

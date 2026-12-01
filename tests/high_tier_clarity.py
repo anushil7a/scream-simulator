@@ -35,9 +35,12 @@ local prior
 for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99,100})do
  local current=StyleSource.Detail(level,false,0);local old=OldStyle.Detail(level,false,0)
  for _,key in ipairs({'tier','ribbon','turns'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
- if level>=10 and level<40 then
+ if level>=30 and level<40 then
+  check(current.collar=='fork' and current.rings==0 and current.forkSegments==12
+   and current.strands==0 and current.sparks==0,'Sonic fork profile changed')
+ elseif level>=10 and level<30 then
   check(current.collar=='sonic' and current.rings==current.tier and current.strands==0
-   and current.waveSegments==(level>=30 and 8 or 10) and current.sparks==(level>=20 and 2 or 0),
+   and current.waveSegments==10 and current.sparks==(level>=20 and 2 or 0),
    'Early wave profile changed')
  else
   for _,key in ipairs({'rings','strands','sparks','collar'})do check(current[key]==old[key],'Milestone profile changed: '..key)end

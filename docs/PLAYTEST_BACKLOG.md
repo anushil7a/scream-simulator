@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## Level 30 beam readability
+
+High priority, medium complexity. Studio stock-camera footage showed the third wave almost coinciding with the level-20 pair. Sol revised the near full-detail level-30 shaft. Terra and Sentinel compared its silhouette against level 20 in native desktop captures. The new shaft remains narrower even when the two streams overlap in projection. See [paired evidence, tests and reviewer limits](reviews/BEAM_MILESTONES_2026_11_16.md#level-30-from-the-firing-players-camera). Next test at phone and console viewing distances.
+
 ## December 1 staging audit
 
 Baseline checkout `256081b`, master-overworld local fixture with temporary progress. A one-player desktop Studio run rendered the first arrival at level 1 with 100 health, Beams OFF, a Rookie Fighters 0/3 objective and a visible minimap. Automatic graphics, client viewport reported 2042 × 872; captured frames are 1920 × 819. The runtime world folder contained 3,238 BaseParts, 19 Humanoids and two ParticleEmitters. This count excludes objects outside that folder. It does not measure frame time.

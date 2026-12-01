@@ -17,7 +17,7 @@ local profiles={
  [0]={widthScale=1.00,rings=1,strands=0,sparks=0},
  [1]={widthScale=1.22,rings=1,waveSegments=10,strands=0,sparks=0},
  [2]={widthScale=1.46,rings=2,waveSegments=10,strands=0,sparks=2},
- [3]={widthScale=1.72,rings=3,waveSegments=8,strands=0,sparks=2},
+ [3]={widthScale=1.72,rings=0,forkSegments=12,strands=0,sparks=0},
  [4]={widthScale=2.00,rings=1,strands=2,sparks=4},
  [5]={widthScale=2.30,rings=1,strands=2,sparks=6},
  [6]={widthScale=2.62,rings=1,strands=2,sparks=8},
@@ -101,8 +101,8 @@ local fullDetail,quietDetail={},{}
 for tier,profile in pairs(profiles) do
  local styleId=styleForTier(tier).id
  fullDetail[tier]=table.freeze({tier=tier,rings=profile.rings,strands=profile.strands,sparks=profile.sparks,
-  collar=profile.waveSegments and "sonic" or tier>=8 and "star" or tier>=1 and "diamond" or "round",
-  waveSegments=profile.waveSegments,
+  collar=profile.forkSegments and "fork" or profile.waveSegments and "sonic" or tier>=8 and "star" or tier>=1 and "diamond" or "round",
+  waveSegments=profile.waveSegments,forkSegments=profile.forkSegments,
   ribbon="lightning",turns=1.5+tier*.2,style=styleId,motif=table.freeze(motifs[tier])})
  quietDetail[tier]=table.freeze({tier=tier,rings=0,strands=0,sparks=0,style=styleId})
 end

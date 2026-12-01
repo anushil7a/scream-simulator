@@ -457,7 +457,7 @@ local function line(rig,a,b,thickness,color,alpha,material,kind)
   CFrame.lookAt((a+b)*.5,b,math.abs(direction.Y)>.98 and Vector3.zAxis or Vector3.yAxis)*CFrame.Angles(0,math.pi/2,0),color,alpha,material,kind)
 end
 local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
- -- Paired and tripled open waves use the early tiers' existing collar and filament slots.
+ -- Single and paired open waves use the early tiers' collar and filament slots.
  local r=math.min(radius*2.1,width*.5+.65,length*.38)
  local depth=math.min(length*.20,r*1.25)
  local spacing=math.min(length*.18,r*1.55)
@@ -485,6 +485,26 @@ local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color
     local opacity=(1-alpha)*(1-edge)*(.48+.52*stroke)
     line(rig,previous,point,thickness*taper*(.42+.58*stroke),waveColor,1-opacity)
    end
+   previous=point
+  end
+ end
+end
+local function sonicFork(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+ local thickness=math.min(.18+width*.08,length*.055)
+ local reach=math.min(radius*.91,(width*.49-thickness*.5)/1.08,length*.19)
+ local tilt=.53+.08*math.sin(age*2.2)
+ local split=right*math.cos(tilt)+up*math.sin(tilt)
+ local tone=color:Lerp(white,.12)
+ for stream=1,2 do
+  local side=stream==1 and 1 or -1
+  local previous=origin
+  for i=1,spec.forkSegments do
+   local t=i/spec.forkSegments
+   local envelope=i==spec.forkSegments and 0 or math.sin(t*math.pi)
+   local drift=1+.08*math.sin(t*math.pi*4-age*5.4)
+   local point=origin+dir*(length*t)+split*(side*reach*envelope*drift)
+   local taper=.47+.53*math.sin((i-.5)*math.pi/spec.forkSegments)
+   line(rig,previous,point,thickness*taper,tone,.12+(1-taper)*.26)
    previous=point
   end
  end
@@ -548,6 +568,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   -- Smooth low-amplitude breathing; no screen flash, camera shake or lights.
   local pulse=(quiet or distance>Style.FarDistance) and 1 or 1+.035*math.sin(age*9)
   local detailed=not quiet and distance<=Style.FarDistance
+  local fork=detailed and not suppressSecondary and spec.forkSegments~=nil
   local high=tier>=8
   local quietCollar=quiet and high and distance<=Style.FarDistance
   local crowdedCollar=isRoblox and detailed and high and suppressSecondary
@@ -574,6 +595,13 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    line(rig,origin,finish,radius*.42,color,.48,Enum.Material.SmoothPlastic)
    line(rig,origin,finish,radius*.13,color:Lerp(white,.35),.45)
    line(rig,finish-dir*math.min(length,.12),finish,radius*.34,color,.78,Enum.Material.SmoothPlastic)
+  elseif fork then
+   -- Reuse the five core slots. Only the fine tinted alignment tracer is visible along the split.
+   line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
+   line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
+   line(rig,origin,finish,radius*.047,color,.84)
+   local depth=math.min(length,radius*.17)
+   line(rig,finish-dir*depth,finish,math.min(radius*.6,width*.4),color,.76,Enum.Material.SmoothPlastic)
   else
    if not launchCollar then
     line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(black,.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
@@ -613,8 +641,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    if spec.collar=="sonic" then
     sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
     semanticCollarEnd=rig.used
+   elseif fork then
+    sonicFork(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+    semanticCollarEnd=rig.used
    end
-   for ring=1,spec.collar=="sonic" and 0 or spec.rings do
+   for ring=1,spec.waveSegments and 0 or spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
     local center=origin+dir*(travel*length)
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
@@ -683,13 +714,13 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   if isRoblox then
    local styleSpec=Style.StyleForLevel(rig.level)
    local accent=color:Lerp(white,.32)
-   if quiet then
-    -- Imported core textures still bloom even when their motion is stopped.
+   if quiet or fork then
+    -- The imported starter column would fill the fork's open channel.
     if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end
    else
     syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary)
    end
-   local hasVfx=not quiet and rig.vfx~=nil
+   local hasVfx=not quiet and not fork and rig.vfx~=nil
    local detailTint=rig.used>5 and color:Lerp(accent,.35)
    for i=1,rig.used do
     local p=rig.parts[i]
@@ -704,7 +735,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35
     elseif i==3 then
-     p.Color=color:Lerp(white,.55);p.LocalTransparencyModifier=hasVfx and .25 or .1
+     p.Color=fork and color or color:Lerp(white,.55)
+     p.LocalTransparencyModifier=fork and 0 or hasVfx and .25 or .1
     elseif i==4 then
      p.Color=accent;p.LocalTransparencyModifier=.2
     elseif i==5 then

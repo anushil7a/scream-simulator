@@ -99,7 +99,7 @@ local function near(a,b)return math.abs(a-b)<.00001 end
 local manager=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy)
 for _,width in ipairs({1,7})do
  local prior=0
- for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
+ for _,level in ipairs({1,10,20,40,50,60,70,80,90,100})do
   -- Same actual manager update contract used for local and remote SustainedBeam.
   for _,id in ipairs({11,22})do
    manager:Update(id,0,Vector3.zero,Vector3.zAxis,40,width,color,level,false)
@@ -136,7 +136,7 @@ for _,width in ipairs({1,7})do
    check(near(widest,width*.6*StyleSource.WidthScale(level,false)),'native milestone width lost')
    if id==11 then check(widest>prior,'native decade did not grow');prior=widest end
    local spec=StyleSource.Detail(level,false,0)
-   check(#r.parts==5+spec.rings*(spec.waveSegments or 10)+spec.strands*12+spec.sparks,'native part recipe mismatch')
+   check(#r.parts==5+spec.rings*(spec.waveSegments or 10)+2*(spec.forkSegments or 0)+spec.strands*12+spec.sparks,'native part recipe mismatch')
    for i,part in ipairs(r.parts)do
     check(part.Shape~=Enum.PartType.Ball,'sphere returned')
     if i>5 then check(part.LocalTransparencyModifier==0,'native hides milestone decoration')end
@@ -145,10 +145,12 @@ for _,width in ipairs({1,7})do
     for _,entry in ipairs(v.beams) do check(entry.inst.LightEmission==.2,'Early near-template glow washed out the tint') end
    end
    if spec.waveSegments then
-    for i=6,5+spec.rings*spec.waveSegments do
+    local sonicParts=spec.rings*spec.waveSegments
+    for i=6,5+sonicParts do
      local wave=r.parts[i]
-     check(wave.Material==Enum.Material.Neon and near(wave.Color.R,color.R*.88)
-      and near(wave.Color.G,color.G*.88) and near(wave.Color.B,color.B*.88),'Native tint diluted the sonic wave')
+     local shade=.88
+     check(wave.Shape==Enum.PartType.Cylinder and wave.Material==Enum.Material.Neon and near(wave.Color.R,color.R*shade)
+      and near(wave.Color.G,color.G*shade) and near(wave.Color.B,color.B*shade),'Native tint diluted the sonic wave')
     end
     Visuals.Animate(r,r.born+.6,vec(0,width*.66,12),false,true,false,false,true)
     check(#r.parts==4 and r.proximityQuiet,'Close camera retained the first unlock collar')
@@ -246,6 +248,40 @@ for _,width in ipairs({1,7})do
   end
  end
  manager:Clear()
+end
+-- A fresh fork needs no native root. An existing starter root is parked and reused at lower LOD.
+for _,width in ipairs({1,7})do
+ local r=Visuals.Create()
+ local function update(level) Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,width,color,level,false) end
+ local function animate(viewer,quiet,crowded,guard)
+  Visuals.Animate(r,r.born+.6,viewer or Vector3.zero,quiet,true,false,crowded,guard)
+ end
+ update(30);animate()
+ check(r.vfx==nil and #r.parts==29,'Fork started a covering native column')
+ check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
+  and r.parts[3].Color==color and r.parts[3].LocalTransparencyModifier==0,'Fork channel retained a broad or whitened shaft')
+ local lead=r.parts[11]
+ local t=lead.CFrame.Target;local size=lead.Size;local tint=lead.Color
+ update(20);animate()
+ local v=r.vfx
+ check(v and v.root.Parent==workspace,'Regular lower tier did not restore native column')
+ update(30);animate()
+ check(v.root.Parent==nil and r.vfx==v and #r.parts==29,'Fork did not detach cached native column')
+ local actual=r.parts[11]
+ check(near(t.X,actual.CFrame.Target.X) and near(t.Y,actual.CFrame.Target.Y)
+  and near(size.Y,actual.Size.Y) and near(tint.R,actual.Color.R) and near(tint.G,actual.Color.G)
+  and near(tint.B,actual.Color.B) and actual.LocalTransparencyModifier==0,'Fork geometry depends on the native column')
+ animate(nil,false,true)
+ check(v.root.Parent==workspace and #r.parts==5 and r.parts[4].Transparency==.95,'Crowded fork lost restored starter core')
+ animate(vec(0,0,111))
+ check(v.root.Parent==workspace and #r.parts==4,'Far fork did not restore starter core')
+ animate(nil,true)
+ check(v.root.Parent==nil and #r.parts==4,'Quiet fork retained streams')
+ animate(vec(0,width*.66,12),false,false,true)
+ check(v.root.Parent==nil and #r.parts==4 and r.proximityQuiet,'Close camera retained fork streams')
+ animate()
+ check(v.root.Parent==nil and #r.parts==29,'Fork did not restore after quiet mode')
+ Visuals.Destroy(r)
 end
 local writes=0
 local function countWrites(object,keys)
@@ -465,7 +501,9 @@ controls=[
  ('local quiet=reduced or rig.reduced or contactReduced','local quiet=reduced or rig.reduced','quiet native retained dynamic parts'),
  ('b.TextureSpeed=far and 0 or entry.baseTextureSpeed','b.TextureSpeed=entry.baseTextureSpeed','distance template motion'),
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),
- ('local hasVfx=not quiet and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
+ ('local hasVfx=not quiet and not fork and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
+ ('if quiet or fork then','if quiet then','Fork started a covering native column'),
+ ('p.Color=fork and color or color:Lerp(white,.55)','p.Color=color:Lerp(white,.55)','Fork channel retained a broad or whitened shaft'),
  ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode hid a core or kept a secondary template'),
  ('local crowded=not far and suppressSecondary','local crowded=false','Crowded native texture retained the broad firing width'),
  ('local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58','local endAlpha=.58','Crowded mode retained the opaque endpoint lens'),

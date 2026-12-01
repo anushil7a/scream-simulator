@@ -9,7 +9,7 @@ assert(Style.Tier(0/0)==0 and Style.Tier(999)==10)
 local previous=0
 for level=1,100 do
  local s=Style.Detail(level,false,10)
- local parts=5+s.rings*(s.waveSegments or 10)+s.strands*12+s.sparks
+ local parts=5+s.rings*(s.waveSegments or 10)+2*(s.forkSegments or 0)+s.strands*12+s.sparks
  assert(parts>=previous and parts<=77);previous=parts
  local reduced=Style.Detail(level,true,10)
  assert(reduced.rings==0 and reduced.strands==0 and reduced.sparks==0)

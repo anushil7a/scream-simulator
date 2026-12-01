@@ -10,7 +10,7 @@ local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.00001 end
 local expected={
  {1,1,0,0,'round','lightning',1.5},{10,1,0,0,'sonic','lightning',1.7},
- {20,2,0,2,'sonic','lightning',1.9},{30,3,0,2,'sonic','lightning',2.1},
+ {20,2,0,2,'sonic','lightning',1.9},{30,0,0,0,'fork','lightning',2.1},
  {40,1,2,4,'diamond','lightning',2.3},{50,1,2,6,'diamond','lightning',2.5},
  {60,1,2,8,'diamond','lightning',2.7},{70,2,3,8,'diamond','lightning',2.9},
  {80,2,3,10,'star','lightning',3.1},{90,2,3,12,'star','lightning',3.3},
@@ -37,8 +37,11 @@ for _,e in ipairs(cases)do
   local r=Visuals.Create();Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
   local age=.6;local radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,false)
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
-  check(#r.parts==5+s.rings*(s.waveSegments or 10)+s.strands*12+s.sparks,'Actual geometry count mismatches profile')
-  check(r.parts[1].Transparency==(level>=80 and .78 or .55) and r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
+  check(#r.parts==5+s.rings*(s.waveSegments or 10)+2*(s.forkSegments or 0)+s.strands*12+s.sparks,
+   'Actual geometry count mismatches profile')
+  if e[5]~='fork' then
+   check(r.parts[1].Transparency==(level>=80 and .78 or .55) and r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
+  end
   if e[5]=='sonic' then
    local previousCenter,previousRadius
    for wave=1,s.rings do
@@ -75,6 +78,35 @@ for _,e in ipairs(cases)do
      'Sonic harmonics lost spacing or taper') end
     previousCenter,previousRadius=waveCenter,waveRadius
    end
+  elseif e[5]=='fork' then
+   check(s.forkSegments==12 and s.rings==0 and s.sparks==0,'Fork lost its 24-stream recipe')
+   check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
+    and r.parts[3].Transparency>=.82 and r.parts[3].Size.Y<.20,'Fork channel contains an opaque central shaft')
+   local function radial(point)return vec(point.X,point.Y,0) end
+   local function startOf(part)return part.CFrame.Position*2-part.CFrame.Target end
+   local tone=tint:Lerp(Color3.fromRGB(245,252,255),.12)
+   for i=1,s.forkSegments do
+    local left,right=r.parts[5+i],r.parts[5+s.forkSegments+i]
+    local a,b=left.CFrame.Target,right.CFrame.Target
+    check(a.Z==b.Z and near(a.Z,40*i/s.forkSegments) and radial(a+b).Magnitude<.00001,
+     'Fork strands lost symmetric axial alignment')
+    check(left.Material==Enum.Material.Neon and left.Shape==Enum.PartType.Cylinder
+     and near(left.Color.R,tone.R) and near(left.Color.G,tone.G) and near(left.Color.B,tone.B),
+     'Fork lost its equipped tint')
+    check(radial(a).Magnitude+left.Size.Y*.5<=7*.49 and a.Z<=40,'Fork escaped the beam footprint')
+    if i<s.forkSegments then
+     check((startOf(r.parts[6+i])-a).Magnitude<.00001,'Fork broke into detached fragments')
+    else
+     check(radial(a).Magnitude<.00001 and radial(b).Magnitude<.00001,'Fork strands failed to converge at impact')
+    end
+   end
+   local left,right=r.parts[11],r.parts[23]
+   check((left.CFrame.Target-right.CFrame.Target).Magnitude-left.Size.Y>4.8,
+    'Fork lost the open midsection')
+   check((startOf(r.parts[6])).Magnitude<.00001 and (startOf(r.parts[18])).Magnitude<.00001,
+    'Fork begins at detached origins')
+   check(r.parts[6].Size.Y<left.Size.Y*.65 and r.parts[17].Size.Y<left.Size.Y*.65,
+    'Fork lost thickness taper at the endpoints')
   else
   local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local radial=rr
@@ -110,6 +142,11 @@ for _,e in ipairs(cases)do
    local previousZ=r.parts[6].CFrame.Target.Z
    Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
    check(r.parts[6].CFrame.Target.Z>previousZ+1.8,'Sonic wave did not travel')
+  elseif e[5]=='fork' then
+   local before=r.parts[11].CFrame.Target
+   Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
+   local after=r.parts[11].CFrame.Target
+   check((after-before).Magnitude>.03 and (after-before).Magnitude<.6,'Fork lost subtle beam motion')
   end
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
   radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
@@ -161,6 +198,10 @@ def main():
             (style,visual.replace('local radiusTaper=1-.4*(2*fraction-1)^2','local radiusTaper=1'),'Sonic wave ends float above the beam shaft'),
             (style,visual.replace('(.42+.58*stroke)','1'),'Sonic wave ends lost their tapered fade'),
             (style,visual.replace('(.48+.52*stroke)','1'),'Sonic wave ends lost their tapered fade')]
+  cases += [(style,visual.replace('radius*.12,color,1,Enum.Material.SmoothPlastic','radius*.12,color,.3,Enum.Material.SmoothPlastic'),'Fork channel contains an opaque central shaft'),
+            (style,visual.replace('radius*.91,(width*.49-thickness*.5)/1.08,length*.19','radius*.16,(width*.49-thickness*.5)/1.08,length*.19'),'Fork lost the open midsection'),
+            (style,visual.replace('i==spec.forkSegments and 0 or math.sin(t*math.pi)','i==spec.forkSegments and .1 or math.sin(t*math.pi)'),'Fork strands failed to converge at impact'),
+            (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
   print('PASS',len(cases),'targeted silhouette controls')
