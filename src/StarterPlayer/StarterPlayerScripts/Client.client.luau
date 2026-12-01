@@ -1320,7 +1320,7 @@ local function refreshResidentLabels(root,camera,residents)
   if not onScreen then continue end
   if distance<best and InteractionRules.CanReachNpc(root.Parent,bot,13) then
    nearest=bot;best=distance
-   -- Compact Talk already carries this healthy trainer's name.
+   -- Compact Talk already carries this healthy resident's name.
    nearestPlate=(nameplate~=academy.talkNameplate or h.Health<h.MaxHealth) and nameplate or nil
   end
   if h.Health<h.MaxHealth and distance<damageDistance then
@@ -1360,34 +1360,55 @@ local function liveTalkHumanoid(target)
  local humanoid=target:FindFirstChildOfClass("Humanoid")
  return humanoid and humanoid.Health>0 and humanoid or nil
 end
-function academy.presentTalk(button,target,touch,shortLandscape,gamepad)
+function academy.presentTalk(button,target,touch,shortLandscape,gamepad,viewport)
  local width=button.Size.X.Offset
  local caption=gamepad and width>=84 and "TALK [LT/L2]" or (touch or width<72 or gamepad) and "TALK" or "TALK [T]"
  local textSize=14
  local previous=academy.talkNameplate
- local compact=button.Visible and shortLandscape and width>=84
+ local phone=button.Visible and viewport and academy.VoiceReactor.CompactLandscape(viewport.X,viewport.Y,touch)
+ local compact=button.Visible and width>=84 and (shortLandscape or phone)
  local humanoid=(previous or compact) and liveTalkHumanoid(target)
- local replacement
- if compact and humanoid and target:GetAttribute("TrainingTier") then
-  local head=target:FindFirstChild("Head")
-  local plate=head and head:FindFirstChild("Nameplate")
-  local identity=plate and plate:FindFirstChild("Identity")
-  if identity and identity.Text~="" then
-   caption..="\n"..identity.Text
-   textSize=12
-   -- A hurt fighter still needs the world-space HP and its background.
-   if humanoid.Health>=humanoid.MaxHealth then replacement=plate end
+ local replacement,outlined
+ if compact and humanoid then
+  local trainer=target:GetAttribute("TrainingTier")
+  if shortLandscape or phone and not trainer then
+   local head=target:FindFirstChild("Head")
+   local plate=head and head:FindFirstChild("Nameplate")
+   local identity=plate and plate:FindFirstChild("Identity")
+   local name=identity and identity.Text
+   if head and not trainer and (not name or name=="") then name=target:GetAttribute("DisplayName") end
+   if type(name)=="string" and name~="" then
+    caption..="\n"..name
+    textSize=12
+    if not trainer then outlined=target end
+    -- Injured residents keep their independent world-space health readout.
+    if humanoid.Health>=humanoid.MaxHealth then replacement=plate end
+   end
   end
  end
  if previous and previous~=replacement and humanoid and previous:IsDescendantOf(target) then previous.Enabled=true end
  academy.talkNameplate=replacement
  if replacement and replacement.Enabled then replacement.Enabled=false end
+ local outline=academy.talkOutline
+ if outlined and not outline then
+  outline=Instance.new("Highlight")
+  outline.Name="TalkTargetOutline";outline.DepthMode=Enum.HighlightDepthMode.Occluded
+  outline.OutlineColor=gold;outline.FillTransparency=1;outline.OutlineTransparency=.18;outline.Enabled=false
+  outline.Parent=gui;academy.talkOutline=outline
+ end
+ if outline then
+  if outline.Adornee~=outlined then outline.Adornee=outlined end
+  if outline.Enabled~=(outlined~=nil) then outline.Enabled=outlined~=nil end
+ end
+ local truncate=textSize==12 and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None
+ if button.TextTruncate~=truncate then button.TextTruncate=truncate end
  if button.TextSize~=textSize then button.TextSize=textSize end
  if button.Text~=caption then button.Text=caption end
 end
 ownClient(function()
  local plate=academy.talkNameplate
  if plate and plate.Parent and liveTalkHumanoid(plate.Parent.Parent) then plate.Enabled=true end
+ if academy.talkOutline then academy.talkOutline:Destroy();academy.talkOutline=nil end
 end)
 local localFlightTools=Run:IsStudio() and game.PlaceId==0 and game.GameId==0 and workspace:GetAttribute("LocalSustainedPrototype")==true
 -- Display capability is server-produced, not client authorization. Nil fallback
@@ -3823,7 +3844,7 @@ connectClient(Run.RenderStepped,function(dt)
  else
   talkButton.Position=UDim2.new(.5,-60,1,touch and -249 or -108)
  end
- academy.presentTalk(talkButton,talkTarget,touch,shortLandscape,academy.gamepad)
+ academy.presentTalk(talkButton,talkTarget,touch,shortLandscape,academy.gamepad,viewport)
  for _,passive in ipairs({hud,tracked,zone,saveNotice,meter,academy.guidePanel})do
   if noticeView:Overlaps(passive,gui) or noticeView:Overlaps(passive,gui,talkButton) then passive.Visible=false end
  end

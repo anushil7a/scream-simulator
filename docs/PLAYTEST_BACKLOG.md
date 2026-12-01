@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Identifying the first resident on a phone
+
+Three fresh Studio spawns in the 750 × 381 landscape profile displayed a generic TALK prompt near Alex. In the [crowded first approach](images/resident-talk-2026-12-01/before.jpg), Alex, Sam and Jordan were 2, 5 and 9 studs away. The button obscured Alex's world label. The [revised prompt](images/resident-talk-2026-12-01/after.jpg) names Alex and outlines the selected resident in gold. At this scale, the independent visual reviewer could associate the text and the actor; some body overlap remains.
+
+For a repeatable interaction check, the disposable server held two residents at fixed approach positions, then swapped them. The native client showed TALK / Alex and outlined Alex, then showed TALK / Sam and outlined Sam. Studio simulated touch opened the corresponding server dialogue in both cases. The keyboard T action also opened Alex's dialogue. The outline and target name cleared with the open conversation. Studio's input bridge needed calibrated coordinates to deliver the tap to the button. Physical phone touch and readability in other lighting remain open.
+
 ## Arriving without a microphone input
 
 On a disposable Studio phone profile, the eligible client had 506 player descendants and no AudioDeviceInput. The [original toggle](images/onboarding-mic-2026-12-01/arrival-missing-device-before.jpg) still said “Waiting for mic input” at 60 seconds. In 5.016 seconds it recursively searched all 296 Heartbeats. The revised client searched 10 times in 300 Heartbeats over 5.015 seconds. This measures discovery calls only. Explicit requests probe immediately. After two seconds the [toggle](images/onboarding-mic-2026-12-01/arrival-missing-device-after.jpg) directs players to Roblox Voice.
