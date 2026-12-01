@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## One level requirement on compact touch screens
+
+A level-80 player aiming at the level-95 Conductor saw both a level-lock card and the overhead boss name. The compact touch layout now keeps the requirement card while it is visible, then restores the overhead label when aim moves away or the card’s host screen turns off. Eligible cover and range cues preserve the overhead HP bar. [Matched local Studio phone views](images/boss-lock-2026-12-01/aimed-level-locked.jpg)
+
+Both gameplay screens were enabled in the 750 × 381 aim comparison. Native focus, look-away, reacquisition and aim-screen disable/enable checks passed. A controlled transfer of the card to the disabled main screen restored the overhead label on the following render frame. After layout returned the card to the visible aim screen, the label hid again. Focused simulations cover defeated bosses and cover/range cues. Physical phone behavior remains open.
+
 ## Seeing the Eclipse Shrine from the causeway
 
 From the ascent the portal used to appear edge-on, behind a stepped crystal formation. The shrine, marquee, crystal clusters and suspended islands now frame the Conductor from the west rim. The two islands have different fractured undersides and a crystal-fed spillway apiece. [Matched approach and rim views](images/astral-shrine-2026-12-01/shrine-and-islands.jpg) show the visible destination from the entrance. [Detail views](images/astral-shrine-2026-12-01/crystal-shelves.jpg) show the two island silhouettes. Independent review approved both. Distant terrain still looks sparse, and the two crystals share a similar shape.

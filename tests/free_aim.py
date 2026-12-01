@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 client = Path(__file__).resolve().parents[1] / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 source = client.read_text(encoding='utf-8')
 assert not re.search(r'\b(?:LockOn|LockTarget|LockedTarget|lockContext|lockController|toggleLock|resolveLock|ButtonR3|KeyCode\.R)\b', source), 'Target lock returned'
-reticle_visibility = next(line.strip().split('reticle.Visible=',1)[1] for line in source.splitlines() if 'reticle.Visible=usesCenterAim()' in line)
-target_visibility = next(line.strip().split('=',1)[1] for line in source.splitlines() if line.strip().startswith('aimInfo.Visible='))
+reticle_visibility = next(line.strip().split('reticle.Visible=',1)[1] for line in source.splitlines() if 'reticle.Visible=' in line and 'usesCenterAim() and aimVisible' in line)
+target_visibility = next(line.strip().split('=',1)[1] for line in source.splitlines() if line.strip().startswith('aimInfo.Visible=aimShown'))
 aim_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimVisible='))
+card_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local hasAimCard='))
 shown_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimShown='))
 assert 'local ray,hit,trainer,aimPoint,bossHit=aimRay();local object=trainer or hit and hit.Instance' in source
 assert 'academy.bossAt(bossHit,bossRoot,aimPoint,beamStats,data.level)' in source
@@ -117,9 +118,11 @@ def run(implementation, expected=None, preamble=setup, verify=checks):
 
 run(aim)
 visibility = """
-local function visibility(gameplayVisible,windowFocused,alive,root,text)
- local aimInfo={Text=text or 'Target'}
+local function visibility(gameplayVisible,windowFocused,alive,root,text,overlayEnabled,hostEnabled)
+ local aimGui={Enabled=overlayEnabled~=false}
+ local aimInfo={Text=text or 'Target',Parent={Enabled=hostEnabled~=false}}
  AIM_GATE
+ CARD_GATE
  SHOWN_GATE
  return RETICLE,TARGET
 end
@@ -136,12 +139,38 @@ assert(not shown and target,'Mouse lost its target card or gained a reticle')
 UIS.PreferredInput=Enum.PreferredInput.Gamepad
 shown,target=visibility(true,true,true,{},'')
 assert(shown and not target,'Empty target card resurfaced without a new aim sample')
+shown,target=visibility(true,true,true,{},'Boss',true,false)
+assert(shown and not target,'Disabled host left its aim card eligible to suppress the world plate')
+shown,target=visibility(true,true,true,{},'Boss',false,true)
+assert(not shown and target,'Disabled overlay hid a card on the enabled main GUI')
 print('PASS aim UI visibility across menu, focus, respawn and input modes')
-""".replace('AIM_GATE',aim_gate).replace('SHOWN_GATE',shown_gate).replace('RETICLE',reticle_visibility).replace('TARGET',target_visibility)
+""".replace('AIM_GATE',aim_gate).replace('CARD_GATE',card_gate).replace('SHOWN_GATE',shown_gate).replace('RETICLE',reticle_visibility).replace('TARGET',target_visibility)
 run(aim,verify=visibility)
-assert 'if not aimVisible then aimInfo.Visible=false' in source.split('elapsed+=dt;if elapsed<.15',1)[0], 'Aim card hide waited for the raycast throttle'
 run(aim,'Aim UI survived an unavailable avatar or gameplay view',verify=visibility.replace(aim_gate,'local aimVisible=gameplayVisible'))
-run(aim,'Empty target card resurfaced without a new aim sample',verify=visibility.replace(shown_gate,'local aimShown=aimVisible'))
+run(aim,'Empty target card resurfaced without a new aim sample',verify=visibility.replace(card_gate,'local hasAimCard=aimVisible'))
+run(aim,'Disabled host left its aim card eligible to suppress the world plate',
+    verify=visibility.replace(shown_gate,'local aimShown=hasAimCard'))
+early_start = source.index(' if aimVisible and (layoutChanged or academy.actionAimDirty)')
+early = source[early_start:source.index(' if sustainedBeams then',early_start)]
+assert early_start < source.index('elapsed+=dt;if elapsed<.15')
+early_setup = """
+local viewport={X=750,Y=381}
+local touch=true
+local aimVisible,layoutChanged=true,true
+local oldHost,disabledHost={Enabled=true},{Enabled=false}
+local aimInfo={Text='Boss',Visible=true,Parent=oldHost}
+local board={Enabled=false,Parent={}}
+local academy={hiddenBossPlate=board}
+function academy.layoutAimCard() aimInfo.Parent=disabledHost end
+function academy.updateAimedBossPlate(core) board.Enabled=core==nil end
+"""
+early_checks = """
+assert(aimInfo.Parent==disabledHost and not aimInfo.Visible and board.Enabled,
+ 'Changing to a disabled host did not restore the plate before the next aim sample')
+"""
+run(early, preamble=early_setup, verify=early_checks)
+run(early.replace('or not (aimInfo.Parent and aimInfo.Parent.Enabled)',''),
+    'Changing to a disabled host did not restore the plate before the next aim sample',early_setup,early_checks)
 # Run the real throttled target-selection block against counted UI properties.
 sample_start = source.index('elapsed+=dt;if elapsed<.15 then return end;elapsed=0')
 sample_start = source.index('\n', sample_start)
@@ -151,7 +180,7 @@ sample_setup = """
 local original={Text='',TextColor3='gold',Visible=false,BackgroundTransparency=1}
 local writes={Text=0,TextColor3=0}
 local aimEdge={Transparency=1}
-local aimInfo=setmetatable({FindFirstChild=function()return aimEdge end},{
+local aimInfo=setmetatable({Parent={Enabled=true},FindFirstChild=function()return aimEdge end},{
  __index=function(_,key)return original[key] end,
  __newindex=function(_,key,value)
   if writes[key] then writes[key]+=1 end
@@ -159,12 +188,12 @@ local aimInfo=setmetatable({FindFirstChild=function()return aimEdge end},{
  end,
 })
 local focus={word='Rookie',ready=true,active=true}
-local lastBossLayout
+local lastBossLayout,lastPlateCore
 local recapReflows={}
 local academy={
  damageReadout={phase='recap'},
  beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
- updateAimedBossPlate=function()end,
+ updateAimedBossPlate=function(core)lastPlateCore=core end,
  bossAt=function(hit)return hit,true end,
  bossInsideRing=function()return true end,bossDisplayPhase=function()return 'Idle' end,
  BossCatalog={Entries={{id='test-boss',name='Tester',level=1}}},
@@ -197,7 +226,7 @@ end
 local function beamTargetRange()end
 local function targetCovered()return false end
 local function residentTargetInfo()return focus.word,focus.ready end
-local function bossTargetInfo()return focus.word,focus.ready,false end
+local function bossTargetInfo()return focus.word,focus.ready,focus.replaces end
 local function step(aimVisible)
 """
 sample_checks = """
@@ -222,11 +251,20 @@ assert(original.Visible and original.Text==focus.word and lastBossLayout==true,
  'Boss card without a health fraction did not use the boss layout')
 assert(#recapReflows==1 and recapReflows[1].boss and recapReflows[1].dt==0 and recapReflows[1].available,
  'Fight recap did not move in the same frame as boss aim')
+assert(lastPlateCore==nil,'Nonreplacement boss card hid the world plate')
+focus.replaces=true;step(true)
+assert(lastPlateCore~=nil,'Replacement boss card did not hide the world plate')
 focus.boss=false;focus.word='Rookie';step(true)
+assert(lastPlateCore==nil,'Trainer card left the world boss plate hidden')
 assert(original.Visible and original.Text==focus.word and lastBossLayout==false,
  'Boss-to-trainer transition retained the boss layout')
 assert(#recapReflows==2 and not recapReflows[2].boss and recapReflows[2].dt==0 and recapReflows[2].available,
  'Fight recap did not restore in the same frame as boss aim cleared')
+local disabledHost={Enabled=false}
+academy.layoutAimCard=function() aimInfo.Parent=disabledHost end
+focus.boss=true;focus.word='Boss · locked';focus.replaces=true;step(true)
+assert(aimInfo.Parent==disabledHost and not original.Visible and lastPlateCore==nil,
+ 'Sample suppressed the plate using the old host instead of the host selected by layout')
 print('PASS native-source aim card block with 120 unchanged samples and transition checks (mock GUI)')
 """
 run(sample, preamble=sample_setup, verify=sample_checks)
@@ -273,9 +311,15 @@ if '--negative-controls' in sys.argv:
         'Stationary aim rewrote 240 texts and 0 colors', sample_setup, sample_checks)
     run(sample.replace('aimColor and aimInfo.TextColor3~=aimColor', 'aimColor'),
         'Stationary aim rewrote 0 texts and 120 colors', sample_setup, sample_checks)
-    run(sample.replace('bossCard=text~=nil','bossCard=showsHealth'),
+    run(sample.replace('bossCard=text~=nil','bossCard=replacesPlate'),
         'Boss card without a health fraction did not use the boss layout', sample_setup, sample_checks)
-    run(sample.replace('aimShown and bossCard==true','aimShown and (bossCard==true or academy.bossAimCard)'),
+    run(sample.replace('if replacesPlate then aimedBossCore=bossCore end',''),
+        'Replacement boss card did not hide the world plate', sample_setup, sample_checks)
+    layout_call=' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end'
+    show_call=' aimInfo.Visible=aimShown==true'
+    run(sample.replace(layout_call+'\n','').replace(show_call,layout_call+'\n'+show_call),
+        'Sample suppressed the plate using the old host instead of the host selected by layout', sample_setup, sample_checks)
+    run(sample.replace('hasAimCard and bossCard==true','hasAimCard and (bossCard==true or academy.bossAimCard)'),
         'Boss-to-trainer transition retained the boss layout', sample_setup, sample_checks)
     run(sample.replace('if academy.damageReadout.phase and hadBossRail~=','if false and hadBossRail~='),
         'Fight recap did not move in the same frame as boss aim', sample_setup, sample_checks)

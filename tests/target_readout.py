@@ -417,10 +417,17 @@ text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN
 check(not ready and string.find(text,'YOUR SPAWN SHIELD',1,true),'Boss looked vulnerable during own spawn shield')
 text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Idle',false,'LINE UP THE BEAM')
 check(not ready and string.find(text,'LINE UP THE BEAM',1,true),'Misaligned boss looked attackable')
+local lockText,lockReady,lockReplaces=bossTargetInfo('Eclipse Conductor',95,80,1570,1570,'Idle',false)
+check(lockText=='Eclipse Conductor\\nREQUIRES LV 95' and not lockReady and lockReplaces,
+ 'Level-lock card did not replace duplicate overhead boss identity')
+local _,_,defeatReplaces=bossTargetInfo('Eclipse Conductor',95,80,0,1570,'Defeated',false)
+check(not defeatReplaces,'Defeated card suppressed the overhead respawn timer')
 local _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false)
 check(showsHealth,'Focused boss health did not replace the overhead HP')
 _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false,'BEHIND COVER')
 check(not showsHealth,'Cover cue suppressed the only boss HP display')
+local _,_,rangeReplaces=bossTargetInfo('Eclipse Conductor',95,95,1400,1570,'Idle',false,'BEYOND CURRENT RANGE')
+check(not rangeReplaces,'Range cue suppressed the only boss HP display')
 _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Windup',false,nil,nil,nil,'Leave the circle')
 check(showsHealth,'Windup with HP did not replace the overhead HP')
 local narrowText,narrowReady,narrowHealth=bossTargetInfo('Eclipse Conductor',95,95,1800,1800,'Windup',false,
@@ -605,8 +612,8 @@ if '--negative-controls' in sys.argv:
         ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
         (',academy.trainingMovement,dodgeCue,tightWarning)', ',nil,dodgeCue,tightWarning)', 'Aimed boss did not receive the movement restriction'),
         ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout carried the health fraction'),
-        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local text,available,showsHealth',
-         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local text,available,showsHealth',
+        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local text,available,replacesPlate',
+         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local text,available,replacesPlate',
          'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'dodgeStatus~=nil', 'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
@@ -644,6 +651,9 @@ if '--negative-controls' in sys.argv:
         ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
          'Wide boss placement leaked into touch or a short/narrow window'),
         ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
+        ('locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix)',
+         'hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix',
+         'Level-lock card did not replace duplicate overhead boss identity'),
         ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Compact aim left two copies of the boss readout'),
         ('hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix', 'true', 'Cover cue suppressed the only boss HP display'),
         ('if previous then previous.Enabled=true end', '', 'Changing aim left the previous boss plate hidden'),

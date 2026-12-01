@@ -1184,7 +1184,7 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
    or openingStatus=="BEAMS OFF" and "TURN ON BEAMS" or openingStatus)..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
-  hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix
+  locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix)
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
  academy.releaseActionFocus(input,controls.Sprint)
@@ -3487,7 +3487,7 @@ connectClient(Run.RenderStepped,function(dt)
  local compactVoice=not showVoiceMeter
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
  academy.reactor:DockTrack(dockVoice and castButton or nil)
- meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=usesCenterAim() and aimVisible
+ meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=aimGui.Enabled and usesCenterAim() and aimVisible
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
@@ -3763,9 +3763,12 @@ connectClient(Run.RenderStepped,function(dt)
   academy.sprintCaption=sprintCaption
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
- if not aimVisible then aimInfo.Visible=false;academy.updateAimedBossPlate()
- elseif (layoutChanged or academy.actionAimDirty) and aimInfo.Visible then
+ if aimVisible and (layoutChanged or academy.actionAimDirty) and aimInfo.Text~="" then
   academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard)
+ end
+ if not aimVisible or not (aimInfo.Parent and aimInfo.Parent.Enabled) then
+  aimInfo.Visible=false;academy.updateAimedBossPlate()
+ elseif layoutChanged then
   academy.updateAimedBossPlate(academy.hiddenBossPlate and academy.hiddenBossPlate.Parent,viewport,touch)
  end
  if sustainedBeams then
@@ -3944,22 +3947,23 @@ connectClient(Run.RenderStepped,function(dt)
     end
     local dodgeCue=dodgeWaiting and "" or (cd>0 or dodgeStatus~=nil) and " · MOVE CLEAR" or " · DODGE"
     local tightWarning=phase=="Windup" and academy.shortAimInset(viewport,touch,topDamageLane)
-    local text,available,showsHealth=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
+    local text,available,replacesPlate=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
      phase=="Windup" and academy.committedBossHint(bossModel,serverNow,bossRoot.Position) or nil,academy.trainingMovement,dodgeCue,tightWarning)
     aimText=text or "";aimColor=available and gold or (data.level<reqLevel and muted or white)
     bossCard=text~=nil
-    if showsHealth then aimedBossCore=bossCore end
+    if replacesPlate then aimedBossCore=bossCore end
    end
   end
  end
  if aimInfo.Text~=aimText then aimInfo.Text=aimText end
  if aimColor and aimInfo.TextColor3~=aimColor then aimInfo.TextColor3=aimColor end
- local aimShown=aimVisible and aimInfo.Text~=""
- academy.bossAimCard=aimShown and bossCard==true
- aimInfo.Visible=aimShown
- academy.updateAimedBossPlate(aimedBossCore,viewport,touch)
- if aimShown then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end
+ local hasAimCard=aimVisible and aimInfo.Text~=""
+ academy.bossAimCard=hasAimCard and bossCard==true
+ if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end
+ local aimShown=hasAimCard and aimInfo.Parent and aimInfo.Parent.Enabled
+ aimInfo.Visible=aimShown==true
+ academy.updateAimedBossPlate(aimShown and aimedBossCore or nil,viewport,touch)
  if academy.damageReadout.phase and hadBossRail~=(academy.bossAimOnRail==true and aimShown) then
   academy.stepDamageReadout(noticeNow,0,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end
