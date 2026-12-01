@@ -2,7 +2,7 @@
 
 Read `docs/ROADMAP.md` at the start of work; update its status, evidence and next action before finishing.
 
-Use `feature/microphone-city-redesign` as the shared development branch and update its existing PR #1 after completed, tested changes. The owner confirmed this branch on November 9; the separate `codex/microphone-combat` prototype/PR #2 is superseded and should not be merged wholesale. Fetch and preserve contributor updates before starting work; never force-push.
+Use the [Adaptive Swarm V3](docs/SWARM.md) workflow for authorized tasks. The current shared development checkout tracks `feature/standout-vertical-slice`. Verify the branch, upstream and intended PR before integration. Preserve contributor updates and use a normal push. Older prototype and PR references are historical.
 
 - Core concept: microphone-powered PvP with level-based progression. Latest owner direction excludes object destruction from the compact replacement; do not reintroduce destruction or repair objectives/systems. Preserve the archived original exactly.
 - Prioritize combat feel, correctness/security, progression balance, player readability and measured performance. Cosmetics, Robux products and badge configuration come later.

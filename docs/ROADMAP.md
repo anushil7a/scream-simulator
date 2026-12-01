@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+Adaptive Swarm V3 is configured in [the team workflow](SWARM.md). Gameplay and backlog execution are paused pending the owner's next task.
+
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 
 ## Master Overworld staging playtest
