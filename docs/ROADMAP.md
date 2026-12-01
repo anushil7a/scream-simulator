@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 keep Mar's solo upgrade guide visible on compact HUDs
+
+- An explicitly selected Mar route keeps its directions and Clear action while Team Effort, Underdog or Can't Touch This is active without a timer. Clearing the route brings the PvP quest back to the compact control. Timed quests and active solo quest interactions retain priority.
+- In zero-ID Studio, a fresh temporary profile accepted Team Effort through the regular server handler. The fixture selected the Mar route and staged arrival. The baseline priority showed **QUEST / 0/1** on the 52-pixel clone. The revised label showed **CLEAR / En route**, then **CLEAR / Talk Mar** at 41 × 21 pixels inside a 52 × 46 button. The 104 × 46 clone fit **Talk to Mar Soler**. Clearing the route restored Team Effort at 0/1, with the same quest attempt and zero coins. See `build/compact-mar-native/native-result.json`.
+- Independent review passed 313 navigation assertions with 63 negative controls and the gear suite with 31 controls. See `build/verify-compact-mar-solo-final.json` for full local checks. The disposable Studio tab closed. Physical touch, physical controller and an unassisted first-upgrade run remain open.
+
 ## November 30 switch City portal guidance at prompt range
 
 - The City Map guide reads the portal prompt's activation radius. Entering that range shows the hold instruction and stops the trail, even while a path calculation is pending. Other destinations retain the standard eight-stud arrival range.

@@ -197,6 +197,8 @@ stop=s.index(' local testBottom=',start)
 code=code.replace('__METER_LAYOUT__',s[start:stop])
 start=s.index('academy.clearGuide=function(')
 clear_guide=s[start:s.index('function academy.resolveGuide(',start)]
+start=s.index('function academy.isPlayerQuest(')
+player_quest=s[start:s.index('function academy.starterCoinAction(',start)]
 start=s.index('academy.compactObjective=button(')
 compact_ui=s[start:s.index('\nacademy.guideMenu=',start)]
 start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
@@ -237,7 +239,7 @@ local status='Follow the markers'
 local guideClears=0
 academy.guidePanel={Visible=true}
 academy.guide={GetStatus=function()return status end,Clear=function()guideClears+=1 end}
-''' + clear_guide + compact_ui + r'''
+''' + clear_guide + player_quest + compact_ui + r'''
 local function refresh(gameplayVisible)
 ''' + compact_render + r'''
  if academy.compactObjective.Visible then academy.refreshCompactObjective(false,voiceCooldown,nil,protectionRemaining>0) end
@@ -379,6 +381,28 @@ status='Arrived';academy.guideTarget=nil;refresh(true)
 check(b.Text=='VIEW QUEST\n1/3','Garden cue appeared without a current route target')
 academy.guideTarget={};academy.guideSelection={kind='mar',id='garden'};refresh(true)
 check(b.Text=='VIEW QUEST\n1/3','Unrelated Mar route replaced the active Garden cue')
+for _,entry in ipairs({{'arena_assist','ArenaAssist'},{'arena','Underdog'},{'dodge','Evade'}}) do
+ local id,event=table.unpack(entry)
+ quests[id]={id=id,goal=3,event=event}
+ data.activeQuest=id;data.quests[id]={progress=1}
+ academy.guideSelection={kind='mar',id='gardens'};academy.guideTarget={}
+ academy.marPosition={}
+ status='Follow the markers';refresh(true);academy.refreshCompactObjective(true)
+ check(b.Text=='CLEAR\nEn route','Active PvP quest hid the selected solo route')
+ status='Arrived';refresh(true);academy.refreshCompactObjective(true)
+ check(b.Text=='CLEAR\nTalk Mar','Active PvP quest hid the solo route arrival')
+ data.questTime=30;refresh(true)
+ check(b.Text=='VIEW QUEST\n1/3 · 30s','Solo route hid an active quest timer')
+ b.Activated();check(modal.Visible and academy.guideSelection.kind=='mar','Timed quest press lost its existing action')
+ modal.Visible=false;data.questTime=0
+ local before=guideClears
+ GuiService.SelectedObject=b
+ b.Activated();refresh(true)
+ check(guideClears==before+1 and GuiService.SelectedObject==nil and data.activeQuest==id
+  and data.quests[id].progress==1 and not modal.Visible and b.Text=='VIEW QUEST\n1/3',
+  'Clearing the solo route opened, changed, or hid the active PvP quest')
+end
+guideClears=0;academy.guideTarget={}
 data.activeQuest='beach';academy.guideSelection={kind='quest',id='beach'};academy.refreshCompactObjective(true)
 check(b.Text=='QUEST\nCollect\n0/6','Tight Beach arrival hid the Collect prompt cue')
 data.activeQuest='delivery';academy.guideSelection.id='delivery';refresh(true)
@@ -499,6 +523,10 @@ cases = [
      'Tight delivery drop-off hid the timer or retained the pickup cue'),
     ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
     ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
+    ('if quest and not academy.compactMarGuide() then', 'if quest then', 'Active PvP quest hid the selected solo route'),
+    ('if data.activeQuest and not academy.compactMarGuide() then', 'if data.activeQuest then',
+     'Clearing the solo route opened, changed, or hid the active PvP quest'),
+    ('and (data.questTime or 0)<=0', '', 'Solo route hid an active quest timer'),
     ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),
     ('status=academy.portalPromptHint()', 'status="Arrived"', 'Full portal guide omits the keyboard hold'),
     ('return "Clear guide\\n"..hold,tight', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the touch hold'),
@@ -563,7 +591,7 @@ cases = [
     ('and not keepQuestTracker', '', 'Route fallback hid a fitted active desktop quest step'),
     ('elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)',
      'elseif academy.guideSelection then academy.clearGuide()',
-     'Clearing the compact guide left controller movement in HUD navigation'),
+     'Clearing the solo route opened, changed, or hid the active PvP quest'),
     ('academy.clearGuide(academy.clearGuideButton)', 'academy.clearGuide()',
      'Clearing the full guide did not release gameplay HUD focus'),
     ('if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end',

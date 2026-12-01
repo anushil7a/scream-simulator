@@ -1541,13 +1541,18 @@ academy.trainingGuideButton.Visible=false
 academy.compactObjective=button(top,"CompactObjective","",UDim2.fromOffset(104,44),UDim2.fromOffset(62,0),function()
  if not academy.shortObjective or not academy.compactObjective.Visible
   or GuiService.MenuIsOpen or modal.Visible or devPanel.Visible or conversationPanel.Visible then return end
- if data.activeQuest then toggleTab("Quests",true,data.activeQuest)
+ if data.activeQuest and not academy.compactMarGuide() then toggleTab("Quests",true,data.activeQuest)
  elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)
  elseif academy.canGuideTraining() then academy.selectGuide("place","training",academy.compactObjective) end
 end)
 academy.compactObjective.Visible=false
 academy.compactObjective.TextSize=12
 academy.surface(academy.compactObjective,gold)
+function academy.compactMarGuide()
+ local selection=academy.guideSelection
+ return selection and selection.kind=="mar" and academy.guideTarget and (data.questTime or 0)<=0
+  and academy.isPlayerQuest(Config.GetQuest(data.activeQuest))
+end
 function academy.beamPreviewStats(power,active)
  local combat=Config.VoiceCombat
  if active then
@@ -1696,7 +1701,7 @@ end
 function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
  local selection=academy.guideSelection
  local quest=Config.GetQuest(data.activeQuest)
- if quest then
+ if quest and not academy.compactMarGuide() then
   local saved=data.quests[quest.id]
   local timer=data.questTime or 0
   local progress=string.format("%d/%d%s",saved and saved.progress or 0,quest.goal,timer>0 and string.format(" · %ds",timer) or "")
@@ -1748,7 +1753,7 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
    ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
-  elseif not data.activeQuest and academy.guideSelection then
+  elseif academy.guideSelection and (not data.activeQuest or academy.compactMarGuide()) then
    local routeStatus=({["FOLLOW GUIDE"]="En route",["NO ROUTE"]="No route",["ARRIVED"]="Arrived"})[headline]
    local count=detail:match("^%d+/%d+")
    if headline=="AIM & SPEAK" and count then
@@ -1874,6 +1879,9 @@ function academy.questReward(data)
   if readyToClaim(quest) then return quest end
  end
 end
+function academy.isPlayerQuest(quest)
+ return quest and (quest.event=="ArenaAssist" or quest.event=="Underdog" or quest.event=="Evade")
+end
 function academy.starterCoinAction(data)
  if Config.ResonanceLayout then return end
  if academy.questReward(data) then return "claim" end
@@ -1881,7 +1889,7 @@ function academy.starterCoinAction(data)
  local quest=Config.GetQuest(active)
  local openQuest=quest and not quest.retired and quest.coins>0
  local objective=openQuest and academy.NavigationCatalog.Resolve("quest",active,data)
- local pvpQuest=openQuest and (quest.event=="ArenaAssist" or quest.event=="Underdog" or quest.event=="Evade")
+ local pvpQuest=openQuest and academy.isPlayerQuest(quest)
  if objective and not pvpQuest then return "objective" end
  if not academy.NavigationCatalog.Resolve("place","gardens",data) then
   return objective and "objective" or nil
