@@ -56,7 +56,11 @@ local function unchanged(a,b,highSpec,lensAlpha,motif)
    elseif lensAlpha and i==4 and key=='CFrame' then
     check(equal(p.CFrame.Target,b[i].CFrame.Target) and near(b[i].CFrame.Position.Z,b[i].CFrame.Target.Z-b[i].Size.X*.5),'Endpoint lens was moved off the beam')
    elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and key=='Size' and not support then
-    check(near(p.Size.Y,b[i].Size.Y) and near(p.Size.Z,b[i].Size.Z),'Original collar or strand thickness changed')
+    if ribbon and highSpec.tier==10 then
+     check(b[i].Size.Y==b[i].Size.Z and b[i].Size.Y>=.19 and b[i].Size.Y<=.42,'Galactic rail outside its thickness budget')
+    else
+     check(near(p.Size.Y,b[i].Size.Y) and near(p.Size.Z,b[i].Size.Z),'Original collar or strand thickness changed')
+    end
    elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and (key=='CFrame' or key=='Size') then
     -- Motifs change only the endpoints and segment lengths. The tier oracle checks the exact shape.
    elseif support and key=='Size' then check(p.Size.X==b[i].Size.X,'Original supporting collar length changed')

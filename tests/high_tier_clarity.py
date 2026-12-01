@@ -20,7 +20,13 @@ local function hierarchy(rig,spec,tint,age)
    check(equal(p.Color,ring==1 and tint or tint:Lerp(black,.2)),'High-tier support tint changed')
    check(near(p.Transparency,ring==1 and .26+travel*.32 or .6+travel*.25),'High-tier support alpha changed')
   elseif i>collarEnd and i<=ribbonEnd then
-   check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,.35)) and p.Transparency==.22,'High-tier lightning hierarchy changed')
+   if spec.tier==10 then
+    local coreBlend=i<=collarEnd+18 and .22 or .42
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and p.Transparency==.14,
+     'Galactic rail hierarchy changed')
+   else
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,.35)) and p.Transparency==.22,'High-tier lightning hierarchy changed')
+   end
   elseif i>ribbonEnd then
    check(p.Material==Enum.Material.SmoothPlastic and equal(p.Color,tint) and p.Transparency==.55,'High-tier corona competed with contact')
   end

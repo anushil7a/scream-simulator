@@ -623,6 +623,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    line(rig,origin,origin+dir*math.min(length,1.5),radius*.12,color,.18,Enum.Material.SmoothPlastic)
   end
   local semanticCollarEnd=5
+  local helixFirst,helixLast
   if detailed and not suppressSecondary then
    local function offset(angle,r) return (right*math.cos(angle)+up*math.sin(angle))*r end
    local crown=tier>=9
@@ -679,22 +680,50 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      line(rig,center+collarOffset((i-1)*math.pi/5+phase,r,depth),center+collarOffset((i-.28)*math.pi/5+phase,r,depth),ringWidth,ringColor,ringAlpha,ringMaterial)
     end
    end
-   local strandColor=spec.strands>0 and color:Lerp(white,.35)
-   for strand=1,spec.strands do
-    local previous=origin
-    for i=1,12 do
-     local t=i/12
-     -- Angular, continuous electric filaments from VFX-02, not rotating beads.
-     -- Low-amplitude drift keeps crisp bends without random/strobing flashes.
-     local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
-     local taper=if tier==5 then t^.7 elseif tier==6 then math.sin(t*math.pi)^.5
-      elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
-     local shoulder=i%2==0 and .95 or .48
-     local depth=length*t
-     local radial=radius*shoulder*taper*spec.motif.radial
-     if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end
-     local point=origin+dir*depth+offset(phase,radial)
-     line(rig,previous,point,.075+tier*.012,strandColor,.22,Enum.Material.Neon);previous=point
+   if tier==10 then
+    -- Use the same filament allocation for two fuller, oppositely wound rails.
+    helixFirst=rig.used+1
+    local segments=spec.strands*12/2
+    local thickness=math.min(.42,width*.060,length*.068)
+    if rig.helixTint~=color then
+     rig.helixTint=color
+     rig.helixTintWarm=color:Lerp(white,.22)
+     rig.helixTintBright=color:Lerp(white,.42)
+    end
+    for rail=1,2 do
+     local hand=rail==1 and 1 or -1
+     local tint=rail==1 and rig.helixTintWarm or rig.helixTintBright
+     local previous=origin
+     for i=1,segments do
+      local t=i/segments
+      local depth=length*t
+      local phase=(rail-1)*math.pi+hand*(t*math.pi*2.8-age*.72)
+      local reach=math.min(radius*.85,crownRadius(depth))*math.sin(t*math.pi)^.36
+      local point=origin+dir*depth+offset(phase,reach)
+      local taper=.48+.52*math.sin((i-.5)*math.pi/segments)
+      line(rig,previous,point,thickness*taper,tint,.14,Enum.Material.Neon)
+      previous=point
+     end
+    end
+    helixLast=rig.used
+   else
+    local strandColor=spec.strands>0 and color:Lerp(white,.35)
+    for strand=1,spec.strands do
+     local previous=origin
+     for i=1,12 do
+      local t=i/12
+      -- Angular, continuous electric filaments from VFX-02, not rotating beads.
+      -- Low-amplitude drift keeps crisp bends without random/strobing flashes.
+      local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
+      local taper=if tier==5 then t^.7 elseif tier==6 then math.sin(t*math.pi)^.5
+       elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
+      local shoulder=i%2==0 and .95 or .48
+      local depth=length*t
+      local radial=radius*shoulder*taper*spec.motif.radial
+      if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end
+      local point=origin+dir*depth+offset(phase,radial)
+      line(rig,previous,point,.075+tier*.012,strandColor,.22,Enum.Material.Neon);previous=point
+     end
     end
    end
    for i=1,spec.sparks do
@@ -750,7 +779,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      p.LocalTransparencyModifier=1
     elseif partKind[p]=="detail" then
      -- Native templates must not erase the ten-level lightning progression.
-     if i>semanticCollarEnd then p.Color=detailTint end
+     if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end
      p.LocalTransparencyModifier=0
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35

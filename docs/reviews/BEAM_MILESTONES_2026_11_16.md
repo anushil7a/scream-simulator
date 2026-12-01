@@ -1,5 +1,15 @@
 # Beam milestone candidate, November 16
 
+## Galactic Singularity at level 100
+
+The owner's BEAM-10 concept covers levels 90–100 with braided strands along the shaft. In the game, level 90 retains its angular lightning. At 100, two oppositely wound rails rotate and taper back into the shot. Both use the equipped tint; base shots are gold. They reuse the 36 existing lightning segments. Quiet, far and crowded views keep their previous presentation.
+
+In a blind Studio comparison, the reviewer grouped A/D as the crossing rails and B/C as the angular strands in both views. The two samples per tier used the same geometry, camera and beam ages (0.55 and 1.80 seconds). The difference was clearest in profile. The firing view compresses the rails into a bright central shape. [Profile comparison](../images/beam-review-2026-12-01/helix-blind-profile.jpg) · [Firing view](../images/beam-review-2026-12-01/helix-blind-firing.jpg).
+
+In the 750 × 381 Studio landscape profile, two local client/server encounters tracked the moving Golem with a fixture camera. Synthetic mic input produced 11 gold beam updates at each tier. Level 90 dealt 201 damage and the successful level-100 repeat dealt 235. The player took 26 in both. One preceding level-100 trial still reported active at the fixture's 0.30-second stop check; a later read was inactive. On the repeat the replicated active interval was 2.67 seconds and the fixture observed the end event. This test does not establish human microphone latency. The boss silhouette and crossing warning strip remained visible; the chest motif was subtle. [Level 90 fight](../images/beam-review-2026-12-01/helix-boss-90.mp4) · [Level 100 fight](../images/beam-review-2026-12-01/helix-boss-100.mp4).
+
+Both camera angles retained all projected rail endpoints in 30/30 sampled ages. A renderer-only Studio test changed the same rig between Violet, Mint and Gold; both rails matched the authored blends to within one 8-bit channel step. The mocked warm full-detail frame measured 9 color blends against the existing ceiling of 10. No device frame-time, entitlement purchase, multiplayer or physical-phone claim follows from these checks. Test whether players recognize the capstone while moving their own camera.
+
 ## Boss contact and the combat HUD
 
 On a non-touch HUD with at least 1000 × 640 usable pixels, boss guidance moves above the health panel. NPC and player targets retain the regular aim layout. On shorter windows the ordinary placement leaves room for a long notification. Combat Stats, when enabled, places its damage and recap card beside the boss card and yields the space if higher-priority controls occupy it.

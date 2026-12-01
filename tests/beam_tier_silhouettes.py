@@ -135,7 +135,36 @@ for _,e in ipairs(cases)do
    for i=16,5+s.rings*10 do check(near(r.parts[i].Size.Y,.1) and near(r.parts[i].Size.Z,.1),'Supporting collar thickness changed')end
   end
   end
-  if s.strands>0 then
+  if s.tier==10 then
+   for rail=1,2 do
+    local previous=Vector3.zero
+    local previousRadial
+    for i=1,18 do
+     local part=r.parts[25+(rail-1)*18+i]
+     local point=part.CFrame.Target
+     local start=part.CFrame.Position*2-point
+     local radial=vec(point.X,point.Y,0)
+     check(near(point.Z,40*i/18) and (previous-start).Magnitude<.00001,
+      'Galactic finale did not draw two continuous 18-segment rails')
+     if previousRadial and i<18 then
+      local turn=previousRadial.X*radial.Y-previousRadial.Y*radial.X
+      check((rail==1 and turn>0) or (rail==2 and turn<0),'Galactic rails do not counter-wind')
+     end
+     if i==9 then
+      check(part.Size.Y>=.35 and radial.Magnitude>=2,'Galactic midshaft lost its visible rail weight')
+      local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .22 or .42)
+      check(near(part.Color.R,gold.R) and near(part.Color.G,gold.G) and near(part.Color.B,gold.B),
+       'Galactic rail lost the equipped tint')
+     end
+     previous,previousRadial=point,radial
+    end
+    check(previousRadial.Magnitude<.00001,'Galactic helix escaped its contact')
+   end
+   local before=r.parts[34].CFrame.Target
+   Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
+   check((r.parts[34].CFrame.Target-before).Magnitude>.15,'Galactic rails did not revolve')
+   Visuals.Animate(r,r.born+age,Vector3.zero,false)
+  elseif s.strands>0 then
    for strand=1,s.strands do
     for i=1,12 do
      local t=i/12
@@ -194,11 +223,12 @@ for _,level in ipairs({90,100}) do
     check(radial(a)<=math.min(a.Z*.27,7*1.10)+.001 and radial(b)<=math.min(b.Z*.27,7*1.10)+.001,
      'High-tier collar aperture clips the launch')
    end
-   for strand=1,spec.strands do
+   local strands,segments=spec.tier==10 and 2 or spec.strands,spec.tier==10 and 18 or 12
+   for strand=1,strands do
     local previous=Vector3.zero
     local biggest=0
-    for segment=1,12 do
-     local part=r.parts[25+(strand-1)*12+segment];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
+    for segment=1,segments do
+     local part=r.parts[25+(strand-1)*segments+segment];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
      check((a-previous).Magnitude<.00001 and b.Z>a.Z,'High-tier lightning detached or reversed')
      check(radial(b)<=b.Z*.22+.001,'High-tier lightning opens too wide at the muzzle')
      biggest=math.max(biggest,radial(b))
@@ -255,6 +285,12 @@ def main():
              'Actual ribbon ignores'),
             (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),
              'Actual collar ignores')]
+  cases += [(style,visual.replace('if tier==10 then\n    -- Use the same filament allocation','if false then\n    -- Use the same filament allocation'),
+             'Galactic finale did not draw two continuous 18-segment rails'),
+            (style,visual.replace('local hand=rail==1 and 1 or -1','local hand=1'),
+             'Galactic rails do not counter-wind'),
+            (style,visual.replace('math.min(.42,width*.060,length*.068)','math.min(.18,width*.060,length*.068)'),
+             'Galactic midshaft lost its visible rail weight')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
   print('PASS',len(cases),'targeted silhouette controls')

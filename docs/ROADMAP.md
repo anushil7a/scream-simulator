@@ -1,6 +1,6 @@
 # Scream Simulator development roadmap
 
-The [Golem warning and high-tier beam review](PLAYTEST_BACKLOG.md#seeing-the-golem-during-a-high-tier-beam) records a reproduced low-camera wash, its correction and native combat evidence. Continue testing upper-tier recognition during sustained fire.
+The [Golem warning and high-tier beam review](PLAYTEST_BACKLOG.md#seeing-the-golem-during-a-high-tier-beam) records the corrected low-camera wash. The [level-100 capstone comparison](reviews/BEAM_MILESTONES_2026_11_16.md#galactic-singularity-at-level-100) distinguishes its paired rails from level-90 lightning. Physical-phone recognition from a moving player's camera remains open.
 
 The owner activated [Adaptive Swarm V3](SWARM.md) on December 1. The [staging audit and improvement queue](PLAYTEST_BACKLOG.md#december-1-staging-audit) track native evidence, reviewer findings and outstanding gates. Visual work comes first.
 

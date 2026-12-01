@@ -17,10 +17,13 @@ assert {name: texture for name,texture in roles.items() if name.startswith('Core
 }, roles
 ENV=r'''
 function V.__eq(a,b)return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
+function Colors.__eq(a,b)return a.R==b.R and a.G==b.G and a.B==b.B end
 local tintLerps=0
+local helixTintLerps=0
 local lerpTint=Colors.Lerp
 function Colors:Lerp(color,alpha)
  tintLerps+=1
+ if alpha==.22 or alpha==.42 then helixTintLerps+=1 end
  return lerpTint(self,color,alpha)
 end
 local objects={}
@@ -345,6 +348,20 @@ local base=Color3.fromRGB(255,203,99)
 local light=tint:Lerp(Color3.fromRGB(245,252,255),.32)
 local baseLight=base:Lerp(Color3.fromRGB(245,252,255),.32)
 local function sameColor(a,b)return near(a.R,b.R) and near(a.G,b.G) and near(a.B,b.B) end
+local pale=Color3.fromRGB(245,252,255)
+local railWarm,railBright=tint:Lerp(pale,.22),tint:Lerp(pale,.42)
+local priorWarm=r.parts[26].Color
+helixTintLerps=0
+Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,100,false)
+Visuals.Animate(r,r.born+.86,Vector3.zero,false,true,false)
+check(helixTintLerps==2 and not sameColor(priorWarm,r.parts[26].Color)
+ and sameColor(r.parts[26].Color,railWarm) and sameColor(r.parts[44].Color,railBright),
+ "Changed equipped color did not rebuild both helix tints")
+helixTintLerps=0
+Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,Color3.fromRGB(32,235,88),100,false)
+Visuals.Animate(r,r.born+.87,Vector3.zero,false,true,false)
+check(helixTintLerps==0 and sameColor(r.parts[26].Color,railWarm) and sameColor(r.parts[44].Color,railBright),
+ "Unchanged equipped color repeated helix tint calculations")
 for _,level in ipairs({100,50,10}) do
  manager:Update(1,1,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
  Visuals.Animate(r,r.born+1,Vector3.zero,false,false,false)
@@ -469,9 +486,13 @@ def run(source):
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
  ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
- ('strandColor,.22,Enum.Material.Neon','color:Lerp(white,.35),.22,Enum.Material.Neon','repeat tint calculations'),
+ ('if rig.helixTint~=color then','if true then','Unchanged equipped color repeated helix tint calculations'),
+ ('if rig.helixTint~=color then','if not rig.helixTint then','Changed equipped color did not rebuild both helix tints'),
  ('p.Color=detailTint','p.Color=color:Lerp(accent,.35)','repeat tint calculations'),
- ('if i>semanticCollarEnd then p.Color=detailTint end','p.Color=detailTint','Native tint diluted the sonic wave'),
+ ('if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end',
+  'if helixFirst or i>semanticCollarEnd then p.Color=detailTint end','Changed equipped color did not rebuild both helix tints'),
+ ('if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end',
+  'if not helixFirst or i<helixFirst or i>helixLast then p.Color=detailTint end','Native tint diluted the sonic wave'),
  ('starterGlow and .2 or entry.baseLightEmission','entry.baseLightEmission','Early near-template glow washed out the tint'),
  ('       b:Destroy()\n       continue','       continue',
   'Unavailable FireBeam slash remained in the cloned render tree'),
