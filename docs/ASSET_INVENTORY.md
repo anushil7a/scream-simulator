@@ -53,6 +53,12 @@ The generic Studio warning for `203785492` also occurs in the [blank-place contr
 - Current generated geometry does not require a downloaded city package. Any future imported mesh, texture, sound or animation must record its source, creator/license, platform ID, ownership/access status, permitted use and script inspection here before being included in a release build.
 - Game-pass and badge identifiers remain owner configuration work. They are not substitute placeholder asset IDs and should not be represented as purchasable/redeemable content until configured and tested.
 
+## EastLava11 basalt bank study
+
+The [Blender authoring script](../staging/master-overworld/author_caldera_bank.py) produces an editable master, a GLB, triangle data and a zero-ID Studio preview in a fresh output directory. Run its documented background command from the project root. The broader caldera remains in development.
+
+The first [upright bank](images/caldera-study-2026-12-01/lava-basalt-bank.jpg) looked like a fence. Two lower, interrupted shelves and six rubble pieces replaced it. Terra accepted this localized shape in the [approach](images/caldera-study-2026-12-01/lava-shelves.jpg) and [oblique view](images/caldera-study-2026-12-01/lava-oblique-shelves.jpg). The GLB has eight closed meshes and 140 triangles. Studio rendered a disposable 224-wedge proxy from the visible faces. All proxy pieces were anchored with collision, touch and query disabled. The route across the bank returned seven waypoints both before and after insertion, and a character crossed to within 0.98 studs of its target. The production map does not instantiate this study. The channel still needs work on the transition between molten surface and rock.
+
 ## Release handoff
 
 Build from source using the root README. Generated place files under `build/` are not committed assets. Before publication, verify actual experience ownership/access for any newly added asset IDs, inspect runtime dependencies, and complete the device, animation and live-audio checks in `IMPLEMENTATION_STATUS.md`.
