@@ -2674,7 +2674,22 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  elseif conversationPanel.Visible then conversationView.refreshProducts() end
  if modal.Visible then render() end
 end)
+academy.noticeTriggerDown={}
+function academy.pageNoticeTrigger(input,processed)
+ if input.KeyCode~=Enum.KeyCode.ButtonR2 or not input.UserInputType.Name:match("^Gamepad%d+$") then return end
+ local device,pressure=input.UserInputType,input.Position.Z
+ if pressure<=.1 then
+  academy.noticeTriggerDown[device]=nil
+ elseif pressure>=.25 and not academy.noticeTriggerDown[device] then
+  academy.noticeTriggerDown[device]=true
+  if not processed and windowFocused and not GuiService.MenuIsOpen and not UIS:GetFocusedTextBox() then
+   noticeView:PageDown(os.clock())
+  end
+ end
+end
+connectClient(UIS.InputChanged,academy.pageNoticeTrigger)
 connectClient(UIS.InputBegan,function(input,processed)
+ if input.KeyCode==Enum.KeyCode.ButtonR2 then academy.pageNoticeTrigger(input,processed);return end
  if processed or GuiService.MenuIsOpen or UIS:GetFocusedTextBox() then return end
  local k=input.KeyCode
  local inputType=input.UserInputType
@@ -2705,6 +2720,7 @@ connectClient(UIS.InputBegan,function(input,processed)
  elseif k==Enum.KeyCode.T then requestTalk() end
 end)
 connectClient(UIS.InputEnded,function(input)
+ if input.KeyCode==Enum.KeyCode.ButtonR2 then academy.noticeTriggerDown[input.UserInputType]=nil end
  if input.KeyCode==Enum.KeyCode.E then releaseCapture("keyboard")
  elseif input.KeyCode==Enum.KeyCode.ButtonR1 and captureSource and captureSource==input.UserInputType then releaseCapture(captureSource)
  elseif captureSource==input or (typeof(captureSource)=="Instance" and captureSource.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1) then releaseCapture(captureSource) end
@@ -2727,6 +2743,7 @@ connectClient(p:GetAttributeChangedSignal("TestFlight"),function()
  elseif captureSource then cancelCapture() end
 end)
 connectClient(UIS.GamepadDisconnected,function(inputType)
+ academy.noticeTriggerDown[inputType]=nil
  if academy.sprintSource==inputType then setSprint(false) end
  if captureSource==inputType then cancelCapture() end
  if sustainedControl and academy.beamController==inputType then
@@ -3425,11 +3442,11 @@ connectClient(Run.RenderStepped,function(dt)
  local noticeVisible=(gameplayVisible or modal.Visible) and windowFocused and not GuiService.MenuIsOpen
  local noticeNow=os.clock()
  local noticeDeferred=academy.deferArrivalNotice(shortLandscape,arenaActive)
- noticeView:Update(notice,noticeLayout,noticeVisible and not noticeDeferred,noticeNow,viewport.X<820 and 14 or 16,notifications.active)
+ noticeView:Update(notice,noticeLayout,noticeVisible and not noticeDeferred,noticeNow,viewport.X<820 and 14 or 16,notifications.active,academy.gamepad)
  local nextNotice=notifications:Step(dt,noticeView:CanAdvance())
  if nextNotice~=notice then
   notice=nextNotice;noticeDeferred=academy.deferArrivalNotice(shortLandscape,arenaActive)
-  noticeView:Update(notice,noticeLayout,noticeVisible and not noticeDeferred,noticeNow,viewport.X<820 and 14 or 16,notifications.active)
+  noticeView:Update(notice,noticeLayout,noticeVisible and not noticeDeferred,noticeNow,viewport.X<820 and 14 or 16,notifications.active,academy.gamepad)
  end
  title.Visible=not (shortLandscape and modal.Visible and noticeView.visible)
  shop.Visible=not GuiService.MenuIsOpen and not (conversationPanel and conversationPanel.Visible)

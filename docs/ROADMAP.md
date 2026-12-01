@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Let controllers read long notices without leaving menu focus
+
+- **RT / R2** pages an overflowing notice with overlapping lines. The notice still needs bottom exposure and reading time before the queue advances. A press works with digital or analog controller events and pages once per release cycle. Pointer and touch scrolling still work.
+- In a zero-ID City Studio playtest, the PS5 emulator sent analog changes without a button-begin event. The final build moved the staged save warning from 0 to 28 and then to its 64-pixel bottom over three trigger presses. The header and body fit their text allocations, the last line was visible, and the Quests tab stayed selected through dismissal. The fixture staged the notice size, controller mode and window focus for the docked emulator. Earlier diagnostic fixtures failed to initialize or did not page. See `build/controller-notice-native/native-result.json`.
+- Independent review passed 866 notice assertions with 70 negative controls and 116 controller assertions with 23 negative controls. See `build/verify-controller-notice-analog-final.json` for the full run. Physical console, real voice, linked travel and live persistence remain open. Next local visual candidate: Metronome's committed kick moves the boot forward without pitching it. Check the authored rig and preserve its existing warning footprint.
+
 ## Explain the quiet reset on the aimed PvP card
 
 - The opponent card now says **Go quiet** while the armed voice gate is waiting for silence or a failed start acknowledgement is still in its retry delay. Aiming at an otherwise reachable opponent returns to gold after the reset. Cooldown, shields, range and cover continue to take precedence where applicable.

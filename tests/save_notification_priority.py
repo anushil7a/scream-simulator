@@ -10,7 +10,7 @@ setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assi
 setup=setup.replace('local function notify(message,urgent)table.insert(notices,message);table.insert(urgentNotices,urgent==true)end',
  '''local notifications=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue').new()
 local function notify(message,urgent,key)notifications:Push(message,urgent,key)end''')
-receiver=client[client.index('local lastMilestone'):client.index('connectClient(UIS.InputBegan')]
+receiver=client[client.index('local lastMilestone'):client.index('academy.noticeTriggerDown={}')]
 state=server[server.index('local function state('):server.index('Commerce.Start(')]
 autosave=server[server.index('local function autosave('):server.index('local function stepAutosaves(now)')]
 speaker=server[server.index('local function gearAction('):server.index('local function vendorPurchase(')]

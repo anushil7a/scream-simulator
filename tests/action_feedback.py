@@ -7,7 +7,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 server = (root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-receiver = client[client.index('local lastMilestone'):client.index('connectClient(UIS.InputBegan')]
+receiver = client[client.index('local lastMilestone'):client.index('academy.noticeTriggerDown={}')]
 speaker = server[server.index('local function gearAction('):server.index('local function vendorPurchase(')]
 start = server.index(' elseif verb=="ClaimQuest" then') + len(' elseif verb=="ClaimQuest" then')
 claim = server[start:server.index(' elseif verb=="SetSettings"', start)]

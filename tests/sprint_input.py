@@ -29,11 +29,12 @@ local function button(parent,name,_,_,_,activate)
  parent[name]=widget;activateHud[name]=activate
  return widget
 end
-local began,ended,disconnected,menuClosed
-local keys={LeftShift='shift',V='v',ButtonY='y',ButtonB='b',ButtonR1='r1',ButtonL1='l1',ButtonL2='l2',ButtonL3='l3'}
-local Enum={KeyCode=keys};UIS.InputBegan={};UIS.InputEnded={};UIS.GamepadDisconnected={}
+local began,ended,changed,disconnected,menuClosed
+local noticePages=0;local noticeView={PageDown=function()noticePages+=1;return true end}
+local keys={LeftShift='shift',V='v',ButtonY='y',ButtonB='b',ButtonR1='r1',ButtonR2='r2',ButtonL1='l1',ButtonL2='l2',ButtonL3='l3'}
+local Enum={KeyCode=keys};UIS.InputBegan={};UIS.InputEnded={};UIS.InputChanged={};UIS.GamepadDisconnected={}
 local function connectClient(signal,fn)
- if signal==UIS.InputBegan then began=fn elseif signal==UIS.InputEnded then ended=fn elseif signal==GuiService.MenuClosed then menuClosed=fn else disconnected=fn end
+ if signal==UIS.InputBegan then began=fn elseif signal==UIS.InputChanged then changed=fn elseif signal==UIS.InputEnded then ended=fn elseif signal==GuiService.MenuClosed then menuClosed=fn else disconnected=fn end
 end
 local captureSource;local sustainedControl={armed=false,SetArmed=function(self,armed)self.armed=armed end};local actions={}
 local function toggle()table.insert(actions,'menu')end
@@ -50,7 +51,7 @@ local function releaseCapture(source)if captureSource==source then captureSource
 local function cancelCapture()captureSource=nil;table.insert(actions,'cancel')end
 local messages={};local action={FireServer=function(_,verb,arg)assert(verb=='Sprint');table.insert(messages,arg)end}
 '''
-dispatch=s[s.index('connectClient(UIS.InputBegan,'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
+dispatch=s[s.index('academy.noticeTriggerDown={}'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
 voice=s[s.index('local function toggleVoice('):s.index('local function screamToggleLabel(')]
 disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope')]
 focus_start=s.index('do\n local scope')
@@ -110,7 +111,9 @@ sprintFromHud({Name='MouseButton1'},sprintButton)
 check(not sprinting and GuiService.SelectedObject==sprintButton,'Pointer Sprint cleared controller focus')
 GuiService.SelectedObject=nil
 local function press(key,device,processed)
- began({KeyCode=key,UserInputType=device or primary},processed or false)
+ local input={KeyCode=key,UserInputType=device or primary,Position={Z=1}}
+ began(input,processed or false)
+ if key==keys.ButtonR2 then ended(input) end
 end
 press(keys.ButtonY,keyboard)
 press(keys.ButtonY,primary,true)
@@ -118,6 +121,31 @@ windowFocused=false;press(keys.ButtonY);windowFocused=true
 GuiService.MenuIsOpen=true;press(keys.ButtonY);GuiService.MenuIsOpen=false
 typing=true;press(keys.ButtonY);typing=false
 check(#actions==0,'Blocked or non-gamepad input activated an action')
+press(keys.ButtonR2,keyboard);press(keys.ButtonR2,primary,true)
+windowFocused=false;press(keys.ButtonR2);windowFocused=true
+GuiService.MenuIsOpen=true;press(keys.ButtonR2);GuiService.MenuIsOpen=false
+typing=true;press(keys.ButtonR2);typing=false
+check(noticePages==0,'Blocked input paged a notice')
+local priorFocus={};GuiService.SelectedObject=priorFocus
+press(keys.ButtonR2)
+check(noticePages==1 and GuiService.SelectedObject==priorFocus and #actions==0,'Controller could not page with menu focus intact')
+local function analog(z,processed)
+ changed({KeyCode=keys.ButtonR2,UserInputType=primary,Position={Z=z}},processed==true)
+end
+analog(.12);analog(.24)
+check(noticePages==1,'Trigger noise paged the notice')
+analog(.31);analog(.6);analog(.18);analog(.4)
+check(noticePages==2,'Held analog trigger paged more than once')
+analog(.05);analog(.31)
+check(noticePages==3,'Released analog trigger could not page again')
+analog(0);analog(.31,true);analog(.7)
+check(noticePages==3,'Processed analog trigger paged without a new press')
+disconnected(primary);analog(.31)
+check(noticePages==4 and GuiService.SelectedObject==priorFocus,'Analog disconnect left paging latched')
+analog(0)
+
+GuiService.SelectedObject=nil
+
 press(keys.ButtonY);press(keys.ButtonR1);press(keys.ButtonL1);press(keys.ButtonL2)
 check(table.concat(actions,',')=='menu,voice,dodge,talk','Controller actions were not dispatched')
 check(sustainedControl.armed,'Controller did not arm the voice double')
@@ -349,3 +377,15 @@ for changed,failure in (
     result=run(dispatch,**changed)
     assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
 print('PASS 20 controller input negative controls')
+
+for old,new,failure in (
+    ('if input.KeyCode==Enum.KeyCode.ButtonR2 then academy.pageNoticeTrigger(input,processed);return end','',
+     'Controller could not page with menu focus intact'),
+    ('connectClient(UIS.InputChanged,academy.pageNoticeTrigger)','connectClient(UIS.InputChanged,function() end)',
+     'Held analog trigger paged more than once'),
+    ('pressure>=.25 and not academy.noticeTriggerDown[device]', 'pressure>=.25',
+     'Held analog trigger paged more than once'),
+):
+    result=run(dispatch.replace(old,new))
+    assert result.returncode!=0 and failure in result.stderr,result.stdout+result.stderr
+print('PASS three notice paging dispatch negative controls')

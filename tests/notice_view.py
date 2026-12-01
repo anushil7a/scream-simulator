@@ -50,6 +50,40 @@ do
  check(styled.hintStroke.ClassName=='UIStroke' and styled.hintStroke.Name=='NoticeScrollHintStroke' and styled.hintStroke.Parent==styled.hint and styled.hintStroke.ApplyStrokeMode==Enum.ApplyStrokeMode.Border and styled.hintStroke.Thickness==1 and styled.hintStroke.Transparency==.65,'Scroll hint stroke wrong')
  styled:Destroy()
 end
+do
+ local controller=make()
+ local message=string.rep("Read this important notice. ",8)
+ local layout={available=true,x=0,y=0,width=154,height=48}
+ local entry={}
+ now=1
+ controller:Update(message,layout,true,now,14,entry,true)
+ check(controller.hint.Text=='RT / R2: scroll','Overflow did not explain its controller action')
+ check(type(controller.PageDown)=='function','Controller cannot page the notice')
+ check(not controller:CanAdvance(),'Controller overflow expired before paging')
+ controller.scroll.MouseEnter:Fire()
+ local position=0
+ for _=1,40 do
+  local advanced=controller:PageDown(now)
+  local y=controller.scroll.CanvasPosition.Y
+  check(y>=position and y-position<=controller.visibleHeight-16,'Controller skipped unseen lines')
+  if not advanced then break end
+  check(y>position,'Controller consumed a page without moving')
+  position=y
+ end
+ check(position==controller.contentHeight-controller.visibleHeight,'Controller cannot reach the bottom')
+ controller:Update(message,layout,true,now,14,entry,true)
+ check(not controller:CanAdvance(),'Scrolling charges dwell')
+ now=3
+ controller:Update(message,layout,true,now,14,entry,true)
+ check(controller:CanAdvance() and not controller:PageDown(now),'Controller cannot finish reading the bottom')
+ controller:Update(message,layout,true,now,14,{},true)
+ check(controller.scroll.CanvasPosition.Y==0 and not controller:CanAdvance(),'Same-text replacement keeps stale exposure')
+ controller:Update(message,layout,false,now,14,entry,true)
+ check(not controller:PageDown(now),'Controller scrolled a hidden notice')
+ controller:Update(message,layout,true,now,14,entry,false)
+ check(controller.hint.Text=='Scroll for full notice' and not controller:PageDown(now),'Pointer mode retained the controller action')
+ controller:Destroy()
+end
 local CityMap={aspectRatio=1.2}
 MINI
 local samples=SAMPLES
@@ -556,6 +590,16 @@ def run(layout,view,body=checks,error=None):
  if error:assert r.returncode and error in out,out;print('PASS control:',error)
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
+if a.negative_controls:
+ for old,new,error in [
+     ('position.Y+self.visibleHeight-16','position.Y+self.visibleHeight','Controller skipped unseen lines'),
+     ('local nextY=math.min(position.Y+self.visibleHeight-16,self.contentHeight-self.visibleHeight)','local nextY=position.Y+self.visibleHeight-16','Controller cannot reach the bottom'),
+     ('self.pauseUntil=now+1','self.pauseUntil=now','Scrolling charges dwell'),
+     (' self.hover=false\n self.pauseUntil=now+1',' self.pauseUntil=now+1','Controller cannot finish reading the bottom'),
+     ('not self.visible or not self.overflow or not self.gamepad','not self.overflow or not self.gamepad','Controller scrolled a hidden notice'),
+ ]:
+  assert sources['NoticeView'].count(old)==1
+  run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
 if a.negative_controls:
  run(sources['NoticeLayout'].replace('if status and result.available and Layout.Overlaps(result,status) then','if false then',1),
      sources['NoticeView'],error='Landscape notice covers health and progress')
