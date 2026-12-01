@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Master Overworld staging playtest
+
+Build the separate local place with `python staging/master-overworld/build.py` and open `build/MasterOverworld-Studio.rbxl` in Studio. Press Play to construct the world. The stage uses temporary progress and the existing combat, voice, gear, boss, and quest systems.
+
+Nexus City and five boss districts connect through the existing island routes. Meridian Bowl uses a circular server combat volume and matching minimap. Each regional crystal unlocks a Nexus return dial and a local survey objective. The outer pier leads to Tideglass Grotto and a sparring deck. The daily signal grants local coins once per UTC day during the session.
+
+Independent offline review caught and corrected a misplaced arena coach, obstructed clock dial, and blocked sightlines to the Astral portal and caldera. A one-player native Studio run verified 748 anchored stage parts, ground under all seven boss homes, streamed arena turf, the safe and PvP HUD states, native water and ridge voxels, and the transit labels. Native pathfinding returned Success for all five crystal-to-boss routes plus four hub, arena and pier routes. A scripted daily prompt displayed 10 coins. Physical input and a second player remain open. Before promotion, check streamed entry, multiplayer boundaries and boss approaches, controller interaction, lighting and mobile performance. The generated route overview and seven-view geometry study are in the local build folder.
+
 ## Keep the Siren Captain's horns inside the Twin Sirens warning lanes
 
 - Reduced the Captain's body roll during the Twin Sirens windup from -4 to -1.5 degrees and at confirmed impact from +3 to +2 degrees. The horns still follow the body. Warning geometry, cast timing and server damage use the existing rules.

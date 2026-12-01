@@ -1,0 +1,179 @@
+-- The Academy plateau is at y=32. Its fountain, spawn spine and training
+-- strip are north of these southern lots. Entrances face the spawn spine.
+local Players = game:GetService("Players")
+local v = Vector3.new
+local rgb = Color3.fromRGB
+local mat = Enum.Material
+local ivory = rgb(223, 220, 197)
+local ink = rgb(34, 57, 70)
+local copper = rgb(177, 119, 64)
+local glass = rgb(65, 105, 123)
+local cedar = rgb(142, 97, 63)
+local mint = rgb(114, 220, 201)
+
+local function lot(root, name, x, z)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = root
+	local function piece(name_, size, pos, color, material, solid, tilt, class)
+		local part = Instance.new(class or "Part")
+		part.Name = name_
+		part.Anchored = true
+		part.Size = size
+		part.CFrame = CFrame.new(v(x,32,z) + pos) * (tilt or CFrame.identity)
+		part.Color = color
+		part.Material = material
+		part.CanCollide = solid == true
+		part.CanQuery = part.CanCollide
+		part.CanTouch = class == "Seat"
+		part.CastShadow = material ~= mat.Neon
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Parent = model
+		return part
+	end
+	return model, piece
+end
+
+local function inscription(part, words)
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 30
+	surface.MaxDistance = 115
+	surface.LightInfluence = 0.24
+	surface.Parent = part
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(.94,.87)
+	text.Position = UDim2.fromScale(.03,.065)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextColor3 = rgb(228,241,230)
+	text.TextScaled = true
+	text.Text = words
+	text.Parent = surface
+	return text
+end
+
+local function arcade(root, name, title, tab, x, z, floors, accent)
+	local _, part = lot(root, name, x, z)
+	-- Each storefront opens directly onto its own paved walk from the spawn spine.
+	local thresholdZ = z-12
+	local avenueEdgeZ = -247
+	local walkDepth = thresholdZ-avenueEdgeZ
+	local walkZ = (thresholdZ+avenueEdgeZ)/2-z
+	part("ArcadeWalk",v(8,.08,walkDepth),v(0,.04,walkZ),rgb(188,173,146),mat.Pavement)
+	for _,side in {-1,1} do
+		part("WalkBorder",v(.38,.08,walkDepth),v(side*4.19,.04,walkZ),ivory,mat.Limestone)
+	end
+	-- Open six-stud shopfront. A recessed ground-floor counter sits behind the colonnade.
+	part("Floor", v(30,.6,20), v(0,.3,0), ivory, mat.Concrete, true)
+	part("BackWall", v(28,8,1), v(0,4.6,8.7), ivory, mat.Concrete, true)
+	for _, side in {-1,1} do
+		part("StairCheek",v(2,1,5),v(side*13,.5,-10),ink,mat.Slate,true)
+		part("ArcadePier",v(1.25,9,1.25),v(side*12.6,5.1,-7.8),ink,mat.Metal,true)
+		part("WingWall",v(1,8,11),v(side*13.5,4.6,3.2),ivory,mat.Concrete,true)
+	end
+	part("Threshold",v(24,.3,2),v(0,.15,-11),ivory,mat.Limestone,true)
+	part("Counter", v(16,3.2,3),v(0,2.2,4.6),cedar,mat.WoodPlanks,true)
+	local desk = part("CounterTop",v(17,.4,3.7),v(0,4,4.6),ink,mat.Slate,true)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name.."Terminal"
+	prompt.ObjectText = title
+	prompt.ActionText = "Browse"
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("NexusTab", tab)
+	prompt.Parent = desk
+	part("Canopy",v(31,1,19),v(0,10,.3),ink,mat.Metal,true)
+	local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
+	inscription(fascia,title)
+	for floor = 1,floors do
+		local y = 10.5 + (floor-1)*6
+		local setback = floor == floors and 2 or 0
+		local width = 26-setback*2
+		part("WindowReveal",v(width,5.5,12-setback),v(0,y+2.75,2+setback/2),glass,mat.SmoothPlastic,true)
+		for _, side in {-1,1} do
+			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),ivory,mat.Concrete)
+		end
+		for _, column in {-1,0,1} do
+			part("Mullion",v(.28,5.5,.32),v(column*6,y+2.75,-4+setback-.16),ink,mat.Metal)
+		end
+		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),ivory,mat.Concrete,true)
+		part("BalconyLip",v(width+2.5,.6,.42),v(0,y+6.3,-5.9+setback),accent,mat.Metal)
+	end
+	local roofY=10.5+floors*6
+	part("Crown",v(14,2.5,9),v(1,roofY+1.25,2.5),ink,mat.Metal,true)
+	for i=1,3 do
+		part("AcousticFin",v(.7,3+i,8),v(-3+2*i,roofY+2.5+(3+i)/2,2.5),accent,mat.Metal,false,
+			CFrame.Angles(0,0,math.rad(-9)))
+	end
+	part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon)
+end
+
+local function rankings(root)
+	local model, part = lot(root,"NexusForum",-270,-211)
+	for _, side in {-1,1} do
+		part("Standard",v(1.25,13,1.25),v(side*8,6.5,0),ink,mat.Metal,true)
+		part("StandardFoot",v(2.5,.6,2.5),v(side*8,.3,0),ivory,mat.Limestone,true)
+	end
+	local board = part("RankingBoard",v(15,9,1),v(0,8,0),ink,mat.Metal,true)
+	local header = part("Header",v(18,2,1.4),v(0,13.6,0),copper,mat.Metal,true)
+	inscription(header,"NEXUS  /  SERVER RANKS")
+	local readout = inscription(board,"Waiting for levels")
+	local function refresh(exclude)
+		local rows = {}
+		for _, player in Players:GetPlayers() do
+			local level = player:GetAttribute("ScreamLevel")
+			if player ~= exclude and type(level) == "number" then
+				table.insert(rows, {name=player.DisplayName, id=player.UserId, level=level})
+			end
+		end
+		table.sort(rows,function(a,b)
+			if a.level == b.level then return a.id < b.id end
+			return a.level > b.level
+		end)
+		local lines = {}
+		for i=1,math.min(4,#rows) do
+			local row = rows[i]
+			lines[i] = string.format("%d    %s    Lv %d",i,row.name,row.level)
+		end
+		readout.Text = #lines > 0 and table.concat(lines,"\n") or "Waiting for levels"
+	end
+	local listeners = {}
+	local function watch(player)
+		if listeners[player] then return end
+		listeners[player] = player:GetAttributeChangedSignal("ScreamLevel"):Connect(refresh)
+		refresh()
+	end
+	local joined = Players.PlayerAdded:Connect(watch)
+	local leaving = Players.PlayerRemoving:Connect(function(player)
+		if listeners[player] then listeners[player]:Disconnect(); listeners[player] = nil end
+		refresh(player)
+	end)
+	for _, player in Players:GetPlayers() do watch(player) end
+	model.Destroying:Connect(function()
+		joined:Disconnect()
+		leaving:Disconnect()
+		for _, signal in listeners do signal:Disconnect() end
+	end)
+	for _, side in {-1,1} do
+		local seatX=side*10
+		local turn=CFrame.Angles(0,math.pi,0)
+		part("BenchBase",v(4,.8,2),v(seatX,.4,-11),ink,mat.Metal,true)
+		part("ForumSeat",v(4,.55,2.4),v(seatX,1.075,-11),cedar,mat.Wood,true,turn,"Seat")
+		part("BenchBack",v(4,1.5,.35),v(seatX,1.65,-12.35),cedar,mat.Wood,true)
+	end
+end
+
+return function(parent)
+	local root = Instance.new("Folder")
+	root.Name = "NexusCity"
+	root.Parent = parent
+	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
+	arcade(root,"ColourHouse","COLOUR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
+	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))
+	rankings(root)
+	return root
+end

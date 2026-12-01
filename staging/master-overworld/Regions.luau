@@ -1,0 +1,253 @@
+-- Hand-built perimeter landmarks. All offsets use the corresponding live boss home.
+local Catalog = require(game:GetService("ReplicatedStorage").Shared.BossCatalog)
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
+local stone, metal, glow = Enum.Material.Slate, Enum.Material.Metal, Enum.Material.Neon
+local pale, basalt, bronze = Color3.fromRGB(200,192,174), Color3.fromRGB(54,49,65), Color3.fromRGB(173,128,69)
+local purple, blue, ember = Color3.fromRGB(153,101,220), Color3.fromRGB(48,80,118), Color3.fromRGB(255,122,46)
+
+local function piece(model,name,size,frame,color,material,solid,kind)
+	local p = Instance.new(kind == "Wedge" and "WedgePart" or "Part")
+	p.Name, p.Size, p.CFrame = name,size,frame
+	p.Color, p.Material, p.Anchored = color,material,true
+	p.CanCollide, p.CanQuery, p.CanTouch = solid == true,solid == true,false
+	p.CastShadow = material ~= glow and math.min(size.X,size.Y,size.Z) > .35
+	if kind == "Disc" then p.Shape = Enum.PartType.Cylinder end
+	p.Parent = model
+	return p
+end
+
+local function rod(model,name,origin,a,b,width,color,material)
+	local line = b-a
+	return piece(model,name,V(width,width,line.Magnitude),origin*CFrame.lookAt((a+b)/2,b),color,material,false)
+end
+
+local function dial(model,origin)
+	piece(model,"Dial surround",V(.65,11,11),origin*A(0,pi/2,0),bronze,metal,false,"Disc")
+	piece(model,"Porcelain dial",V(.32,9.9,9.9),origin*CF(0,0,-.45)*A(0,pi/2,0),pale,Enum.Material.Marble,false,"Disc")
+	for i=1,12 do
+		local a=i*pi/6
+		piece(model,"Applied index",V(.29,i%3==0 and 1.4 or .8,.25),origin*CF(4*sin(a),4*cos(a),-.67)*A(0,0,-a),blue,metal,false)
+	end
+	rod(model,"Minute hand",origin,V(0,0,-1),V(2.5,2.9,-1),.32,basalt,metal)
+	rod(model,"Hour hand",origin,V(0,0,-.92),V(-2,1.2,-.92),.45,basalt,metal)
+end
+
+local function chronos(m,o)
+	piece(m,"Tower footing",V(17,2,15),o*CF(0,1,0),basalt,stone,true)
+	piece(m,"Clockhouse",V(13,27,11),o*CF(0,15.5,0),pale,Enum.Material.Limestone,true)
+	for _,x in {-5,5} do
+		piece(m,"Blue ceramic fluting",V(1.5,19,1),o*CF(x,12,-5.9),blue,metal,false)
+	end
+	for _,y in {4,16,29} do piece(m,"Cornice",V(15.6,1,13),o*CF(0,y,0),bronze,metal,true) end
+	dial(m,o*CF(0,23,-5.85))
+	local access=piece(m,"Escapement window",V(6.6,7,.35),o*CF(0,11,-5.85),basalt,metal,false)
+	local face=Instance.new("SurfaceGui"); face.Name="Clockwork"; face.Face=Enum.NormalId.Front
+	face.CanvasSize=Vector2.new(160,160); face.LightInfluence=.75; face.Parent=access
+	local wheel=Instance.new("Frame"); wheel.Name="EscapementWheel"; wheel.Size=UDim2.fromScale(.74,.74)
+	wheel.Position=UDim2.fromScale(.5,.5); wheel.AnchorPoint=Vector2.new(.5,.5); wheel.BackgroundTransparency=1
+	wheel.Parent=face
+	for tooth=0,5 do
+		local bar=Instance.new("Frame"); bar.AnchorPoint=Vector2.new(.5,.5); bar.Position=UDim2.fromScale(.5,.5)
+		bar.Size=UDim2.fromScale(1,.16); bar.BackgroundColor3=bronze; bar.BorderSizePixel=0
+		bar.Rotation=30*tooth; bar.Parent=wheel
+	end
+	local hub=Instance.new("Frame"); hub.Size=UDim2.fromScale(.64,.64); hub.AnchorPoint=Vector2.new(.5,.5)
+	hub.Position=UDim2.fromScale(.5,.5); hub.BackgroundColor3=bronze; hub.BorderSizePixel=0; hub.Parent=wheel
+	local cut=Instance.new("UICorner"); cut.CornerRadius=UDim.new(.5,0); cut.Parent=hub
+	game:GetService("CollectionService"):AddTag(wheel,"MasterOverworldClockWheel")
+	for _,side in {-1,1} do
+		piece(m,"Folded roof",V(8.6,6,8.6),o*CF(side*4.25,32.5,0)*A(0,side*pi/2,0),blue,metal,true,"Wedge")
+	end
+	rod(m,"Lightning finial",o,V(0,31,0),V(0,41,0),.6,bronze,metal)
+end
+
+local function crystal(m,o,h,color)
+	for n=0,3 do
+		local a=n*pi/2
+		piece(m,"Cut crystal facet",V(h*.29,h,h*.29),o*A(0,a,0)*CF(0,h/2,h*.14),color,glow,false,"Wedge")
+	end
+end
+
+local function carvedPier(m,o,h)
+	piece(m,"Dressed stone plinth",V(5,1.4,5),o*CF(0,.7,0),basalt,stone,true)
+	piece(m,"Broken fluted shaft",V(3.6,h,3.6),o*CF(0,1.4+h/2,0),pale,Enum.Material.Sandstone,true)
+	piece(m,"Residual copper collar",V(4.2,.75,4.2),o*CF(0,h+1.65,0),bronze,metal,false)
+end
+
+local function titan(m,o)
+	-- The west terrace stands beside the north/south CoastArena path.
+	carvedPier(m,o*CF(33,0,-5),5.5)
+	carvedPier(m,o*CF(-27,0,-8),8.2)
+	piece(m,"Ruined inscription beam",V(13,2.5,3.5),o*CF(-19,1.25,-8)*A(0,.17,0),basalt,stone,true)
+	for index=-2,2 do
+		local a=index*.30
+		local bay=o*CF(55*sin(a),0,55*(1-cos(a)))*A(0,-a,0)
+		local h=index==-2 and 8 or (index==1 and 13 or 17)
+		piece(m,"Stepped plinth",V(7,2,8),bay*CF(0,1,0),basalt,stone,true)
+		piece(m,"Violet sandstone pier",V(4.8,h,5.4),bay*CF(0,2+h/2,0),Color3.fromRGB(99,77,126),Enum.Material.Sandstone,true)
+		piece(m,"Fractured capital",V(6.4,1.2,6.5),bay*CF(0,2.6+h,0),bronze,metal,true)
+		piece(m,"Engraved energy seam",V(.33,h*.71,.16),bay*CF(0,2+h/2,-2.74),purple,glow,false)
+		if index%2==0 then crystal(m,bay*CF(0,h+5,0),5.5,purple) end
+		if index<2 then
+			local b=(index+1)*.30
+			rod(m,"Terrace coping",o,V(55*sin(a),3,55*(1-cos(a))),V(55*sin(b),3,55*(1-cos(b))),2.4,basalt,stone)
+		end
+	end
+end
+
+local function caldera(m,o)
+	local rock=Color3.fromRGB(68,53,57)
+	-- The distant cone occupies the back corner of the existing basalt plateau.
+	local peak=o*CF(56,0,-112)
+	for tier,ring in ipairs({{24,23,20},{14.2,13.6,15},{7,7.1,8}}) do
+		local base=({0,20,35})[tier]
+		local radius,width,height=table.unpack(ring)
+		local shade=({basalt,rock,Color3.fromRGB(87,59,60)})[tier]
+		piece(m,"Caldera core",V(height,radius*1.18,radius*1.18),peak*CF(0,base+height/2,0)*A(0,0,pi/2),shade,Enum.Material.Basalt,true,"Disc")
+		for i=0,7 do
+			local facet=peak*A(0,i*pi/4,0)
+			piece(m,"Crater flank",V(width,height,radius),facet*CF(0,base+height/2,radius*.78)*A(0,pi,0),shade,Enum.Material.Basalt,true,"Wedge")
+		end
+	end
+	piece(m,"Summit vent",V(.25,7,7),peak*CF(0,43.15,0)*A(0,0,pi/2),ember,glow,false,"Disc")
+	for i=0,7 do
+		local angle=i*pi/4
+		local slope=o*A(0,angle,0)
+		piece(m,"Basalt vent apron",V(7.9,11,11),slope*CF(0,5.5,8)*A(0,pi,0),i%2==0 and rock or basalt,Enum.Material.Basalt,true,"Wedge")
+		piece(m,"Inner caldera rim",V(4.5,3,4.5),slope*CF(0,10,3.9),basalt,stone,true)
+	end
+	piece(m,"Incandescent throat",V(.55,7,7),o*CF(0,9.4,0)*A(0,0,pi/2),ember,glow,false,"Disc")
+	crystal(m,o*CF(11,0,-4)*A(0,0,-.23),6.5,ember)
+	crystal(m,o*CF(13,0,-3)*A(.24,0,.14),3.8,Color3.fromRGB(199,62,51))
+	-- Lava issues from the rim, then branches across the outer flank.
+	local lava=Color3.fromRGB(222,83,42)
+	for _,path in ipairs({
+		{V(0,9.6,3),V(0,6.4,8.7),V(1.3,.28,15),V(3,.28,20),V(11,.28,29)},
+		{V(3,.28,20),V(-1,.28,24),V(-5,.28,27)},
+	}) do
+		for i=2,#path do
+			local a,b=path[i-1],path[i]
+			local incline=CFrame.lookAt((a+b)/2,b)
+			piece(m,"Cooled lava shoulder",V(2.2,.22,(b-a).Magnitude+.3),o*incline,basalt,stone,false)
+			piece(m,"Molten tributary",V(.85,.12,(b-a).Magnitude+.12),o*incline*CF(0,.16,0),lava,glow,false)
+		end
+	end
+	local vent=Instance.new("Attachment")
+	vent.Parent=m:FindFirstChild("Incandescent throat")
+	local sparks=Instance.new("ParticleEmitter")
+	sparks.Name="Vent cinders"; sparks.Rate=1.5; sparks.Lifetime=NumberRange.new(1,1.6)
+	sparks.Speed=NumberRange.new(2,4); sparks.Acceleration=V(.5,4,0); sparks.SpreadAngle=Vector2.new(20,20)
+	sparks.Size=NumberSequence.new(.23,0); sparks.Color=ColorSequence.new(ember); sparks.LightEmission=.6
+	sparks.Parent=vent
+end
+
+local function fallingLight(m,o,x,y,z)
+	local top=piece(m,"Suspended slate island",V(10,2.3,7),o*CF(x,y,z)*A(0,.28,0),basalt,stone,false)
+	piece(m,"Island underside",V(9,6,6),o*CF(x,y-3.5,z)*A(0,.28,pi),blue,stone,false,"Wedge")
+	crystal(m,o*CF(x+2,y+1,z),3.6,purple)
+	local outlet=Instance.new("Attachment")
+	outlet.Position=V(0,1.2,3.5); outlet.Parent=top
+	local foot=Instance.new("Attachment")
+	foot.Position=V(0,-15,5.5); foot.Parent=top
+	local stream=Instance.new("Beam")
+	stream.Name="Aether cascade"; stream.Attachment0=outlet; stream.Attachment1=foot
+	stream.Width0=2.7; stream.Width1=1.4; stream.FaceCamera=true; stream.Segments=3
+	stream.Color=ColorSequence.new(Color3.fromRGB(141,203,223),purple); stream.LightEmission=.3
+	stream.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.18),NumberSequenceKeypoint.new(.7,.4),NumberSequenceKeypoint.new(1,1)})
+	stream.Parent=top
+end
+
+local function sanctuary(m,o)
+	fallingLight(m,o,-32,31,27)
+	fallingLight(m,o,27,40,21)
+	local silver=Color3.fromRGB(164,183,210)
+	local dusk=Color3.fromRGB(55,56,88)
+	-- Suspend the astrolabe inside the existing EastPortal pillars and crown.
+	o=o*CF(0,5,0)
+	for i=0,15 do
+		local a=i*pi/8
+		local facet=o*CF(10*sin(a),20+10*cos(a),0)*A(0,0,-a)
+		piece(m,"Astrolabe voussoir",V(4,1.8,3),facet,dusk,stone,true)
+		piece(m,"Silver rim",V(3.8,.35,.45),facet*CF(0,.35,-1.65),silver,metal,false)
+		if i%2==0 then piece(m,"Star rune",V(.45,1,.26),facet*CF(0,0,-1.63),purple,glow,false) end
+	end
+	for _,x in {-1,1} do
+		rod(m,"Orbital chord",o,V(x*6,17,.4),V(x*2,24,.4),.17,silver,metal)
+		rod(m,"Orbital chord",o,V(x*2,24,.4),V(0,21,.4),.17,silver,metal)
+	end
+	crystal(m,o*CF(0,18,0),3.4,purple)
+end
+
+local function seaFort(m,o)
+	local masonry=Color3.fromRGB(126,132,126)
+	for _,x in {-12,12} do
+		piece(m,"Sea bastion",V(7,12,9),o*CF(x,6,0),masonry,Enum.Material.Limestone,true)
+		piece(m,"Bastion coping",V(8,1,10),o*CF(x,12.5,0),basalt,stone,true)
+		for _,z in {-3.4,3.4} do
+			piece(m,"Bastion merlon",V(6.4,2.8,2.2),o*CF(x,14.4,z),masonry,stone,true)
+		end
+		piece(m,"Gunport recess",V(2.6,2.4,.22),o*CF(x,8,-4.56),basalt,metal,false)
+	end
+	piece(m,"Sea wall",V(17,7,3),o*CF(0,3.5,1),masonry,Enum.Material.Limestone,true)
+	piece(m,"Sea wall cap",V(17,.9,4),o*CF(0,7.45,1),pale,stone,true)
+end
+
+local function riggedCutter(m,o)
+	local wood=Color3.fromRGB(116,78,55)
+	for _,z in {-4,4} do piece(m,"Boat cradle",V(7,1,1.2),o*CF(0,.5,z),wood,Enum.Material.WoodPlanks,true) end
+	piece(m,"Dry dock keel",V(3.6,2.2,13),o*CF(0,2.1,0),basalt,Enum.Material.WoodPlanks,true)
+	for _,x in {-1,1} do
+		piece(m,"Sheer strake",V(.65,2.8,14),o*CF(x*2,3.2,0)*A(0,0,-x*.18),wood,Enum.Material.WoodPlanks,true)
+	end
+	piece(m,"Foredeck",V(4.5,.5,12),o*CF(0,3.5,0),pale,Enum.Material.WoodPlanks,true)
+	piece(m,"Raked bow",V(4.2,2.7,4),o*CF(0,2.8,-8),wood,Enum.Material.WoodPlanks,true,"Wedge")
+	rod(m,"Mast",o,V(0,3.5,-1),V(0,20,-1),.55,wood,Enum.Material.Wood)
+	rod(m,"Gaff",o,V(0,13,-1),V(0,18,4.6),.4,wood,Enum.Material.Wood)
+	rod(m,"Forestay",o,V(0,19,-1),V(0,4,-9),.14,bronze,metal)
+	rod(m,"Backstay",o,V(0,19,-1),V(0,4,6),.14,bronze,metal)
+	piece(m,"Furled canvas",V(.75,1,5),o*CF(0,15.2,1.6)*A(-.72,0,0),pale,Enum.Material.Fabric,false)
+end
+
+local function coast(m,o)
+	seaFort(m,o*CF(-33,0,0))
+	riggedCutter(m,o*CF(-52,0,-.5)*A(0,.48,0))
+	local brick=Color3.fromRGB(182,124,101)
+	local iron=Color3.fromRGB(55,72,78)
+	local function drum(name,base,height,width,col,mat)
+		piece(m,name,V(height,width,width),o*CF(0,base+height/2,0)*A(0,0,pi/2),col,mat,true,"Disc")
+	end
+	drum("Breakwater footing",0,2,19,iron,stone)
+	drum("Lighthouse lower drum",2,11,13,pale,Enum.Material.Limestone)
+	drum("Harbor signal stripe",13,7,12.4,brick,Enum.Material.Brick)
+	drum("Watchtower",20,10,11.5,pale,Enum.Material.Limestone)
+	drum("Gallery balcony",30,1.4,15,iron,metal)
+	drum("Lantern cap",39,1.5,12,iron,metal)
+	for i=0,7 do
+		local a=i*pi/4
+		piece(m,"Lantern mullion",V(.6,7.8,.6),o*CF(5*sin(a),35.2,5*cos(a)),iron,metal,false)
+	end
+	piece(m,"Fresnel lens",V(4,4.6,4.6),o*CF(0,35,0)*A(0,0,pi/2),Color3.fromRGB(255,212,144),glow,false,"Disc")
+	piece(m,"Keeper door",V(4,7,.4),o*CF(0,5.5,-6.4),iron,metal,false)
+end
+
+local sites={
+	golem={"Titan Stadium",titan,-60,0,90},
+	ignis={"Inferno Caldera",caldera,51,-48,0},
+	conductor={"Astral Sanctuary",sanctuary,0,-38,180},
+	leviathan={"Stormbreak Coast",coast,26,44,0},
+	metronome={"Chronos District",chronos,-21,-58,180},
+}
+
+return function(parent)
+	for _,boss in ipairs(Catalog.Entries) do
+		local site=sites[boss.id]
+		if site then
+			local model=Instance.new("Model")
+			model.Name=site[1]
+			model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+			site[2](model,CF(boss.x+site[3],boss.y,boss.z+site[4])*A(0,rad(site[5]),0))
+			model.Parent=parent
+		end
+	end
+end
