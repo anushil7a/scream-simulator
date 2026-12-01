@@ -1,5 +1,14 @@
 # Isolated development tools on Sameer-PC
 
+## Approved follow-up installations
+
+All four packages live under the enclosing workspace's `work/toolchain` directory, outside Rojo's deployment tree.
+
+- **pre-commit 4.7.0** uses a dedicated Python 3.12 environment. To reproduce, create a virtual environment and run its `python -m pip install --only-binary=:all: pre-commit==4.7.0`. Validate the checked-in configuration with `pre-commit validate-config`. A Git conditional include selects the hook directory only for the audited linked worktree. The local hook runs `git diff --cached --check`; it fetches no third-party hooks. A disposable repository accepted clean input and rejected staged trailing whitespace.
+- **SOPS 3.13.3** uses the official Windows amd64 binary. Verify the release asset SHA-256 `a4a9a398858fe8b2ef72d9686d930bf7c5cece9be74ad83ac3b53cfdd70e6b1c` before execution. A synthetic JSON document encrypted to an ephemeral age recipient and decrypted exactly. An unrelated key failed. Team recipients and backup custody must be defined before encrypting real project secrets.
+- **ProfileStore 1.0.3** uses upstream commit `45c9847cbcf1fc260369c50eb335aba7c35aecdd`. Build from its checkout with `rojo build default.project.json -o ../ProfileStore.rbxm`. Luau compilation and Rojo packaging passed. The resulting model is for isolated evaluation; the game's existing lease protocol continues to own player data. Runtime save/load and migration remain untested.
+- **Stable Fast 3D** source was staged at upstream commit `ff21fc491b4dc5314bf6734c7c0dabd86b5f5bb2`. The local Hugging Face CLI reported no login. Once model access is granted, use a separate compatible Python, PyTorch and Windows compiler environment, then verify an actual image-to-GLB run. Source presence alone does not establish inference.
+
 Reviewed December 1, 2026 on Windows x64. The shell resolved neither executable before installation. A filename scan covered accessible files under Documents/Codex, standard user tool roots, local Programs, Codex, Pinokio, Program Files and Chocolatey. The project uses Rojo and the Luau CLI already.
 
 ## Lune 0.11.2 · operational

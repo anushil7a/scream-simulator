@@ -16,7 +16,7 @@ Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identif
 | [Kampfkarren/selene](https://github.com/Kampfkarren/selene) | 851 | MPL-2.0 | Future | Sol | Lint Luau after agreeing a project rule set and measuring existing findings. |
 | [UpliftGames/wally](https://github.com/UpliftGames/wally) | 525 | MPL-2.0 | Defer | Sol | No Wally manifest in the game; adopting package resolution adds a supply chain. |
 | [Roblox/testez](https://github.com/Roblox/testez) | 210 | Apache-2.0 | Archived; defer | Sol | Existing tests cover the game; avoid introducing an archived test framework. |
-| [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) | 371 | Apache-2.0 | Requires design approval | Astra | A persistence migration affects lease ownership and existing saves. |
+| [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) | 371 | Apache-2.0 | 1.0.3 · isolated work/toolchain/ProfileStore · compiled and built | Astra | Separate RBXM for evaluation; the existing save path remains active. |
 | [1ForeverHD/TopbarPlus](https://github.com/1ForeverHD/TopbarPlus) | 255 | MPL text plus credit terms | Redundant | Terra | Existing grouped HUD and console navigation already have controllers. |
 | [MaximumADHD/Roblox-Client-Tracker](https://github.com/MaximumADHD/Roblox-Client-Tracker) | 580 | No repo-wide license found | Reference only | Luna | Investigate API drift; no repository-wide redistribution license established. |
 
@@ -25,7 +25,7 @@ Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identif
 | Upstream | Stars | License | Installation / decision | Agent | Use and limits |
 |---|---:|---|---|---|---|
 | [microsoft/TRELLIS](https://github.com/microsoft/TRELLIS) | 14,438 | MIT | Unsupported on native Windows for upstream recipe | Terra | Pinokio references only; Linux/CUDA setup and model terms require a separate asset trial. |
-| [Stability-AI/stable-fast-3d](https://github.com/Stability-AI/stable-fast-3d) | 1,968 | Stability AI Community License | Hardware and license review required | Terra | Example only; upstream estimates about 6 GB VRAM for one image. Windows support is experimental; review model terms. |
+| [Stability-AI/stable-fast-3d](https://github.com/Stability-AI/stable-fast-3d) | 1,968 | Stability AI Community License | Pinned source staged under work/toolchain/stable-fast-3d | Terra | Await authenticated gated-model access and a Windows build and inference check. |
 | [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) | 149,472 | GPL-3.0 | Desktop 0.8.24.0 / backend 0.18.0 · desktop app | Terra | Installed; GPU generation and custom nodes unverified. Review node code and each weight license. |
 | [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer) | 9,007 | MIT | Future | Terra | Try mesh simplification on copies with collision and silhouette comparisons. |
 | [donmccurdy/glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | 2,113 | MIT | Future | Terra | Inspect and reduce glTF asset sizes before Studio import; test materials and rigs. |
@@ -60,8 +60,8 @@ Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identif
 | Upstream | Stars | License | Installation / decision | Agent | Use and limits |
 |---|---:|---|---|---|---|
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | 31,469 | MIT | 8.30.1 rejected for untrusted archive scanning | Astra | Manifest contains affected archive readers. Default Git-scan reachability undetermined. |
-| [pre-commit/pre-commit](https://github.com/pre-commit/pre-commit) | 15,724 | MIT | 3.7.1 · MiroFish backend environment · version only | Astra | Keep private to its environment. Hook installation or executing external hooks needs review. |
-| [getsops/sops](https://github.com/getsops/sops) | 23,939 | MPL-2.0 | Future | Astra | Useful if encrypted secrets are required; owner and key-recovery plan needed. |
+| [pre-commit/pre-commit](https://github.com/pre-commit/pre-commit) | 15,724 | MIT | 4.7.0 · work/toolchain/pre-commit/v4.7.0/venv · tested | Astra | Local staged-patch hook scoped to this worktree. Clean commit passed; trailing whitespace blocked. |
+| [getsops/sops](https://github.com/getsops/sops) | 23,939 | MPL-2.0 | 3.13.3 · work/toolchain/sops/v3.13.3 · tested | Astra | Disposable age-key JSON round-trip passed and a wrong key failed. Team recipients and recovery remain unconfigured. |
 
 ## Exceptions and verification limits
 
