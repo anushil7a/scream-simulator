@@ -12,7 +12,8 @@ reticle_visibility = next(line.strip().split('reticle.Visible=',1)[1] for line i
 target_visibility = next(line.strip().split('=',1)[1] for line in source.splitlines() if line.strip().startswith('aimInfo.Visible='))
 aim_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimVisible='))
 shown_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimShown='))
-assert 'local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance' in source
+assert 'local ray,hit,trainer,aimPoint,bossHit=aimRay();local object=trainer or hit and hit.Instance' in source
+assert 'academy.bossAt(bossHit,bossRoot,aimPoint,beamStats,data.level)' in source
 assert re.search(r'local function releaseCapture\(source\).*?local _,_,_,point=aimRay\(\).*?aim=point', source, re.S)
 assert 'local _,_,_,point=aimRay()\n   return point' in source, 'Voice cast no longer uses the same aim point as the HUD'
 head_start = 'function academy.trainingHeadAt('
@@ -23,7 +24,14 @@ aim = source[source.index("local function usesCenterAim()"):source.index('if rem
 setup = """
 local cast, projected, hit, ray
 local traceModel,traceDistance,checkedLimit
-local academy={trainingHeadAt=function(_,limit)checkedLimit=limit;return traceModel,traceDistance end}
+local traceBoss,bossEntry,bossDepth,bossLimit
+local academy={
+ trainingHeadAt=function(_,limit)checkedLimit=limit;if traceModel and traceDistance<limit then return traceModel,traceDistance end end,
+ bossIntersection=function(_,limit)
+  bossLimit=limit
+  if traceBoss and bossEntry<limit then return traceBoss,bossDepth end
+ end,
+}
 local p={Character={}}
 local mouse={X=125,Y=61}
 local UIS={PreferredInput='mouse',GetMouseLocation=function()return mouse end}
@@ -62,6 +70,21 @@ hit.Distance=9
 local aimedRay,solid,headModel,point=aimRay()
 assert(aimedRay==ray and solid==hit and headModel==traceModel and point==1007 and checkedLimit==9,
  'Visible training head did not use the exact camera ray entry')
+traceBoss={};bossEntry=5;bossDepth=6
+local _,behindBoss,trainerBehind,torsoPoint,bossModel=aimRay()
+assert(bossModel==traceBoss and torsoPoint==1006 and behindBoss==nil and trainerBehind==nil and bossLimit==7,
+ 'Visible boss torso did not set the shared free aim point')
+bossEntry=8;bossDepth=8.5
+local _,cover,nearestTrainer,nearestPoint,farBoss=aimRay()
+assert(farBoss==nil and nearestTrainer==traceModel and nearestPoint==1007,'Boss farther than the trainer intercepted the ray')
+traceModel=nil;bossEntry=10;bossDepth=10
+local _,worldHit,_,wallPoint,occludedBoss=aimRay()
+assert(occludedBoss==nil and worldHit==hit and wallPoint==hit.Position and bossLimit==9,
+ 'Boss behind the first solid hit intercepted the ray')
+hit=nil;bossEntry=5;bossDepth=8
+local _,miss,_,openPoint,openBoss=aimRay()
+assert(openBoss==traceBoss and openPoint==1008 and miss==nil,'Sky behind the boss pulled the cast past its torso')
+traceBoss=nil
 traceModel=nil
 local first=sampled
 mouse.X=430
@@ -227,6 +250,8 @@ if '--negative-controls' in sys.argv:
         'Nearest active intersected head was not selected', head_setup, head_checks)
     run(aim.replace('local point=trainer and (ray.Origin+ray.Direction*distance) or','local point='),
         'Visible training head did not use the exact camera ray entry')
+    run(aim.replace('if boss then return ray,nil,nil,ray.Origin+ray.Direction*bossDepth,boss end',''),
+        'Visible boss torso did not set the shared free aim point')
     run(aim.replace(' or input==Enum.PreferredInput.Gamepad', ''), 'Gamepad aim reused a parked mouse')
     run(aim.replace('usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation()', 'camera.ViewportSize/2'),
         'Mouse aim moved off the cursor')

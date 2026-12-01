@@ -25,7 +25,7 @@ local V=Vector3.new
 local bossRules=(function()
 '''+rules+'''
 end)()
-local model={}
+local model={Name="edge"}
 local cover=false
 local rays=0
 local function audible(_,origin,target,boss)
@@ -84,15 +84,15 @@ local pv=false
 local Config={InArena=function()return pv end}
 local function previewAttackOrigin(root)return root.Position end
 local health,phase=100,"Idle"
-core.Size=V(12,16,10);core.CFrame={
+core.Size=V(14,19.6,11.2);core.CFrame={
  PointToObjectSpace=function(_,p)return p-core.Position end,
  VectorToObjectSpace=function(_,v)return v end,
 }
 function core:IsA(k)return k=="BasePart"end
 function model:GetAttribute(k)if k=="BossHealth" then return health elseif k=="BossState" then return phase end end
 function model:FindFirstChild(k)if k=="Core" then return core end end
-local encounters={}
-function encounters:GetChildren()return {model} end
+local encounters={models={model}}
+function encounters:GetChildren()return self.models end
 function encounters:FindFirstChild(k)if k=="edge" then return model end end
 function world:FindFirstChild(k)
  if k=="ScreamSimulatorWorld" then return {FindFirstChild=function()return encounters end} end
@@ -104,19 +104,69 @@ local edgeRay={Origin=V(7.5,14,0),Direction=V(0,0,1)}
 local root={Position=V(7.5,9,0)}
 local edgePoint=V(7.5,9,100)
 local reach={range=32,maxRange=35,width=4.6}
-local picked,reachable=academy.bossAt(edgeRay,100,root,edgePoint,reach,20)
+local function edgePick(stats,level)
+ return academy.bossAt(academy.bossIntersection(edgeRay,100),root,edgePoint,stats,level)
+end
+local picked,reachable=edgePick(reach,20)
 assert(picked==model and reachable,"Reachable edge hit did not show a target")
 local direct={Origin=V(0,14,0),Direction=V(0,0,1)}
-picked,reachable=academy.bossAt(direct,100,root,edgePoint,{range=3,maxRange=3,width=1},1)
+local directBoss,depth=academy.bossIntersection(direct,100)
+assert(directBoss==model and depth==20,"Direct torso used incorrect depth")
+assert(not academy.bossIntersection(direct,14.3),"Boss behind cover won camera selection")
+local clippedBoss,clippedDepth=academy.bossIntersection(direct,16)
+assert(clippedBoss==model and clippedDepth>14.4 and clippedDepth<16,"Torso convergence crossed cover inside the box")
+local fartherCore={Position=V(0,14,24),Size=core.Size,IsA=core.IsA}
+fartherCore.CFrame={
+ PointToObjectSpace=function(_,point)return point-fartherCore.Position end,
+ VectorToObjectSpace=function(_,direction)return direction end,
+}
+local farther={Name="later",GetAttribute=model.GetAttribute,FindFirstChild=function(_,id)if id=="Core" then return fartherCore end end}
+for _,order in ipairs({{farther,model},{model,farther}}) do
+ encounters.models=order
+ local nearest,nearestDepth=academy.bossIntersection(direct,100)
+ assert(nearest==model and nearestDepth==20,"Farther boss changed the nearest torso depth depending on child order")
+end
+fartherCore.Position=core.Position
+for _,order in ipairs({{farther,model},{model,farther}}) do
+ encounters.models=order
+ assert(academy.bossIntersection(direct,100)==model,"Exact entry tie depended on child order")
+end
+encounters.models={model}
+local inside={Origin=V(0,14,21),Direction=V(0,0,1)}
+local insideBoss,insideDepth=academy.bossIntersection(inside,100)
+assert(insideBoss==model and insideDepth>0 and insideDepth<4.6,"Camera inside a torso lost its positive forward aim")
+local beforeSolid,beforeSolidDepth=academy.bossIntersection(inside,.015)
+assert(beforeSolid==model and beforeSolidDepth>0 and beforeSolidDepth<.015,"Camera inside a torso pointed through nearby cover")
+picked,reachable=academy.bossAt(directBoss,root,edgePoint,{range=3,maxRange=3,width=1},1)
 assert(picked==model and not reachable,"Direct target lost priority")
-assert(not academy.bossAt(edgeRay,100,root,edgePoint,{range=32,maxRange=35,width=1},20),"Narrow beam claimed an edge hit")
-assert(not academy.bossAt(edgeRay,100,root,edgePoint,{range=15,maxRange=35,width=4.6},20),"Short beam claimed an edge hit")
-assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,19),"Locked boss appeared for edge aim")
-pv=true;assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"PvP-only exclusion was ignored");pv=false
-phase="Defeated";assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"Defeated boss appeared for edge aim");phase="Idle"
-wallTop=30;assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"Cover admitted an edge hit");wallTop=-math.huge
-spec.radius=18;assert(not academy.bossAt(edgeRay,100,root,edgePoint,reach,20),"Boss outside the ring appeared for edge aim")
+assert(not edgePick({range=32,maxRange=35,width=1},20),"Narrow beam claimed an edge hit")
+assert(not edgePick({range=15,maxRange=35,width=4.6},20),"Short beam claimed an edge hit")
+assert(not edgePick(reach,19),"Locked boss appeared for edge aim")
+pv=true;assert(not edgePick(reach,20),"PvP-only exclusion was ignored");pv=false
+phase="Defeated";assert(not edgePick(reach,20) and not academy.bossIntersection(direct,100),"Defeated boss appeared for aim");phase="Idle"
+wallTop=30;assert(not edgePick(reach,20),"Cover admitted an edge hit");wallTop=-math.huge
+spec.radius=18;assert(not edgePick(reach,20),"Boss outside the ring appeared for edge aim")
 print("PASS reachable edge, direct priority, weak/range miss, cover and eligibility")
+local eye=V(15,14,-1)
+local muzzle=V(0,5,0)
+local torsoRay={Origin=eye,Direction=(core.Position-eye).Unit}
+local legacyPoint=eye+torsoRay.Direction*1000
+assert(academy.bossBeamStatus(muzzle,legacyPoint,model,core.Position,spec.scale,reach)=="LINE UP THE BEAM",
+ "Offset camera repro did not miss with the old sky fallback")
+local torsoBoss,torsoDepth=academy.bossIntersection(torsoRay,1000)
+local torsoPoint=eye+torsoRay.Direction*torsoDepth
+assert(torsoBoss==model and academy.bossBeamStatus(muzzle,torsoPoint,model,core.Position,spec.scale,reach)==nil,
+ "Camera ray through torso did not converge from the muzzle")
+boss.root.Position=core.Position
+cover=false
+assert(not bossInBeam(boss,{},muzzle,(legacyPoint-muzzle).Unit,reach.range,reach.width)
+ and bossInBeam(boss,{},muzzle,(torsoPoint-muzzle).Unit,reach.range,reach.width),
+ "Torso depth did not fix the original server beam miss")
+local offDirection=(core.Position+V(4,0,0)-eye).Unit
+local _,offDepth=academy.bossIntersection({Origin=eye,Direction=offDirection},1000)
+assert(offDepth and (eye+offDirection*offDepth-core.Position).Magnitude>1,"Off-center aim snapped to torso center")
+assert(not academy.bossIntersection(edgeRay,1000),"Camera ray outside torso acquired an aim point")
+print("PASS torso depth fixes offset muzzle aim without widening the ray or bypassing cover")
 
 '''
 assert 'bosses:CanHit(boss,ctx.player,now) and bossInBeam(' in bootstrap
@@ -141,6 +191,10 @@ if '--negative-controls' in sys.argv:
    ('and (not inPvp or spec.stadium) and academy.bossInsideRing(position,spec)','and academy.bossInsideRing(position,spec)','PvP-only exclusion was ignored'),
    ('workspace:Raycast(origin,sample-origin,params)','workspace:Raycast(origin,corePosition-origin,params)','Exposed upper hit was labeled blocked'),
    ('clip=obstruction and obstruction.Distance or stats.range','clip=stats.range','Solid wall allowed the boss readout'),
+   ('pickedDepth=math.clamp(torso,forward,math.max(forward,leave-.01))','pickedDepth=torso','Torso convergence crossed cover inside the box'),
+   ('local enter,leave=0,distance','local enter,leave=0,bestEnter','Farther boss changed the nearest torso depth depending on child order'),
+   ('local winsTie=picked and enter==bestEnter and boss.Name<picked.Name','local winsTie=false','Exact entry tie depended on child order'),
+   ('local forward=math.max(enter,math.min(.02,leave*.5))','local forward=enter','Camera inside a torso lost its positive forward aim'),
  ]:
   assert body.count(old)==1
   run(body.replace(old,new),failure)

@@ -1,5 +1,17 @@
 # Beam milestone candidate, November 16
 
+## Aurelia combat visibility and free aim
+
+In the zero-ID City fixture a level-20 shooter stood at X/Z (-330, 143), with the crosshair centered on Aurelia's torso. At a camera offset of (15, 3, 1) from the head the solid-world ray continued into the sky. The ray from the muzzle toward that point passed 11.84 studs from the boss core. Ten replicated beam updates left her at 350 HP, while moving the camera behind the shooter allowed damage. [Original oblique shot](../images/beam-review-2026-12-01/aurelia-oblique-before.jpg)
+
+Free aim now uses a point along the same camera ray inside the first living boss torso it intersects before solid cover or a training head. The server still measures the shot from the shooter and applies the encounter rules. Regression checks cover near cover, a nearer trainer, off-body aim, overlapping boxes in reverse order, equal entry depths and a camera inside the box.
+
+On the final client, the same oblique shot reduced Aurelia from 350 to 290 HP at level 20, then from 290 to 214 at level 30. In the level-20 recording the sampled server state entered Windup at 0.78 s and Recovery at 2.65 s. The shooter took 22 damage. For the cover control a collidable wall stood between the muzzle and boss. Fifteen more replicated beam updates left the restored boss at 350 HP. This was one Studio player, synthetic microphone power 0.65, a controlled camera and transient levels. No real microphone or network-quality claim follows from the fixture.
+
+[Level 20 encounter](../images/beam-review-2026-12-01/aurelia-20-final.mp4) · [Level 30 encounter](../images/beam-review-2026-12-01/aurelia-30-final.mp4)
+
+The independent reviewer could see the parallel warning lanes and their text instruction at full resolution. The pale edges blend with the arena and the beam, the target card covers the precise hit point, and the two early wave patterns overlap from this angle. Prioritize separation of the warning edges from the ground and repeat the comparison on constrained screens.
+
 ## December 1 early unlock correction
 
 The starter beam now has a gold body at full detail. Levels 10, 20 and 30 carry one, two and three traveling open waves. Compare the five rows (levels 1 through 40) on pale and dark surfaces in the [baseline](../images/beam-review-2026-12-01/early-family-baseline.jpg), [revised frame](../images/beam-review-2026-12-01/early-family-D.jpg) and [native motion capture](../images/beam-review-2026-12-01/early-family-D-motion.mp4).

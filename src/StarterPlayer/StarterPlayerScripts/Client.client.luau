@@ -577,8 +577,11 @@ local function aimRay()
  local ray=camera:ViewportPointToRay(location.X,location.Y)
  local params=RaycastParams.new();params.FilterDescendantsInstances={p.Character};params.FilterType=Enum.RaycastFilterType.Exclude;params.RespectCanCollide=true
  local hit=workspace:Raycast(ray.Origin,ray.Direction*1000,params)
+ local limit=hit and hit.Distance or 1000
  -- Heads are noncollidable. Sample only a head the original camera ray enters before cover.
- local trainer,distance=academy.trainingHeadAt(ray,hit and hit.Distance or 1000)
+ local trainer,distance=academy.trainingHeadAt(ray,limit)
+ local boss,bossDepth=academy.bossIntersection(ray,trainer and distance or limit)
+ if boss then return ray,nil,nil,ray.Origin+ray.Direction*bossDepth,boss end
  local point=trainer and (ray.Origin+ray.Direction*distance) or hit and hit.Position or (ray.Origin+ray.Direction*1000)
  return ray,hit,trainer,point
 end
@@ -1543,11 +1546,14 @@ function academy.bossInsideRing(position,spec,corePosition)
  local radius=spec and spec.radius or 38
  return math.abs(position.Y-y)<=(spec and spec.engageHeight or 12) and dx*dx+dz*dz<=radius*radius
 end
-function academy.bossAt(ray,distance,root,aimPoint,stats,level)
+function academy.bossEncounters()
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
- local encounters=world and world:FindFirstChild("BossEncounters")
+ return world and world:FindFirstChild("BossEncounters")
+end
+function academy.bossIntersection(ray,distance)
+ local encounters=academy.bossEncounters()
  if not encounters then return nil end
- local picked,bestEnter=nil,distance
+ local picked,pickedDepth,bestEnter=nil,nil,distance
  for _,boss in ipairs(encounters:GetChildren()) do
   local health=boss:GetAttribute("BossHealth")
   local phase=boss:GetAttribute("BossState")
@@ -1556,7 +1562,7 @@ function academy.bossAt(ray,distance,root,aimPoint,stats,level)
    local origin=core.CFrame:PointToObjectSpace(ray.Origin)
    local direction=core.CFrame:VectorToObjectSpace(ray.Direction)
    local half=core.Size/2
-   local enter,leave=0,bestEnter
+   local enter,leave=0,distance
    for _,axis in ipairs({"X","Y","Z"}) do
     local start,speed,extent=origin[axis],direction[axis],half[axis]
     if math.abs(speed)<.00001 then
@@ -1567,10 +1573,22 @@ function academy.bossAt(ray,distance,root,aimPoint,stats,level)
      if enter>leave then break end
     end
    end
-   if enter<=leave and enter<bestEnter then picked=boss;bestEnter=enter end
+   local winsTie=picked and enter==bestEnter and boss.Name<picked.Name
+   if leave>0 and enter<=leave and (enter<bestEnter or winsTie) then
+    -- Stay on the original camera ray at torso depth so the muzzle converges.
+    local torso=(core.Position-ray.Origin):Dot(ray.Direction)
+    local forward=math.max(enter,math.min(.02,leave*.5))
+    pickedDepth=math.clamp(torso,forward,math.max(forward,leave-.01))
+    picked=boss;bestEnter=enter
+   end
   end
  end
+ return picked,pickedDepth
+end
+function academy.bossAt(picked,root,aimPoint,stats,level)
  if picked or not root then return picked end
+ local encounters=academy.bossEncounters()
+ if not encounters then return nil end
  -- The center ray can miss the visual selection box while the beam's width still reaches.
  local position=root.Position
  local inPvp=Config.InArena(position)
@@ -3640,7 +3658,7 @@ connectClient(Run.RenderStepped,function(dt)
   local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
    p:GetAttribute("SustainedInterruptedSequence"),p:GetAttribute("SustainedSequence"))
   local beamStats=academy.beamPreviewStats(power,voiceActive)
-  local ray,hit,trainer,aimPoint=aimRay();local object=trainer or hit and hit.Instance
+  local ray,hit,trainer,aimPoint,bossHit=aimRay();local object=trainer or hit and hit.Instance
   while object and object~=workspace and not object:GetAttribute("RequiredLevel")
    and not (object:IsA("Model") and (Players:GetPlayerFromCharacter(object) or object:GetAttribute("NpcId"))) do object=object.Parent end
   local targetPlayer=object and object~=workspace and object:IsA("Model") and Players:GetPlayerFromCharacter(object)
@@ -3688,7 +3706,7 @@ connectClient(Run.RenderStepped,function(dt)
    aimColor=(data.level<required or far or currentFar) and muted or gold
   elseif ray then
    local bossRoot=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   local bossModel,beamEdge=academy.bossAt(ray,hit and hit.Distance or 1000,bossRoot,aimPoint,beamStats,data.level)
+   local bossModel,beamEdge=academy.bossAt(bossHit,bossRoot,aimPoint,beamStats,data.level)
    local bossCore=bossModel and bossModel:FindFirstChild("Core")
    if bossModel and bossCore and bossRoot then
     local spec
