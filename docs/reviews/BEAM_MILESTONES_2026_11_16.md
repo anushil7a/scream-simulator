@@ -10,6 +10,20 @@ In the 750 × 381 Studio landscape profile, two local client/server encounters t
 
 Both camera angles retained all projected rail endpoints in 30/30 sampled ages. A renderer-only Studio test changed the same rig between Violet, Mint and Gold; both rails matched the authored blends to within one 8-bit channel step. The mocked warm full-detail frame measured 9 color blends against the existing ceiling of 10. No device frame-time, entitlement purchase, multiplayer or physical-phone claim follows from these checks. Test whether players recognize the capstone while moving their own camera.
 
+### Quiet-stop timing follow-up
+
+Five fresh zero-ID Studio client/server sessions repeated the original level-100 Golem encounter on the phone profile at commit `39c8c996`. The local fixture timestamped synthetic silence, the actual outbound Stop, receipt in the production handler, authoritative end reason, and client observation on the same server-time clock. Each fight recorded 11 beam updates, a confirmed hit and an explicit server end reason of `stop`. Elapsed milliseconds from setting synthetic power to zero were:
+
+| Run | Client sent Stop | Server ended | Client saw inactive |
+|---|---:|---:|---:|
+| 1 | 183 | 216 | 250 |
+| 2 | 152 | 183 | 218 |
+| 3 | 216 | 249 | 284 |
+| 4 | 167 | 201 | 234 |
+| 5 | 167 | 200 | 234 |
+
+All five were inactive at the fixture's 300–317 ms observation. This did not reproduce the earlier late observation or establish its cause. The gate counts 0.20 seconds of sampled quiet; its threshold is separate from server receipt and client replication. Use the server end reason and the existing explicit-stop-before-timeout transport fixture when investigating a recurrence. Physical microphone decay and internet latency still need device testing.
+
 ## Boss contact and the combat HUD
 
 On a non-touch HUD with at least 1000 × 640 usable pixels, boss guidance moves above the health panel. NPC and player targets retain the regular aim layout. On shorter windows the ordinary placement leaves room for a long notification. Combat Stats, when enabled, places its damage and recap card beside the boss card and yields the space if higher-priority controls occupy it.
