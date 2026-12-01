@@ -1,5 +1,11 @@
 # Beam milestone candidate, November 16
 
+## Aurelia's ranged warning on pale paving
+
+Aurelia's three Anthem lanes now use the dark bronze border from her trident thrust. The fill remains gold. In this [matched Studio comparison](../images/beam-review-2026-12-01/anthem-lanes-comparison.jpg), the same cloned server warning is shown on the original floor, from a fixed camera, with the former edge color on the left and bronze on the right.
+
+A separate [live encounter frame](../images/beam-review-2026-12-01/anthem-bronze-live-frame.jpg) shows the production warning during a level-20 beam. The server emitted three gold hazards and twelve bronze edges. The sampled windup lasted 1.88 seconds and the counterattack dealt 22 damage. The reviewer could distinguish the gaps during the shot. A functional fixture checks the committed shapes, fill, borders and physical properties; restoring the pale border fails the ranged case. This evidence covers one desktop Studio camera and synthetic power.
+
 ## Aurelia combat visibility and free aim
 
 In the zero-ID City fixture a level-20 shooter stood at X/Z (-330, 143), with the crosshair centered on Aurelia's torso. At a camera offset of (15, 3, 1) from the head the solid-world ray continued into the sky. The ray from the muzzle toward that point passed 11.84 studs from the boss core. Ten replicated beam updates left her at 350 HP, while moving the camera behind the shooter allowed damage. [Original oblique shot](../images/beam-review-2026-12-01/aurelia-oblique-before.jpg)

@@ -22,12 +22,13 @@ local function part(parent,name,size,position,color)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.Position=position;p.Color=color
  p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
 end
+local aureliaLaneEdge=Color3.fromRGB(72,49,33)
 local laneEdgeColors={
  FaultLine=Color3.fromRGB(44,25,52),
  TwinSirens=Color3.fromRGB(37,44,54),
  OrganFlames=Color3.fromRGB(245,225,177),
- AnthemLanes=Color3.fromRGB(255,230,157),
- TridentThrust=Color3.fromRGB(72,49,33),
+ AnthemLanes=aureliaLaneEdge,
+ TridentThrust=aureliaLaneEdge,
  TremorCross=Color3.fromRGB(230,194,255),
 }
 local escapeHints={

@@ -500,22 +500,34 @@ end
 local edgeCases={
  {"leviathan",2,{37,44,54},"Find the center gap"},
  {"ignis",3,{245,225,177},"Step between lanes"},
- {"aurelia",1,{72,49,33},"Step back or aside"},
+ {"aurelia",1,{72,49,33},"Step back or aside","TridentThrust",1,7},
+ {"aurelia",3,{72,49,33},"Step between lanes","AnthemLanes",0,23},
  {"golem",2,{44,25,52},"Step into a gap"},
 }
 for i,case in ipairs(edgeCases) do
- local id,lanes,color,hint=table.unpack(case)
+ local id,lanes,color,hint,style,turn,range=table.unpack(case)
  local boss=byId[id];local now=4000+i*100
  Rules.Reset(boss,boss.spec,now)
- boss.turn=id=="aurelia" and 1 or 0;boss.nextAttack=0;service.nextStep=0
+ boss.turn=turn or 0;boss.nextAttack=0;service.nextStep=0
  local tester=player(122+i,boss)
- contexts[122+i].position=boss.center+Vector3.new(0,3,id=="aurelia" and 7 or 23)
+ contexts[122+i].position=boss.center+Vector3.new(0,3,range or 23)
  service:Hit(boss,tester,1,now);service:Step(now)
  check(boss.warning:GetAttribute("BossAttackHint")==hint,"Lane warning omitted its escape instruction")
+ if style then check(boss.strike.style==style,"Committed lane warning missed "..style) end
  local edgeCount,markerCount=0,0
  for _,p in ipairs(created) do
   local marker=p.Parent
-  if marker==boss.warning then markerCount+=1 end
+  if marker==boss.warning then
+   markerCount+=1
+   if style=="AnthemLanes" then
+    local shape=boss.strike.shapes[markerCount]
+    check(p.Size.X==3.5 and p.Size.Y==.12 and p.Size.Z==shape.length and shape.width==3.5
+     and p.Position.X==boss.center.X+shape.x and p.Position.Z==boss.center.Z+shape.z,
+     "Anthem lane footprint changed")
+    check(p.Color[1]==245 and p.Color[2]==206 and p.Color[3]==118 and p.Transparency==.45
+     and p.Material==Enum.Material.Neon,"Anthem lane lost its gold fill")
+   end
+  end
   if p.Name=="LaneEdge" and marker and marker.Parent==boss.warning then
    edgeCount+=1
    local offset=p.CFrame.LocalOffset
@@ -524,7 +536,7 @@ for i,case in ipairs(edgeCases) do
    check(math.abs(offset.X)+p.Size.X/2<=marker.Size.X/2+1e-6
     and math.abs(offset.Z)+p.Size.Z/2<=marker.Size.Z/2+1e-6,"Lane edge extends outside committed damage geometry")
    check(offset.Y-p.Size.Y/2>marker.Size.Y/2,"Lane edge submerged in warning fill")
-   check(p.Color[1]==color[1] and p.Color[2]==color[2] and p.Color[3]==color[3],"Wrong contrast palette for "..id)
+   check(p.Color[1]==color[1] and p.Color[2]==color[2] and p.Color[3]==color[3],"Wrong contrast palette for "..(style or id))
   end
  end
  check(edgeCount==4*lanes and markerCount==lanes and boss.warning:GetAttribute("BossMarkerCount")==lanes,
@@ -715,10 +727,12 @@ if '--negative-controls' in sys.argv:
         ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
         (' FaultLine=Color3.fromRGB(44,25,52),','',
          'Lane borders missing or altered hazard roster for golem'),
-        (' TridentThrust=Color3.fromRGB(72,49,33),','',
+        (' TridentThrust=aureliaLaneEdge,','',
          'Lane borders missing or altered hazard roster for aurelia'),
-        (' TridentThrust=Color3.fromRGB(72,49,33),',' TridentThrust=Color3.fromRGB(245,206,118),',
-         'Wrong contrast palette for aurelia'),
+        (' TridentThrust=aureliaLaneEdge,',' TridentThrust=Color3.fromRGB(245,206,118),',
+         'Wrong contrast palette for TridentThrust'),
+        (' AnthemLanes=aureliaLaneEdge,',' AnthemLanes=Color3.fromRGB(255,230,157),',
+         'Wrong contrast palette for AnthemLanes'),
         ('if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end','',
          'Bell Cascade lost its six nested rims or original marker count'),
         ('if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end','',

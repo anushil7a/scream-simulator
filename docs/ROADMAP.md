@@ -2,7 +2,7 @@
 
 The owner activated [Adaptive Swarm V3](SWARM.md) on December 1. The [staging audit and improvement queue](PLAYTEST_BACKLOG.md#december-1-staging-audit) track native evidence, reviewer findings and outstanding gates. Visual work comes first.
 
-Chronos now has a traversable clock court. Boss labels, notifications and tablet action placement have matched Studio evidence in the staging audit. A local basalt shelf study passed visual and traversal checks on EastLava11. The wider channel still needs an approved surface treatment. The early base-Gold waves and FireBeam slash correction have native evidence. An oblique Aurelia encounter exposed a free-aim miss on her torso. The corrected shot and solid-cover control passed in Studio. Next improve the warning lane contrast against pale paving and check the target card over beam contact.
+Chronos now has a traversable clock court. Boss labels, notifications and tablet action placement have matched Studio evidence in the staging audit. A local basalt shelf study passed visual and traversal checks on EastLava11. The wider channel still needs an approved surface treatment. The early base-Gold waves and FireBeam slash correction have native evidence. An oblique Aurelia encounter exposed a free-aim miss on her torso. The corrected shot and solid-cover control passed in Studio. Aurelia’s ranged warning now has bronze edges that read over pale paving during a gold beam. Next check the target card over beam contact and the narrow-screen layout.
 
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 
