@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding and watering Mar's flowerbeds
+
+V05, first resident quest. In the previous staging place, the three watering prompts were 20 studs from their visible bed centers. At the waterfront edge of the middle bed the player was 32.13 studs from the 10-stud prompt. Holding F for 1.9 seconds left the tracker at 0/3. [Previous interaction position](images/garden-review-2026-12-01/old-edge.jpg).
+
+The three saved marker IDs now follow the waterfront edges of their actual planters. Mar works along that apron, and the garden map pin points to it. The finished beds have larger salmon, gold and lavender flowers. Each nearby sign shows FLOWERBED until the task is active, WATER BED when ready and WATERED after the player's server-confirmed progress. The sign and prompt follow the player's own state when a marker streams back in. [Garden row](images/garden-review-2026-12-01/row.jpg).
+
+On the 750 × 381 landscape Studio profile, a fresh local player selected Guide to Mar in Quests, walked by scripted Humanoid movement and pathfinding from the Nexus spawn, used Talk and accepted the task. Each native 1.9-second F hold advanced one distinct bed. Repeating the first held at 1/3. The final ready and watered views use the same camera. Claiming awarded 80 coins and 130 XP. [Ready at 2/3](images/garden-review-2026-12-01/ready.jpg) · [Watered at 3/3](images/garden-review-2026-12-01/watered.jpg) · [Reward receipt](images/garden-review-2026-12-01/claim.jpg).
+
+The code reviewer cleared the state and streaming behavior. Terra rejected the first visual pass because the target and its watered state were indistinct, then approved the revised signs and planting in the matched frames. The three-bed overview uses an elevated camera. Physical touch, unassisted discovery, simultaneous players and persistence across a real rejoin remain open. Full local verification passed 29 pure/synthetic suites, 170 mocked-service suites and production compilation.
+
 ## Keep voice guidance beside the Beams control on landscape phones
 
 V06, high player impact. The routine voice toast covered the boss torso during both Typhon's Tremor Cross and the Golem's Fault Line. In compact landscape touch layouts, the visible Beams button now shows the play/talk guidance in its first line if the full title fits. Its second line retains firing, cooldown, microphone and recovery status. Small or hidden controls and other layouts use the ordinary toast; urgent warnings and reward messages keep their existing queue. [Same Typhon windup in Studio before and after](images/beam-review-2026-12-01/voice-guidance-phone.jpg).

@@ -13,7 +13,8 @@ Layout.BossHomes={metronome={x=-450,y=32,z=-300},golem={x=-440,y=0,z=350},ignis=
 Layout.SupportHomes={[901]={x=55,y=32,z=-190,lookX=90,lookZ=-330},[902]={x=-40,y=16,z=118,lookX=-40,lookZ=150},[903]={x=350,y=0,z=390,lookX=310,lookZ=300},[904]={x=-150,y=32,z=-300,lookX=-300,lookZ=-300}}
 Layout.Soccer={practiceGoal=V(290,1.05,341.5),center=V(310,1.2,300),origin=V(277,1.2,305.5),min=V(254,0,257.5),max=V(366,0,342.5),lost={V(252,1.2,215.5),V(214,1.2,318.5),V(345,1.2,237.5)},gates={V(300,1.2,285.5),V(315,1.2,310.5),V(295,1.2,333.5),V(338,1.2,314.5)},obstacles={V(287,1.2,295.5),V(307,1.2,296.5),V(305,1.2,323.5),V(317,1.2,326.5)},goals={V(326,1.2,305.5),V(268,1.2,273.5),V(352,1.2,272.5),V(279,1.2,331.5),V(348,1.2,330.5)}}
 Layout.Volley={center=V(80,2,340),serve=V(80,3,324),board=V(55,4,319),min=V(60,0,314),max=V(100,0,366),playerMin=V(53,0,307),playerMax=V(107,0,373),netZ=340,netMinX=60,netMaxX=100,minimumCrossingHeight=9.2,floorBallY=1.1}
-Layout.MapLandmarks={{name="1 Academy",x=-300,y=32,z=-260},{name="2 Training",x=-300,y=32,z=-400},{name="3 Stadium",x=-330,y=0,z=120},{name="4 Gardens",x=-460,y=32,z=-160},{name="5 Market",x=-40,y=16,z=120},{name="6 Coast",x=-220,y=0,z=420},{name="7 Nick pitch",x=310,y=0,z=300},{name="8 Amphitheatre",x=90,y=32,z=-330},{name="9 Volcano",x=350,y=32,z=-80},{name="10 Shrine",x=350,y=64,z=-420}}
+local gardenPin={name="4 Gardens"}
+Layout.MapLandmarks={{name="1 Academy",x=-300,y=32,z=-260},{name="2 Training",x=-300,y=32,z=-400},{name="3 Stadium",x=-330,y=0,z=120},gardenPin,{name="5 Market",x=-40,y=16,z=120},{name="6 Coast",x=-220,y=0,z=420},{name="7 Nick pitch",x=310,y=0,z=300},{name="8 Amphitheatre",x=90,y=32,z=-330},{name="9 Volcano",x=350,y=32,z=-80},{name="10 Shrine",x=350,y=64,z=-420}}
 Layout.AmphitheatreEntrance=V(112,35,-229)
 Layout.CrowdApproach=V(-355,35,-240)
 Layout.MapRoads={{name="CoastalWalk",x=0,z=420,width=960,depth=36},{name="GardenSpine",x=-30,z=110,width=400,depth=30},{name="AcademySpine",x=-300,z=-260,width=350,depth=26},{name="GardenWest",x=-90,z=20,width=28,depth=180},{name="WestGardenDescent",x=-503,z=-20,width=26,depth=164},{name="SportsApproach",x=300,z=240,width=30,depth=320}}
@@ -746,10 +747,27 @@ do
 end
 
 Layout.Walk={V(-300,35,-260),V(-420,35,-400),V(-300,35,-400),V(-180,35,-400),V(-90,35,-170),V(-90,19,-70),V(-90,19,110),V(80,19,150),V(80,3,250),V(-220,3,420),V(220,3,420),V(310,3,300),V(-190,19,110),V(-290,3,110),V(-70,35,-330),V(90,35,-330),V(90,35,-190),V(300,35,-180),V(170,19,40),V(300,35,40),V(450,35,-250),V(450,67,-420),V(350,67,-420),V(-220,4,610),V(180,4,610)}
+-- Keep saved quest IDs, but derive the watering side from the built planter footprints.
+local gardenMarkers={
+ {id="Flowerbed228",action="Garden",text="Water flowers"},
+ {id="Flowerbed250",action="Garden",text="Water flowers"},
+ {id="Flowerbed272",action="Garden",text="Water flowers"},
+}
+for _,bed in ipairs(Layout.PartSpecs) do
+ local index=tonumber(bed.id:match("^GardenBed(%d)$"))
+ local marker=index and gardenMarkers[index+1]
+ if marker then
+  local center=bed.position
+  local apron=V(center.X,center.Y-bed.size.Y/2,center.Z+bed.size.Z/2+2)
+  marker.bedPosition,marker.apronPosition=center,apron
+  marker.position=V(apron.X,apron.Y+2,apron.Z)
+ end
+end
+for _,marker in ipairs(gardenMarkers) do assert(marker.position,"Missing planter for "..marker.id) end
+local mainBed=gardenMarkers[2].apronPosition
+gardenPin.x,gardenPin.y,gardenPin.z=mainBed.X,mainBed.Y,mainBed.Z
 Layout.QuestMarkers={
-{id="Flowerbed228",action="Garden",position=V(-490,34,-160),text="Water flowers"},
-{id="Flowerbed250",action="Garden",position=V(-460,34,-160),text="Water flowers"},
-{id="Flowerbed272",action="Garden",position=V(-430,34,-160),text="Water flowers"},
+gardenMarkers[1],gardenMarkers[2],gardenMarkers[3],
 {id="CoffeeOrder",action="Pickup",position=V(-40,18,120),text="Pick up coffee"},
 {id="BoardwalkStart",action="RaceStart",position=V(-220,2,420),text="Start 25s dash"},
 {id="PierFinish",action="RaceFinish",position=V(220,2,420),text="Finish dash"},

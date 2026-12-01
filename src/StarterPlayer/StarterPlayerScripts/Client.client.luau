@@ -2838,7 +2838,8 @@ showConversation=function(info)
 end
 local function refreshQuestObject(object,onlyRetired)
  if not object:IsA("BasePart") then return end
- local action=object:GetAttribute("QuestAction")
+ local gardenStatus=object:FindFirstChild("GardenStatus")
+ local action=object:GetAttribute("QuestAction") or (gardenStatus and "Garden")
  local quests=data.quests
  local gardenClaimed=quests and quests.garden and quests.garden.claimed==true
  local beachClaimed=quests and quests.beach and quests.beach.claimed==true
@@ -2850,7 +2851,7 @@ local function refreshQuestObject(object,onlyRetired)
  end
  local collected=(data.collected and data.collected[object.Name]==true)
   or (action=="Garden" and gardenClaimed) or (action=="Litter" and beachClaimed)
- if onlyRetired and not collected then return end
+ if onlyRetired and not collected and not gardenStatus then return end
  if action~="Litter" and action~="Garden" and (action~=nil or not collected) then return end
  -- A collected marker may stream in before its QuestAction attribute.
  local bottle=action~="Garden" and object:FindFirstChild("BottleVisual")
@@ -2861,6 +2862,16 @@ local function refreshQuestObject(object,onlyRetired)
    for _,piece in bottle:GetChildren() do
     if piece:IsA("BasePart") then piece.LocalTransparencyModifier=transparency end
    end
+  end
+ end
+ if action=="Garden" and gardenStatus then
+  local caption=gardenStatus:FindFirstChild("Caption")
+  if caption and data.collected then
+   local watering=data.activeQuest=="garden"
+   caption.Text=collected and "WATERED" or (watering and "WATER BED" or "FLOWERBED")
+   caption.BackgroundColor3=collected and Color3.fromRGB(37,85,55)
+    or (watering and Color3.fromRGB(31,63,88) or Color3.fromRGB(61,52,41))
+   gardenStatus.Enabled=true
   end
  end
  local prompt=object:FindFirstChildOfClass("ProximityPrompt")
@@ -2888,12 +2899,14 @@ connectClient(game:GetService("ProximityPromptService").PromptShown,function(pro
  local objects=world and world:FindFirstChild("QuestObjects")
  if objects and object.Parent==objects then refreshQuestObject(object,true) end
 end)
--- Streamed markers, prompts and bottle art may arrive in separate events.
+-- Streamed markers, prompts and presentation children may arrive separately.
 connectClient(workspace.DescendantAdded,function(piece)
  local parent=piece.Parent
  if not parent then return end
  local marker
  if piece:IsA("ProximityPrompt") then marker=parent
+ elseif piece.Name=="GardenStatus" and piece:IsA("BillboardGui") then marker=parent
+ elseif parent.Name=="GardenStatus" and piece.Name=="Caption" and piece:IsA("TextLabel") then marker=parent.Parent
  elseif piece:IsA("BasePart") then
   if parent.Name=="BottleVisual" then marker=parent.Parent else marker=piece end
  end

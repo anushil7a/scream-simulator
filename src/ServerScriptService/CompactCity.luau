@@ -6,8 +6,8 @@ local function part(parent,name,size,position,color,solid)
  p.Anchored=true;p.Material=Enum.Material.SmoothPlastic;p.CanCollide=solid;p.CanTouch=false;p.CanQuery=solid;p.Parent=parent
  return p
 end
-local plantOffsets={{-5,-6},{.4,-5.5},{5,-5},{-3.4,1.5},{3.5,4.5}}
-local petalOffsets={{-.67,0},{.67,0},{0,-.67},{0,.67}}
+local plantOffsets={{-4.8,-4.8},{4.8,-4.8},{0,0},{-4.8,4.7},{4.8,4.7}}
+local petalOffsets={{-1.02,0},{1.02,0},{0,-1.02},{0,1.02}}
 local flowerColors={Color3.fromRGB(239,141,112),Color3.fromRGB(244,194,112),Color3.fromRGB(183,137,209)}
 local function plantGarden(soil,bedIndex)
  soil.Color=Color3.fromRGB(127,97,71);soil.Material=Enum.Material.Ground
@@ -19,15 +19,34 @@ local function plantGarden(soil,bedIndex)
    local planting=part(garden,name..index,size,V(x+(dx or 0),top+y,z+(dz or 0)),color,false)
    planting.Shape=Enum.PartType.Ball;planting.CastShadow=false
   end
-  layer("Leaves",.29,V(3.6,.74,2.85),Color3.fromRGB(77,132,79))
-  local color=flowerColors[(bedIndex+index-1)%#flowerColors+1]
+  layer("Leaves",.42,V(5.15,1.1,4.35),Color3.fromRGB(77,132,79))
+  local color=flowerColors[bedIndex+1]
   for petal,direction in ipairs(petalOffsets) do
-   local size=direction[1]~=0 and V(1.55,.48,1.18) or V(1.18,.48,1.55)
-   layer("Petal"..petal.."_",.69,size,color,direction[1],direction[2])
+   local size=direction[1]~=0 and V(2.28,.68,1.77) or V(1.77,.68,2.28)
+   layer("Petal"..petal.."_",1.02,size,color,direction[1],direction[2])
   end
-  layer("Center",.92,V(.88,.40,.88),Color3.fromRGB(253,222,151))
+  layer("Center",1.31,V(1.3,.63,1.3),Color3.fromRGB(253,222,151))
+ end
+ -- Frame the planting, keeping the trim inside the collidable bed footprint.
+ local timber=Color3.fromRGB(182,143,94)
+ for _,side in ipairs({-1,1}) do
+  local lip=part(garden,"Planter lip",V(19.5,.42,1.12),soil.Position+V(0,.01,side*10.28),timber,false)
+  lip.Material=Enum.Material.WoodPlanks
+  local endcap=part(garden,"Planter end cap",V(1.12,.42,19.44),soil.Position+V(side*9.17,.01,0),timber,false)
+  endcap.Material=Enum.Material.WoodPlanks
  end
  garden.Parent=soil
+end
+local function placeGardenStatus(marker)
+ local status=Instance.new("BillboardGui")
+ status.Name="GardenStatus";status.Size=UDim2.fromOffset(106,25)
+ status.StudsOffsetWorldSpace=V(0,3.8,-2.4);status.MaxDistance=32;status.Enabled=false
+ local caption=Instance.new("TextLabel")
+ caption.Name="Caption";caption.Size=UDim2.fromScale(1,1);caption.BorderSizePixel=0
+ caption.Font=Enum.Font.GothamBold;caption.TextSize=14
+ caption.TextColor3=Color3.fromRGB(250,244,226);caption.Text=""
+ local corners=Instance.new("UICorner");corners.CornerRadius=UDim.new(0,5);corners.Parent=caption
+ caption.Parent=status;status.Parent=marker
 end
 local function dressBottle(marker,index)
  local model=Instance.new("Model");model.Name="BottleVisual";model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
@@ -90,7 +109,10 @@ function City.Build(parent,withMap10Finish)
  local quests=Instance.new("Folder");quests.Name="QuestObjects";quests.Parent=parent
  for index,spec in ipairs(Layout.QuestMarkers) do
   local p=part(quests,spec.id,V(1,1.6,1),spec.position,Color3.fromRGB(226,181,83),false)
-  if withMap10Finish and spec.action=="Garden" then p.Transparency=1;p.CastShadow=false end
+  if withMap10Finish and spec.action=="Garden" then
+   p.Transparency=1;p.CastShadow=false
+   placeGardenStatus(p)
+  end
   local bottle=withMap10Finish and spec.action=="Litter"
   if bottle then dressBottle(p,index) end
   prompt(p,spec.action,spec.text,spec.action=="Garden" and "Community garden" or bottle and "Beach cleanup" or nil)
@@ -109,8 +131,15 @@ function City.Build(parent,withMap10Finish)
  local walk,activities={},{}
  for _,point in ipairs(Layout.Walk) do table.insert(walk,point);table.insert(activities,{position=point,kind="Stroll"}) end
  local function station(x,y,z,lx,lz,action)return {position=V(x,y+3,z),lookAt=V(lx or x,y+3,lz or z-5),action=action} end
+ local gardenStations={}
+ for _,marker in ipairs(Layout.QuestMarkers) do
+  if marker.action=="Garden" then
+   local approach,bed=marker.apronPosition,marker.bedPosition
+   table.insert(gardenStations,station(approach.X+4,approach.Y,approach.Z+1,bed.X,bed.Z,"Watering flowers"))
+  end
+ end
  local jobs={
-  {role="Gardener",name="Mar Soler",quests={"garden","beach"},stations={station(-490,32,-160,-490,-140,"Watering flowers"),station(-460,32,-160,-460,-140,"Watering flowers"),station(-430,32,-160,-430,-140,"Watering flowers")}},
+  {role="Gardener",name="Mar Soler",quests={"garden","beach"},stations=gardenStations},
   {role="Vendor",name="Pau Vidal",quests={"delivery"},stations={station(-40,16,120,-40,150,"Arranging produce")}},
   {role="CafeWorker",name="Julia Ferrer",stations={station(-25,16,120,-40,150,"Preparing coffee")}},
   {role="Soccer",name="Nick Booty",quests={"nick"},stations={station(264,0,335.5,g.X,g.Z-1,"Practicing missed kicks")}},

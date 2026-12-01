@@ -208,7 +208,9 @@ assert 'not job.supporting' in (S/'World.luau').read_text()
 subprocess.run([sys.executable,str(R/'tools/build_map10_finish.py'),'--check'],check=True)
 city_dispatch=(S/'City.luau').read_text().split('function City.Build(',1)[1].split(' rng=',1)[0]
 script='''
-local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
+local vector={}
+local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},vector)end}
+vector.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 Vector3.zero=Vector3.new(0,0,0)
 local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
 local Data=(function()
@@ -224,7 +226,8 @@ local function require(k)assert(k=='data' or k=='boss');return k=='data' and Dat
 local mt={__mul=function(a)return a end}
 local function frame(...)return setmetatable({...},mt)end
 local CFrame={new=frame,Angles=frame}
-local UDim2={fromScale=function(...)return {...}end}
+local function dimension(...)return {...}end
+local UDim2={fromScale=dimension,fromOffset=dimension};local UDim={new=dimension}
 local enum=setmetatable({},{__index=function(_,key)return key end})
 local Enum=setmetatable({},{__index=function()return enum end})
 local nodes={}
@@ -337,7 +340,7 @@ function City.Build('''+city_dispatch+'''end
 local baseParent,finishedParent={},{}
 local firstMapNode=#nodes+1
 City.Build(baseParent)
-City.Build(finishedParent,true)
+local finishedCity=City.Build(finishedParent,true)
 function finishedParent:GetChildren()
  local children={}
  for _,node in ipairs(nodes) do if node.Parent==self then table.insert(children,node) end end
@@ -394,11 +397,34 @@ for _,spec in ipairs(Layout.PartSpecs) do
 end
 assert(omitted==26,"Unexpected Map10 replacement count")
 local bedCount,flowers,markers=0,0,0
+local gardenIds={"Flowerbed228","Flowerbed250","Flowerbed272"}
+local bedColors={}
+local mar=finishedCity.jobs[1]
+assert(mar.name=="Mar Soler" and #mar.stations==3)
+local function clearGardenApron(x,z)
+ for _,part in pairs(finished) do
+  if part.ClassName=="Part" and part.CanCollide
+   and part.Position.Y+part.Size.Y/2>32.25 and part.Position.Y-part.Size.Y/2<37.5
+   and math.abs(part.Position.X-x)<part.Size.X/2+2 and math.abs(part.Position.Z-z)<part.Size.Z/2+1 then
+   error("Garden apron blocked by "..part.Name)
+  end
+ end
+end
+for x=-505,-412 do clearGardenApron(x,-126) end
 for i=0,2 do
  local soil=assert(finished["Flowers"..i])
  local bed=assert(finished["GardenBed"..i])
  assert(bed.CanCollide and bed.Material==standalone[bed.Name].Material,"Garden collider or surface changed")
  assert(soil.Material=="Ground" and standalone[soil.Name].Material=="SmoothPlastic","Garden still has flat pink slabs")
+ local marker=Layout.QuestMarkers[i+1]
+ local approach=marker.position
+ local station=mar.stations[i+1]
+ assert(marker.id==gardenIds[i+1] and marker.bedPosition==bed.Position and approach.X==bed.Position.X
+  and approach.Z==bed.Position.Z+bed.Size.Z/2+2 and approach.Y==bed.Position.Y-bed.Size.Y/2+2,
+  "Garden prompt is detached from the walk-up side of its bed")
+ clearGardenApron(approach.X,approach.Z)
+ assert(station.position.X==approach.X+4 and station.position.Y==35 and station.position.Z==approach.Z+1
+  and station.lookAt.X==bed.Position.X and station.lookAt.Z==bed.Position.Z,"Mar left the open apron or faces away from the bed")
  for _,node in ipairs(nodes) do
   if node.Parent==soil then
    assert(node.Name=="GardenPlantings" and node.ModelStreamingMode==Enum.ModelStreamingMode.Atomic)
@@ -407,11 +433,15 @@ for i=0,2 do
    for _,plant in ipairs(nodes) do
     if plant.Parent==node then
      assert(not plant.CanCollide and not plant.CanQuery and not plant.CanTouch and plant.Anchored,"Garden decor added physical or query surfaces")
-     assert(math.abs(plant.Position.X-soil.Position.X)+plant.Size.X/2<=soil.Size.X/2
-      and math.abs(plant.Position.Z-soil.Position.Z)+plant.Size.Z/2<=soil.Size.Z/2,"Garden planting hangs outside the bed")
+     assert(math.abs(plant.Position.X-bed.Position.X)+plant.Size.X/2<=bed.Size.X/2
+      and math.abs(plant.Position.Z-bed.Position.Z)+plant.Size.Z/2<=bed.Size.Z/2,"Garden planting hangs outside the bed")
      parts[plant.Name]=plant;flowers+=1
     end
    end
+   local color=assert(parts.Petal1_1.Color,"Missing bed petal color")
+   local key=tostring(color.R).."/"..tostring(color.G).."/"..tostring(color.B)
+   assert(not bedColors[key],"Garden beds share the same dominant flower color")
+   bedColors[key]=true
    for j=1,5 do
     local leaves,center=parts["Leaves"..j],parts["Center"..j]
     assert(leaves.Position.Y-leaves.Size.Y/2<=soil.Position.Y+soil.Size.Y/2,"Garden foliage floats above soil")
@@ -435,8 +465,25 @@ for _,node in ipairs(nodes) do
    if other.Name==node.Name and other.Parent and other.Parent.Parent==baseParent then original=other;break end
   end
   assert(original and original.Position==node.Position and not original.Transparency,"Garden prompt moved or altered in base preview")
+  local statusCount=0
+  for _,status in ipairs(nodes) do
+   if status.Parent==node and status.Name=="GardenStatus" then
+    statusCount+=1
+    assert(status.ClassName=="BillboardGui" and status.Enabled==false and status.MaxDistance==32
+     and status.StudsOffsetWorldSpace.Y>3 and status.StudsOffsetWorldSpace.Z<0,"Watering sign blocks the apron or ignores hydration")
+    local captionCount=0
+    for _,caption in ipairs(nodes) do
+     if caption.Parent==status and caption.Name=="Caption" then
+      assert(caption.ClassName=="TextLabel" and caption.Text=="","Server supplies per-player garden state")
+      captionCount+=1
+     end
+    end
+    assert(captionCount==1)
+   end
+  end
+  assert(statusCount==1,"Garden prompt missing its visible status sign")
   for _,prompt in ipairs(nodes) do
-   if prompt.Parent==node then
+   if prompt.Parent==node and prompt.ClassName=="ProximityPrompt" then
     assert(prompt.ClassName=="ProximityPrompt" and prompt.MaxActivationDistance==10 and prompt.HoldDuration==1.5
      and prompt.ActionText=="Water flowers" and prompt.ObjectText=="Community garden","Garden prompt changed")
     markers+=1
@@ -444,8 +491,8 @@ for _,node in ipairs(nodes) do
   end
  end
 end
-assert(bedCount==3 and flowers==90 and markers==3,"Community garden missing foliage or prompt")
-print("PASS three existing quest beds dressed with 90 nonphysical pieces and three unchanged prompts")
+assert(bedCount==3 and flowers==102 and markers==3,"Community garden missing foliage, trim or prompt")
+print("PASS three garden bed palettes, nonphysical plantings, clear apron, prompt bindings and Mar route")
 local bottles=0
 for _,node in ipairs(nodes) do
  local folder=node.Parent
