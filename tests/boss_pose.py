@@ -324,6 +324,46 @@ do
  check(same(pose('Recovery',.105,kick,'legL',true),CFrame.identity),'Metronome kick ignored Reduced Effects')
 end
 
+-- Backdraft coils its right boot, then plants it without skating over the floor.
+do
+ local boot
+ for _,entry in ipairs(Data.ignis) do
+  if entry.name=='Boot' and entry.position[1]>0 then boot=entry;break end
+ end
+ assert(boot)
+ local scale=2.8
+ local cast={style='Backdraft',serial=7,startAt=100,attackAt=102,impactAt=102,impactSerial=7,recovery=.6}
+ local function pose(state,age,group,attack,reduced)
+  return Motion.Pose('ignis',group,(state=='Windup' and 100 or 102)+age,state,age,scale,reduced,attack or cast)
+ end
+ local x,y,z=table.unpack(boot.position)
+ local _,sy,sz=table.unpack(boot.size)
+ local function sole(cf,at)
+  return (cf*CFrame.new(x*scale,(y-sy/2)*scale,(z+at*sz/2)*scale)).Position
+ end
+ local tell=pose('Windup',2,'legR')
+ check(tell.u.Z<-.3 and sole(tell,1).Y>sole(tell,-1).Y+1,
+  'Ignis Backdraft lifts a flat boot instead of winding up a stomp')
+ check(sole(tell,-1).Y>0.5,'Ignis Backdraft toe did not clear the stage')
+ check(same(tell,pose('Recovery',0,'legR')),'Ignis Backdraft jumped across the impact seam')
+ local impact=pose('Recovery',.105,'legR')
+ check((sole(impact,-1)-sole(CFrame.identity,-1)).Magnitude<.01 and same(impact,CFrame.identity),
+  'Ignis Backdraft foot did not plant at impact')
+ local canceled=table.clone(cast);canceled.impactSerial=6
+ check(sole(pose('Recovery',.105,'legR',canceled),-1).Y>sole(impact,-1).Y+.2,
+  'Canceled Backdraft played the hard plant')
+ for i=0,60 do
+  local age=i/100
+  for _,sample in ipairs({{'Windup',age*3},{'Recovery',age}}) do
+   local state,elapsed=table.unpack(sample)
+   local foot=pose(state,elapsed,'legR')
+   check(sole(foot,-1).Y>=0 and sole(foot,1).Y>=0,'Ignis Backdraft boot clipped through the stage')
+   check(same(pose(state,elapsed,'legL'),CFrame.identity),'Ignis Backdraft moved the supporting foot')
+  end
+ end
+ check(same(pose('Recovery',.105,'legR',cast,true),CFrame.identity),'Ignis Backdraft ignored Reduced Effects')
+end
+
 -- The existing leg translations and body lean must keep a real joint seam.
 for id,shape in pairs({
  metronome={waist='ClockworkWaist',torso='ClockCase',stride=.79},
@@ -699,3 +739,10 @@ run(m=motion.replace('(-85*tell-130*hit)*radians,0,50*tell*radians','0,0,0'),
     expected='Anthem windup hid the tines behind Aurelia')
 run(m=motion.replace('-85*tell-130*hit','-85*tell'),
     expected='Anthem strike did not sweep forward over the lanes')
+
+run(m=motion.replace('legR={-22,0,0,0,.42,0}', 'legR={0,0,0,0,.42,0}'),
+    expected='Ignis Backdraft lifts a flat boot instead of winding up a stomp')
+run(m=motion.replace('armR={-20,-11,17},flame', 'armR={-20,-11,17},legR={0,0,0,0,.34,0},flame'),
+    expected='Ignis Backdraft foot did not plant at impact')
+run(m=motion.replace('legR={-22,0,0,0,.42,0}', 'legL={-22,0,0,0,.42,0},legR={-22,0,0,0,.42,0}'),
+    expected='Ignis Backdraft moved the supporting foot')

@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Give Ignis a planted Backdraft stomp
+
+- Ignis winds up Backdraft by drawing his right boot back from the hip, then returns it flat to its standing position on confirmed impact. The left boot stays planted. An interrupted attack relaxes out of anticipation, and Reduced Effects uses the standing pose. The server still owns the timing, warning circle and damage.
+- The authored rig regression reproduced the old flat-foot lift. Independent review passed 312,887 pose and controller assertions and three new negative controls for a flat windup, a floating contact and a moving supporting foot. See `build/verify-ignis-stomp-final.json`.
+- Matched zero-ID City Studio runs sampled the live 269-part boss rig. Windup pitch changed from 0 to about 22 degrees back, with a flat return at impact in both runs. The revised toe landed about 1.36 studs closer to its standing position. Both staged hits dealt 43 damage. One candidate run sampled a brief change as the boss turned. A fresh replay recorded zero supporting-foot drift through the committed windup and recovery. See `build/ignis-stomp-native/native-result.json`. No screenshots, real microphone input or physical-device play were captured.
+
 ## Give players an aim correction at the edge of a PvP target
 
 - The aim card used to show a gold **Arena opponent** label if the camera ray hit a player model inside range and clear of cover. A beam could still miss if the opponent's root was outside the beam cylinder. The card now says **Aim at center** in white when that happens. Shield, movement, range, cover and beam readiness keep their existing priority.
