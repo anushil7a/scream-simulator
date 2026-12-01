@@ -1077,7 +1077,10 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if s.sustained then
   if verb=="BeginCast" or verb=="Cast" or verb=="CancelCast" then return end
   if verb=="SustainedBegin" then
-   local ok,_,ended=sustained.Begin(s.sustained,now,arg,sustainedContext(p,s,now))
+   local context=sustainedContext(p,s,now)
+   -- Reject new Hall casts off the floor through the normal sequence fence.
+   if context and Config.ResonanceLayout and not Config.InArena(context.position) then context=nil end
+   local ok,_,ended=sustained.Begin(s.sustained,now,arg,context)
    sustainedEnd(p,ended,now)
    if ok then
     s.sustained.intent.audioStyleId=s.data.sound

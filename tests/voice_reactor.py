@@ -101,7 +101,11 @@ check(text=='Aim and speak' and color=='gold','Ready cue does not give the next 
 local apron={hallApron=true}
 check(cue(0,false,false,nil,0,true,apron)=='Step onto the PvP floor','Armed Hall apron invites an ineffective attack')
 check(cue(2,false,false,nil,0,true,apron):find('2.0s',1,true)~=nil,'Apron guide hid cooldown')
-check(cue(0,true,false,nil,0,true,apron)=='Go quiet','Apron guide hid quiet gate')
+local apronCue,apronColor,_,_,_,apronThreshold=cue(0,true,false,nil,0,true,apron)
+check(apronCue=='Step onto the PvP floor' and apronColor=='muted' and not apronThreshold,'Idle apron hid the floor cue or invited attack')
+local _,readyApronColor,_,_,_,readyApronThreshold=cue(0,false,false,nil,0,true,apron)
+check(readyApronColor=='muted' and not readyApronThreshold,'Quiet apron looked ready to fire')
+check(cue(0,true,true,true,0,true,apron)=='Attacking • 3.0s left','Apron hid an existing attack')
 text=cue(0,false,false,false,.1,true)
 check(text=='Voice detected • keep speaking','Onset cue changed')
 text,color=cue(0,false,true,true,0,true)
@@ -282,7 +286,7 @@ status_code=r'''
  local function blocked() return false end
  local function beamBlocked() return not mic.ready or data.voiceEligible~=true or blocked() end
  local captureHint
- local hallApron=state.hallApron==true
+ local beamFloorReady=state.hallApron~=true
  local castButton=state.button or {}
  local meterText,power,academy={},0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
  state.academy=academy
@@ -319,7 +323,7 @@ if '--negative-controls' in sys.argv:
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('academy.gamepad and academy.narrowTouchActions and "RB/R1"', 'false', 'Narrow controller OFF lost its binding'),
   ('(status or "RB/R1")', '(status or "Tap to turn off")', 'Narrow controller ON uses a touch hint'),
-  ('or hallApron and (compactVoice and "Enter PvP floor" or "Step onto the PvP floor")', '',
+  ('or not beamFloorReady and (compactVoice and "Enter PvP floor" or "Step onto the PvP floor")', '',
    'Armed Hall apron invites an ineffective attack'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
   ('mic.checkPending==false','mic.checkPending==true','Local check failure hid the game retry action'),

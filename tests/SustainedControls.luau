@@ -209,4 +209,38 @@ cooldownNow+=.05
 cooling:Step(.05,cooldownNow,0,true,true,true,1,true)
 cooldownFrames(14,1,true,true,false)
 check(#cooldownMessages==0 and cooling.gate.needsQuiet,"Late server activity retained cooldown quiet or sent input")
+do
+ local messages={}
+ local control=Controls.new(Gate.new(),function(verb,arg)table.insert(messages,{verb,arg})end,function()return 1 end)
+ local time=0
+ local function frames(count,power,canStart,active)
+  for _=1,count do
+   time+=.05
+   control:Step(.05,time,power,true,true,active,active and 1 or nil,false,canStart)
+  end
+ end
+ control:SetArmed(true)
+ frames(4,0,false);frames(10,1,false)
+ check(#messages==0 and control.armed and control.sequence==0 and control.gate.needsQuiet,
+  "Apron speech started a beam or disarmed the controls")
+ frames(10,1,true)
+ check(#messages==0,"Held apron speech started a beam on entry")
+ frames(3,0,true);frames(10,1,true)
+ check(#messages==0,"Incomplete quiet period rearmed the first floor beam")
+ frames(4,0,true);frames(4,1,true)
+ check(#messages==0,"Floor beam fired before full fresh onset")
+ frames(1,1,true)
+ check(#messages==1 and messages[1][1]=="SustainedBegin","Fresh floor onset did not begin the first cast")
+ frames(4,1,false,true)
+ check(control.attack and control.attack.acknowledged and #messages>1 and messages[#messages][1]=="SustainedPulse",
+  "Crossing onto the apron canceled a confirmed cast")
+ frames(4,0,false,true)
+ check(not control.attack and messages[#messages][1]=="SustainedStop","Quiet did not stop a cast on the apron")
+ table.clear(messages)
+ frames(4,0,false);frames(4,1,true)
+ check(#messages==0,"Quiet apron shortened floor onset")
+ frames(1,1,true)
+ check(#messages==1 and messages[1][1]=="SustainedBegin" and messages[1][2].sequence==2,
+  "Quiet on apron did not ready the next fresh floor onset")
+end
 print("PASS "..checks.." synthetic sustained control checks")

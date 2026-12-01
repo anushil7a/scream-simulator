@@ -1,5 +1,13 @@
 # Scream Simulator development roadmap
 
+## Preserve beam readiness on the Hall’s safe apron
+
+- Players can turn Beams on before stepping onto the floor. New automatic casts wait until the player enters the PvP floor. Continued apron speech asks for quiet at entry, and a fresh onset can then fire. On the apron, the meter keeps the floor instruction and hides the start threshold. Existing cooldown, active cast and portal cleanup paths retain priority.
+- Matched zero-ID Hall Studio runs fed staged amplitude through the normal client. The baseline sent and accepted an apron Begin and had 4.82 seconds of cooldown after it stopped. The candidate sent no Begin on the apron or on entry with held speech, showed Go quiet at entry and accepted the fresh onset after silence. In the candidate, an already active floor cast remained active on the return to the apron.
+- A native Action RemoteEvent probe rejected a raw apron request without acknowledgement or cooldown, fenced its sequence against replay after entry and accepted a newer request on the floor. Holding the actual Training City prompt then stopped a floor-started cast carried onto the apron, cleared its profile and showed the local rehearsal confirmation with 4.90 seconds of cooldown left. See build/hall-apron-admission-native/native-result.json. Input and positions were scripted. Real speech, controller movement, two-person damage and linked travel remain release checks.
+- Independent review cleared the change. Focused checks passed 60 client-control assertions, 123 server dispatcher assertions, 312 voice HUD assertions and 874 notice assertions, with negative controls for missed admission, stale quiet, replay, City practice and active-cast continuity. See build/verify-hall-apron-admission-final.json.
+
+
 ## Give Decibel Golem’s Woofer Slam ground contact
 
 - Both fists now drive down into the marked circle and rise from the floor during recovery. The change uses the existing confirmed impact and preserves the windup, warning footprint, reduced-effects pose and server damage.

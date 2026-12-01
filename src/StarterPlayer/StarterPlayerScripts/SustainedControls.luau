@@ -29,7 +29,7 @@ function Controls:ObserveAvailability(available,autoArmAllowed)
  if not available then self:SetArmed(false);return end
  if not self.initialized then self.initialized=true;self:SetArmed(autoArmAllowed~=false) end
 end
-function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingDown)
+function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingDown,canStart)
  if self.destroyed then return end
  if not self.armed or not allowed or not ready then self:Cancel();return end
  local attack=self.attack
@@ -48,6 +48,9 @@ function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingD
   end
  elseif active then
   self.gate:Cancel();return
+ elseif canStart==false then
+  -- The apron can satisfy quiet, but speech there cannot carry onto the floor.
+  self.gate:Step(dt,power,true,true,true,true);return
  end
  local transition=self.gate:Step(dt,power,self.armed,allowed,ready)
  if transition=="stop" then self:Cancel();return end

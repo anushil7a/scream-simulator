@@ -430,7 +430,7 @@ function academy.refreshZone()
   zone.Text=value
   zone.TextColor3=hallShield and gold or (enabled or trainingHint) and Color3.fromRGB(255,140,139) or (bossHint or pvpAhead) and gold or white
  end
- return enabled,hallApron
+ return enabled
 end
 function academy.layoutZone(viewport,touch)
  if touch or viewport.X<820 then
@@ -3041,13 +3041,15 @@ connectClient(Run.RenderStepped,function(dt)
  local character=p.Character
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  local alive=humanoid~=nil and humanoid.Health>0
+ local arenaActive=academy.refreshZone()
+ local beamFloorReady=not Config.ResonanceLayout or arenaActive
  if sustainedControl then
   if data.voiceStatus=="denied" or data.voiceStatus=="unavailable" then voiceAccessInterrupted=true end
   sustainedControl:ObserveAvailability(alive and mic.ready and data.voiceEligible==true,false)
   voiceCooldown=math.max(0,(p:GetAttribute("SustainedReadyAt") or 0)-workspace:GetServerTimeNow())
   voiceActive=p:GetAttribute("SustainedActive")==true
   sustainedControl:Step(dt,os.clock(),mic.power,alive and windowFocused and not beamBlocked(),
-   data.micReady==true,voiceActive,p:GetAttribute("SustainedSequence"),voiceCooldown>0)
+   data.micReady==true,voiceActive,p:GetAttribute("SustainedSequence"),voiceCooldown>0,beamFloorReady)
  end
  if captureSource and beamBlocked() then cancelCapture() end
  if captureSource and mic.captureStarted and os.clock()-mic.captureStarted>Config.VoiceCombat.CaptureExpiry then
@@ -3060,7 +3062,6 @@ connectClient(Run.RenderStepped,function(dt)
   local routeLights=data.routeLightsPass==true and root~=nil and not Config.InArena(root.Position)
   academy.guide:Step(root,os.clock(),gameplayVisible and alive and not devPanel.Visible,routeLights)
  end
- local arenaActive,hallApron=academy.refreshZone()
 
  local showTouchControls=originalTouchControls and not GuiService.MenuIsOpen and not modal.Visible and not conversationPanel.Visible
  if UIS.TouchEnabled and GuiService.TouchControlsEnabled~=showTouchControls then lastTouchControls=showTouchControls;GuiService.TouchControlsEnabled=showTouchControls end
@@ -3172,14 +3173,14 @@ connectClient(Run.RenderStepped,function(dt)
     not voiceActive and p:GetAttribute("SustainedInterruptedSequence"),p:GetAttribute("SustainedSequence"))
    or sustainedControl.attack and (voiceActive and string.format(compactVoice and "Firing · %.1fs" or "Attacking • %.1fs left",math.max(0,(p:GetAttribute("SustainedEndsAt") or 0)-serverNow)) or "Starting attack…")
    or os.clock()<(sustainedControl.unconfirmedUntil or 0) and (compactVoice and "Go quiet, then retry" or "Not confirmed • quiet, then retry")
+   or not beamFloorReady and (compactVoice and "Enter PvP floor" or "Step onto the PvP floor")
    or sustainedControl.gate.needsQuiet and "Go quiet"
    or sustainedControl.gate.onset>0 and (compactVoice and "Keep speaking" or "Voice detected • keep speaking")
-   or hallApron and (compactVoice and "Enter PvP floor" or "Step onto the PvP floor")
    or academy.trainingNeedsCloser() and "Move closer"
    or "Aim and speak"
   meterFill.BackgroundColor3=voiceActive and Color3.fromRGB(104,222,157)
-   or (not sustainedControl.armed or voiceCooldown>0 or sustainedControl.gate.needsQuiet or blocked()) and muted or gold
-  academy.voiceThreshold.Visible=sustainedControl.armed and voiceCooldown<=0 and windowFocused
+   or (not sustainedControl.armed or voiceCooldown>0 or sustainedControl.gate.needsQuiet or not beamFloorReady or blocked()) and muted or gold
+  academy.voiceThreshold.Visible=sustainedControl.armed and beamFloorReady and voiceCooldown<=0 and windowFocused
    and data.micReady==true and not inputMuted and not beamBlocked()
  end
  meterText.Text=academy.VoiceReactor.Status(
