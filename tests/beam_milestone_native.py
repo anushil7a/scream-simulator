@@ -402,7 +402,7 @@ controls=[
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet','Quiet starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet and high',
   'Past the detail distance, a quiet beam must not render the collar'),
- ('wScale=width*.6*scale/widest','wScale=width*.6/widest','native milestone width lost'),
+ ('wScale=width*importedWidthFraction*scale/widest','wScale=width*importedWidthFraction/widest','native milestone width lost'),
  ('local quiet=reduced or rig.reduced or contactReduced','local quiet=reduced or rig.reduced','quiet native retained dynamic parts'),
  ('b.TextureSpeed=far and 0 or entry.baseTextureSpeed','b.TextureSpeed=entry.baseTextureSpeed','distance template motion'),
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),

@@ -11,6 +11,7 @@ local inUse={core=0,contact=0,detail=0}
 local partKind={}
 local white=Color3.fromRGB(245,252,255)
 local black=Color3.fromRGB(0,0,0)
+local importedWidthFraction=.6
 local isRoblox=typeof(game)=="Instance"
 local cachedTemplatesFolder=nil
 local function getVfxTemplates()
@@ -347,7 +348,7 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  for _,entry in ipairs(vfx.beams) do
   if not far or entry.isCore then widest=math.max(widest,entry.baseW0,entry.baseW1) end
  end
- wScale=width*.6*scale/widest
+ wScale=width*importedWidthFraction*scale/widest
  -- Keep the imported shafts distinct without flooding a shared target with glow.
  if crowded then wScale*=.55 end
  pScale*=math.min(scale,1.5)
@@ -476,8 +477,14 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
  -- Protect the camera and the local silhouette when an incoming beam crosses either.
  if guardCamera and distance<=Style.DrawDistance and not (reduced or rig.reduced or contactReduced) then
   local margin=rig.proximityQuiet and .75 or 0
+  local avatarRadius=rig.width*.5+1
+  if avatar and not suppressSecondary and distance<=Style.FarDistance and Style.Tier(rig.level)>=8 then
+   -- The widest Hollow Purple ribbon can reach a defender outside the hit cylinder.
+   local ribbonRadius=rig.width*importedWidthFraction*Style.WidthScale(rig.level,false)*.5
+   avatarRadius=math.max(avatarRadius,ribbonRadius)
+  end
   rig.proximityQuiet=nearRenderedSegment(rig,viewer,rig.width+margin)
-   or (avatar~=nil and nearRenderedSegment(rig,avatar,rig.width*.5+1+margin))
+   or (avatar~=nil and nearRenderedSegment(rig,avatar,avatarRadius+margin))
   reduced=rig.proximityQuiet
  else
   rig.proximityQuiet=nil

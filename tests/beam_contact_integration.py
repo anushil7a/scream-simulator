@@ -431,7 +431,7 @@ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
  end
 end
 rig,id=make()
-beam(8)
+send('SustainedBeam',Vector3.zero,8,'Gold',Vector3.zAxis,40,7,'TinyAah',50)
 local incomingVisual=sustainedBeams.entries[8].visual
 local function aimCamera(x,z)
  workspace.CurrentCamera.CFrame.Position=vec(x,0,z)
@@ -465,7 +465,20 @@ root.Position=vec(0,0,46);aimCamera(12,14)
 check(#incomingVisual.parts>5,'Off-axis avatar guard ignored the finite endpoint')
 root.Position=vec(0,0,14);alive=false;aimCamera(12,14)
 check(#incomingVisual.parts>5,'Off-axis avatar guard followed a defeated character')
-alive=true;root.Position=idleRoot
+alive=true
+-- The authored imported ribbon can cover a defender beyond the hit cylinder.
+root.Position=vec(7,0,14);beam(8);aimCamera(12,14)
+check(#incomingVisual.parts==4,'High-tier outer ribbon bypassed the defender guard')
+check(#rig.parts>5,'High-tier defender protection reduced the owner beam')
+root.Position=vec(9,0,14);aimCamera(12,14)
+check(#incomingVisual.parts==4,'High-tier defender guard lost its exit margin')
+root.Position=vec(10,0,14);aimCamera(12,14)
+check(#incomingVisual.parts>5,'High-tier beam stayed quiet past its visual guard')
+root.Position=vec(9,0,14);aimCamera(12,14)
+check(#incomingVisual.parts>5,'High-tier defender guard entered in the exit margin')
+root.Position=vec(0,0,50);aimCamera(12,14)
+check(#incomingVisual.parts>5,'High-tier defender guard crossed the finite endpoint')
+root.Position=idleRoot
 
 rig,id=make()
 workspace.CurrentCamera.CFrame.Position=vec(0,10,0)
@@ -711,7 +724,8 @@ def main():
             ('math.clamp(offset:Dot(rig.direction),0,rig.length)\n    near=', 'math.max(0,offset:Dot(rig.direction))\n    near=', 'Ray extension beyond the endpoint counted as nearby'),
             ('math.clamp(offset:Dot(rig.direction),0,rig.length)\n local separation=', 'math.max(0,offset:Dot(rig.direction))\n local separation=', 'Camera guard reduced a beam beyond its endpoint'),
             ('local margin=rig.proximityQuiet and .75 or 0', 'local margin=0', 'Incoming beam flickered at the camera guard edge'),
-            ('nearRenderedSegment(rig,avatar,rig.width*.5+1+margin)', 'nearRenderedSegment(rig,avatar,rig.width*.5+1)', 'Off-axis avatar guard flickered at the edge'),
+            ('nearRenderedSegment(rig,avatar,avatarRadius+margin)', 'nearRenderedSegment(rig,avatar,avatarRadius)', 'Off-axis avatar guard flickered at the edge'),
+            ('avatarRadius=math.max(avatarRadius,ribbonRadius)', 'avatarRadius=rig.width*.5+1', 'High-tier outer ribbon bypassed the defender guard'),
             ('if not near and distance<=Style.DrawDistance then', 'if not near then', 'Culled beam counted as nearby'),
         ]:
             assert visual.count(old) == 1, old

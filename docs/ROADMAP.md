@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Keep a high-tier near miss from washing out the defender
+
+- A nearby, uncrowded incoming beam at levels 80–100 now uses the existing quiet silhouette when the local avatar is within the widest imported ribbon's radius. The check uses the finite beam path and the shared width multiplier. The attacker's rendering, smaller tiers and server damage retain their existing rules.
+- The baseline failed a client regression for an avatar inside the broad ribbon and outside the attack cylinder. The corrected run retained the exit margin and restored detail outside it. Independent review cleared the change, with 495 client assertions and 7,514 template and pool assertions. See `build/verify-hollow-defender-guard-final.json`.
+- Matched zero-ID Studio screenshots at a five-stud offset showed a white ribbon and lightning around the mannequin's head before the fix. The revised view kept a thin shaft and yellow collar, with the caster and defender easier to see. Both camera angles changed from 77 procedural pieces and a 13.53-stud imported ribbon to four pieces and no imported ribbon. The centered control kept eight staged contact strokes in both builds. See `build/beam-readability-native/native-result.json` and its six source-matched screenshots.
+- The fixture used fixed cameras, staged avatars and a synthetic contact. It does not establish moving-camera readability, real damage or physical-device performance.
+
 ## Verify beam template texture loading in Studio
 
 - A disposable zero-ID Studio client cloned the production effects at levels 1, 50 and 100. All 87 Beam and ParticleEmitter texture requests succeeded, as did a subsequent Decal check for all 44 distinct IDs. Both Hollow Purple core layers fetched. The generic `203785492` warning also occurred in the existing blank-place control. See the [asset inventory](ASSET_INVENTORY.md#current-beam-template-textures) and `build/beam-texture-native/native-result.json`.
