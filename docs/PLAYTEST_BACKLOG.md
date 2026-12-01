@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Find an exit from Typhon's cross on a phone
+
+V06, high impact. While aiming a level-40 beam upward at Typhon, the stock third-person camera places the far strip behind the boss and controls. The 750 × 381 Studio landscape phone profile showed both labels saying **Clear both lines**. Holding position cost 30 HP. A scripted 4.54-stud walk out of the strip avoided the same attack.
+
+During a targeted, committed Tremor Cross, the zone and target labels now show a camera-relative direction when a nearby route has floor, body clearance and room inside the arena. If the scan finds no route, the generic instruction remains. The guidance ends at impact and changes to **Stay in the clear** once outside both strips with a one-stud margin. The server still owns the attack footprint, timing and damage. [Matched phone captures](images/beam-review-2026-12-01/typhon-phone-direction.jpg) and [walking out of the live warning](images/beam-review-2026-12-01/typhon-phone-escape.mp4).
+
+In a local zero-ID Studio encounter, a synthetic microphone fired a real beam. The fixture read the visible zone caption, converted it to ordinary camera-relative walking, and stopped on the clear caption. Following **Move left** traveled 6.41 studs and kept 206/206 HP. A wall on the left produced **Move right** and kept 206 HP. Introducing a local moving obstacle after the first left cue changed the label to right in 150 ms in one run. Running the same follower against the previous build produced no movement and 176/206 HP. The fixture used simulated input, with the stock camera orbit set by emulated touch drags.
+
+One desktop Studio run in the phone profile measured 17 fresh scans, 0.171 ms median and 0.228 ms maximum. This measures the local hint calculation, not total frame time. Each scan allows up to 64 spatial queries, and cached results can briefly lag a moving obstacle. Physical touch reaction time, multiplayer crowd movement, real microphone use and device performance still need observation.
+
 ## Stormbreak cove below the harbor lookout
 
 V04, medium complexity. The old island edge exposed three rectangular cliff ends and open water between them. The [matched Studio views](images/stormbreak-2026-12-01/shoreline.jpg) show the new terrain from the lookout, the lighthouse approach and offshore. The beach fits a 100 × 40 stud footprint. Three cliff foundations retain their footprint and bottom under the graded shore.

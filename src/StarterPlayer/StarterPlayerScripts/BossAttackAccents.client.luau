@@ -13,9 +13,9 @@ local function reduced()
  local ok,value=pcall(function()return Gui.ReducedMotionEnabled end)
  return not ok or value==true or Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false
 end
-local visibleHint,visibleArenaHint
+local visibleHint,visibleArenaHint,visibleHintSource
 local function updateHint(player,root,models,now)
- local message,arenaHint
+ local message,arenaHint,source
  if root and models then
   local nearest=math.huge
   for _,model in ipairs(models) do
@@ -37,12 +37,14 @@ local function updateHint(player,root,models,now)
     and math.abs(delta.Y)<=height and distance<=range^2 and distance<nearest
     and type(expected)=="number" and expected>=1 and expected<=16 and #children==expected then
     message=BossRules.DodgeHint(hint,children,root.Position)
+    source=model.Name
     arenaHint=model:GetAttribute("BossStadium")==true and message or nil;nearest=distance
    end
   end
  end
  if message~=visibleHint then player:SetAttribute("BossCombatHint",message);visibleHint=message end
  if arenaHint~=visibleArenaHint then player:SetAttribute("ArenaBossCombatHint",arenaHint);visibleArenaHint=arenaHint end
+ if source~=visibleHintSource then player:SetAttribute("BossCombatHintSource",source);visibleHintSource=source end
 end
 local elapsed=0
 connection=Run.Heartbeat:Connect(function(dt)
@@ -111,4 +113,5 @@ script.Destroying:Connect(function()
  for model in pairs(states) do clear(model) end
  if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
  if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
+ if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
 end)

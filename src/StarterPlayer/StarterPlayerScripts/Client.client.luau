@@ -417,6 +417,16 @@ function academy.refreshZone()
  local hallApron=layout and position and not enabled and layout.Contains(layout.Hall,position) and layout.IsSafeApron(position)
  local arenaBossHint=enabled and not garden and not layout and p:GetAttribute("ArenaBossCombatHint")
  local bossHint=not enabled and position and p:GetAttribute("BossCombatHint")
+ if position and (bossHint or arenaBossHint) and p:GetAttribute("BossCombatHintSource")=="typhon" then
+  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
+  local encounters=world and world:FindFirstChild("BossEncounters")
+  local boss=encounters and encounters:FindFirstChild("typhon")
+  if boss and boss:GetAttribute("BossState")=="Windup" then
+   local cue=academy.committedBossHint(boss,workspace:GetServerTimeNow(),position)
+   if bossHint then bossHint=cue or bossHint end
+   if arenaBossHint and boss:GetAttribute("BossStadium")==true then arenaBossHint=cue or arenaBossHint end
+  end
+ end
  local strikeAt=not enabled and not bossHint and position and character:GetAttribute("TrainingStrikeAt")
  local trainingHint=false
  if academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow()) then
@@ -1004,6 +1014,104 @@ function academy.bossDisplayPhase(model,now)
   and (type(stateAt)~="number" or academy.BossRules.WarningTimeOpen(deadline,stateAt)) then return "ImpactConfirmed" end
  return fallback
 end
+function academy.typhonEscape(model,warning,markers,now,position)
+ local camera=workspace.CurrentCamera
+ local character=p.Character
+ local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+ local center=warning:GetAttribute("BossHintCenter")
+ local radius=warning:GetAttribute("BossHintRange")
+ local height=warning:GetAttribute("BossHintHeight")
+ if not camera or not humanoid or humanoid.Health<=0 or typeof(center)~="Vector3" or type(radius)~="number" or not (radius>1)
+  or type(height)~="number" or not (height>0) then return nil end
+ local state=humanoid:GetState()
+ if state~=Enum.HumanoidStateType.Running and state~=Enum.HumanoidStateType.Landed then return nil end
+ for _,marker in ipairs(markers) do
+  if marker.Name~="Hazard" or not marker:IsA("Part") or marker.Shape.Name~="Block" then return nil end
+ end
+ local look=camera.CFrame.LookVector
+ local forward=Vector3.new(look.X,0,look.Z)
+ if forward.Magnitude<.15 then return nil end
+ forward=forward.Unit
+ local cached=academy.typhonEscapeCache
+ if cached and cached.warning==warning and cached.character==character and now<cached.at+.12 then
+  if (position-cached.position).Magnitude<=1 and forward:Dot(cached.forward)>.985 then return cached.hint end
+  return nil
+ end
+ local nextCue={warning=warning,character=character,position=position,forward=forward,at=now}
+ academy.typhonEscapeCache=nextCue
+ local params=RaycastParams.new()
+ params.FilterType=Enum.RaycastFilterType.Exclude
+ params.FilterDescendantsInstances={character,model}
+ params.RespectCanCollide=true
+ params.IgnoreWater=true
+ local queries=0
+ local queryLimit=64
+ local function floor(point)
+  if queries>=queryLimit then return nil end
+  queries+=1
+  local hit=workspace:Raycast(point+Vector3.yAxis,Vector3.new(0,-7,0),params)
+  return hit and hit.Normal.Y>=.72 and hit.Position.Y or nil
+ end
+ local startY=floor(position)
+ if not startY or position.Y-startY<1 or position.Y-startY>4.5 then return nil end
+ local bodySize=Vector3.new(2,2.8,2)
+ local overlap=OverlapParams.new()
+ overlap.FilterType=Enum.RaycastFilterType.Exclude
+ overlap.FilterDescendantsInstances=params.FilterDescendantsInstances
+ overlap.RespectCanCollide=true
+ overlap.MaxParts=1
+ queries+=1
+ if #workspace:GetPartBoundsInBox(CFrame.new(Vector3.new(position.X,startY+2.5,position.Z)),bodySize,overlap)>0 then return nil end
+ local function walkable(direction,distance)
+  local previous=position
+  local lastGround=startY
+  local steps=math.ceil(distance/1.5)
+  local side=direction:Cross(Vector3.yAxis)
+  for i=1,steps do
+   local point=position+direction*(distance*i/steps)
+   local offset=point-center
+   if offset.X^2+offset.Z^2>(radius-1)^2 or math.abs(offset.Y)>height then return false end
+   local ground=floor(point)
+   if not ground or math.abs(ground-lastGround)>.8 then return false end
+   local leftGround,rightGround=floor(point-side),floor(point+side)
+   if not leftGround or not rightGround or math.abs(leftGround-ground)>.8 or math.abs(rightGround-ground)>.8
+    or queries>=queryLimit then return false end
+   local body=Vector3.new(point.X,ground+2.5,point.Z)
+   local from=Vector3.new(previous.X,lastGround+2.5,previous.Z)
+   queries+=1
+   if workspace:Blockcast(CFrame.new(from),bodySize,body-from,params) then return false end
+   previous,lastGround=point,ground
+  end
+  return true
+ end
+ local right=forward:Cross(Vector3.yAxis)
+ local directions={
+  {"Move left",-right},{"Move right",right},
+  {"Move forward",forward},{"Move back",-forward},
+  {"Move forward-left",(forward-right).Unit},{"Move forward-right",(forward+right).Unit},
+  {"Move back-left",(-forward-right).Unit},{"Move back-right",(-forward+right).Unit},
+ }
+ local eligible={}
+ for index,candidate in ipairs(directions) do
+  local label,direction=table.unpack(candidate)
+  for step=1,20 do
+   local distance=step*.5
+   if academy.BossRules.DodgeHint("",markers,position+direction*distance)=="Stay in the clear" then
+    -- One half-stud advantage keeps a near-tie lateral route easy to read.
+    table.insert(eligible,{label=label,direction=direction,distance=distance,rank=(step-(index<=2 and 1 or 0))*8+index})
+    break
+   end
+  end
+ end
+ table.sort(eligible,function(a,b)return a.rank<b.rank end)
+ for _,candidate in ipairs(eligible) do
+  if queries>=queryLimit then break end
+  if walkable(candidate.direction,candidate.distance) then
+   nextCue.hint=candidate.label
+   return nextCue.hint
+  end
+ end
+end
 function academy.committedBossHint(model,now,position)
  local warning=model:FindFirstChild("DodgeWarning")
  if not warning then return nil end
@@ -1015,7 +1123,14 @@ function academy.committedBossHint(model,now,position)
   or model:GetAttribute("BossAttackImpactSerial")==serial or not academy.BossRules.WarningTimeOpen(deadline,now)
   or type(count)~="number" or count<1 or count>16 or #children~=count then return nil end
  local hint=warning:GetAttribute("BossAttackHint")
- return type(hint)=="string" and hint~="" and academy.BossRules.DodgeHint(hint,children,position) or nil
+ if type(hint)~="string" or hint=="" then return nil end
+ local cue=academy.BossRules.DodgeHint(hint,children,position)
+ if position and cue==hint and count==2 and model.Name=="typhon"
+  and model:GetAttribute("BossAttackStyle")=="TremorCross"
+  and academy.BossRules.WarningTargets(p.Character,"typhon",serial) then
+  return academy.typhonEscape(model,warning,children,now,position) or hint
+ end
+ return cue
 end
 local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
@@ -1819,6 +1934,7 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow,voiceCooldown,shield
    local root=character:FindFirstChild("HumanoidRootPart")
    local hint=root and not academy.trainingMovement and academy.committedBossHint(boss,serverNow,root.Position)
    if hint=="Stay in the clear" then return hint,"Stay\nclear","Stay clear" end
+   if hint and string.sub(hint,1,5)=="Move " then return hint,("Move\n"..string.sub(hint,6)),hint end
    if hint then return hint,"Move\nclear","Move clear" end
    return "Incoming attack","Attack"
   end
