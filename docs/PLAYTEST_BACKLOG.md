@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Keep boss warnings visible on landscape phones
+
+V06, high priority. In the 750 × 381 iPhone 17 Pro landscape Studio profile, the 230 × 84 microphone card occupied (260,227) through (490,311). During a controlled shoulder-camera approach both projected feet lay inside the card. The 260 × 44 Beams control now contains the live input rail and state. The settings recovery message includes the reason. The lower rail still shows attack time and cooldown. The touch stick, Jump, Dodge and Sprint retain their positions. On supported wider landscape layouts the standalone meter retains its prior visibility.
+
+The [matched before/after encounter](images/beam-review-2026-12-01/phone-floor-hud.jpg) shows the avatar and Aurelia’s warning lane below the beam. The revised shot took her from 350 to 289 HP on 15 updates and one end event. The counterattack dealt 22 damage. Native text fit passed for both Beams states with the mic-access recovery caption. Two emulated presses at observed screen point (565,132) on the input rail and two at (600,150) on the button face each switched state once. These were computer-generated input and synthetic voice. Physical multi-touch, microphone transport, and other bosses’ warning readability remain open. A Typhon trial did not produce a warning during the recording. Terra approved the final Aurelia view; Sentinel reviewed status, control bindings and layout restoration.
+
 ## Level 30 beam readability
 
 High priority, medium complexity. Studio stock-camera footage showed the third wave almost coinciding with the level-20 pair. Sol revised the near full-detail level-30 shaft. Terra and Sentinel compared its silhouette against level 20 in native desktop captures. The new shaft remains narrower even when the two streams overlap in projection. See [paired evidence, tests and reviewer limits](reviews/BEAM_MILESTONES_2026_11_16.md#level-30-from-the-firing-players-camera). Next test at phone and console viewing distances.

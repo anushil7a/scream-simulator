@@ -184,11 +184,53 @@ check(short({tools=true},0,false)=='BEAMS: ON\nClose Test Tools','Blocked test t
 check(short({protection=1.6},0,false)=='BEAMS: ON\nProtected 1.6s','Protection reported ready')
 check(short({unconfirmed=true},0,true)=='BEAMS: ON\nGo quiet, then retry','Short rejected attempt hides recovery')
 local _,_,touchOff,offMeter=cue(0,false,false,false,0,false,{touch=true,width=666,height=316})
-check(not offMeter and touchOff=='BEAMS: OFF\nTap to turn on','Narrow landscape OFF retains a redundant meter or loses the toggle action')
+check(not offMeter and touchOff=='BEAMS: OFF\nTap to turn on · Voice chat unchanged','Phone OFF loses its toggle or social-voice explanation')
 local _,_,touchMuted,mutedTouchMeter=cue(0,false,false,false,0,false,{touch=true,width=666,height=316,localReady=false,mutedInput=true})
 check(not mutedTouchMeter and touchMuted=='BEAMS: OFF\nUnmute in Roblox','Hiding the OFF meter lost muted recovery guidance')
-local _,_,_,touchOnMeter=cue(0,false,false,false,0,true,{touch=true,width=666,height=316})
-check(touchOnMeter,'Narrow landscape lost live voice feedback when armed')
+local function dockedCaption(state)
+ state.touch=true;state.width=state.width or 750;state.height=381
+ local _,_,caption=cue(0,false,false,false,0,state.armed==true,state)
+ return caption
+end
+check(dockedCaption({armed=true,localReady=false,localCheckPending=false})=='BEAMS: ON\nNo mic access · Retry in Settings',
+ 'Phone retry omits the cause or Settings action')
+check(dockedCaption({localReady=false,voiceStatus='unavailable'})=='BEAMS: OFF\nVoice delayed · Auto-retrying',
+ 'Phone delayed voice check offered the wrong recovery action')
+check(dockedCaption({localReady=false,localCheckPending=true,localCheckStalled=true})=='BEAMS: OFF\nVoice check stuck · Wait or rejoin',
+ 'Phone stalled check omitted its recovery action')
+check(dockedCaption({width=400,narrow=true,localReady=false,localCheckPending=false})=='BEAMS: OFF\nRetry voice',
+ 'Narrow phone retry does not fit the Cast button')
+local _,_,touchOn,touchOnMeter,_,_,docked=cue(0,false,false,false,0,true,{touch=true,width=666,height=316})
+check(not touchOnMeter and touchOn=='BEAMS: ON\nAim and speak' and docked,'Phone layout lost ready instructions or live input rail')
+for _,size in ipairs({{750,381},{844,390},{899,449}})do
+ local button={}
+ local _,_,caption,combatPhoneMeter,_,_,strip=cue(0,false,true,true,0,true,{touch=true,width=size[1],height=size[2],button=button})
+ check(not combatPhoneMeter,'Bottom-center MicPower obscures feet and warning lanes in phone combat')
+ check(strip.Parent==button and caption:find('Firing',1,true)~=nil,'Phone firing lost its mic strip or firing instructions')
+ check(not strip.Active and not strip.Selectable and not strip.Interactable,'Docked rail intercepts the Cast button')
+ local y=strip.Position.Y.Offset;local height=strip.Size.Y.Offset
+ check(strip.Position.Y.Scale==0 and y>=0 and y+height<=8,'Mic input rail overlaps Cast text or attack/cooldown rail')
+ local x=strip.Position.X.Offset
+ check(x>=0 and strip.Size.X.Scale==1 and x+strip.Size.X.Offset<=0,'Mic input rail escaped Cast bounds')
+end
+local state={width=750,height=381,touch=true,button={}}
+local _,_,_,phoneVisible,_,_,strip=cue(2,true,false,false,0,true,state)
+check(not phoneVisible and strip.Parent==state.button,'Phone cooldown moved mic feedback out of the Cast button')
+state.academy.reactor:Step(.42,.04,false,true)
+check(state.academy.reactor.fill.Parent==strip and state.academy.reactor.fill.Size.X.Scale==.42,
+ 'Docking lost instantaneous mic power')
+state.academy.gamepad=true
+local _,_,_,padVisible,_,_,padStrip=cue(0,false,false,false,0,true,state)
+check(padVisible and padStrip==strip and padStrip.Parent==state.academy.reactor.root and padStrip.Position.Y.Scale==1
+ and padStrip.Position.Y.Offset==-5,'Switching to gamepad did not restore the standalone meter')
+for _,size in ipairs({{900,400},{820,450},{819,500}})do
+ local _,_,_,visible=cue(0,false,false,false,0,true,{touch=true,width=size[1],height=size[2]})
+ check(visible,'Roomy tablet lost the existing meter')
+end
+local roomyState={touch=true,width=800,height=500,button={}}
+local _,_,idleCaption,idleVisible,_,_,idleRail=cue(0,false,false,false,0,false,roomyState)
+check(not idleVisible and idleRail.Parent==roomyState.academy.reactor.root and idleRail.Position.Y.Scale==1 and idleCaption=='BEAMS: OFF\nTap to turn on',
+ 'Roomy landscape restored the redundant idle meter or docked its rail')
 local _,_,_,mixedMeter=cue(0,false,false,false,0,false,{touch=true,gamepad=true,width=666,height=316})
 check(mixedMeter,'Touch-capable controller lost its existing meter')
 local _,_,_,touchPortraitMeter=cue(0,false,false,false,0,false,{touch=true,width=390,height=700})
@@ -290,8 +332,9 @@ status_code=r'''
  local castButton=state.button or {}
  local meterText,power,academy={},0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
  state.academy=academy
-''' + s[s.index(' local showVoiceMeter='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' local castCaption\n'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
- return captureHint,meterFill.BackgroundColor3,castButton.Text,showVoiceMeter,meterText.Text,academy.voiceThreshold.Visible
+ academy.reactor=academy.reactor or Reactor.new({})
+''' + s[s.index(' local dockVoice='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' local castCaption\n'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
+ return captureHint,meterFill.BackgroundColor3,castButton.Text,showVoiceMeter,meterText.Text,academy.voiceThreshold.Visible,academy.reactor.track
 '''
 toggle_label=s[s.index('local function screamToggleLabel('):s.index('local function releaseCapture(')]
 payload=setup+module+checks.replace('local function cue(',toggle_label+'local function cue(').replace('__STATUS_CODE__',status_code)
@@ -331,9 +374,9 @@ if '--negative-controls' in sys.argv:
   ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
   ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),
-  (' and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)', '', 'Narrow landscape OFF retains a redundant meter'),
-  ('sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820',
-   'sustainedControl and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820', 'Narrow landscape lost live voice feedback when armed'),
+  (' and not dockVoice','', 'Phone layout lost ready instructions or live input rail'),
+  ('academy.reactor:DockTrack(dockVoice and castButton or nil)','', 'Phone firing lost its mic strip or firing instructions'),
+  ('UDim2.fromOffset(10,3)','UDim2.fromOffset(10,38)','Mic input rail overlaps Cast text or attack/cooldown rail'),
   ('viewport.Y>=315','viewport.Y>=314','Short cue disappears one pixel early'),
   ('viewport.Y>=315','viewport.Y>=316','Short cue leaks into full meter layout'),
   ('if not mic.ready or serverReady~=true then','if serverReady~=true then','Local mic unavailable reported ready'),
@@ -344,7 +387,9 @@ if '--negative-controls' in sys.argv:
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
   ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
-  ('elseif localVoiceStalled then', 'elseif false then','Stalled local check still looks like ordinary connecting'),
+  ('elseif localVoiceStalled then', 'elseif false then','Phone stalled check omitted its recovery action'),
+  ('"No mic access · Retry in Settings"','"Retry in Settings"','Phone retry omits the cause or Settings action'),
+  ('status="Tap to turn on · Voice chat unchanged"','status="Tap to turn on"','Phone OFF loses its toggle or social-voice explanation'),
   ('elseif eligibilityHint then', 'elseif false then','Denied short cue suggests arming'),
   (r'localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint,',
    'nil,','Pending server check offered the wrong meter guidance'),

@@ -10,6 +10,9 @@ end
 function Reactor.CompactPortrait(width,height,touch)
  return touch and type(height)=="number" and height>width and width>=344 and width<452
 end
+function Reactor.CompactLandscape(width,height,touch,gamepad)
+ return touch and not gamepad and width>height and width<900 and height<450
+end
 function Reactor.Layout(width,touch,height)
  local wide=width>=1100 and not touch
  if Reactor.CompactPortrait(width,height,touch) then
@@ -70,6 +73,13 @@ function Reactor.new(parent)
  local track=frame("Track",UDim2.new(1,-20,0,3),UDim2.new(0,10,1,-5),theme.Well,root)
  local fill=frame("Fill",UDim2.fromScale(0,1),UDim2.new(),theme.Edge,track)
  local self={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
+ function self:DockTrack(button)
+  local parent=button or root
+  if track.Parent==parent then return end
+  -- The Cast face owns the live input rail. Its lower rail still shows attack/cooldown time.
+  track.Position=button and UDim2.fromOffset(10,3) or UDim2.new(0,10,1,-5)
+  track.Parent=parent
+ end
  local heights=table.create(#bars,2)
  local lastPower,lastReduced,lastEnabled=0,false,false
  function self:Step(power,dt,reduced,enabled)

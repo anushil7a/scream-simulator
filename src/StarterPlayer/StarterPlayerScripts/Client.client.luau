@@ -3295,10 +3295,12 @@ connectClient(Run.RenderStepped,function(dt)
    end
   end
  end
- local showVoiceMeter=viewport.Y>=315 and not (not touch and viewport.X>=820 and talkTarget~=nil)
+ local dockVoice=sustainedControl and academy.VoiceReactor.CompactLandscape(viewport.X,viewport.Y,touch,academy.gamepad)
+ local showVoiceMeter=viewport.Y>=315 and not dockVoice and not (not touch and viewport.X>=820 and talkTarget~=nil)
   and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)
  local compactVoice=not showVoiceMeter
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
+ academy.reactor:DockTrack(dockVoice and castButton or nil)
  meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=usesCenterAim() and aimVisible
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
@@ -3496,17 +3498,20 @@ connectClient(Run.RenderStepped,function(dt)
  if sustainedControl then
   -- Keep the next voice action on the toggle when the meter has no lane.
   local status
+  local wideDock=dockVoice and viewport.X>=540 and viewport.Y>=300
   if compactVoice or protectionRemaining>0 or inputMuted or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
    status=captureHint
    if inputMuted then
     status="Unmute in Roblox"
    elseif localVoiceRetry then
-    status=academy.narrowTouchActions and "Retry voice" or eligibilityHint
+    status=wideDock and "No mic access · Retry in Settings" or academy.narrowTouchActions and "Retry voice" or eligibilityHint
    elseif localVoiceStalled then
-    status="Voice check stuck"
+    status=wideDock and "Voice check stuck · Wait or rejoin" or "Voice check stuck"
    elseif eligibilityHint then
-    status=data.voiceStatus=="denied" and "Check voice settings"
-     or data.voiceStatus=="unavailable" and "Voice check delayed" or "Checking voice"
+    status=data.voiceStatus=="denied" and (wideDock and "Voice required · Roblox settings" or "Check voice settings")
+     or data.voiceStatus=="unavailable" and (wideDock and "Voice delayed · Auto-retrying" or "Voice check delayed") or "Checking voice"
+   elseif wideDock and status=="Tap to turn on" then
+    status="Tap to turn on · Voice chat unchanged"
    end
   end
   castCaption=screamToggleLabel(sustainedControl.armed,touch,testFlying and "Turn Fly off" or status,academy.gamepad,academy.narrowTouchActions)
