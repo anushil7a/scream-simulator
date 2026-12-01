@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 preserve high-tier launch cues in crowded fights
+
+- Nearby crowded beams retain a short round collar at level 80, a diamond at 90 and an extended round collar at 100. The cue reuses the hidden shell slot at reduced-motion width. These crowded beams still use five primitive parts, two active imported core beams and zero active emitters.
+- In zero-ID Studio Play, the old and new renderers ran against actual instances and templates. Forty staged samples covered levels 70, 80, 90 and 100 in normal, crowded, reduced-motion, far and restored modes. The baseline hid all three crowded cues. The candidate showed them at 0.45, 0.70 and 1.15 studs and hid them when normal rendering resumed. The disposable tab closed. See `build/crowded-beam-native/native-result.json`.
+- Independent review passed 7,510 milestone assertions and 29 mutation checks, the simulated 25-attacker budget, 485 client integration checks and 10 fallback and pool transitions. See `build/verify-crowded-beam-collars-final.json` for full local checks. Physical-device readability, live match frame time and real voice remain open.
+
 ## November 30 fit dodge feedback in the compact combat HUD
 
 - The compact status card uses 11-point defender cues, keeping **Strike Dodged** within its lane. The outgoing badge preserves the exact damage total and the dodge or cover suffix. It uses **DMG** in the narrowest top bar and restores the full word as the view widens.

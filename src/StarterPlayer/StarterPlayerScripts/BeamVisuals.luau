@@ -498,28 +498,34 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local detailed=not quiet and distance<=Style.FarDistance
   local high=tier>=8
   local quietCollar=quiet and high and distance<=Style.FarDistance
+  local crowdedCollar=isRoblox and detailed and high and suppressSecondary
+  local launchCollar=quietCollar or crowdedCollar
+  if launchCollar then
+   -- Reuse the hidden shell slot for a short, still cue at the caster.
+   local collarRadius=width*(.24+tier*.012)*Style.WidthScale(rig.level,true)*.72
+   local offset=math.min(length*.2,.7)
+   local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
+   if tier==9 then
+    -- Roll the square around the beam; its corners fit the round collar's radius.
+    local side=collarRadius/math.sqrt(2)
+    local pose=basis*CFrame.new(0,0,-(offset+span*.5))*CFrame.Angles(0,math.pi/2,0)*CFrame.Angles(math.pi/4,0,0)
+    draw(rig,Enum.PartType.Block,Vector3.new(span,side,side),pose,color,.42,Enum.Material.SmoothPlastic)
+   else
+    line(rig,origin+dir*offset,origin+dir*(offset+span),collarRadius,color,.42,Enum.Material.SmoothPlastic)
+   end
+  end
   if quiet then
    -- A matte shaft and thin lit spine leave floor warnings readable.
-   if quietCollar then
-    -- Use the normally hidden shell slot for a short, still cue at the caster.
-    local offset=math.min(length*.2,.7)
-    local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
-    if tier==9 then
-     -- Roll the square around the beam; its corners fit the round collar's radius.
-     local side=radius*.72/math.sqrt(2)
-     local pose=basis*CFrame.new(0,0,-(offset+span*.5))*CFrame.Angles(0,math.pi/2,0)*CFrame.Angles(math.pi/4,0,0)
-     draw(rig,Enum.PartType.Block,Vector3.new(span,side,side),pose,color,.42,Enum.Material.SmoothPlastic)
-    else
-     line(rig,origin+dir*offset,origin+dir*(offset+span),radius*.72,color,.42,Enum.Material.SmoothPlastic)
-    end
-   else
+   if not launchCollar then
     line(rig,origin,finish,radius*.72,color,.83,Enum.Material.SmoothPlastic)
    end
    line(rig,origin,finish,radius*.42,color,.48,Enum.Material.SmoothPlastic)
    line(rig,origin,finish,radius*.13,color:Lerp(white,.35),.45)
    line(rig,finish-dir*math.min(length,.12),finish,radius*.34,color,.78,Enum.Material.SmoothPlastic)
   else
-   line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(Color3.fromRGB(0,0,0),.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
+   if not launchCollar then
+    line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(Color3.fromRGB(0,0,0),.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
+   end
    line(rig,origin,finish,radius*.85,color,detailed and (high and .7 or .18) or .12,detailed and Enum.Material.SmoothPlastic or nil)
    line(rig,origin,finish,radius*(detailed and .10 or .28),detailed and color:Lerp(white,.72) or white,.08)
    if detailed then
@@ -623,7 +629,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    for i=1,rig.used do
     local p=rig.parts[i]
     if i==1 then
-     p.LocalTransparencyModifier=quietCollar and 0 or 1
+     p.LocalTransparencyModifier=launchCollar and 0 or 1
     elseif i==2 and hasVfx then
      p.LocalTransparencyModifier=1
     elseif partKind[p]=="detail" then

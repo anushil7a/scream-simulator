@@ -121,14 +121,30 @@ for _,width in ipairs({1,7})do
      'Crowded native texture retained the broad firing width')
     check(entry.inst.TextureSpeed==entry.baseTextureSpeed,'Crowded mode changed core motion')
    end
-   for i=1,5 do
+   local first=r.parts[1]
+   if level>=80 then
+    local expectedSpan=if level<90 then .45 elseif level<100 then .7 else 1.15
+    local expectedRadius=width*(.24+spec.tier*.012)*StyleSource.WidthScale(level,true)*.72
+    local diamond=level>=90 and level<100
+    check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
+      and near(first.Size.X,expectedSpan) and near(first.Size.Y,expectedRadius/(diamond and math.sqrt(2) or 1))
+      and first.Shape==(diamond and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,
+     'Crowded high-tier launch collar missing, oversized or emissive')
+    local size=first.Size
+    Visuals.Animate(r,r.born+.65,Vector3.zero,false,true,false,true)
+    check(near(first.Size.Y,size.Y),'Crowded collar pulses')
+   else
+    check(first.LocalTransparencyModifier==1,'Crowded starter or mid-tier shell became visible')
+   end
+   for i=level>=80 and 2 or 1,5 do
     check(near(r.parts[i].Size.X,sizes[i].X) and near(r.parts[i].Size.Y,sizes[i].Y)
      and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
    end
    for _,entry in ipairs(v.emitters)do check(not entry.inst.Enabled,'Crowded mode kept particles')end
    check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
-   check(#r.parts>5 and r.parts[4].Transparency==.58,'Crowded mode did not restore after overlap')
+   check(#r.parts>5 and r.parts[4].Transparency==.58 and r.parts[1].LocalTransparencyModifier==1,
+    'Crowded mode did not restore after overlap')
    for i,entry in ipairs(v.beams)do
     check(near(entry.inst.Width0,widths[i][1]) and near(entry.inst.Width1,widths[i][2]),'Crowded texture width did not restore')
    end
@@ -344,7 +360,11 @@ controls=[
  ('for _,vfx in pairs(spareVfx) do vfx.root:Destroy() end','for _,vfx in pairs(spareVfx) do end','Clear left an idle imported root'),
  ('source.Name=="CoreSpine" or source.Name=="CoreFlow"','#vfx.beams<2','Hollow Purple chose core layers by sibling order'),
  ('elseif i==2 and hasVfx then','elseif partKind[p]=="detail" or (i==2 and hasVfx) then','native hides milestone decoration'),
- ('p.LocalTransparencyModifier=quietCollar and 0 or 1','p.LocalTransparencyModifier=1','Quiet high-tier launch collar missing or emissive'),
+ ('p.LocalTransparencyModifier=launchCollar and 0 or 1','p.LocalTransparencyModifier=1','Crowded high-tier launch collar missing, oversized or emissive'),
+ ('local launchCollar=quietCollar or crowdedCollar','local launchCollar=quietCollar',
+  'Crowded high-tier launch collar missing, oversized or emissive'),
+ ('local crowdedCollar=isRoblox and detailed and high and suppressSecondary','local crowdedCollar=isRoblox and detailed and suppressSecondary',
+  'Crowded starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet','Quiet starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet and high',
   'Past the detail distance, a quiet beam must not render the collar'),
