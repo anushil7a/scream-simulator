@@ -120,6 +120,18 @@ crossing:SetTarget({position=Vector3.new(100,2.5,0)});crossing:Step(approach,0,t
 approach.Position=Vector3.new(94,2.5,0);flush()
 check(not crossing.path,'Late computation used distance from the previous step')
 crossing:Destroy()
+local portal=Guide.new(nil)
+portal:SetTarget({position=Vector3.new(100,2.5,0),label="PvP Arena Portal",arrivalDistance=10})
+approach.Position=Vector3.new(86,2.5,0);portal:Step(approach,0,true)
+approach.Position=Vector3.new(91,2.5,0);portal:Step(approach,.1,true)
+check(portal.status=='Arrived' and portal.visibleDots==0,'The guide kept routing inside portal prompt range')
+flush()
+check(portal.status=='Arrived' and not portal.path,'Late path installed inside portal prompt range')
+approach.Position=Vector3.new(90,2.5,0);portal:Step(approach,.2,true)
+check(portal.status=='Arrived','Guide missed the inclusive portal range')
+approach.Position=Vector3.new(89.9,2.5,0);portal:Step(approach,.3,true)
+check(portal.status~='Arrived','Portal hold guidance survived leaving prompt range')
+portal:Destroy()
 local stable=Guide.new(nil);local r={Position=Vector3.new(0,2.5,0),Parent={}}
 stable:SetTarget({position=Vector3.new(100,0,0)});stable:Step(r,0,true);flush()
 stable:Step(r,4,true);check(#tasks==0,'healthy route not recalculated each throttle period')
@@ -283,10 +295,15 @@ if parser.parse_args().negative_controls:
    'Expired path still showed markers or said to follow them'),
   ('if length<.1 or not checkedGround(self.raycast,from,from+delta.Unit*math.min(SPACING,length)) then',
    'if false then','A refresh behind the player blanked a usable route around a corner'),
-  ('if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then',
+  ('if root.Parent and (self.target.position-root.Position).Magnitude<=self.target.arrivalDistance then',
    'if false then','Late route completion overrode arrival'),
-  ('(self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE',
-   'self.distance<=ARRIVAL_DISTANCE','Late computation used distance from the previous step'),
+  ('(self.target.position-root.Position).Magnitude<=self.target.arrivalDistance',
+   'self.distance<=self.target.arrivalDistance','Late computation used distance from the previous step'),
+  ('if self.distance<=self.target.arrivalDistance then','if self.distance<=ARRIVAL_DISTANCE then',
+   'The guide kept routing inside portal prompt range'),
+  ('if root.Parent and (self.target.position-root.Position).Magnitude<=self.target.arrivalDistance then',
+   'if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then',
+   'Late path installed inside portal prompt range'),
   ('if self.status~="Arrived" then self.status="Finding route" end',
    'self.status="Finding route"','A blocked retained route dismissed arrival'),
   ('if self.status=="Arrived" then','if false then',

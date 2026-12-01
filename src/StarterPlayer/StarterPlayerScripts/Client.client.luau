@@ -1472,7 +1472,9 @@ end)
 function academy.resolveGuide(kind,id)
  if kind=="place" and id=="hall_portal" then
   local position=academy.hallPortalPosition
-  if typeof(position)=="Vector3" then return {position=position,label="PvP Arena Portal"} end
+  if typeof(position)=="Vector3" then
+   return {position=position,label="PvP Arena Portal",arrivalDistance=academy.hallPortalDistance}
+  end
   return nil
  end
  if kind~="mar" then return academy.NavigationCatalog.Resolve(kind,id,data) end
@@ -1489,7 +1491,8 @@ academy.refreshGuide=function()
  local previous=academy.guideTarget
  local moving=selection.kind=="mar" and previous~=nil
  if moving and previous.label==target.label and (previous.position-target.position).Magnitude<3 then return end
- if not previous or previous.position~=target.position or previous.label~=target.label then
+ if not previous or previous.position~=target.position or previous.label~=target.label
+  or previous.arrivalDistance~=target.arrivalDistance then
   academy.guideTarget=target;academy.guide:SetTarget(target,moving)
  end
 end
@@ -3531,12 +3534,15 @@ end)()
 if not clientCheckpoint() then return end
 action:FireServer("Sync")
 
-academy.hallPortalPosition=workspace:GetAttribute("PvPHallPortalPosition")
-connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalPosition"),function()
+function academy.refreshHallPortal()
  academy.hallPortalPosition=workspace:GetAttribute("PvPHallPortalPosition")
+ academy.hallPortalDistance=workspace:GetAttribute("PvPHallPortalDistance")
  academy.refreshGuide()
  if modal.Visible and selected=="Map" then render() end
-end)
+end
+connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalPosition"),academy.refreshHallPortal)
+connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalDistance"),academy.refreshHallPortal)
+academy.refreshHallPortal()
 connectClient(UIS:GetPropertyChangedSignal("PreferredInput"),function()
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)

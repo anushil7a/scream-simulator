@@ -51,9 +51,13 @@ function Guide:SetTarget(target,keepThrottle)
  if self.destroyed then return end
  local valid=type(target)=="table" and validPosition(target.position)
  local label=valid and type(target.label)=="string" and string.sub(target.label,1,100) or "Destination"
+ local requestedDistance=valid and target.arrivalDistance
+ local arrivalDistance=type(requestedDistance)=="number" and requestedDistance>0 and requestedDistance<math.huge
+  and requestedDistance or ARRIVAL_DISTANCE
  if keepThrottle and valid and self.target and self.target.label==label then
   -- Keep a nearby, already validated path visible while Mar is moving.
   self.target.position=target.position
+  self.target.arrivalDistance=arrivalDistance
   if self.points and ((self.pathGoal-target.position).Magnitude>MAX_TARGET_DRIFT
    or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then
    self:_dropPath();self.status="Finding route"
@@ -64,7 +68,7 @@ function Guide:SetTarget(target,keepThrottle)
  self:Clear()
  if not valid then return end
  if keepThrottle then self.lastRequest=lastRequest;self.root=root end
- self.target={position=target.position,label=label}
+ self.target={position=target.position,label=label,arrivalDistance=arrivalDistance}
  self.status="Finding route"
 end
 function Guide:GetStatus()
@@ -141,7 +145,7 @@ function Guide:_request(root,now)
    return
   end
   -- Proximity may change while ComputeAsync yields.
-  if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then
+  if root.Parent and (self.target.position-root.Position).Magnitude<=self.target.arrivalDistance then
    if path then path:Destroy() end
    return
   end
@@ -192,7 +196,7 @@ function Guide:Step(root,now,visible,routeLights)
  end
  self.distance=(self.target.position-root.Position).Magnitude
  if not visible then self:_hide();return end
- if self.distance<=ARRIVAL_DISTANCE then self.status="Arrived";self:_hide();return end
+ if self.distance<=self.target.arrivalDistance then self.status="Arrived";self:_hide();return end
  if self.points then
   local previous=self.points[math.max(1,self.cursor-1)].Position
   local segment=self.points[self.cursor].Position-previous

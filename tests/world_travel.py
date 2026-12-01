@@ -393,6 +393,7 @@ assert(prompt.Parent.Name=="HallPortalAnchor" and prompt.Parent.Position.X==-286
  and prompt.HoldDuration==.25 and prompt.MaxActivationDistance==10 and not prompt.RequiresLineOfSight,
  "Gateway changed the original prompt")
 assert(workspace.PvPHallPortalPosition==prompt.Parent.Position,"Guide target does not match the bound portal")
+assert(workspace.PvPHallPortalDistance==prompt.MaxActivationDistance,"Guide range does not match the bound portal")
 assert(prompt.UIOffset and prompt.UIOffset.X==0 and prompt.UIOffset.Y==72,
  "City portal prompt lost its HUD clearance offset")
 assert(prompt.attributes.LandscapeUIOffset==prompt.UIOffset and prompt.tags.CityTravelPortal,
@@ -471,9 +472,11 @@ assert(actions.GuidePlace_training and not actions.GuidePlace_hall_portal,"Stand
 academy.hallPortalPosition="not a position";draw()
 assert(not actions.GuidePlace_hall_portal,"Invalid portal position appeared in Map")
 local published={kind="Vector3",X=-292,Y=35,Z=-260}
-academy.hallPortalPosition=published;draw()
+academy.hallPortalPosition=published;academy.hallPortalDistance=10;draw()
 assert(labels[1]=="Rookie Training" and labels[2]=="PvP Arena Portal","Portal lacked a distinct map destination")
-assert(academy.resolveGuide("place","hall_portal").position==published,"Portal guided to a different position")
+local target=academy.resolveGuide("place","hall_portal")
+assert(target.position==published,"Portal guided to a different position")
+assert(target.arrivalDistance==10,"Map guide ignored the replicated portal range")
 actions.GuidePlace_hall_portal()
 assert(academy.guideSelection.kind=="place" and academy.guideSelection.id=="hall_portal" and closes==1,
  "Portal Guide used the wrong destination")
@@ -493,7 +496,7 @@ academy.guideSelection={kind="place",id="training"};stale()
 assert(academy.guideSelection and academy.guideSelection.id=="training" and clears==1,"Stale portal Clear removed a newer guide")
 academy.hallPortalPosition=nil;draw()
 assert(not actions.GuidePlace_hall_portal and not academy.resolveGuide("place","hall_portal"),"Stale portal route remained available")
-print("PASS eleven portal map and guide assertions")
+print("PASS twelve portal map and guide assertions")
 '''
 guide_cards = guide + '\nlocal function buildCards()\n' + cards + '\nend'
 
@@ -717,6 +720,10 @@ if '--negative-controls' in sys.argv:
         'Hall adapter bypassed its configured runtime', checks=HALL_WORLD_CHECKS)
     run(PORTAL.replace('workspace:SetAttribute("PvPHallPortalPosition",portal.Position)', ''),
         'Guide target does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(PORTAL.replace('workspace:SetAttribute("PvPHallPortalDistance",prompt.MaxActivationDistance)', ''),
+        'Guide range does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(guide_cards.replace('arrivalDistance=academy.hallPortalDistance', 'arrivalDistance=nil'),
+        'Map guide ignored the replicated portal range', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
     run(guide_cards.replace('"PvP Arena Portal"', '"Arena"'),
         'Portal lacked a distinct map destination', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
     run(guide_cards.replace('isGuiding and "CLEAR" or "GUIDE"', '"GUIDE"'),

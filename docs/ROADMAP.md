@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## November 30 switch City portal guidance at prompt range
+
+- The City Map guide reads the portal prompt's activation radius. Entering that range shows the hold instruction and stops the trail, even while a path calculation is pending. Other destinations retain the standard eight-stud arrival range.
+- In zero-ID Studio with PS5 emulation, the baseline still said **Finding route** at nine studs. The revised guide showed **Hold X/Square at the portal**, resumed directions at eleven studs, and restored the hold cue back at nine. The actual prompt radius measured ten studs. A scripted hold produced the native same-place rehearsal confirmation. See `build/portal-range-native/native-result.json`.
+- Independent review passed 218 navigation assertions with 25 negative controls, 295 layout and objective assertions with 60 controls, and the paired travel suite. See `build/verify-portal-prompt-range-final.json` for the full local checks. Physical controls and actual City-to-Hall-to-City travel still require the approved isolated experience and both test place IDs.
+
 ## November 30 preserve high-tier launch cues in crowded fights
 
 - Nearby crowded beams retain a short round collar at level 80, a diamond at 90 and an extended round collar at 100. The cue reuses the hidden shell slot at reduced-motion width. These crowded beams still use five primitive parts, two active imported core beams and zero active emitters.
