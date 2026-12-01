@@ -444,13 +444,26 @@ function academy.refreshZone()
  end
  return enabled
 end
-function academy.layoutZone(viewport,touch)
+function academy.layoutZone(viewport,touch,saveNotice)
+ -- On roomy desktops, leave the upper center clear for world-space boss nameplates.
+ local leftRail=not touch and viewport.X>=820 and viewport.Y>=360
+ -- A tall touch layout has space below Guide and above the native movement controls.
+ local tabletSave=touch and viewport.X>=820 and viewport.Y>=540
  if touch or viewport.X<820 then
   zone.Size=UDim2.fromOffset(math.min(190,math.max(120,viewport.X-140)),14)
   zone.Position=UDim2.fromOffset(14,49);zone.TextSize=11
  else
-  zone.Size=UDim2.fromOffset(240,24);zone.Position=UDim2.new(.5,-120,0,12);zone.TextSize=13
+  zone.Size=UDim2.fromOffset(240,24);zone.TextSize=13
+  zone.Position=leftRail and UDim2.fromOffset(16,188) or UDim2.new(.5,-120,0,12)
  end
+ saveNotice.Position=tabletSave and UDim2.fromOffset(16,284)
+  or leftRail and UDim2.fromOffset(16,216) or UDim2.new(.5,-125,0,40)
+ local badgeTop=tabletSave and saveNotice.Position.Y.Offset or zone.Position.Y.Offset
+ academy.statusBadgeArea=(tabletSave or not touch and viewport.X>=820) and {
+  x=viewport.X*saveNotice.Position.X.Scale+saveNotice.Position.X.Offset,
+  y=badgeTop,width=saveNotice.Size.X.Offset,
+  height=saveNotice.Position.Y.Offset+saveNotice.Size.Y.Offset-badgeTop,
+ } or nil
 end
 
 local tracked=label(gui,"",UDim2.fromOffset(290,50),UDim2.fromOffset(16,56),13);tracked.Name="QuestTracker";tracked.TextYAlignment=Enum.TextYAlignment.Top
@@ -3209,7 +3222,7 @@ connectClient(Run.RenderStepped,function(dt)
   sustainedControl and not sustainedControl.armed,viewport.X,viewport.Y,touch)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y
  if layoutChanged then
- academy.layoutZone(viewport,touch)
+ academy.layoutZone(viewport,touch,saveNotice)
  local short=viewport.Y<550
  menuScale.Scale=1
  local width=math.min(720,viewport.X-24)
@@ -3482,7 +3495,7 @@ connectClient(Run.RenderStepped,function(dt)
   hud.Visible and hud.AbsolutePosition-gui.AbsolutePosition,hud.AbsoluteSize,
   math.max(tracked.Visible and tracked.AbsolutePosition.Y+tracked.AbsoluteSize.Y or 0,
    academy.guidePanel.Visible and academy.guidePanel.AbsolutePosition.Y+academy.guidePanel.AbsoluteSize.Y or 0)-gui.AbsolutePosition.Y,
-  touch and zone.AbsolutePosition.X+zone.AbsoluteSize.X-gui.AbsolutePosition.X)
+  touch and zone.AbsolutePosition.X+zone.AbsoluteSize.X-gui.AbsolutePosition.X,academy.statusBadgeArea)
  if modal.Visible then noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape) end
  local noticeVisible=(gameplayVisible or modal.Visible) and windowFocused and not GuiService.MenuIsOpen
  local noticeNow=os.clock()

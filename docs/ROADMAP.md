@@ -2,6 +2,8 @@
 
 The owner activated [Adaptive Swarm V3](SWARM.md) on December 1. The [staging audit and improvement queue](PLAYTEST_BACKLOG.md#december-1-staging-audit) track native evidence, reviewer findings and outstanding gates. Visual work comes first.
 
+Chronos now has a traversable clock court. Boss label clearance and desktop notification placement have matched Studio captures in the staging audit. The caldera surface trials failed independent visual review. Prototype a short raised basalt bank and inspect it in Studio before extending it across the region.
+
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 
 ## Master Overworld staging playtest

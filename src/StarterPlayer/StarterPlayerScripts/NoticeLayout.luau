@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -36,6 +36,38 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   result.y=shiftedY
   result.height=math.max(0,math.floor(math.min(height*.35,bottom-shiftedY)))
   result.available=result.height>=44
+ end
+ if touch and statusBadges then
+  -- Keep the 228px centered boss plate clear, with an 8px gap on each side.
+  local centerClearance=114+8
+  local leftTop=math.ceil(math.max(statusBadges.y+statusBadges.height,objectiveBottom or 0)+8)
+  local leftHeight=math.floor(math.min(height*.35,bottom-leftTop,height*.6-leftTop))
+  if leftHeight>=88 then
+   result.x=statusBadges.x;result.y=leftTop
+   result.width=math.floor(math.min(statusBadges.width,width/2-centerClearance-result.x))
+   result.height=leftHeight
+  else
+   -- A shorter tablet has more usable scroll height below MAP and Test Tools.
+   result.x=math.ceil(width/2+centerClearance)
+   result.y=mapAvailable and math.max(66,math.ceil(map.height+(testTools and 74 or 22))) or 66
+   result.width=math.floor(math.min(640,width-14-result.x))
+   result.height=math.floor(math.min(height*.35,bottom-result.y))
+  end
+  result.available=result.width>=120 and result.height>=44
+ elseif statusBadges and result.available and Layout.Overlaps(result,statusBadges) then
+  local below=math.ceil(statusBadges.y+statusBadges.height+8)
+  local belowHeight=math.floor(math.min(height*.35,bottom-below))
+  if belowHeight>=result.height then
+   result.y=below
+  else
+   -- On short desktops keep the scroll height by fitting alongside the badges.
+   local left=math.floor(statusBadges.x-8)-result.x
+   local beside=math.ceil(statusBadges.x+statusBadges.width+8)
+   local rightWidth=math.floor(right-beside)
+   if rightWidth>left then result.x=beside end
+   result.width=math.min(result.width,math.max(left,rightWidth))
+   result.available=result.width>=120
+  end
  end
  if not touch and talkVisible then
   local talkX=width/2-60

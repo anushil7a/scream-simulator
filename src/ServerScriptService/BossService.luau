@@ -3,6 +3,10 @@ local Rules=require(game:GetService("ReplicatedStorage").Shared.BossRules)
 local Patterns=require(game:GetService("ReplicatedStorage").Shared.BossPatterns)
 local Motion=require(game:GetService("ReplicatedStorage").Shared.BossMotion)
 local Service={}
+-- Ground-relative heights in unscaled rig units, with clearance for both attack poses.
+local nameplateHeight={
+ metronome=10,aurelia=11.25,golem=10.25,typhon=11.5,ignis=10.5,leviathan=10.75,conductor=10.25,
+}
 local function phase(b,name,at)
  if b.phase~=name then
   b.phase=name;at=at or workspace:GetServerTimeNow()
@@ -84,7 +88,9 @@ function Service.new(parent,callbacks)
    local a=i*2*math.pi/segments
    part(model,"Boundary",Vector3.new(1,.15,1),center+Vector3.new(math.cos(a)*spec.radius,.3,math.sin(a)*spec.radius),color).Material=Enum.Material.Neon
   end
-  local board=Instance.new("BillboardGui");board.Name="BossNameplate";board.Size=UDim2.fromOffset(228,52);board.StudsOffset=Vector3.new(0,math.max(5.5,3.2*spec.scale),0);board.MaxDistance=90;board.Parent=root
+  local board=Instance.new("BillboardGui");board.Name="BossNameplate";board.Size=UDim2.fromOffset(228,52)
+  board.StudsOffsetWorldSpace=Vector3.new(0,nameplateHeight[spec.id]*spec.scale-spec.aimHeight,0)
+  board.SizeOffset=Vector2.new(0,.5);board.AlwaysOnTop=false;board.MaxDistance=90;board.Parent=root
   local label=Instance.new("TextLabel");label.Name="NameAndLevel";label.Size=UDim2.new(1,-16,0,44);label.Position=UDim2.fromOffset(8,4);label.BackgroundTransparency=.25;label.BackgroundColor3=Color3.fromRGB(20,20,35);label.TextColor3=color;label.TextSize=14;label.TextWrapped=true;label.Text=spec.name.." · Lv "..spec.level;label.Parent=board
   local corner=Instance.new("UICorner");corner.Parent=label
   local b=Rules.New(spec);b.spec=spec;b.model=model;b.root=root;b.center=center;b.label=label;b.targets={};b.motion=Motion.New();phase(b,"Idle")

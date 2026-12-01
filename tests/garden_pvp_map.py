@@ -198,16 +198,36 @@ bossHint=nil;attributes.TrainingStrikeAt=12;attributes.TrainingStrikeCenter=Vect
 check(zone.Text=='MOVE OR DODGE','Advance warning displaced an active training warning')
 attributes.TrainingStrikeAt=nil;ahead=false;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Advance warning remained after dangerous markers cleared')
-for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=844,Y=390},{X=1280,Y=720}})do
+local saveNotice={Size={X={Offset=250},Y={Offset=28}},
+ Position=UDim2.new(.5,-125,0,40),Text='Temporary progress · saving unavailable',Visible=true}
+for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=820,Y=359},{X=820,Y=360},{X=844,Y=390},
+ {X=820,Y=539},{X=820,Y=540},{X=1179,Y=765},{X=820,Y=1110},{X=1280,Y=720},{X=1920,Y=819}})do
  for _,touch in ipairs({false,true})do
-  academy.layoutZone(viewport,touch)
+  academy.layoutZone(viewport,touch,saveNotice)
   local x=viewport.X*zone.Position.X.Scale+zone.Position.X.Offset
   local y=viewport.Y*zone.Position.Y.Scale+zone.Position.Y.Offset
   check(x>=0 and x+zone.Size.X.Offset<=viewport.X and y>=0 and y+zone.Size.Y.Offset<=viewport.Y,'Zone outside viewport')
+  local saveX=viewport.X*saveNotice.Position.X.Scale+saveNotice.Position.X.Offset
+  local saveY=saveNotice.Position.Y.Offset
+  check(saveNotice.Visible and saveNotice.Text=='Temporary progress · saving unavailable','Status layout changed save visibility or copy')
+  if not touch and viewport.X>=820 and viewport.Y>=360 then
+   local bossLeft=(viewport.X-228)/2
+   check(x+zone.Size.X.Offset<=bossLeft-8 and saveX+saveNotice.Size.X.Offset<=bossLeft-8,
+    'Status badges overlap the centered boss nameplate lane')
+   check(y>=182+6 and saveY>=y+zone.Size.Y.Offset+4 and saveY+saveNotice.Size.Y.Offset<=viewport.Y-108-8,
+    'Status badges overlap the desktop guide or player health')
+  elseif touch and viewport.X>=820 and viewport.Y>=540 then
+   check(saveX+saveNotice.Size.X.Offset<=(viewport.X-228)/2-8,
+    'Tablet save badge overlaps the centered boss nameplate lane')
+   check(saveY>=278+6 and saveY+saveNotice.Size.Y.Offset<=math.min(viewport.Y-203,viewport.Y*.6)-8,
+    'Tablet save badge overlaps Guide or movement controls')
+  else
+   check(saveX==(viewport.X-250)/2 and saveY==40,'Compact/short saving status moved from existing slot')
+  end
   if touch or viewport.X<820 then
    check(y-48>=1 and 64-y-zone.Size.Y.Offset>=1 and x+zone.Size.X.Offset<=viewport.X-120,'Compact zone overlaps existing top buttons/HUD/right launcher lane')
    check(160-y-zone.Size.Y.Offset>=97,'Compact zone intrudes quest lane')
-  else check(40-y-zone.Size.Y.Offset>=4,'Desktop zone touches save status')end
+  elseif viewport.Y<360 then check(saveY-y-zone.Size.Y.Offset>=4,'Short desktop zone touches save status')end
  end
 end
 print('PASS '..n..' actual Map10 canonical fill/edge/projection + local zone cue assertions; mocked GUI, native/mobile still required')
@@ -244,6 +264,10 @@ if __name__=='__main__':
     'value="RESONANCE HALL • PvP ON"', 'Hall PvP badge omitted active spawn shield'),
    ('layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)',
     'layout and enabled', 'Hall badge retained an expired spawn shield'),
+   ('local leftRail=not touch and viewport.X>=820 and viewport.Y>=360','local leftRail=false',
+    'Status badges overlap the centered boss nameplate lane'),
+   ('local tabletSave=touch and viewport.X>=820 and viewport.Y>=540','local tabletSave=false',
+    'Tablet save badge overlaps the centered boss nameplate lane'),
   ]:
    assert zone.count(old)==1
    run(source,expected,zone.replace(old,new))

@@ -17,6 +17,7 @@ V.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 V.__mul=function(a,b)return Vector3.new(a.X*b,a.Y*b,a.Z*b)end
 V.__div=function(a,b)return Vector3.new(a.X/b,a.Y/b,a.Z/b)end
 Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end}
+Vector2={new=function(x,y)return {X=x,Y=y}end}
 Color3={fromRGB=function(...)return {...}end};UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
 local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position},CF) end
 CFrame={new=function(pos,y,z)return setmetatable({Position=type(pos)=="number" and Vector3.new(pos,y,z) or pos},CF)end,Angles=function(...)return setmetatable({},CF)end}
@@ -53,6 +54,17 @@ check(service.bosses[1].center.Y==32 and service.bosses[1].root.Position.Y==32+C
 check(service.bosses[1].root.Transparency==1,"obsolete box body visible")
 local function nameplates()
  for _,b in ipairs(service.bosses) do
+  local board=b.label.Parent
+  local offset=board.StudsOffsetWorldSpace
+  check(offset and offset.X==0 and offset.Y>0 and offset.Z==0 and not board.StudsOffset,
+    "nameplate height must follow world up")
+  local rigHeight=(b.root.Position.Y+offset.Y-b.center.Y)/b.spec.scale
+  check(rigHeight>=10-1e-6 and rigHeight<=11.5+1e-6,
+    "nameplate offset must place the anchor above the scaled rig from ground level")
+  check(board.SizeOffset and board.SizeOffset.X==0 and board.SizeOffset.Y==.5,
+    "nameplate lower edge must start at its anchor")
+  check(board.Parent==b.root and board.AlwaysOnTop==false and board.MaxDistance==90,
+    "nameplate lost root tracking, depth testing or draw distance")
   check(b.label.Name=="NameAndLevel" and b.label.Text==b.spec.name.." · Lv "..b.spec.level,
     "nameplate contains descriptive or transient boss copy")
   check(b.label.TextWrapped,"long boss name spills past its nameplate")

@@ -1,7 +1,7 @@
 """Actual renderer/motion/controller with numeric CFrame and Instance doubles.
 No Studio, network timing or mobile GPU claim.
 """
-import ast,subprocess,tempfile
+import ast,re,subprocess,tempfile
 from pathlib import Path
 R=Path(__file__).resolve().parents[1]
 tree=ast.parse((R/'tests/boss_visuals.py').read_text())
@@ -44,6 +44,8 @@ render=(R/'src/StarterPlayer/StarterPlayerScripts/BossAppearance.luau').read_tex
 motion=(R/'src/StarterPlayer/StarterPlayerScripts/BossPose.luau').read_text()
 controller=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisualController.luau').read_text()
 patterns=(R/'src/ReplicatedStorage/Shared/BossPatterns.luau').read_text()
+service=(R/'src/ServerScriptService/BossService.luau').read_text()
+nameplate_heights=re.search(r'local nameplateHeight=\{[^}]*\}',service).group()
 checks=r'''
 local function same(a,b)return (a.Position-b.Position).Magnitude<.00001 and (a.r-b.r).Magnitude<.00001 and (a.u-b.u).Magnitude<.00001 end
 local function model(center)
@@ -500,6 +502,33 @@ check(Motion.Group('ignis','AzureFlame',-1.9)=='armL' and Motion.Group('ignis','
  and Motion.Group('ignis','AzureFlame',.15)=='flame' and Motion.Group('ignis','HelmFlameCore',.1)=='flame',
  'Ignis pipe flames must track the shoulders independently of the helm')
 local visualScale=2.8 -- current production candidate, double the previous 1.4
+local function poseTop(id,groups)
+ local top=-math.huge
+ local function sample(now,state,age,cast,reduced)
+  for key,entries in pairs(groups) do
+   local pose=Motion.Pose(id,key,now,state,age,visualScale,reduced,cast)
+   for _,entry in ipairs(entries) do
+    local frame=pose*entry.base
+    local size=entry.part.Size
+    local extent=(math.abs(frame.r.Y)*size.X+math.abs(frame.u.Y)*size.Y+math.abs(frame.b.Y)*size.Z)*.5
+    top=math.max(top,(frame.Position.Y+extent)/visualScale)
+   end
+  end
+ end
+ sample(90,'Idle',0,nil,true)
+ for i=0,30 do
+  sample(90+i/10,'Idle',i/10)
+  sample(90+i/10,'Moving',i/10)
+ end
+ for _,style in ipairs({moves[id][1],moves[id][2]}) do
+  local cast={style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
+  for i=0,60 do
+   sample(100+i/30,'Windup',i/30,cast)
+   sample(102+i/100,'Recovery',i/100,cast)
+  end
+ end
+ return top
+end
 for id in pairs(Data)do
  local center=v(20,64,-30);local m=model(center);created={}
  local ok,count=Appearance.Build(m,id,center,function()return true end,function()end,visualScale)
@@ -514,6 +543,12 @@ for id in pairs(Data)do
  check(ok and count==initialCount and count<=450,'appearance budget')
  local grouped=0;for _,entries in pairs(animation.groups)do grouped+=#entries end
  check(grouped>0 and grouped<=count,'anatomy grouping empty/unbounded')
+ if nameplateHeight then
+  local top=poseTop(id,animation.groups)
+  local clearance=nameplateHeight[id]-top
+  check(clearance>=1 and clearance<=1.5,
+   string.format('Nameplate clearance outside 1–1.5 rig units for %s: %.3f',id,clearance))
+ end
  local idle=CFrame.new(center)
  animation:Step(idle,'Idle',90,1/30,false,90)
  check(lastBatch==count,'first pose did not initialize the full rig')
@@ -754,15 +789,17 @@ run_cadence(cadence_gate.replace('cadence%=1/30','cadence=0'),
 run_cadence(cadence_gate.replace('math.min(elapsed,.1)','math.min(cadence,.1)'),
             'Boss smoothing used carried cadence instead of elapsed time')
 
-def run(m=motion,c=controller,d=data,expected=None):
- code=pre+'\nlocal Data=(function()\n'+d+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Motion=(function()\n'+m+'\nend)()\nlocal Controller=(function()\n'+c+'\nend)()\n'+'\nlocal Patterns=(function()\n'+patterns+'\nend)()\n'+checks
+def run(m=motion,c=controller,d=data,heights=None,expected=None):
+ code=pre+'\nlocal Data=(function()\n'+d+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Motion=(function()\n'+m+'\nend)()\nlocal Controller=(function()\n'+c+'\nend)()\n'+'\nlocal Patterns=(function()\n'+patterns+'\nend)()\n'+(heights or 'local nameplateHeight=nil')+'\n'+checks
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False)as f:f.write(code);p=Path(f.name)
  try:result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
  finally:p.unlink()
  out=result.stdout+result.stderr
  if expected:assert result.returncode and expected in out,out;print('PASS control:',expected)
  else:assert result.returncode==0,out;print(out.strip())
-run()
+run(heights=nameplate_heights)
+run(heights=nameplate_heights.replace('metronome=10,','metronome=8.2,'),
+    expected='Nameplate clearance outside 1–1.5 rig units for metronome')
 run(m=motion.replace('body={9,0,-1.5},armL={17,-5,-22}', 'body={9,0,-4},armL={17,-5,-22}'),
     expected='Twin Sirens Windup projects outside its marked lane')
 run(m=motion.replace('body={5,0,2,0,0,.07},armL={16,0,-12}', 'body={5,0,3,0,0,.07},armL={16,0,-12}'),

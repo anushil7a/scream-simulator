@@ -5,6 +5,7 @@ R=Path(__file__).resolve().parents[1];p=argparse.ArgumentParser();p.add_argument
 paths=['NoticeLayout','NoticeView'];sources={n:(R/f'src/StarterPlayer/StarterPlayerScripts/{n}.luau').read_text(encoding='utf-8-sig') for n in paths}
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();city=(R/'src/StarterPlayer/StarterPlayerScripts/CityMap.luau').read_text();mini=city[city.index('function CityMap.MiniLayout('):city.index('function CityMap.MiniUpdate(')]
 integration=client[client.index(' -- Pause queue time while covered,'):client.index(' beamScreenFeedback:Step(',client.index(' -- Pause queue time while covered,'))]
+badge_layout=client[client.index('function academy.layoutZone('):client.index('\nlocal tracked=',client.index('function academy.layoutZone('))]
 assert 'local arenaActive=academy.refreshZone()' in client[client.index('connectClient(Run.RenderStepped,function(dt)'):client.index(integration)]
 builder=(R/'tests/build_sustained_review.py').read_text(encoding='utf-8')
 travel_callback=builder[builder.index(' local function travelNotice()'):builder.index(' connectClient(p:GetAttributeChangedSignal("TravelStatus")')]
@@ -607,8 +608,60 @@ check(not f:CanAdvance(),'Fractional growth retained old exposure')
 local count=measured;f:Update('Fractional recovery warning',lane,true,4,14,id)
 check(measured==count,'Rounded measurement causes repeated invalidation')
 f:Destroy();TextService.GetTextSize=oldMeasure
+do
+ STATUS_BADGES
+ talkTarget={};data.devAccess=true
+ for _,size in ipairs({{820,220,false,false},{820,359,false,false},{820,360,true,false},{1024,400,true,false},{1920,765,true,false},
+  {820,540,true,true},{1179,765,true,true},{820,1110,true,true}}) do
+  local w,h,guideVisible,touchLayout=table.unpack(size)
+  touch=touchLayout
+  viewport=Vector2.new(w,h)
+  hud=rect(14,touch and 64 or h-108,242,94);tracked=rect(16,touch and 160 or 64,290,50)
+  tracked.Visible=guideVisible
+  academy.guidePanel=rect(16,touch and 216 or 120,290,62);academy.guidePanel.Visible=guideVisible
+  zone=rect(0,0,240,24);zone.Size=UDim2.fromOffset(240,24)
+  saveNotice=rect(0,0,250,28);saveNotice.Size=UDim2.fromOffset(250,28)
+  academy.layoutZone(viewport,touch,saveNotice)
+  for _,badge in ipairs({zone,saveNotice}) do
+   badge.AbsolutePosition=Vector2.new(w*badge.Position.X.Scale+badge.Position.X.Offset,badge.Position.Y.Offset)
+   badge.AbsoluteSize=Vector2.new(badge.Size.X.Offset,badge.Size.Y.Offset)
+  end
+  if touch then
+   local map=CityMap.MiniLayout(viewport,touch,data.devAccess)
+   local badge=academy.statusBadgeArea
+   check(not Layout.Overlaps(badge,{x=w-map.width-14,y=14,width=map.width,height=map.height}),
+    'Tablet save badge overlaps the map')
+   check(not Layout.Overlaps(badge,{x=w-126,y=map.height+22,width=112,height=44}),
+    'Tablet save badge overlaps Test Tools')
+  end
+  for _,urgent in ipairs({false,true}) do
+   zone.Visible=true;saveNotice.Visible=true
+   notifications=Queue.new()
+   local message=urgent and samples[3] or 'Ordinary notice'
+   if touch then message=string.rep(message..' ',urgent and 16 or 110) end
+   notifications:Push(message,urgent,urgent and 'save' or 'ordinary')
+   frame()
+   check(noticeView.root.Visible,'Status badges suppressed a notice')
+   if touch then
+    local area=noticeView.layout
+    check(area.x+area.width<=w/2-122 or area.x>=w/2+122,'Tablet notice overlaps centered boss health lane')
+    check(area.height>=44 and noticeView.overflow and noticeView.scroll.CanvasSize.Y.Offset>area.height,
+     'Long tablet notice lost usable scroll space')
+    local left=area.x<w/2
+    local map=CityMap.MiniLayout(viewport,touch,data.devAccess)
+    check(left and area.y>=320 and area.y+area.height<=h*.6
+     or not left and area.y>=map.height+74 and area.y+area.height<=h-203,
+     'Tablet notice overlaps Guide, navigation or native controls')
+    noticeView.scroll.CanvasPosition=Vector2.new(0,noticeView.contentHeight-noticeView.visibleHeight)
+    frame()
+    check(noticeView.atBottom and noticeView.text.Text==message,'Tablet notice scroll cannot reach the full message')
+   end
+   check(zone.Visible and saveNotice.Visible,touch and 'Tablet notice hid a status badge' or 'Desktop notice hid a status badge')
+  end
+ end
+end
 print('PASS',n,'notice module/Client assertions; mock text metrics/GUI, no native access claim')
-'''.replace('MINI',mini).replace('SAMPLES','{'+','.join(json.dumps(t) for t in texts)+'}').replace('INTEGRATION',integration).replace('HALL_NOTICE_POLICY',client[client.index('do\n local function ambient(entry)'):client.index('\nend',client.index(' function academy.deferArrivalNotice('))+len('\nend')]).replace('TRAVEL_NOTICE',travel_callback).replace('TOGGLE',client[client.index('local function toggleTab('):client.index('local shop=button(')]).replace('MENU_BUTTON',next(x for x in client.splitlines() if x.startswith('local shop=button('))).replace('QUEST_LABEL',client[client.index('local function questLauncherText()'):client.index('local hud=frame(gui,"CompactHUD"')]).replace('RECEIVER_COUNT',client[client.index(' local unclaimed=0'):client.index(' refreshQuestObjects();stats.Text=')]).replace('PASS_BUTTON',client[client.index('academy.passesToggle=button('):client.index('local function questLauncherText()')]).replace('QUEST_BUTTON',client[client.index('local questsToggle=button('):client.index('questsToggle.Visible=false')])
+'''.replace('STATUS_BADGES',badge_layout).replace('MINI',mini).replace('SAMPLES','{'+','.join(json.dumps(t) for t in texts)+'}').replace('INTEGRATION',integration).replace('HALL_NOTICE_POLICY',client[client.index('do\n local function ambient(entry)'):client.index('\nend',client.index(' function academy.deferArrivalNotice('))+len('\nend')]).replace('TRAVEL_NOTICE',travel_callback).replace('TOGGLE',client[client.index('local function toggleTab('):client.index('local shop=button(')]).replace('MENU_BUTTON',next(x for x in client.splitlines() if x.startswith('local shop=button('))).replace('QUEST_LABEL',client[client.index('local function questLauncherText()'):client.index('local hud=frame(gui,"CompactHUD"')]).replace('RECEIVER_COUNT',client[client.index(' local unclaimed=0'):client.index(' refreshQuestObjects();stats.Text=')]).replace('PASS_BUTTON',client[client.index('academy.passesToggle=button('):client.index('local function questLauncherText()')]).replace('QUEST_BUTTON',client[client.index('local questsToggle=button('):client.index('questsToggle.Visible=false')])
 def run(layout,view,body=checks,error=None):
  code=setup+layout+'\nend\nlocal Layout=loadLayout();local function require(k)if k=="layout"then return Layout end;return _G.require(k)end\nlocal function loadView()\n'+view+'\nend\nlocal View=loadView()\n'+body
  # Preserve ordinary file require while mocking just the module dependency.
@@ -646,6 +699,12 @@ if a.negative_controls:
      sources['NoticeView'],error='Landscape notice covers health and progress')
  run(sources['NoticeLayout'].replace('objectiveBottom or 0','0',1),
      sources['NoticeView'],error='Notice below the status card hides the timed quest tracker')
+ run(sources['NoticeLayout'],sources['NoticeView'],
+     checks.replace(',academy.statusBadgeArea)',')'),
+     'Desktop notice hid a status badge')
+ run(sources['NoticeLayout'],sources['NoticeView'],
+     checks.replace(',academy.statusBadgeArea)',',not touch and academy.statusBadgeArea)'),
+     'Tablet notice overlaps centered boss health lane')
  for old,new,error in [('corner.CornerRadius=UDim.new(0,6)','corner.CornerRadius=UDim.new(0,0)','NoticeCorner missing 6px radius'),('stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border','stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual','NoticeStroke not border-scoped'),('stroke.Transparency=.55','stroke.Transparency=0','NoticeStroke transparency or gold color wrong'),('hint.TextColor3=Color3.fromRGB(255,214,128)','hint.TextColor3=text.TextColor3','Scroll hint lost accent color'),('math.ceil(math.max(measured,self.renderedHeight or 0))','math.max(measured,self.renderedHeight or 0)','Fractional body allocation truncates text'),('math.ceil(math.max(hintHeight,self.renderedHintHeight or 0))','math.max(hintHeight,self.renderedHintHeight or 0)','Fractional header allocation truncates text'),('rendered.Y>self.measuredHeight','rendered.Y>self.measuredHeight+1','Subpixel rendered growth ignored'),('hintBounds.Y>self.measuredHintHeight','hintBounds.Y>self.measuredHintHeight+1','Subpixel rendered growth ignored'),('hint.Parent=scroll','hint.Parent=root','Cue remains outside scroll content'),('self.measuredHintHeight=math.ceil(math.max(hintHeight,self.renderedHintHeight or 0))','self.measuredHintHeight=16','Cue measurement omitted'),('self.renderedHintHeight=hintBounds.Y;self.key=nil','self.renderedHintHeight=nil','Enlarged cue clipped'),('self.visibleHeight=self.panelHeight;','self.visibleHeight=self.panelHeight-16;','Actual scrolling target below44px'),('self.textHeight+self.headerHeight','self.textHeight','Last text line remains under cue'),('hint.Interactable=false','hint.Interactable=true','Cue intercepts scroll input'),('self.atBottom and not self.hover','true and not self.hover','Unseen overflow expires'),('and not self.hover','and true','Hovered notice expires'),('entry~=self.entry','false','Same-text replacement keeps stale exposure'),('and now>=self.pauseUntil','and true','Scrolling charges dwell'),('not fresh and self.atBottom','self.atBottom','New message immediately charged dwell'),('self.visible==true and','true and','Covered notice expires'),('self.root.Position=UDim2.fromOffset(layout.x,layout.y)\n local rendered','local rendered','Same-size reposition used stale drawn bounds')]:
   assert old in sources['NoticeView'];run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
  bad=checks.replace('notifications:Step(dt,noticeView:CanAdvance())','notifications:Step(dt,true)');run(sources['NoticeLayout'],sources['NoticeView'],bad,'Unseen Client overflow expired')
