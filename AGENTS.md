@@ -15,3 +15,7 @@ Use `feature/microphone-city-redesign` as the shared development branch and upda
 - Tests must match their claims. Synthetic microphone/Studio tests do not establish human voice, actual phone behavior, real saves or multiplayer performance. Never store recordings or credentials.
 - The owner removed the current chat's scheduled development follow-up on November 9. Work on request; do not recreate a schedule without a new request or claim background work continues. Notify the owner for a completed meaningful change, blocker or approval-ready build; stay quiet on unchanged checks.
 
+# Development tool routing
+
+Check `TOOL_REGISTRY.md` before adding a dependency. Astra leads and reviews changes to tools or permissions. Sol uses Rojo, the existing Luau checks and trusted offline Lune fixtures. Terra uses Studio, Blender, FFmpeg and OpenCV for visual and audio evidence. Luna uses the vault index and ripgrep for targeted retrieval. Keep current model assignments. See `docs/TOOL_INSTALLATION.md` for the pinned Windows installation and negative control. Keep experimental binaries outside the game tree. Review downloaded scripts, models, licenses and dependency pins before executing or importing them. Keep private host inventories, keys, captures and player data out of Git.
+
