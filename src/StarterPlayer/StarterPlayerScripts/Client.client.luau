@@ -269,6 +269,12 @@ function academy.gearUpgrade(data)
  end
  return highestOwned and Config.Gear.Items[highestOwned+1]
 end
+function academy.hasStrongerGear(data,item)
+ for _,ownedGear in ipairs(Config.Gear.Items) do
+  if ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id) then return true end
+ end
+ return false
+end
 local function toggleTab(name,resetScroll,focusQuest)
  if name=="Map" and academy.hideMap then return end
  local opening=not modal.Visible or selected~=name
@@ -2163,7 +2169,8 @@ render=function()
    local canAct=not locked and remaining==0
    local equipped=selectedGear and selectedGear.id==item.id
    local canBuy=canAct and not owned
-   local coinAction=starter and not locked and remaining>0 and academy.starterCoinAction(data) or nil
+   local starterGuidance=starter and not canAct and not academy.hasStrongerGear(data,item)
+   local coinAction=starterGuidance and not locked and remaining>0 and academy.starterCoinAction(data) or nil
    local shortfall="NEED "..remaining.." COINS"
    local stateText=locked and ("LEVEL "..item.level) or equipped and "UNEQUIP" or owned and "EQUIP"
     or coinAction=="claim" and ("VIEW REWARDS\n"..shortfall) or coinAction=="guide" and ("GUIDE TO MAR\n"..shortfall)
@@ -2176,7 +2183,7 @@ render=function()
     UDim2.fromOffset(sidebarGear and 12 or 15,6),sidebarGear and (gui.AbsoluteSize.X<480 and 12 or 14) or 16,gold)
    local status=equipped and "Equipped · " or owned and "Owned · " or not canBuy and (item.price.." coins · ") or ""
    local detail=Config.Gear.BonusLabel(item).."\n"..status..data.coins.." coins in wallet"
-   if starter and not canAct then
+   if starterGuidance then
     detail..=Config.ResonanceLayout and "\nEarn coins from PvP KOs" or coinAction=="claim" and "\nClaim coins in Quests" or coinAction=="guide" and "\nEarn coins with Mar's quests" or coinAction=="objective" and "\nFollow your current quest" or coinAction=="quest" and "\nOpen an unlocked quest" or coinAction=="soloQuest" and "\nSolo option for earning coins" or "\nEarn coins from training or quests"
    end
    label(c,detail,UDim2.new(1,(sidebarGear or narrow and not compactGear) and -28 or -170,0,sidebarGear and 44 or compactGear and 42 or 48),
@@ -2651,15 +2658,7 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  if Config.CompactCity and not Config.ResonanceLayout then
   local item=Config.Gear.Get("Megaphone")
   local ready=item and not data.testSession and data.level>=item.level
-   and data.coins>=item.price and not Config.Gear.Owned(data,item.id)
-  if ready then
-   for _,ownedGear in ipairs(Config.Gear.Items) do
-    if ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id) then
-     ready=false
-     break
-    end
-   end
-  end
+   and data.coins>=item.price and not Config.Gear.Owned(data,item.id) and not academy.hasStrongerGear(data,item)
   gearReady=ready==true
   if not ready then
    starterGear.pending=nil

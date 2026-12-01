@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep optional Megaphone purchases out of stronger gear guidance
+
+- Gear now shows the Megaphone cost and coin shortfall without sending players to Mar when they already own stronger gear. Fresh players still get the route, and players with enough coins can intentionally buy and equip the Megaphone.
+- Matched zero-ID City Studio fixtures checked fresh and stronger-gear wallets at 80 coins, then tested the actual server Gear action at 100 coins. The old card sent both 80-coin players to Mar. The revised stronger-gear card showed a disabled **Need 20 coins** action. The purchase equipped Megaphone and left zero coins. All sampled labels fit at 1919 × 992. See `build/optional-megaphone-native/native-result.json`.
+- Regression coverage includes legacy and current ownership records and two negative controls for the route and farming copy. The Studio runs used seeded wallets and scripted action requests. Physical controls and an unassisted, real-voice first session remain open. See `build/verify-optional-megaphone-final.json`.
+
 ## Explain when the next beam is available at Rookie training
 
 - The aimed training card now says **Beam cooldown** or **Go quiet** when the beam is throttled or needs a reset. It matches the sparring guide and shares the PvP card's beam status checks. Shield, range, cover and movement retain their priority.

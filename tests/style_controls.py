@@ -208,6 +208,7 @@ if not args.baseline:
  client=read('src/StarterPlayer/StarterPlayerScripts/Client.client.luau')
  a=client.index(' elseif selected=="Style" then\n',client.index('render=function()'))
  style=client[client.index('\n',a)+1:client.index(' elseif selected=="Map" then',a)]
+ stronger_gear=client[client.index('function academy.hasStrongerGear('):client.index('local function toggleTab(')]
  style_setup=r"""
 local title,subtitle={},{};local gold=accent;local infoTexts={};local narrow=false
 local gui={AbsoluteSize={X=390}}
@@ -218,6 +219,7 @@ local academy={starterCoinAction=function()end}
 Config.Gear=require("../src/ReplicatedStorage/Shared/GearCatalog");Config.MegaphonePrice=100;Config.MicroSpeakerPrice=200;Config.MovementPassId=0
 Config.VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat")
 local sustainedRules=require("../src/ReplicatedStorage/Shared/SustainedAttack")
+"""+stronger_gear+r"""
 local function renderStyle(data)
  buttons={};actions={};labels={};infoTexts={}
 """

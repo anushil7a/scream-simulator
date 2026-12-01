@@ -97,6 +97,7 @@ gear_setup = setup.replace(
 local notifications
 local function notify(message,urgent,key)notifications:Push(message,urgent,key)end""",
 )
+gear_setup+='\n'+client[client.index('function academy.hasStrongerGear('):client.index('local function toggleTab(')]
 menu_caption_start=client.index('function academy.refreshMenuCaption(')
 gear_setup+='\nlocal shop={Size={X={Offset=74}}};local UIS={TouchEnabled=false}\n'
 gear_setup+=client[menu_caption_start:client.index('function academy.layoutObjectiveNav(',menu_caption_start)]

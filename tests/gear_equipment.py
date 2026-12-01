@@ -378,6 +378,24 @@ for _,id in ipairs({'no_reward','practice_beams','unknown'})do
  _,buttons=renderStyle(deliveryInProgress,true,567)
  assert(not buttons.Megaphone.Interactable,'Gear suggested an inactive or unpaid quest')
 end
+for _,owner in ipairs({
+ {level=1,coins=80,aura='Gold',amplifierOwned=true},
+ {level=15,coins=80,aura='Gold',gearOwned={MosaicMic=true}},
+}) do
+ cards,buttons,sent,links=renderStyle(owner,true,567)
+ assert(buttons.Megaphone.text=='NEED 20 COINS' and not buttons.Megaphone.Interactable,
+  'Optional weaker gear still sent the player farming')
+ local starterCard
+ for _,card in ipairs(cards) do if card.text=='ACADEMY MEGAPHONE' then starterCard=card end end
+ assert(starterCard and not starterCard.detail:find('Earn coins',1,true),'Weaker gear still advertised a progression objective')
+ buttons.Megaphone.press()
+ assert(#sent==0 and #links==0,'Unaffordable weaker gear started a route')
+ owner.coins=100
+ _,buttons,sent=renderStyle(owner,true,567)
+ assert(buttons.Megaphone.Interactable,'Optional weaker gear could no longer be bought')
+ buttons.Megaphone.press()
+ assert(#sent==1 and sent[1][2].id=='Megaphone' and sent[1][2].intent=='buy','Optional purchase changed its action')
+end
 print('PASS starter coin route, claim priority and no implicit spend or claim; mocked UI')
 local function view(w,h)
  local viewport={X=w,Y=h}
@@ -421,6 +439,8 @@ def run_style(source, expected=None):
 run_style(code)
 if '--negative-controls' in sys.argv:
  for old,new,reason in [
+  ('local coinAction=starterGuidance and', 'local coinAction=starter and', 'Optional weaker gear still sent the player farming'),
+  ('if starterGuidance then', 'if starter and not canAct then', 'Weaker gear still advertised a progression objective'),
   ('Config.Gear.BonusLabel(item)','"+6% mic power"','Starter gear described microphone gain instead of capped beam power'),
   ('The bonus applies once your voice triggers an attack. ','','Gear explanation omitted the activation order'),
   ('if nextUpgrade then gearCard(nextUpgrade,false) end','if false then gearCard(nextUpgrade,false) end','Next gear upgrade buried below first purchase'),
