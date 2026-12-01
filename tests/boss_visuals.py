@@ -48,6 +48,31 @@ for _,side in ipairs({-1,1}) do
    and (i==1 or lip.position[2]>brass[i-1].position[2]+.2),"Ignis mouth lost a graduated contrasting bore")
  end
 end
+-- Under Astral lighting the cloth, bell enamel and gold lip must retain distinct values.
+local coatCount,sleeveCount,vestCount,bellCount,lipCount=0,0,0,0,0
+for _,entry in ipairs(Data.conductor) do
+ local color=entry.color
+ if entry.name=="LongSplitCoat" then
+  coatCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[2]>=80 and color[3]>color[1]+45,"Conductor coat lost the readable violet cloth")
+ elseif entry.name=="Sleeve" then
+  sleeveCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[2]>color[1] and color[3]>=165,"Conductor sleeves lost their tailored blue contrast")
+ elseif entry.name=="Waistcoat" then
+  vestCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[2]>=60 and color[3]>=145,"Conductor waistcoat lost its midtone")
+ elseif entry.name:match("^OrbitBell%d+$") then
+  bellCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[1]>=125
+   and color[3]>color[1]+45,"Conductor bell shell lost saturated non-emissive enamel")
+ elseif entry.name=="BellGoldLip" then
+  lipCount+=1
+  check(entry.material=="Metal" and color[1]>=225 and color[2]>=170 and color[2]>color[3]+70,
+   "Conductor bell rim lost the bright metallic gold contrast")
+ end
+end
+check(coatCount==2 and sleeveCount==2 and vestCount==1 and bellCount==6 and lipCount==6,
+ "Conductor coat or bell assembly count changed")
 local materials={}
 for id,entries in pairs(Data) do
  created={};local pauses=0
@@ -250,6 +275,18 @@ run(code.replace('local Controller=(function()',"""for _,pipe in ipairs(Data.ign
  if pipe.name=="OrganPipe" then pipe.rotation[1]=0 end
 end
 local Controller=(function()""",1),'Ignis organ pipes lost their outward splay or width progression')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.conductor) do
+ if piece.name=="LongSplitCoat" then piece.color={89,40,137} end
+end
+local Controller=(function()""",1),'Conductor coat lost the readable violet cloth')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.conductor) do
+ if piece.name=="LongSplitCoat" or piece.name=="Sleeve" or piece.name=="Waistcoat" then piece.material="Fabric" end
+end
+local Controller=(function()""",1),'Conductor waistcoat lost its midtone')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.conductor) do
+ if piece.name:match("^OrbitBell%d+$") then piece.material="Fabric" end
+end
+local Controller=(function()""",1),'Conductor bell shell lost saturated non-emissive enamel')
 # Wiring contracts complement executable anchor/controller/renderer tests.
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisuals.client.luau').read_text()
 assert 'Appearance.FromCore(core.Position,specs[model.Name])' in client

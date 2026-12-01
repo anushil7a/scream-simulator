@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [Eclipse Conductor wardrobe](BOSS_FIDELITY_REVIEW.md#eclipse-conductors-coat-and-bells) passed matched Studio visual review and a local scripted beam hit against the active boss.
+
 The [Caldera–Astral viaduct](PLAYTEST_BACKLOG.md#recognizing-the-calderaastral-viaduct) now marks the ascent and shrine turn. The [cleared passage](PLAYTEST_BACKLOG.md#walking-from-the-caldera-to-the-shrine-ascent) retains its original walking surfaces and tether clearance.
 
 The [Eclipse Shrine arrival](PLAYTEST_BACKLOG.md#seeing-the-eclipse-shrine-from-the-causeway) passed native approach, combat and visual checks. The [compact level-lock card](PLAYTEST_BACKLOG.md#one-level-requirement-on-compact-touch-screens) now restores the overhead label on loss of aim or host visibility.

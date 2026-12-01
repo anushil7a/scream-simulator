@@ -10,15 +10,19 @@ ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'build/boss-fidelity';OUT.mkdi
 bpy.ops.wm.read_factory_settings(use_empty=True)
 C={'gold':(183,137,61),'edge':(233,191,102),'teal':(24,76,80),'cyan':(66,237,232),'dark':(26,32,39),'stone':(110,116,113),'lightstone':(157,159,141),'amber':(255,172,40),'iron':(65,70,79),'orange':(227,101,26),'silver':(147,179,184),'blue':(37,175,255),'purple':(89,40,137),'navy':(29,25,59),'ivory':(208,213,223),'coral':(193,96,126),'sea':(30,76,80),'skin':(91,102,156)}
 C.update({'garnet':(128,34,74),'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35),'face':(227,169,124),'faceShadow':(66,39,48),'crest':(75,102,179)})
+# Conductor cloth and bell enamel must stay distinct under Astral lighting.
+C.update({'conductorCoat':(126,85,191),'conductorSleeve':(88,98,184),'conductorVest':(105,66,155),
+          'conductorBell':(141,72,200),'conductorBellLip':(238,182,88)})
 # Runtime and Blender share a material hierarchy; colors are authored in sRGB.
-METAL={'gold','edge','silver','iron'}
+METAL={'gold','edge','silver','iron','conductorBellLip'}
 STONE={'stone','lightstone'}
 FABRIC={'purple','navy','coat'}
+SATIN={'conductorCoat','conductorSleeve','conductorVest'}
 def style(c):
  return {'material':'Metal' if c in METAL else 'Slate' if c in STONE else 'Fabric' if c in FABRIC else 'SmoothPlastic','reflectance':.055 if c in METAL else 0}
 M={}
 for n,c in C.items():
- m=bpy.data.materials.new(n);m.diffuse_color=tuple((v/255)**2.2 for v in c)+(1,);m.use_nodes=True;q=m.node_tree.nodes.get('Principled BSDF');q.inputs['Base Color'].default_value=m.diffuse_color;q.inputs['Roughness'].default_value=.38 if n in ['gold','edge','silver'] else .65;q.inputs['Metallic'].default_value=.55 if n in ['gold','edge','silver','iron'] else .1
+ m=bpy.data.materials.new(n);m.diffuse_color=tuple((v/255)**2.2 for v in c)+(1,);m.use_nodes=True;q=m.node_tree.nodes.get('Principled BSDF');q.inputs['Base Color'].default_value=m.diffuse_color;q.inputs['Roughness'].default_value=.38 if n in ['gold','edge','silver','conductorBellLip'] else .48 if n in SATIN else .65;q.inputs['Metallic'].default_value=.55 if n in METAL else .1
  if n in ['cyan','amber','blue']:q.inputs['Emission Color'].default_value=m.diffuse_color;q.inputs['Emission Strength'].default_value=.65
  if n in STONE or n in FABRIC:
   noise=m.node_tree.nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=32 if n in STONE else 65;noise.inputs['Detail'].default_value=2
@@ -314,12 +318,12 @@ save_group('leviathan')
 # CONDUCTOR: slim long split coat silhouette, gold lapels/crown, six flared floating bells.
 for side in [-1,1]:
  profile('Trouser',[(side*.43,.55,0,.28,.3),(side*.43,3.5,0,.31,.35)],'navy');box('Shoe',(side*.43,.25,-.2),(.65,.45,1),'navy')
-profile('Waistcoat',[(0,3.3,0,.58,.4),(0,5.7,0,.8,.45),(0,6.25,0,.65,.4)],'purple')
+profile('Waistcoat',[(0,3.3,0,.58,.4),(0,5.7,0,.8,.45),(0,6.25,0,.65,.4)],'conductorVest')
 for side in [-1,1]:
- panel('LongSplitCoat',[(side*.18,4.7),(side*.85,5.8),(side*1.3,2.4),(side*.65,1.4)],.2,.22,'purple')
+ panel('LongSplitCoat',[(side*.18,4.7),(side*.85,5.8),(side*1.3,2.4),(side*.65,1.4)],.2,.22,'conductorCoat')
  rod('CoatGoldEdge',(side*.65,1.4,.04),(side*1.3,2.4,.04),.05,'edge');rod('CoatGoldEdge',(side*1.3,2.4,.04),(side*.85,5.8,.04),.05,'edge')
  panel('Lapel',[(side*.1,4.8),(side*.9,6.25),(side*.4,5.9)],-.52,.07,'gold')
- rod('Sleeve',(side*.85,5.85,0),(side*1.7,4.5,-.1),.3,'purple');cylinder('Epaulette',(side*.9,5.95,0),.43,.14,'gold',(0,1,0));ball('Glove',(side*1.8,4.3,-.12),(.35,.65,.35),'ivory')
+ rod('Sleeve',(side*.85,5.85,0),(side*1.7,4.5,-.1),.3,'conductorSleeve');cylinder('Epaulette',(side*.9,5.95,0),.43,.14,'gold',(0,1,0));ball('Glove',(side*1.8,4.3,-.12),(.35,.65,.35),'ivory')
  for j in range(4):rod('EpauletteFringe',(side*.9+(j-1.5)*.15,5.95,-.37),(side*.9+(j-1.5)*.15,5.6,-.37),.04,'edge')
 chamfer_head('CarvedFace',0,6.83,0,.41,1.03,.35,'skin')
 rod('Mouth',(-.09,6.53,-.36),(.09,6.53,-.36),.018,'navy')
@@ -334,7 +338,7 @@ for idx,(x,y) in enumerate([(-2.05,7.8),(2.05,7.8),(-2.65,6.35),(2.65,6.35),(-2.
  for yy,r in [(y-.43,.5),(y+.4,.23)]:
   for k in range(8):a=k*math.tau/8;vs.append((x+r*math.cos(a),yy,.3+r*math.sin(a)))
  fs=[[k,(k+1)%8,(k+1)%8+8,k+8] for k in range(8)]
- mesh('OrbitBell'+str(idx),vs,fs,'purple');cylinder('BellGoldLip',(x,y-.45,.3),.53,.09,'gold',(0,1,0));cylinder('BellDarkInterior',(x,y-.51,.3),.4,.04,'navy',(0,1,0));ball('Clapper',(x,y-.62,.3),(.18,.23,.18),'gold');ball('BellCrown',(x,y+.45,.3),(.4,.2,.35),'gold')
+ mesh('OrbitBell'+str(idx),vs,fs,'conductorBell');cylinder('BellGoldLip',(x,y-.45,.3),.53,.09,'conductorBellLip',(0,1,0));cylinder('BellDarkInterior',(x,y-.51,.3),.4,.04,'navy',(0,1,0));ball('Clapper',(x,y-.62,.3),(.18,.23,.18),'gold');ball('BellCrown',(x,y+.45,.3),(.4,.2,.35),'conductorBellLip')
  rod('BellRune',(x-.13,y+.1,-.05),(x+.12,y-.15,-.05),.04,'edge')
 for side in [-1,1]:
  rod('LapelPiping',(side*.1,4.8,-.58),(side*.9,6.25,-.58),.035,'edge')

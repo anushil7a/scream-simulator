@@ -1,5 +1,11 @@
 # Five boss appearances: visible local candidate
 
+## Eclipse Conductor's coat and bells
+
+The coat and six bells read nearly black against the Eclipse Shrine. The revised model uses royal violet outer panels, blue-violet sleeves, and gold bell rims and crowns. A brighter Fabric export still lost the coat in shadow. The final export uses non-emissive SmoothPlastic for the tailored panels. In the same 10 by 10 pixel chest patch of the 784 by 360 front capture, median RGB moved from (0, 0, 25) through (3, 4, 35) with brighter Fabric to (43, 29, 142) with the final finish. This measures the captured shrine lighting. [Matched Studio poses and arena views](images/conductor-wardrobe-2026-12-01/native-poses.jpg).
+
+Independent visual review distinguished the violet torso from the trousers at arena distance. Independent export review found changes to appearance fields on 23 authored records, with the same 421 runtime parts and unchanged pose data. All six other exports matched. In a separate local Studio fight, a scripted level-100 gold beam registered 11 updates and lowered Conductor health from 1,570 to 1,333. Physical-device performance, real microphone activation and legibility under other lighting remain open.
+
 November 16, 2026. Addresses the owner's screenshot of the cyan rectangular Metronome, not just a loose mesh export.
 
 ## Whispering Metronome's sickle
