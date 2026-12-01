@@ -36,6 +36,24 @@ end
 local function chronos(m,o)
 	piece(m,"Tower footing",V(17,2,15),o*CF(0,1,0),basalt,stone,true)
 	piece(m,"Clockhouse",V(13,27,11),o*CF(0,15.5,0),pale,Enum.Material.Limestone,true)
+	-- A ground dial repeats the tower's hour indices and meets the Academy Training walk to the north.
+	for _,layer in {{.06,32.6,.065,blue},{.055,29.2,.085,Color3.fromRGB(174,171,156)}} do
+		piece(m,"Horology court paving",V(layer[1],layer[2],layer[2]),o*CF(0,layer[3],0)*A(0,0,pi/2),layer[4],Enum.Material.Pavement,false,"Disc")
+	end
+	for hour=1,12 do
+		local mark = o*A(0,hour*pi/6,0)*CF(0,.126,-15)
+		piece(m,"Court hour index",V(hour%3==0 and .9 or .42,.035,1.45),mark,bronze,Enum.Material.SmoothPlastic,false)
+	end
+	local approach = o*A(0,-pi/8,0)
+	piece(m,"Court approach paving",V(5.8,.09,17.3),approach*CF(0,.095,24.05),pale,Enum.Material.Pavement,false)
+	piece(m,"Walk threshold",V(6.8,.12,1.75),o*CF(-12.2,.205,29.07),blue,Enum.Material.Pavement,false)
+	piece(m,"Threshold brass rule",V(5.9,.026,.16),o*CF(-12.2,.269,29.65),bronze,Enum.Material.SmoothPlastic,false)
+	for _,side in {-1,1} do
+		piece(m,"Approach edge",V(.28,.036,17.3),approach*CF(side*2.76,.142,24.05),blue,Enum.Material.Pavement,false)
+		-- Low regulator cheeks broaden the entrance while staying on the tower footing.
+		piece(m,"Regulator cheek",V(2.25,3.5,2.35),o*CF(side*7.33,3.74,-6.2)*A(0,pi,0),blue,metal,false,"Wedge")
+		piece(m,"Cheek brass shoe",V(2.32,.24,2.52),o*CF(side*7.33,2.13,-6.2),bronze,Enum.Material.SmoothPlastic,false)
+	end
 	for _,x in {-5,5} do
 		piece(m,"Blue ceramic fluting",V(1.5,19,1),o*CF(x,12,-5.9),blue,metal,false)
 	end
