@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Answer a repeated portal hold while the transfer is pending
+
+- A valid repeat hold now re-shows the current opening or connecting notice while a transport attempt is pending. It returns before combat preparation and keeps the original attempt. The existing queue leaves an identical visible notice alone. A matching failure still allows a fresh hold to start a new attempt.
+- Previous native timing showed gaps of 2.07 and 14.92 seconds with no portal notice while an attempt was still pending. The focused regression failed on the old silent repeat and now covers both waiting phases, out-of-range and defeated avatars, and stale failure handling. See `build/verify-portal-pending-feedback-final.json`.
+- Matched zero-ID Hall Studio runs used the actual Training City prompt and UI with an in-memory transporter. After the connecting notice expired, a second hold left the baseline HUD blank. The corrected build showed the connecting message again and both stayed at one transfer attempt. Both showed a matching simulated failure and accepted a new hold for attempt two. All visible samples fit the 624 × 16 label. See `build/portal-pending-feedback-native/native-result.json`.
+- Independent review cleared the change. It passed 60 travel gate assertions and 874 notice assertions with negative controls. Both disposable fixtures closed. An actual round trip still requires the authorized isolated City and Hall places.
+
 ## Keep a high-tier near miss from washing out the defender
 
 - A nearby, uncrowded incoming beam at levels 80–100 now uses the existing quiet silhouette when the local avatar is within the widest imported ribbon's radius. The check uses the finite beam path and the shared width multiplier. The attacker's rendering, smaller tiers and server damage retain their existing rules.

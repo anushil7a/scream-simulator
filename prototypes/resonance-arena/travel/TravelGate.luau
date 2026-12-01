@@ -90,7 +90,6 @@ function Travel.Bind(prompt)
  prompt.KeyboardKeyCode=Enum.KeyCode.F
  if rehearsal then prompt.ActionText="Preview portal" end
  prompt.Triggered:Connect(function(player)
-  if pending[player] then return end
   local character=player.Character
   local root=character and character:FindFirstChild("HumanoidRootPart")
   local human=character and character:FindFirstChildOfClass("Humanoid")
@@ -100,6 +99,13 @@ function Travel.Bind(prompt)
     and (root.Position-prompt.Parent.Position).Magnitude<=prompt.MaxActivationDistance
   end
   if not ready() then return end
+  if pending[player] then
+   -- Repeat the current status on another hold without issuing another transfer.
+   local current=player:GetAttribute("TravelStatus")
+   local message=type(current)=="string" and current:match("^%d+|(.+)$")
+   if message then setTravelStatus(player,message) end
+   return
+  end
   if combat and (not prepare or not prepare(player,character) or not ready()) then return end
   if rehearsal then
    setTravelStatus(player,"Portal reached. This local rehearsal stays in the same place.")

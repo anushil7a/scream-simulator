@@ -116,9 +116,22 @@ check(first:GetTeleportData().travelAttempt==1+1 and next(first:GetTeleportData(
 events.emit(p,nil,nil,99,first);activate(p);check(#attempts==1,"Unrelated destination reopened travel")
 advance(5.9)
 check(p.TravelStatus:match("^%d+|(.+)$")=="Opening the other world...","Delay guidance interrupted a normal transfer")
+local openingStatus=p.TravelStatus
+activate(p)
+check(p.TravelStatus~=openingStatus and p.TravelStatus:find("Opening the other world",1,true) and #attempts==1,
+ "Repeated hold during opening did not acknowledge the existing transfer")
 advance(.2);activate(p)
 check(p.TravelStatus:find("still connecting",1,true) and #attempts==1,
  "A slow portal gave no feedback or started a second transfer")
+local slowStatus=p.TravelStatus
+advance(13)
+root.Position=vector(11);activate(p)
+check(p.TravelStatus==slowStatus,"Distant player refreshed a pending notice")
+root.Position=vector(8);human.Health=0;activate(p)
+check(p.TravelStatus==slowStatus,"Defeated player refreshed a pending notice")
+human.Health=100;activate(p)
+check(p.TravelStatus~=slowStatus and p.TravelStatus:find("still connecting",1,true) and #attempts==1,
+ "Repeated hold during a slow transfer had no acknowledgement or attempted another teleport")
 events.emit(p,nil,nil,30,first);check(p.TravelStatus:find("failed"),"Matching delayed failure did not restore retry")
 activate(p);events.emit(p,nil,nil,30,first);activate(p)
 check(#attempts==2,"Stale failure unlocked a newer pending attempt")
@@ -739,7 +752,12 @@ if '--negative-controls' in sys.argv:
         'Rehearsal advertised a real transfer')
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', 'prompt.ActionText="Preview portal"'),
         'Configured travel prompt lost its action or destination')
-    run(GATE.replace('  if pending[player] then return end',''), 'Duplicate hold or wrong travel target')
+    run(GATE.replace('  if pending[player] then\n', '  if false then\n'), 'Duplicate hold or wrong travel target')
+    run(GATE.replace('if message then setTravelStatus(player,message) end', ''),
+        'Repeated hold during opening did not acknowledge the existing transfer')
+    run(GATE.replace('  if not ready() then return end\n  if pending[player] then',
+                     '  if pending[player] then').replace('  if combat and', '  if not ready() then return end\n  if combat and'),
+        'Distant player refreshed a pending notice')
     run(GATE.replace('failed(player,data.travelAttempt,','failed(player,pending[player],'), 'Stale failure unlocked a newer pending attempt')
     run(GATE.replace('setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")', ''),
         'A slow portal gave no feedback or started a second transfer')
