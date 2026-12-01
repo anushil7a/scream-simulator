@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Make the aimed Rookie card warn about an incoming strike
+
+- The aimed fighter card now says **Move or dodge** while the shared warning check puts the player inside a live training strike. It returns to the normal fighter cue when the player moves clear or the warning expires. Spawn protection and movement restrictions keep their priority, and ordinary resident cards retain their existing guidance.
+- The regression failed on the original gold ready cue and verifies warning, cooldown priority, shield, dodge, ordinary residents and recovery. See `build/verify-rookie-strike-aim-final.json`.
+- Matched zero-ID Studio fixtures aimed the actual camera ray at Rookie. Inside a staged strike, the old card stayed gold and the revised card showed **Move or dodge** in white. Stepping five studs clear or expiring the warning restored gold. Both builds showed **Finish dodge** during an active dodge. All ten settled samples fit the 310 × 40 card. An early sample in each showed **Turn on Beams** before readiness settled. See `build/rookie-strike-aim-native/native-result.json`. The fixture staged microphone readiness, strike attributes and dodge timing. Both Studio sessions closed.
+- Independent review cleared the change with 196 aim assertions and 84 negative controls, plus the zone and strike suites. Human reaction timing and physical controls remain open.
+
 ## Give Ignis a planted Backdraft stomp
 
 - Ignis winds up Backdraft by drawing his right boot back from the hip, then returns it flat to its standing position on confirmed impact. The left boot stays planted. An interrupted attack relaxes out of anticipation, and Reduced Effects uses the standing pose. The server still owns the timing, warning circle and damage.

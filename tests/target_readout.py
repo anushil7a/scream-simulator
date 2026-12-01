@@ -201,6 +201,27 @@ check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable 
 trainingTier=nil
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
 check(ready and text=='Gardener\\nCITY RESIDENT','Own shield changed ordinary resident guidance')
+trainingTier='rookie'
+armed.unconfirmedUntil=nil
+academy.trainingWarning=true
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text=='Gardener\\nMOVE OR DODGE','Incoming strike left the aimed fighter looking ready')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20)
+check(not ready and text=='Gardener\\nMOVE OR DODGE','Beam cooldown hid an incoming strike')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true,1,armed,false,false,false,20)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Incoming strike displaced spawn protection')
+sampleTrainingMovement(true,false,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text=='Gardener\\nFINISH DODGE','Warning urged another dodge while rolling')
+sampleTrainingMovement(false,false,false)
+trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(ready and text=='Gardener\\nCITY RESIDENT','Warning changed the ordinary resident card')
+trainingTier='rookie'
+academy.trainingWarning=false
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Leaving the strike did not restore the ready cue')
+trainingTier=nil
 residentActive=false;text,ready=residentTargetInfo(resident,h,false,false)
 check(text==nil and not ready,'Recovering resident with live Humanoid retained readout')
 residentActive=true
@@ -526,6 +547,10 @@ if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('or movement or voiceStatus','or movement','Unavailable mic left an in-range fighter ready'),
         ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
+        ('incoming and "MOVE OR DODGE" or ', '', 'Incoming strike left the aimed fighter looking ready'),
+        ('local available=not incoming and not outsidePad', 'local available=not outsidePad', 'Incoming strike left the aimed fighter looking ready'),
+        ('local incoming=training and academy.trainingWarning', 'local incoming=academy.trainingWarning', 'Warning changed the ordinary resident card'),
+        ('and not trainingShielded and not movement\n local status=incoming', 'and not trainingShielded\n local status=incoming', 'Warning urged another dodge while rolling'),
         ('voiceStatus=training and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
         ('  or academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
@@ -610,7 +635,7 @@ if '--negative-controls' in sys.argv:
         ('RewardLevel(tier,level))<.5', 'RewardLevel(tier,level))<=.5', 'Last level in the Rookie challenge band was excluded'),
         ('if training and available and level then', 'if training and level then', 'Challenge guidance displaced a combat restriction'),
         ('or trainingShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the fighter looking attackable'),
-        ('and not trainingShielded and', 'and', 'Own spawn shield left the fighter looking attackable'),
+        ('not outsidePad and not trainingShielded and not far', 'not outsidePad and not far', 'Own spawn shield left the fighter looking attackable'),
         ('local trainingShielded=training and localShielded', 'local trainingShielded=localShielded', 'Own shield changed ordinary resident guidance'),
         ('local movement=training and academy.trainingMovement', 'local movement=academy.trainingMovement', 'Motion changed ordinary resident guidance'),
         ('or rolling and "FINISH DODGE" or nil', 'or nil', 'Rolling left the fighter looking attackable'),

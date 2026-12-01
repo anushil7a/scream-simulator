@@ -877,11 +877,12 @@ local function residentTargetInfo(model,humanoid,far,currentFar,covered,position
  local trainingShielded=training and localShielded
  local movement=training and academy.trainingMovement
  local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)
- local status=outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
+ local incoming=training and academy.trainingWarning and not trainingShielded and not movement
+ local status=incoming and "MOVE OR DODGE" or outsidePad and "MOVE TOWARD PAD CENTER" or trainingShielded and "YOUR SPAWN SHIELD"
   or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER"
   or movement or voiceStatus
   or (training and "TRAINING FIGHTER" or "CITY RESIDENT")
- local available=not outsidePad and not trainingShielded and not far and not currentFar and not covered and not movement and not voiceStatus
+ local available=not incoming and not outsidePad and not trainingShielded and not far and not currentFar and not covered and not movement and not voiceStatus
  if training and available and level then
   for _,tier in ipairs(academy.TrainingRules.Tiers) do
    if tier.id==trainingTier and Config.Progression.RewardFactor(level,academy.TrainingRules.RewardLevel(tier,level))<.5 then
