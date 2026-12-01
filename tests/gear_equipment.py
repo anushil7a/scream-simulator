@@ -188,7 +188,17 @@ local function renderStyle(data,narrow,width,window)
   return true
  end}}
  academy.selectGuide=function(kind,id)table.insert(links,kind..':'..id) end
- local function toggleTab(tab,reset,questId)table.insert(links,tab..':'..tostring(reset)..(questId and ':'..questId or '')) end
+ local tabs={Quests={Name='Quests'}}
+ local GuiService={}
+ local claims={}
+ for _,name in ipairs({'ReadyQuestAction','ActiveQuestAction'}) do
+  claims[name]={Name=name,Text='CLAIM',Visible=true,Selectable=true,Interactable=true,IsA=function(_,kind)return kind=='GuiButton' end}
+ end
+ local content={FindFirstChild=function(_,name)return claims[name] end}
+ local function toggleTab(tab,reset,questId)
+  table.insert(links,tab..':'..tostring(reset)..(questId and ':'..questId or ''))
+  if tab=='Quests' then GuiService.SelectedObject=tabs.Quests end
+ end
  local function closeMenu()table.insert(links,'close') end
  local UDim2={new=function(_,x,_,y)return {x=x,y=y}end,fromOffset=function(w,h)return {w=w,h=h}end}
  local function card()local c={};table.insert(cards,c);return c end
@@ -215,7 +225,7 @@ local function renderStyle(data,narrow,width,window)
   toggleTab("Style")
  end
 '''+style+r'''
- return cards,buttons,sent,links,subtitle.Text,academy
+ return cards,buttons,sent,links,subtitle.Text,academy,GuiService,claims
 end
 local hallCards,hallButtons,hallSent,hallLinks,hallSubtitle=renderStyle({hall=true,level=1,coins=0,aura='Gold'},true,666)
 assert(hallSubtitle=='Earn gear with coins from PvP.' and hallCards[1].detail:find('Earn coins from PvP KOs',1,true),'Arena gear points to unavailable training or quests')
@@ -273,6 +283,22 @@ buttons.Megaphone.press()
 assert(#sent==0 and #links==1 and links[1]=='Quests:true','Reward shortcut did not open Quests without claiming')
 _,buttons=renderStyle({level=2,coins=5,aura='Gold',activeQuest='beach',availableQuests={garden=true},quests={garden={progress=3}}},true,567)
 assert(buttons.Megaphone.text=='VIEW REWARDS\nNEED 95 COINS','An earned reward vanished while another quest was active')
+for _,state in ipairs({{current='garden',action='ActiveQuestAction'},{current='beach',action='ReadyQuestAction'}}) do
+ for _,activation in ipairs({'Gamepad1','MouseButton1','UnselectedGamepad','RobloxMenu'}) do
+  local _,controls,requests,nav,_,_,guiService,claimButtons=renderStyle({
+   level=2,coins=5,aura='Gold',activeQuest=state.current,availableQuests={garden=true},quests={garden={progress=3}}
+  },true,567)
+  guiService.SelectedObject=activation~='UnselectedGamepad' and controls.Megaphone or {}
+  guiService.MenuIsOpen=activation=='RobloxMenu'
+  controls.Megaphone.press({UserInputType={Name=activation=='MouseButton1' and activation or 'Gamepad1'}})
+  assert(#requests==0 and #nav==1 and nav[1]=='Quests:true','Reward focus sent a claim or skipped the quest screen')
+  if activation=='Gamepad1' then
+   assert(guiService.SelectedObject==claimButtons[state.action],'Controller reward shortcut left focus on the Quests tab')
+  else
+   assert(guiService.SelectedObject.Name=='Quests','Reward shortcut stole focus without the selected controller button')
+  end
+ end
+end
 local delivery={level=1,coins=40,aura='Gold',activeQuest='delivery',availableQuests={delivery=true},quests={delivery={progress=1}}}
 for _,activeQuest in ipairs({'delivery',false}) do
  delivery.activeQuest=activeQuest or nil
@@ -439,6 +465,11 @@ def run_style(source, expected=None):
 run_style(code)
 if '--negative-controls' in sys.argv:
  for old,new,reason in [
+  ('GuiService.SelectedObject=claim', 'GuiService.SelectedObject=tabs.Quests', 'Controller reward shortcut left focus on the Quests tab'),
+  ('input.UserInputType.Name:match("^Gamepad%d+$") and ', '', 'Reward shortcut stole focus without the selected controller button'),
+  (' and GuiService.SelectedObject==control', '', 'Reward shortcut stole focus without the selected controller button'),
+  ('not GuiService.MenuIsOpen and GuiService.SelectedObject==tabs.Quests', 'GuiService.SelectedObject==tabs.Quests', 'Reward shortcut stole focus without the selected controller button'),
+  ('active and "ActiveQuestAction" or "ReadyQuestAction"', '"ReadyQuestAction"', 'Controller reward shortcut left focus on the Quests tab'),
   ('local coinAction=starterGuidance and', 'local coinAction=starter and', 'Optional weaker gear still sent the player farming'),
   ('if starterGuidance then', 'if starter and not canAct then', 'Weaker gear still advertised a progression objective'),
   ('Config.Gear.BonusLabel(item)','"+6% mic power"','Starter gear described microphone gain instead of capped beam power'),

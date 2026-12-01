@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Move controller focus from Gear to the earned reward
+
+- Activating **View Rewards** from the selected Gear button with a controller now focuses the live **Claim** action in Quests. A separate activation still claims the reward. Pointer and touch activation retain the normal Quests opening behavior. The handoff avoids taking focus from another selected control or from the Roblox menu.
+- Reproduced the old focus on the Quests tab. The regression covers both active and previously completed quests, mouse input, an unselected shortcut and the Roblox menu. See `build/verify-gear-claim-focus-final.json`.
+- Matched zero-ID Studio runs invoked the live callbacks with staged input. The baseline selected the Quests tab, while the corrected build selected the fully visible 116 × 44 **Claim** button. The wallet stayed at 20 when opening and reached 100 after a separate claim. Repeating the server request kept it at 100. Pointer activation still selected the Quests tab in both builds. See `build/gear-claim-focus-native/native-result.json`.
+- Independent review passed the Gear, modal focus and server claim suites, including 38 Gear and 25 modal negative controls. Both fixtures closed. Physical controller button dispatch and an unassisted first upgrade remain open.
+
 ## Make the aimed Rookie card warn about an incoming strike
 
 - The aimed fighter card now says **Move or dodge** while the shared warning check puts the player inside a live training strike. It returns to the normal fighter cue when the player moves clear or the warning expires. Spawn protection and movement restrictions keep their priority, and ordinary resident cards retain their existing guidance.

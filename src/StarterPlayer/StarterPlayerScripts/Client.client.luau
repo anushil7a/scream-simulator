@@ -2194,13 +2194,24 @@ render=function()
    label(c,detail,UDim2.new(1,(sidebarGear or narrow and not compactGear) and -28 or -170,0,sidebarGear and 44 or compactGear and 42 or 48),
     UDim2.fromOffset(sidebarGear and 12 or 15,sidebarGear and 50 or compactGear and 26 or narrow and 57 or 34),sidebarGear and 12 or 13)
    local buttonWidth=sidebarGear and 112 or 135
-   local control=button(c,item.id,stateText,UDim2.fromOffset(buttonWidth,44),UDim2.new(1,-buttonWidth-14,0,(sidebarGear or narrow) and 6 or 50),function()
+   local control
+   control=button(c,item.id,stateText,UDim2.fromOffset(buttonWidth,44),UDim2.new(1,-buttonWidth-14,0,(sidebarGear or narrow) and 6 or 50),function(input)
     if canAct then
      action:FireServer("Gear",{id=item.id,intent=canBuy and "buy" or equipped and "unequip" or "equip"});return
     end
     local currentAction,questId=academy.starterCoinAction(data)
     if coinAction and currentAction==coinAction then
-     if coinAction=="claim" then toggleTab("Quests",true)
+     if coinAction=="claim" then
+      local focusClaim=input and input.UserInputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==control
+      toggleTab("Quests",true)
+      if focusClaim and not GuiService.MenuIsOpen and GuiService.SelectedObject==tabs.Quests then
+       local reward=academy.questReward(data)
+       local active=reward and reward.id==data.activeQuest and not reward.retired
+       local claim=reward and content:FindFirstChild(active and "ActiveQuestAction" or "ReadyQuestAction",true)
+       if claim and claim:IsA("GuiButton") and claim.Text=="CLAIM" and claim.Visible and claim.Selectable and claim.Interactable then
+        GuiService.SelectedObject=claim
+       end
+      end
      elseif coinAction=="objective" then academy.selectGuide("quest",data.activeQuest);closeMenu()
      elseif coinAction=="quest" or coinAction=="soloQuest" then toggleTab("Quests",true,questId)
      else academy.selectGuide("mar","gardens");closeMenu() end
