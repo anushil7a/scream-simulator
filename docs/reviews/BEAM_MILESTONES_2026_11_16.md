@@ -1,5 +1,13 @@
 # Beam milestone candidate, November 16
 
+## December 1 current-renderer comparison
+
+[Native motion clip](../images/beam-review-2026-12-01/base-gold-motion.mp4) · [All milestone frames](../images/beam-review-2026-12-01/base-gold-milestones.jpg)
+
+A disposable Studio client rendered levels 1, 10, 20, through 100 for 1.6 seconds each. The fixture mounted the three packaged templates and the production renderer (SHA-256 `433010abfb017aa4d34572c5320d426282d1614fdb1ca0e97d852649e6d03ed8`). Both rows used base Gold (255,203,99), a 46-stud length and a width of 4.5, on pale concrete and dark backing. Holding those dimensions constant isolates cosmetic changes. This exercise used scripted rendering without a microphone, attack input, character animation or damage.
+
+Terra reviewed the motion and the approved charging and sonic-lance concept images. Levels 1–30 read as similar pale rods at this camera distance. Filaments become more visible from 40, while later tiers share a zigzag outline. Test a distinguishing shape at the first unlock, compare it in motion on both backgrounds, and check it again beside the caster in gameplay. The charging concept is reserved for a special attack. Base Gold and existing color entitlements still apply.
+
 ## Reference and runtime diagnosis
 
 Read the actual Sameer-PC vault `82 Scream Simulator Research/notes/beam-style-progression.md`, selected `roblox-vfx/LOCAL.md` and `SKILL.md`, and viewed actual `Concepts/VFX/VFX-01_Charging_Beam_Overdrive.jpg` and `VFX-02_Lightning_Dash_Warp.jpg` pixels. VFX-01 contributes elongated sweeping ribbons and sparse bright sparks; VFX-02 contributes angular electric filaments. The user's latest no-spheres instruction overrides the hand-charge ball in VFX-01. The existing Hollow Purple XML retains only the central violet demonstration, not adjacent Amplified/Reversal examples. No asset acquisition, upload, harvesting or new texture dependencies.
