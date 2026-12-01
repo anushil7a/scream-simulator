@@ -170,7 +170,7 @@ local reader,readerJoints,readerHuman=complete(125,{Reading=true})
 readerHuman.SeatPart={}
 local distant,distantJoints=complete(190,{})
 run.PreSimulation:Fire(.025)
-check(gardenJoints['Right Shoulder'].Transform.x==.9-math.sin(160)*.12,'Gardener lost work pose')
+check(gardenJoints['Right Shoulder'].Transform.x==1.54-math.sin(160)*.04,'Gardener lost work pose')
 check(crowdJoints['Left Shoulder'].Transform.x==1.15 and crowdJoints['Right Shoulder'].Transform.z<0,
  'Applause changed')
 check(readerJoints.Neck.Transform.writes==0 and distantJoints.Neck.Transform.writes==0,'Distance update ran too early')

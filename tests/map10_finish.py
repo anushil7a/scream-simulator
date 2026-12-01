@@ -423,7 +423,7 @@ for i=0,2 do
   and approach.Z==bed.Position.Z+bed.Size.Z/2+2 and approach.Y==bed.Position.Y-bed.Size.Y/2+2,
   "Garden prompt is detached from the walk-up side of its bed")
  clearGardenApron(approach.X,approach.Z)
- assert(station.position.X==approach.X+4 and station.position.Y==35 and station.position.Z==approach.Z+1
+ assert(station.position.X==approach.X+5.5 and station.position.Y==35 and station.position.Z==approach.Z-1
   and station.lookAt.X==bed.Position.X and station.lookAt.Z==bed.Position.Z,"Mar left the open apron or faces away from the bed")
  for _,node in ipairs(nodes) do
   if node.Parent==soil then

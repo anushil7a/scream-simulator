@@ -154,7 +154,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
       elseif routine=="OwnGoal" and workAge>=5.1 and i==2 then angle=-2.1
       elseif routine=="Miss" and workAge>=1.5 and workAge<3 and i<=2 then angle=-2.5
       elseif routine=="Miss" and workAge>=3 and workAge<4.8 and i==2 then angle=-2.1 end
-     elseif role=="Gardener" and i==2 then angle=-.9+math.sin(now*1.6)*.12
+     elseif role=="Gardener" and i==2 then angle=-1.54+math.sin(now*1.6)*.04
      elseif role=="Artist" and i==2 then angle=-1.2+math.sin(now*3)*.18
      elseif role=="Artist" and i==1 then angle=-.7
      elseif role=="Vendor" and i<=2 then angle=-.6+math.sin(now*2+i)*.3 end

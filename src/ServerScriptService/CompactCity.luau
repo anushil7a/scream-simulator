@@ -135,7 +135,8 @@ function City.Build(parent,withMap10Finish)
  for _,marker in ipairs(Layout.QuestMarkers) do
   if marker.action=="Garden" then
    local approach,bed=marker.apronPosition,marker.bedPosition
-   table.insert(gardenStations,station(approach.X+4,approach.Y,approach.Z+1,bed.X,bed.Z,"Watering flowers"))
+   -- Keep Mar to one side of the prompt, facing across the near bed edge.
+   table.insert(gardenStations,station(approach.X+5.5,approach.Y,approach.Z-1,bed.X,bed.Z,"Watering flowers"))
   end
  end
  local jobs={

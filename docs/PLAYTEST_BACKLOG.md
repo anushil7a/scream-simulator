@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Recognizing the gardener at work
+
+V05, first resident encounter. Mar wore a dark beanie and her can looked like a block against her sleeve. The first revised tank and spout still read as a ball on a stick on the landscape phone. In 20 steady native samples that revision released water below the 35.4-stud soil surface. The final outfit gives Mar a broad straw hat, a light olive apron and an enamel can with an open side handle, rolled rim and brass rose. She stands to one side of the interaction point and raises the can over the soil. [Original portrait](images/garden-review-2026-12-01/mar-original.jpg) · [Revised portrait from the same camera](images/garden-review-2026-12-01/mar-revised.jpg) · [Native watering cycle](images/garden-review-2026-12-01/mar-watering.mp4).
+
+The two portraits use cloned native actors at the same location. The video follows the actual resident on the 750 × 381 Studio landscape phone profile. WaterDrops stayed enabled through all 18 sampled frames of the close clip. In a separate 95-second observation Mar worked at all three beds. In 189 steady samples the real animated nozzle was 35.91–36.17 studs high. Calculating the trajectories from those measured transforms at both configured speed limits put the drops inside the soil within their shortest lifetime. Individual rendered particles have no measured impact event. The revised Mar has 30 parts and 29 joints versus 20 and 19, and uses the same single emitter at 12 particles per second.
+
+Run [the opt-in native check](../tests/StudioGardenerPour.client.luau) on a zero-ID Studio client near the garden. It passed at all three beds; lowering the outlet by four studs in the disposable client failed at Flowers0. The regular Talk and Accept actions still started the garden task, and watering the middle bed advanced it to 1/3. Sentinel cleared the model and pose changes. Terra approved the revised silhouette and working motion. The Xbox One viewport profile rendered at 1919 × 1079; it reported keyboard/mouse and did not exercise a physical controller. Unassisted recognition and physical-device performance remain open.
+
 ## Finding and watering Mar's flowerbeds
 
 V05, first resident quest. In the previous staging place, the three watering prompts were 20 studs from their visible bed centers. At the waterfront edge of the middle bed the player was 32.13 studs from the 10-stud prompt. Holding F for 1.9 seconds left the tracker at 0/3. [Previous interaction position](images/garden-review-2026-12-01/old-edge.jpg).

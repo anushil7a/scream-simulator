@@ -632,7 +632,13 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
     local shoeColor = avatarRng:NextNumber() < 0.5 and Color3.fromRGB(38, 42, 47) or Color3.fromRGB(230, 224, 209)
     accessory(model, ll, "LeftShoe", Vector3.new(1.05, 0.43, 1.22), CFrame.new(0, -0.78, -0.1), shoeColor)
     accessory(model, rl, "RightShoe", Vector3.new(1.05, 0.43, 1.22), CFrame.new(0, -0.78, -0.1), shoeColor)
-    if outfit == 1 then
+    if role=="Gardener" and job then
+        local upright=CFrame.Angles(0,0,math.pi/2)
+        local straw=Color3.fromRGB(218,181,119)
+        accessory(model,head,"GardenHatBrim",Vector3.new(.15,2.85,2.56),CFrame.new(0,.51,0)*upright,straw,Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+        accessory(model,head,"GardenHatCrown",Vector3.new(.48,1.97,1.65),CFrame.new(0,.775,0)*upright,straw,Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+        accessory(model,head,"GardenHatBand",Vector3.new(.13,2.00,1.68),CFrame.new(0,.615,0)*upright,Color3.fromRGB(60,96,81),Enum.Material.Fabric,Enum.PartType.Cylinder)
+    elseif outfit == 1 then
         accessory(model, head, "Beanie", Vector3.new(2.2, 0.6, 1.25), CFrame.new(0, 0.66, 0), hairColor, Enum.Material.Fabric, Enum.PartType.Ball)
         accessory(model, head, "BeanieBand", Vector3.new(2.24, 0.22, 1.3), CFrame.new(0, 0.34, 0), shirt, Enum.Material.Fabric, Enum.PartType.Ball)
     elseif outfit == 2 then
@@ -688,10 +694,35 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         accessory(model,torso,"GuitarSoundhole",Vector3.new(.45,.45,.04),CFrame.new(.2,-.1,-1.17),Color3.fromRGB(55,41,32),nil,Enum.PartType.Ball)
         accessory(model,torso,"GuitarNeck",Vector3.new(.35,2.3,.17),CFrame.new(-.3,.9,-.92)*CFrame.Angles(0,0,-.35),Color3.fromRGB(112,74,47),Enum.Material.Wood)
     elseif role=="Gardener" then
-        local canGrip=CFrame.new(0,-1.15,-.35)*CFrame.Angles(-1.15,0,0)
-        jobTool=accessory(model,ra,"WateringCan",Vector3.new(.9,.85,.7),canGrip,Color3.fromRGB(77,133,123),Enum.Material.Metal)
-        accessory(model,ra,"CanSpout",Vector3.new(.2,.2,.9),canGrip*CFrame.new(0,.1,-.65),Color3.fromRGB(77,133,123),Enum.Material.Metal)
-        local outlet=Instance.new("Attachment");outlet.Position=Vector3.new(0,.1,-1.1);outlet.Parent=jobTool
+        local apron=Color3.fromRGB(153,127,88)
+        accessory(model,torso,"GardenApron",Vector3.new(1.58,1.49,.14),CFrame.new(0,-.18,-.55),apron,Enum.Material.SmoothPlastic)
+        accessory(model,torso,"GardenApronTie",Vector3.new(2.04,.19,1.06),CFrame.new(0,-.56,0),apron,Enum.Material.SmoothPlastic)
+        accessory(model,torso,"GardenApronBackStrap",Vector3.new(.21,1.37,.09),CFrame.new(0,.03,.53)*CFrame.Angles(0,0,.39),apron,Enum.Material.SmoothPlastic)
+
+        local enamel=Color3.fromRGB(73,133,137)
+        local edging=Color3.fromRGB(210,167,96)
+        local grip=CFrame.new(0,-1.15,-.35)*CFrame.Angles(-1.15,0,0)
+        local tankAxis=CFrame.Angles(0,0,math.pi/2)
+        jobTool=accessory(model,ra,"WateringCan",Vector3.new(.76,1.02,.94),grip*tankAxis,enamel,Enum.Material.Metal,Enum.PartType.Cylinder)
+        accessory(model,ra,"CanRim",Vector3.new(.11,1.08,.99),grip*CFrame.new(0,.375,0)*tankAxis,edging,Enum.Material.Metal,Enum.PartType.Cylinder)
+        accessory(model,ra,"CanFoot",Vector3.new(.10,1.05,.97),grip*CFrame.new(0,-.375,0)*tankAxis,Color3.fromRGB(52,98,101),Enum.Material.Metal,Enum.PartType.Cylinder)
+        local function tube(name,a,b,diameter,color)
+            local frame=CFrame.lookAt((a+b)/2,b)*CFrame.Angles(0,math.pi/2,0)
+            return accessory(model,ra,name,Vector3.new((b-a).Magnitude,diameter,diameter),grip*frame,color,Enum.Material.Metal,Enum.PartType.Cylinder)
+        end
+        local neck=Vector3.new(0,-.08,-.35)
+        local rose=Vector3.new(0,.12,-1.23)
+        local tip=Vector3.new(0,-.015,-1.37)
+        tube("CanSpout",neck,rose,.19,enamel)
+        tube("CanRose",rose,tip,.47,edging)
+        local handleTop,handleBottom=Vector3.new(.65,.46,.62),Vector3.new(.68,-.14,.68)
+        tube("CanHandleTop",Vector3.new(.30,.28,.33),handleTop,.145,edging)
+        tube("CanHandleBack",handleTop,handleBottom,.145,edging)
+        tube("CanHandleBottom",handleBottom,Vector3.new(.30,-.26,.35),.145,edging)
+        local outlet=Instance.new("Attachment")
+        -- Preserve the rose's local pour axis through the tank's cylinder rotation.
+        outlet.CFrame=tankAxis:ToObjectSpace(CFrame.lookAt(tip,tip+(tip-rose)))
+        outlet.Parent=jobTool
         water=Instance.new("ParticleEmitter");water.Name="WaterDrops";water.EmissionDirection=Enum.NormalId.Front;water.Rate=12;water.Lifetime=NumberRange.new(.35,.6);water.Speed=NumberRange.new(1,2);water.Acceleration=Vector3.new(0,-12,0);water.Size=NumberSequence.new(.08);water.Color=ColorSequence.new(Color3.fromRGB(134,213,235));water.Enabled=false;water.Parent=outlet
     elseif role=="Artist" then
         jobTool=accessory(model,ra,"PaintBrush",Vector3.new(.14,1.3,.14),CFrame.new(0,-1.1,-.35),Color3.fromRGB(131,88,61),Enum.Material.Wood)
