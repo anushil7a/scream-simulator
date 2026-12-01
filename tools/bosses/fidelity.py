@@ -9,7 +9,7 @@ from mathutils.geometry import tessellate_polygon
 ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'build/boss-fidelity';OUT.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 C={'gold':(183,137,61),'edge':(233,191,102),'teal':(24,76,80),'cyan':(66,237,232),'dark':(26,32,39),'stone':(110,116,113),'lightstone':(157,159,141),'amber':(255,172,40),'iron':(65,70,79),'orange':(227,101,26),'silver':(147,179,184),'blue':(37,175,255),'purple':(89,40,137),'navy':(29,25,59),'ivory':(208,213,223),'coral':(193,96,126),'sea':(30,76,80),'skin':(91,102,156)}
-C.update({'garnet':(128,34,74),'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35)})
+C.update({'garnet':(128,34,74),'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35),'face':(227,169,124),'faceShadow':(66,39,48),'crest':(75,102,179)})
 # Runtime and Blender share a material hierarchy; colors are authored in sRGB.
 METAL={'gold','edge','silver','iron'}
 STONE={'stone','lightstone'}
@@ -319,9 +319,42 @@ profile('AnthemCuirass',[(0,3.12,0,.83,.68),(0,4.42,0,.67,.56),(0,5.56,0,1.12,.6
 ball('SilverBreastplate',(0,5.24,-.58),(1.72,1.52,.74),'white')
 panel('IvoryTabard',[(-.55,4.18),(.55,4.18),(.4,2.14),(0,1.68),(-.4,2.14)],-.76,.08,'ivory')
 cylinder('BeltMedallion',(0,4.17,-.77),.31,.16,'edge')
-chamfer_head('GoldCorinthianHelm',0,6.74,0,.63,1.18,.57,'gold')
-panel('FaceGuard',[(-.42,7.08),(.42,7.08),(.34,6.32),(0,6.55),(-.34,6.32)],-.57,.08,'dark')
-box('AnthemVisor',(0,6.84,-.62),(.62,.09,.06),'cyan')
+# A domed crown and swept cheek plates frame a warm, sculpted face.
+# The gorget overlaps the cuirass and helmet shell, set back from the exposed jaw.
+cylinder('Gorget',(0,6.23,.06),.36,.36,'dark',(0,1,0))
+cylinder('GorgetRim',(0,6.10,.06),.435,.14,'gold',(0,1,0))
+ball('GoldCorinthianHelm',(0,6.69,.06),(1.10,1.24,1.07),'gold')
+mesh('FacePlate',[
+ (-.41,7.04,-.51),(0,7.09,-.56),(.41,7.04,-.51),
+ (-.34,6.58,-.52),(.34,6.58,-.52),
+ (-.18,6.24,-.53),(0,6.18,-.56),(.18,6.24,-.53),
+ (0,6.61,-.70),(0,6.45,-.58),
+],[(0,1,8),(1,2,8),(0,8,3),(8,2,4),(3,8,9,5),(8,4,7,9),(5,9,7,6)],'face')
+mesh('HelmBrow',[
+ (-.52,6.95,-.45),(-.29,7.22,-.48),(0,7.33,-.41),(.29,7.22,-.48),
+ (.52,6.95,-.45),(0,6.99,-.62),
+],[(0,1,5),(1,2,5),(2,3,5),(3,4,5)],'edge')
+for side in [-1,1]:
+ cheek=[(side*.52,6.95,-.45),(side*.38,6.94,-.56),
+        (side*.19,6.23,-.56),(side*.49,6.53,-.19)]
+ faces=[(0,1,2),(0,2,3)]
+ mesh('HelmCheek',cheek, faces if side==-1 else [tuple(reversed(f)) for f in faces],'gold')
+ eye=[(side*.085,6.83,-.662),(side*.345,6.955,-.570),(side*.22,6.765,-.626)]
+ mesh('RecessedEye',eye,[tuple(range(3)) if side==1 else (2,1,0)],'faceShadow')
+panel('LowerLip',[(-.10,6.408),(.10,6.408),(0,6.366)],-.573,.016,'faceShadow')
+# A forked crest follows the crown backwards, with bright cyan at the swept tips.
+mesh('CrestSpine',[
+ (-.14,7.22,.07),(0,7.51,.06),(0,8.28,.72),
+ (.19,8.52,1.13),(.04,7.77,.87),(.14,7.06,.47),
+],[(0,1,4),(1,2,4),(2,3,4),(0,4,5)],'crest')
+for side in [-1,1]:
+ plume=[(side*.22,7.16,.24),(side*.39,7.55,.26),
+        (side*.72,8.10,.83),(side*.60,7.59,.82)]
+ faces=[(0,1,3),(1,2,3)]
+ mesh('CrestFlare',plume,faces if side==1 else [tuple(reversed(f)) for f in faces],'crest')
+ tip=[(side*.42,7.60,.26),(side*.72,8.103,.826),(side*.62,7.80,.70)]
+ mesh('CrestEdge',tip,[(0,1,2) if side==1 else (2,1,0)],'cyan')
+mesh('CrestEdge',[(0,8.28,.714),(.19,8.52,1.124),(.10,7.98,.94)],[(0,1,2)],'cyan')
 for side in [-1,1]:
  x=side
  ball('GoldPauldron',(x*1.39,5.8,.01),(1.42,.95,1.36),'edge')
@@ -333,8 +366,6 @@ for side in [-1,1]:
  ball('LyreFinial',(x*1.54,6.74,.72),(.37,.37,.31),'edge')
  for string in range(3):
   u=string*.16;rod('LyreString',(x*(.55+u),5.52,.72),(x*(1.05+u),6.45-u,.72),.025,'cyan')
- rod('CrestFlare',(x*.15,7.18,.05),(x*.61,8.02,.07),.09,'blue')
-rod('CrestSpine',(0,7.15,.06),(0,8.36,.1),.11,'cyan')
 cylinder('RoundShieldRim',(2.14,4.66,-.71),1.12,.24,'gold')
 cylinder('RoundShieldFace',(2.14,4.66,-.86),.98,.14,'ivory')
 cylinder('ShieldBoss',(2.14,4.66,-1),.32,.19,'gold')

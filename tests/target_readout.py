@@ -294,8 +294,8 @@ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Idle',false,nil,nil,nil,nil,'F
 check(not ready and text=='Typhon\\nFINISH DODGE','Boss idle cue invited a beam mid-dodge')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAM COOLDOWN',nil,'KNOCKDOWN')
 check(not ready and text=='Typhon\\nRECOVERING FROM KNOCKDOWN','Boss recovery hid the player knockdown')
-text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,'Step into a gap','FINISH DODGE')
-check(not ready and text=='Typhon\\nSTEP INTO A GAP · 518/565','Rolling hid the committed warning or looked attackable')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,'Clear both lines','FINISH DODGE')
+check(not ready and text=='Typhon\\nCLEAR BOTH LINES · 518/565','Rolling hid the committed warning or looked attackable')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,'BEHIND COVER',nil,nil,nil,'FINISH DODGE')
 check(not ready and text=='Typhon\\nINCOMING ATTACK · 518/565','Rolling hid the backup incoming warning or suggested another dodge')
 text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,nil,'KNOCKDOWN')
@@ -337,14 +337,14 @@ text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT R
 check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'Committed cue masked the active spawn shield')
 do
  local attrs={BossAttackSerial=5,BossAttackAt=12,BossState='Windup',BossStateAt=10,BossHealth=518,BossMaxHealth=565}
- local warningAttrs={BossAttackSerial=5,BossAttackHint="Step into a gap",BossMarkerCount=2}
+ local warningAttrs={BossAttackSerial=5,BossAttackHint="Clear both lines",BossMarkerCount=2}
  local children={{},{}}
  local warning={GetAttribute=function(_,key)return warningAttrs[key]end,GetChildren=function()return children end}
  local boss={GetAttribute=function(_,key)return attrs[key]end,FindFirstChild=function()return warning end}
  local hint=academy.committedBossHint(boss,10)
- check(hint=="Step into a gap",'Committed warning lost its exact movement instruction')
+ check(hint=="Clear both lines",'Committed warning lost its exact movement instruction')
  text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,hint)
- check(ready and text=='Typhon\\nSTEP INTO A GAP · 518/565','Boss card lost committed movement instruction')
+ check(ready and text=='Typhon\\nCLEAR BOTH LINES · 518/565','Boss card lost committed movement instruction')
  local marker={Name='Hazard',Shape={Name='Block'},Size={X=4,Z=10},
   IsA=function(_,kind)return kind=='Part' end,CFrame={PointToObjectSpace=function(_,where)return where end}}
  children={marker,marker}
@@ -354,11 +354,11 @@ do
  warningAttrs.BossAttackSerial=4
  check(not academy.committedBossHint(boss,10),'Stale warning supplied a direction')
  warningAttrs.BossAttackSerial=5
- check(academy.committedBossHint(boss,12.1)=="Step into a gap",'Live windup lost its aimed cue before impact')
+ check(academy.committedBossHint(boss,12.1)=="Clear both lines",'Live windup lost its aimed cue before impact')
  check(not academy.committedBossHint(boss,12.25),'Expired warning supplied a direction')
  local openingControl={armed=true,gate={}}
  local exact=aimedTyphon(boss,12.249,false,openingControl,true)
- check(exact:find('STEP INTO A GAP',1,true),'Boss aim discarded a live grace-window warning')
+ check(exact:find('CLEAR BOTH LINES',1,true),'Boss aim discarded a live grace-window warning')
  for _,now in ipairs({12.25,13,30}) do
   for _,bystander in ipairs({false,true}) do
    local expired=aimedTyphon(boss,now,bystander,openingControl,true)
@@ -409,7 +409,7 @@ do
  aimLayoutFixture.setInset(nil)
  check(aimedTyphon(boss,10,true,nil,nil,0,nil,nil,3.0)=='Typhon\\nBOSS ATTACK IN PROGRESS · 518/565','Cooling bystander received personal guidance')
  table.insert(children,marker)
- check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nSTEP INTO A GAP · 518/565','Cooling dodge hid the committed escape cue')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nCLEAR BOTH LINES · 518/565','Cooling dodge hid the committed escape cue')
 end
 text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')

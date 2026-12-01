@@ -2,6 +2,12 @@
 
 November 16, 2026. Addresses the owner's screenshot of the cyan rectangular Metronome, not just a loose mesh export.
 
+## Aurelia’s face, crest and neck armor
+
+The original visor read as a rectangular housing during combat. A narrower visor with angled cheeks made little difference at field distance. The selected Blender model has a warm faceted face, inset eyes, tapered cheeks and a swept blue crest with cyan tips. The first face study left a visible gap behind the jaw. A short dark collar and gold rim connect the rear shell to the cuirass. The six other actors and Aurelia’s shield, trident, greaves and combat anchor retain their previous geometry. [Original visor and face study](images/beam-review-2026-12-01/aurelia-face.jpg) · [Final collar from four views](images/beam-review-2026-12-01/aurelia-gorget.jpg)
+
+The normal Studio client built 292 visual parts for Aurelia, up from 275 before the helmet work. The generator fixture used nine construction batches. Terra reviewed the close, field and rear views and a [native moving encounter](images/beam-review-2026-12-01/aurelia-head-motion.mp4). In the head-tracking sample the maximum relative translation between helmet and collar was under 0.00010 studs across movement, windup and recovery. The beam obscures part of the jaw in some impact frames. The shooter took 22 damage during the level-20 boss trial; boss HP went from 350 to 290. Input was synthetic and there was one Studio player. GPU and physical-device cost of the extra 17 local parts remains unmeasured.
+
 ## Aurelia’s articulated greaves, December 1
 
 Aurelia’s broad ivory leg shells merged with the tabard from the front. Forge tapered the dark undersuit toward the boots and added ivory shin ridges, warm edge bevels and inset knee caps. The shoulder armor, shield, trident and boots retain their original geometry. [Matched front and oblique Studio views](images/beam-review-2026-12-01/aurelia-greaves.jpg)

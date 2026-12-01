@@ -305,9 +305,9 @@ for _,spec in ipairs(Catalog.Entries) do
  local hint=warning:GetAttribute("BossAttackHint")
  local expectedHints={PendulumSweep="Leave the sweep lane",ResonanceKick="Avoid the kick zone",
   BellCascade="Step off the circles",OrganFlames="Step between lanes",TwinSirens="Find the center gap",
-  WooferSlam="Leave the circle",FaultLine="Step into a gap",Backdraft="Leave the circle",
+  WooferSlam="Leave the circle",FaultLine="Clear both lines",Backdraft="Leave the circle",
   CutlassBroadside="Step back or aside",BatonSweep="Step back or aside",
-  TridentThrust="Step back or aside",AnthemLanes="Step between lanes",TremorSlam="Leave the circle",TremorCross="Step into a gap"}
+  TridentThrust="Step back or aside",AnthemLanes="Step between lanes",TremorSlam="Leave the circle",TremorCross="Clear both lines"}
  check(boss.strike.kind=="Ranged" and hint==expectedHints[boss.strike.style],"Wrong escape instruction for the committed pattern")
  check(warning:GetAttribute("BossHintCenter")==boss.center
   and warning:GetAttribute("BossHintRange")==spec.radius
@@ -502,7 +502,7 @@ local edgeCases={
  {"ignis",3,{245,225,177},"Step between lanes"},
  {"aurelia",1,{72,49,33},"Step back or aside","TridentThrust",1,7},
  {"aurelia",3,{72,49,33},"Step between lanes","AnthemLanes",0,23},
- {"golem",2,{44,25,52},"Step into a gap"},
+ {"golem",2,{44,25,52},"Clear both lines"},
 }
 for i,case in ipairs(edgeCases) do
  local id,lanes,color,hint,style,turn,range=table.unpack(case)
@@ -745,7 +745,9 @@ if '--negative-controls' in sys.argv:
          'rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',
          'Melee warning omitted its escape instruction: BatonSweep'),
-        ('FaultLine="Step into a gap",','',
+        ('FaultLine="Clear both lines",','FaultLine="Step into a gap",',
+         'Wrong escape instruction for the committed pattern'),
+        ('TremorCross="Clear both lines",','TremorCross="Step into a gap",',
          'Wrong escape instruction for the committed pattern'),
         ('if committed and committed[id]==c.identity then hasParticipant=true end\n     end',
          'if committed and committed[id]==c.identity then hasParticipant=true end\n     else b.credit[id]=nil end',
