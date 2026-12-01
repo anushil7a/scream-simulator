@@ -538,6 +538,58 @@ saved=false;Gui.ReducedMotionEnabled=true;check(comfort(),'OS reduced ignored')
 Gui=setmetatable({},{__index=function()error('unavailable')end});check(comfort(),'OS failure not quiet')
 print('PASS persisted game/OS comfort handoff')
 """
+cadence_gate=client[client.index('local elapsed'):client.index('while not stopped do')]
+cadence_checks=r'''
+local function simulate(events)
+ local handle,now,sinceSubmission,writes= nil,0,0,0
+ local Run={Heartbeat={Connect=function(_,callback)handle=callback end}}
+ local workspace={GetServerTimeNow=function()return now end}
+ local comfort=function()return false end
+ local controller={Animate=function(_,at,step)
+  assert(now==at and math.abs(step-math.min(sinceSubmission,.1))<1e-9,'Boss smoothing used carried cadence instead of elapsed time')
+  writes+=1;sinceSubmission=0
+ end}
+ local heartbeat
+ CADENCE_GATE
+ local sends={}
+ for i,dt in ipairs(events) do
+  sinceSubmission+=dt;now+=dt
+  local before=writes
+  handle(dt)
+  assert(writes-before<=1,'Boss replayed missed poses after a stall')
+  sends[i]=writes-before
+ end
+ return writes,now,sends
+end
+for _,rate in ipairs({31,59,60,61,90,91,120,121,144}) do
+ local count=simulate(table.create(rate*10,1/rate))
+ assert(math.abs(count-300)<=1,('Boss animation undersampled steady %d Hz: %d updates'):format(rate,count))
+end
+local jitter={}
+for index=1,480 do jitter[index]=index%2==0 and .012 or .019 end
+local count,time=simulate(jitter)
+assert(math.abs(count-time*30)<=1,'Boss animation undersampled uneven input')
+local _,_,sends=simulate({1/30,.215,.019,.01})
+assert(sends[1]==1 and sends[2]==1 and sends[3]==1 and sends[4]==0,'Boss cadence discarded the fractional stall remainder')
+print('PASS nine steady rates, uneven intervals, stall and actual motion dt')
+'''
+def run_cadence(gate=cadence_gate,expected=None):
+ with tempfile.TemporaryDirectory() as directory:
+  fixture=Path(directory)/'boss-cadence.luau'
+  fixture.write_text(cadence_checks.replace('CADENCE_GATE',gate))
+  result=subprocess.run(['luau',str(fixture)],capture_output=True,text=True)
+ if expected:
+  assert result.returncode and expected in result.stderr,result.stdout+result.stderr
+  print('PASS control:',expected)
+ else:
+  assert result.returncode==0,result.stdout+result.stderr
+  print(result.stdout.strip())
+run_cadence()
+run_cadence(cadence_gate.replace('cadence%=1/30','cadence=0'),
+            'Boss animation undersampled steady')
+run_cadence(cadence_gate.replace('math.min(elapsed,.1)','math.min(cadence,.1)'),
+            'Boss smoothing used carried cadence instead of elapsed time')
+
 def run(m=motion,c=controller,d=data,expected=None):
  code=pre+'\nlocal Data=(function()\n'+d+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Motion=(function()\n'+m+'\nend)()\nlocal Controller=(function()\n'+c+'\nend)()\n'+checks
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False)as f:f.write(code);p=Path(f.name)

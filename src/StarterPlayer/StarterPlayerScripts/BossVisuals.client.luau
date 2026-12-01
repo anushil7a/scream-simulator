@@ -57,10 +57,13 @@ controller=Controller.new({
   return current.motion:Step(target,state,now,dt,reduced,stateAt,timing)
  end,
 })
-local elapsed=0
+local elapsed,cadence=0,0
 heartbeat=Run.Heartbeat:Connect(function(dt)
  elapsed+=dt
- if elapsed>=1/30 then
+ cadence+=dt
+ if cadence>=1/30 then
+  -- Keep the scheduling remainder separate from the time used for root smoothing.
+  cadence%=1/30
   local step=math.min(elapsed,.1);elapsed=0
   controller:Animate(workspace:GetServerTimeNow(),step,comfort())
  end

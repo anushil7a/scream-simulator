@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Keep boss animation cadence steady across frame rates
+
+- The boss animation loop now carries fractional scheduling time toward its 30 Hz target. It still sends actual elapsed time to root smoothing, capped at 100 ms, and runs at most one update per heartbeat.
+- In zero-ID Studio, both versions posed the 238-part Typhon rig with native BulkMoveTo. Over ten simulated seconds at 31, 61, 91 and 121 Hz, the previous loop submitted 155, 203, 227 and 242 updates. The revised loop submitted 299, 300, 300 and 300. At 31 Hz, the first 105 ms of the staged Tremor Slam recovery had three pose samples instead of one. The other sampled rates had two in both versions. See `build/boss-cadence-native/native-result.json`.
+- Independent review passed nine fixed rates, jitter, stall and smoothing checks, two cadence controls, and 312,230 pose and controller assertions. See `build/verify-boss-cadence-final.json` for full local checks. The fixture used controlled intervals. Physical-device animation and production frame time remain open.
+
 ## Measure warmed beam update time in a matched Studio run
 
 - A zero-ID Studio client compared the renderer from `d604b71` with the current renderer at `34fb18f`. Both ran 24 scripted level-100 beams at the same camera, 1919 × 1079 viewport and saved quality preference. Each mode ran four alternating-order pairs, with seven warmup events and 30 measured events per block. Parts, enabled beams and enabled emitters matched in every pair. Both pools cleared.
