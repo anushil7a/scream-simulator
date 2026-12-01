@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Show the controller Menu shortcut on touch-capable devices
+
+- A gamepad player now sees MENU [Y/△] when the Menu button is at least 74 pixels wide, including on a device with touch available. Smaller buttons keep MENU, and switching to touch removes the shortcut. Gear Ready retains its own line.
+- In the same zero-ID City Studio place, the iPad Pro M4 preset and PS5 controller emulator reported a touchscreen and one controller with Gamepad preferred. The normal 74 × 46 HUD button previously said MENU and now says MENU [Y/△]. Its native text measured 71 × 14 pixels and fit. Staged probes confirmed the Gear Ready caption, compact fallback and touch-return copy. See build/hybrid-menu-caption-native/native-result.json.
+- The test reproduced the missing shortcut before the fix. Independent review and the focused action suite passed 35 assertions and 16 negative controls. See build/verify-hybrid-menu-caption-final.json. The separate mixed-input movement hypothesis and a real tablet/controller handoff remain open. The prior Studio preset and start page were restored.
+
+
 ## Preserve beam readiness on the Hall’s safe apron
 
 - Players can turn Beams on before stepping onto the floor. New automatic casts wait until the player enters the PvP floor. Continued apron speech asks for quiet at entry, and a fresh onset can then fire. On the apron, the meter keeps the floor instruction and hides the start threshold. Existing cooldown, active cast and portal cleanup paths retain priority.

@@ -1813,7 +1813,7 @@ end
 function academy.refreshMenuCaption(width,touch,gamepad)
  if gamepad==nil then gamepad=academy.gamepad end
  local narrow=width<74
- local menuText=(narrow or touch) and "MENU" or gamepad and "MENU [Y/△]" or "MENU [B]"
+ local menuText=narrow and "MENU" or gamepad and "MENU [Y/△]" or touch and "MENU" or "MENU [B]"
  if academy.starterGearReady then menuText..=narrow and "\nGEAR" or "\nGEAR READY" end
  shop.Text=menuText
  shop.TextSize=academy.starterGearReady and 11 or narrow and 12 or 14
