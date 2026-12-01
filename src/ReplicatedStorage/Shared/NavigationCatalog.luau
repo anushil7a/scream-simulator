@@ -91,7 +91,10 @@ function Catalog.QuestTargets(session,givers)
       destination=stop and target(stop.position,stop.name) or nil
      else destination=marker("Pickup") end
     elseif q.id=="crowd" then destination=target(Config.CityLayout.CrowdApproach,"West courtyard")
-    elseif q.id=="sprint" then destination=marker(session.raceStart and "RaceFinish" or "RaceStart")
+    elseif q.id=="sprint" then
+     local action=session.raceStart and "RaceFinish" or "RaceStart"
+     destination=marker(action)
+     if destination then destination.action=action end
     elseif q.id=="dodge" or q.id=="arena" then destination=target(Config.CityLayout.Teleports.Arena,"Arena · "..q.name)
     end
    end

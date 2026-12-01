@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show Boardwalk Dash actions at the start and finish
+
+- The selected guide uses the server’s current race marker to name the Start or Finish prompt at arrival. The compact objective retains progress and the countdown. A finish marker whose remaining time reaches zero briefly says **Expired** until the server clears it.
+- In matched zero-ID Studio runs, the old full guide said **Arrived** at both endpoints and the compact tracker omitted the prompt action. The rebuilt full guide named both prompts, and both compact clones fit at 104 × 46 and 52 × 46. At the finish they kept the 22-second count. The normal server prompt handler still started 25 seconds and settled the run at 1/1 in both builds. The fixture staged positions and invoked the handler directly. See `build/dash-arrival-native/native-result.json`.
+- Independent review passed the navigation catalog, 334 guide and compact assertions, 67 negative controls, and the local prompt suite. See `build/verify-dash-arrival-final.json` for full verification. The zero-time finish guard passed a separate negative control. This pass did not rerun the full promenade or use a physical device.
+
 ## Guide the active Crowd quest into the west courtyard
 
 - Before acceptance, the route still leads to Eric Sol to unlock Three’s a Crowd. An active quest, including the Guide Quest shortcut on the Megaphone card, now leads farther into the west courtyard. The arrival says **Hit 3 NPCs in one beam** and the compact objective keeps a short cue and quest progress.

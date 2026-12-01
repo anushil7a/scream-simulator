@@ -1498,7 +1498,7 @@ academy.refreshGuide=function()
  local moving=selection.kind=="mar" and previous~=nil
  if moving and previous.label==target.label and (previous.position-target.position).Magnitude<3 then return end
  if not previous or previous.position~=target.position or previous.label~=target.label
-  or previous.arrivalDistance~=target.arrivalDistance then
+  or previous.arrivalDistance~=target.arrivalDistance or previous.action~=target.action then
   academy.guideTarget=target;academy.guide:SetTarget(target,moving)
  end
 end
@@ -1694,6 +1694,14 @@ function academy.questGuideArrival(selection)
  if selection.id=="garden" then return "Use the Water prompt","Water" end
  if selection.id=="beach" then return "Use the Collect prompt","Collect" end
  if selection.id=="crowd" then return "Hit 3 NPCs in one beam","3 NPCs" end
+ if selection.id=="sprint" then
+  local action=academy.guideTarget and academy.guideTarget.action
+  if action=="RaceFinish" then
+   if (data.questTime or 0)<=0 then return "Time's up","Expired" end
+   return "Use the Finish dash prompt","Finish"
+  end
+  if action=="RaceStart" then return "Use the Start 25s dash prompt","Start" end
+ end
  if selection.id=="delivery" then
   if (data.questTime or 0)>0 then return "Use the Deliver prompt","Deliver" end
   return "Use the order prompt","Pick up"

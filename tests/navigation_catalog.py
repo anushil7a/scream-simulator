@@ -101,6 +101,9 @@ for _,stop in ipairs(Layout.DeliveryStops) do session.deliveryStop=stop.id;eq(re
 session.deliveryStop='invalid';check(resolve('delivery')==nil,'invalid delivery persists')
 session.carrying=false;eq(resolve('sprint').position,Layout.QuestMarkers[5].position)
 session.raceStart=123;eq(resolve('sprint').position,Layout.QuestMarkers[6].position)
+check(resolve('sprint').action=='RaceFinish','Active race omitted its finish stage')
+session.raceStart=nil
+check(resolve('sprint').action=='RaceStart','Pre-race guide omitted its start stage')
 eq(resolve('nick').position,bots[1].start) -- giver only, never puzzle solution
 check(resolve('practice_beams')==nil,'retired quest exposed')
 data.quests.garden={progress=3};check(resolve('garden')==nil,'complete target persists')

@@ -93,7 +93,8 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guideMayUseTracker=shared
  academy.guidePanel={}
  academy.guideText={}
- academy.guideTarget=selected and {label=selection and selection.id=='hall_portal' and 'PvP Arena Portal' or 'Training courtyard'} or nil
+ academy.guideTarget=selected and {label=selection and selection.id=='hall_portal' and 'PvP Arena Portal' or 'Training courtyard',
+  action=selection and selection.id=='sprint' and 'RaceStart' or nil} or nil
  academy.guideSelection=selection
  academy.marPosition=marPosition
  academy.trainingGuideFighter=fighterReady~=nil and {Parent={},GetAttribute=function()return fighterReady end} or nil
@@ -153,7 +154,7 @@ _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},mar,'Arrived')
 check(arrival=='Training courtyard\nLook for Mar Soler','Garden fallback fails to identify the quest giver')
 _,_,_,arrival=visibility(false,true,false,true,{X=667,Y=375},mar,'Arrived',nil,nil,nil,nil,{})
 check(arrival=='Talk to Mar Soler','Live Mar arrival lacks the next action')
-for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collect prompt'},{'delivery','Use the order prompt'},{'crowd','Hit 3 NPCs in one beam'}}) do
+for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collect prompt'},{'delivery','Use the order prompt'},{'crowd','Hit 3 NPCs in one beam'},{'sprint','Use the Start 25s dash prompt'}}) do
  local id,expected=case[1],case[2]
  _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
  check(arrival=='Training courtyard\n'..expected,'Active '..id..' arrival lacks its interaction')
@@ -420,6 +421,22 @@ data.activeQuest='crowd';data.quests.crowd={progress=0};academy.guideSelection.i
 check(b.Text=='VIEW QUEST\n3 NPCs\n0/1','Compact Crowd arrival lacked the group cue')
 academy.refreshCompactObjective(true)
 check(b.Text=='QUEST\n3 NPCs\n0/1','Tight Crowd arrival lost the group cue')
+local sprintGoal=quests.sprint.goal
+quests.sprint.goal=1;data.activeQuest='sprint';data.quests.sprint={progress=0};academy.guideSelection.id='sprint'
+academy.guideTarget.action='RaceStart';refresh(true)
+check(b.Text=='VIEW QUEST\nStart\n0/1','Compact Dash arrival lost the start prompt cue')
+academy.refreshCompactObjective(true)
+check(b.Text=='QUEST\nStart\n0/1','Tight Dash arrival lost the start prompt cue')
+data.questTime=25;academy.guideTarget.action='RaceFinish';status='Follow the markers';academy.refreshCompactObjective(true)
+check(b.Text=='0/1\n25s','Running Dash lost the tight countdown before arrival')
+status='Arrived';refresh(true)
+check(b.Text=='VIEW QUEST\nFinish\n0/1 · 25s','Compact Dash finish lost the action or timer')
+academy.refreshCompactObjective(true)
+check(b.Text=='QUEST\nFinish\n0/1 · 25s','Tight Dash finish lost the action or timer')
+check(academy.questGuideArrival(academy.guideSelection)=='Use the Finish dash prompt','Full Dash arrival lost finish instructions')
+data.questTime=0;refresh(true)
+check(b.Text=='VIEW QUEST\nExpired\n0/1','Expired Dash finish invited a new start or finish')
+quests.sprint.goal=sprintGoal
 data.activeQuest='delivery';academy.guideSelection.id='delivery';refresh(true)
 check(b.Text=='VIEW QUEST\nPick up\n0/1','Compact delivery pickup omitted its prompt cue')
 data.questTime=90;academy.refreshCompactObjective(true)
@@ -528,6 +545,10 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    (' if selection.id=="sprint" then', ' if false then', 'Active sprint arrival lacks its interaction'),
+    ('return "Use the Finish dash prompt","Finish"', 'return "Use the Start 25s dash prompt","Start"',
+     'Compact Dash finish lost the action or timer'),
+
     (' if selection.id=="crowd" then return "Hit 3 NPCs in one beam","3 NPCs" end', '',
      'Active crowd arrival lacks its interaction'),
     (' if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end', '',
