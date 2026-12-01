@@ -194,6 +194,8 @@ local function renderStyle(data,narrow,width,window)
  for _,name in ipairs({'ReadyQuestAction','ActiveQuestAction'}) do
   claims[name]={Name=name,Text='CLAIM',Visible=true,Selectable=true,Interactable=true,IsA=function(_,kind)return kind=='GuiButton' end}
  end
+ claims.beach={Name='beach',Text=data.focusedQuestText or (data.activeQuest and 'SWITCH' or 'ACCEPT'),
+  Visible=true,Selectable=true,Interactable=data.focusedQuestDisabled~=true,IsA=function(_,kind)return kind=='GuiButton' end}
  local content={FindFirstChild=function(_,name)return claims[name] end}
  local function toggleTab(tab,reset,questId)
   table.insert(links,tab..':'..tostring(reset)..(questId and ':'..questId or ''))
@@ -422,6 +424,28 @@ for _,owner in ipairs({
  buttons.Megaphone.press()
  assert(#sent==1 and sent[1][2].id=='Megaphone' and sent[1][2].intent=='buy','Optional purchase changed its action')
 end
+for _,case in ipairs({
+ {input='Gamepad1',expected='beach'},
+ {input='Gamepad1',active='arena_assist',expected='beach'},
+ {input='Gamepad1',text='RESTART',expected='beach'},
+ {input='MouseButton1',expected='Quests'},
+ {input='Gamepad1',unselected=true,expected='Quests'},
+ {input='Gamepad1',coreMenu=true,expected='Quests'},
+ {input='Gamepad1',text='CLAIM',expected='Quests'},
+ {input='Gamepad1',disabled=true,expected='Quests'},
+}) do
+ local _,controls,requests,nav,_,_,guiService=renderStyle({
+  level=1,coins=80,aura='Gold',activeQuest=case.active,availableQuests={beach=true},
+  quests={garden={claimed=true}},focusedQuestText=case.text,focusedQuestDisabled=case.disabled
+ },true,567)
+ guiService.SelectedObject=case.unselected and {} or controls.Megaphone
+ guiService.MenuIsOpen=case.coreMenu==true
+ controls.Megaphone.press({UserInputType={Name=case.input}})
+ assert(#requests==0 and #nav==1 and nav[1]=='Quests:true:beach','Quest shortcut changed quest state without confirmation')
+ local message=case.expected=='beach' and 'Controller quest shortcut left focus on the Quests tab'
+  or 'Quest shortcut focused an unavailable confirmation or stole focus'
+ assert(guiService.SelectedObject.Name==case.expected,message)
+end
 print('PASS starter coin route, claim priority and no implicit spend or claim; mocked UI')
 local function view(w,h)
  local viewport={X=w,Y=h}
@@ -466,9 +490,12 @@ run_style(code)
 if '--negative-controls' in sys.argv:
  for old,new,reason in [
   ('GuiService.SelectedObject=claim', 'GuiService.SelectedObject=tabs.Quests', 'Controller reward shortcut left focus on the Quests tab'),
-  ('input.UserInputType.Name:match("^Gamepad%d+$") and ', '', 'Reward shortcut stole focus without the selected controller button'),
-  (' and GuiService.SelectedObject==control', '', 'Reward shortcut stole focus without the selected controller button'),
-  ('not GuiService.MenuIsOpen and GuiService.SelectedObject==tabs.Quests', 'GuiService.SelectedObject==tabs.Quests', 'Reward shortcut stole focus without the selected controller button'),
+  ('local focusClaim=input and input.UserInputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==control',
+   'local focusClaim=input and GuiService.SelectedObject==control', 'Reward shortcut stole focus without the selected controller button'),
+  ('local focusClaim=input and input.UserInputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==control',
+   'local focusClaim=input and input.UserInputType.Name:match("^Gamepad%d+$")', 'Reward shortcut stole focus without the selected controller button'),
+  ('focusClaim and not GuiService.MenuIsOpen and GuiService.SelectedObject==tabs.Quests',
+   'focusClaim and GuiService.SelectedObject==tabs.Quests', 'Reward shortcut stole focus without the selected controller button'),
   ('active and "ActiveQuestAction" or "ReadyQuestAction"', '"ReadyQuestAction"', 'Controller reward shortcut left focus on the Quests tab'),
   ('local coinAction=starterGuidance and', 'local coinAction=starter and', 'Optional weaker gear still sent the player farming'),
   ('if starterGuidance then', 'if starter and not canAct then', 'Weaker gear still advertised a progression objective'),
@@ -486,6 +513,11 @@ if '--negative-controls' in sys.argv:
   (' or quest.event=="Underdog"','', 'Player-dependent arena displaced a solo upgrade quest'),
   (' or quest.event=="Evade"','', 'Player-dependent dodge displaced a solo upgrade quest'),
   ('toggleTab("Quests",true,questId)','toggleTab("Quests",true,"garden")','Gear shortcut did not open exactly the unlocked Beach quest'),
+  ('GuiService.SelectedObject=decision','GuiService.SelectedObject=tabs.Quests','Controller quest shortcut left focus on the Quests tab'),
+  ('if focusQuest and not GuiService.MenuIsOpen','if true and not GuiService.MenuIsOpen',
+   'Quest shortcut focused an unavailable confirmation or stole focus'),
+  ('(decision.Text=="ACCEPT" or decision.Text=="SWITCH" or decision.Text=="RESTART")',
+   'true','Quest shortcut focused an unavailable confirmation or stole focus'),
   ('then return "claim" end','then return "guide" end','A ready reward lost priority over Mar'),
   ('local objective=openQuest and', 'local objective=active~="garden" and openQuest and','Active starter quest has no gear shortcut'),
   ('local objective=openQuest and', 'local objective=active~="delivery" and openQuest and','Active delivery has no Gear navigation shortcut'),

@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Hand controller focus to the first-upgrade quest
+
+- Using View Quest or Solo Quest from the Megaphone card now takes a controller from the selected Gear shortcut to the promoted quest’s Accept, Switch, or Restart button. That button still requires a separate press. A disabled or unavailable action, pointer activation, and an open Roblox system menu leave focus on the Quests tab.
+- The mocked Gear callback at 80 coins reproduced the old handoff to the Quests tab while Beach was unlocked. The correction exercises eight handoff cases and preserves the server’s confirmation requirement. The full quest renderer checks cover promotion, compact action size and switch/restart wording. See build/verify-gear-quest-focus-final.json.
+- Independent review cleared the focus and state transitions. Studio remained unavailable for a native rerun. First-upgrade rewards and equip have earlier staged coverage. The unified unassisted first upgrade and repeat controller-button dispatch on a physical device remain open.
+
+
 ## Preserve touch controls disabled by another client component
 
 - The HUD now changes Roblox’s touch-control setting only for a menu interval. If the controls were enabled and the HUD hid them, closing the panel or retiring the HUD restores them once. An already-disabled setting is preserved. If the HUD observes another component re-enable the controls during that interval, it releases its claim.

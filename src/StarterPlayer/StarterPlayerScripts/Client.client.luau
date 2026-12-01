@@ -2228,7 +2228,16 @@ render=function()
        end
       end
      elseif coinAction=="objective" then academy.selectGuide("quest",data.activeQuest);closeMenu()
-     elseif coinAction=="quest" or coinAction=="soloQuest" then toggleTab("Quests",true,questId)
+     elseif coinAction=="quest" or coinAction=="soloQuest" then
+      local focusQuest=input and input.UserInputType.Name:match("^Gamepad%d+$") and GuiService.SelectedObject==control
+      toggleTab("Quests",true,questId)
+      if focusQuest and not GuiService.MenuIsOpen and GuiService.SelectedObject==tabs.Quests then
+       local decision=content:FindFirstChild(questId,true)
+       if decision and decision:IsA("GuiButton") and decision.Visible and decision.Selectable and decision.Interactable
+        and (decision.Text=="ACCEPT" or decision.Text=="SWITCH" or decision.Text=="RESTART") then
+        GuiService.SelectedObject=decision
+       end
+      end
      else academy.selectGuide("mar","gardens");closeMenu() end
     end
    end)
