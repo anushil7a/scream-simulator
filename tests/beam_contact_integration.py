@@ -516,6 +516,17 @@ send('BossHit',h);gameplayVisible=false;modal.Visible=true;hud()
 check(modal.Close.Text=='HIT\nCLOSE','Boss hit lost the existing open-menu warning')
 modal.Visible=false;gameplayVisible=true;protectionRemaining=1;hud();protectionRemaining=0;hud()
 check(not academy.incomingHit.Visible,'Boss hit survived spawn protection')
+send('BossHit',h);hud()
+clock+=.3;send('BeamDodged',h);hud()
+check(academy.incomingHit.Visible and academy.incomingHit.Text=='HIT + DODGE','Boss hit hid a later beam dodge')
+clock+=1.2;hud()
+check(not academy.incomingHit.Visible,'A beam dodge outlived its earlier boss hit')
+send('BeamDodged',h);hud()
+clock+=.3;send('BossHit',h);hud()
+check(academy.incomingHit.Text=='HIT + DODGE','A later boss hit hid a current beam dodge')
+clock+=1.15;hud()
+check(academy.incomingHit.Visible and academy.incomingHit.Text=='BOSS HIT YOU','Boss hit source did not return after the earlier beam dodge')
+clock+=.3;hud()
 pcall(send,'TrainingHit',{});hud()
 check(not academy.incomingHit.Visible,'Spar cue accepted an obsolete humanoid')
 local trainingCueHandled=pcall(send,'TrainingHit',h);hud()
@@ -533,7 +544,7 @@ check(trainerDodgeHandled and academy.incomingHit.Visible and academy.incomingHi
 send('BeamDodged',h);hud()
 check(academy.incomingHit.Text=='BEAM DODGED','A new beam dodge retained the trainer caption')
 send('TrainingDodged',h);send('TrainingHit',h);hud()
-check(academy.incomingHit.Text=='TRAINER HIT','Trainer dodge hid actual damage')
+check(academy.incomingHit.Text=='HIT + DODGE','Trainer overlap lost a confirmed result')
 protectionRemaining=1;hud();protectionRemaining=0;hud()
 check(not academy.incomingHit.Visible,'Trainer dodge replayed after protection')
 pcall(send,'BossDodged',{});hud()
@@ -541,7 +552,7 @@ check(not academy.incomingHit.Visible,'Boss dodge accepted an obsolete humanoid'
 local bossDodgeHandled=pcall(send,'BossDodged',h);hud()
 check(bossDodgeHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='STRIKE DODGED','Confirmed boss dodge did not appear')
 send('BossHit',h);hud()
-check(academy.incomingHit.Text=='BOSS HIT YOU','Boss dodge hid actual damage')
+check(academy.incomingHit.Text=='HIT + DODGE','Boss overlap lost a confirmed result')
 clock+=2;hud()
 check(not academy.incomingHit.Visible,'Boss dodge survived its feedback window')
 rig,id=make()
@@ -646,7 +657,9 @@ def main():
             (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=false and windowFocused', 'Open menu concealed confirmed damage'),
             (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=(hit or dodged or covered) and windowFocused', 'Menu called an evade, cover, or unrelated hit damage'),
             (hud, 'alive and not GuiService.MenuIsOpen', 'alive', 'Hit cue escaped into the Roblox system menu'),
-            (hud, 'dodged and "HIT + DODGE" or "BEAM HIT YOU"', '"BEAM HIT YOU"', 'A recent evade concealed damage'),
+            (hud, 'hit and dodged and "HIT + DODGE"\n    or ', '', 'A recent evade concealed damage'),
+            (hud, 'hit and dodged and "HIT + DODGE"', 'hit and not academy.defenderHitText and dodged and "HIT + DODGE"',
+             'Boss hit hid a later beam dodge'),
             (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
             (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Landed training strike did not appear'),
             (event, 'kind~="BeamDodged" and "STRIKE DODGED" or nil', 'nil', 'Confirmed trainer dodge did not appear'),

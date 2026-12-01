@@ -3091,7 +3091,9 @@ connectClient(Run.RenderStepped,function(dt)
   end
   academy.incomingHit.Visible=gameplayVisible and windowFocused and alive and (hit or dodged or covered)
   if academy.incomingHit.Visible then
-   local text=hit and (academy.defenderHitText or dodged and "HIT + DODGE" or "BEAM HIT YOU") or dodged and (academy.defenderDodgeText or "BEAM DODGED") or "BODY BLOCK"
+   local text=hit and dodged and "HIT + DODGE"
+    or hit and (academy.defenderHitText or "BEAM HIT YOU")
+    or dodged and (academy.defenderDodgeText or "BEAM DODGED") or "BODY BLOCK"
    if academy.incomingHit.Text~=text then
     academy.incomingHit.Text=text
     academy.incomingHit.TextColor3=hit and Color3.fromRGB(255,157,146) or dodged and Color3.fromRGB(147,236,192) or Color3.fromRGB(168,221,255)

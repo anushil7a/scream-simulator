@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show both confirmed outcomes when a named strike overlaps a dodge
+
+- The defender badge now displays red **HIT + DODGE** while both confirmations are current. The boss, trainer, or beam caption appears when its hit is the only current result. Hit and dodge timing continues to come from the existing client feedback windows.
+- Matched zero-ID Studio runs sent real local Effect packets to the live Humanoid in the white Coliseum. The old badge hid the evade when a boss hit and beam dodge overlapped in either order. The corrected label fit the 116 × 18 allocation in both orders and after a trainer dodge followed by a hit. The later boss hit resumed its named cue when the earlier dodge expired. A later dodge cleared with its earlier hit, with no evasion-only tail. See `build/defender-mixed-source-native/native-result.json`.
+- Independent review cleared the change. The focused suite passed 489 integration assertions and 75 negative controls, plus 1,828 HUD checks. See `build/verify-mixed-defender-final.json` for full local verification. The local Effect packets were staged. No real damage, mic input or physical-device multiplayer was exercised in this fixture.
+
 ## Show Boardwalk Dash actions at the start and finish
 
 - The selected guide uses the server’s current race marker to name the Start or Finish prompt at arrival. The compact objective retains progress and the countdown. A finish marker whose remaining time reaches zero briefly says **Expired** until the server clears it.
