@@ -1938,7 +1938,8 @@ render=function()
  local key=menuKey()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
- local restoreAction=renderedTab==selected and (selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style")
+ local sameTab=renderedTab==selected
+ local restoreAction=sameTab and (selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style")
  local actionFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
@@ -1957,7 +1958,8 @@ render=function()
   local focused=GuiService.SelectedObject
   -- Move focus before the selected card is destroyed and Roblox picks a neighboring tab.
   if focused and focused:IsDescendantOf(content) then
-   if restoreAction and focused:IsA("GuiButton") then actionFocus=focused.Name end
+   local sameQuestGuide=sameTab and selected=="Quests" and string.sub(focused.Name,1,6)=="Guide_"
+   if (restoreAction or sameQuestGuide) and focused:IsA("GuiButton") then actionFocus=focused.Name end
    GuiService.SelectedObject=tabs[selected]
   end
  end
@@ -2319,18 +2321,27 @@ render=function()
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
- -- Settings and Store actions, Gear items and Map guides have unique names. Keep tab focus if an action disappeared.
+ -- Restore stable actions. A Quest claim or switch can change meaning on redraw.
+ local questGuide
  if actionFocus and GuiService.SelectedObject==tabs[selected] then
   local replacement=content:FindFirstChild(actionFocus,true)
   if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then
    GuiService.SelectedObject=replacement
+   if selected=="Quests" then questGuide=replacement end
   end
  end
  -- Restore only after AutomaticCanvasSize has measured the replacement cards.
  task.spawn(function()
   Run.Heartbeat:Wait()
   if revision~=renderRevision then return end
-  content.CanvasPosition=Vector2.new(0,math.clamp(scroll.Y,0,math.max(0,content.AbsoluteCanvasSize.Y-content.AbsoluteWindowSize.Y)))
+  local y=scroll.Y
+  if questGuide and GuiService.SelectedObject==questGuide and academy.gamepad and not GuiService.MenuIsOpen then
+   -- Leave a pixel at each edge for fractional layout and scroll rounding.
+   local top=questGuide.AbsolutePosition.Y-content.AbsolutePosition.Y+content.CanvasPosition.Y-1
+   local bottom=top+questGuide.AbsoluteSize.Y+2
+   y=math.clamp(y,math.min(top,bottom-content.AbsoluteWindowSize.Y),top)
+  end
+  content.CanvasPosition=Vector2.new(0,math.clamp(y,0,math.max(0,content.AbsoluteCanvasSize.Y-content.AbsoluteWindowSize.Y)))
  end)
 end
 academy.menuTabs={"Style","Screams","Quests","Shop","Map","Settings"}

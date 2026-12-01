@@ -1,12 +1,16 @@
 # Scream Simulator development roadmap
 
+## Preserve controller focus on a quest Guide through progress updates
+
+- Quests restores focus to the same quest's Guide after a redraw. If a new reward card moves it, the scroll adjusts to keep the selected button fully visible. Removed guides and transactional actions such as Claim continue to fall back to the Quests tab.
+- In matched zero-ID Studio runs with PS5 emulation and staged controller mode, Garden progress 0→1 moved focus from Guide to the Quests tab in the baseline. The final build kept Garden Guide selected at scroll Y = 900, then adjusted to Y = 966.6 when the Beach reward card appeared. The first correction clipped 0.4 pixels after reward insertion. A one-pixel scroll margin cleared the clipping in the rebuilt fixture. Completing Garden and then claiming it each returned focus to Quests. The fixture staged temporary quest progress and claims through State. See `build/quest-guide-focus-native/native-result.json`.
+- Independent review and the focused checks passed 168 modal assertions, 25 negative controls and 1,822 quest rendering assertions. See `build/verify-quest-guide-focus-final.json` for full verification. A physical controller test and unassisted first-upgrade play remain open.
+
 ## Match Rookie training instructions to an incoming strike
 
 - The selected training guide shares the zone badge's existing player-position and strike-window check. It says **Move or dodge** instead of inviting the player to fire from inside a committed strike. The most compact button says **Dodge** and retains progress and Clear.
 - Paired zero-ID Studio runs staged the player on the Rookie pad and set the strike attributes. The old zone badge warned **Move or dodge** while the live guide and both compact clones invited a shot. The corrected live guide warned at the center and resumed **Aim at the fighter and speak** after moving five studs east or expiring the strike. Both settled compact clones fit at 104 × 46 and 52 × 46 pixels. The first compact sample immediately after staging showed **Sparring pad**. See `build/rookie-strike-guide-native/native-result.json`.
 - Independent review cleared the change. The focused guide suite passed 319 assertions and 64 negative controls, and the map and zone suite passed 15,164 assertions. See `build/verify-rookie-strike-guide-final.json` for the full local verification. Studio staged the strike and microphone state. Human reaction timing and physical controls remain open.
-
-- Next local controller check: reproduce the Quests tab losing focus when an unchanged Guide button is rebuilt by a progress refresh. Preserve the established tab fallback when Accept or Claim changes to a different action. The first report used the real render functions with mocked GUI state.
 
 ## Keep Ignis’s flame warnings clear of crater scenery
 

@@ -28,7 +28,7 @@ def callbacks(c):
  elif 'local function closeMenu()' in c: state+=re.search(r'script.Destroying:Connect\(function\(\)[^\n]*gui:Destroy\(\) end\)',c).group(0)+'\n'
  key=c[c.index('local function menuKey()'):c.index('render=function()')]
  head=c[c.index('render=function()'):];head=head[:head.index(' if selected=="Shop" then')]
- tail_start=next((line for line in (' -- Settings and Store',' -- Settings button names') if line in c),' -- Restore only after AutomaticCanvasSize')
+ tail_start=next((line for line in (' -- Restore stable actions',' -- Settings and Store',' -- Settings button names') if line in c),' -- Restore only after AutomaticCanvasSize')
  tail=c[c.index(tail_start):registration_start(c)]
  return x,toggle,dev,recal,convo,state,key,head,tail
 
@@ -155,6 +155,27 @@ f.redrawGearAction=function(enabled)
  if GuiService.SelectedObject==tabs.Style then return "tab" end
  return "other"
 end
+f.redrawQuestGuide=function(mode)
+ local originalName=mode=="claim" and "ActiveQuestAction" or "Guide_garden"
+ local old={Name=originalName,IsA=function()return true end,IsDescendantOf=function(_,root)return root==content end,Destroy=function()end}
+ local replacement={Name=mode=="other quest" and "Guide_beach" or originalName,
+  Visible=true,Selectable=true,Interactable=mode~="disabled",IsA=old.IsA,
+  AbsolutePosition={Y=mode=="same" and 60 or 107},AbsoluteSize={Y=44}}
+ content.AbsolutePosition={Y=10}
+ content.CanvasPosition=Vector2.new(0,400)
+ content.AbsoluteWindowSize={Y=98}
+ content.GetChildren=function()return {old}end
+ content.FindFirstChild=function(_,name)return replacement.Name==name and replacement or nil end
+ academy.gamepad=mode~="pointer"
+ GuiService.MenuIsOpen=mode=="system"
+ GuiService.SelectedObject=old
+ renderedMenuKey=nil
+ render()
+ if mode=="change focus" then GuiService.SelectedObject=tabs.Map end
+ f.flushScroll()
+ local focus=GuiService.SelectedObject
+ return focus==replacement and "guide" or focus==tabs.Quests and "tab" or focus==tabs.Map and "map" or "other",content.CanvasPosition.Y
+end
 f.jumpBetweenSections=function(mode)
  local down,up
  for _,link in ipairs(f.links)do
@@ -268,6 +289,16 @@ do
  check(gear.redrawGearAction(true)=="action","Gear purchase redraw lost the selected item")
  check(gear.redrawGearAction(false)=="tab","Gear redraw selected a disabled item")
 end
+for _,case in ipairs({
+ {"same","guide",400},{"reward inserted","guide",444},{"claim","tab",400},
+ {"other quest","tab",400},{"disabled","tab",400},{"pointer","other",400},
+ {"system","other",400},{"change focus","map",400},
+}) do
+ local quest=fixture();quest.tab("Quests");quest.flushScroll()
+ local focus,offset=quest.redrawQuestGuide(case[1])
+ check(focus==case[2],"Quest guide focus: "..case[1].." -> "..focus)
+ check(offset==case[3],"Quest guide scroll: "..case[1].." -> "..offset)
+end
 for _,mode in ipairs({"gamepad","short gamepad","pointer","disabled","unrelated","system"})do
  local store=fixture();store.tab("Shop")
  local scroll,focus,returnScroll,returnFocus=store.jumpBetweenSections(mode)
@@ -305,6 +336,10 @@ else:
     'Redrawing a focused card jumped to a different tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
    ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
+   (' or sameQuestGuide','', 'Quest guide focus: same -> tab'),
+   ('and string.sub(focused.Name,1,6)=="Guide_"','', 'Quest guide focus: claim -> guide'),
+   ('y=math.clamp(y,math.min(top,bottom-content.AbsoluteWindowSize.Y),top)','do end','Quest guide scroll: reward inserted -> 400'),
+   ('GuiService.SelectedObject==questGuide and academy.gamepad','academy.gamepad','Quest guide scroll: change focus -> 444'),
    ('GuiService.SelectedObject=destination','do end','Boosts shortcut left focus in the offscreen source section'),
    ('candidate.Selectable and candidate.Interactable','candidate.Selectable','Boosts shortcut stole unrelated or unavailable selection: disabled'),
    ('if destination then GuiService.SelectedObject=destination end\n   content.CanvasPosition=scroll','content.CanvasPosition=scroll\n   if destination then GuiService.SelectedObject=destination end','Boosts shortcut lost the clamped scroll: gamepad'),
