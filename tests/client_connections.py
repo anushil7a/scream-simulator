@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[1]
 s = (root / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-helper = s[s.index('local clientConnections={}'):s.index('local function loadClientDependency(')]+'\n'+s[s.index('local function connectClient('):s.index('local originalTouchControls=')]
+helper = s[s.index('local clientConnections={}'):s.index('local function loadClientDependency(')]+'\n'+s[s.index('local function connectClient('):s.index('local touchControlsClaim')]
 setup = '''
 local cleanup
 local script={Destroying={Connect=function(_,fn)cleanup=fn;return {Disconnect=function()end} end}}

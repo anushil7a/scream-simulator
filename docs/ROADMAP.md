@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## Preserve touch controls disabled by another client component
+
+- The HUD now changes Roblox’s touch-control setting only for a menu interval. If the controls were enabled and the HUD hid them, closing the panel or retiring the HUD restores them once. An already-disabled setting is preserved. If the HUD observes another component re-enable the controls during that interval, it releases its claim.
+- The old client failed a regression by overriding an external disable during ordinary touch gameplay. The focused fixture passed 58 navigation checks with seven negative controls. The startup lifecycle fixture covers both HUD-owned teardown and an intervening external change. See build/verify-touch-controls-ownership-final.json.
+- The native rerun stopped at the Studio sign-in screen. The previous emulated hybrid trace still does not establish a movement failure. Next verify sustained before-and-after controller movement and touch-menu access on an actual tablet or in a signed-in Studio session.
+
+
 ## Show the controller Menu shortcut on touch-capable devices
 
 - A gamepad player now sees MENU [Y/△] when the Menu button is at least 74 pixels wide, including on a device with touch available. Smaller buttons keep MENU, and switching to touch removes the shortcut. Gear Ready retains its own line.

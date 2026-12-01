@@ -203,12 +203,11 @@ end
 print('END frames='..frames..' sync='..sync..' objects='..#objects..' resources='..#owned)
 '''
 def run(source,automatic=True,pause=0,mode='destroy',fixed=False,variant='normal'):
- # Execute only the exact production touch-write statement inside Client lexical scope.
- # This does not run or simulate the rest of RenderStepped.
+ # Exercise the production touch helper before retiring the client.
  if variant in ('touch-owned','touch-replacement'):
-  line=next(line for line in source.splitlines() if 'lastTouchControls=showTouchControls;' in line)
-  source+='\nUIS.TouchEnabled=true\nlocal showTouchControls=false\n'+line+'\n'
-  if variant=='touch-replacement':source+='showTouchControls=true\n'+line+'\nGuiService.TouchControlsEnabled=false\n'
+  source+='\nupdateTouchControls(true)\n'
+  if variant=='touch-replacement':
+   source+='GuiService.TouchControlsEnabled=true\nupdateTouchControls(true)\nGuiService.TouchControlsEnabled=false\n'
  text=SETUP.replace('VARIANT',repr(variant)).replace('FIXED',str(fixed).lower()).replace('AUTO',str(automatic).lower()).replace('PAUSE',str(pause))+source+TAIL.replace('INVALIDATE',repr(mode))
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:f.write(text);path=Path(f.name)
  try:return subprocess.run(['luau',str(path)],capture_output=True,text=True,timeout=15)
@@ -248,8 +247,10 @@ if __name__=='__main__':
    mutations=[('table.insert(clientConnections,script.Destroying:Connect(retireClient))','',1,'destroy','normal'),('if not clientDestroyed and not script:IsDescendantOf(game) then retireClient() end','',1,'ancestor','normal'),('if clientDestroyed then attemptClientCleanup(cleanup) else table.insert(clientCleanups,cleanup) end','if not clientDestroyed then table.insert(clientCleanups,cleanup) end',0,'destroy','late-Microphone'),('if shopUsed then ShopUI.Clear() end','ShopUI.Clear()',0,'destroy','normal'),('if screamEffectsUsed then ScreamEffects.Clear() end','ScreamEffects.Clear()',0,'destroy','normal'),('if beamVisualsUsed then BeamVisuals.Clear() end','BeamVisuals.Clear()',0,'destroy','normal')]
    mutations += [('screamEffectsUsed=true;ScreamEffects.Render(', 'ScreamEffects.Render(',0,'destroy','used-effects'),('if verb=="SustainedStop" or not clientDestroyed then','if not clientDestroyed then',0,'destroy','active-stop'),('local ok=pcall(callback)','callback();local ok=true',0,'destroy','cleanup-error')]
    mutations += [('ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)','ownClient(function() closeMenu() end)',0,'destroy','used-shop-switch')]
-   restore='if lastTouchControls~=nil and GuiService.TouchControlsEnabled==lastTouchControls then GuiService.TouchControlsEnabled=originalTouchControls end'
-   mutations += [(restore,'',0,'destroy','touch-owned'),(restore,'GuiService.TouchControlsEnabled=originalTouchControls',0,'destroy','touch-replacement')]
+   release='ownClient(function() updateTouchControls(false) end)'
+   revoke='elseif touchControlsClaim and GuiService.TouchControlsEnabled then\n   touchControlsClaim=false'
+   mutations += [(release,'',0,'destroy','touch-owned'),
+                 (revoke,'elseif false then',0,'destroy','touch-replacement')]
    for old,new,pause,mode,variant in mutations:
     assert source.count(old)==1,old
     r=run(source.replace(old,new),True,pause,mode,True,variant)

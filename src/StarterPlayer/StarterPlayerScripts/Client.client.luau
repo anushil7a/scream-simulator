@@ -51,11 +51,23 @@ local function connectClient(signal,callback)
  table.insert(clientConnections,connection)
  return connection
 end
-local originalTouchControls=GuiService.TouchControlsEnabled
-local lastTouchControls
-ownClient(function()
- if lastTouchControls~=nil and GuiService.TouchControlsEnabled==lastTouchControls then GuiService.TouchControlsEnabled=originalTouchControls end
-end)
+-- Claim only a true-to-false write at the start of this panel interval.
+local touchControlsClaim
+local function updateTouchControls(suppress)
+ if suppress then
+  if touchControlsClaim==nil then
+   touchControlsClaim=GuiService.TouchControlsEnabled
+   if touchControlsClaim then GuiService.TouchControlsEnabled=false end
+  elseif touchControlsClaim and GuiService.TouchControlsEnabled then
+   touchControlsClaim=false
+  end
+ elseif touchControlsClaim~=nil then
+  local restore=touchControlsClaim
+  touchControlsClaim=nil
+  if restore and not GuiService.TouchControlsEnabled then GuiService.TouchControlsEnabled=true end
+ end
+end
+ownClient(function() updateTouchControls(false) end)
 local p=Players.LocalPlayer
 local originalCameraMode=p.CameraMode
 local originalMinZoom,originalMaxZoom=p.CameraMinZoomDistance,p.CameraMaxZoomDistance
@@ -3063,8 +3075,7 @@ connectClient(Run.RenderStepped,function(dt)
   academy.guide:Step(root,os.clock(),gameplayVisible and alive and not devPanel.Visible,routeLights)
  end
 
- local showTouchControls=originalTouchControls and not GuiService.MenuIsOpen and not modal.Visible and not conversationPanel.Visible
- if UIS.TouchEnabled and GuiService.TouchControlsEnabled~=showTouchControls then lastTouchControls=showTouchControls;GuiService.TouchControlsEnabled=showTouchControls end
+ updateTouchControls(UIS.TouchEnabled and not gameplayVisible)
  tracked.Text=trackedQuestText
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  if os.clock()>=nextResidentUi then

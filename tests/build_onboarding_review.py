@@ -91,12 +91,13 @@ end
 local fixtureOk,fixtureError=xpcall(function()
 local fixtureCharacter=p.Character or p.CharacterAdded:Wait();fixtureCharacter:WaitForChild("Humanoid")
 windowFocused=true;data.activeQuest=nil;data.achievements={};modal.Visible=false
+local fixtureOriginalTouchControls=GuiService.TouchControlsEnabled
 for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,false}}) do
  gui.Size=UDim2.fromOffset(view[1],view[2]);fixtureTouch=view[3];mic.ready=false
  settle();check(controls.Visible and miniMapButton.Visible and not sustainedControl.armed,"Unavailable input blocked navigation or armed beams");observe("input-unavailable")
 end
 -- Availability is not a mandatory panel or calibration workflow.
-check(GuiService.TouchControlsEnabled==originalTouchControls,"Unavailable input changed touch controls")
+check(GuiService.TouchControlsEnabled==fixtureOriginalTouchControls,"Unavailable input changed touch controls")
 check(gui:FindFirstChild("MicSetup")==nil,"Retired setup panel returned")
 gui.Size=UDim2.fromOffset(390,844);fixtureTouch=true;mic.ready=true;mic.eligible=true;data.micReady=true;mic.power=0
 receiveEligibility(false,"checking");settle();check(not sustainedControl.armed,"Checking state armed")
