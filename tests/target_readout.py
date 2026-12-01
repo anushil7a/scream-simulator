@@ -66,6 +66,22 @@ text,ready=playerTargetInfo(target,h,true,true,true,10,true)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Current range hid absolute cap')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false)
 check(ready and string.find(text,'ARENA OPPONENT',1,true),'In-range target stayed unavailable')
+local beams={armed=false}
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false)
+check(not ready and text:find('TURN ON BEAMS',1,true),'Disarmed PvP readout left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,true,false)
+check(not ready and text:find('CHECK BEAMS',1,true),'Unavailable voice did not explain the PvP block')
+beams.armed=true
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'PvP cooldown left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false)
+check(ready and text:find('ARENA OPPONENT',1,true),'Armed PvP readout stayed blocked')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,true,true)
+check(not ready and text:find('BEHIND COVER',1,true),'PvP readiness displaced cover')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,nil,beams,true,true)
+check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'PvP readiness displaced the spawn shield')
+text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,nil,beams,true,true)
+check(not ready and text:find('TARGET OUTSIDE PvP',1,true),'PvP readiness displaced the arena boundary')
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
 local residentActive=true;local trainingHome,trainingTier
@@ -533,6 +549,8 @@ if '--negative-controls' in sys.argv:
         ('local unavailable=inputMuted or not windowFocused', 'local unavailable=not windowFocused', 'Muted voice offered a boss attack'),
         ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
+        ('or voiceStatus or "ARENA OPPONENT"','or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
+        ('or voiceCooling and "BEAM COOLDOWN"','', 'PvP cooldown left an opponent highlighted'),
         ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Local movement hid the spawn shield'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
         ('(training and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),

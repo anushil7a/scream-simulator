@@ -835,20 +835,22 @@ end
 function academy.attackMovementStatus(movement)
  return movement=="KNOCKDOWN" and "RECOVERING FROM KNOCKDOWN" or movement
 end
-local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement)
+local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
  local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
+ local voiceStatus=voiceControl and (voiceUnavailable and "CHECK BEAMS"
+  or not voiceControl.armed and "TURN ON BEAMS" or voiceCooling and "BEAM COOLDOWN")
  local status=not inPvp and (targetInPvp and "YOU ARE OUTSIDE PvP" or "BOTH OUTSIDE PvP")
   or not targetInPvp and "TARGET OUTSIDE PvP"
   or localShielded and "YOUR SPAWN SHIELD"
   or protection>0 and string.format("PROTECTED · %.1fs",protection)
   or rolling and "DODGING" or academy.attackMovementStatus(movement)
-  or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER" or "ARENA OPPONENT"
+  or far and "OUT OF MAX RANGE" or currentFar and "BEYOND CURRENT RANGE" or covered and "BEHIND COVER" or voiceStatus or "ARENA OPPONENT"
  local level=target:GetAttribute("ScreamLevel")
  local name=target.DisplayName..(type(level)=="number" and string.format(" · LV %d",level) or "")
  return string.format("%s\n%s",name,status),
-  inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered
+  inPvp and targetInPvp and not localShielded and protection<=0 and not rolling and not movement and not far and not currentFar and not covered and not voiceStatus
 end
 local function residentTargetInfo(model,humanoid,far,currentFar,covered,position,localShielded,level,voiceControl,voiceUnavailable)
  if model:GetAttribute("ResidentActive")==false then return nil,false end
@@ -3485,7 +3487,9 @@ connectClient(Run.RenderStepped,function(dt)
     local canFight=inPvp and targetInPvp and not localShielded and not academy.trainingMovement
     local far,currentFar,origin=beamTargetRange(root,targetRoot,hit.Position,beamStats,true)
     local covered=canFight and not far and not currentFar and targetCovered(origin,targetRoot,object,hit.Position)
-    local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,localShielded,academy.trainingMovement)
+    local voiceUnavailable=sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
+    local text,available=playerTargetInfo(targetPlayer,humanoid,inPvp,targetInPvp,far,serverNow,currentFar,covered,
+     localShielded,academy.trainingMovement,sustainedControl,voiceUnavailable,(voiceCooldown or 0)>0)
     aimInfo.Text=text or "";aimInfo.TextColor3=available and gold or white
    end
   elseif object and object~=workspace and object:IsA("Model") and object:GetAttribute("NpcId") then

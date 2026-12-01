@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Match the aimed PvP card to current beam readiness
+
+- An otherwise reachable PvP target now shows **Check Beams**, **Turn on Beams**, or **Beam cooldown** in the neutral color while the player cannot fire. Zone, protection, movement, range and cover cues retain priority. The gold opponent cue returns when the local beam is armed and ready.
+- In matched zero-ID Studio Server & Clients runs, a real local opponent stood eight studs away in the white Coliseum. The baseline retained the gold cue with the mic unavailable, Beams off and an active cooldown. The rebuilt card showed all three corresponding states and the existing shield warning. All five samples fit the 310 × 40 native card. See `build/pvp-voice-readiness-native/native-result.json`.
+- Independent review passed 176 aimed-readout assertions, 73 negative controls, cover and VoiceReactor checks, and a mocked replay of the real call path. See `build/verify-pvp-readiness-final.json` for full local verification. Studio staged camera, readiness, cooldown and shield. No beam was fired, and live voice and physical console checks remain open.
+
 ## Show both confirmed outcomes when a named strike overlaps a dodge
 
 - The defender badge now displays red **HIT + DODGE** while both confirmations are current. The boss, trainer, or beam caption appears when its hit is the only current result. Hit and dodge timing continues to come from the existing client feedback windows.
