@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Show the response when a player uses the PvP portal
+
+- Actionable portal updates now interrupt ordinary receipts and guidance. Save warnings and urgent notices still take priority. The latest portal result replaces older progress messages, and the suspended receipt resumes afterward. Passive arrival guidance keeps its ordinary priority.
+- In matched zero-ID City Studio rehearsals, a scripted hold on the real portal prompt worked in both builds. The baseline HUD kept the Rookie receipt. The revised HUD confirmed the hold, showed the staged save and knockout warnings first, then showed the staged retry and returned to the receipt. All six sampled labels fit, and the final queue had no stale portal notice. See `build/portal-response-native/native-result.json`.
+- Independent review cleared the change. Passed 874 notice assertions with 74 negative controls, 255 save/State assertions with 26 controls and the focused travel suite with 39 controls. See `build/verify-portal-response-final.json` for the full run. The receipt, warnings and retry were staged. The real City–Hall round trip still needs an approved isolated experience and both test place IDs.
+
 ## Make Metronome's Resonance Kick read as a kick
 
 - The left boot and greave now draw back, swing forward from the hip at confirmed impact and settle. The supporting foot stays planted. The client uses the existing attack stages and preserves the server's warning lane and damage.

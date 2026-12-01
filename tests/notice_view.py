@@ -391,6 +391,36 @@ check(notifications.active==nil,"Unchanged portal result replayed after an arriv
 travelStatus="42|"..failureText;travelNotice();frame()
 check(noticeView.message==failureText,"New portal attempt did not show its repeated result")
 
+do
+ notifications=Queue.new()
+ travelStatus,travelArrival=nil,nil;travelNotice()
+ local receipt="Rookie Fighter defeated · +10 XP · +15 coins"
+ notifications:Push(receipt,false,"trainingReceipt")
+ frame()
+ local preserved=notifications.active
+ travelStatus="43|Opening Resonance Hall…";travelNotice();frame()
+ check(noticeView.message=="Opening Resonance Hall…" and noticeView.root.Visible,
+  "Actionable portal result waited behind a training receipt")
+ check(notifications.pending[1]==preserved,"Portal result lost the suspended receipt")
+ notifications:Push("Knocked out · return to the arena when ready",true,"knockout")
+ notifications:Push("Saving unavailable",true,"save")
+ travelStatus="44|Still connecting to Resonance Hall…";travelNotice()
+ travelStatus="45|"..failureText;travelNotice();frame()
+ check(noticeView.message=="Saving unavailable","Portal result displaced the save warning")
+ check(#notifications.pending==3,"Portal progress left an obsolete response queued")
+ notifications:Remove("save");frame()
+ check(notifications.active.key=="knockout","Portal result displaced a pending urgent knockout")
+ notifications:Remove("knockout");frame()
+ check(noticeView.message==failureText and noticeView.root.Visible,"Latest portal retry did not surface")
+ for _=1,180 do
+  if notifications.active.key~="travel" then break end
+  now+=dt;frame()
+ end
+ check(notifications.active==preserved and noticeView.message==receipt,"Portal result did not return to the training receipt")
+ travelStatus=nil;travelArrival="Safe arrival. The blue line marks the arena.";travelNotice();frame()
+ check(notifications.active==preserved,"Passive arrival displaced a training receipt")
+end
+
 arenaActive=false;touch=true
 academy.hideMap=false;viewport=viewportBefore;modal.Visible=false;gameplayVisible=true
 -- The baseline safe HUD measured 567 × 242 even though the camera was taller.
@@ -591,6 +621,17 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ queue=(R/'src/StarterPlayer/StarterPlayerScripts/NotificationQueue.luau').read_text()
+ dependency="require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')"
+ for old,new,error in [
+     (' or key=="travel" and .75','', 'Actionable portal result waited behind a training receipt'),
+     ('urgent and 1 or key=="travel" and .75','key=="travel" and 1.5 or urgent and 1','Portal result displaced a pending urgent knockout'),
+     ('key=="save" and 2 or urgent and 1 or key=="travel" and .75','key=="travel" and 3 or key=="save" and 2 or urgent and 1','Portal result displaced the save warning'),
+     ('key=="travel" and .75','(key=="travel" or key=="travelArrival") and .75','Passive arrival displaced a training receipt'),
+ ]:
+  assert queue.count(old)==1
+  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(dependency,'(function()\n'+queue.replace(old,new)+'\nend)()'),error=error)
+if a.negative_controls:
  for old,new,error in [
      ('position.Y+self.visibleHeight-16','position.Y+self.visibleHeight','Controller skipped unseen lines'),
      ('local nextY=math.min(position.Y+self.visibleHeight-16,self.contentHeight-self.visibleHeight)','local nextY=position.Y+self.visibleHeight-16','Controller cannot reach the bottom'),
@@ -665,7 +706,7 @@ if a.negative_controls:
      ('type(update)=="string" and update:gsub("^%d+|","",1)','update',
       'Portal result exposed the update prefix'),
      ('local key=result and "travel" or "travelArrival"','local key=message:find("Arrival rehearsal. ",1,true)==1 and "travelArrival" or "travel"','Linked arrival obscured active Hall combat'),
-     ('notifications:Remove(key=="travel" and "travelArrival" or "travel")','','Explicit portal result was deferred'),
+     ('notifications:Remove(key=="travel" and "travelArrival" or "travel")','','Unchanged portal result replayed after an arrival update'),
  ]:
   assert old in checks
   run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(old,new),error)

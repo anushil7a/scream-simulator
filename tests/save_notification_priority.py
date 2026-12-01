@@ -275,13 +275,13 @@ if '--negative-controls' in sys.argv:
   assert queue.count(old)==1,old
   require="require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')"
   run(payload.replace(require,'(function()\n'+queue.replace(old,new)+'\nend)()'),failure)
- mutate_queue('key=="save" and 2 or urgent and 1 or receipt and .5 or 0','urgent and 1 or receipt and .5 or 0','Save warning evicted before any displayed frame')
+ mutate_queue('key=="save" and 2 or urgent and 1 or key=="travel" and .75 or receipt and .5 or 0','urgent and 1 or key=="travel" and .75 or receipt and .5 or 0','Save warning evicted before any displayed frame')
  assert payload.count(',nil,true,"save")')==2
  run(payload.replace(',nil,true,"save")',',nil,true)'),'Save warning evicted before any displayed frame')
- needle='messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="welcome") and messageKey or nil'
+ needle='messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil'
  assert payload.count(needle)==1
  run(payload.replace(needle,'messageKey=nil'),'Save warning evicted before any displayed frame')
- needle='(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt" or key=="welcome") and key or nil'
+ needle='(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt" or key=="knockout" or key=="welcome") and key or nil'
  assert payload.count(needle)==1
  run(payload.replace(needle,'nil'),'Save warning evicted before any displayed frame')
  needle='if data.savingAvailable==true and not data.savingDelayed then notifications:Remove("save") end'
@@ -306,7 +306,7 @@ if '--negative-controls' in sys.argv:
      'Gear purchase confirmation waited behind routine guidance')
  run(payload.replace('.." coins · "..q.name','.." coins · Garden"'),'Equal claim receipts merged')
  mutate_queue('if not receipt then','if true then','Equal claim receipts merged')
- mutate_queue('or urgent and 1 or receipt and .5 or 0','or receipt and 1.5 or urgent and 1 or 0','Receipt moved ahead of a queued urgent warning')
+ mutate_queue('or urgent and 1 or key=="travel" and .75 or receipt and .5 or 0','or receipt and 1.5 or urgent and 1 or 0','Receipt moved ahead of a queued urgent warning')
  run(payload.replace('quests=not Config.ResonanceLayout and s.data.quests or {}','quests=s.data.quests'),'Hall state exposed City quest progress')
  run(payload.replace('availableQuests=not Config.ResonanceLayout and s.data.availableQuests or {}','availableQuests=s.data.availableQuests'),
      'Hall state exposed City quest discoveries')
