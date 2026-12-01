@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Bind the local playtest ZIP to the verified build outputs
+
+- The local verification report now hashes the explicit file inputs of root Rojo projects. The previous report stayed green when a referenced binary model changed during a test session.
+- The packaging command requires the verified inputs and the exact City build and City/Hall rehearsal files, including their provenance. A staged older rehearsal pair passed its own hashes and was rejected by the new command. The previous ZIP survived the stale-pair and changed-asset checks.
+- See `build/verify-playtest-bundle-provenance-final.json` for the full run and [the rebuild commands](RELEASE_HANDOFF.md#november-30-local-playtest-bundle). Physical controls, voice, linked travel, live purchases, persistence and the writer-fleet gate require separate evidence.
+
 ## November 30 reuse beam visual profiles and write opacity once
 
 - The 30 Hz renderer shares 22 immutable style profiles across tiers and detail modes. Each active procedural beam and contact part now receives its final native opacity once per step.

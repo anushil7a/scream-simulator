@@ -6,6 +6,15 @@ Updated November 30, 2026. Current playtest branch is `feature/standout-vertical
 
 Use `build/ScreamSimulator-LocalPlaytest-Latest.zip` for the current local playtest. Its manifest records the exact source commit and hashes for the City candidate and both portal rehearsals. Verify the hashes before testing any replacement files. The City candidate and both rehearsals are also available as individual files in `build/`.
 
+Rebuild and package from the clean development branch with the same report.
+
+```powershell
+python tests/verify_local.py --build --report build/verify-local-playtest.json
+python tools/package_local_playtest.py build/verify-local-playtest.json
+```
+
+The packager checks current source and referenced Rojo files against the report and requires the exact three builds and sidecars recorded by that run. A failed check leaves the previous archive available. The archive remains local playtest material.
+
 The earlier checkpoint follows for reference.
 
 `build/ScreamSimulator-LocalPlaytest-c333df2.zip` contains the ordinary City candidate, both playable portal rehearsals, their provenance, and a short Studio walkthrough. It was built from `c333df28bb81304a80306bb1c5f443c40f17c749`. The ZIP SHA-256 is `2fd63190da867fb34fc6a5d34fbddcacaf7faf2efe345a8b8216943dcf551c89`. The source inputs matched the 323-command verification report, and all three packaged files matched their provenance.

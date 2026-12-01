@@ -64,6 +64,73 @@ with tempfile.TemporaryDirectory(prefix="local-report-") as directory:
    else:raise AssertionError('Finalization failure returned success')
    check(read(q)['status']=='ERROR','Finalization did not record ERROR')
   finally:reporting.snapshot=original_snapshot
+ # A binary used by a root Rojo project is part of the tested source inputs.
+ (root/'assets').mkdir()
+ asset=root/'assets/Beam.rbxm'
+ asset.write_bytes(b'version-one')
+ (root/'default.project.json').write_text(json.dumps({'tree':{'Beam':{'$path':'assets/Beam.rbxm'}}}))
+ check(snapshot(root).get('assets/Beam.rbxm')==hashlib.sha256(asset.read_bytes()).hexdigest(),
+       'Project asset missing from tested inputs')
+ q=Report(root,'build/asset-changed.json',['synthetic'])
+ try:
+  with q.session():
+   asset.write_bytes(b'version-two')
+ except RuntimeError:check(read(q)['status']=='INPUTS_CHANGED','Asset change did not invalidate the run')
+ else:raise AssertionError('Asset change left a passing report')
+ # A self-consistent older pair can pass its own sidecars. It cannot replace the verified ZIP.
+ import zipfile
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+ from package_local_playtest import PLAYTEST_FILES, package, playtest_hashes
+ outputs={}
+ for name in PLAYTEST_FILES:
+  if name.endswith('.rbxl'):
+   outputs[name]=name.encode()
+   outputs[Path(name).stem+'.provenance.json']=json.dumps({
+       'artifactSha256':hashlib.sha256(outputs[name]).hexdigest(),
+       'build':Path(name).stem,'sourceSha256':'verified-pair'
+   }).encode()
+ for name,body in outputs.items(): (root/'build'/name).write_bytes(body)
+ inputs=snapshot(root)
+ verified={'status':'PASSED','inputsUnchanged':True,'inputsBefore':inputs,'inputsAfter':inputs,
+           'suiteCounts':{'buildsRequested':True},'commands':[{'exitCode':0}],
+           'playtestArtifacts':playtest_hashes(outputs)}
+ archive=package(root,verified,'test-head')
+ previous=archive.read_bytes()
+ with zipfile.ZipFile(archive) as bundle:
+  check(json.loads(bundle.read('MANIFEST.json'))['sourceCommit']=='test-head'
+        and all(bundle.read(name)==body for name,body in outputs.items()),'Zip did not contain exact verified bytes')
+ stale=dict(outputs)
+ for name in ('CityPlayableTravelRehearsal','HallPlayableTravelRehearsal'):
+  stale[name+'.rbxl']=b'older'+stale[name+'.rbxl']
+  stale[name+'.provenance.json']=json.dumps({
+    'artifactSha256':hashlib.sha256(stale[name+'.rbxl']).hexdigest(),
+    'build':name,'sourceSha256':'matching-old-pair'
+  }).encode()
+  for suffix in ('.rbxl','.provenance.json'):
+   (root/'build'/(name+suffix)).write_bytes(stale[name+suffix])
+ check(playtest_hashes(stale)!=verified['playtestArtifacts'],'Stale pair fixture was not self-consistent')
+ mixed={**outputs,'HallPlayableTravelRehearsal.rbxl':stale['HallPlayableTravelRehearsal.rbxl'],
+        'HallPlayableTravelRehearsal.provenance.json':stale['HallPlayableTravelRehearsal.provenance.json']}
+ try:playtest_hashes(mixed)
+ except ValueError as error:check('different inputs' in str(error),'Mixed pair failed for the wrong reason')
+ else:raise AssertionError('A mixed pair was reported as one verified build')
+ try:package(root,verified,'test-head')
+ except ValueError as error:
+  check('differ from the verified build' in str(error) and archive.read_bytes()==previous,
+        'Old pair overwrote the verified ZIP or failed for the wrong reason')
+ else:raise AssertionError('Older matching pair was accepted')
+ for name,body in outputs.items(): (root/'build'/name).write_bytes(body)
+ asset.write_bytes(b'version-three')
+ try:package(root,verified,'test-head')
+ except ValueError as error:
+  check('inputs differ' in str(error) and archive.read_bytes()==previous,'Changed asset lost the last verified ZIP')
+ else:raise AssertionError('Changed source was packaged with stale evidence')
+ confused=root/'excluded.project.json'
+ confused.write_text(json.dumps({'tree':{'Generated':{'$path':'build/AutomaticVoiceCandidate.rbxl'}}}))
+ try:snapshot(root)
+ except ValueError as error:check('excluded' in str(error),'Generated file failed for the wrong reason')
+ else:raise AssertionError('A generated build file was treated as a source input')
+ confused.unlink()
  # A directory named like a project is not a file to hash.
  (root/'fake.project.json').mkdir()
  (root/'.hidden.project.json').write_text('{}');(root/'tmp-project.project.json').write_text('{}')

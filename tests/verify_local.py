@@ -86,6 +86,11 @@ def verify(args, report=None):
         run([sys.executable, 'tests/build_sustained_review.py'])
         run([sys.executable, 'tests/build_sustained_review.py', '--resonance-local-qa'])
         run([sys.executable, 'tests/build_sustained_review.py', '--travel-local-qa'])
+        if report is not None:
+            from local_run_report import PLAYTEST_FILES, playtest_hashes
+            report.data["playtestArtifacts"] = playtest_hashes({
+                name: (ROOT / "build" / name).read_bytes() for name in PLAYTEST_FILES
+            })
         run(['rojo', 'build', 'resonance-arena.project.json', '-o', 'build/ResonanceArenaLocalDraft.rbxl'])
         run([sys.executable, 'tests/build_world_travel.py'])
         run([sys.executable, 'tests/build_studio_harness.py'])
