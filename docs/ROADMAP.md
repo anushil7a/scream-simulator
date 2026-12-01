@@ -6,7 +6,7 @@ Chronos now has a traversable clock court. Boss labels, notifications and tablet
 
 Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
 
-The [Stormbreak gatehouse](PLAYTEST_BACKLOG.md#stormbreak-gatehouse-and-guarded-shore-lookout) now connects the harbor approach to the shore lookout. Desktop and landscape phone-profile traversal passed. The [cove beneath the lookout](PLAYTEST_BACKLOG.md#stormbreak-cove-below-the-harbor-lookout) now slopes to the sea and back. Typhon's [phone escape cue](PLAYTEST_BACKLOG.md#find-an-exit-from-typhons-cross-on-a-phone) passed a native stationary damage control and a walking escape with a moving obstacle. Next review the Decibel Golem's forearm speakers in combat.
+The [Stormbreak gatehouse](PLAYTEST_BACKLOG.md#stormbreak-gatehouse-and-guarded-shore-lookout) now connects the harbor approach to the shore lookout. Desktop and landscape phone-profile traversal passed. The [cove beneath the lookout](PLAYTEST_BACKLOG.md#stormbreak-cove-below-the-harbor-lookout) now slopes to the sea and back. Typhon's [phone escape cue](PLAYTEST_BACKLOG.md#find-an-exit-from-typhons-cross-on-a-phone) passed a native stationary damage control and a walking escape with a moving obstacle. The [Golem's revised gauntlets](BOSS_FIDELITY_REVIEW.md#decibel-golems-speaker-gauntlets) passed the scoped Studio review. Next inspect the routine voice toast that covers the boss in the landscape phone encounters.
 
 ## Master Overworld staging playtest
 

@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## Decibel Golem forearm silhouette
+
+V05, medium complexity. Terra passed the revised speaker gauntlets at close range and in Fault Line. The [asset review and native evidence](BOSS_FIDELITY_REVIEW.md#decibel-golems-speaker-gauntlets) record the rejected first revision, movement and cost. The broader shape is still subtle at long range. Physical-phone performance and player recognition remain open. In two boss encounters, the temporary voice guidance covered the torso on landscape phones. Investigate warning placement while preserving microphone guidance and critical notices.
+
 ## Find an exit from Typhon's cross on a phone
 
 V06, high impact. While aiming a level-40 beam upward at Typhon, the stock third-person camera places the far strip behind the boss and controls. The 750 × 381 Studio landscape phone profile showed both labels saying **Clear both lines**. Holding position cost 30 HP. A scripted 4.54-stud walk out of the strip avoided the same attack.

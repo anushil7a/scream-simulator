@@ -2,6 +2,14 @@
 
 November 16, 2026. Addresses the owner's screenshot of the cyan rectangular Metronome, not just a loose mesh export.
 
+## Decibel Golem's speaker gauntlets
+
+The original Golem had box forearms, flush speakers and a rectangular striking face. The first Blender revision used 20 additional runtime parts. Terra rejected it at arena distance: the rim improved in close-up, but the hands still read as blocks. The selected revision has a wider upper housing, a recessed dark driver, a narrow wrist, and a thumb crossing into the palm. It uses 310 parts versus the original 292, with nine construction batches for both. The six other bosses and the 58 Golem records outside the forearms and hands matched the source. All 310 visual parts were anchored with collision, touch and query disabled in Studio.
+
+[Four matched Studio views](images/beam-review-2026-12-01/golem-forearms.jpg) show staged idle and Fault Line poses with the production renderer and rig. In a [separate stock-camera fight](images/beam-review-2026-12-01/golem-fault-line.mp4), a synthetic level-30 beam triggered the production encounter. In the 750 × 381 landscape phone profile the boss went from 435 to 425 HP (435 to 423 in the baseline run). Both Fault Lines dealt 26 damage, taking the player from 172 to 146 HP. Both revised fists projected inside the viewport in all 33 sampled attack frames. Terra approved the scoped close-up and raised-arm improvement; the hand silhouette is still subtle at approach distance. The central voice notice overlaps the torso in some frames.
+
+A desktop Studio microbenchmark stepped an additional rig through 120 measured moving poses after 15 warmups. The original median/p95 was 0.397/0.511 ms, compared with 0.434/0.538 ms for the revised rig in one run each. These are local pose-update times, not GPU render time or physical-phone performance. Real touchscreen play and low-end frame time remain open.
+
 ## Aurelia’s face, crest and neck armor
 
 The original visor read as a rectangular housing during combat. A narrower visor with angled cheeks made little difference at field distance. The selected Blender model has a warm faceted face, inset eyes, tapered cheeks and a swept blue crest with cyan tips. The first face study left a visible gap behind the jaw. A short dark collar and gold rim connect the rear shell to the cuirass. The six other actors and Aurelia’s shield, trident, greaves and combat anchor retain their previous geometry. [Original visor and face study](images/beam-review-2026-12-01/aurelia-face.jpg) · [Final collar from four views](images/beam-review-2026-12-01/aurelia-gorget.jpg)

@@ -138,14 +138,29 @@ for x in [-.4,-.2,0,.2,.4]:box('SkullTooth',(x,6.65,-.8),(.13,.28,.1),'lightston
 for side in [-1,1]:
  profile('ShoulderCabinet',[(side*2.1,5.4,0,.58,.62),(side*2.1,6.7,0,.78,.72)],'stone');box('ShoulderGrille',(side*2.1,6.15,-.79),(1.2,1.3,.08),'dark')
  rod('ArmPiston',(side*2.1,5.5,0),(side*2.65,3.8,0),.32,'iron')
- box('ForearmSpeaker',(side*2.7,4.05,0),(1.35,1.85,1.4),'stone');cylinder('ArmDriver',(side*2.7,4.1,-.77),.54,.15,'dark');cylinder('ArmCone',(side*2.7,4.1,-.87),.35,.12,'sea')
- box('Fist',(side*2.7,2.9,-.2),(1.2,.9,1.15),'stone')
- for j in range(3):box('Knuckle',(side*2.7+(j-1)*.32,2.9,-.8),(.26,.7,.25),'lightstone')
+ # Broad stone housing, narrow inset wrist, and a heavy clenched striking bank.
+ palmAxis=(1,side*.18,0)
+ primitive('ForearmSpeaker',(side*2.67,4.28,.00),(1.52,1.24,1.42),'stone',axis=palmAxis)
+ primitive('ForearmSpeaker',(side*2.69,3.69,.04),(.91,.90,1.03),'iron',axis=palmAxis)
+ # Paired broad bevel planes bind the upper speaker housing to the narrower wrist.
+ for edge in [-1,1]:
+  cheek=[(side*(2.68+edge*.72),4.57,-.71),(side*(2.68+edge*.72),4.63,.55),
+         (side*(2.68+edge*.43),3.50,.47),(side*(2.68+edge*.43),3.43,-.48)]
+  faces=[(0,1,2),(0,2,3)]
+  mesh('ForearmSpeaker',cheek,faces if side*edge==1 else [tuple(reversed(f)) for f in faces],'stone')
+ driverAxis=(side*.16,0,-1)
+ cylinder('ArmDriver',(side*2.67,4.22,-.68),.618,.21,'gold',driverAxis)
+ cylinder('ArmDriver',(side*2.686,4.22,-.775),.544,.103,'dark',driverAxis)
+ cylinder('ArmCone',(side*2.699,4.22,-.85),.285,.066,'iron',driverAxis)
+ primitive('Fist',(side*2.80,2.94,-.08),(1.42,.90,1.26),'stone',axis=palmAxis)
+ primitive('Knuckle',(side*2.97,2.87,-.68),(1.12,.63,.52),'lightstone',axis=palmAxis)
+ primitive('Knuckle',(side*3.30,2.97,-.27),(.56,.72,.83),'stone',axis=(1,-side*.21,0))
+ # Angled thumb crosses into the inset wrist on the inside of the raised striking bank.
+ primitive('Knuckle',(side*2.21,3.22,-.56),(.43,.62,.50),'lightstone',axis=(1,-side*.55,0))
  for y in [7.1,8.15]:
   box('EarSpeaker',(side*1.75,y,.1),(1.05,1,1),'iron');cylinder('EarDriver',(side*1.75,y,-.45),.35,.1,'gold');cylinder('EarCone',(side*1.75,y,-.52),.21,.06,'dark')
 for side in [-1,1]:
  rod('ChestCopperConduit',(side*1.2,6.3,-.84),(side*.85,5.65,-.98),.09,'gold')
- rod('KnuckleEtch',(side*2.4,3.1,-.94),(side*3,3.1,-.94),.035,'amber')
  for k in range(4):box('ShoulderGrilleSlat',(side*2.1,5.7+k*.25,-.86),(1.05,.035,.03),'iron')
  rod('SkullCheek',(side*.65,6.9,-.78),(side*.5,6.55,-.76),.1,'stone')
 save_group('golem')
