@@ -291,7 +291,30 @@ rod('BatonShaft',baton_grip+baton_axis*.35,baton_grip+baton_axis*2.17,.095,'ivor
 ball('BatonTip',baton_grip+baton_axis*2.18,(.24,.24,.24),'blue')
 save_group('conductor')
 # AURELIA: polished greaves, layered ivory and gold, a lyre crest, trident and shield.
-armor_legs('ivory',.73)
+for side in (-1,1):
+ x=side*.73
+ box('Boot',(x,.45,-.3),(1.15,.8,1.6),'dark')
+ # The dark undersuit tapers from the original knee envelope to the existing boot.
+ shell=[]
+ for y,w,front,rear in ((.75,.40,-.44,.48),(3.05,.60,-.52,.60)):
+  shell.extend((x+side*u*w,y,z) for u,z in (
+   (-.65,front),(.65,front),(1,front+.19),(1,rear),(-1,rear),(-1,front+.19)))
+ shell_faces=[[0,1,2,3,4,5],[11,10,9,8,7,6]]
+ shell_faces.extend([i,i+6,(i+1)%6+6,(i+1)%6] for i in range(6))
+ mesh('Greave',shell,[face if side>0 else face[::-1] for face in shell_faces],'dark')
+ # Two bent ivory faces share a raised shin ridge, with the bronze bevel meeting them
+ # edge-to-edge instead of placing another outline or intersecting layer on top.
+ inset=[]
+ for y,mid,w,z,point in ((.87,-.03,.19,-.54,.08),(2.57,.055,.38,-.655,.075)):
+  inset.extend(((x+side*(mid-w),y,z),(x+side*mid,y+point,z-.075),(x+side*(mid+w),y,z)))
+ inset_faces=[[0,3,4,1],[1,4,5,2]]
+ mesh('Greave',inset,[face if side>0 else face[::-1] for face in inset_faces],'ivory')
+ # Each warm bevel is one broad triangle, narrowing into the lower plate.
+ gold_ring=inset+[(x+side*(.055+u*.465),2.54,-.395) for u in (-1,1)]
+ bevel_faces=[[0,6,3],[2,5,7]]
+ mesh('Greave',gold_ring,[face if side>0 else face[::-1] for face in bevel_faces],'gold')
+ ball('Knee',(x,2.8,-.53),(.83,.71,.48),'gold')
+ ball('Knee',(x,2.81,-.73),(.64,.52,.13),'ivory')
 profile('AnthemCuirass',[(0,3.12,0,.83,.68),(0,4.42,0,.67,.56),(0,5.56,0,1.12,.69),(0,6.1,0,.81,.53)],'gold')
 ball('SilverBreastplate',(0,5.24,-.58),(1.72,1.52,.74),'white')
 panel('IvoryTabard',[(-.55,4.18),(.55,4.18),(.4,2.14),(0,1.68),(-.4,2.14)],-.76,.08,'ivory')

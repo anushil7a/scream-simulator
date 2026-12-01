@@ -2,6 +2,14 @@
 
 November 16, 2026. Addresses the owner's screenshot of the cyan rectangular Metronome, not just a loose mesh export.
 
+## Aurelia’s articulated greaves, December 1
+
+Aurelia’s broad ivory leg shells merged with the tabard from the front. Forge tapered the dark undersuit toward the boots and added ivory shin ridges, warm edge bevels and inset knee caps. The shoulder armor, shield, trident and boots retain their original geometry. [Matched front and oblique Studio views](images/beam-review-2026-12-01/aurelia-greaves.jpg)
+
+The first Blender study raised native part count from 249 to 315. The selected version builds 275, with the original ankle overlap and left/right pose groups. The six other actors export identically. Terra approved the front and oblique static study; sampled native attack footage showed no gross detachment. The HUD obscured the feet in some frames. A normal local client built the 275-part rig and rendered the windup, impact and recovery. A synthetic level-30 shot reduced Aurelia from 350 to 277 HP while the shooter took 22 damage. The 26 additional native parts have no measured frame-time result.
+
+On the iPhone 17 Pro landscape Studio profile, a controlled shoulder camera showed a broad traveling wave at level 20 and two bright converging strokes at level 30. The client viewport reported 750 × 381. Captured video frames are 784 × 352. Each shot emitted 15 replicated updates. Boss health went 350 → 289 → 215, and each counterattack took 22 player HP. This was a one-player zero-ID place with synthetic voice. Physical touch, microphone, network latency and phone performance remain open. [Phone comparison](images/beam-review-2026-12-01/aurelia-phone-beams.jpg)
+
 ## Reference and process
 
 Viewed actual vault BOSS-01 Whispering Metronome, BOSS-03 Decibel Golem, BOSS-04 Pyro-Tenor Ignis, BOSS-06 Leviathan Sub-Bass and approved BOSS-09 Eclipse Conductor images. Read `45 Procedural Blender Assets/Matching a Concept Sheet - Boss Creature Case Study.md`: silhouette first, continuous mass instead of disconnected primitive stacks, compare front silhouettes, keep visual geometry separate from hitboxes. User-requested encounter levels 10/30/50/70/95 retained.
