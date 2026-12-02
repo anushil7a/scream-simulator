@@ -550,7 +550,7 @@ end
 do
  local previousTalk,previousTouch=talkTarget,touch
  touch=true;data.devAccess=true
- for _,size in ipairs({{685,280},{750,323},{685,338},{750,381}}) do
+ for _,size in ipairs({{685,280},{666,316},{750,323},{685,338},{750,381}}) do
   local w,h=table.unpack(size)
   viewport=Vector2.new(w,h)
   hud=rect(14,64,242,94);tracked=rect(16,160,290,50);zone=rect(14,48,242,15)
@@ -580,8 +580,10 @@ do
    "Trainer-only lane changed ordinary resident Talk")
  end
  local map={available=true,width=90,height=44}
- local cramped=Layout.Get(640,338,true,map,true,true,Vector2.new(14,64),Vector2.new(242,94),210,256,nil,true)
+ local cramped=Layout.Get(637,338,true,map,true,true,Vector2.new(14,64),Vector2.new(242,94),210,256,nil,true)
  check(not cramped.baseTalkWidth,"Trainer TALK forced a smaller-than-44 target into the top rail")
+ local limit=Layout.Get(638,338,true,map,true,true,Vector2.new(14,64),Vector2.new(242,94),210,256,nil,true)
+ check(limit.baseTalkWidth==44 and limit.baseTalkX==482,"Trainer TALK lost the minimum target beside MAP")
  talkTarget,touch=previousTalk,previousTouch
 end
 for _,desktop in ipairs({{416,416,14,308},{567,416,165,308},{567,241,251,12},{683,416,281,308},{684,416,282,308},{1280,720,580,612}})do
@@ -813,6 +815,8 @@ if a.negative_controls:
  run(sources['NoticeLayout'].replace('width-map.width-74','width-map.width-22'),sources['NoticeView'],error='Desktop TALK overlaps Test next to MAP')
  run(sources['NoticeLayout'].replace('topWidth>=(toolsBesideMap and 64 or 72)','topWidth>=72'),sources['NoticeView'],error='Short desktop TALK fell onto the status card when MAP appeared')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120','splitTalkLane and 44 or stackedActions and 84 or noticeLayout.baseTalkWidth or 120'),'Compact touch TALK did not keep its allocated width across frames')
+ run(sources['NoticeLayout'].replace('local trainerRight=mapAvailable and width-map.width-22 or right',
+     'local trainerRight=right'),sources['NoticeView'],error='Trainer TALK obstructed the centered nameplate')
  run(sources['NoticeLayout'].replace('height>=280 and height<450','height>=315 and height<450'),
      sources['NoticeView'],error='Trainer TALK obstructed the centered nameplate')
  run(sources['NoticeLayout'].replace('if trainerTalk and width>=600','if false and width>=600'),

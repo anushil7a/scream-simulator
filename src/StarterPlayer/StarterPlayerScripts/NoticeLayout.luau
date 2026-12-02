@@ -94,9 +94,11 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   -- The trainer nameplate sits in the usual center Talk lane during sparring.
   -- Reserve the full centered readout width, plus clearance from MAP and Test.
   local trainerLeft=math.max(x,math.ceil(width/2+155+8))
-  local trainerWidth=math.floor(math.min(84,right-trainerLeft))
+  -- Test Tools starts below the top lane when MAP owns it.
+  local trainerRight=mapAvailable and width-map.width-22 or right
+  local trainerWidth=math.floor(math.min(84,trainerRight-trainerLeft))
   if trainerTalk and width>=600 and width<820 and height>=280 and height<450 and width>height and trainerWidth>=44 then
-   talk.x=right-trainerWidth;talk.y=14;talk.width=trainerWidth;positioned=true
+   talk.x=trainerRight-trainerWidth;talk.y=14;talk.width=trainerWidth;positioned=true
   elseif height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
    talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth;positioned=true
   elseif statusOverlap and height>=299 and (not mapAvailable or map.height==44) then
