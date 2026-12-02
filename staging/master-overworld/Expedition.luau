@@ -1,7 +1,12 @@
 -- A side route off the timber pier. Discoveries unlock return travel from Nexus
 -- during the local playtest session without spending or awarding profile currency.
 local Players = game:GetService("Players")
-local surveys = require(game:GetService("ReplicatedStorage").Shared.SurveySites)
+local replicated = game:GetService("ReplicatedStorage")
+local surveys = require(replicated.Shared.SurveySites)
+local bosses = {}
+for _,boss in ipairs(require(replicated.Shared.BossCatalog).Entries) do
+    bosses[boss.id]=boss
+end
 local function stone(parent,name,size,cf,color,material,solid,class)
     local part = Instance.new(class or "Part")
     part.Name, part.Size, part.CFrame = name,size,cf
@@ -212,6 +217,7 @@ return function(parent,claimDaily,notify)
     end)
     for i,site in ipairs(surveys.Entries) do
         local name,point,color=site.name,site.origin,site.color
+        local boss=bosses[site.boss]
         local base=CFrame.new(point)
         if site.boss then
             local support=workspace:Raycast(point+Vector3.new(0,8,0),Vector3.new(0,-14,0))
@@ -220,13 +226,25 @@ return function(parent,claimDaily,notify)
         local pad=stone(folder,name.." survey plinth",Vector3.new(3.4,.8,3.4),base*CFrame.new(0,.4,0),brass,Enum.Material.Metal,true)
         local crystal=stone(folder,name.." resonance shard",Vector3.new(1.5,2.2,1.5),base*CFrame.new(surveys.CrystalOffset)*CFrame.Angles(.3,.6,.5),color,Enum.Material.Neon,false)
         local key="SurveyedRegion"..i
+        local clearKey="ClearedSurvey"..i
         crystal:SetAttribute("SurveyKey",key)
+        if boss then
+            crystal:SetAttribute("SurveyBossName",boss.name)
+            crystal:SetAttribute("SurveyClearKey",clearKey)
+        end
         prompt(crystal,"Attune crystal",name,function(player)
             discoveries[player]=discoveries[player] or {}
-            if discoveries[player][i] then return end
+            if discoveries[player][i] then
+                if boss and not player:GetAttribute(clearKey) then
+                    replicated.ScreamRemotes.Effect:FireClient(player,"SurveyBossGuide",nil,boss.id)
+                end
+                return
+            end
             discoveries[player][i]=true
             player:SetAttribute(key,true)
-            notify(player, site.boss and (name.." survey started. Earn a defeat reward from the regional boss. Nexus return route unlocked.") or "Tideglass discovered. Nexus return route unlocked.")
+            notify(player, boss and (name.." survey started. Earn a defeat reward from "..boss.name
+                .." (Lv "..boss.level.."+). Hold again to guide there. Nexus return route unlocked.")
+                or "Tideglass discovered. Nexus return route unlocked.")
         end)
         local terminal=stone(folder,"Return dial "..i,Vector3.new(3.7,1.15,.24),CFrame.new(-285+i*4,33.9,-239.33),ink,Enum.Material.Metal,false)
         placard(terminal,site.dial)

@@ -51,16 +51,27 @@ prompts.PromptShown:Connect(function(prompt)
     local key = mount:GetAttribute("SurveyKey")
     if not key then return end
     release(prompt)
+    local boss = mount:GetAttribute("SurveyBossName")
+    local clearKey = mount:GetAttribute("SurveyClearKey")
     local function refresh()
         local unlocked = player:GetAttribute(key)
         if mount:GetAttribute("SurveyDial") then
             prompt.ActionText = unlocked and "Travel to crystal" or "Guide to crystal"
+        elseif unlocked and boss and clearKey then
+            prompt.ActionText = player:GetAttribute(clearKey) and "Survey completed" or "Guide to boss"
+            prompt.ObjectText = boss
         else
             prompt.ActionText = unlocked and "Return route unlocked" or "Attune crystal"
         end
     end
     refresh()
     local changed = player:GetAttributeChangedSignal(key):Connect(refresh)
-    watching[prompt] = function() changed:Disconnect() end
+    local cleared = clearKey and player:GetAttributeChangedSignal(clearKey):Connect(refresh)
+    local destroying = prompt.Destroying:Connect(function() release(prompt) end)
+    watching[prompt] = function()
+        changed:Disconnect()
+        if cleared then cleared:Disconnect() end
+        destroying:Disconnect()
+    end
 end)
 prompts.PromptHidden:Connect(release)

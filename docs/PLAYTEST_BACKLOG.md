@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Following a regional survey through its boss fight
+
+Attuning a boss-region crystal now names the encounter and its level. A separate hold on the attuned crystal selects that boss guide. The shard shows Survey completed once the server credits that player's survey. Tideglass keeps its exploration-only interaction.
+
+In the clean local Studio build, a client event observer counted zero guide messages on the first Chronos hold and one on the second. The HUD named Whispering Metronome and showed ten route markers. Setting the completion attribute in this UI check changed the prompt and a further hold left the event count at one.
+
+A separate zero-ID combat fixture exercised the actual server completion path. The player attuned Chronos and selected its boss guide, then used a temporary level-80 profile, synthetic mic input and scripted aim. The initial shots missed with an off-viewport desktop cursor and with untracked touch-camera aim. With a fixture tracking the moving target, two sustained beams reduced Metronome from 265 to 33 to 0 HP. The defeated state, 35-coin wallet, server completion attribute and completed crystal prompt were observed. No boss health, defeat, payout or survey completion was injected in that combat run. This verifies reward wiring, not encounter balance or real player aim. Five regional handoffs and first-hold and completed-state mutations were also checked with Luau service doubles.
+
 ## Finding the crystal that unlocks a Nexus transit dial
 
 Holding a locked dial now selects the walking guide to its crystal. The five district place entries previously ended at boss centers, 44.8 to 64.0 studs from the crystal, outside its 9-stud attunement range. The six crystal destinations now share their authored locations with the expedition. Separate boss guides and the Timber Pier destination remain selectable.

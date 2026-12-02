@@ -69,3 +69,11 @@ def apply(server: Path, client: Path):
     if source.count(ANCHOR) != 1 or HOOK in source:
         raise ValueError("Expected the original client menu controller")
     path.write_text(source.replace(ANCHOR, HOOK + ANCHOR), encoding="utf-8")
+    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel)"
+    replace_once(path, effect, effect + '''
+ if kind=="SurveyBossGuide" then
+  if type(id)=="string" and not modal.Visible and not GuiService.MenuIsOpen then
+   academy.selectGuide("boss",id)
+  end
+  return
+ end''')

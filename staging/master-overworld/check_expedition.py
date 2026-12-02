@@ -23,7 +23,13 @@ Enum={Material={SmoothPlastic="matte",Neon="neon"},Font={},SurfaceGuiSizingMode=
 Vector2=Vector3
 UDim2={fromScale=function()return {}end}
 local function signal()return {Connect=function(self,f)self.fire=f end}end
-local service={PlayerRemoving=signal(),Shared={SurveySites="SurveySites"}}
+local bossGuides={}
+local effect={FireClient=function(_,player,kind,_,id)
+ assert(kind=="SurveyBossGuide","Unexpected survey client effect")
+ table.insert(bossGuides,{player=player,id=id})
+end}
+local service={PlayerRemoving=signal(),Shared={SurveySites="SurveySites",BossCatalog="BossCatalog"},
+ ScreamRemotes={Effect=effect}}
 game={GetService=function()return service end}
 local modules={}
 local function require(name)return assert(modules[name],name)end
@@ -44,7 +50,8 @@ local function avatar()
  local hum={Health=100}
  local char={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return hum end,
  PivotTo=function(self,c)self.last=c end}
- return {Character=char,SetAttribute=function(self,k,v)self[k]=v end},root,hum
+ return {Character=char,SetAttribute=function(self,k,v)self[k]=v end,
+  GetAttribute=function(self,k)return self[k]end},root,hum
 end
 """
 CHECK = """
@@ -111,7 +118,25 @@ for i,shard in ipairs(shards)do
  root.Position=dial.Parent.Position; dial.Triggered.fire(p); assert(not p.Character.last)
  shard.Triggered.fire(p); assert(not p["SurveyedRegion"..i])
  root.Position=shard.Parent.Position; h.Health=0; shard.Triggered.fire(p); assert(not p["SurveyedRegion"..i])
+ local guidesBefore=#bossGuides
  h.Health=100; shard.Triggered.fire(p); assert(p["SurveyedRegion"..i])
+ assert(#bossGuides==guidesBefore,"First attune activated a boss guide")
+ if site.boss then
+  local bossName=shard.Parent.SurveyBossName
+  assert(type(bossName)=="string" and notices[#notices]:find(bossName,1,true)
+   and notices[#notices]:find("Hold again",1,true),"Attune did not name its boss and opt-in")
+  root.Position=Vector3.new(0,0,0);shard.Triggered.fire(p)
+  assert(#bossGuides==guidesBefore,"Distant hold started a boss guide")
+  root.Position=shard.Parent.Position;shard.Triggered.fire(p)
+  local guide=bossGuides[#bossGuides]
+  assert(#bossGuides==guidesBefore+1 and guide.player==p and guide.id==site.boss,
+   "Second hold did not choose the correct boss for that player")
+  p[shard.Parent.SurveyClearKey]=true;shard.Triggered.fire(p)
+  assert(#bossGuides==guidesBefore+1,"Completed survey still directed the player to the boss")
+ else
+  shard.Triggered.fire(p)
+  assert(#bossGuides==guidesBefore and not shard.Parent.SurveyBossName,"Tideglass gave a boss guide")
+ end
  dial.Triggered.fire(p); assert(not p.Character.last)
  root2.Position=dial.Parent.Position; dial.Triggered.fire(other); assert(not other.Character.last)
  root.Position=dial.Parent.Position; dial.Triggered.fire(p); assert(p.Character.last)
@@ -129,6 +154,7 @@ assert(pier.label=="Timber pier spur" and pier.position.X==106 and pier.position
  "The Timber pier destination changed")
 assert(selected.tideglass_crystal and #nav.Places==14,"Tideglass crystal is not discoverable beside the stock destinations")
 print("PASS six map guide targets within prompt range, separate boss routes and unchanged Timber pier")
+print("PASS five named boss opt-ins, first-hold safety, range, cleared-state and no Tideglass boss")
 service.PlayerRemoving.fire(p)
 dials[6].Triggered.fire(p); assert(not p.Character.last)
 print("PASS six survey routes, range, living character, locked/repeat access, player isolation, departure and daily proximity")
@@ -204,7 +230,23 @@ assert(dial.ActionText=="Guide to crystal","Existing survey status lost")
 player.attrs.SurveyedRegion1=true
 otherChanged:Fire()
 assert(dial.ActionText=="Travel to crystal","Existing survey watch stopped updating")
+local shard=prompt({SurveyKey="SurveyedRegion2",SurveyBossName="Decibel Golem",SurveyClearKey="ClearedSurvey2"})
+shard.ObjectText="Titan Stadium"
+prompts.PromptShown:Fire(shard)
+assert(shard.ActionText=="Attune crystal" and shard.ObjectText=="Titan Stadium","Unattuned crystal advertised a boss guide")
+player.attrs.SurveyedRegion2=true;otherChanged:Fire()
+assert(shard.ActionText=="Guide to boss" and shard.ObjectText=="Decibel Golem","Active crystal did not name its guide")
+player.attrs.ClearedSurvey2=true;otherChanged:Fire()
+assert(shard.ActionText=="Survey completed" and shard.ObjectText=="Decibel Golem","Cleared crystal still advertises a fight")
+prompts.PromptHidden:Fire(shard)
+player.attrs.ClearedSurvey2=nil;otherChanged:Fire()
+assert(shard.ActionText=="Survey completed","Hidden crystal retained a status subscription")
+local tideglass=prompt({SurveyKey="SurveyedRegion6"})
+player.attrs.SurveyedRegion6=true
+prompts.PromptShown:Fire(tideglass)
+assert(tideglass.ActionText=="Return route unlocked","Tideglass advertised a boss guide")
 print("PASS per-player daily claim, visible UTC rollover, reapproach and listener cleanup")
+print("PASS crystal presentation of attune, named boss guide, completed survey and Tideglass")
 """
 DAILY_SERVER = """
 local p,other={attrs={},balance=0},{attrs={},balance=0}
@@ -266,6 +308,19 @@ if __name__ == "__main__":
         control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
         assert control.returncode and "District guide missed its corresponding crystal approach" in control.stderr, control.stderr
         print("PASS boss-center destination negative control")
+        boss_controls = (
+            (body.replace("player:SetAttribute(key,true)", """player:SetAttribute(key,true)
+            if boss then replicated.ScreamRemotes.Effect:FireClient(player,"SurveyBossGuide",nil,boss.id) end"""),
+             "First attune activated a boss guide"),
+            (body.replace("if boss and not player:GetAttribute(clearKey) then", "if boss then"),
+             "Completed survey still directed the player to the boss"),
+        )
+        for mutation, expected in boss_controls:
+            assert mutation != body
+            path.write_text(fixture(mutation), encoding="utf-8")
+            control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
+            assert control.returncode and expected in control.stderr, control.stderr
+            print("PASS boss guide negative control:", expected)
         client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
         path.write_text(CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
