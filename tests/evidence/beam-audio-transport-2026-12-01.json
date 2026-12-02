@@ -1,0 +1,112 @@
+{
+  "ok": true,
+  "clients": {
+    "attacker": {
+      "retired": 0,
+      "played": [
+        {
+          "at": 1796184480.056073,
+          "sequence": 1,
+          "asset": "rbxassetid://112589551277234"
+        },
+        {
+          "at": 1796184489.304245,
+          "sequence": 2,
+          "asset": "rbxassetid://112589551277234"
+        }
+      ],
+      "muted": true,
+      "ends": [
+        1,
+        2
+      ],
+      "pulses": [
+        {
+          "tier": 10,
+          "count": 17,
+          "sequence": 1,
+          "isLocal": true
+        },
+        {
+          "tier": 10,
+          "count": 18,
+          "sequence": 2,
+          "isLocal": true
+        }
+      ],
+      "count": 0,
+      "left": 0,
+      "parts": 0
+    },
+    "listener": {
+      "retired": 0,
+      "played": [
+        {
+          "at": 1796184480.007344,
+          "sequence": 1,
+          "asset": "rbxassetid://112589551277234"
+        },
+        {
+          "at": 1796184489.323264,
+          "sequence": 2,
+          "asset": "rbxassetid://112589551277234"
+        }
+      ],
+      "muted": true,
+      "ends": [
+        1,
+        2
+      ],
+      "pulses": [
+        {
+          "tier": 10,
+          "count": 17,
+          "sequence": 1,
+          "isLocal": false
+        },
+        {
+          "tier": 10,
+          "count": 18,
+          "sequence": 2,
+          "isLocal": false
+        }
+      ],
+      "count": 0,
+      "left": 0,
+      "parts": 0
+    }
+  },
+  "placeId": 0,
+  "rounds": [
+    {
+      "endsAt": 1796184483.61045,
+      "readyAt": 1796184488.6104465,
+      "sequence": 1,
+      "endedAt": 1796184483.678558,
+      "activeAt": 1796184479.645412
+    },
+    {
+      "endsAt": 1796184492.927445,
+      "sinceReady": 0.3175675868988037,
+      "sequence": 2,
+      "activeAt": 1796184488.928014,
+      "readyAt": 1796184497.9274194,
+      "endedAt": 1796184493.027853
+    }
+  ],
+  "gameId": 0,
+  "equipped": "IyoPop",
+  "preloaded": {
+    "attacker": {
+      "loaded": true,
+      "duration": 2.112
+    },
+    "listener": {
+      "loaded": true,
+      "duration": 2.112
+    }
+  },
+  "assetLevel": 10,
+  "base": "fda2752d2c0e172c314bab0fedfc5740e47a7672",
+  "scope": "Native zero-ID two-client Studio transport. Production sustained scheduler remotely cast twice with fixture mic/aim and temporary level; equipped tier 10 by normal Action. Sound prewarmed and both attack SoundGroups set to zero. Sound.Played observed, no audibility claim."
+}
