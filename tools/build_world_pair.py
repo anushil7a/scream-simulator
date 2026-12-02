@@ -17,6 +17,23 @@ ARENA = ROOT / "prototypes/resonance-arena"
 UNIVERSE_ID = 10776634121
 HALL_ID = 129633453937072
 ARCHIVED_PLACE_IDS = {90337242377543, 122465114514497}
+PROTECTED_IDS = ARCHIVED_PLACE_IDS | {UNIVERSE_ID, HALL_ID, 115277690549844, 10769005350, 10767534975}
+QA_STORE = "ScreamSimulator_IsolatedQA_v1"
+
+
+def isolated_targets(child, verification):
+    record = json.loads(verification.read_text(encoding="utf-8-sig"))
+    if not isinstance(record, dict):
+        raise ValueError("Expected an isolated universe membership record.")
+    universe, hall, places = (record.get(key) for key in ("universeId", "rootPlaceId", "placeIds"))
+    if not isinstance(places, list) or not all(type(n) is int and 0 < n < 2**53
+                                              for n in (universe, hall, child, *places)):
+        raise ValueError("Isolated targets and all listed places must be positive integer IDs.")
+    if PROTECTED_IDS.intersection((universe, hall, child, *places)):
+        raise ValueError("Isolated verification contains a protected universe or place ID.")
+    if hall == child or universe in places or not {hall, child} <= set(places):
+        raise ValueError("Isolated verification must list distinct Hall and Overworld places.")
+    return universe, hall
 
 
 def confirmed_overworld(place_id, verification_path):
@@ -72,7 +89,7 @@ end
 return Config""")
 
 
-def prepare_world(work, name, universe, source, destination, *, hall):
+def prepare_world(work, name, universe, source, destination, *, hall, isolated=False):
     release = universe != 0
     server = work / "src/ServerScriptService"
     client = work / "src/StarterPlayer/StarterPlayerScripts"
@@ -99,7 +116,16 @@ def prepare_world(work, name, universe, source, destination, *, hall):
     # Run the guard before any required module or profile/commerce service starts.
     guard = (f'if game:GetService("RunService"):IsStudio()~={str(not release).lower()}\n'
              f' or game.GameId~={universe} or game.PlaceId~={source} then return end\n')
-    for script in (server / "Bootstrap.server.luau", client / "Client.client.luau"):
+    scripts = (server / "Bootstrap.server.luau", client / "Client.client.luau")
+    if isolated:
+        rewrite(server / "Profiles.luau", 'RunService:IsStudio() and "ScreamSimulator_Studio_v2" or "ScreamSimulator_v1"',
+                f'"{QA_STORE}"')
+        # The same authorization gates ledger access, prompts, and receipt grants.
+        rewrite(server / "Commerce.luau", "allowed=function(player) return not shutdownDeadline and canPurchase(player) end",
+                "allowed=function() return false end")
+        scripts = sorted(path for path in (work / "src").rglob("*.luau")
+                         if path.name.endswith((".server.luau", ".client.luau")))
+    for script in scripts:
         script.write_text(guard + script.read_text(encoding="utf-8"), encoding="utf-8")
     project = json.loads((ROOT / "default.project.json").read_text(encoding="utf-8"))
     project["name"] = name
@@ -139,14 +165,20 @@ def matches_fields(record, expected):
     )
 
 
-def build_pair(output, overworld_id=None, verification=None):
+def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
     if (overworld_id is None) != (verification is None):
         raise ValueError("A release requires the Overworld place ID and saved universe verification.")
     release = overworld_id is not None
-    overworld_id = confirmed_overworld(overworld_id, verification) if release else 0
-    universe, hall_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
-    mode = "private-release" if release else "local-rehearsal"
-    suffix = "PrivateRelease" if release else "LocalRehearsal"
+    if isolated:
+        if not release:
+            raise ValueError("An isolated test requires the child place ID and saved universe verification.")
+        universe, hall_id = isolated_targets(overworld_id, verification)
+        mode, suffix = "isolated-test", "IsolatedTest"
+    else:
+        overworld_id = confirmed_overworld(overworld_id, verification) if release else 0
+        universe, hall_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
+        mode = "private-release" if release else "local-rehearsal"
+        suffix = "PrivateRelease" if release else "LocalRehearsal"
     roles = (("Hall", "ResonanceHall", hall_id, overworld_id),
              ("Overworld", "MasterOverworld", overworld_id, hall_id))
     output.mkdir(parents=True, exist_ok=True)
@@ -159,7 +191,7 @@ def build_pair(output, overworld_id=None, verification=None):
             work = snapshot / role
             name = f"{title}-{suffix}"
             shutil.copytree(source, work / "src")
-            project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall")
+            project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall", isolated=isolated)
             copy_assets(project, work)
             (work / "world.project.json").write_text(json.dumps(project), encoding="utf-8")
             places.append({"role": role, "file": f"{name}.rbxl", "placeId": place_id, "destinationPlaceId": peer_id})
@@ -198,14 +230,17 @@ def build_pair(output, overworld_id=None, verification=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--release", type=int, metavar="OVERWORLD_PLACE_ID")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--release", type=int, metavar="OVERWORLD_PLACE_ID")
+    target.add_argument("--isolated-test", type=int, metavar="OVERWORLD_PLACE_ID")
     parser.add_argument("--verified-places", type=Path, help="Saved verified universeId, rootPlaceId and placeIds JSON")
     parser.add_argument("--output", type=Path, default=ROOT / "build/world-pair")
     args = parser.parse_args()
-    if (args.release is None) != (args.verified_places is None):
-        parser.error("--release and --verified-places must be supplied together.")
+    place_id = args.release if args.isolated_test is None else args.isolated_test
+    if (place_id is None) != (args.verified_places is None):
+        parser.error("Supply --verified-places together with --release or --isolated-test.")
     try:
-        print(build_pair(args.output.resolve(), args.release, args.verified_places))
+        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

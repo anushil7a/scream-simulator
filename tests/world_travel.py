@@ -762,6 +762,13 @@ run(GATE + HALL_WORLD_SETUP + WORLD, checks=HALL_WORLD_CHECKS)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
 run(guide_cards, setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+private_ids = (
+    (10776634121, 99000000002, 99000000003),
+    (99000000001, 129633453937072, 99000000003),
+    (99000000001, 99000000002, 129633453937072),
+    (99000000001, 115277690549844, 99000000003),
+    (99000000001, 99000000002, 115277690549844),
+)
 for flag in ("--travel-studio-ids", "--travel-client-ids"):
     for ids, extra, message in (
         ((0, 99000000002, 99000000003), (), "positive approved test universe ID"),
@@ -776,14 +783,18 @@ for flag in ("--travel-studio-ids", "--travel-client-ids"):
                                  flag, *map(str, ids), *extra],
                                 capture_output=True, text=True, timeout=10)
         assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
-print("PASS fourteen linked gameplay build input guards")
+    for ids in private_ids:
+        result = subprocess.run([sys.executable, str(ROOT / "tests/build_sustained_review.py"), flag, *map(str, ids)],
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == 2 and "known production IDs" in result.stderr, result.stdout + result.stderr
+print("PASS linked gameplay build input guards")
 
 with tempfile.TemporaryDirectory(prefix='travel-id-guard-') as directory:
     output = Path(directory)
     for ids in ((10769005350, 99000000002, 99000000003),
                 (10767534975, 99000000002, 99000000003),
                 (99000000001, 90337242377543, 99000000003),
-                (99000000001, 99000000002, 122465114514497)):
+                (99000000001, 99000000002, 122465114514497), *private_ids):
         with patch.object(sys, 'argv', ['build_world_travel.py', '--test-ids', *map(str, ids)]), \
              patch.object(build_world_travel.subprocess, 'run', side_effect=AssertionError(
                  'Geometry-only builder reached the compiler for known production IDs')) as compiler, \
@@ -796,7 +807,7 @@ with tempfile.TemporaryDirectory(prefix='travel-id-guard-') as directory:
                 raise AssertionError('Geometry-only builder accepted known production IDs')
             compiler.assert_not_called()
             assert not list(output.iterdir()), 'Rejected test IDs left build artifacts'
-print('PASS four geometry-only production ID guards')
+print('PASS geometry-only production ID guards')
 
 # Drive the actual builders against isolated output directories. A tool failure
 # after writing half an artifact must preserve both previous published files.

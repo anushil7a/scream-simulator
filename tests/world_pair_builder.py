@@ -129,3 +129,118 @@ with tempfile.TemporaryDirectory() as directory:
         assert builder.build_pair(output) == built
 
 print("PASS verified universe guards, reciprocal release settings and atomic local pair packaging")
+# Invented IDs exercise packaging only; a membership file is supplied evidence, not an API lookup.
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    universe, hall, world = 99100000001, 99100000002, 99100000003
+    record = {"universeId": universe, "rootPlaceId": hall, "placeIds": [hall, world]}
+    verification = root / "places.json"
+    output = root / "output"
+
+    def build(child=world):
+        return builder.build_pair(output, child, verification, isolated=True)
+
+    for key, value, reason in (
+        ("universeId", True, "positive integer"), ("universeId", float(universe), "positive integer"),
+        ("rootPlaceId", 0, "positive integer"), ("rootPlaceId", world, "distinct Hall"),
+        ("placeIds", [hall], "distinct Hall"), ("placeIds", [hall, world, universe], "distinct Hall"),
+        ("placeIds", [hall, world, False], "positive integer"), ("placeIds", [hall, float(world)], "positive integer"),
+        ("placeIds", [str(hall), world], "positive integer"),
+    ):
+        verification.write_text(json.dumps({**record, key: value}))
+        expect_error(build, reason)
+    for protected in builder.PROTECTED_IDS:
+        for key, value in (("universeId", protected), ("rootPlaceId", protected), ("placeIds", [world, hall, protected])):
+            verification.write_text(json.dumps({**record, key: value}))
+            expect_error(build, "protected")
+    verification.write_text(json.dumps(record))
+    for child in (True, float(world), -1, 2**53):
+        expect_error(lambda: build(child), "positive integer")
+    expect_error(lambda: build(hall), "distinct Hall")
+    expect_error(lambda: builder.build_pair(output, isolated=True), "requires")
+    assert not output.exists()
+
+    checked = []
+    def inspect_isolated(command, **options):
+        if command[0] != "rojo":
+            return
+        project_path = Path(command[2])
+        project = json.loads(project_path.read_text())
+        src = project_path.parent / "src"
+        server = src / "ServerScriptService"
+        shared = src / "ReplicatedStorage/Shared"
+        role = "Hall" if (server / "Arena.server.luau").exists() else "Overworld"
+        source, destination = (hall, world) if role == "Hall" else (world, hall)
+        settings = (server / "TravelSettings.luau").read_text()
+        assert settings.strip() == (f"return {{rehearsal=false,universe={universe},source={source},destination={destination},"
+                                    "clientTest=true,combat=true,persistent=true}")
+        assert "LocalSustainedPrototype" not in project["tree"]["Workspace"].get("$attributes", {})
+        assert (server / "DeveloperAccess.luau").read_bytes() == (ROOT / "src/ServerScriptService/DeveloperAccess.luau").read_bytes()
+        prefix = ('if game:GetService("RunService"):IsStudio()~=false\n'
+                  f' or game.GameId~={universe} or game.PlaceId~={source} then return end\n')
+        scripts = [p for p in src.rglob("*.luau") if p.name.endswith((".server.luau", ".client.luau"))]
+        assert all(p.read_text().startswith(prefix) for p in scripts)
+        config = (shared / "Config.luau").read_text()
+        movement = config[config.index("Config.MovementPassId = "):config.index("Config.Gear=")]
+        fixture = """
+local studio=false
+local promptCalls=0
+local marketplace={PromptGamePassPurchase=function()promptCalls+=1 end,PromptProductPurchase=function()promptCalls+=1 end}
+local player={UserId=7, Parent=true}
+local dbCalls=0
+local services={MarketplaceService=marketplace,RunService={IsStudio=function()return studio end},
+ Players={PlayerRemoving={Connect=function()end},GetPlayerByUserId=function()return player end},
+ ReplicatedStorage={Shared={Config={},ProfileLease={}}},HttpService={GenerateGUID=function()return "fake" end},
+ DataStoreService={GetDataStore=function(_,name)dbCalls+=1;assert(name=="ScreamSimulator_IsolatedQA_v1");return {} end}}
+local game={JobId="fake",GetService=function(_,name)return assert(services[name],name)end}
+game.ReplicatedStorage=services.ReplicatedStorage
+local script={Parent={Entitlements={}}}
+local Config=game.ReplicatedStorage.Shared.Config
+local Enum={ProductPurchaseDecision={NotProcessedYet="retry"}}
+local require=function(ref)return ref end
+local function guarded()
+""" + prefix + """return true
+end
+"""
+        fixture += f"""
+game.GameId={universe};game.PlaceId={source};assert(guarded())
+studio=true;assert(not guarded());studio=false
+game.PlaceId={destination};assert(not guarded());game.PlaceId={source}
+game.GameId=10776634121;assert(not guarded());game.GameId={universe}
+"""
+        fixture += movement
+        for variable, path in (("profiles", server / "Profiles.luau"), ("catalog", shared / "ShopCatalog.luau"),
+                               ("ledger", shared / "BoostLedger.luau"), ("commerce", server / "Commerce.luau")):
+            if variable == "commerce":
+                fixture += "game.ReplicatedStorage.Shared.ShopCatalog=catalog;game.ReplicatedStorage.Shared.BoostLedger=ledger\n"
+            fixture += f"local {variable}=(function()\n{path.read_text(encoding='utf-8')}\nend)()\n"
+        fixture += """
+assert(dbCalls==1 and type(profiles.Load)=="function" and type(profiles.Save)=="function")
+assert(Config.MovementPassId==0)
+for _,item in catalog.Items do assert(item.id==0 and not catalog.OfferId(item,Config.MovementPassId)) end
+-- Even accidental positive product metadata must not open the ledger or grant a receipt.
+catalog.Get("XP").id=4711
+local notices=0
+commerce.Start(function()return true end,function()notices+=1 end)
+commerce.Load(player);commerce.Activate(player,"xp");commerce.Prompt(player,"XP")
+assert(notices==1 and marketplace.ProcessReceipt({PlayerId=7,ProductId=4711})=="retry")
+local status=commerce.Status(player)
+assert(not status.ready and status.inventory.coins==0 and status.ends.xp==0 and commerce.Multiplier(player,"xp")==1)
+commerce.BeginShutdown(100)
+assert(not commerce.Busy(player) and not commerce.HasTransactions() and dbCalls==1 and promptCalls==0)
+"""
+        path = root / f"{role}.luau"
+        path.write_text(fixture, encoding="utf-8")
+        real_run(["luau", str(path)], check=True)
+        checked.append(role)
+        Path(command[-1]).write_bytes(role.encode())
+
+    real_run = subprocess.run
+    with patch.object(builder.subprocess, "run", side_effect=inspect_isolated):
+        pair = build()
+    result = json.loads((pair / "pair.json").read_text())
+    assert checked == ["Hall", "Overworld"] and result["mode"] == "isolated-test" and result["persistentProfiles"] is True
+    assert [p["file"] for p in result["places"]] == ["ResonanceHall-IsolatedTest.rbxl", "MasterOverworld-IsolatedTest.rbxl"]
+    assert result["rootPlaceId"] == hall and result["universeId"] == universe
+    assert [(p["placeId"], p["destinationPlaceId"]) for p in result["places"]] == [(hall, world), (world, hall)]
+print("PASS isolated target rejection, both role guards, QA profile store and inert marketplace")

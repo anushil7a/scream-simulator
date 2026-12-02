@@ -4,9 +4,13 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from build_world_pair import PROTECTED_IDS
+
 HALL = ROOT / 'prototypes/resonance-arena'
 TRAVEL = HALL / 'travel'
 
@@ -15,7 +19,7 @@ def validate_test_ids(parser, ids):
     universe, city, hall = ids
     if not all(0 < value < 2**53 for value in ids) or city == hall:
         parser.error('Use a positive approved test universe ID and distinct positive test place IDs.')
-    if universe in {10769005350, 10767534975} or {city, hall} & {90337242377543, 122465114514497}:
+    if PROTECTED_IDS.intersection(ids):
         parser.error('The travel test pair cannot target known production IDs.')
 
 

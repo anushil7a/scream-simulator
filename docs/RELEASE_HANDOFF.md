@@ -40,6 +40,21 @@ At 11:24 UTC on December 2, Studio's `MarketplaceService:GetProductInfoAsync` re
 
 An offline replay used the packaged shop modules and private-universe configuration from each pinned place. With those sale flags, all eleven pass buttons read **UNAVAILABLE** and both unconfigured boosts read **COMING SOON**. Invoking all thirteen button callbacks sent zero requests. In separate synthetic controls, offering Spectrum at 49 Robux enabled only its button, and an existing owner's Spectrum button read **OWNED**. The GUI, player snapshot and purchase requests were simulated. Recheck availability when the owner changes sales. The two boosts still need product IDs, and real entitlement grants and receipt delivery need an approved test. [Creator Hub passes](https://create.roblox.com/dashboard/creations/experiences/10776634121/monetization/passes)
 
+### Build for an isolated two-player test
+
+Use a separate, owner-approved private Roblox experience for the voice, travel and save playtest. Its start place must be the PvP Hall, with a distinct Overworld child. In Creator Hub, verify the owner, private access, universe ID, start-place ID and both place memberships. Save the checked numeric values in a local JSON file with fields `universeId`, `rootPlaceId` and `placeIds` (an array containing both place IDs). The builder reads this record offline. Roblox permissions and ownership still need that Creator Hub check.
+
+From a clean checkout of the intended game source plus this builder, save the record as `build/qa-places.json` and supply the verified Overworld ID:
+
+```powershell
+$overworldId = Read-Host 'QA Overworld place ID'
+python tools/build_world_pair.py --isolated-test $overworldId --verified-places .\build\qa-places.json
+```
+
+The output directory contains `ResonanceHall-IsolatedTest.rbxl`, `MasterOverworld-IsolatedTest.rbxl` and `pair.json`. Check both hashes and destinations before requesting upload approval. Dedicated QA profiles use `ScreamSimulator_IsolatedQA_v1`. Both places use the normal save lease and release it for travel. Purchases are disabled. Exercise earned progress with ordinary player controls. With two eligible testers, confirm speech in Beams OFF mode, beam damage in ON mode, combat travel lockout, travel in both directions, and the same earned progress after rejoin. Use the separate commerce checklist for paid grants.
+
+The builder was exercised locally with invented IDs. Both serialized worlds rejected incorrect place/runtime bindings, and their packaged save modules preserved the tested progress across 16 simulated handoffs. Hosted voice, teleports and durable storage require a real test target and a separately approved deployment.
+
 ### Checking the Hall portal on touch
 
 In the local Hall, turn toward the cyan arch and walk within ten studs of the prompt anchor. With the iPhone 7 landscape profile, the visible hand control is labeled **OVERWORLD / Preview portal**. The native Studio window showed this control and the Roblox menu icons even when the viewport-only capture omitted them. A 650 ms pointer hold on the visible hand control produced touch input, a hold-began event, a trigger event and the same-place rehearsal confirmation with place and universe IDs both zero. Capture the device window for touch acceptance. For an authorized private-client test, hold the on-screen control and verify arrival in the intended place in both directions. [Phone views at spawn and at the arch](images/hall-and-harbor-2026-12-02/phone-portal.jpg)
