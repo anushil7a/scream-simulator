@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## From the viaduct into Astral Sanctuary
+
+Plum slate paving now follows the turn from the Caldera ascent into the shrine. The existing arrow sits above the paving, and a bronze sill marks where the path meets the circular island. The survey crystal and Eclipse Conductor remain visible from the approach. [Matched Studio views](images/astral-viaduct-2026-12-01/shrine-landing.jpg)
+
 ## Read the PvP boundary at Hall spawn
 
 The entrance board now says “CROSS LINE FOR PvP” above the ordinary touch HUD. The existing posts still define the same physical passage. On the two landscape phone profiles, the warning fits beside the menu at spawn and remains visible as players approach the blue boundary. [Before and after on both phone profiles](images/hall-and-harbor-2026-12-02/apron-warning.jpg)

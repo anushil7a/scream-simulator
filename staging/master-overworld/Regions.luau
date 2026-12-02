@@ -242,18 +242,51 @@ local function shrineViaduct(parent)
 	end
 	-- The outside turn gets a short elbow fascia, with the arena landing left open.
 	local turn=landing.CFrame*CF(0,0,-landing.Size.Z/2)
+	local landfallStart,landfallEnd=19,33.55
+	local landfallSpan=landfallEnd-landfallStart
+	local landfallMiddle=(landfallStart+landfallEnd)/2
+	local pavingTop=landing.Size.Y/2
+	local paleEdge=Color3.fromRGB(152,142,166)
+	local pathStone=Color3.fromRGB(104,78,134)
 	piece(model,"Landing crosshead",V(landing.Size.X,.95,.8),
 		turn*CF(0,-landing.Size.Y/2+.25,.36),beamStone,stone,false)
-	piece(model,"Landing turn coping",V(1.15,.46,19),
-		turn*CF(-landing.Size.X/2+.6,landing.Size.Y/2-.17,9.5),silver,metal,false)
-	piece(model,"Landing turn bead",V(1.24,.2,19),
-		turn*CF(-landing.Size.X/2+.6,landing.Size.Y/2-.38,9.5),bronze,metal,false)
+	piece(model,"Landing turn coping",V(1.15,.46,landfallStart),
+		turn*CF(-landing.Size.X/2+.6,pavingTop-.17,landfallStart/2),silver,metal,false)
+	piece(model,"Landing turn bead",V(1.24,.2,landfallStart),
+		turn*CF(-landing.Size.X/2+.6,pavingTop-.38,landfallStart/2),bronze,metal,false)
+	-- The flat paving meets the slope at the open side of the turn and continues to the shrine rim.
+	for _,bay in {{"Turn paving",0,landfallStart,deckColors[#deckColors]},
+		{"Landfall paving",landfallStart,landfallEnd,pathStone}} do
+		local name,first,last,color=table.unpack(bay)
+		piece(model,name,V(landing.Size.X-1.2,.036,last-first),
+			turn*CF(0,pavingTop+.02,(first+last)/2),color,stone,false).CastShadow=false
+	end
 	-- Local +Z is west along the landing. A single inlaid arrow repeats the turn.
-	local inlay=turn*CF(-4,landing.Size.Y/2+.025,9.5)
+	local inlay=turn*CF(-4,pavingTop+.054,landfallStart/2)
 	piece(model,"Turn arrow stem",V(.78,.045,7.7),inlay,silver,Enum.Material.SmoothPlastic,false).CastShadow=false
 	for _,side in {-1,1} do
 		piece(model,"Turn arrow head",V(.78,.045,3.65),inlay*CF(side*1.2,0,2.75)*A(0,-side*.75,0),
 			silver,Enum.Material.SmoothPlastic,false).CastShadow=false
+	end
+
+	-- Finish the exposed deck before the survey plinth. The corbels run into the circular shrine wall.
+	piece(model,"Landfall sill",V(landing.Size.X-2.35,.045,.92),
+		turn*CF(0,pavingTop+.055,30.25),paleEdge,Enum.Material.SmoothPlastic,false).CastShadow=false
+	piece(model,"Landfall bronze key",V(landing.Size.X-3.3,.026,.23),
+		turn*CF(0,pavingTop+.086,30.25),bronze,metal,false).CastShadow=false
+	for _,side in {-1,1} do
+		local edge=side*(landing.Size.X/2-.6)
+		piece(model,"Landfall coping",V(1.15,.46,landfallSpan),
+			turn*CF(edge,pavingTop-.17,landfallMiddle),side<0 and silver or paleEdge,metal,false)
+		piece(model,"Landfall bead",V(1.24,.2,landfallSpan),
+			turn*CF(edge,pavingTop-.38,landfallMiddle),bronze,metal,false).CastShadow=false
+		local bearing=side*(landing.Size.X/2-2.35)
+		piece(model,"Landfall corbel",V(3.4,4.15,landfallSpan),
+			turn*CF(bearing,-pavingTop-1.96,landfallMiddle)*A(0,0,pi),beamStone,stone,false,"Wedge")
+		piece(model,"Landfall socket",V(4.65,4.9,1.65),
+			turn*CF(bearing,-pavingTop-2.12,landfallEnd-.55),basalt,stone,false)
+		piece(model,"Landfall bearing band",V(4.71,.26,1.72),
+			turn*CF(bearing,-pavingTop-.32,landfallEnd-.55),bronze,metal,false).CastShadow=false
 	end
 	model.Parent=parent
 end

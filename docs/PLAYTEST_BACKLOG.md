@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## The Astral shrine landing
+
+The ascent used to end at a bare purple slab, with the silver edge stopping partway to the island. In the first trial, a short rectangle of paving looked like a mat. The final two slate sections meet beneath the direction arrow and continue to the shrine. Two stone brackets now join the landing to the island below the deck. The fourteen decorative pieces are anchored and excluded from touch, collision and beam queries. [Original and final approach](images/astral-viaduct-2026-12-01/shrine-landing.jpg)
+
+The zero-ID Studio fixture passed 130 ramp probes, 12 landing probes, 64 tether checks and a 36-waypoint walking route. Four no-jump traversals passed on the two sides of the crystal. All 84 floor samples stayed on the original 64.08-stud deck. Eight chest-height sightlines remained clear, and both lanes had sight of the crystal inside its nine-stud interaction range. Shortening one paving section by 0.2 stud failed the continuity check. Restoring it passed. Independent visual review covered desktop and emulated iPhone 7.
+
 ## Reading the Hall entrance on a phone
 
 From the matched scripted spawn view on the iPhone 7 Studio profile, the stats panel covered about 85% of the original warning’s projected text area. The revised sign is raised above the panel and closer to the walking lane. It now reads “CROSS LINE FOR PvP.” The sign and its new braces are decorative. The two original solid posts retain their positions. Matched captures on iPhone 7 and iPhone 17 Pro landscape show the full warning. At the crossing the top of the title can leave the view, while the instruction and the PvP status badge remain visible. [Studio comparison](images/hall-and-harbor-2026-12-02/apron-warning.jpg)
