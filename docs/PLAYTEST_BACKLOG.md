@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall spawn on the iPhone 7 landscape profile
+
+The old direct-join welcome needed 21 logical pixels of scrolling. We displayed the old and revised server strings in the same native notice widget with saving disabled. The revised text occupied two lines and used a 44-pixel canvas in a 44-pixel viewport. The fixture still showed temporary progress. This comparison exercised the real renderer with injected join copy. [Matched direct-join messages](images/hall-and-harbor-2026-12-02/hall-join-notice.jpg)
+
+In a separate fresh Play run, the packaged zero-ID Hall showed its saving-disabled notice first. Its portal-arrival guidance then displayed for 4.07 seconds and cleared without scrolling. The old rehearsal guidance remained in the final capture, 22 seconds after Play. A touch-emulated joystick moved the player 21.1 studs across the blue line at 100 HP and the zone badge switched to PvP. The Overworld arrival already fit and cleared in 4.16 seconds. Physical phone input, human comprehension and a real two-place round trip still need testing. [Timed Hall captures](images/hall-and-harbor-2026-12-02/hall-first-20s.jpg)
+
 ## The ocean seen from the high shrine
 
 A fixed reverse view from Astral showed a solid turquoise strip beyond the rippled water. Turning the nine backdrop tiles magenta in a disposable client turned the strip magenta while the adjacent water stayed blue. The chosen tile color is RGB (100, 148, 171). On Studio Automatic the distance between the two sampled RGB colors dropped from 58.0 to 21.2 in the trial. Reopening the rebuilt place gave 14.8 in the same areas, with the moving near water sampled at a different instant. All nine authored tile colors and the Terrain water settings were verified in this fresh session. On desktop graphics level 3 it dropped from 79.7 to 13.2. These are color measurements from the paired images. The Stormbreak lookout did not expose this strip at its lower elevation. A faint geometric join remains at the high shrine. Physical-phone rendering is unverified. [Matched Astral views](images/astral-viaduct-2026-12-01/distant-water.jpg)

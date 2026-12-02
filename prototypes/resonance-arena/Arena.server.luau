@@ -367,7 +367,7 @@ if crossPlace then
  world.Parent=workspace
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "Safe arrival. The blue line marks the arena. The overworld portal is behind you.")
+  "Cross the blue line for PvP. Cyan portal to Overworld.")
  return
 end
 

@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## First directions in Resonance Hall
+
+The Hall welcome now fits above the beam controls on the iPhone 7 landscape profile. It names the spawn shield and the portal on the safe apron. Players arriving from the other world also get a short direction to cross the blue line for PvP. [Join message in the phone HUD](images/hall-and-harbor-2026-12-02/hall-join-notice.jpg)
+
 ## Distant water from Astral Sanctuary
 
 The high shrine overlooks the edge of the Terrain ocean. The distant water tiles now use a muted blue that follows the nearer water into the horizon. The Stormbreak lookout still looks across the animated Terrain surface. [Matched water views](images/astral-viaduct-2026-12-01/distant-water.jpg)

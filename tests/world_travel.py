@@ -645,6 +645,7 @@ assert(hall.key=="welcome" and hall.message:find("spawn shield",1,true)
  and hall.message:find("cyan training portal",1,true) and hall.message:find("safe apron",1,true)
  and not hall.message:find("explore the coast",1,true),
  "Hall got the City welcome or missing play instructions")
+assert(utf8.len(hall.message)<=84,"Hall welcome exceeded its compact copy budget")
 Config.ResonanceTravel=true
 for _,linked in {false,true} do
  Config.ResonanceTravelLinked=linked
@@ -652,6 +653,7 @@ for _,linked in {false,true} do
  assert(paired.key=="welcome" and paired.message:find("cyan overworld portal",1,true)
   and paired.message:find("safe apron",1,true) and paired.message:find("spawn shield",1,true),
   "Paired Hall welcome does not name its overworld portal")
+ assert(utf8.len(paired.message)<=84,"Hall welcome exceeded its compact copy budget")
 end
 local recovery=join(false,"Progress may be missing")
 assert(recovery.message=="Progress may be missing" and recovery.key==nil,"Hall welcome masked profile recovery")
@@ -661,6 +663,22 @@ print("PASS 6 world-specific join welcome checks")
 '''
 
 run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+arena = (ROOT / 'prototypes/resonance-arena/Arena.server.luau').read_text(encoding='utf-8')
+peer_start = arena.index(' crossPlace.BindArrival(')
+peer_arrival = arena[peer_start:arena.index('\n return', peer_start)]
+PEER_SETUP = r'''
+local point, Vector3 = 10, {zAxis=1}
+local CFrame = {lookAt=function(at,toward) return {at,toward} end}
+local peerMessage
+local crossPlace = {BindArrival=function(destination,message) peerMessage=message end}
+'''
+PEER_CHECKS = r'''
+assert(utf8.len("Arrival rehearsal. "..peerMessage)<=80,"Hall peer arrival exceeded its compact copy budget")
+assert(peerMessage:find("blue line for PvP",1,true) and peerMessage:find("Cyan portal to Overworld",1,true),
+ "Hall peer arrival lost the crossing cue or Overworld exit")
+print("PASS compact Hall peer arrival and both actionable directions")
+'''
+run(peer_arrival, setup=PEER_SETUP, checks=PEER_CHECKS)
 run(GATE)
 start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
 end = server.index('local function arrivedFromAnotherPlace', start)
@@ -857,6 +875,11 @@ if '--negative-controls' in sys.argv:
         'Paired Hall welcome does not name its overworld portal', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),
         'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('Fight after spawn shield ends.', 'Fight on the floor after your spawn shield ends.'),
+        'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(peer_arrival.replace('Cross the blue line for PvP. Cyan portal to Overworld.',
+                             'Safe arrival. The blue line marks the arena. The overworld portal is behind you.'),
+        'Hall peer arrival exceeded its compact copy budget', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', ''),
         'Rehearsal advertised a real transfer')
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', 'prompt.ActionText="Preview portal"'),
