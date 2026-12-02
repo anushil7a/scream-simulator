@@ -1,5 +1,20 @@
 # Native PvP reward validation
 
+## December 1 · One beam across the Meridian Bowl boundary
+
+Two local Studio clients ran the normal beam scheduler against the committed staging map. The defender walked diagonally out of the circular arena and back during one attack. Five initial ticks took the defender from 100 HP to 87. Five aligned, unobstructed ticks outside produced zero contact and zero damage. Seven ticks after reentry reduced health to 68. Every safe tick was still inside the circle's bounding square.
+
+Both clients sampled the production zone label 36 times. On the defender, samples more than one stud from the boundary showed **ARENA • PvP ON → SAFE • PvP OFF → ARENA • PvP ON**. The label fit the viewport and its ScreenGui was enabled. Earlier fixture trials correctly failed when aim missed, the defender never crossed, or the initial readable label was too close to the boundary.
+
+Run `python tests/meridian_crossing/build.py`. Open `build/MeridianDiagonalReentryQA.rbxl` locally and run this in the Studio edit command bar:
+
+```lua
+local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "MeridianDiagonalReentryQA")
+print(game:GetService("HttpService"):JSONDecode(result).ok)
+```
+
+The fixture uses scripted walking, focus, aim and microphone level, temporary profiles and zero place IDs. The result covers local replication and damage admission. Physical microphones, human HUD readability, console input and internet latency need separate playtests. Sample timing, HP and HUD transitions are in [the native trace](../tests/evidence/meridian-diagonal-reentry-native-2026-12-01.json).
+
 ## November 22 two-client Action and notice check
 
 - Source `aaa7268aa280dea02eeabb26942d4e721fb67c58`, guarded local Studio place `CityKONoticeTransportReview.rbxl`, one local server and two local clients. The fixture staged level-1 avatars in Coastal Arena with an eight-stud clear beam path, used synthetic ready/focus and sent standard beam actions through `ScreamRemotes.Action`. The server determined damage, credit, protection, ejection and the reward. Both local clients displayed the production notification view. The first attempt acknowledged a cast but never damaged the defender while the mic controller still ran alongside synthetic input. The scoped rerun disconnected microphone input in the disposable clients before injecting readiness and beam power.
