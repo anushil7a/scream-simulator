@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+[Titan Stadium](PLAYTEST_BACKLOG.md#watching-the-golem-from-titan-stadium) has open west spectator aisles and a slate resonator floor. Native Studio verified all twelve stair routes, the Golem sightline, and both attack warnings.
+
 The [landscape phone status strip](PLAYTEST_BACKLOG.md#reading-zone-warnings-on-a-landscape-phone) now uses 15 px text. Four phone profiles and one tablet passed native Studio fit checks.
 
 The [moving Bell Cascade check](PLAYTEST_BACKLOG.md#crossing-a-bell-cascade-warning-while-firing) verified that the aimed warning and zone status agree across a committed circle boundary. Human safe-route selection under beam effects remains open.

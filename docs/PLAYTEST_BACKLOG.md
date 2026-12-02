@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Watching the Golem from Titan Stadium
+
+The western ruin terrace crossed the spectator stairs. Without jumping, a Studio character stopped at local z55.3 on the right aisle of the 258-degree gallery. From the top row a ray toward the ring hit a sandstone pier just 7.91 studs away. The ruins now stand 32 studs farther west, behind the galleries. Bronze entry sills and silver tread edges pick out the west aisles. The final character walked up all 12 aisles without jumping and the top-row ray reached the ring. [Matched native spectator and approach views](images/titan-stadium-2026-12-01/gallery.jpg).
+
+A slate resonator floor now covers the pale road through the ring. The plain fighting surface sits inside a dark engraved outer course. Review removed two projecting road collars to keep the perimeter continuous. Its 18 anchored decorative pieces leave the original island responsible for ground collision and queries. The Golem's existing boundary and committed warnings remain visible above it. A level-100 scripted yellow beam registered 11 updates and reduced Golem health from 435 to 195. [Fault Line and Woofer Slam in Studio](images/titan-stadium-2026-12-01/floor.jpg).
+
+In a disposable zero-ID place, staging/master-overworld/check_titan_gallery.luau checked 432 stair samples, both approaches at each gallery, seating, sightlines, ruin footing support, floor construction, ground query identity and clearance. The original map failed the aisle check. The floor guards rejected a simulated road piercing and buried boundary. Visual review covers the captured camera positions. Physical-device FPS, multiplayer streaming and human play on the new floor remain open.
+
 ## Reading zone warnings on a landscape phone
 
 On the iPhone 17 Pro Studio profile the warning beneath the menu used an 11 px font in a 190 by 14 box. During the Conductor encounter its instruction was visibly smaller than the controls on either side. Landscape touch viewports at least 448 pixels wide and under 540 pixels high now use 15 px text across the 242 px status rail. The full menu and pass button hitboxes end at y48, where the status begins. It ends one pixel above the health card. Independent visual review confirmed improved readability in the [matched combat captures](images/conductor-warnings-2026-12-01/compact-status.jpg).

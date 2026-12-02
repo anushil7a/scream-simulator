@@ -94,7 +94,7 @@ local function carvedPier(m,o,h)
 end
 
 local function titan(m,o)
-	-- The west terrace stands beside the north/south CoastArena path.
+	-- The ruin precinct stands behind the west galleries on the island shelf.
 	carvedPier(m,o*CF(33,0,-5),5.5)
 	carvedPier(m,o*CF(-27,0,-8),8.2)
 	piece(m,"Ruined inscription beam",V(13,2.5,3.5),o*CF(-19,1.25,-8)*A(0,.17,0),basalt,stone,true)
@@ -376,7 +376,7 @@ local function coast(m,o)
 end
 
 local sites={
-	golem={"Titan Stadium",titan,-60,0,90},
+	golem={"Titan Stadium",titan,-92,0,90},
 	ignis={"Inferno Caldera",caldera,51,-48,0},
 	conductor={"Astral Sanctuary",sanctuary,-38,0,270},
 	leviathan={"Stormbreak Coast",coast,26,44,0},
