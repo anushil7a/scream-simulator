@@ -2588,7 +2588,9 @@ render=function()
    combatSummary..=string.format("\nAT LEVEL %d: %d HP · %s",nextStyle.level,nextStats.health,forecast)
   end
   info(combatSummary,narrow and 112 or 82)
-  info("Sound styles change audio, not damage or range. These limits use your current level for the next attack. Lower voice power and cover shorten reach. Maximum DPS requires full power and continuous contact.",narrow and 150 or 96)
+  local styleHelp=sustainedRules and "Your beam shape changes automatically every 10 levels. Equipping a sound changes only the audio. Lower power and cover shorten reach. Maximum DPS requires full power and continuous contact."
+   or "Your equipped style sets the burst effect. Your level sets maximum damage and range. Lower power reduces both, and cover stops the burst."
+  info(styleHelp,narrow and 150 or 96)
   for _,s in ipairs(Config.Sounds) do
    local c=card(sustainedRules and (narrow and 108 or 64) or (narrow and 150 or 76))
    if data.signalDeckPass==true then ShopUI.SignalDeckSkin(c) end

@@ -489,10 +489,10 @@ local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color
   end
  end
 end
-local function sonicFork(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
  local thickness=math.min(.18+width*.08,length*.055)
- local reach=math.min(radius*.91,(width*.49-thickness*.5)/1.08,length*.19)
- local tilt=.53+.08*math.sin(age*2.2)
+ local reach=math.min(width*.49-thickness*.5,length*.19)*launchScale
+ local tilt=.12+.06*math.sin(age*2.2)
  local split=right*math.cos(tilt)+up*math.sin(tilt)
  local tone=color:Lerp(white,.12)
  for stream=1,2 do
@@ -500,8 +500,10 @@ local function sonicFork(rig,origin,dir,right,up,length,width,radius,age,color,s
   local previous=origin
   for i=1,spec.forkSegments do
    local t=i/spec.forkSegments
-   local envelope=i==spec.forkSegments and 0 or math.sin(t*math.pi)
-   local drift=1+.08*math.sin(t*math.pi*4-age*5.4)
+   -- Open beside the muzzle, then keep the two shoulders apart until contact.
+   local shoulder=math.min(1,t*6,(1-t)*6)
+   local envelope=shoulder*(2-shoulder)
+   local drift=.96+.04*math.sin(t*math.pi*4-age*5.4)
    local point=origin+dir*(length*t)+split*(side*reach*envelope*drift)
    local taper=.47+.53*math.sin((i-.5)*math.pi/spec.forkSegments)
    line(rig,previous,point,thickness*taper,tone,.12+(1-taper)*.26)
@@ -563,7 +565,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local right,up=basis.RightVector,basis.UpVector
   local age=now-rig.born;local tier=spec.tier
   local quiet=reduced or rig.reduced or contactReduced
-  local radius=width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)*Style.LaunchScale(age,quiet or distance>Style.FarDistance)
+  local launchScale=Style.LaunchScale(age,quiet or distance>Style.FarDistance)
+  local radius=width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)*launchScale
   local finish=origin+dir*length
   -- Smooth low-amplitude breathing; no screen flash, camera shake or lights.
   local pulse=(quiet or distance>Style.FarDistance) and 1 or 1+.035*math.sin(age*9)
@@ -654,7 +657,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
     semanticCollarEnd=rig.used
    elseif fork then
-    sonicFork(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+    sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
     semanticCollarEnd=rig.used
    end
    for ring=1,spec.waveSegments and 0 or spec.rings do

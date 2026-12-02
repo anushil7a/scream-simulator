@@ -46,7 +46,7 @@ for _,width in ipairs({288,328,358,592,672})do
  nextTab=nil;top.children[3].callback()
  check(nextTab=='Style','Gear shortcut did not open Gear')
  check(top.children[2].pos[2]+width+top.children[2].size[2]<width+top.children[3].pos[2],'Milestone overlapped the Gear shortcut')
- check(string.find(text,'Sound styles change audio, not damage or range.',1,true),'Shared explanation removed')
+ check(string.find(text,automatic and 'Equipping a sound changes only the audio.' or 'Your equipped style sets the burst effect.',1,true),'Wrong collection explanation')
  for _,c in ipairs(cards)do
   check(#c.children==(automatic and 2 or 3),'Unexpected description row')
   check(c.height==(automatic and (narrow and 108 or 64) or (narrow and 150 or 76)),'Empty card space retained')

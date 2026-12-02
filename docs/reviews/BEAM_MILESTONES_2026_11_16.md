@@ -1,5 +1,19 @@
 # Beam milestone candidate, November 16
 
+## Level 20 and 30 on phone and Xbox profiles
+
+At baseline `caddf0d`, the iPhone 7 landscape profile used a 667 × 375 viewport and touch input mode. The Xbox One profile used 1920 × 1080 and gamepad input mode. In each pair, the same third-person camera looked slightly across the firing lane, with Aurelia held in position. The default gold beam followed the same aim direction. Samples were matched at 0.20 and 1.00 seconds after the first visible beam frame, within 0.003 seconds across tiers. Both profiles used the full-detail renderer.
+
+An independent reviewer saw the anonymous A shots as a narrow shaft and the B shots as a wide plume with traveling rings on both profiles. A was level 30 and B was level 20. The bright spot on the boss remained visible. The two streams at level 30 can project as a single stroke. These Studio captures used synthetic voice power. The Xbox profile verifies screen layout and input mode. TV viewing distance, physical controller handling and phone frame pacing require hardware. [Phone sustain pair](../images/beam-unlocks-2026-12-02/blind-phone-sustain.jpg) · [Xbox sustain pair](../images/beam-unlocks-2026-12-02/blind-xbox-sustain.jpg)
+
+Centering the reticle on Aurelia exposed a different problem. Both attacks hit, but the phone player's head hid the level-30 streams for nearly the entire shot. The fork now opens near the muzzle and extends to both sides earlier. Its original 24 segments share a muzzle and contact point, use the equipped tint, stay within the original beam width and expand over the existing 120 ms launch interval. The gamepad shoulder camera and touch camera keep their existing behavior.
+
+On the rebuilt Overworld (`77253a05d98d` local rehearsal), the phone replay shows two gold strokes outside the avatar at approximately 0.19, 0.99 and 1.80 seconds. The comparison replay used the measured stock-camera pose, held fixed. The full split was clearer from an oblique angle. On the centered Xbox profile, both strokes were visible beyond the avatar. Directly behind the avatar the tips can resemble short bars. [Matched phone comparison and detail](../images/beam-unlocks-2026-12-02/centered-phone-before-after.jpg) · [Oblique phone view](../images/beam-unlocks-2026-12-02/phone-oblique.jpg)
+
+In a separate encounter with the normal follow camera and active boss movement, the level-30 player crossed about 3.74 studs into a gap while firing. The HUD changed from “Step between lanes” to “Stay in the clear.” The player retained all 172 HP at impact and Aurelia went from 350 to 293 HP during the attack. The reviewer could follow the nearest lane borders and see the beam on both sides of the avatar. Parts of the distant lanes were behind the boss or HUD. This run used synthetic voice power and scripted character movement in the iPhone Studio profile. [Firing during the sidestep](../images/beam-unlocks-2026-12-02/live-phone-sidestep.jpg)
+
+Beam Collection now explains that the automatic beam changes shape every ten levels and equipping a sound changes the audio. Its legacy burst mode explains the equipped visual effect separately. The updated automatic help card fitted on the iPhone 7 and Xbox One profiles. [Phone collection](../images/beam-unlocks-2026-12-02/collection-phone.jpg)
+
 ## Galactic Singularity at level 100
 
 The owner's BEAM-10 concept covers levels 90–100 with braided strands along the shaft. In the game, level 90 retains its angular lightning. At 100, two oppositely wound rails rotate and taper back into the shot. Both use the equipped tint; base shots are gold. They reuse the 36 existing lightning segments. Quiet, far and crowded views keep their previous presentation.

@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Seeing the level-30 beam while aiming at a boss
+
+With Aurelia under the reticle on the iPhone landscape profile, the avatar hid almost the entire level-30 beam. The two streams now spread earlier and stay apart through the middle of the shot. Their tips are visible on both sides of the player while the boss stays in view. From the side, both streams meet at the impact point. Beam Collection now explains the visual unlock every ten levels and the audio effect of equipping a sound. [Matched phone views](images/beam-unlocks-2026-12-02/centered-phone-before-after.jpg) · [Test conditions and limits](reviews/BEAM_MILESTONES_2026_11_16.md#level-20-and-30-on-phone-and-xbox-profiles)
+
 ## Aurelia’s limestone coliseum
 
 Players approaching from Nexus City can see the arched entrance over the east ramp. Five open galleries frame the boss floor. The west gallery has a raised cornice and stone brackets above the existing walkable passage. The gallery positions leave the Garden slopes and the four original cover blocks clear. The stadium finish uses 142 parts, down from 144. [Floor view](images/aurelia-coliseum-2026-12-02/final-west-far-floor.jpg) · [Studio walkthrough and fight](PLAYTEST_BACKLOG.md#aurelias-entrance-galleries-and-beam-sightlines)

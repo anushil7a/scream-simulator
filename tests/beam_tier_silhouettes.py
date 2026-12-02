@@ -94,6 +94,11 @@ for _,e in ipairs(cases)do
      and near(left.Color.R,tone.R) and near(left.Color.G,tone.G) and near(left.Color.B,tone.B),
      'Fork lost its equipped tint')
     check(radial(a).Magnitude+left.Size.Y*.5<=7*.49 and a.Z<=40,'Fork escaped the beam footprint')
+    if i==1 or i==s.forkSegments-1 then
+     check(math.abs(a.X)>2 and math.abs(a.Y)<.2*math.abs(a.X),'Fork shoulders disappeared into the firing axis')
+    elseif i>=2 and i<=s.forkSegments-2 then
+     check(math.abs(a.X)>2.65,'Fork narrowed before the contact approach')
+    end
     if i<s.forkSegments then
      check((startOf(r.parts[6+i])-a).Magnitude<.00001,'Fork broke into detached fragments')
     else
@@ -192,6 +197,13 @@ for _,e in ipairs(cases)do
    Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
    local after=r.parts[11].CFrame.Target
    check((after-before).Magnitude>.03 and (after-before).Magnitude<.6,'Fork lost subtle beam motion')
+   local shoulders={}
+   for _,launchAge in ipairs({0,.04,.12}) do
+    Visuals.Animate(r,r.born+launchAge,Vector3.zero,false)
+    table.insert(shoulders,math.abs(r.parts[7].CFrame.Target.X))
+   end
+   check(shoulders[1]<shoulders[2] and shoulders[2]<shoulders[3] and shoulders[1]<shoulders[3]*.6,
+    'Fork jumped to full lateral reach on launch')
   end
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
   radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
@@ -276,8 +288,10 @@ def main():
             (style,visual.replace('(.42+.58*stroke)','1'),'Sonic wave ends lost their tapered fade'),
             (style,visual.replace('(.48+.52*stroke)','1'),'Sonic wave ends lost their tapered fade')]
   cases += [(style,visual.replace('radius*.12,color,1,Enum.Material.SmoothPlastic','radius*.12,color,.3,Enum.Material.SmoothPlastic'),'Fork channel contains an opaque central shaft'),
-            (style,visual.replace('radius*.91,(width*.49-thickness*.5)/1.08,length*.19','radius*.16,(width*.49-thickness*.5)/1.08,length*.19'),'Fork lost the open midsection'),
-            (style,visual.replace('i==spec.forkSegments and 0 or math.sin(t*math.pi)','i==spec.forkSegments and .1 or math.sin(t*math.pi)'),'Fork strands failed to converge at impact'),
+            (style,visual.replace('length*.19)*launchScale','length*.19)'),'Fork jumped to full lateral reach on launch'),
+            (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=shoulder*(2-shoulder)*(1-.55*math.sin(t*math.pi)^8)'),'Fork narrowed before the contact approach'),
+            (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=math.sin(t*math.pi)'),'Fork shoulders disappeared into the firing axis'),
+            (style,visual.replace('math.min(1,t*6,(1-t)*6)','math.min(1,t*6)'),'Fork strands failed to converge at impact'),
             (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
   cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),
              'Actual ribbon ignores'),

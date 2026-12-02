@@ -406,7 +406,7 @@ Typhon’s Tremor Cross and the Golem’s Fault Line commit two perpendicular st
 
 ## Level 30 beam readability
 
-High priority, medium complexity. Studio stock-camera footage showed the third wave almost coinciding with the level-20 pair. Sol revised the near full-detail level-30 shaft. Terra and Sentinel compared its silhouette against level 20 in native desktop captures. The new shaft remains narrower even when the two streams overlap in projection. See [paired evidence, tests and reviewer limits](reviews/BEAM_MILESTONES_2026_11_16.md#level-30-from-the-firing-players-camera). Next test at phone and console viewing distances.
+The original desktop review distinguished level 20’s broad wavefronts from the narrower level-30 shaft. A later centered iPhone Studio test found that the shooter hid almost all of level 30 while aiming at a boss. The revised fork shows two gold strokes beside the avatar on the phone and Xbox profiles. Test whether players recognize this unlock on a physical phone and from a normal couch-to-TV distance. [Phone and Xbox comparisons](reviews/BEAM_MILESTONES_2026_11_16.md#level-20-and-30-on-phone-and-xbox-profiles) · [Earlier desktop review](reviews/BEAM_MILESTONES_2026_11_16.md#level-30-from-the-firing-players-camera)
 
 ## December 1 staging audit
 

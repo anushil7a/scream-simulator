@@ -45,7 +45,8 @@ for _,level in ipairs({1,10,50,100}) do
    check(string.find(text,'CURRENT BEAM · LEVEL '..level,1,true)~=nil,'Missing current-level beam summary')
    local _,count=string.gsub(text,'FULL%-POWER LIMITS','')
    check(count==1,'Stats repeated as individual sound properties')
-   check(string.find(text,'Sound styles change audio, not damage or range.',1,true)~=nil,'Sound/level distinction missing')
+   check(text:find('beam shape changes automatically every 10 levels',1,true) and text:find('Equipping a sound changes only the audio',1,true),'Sound/level distinction missing')
+   check(text:find('Lower power and cover shorten reach',1,true) and text:find('full power and continuous contact',1,true),'Sustained limits missing')
    check(string.find(text,'Maximum DPS requires full power',1,true)~=nil,'Readout implies weaker voices deal no sustained damage')
    local stats=Combat.Stats(level,1,false)
    check(string.find(text,string.format('%.1f DPS · %.2f studs',stats.maxDps,stats.maxRange),1,true)~=nil,'Summary does not match authoritative caps')
@@ -53,7 +54,13 @@ for _,level in ipairs({1,10,50,100}) do
   end
  end
 end
-draw({level=100,sound='one'},false,nil)
+for _,style in ipairs(Config.Sounds) do
+ draw({level=100,sound=style.id},false,nil)
+ local text=table.concat(messages,' ')
+ check(text:find('equipped style sets the burst effect',1,true) and text:find('level sets maximum damage and range',1,true),'Legacy style or limits missing')
+ check(text:find('Lower power reduces both',1,true) and text:find('cover stops the burst',1,true),'Burst conditions missing')
+ check(not text:find('continuous contact',1,true) and not text:find('every 10 levels',1,true),'Legacy burst inherited sustained instructions')
+end
 check(string.find(table.concat(messages,'\\n'),'28 damage',1,true)~=nil,'Legacy damage mislabeled DPS')
 check(not string.find(table.concat(messages,'\\n'),'cooldown',1,true),'Legacy attack description still includes timing')
 -- The fixed half-input Gear example matches a complete server-resolved clear cast.
@@ -174,6 +181,12 @@ if __name__=='__main__':
  code=setup+render+checks+endfn+tail
  run(code)
  if args.negative_controls:
+  for old, new, failure in (
+   ('Your beam shape changes automatically every 10 levels.', 'Equip a sound to change the beam shape.', 'Sound/level distinction missing'),
+   ('Your equipped style sets the burst effect.', 'Equipping a sound changes only the audio.', 'Legacy style or limits missing'),
+  ):
+   assert render.count(old) == 1
+   run(setup + render.replace(old, new) + checks + endfn + tail, failure)
   run(code.replace('FULL-POWER LIMITS: %.1f DPS','5s cooldown FULL-POWER LIMITS: %.1f DPS'),'Attack description still includes timing')
   run(code.replace('local checks=0','Attack.Cooldown=10\nlocal checks=0',1),'Full attack does not end in five-second cooldown')
   run(code.replace('local checks=0','local originalBegin=Attack.Begin;Attack.Begin=function(s,now,...)s.nextStart=0;return originalBegin(s,now,...)end\nlocal checks=0',1),'Early restart accepted')
