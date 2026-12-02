@@ -4,14 +4,16 @@ Updated December 2, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## December 2 private test candidate
 
-**Prepared locally for owner review. Public launch is blocked.** Game source is [`1bb0fe6a80596c027767ae86bf91eb198ca4998c`](https://github.com/anushil7a/scream-simulator/commit/1bb0fe6a80596c027767ae86bf91eb198ca4998c). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-1bb0fe6a8059.zip` (SHA-256 `896c6a670c9c726be6b75ead15264e5bcb23a67a429495d3e9285949748c7432`). The ZIP includes both files below, their manifest, verification summary and owner instructions.
+**Prepared locally for owner review. Public launch is blocked.** Game source is [`dc407d65bae21cc2b20d25938ee72d3a739b04f0`](https://github.com/anushil7a/scream-simulator/commit/dc407d65bae21cc2b20d25938ee72d3a739b04f0). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-dc407d65bae2.zip` (SHA-256 `59d2a1645bdeee366e65a61b5bdb7304d9b1b3159d9cfe395d9dd993a3ceb464`). The ZIP includes both files below, their manifest, verification summary and owner instructions.
 
 | Private candidate file | Destination in universe 10776634121 | SHA-256 |
 | --- | --- | --- |
-| ResonanceHall-PrivateRelease.rbxl | 129633453937072, start place | `6692e537ae58e2cf9bd084a29dec6f7cdc99fc79886059b34016badababa2907` |
-| MasterOverworld-PrivateRelease.rbxl | 115277690549844, Nexus Overworld | `5d950b394eac4b39b7678b408111c01c422e023ca48d4064b8a307b1ab3ddec6` |
+| ResonanceHall-PrivateRelease.rbxl | 129633453937072, start place | `519dc40b3f88acb8493cb987cbb21ac68d385ee33a47c55f778c052d77d4a853` |
+| MasterOverworld-PrivateRelease.rbxl | 115277690549844, Nexus Overworld | `a48fb39846ca193b16c266a2d85bda9683ee352a4aad9ab5fe22a9053d8ee19f` |
 
-The private pair is in `build/world-pair/private-release-d6ee69384af3/`. For Studio Play use `build/world-pair/local-rehearsal-fae3fe09054b/`. Both manifests were regenerated or verified from an export of the exact game commit. Offline inspection of all four binaries verified their hashes, client and server startup restrictions, destination IDs, persistence settings and default voice routing. The full local suite passed 29 pure/synthetic and 175 mocked-service suites and compiled 99 production scripts. The Xbox emulator traversed the Hall menu, cancelled and retried the physical prompt, and reached the local terminal from both worlds. [Native controller evidence](PLAYTEST_BACKLOG.md#gamepad-travel-from-both-worlds)
+The private pair is in `build/world-pair/private-release-15aff1f67c4a/`. For Studio Play use `build/world-pair/local-rehearsal-5fc7e7d683f9/`. Offline inspection of all four files verified their hashes, client and server startup restrictions, destination IDs, persistence settings and default voice routing. The full local suite passed 29 pure/synthetic and 175 mocked-service suites and compiled 99 production scripts. On the preceding revision, the Xbox emulator traversed the Hall menu, cancelled and retried the physical prompt, and reached the local terminal from both worlds. [Native controller evidence](PLAYTEST_BACKLOG.md#gamepad-travel-from-both-worlds)
+
+The previous pair denied the experience owner access to Test Tools because it checked the archived City Preview creator. The corrected pair grants the verified owner temporary **+10 levels**, **Fly** and **silent Fire** in the two places above. Fly must be off to fire. Silent test beams exclude ordinary players and shared bosses. In 19 offline cases per place, the packaged code admitted the owner, denied ordinary players, and preserved the original progress snapshot for saving. The private and isolated builders now check both staged authorization modules before reuse or compilation. Verify the owner and ordinary-player HUDs after an approved private upload. [Roblox universe record](https://develop.roblox.com/v1/universes/10776634121)
 
 **Required before public access**
 

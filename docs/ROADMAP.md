@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The revised Hall and Overworld recognize the current experience owner for temporary levels, Fly and silent Fire. The old pair denied the owner. The rebuilt files passed 38 offline permission cases and 48 simulated save handoffs with start-place v27. Verify the HUD on owner and ordinary accounts in the hosted game after an approved upload. [Current place files and hashes](RELEASE_HANDOFF.md#december-2-private-test-candidate)
+
 Creator Hub showed a 50-player cap in each place and excludes playtesters under 16 from this private experience. Check the isolated test experience separately before booking the two-player voice and travel session. [Tester access and voice prerequisites](RELEASE_HANDOFF.md#tester-access-and-voice-prerequisites)
 
 The current maps can now be built for a separate private test experience with persistent QA progress and purchases disabled. The older travel-fixture commands also reject the production universe and both production place IDs. The next device run needs the owner's QA universe and two place IDs. [Isolated build and playtest](RELEASE_HANDOFF.md#build-for-an-isolated-two-player-test)
