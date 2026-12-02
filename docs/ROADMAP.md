@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Reading the counterstrike warning on a phone
+
+The Academy’s incoming-strike message now uses bold cream text on burgundy within the existing status strip. A timed tap on the visible Dodge button cleared the Rookie’s strike in Studio. The next check is whether a new player on a physical phone notices the warning in time during ordinary play. [Phone and desktop playtest](PLAYTEST_BACKLOG.md#spotting-and-acting-on-the-trainer-warning)
+
 ## Academy trainer counterstrikes
 
 The Rookie braces behind mint cuffs, the Brawler twists into a coral-gloved strike, and the Elite raises both gold gauntlets. All three move during the existing 1.1-second floor warning. The floor ring remains the clearest cue from across the court. [Three strikes recorded in Studio](images/trainer-models-2026-12-02/counterstrikes.jpg)

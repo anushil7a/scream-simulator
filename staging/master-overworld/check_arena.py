@@ -150,7 +150,8 @@ print("PASS actual full and compact minimaps: projected PvP fills and exterior e
         client_script = (client / "Client.client.luau").read_text()
         hud = client_script.split("function academy.refreshZone()", 1)[1].split("\nend\n", 1)[0]
         harness += """
-local zone={}
+local zone={FindFirstChild=find}
+local shade=Instance.new('UIGradient');shade.Name='AcademyDepth';shade.Parent=zone
 local root={}
 local character={FindFirstChild=function() return root end,GetAttribute=function() return nil end}
 local p={Character=character,GetAttribute=function() return nil end}
@@ -162,6 +163,7 @@ for _,sample in ipairs({{inside,'ARENA • PvP ON'},{garden,'GARDEN • PvP ON'}
                         {v(0,19,-40.5),'SAFE • PvP OFF'},{Layout.CafePickup,'SAFE • PvP OFF'}}) do
  root.Position=sample[1];academy.refreshZone()
  assert(zone.Text==sample[2], 'staged HUD label changed at '..tostring(root.Position))
+ assert(shade.Enabled and zone.Font==Enum.Font.GothamMedium, 'arena or safe status retained the strike style')
 end
 print('PASS actual staged zone HUD uses the existing Arena, Garden and safe labels')
 """

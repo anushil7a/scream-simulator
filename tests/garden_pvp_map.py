@@ -23,7 +23,7 @@ local Vector2={new=function(x,y)return {X=x,Y=y}end}
 local UDim2={new=function(x,ox,y,oy)return {X={Scale=x,Offset=ox},Y={Scale=y,Offset=oy}}end,fromScale=function(x,y)return {X={Scale=x,Offset=0},Y={Scale=y,Offset=0}}end,fromOffset=function(x,y)return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}}end}
 local UDim={new=function(s,o)return {Scale=s,Offset=o}end}
 local Color3={fromRGB=function(r,g,b)return {r,g,b}end}
-local Enum={Font={GothamBold=1},AspectType={FitWithinMaxSize=1}}
+local Enum={Font={GothamBold=1,GothamMedium=2},AspectType={FitWithinMaxSize=1}}
 local objects={};local Instance={new=function(c)local o={ClassName=c};table.insert(objects,o);return o end}
 local Layout=(function()
 '''
@@ -94,7 +94,13 @@ for x=-320,320,5 do for z=-180,190,5 do
  end
 end end
 local zoneValues={Text=''};local zoneWrites=0
-local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold='white','gold';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
+local zoneShade={Enabled=true}
+local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
+function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
+local function normalZoneStyle()
+ return zone.Font==Enum.Font.GothamMedium and zone.BackgroundColor3==dark
+  and zone.BackgroundTransparency==.08 and zoneShade.Enabled
+end
 local bossHint,arenaBossHint,protectionEnds
 local attributes={};local humanoid={Health=100}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return humanoid end,GetAttribute=function(_,key)return attributes[key]end}
@@ -123,6 +129,15 @@ bossHint=nil
 attributes.TrainingStrikeAt=11;attributes.TrainingStrikeCenter=Vector3.new(0,17,110)
 academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Targeted strike did not reach the status lane')
 check(academy.trainingWarning==true,'Training arrival did not receive the targeted strike')
+check(zone.Font==Enum.Font.GothamBold and zone.TextColor3==white,'Training warning lost steady bold light text')
+local danger=zone.BackgroundColor3
+check(type(danger)=='table' and danger[1]==85 and danger[2]==31 and danger[3]==38
+ and zone.BackgroundTransparency==.02,'Training warning did not use an opaque danger plate')
+check(not zoneShade.Enabled,'Training warning retained a dimming gradient')
+local warningWrites=zoneWrites
+for _,time in ipairs({10.2,10.6,10.99})do now=time;academy.refreshZone() end
+check(zoneWrites==warningWrites,'Stable training warning restyled as windup advanced')
+now=10
 root.Position=Vector3.new(4,20,110);academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Warning ended on the inclusive strike edge')
 root.Position=Vector3.new(4.1,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Leaving the circle retained the training cue')
 check(academy.trainingWarning==false,'Training arrival retained the strike outside its radius')
@@ -131,10 +146,12 @@ root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE
 humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dead character retained the training cue')
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')
+check(normalZoneStyle() and zone.TextColor3==gold,'Training warning style leaked into boss status')
 bossHint=nil
 now=11.1;academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Training cue disappeared before a delayed impact')
 attributes.TrainingStrikeAt=nil;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Cleared training strike retained grace')
+check(normalZoneStyle() and zone.TextColor3==white,'Warning styling leaked into ordinary status')
 attributes.TrainingStrikeAt=11
 now=11.25;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Expired training cue retained')
 attributes.TrainingStrikeAt=math.huge;academy.refreshZone()
@@ -205,10 +222,20 @@ root.Position=Vector3.new(51,19.8,113);bossHint='Step off the circles';academy.r
 check(zone.Text==bossHint,'Advance warning displaced an active boss warning')
 bossHint=nil;attributes.TrainingStrikeAt=12;attributes.TrainingStrikeCenter=Vector3.new(51,17,113);academy.refreshZone()
 check(zone.Text=='MOVE OR DODGE','Advance warning displaced an active training warning')
-attributes.TrainingStrikeAt=nil;ahead=false;academy.refreshZone()
-check(zone.Text=='SAFE • PvP OFF','Advance warning remained after dangerous markers cleared')
 local saveNotice={Size={X={Offset=250},Y={Offset=28}},
  Position=UDim2.new(.5,-125,0,40),Text='Temporary progress · saving unavailable',Visible=true}
+for _,size in ipairs({{1920,819,false,240,24,13},{667,315,true,242,15,15},{320,568,true,180,14,11}})do
+ academy.layoutZone({X=size[1],Y=size[2]},size[3],saveNotice)
+ check(zone.Size.X.Offset==size[4] and zone.Size.Y.Offset==size[5] and zone.TextSize==size[6],
+  'Resizing changed the warning panel bounds')
+ check(zone.Text=='MOVE OR DODGE' and zone.Font==Enum.Font.GothamBold and zone.TextColor3==white
+  and not zoneShade.Enabled,'Resizing dimmed the active warning')
+end
+root.Position=Vector3.new(0,20,0);academy.refreshZone()
+check(zone.Text=='GARDEN • PvP ON' and normalZoneStyle() and zone.TextColor3[2]==140,
+ 'Training warning style leaked into PvP status')
+root.Position=Vector3.new(51,19.8,113);attributes.TrainingStrikeAt=nil;ahead=false;academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Advance warning remained after dangerous markers cleared')
 for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=447,Y=220},{X=448,Y=220},{X=750,Y=381},{X=820,Y=359},{X=820,Y=360},{X=844,Y=390},
  {X=820,Y=539},{X=820,Y=540},{X=1179,Y=765},{X=820,Y=1110},{X=1280,Y=720},{X=1920,Y=819}})do
  for _,touch in ipairs({false,true})do
@@ -285,9 +312,20 @@ if __name__=='__main__':
    ('layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)',
     'layout and enabled', 'Hall badge retained an expired spawn shield'),
    ('zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15',
-    'zone.Position=UDim2.fromOffset(14,48);zone.TextSize=11','Landscape touch zone lost its readable warning bounds'),
+    'zone.Position=UDim2.fromOffset(14,48);zone.TextSize=11','Resizing changed the warning panel bounds'),
    ('zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15',
     'zone.Position=UDim2.fromOffset(14,44);zone.TextSize=15','Compact zone overlaps existing top buttons'),
+   ('zone.Font=warning and Enum.Font.GothamBold or Enum.Font.GothamMedium',
+    'zone.Font=Enum.Font.GothamMedium','Training warning lost steady bold light text'),
+   ('zone.TextColor3=warning and white or','zone.TextColor3=warning and gold or',
+    'Training warning lost steady bold light text'),
+   ('zone.BackgroundTransparency=warning and .02 or .08','zone.BackgroundTransparency=.08',
+    'Training warning did not use an opaque danger plate'),
+   ('shade.Enabled=not warning','shade.Enabled=true','Training warning retained a dimming gradient'),
+   ('shade.Enabled=not warning','shade.Enabled=false','Training warning style leaked into boss status'),
+   ('if zone.Text~=value then','if true then','Stable training warning restyled as windup advanced'),
+   (' local badgeTop=',' if academy.trainingWarning then zone.Font=Enum.Font.GothamMedium end\n local badgeTop=',
+    'Resizing dimmed the active warning'),
    ('local leftRail=not touch and viewport.X>=820 and viewport.Y>=360','local leftRail=false',
     'Status badges overlap the centered boss nameplate lane'),
    ('local tabletSave=touch and viewport.X>=820 and viewport.Y>=540','local tabletSave=false',

@@ -455,7 +455,13 @@ function academy.refreshZone()
  end
  if zone.Text~=value then
   zone.Text=value
-  zone.TextColor3=hallShield and gold or (enabled or trainingHint) and Color3.fromRGB(255,140,139) or (bossHint or pvpAhead) and gold or white
+  local warning=trainingHint and value=="MOVE OR DODGE"
+  zone.TextColor3=warning and white or hallShield and gold or enabled and Color3.fromRGB(255,140,139) or (bossHint or pvpAhead) and gold or white
+  zone.Font=warning and Enum.Font.GothamBold or Enum.Font.GothamMedium
+  zone.BackgroundColor3=warning and Color3.fromRGB(85,31,38) or dark
+  zone.BackgroundTransparency=warning and .02 or .08
+  local shade=zone:FindFirstChild("AcademyDepth")
+  if shade then shade.Enabled=not warning end
  end
  return enabled
 end

@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Spotting and acting on the trainer warning
+
+On an emulated 667 × 375 iPhone 7, the coral “MOVE OR DODGE” text occupied the full 15-pixel height of its status strip. The revised strip uses bold cream lettering on burgundy during a trainer windup. The glyph bounds still measure 114 × 15 on the phone and 104 × 13 on the 1920 × 819 desktop viewport. Three samples during the 1.1-second warning fitted on both profiles. The normal zone colors and font returned after resolution.
+
+An offline Studio fixture started the Rookie’s server-side warning. A scripted tap on the visible Dodge control arrived 0.415 seconds before the deadline. The server started the dodge 0.251 seconds before the deadline and measured the player 5.88 studs from the center at resolution, outside the 4-stud circle. The player kept 100 HP. Staying put cost 8 HP. This establishes that the emulated touch control can execute the advertised action. A first-time player on a physical phone still needs to judge whether the warning catches their attention soon enough.
+
+In matched screenshots, sampled text-to-background contrast rose from about 3.2:1 to 9.9:1 on the phone and 3.5:1 to 8.6:1 on desktop. These are measurements from the captures. [Matched desktop and phone views](images/trainer-models-2026-12-02/trainer-warning-matched-comparison.jpg) · [Dodge and standing control](images/trainer-models-2026-12-02/trainer-phone-dodge-control-comparison.jpg)
+
 ## Reading a trainer strike
 
 In the original local Overworld, all three fighters held their arms still for the full 1.1-second warning. In the rebuilt place, Studio recordings show their guard, windup, release and return to guard. The Rookie, Brawler and Elite dealt 8, 18 and 32 damage respectively. Moving the test player beyond the 32-stud training radius during each windup cleared the ring, returned the fighter to guard and dealt zero damage. [Recorded strike phases](images/trainer-models-2026-12-02/counterstrikes.jpg)
