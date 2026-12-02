@@ -1,6 +1,23 @@
 # Scream Simulator release handoff
 
-Updated December 1, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+Updated December 2, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+
+## December 2 private test candidate
+
+**Prepared locally for owner review. Public launch is blocked.** Game source is [`1bb0fe6a80596c027767ae86bf91eb198ca4998c`](https://github.com/anushil7a/scream-simulator/commit/1bb0fe6a80596c027767ae86bf91eb198ca4998c). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-1bb0fe6a8059.zip` (SHA-256 `896c6a670c9c726be6b75ead15264e5bcb23a67a429495d3e9285949748c7432`). The ZIP includes both files below, their manifest, verification summary and owner instructions.
+
+| Private candidate file | Destination in universe 10776634121 | SHA-256 |
+| --- | --- | --- |
+| ResonanceHall-PrivateRelease.rbxl | 129633453937072, start place | `6692e537ae58e2cf9bd084a29dec6f7cdc99fc79886059b34016badababa2907` |
+| MasterOverworld-PrivateRelease.rbxl | 115277690549844, Nexus Overworld | `5d950b394eac4b39b7678b408111c01c422e023ca48d4064b8a307b1ab3ddec6` |
+
+The private pair is in `build/world-pair/private-release-d6ee69384af3/`. For Studio Play use `build/world-pair/local-rehearsal-fae3fe09054b/`. Both manifests were regenerated or verified from an export of the exact game commit. Offline inspection of all four binaries verified their hashes, client and server startup restrictions, destination IDs, persistence settings and default voice routing. The full local suite passed 29 pure/synthetic and 175 mocked-service suites and compiled 99 production scripts. The Xbox emulator traversed the Hall menu, cancelled and retried the physical prompt, and reached the local terminal from both worlds. [Native controller evidence](PLAYTEST_BACKLOG.md#gamepad-travel-from-both-worlds)
+
+**Required before public access**
+
+- Confirm the active and eligible rollback versions of every place writing player profiles. The old quest writer can discard claim flags. This private pair uses the universe's `ScreamSimulator_v1` store. Private server access alone cannot isolate progress. Use separately authorized test storage for save/rejoin and ownership checks. Record the compatible writer cutover before using shared saves. [Writer compatibility](QUEST_WRITER_ROLLOUT_REVIEW.md)
+- With separately approved private deployment, verify arrival in both directions, combat lockout, interrupted travel, and legitimate progress after rejoin. Use two voice-eligible accounts with headsets to test proximity conversation with Beams OFF and voice-triggered player damage with Beams ON. Cover a physical phone, Xbox and PlayStation, including controller-only input, frame pacing and sound balance. [Device playtest](AUTOMATIC_VOICE_PLAYTEST.md)
+- Verify ordinary-player test-tool restrictions and pass grants in the intended environment. All eleven passes are off sale. The two timed boosts require developer-product IDs and receipt/rejoin tests. No Roblox upload, visibility change, live purchase or production save took place during this preparation.
 
 ## Private two-place build
 
@@ -17,7 +34,7 @@ python tools/build_world_pair.py --release 115277690549844 --verified-places too
 
 Open the files under `build/world-pair/local-rehearsal-*` individually for Studio practice. The Hall starts on the protected apron with the cyan return arch behind you. **Menu → Rules → Travel to Overworld** also works away from the arch. In the Overworld, the marked arch is 14 studs from Nexus spawn. **Menu → Map → Travel to PvP Arena** uses the same server checks as the physical portal. A recent attack or hit blocks travel for ten seconds. Moving more than 2.5 studs from the start of the five-second channel, taking damage, or losing your character cancels it. A linked departure requires a successful save. The zero-ID rehearsal shows the result in place and uses temporary profiles. The `private-release-*` pair is bound to the two Roblox place IDs and is intended for a separately approved upload.
 
-The eleven permanent pass assets are registered in this universe. Creator Hub listed all eleven as Offsale on December 1. The shop resolves availability and price through Roblox. The target Robux amounts in `ShopCatalog.luau` are design values. Enable sales after the matching grants have been deployed and verified. The double-XP and double-coins offers still need separate developer-product IDs. No purchases or live ownership grants were tested. [Creator Hub passes](https://create.roblox.com/dashboard/creations/experiences/10776634121/monetization/passes)
+On December 2, the Roblox universe and place-list endpoints again returned the Hall start ID and separate Nexus Overworld child shown above. The Roblox pass list matched all eleven permanent pass IDs configured in the game. Each reported `isForSale=false` and no current price. The shop resolves availability and price through Roblox. The target Robux amounts in `ShopCatalog.luau` are design values. Enable sales after the matching grants have been deployed and verified. The double-XP and double-coins offers still need separate developer-product IDs. Purchases and live ownership grants remain untested. [Roblox pass list](https://apis.roblox.com/game-passes/v1/universes/10776634121/game-passes?passView=Full&pageSize=100) · [Creator Hub passes](https://create.roblox.com/dashboard/creations/experiences/10776634121/monetization/passes)
 
 ### Checking the Hall portal on touch
 
