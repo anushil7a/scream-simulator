@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Studio's read-only lookup and the store listing agreed for all eleven off-sale passes. With these responses, both packaged shops disabled every purchase button in the offline replay. The next commerce check needs configured offers and an approved entitlement/receipt test environment. [Store evidence](RELEASE_HANDOFF.md#private-two-place-build)
+
 The pinned Hall and Overworld passed 16 simulated save handoffs. The published start place v27 also preserved the checked progress in both directions with each candidate. Start place v2 removed a purchased Megaphone during acquisition. Exclude that revision from rollback, verify the active server versions, and rehearse a compatible two-place rollback on isolated storage. [Release files and remaining checks](RELEASE_HANDOFF.md#december-2-private-test-candidate) · [Published revision results](QUEST_WRITER_ROLLOUT_REVIEW.md#published-revisions-in-universe-10776634121)
 
 ## Controller travel from the PvP Hall
