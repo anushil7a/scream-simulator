@@ -102,6 +102,20 @@ References checked November 12: [Roblox data-store scope and Studio warning](htt
 Review outcome: independent source/design review agrees this is an operational release blocker. No schema/namespace, live data, game access, map, publication or rollback action changed. Exact rerun evidence is in `tests/evidence/quest-writer-revisit-2026-11-12.json`.
 
 
+## December 2 private pair
+
+The December 2 [release handoff](RELEASE_HANDOFF.md#december-2-private-test-candidate) pins both files from the owner ZIP. To check that pair, supply the directory containing `pair.json` and the independently recorded digests, in Hall then Overworld order. Run from the repository root with Lune 0.11.2.
+
+```powershell
+lune run tests/release_pair_writers.luau build/world-pair/private-release-d6ee69384af3 6692e537ae58e2cf9bd084a29dec6f7cdc99fc79886059b34016badababa2907 5d950b394eac4b39b7678b408111c01c422e023ca48d4064b8a307b1ab3ddec6
+```
+
+The test executes the packaged save modules against a single in-memory store with separate server identities. Both three-visit routes passed with all ten quest IDs seeded as partial, completed and unclaimed, claimed, or discovered only. Across 24 acquisitions and releases (16 cross-place handoffs), the checked quest state, level, XP, coins, two purchased gear items and equipped selection survived. A released writer's save was refused. Removing the Hall's persistence quest catalog lost the first discovery flag and tripped the control. A wrong digest, swapped digests and reversed manifest roles were also rejected. An independent reviewer reran the positive test and the built-in catalog-loss control.
+
+The older `quest_writer_preflight.py --inventory` checks the single-place `AutomaticVoiceCandidate.rbxl` and its provenance. Its source parser rejects the Hall's separate persistence and gameplay quest catalogs. Use the pair command above for these place files. Neither offline check identifies deployed writers or exercises Roblox storage, teleports, or concurrent sessions.
+
+On December 2 at about 06:06 Eastern, Creator Hub's **Show published only** filter showed start place v27 (November 27 at 9:33 p.m. Eastern), preceded by v24, v23, v20 and v2. Nexus Overworld showed only v2 (December 1 at 11:35 p.m. Eastern). These are publication records for universe 10776634121. They do not identify Git commits, running server versions, external writers, or an approved rollback floor. Before public access, map each allowed serving and rollback version to reviewed source or authenticated place bytes, and document how incompatible writers are excluded. [Start place version history](https://create.roblox.com/dashboard/creations/experiences/10776634121/places/129633453937072/version-history) · [Overworld version history](https://create.roblox.com/dashboard/creations/experiences/10776634121/places/115277690549844/version-history)
+
 ## Earned gear in the rollback probe
 
 The historical record ties City Preview v19 to Git snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` through the contemporaneous Studio source-match audit. The writer from that snapshot failed the existing quest probe. With only its quest catalog replaced by the current one, the previous probe passed in simulated storage. A level-20 profile that had spent 400 coins on the Academy Megaphone and Mosaic Studio Mic lost both upgrades and its equipped selection in that same simulated acquisition. The coin balance and quest claim stayed intact. A quest-catalog-only bridge cannot qualify as the rollback floor.

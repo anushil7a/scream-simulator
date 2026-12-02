@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Preparing the two places for publication
+
+The pinned Hall and Overworld passed 16 simulated save handoffs using their packaged modules. Creator Hub lists v27 for the start place and v2 for Nexus Overworld. Identify the source and rollback options for those deployed versions before evaluating compatibility with existing player saves. [Release files and remaining checks](RELEASE_HANDOFF.md#december-2-private-test-candidate) · [Repeat the save test](QUEST_WRITER_ROLLOUT_REVIEW.md#december-2-private-pair)
+
 ## Controller travel from the PvP Hall
 
 From the Rules tab, one D-pad Down now selects **Travel to Overworld**. Up returns to Rules. At the physical portal, opening a game panel hides its stock X prompt and cancels a hold already in progress. Closing the panel restores the prompt for a fresh hold. The Rules button still starts the usual five-second travel check. [Matched focus views](images/controller-travel-2026-12-02/first-down.jpg) and [portal prompt visibility](images/controller-travel-2026-12-02/portal-prompt.jpg).

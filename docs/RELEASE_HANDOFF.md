@@ -15,6 +15,8 @@ The private pair is in `build/world-pair/private-release-d6ee69384af3/`. For Stu
 
 **Required before public access**
 
+The exact two packaged places passed an offline save handoff in both directions. Creator Hub lists start place v27 and Nexus Overworld v2 as their latest published versions. The sources of those versions, the versions still running, and the permitted rollback builds still need verification before using shared player saves. [Reproduce the pair check and inspect the version records](QUEST_WRITER_ROLLOUT_REVIEW.md#december-2-private-pair)
+
 - Confirm the active and eligible rollback versions of every place writing player profiles. The old quest writer can discard claim flags. This private pair uses the universe's `ScreamSimulator_v1` store. Private server access alone cannot isolate progress. Use separately authorized test storage for save/rejoin and ownership checks. Record the compatible writer cutover before using shared saves. [Writer compatibility](QUEST_WRITER_ROLLOUT_REVIEW.md)
 - With separately approved private deployment, verify arrival in both directions, combat lockout, interrupted travel, and legitimate progress after rejoin. Use two voice-eligible accounts with headsets to test proximity conversation with Beams OFF and voice-triggered player damage with Beams ON. Cover a physical phone, Xbox and PlayStation, including controller-only input, frame pacing and sound balance. [Device playtest](AUTOMATIC_VOICE_PLAYTEST.md)
 - Verify ordinary-player test-tool restrictions and pass grants in the intended environment. All eleven passes are off sale. The two timed boosts require developer-product IDs and receipt/rejoin tests. No Roblox upload, visibility change, live purchase or production save took place during this preparation.
