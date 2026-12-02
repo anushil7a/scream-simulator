@@ -358,7 +358,13 @@ save_group('conductor')
 # AURELIA: polished greaves, layered ivory and gold, a lyre crest, trident and shield.
 for side in (-1,1):
  x=side*.73
- box('Boot',(x,.45,-.3),(1.15,.8,1.6),'dark')
+ # Retain the sole contact and ankle overlap under a sloping armored toe.
+ box('Boot',(x,.16,-.3),(1.15,.22,1.6),'dark')
+ box('Boot',(x,.55,-.045),(.96,.60,1.09),'dark')
+ box('Boot',(x,.355,-.754),(.92,.24,.43),'dark')
+ box('Boot',(x,.33,-.93),(.84,.18,.32),'gold')
+ # Align the cap's thin axis to the sloped surface normal.
+ primitive('Boot',(x,.49,-.77),(.24,.56,.90),'gold','Block',(0,1,-.44))
  # The dark undersuit tapers from the original knee envelope to the existing boot.
  shell=[]
  for y,w,front,rear in ((.75,.40,-.44,.48),(3.05,.60,-.52,.60)):

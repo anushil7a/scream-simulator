@@ -1,5 +1,11 @@
 # Five boss appearances: visible local candidate
 
+## Aurelia’s armored boots
+
+In the original field view both ivory greaves ended in plain black rectangular boots. Two Blender studies kept the sole footprint, heel height and ankle overlap. The faceted toe study took 326 local parts for Aurelia, versus 292 before. A sloping gold cap, bronze nose and dark midfoot support on each foot took 300 parts. Independent review preferred the simpler construction at the captured sizes. The gold toe stays visible during a stride and at arena distance, though the sole remains rectangular. [Matched native front, stride and field views](images/beam-review-2026-12-01/aurelia-sabatons.jpg). The foreground actor is the compared rig in these staged poses.
+
+In a separate pass with the normal active rig on the landscape phone Studio profile, a synthetic level-20 beam took Aurelia from 350 to 277 HP and the player from 144 to 122. In 116 rendered frames spanning movement, windup and recovery, all ten boot pieces remained within 0.000083 studs of their initial position relative to their nearest greave piece. All 300 local parts were anchored with collision, touch and query disabled. These counts and poses do not measure physical-device performance.
+
 ## Eclipse Conductor's coat and bells
 
 The coat and six bells read nearly black against the Eclipse Shrine. The revised model uses royal violet outer panels, blue-violet sleeves, and gold bell rims and crowns. A brighter Fabric export still lost the coat in shadow. The final export uses non-emissive SmoothPlastic for the tailored panels. In the same 10 by 10 pixel chest patch of the 784 by 360 front capture, median RGB moved from (0, 0, 25) through (3, 4, 35) with brighter Fabric to (43, 29, 142) with the final finish. This measures the captured shrine lighting. [Matched Studio poses and arena views](images/conductor-wardrobe-2026-12-01/native-poses.jpg).
