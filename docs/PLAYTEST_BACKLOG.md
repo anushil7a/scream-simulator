@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Following the boss Guide from fighting distance
+
+In Stormbreak, the old Guide showed the reward timer near the center, then changed to “Follow the markers” 16 studs from the center. The same player could still hit the Captain there. Boss guides now recognize the combat ring’s horizontal radius and floor-relative height. A crystal, quest or portal retains its own arrival distance. In the landscape iPhone 17 Pro Studio profile, the revised Guide showed “Find the center gap,” “Stay in the clear” and beam cooldown at fighting distance. [Combat samples before and after](images/beam-review-2026-12-01/captain-arena-guide.jpg) show different moments in the encounter.
+
+Native boundary checks covered six positions for each of the seven catalog bosses. The Captain’s visible Guide also accepted 38 horizontal studs at 12 studs above the floor, rejected another 0.06 studs in either dimension, and resumed routing outside the ring. Walking out through the Stormbreak gate and back changed the label from the respawn countdown to directions and back to the countdown.
+
+In the baseline duel a temporary level-70 player earned 95 coins and 340 XP for the first defeat. The Captain returned at full 1,100 HP after 90.03 seconds. The player attuned Stormbreak between those fights. A second six-beam defeat during the five-minute reward cooldown gave no additional coins, XP or survey completion, and the original deadline was unchanged. In a fresh run on the revised Guide, attuning before the first eligible victory cleared the Stormbreak survey. On the natural return the Guide showed a 210-second reward cooldown with the player still about 18 studs from center. The next six-beam defeat displayed a private 147-second cooldown notice, visible on 61 sampled frames. These local sessions exercised normal server rewards, movement and hit detection with scripted aim and synthetic microphone input. They did not write player data to Roblox.
+
 ## Crossing the Captain’s center gap during a beam
 
 A level-70 player fired at Seagull Siren Captain from 17 horizontal studs away in a zero-ID Studio session using the landscape iPhone 17 Pro profile. A fixture tracked the boss with the camera above floor level and supplied synthetic microphone power. Inside the committed Twin Sirens lane both the aimed card and zone status showed “Find the center gap.” The fixture then issued a six-stud walking command toward the midpoint of the two actual markers. Both labels changed to “Stay in the clear,” and player health was 328 before movement and 328 after the matching impact. The gold beam produced 17 updates and took the Captain from 1,100 to 904 HP.

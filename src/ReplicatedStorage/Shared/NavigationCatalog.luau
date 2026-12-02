@@ -23,7 +23,10 @@ function Catalog.Resolve(kind,id,data)
  if kind=="boss" then
   for _,boss in ipairs(BossCatalog.Entries) do
    if boss.id==id then
-    return {position=Vector3.new(boss.x,(boss.y or 0)+3,boss.z),label=boss.name.." · Lv "..boss.level,minimumLevel=boss.level}
+    local floor=boss.y or 0
+    return {position=Vector3.new(boss.x,floor+3,boss.z),label=boss.name.." · Lv "..boss.level,minimumLevel=boss.level,
+     encounter=type(boss.radius)=="number" and type(boss.engageHeight)=="number"
+      and {floor=floor,radius=boss.radius,height=boss.engageHeight} or nil}
    end
   end
  elseif kind=="place" then

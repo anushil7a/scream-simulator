@@ -132,6 +132,33 @@ check(portal.status=='Arrived','Guide missed the inclusive portal range')
 approach.Position=Vector3.new(89.9,2.5,0);portal:Step(approach,.3,true)
 check(portal.status~='Arrived','Portal hold guidance survived leaving prompt range')
 portal:Destroy()
+local boss=Guide.new(nil)
+local function bossAt(x,y,z,t)
+ approach.Position=Vector3.new(x,y,z);boss:Step(approach,t,true)
+end
+boss:SetTarget({position=Vector3.new(100,2.5,0),label="Captain",encounter={floor=-.5,radius=24,height=12}})
+bossAt(72,2.5,0,0);flush();bossAt(72,2.5,0,.1)
+check(boss.status=='Follow the markers' and boss.visibleDots>0,'Boss guide stopped outside the encounter')
+bossAt(84,2.5,0,.2)
+check(boss.status=='Arrived' and boss.visibleDots==0,'Boss guide kept routing 16 studs inside the encounter')
+bossAt(76,11.5,0,.3)
+check(boss.status=='Arrived','Boss guide missed inclusive encounter bounds at the floor-relative top')
+bossAt(76,11.51,0,.4)
+check(boss.status~='Arrived','Boss guide arrived above the encounter')
+bossAt(100,-12.5,0,.5)
+check(boss.status=='Arrived','Boss guide missed the floor-relative bottom')
+bossAt(100,-12.51,0,.6)
+check(boss.status~='Arrived','Boss guide arrived below the encounter')
+bossAt(80,2.5,20,.7)
+check(boss.status~='Arrived','Boss guide used a square encounter footprint')
+bossAt(84,2.5,0,.8)
+check(boss.status=='Arrived','Boss guide failed to register reentry')
+boss:Clear()
+boss:SetTarget({position=Vector3.new(100,2.5,0),encounter={floor=-.5,radius=24,height=12}})
+bossAt(72,2.5,0,0)
+approach.Position=Vector3.new(84,2.5,0);flush()
+check(not boss.path,'Late boss route installed after encounter entry')
+boss:Destroy()
 local stable=Guide.new(nil);local r={Position=Vector3.new(0,2.5,0),Parent={}}
 stable:SetTarget({position=Vector3.new(100,0,0)});stable:Step(r,0,true);flush()
 stable:Step(r,4,true);check(#tasks==0,'healthy route not recalculated each throttle period')
@@ -295,15 +322,22 @@ if parser.parse_args().negative_controls:
    'Expired path still showed markers or said to follow them'),
   ('if length<.1 or not checkedGround(self.raycast,from,from+delta.Unit*math.min(SPACING,length)) then',
    'if false then','A refresh behind the player blanked a usable route around a corner'),
-  ('if root.Parent and (self.target.position-root.Position).Magnitude<=self.target.arrivalDistance then',
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
    'if false then','Late route completion overrode arrival'),
-  ('(self.target.position-root.Position).Magnitude<=self.target.arrivalDistance',
-   'self.distance<=self.target.arrivalDistance','Late computation used distance from the previous step'),
-  ('if self.distance<=self.target.arrivalDistance then','if self.distance<=ARRIVAL_DISTANCE then',
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
+   'if root.Parent and self.distance<=self.target.arrivalDistance then','Late computation used distance from the previous step'),
+  ('if hasArrived(self.target,root.Position,delta,self.distance) then','if self.distance<=ARRIVAL_DISTANCE then',
    'The guide kept routing inside portal prompt range'),
-  ('if root.Parent and (self.target.position-root.Position).Magnitude<=self.target.arrivalDistance then',
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
    'if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then',
    'Late path installed inside portal prompt range'),
+  ('local bounds=target.encounter','local bounds=nil',
+   'Boss guide kept routing 16 studs inside the encounter'),
+  ('math.abs(position.Y-bounds.floor)<=bounds.height','math.abs(delta.Y)<=bounds.height',
+   'Boss guide arrived above the encounter'),
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
+   'if root.Parent and (self.target.encounter==nil and hasArrived(self.target,root.Position)) then',
+   'Late boss route installed after encounter entry'),
   ('if self.status~="Arrived" then self.status="Finding route" end',
    'self.status="Finding route"','A blocked retained route dismissed arrival'),
   ('if self.status=="Arrived" then','if false then',

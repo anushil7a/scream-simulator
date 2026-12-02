@@ -30,8 +30,13 @@ for _,b in ipairs(BossCatalog.Entries) do
  local guide=Nav.Resolve('boss',b.id,data)
  eq(guide.position,Vector3.new(b.x,(b.y or 0)+3,b.z))
  check(guide.minimumLevel==b.level,'Boss guide minimum differs from encounter catalog')
+ check(guide.encounter and guide.encounter.floor==(b.y or 0) and guide.encounter.radius==b.radius
+  and guide.encounter.height==b.engageHeight,'Boss guide arrival bounds differ from encounter catalog')
 end
-for _,place in ipairs(Nav.Places) do check(Nav.Resolve('place',place.id,data)~=nil,'place missing') end
+for _,place in ipairs(Nav.Places) do
+ local guide=Nav.Resolve('place',place.id,data)
+ check(guide and not guide.encounter,'Place guide missing or inherited encounter bounds')
+end
 local function checkTraining(level,index,label)
  local home=Layout.TrainingHomes[index]
  local guide=Nav.Resolve('place','training',{level=level})
@@ -61,6 +66,7 @@ local beforeCrowd=Nav.QuestTargets(session,givers).crowd
 eq(beforeCrowd.position,givers.crowd.position)
 check(beforeCrowd.label=='Talk to '..Config.GetQuest('crowd').giver,'Crowd unlock lost Eric')
 local activeCrowd=resolve('crowd')
+check(not activeCrowd.encounter,'Quest guide inherited encounter bounds')
 check(activeCrowd.label=='West courtyard','Active Crowd still asks the player to talk to Eric')
 eq(activeCrowd.position,Vector3.new(-355,35,-240))
 data.quests.crowd={progress=1}

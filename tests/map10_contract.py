@@ -171,6 +171,6 @@ for tower_index in range(3):
     check(field+'=Vector3.new('+','.join(map(str,cone[field]))+')' in entry,name+' runtime and preview '+field+' differ')
    check('shape="Cylinder"' in entry and 'collidable=false' in entry,name+' runtime flags differ')
 world=(R/'src/ServerScriptService/World.luau').read_text();check('(training.y or 0)+3.2' in world,'trainer grounding');check('nil,nil,spot.y' in world,'seed elevation');check('SupportingNPCs.AtHome' in world,'support placement adapter')
-nav=(R/'src/ReplicatedStorage/Shared/NavigationCatalog.luau').read_text();check('(boss.y or 0)+3' in nav and '(landmark.y or 0)+3' in nav,'elevated guides')
+nav=(R/'src/ReplicatedStorage/Shared/NavigationCatalog.luau').read_text();check('local floor=boss.y or 0' in nav and 'Vector3.new(boss.x,floor+3,boss.z)' in nav and '(landmark.y or 0)+3' in nav,'elevated guides')
 check('home=Layout.BossHomes' in (R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text(),'boss bindings')
 print('PASS',checks,'Map10 contract checks (no native claims)')

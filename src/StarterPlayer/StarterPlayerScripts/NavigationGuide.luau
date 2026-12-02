@@ -16,6 +16,15 @@ local function validPosition(p)
  return typeof(p)=="Vector3" and p.X==p.X and p.Y==p.Y and p.Z==p.Z
   and math.abs(p.X)<1e7 and math.abs(p.Y)<1e7 and math.abs(p.Z)<1e7
 end
+local function hasArrived(target,position,delta,distance)
+ delta=delta or target.position-position
+ local bounds=target.encounter
+ if bounds then
+  return math.abs(position.Y-bounds.floor)<=bounds.height
+   and delta.X*delta.X+delta.Z*delta.Z<=bounds.radius*bounds.radius
+ end
+ return (distance or delta.Magnitude)<=target.arrivalDistance
+end
 function Guide.new(ownerGui,isPvP,allowsRouteLights)
  local folder=Instance.new("Folder");folder.Name="LocalNavigationGuide";folder.Parent=Workspace
  local self=setmetatable({folder=folder,dots={},visibleDots=0,isPvP=isPvP,allowsRouteLights=allowsRouteLights,generation=0,busy=false,lastRequest=-math.huge,lastDraw=-math.huge,status="",destroyed=false},Guide)
@@ -58,6 +67,7 @@ function Guide:SetTarget(target,keepThrottle)
   -- Keep a nearby, already validated path visible while Mar is moving.
   self.target.position=target.position
   self.target.arrivalDistance=arrivalDistance
+  self.target.encounter=target.encounter
   if self.points and ((self.pathGoal-target.position).Magnitude>MAX_TARGET_DRIFT
    or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then
    self:_dropPath();self.status="Finding route"
@@ -68,7 +78,7 @@ function Guide:SetTarget(target,keepThrottle)
  self:Clear()
  if not valid then return end
  if keepThrottle then self.lastRequest=lastRequest;self.root=root end
- self.target={position=target.position,label=label,arrivalDistance=arrivalDistance}
+ self.target={position=target.position,label=label,arrivalDistance=arrivalDistance,encounter=target.encounter}
  self.status="Finding route"
 end
 function Guide:GetStatus()
@@ -145,7 +155,7 @@ function Guide:_request(root,now)
    return
   end
   -- Proximity may change while ComputeAsync yields.
-  if root.Parent and (self.target.position-root.Position).Magnitude<=self.target.arrivalDistance then
+  if root.Parent and hasArrived(self.target,root.Position) then
    if path then path:Destroy() end
    return
   end
@@ -194,9 +204,10 @@ function Guide:Step(root,now,visible,routeLights)
  if not root or not root.Parent or not validPosition(root.Position) then
   self.distance=nil;self.status="Waiting for character";self:_hide();return
  end
- self.distance=(self.target.position-root.Position).Magnitude
+ local delta=self.target.position-root.Position
+ self.distance=delta.Magnitude
  if not visible then self:_hide();return end
- if self.distance<=self.target.arrivalDistance then self.status="Arrived";self:_hide();return end
+ if hasArrived(self.target,root.Position,delta,self.distance) then self.status="Arrived";self:_hide();return end
  if self.points then
   local previous=self.points[math.max(1,self.cursor-1)].Position
   local segment=self.points[self.cursor].Position-previous
