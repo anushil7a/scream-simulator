@@ -111,8 +111,45 @@ local function workshop(parent,x,z,height,yaw)
     end
     block(m,"Rail",o*V(0,height+.85,-8.2),vec(8.4,.25,.3),brass,Enum.Material.Metal,false)
 end
+
+local function amphitheatreRetainingFace(parent)
+    local world=parent.Parent
+    local plateau=assert(world:FindFirstChild("AmphitheatrePlateau0"))
+    local garden=assert(world:FindFirstChild("CentralGardenTerrace0"))
+    local eastGarden=assert(world:FindFirstChild("CentralGardenTerrace3"))
+    local gardenTop=garden.Position.Y+garden.Size.Y/2
+    local plateauTop=plateau.Position.Y+plateau.Size.Y/2
+    local faceZ=plateau.Position.Z+plateau.Size.Z/2
+    local first=plateau.Position.X-plateau.Size.X/2+.3
+    local last=eastGarden.Position.X+eastGarden.Size.X/2-.8
+    local span=(last-first)/4
+    local ash=Color3.fromRGB(100,95,112)
+    local shadow=Color3.fromRGB(68,64,83)
+    local violetStone=Color3.fromRGB(119,105,133)
+    local coping=Color3.fromRGB(143,133,152)
+
+    for bay=1,4 do
+        local x=first+(bay-.5)*span
+        local model=group(parent,"Amphitheatre retaining bay "..bay)
+        local function course(name,height,center,depth,color)
+            block(model,name,V(x,center,faceZ+depth/2-.12),vec(span-.22,height,depth),color,Enum.Material.Slate,false)
+        end
+        local panelHeight=plateauTop-gardenTop-1.3
+        course("Dressed retaining field",panelHeight,gardenTop+panelHeight/2-.08,.45,ash)
+        course("Grounded retaining sill",2.6,gardenTop+1.22,1.1,shadow)
+        course("Concert coping",.8,plateauTop-.70,.68,coping)
+        -- The raised fins rise from a shared sill like the venue's meter bars.
+        for index=-1,1 do
+            local height=index==0 and 9.6 or (index==-1 and 5.6 or 7.2)
+            block(model,"Acoustic stone fin",V(x+index*8.1,gardenTop+2.24+height/2,faceZ+.34),
+                vec(index==0 and 4.5 or 3.7,height,.96),violetStone,Enum.Material.Slate,false)
+        end
+    end
+end
+
 return function(parent)
     titanResonator(parent)
+    amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
     workshop(parent,-518,-327,12,-85)
     workshop(parent,-519,-298,17,-91)

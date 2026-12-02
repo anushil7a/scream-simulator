@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [concert terrace overlooking Meridian](PLAYTEST_BACKLOG.md#the-concert-terrace-facing-meridian) has a shallow stone face beneath the speakers. Studio verified a continuous walk along the base.
+
 The [north entrance to Meridian Bowl](PLAYTEST_BACKLOG.md#entering-meridian-bowl-from-the-academy) now frames the coach and ring. Native checks verified pier collision, safe passage, both PvP state transitions and access to the coach.
 
 The [tablet sparring HUD](PLAYTEST_BACKLOG.md#seeing-the-trainer-during-a-tablet-spar) now clears the trainer and avatar during aimed attacks on roomy landscape touch layouts.

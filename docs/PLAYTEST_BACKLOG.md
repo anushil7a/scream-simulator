@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## The concert terrace facing Meridian
+
+From the field, the amphitheatre speakers stood over a blank, near-black face. Native rays identified the original plateau at Z -165. Four shallow slate bays now articulate its exposed foundation with grounded sills, a coping below the upper walk, and groups of three fins echoing the speakers' level meters. The bays end before the eastern supporting terrain drops away. [Matched west views and final field view](images/rookie-court-2026-12-01/concert-edge.jpg).
+
+Studio confirmed 24 anchored decorative parts in four atomic streaming groups. Their maximum projection was 0.98 studs. None participate in collision, touch or queries. Rays through all four bays still hit the underlying plateau. A Humanoid walked about 183 studs along the base in 11.43 seconds with steady root height. Independent review inspected west, east, field and elevated views. The treatment is intentionally subdued at field distance. Partial streaming on physical hardware and GPU cost remain unmeasured.
+
 ## Entering Meridian Bowl from the Academy
 
 The existing coral boundary and spectator canopies were visible from the promenade, but the northern entry had only a freestanding plaque beside the coach. A pair of inclined limestone sound meters now marks the approach from both directions. A shallow paved threshold joins their feet and the existing plaque to the spur leading toward the turf. The update adds 26 anchored parts. Two visible limestone shafts block movement and queries. The other 24 provide surface detail. The earlier isolated-pier candidate prompted the connecting threshold. [Matched Studio views](images/rookie-court-2026-12-01/meridian-gate.jpg).
