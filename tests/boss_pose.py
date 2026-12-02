@@ -822,7 +822,7 @@ local function simulate(events)
  local Run={Heartbeat={Connect=function(_,callback)handle=callback end}}
  local workspace={GetServerTimeNow=function()return now end}
  local comfort=function()return false end
- local controller={Animate=function(_,at,step)
+ local controller={current={},Animate=function(_,at,step)
   assert(now==at and math.abs(step-math.min(sinceSubmission,.1))<1e-9,'Boss smoothing used carried cadence instead of elapsed time')
   writes+=1;sinceSubmission=0
  end}

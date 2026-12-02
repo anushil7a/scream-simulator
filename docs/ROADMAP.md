@@ -1,6 +1,10 @@
 # Scream Simulator development roadmap
 
-The [Chronos workshop row](PLAYTEST_BACKLOG.md#the-watchmakers-row-in-chronos) connects three shopfronts to a single paved walk. Local Studio traversal reached the clockmaker’s threshold.
+The [Chronos workshop row](PLAYTEST_BACKLOG.md#the-watchmakers-row-in-chronos) connects three shopfronts to a single paved walk. Local Studio traversal reached the clockmaker’s threshold. The clock tower now has a pitched roof and a visible six-spoke escapement.
+
+In a [two-client Metronome encounter](COMBAT_PLAYTEST_QA.md#two-players-against-whispering-metronome), both players received the XP and coins for their individual damage shares and completed their own survey. The local fixture is available under `tests/metronome_coop`.
+
+On Meridian Bowl turf a Studio client with no nearby boss made 45 clock and 45 comfort calls in the original 1.5-second sample, and zero after the change. At spawn and near Metronome both builds sampled each animation slot. [Native counters](../tests/evidence/boss-scheduler-2026-12-01.json).
 
 ## Microphone recovery during a spar
 

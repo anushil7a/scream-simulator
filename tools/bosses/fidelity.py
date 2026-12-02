@@ -250,7 +250,15 @@ save_group('ignis')
 # Broad coat mass, readable hooked bill, tricorn and paired open brass horns first.
 profile('CaptainCoat',[(0,2.3,.12,1.5,.65),(0,4.1,0,1.05,.72),(0,6.2,0,1.55,.7)],'coat')
 for s in [-1,1]:
- panel('CoatTail',[(s*.45,3.8),(s*1.55,4),(s*1.95,1.7),(s*.85,2.1)],.55,.1,'coat')
+ # Cut the rear skirts into two folded tails. Each waist edge is recessed
+ # into the body, and each back fold fans out while the center slit opens.
+ vs=[(s*x,y,z) for x,y,z in [
+  (.12,3.78,.70),(1.20,3.98,.69),(1.96,1.70,1.02),
+  (1.05,1.92,1.06),(.51,2.16,.91),(.35,2.52,.83),
+  (.77,2.87,1.09)]]
+ faces=[[0,1,6],[1,2,6],[2,3,6],[3,4,6],[4,5,6],[5,0,6]]
+ mesh('CoatTail',vs,faces if s==1 else [f[::-1] for f in faces],'coat')
+ rod('RearCoatSeam',(s*.78,2.90,1.115),(s*1.03,1.97,1.092),.036,'gold')
  rod('CoatPiping',(s*1.5,2.3,-.55),(s*1.05,4.1,-.73),.055,'gold')
  panel('CaptainLapel',[(s*.3,4.35),(s*1.42,6.3),(s*.95,6.45)],-.76,.1,'gold')
  panel('LapelInset',[(s*.49,4.85),(s*1.24,6.18),(s*.99,6.25)],-.79,.1,'coat')

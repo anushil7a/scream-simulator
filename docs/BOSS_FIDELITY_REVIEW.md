@@ -1,5 +1,13 @@
 # Five boss appearances: visible local candidate
 
+## Seagull Siren Captain's split coat
+
+From behind in Stormbreak, the old hem formed one dark panel between the horns and peg leg. Two folded navy tails now open below the waist, with a short brass seam on each. The initial blue version looked detached from the torso in Studio. The selected tails use the torso's Fabric and navy color. Independent review preferred that material at a fixed world heading. The folds are subtle from farther away. [Native comparison from the rear](images/beam-review-2026-12-01/captain-coat.jpg).
+
+The Blender export changes the two tails and adds two seams. The other six actors have identical exports. Both tails attach to the body pose. The Captain uses 361 local parts, up from 343. After one warm-up batch, six batches of twenty scripted Moving poses in desktop Studio gave median costs of 0.989 ms per step before and 1.035 ms after. These are single-run local CPU samples. Physical-device frame time has not been measured.
+
+A moving field view also showed a connected split garment. An older encounter fixture produced 16 synthetic beam updates without changing either health value. That run did not establish impact behavior with the final coat.
+
 ## Aurelia’s armored boots
 
 In the original field view both ivory greaves ended in plain black rectangular boots. Two Blender studies kept the sole footprint, heel height and ankle overlap. The faceted toe study took 326 local parts for Aurelia, versus 292 before. A sloping gold cap, bronze nose and dark midfoot support on each foot took 300 parts. Independent review preferred the simpler construction at the captured sizes. The gold toe stays visible during a stride and at arena distance, though the sole remains rectangular. [Matched native front, stride and field views](images/beam-review-2026-12-01/aurelia-sabatons.jpg). The foreground actor is the compared rig in these staged poses.

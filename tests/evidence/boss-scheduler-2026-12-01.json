@@ -1,0 +1,114 @@
+{
+  "baseline": {
+    "ok": true,
+    "revision": "baseline",
+    "data": {
+      "returned": {
+        "prefs": 45,
+        "boss": "metronome",
+        "position": [
+          -300,
+          36.812416076660156,
+          -260
+        ],
+        "clock": 45,
+        "ticks": 45,
+        "shown": true
+      },
+      "near": {
+        "prefs": 45,
+        "boss": "metronome",
+        "position": [
+          -448.98162841796875,
+          54,
+          -253.57818603515625
+        ],
+        "clock": 45,
+        "ticks": 45,
+        "shown": true
+      },
+      "idle": {
+        "prefs": 45,
+        "boss": false,
+        "floor": "Field turf",
+        "position": [
+          -1.4210854715202004e-14,
+          19.739999771118164,
+          20
+        ],
+        "clock": 45,
+        "ticks": 45,
+        "nearestBossHome": 345.38336181640625,
+        "shown": false
+      },
+      "spawn": {
+        "prefs": 45,
+        "boss": "metronome",
+        "position": [
+          -300,
+          36.812416076660156,
+          -260
+        ],
+        "clock": 45,
+        "ticks": 45,
+        "shown": true
+      }
+    }
+  },
+  "candidate": {
+    "ok": true,
+    "revision": "candidate",
+    "data": {
+      "returned": {
+        "prefs": 42,
+        "boss": "metronome",
+        "position": [
+          -300,
+          36.812416076660156,
+          -260
+        ],
+        "clock": 42,
+        "ticks": 42,
+        "shown": true
+      },
+      "near": {
+        "prefs": 45,
+        "boss": "metronome",
+        "position": [
+          -448.73974609375,
+          54,
+          -253.47799682617188
+        ],
+        "clock": 45,
+        "ticks": 45,
+        "shown": true
+      },
+      "idle": {
+        "prefs": 0,
+        "boss": false,
+        "floor": "Field turf",
+        "position": [
+          -1.4210854715202004e-14,
+          19.739999771118164,
+          20
+        ],
+        "clock": 0,
+        "ticks": 45,
+        "nearestBossHome": 345.38336181640625,
+        "shown": false
+      },
+      "spawn": {
+        "prefs": 45,
+        "boss": "metronome",
+        "position": [
+          -300,
+          36.812416076660156,
+          -260
+        ],
+        "clock": 45,
+        "ticks": 45,
+        "shown": true
+      }
+    }
+  }
+}

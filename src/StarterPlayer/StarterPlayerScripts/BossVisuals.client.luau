@@ -65,6 +65,7 @@ heartbeat=Run.Heartbeat:Connect(function(dt)
   -- Keep the scheduling remainder separate from the time used for root smoothing.
   cadence%=1/30
   local step=math.min(elapsed,.1);elapsed=0
+  if not controller.current then return end
   controller:Animate(workspace:GetServerTimeNow(),step,comfort())
  end
 end)
