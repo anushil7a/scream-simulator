@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## The sea-cut shelter at Tideglass
+
+The rectangular shelter at the end of the pier is now a faceted arch around the survey crystal. Short limestone and slate shelves meet the water below the arch. A cedar chart station marks the Tidekeeper's alcove. Independent review rejected a draft whose flanks resembled tall blades, then accepted the lower solid shelves. [Before and after from the pier approach, plus the entrance and Keeper](images/rookie-court-2026-12-01/tideglass.jpg).
+
+In local Studio, 63 upward rays across the walking corridor hit the roof at least 10.74 studs above floor level. Downward rays struck solid limestone on both outer flanks. A Humanoid walked from the pier to the crystal and from the dock to the sparring deck. Using the native prompts, the player spoke to the Keeper, attuned the shard and returned from Nexus to (106, 4.60, 649). Prompt tests used simulated holds and waited for the correct nearby prompt. The final grotto uses 67 static parts including 28 solid shoreline wedges. Lower-end device rendering and streamed multiplayer behavior still require playtesting.
+
 ## Reading the advanced sparring courts
 
 Brawler and Elite previously drew large camera-facing cards over the Nexus gardens from the fountain. Each now has a two-sided physical sign at the shoulder of its court. Both faces display the tier's level, health, base XP and two sparring instructions. The Rookie introduction and alternate map remain available. [Same garden view before and after, with close views below](images/rookie-court-2026-12-01/training-boards.jpg).

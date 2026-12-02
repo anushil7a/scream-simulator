@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+[Tideglass Grotto](PLAYTEST_BACKLOG.md#the-sea-cut-shelter-at-tideglass) has a sea-cut arch and Keeper alcove. Native checks covered both pier routes and return travel after attunement.
+
 [Nexus fountain and civic gardens](PLAYTEST_BACKLOG.md#water-and-gardens-on-the-nexus-arrival-route) have native tablet-simulation views and three verified walking approaches.
 
 The [concert terrace overlooking Meridian](PLAYTEST_BACKLOG.md#the-concert-terrace-facing-meridian) has a shallow stone face beneath the speakers. Studio verified a continuous walk along the base.

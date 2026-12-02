@@ -33,14 +33,83 @@ local function placard(part, words)
     label.Text = words
     label.Parent = sign
 end
+-- Extrude a triangle in the rock face into at most two native wedges.
+local function seaFacet(parent,name,origin,a,b,c,depth,color,material)
+    local function length(p,q)
+        return (q[1]-p[1])^2+(q[2]-p[2])^2
+    end
+    if length(a,b)>length(a,c) and length(a,b)>length(b,c) then a,c=c,a
+    elseif length(a,c)>length(b,c) then a,b=b,a end
+    local dx,dy=c[1]-b[1],c[2]-b[2]
+    local distance=math.sqrt(dx*dx+dy*dy)
+    local bx,by=dx/distance,dy/distance
+    local signed=(b[1]-a[1])*by-(b[2]-a[2])*bx
+    local turn=math.atan2(dy,dx)+(signed<0 and math.pi or 0)
+    local yaw=signed<0 and -math.pi/2 or math.pi/2
+    for index,edge in ipairs({b,c}) do
+        local run=math.abs((edge[1]-a[1])*bx+(edge[2]-a[2])*by)
+        if run>.001 then
+            local frame=origin*CFrame.new((a[1]+edge[1])/2,(a[2]+edge[2])/2,0)
+                *CFrame.Angles(0,0,turn)*CFrame.Angles(0,index==1 and yaw or -yaw,0)
+            stone(parent,name,Vector3.new(depth,math.abs(signed),run),frame,color,material or Enum.Material.SmoothPlastic,true,"WedgePart")
+        end
+    end
+end
 local function grotto(parent)
     local origin = CFrame.new(106,0,647)
-    local slate = Color3.fromRGB(74,91,105)
-    stone(parent,"Pier spur",Vector3.new(9,1,12),origin*CFrame.new(0,-.4,-15),Color3.fromRGB(139,108,78),Enum.Material.WoodPlanks,true)
+    local slate = Color3.fromRGB(93,117,121)
+    local seabed = Color3.fromRGB(70,96,105)
+    local wetStone = Color3.fromRGB(66,105,109)
+    local cedar = Color3.fromRGB(133,105,75)
+    local bronze = Color3.fromRGB(166,135,77)
+    stone(parent,"Pier spur",Vector3.new(9,1,12),origin*CFrame.new(0,-.4,-15),cedar,Enum.Material.WoodPlanks,true)
     stone(parent,"Tidal shelf",Vector3.new(29,7,22),origin*CFrame.new(0,-3.5,0),slate,Enum.Material.Slate,true)
-    for i,side in ipairs({-1,1}) do
-        stone(parent,"Wave-cut jamb",Vector3.new(6,15,18),origin*CFrame.new(side*11,5,1)*CFrame.Angles(0,0,math.rad(side*9)),slate,Enum.Material.Rock,true)
-        stone(parent,"Shelving cap",Vector3.new(16,5,18),origin*CFrame.new(side*6,13+i*.4,1)*CFrame.Angles(0,0,math.rad(side*8)),Color3.fromRGB(100,119,126),Enum.Material.Slate,true)
+
+    -- The outline is drawn around an open throat, with a folded high point east of center.
+    local inside={{-8,-1},{-7.8,5.5},{-5.8,9.8},{-1.4,12.1},{3.4,11.8},{6.6,9.2},{7.9,5.7},{8,-1}}
+    local outside={{-14.4,-1},{-14.1,6.5},{-11.8,12.5},{-6.7,15.5},{2.6,17.4},{10.7,14.5},{14,8.7},{14.4,-1}}
+    local depths={18,17.5,16.5,15.5,15.5,17,18}
+    local strata={seabed,slate,Color3.fromRGB(107,130,128),Color3.fromRGB(111,137,132),
+        Color3.fromRGB(120,141,133),slate,wetStone}
+    for i=1,#inside-1 do
+        local offset=origin*CFrame.new(0,0,1.4)
+        seaFacet(parent,"Sea-cut arch",offset,outside[i],inside[i],inside[i+1],depths[i],strata[i])
+        seaFacet(parent,"Sea-cut arch",offset,outside[i],inside[i+1],outside[i+1],depths[i],strata[i])
+    end
+    -- Short, flat-crested beds wrap back into the parent rock. The upper arch
+    -- stays exposed above the tide line rather than carrying independent fins.
+    local function shoreBed(side,z,width,yaw,profile,color,material)
+        local crossSection=table.create(#profile)
+        for i,point in ipairs(profile) do crossSection[i]={point[1]*side,point[2]} end
+        local bed=origin*CFrame.new(side*12.6,0,z)*CFrame.Angles(0,math.rad(yaw),0)
+        for i=2,#profile-1 do
+            seaFacet(parent,"Weathered shore bed",bed,crossSection[1],crossSection[i],crossSection[i+1],width,color,material)
+        end
+    end
+    local tideStone=Color3.fromRGB(121,131,121)
+    local saltStone=Color3.fromRGB(150,152,132)
+    local bedrock=Color3.fromRGB(104,125,126)
+    shoreBed(1,-5.8,11.5,-9,{{-1.9,-5.2},{6.0,-5.2},{4.9,-.65},{-.85,1.15}},bedrock,Enum.Material.Slate)
+    shoreBed(1,4.4,13,8,{{-1.5,-5.3},{6.4,-5.3},{5.5,-1.15},{-.6,.45}},tideStone,Enum.Material.Slate)
+    shoreBed(1,-3.6,12.2,11,{{-1.5,-.85},{4.15,-1.23},{3.05,3.65},{-.8,4.45}},saltStone,Enum.Material.Limestone)
+    shoreBed(1,6.9,7.7,-13,{{-1.2,-1.6},{4.25,-1.75},{3.45,2.1},{-.9,3.55}},tideStone,Enum.Material.Limestone)
+    shoreBed(1,2.0,7.6,-5,{{-.75,2.2},{2.75,2.45},{1.85,5.4},{-1.1,6.25}},tideStone,Enum.Material.Limestone)
+    shoreBed(-1,-4.3,12.2,-8,{{-1.2,-5.2},{5.85,-5.2},{4.2,-.65},{-.7,2.2}},bedrock,Enum.Material.Slate)
+    shoreBed(-1,4.8,11,12,{{-1.4,-4.65},{5.2,-4.8},{3.65,.2},{-1.2,3.8}},saltStone,Enum.Material.Limestone)
+
+    -- A low chart bench and framed cedar backboard make the Keeper's shelter readable from the pier.
+    local nook=origin*CFrame.new(5.3,0,6.9)
+    stone(parent,"Keeper chart bench",Vector3.new(4.1,.21,1.55),nook*CFrame.new(0,1.25,0),cedar,Enum.Material.WoodPlanks,false)
+    stone(parent,"Keeper alcove back",Vector3.new(4.1,3.25,.34),nook*CFrame.new(0,2.2,.64),seabed,Enum.Material.SmoothPlastic,false)
+    stone(parent,"Alcove bronze header",Vector3.new(4.3,.25,.42),nook*CFrame.new(0,3.86,.46),bronze,Enum.Material.Metal,false)
+    for _,side in {-1,1} do
+        stone(parent,"Keeper timber frame",Vector3.new(.24,3.8,.36),nook*CFrame.new(side*2,.5+1.65,.42),cedar,Enum.Material.Wood,false)
+    end
+    for _,x in {-3.7,3.7} do
+        stone(parent,"Landing oak socket",Vector3.new(.65,1.3,.65),origin*CFrame.new(x,.55,-10.3),
+            cedar,Enum.Material.Wood,false)
+        stone(parent,"Landing brass socket cap",Vector3.new(.8,.23,.8),origin*CFrame.new(x,1.23,-10.3),
+            bronze,Enum.Material.Metal,false)
     end
 end
 local function prompt(part,verb,label,callback)
