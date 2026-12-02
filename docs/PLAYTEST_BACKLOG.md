@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Seeing the beam while aiming with a controller
+
+The stock centered camera hid much of the level 30 split beam behind the shooter when aiming up at Aurelia. With Beams ON, the controller view now shifts up to 2.3 studs to screen right. Left-stick travel and right-stick aim remain available. [Level 30 split and level 20 wave, in that order](images/rookie-court-2026-12-01/controller-beams.jpg).
+
+In a disposable Studio Xbox One session, the first shoulder draft crossed a 0.7-stud solid wall that the centered camera cleared. At the same placement the revised camera shifted 0.91 studs and stayed on the player's side. Removing the wall restored 2.30 studs. RB disarmed Beams and returned the offset to zero. Each synthetic three-second shot against moving Aurelia delivered 13 updates and one end. HP went from 350 to 286 at level 30 and from 286 to 235 at level 20. These are observed health changes during the shots.
+
+The image shows sampled open-space shots, with changing boss poses. Hardware controller feel, television viewing distance, real voice and fast cornering on a physical console still need a playtest.
+
 ## Recognizing the Tidekeeper
 
 The grotto's box-shaped quest giver is now a coastal surveyor in a brass diving helmet, with a sea-glass coat, canvas sleeves and a sounding chart. In the first pass, dark fabric obscured the arms against the cave. The final palette separates the figure from its background at the pier entrance. [Original close view and revised figure](images/rookie-court-2026-12-01/tidekeeper.jpg).

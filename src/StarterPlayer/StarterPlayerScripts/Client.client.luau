@@ -3376,6 +3376,72 @@ local elapsed=0
 local lastViewport,lastTouch,lastDevAccess
 -- Visible modal buttons keep the pointer available while interacting with panels.
 modal.Close.Modal=true;conversationPanel.Close.Modal=true
+-- Controller shoulder aim owns only its Humanoid.CameraOffset writes.
+do
+ local owned,lastOffset,denied,clearanceFilter
+ local blend=0
+ local function release()
+  if owned then
+   if lastOffset~=Vector3.zero and owned.CameraOffset==lastOffset then owned.CameraOffset=Vector3.zero end
+   clearanceFilter.FilterDescendantsInstances={}
+  end
+  owned,lastOffset,blend=nil,nil,0
+ end
+ local function clearShoulderReach(point,direction,reach)
+  -- Start behind the center so a wall inside the probe radius is still detected.
+  local lead=.34
+  local hit=workspace:Spherecast(point-direction*lead,.28,direction*(reach+lead),clearanceFilter)
+  return hit and math.max(0,hit.Distance-lead-.05) or reach
+ end
+ ownClient(release)
+ connectClient(p.CharacterRemoving,release)
+ function academy.stepControllerShoulder(dt,humanoid,camera,enabled)
+  if denied and (not enabled or denied~=humanoid) then denied=nil end
+  if owned and owned~=humanoid then release() end
+  if not enabled and not owned then return end
+  local root=humanoid and humanoid.RootPart
+  local character=humanoid and humanoid.Parent
+  if not root or not character or not camera or camera.CameraType~=Enum.CameraType.Custom or camera.CameraSubject~=humanoid then
+   release();return
+  end
+  if owned and humanoid.CameraOffset~=lastOffset then
+   denied=humanoid
+   release()
+  end
+  if not owned then
+   if not enabled or denied==humanoid or humanoid.CameraOffset~=Vector3.zero then return end
+   owned,lastOffset=humanoid,Vector3.zero
+   if not clearanceFilter then
+    clearanceFilter=RaycastParams.new()
+    clearanceFilter.FilterType=Enum.RaycastFilterType.Exclude
+    clearanceFilter.RespectCanCollide=true
+    clearanceFilter.IgnoreWater=true
+   end
+   clearanceFilter.FilterDescendantsInstances={character}
+  end
+  local requested=camera.CFrame.RightVector*2.3+camera.CFrame.UpVector*.2
+  local magnitude,direction=requested.Magnitude,requested.Unit
+  local head=character:FindFirstChild("Head")
+  local available=clearShoulderReach(head and head.Position or root.Position,direction,magnitude)
+  if available>0 then
+   -- The stock camera already contains our last offset. Sweep from its unshifted position.
+   local neutral=camera.CFrame.Position-root.CFrame:VectorToWorldSpace(lastOffset)
+   available=clearShoulderReach(neutral,direction,available)
+  end
+  local clearance=available/magnitude
+  blend=math.min(blend,clearance)
+  local target=enabled and clearance or 0
+  blend+=(target-blend)*(1-math.exp(-14*dt))
+  if math.abs(target-blend)<.001 then blend=target end
+  if not enabled and blend==0 then release();return end
+  local worldOffset=requested*blend
+  local offset=root.CFrame:VectorToObjectSpace(worldOffset)
+  if (offset-lastOffset).Magnitude>.0001 then
+   humanoid.CameraOffset=offset
+   lastOffset=humanoid.CameraOffset
+  end
+ end
+end
 function academy.stepDamageReadout(now,dt,available)
  academy.damageReadout:Step(now,dt,available,gui,hud,tracked,academy.guidePanel,
   academy.bossAimOnRail and aimInfo or nil,testButton,noticeView.root,talkButton,meter,controls,zone,saveNotice,miniMapButton)
@@ -3456,6 +3522,9 @@ connectClient(Run.RenderStepped,function(dt)
   sustainedControl:Step(dt,os.clock(),mic.power,alive and windowFocused and not beamBlocked(),
    data.micReady==true,voiceActive,p:GetAttribute("SustainedSequence"),voiceCooldown>0,beamFloorReady)
  end
+ academy.stepControllerShoulder(dt,humanoid,workspace.CurrentCamera,
+  academy.gamepad and sustainedControl and sustainedControl.armed and alive and windowFocused
+  and data.micReady==true and beamFloorReady and not beamBlocked())
  if captureSource and beamBlocked() then cancelCapture() end
  if captureSource and mic.captureStarted and os.clock()-mic.captureStarted>Config.VoiceCombat.CaptureExpiry then
   cancelCapture();notify("Capture expired. Hold attack again and use a fresh live voice input.",true,"capture")
