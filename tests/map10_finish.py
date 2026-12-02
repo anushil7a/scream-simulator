@@ -64,6 +64,131 @@ assert_clear('Amphitheatre west bridge', -70, 90, -346, -314)
 assert_clear('coastal walkway centre', -480, 480, 410, 430)
 assert_clear('coastal pitch', 254, 366, 257.5, 342.5)
 assert_clear('dock centre', -227, -213, 430, 589)
+
+def lower_edge(part):
+    width, height, _ = part['size']
+    roll = math.radians(part['rotation'][2])
+    vertical_extent = (abs(math.sin(roll))*width + abs(math.cos(roll))*height)/2
+    return part['position'][1] - vertical_extent
+
+def assert_arch_foot(stone, capital):
+    yaw, roll = map(math.radians, stone['rotation'][1:])
+    width, height, depth = stone['size']
+    # At the lowest transverse edge of the stone, confirm both sufficient
+    # vertical embedment and contact inside the capital's actual footprint.
+    lowest_across = -math.copysign(width/2, math.sin(roll))*math.cos(roll) + height/2*math.sin(roll)
+    dx = stone['position'][0] - capital['position'][0]
+    dz = stone['position'][2] - capital['position'][2]
+    across = dx*math.cos(yaw) - dz*math.sin(yaw) + lowest_across
+    radial = dx*math.sin(yaw) + dz*math.cos(yaw)
+    relative_yaw = math.radians(capital['rotation'][1]) - yaw
+    cap_width, cap_height, cap_depth = capital['size']
+    across_limit = (abs(math.cos(relative_yaw))*cap_width + abs(math.sin(relative_yaw))*cap_depth)/2
+    radial_limit = (abs(math.sin(relative_yaw))*cap_width + abs(math.cos(relative_yaw))*cap_depth)/2
+    radial_overlap = min(radial+depth/2,radial_limit) - max(radial-depth/2,-radial_limit)
+    cap_top = capital['position'][1] + cap_height/2
+    assert cap_top - lower_edge(stone) >= .18 and abs(across) <= across_limit-.4 and radial_overlap >= 1, \
+        f"{stone['id']} lacks a seated arch foot on {capital['id']}"
+
+def assert_west_contact(part, neighbor):
+    left, right, near, far = footprint(part)
+    other_left, other_right, other_near, other_far = footprint(neighbor)
+    height = part['size'][1]
+    other_height = neighbor['size'][1]
+    y, other_y = part['position'][1], neighbor['position'][1]
+    assert min(right,other_right)-max(left,other_left) > .025 and min(far,other_far)-max(near,other_near) > .025 \
+        and min(y+height/2,other_y+other_height/2)-max(y-height/2,other_y-other_height/2) > .025, \
+        f"{part['id']} loses contact at {neighbor['id']}"
+    assert min(abs(left-other_left),abs(right-other_right)) > .035, \
+        f"{part['id']} shares a facade plane with {neighbor['id']}"
+
+def assert_stadium_arches(parts):
+    expected_sides = {0, 4, 5, 6, 7}
+    crowns = {side: [] for side in expected_sides}
+    entry = []
+    for part in parts.values():
+        if match := re.fullmatch(r'StadiumCrown(\d)Stone\d', part['id']):
+            side = int(match[1])
+            assert side in expected_sides, 'Gallery crown over the raised garden approach'
+            crowns[side].append(part)
+        if part['id'].startswith('StadiumEntryArchStone'):
+            entry.append(part)
+    assert len(entry) == 9 and all(len(stones) == 7 for stones in crowns.values()), 'Incomplete coliseum arch'
+    for side, stones in crowns.items():
+        stones.sort(key=lambda part: part['id'])
+        for index, foot in enumerate((stones[0], stones[-1])):
+            assert_arch_foot(foot, parts[f'StadiumButtress{side}_{index}Cornice'])
+    entry.sort(key=lambda part: part['id'])
+    for foot, side in zip((entry[0], entry[-1]), (1,-1)):
+        assert_arch_foot(foot, parts[f'StadiumEntry{side}Seat'])
+    for side, stones in crowns.items():
+        yaw = math.radians(side*45)
+        top_tier = next(part for part in base['parts'] if part['id'] == f'ArenaTier4{side}')
+        back_edge = (top_tier['position'][0]+330)*math.sin(yaw) + (top_tier['position'][2]-120)*math.cos(yaw)
+        back_edge += top_tier['size'][2]/2
+        for part in stones:
+            x, _, z = part['position']
+            assert part['rotation'][:2] == [0, side*45]
+            front = (x+330)*math.sin(yaw) + (z-120)*math.cos(yaw) - part['size'][2]/2
+            assert front >= back_edge+1.99, 'Gallery crown intrudes into the seat bank'
+    gate_head = [parts['StadiumEntryFrieze'], parts['StadiumMarquee'], *entry]
+    for stones in [*crowns.values(), entry]:
+        assert all(abs(a['size'][2] - b['size'][2]) >= .07 for a, b in zip(stones, stones[1:])), \
+            'Adjacent stones share coplanar faces'
+    for part in gate_head:
+        _, _, near, far = footprint(part)
+        if near < 132 and far > 108:
+            assert lower_edge(part) >= 24, 'Coliseum entrance loses its head clearance'
+    gallery_stones = [stone for stones in crowns.values() for stone in stones]
+    west = [part for part in parts.values() if part['id'].startswith('StadiumWest')]
+    assert len(west) == 7, 'West loggia and undercroft framing must be complete'
+    undercroft = [part for part in west if part['id'].startswith(('StadiumWestSoffit', 'StadiumWestHaunch'))]
+    for part in undercroft:
+        # Inverted wedges extend down by half their height despite a 180-degree roll.
+        assert part['position'][1] - part['size'][1]/2 >= 9.75, 'Undercroft framing intrudes into its walkable opening'
+    for part in west:
+        if part not in undercroft:
+            assert part['position'][1] - part['size'][1]/2 >= 26 and footprint(part)[1] <= -475, \
+                'West loggia overhangs the seat walking space'
+    soffit = parts['StadiumWestSoffit']
+    architrave = parts['StadiumWestArchitrave']
+    assert_west_contact(soffit, next(part for part in base['parts'] if part['id'] == 'ArenaTier46'))
+    assert_west_contact(architrave, parts['StadiumCrown6Stone3'])
+    assert_west_contact(architrave, parts['StadiumWestCornice'])
+    for index in range(2):
+        assert_west_contact(parts[f'StadiumWestHaunch{index}'], soffit)
+        assert_west_contact(parts[f'StadiumWestHaunch{index}'], parts[f'StadiumButtress6_{index}Stem'])
+        assert_west_contact(parts[f'StadiumWestSpandrel{index}'], architrave)
+    assert all(not part['collidable'] for part in gate_head + gallery_stones + west), \
+        'New arch stones may affect collision or combat queries'
+
+stadium_parts = {part['id']: part for part in doc['parts'] if part['id'].startswith('Stadium')}
+assert_stadium_arches(stadium_parts)
+if '--negative-controls' in sys.argv:
+    foot_x, foot_y, foot_z = stadium_parts['StadiumCrown6Stone0']['position']
+    for name, edits, error in (
+        ('StadiumCrown6Stone3', {'position': [-477, 37.4, 120]}, 'Gallery crown intrudes into the seat bank'),
+        ('StadiumEntryFrieze', {'position': [-215, 24, 120]}, 'Coliseum entrance loses its head clearance'),
+        ('StadiumCrown0Stone3', {'collidable': True}, 'New arch stones may affect collision or combat queries'),
+        ('StadiumCrown0Stone3', {'size': [16, 5.5, 7.9]}, 'Adjacent stones share coplanar faces'),
+        ('StadiumWestHaunch0', {'position': [-473.1, 4, 92.1]}, 'Undercroft framing intrudes into its walkable opening'),
+        ('StadiumCrown6Stone0', {'position': [foot_x, foot_y+.7, foot_z]}, 'lacks a seated arch foot'),
+        ('StadiumWestSoffit', {'position': [-477, 11.87, 120]}, 'StadiumWestSoffit loses contact at ArenaTier46'),
+        ('StadiumCrown7Stone3', None, 'Incomplete coliseum arch'),
+    ):
+        mutated = dict(stadium_parts)
+        if edits is None:
+            del mutated[name]
+        else:
+            mutated[name] = {**mutated[name], **edits}
+        try:
+            assert_stadium_arches(mutated)
+        except AssertionError as exc:
+            assert error in str(exc), exc
+            print('PASS negative control:', error)
+        else:
+            raise AssertionError('Mutation accepted: '+error)
+
 def assert_planted(planter_parts):
     for index in range(4):
         soil = planter_parts[f'NorthCourtSoil{index}']
@@ -568,10 +693,11 @@ try:
              '', 'Dock shelter streamed separately: CoastDeckSurfaceDockShelterPlatform'),
             (' or id:match("^Speaker[0-2]%d%d$")', '', 'Finished Map10 allocated replaced scenery Speaker046'),
             ('if bottle then dressBottle(p,index) end', 'if false then dressBottle(p,index) end', 'Bottle still has the placeholder block'),
-            ('layer("Leaves",.29', 'layer("Leaves",1.5', 'Garden foliage floats above soil'),
+            ('layer("Leaves",.42', 'layer("Leaves",1.5', 'Garden foliage floats above soil'),
             ('size,V(x+(dx or 0),top+y,z+(dz or 0)),color,false)', 'size,V(x+(dx or 0),top+y,z+(dz or 0)),color,true)', 'Garden decor added physical or query surfaces'),
-            ('local petalOffsets={{-.67,0}', 'local petalOffsets={{0,0}', 'Garden petal collapsed into center'),
-            ('then p.Transparency=1;p.CastShadow=false end', 'then p.Transparency=0;p.CastShadow=false end', 'Garden still shows a gold quest block'),
+            ('local petalOffsets={{-1.02,0}', 'local petalOffsets={{0,0}', 'Garden petal collapsed into center'),
+            ('p.Transparency=1;p.CastShadow=false\n   placeGardenStatus', 'p.Transparency=0;p.CastShadow=false\n   placeGardenStatus',
+             'Garden still shows a gold quest block'),
         ):
             assert script.count(before) == 1, before
             path.write_text(script.replace(before, after), encoding='utf-8')

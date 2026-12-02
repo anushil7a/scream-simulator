@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Aurelia’s entrance, galleries and beam sightlines
+
+The local Overworld rehearsal with source prefix `3c450b43c4cf` has a nine-stone east arch and five perimeter galleries. The desktop and iPhone 7 landscape emulator comparisons use matching cameras for the original and rebuilt arena. All twelve spring stones intersect their capitals in the final Studio model. The 32 solid finish parts, 35 seat tiers and four original cover blocks retain their physical properties. Some tier undersides are still visible from the west passage. [Desktop comparison](images/aurelia-coliseum-2026-12-02/comparison-desktop.jpg) · [Emulated phone comparison](images/aurelia-coliseum-2026-12-02/comparison-phone.jpg)
+
+On the normal follow camera, the entrance walkthrough had clear camera-to-head rays at all 30 inbound and 29 outbound samples. During Aurelia’s three-lane strike, a level-20 player firing a yellow beam took 22 damage in a marked lane. At impact the player had 122 of 144 HP and Aurelia had 304 of 350 HP. The beam brought her to 281 before it ended. The independent visual review could distinguish the three dark lane borders, the safe gaps and the boss status. The beam used scripted input on a local Studio client. Physical phone frame pacing, human voice activation and live latency still need a real-device playtest. [Strike during beam fire](images/aurelia-coliseum-2026-12-02/final-live-anthem-lanes.jpg)
+
+The avatar walked into the west passage on all five tested approaches and walked back out from the center without jumping. All 25 upper-tier probes found support and clearance. Rays to Aurelia cleared all 32 sampled firing positions. All four cover blocks stopped a center ray and allowed shots through both flanks.
+
 ## Two players firing during Anthem Lanes
 
 The compact desktop test revealed a layout collision. At 568 × 300, the boss card covered the entire coin label. Its rectangle overlapped the player profile by 127 × 40 pixels. The revised card and damage number occupy two separate rows in the Roblox top inset when the centered card would cover the profile and there is enough space. During a final replay at the same size, the boss name, health, lane warning, damage, coin count and a staged notice all fitted together. Looking away and reacquiring the boss moved the active damage number between the usual and compact positions. Widening the window mid-beam restored the wide layout. Windows without a usable inset keep the earlier positioning and may still show the overlap. [Original compact view](images/boss-floor-warnings-2026-12-01/compact-profile-before.jpg) · [Rebuilt compact fight](images/boss-floor-warnings-2026-12-01/compact-profile-fight.jpg)

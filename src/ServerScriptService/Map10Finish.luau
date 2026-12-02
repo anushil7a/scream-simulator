@@ -3,8 +3,8 @@ local Data=require(script.Parent.Map10FinishGeometry)
 local BossCatalog=require(game:GetService("ReplicatedStorage").Shared.BossCatalog)
 local Finish={}
 local grades={
- {"ArenaTier", "Concrete",Color3.fromRGB(159,149,129)},
- {"ArenaCover","Sandstone",Color3.fromRGB(141,132,115)},
+ {"ArenaTier", "Concrete",Color3.fromRGB(213,203,181)},
+ {"ArenaCover","Sandstone",Color3.fromRGB(166,153,130)},
  {"IslandCore","Sandstone",Color3.fromRGB(204,171,122)},
  {"CliffFacet","Sandstone",nil},{"SideCliff","Sandstone",nil},
  {"AcademyPlateau","Sandstone",Color3.fromRGB(200,174,132)},

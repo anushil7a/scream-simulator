@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Aurelia’s limestone coliseum
+
+Players approaching from Nexus City can see the arched entrance over the east ramp. Five open galleries frame the boss floor. The west gallery has a raised cornice and stone brackets above the existing walkable passage. The gallery positions leave the Garden slopes and the four original cover blocks clear. The stadium finish uses 142 parts, down from 144. [Floor view](images/aurelia-coliseum-2026-12-02/final-west-far-floor.jpg) · [Studio walkthrough and fight](PLAYTEST_BACKLOG.md#aurelias-entrance-galleries-and-beam-sightlines)
+
 ## Keeping the player profile visible during boss fights
 
 In compact desktop windows, an aimed boss card could hide the coin count. The boss identity and damage now use separate rows in Roblox’s top inset when it has room. Studio verified aim changes and resizing during a live beam. Two local clients also confirmed that Aurelia’s lane instructions followed each player’s position during simultaneous fire. Next test touch movement with a second player on a physical phone. [Combat captures and limits](PLAYTEST_BACKLOG.md#two-players-firing-during-anthem-lanes)
