@@ -136,21 +136,92 @@ local function titan(m,o)
 	end
 end
 
-local function caldera(m,o)
-	local rock=Color3.fromRGB(68,53,57)
-	-- Keep the shrine ascent and its tether clear at the plateau's northern edge.
-	local peak=o*CF(-40,0,-35)
-	for tier,ring in ipairs({{24,23,20},{14.2,13.6,15},{7,7.1,8}}) do
-		local base=({0,20,35})[tier]
-		local radius,width,height=table.unpack(ring)
-		local shade=({basalt,rock,Color3.fromRGB(87,59,60)})[tier]
-		piece(m,"Caldera core",V(height,radius*1.18,radius*1.18),peak*CF(0,base+height/2,0)*A(0,0,pi/2),shade,Enum.Material.Basalt,true,"Disc")
-		for i=0,7 do
-			local facet=peak*A(0,i*pi/4,0)
-			piece(m,"Crater flank",V(width,height,radius),facet*CF(0,base+height/2,radius*.78)*A(0,pi,0),shade,Enum.Material.Basalt,true,"Wedge")
+local function calderaSummit(region,peak)
+	local summit=Instance.new("Model")
+	summit.Name="Caldera summit"
+	local function face(name,a,b,c,color,hot)
+		-- Split at the altitude to the longest edge. Both halves share a face
+		-- with the authored triangle, so the visible basalt is also the hit surface.
+		local ab,ac,bc=b-a,c-a,c-b
+		if ab.Magnitude>=ac.Magnitude and ab.Magnitude>=bc.Magnitude then a,c=c,a
+		elseif ac.Magnitude>=bc.Magnitude then a,b=b,a end
+		ab,ac,bc=b-a,c-a,c-b
+		local normal=ac:Cross(ab).Unit
+		local back=bc.Unit
+		local up=back:Cross(normal)
+		local height=math.abs(ab:Dot(up))
+		for _,half in {{b,normal,back},{c,-normal,-back}} do
+			local corner=half[1]
+			local length=math.abs((corner-a):Dot(back))
+			if length>.025 then
+				piece(summit,name,V(hot and .10 or .5,height,length),peak*CFrame.fromMatrix((a+corner)/2,half[2],up,half[3]),
+					color,hot and glow or Enum.Material.Basalt,not hot,"Wedge")
+			end
 		end
 	end
-	piece(m,"Summit vent",V(.25,7,7),peak*CF(0,43.15,0)*A(0,0,pi/2),ember,glow,false,"Disc")
+
+	-- A breached southern lip and staggered spurs give the mountain an
+	-- asymmetric profile without horizontal steps. All neighbors share vertices.
+	local outer={V(28,-.7,0),V(23,-.7,17),V(9,-.7,28),V(-9,-.7,26),V(-24,-.7,17),
+		V(-30,-.7,0),V(-21,-.7,-15),V(-8,-.7,-28),V(10,-.7,-26),V(24,-.7,-16)}
+	local rim={V(10,39,-1),V(8,37,4),V(4,34,6),V(-1,36,6),V(-5,39,4),
+		V(-7,41,-1),V(-4,43,-6),V(0,42,-8),V(5,40,-8),V(9,40,-5)}
+	local spurs={[1]=V(21,16,2),[2]=V(18,12,14),[4]=V(-8,18,16),[5]=V(-17,18,13),[8]=V(-6,21,-18)}
+	local palette={Color3.fromRGB(72,65,68),Color3.fromRGB(87,76,75),Color3.fromRGB(64,59,65),
+		Color3.fromRGB(79,70,72),Color3.fromRGB(92,81,77)}
+	local inner=Color3.fromRGB(56,44,47)
+	local low=V(2,28,-1)
+	-- Barycentric patches lie against individual rock faces. Their inner skin
+	-- penetrates the basalt; exposed faces clear the rock by only .07 studs.
+	local function exposure(a,b,c,patch,color)
+		local normal=(b-a):Cross(c-a).Unit
+		if normal.Y<0 then normal=-normal end
+		local function onFace(uv)
+			return a+(b-a)*uv.X+(c-a)*uv.Y+normal*.27
+		end
+		face("Breach exposure",onFace(patch[1]),onFace(patch[2]),onFace(patch[3]),color,true)
+	end
+	local uv=Vector2.new
+	local amber,red=Color3.fromRGB(250,120,43),Color3.fromRGB(204,67,36)
+	for i=1,#rim do
+		local j=i%#rim+1
+		local shade=palette[(i-1)%#palette+1]
+		if spurs[i] then
+			face("Eroded flank",outer[i],outer[j],spurs[i],shade)
+			face("Eroded flank",spurs[i],outer[j],rim[i],shade:Lerp(inner,.14))
+		else
+			face("Eroded flank",outer[i],outer[j],rim[i],shade)
+		end
+		if spurs[j] then
+			face("Eroded flank",outer[j],spurs[j],rim[i],shade)
+			face("Eroded flank",spurs[j],rim[j],rim[i],shade)
+		else
+			face("Eroded flank",outer[j],rim[j],rim[i],shade)
+		end
+		face("Crater wall",rim[i],rim[j],low,inner)
+		-- The broken lip runs around the low southern breach. A separate
+		-- eastern cleft catches the side approach; most of the rim stays cold.
+		local shoulder=spurs[j] or outer[j]
+		if i==3 then
+			exposure(rim[i],rim[j],shoulder,{uv(.35,.02),uv(.94,.015),uv(.28,.57)},red)
+			exposure(rim[i],rim[j],shoulder,{uv(.03,.025),uv(.28,.02),uv(.17,.34)},amber)
+			exposure(rim[i],rim[j],shoulder,{uv(.19,.65),uv(.27,.62),uv(.13,.81)},red)
+			exposure(rim[i],rim[j],low,{uv(.06,.02),uv(.66,.02),uv(.22,.28)},red)
+		elseif i==2 then
+			exposure(rim[i],rim[j],shoulder,{uv(.38,.01),uv(.91,.01),uv(.46,.21)},amber)
+		elseif i==1 then
+			exposure(rim[i],rim[j],shoulder,{uv(.21,.01),uv(.78,.04),uv(.23,.62)},red)
+			exposure(rim[i],rim[j],shoulder,{uv(.22,.67),uv(.29,.63),uv(.18,.78)},amber)
+		end
+	end
+	piece(summit,"Summit vent",V(.22,4.6,4.6),peak*CF(2,31,-1)*A(0,0,pi/2),
+		Color3.fromRGB(241,103,37),glow,false,"Disc")
+	summit.Parent=region
+end
+
+local function caldera(m,o)
+	local rock=Color3.fromRGB(68,53,57)
+	calderaSummit(m,o*CF(-40,0,-35))
 	for i=0,7 do
 		local angle=i*pi/4
 		local slope=o*A(0,angle,0)

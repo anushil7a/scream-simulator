@@ -19,6 +19,7 @@ assert all(not part['collidable'] for part in basalt_parts)
 assert not any(re.fullmatch(r'NorthPavilion[0-3]Entablature|StadiumEntry(?:-1|1)(?:Lantern|LanternLens|GlazedPanel)|StadiumCorner-246_(?:36|204)Z', part['id']) for part in doc['parts'])
 solid_parts = [part for part in doc['parts'] if part['collidable']]
 expected_groups = {
+    r'EastBridge1Side(?:-1|1)(?:Stringer|CapRail)': 4,
     r'StadiumEntry(?:-1|1)(?:Plinth|Stone)': 4,
     r'StadiumButtress[0134567]_[01](?:Base|Stem)': 28,
     r'NorthCourtPlanter[0-3]': 4,
@@ -41,11 +42,25 @@ def footprint(part):
     if part['shape'] == 'Cylinder':
         assert part['rotation'] == [0, 0, 90]
         return x - sy/2, x + sy/2, z - sz/2, z + sz/2
-    assert rx == 0
-    width = abs(math.cos(rz)) * sx + abs(math.sin(rz)) * sy
-    hx = (abs(math.cos(ry)) * width + abs(math.sin(ry)) * sz) / 2
-    hz = (abs(math.sin(ry)) * width + abs(math.cos(ry)) * sz) / 2
+    # Match Map10Finish's yaw * pitch * roll. Project the three local box
+    # axes on world X and Z before summing their unsigned half extents.
+    cx,cy,cz = map(math.cos,(rx,ry,rz))
+    ax,ay,az = map(math.sin,(rx,ry,rz))
+    hx = (abs(cy*cz+ay*ax*az)*sx + abs(-cy*az+ay*ax*cz)*sy + abs(ay*cx)*sz)/2
+    hz = (abs(-ay*cz+cy*ax*az)*sx + abs(ay*az+cy*ax*cz)*sy + abs(cy*cx)*sz)/2
     return x - hx, x + hx, z - hz, z + hz
+
+def check_footprint(rotation,shape,expected):
+    sample={'position':[0,0,0],'size':[2,4,8],'rotation':rotation,'shape':shape}
+    assert all(math.isclose(actual,want,abs_tol=1e-8) for actual,want in zip(footprint(sample),expected)), \
+        'Incorrect rotated footprint for '+str(rotation)
+
+check_footprint([0,0,90],'Cylinder',(-2,2,-4,4))
+check_footprint([0,90,90],None,(-4,4,-2,2))
+diagonal=3/math.sqrt(2)
+check_footprint([0,0,45],None,(-diagonal,diagonal,-4,4))
+pitched_extent=6/math.sqrt(2)
+check_footprint([-45,90,0],None,(-pitched_extent,pitched_extent,-1,1))
 
 def assert_clear(name, x0, x1, z0, z1):
     for part in solid_parts:
@@ -64,6 +79,70 @@ assert_clear('Amphitheatre west bridge', -70, 90, -346, -314)
 assert_clear('coastal walkway centre', -480, 480, 410, 430)
 assert_clear('coastal pitch', 254, 366, 257.5, 342.5)
 assert_clear('dock centre', -227, -213, 430, 589)
+
+def assert_south_guard(parts):
+    deck = next(p for p in base['parts'] if p['id'] == 'VolcanoBridgeSouth')
+    pitch, yaw, _ = deck['rotation']
+    dx, dy, dz = deck['position']
+    angle = math.radians(-pitch)
+    cosine, sine = math.cos(angle), math.sin(angle)
+
+    def upper_surface(part, world_x):
+        x, y, _ = part['position']
+        grade = math.radians(-part['rotation'][0])
+        return y + (world_x - x) * math.tan(grade) + part['size'][1] / (2 * math.cos(grade))
+
+    for side in (-1, 1):
+        previous_top = None
+        for role in ('Stringer', 'CapRail'):
+            part = parts[f'EastBridge1Side{side}{role}']
+            assert part['collidable'] and part['material'] == 'Metal', 'Southern guard must be visible solid metal'
+            assert all(math.isclose(actual, expected, abs_tol=1e-6) for actual, expected in
+                       zip(part['rotation'], (pitch, yaw, 0))), 'Southern guard lost deck grade'
+            x, y, z = part['position']
+            width, height, length = part['size']
+            lateral = (z - dz) * side
+            assert deck['size'][0]/2 - .1 <= lateral + width/2 and 13.8 <= lateral - width/2 <= 14.3, (
+                'Southern guard leaves a side gap or narrows the walking lane')
+            bottom = (y - dy) * cosine - (x - dx) * sine - height/2 - deck['size'][1]/2
+            top = bottom + height
+            if role == 'Stringer':
+                assert bottom < -.1 and top > 2.25, 'Southern guard does not rise from the deck'
+            else:
+                # Native side-walk at X195 crossed 2.8 and stopped at 3.7. Check
+                # world-vertical height, including the slope, on both approaches.
+                for probe_x in (171, 195, 235, 299):
+                    rise = upper_surface(part, probe_x) - upper_surface(deck, probe_x)
+                    assert rise >= 3.80, 'Southern guard is below the tested stopping height'
+                    assert rise <= 3.85 and 5.4 - rise >= 1.55, 'Southern guard reduces beam head clearance'
+                assert bottom < previous_top, 'Southern copper cap floats above the guard'
+            previous_top = top
+            along = (x - dx) * cosine + (y - dy) * sine
+            assert abs(along) + abs(length - deck['size'][2])/2 < .5, 'Southern guard leaves an unprotected end'
+            left, right, near, far = footprint(part)
+            assert left < 171 and right > 299 and near < z < far, 'Pitched guard footprint misses its span'
+
+
+finish_by_id = {p['id']: p for p in doc['parts']}
+assert_south_guard(finish_by_id)
+if '--negative-controls' in sys.argv:
+    body = finish_by_id['EastBridge1Side-1Stringer']
+    cap = finish_by_id['EastBridge1Side-1CapRail']
+    x, y, z = body['position']
+    for part, edit, reason in [
+        (body, {'collidable': False}, 'must be visible solid'),
+        (body, {'position': [x, y, z - 3]}, 'side gap'),
+        (body, {'size': [*body['size'][:2], 100]}, 'unprotected end'),
+        (cap, {'position': [235, 24 + 2.55, 25.25]}, 'below the tested stopping height'),
+        (cap, {'position': [235, 24 + 4.1, 25.25]}, 'reduces beam head clearance'),
+    ]:
+        try:
+            assert_south_guard({**finish_by_id, part['id']: {**part, **edit}})
+        except AssertionError as exc:
+            assert reason in str(exc), exc
+        else:
+            raise AssertionError('Southern guard mutation accepted: ' + reason)
+
 
 def lower_edge(part):
     width, height, _ = part['size']
@@ -449,7 +528,7 @@ local function verifyEntrance(prop,title,detail)
 end
 verifyEntrance('NorthMusicMarquee','AMPHITHEATRE','TYPHON · LEVEL 40+')
 verifyEntrance('StadiumMarquee','COASTAL ARENA','AURELIA · LEVEL 20+')
-assert(solids==78,'Expected the authored collision parts')
+assert(solids==82,'Expected the authored collision parts')
 print('PASS '..count..' actual finishing props, solid grades preserve collision properties, nine occluded world signs')
 local Layout=(function()
 '''+(R/'src/ReplicatedStorage/Shared/CompactLayout.luau').read_text()+'''

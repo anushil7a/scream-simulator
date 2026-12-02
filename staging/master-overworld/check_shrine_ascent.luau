@@ -19,11 +19,68 @@ for x = 438, 462, 2 do
 	end
 end
 
+local summit = assert(region:FindFirstChild("Caldera summit"), "Missing summit")
+local vent = assert(summit:FindFirstChild("Summit vent"), "Missing throat")
+assert(not region:FindFirstChild("Caldera core") and not region:FindFirstChild("Crater flank"), "Old summit collision remains")
+assert(vent.Anchored and not vent.CanCollide and not vent.CanQuery and not vent.CanTouch, "Throat became a platform")
 local solids = {}
-for _, part in region:GetChildren() do
-	if part.Name == "Caldera core" or part.Name == "Crater flank" then table.insert(solids, part) end
+local exposures = {}
+for _, part in summit:GetChildren() do
+	if part == vent then continue end
+	if part.Name == "Breach exposure" then
+		assert(part:IsA("WedgePart") and part.Material==Enum.Material.Neon and part.Anchored
+			and not part.CanCollide and not part.CanQuery and not part.CanTouch and not part.CastShadow,
+			"Exposed heat gained physical or query geometry")
+		table.insert(exposures,part)
+		continue
+	end
+	assert(part:IsA("WedgePart") and part.Anchored and part.CanCollide and part.CanQuery and not part.CanTouch
+		and part.Transparency == 0 and part.Material == Enum.Material.Basalt, "Summit collision differs from visible rock")
+	table.insert(solids, part)
 end
-assert(#solids > 0, "Missing summit")
+assert(#solids <= 80 and #exposures>=7 and #exposures<=14, "Summit rock or breach geometry budget changed")
+local summitRays = RaycastParams.new()
+summitRays.FilterType = Enum.RaycastFilterType.Include
+summitRays.FilterDescendantsInstances = solids
+summitRays.RespectCanCollide = true
+local function surface(x,z)
+	local hit = workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-100,0),summitRays)
+	assert(hit, ("Hole in summit at %.2f, %.2f"):format(x,z))
+	return hit.Position.Y
+end
+local throat = vent.Position
+local west, east, deep = false,false,false
+for _,patch in exposures do
+	-- The centroid is inside a WedgePart's triangular face, unlike the
+	-- bounding-box center which lies directly on the hypotenuse.
+	local center=patch.CFrame:PointToWorldSpace(Vector3.new(0,-patch.Size.Y/6,patch.Size.Z/6))
+	local normal=patch.CFrame.RightVector
+	if normal.Y<0 then normal=-normal end
+	local hit=workspace:Raycast(center+normal*.5,-normal*.8,summitRays)
+	assert(hit and hit.Distance>.43 and hit.Distance<.58,"Breach exposure floats or is buried in basalt")
+	local offset=center-throat
+	assert(offset.Z>0 and offset.X<16 and offset.X> -14 and offset.Y> -15 and offset.Y<11,
+		"Exposed heat escaped the southern breach")
+	west=west or offset.X< -1
+	east=east or offset.X>6
+	deep=deep or offset.Y< -5
+end
+assert(west and east and deep,"Breach no longer reaches both approach faces and the upper shoulder")
+assert(math.abs(throat.X-363)<.05 and math.abs(throat.Z+164)<.05, "Summit moved toward the route")
+for _,dir in {Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis} do
+	local last = -math.huge
+	for _,r in {21,17,13,10} do
+		local sample = throat+dir*r
+		local height = surface(sample.X,sample.Z)
+		assert(height>last+.5, "Summit flank steps down before the rim")
+		last = height
+	end
+end
+local floor = surface(throat.X+.3,throat.Z+.2)
+local lip = surface(365,-157.3)
+local crest = surface(357.2,-168.9)
+assert(floor < throat.Y and throat.Y-floor < 4 and lip > throat.Y+1 and crest > lip+5,
+	"Crater lost its recessed throat, low breach or high basalt rim")
 local overlaps = OverlapParams.new()
 overlaps.FilterType = Enum.RaycastFilterType.Include
 overlaps.FilterDescendantsInstances = solids

@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Reaching Ignis across the southern bridge
+
+Players can walk from the Garden across the bridge to Ignis without stepping through either side rail. The crest above the courtyard has a broken basalt rim and exposed amber rock at the low southern lip. [Summit before and after](images/caldera-summit-2026-12-02/summit-approach.jpg) and [bridge playtest](PLAYTEST_BACKLOG.md#caldera-summit-and-southern-bridge).
+
 ## Reading the Captain’s Twin Sirens while firing
 
 When a player stood in one of the Captain’s two marked lanes, the ordinary phone camera compressed the gap into a thin band behind the avatar. The boss card, zone status and tracked guide now give the gap’s direction relative to the camera. In the same committed strike the cue changed from “Gap left” to “Stay in the clear,” then to “Gap back-right” after the player crossed into the opposite lane and turned the camera. [Before and after](images/stormbreak-2026-12-02/gap-bearing.jpg) · [Playtest conditions](PLAYTEST_BACKLOG.md#finding-the-captains-gap-while-aiming)

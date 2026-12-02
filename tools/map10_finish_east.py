@@ -1,9 +1,9 @@
-"""Original Map10 eastern finish; append-only cosmetic geometry, no gameplay edits.
+"""Original Map10 eastern finishes and the southern bridge guard.
 
 Reference: actual MAP-10_Master_Overworld_Blueprint.jpg pixels, MAP10_REVIEW.md
 vault make-map/style/level-flow guidance. Preserve the readable two bridges,
-crater boss disk and east approach to the tethered shrine. The caller owns
-noncollision for every emitted prop. No external meshes, scripts or textures.
+crater boss disk and east approach to the tethered shrine. The builder enables
+collision on the southern guard body and cap. No external meshes, scripts or textures.
 """
 import math
 
@@ -74,21 +74,35 @@ def add(box, disk, line):
         box(f'EastMineralSeam{i}', [x - 5, 43 + height * .46, z - 5],
             [2, height * .43, 3], ash, rot=[lean, turn, lean * .35], material='Rock')
 
-    # Bridge edge engineering, not obstacles: continuous iron side stringers,
-    # warm cap rails, spaced riveted uprights and underslung diagonal braces.
-    # Endpoints and clear widths exactly track the existing two walking ramps.
+    # Both sets of rails follow their original walking decks.
     bridges = [([90, 32, -190], [300, 32, -180], 28),
                ([170, 16, 40], [300, 32, 40], 30)]
     for bi, (a, b, width) in enumerate(bridges):
         dx, dz = b[0] - a[0], b[2] - a[2]
         distance = math.hypot(dx, dz)
         nx, nz = -dz / distance, dx / distance
-        def at(t, side, dy):
-            return [a[0] + dx * t + nx * side * (width / 2 + 2.8),
+        def at(t, side, dy, edge=width / 2 + 2.8):
+            return [a[0] + dx * t + nx * side * edge,
                     a[1] + (b[1] - a[1]) * t + dy,
-                    a[2] + dz * t + nz * side * (width / 2 + 2.8)]
+                    a[2] + dz * t + nz * side * edge]
         for side in (-1, 1):
             prefix = f'EastBridge{bi}Side{side}'
+            if bi == 1:
+                # One continuous iron parapet overlaps the deck edge. Its copper
+                # cap is the highest solid; ribs and rivets dress its outer face.
+                edge = width / 2 - .25
+                line(prefix + 'Stringer', at(0, side, .62, edge), at(1, side, .62, edge),
+                     1.25, 5.55, iron, material='Metal')
+                line(prefix + 'CapRail', at(0, side, 3.57, edge), at(1, side, 3.57, edge),
+                     1.62, .5, copper, material='Metal')
+                for j in range(5):
+                    t = (.8 + (distance - 1.6) * j / 4) / distance
+                    box(prefix + f'Post{j}', at(t, side, .68, edge), [1.2, 5.45, 1.5], slate, material='Metal')
+                    box(prefix + f'Rivet{j}', at(t, side, 2.82, edge + .75), [.42, .42, .16], copper, material='Metal')
+                for j in range(4):
+                    line(prefix + f'Truss{j}', at(j / 4, side, -1.65, edge + .63),
+                         at((j + 1) / 4, side, 2.92, edge + .63), .17, .31, slate, material='Metal')
+                continue
             line(prefix + 'Stringer', at(0, side, -1.5), at(1, side, -1.5),
                  2.6, 4, iron, material='Metal')
             line(prefix + 'CapRail', at(0, side, 6.8), at(1, side, 6.8),

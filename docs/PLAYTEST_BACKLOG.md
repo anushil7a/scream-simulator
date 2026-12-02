@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Caldera summit and southern bridge
+
+On the original bridge at X195, a standing avatar walked through the visible guard and dropped 19.07 studs. The first solid replacement blocked a low ray, but the same avatar stepped over it at 2.8 studs. In the final zero-ID Overworld rehearsal (`0a5faa48123a`), the copper cap sits 3.822 studs above the deck. With automatic jumping enabled, holding W toward either edge stopped the avatar. The Studio touch joystick repeated both stops. The character stayed in Running throughout all four trials. The center walk from the Garden to Ignis took 16.97 seconds and ended at full health. [Bridge comparison](images/caldera-summit-2026-12-02/southern-guard.jpg) and [emulated touch stop](images/caldera-summit-2026-12-02/touch-stop.jpg).
+
+At the exposed span, cross-bridge rays 1.5 and 3.5 studs above the deck hit the iron body and copper cap respectively. Rays at 4 and 5.4 studs cleared both edges. The finish generator still emits 1,098 parts. The test rejects removing collision, leaving a side gap, shortening the span, restoring the low cap or raising it into the beam clearance margin.
+
+The new summit replaces three stacked skirts with sloping rock faces around a recessed vent. Studio sampled 3,000 downward rays, including 2,040 in the inner footprint with no holes. The shrine validator passed 130 ramp rays, 12 landfall rays, 64 tether elements and 36 guide waypoints. [Matched desktop approach](images/caldera-summit-2026-12-02/summit-approach.jpg) and [phone-profile approach](images/caldera-summit-2026-12-02/summit-phone.jpg).
+
+Open checks include physical touch and controller feel, low-end rendering, and review of the lower lava channels and neighboring blocky formations as separate scenery. The bridge results cover ordinary walking across the tested southern span.
+
 ## Finding the Captain’s gap while aiming
 
 At level 70, the harbor approach put Seagull Siren Captain under the ordinary phone reticle. Fifteen server beam updates took him from 1,100 to 918 HP. When the player stood in a Twin Sirens lane, the strike took 47 HP. The near-horizontal view squeezed the marked strips into a thin band near the avatar’s feet. Both warning labels said “Find the center gap.” An independent reviewer could read the words but could not identify the safe side from that frame. A replay at the same approach showed that walking about five studs toward the gap preserved all 328 HP.

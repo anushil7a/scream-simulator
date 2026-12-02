@@ -17,6 +17,7 @@ SHAPES={None,'Block','Ball','Cylinder','Wedge'}
 # Only visible structural pieces take part in movement and clearance queries.
 # Gate supports remain separate so the entrance centre line stays open.
 SOLID_PROP_IDS = {
+    *(f'EastBridge1Side{side}{part}' for side in (-1, 1) for part in ('Stringer', 'CapRail')),
     *(f'StadiumEntry{side}{part}' for side in (-1, 1) for part in ('Plinth', 'Stone')),
     *(f'StadiumButtress{side}_{i}{part}' for side in (0, 1, 3, 4, 5, 6, 7)
       for i in range(2) for part in ('Base', 'Stem')),
