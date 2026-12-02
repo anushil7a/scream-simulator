@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Challenging Chronos at level 10
+
+In two fresh zero-ID Studio sessions from b4f238f0, a temporary level-10 player with 121 HP faced Whispering Metronome (265 HP). Both runs started 17 horizontal studs from the arena center on the same side. Each burst used synthetic microphone power 0.78 for 3.8 seconds. The normal beam protocol, cooldown, hit detection, boss attack selection and reward logic ran. A test-only camera driver tracked the moving target on the iPhone 17 Pro Studio profile.
+
+Standing still, the first three bursts brought Metronome to 207, 149 and 91 HP. The player fell to 7 HP by the third burst and was back at spawn before the fourth could deal damage. In a fresh encounter the player instead walked sideways when inside each committed warning lane. The test used the replicated hazard orientation and issued ten Humanoid movement commands across ten tells. Five bursts brought the boss to 205, 145, 84, 27 and 0 HP. The player was at 121 HP at each burst boundary and the final wallet showed 35 coins.
+
+This demonstrates a win at the entry level without increased damage, dodge immunity, gear upgrades or direct boss-health changes. The runs had different shot intervals and used scripted targeting and prompt movement in response to telegraphs. Human reaction time, attack readability and difficulty on a physical device still need a playtest. Combat tuning was left as tested.
+
 ## Following a regional survey through its boss fight
 
 Attuning a boss-region crystal now names the encounter and its level. A separate hold on the attuned crystal selects that boss guide. The shard shows Survey completed once the server credits that player's survey. Tideglass keeps its exploration-only interaction.
