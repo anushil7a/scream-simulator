@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Recognizing the Tidekeeper
+
+The grotto's box-shaped quest giver is now a coastal surveyor in a brass diving helmet, with a sea-glass coat, canvas sleeves and a sounding chart. In the first pass, dark fabric obscured the arms against the cave. The final palette separates the figure from its background at the pier entrance. [Original close view and revised figure](images/rookie-court-2026-12-01/tidekeeper.jpg).
+
+Native Studio checks verified two boots on the shelf, one solid torso, 23 decorative parts and one atomic streaming model. A simulated hold on the native Talk prompt displayed the Tidekeeper's directions to the sparring deck and the return crystal. The figures and crystal share the same small alcove. A player standing directly between the camera and Keeper can obscure the figure.
+
 ## The sea-cut shelter at Tideglass
 
 The rectangular shelter at the end of the pier is now a faceted arch around the survey crystal. Short limestone and slate shelves meet the water below the arch. A cedar chart station marks the Tidekeeper's alcove. Independent review rejected a draft whose flanks resembled tall blades, then accepted the lower solid shelves. [Before and after from the pier approach, plus the entrance and Keeper](images/rookie-court-2026-12-01/tideglass.jpg).

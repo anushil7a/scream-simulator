@@ -125,6 +125,52 @@ local function prompt(part,verb,label,callback)
         end
     end)
 end
+
+local function tidekeeper(parent)
+    local shell=Color3.fromRGB(195,151,90)
+    local brass=Color3.fromRGB(226,185,114)
+    local enamel=Color3.fromRGB(109,150,146)
+    local rubber=Color3.fromRGB(62,69,67)
+    local canvas=Color3.fromRGB(172,154,120)
+    local canvasSleeve=Color3.fromRGB(212,189,149)
+    local matte,metal=Enum.Material.SmoothPlastic,Enum.Material.Metal
+    local model=Instance.new("Model")
+    model.Name,model.ModelStreamingMode="Tidekeeper survey gear",Enum.ModelStreamingMode.Atomic
+    local keeper=stone(model,"Tidekeeper coat",Vector3.new(1.76,2.15,1.3),CFrame.new(111.5,2,645),enamel,matte,true)
+    local function kit(name,x,y,z,sx,sy,sz,color,material,rotation,shape)
+        local part=stone(model,name,Vector3.new(sx,sy,sz),keeper.CFrame*CFrame.new(x,y,z)
+            *(rotation or CFrame.new()),color,material,false)
+        if shape then part.Shape=shape end
+        return part
+    end
+    local cylinder=Enum.PartType.Cylinder
+    for _,side in {-1,1} do
+        kit("Canvas trouser",side*.46,-1.07,.03,.72,1.48,.82,canvas,matte,CFrame.Angles(0,0,side*.065))
+        kit("Diving boot",side*.49,-1.79,-.14,.76,.42,1.12,rubber,matte)
+        kit("Coat sleeve",side*.98,.37,0,.57,1.12,.63,canvasSleeve,matte,CFrame.Angles(0,0,side*.28))
+        local y,z=side==-1 and -.12 or -.38,side==-1 and -.53 or -.16
+        kit("Diving cuff",side*1.15,y,z,.48,.67,.52,canvas,matte,CFrame.Angles(side==-1 and .72 or .16,0,side*.1))
+        kit("Work glove",side*1.17,y-.22,z-.27,.43,.44,.47,rubber,matte,nil,Enum.PartType.Ball)
+        kit("Helmet lamp housing",side*.84,1.97,-.09,.3,.57,.57,shell,metal,nil,cylinder)
+        kit("Helmet lamp lens",side*1.01,1.97,-.09,.09,.35,.35,Color3.fromRGB(230,198,130),Enum.Material.SmoothPlastic,nil,cylinder)
+    end
+    kit("Survey belt",0,-.58,-.015,1.82,.25,1.34,Color3.fromRGB(140,105,71),matte)
+    kit("Helmet collar",0,1.12,.015,.24,1.52,1.52,brass,matte,CFrame.Angles(0,0,math.pi/2),cylinder)
+    kit("Brass diving helmet",0,1.94,0,1.77,1.62,1.73,shell,matte,nil,Enum.PartType.Ball)
+    local face=CFrame.Angles(0,math.pi/2,0)
+    kit("Porthole bezel",0,1.95,-.79,.21,1.15,1.15,brass,metal,face,cylinder)
+    kit("Blue porthole",0,1.95,-.91,.065,.91,.91,Color3.fromRGB(88,154,160),Enum.Material.SmoothPlastic,face,cylinder)
+    local chartFrame=CFrame.Angles(math.rad(-14),0,math.rad(-11))
+    local chart=kit("Survey chart backing",-1.18,-.2,-.99,1.08,.72,.12,rubber,Enum.Material.Wood,chartFrame)
+    local paper=Color3.fromRGB(224,206,155)
+    stone(model,"Tide chart",Vector3.new(.95,.61,.025),chart.CFrame*CFrame.new(0,0,-.072),paper,Enum.Material.SmoothPlastic,false)
+    stone(model,"Sounding line",Vector3.new(.56,.045,.025),chart.CFrame*CFrame.new(-.04,.08,-.089)
+        *CFrame.Angles(0,0,.19),enamel,Enum.Material.SmoothPlastic,false)
+    stone(model,"Sounding mark",Vector3.new(.13,.13,.025),chart.CFrame*CFrame.new(.19,-.065,-.09),shell,Enum.Material.SmoothPlastic,false)
+    model.Parent=parent
+    return keeper
+end
+
 return function(parent,claimDaily,notify)
     local discoveries = {}
     Players.PlayerRemoving:Connect(function(player) discoveries[player]=nil end)
@@ -147,9 +193,7 @@ return function(parent,claimDaily,notify)
     prompt(daily,"Receive daily signal","10 coins · local session",function(player)
         claimDaily(player,math.floor(os.time()/86400))
     end)
-    local keeper=stone(folder,"Tidekeeper coat",Vector3.new(2,3.5,1.5),CFrame.new(111.5,2,645),Color3.fromRGB(40,72,82),Enum.Material.Fabric,true)
-    stone(folder,"Diving helmet",Vector3.new(2.1,1.8,1.8),keeper.CFrame*CFrame.new(0,2.4,0),brass,Enum.Material.Metal,false)
-    stone(folder,"Diving visor",Vector3.new(1.4,.8,.2),keeper.CFrame*CFrame.new(0,2.4,-.9),Color3.fromRGB(63,153,159),Enum.Material.Glass,false)
+    local keeper=tidekeeper(folder)
     prompt(keeper,"Talk","Tidekeeper",function(player)
         notify(player,"My apprentice spars on the deck east of here. Attune the tideglass to open a return route from Nexus City.")
     end)
