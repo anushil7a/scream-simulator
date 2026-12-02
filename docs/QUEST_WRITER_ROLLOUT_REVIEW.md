@@ -133,6 +133,25 @@ To repeat a historical check, append the reviewed start-place export path and it
 
 Use v27 as the first **profile-compatible rollback candidate** to evaluate. Its BoostLedger, Commerce and Profiles scripts also match the current game source. The old start place has no route to the new Overworld, so restoring it would require a gameplay and travel plan. The prior Nexus v2 is an empty destination. Before release, identify any still-running older servers or external writers, verify their exclusion, and rehearse the two-place rollback and persistence on isolated storage. These local tests did not access either Roblox store or enumerate live servers.
 
+### First two-place rollout and rollback
+
+For game commit `6636da32dc6d`, an offline rehearsal ran the packaged portal code with simulated transport and checked what each destination revision could do. The portal selects a place ID. Roblox can still have more than one server revision at that ID. The archived start v27 recognizes a same-universe transfer when loading the profile, but has no portal to the Overworld. The archived Overworld v2 has a spawn and no scripts.
+
+| Start serving the player | Overworld serving the player | What the rehearsal established |
+| --- | --- | --- |
+| v27 | v2 | Neither place provides an in-game route to its peer. |
+| v27 | New Overworld | The Overworld requests the start place. A v27 arrival uses normal legacy City spawning and has no in-game return route. |
+| New Hall | v2 | The Hall requests the correct child ID, but v2 has no gameplay or return route. Avoid this combination. |
+| New Hall | New Overworld | Each place requested its peer and ran the expected landing handler with simulated join data. A simulated failed profile preparation prevented departure. |
+
+The retained pair `private-release-d6ee69384af3` also passed reciprocal travel with either new role substituted, and its tested profile handoffs with v27 passed. It predates the owner Test Tools fix. Treat it as a candidate for a hosted fallback rehearsal if the fault is specific to a newer build.
+
+**Deployment order for a separately approved private test.** First rehearse the change in the isolated QA experience. When deploying to the original experience, record both current published versions and confirm the player-data writer and rollback checks above. With admissions controlled, deploy and verify the playable **Overworld first**. Confirm that an arriving player reaches a gameplay server before enabling travel from the new Hall. Then deploy the **Hall**, verify the serving versions, and test the trip both ways with an admitted player. A successful source-side teleport request alone does not prove arrival.
+
+**If a rollback is necessary**, keep a working Overworld available while any Hall server can still send players there. If returning the start to v27, migrate the affected Hall servers and verify that players already in the Overworld can leave, rejoin the legacy City, and recover their earned progress. Keep the child playable until occupants and in-flight transfers are accounted for. If the child itself is unsafe to serve, contain admissions and use a separately verified playable child or an operator-assisted recovery before reopening. Exclude start v2 from all player-data rollback paths.
+
+Restoring a revision creates a saved version that must be published to take effect. Publishing leaves existing servers running; during a delayed restart, invites and teleports can still reach a retiring server. Recheck actual serving versions and writer eligibility after migration. The local rehearsal did not publish, restart a server, observe a hosted arrival or access live storage. [Roblox version history](https://create.roblox.com/docs/projects/version-history) · [Roblox server updates and restarts](https://create.roblox.com/docs/projects/update-games)
+
 ## Earned gear in the rollback probe
 
 The historical record ties City Preview v19 to Git snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` through the contemporaneous Studio source-match audit. The writer from that snapshot failed the existing quest probe. With only its quest catalog replaced by the current one, the previous probe passed in simulated storage. A level-20 profile that had spent 400 coins on the Academy Megaphone and Mosaic Studio Mic lost both upgrades and its equipped selection in that same simulated acquisition. The coin balance and quest claim stayed intact. A quest-catalog-only bridge cannot qualify as the rollback floor.

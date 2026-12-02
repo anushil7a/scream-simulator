@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The two-place rollback rehearsal identified a one-way trip if the new Hall sends a player to the archived empty Overworld. Bring up the playable child first. The next rollback check needs a hosted transfer and rejoin on isolated storage. [Revision combinations and rollback order](QUEST_WRITER_ROLLOUT_REVIEW.md#first-two-place-rollout-and-rollback)
+
 Two new level-one players completed a first fight in a local Studio server. The defender took 27 damage on the PvP floor and none on the safe apron during the same beam. The next voice check needs two admitted players with headsets in the isolated experience. [First-fight test and limits](RELEASE_HANDOFF.md#first-fight-from-the-hall-spawn)
 
 Native Studio confirmed the Hall Arena shortcut lands at Pulse Rally and the former Beach shortcut can no longer drop the owner into the void. Arena, Beach and Safe hub remain usable in the Overworld. Both worlds are in the [updated private test package](RELEASE_HANDOFF.md#december-2-private-test-candidate).

@@ -25,6 +25,8 @@ This used the Hall rehearsal above with an appended test harness, two Studio cli
 
 ### Required before public access
 
+For the first approved deployment, verify the playable Overworld before starting the new Hall. For a rollback to the old start, keep a working child available until Hall departures and child occupants are accounted for. The archived child v2 cannot return a player. [Tested revision combinations and operator sequence](QUEST_WRITER_ROLLOUT_REVIEW.md#first-two-place-rollout-and-rollback)
+
 All 99 scripts in published start place v27 match `5111a87`. Its save code passed simulated handoffs with both packaged places. Published Nexus Overworld v2 contains no game scripts. **Exclude start place v2 from rollback** because it removed earned gear on acquisition. Confirm which writers can still run and rehearse recovery for both places before using shared player saves. [Published revisions and test results](QUEST_WRITER_ROLLOUT_REVIEW.md#published-revisions-in-universe-10776634121)
 
 - Confirm the active and eligible rollback versions of every place writing player profiles. The old quest writer can discard claim flags. This private pair uses the universe's `ScreamSimulator_v1` store. Private server access alone cannot isolate progress. Use separately authorized test storage for save/rejoin and ownership checks. Record the compatible writer cutover before using shared saves. [Writer compatibility](QUEST_WRITER_ROLLOUT_REVIEW.md)
