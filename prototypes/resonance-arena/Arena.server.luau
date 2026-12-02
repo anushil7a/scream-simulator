@@ -331,12 +331,17 @@ for _,side in {-1,1} do
   sub.TextWrapped=true
  end
 end
--- Leave the center of the entrance clear at third-person camera height.
-local entrySignX,entrySignZ=-12,Layout.Apron.startZ-5
+-- Keep the plate above the touch HUD and west of the center duel lane.
+local entrySignX,entrySignY,entrySignZ=-9.35,13.45,Layout.Apron.startZ-5
+local supportZ=entrySignZ-.33
 for _,side in {-1,1} do
- box(arena,"ApronSignPost",entrySignX+side*7,4.05,entrySignZ-.33,.42,8.1,.42,trim,true)
+ local postX=-12+side*7
+ box(arena,"ApronSignPost",postX,4.05,supportZ,.42,8.1,.42,trim,true)
+ stageBar(arena,"ApronSignSupport",Vector3.new(postX,7.96,supportZ),
+  Vector3.new(entrySignX+side*4.65,entrySignY-1.42,supportZ),.42,.42,trim)
 end
-sign(arena,"ApronEntrySign",entrySignX,8.6,entrySignZ,15.2,3.5,"RESONANCE HALL","CROSS THE LINE TO ENTER PvP",blue,Enum.NormalId.Back)
+sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,10.6,3.5,
+ "RESONANCE HALL","CROSS LINE FOR PvP",blue,Enum.NormalId.Back)
 
 local entry=Layout.HallEntry
 disk(arena,"SpawnMark",Vector3.new(entry.x,.075,entry.z),11,.06,slate)

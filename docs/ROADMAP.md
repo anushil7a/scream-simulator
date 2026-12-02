@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Read the PvP boundary at Hall spawn
+
+The entrance board now says “CROSS LINE FOR PvP” above the ordinary touch HUD. The existing posts still define the same physical passage. On the two landscape phone profiles, the warning fits beside the menu at spawn and remains visible as players approach the blue boundary. [Before and after on both phone profiles](images/hall-and-harbor-2026-12-02/apron-warning.jpg)
+
 ## Trees at Nexus and the Garden
 
 Six plaza beds hold broadleaf trees from the supplied KayKit forest pack. Three stone-pine silhouettes frame the east overlook above the seat. The Meridian, Garden and coastal approaches have eight date palms with divided, drooping fronds. Their original trunks still govern movement and beam cover. [Tree models and license](ASSET_INVENTORY.md#nexus-tree-models-on-the-current-development-branch)

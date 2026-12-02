@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading the Hall entrance on a phone
+
+From the matched scripted spawn view on the iPhone 7 Studio profile, the stats panel covered about 85% of the original warning’s projected text area. The revised sign is raised above the panel and closer to the walking lane. It now reads “CROSS LINE FOR PvP.” The sign and its new braces are decorative. The two original solid posts retain their positions. Matched captures on iPhone 7 and iPhone 17 Pro landscape show the full warning. At the crossing the top of the title can leave the view, while the instruction and the PvP status badge remain visible. [Studio comparison](images/hall-and-harbor-2026-12-02/apron-warning.jpg)
+
+The warning cleared the nearest measured control by 25.6 logical pixels on iPhone 7 and 44.5 on iPhone 17 Pro. The Roblox system menu was closed for both captures. The client fixture in `tests/StudioHallEntrancePhone.luau` passed on the small profile, failed when the plate was temporarily returned to its old position and size, and passed after restoration. These were Studio profiles. Physical phone readability and player comprehension still require a playtest.
+
 ## Nexus trees and Garden palms
 
 Six plaza planters now use broadleaf trees and the east overlook has three spreading pines from the supplied KayKit pack. The ground shrubs in the plaza still share the planting beds. A close Studio view showed the three overlook trunks meeting the soil. Their measured footholds agreed with the bed surface within 0.001 stud. The nine models use 18 visual unions and nine solid trunk colliders. [Matched plaza and overlook views](images/nexus-trees-2026-12-02/plaza-and-overlook.jpg)
@@ -12,7 +18,7 @@ The Studio rehearsal used zero universe and place IDs. The reopened Rojo place d
 
 ## Concert stage and harbor lighthouse
 
-Eight paired Studio views covered the Hall at spawn, rally, midfloor and center, on desktop Automatic graphics and the iPhone 7 landscape profile. The waveform stage was visible from the center on desktop and from spawn on the phone profile. Desktop Automatic culled the distant stage at spawn and midfloor. The nearer lighting booms remained visible from spawn. The normal small-phone HUD still obscures part of the physical “Cross the line” sign. [Matched Hall views](images/hall-and-harbor-2026-12-02/hall-stage.jpg)
+Eight paired Studio views covered the Hall at spawn, rally, midfloor and center, on desktop Automatic graphics and the iPhone 7 landscape profile. The waveform stage was visible from the center on desktop and from spawn on the phone profile. Desktop Automatic culled the distant stage at spawn and midfloor. The nearer lighting booms remained visible from spawn. At that checkpoint the normal small-phone HUD obscured part of the physical “Cross the line” sign. A subsequent entrance-board correction is documented above. [Matched Hall views](images/hall-and-harbor-2026-12-02/hall-stage.jpg)
 
 The paired Hall has 532 parts, including its original 57 collision and query surfaces. Their positions, sizes and flags matched the baseline. Native checks covered 136 floor samples, nine beam routes and the 33-stud walk to the rally. The integrated Overworld portal completed a 5.40-second local rehearsal from inside its prompt range. The standalone Hall passed eight walking routes, eight rail jumps and a local practice round trip. Lifting a lighting mount one stud caused the support check to fail as expected. The linked Hall HUD, Settings and welcome now identify the Overworld exit. The standalone place keeps its training exit.
 
