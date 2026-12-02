@@ -217,6 +217,8 @@ local gameplayVisible=true;local windowFocused=true;local gui={AbsolutePosition=
 local function rect(x,y,w,h)return {Visible=true,AbsolutePosition=Vector2.new(x,y),AbsoluteSize=Vector2.new(w,h),Position={}}end
 academy.guidePanel=rect(16,270,290,62);local meter=rect(490,612,300,96)
 local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked=rect(16,214,290,50);local zone=rect(40,12,240,28);local saveNotice=rect(35,40,250,28)
+local residentTalkTarget={GetAttribute=function()return nil end}
+local trainerTalkTarget={GetAttribute=function(_,name)if name=="TrainingTier" then return "rookie" end end}
 local function frame()
  local notice=notifications:Step(0,false)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y
@@ -266,7 +268,7 @@ selected="Quests";data.quests={a={progress=3}};frame()
 questsToggle.callback()
 check(modal.Visible and renderedTab==nil and renderedMenuKey==nil,'Ready reward shortcut preserved stale scroll')
 shop.callback();data.quests={}
-notifications=Queue.new();notifications:Push(samples[3],true,'save');talkTarget={};modal.Visible=false;gameplayVisible=true;frame()
+notifications=Queue.new();notifications:Push(samples[3],true,'save');talkTarget=residentTalkTarget;modal.Visible=false;gameplayVisible=true;frame()
 check(not noticeView.root.Visible and questsToggle.Text=='NOTICE' and questsToggle.Visible,'Unavailable notice has no reachable disclosure')
 windowFocused=false;frame();check(questsToggle.Text=='QUESTS','Unfocused fallback launcher not restored');windowFocused=true;frame()
 questsToggle.callback();frame();check(modal.Visible and noticeView.root.Visible and noticeView.text.Text==samples[3],'Actual NOTICE launcher does not expose full retained warning')
@@ -425,7 +427,7 @@ end
 arenaActive=false;touch=true
 academy.hideMap=false;viewport=viewportBefore;modal.Visible=false;gameplayVisible=true
 -- The baseline safe HUD measured 567 × 242 even though the camera was taller.
-viewport=Vector2.new(567,242);talkTarget={};notifications=Queue.new()
+viewport=Vector2.new(567,242);talkTarget=residentTalkTarget;notifications=Queue.new()
 local function checkShortTalk()
  frame()
  local position=talkButton.Position
@@ -545,6 +547,43 @@ for _,tester in ipairs({false,true}) do
  check(not tester or not Layout.Overlaps(talk,{x=291,y=66,width=86,height=44}),
   'Talk covers Test Tools with a collapsed minimap')
 end
+do
+ local previousTalk,previousTouch=talkTarget,touch
+ touch=true;data.devAccess=true
+ for _,size in ipairs({{685,280},{750,323},{685,338},{750,381}}) do
+  local w,h=table.unpack(size)
+  viewport=Vector2.new(w,h)
+  hud=rect(14,64,242,94);tracked=rect(16,160,290,50);zone=rect(14,48,242,15)
+  academy.guidePanel=rect(16,216,290,62)
+  for _,withNotice in ipairs({false,true}) do
+   notifications=Queue.new()
+   if withNotice then notifications:Push("An active notice",true,"save") end
+   talkTarget=trainerTalkTarget;frame()
+   local target={x=talkButton.Position.X.Offset,y=talkButton.Position.Y.Offset,
+    width=talkButton.Size.X.Offset,height=talkButton.Size.Y.Offset}
+   check(target.width>=44 and target.height==44 and target.x>=w/2+163 and target.y==14,
+    "Trainer TALK obstructed the centered nameplate or lost its touch hitbox")
+   for _,reserved in ipairs({{x=14,y=2,width=243,height=46},{x=14,y=48,width=242,height=15},
+    {x=w-104,y=14,width=90,height=44},{x=w-126,y=h<315 and 14 or 66,width=112,height=44},
+    {x=w-270,y=h-189,width=256,height=102}}) do
+    check(not Layout.Overlaps(target,reserved),"Trainer TALK covers navigation or combat controls")
+   end
+   if withNotice and h==280 then
+    check(not noticeView.visible and questsToggle.Visible and questsToggle.Text=="NOTICE",
+     "Short safe area trapped the active notice instead of showing the shortcut")
+   elseif withNotice then
+    check(noticeView.visible and not Layout.Overlaps(target,noticeView.layout),"Trainer TALK covers or hides the notice")
+   end
+  end
+  notifications=Queue.new();talkTarget=residentTalkTarget;frame()
+  check(talkButton.Position.X.Scale==.5 and talkButton.Position.Y.Offset==-249,
+   "Trainer-only lane changed ordinary resident Talk")
+ end
+ local map={available=true,width=90,height=44}
+ local cramped=Layout.Get(640,338,true,map,true,true,Vector2.new(14,64),Vector2.new(242,94),210,256,nil,true)
+ check(not cramped.baseTalkWidth,"Trainer TALK forced a smaller-than-44 target into the top rail")
+ talkTarget,touch=previousTalk,previousTouch
+end
 for _,desktop in ipairs({{416,416,14,308},{567,416,165,308},{567,241,251,12},{683,416,281,308},{684,416,282,308},{1280,720,580,612}})do
  local w,h,x,y=table.unpack(desktop)
  hud=rect(14,w<820 and 64 or h-108,242,94)
@@ -573,7 +612,7 @@ v:Update('Short',Layout.Modal(1280,720),true,2,16,id);check(v.root.Position.X.Of
 modal.Visible=false;talkTarget=nil;viewport=Vector2.new(640,360);notifications=Queue.new()
 receiveQuests({a={progress=3,claimed=false},b={progress=2,claimed=false}});frame();check(questsToggle.Text=='QUESTS 2' and questsToggle.Visible,'Frame erased actual receiver reward count')
 notifications:Push('Ordinary notice',false);frame();check(questsToggle.Text=='QUESTS 2','Ordinary notice erased reward count')
-viewport=Vector2.new(320,315);talkTarget={};frame();check(questsToggle.Text=='NOTICE','Reward count prevented fallback disclosure')
+viewport=Vector2.new(320,315);talkTarget=residentTalkTarget;frame();check(questsToggle.Text=='NOTICE','Reward count prevented fallback disclosure')
 receiveQuests({a={progress=3,claimed=true},b={progress=2,claimed=false}})
 check(questsToggle.Text=='NOTICE','State update displaced active disclosure before render')
 local shortcutBefore=shortcutWrites
@@ -610,7 +649,7 @@ check(measured==count,'Rounded measurement causes repeated invalidation')
 f:Destroy();TextService.GetTextSize=oldMeasure
 do
  STATUS_BADGES
- talkTarget={};data.devAccess=true
+ talkTarget=residentTalkTarget;data.devAccess=true
  for _,size in ipairs({{820,220,false,false},{820,359,false,false},{820,360,true,false},{1024,400,true,false},{1920,765,true,false},
   {820,540,true,true},{1179,765,true,true},{820,1110,true,true}}) do
   local w,h,guideVisible,touchLayout=table.unpack(size)
@@ -700,10 +739,10 @@ if a.negative_controls:
  run(sources['NoticeLayout'].replace('objectiveBottom or 0','0',1),
      sources['NoticeView'],error='Notice below the status card hides the timed quest tracker')
  run(sources['NoticeLayout'],sources['NoticeView'],
-     checks.replace(',academy.statusBadgeArea)',')'),
+     checks.replace(',academy.statusBadgeArea,',',nil,'),
      'Desktop notice hid a status badge')
  run(sources['NoticeLayout'],sources['NoticeView'],
-     checks.replace(',academy.statusBadgeArea)',',not touch and academy.statusBadgeArea)'),
+     checks.replace(',academy.statusBadgeArea,',',not touch and academy.statusBadgeArea,'),
      'Tablet notice overlaps centered boss health lane')
  for old,new,error in [('corner.CornerRadius=UDim.new(0,6)','corner.CornerRadius=UDim.new(0,0)','NoticeCorner missing 6px radius'),('stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border','stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual','NoticeStroke not border-scoped'),('stroke.Transparency=.55','stroke.Transparency=0','NoticeStroke transparency or gold color wrong'),('hint.TextColor3=Color3.fromRGB(255,214,128)','hint.TextColor3=text.TextColor3','Scroll hint lost accent color'),('math.ceil(math.max(measured,self.renderedHeight or 0))','math.max(measured,self.renderedHeight or 0)','Fractional body allocation truncates text'),('math.ceil(math.max(hintHeight,self.renderedHintHeight or 0))','math.max(hintHeight,self.renderedHintHeight or 0)','Fractional header allocation truncates text'),('rendered.Y>self.measuredHeight','rendered.Y>self.measuredHeight+1','Subpixel rendered growth ignored'),('hintBounds.Y>self.measuredHintHeight','hintBounds.Y>self.measuredHintHeight+1','Subpixel rendered growth ignored'),('hint.Parent=scroll','hint.Parent=root','Cue remains outside scroll content'),('self.measuredHintHeight=math.ceil(math.max(hintHeight,self.renderedHintHeight or 0))','self.measuredHintHeight=16','Cue measurement omitted'),('self.renderedHintHeight=hintBounds.Y;self.key=nil','self.renderedHintHeight=nil','Enlarged cue clipped'),('self.visibleHeight=self.panelHeight;','self.visibleHeight=self.panelHeight-16;','Actual scrolling target below44px'),('self.textHeight+self.headerHeight','self.textHeight','Last text line remains under cue'),('hint.Interactable=false','hint.Interactable=true','Cue intercepts scroll input'),('self.atBottom and not self.hover','true and not self.hover','Unseen overflow expires'),('and not self.hover','and true','Hovered notice expires'),('entry~=self.entry','false','Same-text replacement keeps stale exposure'),('and now>=self.pauseUntil','and true','Scrolling charges dwell'),('not fresh and self.atBottom','self.atBottom','New message immediately charged dwell'),('self.visible==true and','true and','Covered notice expires'),('self.root.Position=UDim2.fromOffset(layout.x,layout.y)\n local rendered','local rendered','Same-size reposition used stale drawn bounds')]:
   assert old in sources['NoticeView'];run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
@@ -774,6 +813,12 @@ if a.negative_controls:
  run(sources['NoticeLayout'].replace('width-map.width-74','width-map.width-22'),sources['NoticeView'],error='Desktop TALK overlaps Test next to MAP')
  run(sources['NoticeLayout'].replace('topWidth>=(toolsBesideMap and 64 or 72)','topWidth>=72'),sources['NoticeView'],error='Short desktop TALK fell onto the status card when MAP appeared')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120','splitTalkLane and 44 or stackedActions and 84 or noticeLayout.baseTalkWidth or 120'),'Compact touch TALK did not keep its allocated width across frames')
+ run(sources['NoticeLayout'].replace('height>=280 and height<450','height>=315 and height<450'),
+     sources['NoticeView'],error='Trainer TALK obstructed the centered nameplate')
+ run(sources['NoticeLayout'].replace('if trainerTalk and width>=600','if false and width>=600'),
+     sources['NoticeView'],error='Trainer TALK obstructed the centered nameplate')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil','touch and talkTarget~=nil'),
+     'Trainer-only lane changed ordinary resident Talk')
  run(sources['NoticeLayout'].replace('if not touch and talkVisible then','if false then'),sources['NoticeView'],error='Short desktop TALK lost its compact target')
 print('Actual warning lengths:',[len(t)for t in texts])
 

@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading trainer health while sparring
+
+On the original iPhone layout, TALK covered the Rookie nameplate. A first correction cleared the button, but the avatar could still obscure the HP digits. The eligible trainer button now uses the upper-right rail. Trainer nameplates sit 3.7 studs above their anchor and preserve depth occlusion. Resident plates retain their 2.5-stud offset. [Studio comparison](images/rookie-court-2026-12-01/trainer-hud.jpg).
+
+In a disposable zero-ID Studio place, the final iPhone 17 Pro and Galaxy A16 profiles each completed all 41 Guide waypoints. A staged microphone shot reduced Rookie HP from 80 to 60 on each. The usable HUD measured 750 x 323 and 685 x 280, respectively. TALK measured 78 x 44 and 45 x 44. The Galaxy's 338-pixel camera height had masked its smaller HUD during the initial simulated checks. A focus-and-Return activation on the iPhone fixture produced the server's sparring instruction. Independent review found the name, numeric HP and bar readable in both final views. Physical touch, real microphone input, other avatars and unrestricted camera angles remain open.
+
 ## From Nexus City to the first spar
 
 The original Rookie introduction followed the phone camera as a 280 by 76 pixel billboard. On the approach, the right-hand controls covered its instructions. The staged court now has teal slate paving, a marked entry and a world-space board on the left shoulder. Its four rows preserve the recommended level, health and base XP, beam-start instruction, and red-ring warning. Moving the first design away from the raised planter cleared its corner. Raising the face by 5.85 studs from its first design cleared the visitor's avatar and the nearby TALK button in the sampled reading views. The other two tier signs are unchanged. [Court comparison](images/rookie-court-2026-12-01/court.jpg) and [phone reading views](images/rookie-court-2026-12-01/reading.jpg).

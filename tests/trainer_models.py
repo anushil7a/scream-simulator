@@ -154,6 +154,9 @@ local function compare(a,b,trainer)
    elseif hidden then check(new[k]==1 and old.CanCollide==false and old.CanQuery==false and old.CanTouch==false,'Hidden part is not safe costume')
    elseif trainer and k=='tag' and new.Name=='Head' then
     check(old[k]==nil and new[k]=='TrainingAimHead','Trainer head tag incorrect')
+   elseif trainer and k=='StudsOffsetWorldSpace' and new.Name=='Nameplate' and new.ClassName=='BillboardGui' then
+    check(serial(old[k])==serial({X=0,Y=2.5,Z=0}) and serial(new[k])==serial({X=0,Y=3.7,Z=0}),
+     'Trainer nameplate height changed')
    elseif trainer and k=='attributes' and new==b.bot.model then
     check(serial(new[k].TrainingHome)==serial(b.bot.start),'Replicated training home differs from server center')
     local originalAttributes=table.clone(new[k]);originalAttributes.TrainingHome=nil
@@ -225,6 +228,7 @@ if __name__=='__main__':
  stripped=stripped.replace('    if job and not training and not job.supporting then workerFinish(model,torso,role) end\n','')
  stripped=stripped.replace('    if training then model:SetAttribute("TrainingHome",home) end\n','')
  stripped=stripped.replace('    if training then trainerOutfit(model,torso,la,ra,ll,rl,training) end\n','')
+ stripped=stripped.replace('        nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)\n','',1)
  # Supporting residents are additive; independently executed by supporting_npcs.py.
  stripped=stripped.replace('local SupportingNPCs=require(script.Parent.SupportingNPCs)\n','')
  stripped=stripped.replace('(bot.job and bot.job.lines) or roleLines[bot.role] or lines','roleLines[bot.role] or lines')
@@ -240,6 +244,10 @@ if __name__=='__main__':
   call='if training then trainerOutfit(model,torso,la,ra,ll,rl,training) end'
   chest=next(line for line in current.splitlines() if 'accessory(model,torso,"AcademyChestLeft"' in line)
   cases=[
+   ('nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)',
+    'nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)','Trainer nameplate height changed'),
+   ('gui.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)',
+    'gui.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)','Original property changed Nameplate.StudsOffsetWorldSpace'),
    ("    return bot\nend\n\nlocal function atmosphere()", "end\n\nlocal function atmosphere()", "makeBot must return registered bot for every role"),
    ('p.CanQuery = false','p.CanQuery = true','Original property changed'),
    ('Vector3.new(2, 2, 1), cf, shirt, true','Vector3.new(3, 2, 1), cf, shirt, true','Original property changed'),

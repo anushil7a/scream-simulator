@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [trainer HUD check](PLAYTEST_BACKLOG.md#reading-trainer-health-while-sparring) covers the first spar on two landscape phone profiles, including the Galaxy safe area.
+
 The [first Rookie spar](PLAYTEST_BACKLOG.md#from-nexus-city-to-the-first-spar) now has a world-space introduction and a marked court entrance. Local Studio verified the Guide route from spawn and a level-one beam hit.
 
 [Titan Stadium](PLAYTEST_BACKLOG.md#watching-the-golem-from-titan-stadium) has open west spectator aisles and a slate resonator floor. Native Studio verified all twelve stair routes, the Golem sightline, and both attack warnings.

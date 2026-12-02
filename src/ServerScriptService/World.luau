@@ -783,6 +783,7 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         bot.trainingRoamStep=index
         model:SetAttribute("TrainingTier",training.id)
         Collection:AddTag(head,"TrainingAimHead")
+        nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)
         nameLabel.Parent.MaxDistance=65
         return bot
     end

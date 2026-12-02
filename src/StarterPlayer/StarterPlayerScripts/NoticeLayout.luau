@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -91,7 +91,13 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   local statusOverlap=status and Layout.Overlaps(status,talk)
   local sideWidth=math.min(talk.width,right-x)
   local positioned=false
-  if height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
+  -- The trainer nameplate sits in the usual center Talk lane during sparring.
+  -- Reserve the full centered readout width, plus clearance from MAP and Test.
+  local trainerLeft=math.max(x,math.ceil(width/2+155+8))
+  local trainerWidth=math.floor(math.min(84,right-trainerLeft))
+  if trainerTalk and width>=600 and width<820 and height>=280 and height<450 and width>height and trainerWidth>=44 then
+   talk.x=right-trainerWidth;talk.y=14;talk.width=trainerWidth;positioned=true
+  elseif height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
    talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth;positioned=true
   elseif statusOverlap and height>=299 and (not mapAvailable or map.height==44) then
    -- The launcher at y14 ends at 58. With MAP, Test Tools moves down alongside Talk.

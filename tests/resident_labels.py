@@ -5,6 +5,13 @@ import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
+world=(root/'src/ServerScriptService/World.luau').read_text()
+world_plate=world.split('local function nameplate(',1)[1].split('\nend',1)[0]
+trainer_setup=world.split('Collection:AddTag(model,"CityResident")',1)[1].split('return bot',1)[0]
+assert 'gui.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)' in world_plate and 'gui.AlwaysOnTop=false' in world_plate
+assert trainer_setup.lstrip().startswith('if training then')
+assert world.count('StudsOffsetWorldSpace=Vector3.new(0,3.7,0)')==1
+assert 'nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)' in trainer_setup
 a=s.index('local function refreshResidentLabels(');b=s.index('local function requestTalk()',a)
 t=s.index('local function liveTalkHumanoid(')
 presentation=s[t:s.index('\nownClient(',t)]
