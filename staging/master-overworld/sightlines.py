@@ -30,6 +30,19 @@ def lower_stormbreak_facets(path):
     path.write_text(source, encoding="utf-8")
 
 
+def tint_distant_sea(path):
+    # Terrain water ends before the persistent horizon tiles. Give the exposed tiles
+    # the blue of the distant water seen from the high shrine and coastal paths.
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    original = "color=Color3.fromRGB(39,162,181)"
+    for index, line in enumerate(lines):
+        if line.startswith(('{id="Sea",', '{id="SeaHorizon')):
+            if original not in line:
+                raise ValueError("Overworld sea tile palette changed")
+            lines[index] = line.replace(original, "color=Color3.fromRGB(100,148,171)", 1)
+    path.write_text("".join(lines), encoding="utf-8")
+
+
 def blend_astral_approach(path):
     source = path.read_text(encoding="utf-8")
     approach = (
@@ -100,6 +113,7 @@ def omit_rows(path, prefix, names):
     path.write_text("".join(remaining), encoding="utf-8")
 
 def apply(shared, server):
+    tint_distant_sea(shared / "CompactLayout.luau")
     lower_stormbreak_facets(shared / "CompactLayout.luau")
     blend_astral_approach(shared / "CompactLayout.luau")
     turn_astral_decor(server / "Map10FinishGeometry.luau")

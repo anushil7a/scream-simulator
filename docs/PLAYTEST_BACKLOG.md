@@ -1,10 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## The ocean seen from the high shrine
+
+A fixed reverse view from Astral showed a solid turquoise strip beyond the rippled water. Turning the nine backdrop tiles magenta in a disposable client turned the strip magenta while the adjacent water stayed blue. The chosen tile color is RGB (100, 148, 171). On Studio Automatic the distance between the two sampled RGB colors dropped from 58.0 to 21.2 in the trial. Reopening the rebuilt place gave 14.8 in the same areas, with the moving near water sampled at a different instant. All nine authored tile colors and the Terrain water settings were verified in this fresh session. On desktop graphics level 3 it dropped from 79.7 to 13.2. These are color measurements from the paired images. The Stormbreak lookout did not expose this strip at its lower elevation. A faint geometric join remains at the high shrine. Physical-phone rendering is unverified. [Matched Astral views](images/astral-viaduct-2026-12-01/distant-water.jpg)
+
 ## The Astral shrine landing
 
 The ascent used to end at a bare purple slab, with the silver edge stopping partway to the island. In the first trial, a short rectangle of paving looked like a mat. The final two slate sections meet beneath the direction arrow and continue to the shrine. Two stone brackets now join the landing to the island below the deck. The fourteen decorative pieces are anchored and excluded from touch, collision and beam queries. [Original and final approach](images/astral-viaduct-2026-12-01/shrine-landing.jpg)
 
-The zero-ID Studio fixture passed 130 ramp probes, 12 landing probes, 64 tether checks and a 36-waypoint walking route. Four no-jump traversals passed on the two sides of the crystal. All 84 floor samples stayed on the original 64.08-stud deck. Eight chest-height sightlines remained clear, and both lanes had sight of the crystal inside its nine-stud interaction range. Shortening one paving section by 0.2 stud failed the continuity check. Restoring it passed. Independent visual review covered desktop and emulated iPhone 7.
+The zero-ID Studio fixture passed 130 ramp probes, 12 landing probes, 64 tether checks and a 36-waypoint walking route. Four no-jump traversals passed on the two sides of the crystal. All 84 floor samples stayed on the original 64.08-stud deck. Eight chest-height sightlines remained clear, and both lanes had sight of the crystal inside its nine-stud interaction range. Shortening one paving section by 0.2 stud failed the continuity check. Restoring it passed. A keyboard hold at the crystal attuned the region from one lane. The same prompt then offered the boss guide from the other lane. Independent visual review covered desktop and emulated iPhone 7.
 
 ## Reading the Hall entrance on a phone
 

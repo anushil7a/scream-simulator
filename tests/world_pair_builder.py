@@ -68,6 +68,14 @@ with tempfile.TemporaryDirectory() as directory:
             assert "Config.ResonanceLayout.IsSafeApron(p)" in config
             assert "BeachVolley.Start(workspace.ScreamSimulatorWorld)" not in bootstrap
         else:
+            staged_layout = (work / "src/ReplicatedStorage/Shared/CompactLayout.luau").read_text()
+            original_layout = (ROOT / "src/ReplicatedStorage/Shared/CompactLayout.luau").read_text()
+            sea = ('{id="Sea",', '{id="SeaHorizon')
+            original_tiles = [line for line in original_layout.splitlines() if line.startswith(sea)]
+            staged_tiles = [line for line in staged_layout.splitlines() if line.startswith(sea)]
+            assert len(staged_tiles) == 9 and all("color=Color3.fromRGB(100,148,171)" in tile for tile in staged_tiles)
+            assert staged_tiles == [line.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
+                                    for line in original_tiles], "Only the far-water color should change"
             assert (server / "CivicTrees.rbxm").read_bytes() == (builder.STAGE / "CivicTrees.rbxm").read_bytes()
             assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
             assert "local coins" not in bootstrap

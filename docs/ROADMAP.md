@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Distant water from Astral Sanctuary
+
+The high shrine overlooks the edge of the Terrain ocean. The distant water tiles now use a muted blue that follows the nearer water into the horizon. The Stormbreak lookout still looks across the animated Terrain surface. [Matched water views](images/astral-viaduct-2026-12-01/distant-water.jpg)
+
 ## From the viaduct into Astral Sanctuary
 
 Plum slate paving now follows the turn from the Caldera ascent into the shrine. The existing arrow sits above the paving, and a bronze sill marks where the path meets the circular island. The survey crystal and Eclipse Conductor remain visible from the approach. [Matched Studio views](images/astral-viaduct-2026-12-01/shrine-landing.jpg)
