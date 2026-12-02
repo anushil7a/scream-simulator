@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Native Studio confirmed the Hall Arena shortcut lands at Pulse Rally and the former Beach shortcut can no longer drop the owner into the void. Arena, Beach and Safe hub remain usable in the Overworld. Both worlds are in the [updated private test package](RELEASE_HANDOFF.md#december-2-private-test-candidate).
+
 The revised Hall and Overworld recognize the current experience owner for temporary levels, Fly and silent Fire. The old pair denied the owner. The rebuilt files passed 38 offline permission cases and 48 simulated save handoffs with start-place v27. Verify the HUD on owner and ordinary accounts in the hosted game after an approved upload. [Current place files and hashes](RELEASE_HANDOFF.md#december-2-private-test-candidate)
 
 Creator Hub showed a 50-player cap in each place and excludes playtesters under 16 from this private experience. Check the isolated test experience separately before booking the two-player voice and travel session. [Tester access and voice prerequisites](RELEASE_HANDOFF.md#tester-access-and-voice-prerequisites)
