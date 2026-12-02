@@ -29,6 +29,8 @@ end)
 
 def apply(server: Path, client: Path):
     copyfile(Path(__file__).with_name("CivicTrees.rbxm"), server / "CivicTrees.rbxm")
+    for name in ("CivicShrubs.rbxm", "CivicPlanting.luau"):
+        copyfile(Path(__file__).with_name(name), server / name)
     geometry = server / "Map10FinishGeometry.luau"
     # Keep the city subtitle below the larger direction panel and both posts on the existing bases.
     replace_once(
@@ -49,6 +51,9 @@ def apply(server: Path, client: Path):
             f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},36.4,-277.36),Vector3.new(0.6,9.2,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
         )
     finish = server / "Map10Finish.luau"
+    replace_once(finish, 'local Finish={}', 'local Finish={}\nlocal plantShrub=require(script.Parent.CivicPlanting)')
+    replace_once(finish, '  local p=Instance.new(shape=="Wedge"',
+                 '  if plantShrub(id,district,pos,size) then continue end\n  local p=Instance.new(shape=="Wedge"')
     replace_once(finish, 'NorthAcademyMarquee="ACADEMY PLAZA",', 'NorthAcademyMarquee="NEXUS CITY",')
     replace_once(finish, 'NorthRookieDirection="←  ROOKIE TRAINING",', 'NorthRookieDirection="ROOKIE TRAINING",')
     replace_once(

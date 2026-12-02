@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Planting the Nexus plaza and Academy approaches
+
+The first walk from Nexus now passes low groups of four foliage crowns in six round plaza beds and four square Academy planters. They use the supplied KayKit bush, with different heights and rotations around the route. [Desktop comparison](images/nexus-planters-2026-12-02/plaza-desktop.jpg) and [phone-profile comparison](images/nexus-planters-2026-12-02/plaza-phone.jpg).
+
 ## Reaching Ignis across the southern bridge
 
 Players can walk from the Garden across the bridge to Ignis without stepping through either side rail. The crest above the courtyard has a broken basalt rim and exposed amber rock at the low southern lip. [Summit before and after](images/caldera-summit-2026-12-02/summit-approach.jpg) and [bridge playtest](PLAYTEST_BACKLOG.md#caldera-summit-and-southern-bridge).

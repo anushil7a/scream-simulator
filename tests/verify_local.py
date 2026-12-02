@@ -71,7 +71,7 @@ def verify(args, report=None):
         # These geometric/placement oracles describe the old, archived compact city.
         # Run them against its checked source with tests/preserved_compact.py.
         mocked = tuple(name for name in mocked if name not in compact_archival_suites) + (
-            "map10_contract.py", "map10_grounding.py", "map10_finish.py", "map10_repairs.py", "garden_pvp.py", "garden_pvp_map.py",
+            "map10_contract.py", "map10_grounding.py", "map10_finish.py", "civic_planting.py", "map10_repairs.py", "garden_pvp.py", "garden_pvp_map.py",
         )
         print(f'{len(compact_archival_suites)} compact-city-only suites are archived; see tests/preserved_compact.py.', flush=True)
     for name in mocked:

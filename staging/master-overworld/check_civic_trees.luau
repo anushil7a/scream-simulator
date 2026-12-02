@@ -13,6 +13,35 @@ local heights = {
     [1] = 12.2, [2] = 16.2, [3] = 13.7,
 }
 
+local function checkShrub(plant,soil,round)
+	assert(plant and plant:IsA("Model") and plant.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,
+		"Ground planting is missing or reverted to a ball")
+	local pivot=plant:GetPivot()
+	local scale=plant:GetScale()
+	local soilTop=soil.Position.Y+(round and soil.Size.X or soil.Size.Y)/2
+	assert(math.abs(pivot.Position.Y-soilTop+.09)<.015,"Ground planting lost soil contact")
+	-- Source OBJ box, normalized to four studs high before baking. The
+	-- rotated unions' bounding boxes include empty space outside the leaves.
+	for _,sx in {-1,1} do
+		for _,sz in {-1,1} do
+			local point=pivot:PointToWorldSpace(V(sx*4.60*scale,0,sz*3.79*scale))
+			local delta=point-soil.Position
+			if round then
+				assert(Vector2.new(delta.X,delta.Z).Magnitude<soil.Size.Y/2,"Shrub leaves round bed")
+			else
+				assert(math.abs(delta.X)<soil.Size.X/2 and math.abs(delta.Z)<soil.Size.Z/2,"Shrub leaves court soil")
+			end
+		end
+	end
+	assert(#plant:GetChildren()==4,"Shrub lost its four authored foliage masses")
+	for index=1,4 do
+		local leaf=assert(plant:FindFirstChild("Foliage"..index))
+		assert(leaf:IsA("UnionOperation") and leaf.Anchored and leaf.Transparency==0
+			and not leaf.CanTouch and not leaf.CanQuery and not leaf.CanCollide,
+			"Ground foliage blocks movement or beams")
+	end
+end
+
 for _, tree in stage:GetDescendants() do
 	local key = tree.Name:match("^Nexus plaza tree (.+)$")
 	local east = tree.Name:match("^East overlook pine (%d+)$")
@@ -23,7 +52,7 @@ for _, tree in stage:GetDescendants() do
 		local prefix = "LandmarkPlazaGarden" .. key
 		soil = assert(landmarks:FindFirstChild(prefix .. "Soil"))
 		soilTop = soil.Position.Y + soil.Size.X / 2
-		assert(landmarks:FindFirstChild(prefix .. "Cypress2"), "Ground shrub was removed")
+		checkShrub(landmarks:FindFirstChild(prefix .. "Cypress2"),soil,true)
 		for _, obsolete in {"Trunk1", "Cypress1", "Cypress0"} do
 			assert(not landmarks:FindFirstChild(prefix .. obsolete), "Old trunk or suspended crown survived")
 		end
@@ -104,4 +133,9 @@ for _, spec in layout.PartSpecs do
 	palms += 1
 end
 assert(palms == 8, "Expected eight legacy palms to retain their trunks")
-return {plaza = plaza, overlook = overlook, trunkHits = trunkHits, palms = palms}
+local north=world.Map10Finishing.North
+for index=0,3 do
+	checkShrub(north:FindFirstChild("NorthCourtShrub"..index.."A"),north["NorthCourtSoil"..index],false)
+	assert(not north:FindFirstChild("NorthCourtShrub"..index.."B"),"Duplicate legacy court shrub survived")
+end
+return {plaza = plaza, overlook = overlook, trunkHits = trunkHits, palms = palms, shrubs = plaza+4}

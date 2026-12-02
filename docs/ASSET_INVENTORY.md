@@ -8,6 +8,16 @@ The six plaza trees use Kay Lousberg’s `Tree_1_C_Color1`. The three pines on t
 
 Blender reduced the plaza and overlook source meshes from 1,364 and 2,228 triangles to 172 and 181 respectively before the Studio bake. Each template contains one bark union, one foliage union and one trunk collider. The nine planted models use 27 parts in total. Both templates live in `staging/master-overworld/CivicTrees.rbxm`. The Overworld builder includes them in ServerScriptService. The district script plants them at varied heights and rotations. The eight feather-leaved date palms are original Roblox geometry. [Date palm reference](https://ask.ifas.ufl.edu/publication/ST439)
 
+### Plaza and Academy shrubs
+
+The six circular plaza planters and four rectangular Academy beds share KayKit's CC0 `Bush_1_F_Color1.obj` from the same pack. The source SHA-256 is `95e4727b92c30eff063cabc9557ffe667599d9bea3ceb7a869d1065bec3256e9`. Four differently sized crowns form a single shrub. Blender reduced the four crowns from 576 triangles to 224 while retaining each crown's bounds. The final local template weighs 222,336 bytes, compared with 541,173 for the initial bake. Both Overworld packages embed the geometry. Each of the ten planted shrubs has four anchored visual unions with collision, touch and spatial queries disabled.
+
+To reproduce the geometry, run the following with the owner's Forest Nature Pack ZIP and local Blender executable. Execute the generated Luau in a disposable zero-ID Studio place, then export `ServerStorage.CivicShrubs` as a local model. The committed model is `staging/master-overworld/CivicShrubs.rbxm`, SHA-256 `3af0e6dc70245359f139981dbaffae3f45441ddd670ee2c3f3c7dc11b5c5d656`. The geometry script is reproducible. Studio serialization can produce different binary identifiers on a fresh bake.
+
+```powershell
+python tools/prepare_civic_shrub.py "<path-to-Forest-Nature-Pack.zip>" "build/civic-shrub-bake.luau" --blender "<path-to-blender.exe>"
+```
+
 ## Authored geometry and visuals
 
 - `src/ServerScriptService/City.luau`: city buildings, storefronts, courtyards, roads, promenade, beach furniture, lookout, pier, soccer court, terrain water and coastal backdrop. Geometry is generated from Roblox primitives and built-in materials. No imported city mesh pack is referenced by current source.

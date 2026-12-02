@@ -62,7 +62,8 @@ with tempfile.TemporaryDirectory() as directory:
         for module in ("Profiles.luau", "Commerce.luau"):
             assert (server / module).read_bytes() == (ROOT / "src/ServerScriptService" / module).read_bytes()
         if role == "Hall":
-            assert not (server / "CivicTrees.rbxm").exists(), "Overworld trees leaked into the PvP place"
+            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+                assert not (server / asset).exists(), f"Overworld planting leaked into the PvP place: {asset}"
             config = (work / "src/ReplicatedStorage/Shared/Config.luau").read_text()
             assert "Config.ProfileQuestCatalog=Config.Quests\nConfig.Quests={}" in config
             assert "Config.ResonanceLayout.IsSafeApron(p)" in config
@@ -76,7 +77,8 @@ with tempfile.TemporaryDirectory() as directory:
             assert len(staged_tiles) == 9 and all("color=Color3.fromRGB(100,148,171)" in tile for tile in staged_tiles)
             assert staged_tiles == [line.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
                                     for line in original_tiles], "Only the far-water color should change"
-            assert (server / "CivicTrees.rbxm").read_bytes() == (builder.STAGE / "CivicTrees.rbxm").read_bytes()
+            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+                assert (server / asset).read_bytes() == (builder.STAGE / asset).read_bytes(), asset
             assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
             assert "local coins" not in bootstrap
 

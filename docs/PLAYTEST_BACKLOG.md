@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Walking past the Nexus and Academy planters
+
+The matched east-plaza camera showed one grass sphere beneath a plaza tree and two smooth spheres in the rectangular bed behind it. The final zero-ID Overworld rehearsal (`c5e768db64a9`) replaces fourteen spheres with ten plants, each with four visual unions. The four shades and unequal foliage masses are visible from the approach, with the taller buildings and fountain still visible in the distance. Fine dotted seams can be seen close to some facets. [Before and after at player height](images/nexus-planters-2026-12-02/plaza-desktop.jpg), [phone profile](images/nexus-planters-2026-12-02/plaza-phone.jpg) and [detail](images/nexus-planters-2026-12-02/shrub-detail.jpg).
+
+Studio checked all 1,200 transformed source vertices against the actual soil surfaces. Each of the forty crowns sits 0.042 to 0.090 studs into its bed. The nearest sampled vertex to an edge had at least 1.06 studs of clearance. Five floor probes and twenty head-height rays matched the original routes. The avatar walked all eight legs without jumping, and the line-of-sight-dependent Chronos “Attune crystal” prompt appeared with the normal camera on the phone emulator. The checker rejected a lifted plant and a queryable leaf before passing again on the restored scene.
+
+The two local Overworld files with foliage weighed 1,614,797 bytes for the first bake and 1,292,691 for the reduced version. The original place was 1,067,980 bytes. The PvP Hall file retained its original SHA-256. Low-end frame timing, memory use and actual touch-device play remain open. [Asset provenance and build command](ASSET_INVENTORY.md#plaza-and-academy-shrubs).
+
 ## Caldera summit and southern bridge
 
 On the original bridge at X195, a standing avatar walked through the visible guard and dropped 19.07 studs. The first solid replacement blocked a low ray, but the same avatar stepped over it at 2.8 studs. In the final zero-ID Overworld rehearsal (`0a5faa48123a`), the copper cap sits 3.822 studs above the deck. With automatic jumping enabled, holding W toward either edge stopped the avatar. The Studio touch joystick repeated both stops. The character stayed in Running throughout all four trials. The center walk from the Garden to Ignis took 16.97 seconds and ended at full health. [Bridge comparison](images/caldera-summit-2026-12-02/southern-guard.jpg) and [emulated touch stop](images/caldera-summit-2026-12-02/touch-stop.jpg).

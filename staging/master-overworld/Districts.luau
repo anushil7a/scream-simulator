@@ -268,7 +268,7 @@ local function nexusPlazaTrees(parent)
         trunk:Destroy()
         crown:Destroy()
         -- Cypress0 is the old tree's second crown, suspended three studs above
-        -- the soil. Cypress2 is the separate shrub growing in the same planter.
+        -- the soil. Cypress2 is the independent underplanting in the same bed.
         local secondary=landmark:FindFirstChild(key.."Cypress0")
         if secondary then secondary:Destroy() end
     end
