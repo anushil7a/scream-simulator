@@ -30,11 +30,13 @@ local TrainingRules={Windup=1.1,StrikeRadius=4}
 local now=0
 local function train(ground)
  local r={Position={X=5,Y=(ground or 0)+3,Z=-8}}
- local bot={trainingSurfaceY=(ground or 0)+.26}
+ local model={SetAttribute=function(self,key,value) self[key]=value end}
+ local bot={trainingSurfaceY=(ground or 0)+.26,model=model}
  local c={SetAttribute=function()end}
 '''+bootstrap[a:b]+r'''
  assert(math.abs(seen.CFrame.Y-(ground or 0)-.33)<.0001 and seen.CFrame.X==5 and seen.CFrame.Z==-8,'Dodge warning is buried or misplaced')
  assert(seen.CanCollide==false and seen.CanTouch==false and seen.CanQuery==false,'Training warning interferes with gameplay')
+ assert(model.TrainingWindupEnds==bot.strike.cueUntil,'Body and floor warnings disagree on timing')
 end
 train(nil);train(16);train(32);train(64)
 print('PASS active trainer warning on flat and elevated pads')

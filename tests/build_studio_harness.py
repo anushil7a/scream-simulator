@@ -35,8 +35,7 @@ def inline(path):
         if text.count(binding) != 1 or "TravelGate" in MODULES:
             raise RuntimeError("Review the standalone harness travel binding")
         text = text.replace(binding, " local travel=nil\n if travel then", 1)
-    # Only this audited alias chain is accepted. Standalone bundles already own Config;
-    # retaining waits would incorrectly require external Shared/Config instances.
+    # Accept the audited startup alias chain and bind it to bundled modules.
     if path.resolve()==(client/'Residents.client.luau').resolve() and 'require(configModule)' in text:
         binding='\n'.join([
             'local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")',
@@ -45,10 +44,16 @@ def inline(path):
             'if destroyed then return end',
             'local Config=require(configModule)',
             'if destroyed then return end',
+            'local trainingModule=shared:WaitForChild("TrainingRules")',
+            'if destroyed then return end',
+            'local TrainingRules=require(trainingModule)',
+            'if destroyed then return end',
         ])
-        if text.count(binding)!=1 or 'Config' not in MODULES:
-            raise RuntimeError(f"Unsupported Residents Config binding in {path}")
-        text=text.replace(binding,'local Config=modules.Config\nif destroyed then return end',1)
+        if text.count(binding)!=1 or not {'Config','TrainingRules'}.issubset(MODULES):
+            raise RuntimeError(f"Unsupported Residents dependency binding in {path}")
+        text=text.replace(binding,
+                          'local Config=modules.Config\nif destroyed then return end\n'
+                          'local TrainingRules=modules.TrainingRules\nif destroyed then return end',1)
     if path.resolve()==(client/'RunAnimation.client.luau').resolve() and 'require(configModule)' in text:
         binding='\n'.join([
             'local replicated=game:GetService("ReplicatedStorage")',
@@ -117,7 +122,8 @@ common=[shared/'VoiceCombat.luau',shared/'Progression.luau',shared/'Config.luau'
 server_order=common+[shared/'ProfileLease.luau',shared/'DestructionRules.luau',shared/'QuestLifecycle.luau']+[server/(n+'.luau') for n in ['City','World','CombatRules','Profiles','DeveloperAccess','Entitlements','Equipment','SoccerChallenge','Destruction']]
 (out/'StudioServerHarness.luau').write_text(bundle(server_order,server/'Bootstrap.server.luau'))
 (out/'StudioClientHarness.luau').write_text(bundle(common+[shared/'MicPower.luau',client/'Microphone.luau',client/'ScreamEffects.luau'],client/'Client.client.luau'))
-(out/'StudioAnimationsHarness.luau').write_text(bundle(common,client/'RunAnimation.client.luau')+'\n'+inline(client/'Residents.client.luau'))
+(out/'StudioAnimationsHarness.luau').write_text(
+    bundle(common+[shared/'TrainingRules.luau'],client/'RunAnimation.client.luau')+'\n'+inline(client/'Residents.client.luau'))
 (out/'StudioBossVisualHarness.luau').write_text(bundle([],client/'BossVisuals.client.luau'))
 print('Assembled server, client, boss visual and animation harnesses from current source')
 

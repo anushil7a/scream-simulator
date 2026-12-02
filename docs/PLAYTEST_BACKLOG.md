@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading a trainer strike
+
+In the original local Overworld, all three fighters held their arms still for the full 1.1-second warning. In the rebuilt place, Studio recordings show their guard, windup, release and return to guard. The Rookie, Brawler and Elite dealt 8, 18 and 32 damage respectively. Moving the test player beyond the 32-stud training radius during each windup cleared the ring, returned the fighter to guard and dealt zero damage. [Recorded strike phases](images/trainer-models-2026-12-02/counterstrikes.jpg)
+
+On Studio’s 667 × 375 iPhone 7 landscape profile, the Rookie’s ring and “MOVE OR DODGE” warning were visible before impact. Health fell from 100 to 92 and “TRAINER HIT” appeared. Arm motion is subtler at this distance. The Brawler’s headset band now joins the ear pads, and the ivory ankle cuffs show above the existing shoes. The widest measured shoe-corner intersection with the ground was 0.162 studs. These were local single-client fights with controlled player placement. Two real players and a physical phone are still needed to check warning readability under network delay. [Phone sequence](images/trainer-models-2026-12-02/rookie-phone-actual-sequence.jpg) · [Matched outfit views](images/trainer-models-2026-12-02/trainer-outfit-matched-comparison.jpg)
+
 ## Four Rookie fights from the edge of the court
 
 A fresh level-one player stood about 14 studs from the Rookie training home. The original guide switched to walking directions on knockout, even as the reward showed Fighters 1/3. With the revised guide, both the recovery cue and 1/3 progress fit in the iPhone 7 landscape card. The first knockout awarded 48 XP and five coins. The Rookie returned with 80 HP after six seconds, the guide switched back to combat guidance, and a subsequent cast dealt damage. [Matched knockout views](images/rookie-court-2026-12-01/rookie-knockout.jpg)

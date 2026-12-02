@@ -366,8 +366,8 @@ local function trainerOutfit(model,torso,leftArm,rightArm,leftLeg,rightLeg,tier)
     accessory(model,torso,"AcademySeamRight",Vector3.new(.07,1.12,.06),CFrame.new(.73,.12,-.7),navy)
     accessory(model,leftLeg,"AcademyKneeLeft",Vector3.new(.68,.54,.16),CFrame.new(0,0,-.58),ivory)
     accessory(model,rightLeg,"AcademyKneeRight",Vector3.new(.68,.54,.16),CFrame.new(0,0,-.58),ivory)
-    accessory(model,leftLeg,"AcademyBootLeft",Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0),ivory)
-    accessory(model,rightLeg,"AcademyBootRight",Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0),ivory)
+    accessory(model,leftLeg,"AcademyBootLeft",Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05),ivory)
+    accessory(model,rightLeg,"AcademyBootRight",Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05),ivory)
     accessory(model,torso,"AcademyRank",Vector3.new(.36,.16,.08),CFrame.new(-.48,.52,-.72),accent)
     accessory(model,torso,"AcademyBuckle",Vector3.new(.36,.3,.13),CFrame.new(0,-.77,-.59),navy)
 end
@@ -715,6 +715,9 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         accessory(model, head, "Hair", Vector3.new(2.17, 0.62, 1.27), CFrame.new(0, 0.66, 0), hairColor, nil, Enum.PartType.Ball)
         for _, dx in ipairs({-1.07, 1.07}) do
             accessory(model, head, "HeadphoneEar", Vector3.new(0.35, 0.8, 0.7), CFrame.new(dx, 0.05, 0), C.dark)
+            local side=math.sign(dx)
+            accessory(model,head,"HeadphoneYoke",Vector3.new(.16,.64,.32),
+                CFrame.new(side*1.055,.67,0)*CFrame.Angles(0,0,side*.12),C.dark,Enum.Material.SmoothPlastic)
         end
         accessory(model, head, "HeadphoneBand", Vector3.new(2.3, 0.18, 0.5), CFrame.new(0, 1.0, 0), C.dark)
     else

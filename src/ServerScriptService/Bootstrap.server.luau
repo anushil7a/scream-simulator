@@ -541,6 +541,7 @@ end
 local function clearTrainingStrike(bot)
  local strike=bot.strike
  bot.strike=nil
+ if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end
  if strike and strike.warning then strike.warning:Destroy() end
  if strike and strike.cueUntil and strike.character:GetAttribute("TrainingStrikeAt")==strike.cueUntil then
   strike.character:SetAttribute("TrainingStrikeAt",nil)
@@ -552,11 +553,13 @@ local function restoreBot(bot)
  if not bot.model.Parent then return end
  bot.recoveryVersion=(bot.recoveryVersion or 0)+1
  clearTrainingStrike(bot)
+ if bot.training then bot.model:SetAttribute("TrainingReleaseAt",nil) end
  bot.health=bot.maxHealth or Config.BotMaxHealth;bot.alive=true;bot.credit={};bot.trainingTarget=nil;World.UpdateBot(bot)
 end
 local function knockOutBot(bot)
  if not bot.alive then return end
  clearTrainingStrike(bot)
+ if bot.training then bot.model:SetAttribute("TrainingReleaseAt",nil) end
  bot.trainingTarget=nil;bot.alive=false;bot.recoveryVersion=(bot.recoveryVersion or 0)+1
  local version=bot.recoveryVersion
  task.delay(Config.BotRespawnSeconds,function()
@@ -1394,6 +1397,7 @@ local function stepTraining(now)
   if strike then
    if now>=strike.at then
     clearTrainingStrike(bot)
+    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())
     -- An announced strike resolves against the same character; cover matters at impact.
     if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false)
      and audible(bot.model,bot.root.Position,r.Position,c) then
@@ -1425,6 +1429,7 @@ local function stepTraining(now)
    disc.Color=Color3.fromRGB(255,90,70);disc.Material=Enum.Material.Neon;disc.Transparency=.65;disc.CastShadow=false;disc.Parent=workspace
    local cueUntil=workspace:GetServerTimeNow()+TrainingRules.Windup
    bot.strike={at=now+TrainingRules.Windup,position=center,warning=disc,target=p,character=c,cueUntil=cueUntil}
+   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)
    c:SetAttribute("TrainingStrikeCenter",bot.strike.position)
    c:SetAttribute("TrainingStrikeAt",cueUntil)
    game:GetService("Debris"):AddItem(disc,TrainingRules.Windup+.5)

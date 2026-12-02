@@ -114,13 +114,39 @@ local function compare(a,b,trainer)
  check(b.returned==b.bot,"makeBot must return registered bot for every role")
  check(serial(a.rng)==serial(b.rng),'RNG draw sequence changed')
  check(serial(a.bot)==serial(b.bot),'Bot gameplay/state fields changed')
- local originals={};local extra={};local workers={};local garden={}
+ local originals={};local extra={};local workers={};local garden={};local yokes={}
  local gardener=b.bot.role=='Gardener'
  for _,n in ipairs(b.nodes)do
-  if n.Name:sub(1,12)=='WorkerFinish' or (n.Parent and n.Parent.Name:sub(1,12)=='WorkerFinish')then table.insert(workers,n)
+  if n.Name=='HeadphoneYoke' or (n.Parent and n.Parent.Name=='HeadphoneYoke') then table.insert(yokes,n)
+  elseif n.Name:sub(1,12)=='WorkerFinish' or (n.Parent and n.Parent.Name:sub(1,12)=='WorkerFinish')then table.insert(workers,n)
   elseif added(n)then table.insert(extra,n)
   elseif gardener and inKit(n,gardenTools,b.bot.job and gardenHat) then table.insert(garden,n)
   else table.insert(originals,n)end
+ end
+ local band=b.bot.model:FindFirstChild('HeadphoneBand')
+ check(#yokes==(band and 4 or 0),'Headphone band is detached from its ear pads')
+ local sides={}
+ for _,n in ipairs(yokes) do
+  if n.ClassName=='Part' then
+   check(not n.CanCollide and not n.CanQuery and not n.CanTouch and n.Massless and not n.Anchored,'Unsafe headphone yoke')
+   local pose=n.CFrame.b
+   local x,y,z=table.unpack(pose.a.values)
+   local angle=pose.b.values[3]
+   local side=math.sign(x);check(side~=0 and not sides[side],'Duplicate headphone yoke');sides[side]=true
+   -- Both ends of the sloping yoke must enter the actual band and matching ear pad.
+   for _,sign in {-1,1} do
+    local part=band
+    if sign<0 then
+     for _,pad in ipairs(b.nodes) do
+      if pad.Name=='HeadphoneEar' and math.sign(pad.CFrame.b.values[1])==side then part=pad;break end
+     end
+    end
+    local px,py,pz=table.unpack(part.CFrame.b.values)
+    check(math.abs(x-sign*math.sin(angle)*n.Size.Y/2-px)<part.Size.X/2
+     and math.abs(y+sign*math.cos(angle)*n.Size.Y/2-py)<part.Size.Y/2
+     and math.abs(z-pz)<part.Size.Z/2,'Headphone yoke misses its fitting')
+   end
+  else check(n.ClassName=='WeldConstraint' and n.Part0==b.bot.model:FindFirstChild('Head') and n.Part1==n.Parent,'Headphone yoke left the head') end
  end
  local supported={CafeWorker=true,Sanitation=true,BeachWorker=true,Busker=true,Gardener=true,Artist=true,Soccer=true,Vendor=true,Commuter=true,Fighter=true}
  local dressed=b.bot.job and not trainer and supported[b.bot.role]
@@ -186,6 +212,12 @@ local function compare(a,b,trainer)
    check(serial(n.Color)==serial(expectedColor),'Tier palette incorrect')
    check(n.CollisionGroup=='Residents' and next(n.attributes)==nil,'Cosmetic authority changed')
    check(n.Size.X>0 and n.Size.X<=2.04 and n.Size.Y>0 and n.Size.Y<=1.3 and n.Size.Z>0 and n.Size.Z<=1.19,'Cosmetic unbounded dimensions')
+   if n.Name=='AcademyBootLeft' or n.Name=='AcademyBootRight' then
+    local shoe=b.bot.model:FindFirstChild(n.Name=='AcademyBootLeft' and 'LeftShoe' or 'RightShoe')
+    local top=shoe.CFrame.b.values[2]+shoe.Size.Y/2
+    local y=n.CFrame.b.values[2]
+    check(y+n.Size.Y/2>=top+.14 and y-n.Size.Y/2<top,'Academy ankle binding buried or floating')
+   end
    if wrist then
     local expectedHeight=tier=='brawler' and .98 or .58
     check(n.Size.Y==expectedHeight,'Trainer forearm silhouette lost')
@@ -208,6 +240,13 @@ for _,compact in ipairs({false,true})do
   for _,role in ipairs(roles)do for _,job in ipairs({false,true})do compare(fixture(old,index,role,nil,compact,job),fixture(new,index,role,nil,compact,job),false)end end
   for tier=1,3 do compare(fixture(old,index,'Fighter',tier,compact,false),fixture(new,index,'Fighter',tier,compact,false),true)end
  end
+end
+-- Seed 38 selects headphone outfit 4 in this deterministic RNG double.
+for _,tier in {false,2} do
+ local oldRig=fixture(old,38,'Fighter',tier or nil,true,false)
+ local newRig=fixture(new,38,'Fighter',tier or nil,true,false)
+ check(newRig.bot.model:FindFirstChild('HeadphoneBand')~=nil,'Fixture missed the headphone outfit')
+ compare(oldRig,newRig,tier~=false)
 end
 print('PASS '..count..' actual constructor differential/safety assertions; synthetic engine/RNG')
 ''' + (r'''
@@ -244,6 +283,8 @@ if __name__=='__main__':
   call='if training then trainerOutfit(model,torso,la,ra,ll,rl,training) end'
   chest=next(line for line in current.splitlines() if 'accessory(model,torso,"AcademyChestLeft"' in line)
   cases=[
+   ('Vector3.new(.16,.64,.32)', 'Vector3.new(.16,.14,.32)', 'Headphone yoke misses its fitting'),
+   ('Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05)', 'Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0)', 'Academy ankle binding buried or floating'),
    ('nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)',
     'nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)','Trainer nameplate height changed'),
    ('gui.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)',

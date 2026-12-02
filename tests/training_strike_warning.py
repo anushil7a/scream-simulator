@@ -50,7 +50,7 @@ local Color3={fromRGB=function(...)return {...}end}
 local serverClock=50
 local workspace={GetServerTimeNow=function()return serverClock end}
 local TrainingRules=require("../src/ReplicatedStorage/Shared/TrainingRules")
-local bot={training={name='Rookie',y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player}
+local bot={training={name='Rookie',y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player,model=character()}
 local World={Bots={bot}}
 local function state()end
 local cues={}
@@ -210,6 +210,37 @@ assert(#cues==sentBefore+1 and ejections==1,"Training knockout issued extra hit 
 assert(knockoutSource=="Rookie","Trainer knockout omitted its authoritative source")
 print("PASS training strike visibility, cancellation, targeting, deadlines and cue fencing")
 '''
+trainer_pose_checks = r'''
+local poseWrites=0
+bot.model:SetAttribute("TrainingReleaseAt",nil)
+local setAttribute=bot.model.SetAttribute
+function bot.model:SetAttribute(key,value)
+ poseWrites+=1
+ setAttribute(self,key,value)
+end
+health.Health=100
+bot.trainingTarget=player
+serverClock=80;stepTraining(74)
+assert(bot.model:GetAttribute("TrainingWindupEnds")==80+TrainingRules.Windup and poseWrites==1,
+ "Committed strike did not publish the model deadline once")
+assert(bot.model:GetAttribute("TrainingReleaseAt")==nil,"Windup published a premature release")
+serverClock=80.8;stepTraining(74.8)
+assert(poseWrites==1,"Trainer pose state was republished during windup")
+session.flight=true;stepTraining(75)
+assert(bot.model:GetAttribute("TrainingWindupEnds")==nil and bot.model:GetAttribute("TrainingReleaseAt")==nil and poseWrites==2,
+ "Cancelled strike retained a trainer windup or release")
+session.flight=false
+bot.trainingTarget=player
+serverClock=84;stepTraining(78)
+session.dodgingUntil=80
+serverClock=85.16;stepTraining(79.16)
+assert(bot.model:GetAttribute("TrainingWindupEnds")==nil and bot.model:GetAttribute("TrainingReleaseAt")==85.16 and poseWrites==5,
+ "Resolved strike did not release once at actual server time")
+assert(health.Health==100,"Trainer animation changed strike dodge rules")
+stepTraining(79.4)
+assert(poseWrites==5,"Settled trainer pose state was republished")
+print("PASS bounded visual phase cues through commit, cancel and actual resolve")
+'''
 
 
 def run(source, expected=None, historical_rules=None):
@@ -225,7 +256,7 @@ def run(source, expected=None, historical_rules=None):
             1,
         )
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', suffix='.luau', dir=ROOT / 'tests', delete=False) as file:
-        file.write(fixture + helper + source[start:end] + checks)
+        file.write(fixture + helper + source[start:end] + checks + (trainer_pose_checks if historical_rules is None else ''))
         path = Path(file.name)
     try:
         result = subprocess.run(['luau', str(path)], text=True, capture_output=True)
@@ -277,3 +308,9 @@ if args.negative_controls:
     run(source.replace('or (strike and strike.character~=c)','or (strike and (strike.character~=c or not s.micReady))',1),'Microphone readiness interrupted an already marked strike')
     run(source.replace('     and audible(bot.model,bot.root.Position,r.Position,c) then','     then',1),'Cover at impact did not block the strike')
     run(source.replace('or (strike and strike.character~=c)','',1),'Old strike damaged the replacement character')
+    run(source.replace('   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)\n',''),
+        'Committed strike did not publish the model deadline once')
+    run(source.replace(' if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end\n',''),
+        'Cancelled strike retained a trainer windup or release')
+    run(source.replace('    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())\n',''),
+        'Resolved strike did not release once at actual server time')

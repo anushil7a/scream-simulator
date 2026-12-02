@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Academy trainer counterstrikes
+
+The Rookie braces behind mint cuffs, the Brawler twists into a coral-gloved strike, and the Elite raises both gold gauntlets. All three move during the existing 1.1-second floor warning. The floor ring remains the clearest cue from across the court. [Three strikes recorded in Studio](images/trainer-models-2026-12-02/counterstrikes.jpg)
+
 ## Staying at the Rookie court after a knockout
 
 Players following the training guide can fight from outside the center marker. During a knockout, the guide now shows the selected fighter recovering and keeps the challenge count visible. The sparring cue returns when the fighter becomes reachable again. [Phone view during the recovery](images/rookie-court-2026-12-01/rookie-knockout.jpg)
