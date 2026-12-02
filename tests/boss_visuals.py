@@ -24,6 +24,55 @@ Instance={new=function(class)local o={ClassName=class};table.insert(created,o);r
 '''
 post=r'''
 local function model()return {SetAttribute=function(self,k,v)self[k]=v end}end
+-- Ignis's shoulder banks need visible splay, three stepped bell mouths and seated staff lines.
+for _,side in ipairs({-1,1}) do
+ local pipes,brass,bores,staff,lines={},{},{},nil,0
+ for _,entry in ipairs(Data.ignis) do
+  if entry.position and entry.position[1]*side>0 then
+   if entry.name=="OrganPipe" then table.insert(pipes,entry)
+   elseif entry.name=="PipeMouth" and entry.color[1]>200 then table.insert(brass,entry)
+   elseif entry.name=="PipeMouth" and entry.color[1]<40 then table.insert(bores,entry)
+   elseif entry.name=="ShoulderMusicStaff" then staff=entry
+   elseif entry.name=="StaffLine" and entry.rotation[4]*side>.16 and entry.size[2]>=.045 then lines+=1 end
+  end
+ end
+ check(#pipes==3 and #brass==3 and #bores==3,"Ignis lost its three paired brass lips and dark bores")
+ check(staff and staff.rotation[4]*side>.16 and staff.size[3]>=.18 and lines==3,
+  "Ignis shoulder staff flattened or separated from its housing")
+ for i,pipe in ipairs(pipes) do
+  local lip,bore=brass[i],bores[i]
+  local rise=(bore.position[2]-lip.position[2])
+  check(pipe.kind=="Cylinder" and pipe.rotation[1]*side>.05 and (i==1 or pipe.size[2]>pipes[i-1].size[2]),
+   "Ignis organ pipes lost their outward splay or width progression")
+  check(rise>.06 and bore.size[2]<lip.size[2]*.8 and bore.size[2]>lip.size[2]*.6
+   and (i==1 or lip.position[2]>brass[i-1].position[2]+.2),"Ignis mouth lost a graduated contrasting bore")
+ end
+end
+-- Under Astral lighting the cloth, bell enamel and gold lip must retain distinct values.
+local coatCount,sleeveCount,vestCount,bellCount,lipCount=0,0,0,0,0
+for _,entry in ipairs(Data.conductor) do
+ local color=entry.color
+ if entry.name=="LongSplitCoat" then
+  coatCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[2]>=80 and color[3]>color[1]+45,"Conductor coat lost the readable violet cloth")
+ elseif entry.name=="Sleeve" then
+  sleeveCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[2]>color[1] and color[3]>=165,"Conductor sleeves lost their tailored blue contrast")
+ elseif entry.name=="Waistcoat" then
+  vestCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[2]>=60 and color[3]>=145,"Conductor waistcoat lost its midtone")
+ elseif entry.name:match("^OrbitBell%d+$") then
+  bellCount+=1
+  check(entry.material=="SmoothPlastic" and entry.reflectance==0 and color[1]>=125
+   and color[3]>color[1]+45,"Conductor bell shell lost saturated non-emissive enamel")
+ elseif entry.name=="BellGoldLip" then
+  lipCount+=1
+  check(entry.material=="Metal" and color[1]>=225 and color[2]>=170 and color[2]>color[3]+70,
+   "Conductor bell rim lost the bright metallic gold contrast")
+ end
+end
+check(coatCount==2 and sleeveCount==2 and vestCount==1 and bellCount==6 and lipCount==6,
+ "Conductor coat or bell assembly count changed")
 local materials={}
 for id,entries in pairs(Data) do
  created={};local pauses=0
@@ -119,6 +168,29 @@ ctl:Step(Vector3.new(300,3,0),{a,b});check(models[1].destroyed and #models==2,'s
 pending[2]();ctl:Step(nil,{a,b});check(models[2].destroyed and ctl.current==nil,'respawn cleanup')
 ctl:Step(Vector3.new(300,3,0),{b});b.source.Parent=nil;pending[3]();check(ctl.current==nil,'stream-out during build')
 ctl:Destroy();ctl:Step(Vector3.new(0,35,0),{a});check(ctl.current==nil,'destroyed controller restarted')
+local handoffs={}
+local stable=Controller.new({
+ create=function(id)
+  table.insert(handoffs,id)
+  return {Parent=true,Destroy=function(self)self.Parent=nil end}
+ end,
+ spawn=function(fn)fn()end,build=function()return true end,
+})
+local west={id='aurelia',source={Parent=true},center=Vector3.new(0,0,0)}
+local east={id='golem',source={Parent=true},center=Vector3.new(250,0,0)}
+local pair={west,east}
+stable:Step(Vector3.new(120,0,0),pair)
+for _,x in ipairs({130,120,130,120,130}) do stable:Step(Vector3.new(x,0,0),pair) end
+check(#handoffs==1 and stable.current.id=='aurelia','Small midpoint crossings rebuilt nearby bosses')
+stable:Step(Vector3.new(145,0,0),pair)
+check(#handoffs==2 and stable.current.id=='golem','Boss failed to switch after a clear approach')
+stable:Step(Vector3.new(120,0,0),pair)
+check(#handoffs==2 and stable.current.id=='golem','Return crossing lost the current boss too early')
+stable:Step(Vector3.new(120,0,0),{west})
+check(#handoffs==3 and stable.current.id=='aurelia','Missing current source blocked a replacement')
+stable:Step(Vector3.new(180,0,0),{west})
+check(stable.current==nil,'Boss stayed resident at the hard distance limit')
+stable:Destroy()
 local queued={};local replacements={}
 local changing=Controller.new({create=function()local m={Parent=true,Destroy=function(self)self.Parent=nil end};table.insert(replacements,m);return m end,
  spawn=function(fn)table.insert(queued,fn)end,pause=function()end,build=function(_,_,_,alive,_,scale)check(alive() and scale==1.6,'stale scale build');return true end})
@@ -128,6 +200,47 @@ local updated={id=moving.id,source=moving.source,center=moving.center,scale=1.6}
 changing:Step(Vector3.new(0,32,0),{updated});queued[1]();queued[2]()
 check(#replacements==2 and not replacements[1].Parent,'scale change failed to replace/cancel')
 changing:Destroy()
+local presentation,poseCalls,published={},0,0
+local defended={Parent=true}
+local posed=Controller.new({
+ create=function()
+  local m={Parent="staging",Destroy=function(self)self.Parent=nil end};table.insert(presentation,m);return m
+ end,
+ spawn=function(fn)fn()end,pause=function()end,
+ canBuild=function(source)return not source.defeated end,
+ build=function(model)
+  check(model.Parent=="staging","Unfinished boss entered Workspace")
+  model.built=true;return true
+ end,
+ prepare=function(model)
+  check(model.built and model.Parent=="staging","Boss exposed before motion preparation")
+ end,
+ animate=function(current)
+  poseCalls+=1
+  if not current.shown then check(current.visual.Parent=="staging","Boss exposed before its first pose") end
+  if current.source.invalidPose then return false end
+  current.visual.posed=true;return true
+ end,
+ show=function(model)
+  check(model.built and model.posed,"Boss shown before its first successful pose")
+  published+=1;model.Parent="workspace"
+ end,
+})
+local staged={id='aurelia',source=defended,center=Vector3.new(0,32,0),scale=2.8}
+posed:Step(Vector3.new(0,32,0),{staged})
+check(presentation[1].Parent=="staging" and published==0,"Boss appeared before first animation")
+posed:Animate(10,.03,false)
+check(presentation[1].Parent=="workspace" and published==1,"First successful pose did not reveal boss")
+posed:Animate(11,.03,false)
+check(published==1 and poseCalls==2,"Visible boss was published again instead of animating")
+posed:Clear()
+posed:Step(Vector3.new(0,32,0),{staged});defended.defeated=true
+posed:Animate(12,.03,false)
+check(presentation[2].Parent==nil and published==1 and poseCalls==2,"Defeat before first pose revealed a stale rig")
+defended.defeated=false;defended.invalidPose=true
+posed:Step(Vector3.new(0,32,0),{staged});posed:Animate(13,.03,false)
+check(presentation[3].Parent==nil and published==1,"Failed first pose exposed a broken rig")
+posed:Destroy()
 print('PASS '..checks..' boss visual geometry/lifecycle mock assertions; not native rendering')
 '''
 code=pre+'\nlocal Data=(function()\n'+data+'\nend)()\nlocal Appearance=(function()\nlocal Appearance='+render+'\nend)()\nlocal Controller=(function()\n'+controller+'\nend)()\n'+post
@@ -143,16 +256,42 @@ def run(body, expected=None):
   print(result.stdout.strip())
 run(code)
 for old,new,message in [
+ ('local SWITCH_ADVANTAGE=16','local SWITCH_ADVANTAGE=0','Small midpoint crossings rebuilt nearby bosses'),
+ ('local SWITCH_ADVANTAGE=16','local SWITCH_ADVANTAGE=64','Boss failed to switch after a clear approach'),
+ ('distance<VISUAL_RANGE and rank<best','rank<best','Boss stayed resident at the hard distance limit'),
  ('p.Size=Vector3.new(table.unpack(entry.size))*scale','p.Size=Vector3.new(table.unpack(entry.size))','scaled dimensions wrong'),
  ('center+v[1]*scale','center+v[1]','scaled position moved ground'),
  ('math.clamp(height,0,20)','5','ground anchor scaled or hardcoded'),
  ('chosen.center,alive,options.pause,chosen.scale','chosen.center,alive,options.pause','controller lost scale'),
+ ('options.show(current.visual);current.shown=true','current.shown=true','First successful pose did not reveal boss'),
+ ('   local ok,healthy,finished=pcall(options.animate,current,now,dt,reduced)',
+  '   if options.show and not current.shown then options.show(current.visual) end\n   local ok,healthy,finished=pcall(options.animate,current,now,dt,reduced)',
+  'Boss shown before its first successful pose'),
+ ('if options.show and not current.shown and not canBuild(current.source) then self:Clear();return end','','Defeat before first pose revealed a stale rig'),
 ]:
  assert code.count(old)==1,old
  run(code.replace(old,new),message)
+run(code.replace('local Controller=(function()',"""for _,pipe in ipairs(Data.ignis) do
+ if pipe.name=="OrganPipe" then pipe.rotation[1]=0 end
+end
+local Controller=(function()""",1),'Ignis organ pipes lost their outward splay or width progression')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.conductor) do
+ if piece.name=="LongSplitCoat" then piece.color={89,40,137} end
+end
+local Controller=(function()""",1),'Conductor coat lost the readable violet cloth')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.conductor) do
+ if piece.name=="LongSplitCoat" or piece.name=="Sleeve" or piece.name=="Waistcoat" then piece.material="Fabric" end
+end
+local Controller=(function()""",1),'Conductor waistcoat lost its midtone')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.conductor) do
+ if piece.name:match("^OrbitBell%d+$") then piece.material="Fabric" end
+end
+local Controller=(function()""",1),'Conductor bell shell lost saturated non-emissive enamel')
 # Wiring contracts complement executable anchor/controller/renderer tests.
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisuals.client.luau').read_text()
 assert 'Appearance.FromCore(core.Position,specs[model.Name])' in client
 assert 'center=center,scale=scale' in client
+assert 'model.Parent=script;return model end,' in client, 'Boss construction can render before assembly'
+assert 'show=function(model)model.Parent=workspace end,' in client
 assert 'local specs={};for _,spec in ipairs(Catalog.Entries)' in client
 print('PASS normal streamed-client catalog wiring')

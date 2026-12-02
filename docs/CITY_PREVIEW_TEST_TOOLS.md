@@ -1,5 +1,7 @@
 # City Preview tester tools
 
+This page records the archived City Preview configuration. The current two-place experience has its own owner-only controls in the [release handoff](RELEASE_HANDOFF.md#december-2-private-test-candidate).
+
 The owner asked to keep testers' tools until explicitly told otherwise. This change does not publish a Roblox place, change who can join it, or make it public.
 
 ## Scope

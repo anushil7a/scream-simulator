@@ -43,10 +43,13 @@ local collection={added=event(),removed=event(),models={}}
 function collection:GetInstanceAddedSignal()return self.added end
 function collection:GetInstanceRemovedSignal()return self.removed end
 function collection:GetTagged()return self.models end
-local shared={WaitForChild=function()return 'config' end}
+local shared={WaitForChild=function(_,name)return name end}
 local services={Players=players,RunService=run,CollectionService=collection,ReplicatedStorage={WaitForChild=function()return shared end}}
 local game={GetService=function(_,name)return services[name] end}
-local require=function(name)assert(name=='config');return {} end
+local require=function(name)
+ if name=='TrainingRules' then return {Windup=1.1} end
+ assert(name=='Config');return {}
+end
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local CFrame={identity='identity'}
 local workspace={GetServerTimeNow=function()return 100 end}
@@ -131,7 +134,8 @@ check(rigs[m]==nil and ball.destroyed,'Streamed-out resident retained visual')
 check(limb.Transform=='identity' and neck.Transform=='identity','Resident cleanup retained pose')
 -- Run the actual frame loop on complete rigs before the subscription teardown checks.
 local clockReads=0
-function workspace:GetServerTimeNow()clockReads+=1;return 100 end
+local serverTime=100
+function workspace:GetServerTimeNow()clockReads+=1;return serverTime end
 CFrame.Angles=function(x,y,z)return {x=x,y=y,z=z}end
 local frameMT={__mul=function(_,b)return b end}
 CFrame.new=function()return setmetatable({},frameMT)end
@@ -140,7 +144,7 @@ local vectorMT={__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)en
 local function joint()
  local function pose()
   return {writes=0,Lerp=function(self,target)
-   local nextPose=pose();nextPose.writes=self.writes+1;nextPose.x=target.x;nextPose.z=target.z
+   local nextPose=pose();nextPose.writes=self.writes+1;nextPose.x=target.x;nextPose.y=target.y;nextPose.z=target.z
    return nextPose
   end}
  end
@@ -170,7 +174,7 @@ local reader,readerJoints,readerHuman=complete(125,{Reading=true})
 readerHuman.SeatPart={}
 local distant,distantJoints=complete(190,{})
 run.PreSimulation:Fire(.025)
-check(gardenJoints['Right Shoulder'].Transform.x==.9-math.sin(160)*.12,'Gardener lost work pose')
+check(gardenJoints['Right Shoulder'].Transform.x==1.54-math.sin(160)*.04,'Gardener lost work pose')
 check(crowdJoints['Left Shoulder'].Transform.x==1.15 and crowdJoints['Right Shoulder'].Transform.z<0,
  'Applause changed')
 check(readerJoints.Neck.Transform.writes==0 and distantJoints.Neck.Transform.writes==0,'Distance update ran too early')
@@ -188,6 +192,50 @@ check(clockReads==previousReads,'Idle frame sampled the clock')
 run.PreSimulation:Fire(.14)
 check(distantJoints.Neck.Transform.writes==1 and clockReads==previousReads+1,'Distant update missed its cadence')
 collection.removed:Fire(distant)
+
+local trainers={}
+for _,tier in ipairs({'rookie','brawler','elite'}) do
+ local attributes={Role='Fighter',TrainingTier=tier,ResidentActive=true}
+ local model,joints,human=complete(13,attributes)
+ trainers[tier]={attributes=attributes,model=model,joints=joints,human=human}
+end
+local function trainerPhase(time)
+ serverTime=time
+ run.PreSimulation:Fire(.05)
+end
+local function shoulder(tier,side)
+ return trainers[tier].joints[side..' Shoulder'].Transform
+end
+trainerPhase(100)
+local guard=shoulder('rookie','Right').x
+for _,trainer in pairs(trainers) do trainer.attributes.TrainingWindupEnds=101.1 end
+trainerPhase(100.35)
+local early=shoulder('rookie','Right').x
+trainerPhase(100.9)
+check(early>guard and shoulder('rookie','Right').x>early,
+ 'Trainer body did not telegraph the committed strike')
+check(shoulder('rookie','Right').x>shoulder('rookie','Left').x+.3
+ and shoulder('elite','Right').x==shoulder('elite','Left').x and shoulder('elite','Right').x>1.6
+ and shoulder('brawler','Right').z>0 and shoulder('rookie','Right').z<0, 'Trainer windups lost their tier silhouettes')
+local loadedYaw=trainers.brawler.joints.RootJoint.Transform.y
+for _,trainer in pairs(trainers) do
+ trainer.attributes.TrainingWindupEnds=nil
+ trainer.attributes.TrainingReleaseAt=101.1
+end
+trainerPhase(101.2)
+check(shoulder('rookie','Right').x>1.35 and shoulder('elite','Right').x<1.2
+ and loadedYaw<-.3 and trainers.brawler.joints.RootJoint.Transform.y>.2, 'Resolved release did not move all three trainers distinctly')
+trainerPhase(101.55)
+check(shoulder('rookie','Right').x==guard,'Old release did not settle back into guard')
+trainers.rookie.attributes.TrainingWindupEnds=105.1
+trainerPhase(104.9)
+trainers.rookie.attributes.TrainingWindupEnds=nil
+trainerPhase(105.2)
+check(shoulder('rookie','Right').x==guard,'Cancelled windup played a late release')
+trainers.elite.attributes.ResidentActive=false
+trainerPhase(105.25)
+check(trainers.elite.joints['Right Shoulder'].Transform=='identity','Inactive trainer retained an animation pose')
+for _,trainer in pairs(trainers) do collection.removed:Fire(trainer.model) end
 
 collection.added:Fire(m);local second=rigs[m]
 collection.added:Fire(m);check(rigs[m]==second,'Duplicate tag replaced resident state')
@@ -209,6 +257,10 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
                  'Pose flags read more than once per resident update'),
                 ('now=now or workspace:GetServerTimeNow()', 'now=workspace:GetServerTimeNow()',
                  'Multiple clock samples in one frame'),
+                ('return poses.guard,poses.windup,ease(1-(windupEnds-now)/TrainingRules.Windup)',
+                 'return poses.guard,poses.guard,0', 'Trainer body did not telegraph the committed strike'),
+                ('if age<.38 then return poses.release,poses.guard,ease((age-.09)/.29) end',
+                 'if age<.38 then return poses.guard,poses.guard,0 end', 'Resolved release did not move all three trainers distinctly'),
             ):
                 assert source.count(before)==1, before
                 path.write_text(setup+source.replace(before,after)+checks,encoding='utf-8')

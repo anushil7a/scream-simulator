@@ -57,7 +57,7 @@ client=(r/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text
 start=client.index('local function dodge()')
 fragment=client[start:client.index('local controls=',start)]
 start=client.index(' local cd=math.max(0,(p:GetAttribute("DodgeReady")')
-label=client[start:client.index(' local rest=p:GetAttribute("SprintCooldown")',start)]
+label=client[start:client.index(' if aimVisible and (layoutChanged or academy.actionAimDirty)',start)]
 code += r'''
 local keys={};local blockedNow=false;local calls={};local move=Vector3.new(0,0,0)
 local root={CFrame={RightVector=Vector3.new(1,0,0),LookVector=Vector3.new(0,0,-1)}}
@@ -85,12 +85,24 @@ check(cancels==0,'Automatic Dodge input cancelled capture before server acceptan
 sustainedControl=nil;blockedNow=false;dodge()
 check(cancels==1 and #calls==count+1,'Legacy Dodge lost immediate capture cancel')
 print('PASS desktop/joystick/default intent using actual client function')
-local dodgeButton={}
+local function countedButton()
+ local inside,writes={},0
+ return setmetatable({},{__index=function(_,key)return key=='writes' and writes or inside[key] end,
+  __newindex=function(_,key,value)if key=='Text' then writes+=1 end;inside[key]=value end})
+end
+local dodgeButton,sprintButton=countedButton(),countedButton()
 local academy={}
+academy.staminaFill={}
+local UDim2={fromScale=function(x,y)return {x,y} end}
+local Config={SprintDuration=10}
 local now=10
 local protected,rolling,knocked,alive,touch=0,false,false,true,false
-local deadline=0
-function p:GetAttribute(name)assert(name=='DodgeReady');return deadline end
+local deadline,rest,charge=0,0,10
+function p:GetAttribute(name)
+ if name=='DodgeReady' then return deadline end
+ if name=='SprintCooldown' then return rest end
+ assert(name=='SprintCharge');return charge
+end
 Enum.Material={Air='air'}
 local humanoid={FloorMaterial='ground'}
 local function updateDodgeLabel()
@@ -98,10 +110,19 @@ local function updateDodgeLabel()
  return dodgeButton.Text
 end
 check(updateDodgeLabel()=='DODGE [Q]','Grounded desktop dodge lost its key hint')
+for _=1,59 do updateDodgeLabel() end
+check(dodgeButton.writes==1 and sprintButton.writes==1,'Idle Dodge and Sprint caption writes: '..dodgeButton.writes..'/'..sprintButton.writes)
+rest=2.5;updateDodgeLabel();check(sprintButton.Text=='REST 2.5s','Sprint recovery did not refresh')
+rest,charge=0,8;updateDodgeLabel();check(sprintButton.Text=='SPRINT 8.0s [SHIFT]','Sprint charge did not refresh')
 academy.gamepad=true;check(updateDodgeLabel()=='DODGE [LB/L1]','Grounded controller dodge lost its key hint');academy.gamepad=false
 touch=true;check(updateDodgeLabel()=='DODGE','Grounded touch dodge lost its ready label')
 protected=4
 check(updateDodgeLabel()=='DODGE\nSHIELDED','Shielded dodge looked ready')
+academy.narrowTouchActions=true
+check(updateDodgeLabel()=='DODGE\nSHIELD','Minimum-width touch dodge clips its shield label')
+protected=0;academy.gamepad=true
+check(updateDodgeLabel()=='DODGE','Minimum-width touch dodge kept its wide controller label')
+academy.narrowTouchActions=false;academy.gamepad=false
 protected=0;humanoid.FloorMaterial='air'
 check(updateDodgeLabel()=='DODGE\nLAND FIRST','Airborne dodge looked ready')
 deadline=12.5
@@ -109,7 +130,7 @@ check(updateDodgeLabel()=='DODGE 2.5s','Airborne reminder hid the active cooldow
 deadline=0;humanoid.FloorMaterial='ground';humanoid.SeatPart={}
 check(updateDodgeLabel()=='DODGE\nWAIT','Seated dodge looked ready')
 humanoid.SeatPart=nil;check(updateDodgeLabel()=='DODGE','Landed dodge did not become ready')
-print('PASS eight dodge HUD readiness checks with mocked attributes')
+print('PASS 13 Dodge and Sprint HUD checks with mocked attributes')
 '''
 def run(payload):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=r/'tests',delete=False) as f:
@@ -124,8 +145,10 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
  for old,new,error in [
-  ('if protected>0 then dodgeStatus="SHIELDED"','if false then dodgeStatus="SHIELDED"','Shielded dodge looked ready'),
+  ('if protected>0 then dodgeStatus=narrowActions and "SHIELD" or "SHIELDED"','if false then dodgeStatus=narrowActions and "SHIELD" or "SHIELDED"','Shielded dodge looked ready'),
   ('elseif humanoid.FloorMaterial==Enum.Material.Air then dodgeStatus="LAND FIRST"','elseif false then dodgeStatus="LAND FIRST"','Airborne dodge looked ready'),
+  ('if dodgeCaption~=academy.dodgeCaption then','if true then','Idle Dodge and Sprint caption writes: 60/1'),
+  ('if sprintCaption~=academy.sprintCaption then','if true then','Idle Dodge and Sprint caption writes: 1/60'),
  ]:
   assert code.count(old)==1,old
   result=run(code.replace(old,new))

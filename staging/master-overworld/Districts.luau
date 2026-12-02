@@ -1,0 +1,425 @@
+local V,CF=CFrame.new,CFrame.Angles
+local vec=Vector3.new
+local violet=Color3.fromRGB(107,85,132)
+local pale=Color3.fromRGB(194,185,170)
+local brass=Color3.fromRGB(153,120,72)
+local ink=Color3.fromRGB(49,64,79)
+local navy=Color3.fromRGB(57,86,121)
+local function block(parent,name,frame,size,color,material,solid,wedge)
+    local p=Instance.new(wedge and "WedgePart" or "Part")
+    p.Name,p.CFrame,p.Size=name,frame,size
+    p.Color,p.Material,p.Anchored=color,material,true
+    p.CanCollide,p.CanQuery,p.CanTouch=solid,solid,false
+    p.CastShadow=math.min(size.X,size.Y,size.Z)>.25
+    p.Parent=parent
+    return p
+end
+local function group(parent,name)
+    local m=Instance.new("Model")
+    m.Name,m.ModelStreamingMode,m.Parent=name,Enum.ModelStreamingMode.Atomic,parent
+    return m
+end
+local function gallery(parent,deg)
+    local origin=V(-440,0,350)*CF(0,math.rad(deg),0)
+    local model=group(parent,"Titan Stadium · raked gallery")
+    local west=deg>180
+    local tread=west and Color3.fromRGB(73,82,107) or ink
+    local silver=Color3.fromRGB(175,166,178)
+    for _,side in ipairs({-1,1}) do
+        if west then
+            -- The flush sill aligns with the narrow stair at the end of the seat bank.
+            block(model,"Gallery entry sill",origin*V(side*12.7,.032,54.8),
+                vec(2.34,.06,1.65),brass,Enum.Material.Metal,false)
+        end
+    end
+    for row=0,5 do
+        local height=1.45*(row+1)
+        block(model,"Cut-stone seating",origin*V(0,height/2,57+row*2.6),vec(23,height,2.6),row%2==0 and violet or pale,Enum.Material.Sandstone,true)
+        for _,side in ipairs({-1,1}) do
+            block(model,"Aisle half-step",origin*V(side*12.7,(height-.72)/2,56.35+row*2.6),vec(2.4,height-.72,1.3),ink,Enum.Material.Slate,true)
+            block(model,"Aisle landing",origin*V(side*12.7,height/2,57.65+row*2.6),vec(2.4,height,1.3),tread,Enum.Material.Slate,true)
+            if west and (row==0 or row==2 or row==5) then
+                block(model,"Silver aisle nosing",origin*V(side*12.7,height+.028,57.1+row*2.6),
+                    vec(2.2,.052,.2),silver,Enum.Material.SmoothPlastic,false)
+            end
+        end
+    end
+    block(model,"Gallery parapet",origin*V(0,5.7,72.3),vec(27.8,11.4,1.6),violet,Enum.Material.Slate,true)
+    block(model,"Inscribed coping",origin*V(0,11.6,72.3),vec(28.8,.6,2),brass,Enum.Material.Metal,true)
+    for _,side in ipairs({-1,1}) do
+        block(model,"Facade buttress",origin*V(side*10,4,74),vec(3.5,8,2.4),pale,Enum.Material.Limestone,true,true)
+    end
+end
+local function titanResonator(parent)
+    local catalog=require(game:GetService("ReplicatedStorage").Shared.BossCatalog)
+    local spec
+    for _,boss in ipairs(catalog.Entries) do
+        if boss.id=="golem" then spec=boss;break end
+    end
+    local road=parent.Parent:FindFirstChild("CoastArena")
+    assert(spec and road and road:IsA("BasePart") and not road.CanCollide,"Missing Titan floor geometry")
+    local origin=V(spec.x,spec.y,spec.z)
+    local model=group(parent,"Titan Stadium · resonator floor")
+    local rim=Color3.fromRGB(67,62,83)
+    local slate=Color3.fromRGB(81,82,103)
+    local seam=Color3.fromRGB(103,97,117)
+    local mutedBronze=Color3.fromRGB(119,99,75)
+
+    local roadTop=road.Position.Y+road.Size.Y/2
+    local rimTop=roadTop+.027
+    local fieldTop=roadTop+.047
+    assert(roadTop-spec.y<.24,"Titan road would obscure the combat markings")
+    local function disc(name,radius,thickness,top,color)
+        local p=block(model,name,origin*V(0,top-spec.y-thickness/2,0)*CF(0,0,math.pi/2),
+            vec(thickness,2*radius,2*radius),color,Enum.Material.Slate,false)
+        p.Shape=Enum.PartType.Cylinder
+    end
+    disc("Resonator outer course",spec.radius+10,.31,rimTop,rim)
+    disc("Dressed resonator field",spec.radius+3.4,.10,fieldTop,slate)
+
+    -- Short chords suggest an engraved rim with construction joints. The combat field stays plain.
+    for sector=0,3 do
+        local bearing=sector*math.pi/2
+        for _,offset in {-.23,0,.23} do
+            local angle=bearing+math.pi/4+offset
+            local radial=spec.radius+6.2
+            block(model,"Engraved perimeter chord",origin*CF(0,angle,0)*V(0,rimTop-spec.y+.012,radial),
+                vec(9.2,.024,.62),seam,Enum.Material.SmoothPlastic,false)
+        end
+        block(model,"Bronze sector joint",origin*CF(0,bearing,0)*V(0,rimTop-spec.y+.016,spec.radius+6.4),
+            vec(.62,.032,4.2),mutedBronze,Enum.Material.Metal,false)
+    end
+end
+local function workshop(parent,x,z,height,yaw,tradeSign)
+    local o=V(x,32,z)*CF(0,math.rad(yaw),0)
+    local m=group(parent,"Chronos · horologist workshop")
+    block(m,"Ashlar sill",o*V(0,.6,0),vec(18,1.2,14),ink,Enum.Material.Slate,true)
+    block(m,"Workshop",o*V(0,height/2+1,0),vec(16,height,12),pale,Enum.Material.Limestone,true)
+    for _,side in ipairs({-1,1}) do
+        block(m,"Standing seam roof",o*V(0,height+3,side*3.6)*CF(0,side==1 and math.pi or 0,0),vec(19,4,7.2),navy,Enum.Material.Metal,true,true)
+    end
+    for _,offset in ipairs({-5.2,0,5.2}) do
+        local h=offset==0 and 6 or 3.8
+        local y=offset==0 and 4 or 5.2
+        block(m,"Cast window surround",o*V(offset,y,-6.15),vec(3.4,h+.7,.5),brass,Enum.Material.Metal,false)
+        block(m,"Midnight glazing",o*V(offset,y,-6.46),vec(2.8,h,.28),ink,Enum.Material.Glass,false)
+        block(m,"Transom",o*V(offset,y+.7,-6.65),vec(3,.2,.25),brass,Enum.Material.Metal,false)
+    end
+    local glass=Color3.fromRGB(63,94,111)
+    local function upper(name,px,py,pz,sx,sy,sz,color,material,solid)
+        return block(m,name,o*V(px,py,pz),vec(sx,sy,sz),color,material,solid)
+    end
+    upper("Limestone eave course",0,height+.77,-6.085,16.12,.28,.38,pale,Enum.Material.Limestone,false)
+    if height>=12 then
+        local floor=height-4.45
+        local wide=height>=16
+        local doorWidth=wide and 4.45 or 3.65
+        local deckWidth=wide and 9 or 7.8
+        upper("Cantilever balcony",0,floor-.325,-7,deckWidth,.65,2.8,ink,Enum.Material.Metal,true)
+        upper("Bronze balcony threshold",0,floor+.055,-6.28,doorWidth+.24,.11,.62,brass,Enum.Material.Metal,false)
+        upper("Limestone balcony architrave",0,floor+2.48,-6.10,doorWidth+.68,5.02,.4,pale,Enum.Material.Limestone,false)
+        upper("Dark balcony door frame",0,floor+2.38,-6.34,doorWidth,4.76,.24,ink,Enum.Material.Metal,false)
+        for _,side in ipairs({-1,1}) do
+            upper("Glazed balcony door leaf",side*doorWidth*.235,floor+2.73,-6.49,doorWidth*.41,3.54,.12,glass,Enum.Material.Glass,false)
+            upper("Recessed door kickplate",side*doorWidth*.235,floor+.57,-6.49,doorWidth*.41,.56,.12,navy,Enum.Material.Metal,false)
+            upper("Cantilever corbel",side*(deckWidth/2-1.1),floor-.98,-6.47,.6,1.4,1.3,ink,Enum.Material.Slate,false)
+        end
+        upper("Glazed door transom",0,floor+3.48,-6.59,doorWidth,.15,.14,brass,Enum.Material.Metal,false)
+        for _,post in ipairs({-1,-.5,.5,1}) do
+            upper("Baluster",post*(deckWidth/2-.22),floor+.64,-8.2,.24,1.28,.24,brass,Enum.Material.Metal,false)
+        end
+        upper("Rail",0,floor+1.29,-8.2,deckWidth-.2,.22,.28,brass,Enum.Material.Metal,false)
+    else
+        -- The shorter shops have enough height for an attic light but no full second-storey door.
+        local width=height==10 and 3.7 or 4.6
+        local y=height-1.17
+        upper("Attic window casing",0,y,-6.18,width,2.44,.42,brass,Enum.Material.Metal,false)
+        upper("Attic window glazing",0,y,-6.45,width-.42,1.92,.16,glass,Enum.Material.Glass,false)
+        upper("Attic window mullion",0,y,-6.56,.16,1.97,.14,ink,Enum.Material.Metal,false)
+        upper("Limestone attic sill",0,y-1.18,-6.34,width+.45,.22,.75,pale,Enum.Material.Limestone,false)
+    end
+    for _,side in ipairs({-1,1}) do
+        local y=height>=16 and height-2.45 or height-2.1
+        local z=height>=16 and -.8 or 1.5
+        upper("Side light stone casing",side*8.085,y,z,.35,2.7,3.7,pale,Enum.Material.Limestone,false)
+        upper("Side light glazing",side*8.32,y,z,.17,2.18,3.18,glass,Enum.Material.Glass,false)
+        upper("Side light brass sill",side*8.25,y-1.32,z,.52,.2,3.9,brass,Enum.Material.Metal,false)
+    end
+    if tradeSign then
+        local iron=Color3.fromRGB(61,70,73)
+        local ivory=Color3.fromRGB(224,213,183)
+        local patina=Color3.fromRGB(139,111,78)
+        local signX,signY=5.9,9.7
+        upper("Clock sign wall plate",signX,11.89,-6.08,.55,2.34,.4,iron,Enum.Material.Metal,false)
+        upper("Projecting iron arm",signX,12.23,-7.71,.27,.36,3.62,iron,Enum.Material.Metal,false)
+        upper("Clock hanger",signX,11.94,-9.02,.24,.55,.27,iron,Enum.Material.Metal,false)
+        local clock=o*V(signX,signY,-9.02)*CF(0,math.rad(22),0)
+        local function disc(name,frame,thickness,diameter,color,material)
+            local wheel=block(m,name,frame,vec(thickness,diameter,diameter),color,material,false)
+            wheel.Shape=Enum.PartType.Cylinder
+        end
+        disc("Turned clock casing",clock,.47,4.25,patina,Enum.Material.Metal)
+        for _,side in ipairs({-1,1}) do
+            local faceX=side*.3
+            disc("Clock enamel dial",clock*V(side*.254,0,0),.065,3.79,ivory,Enum.Material.SmoothPlastic)
+            for index=0,11 do
+                local angle=index*math.pi/6
+                block(m,"Clock dial index",clock*V(faceX,0,0)*CF(angle,0,0)*V(0,1.56,0),
+                    vec(.045,index%3==0 and .25 or .16,.11),iron,Enum.Material.SmoothPlastic,false)
+            end
+            for index,angle in ipairs({-side*math.rad(56),side*math.rad(43)}) do
+                local length=index==1 and .9 or 1.35
+                block(m,"Clock hand",clock*V(side*.338,0,0)*CF(angle,0,0)*V(0,length/2-.13,0),
+                    vec(.06,length,index==1 and .16 or .105),ink,Enum.Material.Metal,false)
+            end
+            disc("Clock pin",clock*V(side*.393,0,0),.08,.25,patina,Enum.Material.Metal)
+        end
+    end
+end
+
+local function chronosShopWalk(parent)
+    local walk=group(parent,"Chronos · shop walk")
+    local stone=Color3.fromRGB(172,165,151)
+    local edge=Color3.fromRGB(122,119,111)
+    local threshold=Color3.fromRGB(188,177,151)
+    -- Seat the paving into the surveyed y32 ground. The original plateau remains the walk surface.
+    block(walk,"Flush shop walk",V(-500,32.018,-300),vec(6,.076,88),stone,Enum.Material.Pavement,false).CastShadow=false
+    for _,side in ipairs({-1,1}) do
+        block(walk,"Inset shop walk edge",V(-500+side*2.84,32.027,-300),vec(.22,.072,87.8),edge,Enum.Material.Slate,false).CastShadow=false
+    end
+    for _,site in ipairs({{-518,-327,-85},{-519,-298,-91},{-516,-270,-96}}) do
+        local x,z,yaw=table.unpack(site)
+        local frontage=V(x,32,z)*CF(0,math.rad(yaw),0)
+        block(walk,"Flush shop threshold",frontage*V(0,.031,-11.76),vec(4.5,.08,9.7),threshold,Enum.Material.Pavement,false).CastShadow=false
+    end
+end
+
+local function amphitheatreRetainingFace(parent)
+    local world=parent.Parent
+    local plateau=assert(world:FindFirstChild("AmphitheatrePlateau0"))
+    local garden=assert(world:FindFirstChild("CentralGardenTerrace0"))
+    local eastGarden=assert(world:FindFirstChild("CentralGardenTerrace3"))
+    local gardenTop=garden.Position.Y+garden.Size.Y/2
+    local plateauTop=plateau.Position.Y+plateau.Size.Y/2
+    local faceZ=plateau.Position.Z+plateau.Size.Z/2
+    local first=plateau.Position.X-plateau.Size.X/2+.3
+    local last=eastGarden.Position.X+eastGarden.Size.X/2-.8
+    local span=(last-first)/4
+    local ash=Color3.fromRGB(100,95,112)
+    local shadow=Color3.fromRGB(68,64,83)
+    local violetStone=Color3.fromRGB(119,105,133)
+    local coping=Color3.fromRGB(143,133,152)
+
+    for bay=1,4 do
+        local x=first+(bay-.5)*span
+        local model=group(parent,"Amphitheatre retaining bay "..bay)
+        local function course(name,height,center,depth,color)
+            block(model,name,V(x,center,faceZ+depth/2-.12),vec(span-.22,height,depth),color,Enum.Material.Slate,false)
+        end
+        local panelHeight=plateauTop-gardenTop-1.3
+        course("Dressed retaining field",panelHeight,gardenTop+panelHeight/2-.08,.45,ash)
+        course("Grounded retaining sill",2.6,gardenTop+1.22,1.1,shadow)
+        course("Concert coping",.8,plateauTop-.70,.68,coping)
+        -- The raised fins rise from a shared sill like the venue's meter bars.
+        for index=-1,1 do
+            local height=index==0 and 9.6 or (index==-1 and 5.6 or 7.2)
+            block(model,"Acoustic stone fin",V(x+index*8.1,gardenTop+2.24+height/2,faceZ+.34),
+                vec(index==0 and 4.5 or 3.7,height,.96),violetStone,Enum.Material.Slate,false)
+        end
+    end
+end
+
+-- The two authored models share a ten-stud height and a pivot at the foot of the trunk.
+local function plantTree(parent, species, name, origin, height)
+    local templates=script.Parent:FindFirstChild("CivicTrees")
+    local template=templates and templates:FindFirstChild(species)
+    if not (template and template:IsA("Model") and template:FindFirstChild("Pine trunk base")) then
+        return false
+    end
+    local tree=template:Clone()
+    tree.Name=name
+    tree.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    tree.WorldPivot=CFrame.identity
+    tree:ScaleTo(height/10)
+    tree:PivotTo(origin)
+    tree.Parent=parent
+    return true
+end
+
+local function nexusPlazaTrees(parent)
+    local finishing=parent.Parent:FindFirstChild("Map10Finishing")
+    local landmark=finishing and finishing:FindFirstChild("Landmark")
+    if not landmark then return end
+    local planters={
+        {"-388_-326",13.4}, {"-216_-326",12.9}, {"-400_-369",12.6},
+        {"-205_-369",13.5}, {"-469_-218",12.2}, {"-128_-217",13.1},
+    }
+    for _,planter in planters do
+        local suffix,height=table.unpack(planter)
+        local key="LandmarkPlazaGarden"..suffix
+        local trunk=landmark:FindFirstChild(key.."Trunk1")
+        local crown=landmark:FindFirstChild(key.."Cypress1")
+        local soil=landmark:FindFirstChild(key.."Soil")
+        if not (trunk and crown and soil and trunk:IsA("BasePart") and crown:IsA("BasePart") and soil:IsA("BasePart")) then continue end
+        local towardSoil=soil.Position-trunk.Position
+        local yaw=math.atan2(-towardSoil.Z,towardSoil.X)
+        local origin=V(trunk.Position.X,soil.Position.Y+soil.Size.X/2,trunk.Position.Z)*CF(0,yaw,0)
+        if not plantTree(parent,"Plaza","Nexus plaza tree "..suffix,origin,height) then continue end
+        trunk:Destroy()
+        crown:Destroy()
+        -- Cypress0 is the old tree's second crown, suspended three studs above
+        -- the soil. Cypress2 is the independent underplanting in the same bed.
+        local secondary=landmark:FindFirstChild(key.."Cypress0")
+        if secondary then secondary:Destroy() end
+    end
+end
+
+-- Dress only the two open pockets beside the original northern pavilion.
+local function nexusCivicTerraces(parent)
+    local model=group(parent,"Nexus · civic garden terraces")
+    local limestone=Color3.fromRGB(202,187,158)
+    local paving=Color3.fromRGB(181,174,156)
+    local stone=Color3.fromRGB(71,102,102)
+    local copper=Color3.fromRGB(161,121,80)
+    local cedar=Color3.fromRGB(139,100,74)
+    local soil=Color3.fromRGB(99,110,78)
+    local leaf=Color3.fromRGB(84,121,90)
+    local youngLeaf=Color3.fromRGB(107,141,101)
+    local function stonework(origin,name,x,y,z,w,h,d,color,material,solid)
+        return block(model,name,origin*V(x,y,z),vec(w,h,d),color,material,solid)
+    end
+    local west=V(-358,32,-451)
+    stonework(west,"Garden walk",0,.28,0,38,.56,25,paving,Enum.Material.Pavement,true)
+    stonework(west,"West riser",-4,.16,12.9,30,.32,1.2,limestone,Enum.Material.Limestone,true)
+    stonework(west,"Recessed garden bed",0,1.2,-7.4,31,1.4,6.7,stone,Enum.Material.Slate,true)
+    stonework(west,"Dressed garden edge",0,1.92,-4.3,31.4,.22,.46,limestone,Enum.Material.Limestone,false)
+    stonework(west,"West garden soil",0,1.94,-7.4,30.7,.12,6.2,soil,Enum.Material.Grass,false)
+    for _,x in {-14,13.2} do
+        stonework(west,"Pergola stone shoe",x,1.15,4,2.8,1.2,2.8,limestone,Enum.Material.Limestone,true)
+        stonework(west,"Pergola pier",x,8.6,4,1.7,14.4,1.7,stone,Enum.Material.Slate,true)
+        stonework(west,"Pergola copper bracket",x,15.45,4,2.8,.84,3.2,copper,Enum.Material.Metal,false)
+    end
+    stonework(west,"Garden shade beam",-.4,16.4,4,32,1.4,2.2,cedar,Enum.Material.Wood,false)
+    for _,x in {-12.4,-6.2,0,6.2,12.4} do
+        block(model,"Tapered cedar shade blade",west*V(x,17.25,1.6)*CF(0,math.pi,0),
+            vec(1.9,1.2,13.8),cedar,Enum.Material.Wood,false,true)
+    end
+    stonework(west,"Garden shade back tie",-.1,17.4,-4.5,28.8,.7,.8,copper,Enum.Material.Metal,false)
+    for _,x in {-10,0,10} do
+        block(model,"Folded hedge",west*V(x,3.25,-7.1)*CF(0,math.rad(12),0),
+            vec(9.4,3.2,4.65),x==0 and youngLeaf or leaf,Enum.Material.Grass,false,true)
+    end
+
+    local east=V(-242,32,-462)
+    stonework(east,"East overlook deck",0,.38,0,40,.76,26,paving,Enum.Material.Pavement,true)
+    stonework(east,"East overlook tread",1,.19,13.45,35,.38,1.4,limestone,Enum.Material.Limestone,true)
+    stonework(east,"East garden bed",3,1.65,-4.3,31,1.85,12.4,stone,Enum.Material.Slate,true)
+    stonework(east,"East garden cap",3,2.55,1.7,31.4,.22,.52,limestone,Enum.Material.Limestone,false)
+    stonework(east,"East garden soil",3,2.62,-4.3,30.65,.1,11.8,soil,Enum.Material.Grass,false)
+    for index,tree in {{-7,-4.6,12.2,-.9},{2,-6.2,16.2,2.6},{12,-4.4,13.7,1.3}} do
+        local x,z,height,yaw=table.unpack(tree)
+        plantTree(model,"Overlook","East overlook pine "..index,east*V(x,2.67,z)*CF(0,yaw,0),height)
+    end
+    stonework(east,"Overlook stone seat",13,1.68,7.7,10,.68,2.2,limestone,Enum.Material.Limestone,true)
+    stonework(east,"Overlook seat bed",13,1.05,7.7,8,.97,1.6,stone,Enum.Material.Slate,true)
+end
+
+local function datePalmCrown(parent,name,trunk,phase)
+    local crown=group(parent,name.." feathered crown")
+    local origin=trunk.CFrame*V(0,trunk.Size.Y/2,0)
+    local span=trunk.Size.Y
+    local diameter=math.min(trunk.Size.X,trunk.Size.Z)
+    local rib=Color3.fromRGB(133,150,83)
+    local lower=Color3.fromRGB(83,127,68)
+    local upper=Color3.fromRGB(126,161,83)
+    local tip=Color3.fromRGB(105,147,77)
+    local function bark(name,y,length,width,color)
+        local frame=origin*V(0,y,0)*CF(0,0,math.pi/2)
+        local part=block(crown,name,frame,vec(length,width,width),color,Enum.Material.Wood,false)
+        part.Shape=Enum.PartType.Cylinder
+        part.CastShadow=false
+    end
+    -- The tinted inner core remains visible if the cosmetic bark is still streaming.
+    trunk.Color=Color3.fromRGB(101,72,50)
+    local core=Instance.new("SpecialMesh")
+    core.Name="Palm bark core"
+    core.MeshType=Enum.MeshType.Brick
+    core.Scale=vec(.64,1,.64)
+    core.Parent=trunk
+    local skin=block(trunk,"Rounded palm bark",trunk.CFrame*CF(0,0,math.pi/2),
+        vec(span,.955*diameter,.955*diameter),Color3.fromRGB(119,88,60),Enum.Material.Wood,false)
+    skin.Shape=Enum.PartType.Cylinder
+    for _,at in {.18,.39,.62,.81} do
+        bark("Palm leaf scar",-span*(1-at),.024*span,diameter,Color3.fromRGB(99,73,51))
+    end
+    bark("Palm crown collar",.012*span,.084*span,1.27*diameter,Color3.fromRGB(108,98,56))
+
+    local function leaf(name,from,to,width,roll,color)
+        local direction=(to-from).Unit
+        local transverse=CFrame.fromAxisAngle(direction,roll):VectorToWorldSpace(direction:Cross(Vector3.yAxis).Unit)
+        local normal=direction:Cross(transverse)
+        local frame=CFrame.fromMatrix((from+to)/2,normal,direction,transverse)
+        local part=block(crown,name,frame,vec(.042*span,(to-from).Magnitude,width),color,Enum.Material.Grass,false,true)
+        part.CastShadow=false
+    end
+    for frond,offset in {0,1.49,3.08,4.77,.86,3.48} do
+        -- The shorter, upright inner fronds break the profile of the drooping outer ring.
+        local young=frond>=5
+        local frame=origin*CF(0,phase+offset,0)
+        local reach=(young and .69 or 1)+(frond%3-1)*.07
+        local lift=young and .17 or (frond%3-1)*.025
+        local function node(across,y,out)
+            return frame:PointToWorldSpace(vec(across,y,out*reach)*span)
+        end
+        local first=node(0,-.022,0)
+        local arch=node(-.027,.176+lift,.23)
+        local bend=node(.013,.129+lift,.45)
+        for index,segment in {{first,arch,young and .109 or .078},{arch,bend,young and .148 or .124}} do
+            local a,b,width=table.unpack(segment)
+            local banking=(frond%2==0 and 1 or -1)*.25
+            local chord=CFrame.lookAt((a+b)/2,b)*CF(0,0,banking)
+            local part=block(crown,"Frond rib",chord,vec(width*span,.042*span,(b-a).Magnitude+.021*span),
+                index==1 and rib or young and upper or tip,Enum.Material.Grass,false)
+            part.CastShadow=false
+        end
+        leaf("Frond tip",bend,node(.049,-.096+lift,.68),(young and .129 or .122)*span,.40,young and upper or lower)
+        for _,side in {-1,1} do
+            leaf("Frond leaflet",arch,node(side*.143,-.007+lift,.41),.125*span,side*.70,young and upper or lower)
+            if not young then
+                leaf("Frond leaflet",arch:Lerp(bend,.62),node(side*.114,-.07+lift,.56),.099*span,side*.71,tip)
+            end
+        end
+    end
+end
+
+local function renewPalmCrowns(parent)
+    local world=parent.Parent
+    for index,name in {"Palm3","Palm4","Palm5","Palm6","Palm7","Palm8","Palm9","GardenTree3"} do
+        local trunk=world:FindFirstChild(name.."Trunk")
+        if not (trunk and trunk:IsA("BasePart")) then continue end
+        local blades={}
+        for blade=0,4 do
+            local old=world:FindFirstChild(name.."Palm"..blade)
+            if old and old:IsA("BasePart") and not old.CanCollide and not old.CanQuery then
+                table.insert(blades,old)
+            end
+        end
+        if #blades~=5 then continue end
+        datePalmCrown(parent,name,trunk,index*.39)
+        for _,old in blades do old:Destroy() end
+    end
+end
+
+return function(parent)
+    nexusPlazaTrees(parent)
+    nexusCivicTerraces(parent)
+    renewPalmCrowns(parent)
+    titanResonator(parent)
+    amphitheatreRetainingFace(parent)
+    for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
+    workshop(parent,-518,-327,12,-85)
+    workshop(parent,-519,-298,17,-91,true)
+    workshop(parent,-516,-270,10,-96)
+    workshop(parent,-447,-225,11,170)
+    chronosShopWalk(parent)
+end

@@ -10,6 +10,8 @@ local limits={core=coreLimit,contact=contactLimit,detail=Style.MaxParts-coreLimi
 local inUse={core=0,contact=0,detail=0}
 local partKind={}
 local white=Color3.fromRGB(245,252,255)
+local black=Color3.fromRGB(0,0,0)
+local importedWidthFraction=.6
 local isRoblox=typeof(game)=="Instance"
 local cachedTemplatesFolder=nil
 local function getVfxTemplates()
@@ -60,6 +62,7 @@ local function trackBeam(vfx,beam,isCore,minLightEmission)
   baseCurve0=beam.CurveSize0,
   baseCurve1=beam.CurveSize1,
   baseTextureSpeed=beam.TextureSpeed,
+  baseLightEmission=beam.LightEmission,
   isCore=isCore,
  })
 end
@@ -180,6 +183,12 @@ local function buildFireBeamVfx(template)
     for _,b in ipairs(ch:GetChildren()) do
      if b:IsA("Beam") and b.Attachment1 and b.Attachment1:IsA("Attachment") then
       slashIdx+=1
+      -- This unavailable texture draws opaque quads under the retained mesh.
+      -- Keep the loaded sibling at its existing slot.
+      if b.Texture=="rbxassetid://129799098294780" then
+       b:Destroy()
+       continue
+      end
       local aL=Instance.new("Attachment");local aR=Instance.new("Attachment")
       local frac=math.clamp(.22+(slashIdx%3)*.26,.15,.85)
       local sign=slashIdx%2==0 and 1 or -1
@@ -346,7 +355,7 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  for _,entry in ipairs(vfx.beams) do
   if not far or entry.isCore then widest=math.max(widest,entry.baseW0,entry.baseW1) end
  end
- wScale=width*.6*scale/widest
+ wScale=width*importedWidthFraction*scale/widest
  -- Keep the imported shafts distinct without flooding a shared target with glow.
  if crowded then wScale*=.55 end
  pScale*=math.min(scale,1.5)
@@ -355,11 +364,15 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  if rescale then vfx.lastBucket=bucket end
  local visibilityChanged=vfx.showSecondary~=showSecondary
  local motionChanged=vfx.far~=far
- if visibilityChanged or motionChanged or rescale then
+ local starterGlow=styleId=="starter" and showSecondary
+ local glowChanged=styleId=="starter" and vfx.starterGlow~=starterGlow
+ if glowChanged then vfx.starterGlow=starterGlow end
+ if visibilityChanged or motionChanged or rescale or glowChanged then
   for _,entry in ipairs(vfx.beams) do
    local b=entry.inst
    if visibilityChanged then b.Enabled=showSecondary or entry.isCore end
    if motionChanged then b.TextureSpeed=far and 0 or entry.baseTextureSpeed end
+   if glowChanged then b.LightEmission=starterGlow and .2 or entry.baseLightEmission end
    if rescale then
     local factor=entry.isCore and wScale or (styleId=="hollow_purple" and entry.baseCurve0~=0 and wScale*.58 or wScale)
     b.Width0=entry.baseW0*factor
@@ -434,7 +447,7 @@ local function draw(rig,shape,size,cf,color,alpha,material,kind)
  rig.used=nextIndex
  -- A pooled slot may previously have been a non-emissive shell or a Neon detail.
  part.Material=material or Enum.Material.Neon
- if isRoblox then part.LocalTransparencyModifier=0 end
+ -- Apply native visibility once, after the beam and contact geometry are drawn.
  part.Shape=shape;part.Size=size;part.CFrame=cf;part.Color=color;part.Transparency=alpha;part.Parent=workspace
 end
 local function line(rig,a,b,thickness,color,alpha,material,kind)
@@ -442,6 +455,61 @@ local function line(rig,a,b,thickness,color,alpha,material,kind)
  local direction=delta/length
  draw(rig,Enum.PartType.Cylinder,Vector3.new(length,thickness,thickness),
   CFrame.lookAt((a+b)*.5,b,math.abs(direction.Y)>.98 and Vector3.zAxis or Vector3.yAxis)*CFrame.Angles(0,math.pi/2,0),color,alpha,material,kind)
+end
+local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+ -- Single and paired open waves use the early tiers' collar and filament slots.
+ local r=math.min(radius*2.1,width*.5+.65,length*.38)
+ local depth=math.min(length*.20,r*1.25)
+ local spacing=math.min(length*.18,r*1.55)
+ local spread=(spec.rings-1)*spacing*.5
+ local travel=(age*.70)%1
+ local margin=depth+spread
+ local center=margin+(length-margin*2)*travel
+ local edge=1-math.sin(travel*math.pi)^.55
+ local thickness=math.min(.24+width*.06,r*.32)
+ local waveColor=color:Lerp(black,.12)
+ for wave=1,spec.rings do
+  local waveCenter=center+spread-(wave-1)*spacing
+  local taper=1-(wave-1)*.13
+  local alpha=.12+(wave-1)*.08
+  local previous
+  for i=0,spec.waveSegments do
+   local fraction=i/spec.waveSegments
+   local angle=.58+age*.38+(wave-1)*.22+fraction*math.pi*1.81
+   local cosine,sine=math.cos(angle),math.sin(angle)
+   local radiusTaper=1-.4*(2*fraction-1)^2
+   local along=waveCenter+depth*taper*(.83*sine+.55*cosine)
+   local point=origin+dir*along+(right*cosine+up*sine)*(r*taper*radiusTaper)
+   if previous then
+    local stroke=1-((2*i-1)/spec.waveSegments-1)^2
+    local opacity=(1-alpha)*(1-edge)*(.48+.52*stroke)
+    line(rig,previous,point,thickness*taper*(.42+.58*stroke),waveColor,1-opacity)
+   end
+   previous=point
+  end
+ end
+end
+local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
+ local thickness=math.min(.18+width*.08,length*.055)
+ local reach=math.min(width*.49-thickness*.5,length*.19)*launchScale
+ local tilt=.12+.06*math.sin(age*2.2)
+ local split=right*math.cos(tilt)+up*math.sin(tilt)
+ local tone=color:Lerp(white,.12)
+ for stream=1,2 do
+  local side=stream==1 and 1 or -1
+  local previous=origin
+  for i=1,spec.forkSegments do
+   local t=i/spec.forkSegments
+   -- Open beside the muzzle, then keep the two shoulders apart until contact.
+   local shoulder=math.min(1,t*6,(1-t)*6)
+   local envelope=shoulder*(2-shoulder)
+   local drift=.96+.04*math.sin(t*math.pi*4-age*5.4)
+   local point=origin+dir*(length*t)+split*(side*reach*envelope*drift)
+   local taper=.47+.53*math.sin((i-.5)*math.pi/spec.forkSegments)
+   line(rig,previous,point,thickness*taper,tone,.12+(1-taper)*.26)
+   previous=point
+  end
+ end
 end
 function Visuals.IsCrowded(entries,viewer)
  local nearby=0
@@ -475,8 +543,14 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
  -- Protect the camera and the local silhouette when an incoming beam crosses either.
  if guardCamera and distance<=Style.DrawDistance and not (reduced or rig.reduced or contactReduced) then
   local margin=rig.proximityQuiet and .75 or 0
+  local avatarRadius=rig.width*.5+1
+  if avatar and not suppressSecondary and distance<=Style.FarDistance and Style.Tier(rig.level)>=8 then
+   -- The widest Hollow Purple ribbon can reach a defender outside the hit cylinder.
+   local ribbonRadius=rig.width*importedWidthFraction*Style.WidthScale(rig.level,false)*.5
+   avatarRadius=math.max(avatarRadius,ribbonRadius)
+  end
   rig.proximityQuiet=nearRenderedSegment(rig,viewer,rig.width+margin)
-   or (avatar~=nil and nearRenderedSegment(rig,avatar,rig.width*.5+1+margin))
+   or (avatar~=nil and nearRenderedSegment(rig,avatar,avatarRadius+margin))
   reduced=rig.proximityQuiet
  else
   rig.proximityQuiet=nil
@@ -491,27 +565,50 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local right,up=basis.RightVector,basis.UpVector
   local age=now-rig.born;local tier=spec.tier
   local quiet=reduced or rig.reduced or contactReduced
-  local radius=width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)*Style.LaunchScale(age,quiet or distance>Style.FarDistance)
+  local launchScale=Style.LaunchScale(age,quiet or distance>Style.FarDistance)
+  local radius=width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)*launchScale
   local finish=origin+dir*length
   -- Smooth low-amplitude breathing; no screen flash, camera shake or lights.
   local pulse=(quiet or distance>Style.FarDistance) and 1 or 1+.035*math.sin(age*9)
   local detailed=not quiet and distance<=Style.FarDistance
+  local fork=detailed and not suppressSecondary and spec.forkSegments~=nil
   local high=tier>=8
   local quietCollar=quiet and high and distance<=Style.FarDistance
+  local crowdedCollar=isRoblox and detailed and high and suppressSecondary
+  local launchCollar=quietCollar or crowdedCollar
+  if launchCollar then
+   -- Reuse the hidden shell slot for a short, still cue at the caster.
+   local collarRadius=width*(.24+tier*.012)*Style.WidthScale(rig.level,true)*.72
+   local offset=math.min(length*.2,.7)
+   local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
+   if tier==9 then
+    -- Roll the square around the beam; its corners fit the round collar's radius.
+    local side=collarRadius/math.sqrt(2)
+    local pose=basis*CFrame.new(0,0,-(offset+span*.5))*CFrame.Angles(0,math.pi/2,0)*CFrame.Angles(math.pi/4,0,0)
+    draw(rig,Enum.PartType.Block,Vector3.new(span,side,side),pose,color,.42,Enum.Material.SmoothPlastic)
+   else
+    line(rig,origin+dir*offset,origin+dir*(offset+span),collarRadius,color,.42,Enum.Material.SmoothPlastic)
+   end
+  end
   if quiet then
    -- A matte shaft and thin lit spine leave floor warnings readable.
-   if quietCollar then
-    -- Use the normally hidden shell slot for a short, still cue at the caster.
-    local offset=math.min(length*.2,.7)
-    line(rig,origin+dir*offset,origin+dir*math.min(length,offset+1.15),radius*.72,color,.42,Enum.Material.SmoothPlastic)
-   else
+   if not launchCollar then
     line(rig,origin,finish,radius*.72,color,.83,Enum.Material.SmoothPlastic)
    end
    line(rig,origin,finish,radius*.42,color,.48,Enum.Material.SmoothPlastic)
    line(rig,origin,finish,radius*.13,color:Lerp(white,.35),.45)
    line(rig,finish-dir*math.min(length,.12),finish,radius*.34,color,.78,Enum.Material.SmoothPlastic)
+  elseif fork then
+   -- Reuse the five core slots. Only the fine tinted alignment tracer is visible along the split.
+   line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
+   line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
+   line(rig,origin,finish,radius*.047,color,.84)
+   local depth=math.min(length,radius*.17)
+   line(rig,finish-dir*depth,finish,math.min(radius*.6,width*.4),color,.76,Enum.Material.SmoothPlastic)
   else
-   line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(Color3.fromRGB(0,0,0),.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
+   if not launchCollar then
+    line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(black,.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
+   end
    line(rig,origin,finish,radius*.85,color,detailed and (high and .7 or .18) or .12,detailed and Enum.Material.SmoothPlastic or nil)
    line(rig,origin,finish,radius*(detailed and .10 or .28),detailed and color:Lerp(white,.72) or white,.08)
    if detailed then
@@ -528,38 +625,108 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    -- Thin axial ignition streak, never a launch sphere.
    line(rig,origin,origin+dir*math.min(length,1.5),radius*.12,color,.18,Enum.Material.SmoothPlastic)
   end
+  local semanticCollarEnd=5
+  local helixFirst,helixLast
   if detailed and not suppressSecondary then
    local function offset(angle,r) return (right*math.cos(angle)+up*math.sin(angle))*r end
-   local function collarOffset(angle,r)
+   local crown=tier>=9
+   local function crownRadius(depth)
+    -- High-tier detail emerges from the shaft as it gains distance from the camera.
+    -- Limit the widest span near the caster and reconverge near the target.
+    return math.min(depth*(tier==9 and .18 or .22),width*(tier==9 and .94 or 1.10),(length-depth)*.55)
+   end
+   local function collarOffset(angle,r,depth)
+    if crown then r=math.min(r,crownRadius(depth)/spec.motif.radial) end
     if spec.collar=="diamond" then r/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
+    elseif tier==9 then r*=.70+.30*math.abs(math.cos(2*angle))
     elseif spec.collar=="star" then r*=.72+.28*(.5+.5*math.cos(angle*5)) end
     local sweep=spec.collar=="diamond" and math.cos(angle)*r*.75 or 0
-    return offset(angle,r)+dir*sweep
+    local motif=spec.motif
+    r*=motif.radial
+    if tier==3 then r*=.73+.27*math.abs(math.cos(2*angle))
+    elseif tier==6 then r*=.75+.25*math.abs(math.sin(3*angle))
+    elseif tier==8 then r*=.85+.15*math.cos(2*angle)
+    elseif crown then
+     local reach=math.min(depth*.35,(length-depth)*.5,r*(tier==9 and .28 or .36))
+     return offset(angle,r)+dir*(math.sin(2*angle)*reach)
+    end
+    return offset(angle,r)+dir*(sweep*motif.sweep)
    end
-   for ring=1,spec.rings do
+   local supportColor=high and spec.rings>1 and color:Lerp(black,.2) or color
+   if spec.collar=="sonic" then
+    sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+    semanticCollarEnd=rig.used
+   elseif fork then
+    sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
+    semanticCollarEnd=rig.used
+   end
+   for ring=1,spec.waveSegments and 0 or spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
-    local center=origin+dir*(travel*length)
+    local depth=travel*length
+    if crown then
+     local lead=math.min(length*.18,width*.72)
+     local tail=math.min(length*.10,width*.46)
+     depth=lead+travel*(length-lead-tail)
+    end
+    local center=origin+dir*depth
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
-    local offset=collarOffset
+    local phase=age*spec.motif.drift+ring*.6
+    local support=high and ring>1
+    local ringColor=support and supportColor or color
+    local ringWidth=support and .1 or .16+tier*.012
+    local ringAlpha=support and .6+travel*.25 or .26+travel*.32
+    local ringMaterial=support and Enum.Material.SmoothPlastic or nil
     for i=1,10 do
-     local phase=age*.9+ring*.6
      -- Broken collars leave clear channels instead of stacking opaque hoops.
      -- One bright collar carries high tiers; supporting contours stay readable
      -- without stacking luminous hoops over the target and contact burst.
-     local support=high and ring>1
-     line(rig,center+offset((i-1)*math.pi/5+phase,r),center+offset((i-.28)*math.pi/5+phase,r),support and .1 or .16+tier*.012,support and color:Lerp(Color3.fromRGB(0,0,0),.2) or color,support and .6+travel*.25 or .26+travel*.32,support and Enum.Material.SmoothPlastic or nil)
+     line(rig,center+collarOffset((i-1)*math.pi/5+phase,r,depth),center+collarOffset((i-.28)*math.pi/5+phase,r,depth),ringWidth,ringColor,ringAlpha,ringMaterial)
     end
    end
-   for strand=1,spec.strands do
-    local previous=origin
-    for i=1,12 do
-     local t=i/12
-     -- Angular, continuous electric filaments from VFX-02, not rotating beads.
-     -- Low-amplitude drift keeps crisp bends without random/strobing flashes.
-     local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
-     local radial=radius*(i%2==0 and .95 or .48)*math.sin(t*math.pi)
-     local point=origin+dir*(length*t)+offset(phase,radial)
-     line(rig,previous,point,.075+tier*.012,color:Lerp(white,.35),.22,Enum.Material.Neon);previous=point
+   if tier==10 then
+    -- Use the same filament allocation for two fuller, oppositely wound rails.
+    helixFirst=rig.used+1
+    local segments=spec.strands*12/2
+    local thickness=math.min(.42,width*.060,length*.068)
+    if rig.helixTint~=color then
+     rig.helixTint=color
+     rig.helixTintWarm=color:Lerp(white,.22)
+     rig.helixTintBright=color:Lerp(white,.42)
+    end
+    for rail=1,2 do
+     local hand=rail==1 and 1 or -1
+     local tint=rail==1 and rig.helixTintWarm or rig.helixTintBright
+     local previous=origin
+     for i=1,segments do
+      local t=i/segments
+      local depth=length*t
+      local phase=(rail-1)*math.pi+hand*(t*math.pi*2.8-age*.72)
+      local reach=math.min(radius*.85,crownRadius(depth))*math.sin(t*math.pi)^.36
+      local point=origin+dir*depth+offset(phase,reach)
+      local taper=.48+.52*math.sin((i-.5)*math.pi/segments)
+      line(rig,previous,point,thickness*taper,tint,.14,Enum.Material.Neon)
+      previous=point
+     end
+    end
+    helixLast=rig.used
+   else
+    local strandColor=spec.strands>0 and color:Lerp(white,.35)
+    for strand=1,spec.strands do
+     local previous=origin
+     for i=1,12 do
+      local t=i/12
+      -- Angular, continuous electric filaments from VFX-02, not rotating beads.
+      -- Low-amplitude drift keeps crisp bends without random/strobing flashes.
+      local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
+      local taper=if tier==5 then t^.7 elseif tier==6 then math.sin(t*math.pi)^.5
+       elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
+      local shoulder=i%2==0 and .95 or .48
+      local depth=length*t
+      local radial=radius*shoulder*taper*spec.motif.radial
+      if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end
+      local point=origin+dir*depth+offset(phase,radial)
+      line(rig,previous,point,.075+tier*.012,strandColor,.22,Enum.Material.Neon);previous=point
+     end
     end
    end
    for i=1,spec.sparks do
@@ -569,7 +736,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,finish+offset(phase,radius*.25),finish-dir*back+offset(phase,width*.42),.08+tier*.006,color,high and .55 or .3,high and Enum.Material.SmoothPlastic or nil)
    end
   end
+  local contactShadow
   if rig.contactPosition then
+   contactShadow=color:Lerp(black,.8)
    local quietContact=quiet or distance>Style.FarDistance
    local progress=math.clamp((now-rig.contactBorn)/.28,0,1)
    local ease=1-(1-progress)^3
@@ -590,43 +759,47 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local angle=(i-.5)*math.pi*2/count
     local radial=contactRight*math.cos(angle)+contactUp*math.sin(angle)
     local from=center+radial*inner;local to=center+radial*extent
-    line(rig.contact,from,to,backThickness,color:Lerp(Color3.fromRGB(0,0,0),.8),quietContact and .15 or .1+fade*.82,Enum.Material.SmoothPlastic,"contact")
+    line(rig.contact,from,to,backThickness,contactShadow,quietContact and .15 or .1+fade*.82,Enum.Material.SmoothPlastic,"contact")
     line(rig.contact,from-contactDir*.12,to-contactDir*.12,coreThickness,coreColor,quietContact and .3 or .05+fade*.9,Enum.Material.Neon,"contact")
    end
   end
   if isRoblox then
    local styleSpec=Style.StyleForLevel(rig.level)
    local accent=color:Lerp(white,.32)
-   if quiet then
-    -- Imported core textures still bloom even when their motion is stopped.
+   if quiet or fork then
+    -- The imported starter column would fill the fork's open channel.
     if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end
    else
     syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary)
    end
-   local hasVfx=not quiet and rig.vfx~=nil
+   local hasVfx=not quiet and not fork and rig.vfx~=nil
+   local detailTint=rig.used>5 and color:Lerp(accent,.35)
    for i=1,rig.used do
     local p=rig.parts[i]
     if i==1 then
-     p.LocalTransparencyModifier=quietCollar and 0 or 1
+     p.LocalTransparencyModifier=launchCollar and 0 or 1
     elseif i==2 and hasVfx then
      p.LocalTransparencyModifier=1
     elseif partKind[p]=="detail" then
      -- Native templates must not erase the ten-level lightning progression.
-     p.Color=color:Lerp(accent,.35);p.LocalTransparencyModifier=0
+     if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end
+     p.LocalTransparencyModifier=0
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35
     elseif i==3 then
-     p.Color=color:Lerp(white,.55);p.LocalTransparencyModifier=hasVfx and .25 or .1
+     p.Color=fork and color or color:Lerp(white,.55)
+     p.LocalTransparencyModifier=fork and 0 or hasVfx and .25 or .1
     elseif i==4 then
      p.Color=accent;p.LocalTransparencyModifier=.2
     elseif i==5 then
      p.Color=color;p.LocalTransparencyModifier=.2
     end
    end
+   local contactTint=rig.contact.used>0 and color:Lerp(white,.45)
    for i=1,rig.contact.used do
     local cp=rig.contact.parts[i]
     cp.LocalTransparencyModifier=0
-    cp.Color=i%2==1 and color:Lerp(Color3.fromRGB(0,0,0),.8) or color:Lerp(white,.45)
+    cp.Color=i%2==1 and contactShadow or contactTint
    end
   end
  elseif isRoblox then

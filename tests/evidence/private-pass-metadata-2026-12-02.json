@@ -1,0 +1,84 @@
+{
+  "timestampUtc": "2026-12-02T11:24:22.269Z",
+  "source": "Roblox Studio 0.749.0.7491426 zero-ID edit model",
+  "lookup": "MarketplaceService:GetProductInfoAsync(id, Enum.InfoType.GamePass)",
+  "results": [
+    {
+      "id": 2105957023,
+      "name": "Spectrum",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2108824383,
+      "name": "Freerunner",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2104061126,
+      "name": "Encore",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2105771067,
+      "name": "Afterimage",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2104421091,
+      "name": "City Glow",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2108344544,
+      "name": "Signal Deck",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2104961025,
+      "name": "City Crest",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2104583069,
+      "name": "Pulse Frame",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2108890379,
+      "name": "Route Lights",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2104433057,
+      "name": "Harbor Badge",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    },
+    {
+      "id": 2108716407,
+      "name": "Sprint Ribbon",
+      "isForSale": false,
+      "priceInRobux": null,
+      "status": "ok"
+    }
+  ]
+}

@@ -84,7 +84,7 @@ end
 print('PASS',n,'writer compatibility assertions; exact pinned historical persistence/catalog, fake store and reward callbacks; not full historical server or deployment safety')
 """
 
-def writer_probe_source(profiles_source, lease_source, quest_catalog_source):
+def writer_probe_source(profiles_source, lease_source, quest_catalog_source, gear_source=None):
     """Assemble mocked writer modules from caller-verified repository source.
 
     quest_catalog_source is executable exact Config.Quests assignment/additions,
@@ -93,11 +93,13 @@ def writer_probe_source(profiles_source, lease_source, quest_catalog_source):
     """
     code=fixture.build();code=code[:-len(fixture.CHECKS)]
     code+="local probeConfig=table.clone(Config)\ndo local Config=probeConfig\n"+quest_catalog_source+"\nend\n"
+    if gear_source is not None:
+        code+="probeConfig.Gear=(function()\n"+gear_source+"\nend)()\n"
     code+="local probeLease=(function()\n"+lease_source+"\nend)()\n"
     code+="local probe=(function() local outerRequire=require;local require=function(name) if name=='Config' then return probeConfig elseif name=='Lease' then return probeLease else return outerRequire(name) end end\n"+profiles_source+"\nend)()\n"
     return code
 
-def _probe_writer(config_source, profiles_source, lease_source, timeout):
+def _probe_writer(config_source, profiles_source, lease_source, timeout, gear_source):
     """Offline full writer acquire/release -> candidate reload retention probe.
 
     Exact writer catalog and Profiles/Lease; unrelated Config methods deliberately
@@ -112,7 +114,7 @@ def _probe_writer(config_source, profiles_source, lease_source, timeout):
     catalog=config_source[a:b]
     if 'function Profiles.Load(' not in profiles_source or 'function Profiles.Save(' not in profiles_source:
         return False,'Unsupported writer profile lifecycle'
-    code=writer_probe_source(profiles_source,lease_source,catalog)
+    code=writer_probe_source(profiles_source,lease_source,catalog,gear_source)
     code+=r"""
 local function independentCopy(value)
  if type(value)~='table' then return value end
@@ -127,9 +129,16 @@ local function verify(data,seed,stage)
   assert(data.availableQuests[id]==true,'Writer lost discovery '..id..' at '..stage)
  end
  assert(data.coins==seed.coins and data.level==seed.level and data.xp==seed.xp,'Writer changed unrelated economy')
+ assert(data.megaphoneOwned==seed.megaphoneOwned,'Writer lost earned Megaphone at '..stage)
+ assert(type(data.gearOwned)=="table" and data.gearOwned.MosaicMic==seed.gearOwned.MosaicMic,
+  'Writer lost earned Mosaic Studio Mic at '..stage)
+ assert(data.gearEquipped==seed.gearEquipped,'Writer changed equipped gear at '..stage)
 end
 for _,kind in ipairs({'partial','completed-unclaimed','claimed','discovered-only'}) do
- local seed=P.Default();seed.coins=177;seed.level=20;seed.xp=7
+ local seed=P.Default();seed.coins=577;seed.level=20;seed.xp=7
+ assert(Config.Gear.Act(seed,"Megaphone","buy"))
+ assert(Config.Gear.Act(seed,"MosaicMic","buy"))
+ assert(seed.coins==177 and seed.megaphoneOwned and seed.gearOwned.MosaicMic and seed.gearEquipped=="MosaicMic")
  for _,q in ipairs(Config.Quests) do
   if kind~='discovered-only' then
    seed.quests[q.id]={progress=kind=='partial' and math.max(0,q.goal-1) or q.goal,claimed=kind=='claimed'}
@@ -145,7 +154,7 @@ for _,kind in ipairs({'partial','completed-unclaimed','claimed','discovered-only
  local current=loadProfiles();local reloaded,writable=current.Load(7);assert(writable,'Candidate rejoin failed')
  verify(reloaded,expected,'candidate reload');assert(current.Save(7,reloaded,true),'Candidate release failed');verify(durable,expected,'candidate release')
 end
-print('PASS all current quest partial/completed-unclaimed/claimed/discovered-only states through writer acquisition/release and candidate reload; mocked noncatalog configuration')
+print('PASS current quest states and earned gear through writer acquisition/release and candidate reload; mocked noncatalog configuration')
 """
     path=None
     try:
@@ -156,11 +165,11 @@ print('PASS all current quest partial/completed-unclaimed/claimed/discovered-onl
     finally:
         if path is not None:path.unlink(missing_ok=True)
 
-def probe_writer(config_source, profiles_source, lease_source, *, timeout=10):
+def probe_writer(config_source, profiles_source, lease_source, *, timeout=10, gear_source=None):
     """Fail closed on unsupported source, setup/runtime failure or bounded process timeout."""
     try:
         if not 0<timeout<=10:return False,'Invalid probe timeout'
-        return _probe_writer(config_source,profiles_source,lease_source,timeout)
+        return _probe_writer(config_source,profiles_source,lease_source,timeout,gear_source)
     except subprocess.TimeoutExpired:
         return False,f'Writer probe timeout after {timeout} seconds'
     except Exception as error:
@@ -173,7 +182,8 @@ def main():
     current_config=(ROOT/'src/ReplicatedStorage/Shared/Config.luau').read_text()
     current_profiles=(ROOT/'src/ServerScriptService/Profiles.luau').read_text()
     current_lease=(ROOT/'src/ReplicatedStorage/Shared/ProfileLease.luau').read_text()
-    ok,output=probe_writer(current_config,current_profiles,current_lease);assert ok,output
+    current_gear=(ROOT/'src/ReplicatedStorage/Shared/GearCatalog.luau').read_text()
+    ok,output=probe_writer(current_config,current_profiles,current_lease,gear_source=current_gear);assert ok,output
     print('PASS current writer lifecycle probe (all current IDs, four explicit states)')
     old_config=(PIN/'QuestCatalog.luau').read_text()+'local questGivers={}'
     ok,output=probe_writer(old_config,(PIN/'Profiles.luau').read_text(),(PIN/'ProfileLease.luau').read_text())
@@ -249,6 +259,20 @@ print("PASS Hall round trip preserves four City quest states and economy while t
             ok,output=probe_writer(current_config,changed,current_lease)
             assert not ok and 'Writer altered quest' in output,output
             print('PASS negative control:',name)
+        for old,new,reason in (
+            ('data.megaphoneOwned=raw.megaphoneOwned==true','data.megaphoneOwned=false','Writer lost earned Megaphone'),
+            ('Config.Gear.Sanitize(data,raw)','data.gearOwned={};data.gearEquipped=raw.gearEquipped','Writer lost earned Mosaic Studio Mic'),
+            ('Config.Gear.Sanitize(data,raw)','Config.Gear.Sanitize(data,raw);data.gearEquipped=nil','Writer changed equipped gear'),
+        ):
+            assert current_profiles.count(old)==1
+            ok,output=probe_writer(current_config,current_profiles.replace(old,new),current_lease)
+            assert not ok and reason in output,output
+            print('PASS negative control:',reason)
+        gear_mutant=current_gear.replace('data.gearOwned[item.id]=true','data.gearOwned[item.id]=item.id~="MosaicMic"')
+        assert gear_mutant!=current_gear
+        ok,output=probe_writer(current_config,current_profiles,current_lease,gear_source=gear_mutant)
+        assert not ok and 'Writer lost earned Mosaic Studio Mic' in output,output
+        print('PASS negative control: declared writer gear catalog dropped an owned item')
         ok,output=probe_writer('unsupported',current_profiles,current_lease)
         assert not ok and 'Unsupported' in output
         print('PASS negative control: unsupported_catalog')

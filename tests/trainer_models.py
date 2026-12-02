@@ -18,15 +18,24 @@ SETUP=r'''
 local count=0;local function check(v,m)assert(v,m);count+=1 end
 local function fixture(sourceFactory,index,role,tier,compact,jobMode,height)
  local nodes={};local rngLog={};local Enum=setmetatable({},{__index=function(t,k)local v=setmetatable({},{__index=function(_,n)return k..'.'..n end});rawset(t,k,v);return v end})
- local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
+ local vector={}
+ local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},vector)end}
+ vector.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
+ vector.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
+ vector.__div=function(a,b)return Vector3.new(a.X/b,a.Y/b,a.Z/b)end
+ vector.__index=function(a,k)if k=='Magnitude' then return math.sqrt(a.X^2+a.Y^2+a.Z^2) end end
  local Vector2={new=function(x,y)return {X=x,Y=y}end}
  local CF={};CF.__mul=function(a,b)return setmetatable({op='multiply',a=a,b=b},CF)end
- local CFrame={new=function(...)return setmetatable({op='new',values={...}},CF)end,Angles=function(...)return setmetatable({op='angles',values={...}},CF)end}
+ CF.__index={ToObjectSpace=function(a,b)return setmetatable({op='objectSpace',a=a,b=b},CF)end}
+ local CFrame={new=function(...)return setmetatable({op='new',values={...}},CF)end,
+  Angles=function(...)return setmetatable({op='angles',values={...}},CF)end,
+  lookAt=function(...)return setmetatable({op='lookAt',values={...}},CF)end}
  local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end,new=function(r,g,b)return {R=r*255,G=g*255,B=b*255}end}
  local function tuple(...)return {...}end
  local UDim={new=tuple};local UDim2={fromOffset=tuple,fromScale=tuple,new=tuple};local NumberRange={new=tuple};local NumberSequence={new=tuple};local ColorSequence={new=tuple}
  local methods={}
  function methods:SetAttribute(k,v)self.attributes[k]=v end
+ function methods:GetAttribute(k)return self.attributes[k] end
  function methods:SetStateEnabled(k,v)self.states[k]=v end
  function methods:FindFirstChild(name)for _,n in ipairs(nodes)do if n.Parent==self and n.Name==name then return n end end end
  function methods:SetNetworkOwner(v)self.networkOwnerWasSet=true end
@@ -41,7 +50,8 @@ local function fixture(sourceFactory,index,role,tier,compact,jobMode,height)
  local parent=Instance.new('Folder');parent.Name='Residents'
  local training=tier and TrainingRules.Tiers[tier]
  if training and height then training=table.clone(training);training.y=height end
- local job=jobMode and {name='Authored '..role,stations={{position=Vector3.new(1,3+(height or 0),2)}},quests={'garden'}} or nil
+ local job=jobMode and {name=role=='Gardener' and 'Mar Soler' or 'Authored '..role,
+  stations={{position=Vector3.new(1,3+(height or 0),2)}},quests={'garden'}} or nil
  local returned=make(parent,index,-245,-100,role,job,training,height)
  return {nodes=nodes,bot=World.Bots[1],rng=rngLog,returned=returned}
 end
@@ -53,14 +63,90 @@ local function serial(v,seen)
  local out={};for _,k in ipairs(keys)do table.insert(out,tostring(k)..'='..serial(v[k]))end;return '{'..table.concat(out,';')..'}'
 end
 local function added(o)return o.Name:sub(1,7)=='Academy' or (o.Parent and o.Parent.Name:sub(1,7)=='Academy')end
+local gardenTools={GardenApron='Torso',GardenApronTie='Torso',GardenApronBackStrap='Torso',
+ WateringCan='Right Arm',CanRim='Right Arm',CanFoot='Right Arm',CanSpout='Right Arm',
+ CanRose='Right Arm',CanHandleTop='Right Arm',CanHandleBack='Right Arm',CanHandleBottom='Right Arm'}
+local gardenHat={GardenHatBrim='Head',GardenHatCrown='Head',GardenHatBand='Head'}
+local oldCan={WateringCan=true,CanSpout=true}
+local oldHat={Beanie=true,BeanieBand=true}
+local function inKit(node,kit,hat)
+ while node and node.ClassName~='Model' do
+  if node.ClassName=='Part' and (kit[node.Name] or hat and hat[node.Name]) then return true end
+  node=node.Parent
+ end
+ return false
+end
+local function checkGardener(a,b,kit)
+ local expected=table.clone(gardenTools)
+ if b.bot.job then
+  check(b.bot.model:GetAttribute('DisplayName')=='Mar Soler','Gardener identity changed')
+  for name,target in pairs(gardenHat) do expected[name]=target end
+ end
+ local parts,welds,attachments,emitters={},{},0,0
+ for _,node in ipairs(kit) do
+  if node.ClassName=='Part' then
+   check(expected[node.Name] and not parts[node.Name] and node.Parent==b.bot.model,'Gardener kit inventory changed')
+   check(node.Massless and not node.Anchored and not node.CanCollide and not node.CanQuery and not node.CanTouch
+    and node.CollisionGroup=='Residents' and next(node.attributes)==nil,'Unsafe Gardener cosmetic')
+   parts[node.Name]=node
+  elseif node.ClassName=='WeldConstraint' then
+   local part=node.Part1
+   check(part and node.Parent==part and expected[part.Name]==node.Part0.Name
+    and node.Part0.Parent==b.bot.model and not welds[part.Name],'Gardener cosmetic attachment changed')
+   welds[part.Name]=true
+  elseif node.ClassName=='Attachment' then
+   attachments+=1
+   check(node.Parent==b.bot.jobTool and node.CFrame.op=='objectSpace' and node.CFrame.b.op=='lookAt',
+    'Gardener outlet lost the tank-relative pour axis')
+  elseif node.ClassName=='ParticleEmitter' then
+   emitters+=1
+   check(node==b.bot.water and node.Parent.Parent==b.bot.jobTool,'Gardener emitter left the can')
+   check(serial(node)==serial(a.bot.water),'Gardener emitter identity changed')
+   local oldProperties,newProperties=table.clone(a.bot.water),table.clone(node)
+   oldProperties.ClassName=nil;newProperties.ClassName=nil
+   check(serial(oldProperties)==serial(newProperties),'Gardener emitter controls changed')
+  else error('Unexpected Gardener cosmetic object') end
+ end
+ for name in pairs(expected) do check(parts[name] and welds[name],'Missing Gardener cosmetic or weld') end
+ check(attachments==1 and emitters==1 and b.bot.jobTool==parts.WateringCan,'Gardener can or emitter inventory changed')
+end
 local function compare(a,b,trainer)
  check(b.returned==b.bot,"makeBot must return registered bot for every role")
  check(serial(a.rng)==serial(b.rng),'RNG draw sequence changed')
  check(serial(a.bot)==serial(b.bot),'Bot gameplay/state fields changed')
- local originals={};local extra={};local workers={}
+ local originals={};local extra={};local workers={};local garden={};local yokes={}
+ local gardener=b.bot.role=='Gardener'
  for _,n in ipairs(b.nodes)do
-  if n.Name:sub(1,12)=='WorkerFinish' or (n.Parent and n.Parent.Name:sub(1,12)=='WorkerFinish')then table.insert(workers,n)
-  elseif added(n)then table.insert(extra,n)else table.insert(originals,n)end
+  if n.Name=='HeadphoneYoke' or (n.Parent and n.Parent.Name=='HeadphoneYoke') then table.insert(yokes,n)
+  elseif n.Name:sub(1,12)=='WorkerFinish' or (n.Parent and n.Parent.Name:sub(1,12)=='WorkerFinish')then table.insert(workers,n)
+  elseif added(n)then table.insert(extra,n)
+  elseif gardener and inKit(n,gardenTools,b.bot.job and gardenHat) then table.insert(garden,n)
+  else table.insert(originals,n)end
+ end
+ local band=b.bot.model:FindFirstChild('HeadphoneBand')
+ check(#yokes==(band and 4 or 0),'Headphone band is detached from its ear pads')
+ local sides={}
+ for _,n in ipairs(yokes) do
+  if n.ClassName=='Part' then
+   check(not n.CanCollide and not n.CanQuery and not n.CanTouch and n.Massless and not n.Anchored,'Unsafe headphone yoke')
+   local pose=n.CFrame.b
+   local x,y,z=table.unpack(pose.a.values)
+   local angle=pose.b.values[3]
+   local side=math.sign(x);check(side~=0 and not sides[side],'Duplicate headphone yoke');sides[side]=true
+   -- Both ends of the sloping yoke must enter the actual band and matching ear pad.
+   for _,sign in {-1,1} do
+    local part=band
+    if sign<0 then
+     for _,pad in ipairs(b.nodes) do
+      if pad.Name=='HeadphoneEar' and math.sign(pad.CFrame.b.values[1])==side then part=pad;break end
+     end
+    end
+    local px,py,pz=table.unpack(part.CFrame.b.values)
+    check(math.abs(x-sign*math.sin(angle)*n.Size.Y/2-px)<part.Size.X/2
+     and math.abs(y+sign*math.cos(angle)*n.Size.Y/2-py)<part.Size.Y/2
+     and math.abs(z-pz)<part.Size.Z/2,'Headphone yoke misses its fitting')
+   end
+  else check(n.ClassName=='WeldConstraint' and n.Part0==b.bot.model:FindFirstChild('Head') and n.Part1==n.Parent,'Headphone yoke left the head') end
  end
  local supported={CafeWorker=true,Sanitation=true,BeachWorker=true,Busker=true,Gardener=true,Artist=true,Soccer=true,Vendor=true,Commuter=true,Fighter=true}
  local dressed=b.bot.job and not trainer and supported[b.bot.role]
@@ -73,8 +159,16 @@ local function compare(a,b,trainer)
   else check(n.ClassName=='WeldConstraint' and n.Part0.Name=='Torso' and n.Part1==n.Parent,'Worker attachment is not safe torso weld')end
  end
  if not trainer then check(#extra==0,'Trainer kit leaked into resident')end
- check(#originals==#a.nodes,'Original hierarchy count changed')
- for i,old in ipairs(a.nodes)do
+ local originalBaseline=a.nodes
+ if gardener then
+  checkGardener(a,b,garden)
+  originalBaseline={}
+  for _,node in ipairs(a.nodes) do
+   if not inKit(node,oldCan,b.bot.job and oldHat) then table.insert(originalBaseline,node) end
+  end
+ end
+ check(#originals==#originalBaseline,'Original hierarchy count changed')
+ for i,old in ipairs(originalBaseline)do
   local new=originals[i];check(path(old)==path(new),'Original hierarchy changed')
   local keys={};for k in pairs(old)do keys[k]=true end;for k in pairs(new)do keys[k]=true end
   for k in pairs(keys)do
@@ -86,6 +180,9 @@ local function compare(a,b,trainer)
    elseif hidden then check(new[k]==1 and old.CanCollide==false and old.CanQuery==false and old.CanTouch==false,'Hidden part is not safe costume')
    elseif trainer and k=='tag' and new.Name=='Head' then
     check(old[k]==nil and new[k]=='TrainingAimHead','Trainer head tag incorrect')
+   elseif trainer and k=='StudsOffsetWorldSpace' and new.Name=='Nameplate' and new.ClassName=='BillboardGui' then
+    check(serial(old[k])==serial({X=0,Y=2.5,Z=0}) and serial(new[k])==serial({X=0,Y=3.7,Z=0}),
+     'Trainer nameplate height changed')
    elseif trainer and k=='attributes' and new==b.bot.model then
     check(serial(new[k].TrainingHome)==serial(b.bot.start),'Replicated training home differs from server center')
     local originalAttributes=table.clone(new[k]);originalAttributes.TrainingHome=nil
@@ -115,6 +212,12 @@ local function compare(a,b,trainer)
    check(serial(n.Color)==serial(expectedColor),'Tier palette incorrect')
    check(n.CollisionGroup=='Residents' and next(n.attributes)==nil,'Cosmetic authority changed')
    check(n.Size.X>0 and n.Size.X<=2.04 and n.Size.Y>0 and n.Size.Y<=1.3 and n.Size.Z>0 and n.Size.Z<=1.19,'Cosmetic unbounded dimensions')
+   if n.Name=='AcademyBootLeft' or n.Name=='AcademyBootRight' then
+    local shoe=b.bot.model:FindFirstChild(n.Name=='AcademyBootLeft' and 'LeftShoe' or 'RightShoe')
+    local top=shoe.CFrame.b.values[2]+shoe.Size.Y/2
+    local y=n.CFrame.b.values[2]
+    check(y+n.Size.Y/2>=top+.14 and y-n.Size.Y/2<top,'Academy ankle binding buried or floating')
+   end
    if wrist then
     local expectedHeight=tier=='brawler' and .98 or .58
     check(n.Size.Y==expectedHeight,'Trainer forearm silhouette lost')
@@ -138,6 +241,13 @@ for _,compact in ipairs({false,true})do
   for tier=1,3 do compare(fixture(old,index,'Fighter',tier,compact,false),fixture(new,index,'Fighter',tier,compact,false),true)end
  end
 end
+-- Seed 38 selects headphone outfit 4 in this deterministic RNG double.
+for _,tier in {false,2} do
+ local oldRig=fixture(old,38,'Fighter',tier or nil,true,false)
+ local newRig=fixture(new,38,'Fighter',tier or nil,true,false)
+ check(newRig.bot.model:FindFirstChild('HeadphoneBand')~=nil,'Fixture missed the headphone outfit')
+ compare(oldRig,newRig,tier~=false)
+end
 print('PASS '..count..' actual constructor differential/safety assertions; synthetic engine/RNG')
 ''' + (r'''
 local raisedTrainer=fixture(new,12,'Fighter',1,true,false,32)
@@ -157,6 +267,7 @@ if __name__=='__main__':
  stripped=stripped.replace('    if job and not training and not job.supporting then workerFinish(model,torso,role) end\n','')
  stripped=stripped.replace('    if training then model:SetAttribute("TrainingHome",home) end\n','')
  stripped=stripped.replace('    if training then trainerOutfit(model,torso,la,ra,ll,rl,training) end\n','')
+ stripped=stripped.replace('        nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)\n','',1)
  # Supporting residents are additive; independently executed by supporting_npcs.py.
  stripped=stripped.replace('local SupportingNPCs=require(script.Parent.SupportingNPCs)\n','')
  stripped=stripped.replace('(bot.job and bot.job.lines) or roleLines[bot.role] or lines','roleLines[bot.role] or lines')
@@ -172,6 +283,12 @@ if __name__=='__main__':
   call='if training then trainerOutfit(model,torso,la,ra,ll,rl,training) end'
   chest=next(line for line in current.splitlines() if 'accessory(model,torso,"AcademyChestLeft"' in line)
   cases=[
+   ('Vector3.new(.16,.64,.32)', 'Vector3.new(.16,.14,.32)', 'Headphone yoke misses its fitting'),
+   ('Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05)', 'Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0)', 'Academy ankle binding buried or floating'),
+   ('nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)',
+    'nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)','Trainer nameplate height changed'),
+   ('gui.StudsOffsetWorldSpace=Vector3.new(0,2.5,0)',
+    'gui.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)','Original property changed Nameplate.StudsOffsetWorldSpace'),
    ("    return bot\nend\n\nlocal function atmosphere()", "end\n\nlocal function atmosphere()", "makeBot must return registered bot for every role"),
    ('p.CanQuery = false','p.CanQuery = true','Original property changed'),
    ('Vector3.new(2, 2, 1), cf, shirt, true','Vector3.new(3, 2, 1), cf, shirt, true','Original property changed'),
@@ -182,7 +299,11 @@ if __name__=='__main__':
    ('Vector3.new(1.23,.98,1.19)','Vector3.new(1.06,.58,1.06)','Trainer forearm silhouette lost'),
    ('local guard=Vector3.new(1.30,.26,1.17)','local guard=Vector3.new(1,.26,1.17)','Elite shoulder silhouette lost'),
    ('local outfit = avatarRng:NextInteger(1, 5)','local outfit = avatarRng:NextInteger(1, 4)','RNG draw sequence changed'),
+   ('accessory(model,torso,"GardenApron",','accessory(model,head,"GardenApron",','Gardener cosmetic attachment changed'),
+   ('outlet.CFrame=tankAxis:ToObjectSpace(CFrame.lookAt(tip,tip+(tip-rose)))',
+    'outlet.CFrame=CFrame.lookAt(tip,tip+(tip-rose))','Gardener outlet lost the tank-relative pour axis'),
+   ('water.Rate=12;','water.Rate=13;','Gardener emitter controls changed'),
   ]
   for old,new,message in cases:
    assert old in current,old;out=run(current.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stdout,out.stderr)
-  print('PASS 10 trainer negative controls')
+  print(f'PASS {len(cases)} trainer and resident negative controls')

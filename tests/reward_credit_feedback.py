@@ -74,6 +74,7 @@ local ledger={};recordCredit(ledger,p,100,100,100)
 awardCombatKO(ledger,p,100,100,100,100,nil,TrainingRules.Tiers[3])
 check(s.data.level==100 and s.data.xp==0,'KO did not reach cap')
 check(notices[#notices]:find('+7 XP',1,true)~=nil,'KO nominal base/bonus displayed')
+check(not notices[#notices]:find('XP included',1,true),'XP cap claimed an included challenge bonus')
 check(notices[#notices]:find('challenge completed & renewed',1,true)~=nil,'Zero credit erased completion')
 check(s.data.combatChallenges.fighters==0,'Challenge not renewed')
 check(next(ledger)==nil,'Ledger not consumed')
@@ -81,7 +82,9 @@ s=reset(10,0,0);multiplier=2;once=true;s.data.combatChallenges.fighters=2
 ledger={};recordCredit(ledger,p,100,100,150)
 awardCombatKO(ledger,p,10,100,100,150,nil,TrainingRules.Tiers[1])
 local actual=s.data.xp;for level=10,s.data.level-1 do actual+=Progression.XPToNext(level) end
-check(notices[#notices]:find('+'..actual..' XP',1,true) and notices[#notices]:find('challenge completed & renewed',1,true),'Expiring boost KO notice differs from cumulative awarded progression')
+check(notices[#notices]:find('+'..actual..' XP',1,true),'Expiring boost KO notice differs from cumulative awarded progression')
+local actualChallenge=actual-200
+local expiringNotice=notices[#notices]
 check(calls.xp==2 and calls.coins==1,'Expiring boost feedback reread multiplier or skipped grant')
 check(s.data.combatChallenges.fighters==0 and actual>200 and s.data.level<100,'Expiring boost challenge renewal or uncapped setup invalid')
 s=reset(100,0,0);s.activeQuest='test';s.data.quests.test.progress=0
@@ -139,25 +142,59 @@ check(observed[1]==0 and s.data.xp==0 and s.data.coins==0,'Full history payout c
 check(rewardHistory.pairs['1:2']==nil,'Full history created extra pair')
 check(notices[#notices]=='KO · no reward awarded','Full history new pair falsely labeled repeat-limited')
 s=fresh();bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900)
-check(s.data.xp==48 and s.data.coins==5 and notices[#notices]=='Rookie defeated · +48 XP · +5 coins','Rookie win omitted actual reward')
+check(s.data.xp==48 and s.data.coins==5 and notices[#notices]=='Rookie defeated · +48 XP · +5 coins\nFighters 1/3 · Bonus XP at 3','First Rookie win omitted credited reward or challenge progress')
 check(messageKey=='trainingReceipt','Rewarded training win omitted the receipt category')
 check(s.canSave==false and s.testBaseline==nil,'Keep Playing ordinary session changed')
 s=fresh();s.data.coins=999999998;multiplier=2
 bot={health=80,maxHealth=80,training=rookie,credit={}}
 hitBot(p,bot,80,900)
-check(s.data.level==2 and s.data.xp==96-Progression.XPToNext(1) and s.data.coins==1000000000 and notices[#notices]=='Rookie defeated · +96 XP · +2 coins','Rookie win showed nominal coins at cap')
+check(s.data.level==2 and s.data.xp==96-Progression.XPToNext(1) and s.data.coins==1000000000 and notices[#notices]=='Rookie defeated · +96 XP · +2 coins\nFighters 1/3 · Bonus XP at 3','Rookie win showed nominal coins at cap')
 check(calls.coins==1 and calls.xp==1,'Rookie feedback recomputed payout')
+s=fresh();s.data.combatChallenges.fighters=2
+bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900)
+check(notices[#notices]=='Rookie defeated · +80 XP · +5 coins\nChallenge renewed · +32 XP included',
+ 'Challenge receipt buries the included bonus on the small phone')
+check(expiringNotice:find('Challenge renewed · +'..actualChallenge..' XP included',1,true),
+ 'Challenge receipt omits or misstates the actual included bonus')
+s=reset(10,0,0);multiplier=2;s.data.combatChallenges.fighters=2
+ledger={};recordCredit(ledger,p,80,80,150)
+awardCombatKO(ledger,p,1,80,48,150,nil,TrainingRules.Tiers[1])
+check(notices[#notices]:find('+196 XP',1,true) and notices[#notices]:find('+100 XP included',1,true),
+ 'Boosted receipt used the nominal challenge bonus')
+s=fresh();bot={health=40,maxHealth=80,training=rookie,credit={}}
+recordCredit(bot.credit,p,40,80,920);hitBot(helper,bot,40,920)
+check(s.data.xp==24 and s.data.coins==2 and notices[#notices]:find('Rookie assist · +24 XP · +2 coins',1,true),
+ 'Rookie assist omitted actual reward')
+check(messageKey=='trainingReceipt','Paid training assist was treated as routine guidance')
+check(notices[#notices]:find('\nFighters 1/3 · Bonus XP at 3',1,true),'Qualifying assist omitted challenge progress')
+s=fresh();s.data.combatChallenges.fighters=1
+bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,940)
+check(s.data.combatChallenges.fighters==2 and notices[#notices]:find('Fighters 2/3 · Bonus XP at 3',1,true),'Second qualifying win omitted actual progress')
+s=fresh();bot={health=4,maxHealth=80,training=rookie,credit={}}
+recordCredit(bot.credit,helper,76,80,950);hitBot(p,bot,4,950)
+check(s.data.xp>0 and s.data.combatChallenges.fighters==nil and not notices[#notices]:find('Bonus XP at',1,true),'Small contribution promised challenge XP')
+s=fresh();s.data.level=100
+local elite=TrainingRules.Tiers[3]
+bot={health=elite.health,maxHealth=elite.health,training=elite,credit={}}
+hitBot(p,bot,elite.health,960)
+check(s.data.coins>0 and s.data.combatChallenges.fighters==1 and not notices[#notices]:find('Bonus XP at',1,true),'Max-level receipt promised challenge XP')
+s=fresh();s.data.level=100;s.data.coins=1000000000
+bot={health=40,maxHealth=80,training=TrainingRules.Tiers[3],credit={}}
+recordCredit(bot.credit,p,40,80,930);hitBot(helper,bot,40,930)
+check(messageKey==nil,'Training assist without credited XP or coins showed a receipt')
 '''
 BOSS_CHECKS=r'''
 local captain={name='Seagull Siren Captain',xp=103,coins=23}
 s=reset(100,0,1000000000);reward(p,captain,1)
 check(s.data.xp==0 and s.data.coins==1000000000,'Boss zero-credit grant changed')
 check(notices[#notices]=='Seagull Siren Captain defeated · no XP or coins credited','Boss victory claimed a reward at both caps')
+check(messageKey==nil,'Boss victory without credit was treated as a payout')
 s=reset(100,0,999999998);multiplier=2;reward(p,captain,.5)
 check(s.data.coins==1000000000 and notices[#notices]=='Seagull Siren Captain defeated · +0 XP · +2 coins','Boss victory displayed nominal capped coins')
 s=reset(70,0,0);multiplier=2;once=true;reward(p,captain,.5)
 check(s.data.xp==102 and s.data.coins==22 and notices[#notices]=='Seagull Siren Captain defeated · +102 XP · +22 coins','Boss victory lost the credited share or boost')
 check(calls.xp==1 and calls.coins==1,'Boss victory feedback repeated a grant or multiplier lookup')
+check(messageKey=='bossReceipt','Credited boss payout omitted receipt category')
 '''
 def run(source, *, include_boss=True):
     fixture=build(source,include_boss=include_boss)
@@ -184,6 +221,19 @@ if __name__=='__main__':
             mutations.append(('tier or coinCredit>0','tier','Level cap hid earned PvP coins'))
             mutations.append(('tier or coinCredit>0','tier or victim','PvP notice showed a coin line at the wallet cap'))
             mutations.append(('then "no XP or coins credited"','then "boss reward earned"','Boss victory claimed a reward at both caps'))
+            mutations.extend([
+                ('tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
+                 'tier and recipient==finisher and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
+                 'Paid training assist was treated as routine guidance'),
+                ('tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt"',
+                 'tier and "trainingReceipt"','Training assist without credited XP or coins showed a receipt'),
+                ('if bonusXP>0 then\n    challengeNote','if bonus>0 then\n    challengeNote','XP cap claimed an included challenge bonus'),
+                ('..bonusXP.." XP included"','..bonus.." XP included"','Boosted receipt used the nominal challenge bonus'),
+                ('if bonusXP>0 then\n    challengeNote','if false then\n    challengeNote','Challenge receipt buries the included bonus on the small phone'),
+                ('challengeNote="\\nChallenge renewed','challengeNote=" · Challenge renewed','Challenge receipt buries the included bonus on the small phone'),
+                ('elseif bonus==0 and goal and receipt and rs.data.level<Config.Progression.MaxLevel then','elseif false then','First Rookie win omitted credited reward or challenge progress'),
+                ('and rs.data.level<Config.Progression.MaxLevel then','then','Max-level receipt promised challenge XP'),
+            ])
             for old,new,expected in mutations:
                 assert old in s,old
                 r=run(s.replace(old,new,1));assert r.returncode and expected in r.stderr,r.stdout+r.stderr

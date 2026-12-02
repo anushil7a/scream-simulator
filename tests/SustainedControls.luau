@@ -1,5 +1,48 @@
 local Gate=require("../src/ReplicatedStorage/Shared/VoiceActivation")
 local Controls=require("../src/StarterPlayer/StarterPlayerScripts/SustainedControls")
+local Attack=require("../src/ReplicatedStorage/Shared/SustainedAttack")
+-- Real client and server protocols with independent, deterministic 250 ms delivery.
+local function runDelayedLink()
+ local now,delay=0,.25
+ local outgoing,incoming={},{}
+ local active,sequence=false,nil
+ local server=Attack.New()
+ local control=Controls.new(Gate.new(),function(verb,arg)
+  table.insert(outgoing,{at=now+delay,verb=verb,arg=arg})
+ end,function()return 1 end)
+ control:SetArmed(true)
+ local firstAck,beganAt,firstPulse,stop
+ local damaged=0
+ for frame=1,175 do
+  now=frame*.02
+  while outgoing[1] and outgoing[1].at<=now do
+   local message=table.remove(outgoing,1)
+   local arg=message.arg
+   if message.verb=="SustainedBegin" then
+    assert(Attack.Begin(server,now,arg.sequence,25,arg.power,true))
+    beganAt=now
+    table.insert(incoming,{at=now+delay,active=true,sequence=arg.sequence})
+   elseif message.verb=="SustainedPulse" then
+    if Attack.Pulse(server,now,arg.sequence,arg.power,true) then firstPulse=firstPulse or now end
+   else stop=Attack.Stop(server,now,arg) end
+  end
+  local hits,expired=Attack.Step(server,now,true,{1})
+  for _,hit in ipairs(hits) do damaged+=hit.damage end
+  if expired then table.insert(incoming,{at=now+delay,active=false,sequence=expired.sequence}) end
+  while incoming[1] and incoming[1].at<=now do
+   local message=table.remove(incoming,1)
+   active,sequence=message.active,message.sequence
+  end
+  local power=now>.4 and now<2 and .5 or 0
+  control:Step(.02,now,power,true,true,active,sequence)
+  if control.attack and control.attack.acknowledged then firstAck=firstAck or now end
+ end
+ assert(firstAck and firstPulse and firstPulse<beganAt+Attack.InputTimeout,
+  "A half-second round trip prevented a viable acknowledged beam")
+ assert(stop and stop.reason=="stop" and damaged>20 and not server.active,
+  "Quiet did not explicitly stop the delayed cast before server expiry")
+end
+runDelayedLink()
 local sent={}
 local aim=10
 local c=Controls.new(Gate.new(),function(verb,arg) table.insert(sent,{verb,arg}) end,function() return aim end)
@@ -33,7 +76,7 @@ check(count("SustainedBegin")==1,"Started during cooldown")
 run(20,1,true,true,false)
 check(count("SustainedBegin")==1,"Cooldown carried stale speech")
 run(4,0,true,true,false);run(5,1,true,true,false)
-run(12,1,true,true,false)
+run(20,1,true,true,false)
 check(count("SustainedBegin")==2 and count("SustainedStop")==2 and not c.attack,"Unacknowledged attack hung or restarted")
 check(c.unconfirmedUntil>now and c.gate.needsQuiet,"Missing acknowledgement omitted recovery notice or quiet gate")
 run(4,0,true,true,false);run(5,1,true,true,false)
@@ -112,18 +155,26 @@ end
 delayed:SetArmed(true)
 delayedRun(4,0,false);delayedRun(5,1,false)
 check(delayed.attack and delayed.attack.sequence==1,"Delayed acknowledgement fixture did not start")
-delayedRun(9,1,false)
-check(not delayed.attack and #delayedPackets==2 and delayedPackets[2][1]=="SustainedStop","Timeout did not send exactly one stop")
+delayedRun(19,1,false)
+local pendingCount=#delayedPackets
+check(not delayed.attack and pendingCount>=3 and pendingCount<=9
+ and delayedPackets[1][1]=="SustainedBegin" and delayedPackets[pendingCount][1]=="SustainedStop","Timeout did not send exactly one stop")
+for i=2,pendingCount-1 do
+ local packet=delayedPackets[i]
+ check(packet[1]=="SustainedPulse" and packet[2].sequence==1 and packet[2].sample==i-1,"Pending pulse was out of sequence")
+end
 delayedRun(10,0,true,1);delayedRun(10,1,true,1)
-check(#delayedPackets==2 and delayed.gate.needsQuiet,"Late server acknowledgement revived timed-out attack or accumulated quiet")
+check(#delayedPackets==pendingCount and delayed.gate.needsQuiet,"Late server acknowledgement revived timed-out attack or accumulated quiet")
 delayedRun(10,1,false,1)
-check(#delayedPackets==2,"Server end restarted held voice after late acknowledgement")
+check(#delayedPackets==pendingCount,"Server end restarted held voice after late acknowledgement")
 delayedRun(4,0,false,1);delayedRun(5,1,false,1)
-check(delayed.attack and delayed.attack.sequence==2 and #delayedPackets==3,"Fresh onset did not recover with a new sequence")
+check(delayed.attack and delayed.attack.sequence==2 and #delayedPackets==pendingCount+1,"Fresh onset did not recover with a new sequence")
 delayedRun(3,1,true,1)
-check(#delayedPackets==3 and not delayed.attack.acknowledged,"Old sequence acknowledged a newer attempt")
+check(#delayedPackets==pendingCount+1 and not delayed.attack.acknowledged,"Old sequence acknowledged a newer attempt")
 delayedRun(1,1,true,2)
-check(delayed.attack.acknowledged and #delayedPackets==4 and delayedPackets[4][1]=="SustainedPulse" and delayedPackets[4][2].sequence==2,"Current acknowledgement did not resume correctly sequenced pulses")
+check(delayed.attack.acknowledged and #delayedPackets==pendingCount+2
+ and delayedPackets[#delayedPackets][1]=="SustainedPulse"
+ and delayedPackets[#delayedPackets][2].sequence==2,"Current acknowledgement did not resume correctly sequenced pulses")
 local cooldownMessages={}
 local cooling=Controls.new(Gate.new(),function(verb,arg)table.insert(cooldownMessages,{verb,arg})end,function()return 1 end)
 cooling:SetArmed(true)
@@ -158,4 +209,38 @@ cooldownNow+=.05
 cooling:Step(.05,cooldownNow,0,true,true,true,1,true)
 cooldownFrames(14,1,true,true,false)
 check(#cooldownMessages==0 and cooling.gate.needsQuiet,"Late server activity retained cooldown quiet or sent input")
+do
+ local messages={}
+ local control=Controls.new(Gate.new(),function(verb,arg)table.insert(messages,{verb,arg})end,function()return 1 end)
+ local time=0
+ local function frames(count,power,canStart,active)
+  for _=1,count do
+   time+=.05
+   control:Step(.05,time,power,true,true,active,active and 1 or nil,false,canStart)
+  end
+ end
+ control:SetArmed(true)
+ frames(4,0,false);frames(10,1,false)
+ check(#messages==0 and control.armed and control.sequence==0 and control.gate.needsQuiet,
+  "Apron speech started a beam or disarmed the controls")
+ frames(10,1,true)
+ check(#messages==0,"Held apron speech started a beam on entry")
+ frames(3,0,true);frames(10,1,true)
+ check(#messages==0,"Incomplete quiet period rearmed the first floor beam")
+ frames(4,0,true);frames(4,1,true)
+ check(#messages==0,"Floor beam fired before full fresh onset")
+ frames(1,1,true)
+ check(#messages==1 and messages[1][1]=="SustainedBegin","Fresh floor onset did not begin the first cast")
+ frames(4,1,false,true)
+ check(control.attack and control.attack.acknowledged and #messages>1 and messages[#messages][1]=="SustainedPulse",
+  "Crossing onto the apron canceled a confirmed cast")
+ frames(4,0,false,true)
+ check(not control.attack and messages[#messages][1]=="SustainedStop","Quiet did not stop a cast on the apron")
+ table.clear(messages)
+ frames(4,0,false);frames(4,1,true)
+ check(#messages==0,"Quiet apron shortened floor onset")
+ frames(1,1,true)
+ check(#messages==1 and messages[1][1]=="SustainedBegin" and messages[1][2].sequence==2,
+  "Quiet on apron did not ready the next fresh floor onset")
+end
 print("PASS "..checks.." synthetic sustained control checks")

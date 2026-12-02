@@ -1,5 +1,6 @@
 """Execute the guarded Hall map renderer with GUI doubles."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,18 @@ arena=root/'prototypes/resonance-arena'
 layout=(arena/'Layout.luau').read_text()
 source=(arena/'Map.luau').read_text()
 world_source=(arena/'CombatWorld.luau').read_text()
+city_source=(root/'src/ReplicatedStorage/Shared/CompactLayout.luau').read_text()
+# The continuous island support strips are adjacent in X, so their top
+# areas can be summed without counting the overlapping elevated platforms.
+core_parts=re.findall(r'id="IslandCore\d+",position=Vector3.new\(([^)]+)\),size=Vector3.new\(([^)]+)\)',city_source)
+core_strips=[]
+for center,size in core_parts:
+    x,_,_=map(float,center.split(','))
+    width,_,depth=map(float,size.split(','))
+    core_strips.append((x-width/2,x+width/2,width*depth))
+core_strips.sort()
+assert len(core_strips)==7 and all(a[1]==b[0] for a,b in zip(core_strips,core_strips[1:]))
+core_area=sum(strip[2] for strip in core_strips)
 setup=r'''
 local function equal(a,b)return math.abs(a-b)<.00001 end
 local count=0
@@ -49,10 +62,26 @@ for _,node in ipairs(all)do
   if node.Name=="SpeakerCover" then speakers+=1 end
  end
 end
-check(speakers==8 and projected.MixingDesk,"Missing speaker or desk footprint")
+check(speakers==#layout.Speakers and speakers>=42 and projected.MixingDesk,"Missing speaker or desk footprint")
+local area=layout.Hall.width*layout.Hall.depth
+check(area/cityCoreArea>=.5 and area/cityCoreArea<=.6,"Hall falls outside playable footprint target")
+for _,bay in ipairs(layout.Bays) do
+ local coverCount=0
+ for _,speaker in ipairs(layout.Speakers) do
+  if math.abs(speaker.x-bay.x)<85 and math.abs(speaker.z-bay.z)<85 then coverCount+=1 end
+  check(layout.Contains(layout.Hall,{X=speaker.x,Z=speaker.z})
+   and not layout.IsSafeApron({X=speaker.x,Z=speaker.z}),"Cover sits outside playable combat")
+ end
+ check(coverCount>=4,"A combat bay lost its nearby cover")
+end
 check(not projected.TimberPier and not projected.Beach and projected.HallLabel.Text=="HALL","Legacy city map leaked")
 local hall,practice=projected.HallFloor,projected.TrainingLanding
 local portal,apron=projected.TrainingPortal,projected.SafeApron
+local pin=assert(projected.TrainingPortalPin)
+check(pin.Size.x>=6 and equal(pin.Position.x,portal.Position.x+portal.Size.x/2)
+ and equal(pin.Position.y,portal.Position.y+portal.Size.y/2),"Portal pin did not retain a readable true position")
+check(equal(hall.Size.x*map.aspectRatio/hall.Size.y,layout.Hall.width/layout.Hall.depth),
+ "The Hall map distorts authored travel distances")
 if travelOnly then
  check(not practice and not projected.ReturnPortal and not projected.TrainingLabel,
   "Travel Hall map still advertises the absent practice deck")
@@ -61,18 +90,20 @@ else
 end
 check(portal.Position.x>=apron.Position.x and portal.Position.x+portal.Size.x<=apron.Position.x+apron.Size.x
  and portal.Position.y>=apron.Position.y and portal.Position.y+portal.Size.y<=apron.Position.y+apron.Size.y,"Portal outside protected map area")
-check(layout.IsSafeApron({Z=50,X=11}) and not layout.IsSafeApron({Z=49.99,X=11})
- and not layout.IsSafeApron({Z=50,X=11.01}),"Safe boundaries drifted")
+local edge,start=layout.Apron.halfWidth,layout.Apron.startZ
+check(layout.IsSafeApron({Z=start,X=edge}) and not layout.IsSafeApron({Z=start-.01,X=edge})
+ and not layout.IsSafeApron({Z=start,X=edge+.01})
+ and not layout.IsSafeApron({Z=layout.Combat.maxZ+.01,X=0}),"Safe boundaries drifted")
 local dimensions=layout.ApronFootprint()
 check(dimensions.width==2*layout.Apron.halfWidth and dimensions.z-dimensions.depth/2==layout.Apron.startZ
  and dimensions.z+dimensions.depth/2==layout.Combat.maxZ,"Apron footprint drifted from the PvP boundary")
 check(layout.IsSafeApron({X=layout.HallEntry.x,Z=layout.HallEntry.z}) and
  math.abs(layout.HallPortal.z-3-layout.HallEntry.z)<10,"Hall arrival cannot reach the local portal")
-local avatar={Parent=true,Position={X=0,Z=65},CFrame={LookVector={X=0,Z=-1}}}
+local avatar={Parent=true,Position={X=layout.HallPortal.x,Z=layout.HallPortal.z},CFrame={LookVector={X=0,Z=-1}}}
 map.update(view,avatar)
 check(view.dot.Visible and equal(view.dot.Position.x,portal.Position.x+portal.Size.x/2) and
  equal(view.dot.Position.y,portal.Position.y+portal.Size.y/2),"Player did not project onto Hall portal")
-avatar.Position.Z=265
+avatar.Position.Z=layout.PracticePortal.z
 map.update(view,avatar)
 local back=projected.ReturnPortal
 if travelOnly then
@@ -81,7 +112,7 @@ else
  check(view.dot.Visible and equal(view.dot.Position.x,back.Position.x+back.Size.x/2) and
   equal(view.dot.Position.y,back.Position.y+back.Size.y/2),"Player did not project onto return portal")
 end
-avatar.Position.Z=175
+avatar.Position.Z=(layout.Hall.depth/2+layout.Practice.z-layout.Practice.depth/2)/2
 map.update(view,avatar)
 check(not view.dot.Visible,"A player in the gap was drawn inside a floor")
 map.MiniUpdate(view,avatar,1,false)
@@ -93,20 +124,37 @@ local world=(function()
  local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z} end}
  local CFrame={lookAt=function(position,target)return {Position=position,Target=target} end}
  local studio={IsStudio=function()return true end}
- local script={Parent={FindFirstChild=function()return travelOnly end}}
+ local gate={}
+ local script={Parent={FindFirstChild=function()return travelOnly and gate or nil end}}
  local storage={Shared={ResonanceLayout={}}}
  local game={PlaceId=0,GameId=0,GetService=function(_,name)
   if name=="RunService" then return studio end
   assert(name=="ReplicatedStorage");return storage
  end}
- local function require(module)assert(module==storage.Shared.ResonanceLayout);return layout end
+ local function require(module)
+  if module==gate then return {} end
+  assert(module==storage.Shared.ResonanceLayout);return layout
+ end
 '''
 recovery_checks=r'''
 end)()
 check(layout.Practice.railHeight>=12,'Practice rail is lower than the native-validated height')
 local fromHall=world.FallRescue({X=0,Z=layout.HallEntry.z})
 check(fromHall==nil,'Hall fall redirected to practice')
-check(world.SafeSpawnLabel=='the Training City portal','Hall return notice does not name the signed portal')
+check(world.SafeSpawnLabel==(travelOnly and 'the overworld portal' or 'the training landing portal'),
+ 'Hall return notice does not name the signed portal')
+check(world.TestArenaSpawn~=nil,'Missing Hall Arena destination')
+local rally=world.TestArenaSpawn.Position
+check(rally.X==0 and rally.Z==320 and rally.Y>=3 and rally.Y<=5,'Hall Arena did not land at the Pulse Rally')
+check(layout.Contains(layout.Hall,rally) and not layout.IsSafeApron(rally)
+ and rally.Y>=layout.Combat.minY and rally.Y<=layout.Combat.maxY,'Hall Arena landed outside playable combat')
+check(math.abs(rally.X-layout.Desk.x)>layout.Desk.width/2+3
+ or math.abs(rally.Z-layout.Desk.z)>layout.Desk.depth/2+3,'Hall Arena landed in the mixing desk')
+for _,speaker in ipairs(layout.Speakers) do
+ check(math.abs(rally.X-speaker.x)>speaker.width/2+3
+  or math.abs(rally.Z-speaker.z)>speaker.depth/2+3,'Hall Arena landed in a speaker')
+end
+check(world.TestArenaSpawn.Target.Z<rally.Z,'Hall Arena arrival did not face into the combat floor')
 local fromPractice,text=world.FallRescue({X=42,Z=layout.Practice.z})
 if travelOnly then
  check(fromPractice==nil and layout.IsSafeApron(world.SafeSpawn.Position),
@@ -115,13 +163,14 @@ else
  check(fromPractice and fromPractice.Position.Z==layout.PracticeEntry.z
   and fromPractice.Target.Z==layout.PracticePortal.z and text:find('training landing',1,true),
   'Practice fall did not recover facing the practice portal')
- check(world.FallRescue({X=0,Z=149})==nil and world.FallRescue({X=0,Z=150})~=nil,'Fall midgap split drifted')
+ local gap=(layout.Hall.z+layout.Hall.depth/2+layout.Practice.z-layout.Practice.depth/2)/2
+ check(world.FallRescue({X=0,Z=gap-.1})==nil and world.FallRescue({X=0,Z=gap+.1})~=nil,'Fall midgap split drifted')
 end
 print('PASS Hall and practice fall routing and rail height checks')
 '''
 def run(metadata, expected=None, world=world_source, map_source=source, travel=False):
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',suffix='.luau',dir=root/'tests',prefix='tmp_hall_',delete=False) as file:
-        file.write(f"local travelOnly={str(travel).lower()}\n"+setup+metadata+bridge+map_source+checks+recovery_setup+world+recovery_checks)
+        file.write(f"local travelOnly={str(travel).lower()}\nlocal cityCoreArea={core_area}\n"+setup+metadata+bridge+map_source+checks+recovery_setup+world+recovery_checks)
         path=Path(file.name)
     try:
         result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
@@ -138,7 +187,7 @@ run(layout)
 run(layout,travel=True)
 if '--negative-controls' in sys.argv:
     run(layout,'Hall return notice does not name the signed portal',
-        world_source.replace('World.SafeSpawnLabel="the Training City portal"',''),travel=True)
+        world_source.replace('World.SafeSpawnLabel=hasPractice and "the training landing portal" or "the overworld portal"',''),travel=True)
     run(layout,'Travel Hall fall routed to the missing practice deck',
         world_source.replace('if hasPractice and position.Z>=gapMiddle','if position.Z>=gapMiddle'),travel=True)
     old='if not travel then frame(map,"TrainingLanding",practice.x,practice.y,practice.w,practice.h,slate) end'
@@ -147,7 +196,8 @@ if '--negative-controls' in sys.argv:
         map_source=source.replace(old,old.removeprefix('if not travel then ').removesuffix(' end')),travel=True)
     for old,new,expected in [
         ('local startZ,endZ=Layout.Apron.startZ,','local startZ,endZ=Layout.Apron.startZ+1,','Apron footprint drifted from the PvP boundary'),
-        ('HallEntry={x=0,z=54}','HallEntry={x=0,z=52}','Hall arrival cannot reach the local portal'),
+        ('HallEntry={x=0,z=halfDepth-27}','HallEntry={x=0,z=halfDepth-29}','Hall arrival cannot reach the local portal'),
+        ('width=790,depth=760','width=176,depth=152','Hall falls outside playable footprint target'),
         ('railHeight=12','railHeight=9','Practice rail is lower than the native-validated height'),
     ]:
         assert layout.count(old)==1

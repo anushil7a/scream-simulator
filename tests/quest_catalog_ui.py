@@ -51,7 +51,8 @@ local function render(value,isNarrow)
 """
 if not args.baseline:
     start=client.index('function academy.menuContentWidth(')
-    between=between.replace('MENU_CONTENT_WIDTH',client[start:client.index('\nlocal function info(',start)])
+    reward=client[client.index('function academy.questReward('):client.index('function academy.starterCoinAction(')]
+    between=between.replace('MENU_CONTENT_WIDTH',client[start:client.index('\nlocal function info(',start)]+'\n'+reward)
 else:
     between=between.replace('MENU_CONTENT_WIDTH','')
 checks="""
@@ -135,7 +136,7 @@ for _,isNarrow in ipairs({false,true})do
  for _,id in ipairs({'arena_assist'})do
   local b=buttons[id];check(b and b.text=='ACCEPT','Direct-available combat quest locked')
   check(not table.concat(b.card.labels,' | '):find('To unlock:',1,true),'Direct quest shows nonexistent giver lock')
-  local before=#calls;b.call();check(#calls==before+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2]==id,'Direct quest acceptance missing')
+  local before=#calls;b.call();check(#calls==before+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==id,'Direct quest acceptance missing')
  end
  calls={}
  -- Even a stale completed progress packet must not bypass discovery.
@@ -154,7 +155,7 @@ for _,isNarrow in ipairs({false,true})do
  for _,q in ipairs(Config.Quests)do if not q.retired then
   local b=buttons[q.id];check(b and b.text=='ACCEPT','Discovered quest cannot be accepted')
   check(b.card.labels[2]==q.description,'Discovered objective still has lock text or changed description')
-  local old=#calls;b.call();check(#calls==old+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2]==q.id,'Accept command changed')
+  local old=#calls;b.call();check(#calls==old+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==q.id,'Accept command changed')
  end end
  value.questNavigation={beach={label='Talk to Mar Soler'}}
  academy.menuQuestFocus='beach'
@@ -165,7 +166,7 @@ for _,isNarrow in ipairs({false,true})do
  check(buttons.beach.text=='ACCEPT' and buttons.beach.height==44,'Gear-focused acceptance lost its 44-pixel target')
  if isNarrow then check(buttons.beach.pos[4]<=10,'Gear-focused acceptance starts below the compact card header') end
  buttons.beach.call()
- check(#calls==1 and calls[1][1]=='AcceptQuest' and calls[1][2]=='beach','Gear-focused acceptance sent the wrong action')
+ check(#calls==1 and calls[1][1]=='AcceptQuest' and calls[1][2].id=='beach','Gear-focused acceptance sent the wrong action')
  value.activeQuest='beach';value.questNavigation.beach.label='Hold to pick up bottle'
  renderChecked(value,isNarrow)
  check(buttons.Guide_beach~=nil,'Focused Beach did not show its guide after acceptance')
@@ -180,7 +181,7 @@ for _,isNarrow in ipairs({false,true})do
  check(buttons.beach.card.LayoutOrder~=-1,'Ordinary menu retained quest focus')
  check(buttons.Guide_beach~=nil,'Ordinary quest menu lost its separate giver guide')
  value.questNavigation=nil
- value.activeQuest='garden';value.quests.garden.progress=1
+ value.activeQuest='garden';value.questAttempt=44;value.quests.garden.progress=1
  renderChecked(value,isNarrow);grouped(9)
  check(buttons.ActiveQuestAction and buttons.ActiveQuestAction.text=='ABANDON','Current active quest card missing')
  check(cards[1]==buttons.ActiveQuestAction.card,'Current active quest card no longer first')
@@ -190,7 +191,7 @@ for _,isNarrow in ipairs({false,true})do
  check(table.concat(beach.card.labels,' '):find(Config.GetQuest('garden').name,1,true),'Switch warning omitted the active task name')
  check(table.concat(beach.card.labels,' '):find('Unfinished progress resets.',1,true),'Switch warning omitted progress loss')
  beach.call()
- check(#calls==1 and calls[1][1]=='AcceptQuest' and calls[1][2]=='beach','Switch sent the wrong server action')
+ check(#calls==1 and calls[1][1]=='AcceptQuest' and calls[1][2].id=='beach' and calls[1][2].fromAttempt==44,'Switch sent the wrong server action')
  local alternate=copy(value);alternate.quests.beach={progress=1}
  renderChecked(alternate,isNarrow)
  local both=table.concat(buttons.beach.card.labels,' ')
@@ -225,7 +226,7 @@ for _,isNarrow in ipairs({false,true})do
  for _,id in ipairs({'garden'})do
   local b=buttons[id];check(b.text=='RESTART','Inactive partial quest misleading ACCEPT label')
   check(table.concat(b.card.labels,' | '):lower():find('reset',1,true),'Restart does not disclose progress reset')
-  local old=#calls;b.call();check(#calls==old+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2]==id,'Restart changed server command')
+  local old=#calls;b.call();check(#calls==old+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==id,'Restart changed server command')
  end
  check(buttons.delivery.text=='ACCEPT','Zero progress falsely called restart')
  restartValue.availableQuests.garden=nil;renderChecked(restartValue,isNarrow)
@@ -346,7 +347,7 @@ check(garden:find(Config.GetQuest('garden').description,1,true) and beach:find(C
    reversed_groups=code.replace('for _,group in ipairs(questGroups) do','for _,group in ipairs({questGroups[2],questGroups[1]}) do')
    assert reversed_groups!=code
    run(reversed_groups,'Combat quest group is not first')
-   bypassed=code.replace('if available and not v.claimed and','if not v.claimed and')
+   bypassed=code.replace('if available and not v.claimed then','if not v.claimed then')
    assert bypassed!=code
    run(bypassed,'Undiscovered quest action bypassed guard')
    run(code.replace('academy.selectGuide("mar","gardens");closeMenu();return','academy.selectGuide("place","gardens");closeMenu();return'),'Mar guide failed to select Mar and close menu')
@@ -354,7 +355,7 @@ check(garden:find(Config.GetQuest('garden').description,1,true) and beach:find(C
    menu=code.replace('q.menuAvailable==true or (data.availableQuests and data.availableQuests[q.id])','(data.availableQuests and data.availableQuests[q.id])')
    assert menu!=code
    run(menu,'Direct-available combat quest locked')
-   claimed=code.replace('if available and not v.claimed and','if available and')
+   claimed=code.replace('if available and not v.claimed then','if available then')
    assert claimed!=code
    run(claimed,'Claimed city quest can replay reward')
    switch_label=code.replace('or switching and "SWITCH"', '')

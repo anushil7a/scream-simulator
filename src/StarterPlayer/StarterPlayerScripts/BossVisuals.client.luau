@@ -24,8 +24,14 @@ local function bulkMove(parts,frames)
  workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
 end
 controller=Controller.new({
- create=function(id)local model=Instance.new("Model");model.Name="BossVisual_"..id;model.Parent=workspace;return model end,
+ -- Keep construction and the first pose offscreen so streamed bosses appear intact.
+ create=function(id)local model=Instance.new("Model");model.Name="BossVisual_"..id;model.Parent=script;return model end,
+ show=function(model)model.Parent=workspace end,
  spawn=task.spawn,pause=task.wait,build=Appearance.Build,
+ canBuild=function(source)
+  local state=source:GetAttribute("BossState")
+  return state~=nil and state~="Defeated"
+ end,
  prepare=function(model,id,center,scale)return Motion.new(model,id,center,scale,bulkMove)end,
  animate=function(current,now,dt,reduced)
   local candidate=current.candidate;local core=candidate.core
@@ -51,11 +57,15 @@ controller=Controller.new({
   return current.motion:Step(target,state,now,dt,reduced,stateAt,timing)
  end,
 })
-local elapsed=0
+local elapsed,cadence=0,0
 heartbeat=Run.Heartbeat:Connect(function(dt)
  elapsed+=dt
- if elapsed>=1/30 then
+ cadence+=dt
+ if cadence>=1/30 then
+  -- Keep the scheduling remainder separate from the time used for root smoothing.
+  cadence%=1/30
   local step=math.min(elapsed,.1);elapsed=0
+  if not controller.current then return end
   controller:Animate(workspace:GetServerTimeNow(),step,comfort())
  end
 end)

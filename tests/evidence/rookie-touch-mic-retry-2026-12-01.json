@@ -1,0 +1,200 @@
+{
+  "baseline": {
+    "press": {
+      "meterFit": true,
+      "warning": false,
+      "retry": false,
+      "armed": false,
+      "castFit": true,
+      "meterShown": true,
+      "eligible": false,
+      "meter": "NO MIC ACCESS\nRetry in Settings",
+      "cast": "BEAMS: OFF\nRetry in Settings",
+      "zone": "SAFE • PvP OFF",
+      "settings": false,
+      "aim": "",
+      "viewport": {
+        "1": 0,
+        "2": 0,
+        "3": 2042.4000244140625,
+        "4": 814
+      },
+      "castBounds": {
+        "1": 1768.4000244140625,
+        "2": 619,
+        "3": 260,
+        "4": 44
+      },
+      "meterBounds": {
+        "1": 906.2000122070312,
+        "2": 718,
+        "3": 230,
+        "4": 84
+      },
+      "ready": false
+    },
+    "read": {
+      "meterFit": true,
+      "warning": false,
+      "retry": false,
+      "armed": false,
+      "castFit": true,
+      "meterShown": true,
+      "eligible": false,
+      "meter": "NO MIC ACCESS\nRetry in Settings",
+      "cast": "BEAMS: OFF\nRetry in Settings",
+      "zone": "SAFE • PvP OFF",
+      "settings": false,
+      "aim": "",
+      "viewport": {
+        "1": 0,
+        "2": 0,
+        "3": 2042.4000244140625,
+        "4": 814
+      },
+      "castBounds": {
+        "1": 1768.4000244140625,
+        "2": 619,
+        "3": 260,
+        "4": 44
+      },
+      "meterBounds": {
+        "1": 906.2000122070312,
+        "2": 718,
+        "3": 230,
+        "4": 84
+      },
+      "ready": false
+    }
+  },
+  "candidate": {
+    "press": {
+      "retry": true,
+      "zone": "SAFE • PvP OFF",
+      "castFit": true,
+      "eligible": false,
+      "meter": "NO MIC ACCESS\nRetry in Settings",
+      "cast": "BEAMS: OFF\nTap for mic settings",
+      "settings": true,
+      "retryBounds": {
+        "1": 693.2000122070312,
+        "2": 625.2000122070312,
+        "3": 648,
+        "4": 44
+      },
+      "castBounds": {
+        "1": 1768.4000244140625,
+        "2": 619,
+        "3": 260,
+        "4": 44
+      },
+      "ready": false,
+      "meterShown": false,
+      "warning": false,
+      "meterBounds": {
+        "1": 906.2000122070312,
+        "2": 718,
+        "3": 230,
+        "4": 84
+      },
+      "aim": "",
+      "viewport": {
+        "1": 0,
+        "2": 0,
+        "3": 2042.4000244140625,
+        "4": 814
+      },
+      "meterFit": true,
+      "armed": false
+    },
+    "read": {
+      "meterFit": true,
+      "warning": false,
+      "retry": false,
+      "armed": false,
+      "castFit": true,
+      "meterShown": false,
+      "eligible": false,
+      "meter": "NO MIC ACCESS\nRetry in Settings",
+      "cast": "BEAMS: OFF\nTap for mic settings",
+      "zone": "SAFE • PvP OFF",
+      "settings": false,
+      "aim": "",
+      "viewport": {
+        "1": 0,
+        "2": 0,
+        "3": 2042.4000244140625,
+        "4": 814
+      },
+      "castBounds": {
+        "1": 1768.4000244140625,
+        "2": 619,
+        "3": 260,
+        "4": 44
+      },
+      "meterBounds": {
+        "1": 906.2000122070312,
+        "2": 718,
+        "3": 230,
+        "4": 84
+      },
+      "ready": false
+    }
+  },
+  "retryScroll": {
+    "top": 206,
+    "buttonTop": 625.2000122070312,
+    "buttonBottom": 669.2000122070312,
+    "bottom": 670
+  },
+  "baselineHazard": {
+    "ringPointsBehindCard": 145,
+    "meterBounds": {
+      "1": 906.2000122070312,
+      "2": 718,
+      "3": 230,
+      "4": 84
+    },
+    "zone": "MOVE OR DODGE",
+    "viewport": {
+      "1": 0,
+      "2": 0,
+      "3": 2042.4000244140625,
+      "4": 814
+    },
+    "projectedRing": {
+      "1": 801.6007080078125,
+      "2": 615.34619140625,
+      "3": 1240.6690673828125,
+      "4": 951.3735961914062
+    },
+    "active": true,
+    "cardShown": true
+  },
+  "candidateHazard": {
+    "meterBounds": {
+      "1": 906.2000122070312,
+      "2": 718,
+      "3": 230,
+      "4": 84
+    },
+    "zone": "MOVE OR DODGE",
+    "viewport": {
+      "1": 0,
+      "2": 0,
+      "3": 2042.4000244140625,
+      "4": 814
+    },
+    "projectedRing": {
+      "1": 835.2457885742188,
+      "2": 572.7108154296875,
+      "3": 1206.86328125,
+      "4": 811.7249145507812
+    },
+    "active": true,
+    "cardShown": false
+  },
+  "scope": "Zero-ID native Studio, touch layout forced on a 2042.4 × 814 desktop viewport; completed local mic denial simulated with ready=false and eligible=false. Trainer attacked after a real Action cast using fixture-supplied mic readiness, power and aim. Paired Rookie views use the same relative camera, with auto-roaming trainer placement differing between attempts. Projected disc points are geometry samples, not occluded pixel area.",
+  "production_base": "baa1685419e6a11f79a5b3a95baa9e5fd9d0f550",
+  "candidate_note": "Native capture preceded the mouse-on-touchscreen correction and final Open mic settings / Mic settings captions. Those variants used input and layout doubles."
+}

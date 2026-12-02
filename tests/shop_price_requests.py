@@ -256,7 +256,7 @@ else:
   run(s.replace('"BoostsSection",violet)','"SpectrumFeature",violet)'), 'First-fold shortcut did not open boost section')
   run(s.replace('short and 36 or','short and 90 or'),'Spectrum actions below short first fold')
   run(s.replace('short and -108 or','short and -90 or'),'Spectrum actions overlap in the short pane')
-  run(s.replace('if revision==generation then ui.jump(target) end','ui.jump(target)'),'Closed shop shortcut still directs scroll')
+  run(s.replace('if revision==generation then ui.jump(target,button) end','ui.jump(target,button)'),'Closed shop shortcut still directs scroll')
   run(s.replace('owned=data.harborBadgePass','owned=data.sprintRibbonPass'),'Harbor Badge ownership was conflated')
   run(s.replace('owned=data.signalDeckPass','owned=data.cityCrestPass'), 'Ownership of the new passes must remain independent')
 

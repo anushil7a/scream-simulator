@@ -97,13 +97,17 @@ def startup(source):
  # Reuse only the literal event mock; execute the entire actual Residents script in a paused coroutine.
  tree=ast.parse((R/'tests/animation_lifecycle.py').read_text())
  setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='setup' for t in n.targets))
- for stage in (1,2,3,0):
+ for stage in (1,2,3,4,5,0):
   before=r'''
 local stage=__STAGE__;local calls=0
 local function dependency(value)calls+=1;if calls==stage then coroutine.yield('dependency')end;return value end
-local module={};local sharedMock={WaitForChild=function(_,name)assert(name=='Config');return dependency(module)end}
+local modules={
+ Config={CompactCity=true,CityLayout={Soccer={practiceGoal=Vector3.new(265,1.05,287)}}},
+ TrainingRules={Windup=1.1}
+}
+local sharedMock={WaitForChild=function(_,name)assert(modules[name]);return dependency(name)end}
 services.ReplicatedStorage.WaitForChild=function(_,name)assert(name=='Shared');return dependency(sharedMock)end
-require=function(m)assert(m==module);return dependency({CompactCity=true,CityLayout={Soccer={practiceGoal=Vector3.new(265,1.05,287)}}})end
+require=function(name)assert(modules[name]);return dependency(modules[name])end
 local co=coroutine.create(function()
 '''.replace('__STAGE__',str(stage))
   after=r'''
@@ -117,7 +121,7 @@ if stage~=0 then
  check(calls==stage,'Stopped startup continued dependency work')
  check(collection.added:Count()==0 and collection.removed:Count()==0 and run.PreSimulation:Count()==0,'Stopped startup installed subscriptions')
 else
- check(coroutine.status(co)=='dead' and calls==3,'Normal startup failed')
+ check(coroutine.status(co)=='dead' and calls==5,'Normal startup failed')
  check(collection.added:Count()==1 and collection.removed:Count()==1 and run.PreSimulation:Count()==1,'Normal subscriptions missing')
  script.Destroying:Fire()
  check(collection.added:Count()==0 and collection.removed:Count()==0 and run.PreSimulation:Count()==0,'Normal teardown leaked subscriptions')
@@ -137,17 +141,24 @@ def builder_contract():
  function=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='inline')
  regex=next(n for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='REQUIRE' for t in n.targets))
  import re
- ns={'re':re,'client':R/'src/StarterPlayer/StarterPlayerScripts','MODULES':{'Config':R/'src/ReplicatedStorage/Shared/Config.luau'}}
+ modules={name:R/f'src/ReplicatedStorage/Shared/{name}.luau' for name in ('Config','TrainingRules')}
+ ns={'re':re,'client':R/'src/StarterPlayer/StarterPlayerScripts','MODULES':modules}
  exec(compile(ast.Module(body=[regex,function],type_ignores=[]),'actual_harness_resolver','exec'),ns)
  class Input:
   def __init__(self,text,name='Residents.client.luau'):self.text=text;self.name=name
   def read_text(self):return self.text
   def resolve(self):return (ns['client']/self.name).resolve()
  result=ns['inline'](Input(resident))
- assert 'local Config=modules.Config' in result and 'require(' not in result
- assert 'WaitForChild("Shared")' not in result and 'WaitForChild("Config")' not in result
- assert result.index('script.Destroying:Connect')<result.index('local Config=modules.Config')
+ assert 'require(' not in result
+ assert all(f'WaitForChild("{name}")' not in result for name in ('Shared','Config','TrainingRules'))
+ assert (result.index('script.Destroying:Connect')<result.index('local Config=modules.Config')
+         <result.index('local TrainingRules=modules.TrainingRules')<result.index('Collection:GetInstanceAddedSignal'))
  invalid=[resident.replace('WaitForChild("Shared")','WaitForChild("Wrong")'),resident.replace('WaitForChild("Config")','WaitForChild("Other")'),resident.replace('require(configModule)','require(otherModule)'),resident.replace('local configModule=shared:','local configModule=elsewhere:'),resident.replace('local Config=require(configModule)','configModule=other;local Config=require(configModule)')]
+ invalid.extend(resident.replace(old,new) for old,new in [
+  ('WaitForChild("TrainingRules")','WaitForChild("Other")'),
+  ('require(trainingModule)','require(otherModule)'),
+  ('local trainingModule=shared:','local trainingModule=elsewhere:'),
+ ])
  for source in invalid:
   try:ns['inline'](Input(source))
   except RuntimeError:pass
@@ -155,11 +166,12 @@ def builder_contract():
  try:ns['inline'](Input(resident,'Other.client.luau'))
  except RuntimeError:pass
  else:raise AssertionError('Alias exception escaped Residents')
- ns['MODULES']={}
- try:ns['inline'](Input(resident))
- except RuntimeError:pass
- else:raise AssertionError('Missing bundled Config accepted')
- print('PASS 10 actual harness resolver contract assertions (including seven rejected bindings)')
+ for missing in modules:
+  ns['MODULES']={name:path for name,path in modules.items() if name!=missing}
+  try:ns['inline'](Input(resident))
+  except RuntimeError:pass
+  else:raise AssertionError(f'Missing bundled {missing} accepted')
+ print('PASS 14 actual harness resolver assertions, including 11 rejected bindings')
 
 if __name__=='__main__':
  if '--baseline' in sys.argv:
@@ -168,16 +180,28 @@ if __name__=='__main__':
  else:
   r=run();assert r.returncode==0,r.stdout+r.stderr;print(r.stdout,end='')
   builder_contract()
-  r=startup(resident);assert r.returncode==0,r.stdout+r.stderr;print('PASS 19 actual paused startup/normal lifecycle assertions')
+  r=startup(resident);assert r.returncode==0,r.stdout+r.stderr;print('PASS 29 actual paused startup/normal lifecycle assertions')
   if '--negative-controls' in sys.argv:
-   muts=[('r','position:Lerp(practiceGoal,','position:Lerp(Vector3.new(628,2.05,586),','OwnGoal endpoint/timeline incorrect'),('r','(workAge-1.2)/2.5','(workAge-1.2)/1.5','OwnGoal endpoint/timeline incorrect'),('r','local visible=working and distance<180','local visible=distance<180','Interrupted/distant visual not hidden'),('r','local visible=working and distance<180','local visible=working','Interrupted/distant visual not hidden'),('c','goal.CanQuery=false','goal.CanQuery=true','Goal changes physics/query'),('c','goal.CanTouch=false','goal.CanTouch=true','Goal changes physics/query'),('c','goal.CastShadow=false','goal.CastShadow=false;goal.CanCollide=true','Goal changes physics/query'),('c','station(239,281,practiceGoal.X,practiceGoal.Z-1','station(239,281,252,251','Nick aim/quest changed')]
+   goal='part(parent,spec.name,spec.size,spec.position,Color3.fromRGB(235,235,220),false)'
+   muts=[('r','position:Lerp(practiceGoal,','position:Lerp(Vector3.new(628,2.05,586),','OwnGoal endpoint/timeline incorrect'),
+         ('r','(workAge-1.2)/2.5','(workAge-1.2)/1.5','OwnGoal endpoint/timeline incorrect'),
+         ('r','local visible=working and distance<180','local visible=distance<180','Interrupted/distant visual not hidden'),
+         ('r','local visible=working and distance<180','local visible=working','Interrupted/distant visual not hidden'),
+         ('c','station(264,0,335.5,g.X,g.Z-1,','station(264,0,335.5,g.X+2,g.Z-1,','Nick aim/quest changed')]
+   for flag in ('CanQuery','CanTouch','CanCollide'):
+    muts.append(('c',goal+'.CastShadow=false',f'local goal={goal};goal.CastShadow=false;goal.{flag}=true',
+                 'Goal changes physics/query'))
    for which,old,new,error in muts:
     source={'r':resident,'l':layout,'c':city}[which];assert source.count(old)==1,old
     r=run(**{which:source.replace(old,new)});assert r.returncode and error in r.stderr,r.stdout+r.stderr
     print('PASS negative control:',error)
 
   if '--negative-controls' in sys.argv and '--baseline' not in sys.argv:
-   for old in ['local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")\nif destroyed then return end', 'local configModule=shared:WaitForChild("Config")\nif destroyed then return end', 'local Config=require(configModule)\nif destroyed then return end']:
+   for old in ['local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")\nif destroyed then return end',
+               'local configModule=shared:WaitForChild("Config")\nif destroyed then return end',
+               'local Config=require(configModule)\nif destroyed then return end',
+               'local trainingModule=shared:WaitForChild("TrainingRules")\nif destroyed then return end',
+               'local TrainingRules=require(trainingModule)\nif destroyed then return end']:
     assert resident.count(old)==1
     r=startup(resident.replace(old,old.replace('\nif destroyed then return end','')))
     assert r.returncode and ('Stopped startup continued dependency work' in r.stderr or 'Stopped startup installed subscriptions' in r.stderr),r.stdout+r.stderr

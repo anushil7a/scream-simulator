@@ -1,7 +1,7 @@
 """Build disposable native Studio review places using normal ModuleScript loading.
 
 This only assembles/compiles artifacts. It does not run Studio or verify audio.
-All outputs refuse to run Bootstrap outside unpublished local Studio places.
+Outputs are guarded to their configured test runtime and place.
 """
 import argparse
 import copy
@@ -12,21 +12,29 @@ import shutil
 import subprocess
 import tempfile
 
+from build_candidate import audit_voice_configuration
+from build_world_travel import validate_test_ids
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def absolute_paths(node):
+    files = set()
     if isinstance(node, dict):
         for key, value in node.items():
             if key == "$path":
-                node[key] = str(ROOT / value)
+                path = ROOT / value
+                node[key] = str(path)
+                if path.is_file():
+                    files.add(path)
             else:
-                absolute_paths(value)
+                files.update(absolute_paths(value))
     elif isinstance(node, list):
         for value in node:
-            absolute_paths(value)
+            files.update(absolute_paths(value))
+    return files
 
 
-def main():
+def main(output_dir=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--transport-mutation', choices=('drop-stop', 'corrupt-replay'),
                         help='Build only an intentionally broken, guarded transport negative control')
@@ -44,9 +52,19 @@ def main():
                         help="Build the unpublished Resonance Hall combat playtest")
     parser.add_argument("--travel-local-qa", action="store_true",
                         help="Build the disposable playable City and Hall portal rehearsal pair")
+    parser.add_argument("--travel-studio-ids", nargs=3, type=int, metavar=("UNIVERSE", "CITY", "HALL"),
+                        help="Build a playable Studio transfer pair for an approved isolated experience")
+    parser.add_argument("--travel-client-ids", nargs=3, type=int, metavar=("UNIVERSE", "CITY", "HALL"),
+                        help="Build a Roblox client test pair for an approved separate experience")
     args = parser.parse_args()
-    if args.travel_local_qa and any(value for key, value in vars(args).items() if key != "travel_local_qa"):
-        parser.error("The playable travel rehearsal is a separate fixture")
+    travel_ids = args.travel_studio_ids or args.travel_client_ids
+    client_travel = args.travel_client_ids is not None
+    travel_pair = args.travel_local_qa or travel_ids is not None
+    if travel_pair and sum(bool(value) for value in vars(args).values()) != 1:
+        parser.error("The playable travel pair is a separate fixture")
+    universe, city, hall = travel_ids or (0, 0, 0)
+    if travel_ids:
+        validate_test_ids(parser, travel_ids)
     if args.resonance_local_qa and any((args.test_beam_damage_local_qa, args.central_pvp_local_qa,
                                       args.combat_readouts_local_qa, args.boss_arena_local_qa,
                                       args.transport_mutation, args.test_tools_local)):
@@ -69,7 +87,7 @@ def main():
         # templates. The production project and both asset files are untouched.
         templates = project["tree"]["ReplicatedStorage"]["VfxTemplates"]
         del templates["FireBeam"], templates["StarterBeam"]
-    absolute_paths(project)
+    referenced_files = absolute_paths(project)
     source = ROOT / "src/ServerScriptService"
     server = project["tree"]["ServerScriptService"]
     del server["$path"]
@@ -94,11 +112,7 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
           "StudioSustainedDestruction.server.luau", "StudioSustainedPvp.server.luau", "StudioProgression.server.luau", "StudioFirstBeam.server.luau",
           "StudioTrainingRoam.server.luau", "StudioPerformance.server.luau", "StudioVoiceTransport.server.luau", "StudioVoiceTransport.client.luau", "support/HeartbeatSummary.luau"]),
     })
-    if args.test_tools_local:
-        fingerprint_paths = sorted(set(fingerprint_paths) | {
-            ROOT / "assets/vfx/HollowPurpleBeam.rbxmx",
-            ROOT / "assets/review/MosaicFountain.rbxmx",
-        })
+    fingerprint_paths = sorted(set(fingerprint_paths) | referenced_files)
     if args.test_beam_damage_local_qa:
         fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioTestBeamDamageReview.server.luau"})
     if args.central_pvp_local_qa:
@@ -110,11 +124,11 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
         fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioCombatReadoutsReview.server.luau"})
     if args.boss_arena_local_qa:
         fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioBossArenaReview.server.luau"})
-    if args.resonance_local_qa or args.travel_local_qa:
+    if args.resonance_local_qa or travel_pair:
         arena = ROOT / "prototypes/resonance-arena"
         arena_cases = ROOT / "tests/StudioResonanceCombat.server.luau"
         fingerprint_paths = sorted(set(fingerprint_paths) | set(arena.glob("*.luau")) | {arena_cases})
-        if args.travel_local_qa:
+        if travel_pair:
             fingerprint_paths = sorted(set(fingerprint_paths) | set((arena / "travel").glob("*.luau")))
         # Use the real combat code with only this generated place's city setup replaced.
         assert bootstrap.count("BeachVolley.Start(workspace.ScreamSimulatorWorld)") == 1
@@ -124,21 +138,21 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
     def source_fingerprint():
         digest = hashlib.sha256()
         digest.update(("travel-local-qa" if args.travel_local_qa else "resonance-local-qa" if args.resonance_local_qa else "test-beam-damage-local-qa" if args.test_beam_damage_local_qa else "central-pvp-local-qa" if args.central_pvp_local_qa else "combat-readouts-local-qa" if args.combat_readouts_local_qa else "boss-arena-local-qa" if args.boss_arena_local_qa else "test-tools-local" if args.test_tools_local else args.transport_mutation or "none").encode() + b"\0")
+        if travel_ids:
+            runtime = "client" if client_travel else "studio"
+            digest.update(f"{runtime}-travel:{universe}:{city}:{hall}\0".encode())
         for path in fingerprint_paths:
             digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0")
             digest.update(path.read_bytes() + b"\0")
         return digest.hexdigest()
     source_hash = source_fingerprint()
-    output = ROOT / "build"
+    output = output_dir or ROOT / "build"
     output.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="scream-review-") as temp:
+    with tempfile.TemporaryDirectory(prefix="scream-review-", dir=output if travel_pair else None) as temp:
         temp = Path(temp)
+        artifacts_dir = temp if travel_pair else output
         transport_fixture = (ROOT / "tests/StudioVoiceTransport.server.luau").read_text()
-        builds = [("SustainedLocalPlay", ""), ("SustainedNativeFixture", fixture), ("PerformanceReview", performance), ("VoiceTransportReview", transport_fixture), ("TrainingRoamReview", (ROOT / "tests/StudioTrainingRoam.server.luau").read_text())]
-        if args.travel_local_qa:
-            builds = [("CityPlayableTravelRehearsal", ""), ("HallPlayableTravelRehearsal", "")]
-        elif args.resonance_local_qa:
-            portal_prep = '''
+        portal_prep = '''
 require(script.Parent.PortalTravel).SetPreparation(function(p, character)
  local s=sessions[p]
  if closing or not s or s.character~=character or s.flight then return false end
@@ -149,6 +163,11 @@ require(script.Parent.PortalTravel).SetPreparation(function(p, character)
  return true
 end)
 '''
+        builds = [("SustainedLocalPlay", ""), ("SustainedNativeFixture", fixture), ("PerformanceReview", performance), ("VoiceTransportReview", transport_fixture), ("TrainingRoamReview", (ROOT / "tests/StudioTrainingRoam.server.luau").read_text())]
+        if travel_pair:
+            suffix = "ClientTest" if client_travel else "StudioTest" if travel_ids else "Rehearsal"
+            builds = [(role + "PlayableTravel" + suffix, "") for role in ("City", "Hall")]
+        elif args.resonance_local_qa:
             builds = [("ResonanceCombatLocalReview", portal_prep + arena_cases.read_text())]
         elif args.test_beam_damage_local_qa:
             builds = [("TestBeamDamageLocalReview", (ROOT / "tests/StudioTestBeamDamageReview.server.luau").read_text())]
@@ -169,15 +188,29 @@ end)
             project = copy.deepcopy(template)
             server = project["tree"]["ServerScriptService"]
             script = temp / "Bootstrap.server.luau"
-            provenance = output / (name + ".provenance.json")
+            artifact = artifacts_dir / (name + ".rbxl")
+            provenance = artifacts_dir / (name + ".provenance.json")
             provenance.unlink(missing_ok=True)
             stamp = f'workspace:SetAttribute("ReviewBuildName", "{name}")\nworkspace:SetAttribute("ReviewSourceSha256", "{source_hash}")\n'
-            hall_mode = args.resonance_local_qa or name == "HallPlayableTravelRehearsal"
+            hall_mode = args.resonance_local_qa or name.startswith("HallPlayableTravel")
+            source_place, destination = (hall, city) if hall_mode else (city, hall)
+            role_guard = guard
+            if travel_ids:
+                studio = str(not client_travel).lower()
+                role_guard = (
+                    '-- ISOLATED TRANSFER TEST ONLY.\n'
+                    f'assert(game:GetService("RunService"):IsStudio() == {studio} and '
+                    f'game.GameId == {universe} and game.PlaceId == {source_place}, '
+                    '"Open this build in its configured test place and runtime")\n'
+                )
             source_code = hall_bootstrap if hall_mode else bootstrap
-            if args.travel_local_qa:
+            if travel_pair:
                 travel = arena / "travel"
                 settings = temp / "TravelSettings.luau"
-                settings.write_text("return {rehearsal=true,universe=0,source=0,destination=0}\n")
+                rehearsal = str(travel_ids is None).lower()
+                settings.write_text(f"return {{rehearsal={rehearsal},universe={universe},"
+                                    f"source={source_place},destination={destination},"
+                                    f"clientTest={str(client_travel).lower()},combat=true}}\n")
                 server["TravelGate"] = {"$path": str(travel / "TravelGate.luau")}
                 server["TravelSettings"] = {"$path": str(settings)}
                 # Fail before World or Entitlements can use configured product IDs.
@@ -193,19 +226,36 @@ end)
                     source_code = source_code.replace("World.Build()", 'World.Build()\n'
                         'require(script.Parent.CityPortal)(workspace.ScreamSimulatorWorld,World.SafeSpawn.Position)')
                 source_code = "do\n" + commerce_guard + "end\n" + source_code
-            script.write_text(guard + stamp + source_code + "\n" + appendix)
+            script.write_text(role_guard + stamp + source_code + "\n" + appendix)
             subprocess.run([compiler, str(script)], check=True, stdout=subprocess.DEVNULL)
             server["Bootstrap"] = {"$path": str(script)}
             if hall_mode:
                 server["Arena"] = {"$path": str(arena / "Arena.server.luau")}
                 server["PortalTravel"] = {"$path": str(arena / "PortalTravel.luau")}
                 server["World"] = {"$path": str(arena / "CombatWorld.luau")}
+            if client_travel:
+                commerce = (source / "Commerce.luau").read_text()
+                start = commerce.index("local function database()")
+                end = commerce.index("local function transact(", start)
+                commerce_copy = temp / "Commerce.luau"
+                commerce_copy.write_text(commerce[:start] + "local function database() return nil end\n" + commerce[end:])
+                assert "DataStoreService" not in commerce_copy.read_text()
+                subprocess.run([compiler, str(commerce_copy)], check=True, stdout=subprocess.DEVNULL)
+                server["Commerce"] = {"$path": str(commerce_copy)}
+            if hall_mode or travel_ids:
                 profiles = (source / "Profiles.luau").read_text()
-                store_call = 'return DataStoreService:GetDataStore(RunService:IsStudio() and "ScreamSimulator_Studio_v2" or "ScreamSimulator_v1")'
+                store_call = (
+                    'local DataStoreService = game:GetService("DataStoreService")\n'
+                    '    return DataStoreService:GetDataStore(RunService:IsStudio() and '
+                    '"ScreamSimulator_Studio_v2" or "ScreamSimulator_v1")'
+                )
                 assert profiles.count(store_call) == 1
                 profile_copy = temp / "Profiles.luau"
-                profile_copy.write_text(profiles.replace(store_call, 'return nil -- This arena has no persistence'))
+                profile_source = profiles.replace(store_call, 'return nil -- No persistence in this review')
+                assert 'DataStoreService' not in profile_source
+                profile_copy.write_text(profile_source)
                 server["Profiles"] = {"$path": str(profile_copy)}
+            if hall_mode:
                 shared = project["tree"]["ReplicatedStorage"]["Shared"]
                 shared_directory = Path(shared.pop("$path"))
                 shared["$className"] = "Folder"
@@ -216,12 +266,15 @@ end)
                 config_copy = temp / "Config.luau"
                 config_copy.write_text(config.replace("\nreturn Config", '''
 Config.CompactCity=false
-Config.ResonanceTravel=''' + str(args.travel_local_qa).lower() + '''
+Config.ResonanceTravel=''' + str(travel_pair).lower() + '''
+Config.ResonanceTravelLinked=''' + str(travel_ids is not None).lower() + '''
 Config.ResonanceLayout=require(script.Parent:WaitForChild("ResonanceLayout"))
 Config.ProfileQuestCatalog=Config.Quests
 Config.Quests={}
-Config.MapMin=Vector3.new(-88,-20,-76)
-Config.MapMax=Vector3.new(88,120,Config.ResonanceTravel and 76 or 272)
+local hall,practice=Config.ResonanceLayout.Hall,Config.ResonanceLayout.Practice
+Config.MapMin=Vector3.new(hall.x-hall.width/2,-20,hall.z-hall.depth/2)
+Config.MapMax=Vector3.new(hall.x+hall.width/2,120,
+ Config.ResonanceTravel and hall.z+hall.depth/2 or practice.z+practice.depth/2)
 local combat=Config.ResonanceLayout.Combat
 Config.ZoneMin=Vector3.new(combat.minX,combat.minY,combat.minZ)
 Config.ZoneMax=Vector3.new(combat.maxX,combat.maxY,combat.maxZ)
@@ -241,7 +294,7 @@ return Config'''))
                 clients["CityMap"] = {"$path": str(arena / "Map.luau")}
                 for arena_source in (*arena.glob("*.luau"), config_copy, profile_copy):
                     subprocess.run([compiler, str(arena_source)], check=True, stdout=subprocess.DEVNULL)
-            if args.travel_local_qa:
+            if travel_pair:
                 clients = project["tree"]["StarterPlayer"]["StarterPlayerScripts"]
                 if "$path" in clients:
                     folder = Path(clients.pop("$path"))
@@ -249,24 +302,7 @@ return Config'''))
                         clients[path.name.removesuffix(".client.luau").removesuffix(".luau")] = {"$path": str(path)}
                 client_source = Path(clients["Client"]["$path"]).read_text(encoding="utf-8")
                 client_copy = temp / "Client.client.luau"
-                client_copy.write_text(guard.split("workspace:SetAttribute", 1)[0] + client_source + """
-do
- local function travelNotice()
-  local message=p:GetAttribute("TravelStatus")
-  if message then
-   -- Only the guarded rehearsal's passive spawn message may wait behind the menu.
-   local key=message:find("Arrival rehearsal. ",1,true)==1 and "travelArrival" or "travel"
-   notifications:Remove(key=="travel" and "travelArrival" or "travel")
-   notify(message,false,key)
-  else
-   notifications:Remove("travelArrival")
-   notifications:Remove("travel")
-  end
- end
- connectClient(p:GetAttributeChangedSignal("TravelStatus"),travelNotice)
- travelNotice()
-end
-""", encoding="utf-8")
+                client_copy.write_text(role_guard.split("workspace:SetAttribute", 1)[0] + client_source, encoding="utf-8")
                 subprocess.run([compiler, str(client_copy)], check=True, stdout=subprocess.DEVNULL)
                 clients["Client"] = {"$path": str(client_copy)}
             if name.startswith("VoiceTransport"):
@@ -307,19 +343,38 @@ end
                     client_name = client_path.name.removesuffix(".client.luau").removesuffix(".luau")
                     clients[client_name] = {"$path": str(client_path)}
                 clients.pop("Client", None)
-            project["name"] = name + "_DO_NOT_PUBLISH"
+            project["name"] = name + ("_ISOLATED_TEST_ONLY" if client_travel else "_DO_NOT_PUBLISH")
             project_path = temp / "review.project.json"
             project_path.write_text(json.dumps(project, indent=2))
-            subprocess.run([rojo, "build", str(project_path), "-o", str(output / (name + ".rbxl"))], check=True)
+            if travel_pair:
+                xml = temp / (name + ".rbxlx")
+                subprocess.run([rojo, "build", str(project_path), "-o", str(xml)], check=True)
+                audit_voice_configuration(xml.read_text(encoding="utf-8"))
+            subprocess.run([rojo, "build", str(project_path), "-o", str(artifact)], check=True)
             if source_fingerprint() != source_hash:
                 raise RuntimeError("Review sources changed during build; rebuild before testing")
             provenance.write_text(json.dumps({
                 "build": name, "sourceSha256": source_hash, "mutation": args.transport_mutation,
-                "artifactSha256": hashlib.sha256((output / (name + ".rbxl")).read_bytes()).hexdigest(),
-                "scope": "Compiled disposable local fixture; not executed or published",
+                "artifactSha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+                "scope": ("Playable isolated transfer test with temporary profiles and commerce disabled. Not executed."
+                          if travel_ids else "Compiled disposable local fixture; not executed or published"),
+                **({"universeId": universe, "sourcePlaceId": source_place, "destinationPlaceId": destination,
+                    "runtime": "RobloxClient" if client_travel else "Studio"}
+                   if travel_ids else {}),
                 **({"proceduralFallback": ["FireBeam", "StarterBeam"]} if args.test_tools_local else {}),
             }, indent=2) + "\n")
-    if args.travel_local_qa:
+        if travel_pair:
+            # Once staging succeeds, publish both artifacts before their sidecars.
+            # An interrupted replacement leaves the pair missing verification.
+            for name, _ in builds:
+                (output / (name + ".provenance.json")).unlink(missing_ok=True)
+            for extension in (".rbxl", ".provenance.json"):
+                for name, _ in builds:
+                    filename = name + extension
+                    (temp / filename).replace(output / filename)
+    if travel_ids:
+        print("Built both playable isolated transfer tests; no Roblox test was run.")
+    elif args.travel_local_qa:
         print("Built both unpublished playable travel rehearsals; no Studio test was run.")
     elif args.resonance_local_qa:
         print("Built unpublished Resonance Hall combat review; no Studio test was run.")

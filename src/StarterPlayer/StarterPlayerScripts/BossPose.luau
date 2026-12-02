@@ -9,13 +9,20 @@ local arms={
  ShoulderArmor=true,ShoulderInset=true,ShoulderMusicStaff=true,StaffLine=true,ShoulderNote=true,OrganPipe=true,PipeMouth=true,
  UpperArm=true,CuffBand=true,ForkBridge=true,ForkGrip=true,TuningForkTine=true,MicHandle=true,MicHead=true,
  Sleeve=true,Glove=true,GloveCuff=true,GloveFinger=true,Epaulette=true,EpauletteFringe=true,
+ GoldPauldron=true,IvoryPauldron=true,GildedBracer=true,TremorGauntlet=true,ShoulderDrum=true,DrumGoldRim=true,DrumSkin=true,
+ MaceShaft=true,MaceHead=true,MaceSpikes=true,
  CaptainArm=true,CaptainCuff=true,CaptainHand=true,CaptainHook=true,CaptainEpaulette=true,CaptainFringe=true,
 }
 local bells={BellGoldLip=true,BellDarkInterior=true,Clapper=true,BellCrown=true,BellRune=true}
 function Motion.Group(id,name,x,y)
  if legs[name] then return x<0 and "legL" or "legR" end
- -- The crescent's tip crosses the centerline, but the whole blade belongs to the left hand.
- if name=="SickleHandle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
+ -- Every sickle component follows the same hand pose as the bronze blade.
+ if string.sub(name,1,6)=="Sickle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
+ if id=="aurelia" then
+  if string.sub(name,1,7)=="Trident" then return "trident" end
+  if string.find(name,"Shield") then return right end
+ end
+ if id=="conductor" and string.sub(name,1,5)=="Baton" then return right end
  if arms[name] then return x<0 and left or right end
  if id=="metronome" and (name=="Pendulum" or name=="PendulumTip") then return "pendulum" end
  if id=="golem" and name=="ChestSubwoofer" then return "woofer" end
@@ -35,6 +42,8 @@ end
 -- Pivots, stride period, travel and swing lift, in original unscaled anatomy units.
 local actors={
  metronome={shoulderX=2.12,shoulderY=6.35,hip=3.5,beat=.79,stride=.28,lift=.22,swing=.13,sway=.045,default="PendulumSweep"},
+ aurelia={shoulderX=1.39,shoulderY=5.8,hip=3.1,beat=.82,stride=.25,lift=.17,swing=.1,sway=.037,default="AnthemLanes"},
+ typhon={shoulderX=1.82,shoulderY=5.95,hip=3.1,beat=1.12,stride=.29,lift=.14,swing=.105,sway=.047,default="TremorCross"},
  golem={shoulderX=2.1,shoulderY=6.05,hip=3.45,beat=1.06,stride=.34,lift=.17,swing=.11,sway=.055,default="FaultLine"},
  ignis={shoulderX=1.55,shoulderY=5.9,hip=3.1,beat=.73,stride=.27,lift=.20,swing=.16,sway=.038,default="OrganFlames"},
  leviathan={shoulderX=1.8,shoulderY=5.9,hip=2.7,beat=.93,stride=.33,lift=.27,swing=.17,sway=.060,default="TwinSirens"},
@@ -47,32 +56,48 @@ local actions={
   tell={body={5,15,-5},armL={-24,-35,-15},armR={23,0,11},pendulum={0,0,-38}},
   hit={body={-9,-18,3},armL={54,38,-9},armR={-19,0,15},pendulum={0,0,38}}},
  ResonanceKick={id="metronome",
-  tell={body={8,-12,5},legL={0,0,0,0,.30,.29},armL={16,-15,-13},armR={21,0,12},pendulum={0,0,26}},
-  hit={body={-9,7,-7},legL={0,0,0,0,.63,-1.15},armL={-17,-12,-18},armR={-24,8,15},pendulum={0,0,-28}}},
+  tell={body={8,-12,5},legL={-12,0,0,0,.22,0},armL={16,-15,-13},armR={21,0,12},pendulum={0,0,26}},
+  hit={body={-9,7,-7},legL={32,0,0},armL={-17,-12,-18},armR={-24,8,15},pendulum={0,0,-28}}},
+ AnthemLanes={id="aurelia",
+  tell={body={7,16,2},armL={53,-34,-12},armR={26,-9,15}},
+  hit={body={-9,-14,-2},armL={80,24,-12},armR={15,10,9}}},
+ TridentThrust={id="aurelia",
+  tell={body={8,-17,3},armL={-26,-15,-12},armR={42,9,17}},
+  hit={body={-17,18,-3},armL={89,3,-5,0,0,-.38},armR={21,0,8}}},
+ TremorCross={id="typhon",
+  tell={body={9,0,0},armL={57,-25,-19},armR={57,25,19}},
+  hit={body={-12,0,0},armL={23,12,-29},armR={23,-12,29}}},
+ TremorSlam={id="typhon",
+  tell={body={11,0,0},armL={126,0,-10},armR={126,0,10}},
+  hit={body={-22,0,0,0,-.85,0},armL={10,0,11},armR={10,0,-11}}},
+ -- The speaker retracts during the tell and springs back to its seated position.
  FaultLine={id="golem",
   tell={body={11,0,0,0,-.09,0},armL={57,0,-27},armR={57,0,27},woofer={0,0,0,0,0,.12}},
-  hit={body={-10,0,0,0,-.12,0},armL={19,5,-30},armR={19,-5,30},woofer={0,0,0,0,0,-.28}}},
+  hit={body={-10,0,0,0,-.12,0},armL={19,5,-30},armR={19,-5,30}}},
  WooferSlam={id="golem",
   tell={body={13,0,0},armL={118,-4,-9},armR={118,4,9},woofer={0,0,0,0,0,.1}},
-  hit={body={-21,0,0,0,-.29,-.13},armL={22,5,-16},armR={22,-5,16},woofer={0,0,0,0,0,-.22}}},
+  -- Keep the legs planted while the torso folds and both fists meet the warning disk.
+  hit={body={-60,0,0,0,-1.10,.33},armL={47,5,-12},armR={47,-5,12}}},
  OrganFlames={id="ignis",
   tell={body={8,-10,-3},armL={18,-18,-21},armR={86,-15,8},flame={0,0,4,0,.13,0}},
   hit={body={-10,8,3},armL={23,-7,-23},armR={64,-13,7},flame={0,0,-7,0,.24,-.10}}},
  Backdraft={id="ignis",
-  tell={body={7,21,5},armL={-25,-22,-17},armR={51,-18,18},legR={0,0,0,0,.62,.18},flame={0,0,-8,0,.11,0}},
-  hit={body={-16,-19,-4},armL={63,32,-9},armR={-20,-11,17},legR={0,0,0,0,0,-.52},flame={0,0,12,0,.22,-.10}}},
+  tell={body={7,21,5},armL={-25,-22,-17},armR={51,-18,18},legR={-22,0,0,0,.42,0},flame={0,0,-8,0,.11,0}},
+  hit={body={-16,-19,-4},armL={63,32,-9},armR={-20,-11,17},flame={0,0,12,0,.22,-.10}}},
  TwinSirens={id="leviathan",
-  tell={body={9,0,-4},armL={17,-5,-22},armR={62,-34,13},sirens={11,0,0}},
-  hit={body={5,0,3,0,0,.07},armL={16,0,-12},armR={39,-14,12},sirens={-4,0,0,0,0,.14}}},
+  -- Keep the shoulder-mounted horns centered over their narrow ground lanes.
+  tell={body={9,0,-1.5},armL={17,-5,-22},armR={62,-34,13},sirens={11,0,0}},
+  hit={body={5,0,2,0,0,.07},armL={16,0,-12},armR={39,-14,12},sirens={-4,0,0,0,0,.14}}},
  CutlassBroadside={id="leviathan",
   tell={body={7,22,-6},armL={28,-52,-25},armR={28,6,22}},
-  hit={body={-11,-20,5},armL={57,49,-10},armR={-16,-8,19}}},
+  hit={body={-11,-20,5},armL={38,49,-20},armR={-16,-8,19}}},
  BellCascade={id="conductor",
   tell={body={4,0,0},armL={105,10,-27},armR={105,-10,27}},
   hit={body={-12,0,0},armL={38,2,-16},armR={38,-2,16}}},
  BatonSweep={id="conductor",
   tell={body={5,-22,6},armL={26,5,-19},armR={62,-49,33}},
-  hit={body={-9,21,-5},armL={-14,0,-19},armR={61,50,9}}},
+  -- Lean over the committed lane and sweep at avatar height with the feet planted.
+  hit={body={-46,21,-5},armL={-14,0,-19},armR={-14,34,8}}},
 }
 local radians=math.pi/180
 local zero={0,0,0}
@@ -118,6 +143,8 @@ local function attackTimes(state,now,stateAt,attack)
  return age,0,0
 end
 local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
+ local trident=group=="trident"
+ if trident then group=left end
  local a=action.tell[group] or zero
  local b=action.hit[group] or zero
  local rx,ry,rz=(a[1]*tell+b[1]*hit)*radians,(a[2]*tell+b[2]*hit)*radians,(a[3]*tell+b[3]*hit)*radians
@@ -133,11 +160,24 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
   local step=swing*side
   local lift=actor.lift
   if id=="leviathan" and side==1 then lift*=.58 end -- the peg follows a lower swing arc
-  return CFrame.new(x,y+math.max(0,step)*lift*scale*gait,z-math.cos(phase)*side*actor.stride*scale*gait)
+  local stride=CFrame.new(x,y+math.max(0,step)*lift*scale*gait,z-math.cos(phase)*side*actor.stride*scale*gait)
+  -- An authored kick pitches the boot and greave together around the hip.
+  if rx~=0 then return stride*around(side*scale,actor.hip*scale,0,rx,0,0) end
+  return stride
  elseif group=="body" then
   return CFrame.new(x,y,z)*around(0,actor.hip*scale,0,rx+math.cos(phase*2)*.03*gait,ry+swing*.07*gait,rz+swing*actor.sway*gait)
  elseif group==left or group==right then
-  return around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx-swing*side*actor.swing*gait,ry,rz)
+  local arm=around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx-swing*side*actor.swing*gait,ry,rz)
+  if x~=0 or y~=0 or z~=0 then arm=CFrame.new(x,y,z)*arm end
+  if trident and action==actions.TridentThrust and hit>0 then
+   -- The upright shaft would swing backward as the hand comes forward.
+   -- Pitch around the grip so the blade drives into the committed lane.
+   return arm*around(-2.17*scale,4.13*scale,-.55*scale,-150*hit*radians,0,-54*hit*radians)
+  elseif trident and action==actions.AnthemLanes and tell+hit>0 then
+   -- Raise the tines outside the helmet, then conduct forward over the three lanes.
+   return arm*around(-2.17*scale,4.13*scale,-.55*scale,(-85*tell-130*hit)*radians,0,50*tell*radians)
+  end
+  return arm
  elseif group=="pendulum" then
   return around(0,4.35*scale,-1.3*scale,rx,ry,rz+math.sin(now*3.6)*.23*idle)
  elseif group=="flame" then
@@ -176,7 +216,7 @@ function Motion.Pose(id,group,now,state,age,scale,reduced,attack)
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
- local self={model=model,id=id,scale=scale or 1,frame=anchor,groups={},stopped=false,parts={},frames={}}
+ local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
  model.WorldPivot=anchor
  for _,part in ipairs(model:GetDescendants()) do
   if part:IsA("BasePart") then
@@ -191,34 +231,64 @@ function Motion.new(model,id,center,scale,bulkMove)
   if self.stopped or not self.model.Parent then return false end
   local actor=actors[self.id]
   if not actor then return false end
+  local defeated=state=="Defeated"
+  local fade=0
+  if defeated then
+   fade=(reduced or not finite(stateAt)) and 1 or math.max(self.defeatFade,ease((now-stateAt)/.45))
+  end
+  if fade~=self.defeatFade then
+   self.defeatFade=fade
+   for _,entries in pairs(self.groups) do
+    for _,entry in ipairs(entries) do
+     if entry.part.Parent then entry.part.LocalTransparencyModifier=fade end
+    end
+   end
+  end
+  -- Hold the last pose during the fade and skip posing the hidden rig.
+  if defeated then self.quietTarget=nil;return true,fade==1 end
+  -- A reduced, stationary rig only needs a pose when the root or effects mode changes.
+  local quietTarget=reduced and state~="Moving" and target or nil
+  if quietTarget and self.quietTarget==quietTarget then return true end
+  self.quietTarget=nil
   -- No root offset or extrapolation. Windup and recovery follow the committed server facing.
   local alpha=state=="Moving" and (1-math.exp(-math.clamp(dt,0,.1)*16)) or 1
   self.frame=self.frame:Lerp(target,alpha)
-  local quiet=reduced or state=="Defeated"
+  local quiet=reduced
   local age,tell,hit=attackTimes(state,now,stateAt,attack)
   local action=choose(self.id,actor,attack and attack.style)
   local body=quiet and CFrame.identity or sample(self.id,actor,"body",now,state,age,tell,hit,self.scale,action)
   local parts,frames=self.parts,self.frames
+  local lastGroupFrames,pendingGroupFrames=self.lastGroupFrames,self.pendingGroupFrames
   table.clear(parts);table.clear(frames)
+  table.clear(pendingGroupFrames)
   for key,entries in pairs(self.groups) do
    local pose=key=="body" and body or quiet and CFrame.identity or sample(self.id,actor,key,now,state,age,tell,hit,self.scale,action)
    if not quiet and key~="body" and key~="legL" and key~="legR" then pose=body*pose end
    local world=self.frame*pose
-   for _,entry in ipairs(entries) do
-    if entry.part.Parent then
-     if bulkMove then
-      table.insert(parts,entry.part);table.insert(frames,world*entry.base)
-     else
-      entry.part.CFrame=world*entry.base
+   -- Skip exact repeats without reducing the sampling rate or blending time.
+   if lastGroupFrames[key]~=world then
+    -- A failed submission may have moved some parts, so retry the entire group.
+    lastGroupFrames[key]=nil
+    pendingGroupFrames[key]=world
+    for _,entry in ipairs(entries) do
+     if entry.part.Parent then
+      if bulkMove then
+       table.insert(parts,entry.part);table.insert(frames,world*entry.base)
+      else
+       entry.part.CFrame=world*entry.base
+      end
      end
     end
    end
   end
   if bulkMove and #parts>0 then bulkMove(parts,frames) end
+  for key,world in pairs(pendingGroupFrames) do lastGroupFrames[key]=world end
+  self.quietTarget=quietTarget
   return true
  end
  function self:Destroy()
-  self.stopped=true;table.clear(self.groups);table.clear(self.parts);table.clear(self.frames)
+  self.stopped=true;table.clear(self.groups);table.clear(self.lastGroupFrames);table.clear(self.pendingGroupFrames)
+  table.clear(self.parts);table.clear(self.frames)
  end
  return self
 end

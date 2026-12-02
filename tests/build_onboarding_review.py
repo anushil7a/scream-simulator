@@ -91,12 +91,13 @@ end
 local fixtureOk,fixtureError=xpcall(function()
 local fixtureCharacter=p.Character or p.CharacterAdded:Wait();fixtureCharacter:WaitForChild("Humanoid")
 windowFocused=true;data.activeQuest=nil;data.achievements={};modal.Visible=false
+local fixtureOriginalTouchControls=GuiService.TouchControlsEnabled
 for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,false}}) do
  gui.Size=UDim2.fromOffset(view[1],view[2]);fixtureTouch=view[3];mic.ready=false
  settle();check(controls.Visible and miniMapButton.Visible and not sustainedControl.armed,"Unavailable input blocked navigation or armed beams");observe("input-unavailable")
 end
 -- Availability is not a mandatory panel or calibration workflow.
-check(GuiService.TouchControlsEnabled==originalTouchControls,"Unavailable input changed touch controls")
+check(GuiService.TouchControlsEnabled==fixtureOriginalTouchControls,"Unavailable input changed touch controls")
 check(gui:FindFirstChild("MicSetup")==nil,"Retired setup panel returned")
 gui.Size=UDim2.fromOffset(390,844);fixtureTouch=true;mic.ready=true;mic.eligible=true;data.micReady=true;mic.power=0
 receiveEligibility(false,"checking");settle();check(not sustainedControl.armed,"Checking state armed")
@@ -115,9 +116,9 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  observe("settings");checkAudioFits()
  for _,level in ipairs({"LOW","OFF","NORMAL"}) do
   press("AttackAudio");check(attackAudio.level==level,"Wrong audio level")
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM SFX: "..level,"Wrong beam label");checkAudioFits()
+  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Wrong beam label");checkAudioFits()
   modal.Visible=false;selected="Settings";modal.Visible=true;render();settle()
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM SFX: "..level,"Reopen reset beam level");checkAudioFits()
+  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Reopen reset beam level");checkAudioFits()
  end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  press("GameplayAudio");check(not gameplayAudio.enabled,"Gameplay cues not OFF")
@@ -158,7 +159,7 @@ for _,view in ipairs({{390,844,true},{844,390,true},{1280,720,false}}) do
  Run.RenderStepped:Wait();render();Run.RenderStepped:Wait();Run.RenderStepped:Wait()
  local found,clipped=0,{}
  for _,obj in ipairs(content:GetDescendants()) do
-  if obj:IsA("TextLabel") and (obj.Text:find("FULL-POWER LIMITS",1,true) or obj.Text:find("Sound styles change audio",1,true)) then
+  if obj:IsA("TextLabel") and (obj.Text:find("FULL-POWER LIMITS",1,true) or obj.Text:find("Your beam shape changes automatically",1,true)) then
    found+=1;if not obj.TextFits then table.insert(clipped,obj.Text) end
   end
  end

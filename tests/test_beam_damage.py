@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
 root=Path(__file__).resolve().parents[1]
 server=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
@@ -39,6 +40,12 @@ local function parts(p)
 end
 local function toolAuthorized(p)return p.allowed==true end
 local cover,sight=nil,true
+local localFixture=false
+local TestBeamRules={LocalFixture=function(fixture)return fixture==true end}
+local boss={spec={id="typhon"},health=100,eligible=true}
+local bosses={bosses={boss},CanHit=function(_,b,p)return b==boss and p.UserId==10 and b.eligible end,
+ Hit=function(_,b,p,amount)check(b==boss and p.UserId==10,"boss attacker mismatch");b.health-=amount;return amount end}
+local function bossInBeam(_,_,_,_,length)return sight and length>=12 end
 local function beamObstruction(_,_,_,_,seen)
  check(seen==players,"preview obstructed differently from real aiming")
  return cover and {Distance=cover}
@@ -94,11 +101,42 @@ for _,case in ipairs({"coverLength","coverSight","targetRange","aligned","target
  elseif case=="revoked" then paired.allowed=false else paired.health.Health=0 end
  check(#sample()==0,"Illegal test damage target allowed: "..case)
 end
+-- Silent beam in an isolated overworld fixture can hit a boss at a valid angle.
+p.root.Position=V(-10,3,10);ctx.origin=p.root.Position
+localFixture=true;s.testBaseline={}
+ids,data=sample()
+check(#ids==1 and ids[1]=="boss:typhon","Isolated fixture boss did not resolve")
+applyTestBeam(p,s,8,{{id=ids[1],damage=17}},data)
+check(boss.health==83,"Isolated fixture boss health did not change")
+localFixture=false
+applyTestBeam(p,s,8,{{id=ids[1],damage=17}},data)
+check(boss.health==83 and #sample()==0,"Published test accepted stale boss hit")
+localFixture=true;cover=8
+check(#sample()==0,"Boss damage bypassed obstructions")
+cover=nil;boss.eligible=false
+check(#sample()==0,"Boss damage bypassed admission")
 print("PASS "..count.." real test beam targeting, HP and isolation assertions; synthetic only")
 '''
-with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-    name=Path(f.name);f.write(setup+rules+'\nend)()\n'+block+checks)
-try:
-    subprocess.run(['luau',str(name)],cwd=root,check=True)
-finally:
-    name.unlink()
+def run(source, expected=None):
+    with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
+        name=Path(f.name);f.write(setup+rules+'\nend)()\n'+source+checks)
+    try:
+        result=subprocess.run(['luau',str(name)],cwd=root,capture_output=True,text=True)
+    finally:
+        name.unlink()
+    output=result.stdout+result.stderr
+    if expected:
+        assert result.returncode and expected in output,output
+        print('PASS negative control:',expected)
+    else:
+        assert result.returncode==0,output
+        print(output.strip())
+
+run(block)
+if '--negative-controls' in sys.argv:
+    for old,new,message in [
+        ('if isolated and bosses then','if false and bosses then','Isolated fixture boss did not resolve'),
+        ('if TestBeamRules.LocalFixture(localFixture) then total+=bosses','if true then total+=bosses','Published test accepted stale boss hit'),
+    ]:
+        assert block.count(old)==1,old
+        run(block.replace(old,new),message)

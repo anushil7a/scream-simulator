@@ -14,6 +14,7 @@ def assemble(s):
  update=m[m.index('function CityMap.MiniUpdate('):m.index('\nCityMap.legend=')]
  return r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
+local Config={CompactCity=true}
 local academy={refreshTestLauncher=function()end};local CityMap={update=function(v)v.dot.Visible=true end}
 local modal={Visible=false};local conversationPanel={Visible=false};local devPanel={Visible=false}
 local miniMapButton={Visible=true};local miniMapHolder={Visible=true}

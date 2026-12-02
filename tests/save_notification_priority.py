@@ -10,7 +10,7 @@ setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assi
 setup=setup.replace('local function notify(message,urgent)table.insert(notices,message);table.insert(urgentNotices,urgent==true)end',
  '''local notifications=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue').new()
 local function notify(message,urgent,key)notifications:Push(message,urgent,key)end''')
-receiver=client[client.index('local lastMilestone'):client.index('connectClient(UIS.InputBegan')]
+receiver=client[client.index('local lastMilestone'):client.index('academy.noticeTriggerDown={}')]
 state=server[server.index('local function state('):server.index('Commerce.Start(')]
 autosave=server[server.index('local function autosave('):server.index('local function stepAutosaves(now)')]
 speaker=server[server.index('local function gearAction('):server.index('local function vendorPurchase(')]
@@ -181,6 +181,35 @@ do
  s.canSave=true;s.milestone=nil
 end
 do
+ local reward='Whispering Metronome defeated · +95 XP · +30 coins'
+ notifications=Queue.new()
+ notify('Routine guidance',false,'voice');frame()
+ s.canSave=true;s.milestone='Level 20'
+ state(p,reward,nil,false,'bossReceipt')
+ check(frame()==reward and notifications.active.key=='bossReceipt','Boss payout waited behind routine guidance or a milestone')
+ s.data.xp+=100
+ state(p,reward,nil,false,'bossReceipt')
+ check(#notifications.pending==3,'Equal boss receipts were merged')
+ s.canSave=false
+ state(p,saving,nil,true,'save')
+ check(frame()==saving,'Boss payout outranked the save warning')
+ s.canSave=true;s.milestone=nil
+end
+do
+ local receipt='Academy Megaphone equipped\\n100 coins spent'
+ notifications=Queue.new()
+ s.data.coins=135;s.data.megaphoneOwned=false;s.canSave=true;s.milestone='Gear receipt milestone'
+ notify('Routine guidance',false,'voice');frame()
+ gearAction(p,s,'Megaphone','buy')
+ check(frame()==receipt and notifications.active.key=='gearReceipt','Gear purchase confirmation waited behind routine guidance')
+ local pending=#notifications.pending
+ gearAction(p,s,'Megaphone','buy')
+ check(s.data.coins==35 and #notifications.pending==pending,'Duplicate gear purchase charged or queued a receipt')
+ s.canSave=false;state(p,saving,nil,true,'save')
+ check(frame()==saving,'Gear receipt outranked the save warning')
+ s.canSave=true;s.milestone=nil
+end
+do
  local packets={}
  stateRemote.FireClient=function(_,_,packet)table.insert(packets,packet)end
  local function periodic() state(p,nil,nil,nil,nil,true) end
@@ -246,13 +275,13 @@ if '--negative-controls' in sys.argv:
   assert queue.count(old)==1,old
   require="require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')"
   run(payload.replace(require,'(function()\n'+queue.replace(old,new)+'\nend)()'),failure)
- mutate_queue('key=="save" and 2 or urgent and 1 or receipt and .5 or 0','urgent and 1 or receipt and .5 or 0','Save warning evicted before any displayed frame')
+ mutate_queue('key=="save" and 2 or urgent and 1 or key=="travel" and .75 or receipt and .5 or 0','urgent and 1 or key=="travel" and .75 or receipt and .5 or 0','Save warning evicted before any displayed frame')
  assert payload.count(',nil,true,"save")')==2
  run(payload.replace(',nil,true,"save")',',nil,true)'),'Save warning evicted before any displayed frame')
- needle='messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="welcome") and messageKey or nil'
+ needle='messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil'
  assert payload.count(needle)==1
  run(payload.replace(needle,'messageKey=nil'),'Save warning evicted before any displayed frame')
- needle='(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="welcome") and key or nil'
+ needle='(key=="save" or key=="questClaim" or key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt" or key=="knockout" or key=="welcome") and key or nil'
  assert payload.count(needle)==1
  run(payload.replace(needle,'nil'),'Save warning evicted before any displayed frame')
  needle='if data.savingAvailable==true and not data.savingDelayed then notifications:Remove("save") end'
@@ -267,9 +296,17 @@ if '--negative-controls' in sys.argv:
               'Training receipt waited behind routine guidance or a milestone')
  run(payload.replace('or data.messageUrgent or key=="trainingReceipt"','or data.messageUrgent'),
      'Training receipt waited behind routine guidance or a milestone')
+ mutate_queue(' or key=="bossReceipt"','',
+              'Boss payout waited behind routine guidance or a milestone')
+ run(payload.replace('or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt") then','or key=="trainingReceipt" or key=="gearReceipt") then'),
+     'Boss payout waited behind routine guidance or a milestone')
+ mutate_queue(' or key=="gearReceipt"','',
+              'Gear purchase confirmation waited behind routine guidance')
+ run(payload.replace('or key=="bossReceipt" or key=="gearReceipt") then','or key=="bossReceipt") then'),
+     'Gear purchase confirmation waited behind routine guidance')
  run(payload.replace('.." coins · "..q.name','.." coins · Garden"'),'Equal claim receipts merged')
  mutate_queue('if not receipt then','if true then','Equal claim receipts merged')
- mutate_queue('or urgent and 1 or receipt and .5 or 0','or receipt and 1.5 or urgent and 1 or 0','Receipt moved ahead of a queued urgent warning')
+ mutate_queue('or urgent and 1 or key=="travel" and .75 or receipt and .5 or 0','or receipt and 1.5 or urgent and 1 or 0','Receipt moved ahead of a queued urgent warning')
  run(payload.replace('quests=not Config.ResonanceLayout and s.data.quests or {}','quests=s.data.quests'),'Hall state exposed City quest progress')
  run(payload.replace('availableQuests=not Config.ResonanceLayout and s.data.availableQuests or {}','availableQuests=s.data.availableQuests'),
      'Hall state exposed City quest discoveries')

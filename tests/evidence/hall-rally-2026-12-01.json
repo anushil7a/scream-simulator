@@ -1,0 +1,50 @@
+{
+  "routeDistance": 33,
+  "floor": "ArenaFloor",
+  "hallParts": 516,
+  "entry": {
+    "1": 0,
+    "2": 3.799999952316284,
+    "3": 353
+  },
+  "distance": 20,
+  "walkSeconds": 1.9495530999993207,
+  "rallyParts": 12,
+  "hallSolids": 57,
+  "gameId": 0,
+  "rally": {
+    "1": 0,
+    "2": 3.799999952316284,
+    "3": 320
+  },
+  "duelPoints": {
+    "1": {
+      "1": -10,
+      "2": 3.799999952316284,
+      "3": 320
+    },
+    "2": {
+      "1": 10,
+      "2": 3.799999952316284,
+      "3": 320
+    }
+  },
+  "placeId": 0,
+  "referenceRange": 23.700000000000003,
+  "sourceCorrection": "Arena.server.luau: signZ=edgeZ-54, built in disposable source copy",
+  "scope": "Zero-ID Studio. Normal no-jump Humanoid movement at 16 studs per second. Two standing points used for the range and ray check, with player-height views at spawn, threshold and rally side.",
+  "finalSightline": {
+    "setup": "Native desktop Studio on the paired local Hall, after moving the entrance board 12 studs west.",
+    "observations": [
+      "From spawn the PvP warning and rally point were readable.",
+      "At the crossing the warning board cleared the center lane and the HUD read PvP ON."
+    ],
+    "rulesTravel": {
+      "input": "native virtual pointer",
+      "action": "TRAVEL TO OVERWORLD",
+      "terminal": "Portal reached. This local rehearsal stays in the same place.",
+      "placeId": 0
+    },
+    "limitations": "No inter-place transport or physical gamepad."
+  }
+}

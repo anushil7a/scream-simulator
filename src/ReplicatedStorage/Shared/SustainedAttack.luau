@@ -4,6 +4,9 @@
 local Attack={MaxDuration=4,Cooldown=5,TickInterval=.2,InputTimeout=.5,
  MinPulseInterval=.1,MinimumPower=.08,MaxDps=110,MaxTargets=128,MaxStep=.25}
 local EPS=1e-7
+function Attack.ContactDps(maxDps,power)
+ return maxDps*(.45+.55*power)
+end
 local function finite(n) return type(n)=="number" and n==n and math.abs(n)<math.huge end
 local function observe(s,now)
  if not finite(now) or now<0 or now<s.time then return false end
@@ -85,6 +88,7 @@ function Attack.Step(s,now,allowed,targets)
  if elapsed+EPS>=Attack.TickInterval then
   local dt=math.min(elapsed,Attack.MaxStep)
   a.lastTick=untilTime
+  local damageBudget=Attack.ContactDps(a.maxDps,a.power)*dt
   local seen={};local visited=0
   for _,id in ipairs(type(targets)=="table" and targets or {}) do
    visited+=1;if visited>Attack.MaxTargets then break end
@@ -96,7 +100,7 @@ function Attack.Step(s,now,allowed,targets)
     target={accumulated=0,applied=0};a.targets[id]=target;a.targetCount+=1
    end
    target.accumulated=math.min(a.maxDps*Attack.MaxDuration,
-    target.accumulated+a.maxDps*(.45+.55*a.power)*dt)
+    target.accumulated+damageBudget)
    local whole=math.floor(target.accumulated+EPS)
    local damage=whole-target.applied
    if damage>0 then

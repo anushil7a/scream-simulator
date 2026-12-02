@@ -30,8 +30,13 @@ for _,b in ipairs(BossCatalog.Entries) do
  local guide=Nav.Resolve('boss',b.id,data)
  eq(guide.position,Vector3.new(b.x,(b.y or 0)+3,b.z))
  check(guide.minimumLevel==b.level,'Boss guide minimum differs from encounter catalog')
+ check(guide.encounter and guide.encounter.floor==(b.y or 0) and guide.encounter.radius==b.radius
+  and guide.encounter.height==b.engageHeight,'Boss guide arrival bounds differ from encounter catalog')
 end
-for _,place in ipairs(Nav.Places) do check(Nav.Resolve('place',place.id,data)~=nil,'place missing') end
+for _,place in ipairs(Nav.Places) do
+ local guide=Nav.Resolve('place',place.id,data)
+ check(guide and not guide.encounter,'Place guide missing or inherited encounter bounds')
+end
 local function checkTraining(level,index,label)
  local home=Layout.TrainingHomes[index]
  local guide=Nav.Resolve('place','training',{level=level})
@@ -57,16 +62,54 @@ local function resolve(id)
  session.activeQuest=id;data.activeQuest=id;data.questNavigation=Nav.QuestTargets(session,givers)
  return Nav.Resolve('quest',id,data)
 end
+local beforeCrowd=Nav.QuestTargets(session,givers).crowd
+eq(beforeCrowd.position,givers.crowd.position)
+check(beforeCrowd.label=='Talk to '..Config.GetQuest('crowd').giver,'Crowd unlock lost Eric')
+local activeCrowd=resolve('crowd')
+check(not activeCrowd.encounter,'Quest guide inherited encounter bounds')
+check(activeCrowd.label=='West courtyard','Active Crowd still asks the player to talk to Eric')
+eq(activeCrowd.position,Vector3.new(-355,35,-240))
+data.quests.crowd={progress=1}
+check(resolve('crowd')==nil,'Completed Crowd kept an objective route')
+data.quests.crowd=nil
 local first=resolve('garden');eq(first.position,Layout.QuestMarkers[1].position)
 session.collected.Flowerbed228=true;eq(resolve('garden').position,Layout.QuestMarkers[2].position)
 session.collected.Flowerbed250=true;session.collected.Flowerbed272=true;check(resolve('garden')==nil,'finished markers persist')
-session.collected={};eq(resolve('beach').position,Layout.QuestMarkers[7].position)
+session.collected={}
+session.questMarkerOrigin=Vector3.new(-429,36,-160)
+check(resolve('garden').position.X==-430,'Garden guide skipped the east bed next to the player')
+session.collected.Flowerbed272=true;session.questMarkerOrigin=Layout.QuestMarkers[3].position
+check(resolve('garden').position.X==-460,'Garden guide skipped the nearest unwatered bed')
+session.collected.Flowerbed250=true;session.questMarkerOrigin=Layout.QuestMarkers[2].position
+check(resolve('garden').position.X==-490,'Garden guide did not advance to the last unwatered bed')
+session.collected.Flowerbed228=true;check(resolve('garden')==nil,'Garden guide returned a watered bed')
+session.collected={};session.questMarkerOrigin=Vector3.new(-489,36,-160)
+check(resolve('garden').position.X==-490,'Garden guide ignored the west entrance')
+session.collected.Flowerbed228=true;session.questMarkerOrigin=Layout.QuestMarkers[1].position
+check(resolve('garden').position.X==-460,'West approach did not advance toward the middle bed')
+session.collected={};session.questMarkerOrigin=nil
+eq(resolve('beach').position,Layout.QuestMarkers[7].position)
+session.questMarkerOrigin=Vector3.new(150,4,455)
+check(resolve('beach').position.X==140,'Beach guide ignored the nearby east pickup')
+session.collected.Bottle4=true;session.questMarkerOrigin=Vector3.new(140,1.9,455)
+check(resolve('beach').position.X==80,'Beach guide skipped the nearby pickup after Bottle4')
+session.collected.Bottle3=true
+check(resolve('beach').position.X==200,'Beach guide did not select the next closest untouched bottle')
+for index=1,6 do session.collected['Bottle'..index]=true end
+check(resolve('beach')==nil,'Collected beach bottles remained in the route')
+data.activeQuest=nil;session.activeQuest=nil
+data.questNavigation=Nav.QuestTargets(session,givers)
+eq(Nav.Resolve('quest','beach',data).position,givers.beach.position)
+session.collected={};session.questMarkerOrigin=nil
 eq(resolve('delivery').position,Layout.CafePickup)
 session.carrying=true
 for _,stop in ipairs(Layout.DeliveryStops) do session.deliveryStop=stop.id;eq(resolve('delivery').position,stop.position) end
 session.deliveryStop='invalid';check(resolve('delivery')==nil,'invalid delivery persists')
 session.carrying=false;eq(resolve('sprint').position,Layout.QuestMarkers[5].position)
 session.raceStart=123;eq(resolve('sprint').position,Layout.QuestMarkers[6].position)
+check(resolve('sprint').action=='RaceFinish','Active race omitted its finish stage')
+session.raceStart=nil
+check(resolve('sprint').action=='RaceStart','Pre-race guide omitted its start stage')
 eq(resolve('nick').position,bots[1].start) -- giver only, never puzzle solution
 check(resolve('practice_beams')==nil,'retired quest exposed')
 data.quests.garden={progress=3};check(resolve('garden')==nil,'complete target persists')
@@ -97,7 +140,11 @@ local function compare()
  for _,q in ipairs(Config.Quests) do
   local a,b=before[q.id],after[q.id]
   check((a==nil)==(b==nil),'target availability changed '..q.id)
-  if a then eq(a.position,b.position);check(a.label==b.label,'label changed '..q.id) end
+  if a and q.id=='crowd' and session.activeQuest==q.id then
+   eq(b.position,Layout.CrowdApproach);check(b.label=='West courtyard','Active Crowd did not route to the courtyard')
+  elseif a then
+   eq(a.position,b.position);check(a.label==b.label,'label changed '..q.id)
+  end
  end
 end
 for _,q in ipairs(Config.Quests) do data.availableQuests[q.id]=true end

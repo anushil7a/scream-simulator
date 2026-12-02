@@ -18,9 +18,16 @@ local function button(_,name,text,size,pos,callback)local b={Text=text,callback=
 local function cancelCapture()end;local function closeConversation()closed+=1 end
 local function closeMenu()modal.Visible=false end -- Lifecycle exercised separately by shop_modal_lifecycle.py
 local action={FireServer=function(_,verb,id)table.insert(sent,{verb,id})end}
-local goals={garden=3,practice_beams=3,beach=6,delivery=1};local Config={GetQuest=function(id)return goals[id] and {goal=goals[id]}end}
+local goals={garden=3,practice_beams=3,beach=6,delivery=1,arena_assist=1}
+local names={arena_assist='Team Effort'}
+local Config={GetQuest=function(id)return goals[id] and {goal=goals[id],name=names[id]}end}
 local data={quests={}}
-local academy={refreshTestLauncher=function()end,NavigationCatalog={Resolve=function()return nil end}}
+local route,selected
+local academy={
+ refreshTestLauncher=function()end,
+ NavigationCatalog={Resolve=function(_,id)return id==route and {} or nil end},
+ selectGuide=function(kind,id)selected={kind,id}end,
+}
 '''
 checks=r'''
 for _,id in ipairs({'garden','practice_beams','beach','delivery'})do
@@ -35,11 +42,64 @@ for _,id in ipairs({'garden','practice_beams','beach','delivery'})do
   local all='';for _,l in ipairs(texts)do all..=l.Text end
   check((all:find('Restarting resets this unfinished progress.',1,true)~=nil)==restart,'Restart disclosure mismatch '..id..' '..kind)
   check((b.Text:find('Restart: ',1,true)==1)==restart,'Restart label mismatch '..id..' '..kind)
+  if kind=='active' then
+   check(all:find('In progress: Task',1,true)~=nil and #buttons==3,'Active task without a route offered a duplicate action')
+   check(#sent==0 and closed==0,'Rendering active task sent an action')
+   continue
+  end
   check(b.Active==(kind~='claimed') and b.AutoButtonColor==b.Active,'Claimed interaction changed')
   b.callback()
   if kind=='claimed'then check(#sent==0 and closed==0,'Claimed task sent action')
-  else check(#sent==1 and sent[1][1]==(kind=='complete' and 'ClaimQuest' or 'AcceptQuest') and sent[1][2]==id and closed==1,'Action contract changed')end
+  else check(#sent==1 and sent[1][1]==(kind=='complete' and 'ClaimQuest' or 'AcceptQuest') and (kind=='complete' and sent[1][2]==id or kind~='complete' and sent[1][2].id==id) and closed==1,'Action contract changed')end
  end
+end
+-- Reopening Mar with a Garden task active should resume guidance without a duplicate accept.
+texts={};buttons={};sent={};closed=0;data.activeQuest='garden';route='garden';selected=nil
+local garden={id='garden',name='Rambla Gardens',description='Water three flowerbeds.'}
+local dialogue={name='Mar Soler',line='Hello',hint='Hint',quests={garden}}
+showConversation(dialogue)
+check(#buttons==4 and buttons[2].Text=='Continue: Rambla Gardens','Active task did not promote its guide')
+check(buttons[2].Active~=false,'Active task guide was disabled')
+local click=buttons[2].callback
+click()
+check(#sent==0 and closed==1 and selected and selected[1]=='quest' and selected[2]=='garden','Continuing did not select only the active route')
+closed=0;selected=nil;route=nil
+click()
+check(#sent==0 and closed==0 and not selected,'Stale continue action left dialogue')
+route='garden';data.activeQuest='beach'
+click()
+check(#sent==0 and closed==0 and not selected,'Switched quest kept a stale continue action')
+route=nil;data.activeQuest=nil
+if not historical then
+ texts={};buttons={};sent={};closed=0
+ data.activeQuest='arena_assist';data.questAttempt=17;data.quests={garden={progress=1},beach={progress=6}}
+ local beach={id='beach',name='Leave Only Footprints',description='Collect litter.',complete=true}
+ showConversation({name='Mar Soler',line='Hello',hint='Hint',quests={garden,beach}})
+ check(buttons[2].Text=='Switch to: Rambla Gardens','Dialogue hid that accepting replaces an active quest')
+ check(buttons[3].Text=='Claim: Leave Only Footprints','Dialogue called an earned claim a switch')
+ local copy='';for _,l in ipairs(texts)do copy..=l.Text..'\n' end
+ check(copy:find('Switching ends Team Effort. Unfinished progress resets.',1,true)~=nil,'Dialogue hid the name or cost of the replaced quest')
+ check(copy:find('Restarting resets this unfinished progress.',1,true)~=nil,'Switching hid the reset of the destination quest')
+ check(#sent==0 and closed==0,'Rendering a switch changed quest state')
+ buttons[2].callback()
+ check(#sent==1 and sent[1][1]=='AcceptQuest' and sent[1][2].id=='garden' and sent[1][2].fromAttempt==17 and closed==1,'Switch omitted the rendered attempt')
+ texts={};buttons={};sent={};closed=0
+ showConversation({name='Mar Soler',line='Hello',hint='Hint',quests={beach}})
+ for _,l in ipairs(texts)do check(not l.Text:find('Unfinished progress resets.',1,true),'Earned claims displayed a switch warning')end
+ if conversationView.layout then
+  texts={};buttons={};data.quests={}
+  showConversation(dialogue)
+  local warning,detail,choice=texts[2],texts[3],buttons[2]
+  conversationView.layout({X=491,Y=145})
+  check(warning.LayoutOrder<choice.LayoutOrder and choice.LayoutOrder<detail.LayoutOrder,'Short dialogue clipped the first switch behind the description')
+  conversationView.layout({X=800,Y=375})
+  check(warning.LayoutOrder<detail.LayoutOrder and detail.LayoutOrder<choice.LayoutOrder,'Wider dialogue did not restore the description before the switch')
+  texts={};buttons={};data.quests={garden={progress=1}}
+  showConversation(dialogue)
+  conversationView.layout({X=491,Y=145})
+  check(texts[3].LayoutOrder<buttons[2].LayoutOrder and texts[3].Text:find('Restarting resets',1,true),'Short dialogue moved a second reset warning after the switch')
+ end
+ data.activeQuest=nil;data.questAttempt=nil;data.quests={}
 end
 -- The server supplies unlocked dialogue choices; absent/locked choices stay absent.
 texts={};buttons={};sent={};showConversation({name='NPC',line='Hello',hint='Hint',quests={}})
@@ -75,15 +135,26 @@ def run(fragment,error=None):
  out=r.stdout+r.stderr
  if error:assert r.returncode and error in out,out;print('PASS expected failure:',error)
  else:print(out,end='');assert r.returncode==0
-if a.baseline:run(f,'Restart disclosure mismatch garden partial')
+if a.baseline:
+ setup+='\nlocal historical=true\n'
+ checks=checks.replace("(kind=='complete' and sent[1][2]==id or kind~='complete' and sent[1][2].id==id)","sent[1][2]==id")
+ run(f,'Restart disclosure mismatch garden partial')
 else:
  run(f)
  if a.negative_controls:
   for old,new,error in [
+   ('switching and "Switch to: " or ','','Dialogue hid that accepting replaces an active quest'),
+   ('current and current.name or "your current task"','"your current task"','Dialogue hid the name or cost of the replaced quest'),
+   ('if switching and not switchWarningShown then','if activeQuest and not switchWarningShown then','Earned claims displayed a switch warning'),
    ('restarting and "\\n\\nRestarting resets this unfinished progress."','false and "\\n\\nRestarting resets this unfinished progress."','Restart disclosure mismatch garden partial'),
    ('restarting and "Restart: "','false and "Restart: "','Restart label mismatch garden partial'),
-   (' and data.activeQuest~=q.id','','Restart disclosure mismatch garden active'),
-   ('q.complete and "ClaimQuest" or "AcceptQuest"','"AcceptQuest"','Action contract changed')]:
+   ('if not q.claimed and not q.complete and data.activeQuest==q.id then','if false then','Active task without a route offered a duplicate action'),
+   ('if data.activeQuest~=q.id or not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end','if false then return end','Stale continue action left dialogue'),
+   ('if data.activeQuest~=q.id or not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end','if not academy.NavigationCatalog.Resolve("quest",q.id,data) then return end','Switched quest kept a stale continue action'),
+   ('action:FireServer("ClaimQuest",q.id)','action:FireServer("AcceptQuest",{id=q.id,fromAttempt=fromAttempt})','Action contract changed')]:
    assert f.count(old)==1,old;run(f.replace(old,new),error)
 
-if a.negative_controls and not a.baseline: run(f.replace('  conversationView.orderOptions()', '  conversationView.secondaryOrder=-5;conversationView.orderOptions()'), 'Compact dialogue did not prioritize quest')
+if a.negative_controls and not a.baseline:
+ run(f.replace('  conversationView.orderOptions()', '  conversationView.secondaryOrder=-5;conversationView.orderOptions()'), 'Compact dialogue did not prioritize quest')
+ run(f.replace('if firstSwitch and not restarting then','if false then'),'Short dialogue clipped the first switch behind the description')
+ run(f.replace('if firstSwitch and not restarting then','if firstSwitch then'),'Short dialogue moved a second reset warning after the switch')

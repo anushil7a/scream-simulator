@@ -13,6 +13,7 @@ zone=zone[:zone.index('\nend',zone.index('function academy.layoutZone('))+4]
 guide_start=client.index('academy.guide=academy.NavigationGuide.new(gui,function(ground)')
 guide=client[guide_start:client.index('\nownClient(',guide_start)]
 PRE=r'''
+local hallLayout=require('../prototypes/resonance-arena/Layout')
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local function near(a,b)return math.abs(a-b)<1e-8 end
 local Vector3={}
@@ -22,7 +23,7 @@ local Vector2={new=function(x,y)return {X=x,Y=y}end}
 local UDim2={new=function(x,ox,y,oy)return {X={Scale=x,Offset=ox},Y={Scale=y,Offset=oy}}end,fromScale=function(x,y)return {X={Scale=x,Offset=0},Y={Scale=y,Offset=0}}end,fromOffset=function(x,y)return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}}end}
 local UDim={new=function(s,o)return {Scale=s,Offset=o}end}
 local Color3={fromRGB=function(r,g,b)return {r,g,b}end}
-local Enum={Font={GothamBold=1},AspectType={FitWithinMaxSize=1}}
+local Enum={Font={GothamBold=1,GothamMedium=2},AspectType={FitWithinMaxSize=1}}
 local objects={};local Instance={new=function(c)local o={ClassName=c};table.insert(objects,o);return o end}
 local Layout=(function()
 '''
@@ -93,12 +94,20 @@ for x=-320,320,5 do for z=-180,190,5 do
  end
 end end
 local zoneValues={Text=''};local zoneWrites=0
-local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold='white','gold';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
-local bossHint,protectionEnds
+local zoneShade={Enabled=true}
+local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
+function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
+local function normalZoneStyle()
+ return zone.Font==Enum.Font.GothamMedium and zone.BackgroundColor3==dark
+  and zone.BackgroundTransparency==.08 and zoneShade.Enabled
+end
+local bossHint,arenaBossHint,protectionEnds
 local attributes={};local humanoid={Health=100}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return humanoid end,GetAttribute=function(_,key)return attributes[key]end}
 local p={Character=character,GetAttribute=function(_,name)
  if name=='ProtectionEnds' then return protectionEnds end
+ if name=='ArenaBossCombatHint' then return arenaBossHint end
+ if name=='BossCombatHintSource' then return nil end
  return bossHint
 end}
 local now=10
@@ -119,19 +128,48 @@ check(zone.Text==bossHint and zone.TextColor3==gold,'Boss hint did not use exist
 bossHint=nil
 attributes.TrainingStrikeAt=11;attributes.TrainingStrikeCenter=Vector3.new(0,17,110)
 academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Targeted strike did not reach the status lane')
+check(academy.trainingWarning==true,'Training arrival did not receive the targeted strike')
+check(zone.Font==Enum.Font.GothamBold and zone.TextColor3==white,'Training warning lost steady bold light text')
+local danger=zone.BackgroundColor3
+check(type(danger)=='table' and danger[1]==85 and danger[2]==31 and danger[3]==38
+ and zone.BackgroundTransparency==.02,'Training warning did not use an opaque danger plate')
+check(not zoneShade.Enabled,'Training warning retained a dimming gradient')
+local warningWrites=zoneWrites
+for _,time in ipairs({10.2,10.6,10.99})do now=time;academy.refreshZone() end
+check(zoneWrites==warningWrites,'Stable training warning restyled as windup advanced')
+now=10
 root.Position=Vector3.new(4,20,110);academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Warning ended on the inclusive strike edge')
 root.Position=Vector3.new(4.1,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Leaving the circle retained the training cue')
+check(academy.trainingWarning==false,'Training arrival retained the strike outside its radius')
 root.Position=Vector3.new(0,23.01,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Ground warning retained above the damage band')
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Crossing back into the circle missed the warning')
 humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dead character retained the training cue')
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')
+check(normalZoneStyle() and zone.TextColor3==gold,'Training warning style leaked into boss status')
 bossHint=nil
-now=11;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Expired training cue retained')
+now=11.1;academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Training cue disappeared before a delayed impact')
+attributes.TrainingStrikeAt=nil;academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Cleared training strike retained grace')
+check(normalZoneStyle() and zone.TextColor3==white,'Warning styling leaked into ordinary status')
+attributes.TrainingStrikeAt=11
+now=11.25;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Expired training cue retained')
+attributes.TrainingStrikeAt=math.huge;academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Invalid training deadline retained the cue')
+attributes.TrainingStrikeAt=nil
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Cafe path HUD unsafe')
 root.Position=Vector3.new(0,35,0);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','HUD ignores height band')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,(Layout.ZoneMin.Y+Layout.ZoneMax.Y)/2,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Existing stadium cue mislabeled')
+bossHint='Step off the circles'
+academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss changed the PvP label')
+arenaBossHint='Step between lanes'
+academy.refreshZone();check(zone.Text=='PvP ON • Step between lanes','Stadium boss warning disappeared under the PvP label')
+root.Position=Vector3.new(0,20,0)
+academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Stadium warning leaked into Garden PvP')
+root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,3,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
+bossHint=nil;arenaBossHint=nil
+academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Resolved warning left a stale PvP cue')
 p.Character=nil;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Missing character shows stale PvP')
 local prior=zoneWrites;for _=1,1000 do academy.refreshZone()end;check(zoneWrites==prior,'Unchanged zone writes UI every frame')
 p.Character=character;root.Position=Vector3.new(51,19.8,113)
@@ -159,17 +197,24 @@ Config.ResonanceLayout={Contains=function()return false end}
 academy.refreshZone()
 check(not classified(terrace) and zone.Text=='SAFE • PvP OFF','City route warning leaked into Resonance Hall')
 local cityArena,originalTime=Config.InArena,now
-Config.ResonanceLayout={Hall={},Contains=function()return true end,IsSafeApron=function(pos)return pos.Z>=50 end}
-Config.ResonanceTravel=true
-Config.InArena=function(pos)return pos.Z<50 end
+Config.ResonanceLayout=hallLayout
+Config.InArena=function(pos)return hallLayout.Contains(hallLayout.Hall,pos) and not hallLayout.IsSafeApron(pos) end
 protectionEnds=now+1
-root.Position=Vector3.new(0,3.8,54);academy.refreshZone()
-check(zone.Text=='TRAINING PORTAL • SAFE','Spawn shield replaced the safe apron label')
-root.Position=Vector3.new(0,3.8,49);academy.refreshZone()
+root.Position=Vector3.new(hallLayout.HallEntry.x,3.8,hallLayout.HallEntry.z)
+academy.refreshZone()
+check(zone.Text=='TRAINING PORTAL • SAFE','Standalone Hall lost the training portal badge')
+Config.ResonanceTravel=true
+for _,linked in {false,true} do
+ Config.ResonanceTravelLinked=linked
+ academy.refreshZone()
+ check(zone.Text=='OVERWORLD PORTAL • SAFE','Paired Hall apron does not name its overworld portal')
+end
+root.Position=Vector3.new(0,3.8,hallLayout.Apron.startZ-1);academy.refreshZone()
 check(zone.Text=='PvP • SPAWN SHIELD' and zone.TextColor3==gold,'Hall PvP badge omitted active spawn shield')
 now=protectionEnds;academy.refreshZone()
 check(zone.Text=='RESONANCE HALL • PvP ON' and zone.TextColor3~=gold,'Hall badge retained an expired spawn shield')
 protectionEnds=nil;Config.InArena=cityArena;Config.ResonanceTravel=nil;now=originalTime
+Config.ResonanceTravelLinked=nil
 Config.ResonanceLayout=nil
 root.Position=Vector3.new(80,19.8,126);academy.refreshZone()
 check(zone.Text=='GARDEN • PvP ON','Advance warning displaced live Garden PvP')
@@ -177,18 +222,57 @@ root.Position=Vector3.new(51,19.8,113);bossHint='Step off the circles';academy.r
 check(zone.Text==bossHint,'Advance warning displaced an active boss warning')
 bossHint=nil;attributes.TrainingStrikeAt=12;attributes.TrainingStrikeCenter=Vector3.new(51,17,113);academy.refreshZone()
 check(zone.Text=='MOVE OR DODGE','Advance warning displaced an active training warning')
-attributes.TrainingStrikeAt=nil;ahead=false;academy.refreshZone()
+local saveNotice={Size={X={Offset=250},Y={Offset=28}},
+ Position=UDim2.new(.5,-125,0,40),Text='Temporary progress · saving unavailable',Visible=true}
+for _,size in ipairs({{1920,819,false,240,24,13},{667,315,true,242,15,15},{320,568,true,180,14,11}})do
+ academy.layoutZone({X=size[1],Y=size[2]},size[3],saveNotice)
+ check(zone.Size.X.Offset==size[4] and zone.Size.Y.Offset==size[5] and zone.TextSize==size[6],
+  'Resizing changed the warning panel bounds')
+ check(zone.Text=='MOVE OR DODGE' and zone.Font==Enum.Font.GothamBold and zone.TextColor3==white
+  and not zoneShade.Enabled,'Resizing dimmed the active warning')
+end
+root.Position=Vector3.new(0,20,0);academy.refreshZone()
+check(zone.Text=='GARDEN • PvP ON' and normalZoneStyle() and zone.TextColor3[2]==140,
+ 'Training warning style leaked into PvP status')
+root.Position=Vector3.new(51,19.8,113);attributes.TrainingStrikeAt=nil;ahead=false;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Advance warning remained after dangerous markers cleared')
-for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=844,Y=390},{X=1280,Y=720}})do
+for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=447,Y=220},{X=448,Y=220},{X=750,Y=381},{X=820,Y=359},{X=820,Y=360},{X=844,Y=390},
+ {X=820,Y=539},{X=820,Y=540},{X=1179,Y=765},{X=820,Y=1110},{X=1280,Y=720},{X=1920,Y=819}})do
  for _,touch in ipairs({false,true})do
-  academy.layoutZone(viewport,touch)
+  academy.layoutZone(viewport,touch,saveNotice)
   local x=viewport.X*zone.Position.X.Scale+zone.Position.X.Offset
   local y=viewport.Y*zone.Position.Y.Scale+zone.Position.Y.Offset
   check(x>=0 and x+zone.Size.X.Offset<=viewport.X and y>=0 and y+zone.Size.Y.Offset<=viewport.Y,'Zone outside viewport')
+  local saveX=viewport.X*saveNotice.Position.X.Scale+saveNotice.Position.X.Offset
+  local saveY=saveNotice.Position.Y.Offset
+  check(saveNotice.Visible and saveNotice.Text=='Temporary progress · saving unavailable','Status layout changed save visibility or copy')
+  if not touch and viewport.X>=820 and viewport.Y>=360 then
+   local bossLeft=(viewport.X-228)/2
+   check(x+zone.Size.X.Offset<=bossLeft-8 and saveX+saveNotice.Size.X.Offset<=bossLeft-8,
+    'Status badges overlap the centered boss nameplate lane')
+   check(y>=182+6 and saveY>=y+zone.Size.Y.Offset+4 and saveY+saveNotice.Size.Y.Offset<=viewport.Y-108-8,
+    'Status badges overlap the desktop guide or player health')
+  elseif touch and viewport.X>=820 and viewport.Y>=540 then
+   check(saveX+saveNotice.Size.X.Offset<=(viewport.X-228)/2-8,
+    'Tablet save badge overlaps the centered boss nameplate lane')
+   check(saveY>=278+6 and saveY+saveNotice.Size.Y.Offset<=math.min(viewport.Y-203,viewport.Y*.6)-8,
+    'Tablet save badge overlaps Guide or movement controls')
+  else
+   check(saveX==(viewport.X-250)/2 and saveY==40,'Compact/short saving status moved from existing slot')
+  end
+  local touchLandscape=touch and viewport.X>=448 and viewport.X>viewport.Y and viewport.Y<540
   if touch or viewport.X<820 then
-   check(y-48>=1 and 64-y-zone.Size.Y.Offset>=1 and x+zone.Size.X.Offset<=viewport.X-120,'Compact zone overlaps existing top buttons/HUD/right launcher lane')
+   check(y>=48 and 64-y-zone.Size.Y.Offset>=1 and x+zone.Size.X.Offset<=viewport.X-120,
+    'Compact zone overlaps existing top buttons/HUD/right launcher lane')
    check(160-y-zone.Size.Y.Offset>=97,'Compact zone intrudes quest lane')
-  else check(40-y-zone.Size.Y.Offset>=4,'Desktop zone touches save status')end
+   if touchLandscape then
+    check(zone.TextSize==15 and zone.Size.X.Offset==242 and zone.Size.Y.Offset==15,
+     'Landscape touch zone lost its readable warning bounds')
+   else
+    check(y==49 and zone.TextSize==11 and zone.Size.X.Offset<=190,
+     'Expanded zone leaked to a different layout')
+   end
+  elseif viewport.Y<360 then check(saveY-y-zone.Size.Y.Offset>=4,'Short desktop zone touches save status')end
  end
 end
 print('PASS '..n..' actual Map10 canonical fill/edge/projection + local zone cue assertions; mocked GUI, native/mobile still required')
@@ -214,14 +298,38 @@ if __name__=='__main__':
   run(source.replace('finish.X.Scale-start.X.Scale,finish.Y.Scale-start.Y.Scale','1,1',1),True)
   run(source.replace('CityMap.GardenPvp(map,compact)','CityMap.NoGardenPvp(map,compact)',1).replace(' CityMap.GardenPvp(map,compact)','',1),True)
   for old,new,expected in [
+   ('arenaBossHint and ("PvP ON • "..arenaBossHint)', 'false', 'Stadium boss warning disappeared under the PvP label'),
    ('academy.TrainingRules.ContainsStrike(center,position)','true','Leaving the circle retained the training cue'),
    ('academy.TrainingRules.ContainsStrike(center,position)','academy.TrainingRules.ContainsStrike(center,Vector3.new(position.X,center.Y+3,position.Z))','Ground warning retained above the damage band'),
-   ('workspace:GetServerTimeNow()<strikeAt','true','Expired training cue retained'),
+   ('academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow())',
+    'type(strikeAt)=="number" and workspace:GetServerTimeNow()<strikeAt','Training cue disappeared before a delayed impact'),
+   ('academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow())','true','Cleared training strike retained grace'),
    ('or pvpAhead and "SAFE • PvP AHEAD"', 'or false and "SAFE • PvP AHEAD"', 'Approach did not distinguish safe now from upcoming PvP'),
+   ('Config.ResonanceTravel and "OVERWORLD PORTAL • SAFE" or "TRAINING PORTAL • SAFE"',
+    '"TRAINING PORTAL • SAFE"', 'Paired Hall apron does not name its overworld portal'),
    ('value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"',
     'value="RESONANCE HALL • PvP ON"', 'Hall PvP badge omitted active spawn shield'),
    ('layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)',
     'layout and enabled', 'Hall badge retained an expired spawn shield'),
+   ('zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15',
+    'zone.Position=UDim2.fromOffset(14,48);zone.TextSize=11','Resizing changed the warning panel bounds'),
+   ('zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15',
+    'zone.Position=UDim2.fromOffset(14,44);zone.TextSize=15','Compact zone overlaps existing top buttons'),
+   ('zone.Font=warning and Enum.Font.GothamBold or Enum.Font.GothamMedium',
+    'zone.Font=Enum.Font.GothamMedium','Training warning lost steady bold light text'),
+   ('zone.TextColor3=warning and white or','zone.TextColor3=warning and gold or',
+    'Training warning lost steady bold light text'),
+   ('zone.BackgroundTransparency=warning and .02 or .08','zone.BackgroundTransparency=.08',
+    'Training warning did not use an opaque danger plate'),
+   ('shade.Enabled=not warning','shade.Enabled=true','Training warning retained a dimming gradient'),
+   ('shade.Enabled=not warning','shade.Enabled=false','Training warning style leaked into boss status'),
+   ('if zone.Text~=value then','if true then','Stable training warning restyled as windup advanced'),
+   (' local badgeTop=',' if academy.trainingWarning then zone.Font=Enum.Font.GothamMedium end\n local badgeTop=',
+    'Resizing dimmed the active warning'),
+   ('local leftRail=not touch and viewport.X>=820 and viewport.Y>=360','local leftRail=false',
+    'Status badges overlap the centered boss nameplate lane'),
+   ('local tabletSave=touch and viewport.X>=820 and viewport.Y>=540','local tabletSave=false',
+    'Tablet save badge overlaps the centered boss nameplate lane'),
   ]:
    assert zone.count(old)==1
    run(source,expected,zone.replace(old,new))

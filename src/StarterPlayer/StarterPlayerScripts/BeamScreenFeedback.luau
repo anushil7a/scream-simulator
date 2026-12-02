@@ -39,9 +39,30 @@ local function applyRays(self,length,alpha)
   ray.BackgroundTransparency=alpha
  end
 end
+local function paint(self,launch,hit)
+ local visible=launch>0 or hit>0
+ if self.root and self.root.Visible~=visible then self.root.Visible=visible end
+ if launch~=self.lastLaunch then
+  self.lastLaunch=launch
+  if launch>0 then
+   applyRays(self,RAY_MIN_LEN+RAY_PULSE_LEN*launch,1-.12*launch)
+  else
+   applyRays(self,RAY_MIN_LEN+RAY_PULSE_LEN,1)
+  end
+ end
+ if hit~=self.lastHit then
+  self.lastHit=hit
+  if hit>0 then
+   applyMarks(self,HIT_OFFSET+HIT_TRAVEL*(1-hit),HIT_MIN_LEN+HIT_PULSE_LEN*hit,hitColor(hit),1-.4*hit)
+  else
+   applyMarks(self,HIT_OFFSET,HIT_MIN_LEN+HIT_PULSE_LEN,HIT_ONSET_COLOR,1)
+  end
+ end
+end
 function Feedback.new(parent)
  local root=frame(parent,"BeamScreenFeedback",UDim2.fromScale(1,1),UDim2.fromScale(.5,.5));root.Visible=false
- local self=setmetatable({root=root,rays={},marks={},sequence=0,clock=0,launchEnds=0,hitEnds=0,nextHit=0,destroyed=false},Feedback)
+ local self=setmetatable({root=root,rays={},marks={},sequence=0,clock=0,launchEnds=0,hitEnds=0,nextHit=0,
+  lastLaunch=0,lastHit=0,destroyed=false},Feedback)
  local raySize=UDim2.fromOffset(RAY_MIN_LEN+RAY_PULSE_LEN,RAY_THICK)
  for i,p in ipairs(LAUNCH_LAYOUT)do
   local ray=frame(root,"Launch"..i,raySize,UDim2.fromScale(p[1],p[2]));ray.Rotation=p[3];self.rays[i]=ray
@@ -73,26 +94,14 @@ function Feedback:Hit(now,allowed)
 end
 function Feedback:Clear()
  self.launchEnds=0;self.hitEnds=0
- if self.root then self.root.Visible=false end
- applyRays(self,RAY_MIN_LEN+RAY_PULSE_LEN,1)
- applyMarks(self,HIT_OFFSET,HIT_MIN_LEN+HIT_PULSE_LEN,HIT_ONSET_COLOR,1)
+ paint(self,0,0)
 end
 function Feedback:Step(now,visible,reduced)
  if self.destroyed then return end
  if not self:Time(now) or visible~=true or reduced==true then self:Clear();return end
  local launch=math.clamp((self.launchEnds-now)/.45,0,1)
  local hit=math.clamp((self.hitEnds-now)/.25,0,1)
- self.root.Visible=launch>0 or hit>0
- if launch>0 then
-  applyRays(self,RAY_MIN_LEN+RAY_PULSE_LEN*launch,1-.12*launch)
- else
-  applyRays(self,RAY_MIN_LEN+RAY_PULSE_LEN,1)
- end
- if hit>0 then
-  applyMarks(self,HIT_OFFSET+HIT_TRAVEL*(1-hit),HIT_MIN_LEN+HIT_PULSE_LEN*hit,hitColor(hit),1-.4*hit)
- else
-  applyMarks(self,HIT_OFFSET,HIT_MIN_LEN+HIT_PULSE_LEN,HIT_ONSET_COLOR,1)
- end
+ paint(self,launch,hit)
 end
 function Feedback:Destroy()
  if self.destroyed then return end

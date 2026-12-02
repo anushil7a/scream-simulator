@@ -27,7 +27,11 @@ local function fixture()
   setmetatable(node,{__index=fields,__newindex=function(n,k,v)fields[k]=v;n.writes[k]=(n.writes[k] or 0)+1 end})
   table.insert(f.nodes,node);return node
  end}
- local Config={MaxLevel=100};local gui={AbsoluteSize={X=1000,Y=700}};local controls={}
+ local Config={MaxLevel=100};local gui={AbsoluteSize={X=1000,Y=700},AbsolutePosition={X=0,Y=0}}
+ local controlValues,positionWrites={},0
+ local controls=setmetatable({},{__index=controlValues,__newindex=function(_,key,value)
+  controlValues[key]=value;if key=="Position" then positionWrites+=1 end
+ end})
  local function refreshQuestObjects()end
 '''
 TAIL = r'''
@@ -140,11 +144,12 @@ for _,node in ipairs(current.nodes) do
 end
 level,coin,hp,track,xp,xpTrack=rect(badge),rect(current.coins),rect(current.health),rect(current.hf.Parent),rect(current.xp),rect(current.xf.Parent)
 local incoming=rect(current.incoming)
+check(current.incoming.TextSize==11,'Compact status card used the oversized dodge label')
 check(coin.x>=level.x+level.w+6 and incoming.x>=hp.x+hp.w+4,'Compact header or HP overlaps another label')
 check(track.y>hp.y+hp.h and xp.y>track.y+track.h and xpTrack.y>xp.y+xp.h,'Compact rows overlap')
 for _,sample in ipairs({{567,true,300},{390,true,700},{567,false,242}}) do
  current.place(sample[1],sample[2],false,0,true,sample[3])
- check(current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and rect(current.coins).w==128,'Standard status card did not restore')
+ check(current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and rect(current.coins).w==128 and current.incoming.TextSize==13,'Standard status card did not restore')
 end
 local function relative(node,parent)
  local pos,size=node.Position,node.Size
@@ -152,6 +157,143 @@ local function relative(node,parent)
 end
 local function overlaps(a,b)
  return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
+end
+do
+ local tablet=fixture()
+ local canvas={x=0,y=0,w=1179,h=761}
+ local controls,cast,dodge,sprint=tablet.actions(canvas.w,canvas.h,true)
+ local function actionsAt(rect,expectedX,expectedY,clear,stock)
+  local cluster=relative(controls,rect)
+  check(cluster.x==expectedX and cluster.y==expectedY,'Tablet actions lost their authored row or safe Jump gap')
+  for _,button in ipairs({cast,dodge,sprint}) do
+   local item=relative(button,cluster)
+   check(item.w>=44 and item.h==44 and (not clear or not overlaps(item,stock)),
+    'Stock Jump overlaps a tablet action')
+  end
+ end
+ local stock={x=1009,y=551,w=120,h=120}
+ actionsAt(canvas,905,566,false,stock)
+ local screen,frame,jump=tablet.addJump(stock)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ local writes,finds=tablet.actionCounters()
+ for _=1,120 do tablet.paintActions(canvas.w,canvas.h,true,true,false) end
+ local afterWrites,afterFinds=tablet.actionCounters()
+ check(afterWrites==writes and afterFinds==finds,'Unchanged control frames rewrote actions or searched for Jump')
+ tablet.change(frame,'Visible',false)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,905,566,false,stock)
+ tablet.change(frame,'Visible',true)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ tablet.change(screen,'Enabled',false)
+ tablet.paintActions(canvas.w,canvas.h,true,false,false)
+ actionsAt(canvas,741,566,true,stock)
+ tablet.change(screen,'Enabled',true)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ tablet.setTouchControls(false)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,905,566,false,stock)
+ tablet.setTouchControls(true)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ local sibling=tablet.siblingFrame(screen)
+ tablet.reparent(jump,sibling)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,905,566,false,stock)
+ tablet.reparent(jump,frame)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ tablet.reparent(frame,sibling)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,905,566,false,stock)
+ tablet.reparent(frame,screen)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ local playerGui=screen.Parent
+ tablet.reparent(screen,nil)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,905,566,false,stock)
+ tablet.reparent(screen,playerGui)
+ tablet.paintActions(canvas.w,canvas.h,true,true,false)
+ actionsAt(canvas,741,566,true,stock)
+ local inset={x=25,y=44,w=1179,h=761}
+ tablet.changeInset(inset.x,inset.y)
+ tablet.paintActions(inset.w,inset.h,true,true,false)
+ actionsAt(inset,741,610,true,stock)
+ tablet.change(jump,'AbsolutePosition',{X=998,Y=595})
+ local moved={x=998,y=595,w=120,h=120}
+ tablet.paintActions(inset.w,inset.h,true,true,false)
+ actionsAt(inset,730,610,true,moved)
+ tablet.change(jump,'AbsoluteSize',{X=120,Y=0})
+ tablet.paintActions(inset.w,inset.h,true,true,false)
+ actionsAt(inset,930,610,false,moved)
+ tablet.change(jump,'AbsoluteSize',{X=120,Y=120})
+ tablet.paintActions(inset.w,inset.h,true,true,false)
+ actionsAt(inset,730,610,true,moved)
+ tablet.removeJump(jump)
+ tablet.paintActions(inset.w,inset.h,true,true,false)
+ actionsAt(inset,930,610,false,moved)
+ tablet.addJump(moved)
+ tablet.paintActions(inset.w,inset.h,true,true,false)
+ actionsAt(inset,730,610,true,moved)
+ tablet.actions(inset.w,inset.h,false)
+ check(relative(controls,inset).x==930 and relative(controls,inset).y==703,'Desktop layout retained a touch Jump reservation')
+ tablet.actions(inset.w,inset.h,true)
+ actionsAt(inset,730,610,true,moved)
+end
+for _,sample in ipairs({{959,541,789,331,120,685,346,521},{1339,740,1169,530,120,1065,545,901},
+ {750,381,655,291,70,476,186,476}}) do
+ local w,h,jx,jy,jumpSize,baseX,baseY,shiftedX=table.unpack(sample)
+ local canvas={x=0,y=0,w=w,h=h};local stock={x=jx,y=jy,w=jumpSize,h=jumpSize}
+ local mobile=fixture()
+ local group=mobile.actions(w,h,true)
+ local before=relative(group,canvas)
+ check(before.x==baseX and before.y==baseY,'Measured device baseline changed')
+ mobile.addJump(stock)
+ mobile.paintActions(w,h,true,true,false)
+ local after=relative(group,canvas)
+ check(after.x==shiftedX and after.y==baseY and not overlaps(after,stock),
+  'Measured Android tablet or narrow phone Jump placement regressed')
+end
+for _,sample in ipairs({{330,120,87,40,14},{300,90,71,30,12}}) do
+ local h,jumpY,expectedTop,expectedHeight,textSize=table.unpack(sample)
+ local canvas={x=0,y=0,w=959,h=h}
+ local tablet=fixture()
+ local group,cast=tablet.actions(canvas.w,h,true)
+ local before=relative(tablet.aimActions(canvas.w,h,true),canvas)
+ check(before.x==324.5 and before.y==h*.5-56,'Aim card moved without a measured action shift')
+ local stock={x=789,y=jumpY,w=120,h=120}
+ local _,_,jump=tablet.addJump(stock)
+ tablet.paintActions(canvas.w,h,true,true,false)
+ local cluster=relative(group,canvas)
+ local castRect=relative(cast,cluster)
+ local card=tablet.aimActions(canvas.w,h,true)
+ local aim=relative(card,canvas)
+ check(castRect.x==521 and castRect.y==h-195 and not overlaps(castRect,stock),'Short tablet Cast still overlaps Jump')
+ check(aim.x==324.5 and aim.y==expectedTop and aim.h==expectedHeight and card.TextSize==textSize
+  and not overlaps(aim,castRect) and aim.y>=69,'Shifted touch controls overlap the target readout')
+ tablet.removeJump(jump)
+ tablet.paintActions(canvas.w,h,true,true,false)
+ local restored=relative(tablet.aimActions(canvas.w,h,true),canvas)
+ check(restored.y==before.y and restored.h==40,'Target readout did not restore its normal geometry')
+end
+for _,size in ipairs({{320,305},{340,305},{354,353},{390,300},{390,305},{454,300},{454,305},{539,352},{540,352}}) do
+ local width,height=table.unpack(size)
+ local root={x=0,y=0,w=width,h=height}
+ for _,tools in ipairs({false,true}) do
+  current.place(width,true,tools,height>=315 and 44 or 0,true,height)
+  local group,cast,dodge,sprint=current.actions(width,height,true)
+  local cluster=relative(group,root)
+  local card=relative(current.hud,root)
+  local facing=cluster.y<card.y+card.h and cluster.y+cluster.h>card.y
+  check(not facing or card.x+card.w+8<=cluster.x,'Compact landscape controls cover health and progression at '..width..'x'..height)
+  for _,button in ipairs({cast,dodge,sprint}) do
+   local item=relative(button,cluster)
+   check(item.w>=44 and item.h==44 and item.x+item.w<=width,'Packed touch action lost its target')
+  end
+ end
 end
 for _,size in ipairs({{448,150},{455,204},{455,205},{455,218},{479,238},{448,239},{455,260},{480,150},{491,162},{492,150},{509,162},{509,204},{509,205},{509,220},{566,238},{566,239},{566,244},{620,259},{620,298},{666,374},{390,700}}) do
  local width,height=table.unpack(size)
@@ -191,6 +333,12 @@ end
 for _,size in ipairs({{447,162},{510,149}}) do
  local controls,_,_,_,_,stacked=current.actions(size[1],size[2],true)
  check(not stacked and controls.Size.X.Offset==260,'Compact layout was forced below its supported dimensions')
+end
+for _,size in ipairs({{356,315,true},{384,315,true},{385,315,true},{386,315,false},{384,384,false},{384,314,false}}) do
+ local width,height,compact=table.unpack(size)
+ local _,_,_,_,test=current.actions(width,height,true)
+ check(test.Text==(compact and 'TEST' or 'TEST TOOLS') and test.Size.X.Offset==(compact and 56 or 86),
+  'Compact touch Test launcher disagrees with the Talk layout')
 end
 for _,height in ipairs({150,156,161,167,168,180,211,219,220}) do
  local root={x=0,y=0,w=491,h=height}
@@ -269,11 +417,13 @@ def fixture(source, name):
         short = next(line for line in source.splitlines() if 'local shortLandscape=' in line)
         compact_start = source.find(' local compactDesktop=not touch')
         sizing = source[compact_start:source.index(layout_call, compact_start)] if compact_start!=-1 else ''
-        status_layout = short + '\n' + sizing + layout_call
+        status_layout = " if f.actions then f.actions(width,viewport.Y,touch) end\n" + short + '\n' + sizing + layout_call
     actions = ''
     if 'function academy.layoutActions(' in source:
         start = source.index('function academy.layoutActions(')
-        layout = source[start:source.index('\nlocal talkTarget', start)]
+        layout = source[start:source.index('\nlocal nextResidentUi', start)]
+        aim_start=source.index('function academy.shortAimInset(')
+        aim_layout=source[aim_start:source.index('function academy.updateAimedBossPlate(',aim_start)]
         launcher = source[source.index(' local splitTalkLane='):source.index('\n hud.Position=', source.index(' local splitTalkLane='))]
         talk_size = next(line for line in source.splitlines() if line.startswith(' talkButton.Size='))
         talk_start = source.index(' if academy.stackedTouchActions then')
@@ -286,10 +436,79 @@ def fixture(source, name):
  local talkButton,noticeView,noticeLayout={}, {visible=false}, {}
  academy.presentTalk=function()end
  local NoticeLayout=require('../src/StarterPlayer/StarterPlayerScripts/NoticeLayout')
-''' + layout + '''
+ local function signal()
+  local handlers={}
+  return {Connect=function(_,callback)
+   local entry={callback=callback,live=true}
+   table.insert(handlers,entry)
+   return {Disconnect=function()entry.live=false end}
+  end,Fire=function(_,...)
+   for _,entry in ipairs(table.clone(handlers)) do if entry.live then entry.callback(...) end end
+  end}
+ end
+ local finds=0
+ local function mockNode(name,class,fields)
+  local node=fields or {}
+  node.Name=name;node.Children={};node.Signals={}
+  node.ChildAdded=signal();node.ChildRemoved=signal()
+  function node:IsA(kind)return class==kind or kind=='GuiObject' and (class=='Frame' or class=='GuiButton') end
+  function node:FindFirstChild(child)finds+=1;return self.Children[child]end
+  function node:GetPropertyChangedSignal(property)
+   self.Signals[property]=self.Signals[property] or signal()
+   return self.Signals[property]
+  end
+  return node
+ end
+ local playerGui=mockNode('PlayerGui','PlayerGui',{DescendantAdded=signal(),DescendantRemoving=signal()})
+ local GuiService=mockNode('GuiService','GuiService',{TouchControlsEnabled=true,GetInsetArea=function()end})
+ local aimInfo={Parent=gui}
+ local aimGui={AbsolutePosition={X=0,Y=0}}
+ gui=mockNode('ScreamUI','ScreenGui',gui)
+ local function connectClient(event,callback)return event:Connect(callback)end
+ local function ownClient(callback)f.cleanupJump=callback end
+ function f.change(node,property,value)
+  node[property]=value;node:GetPropertyChangedSignal(property):Fire()
+ end
+ function f.changeInset(x,y)f.change(gui,'AbsolutePosition',{X=x,Y=y})end
+ function f.setTouchControls(available)f.change(GuiService,'TouchControlsEnabled',available)end
+ function f.reparent(node,parent)
+  local previous=node.Parent
+  if previous then previous.Children[node.Name]=nil end
+  node.Parent=parent
+  if parent then parent.Children[node.Name]=node end
+  if previous then previous.ChildRemoved:Fire(node) end
+  if parent then parent.ChildAdded:Fire(node) end
+ end
+ function f.siblingFrame(screen)
+  local sibling=mockNode('OtherTouchFrame','Frame',{Visible=true})
+  f.reparent(sibling,screen)
+  return sibling
+ end
+ function f.addJump(r)
+  local function add(parent,node)
+   f.reparent(node,parent);playerGui.DescendantAdded:Fire(node);return node
+  end
+  local screen=playerGui.Children.TouchGui or add(playerGui,mockNode('TouchGui','ScreenGui',{Enabled=true}))
+  local frame=screen.Children.TouchControlFrame or add(screen,mockNode('TouchControlFrame','Frame',{Visible=true}))
+  local jump=add(frame,mockNode('JumpButton','GuiButton',{Visible=true,AbsolutePosition={X=r.x,Y=r.y},AbsoluteSize={X=r.w,Y=r.h}}))
+  return screen,frame,jump
+ end
+ function f.removeJump(node)
+  playerGui.DescendantRemoving:Fire(node);f.reparent(node,nil)
+ end
+ function f.actionCounters()return positionWrites,finds end
+''' + layout + '\n' + aim_layout + '''
+ function f.aimActions(width,height,touch)
+  academy.layoutAimCard({X=width,Y=height},touch,false)
+  return aimInfo
+ end
+ function f.paintActions(width,height,touch,visible,changed)
+  if academy.placeActions then academy.placeActions({X=width,Y=height},touch,visible,changed) end
+ end
  function f.actions(width,height,touch)
   local viewport={X=width,Y=height}
   local stackedActions=academy.layoutActions(viewport,touch,height<300 and width>height)
+  f.paintActions(width,height,touch,true,true)
   local CityMap={MiniLayout=function()return {available=height>=(touch and 315 or 168),width=90,height=44}end}
 ''' + '\n do\n' + launcher + '\n' + talk_size + '\n end\n' + talk_layout + '''
   return controls,castButton,dodgeButton,sprintButton,testButton,stackedActions,mark,talkButton
@@ -342,23 +561,29 @@ def main():
             ('xpText.TextScaled=true', 'xpText.TextScaled=false', 'XP warning label does not scale to fit'),
             ('xpScale.MaxTextSize=12;xpScale.MinTextSize=9', 'xpScale.MaxTextSize=10;xpScale.MinTextSize=9', 'XP warning text size constraint missing or misbounded'),
             ('xpScale.Parent=xpText', 'xpScale.Parent=hud', 'XP warning text size constraint missing or misbounded'),
-            ('academy.layoutStatusCard(touch and shortLandscape,compactDesktop and math.min(218,viewport.X-296) or nil)', 'academy.layoutStatusCard(false,compactDesktop and math.min(218,viewport.X-296) or nil)', 'Short touch card retained full footprint'),
+            ('academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth', 'academy.layoutStatusCard(false,touchStatusWidth', 'Short touch card retained full footprint'),
+            ('academy.incomingHit.TextSize=compact and 11 or 13', 'academy.incomingHit.TextSize=narrow and 11 or 13', 'Compact status card used the oversized dodge label'),
             ('stacked and UDim2.new(1,-width-106,0,6)', 'stacked and UDim2.new(1,-width-106,1,-195)', 'Touch action clipped or undersized'),
             (' and viewport.X>=448 and viewport.Y>=150', '', 'Compact layout was forced below its supported dimensions'),
             ('math.min(140,viewport.X-346)', '140', 'Narrow touch controls cover the PvP badge'),
             ('math.min(196,viewport.X-264)', '196', 'Narrow Beams overlaps the notice or reward launcher'),
-            ('castButton.TextWrapped=stacked and width<140', 'castButton.TextWrapped=false', 'Narrow Beams button lost text wrapping'),
+            ('castButton.TextWrapped=narrow or stacked and width<140', 'castButton.TextWrapped=false', 'Narrow Beams button lost text wrapping'),
             ('stacked and UDim2.new(1,-width-106,0,6)', 'stacked and UDim2.new(1,-width-106,0,math.max(0,viewport.Y-156))', 'Stack overlaps the training guide'),
             ('or UDim2.new(1,-98,0,50)', 'or UDim2.new(1,-246,0,50)', 'Stack overlaps the compact TALK button'),
             ('UDim2.new(1,-102,0,0)', 'UDim2.new(1,-102,0,60)', 'Compact TALK has no safe target'),
             ('talkButton.Position=viewport.Y<205 and', 'talkButton.Position=splitTalkLane and', 'Compact TALK has no safe target'),
             ('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120', 'academy.stackedTouchActions and (viewport.Y<205 and 40 or 84) or noticeLayout.baseTalkWidth or 120', 'Compact TALK has no safe target'),
+            ('touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)', 'false', 'Compact touch Test launcher disagrees with the Talk layout'),
+            ('local touchStatusWidth=academy.packedTouchActions', 'local touchStatusWidth=false and academy.packedTouchActions', 'Compact landscape controls cover health and progression'),
             ('compactDesktop and math.min(218,viewport.X-296) or nil', 'nil', 'Compact desktop wallet overlaps Beams'),
             ('coins.TextScaled=narrow', 'coins.TextScaled=false', 'Compact desktop wallet lost its exact currency lane'),
             ('compact and math.min(112,width-92) or 114', 'compact and 112 or 114', 'Compact desktop defender cue is clipped or overlaps health'),
             ('else testTop=math.clamp(viewport.Y-148,0,14) end', 'else testTop=14 end', 'Compact desktop Test Tools overlaps Beams'),
             ('local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)', 'local toolsBesideMap=false', 'Compact desktop Test Tools overlaps Beams'),
             ('stackedActions and 84 or viewport.X<432', 'stackedActions and 112 or viewport.X<432', 'Test Tools overlaps a combat control'),
+            ('and y+height>top and y<top+jumpSize.Y then', 'and false then', 'Tablet actions lost their authored row or safe Jump gap'),
+            ('parent.ChildRemoved:Connect(changed)', 'parent.ChildAdded:Connect(changed)', 'Tablet actions lost their authored row or safe Jump gap'),
+            ('local actions=touch and academy.shiftedActions', 'local actions=nil', 'Shifted touch controls overlap the target readout'),
         ]
         for old, new, expected in cases:
             assert source.count(old) == 1, old

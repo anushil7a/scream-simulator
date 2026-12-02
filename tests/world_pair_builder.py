@@ -1,0 +1,294 @@
+"""Verify pair membership gates, role settings and all-or-nothing local packaging."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import build_world_pair as builder
+
+
+def expect_error(callback, message):
+    try:
+        callback()
+    except ValueError as error:
+        assert message in str(error), error
+    else:
+        raise AssertionError(f"Expected rejection: {message}")
+
+
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    membership = root / "verification.json"
+    hall, child = builder.HALL_ID, 90000000000001
+    valid = {"universeId": builder.UNIVERSE_ID, "rootPlaceId": hall, "placeIds": [hall, child]}
+    for record, message in (
+        ({**valid, "universeId": 1}, "approved private universe"),
+        ({**valid, "rootPlaceId": child}, "Hall root place"),
+        ({**valid, "placeIds": [hall]}, "both places"),
+        ({**valid, "placeIds": [hall, str(child)]}, "both places"),
+    ):
+        membership.write_text(json.dumps(record))
+        expect_error(lambda: builder.build_pair(root / "invalid", child, membership), message)
+    membership.write_text(json.dumps(valid))
+    expect_error(lambda: builder.build_pair(root / "invalid", child), "saved universe verification")
+    for place_id in (0, hall, 2**53, *builder.ARCHIVED_PLACE_IDS):
+        expect_error(lambda: builder.build_pair(root / "invalid", place_id, membership), "distinct child")
+    assert not (root / "invalid").exists(), "Rejected builds left artifacts"
+    assert builder.confirmed_overworld(child, membership) == child
+
+    for role, source, destination in (("Hall", hall, child), ("Overworld", child, hall)):
+        work = root / role
+        shutil.copytree(ROOT / "src", work / "src")
+        project = builder.prepare_world(work, role, builder.UNIVERSE_ID, source, destination, hall=role == "Hall")
+        server = work / "src/ServerScriptService"
+        client = work / "src/StarterPlayer/StarterPlayerScripts"
+        prefix = ('if game:GetService("RunService"):IsStudio()~=false\n'
+                  f' or game.GameId~={builder.UNIVERSE_ID} or game.PlaceId~={source} then return end\n')
+        bootstrap = (server / "Bootstrap.server.luau").read_text()
+        assert bootstrap.startswith(prefix)
+        assert (client / "Client.client.luau").read_text().startswith(prefix)
+        assert f"source={source},destination={destination}" in (server / "TravelSettings.luau").read_text()
+        assert "rehearsal=false" in (server / "TravelSettings.luau").read_text()
+        assert "persistent=true" in (server / "TravelSettings.luau").read_text()
+        assert "LocalSustainedPrototype" not in project["tree"]["Workspace"].get("$attributes", {})
+        assert project["tree"]["VoiceChatService"]["$properties"] == {"UseAudioApi": "Enabled", "EnableDefaultVoice": True}
+        for module in ("Profiles.luau", "Commerce.luau"):
+            assert (server / module).read_bytes() == (ROOT / "src/ServerScriptService" / module).read_bytes()
+        if role == "Hall":
+            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+                assert not (server / asset).exists(), f"Overworld planting leaked into the PvP place: {asset}"
+            config = (work / "src/ReplicatedStorage/Shared/Config.luau").read_text()
+            assert "Config.ProfileQuestCatalog=Config.Quests\nConfig.Quests={}" in config
+            assert "Config.ResonanceLayout.IsSafeApron(p)" in config
+            assert "BeachVolley.Start(workspace.ScreamSimulatorWorld)" not in bootstrap
+        else:
+            staged_layout = (work / "src/ReplicatedStorage/Shared/CompactLayout.luau").read_text()
+            original_layout = (ROOT / "src/ReplicatedStorage/Shared/CompactLayout.luau").read_text()
+            sea = ('{id="Sea",', '{id="SeaHorizon')
+            original_tiles = [line for line in original_layout.splitlines() if line.startswith(sea)]
+            staged_tiles = [line for line in staged_layout.splitlines() if line.startswith(sea)]
+            assert len(staged_tiles) == 9 and all("color=Color3.fromRGB(100,148,171)" in tile for tile in staged_tiles)
+            assert staged_tiles == [line.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
+                                    for line in original_tiles], "Only the far-water color should change"
+            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+                assert (server / asset).read_bytes() == (builder.STAGE / asset).read_bytes(), asset
+            assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
+            assert "local coins" not in bootstrap
+
+    def mock_tool(command, **options):
+        if command[0] == "rojo":
+            artifact = Path(command[-1])
+            source = Path(command[2]).parent / "src/ServerScriptService"
+            settings = (source / "TravelSettings.luau").read_text()
+            assert "rehearsal=true,universe=0,source=0,destination=0" in settings and "persistent=false" in settings
+            assert json.loads(Path(command[2]).read_text())["tree"]["Workspace"]["$attributes"]["LocalSustainedPrototype"]
+            artifact.write_text("staged bytes")
+            if fail and artifact.name.startswith("MasterOverworld"):
+                raise subprocess.CalledProcessError(1, command)
+
+    fail = True
+    output = root / "output"
+    with patch.object(builder.subprocess, "run", side_effect=mock_tool):
+        try:
+            builder.build_pair(output)
+        except subprocess.CalledProcessError:
+            assert not list(output.iterdir()), "A failed Overworld build exposed half of the pair"
+        else:
+            raise AssertionError("Expected a failed second artifact")
+        fail = False
+        built = builder.build_pair(output)
+        assert built == builder.build_pair(output)
+        manifest = json.loads((built / "pair.json").read_text())
+        assert manifest["universeId"] == 0 and manifest["persistentProfiles"] is False
+        assert [value["role"] for value in manifest["places"]] == ["Hall", "Overworld"]
+        for value in manifest["places"]:
+            assert builder.file_digest(built / value["file"]) == value["sha256"]
+
+        manifest_path = built / "pair.json"
+        for key, wrong in (("mode", "private-release"), ("universeId", 123),
+                           ("rootPlaceId", False), ("persistentProfiles", 0),
+                           ("persistentProfiles", True)):
+            modified = {**manifest, key: wrong}
+            manifest_path.write_text(json.dumps(modified))
+            expect_error(lambda: builder.build_pair(output), "pair metadata differs")
+            assert json.loads(manifest_path.read_text()) == modified, "Rejected manifest was overwritten"
+        del modified["persistentProfiles"]
+        manifest_path.write_text(json.dumps(modified))
+        expect_error(lambda: builder.build_pair(output), "pair metadata differs")
+        bad_places = [{**manifest["places"][0], "placeId": False}, manifest["places"][1]]
+        manifest_path.write_text(json.dumps({**manifest, "places": bad_places}))
+        expect_error(lambda: builder.build_pair(output), "pair evidence differs")
+        manifest_path.write_text(json.dumps(manifest))
+        assert builder.build_pair(output) == built
+
+print("PASS verified universe guards, reciprocal release settings and atomic local pair packaging")
+# Invented IDs exercise packaging only; a membership file is supplied evidence, not an API lookup.
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    universe, hall, world = 99100000001, 99100000002, 99100000003
+    record = {"universeId": universe, "rootPlaceId": hall, "placeIds": [hall, world]}
+    verification = root / "places.json"
+    output = root / "output"
+
+    def build(child=world):
+        return builder.build_pair(output, child, verification, isolated=True)
+
+    for key, value, reason in (
+        ("universeId", True, "positive integer"), ("universeId", float(universe), "positive integer"),
+        ("rootPlaceId", 0, "positive integer"), ("rootPlaceId", world, "distinct Hall"),
+        ("placeIds", [hall], "distinct Hall"), ("placeIds", [hall, world, universe], "distinct Hall"),
+        ("placeIds", [hall, world, False], "positive integer"), ("placeIds", [hall, float(world)], "positive integer"),
+        ("placeIds", [str(hall), world], "positive integer"),
+    ):
+        verification.write_text(json.dumps({**record, key: value}))
+        expect_error(build, reason)
+    for protected in builder.PROTECTED_IDS:
+        for key, value in (("universeId", protected), ("rootPlaceId", protected), ("placeIds", [world, hall, protected])):
+            verification.write_text(json.dumps({**record, key: value}))
+            expect_error(build, "protected")
+    verification.write_text(json.dumps(record))
+    for child in (True, float(world), -1, 2**53):
+        expect_error(lambda: build(child), "positive integer")
+    expect_error(lambda: build(hall), "distinct Hall")
+    expect_error(lambda: builder.build_pair(output, isolated=True), "requires")
+    assert not output.exists()
+
+    checked = []
+    def inspect_isolated(command, **options):
+        if command[0] != "rojo":
+            return
+        project_path = Path(command[2])
+        project = json.loads(project_path.read_text())
+        src = project_path.parent / "src"
+        server = src / "ServerScriptService"
+        shared = src / "ReplicatedStorage/Shared"
+        role = "Hall" if (server / "Arena.server.luau").exists() else "Overworld"
+        source, destination = (hall, world) if role == "Hall" else (world, hall)
+        settings = (server / "TravelSettings.luau").read_text()
+        assert settings.strip() == (f"return {{rehearsal=false,universe={universe},source={source},destination={destination},"
+                                    "clientTest=true,combat=true,persistent=true}")
+        assert "LocalSustainedPrototype" not in project["tree"]["Workspace"].get("$attributes", {})
+        assert (server / "DeveloperAccess.luau").read_bytes() == (ROOT / "src/ServerScriptService/DeveloperAccess.luau").read_bytes()
+        prefix = ('if game:GetService("RunService"):IsStudio()~=false\n'
+                  f' or game.GameId~={universe} or game.PlaceId~={source} then return end\n')
+        scripts = [p for p in src.rglob("*.luau") if p.name.endswith((".server.luau", ".client.luau"))]
+        assert all(p.read_text().startswith(prefix) for p in scripts)
+        config = (shared / "Config.luau").read_text()
+        movement = config[config.index("Config.MovementPassId = "):config.index("Config.Gear=")]
+        fixture = """
+local studio=false
+local promptCalls=0
+local marketplace={PromptGamePassPurchase=function()promptCalls+=1 end,PromptProductPurchase=function()promptCalls+=1 end}
+local player={UserId=7, Parent=true}
+local dbCalls=0
+local services={MarketplaceService=marketplace,RunService={IsStudio=function()return studio end},
+ Players={PlayerRemoving={Connect=function()end},GetPlayerByUserId=function()return player end},
+ ReplicatedStorage={Shared={Config={},ProfileLease={}}},HttpService={GenerateGUID=function()return "fake" end},
+ DataStoreService={GetDataStore=function(_,name)dbCalls+=1;assert(name=="ScreamSimulator_IsolatedQA_v1");return {} end}}
+local game={JobId="fake",GetService=function(_,name)return assert(services[name],name)end}
+game.ReplicatedStorage=services.ReplicatedStorage
+local script={Parent={Entitlements={}}}
+local Config=game.ReplicatedStorage.Shared.Config
+local Enum={ProductPurchaseDecision={NotProcessedYet="retry"}}
+local require=function(ref)return ref end
+local function guarded()
+""" + prefix + """return true
+end
+"""
+        fixture += f"""
+game.GameId={universe};game.PlaceId={source};assert(guarded())
+studio=true;assert(not guarded());studio=false
+game.PlaceId={destination};assert(not guarded());game.PlaceId={source}
+game.GameId=10776634121;assert(not guarded());game.GameId={universe}
+"""
+        fixture += movement
+        for variable, path in (("profiles", server / "Profiles.luau"), ("catalog", shared / "ShopCatalog.luau"),
+                               ("ledger", shared / "BoostLedger.luau"), ("commerce", server / "Commerce.luau")):
+            if variable == "commerce":
+                fixture += "game.ReplicatedStorage.Shared.ShopCatalog=catalog;game.ReplicatedStorage.Shared.BoostLedger=ledger\n"
+            fixture += f"local {variable}=(function()\n{path.read_text(encoding='utf-8')}\nend)()\n"
+        fixture += """
+assert(dbCalls==1 and type(profiles.Load)=="function" and type(profiles.Save)=="function")
+assert(Config.MovementPassId==0)
+for _,item in catalog.Items do assert(item.id==0 and not catalog.OfferId(item,Config.MovementPassId)) end
+-- Even accidental positive product metadata must not open the ledger or grant a receipt.
+catalog.Get("XP").id=4711
+local notices=0
+commerce.Start(function()return true end,function()notices+=1 end)
+commerce.Load(player);commerce.Activate(player,"xp");commerce.Prompt(player,"XP")
+assert(notices==1 and marketplace.ProcessReceipt({PlayerId=7,ProductId=4711})=="retry")
+local status=commerce.Status(player)
+assert(not status.ready and status.inventory.coins==0 and status.ends.xp==0 and commerce.Multiplier(player,"xp")==1)
+commerce.BeginShutdown(100)
+assert(not commerce.Busy(player) and not commerce.HasTransactions() and dbCalls==1 and promptCalls==0)
+"""
+        path = root / f"{role}.luau"
+        path.write_text(fixture, encoding="utf-8")
+        real_run(["luau", str(path)], check=True)
+        checked.append(role)
+        Path(command[-1]).write_bytes(role.encode())
+
+    real_run = subprocess.run
+    with patch.object(builder.subprocess, "run", side_effect=inspect_isolated):
+        pair = build()
+    result = json.loads((pair / "pair.json").read_text())
+    assert checked == ["Hall", "Overworld"] and result["mode"] == "isolated-test" and result["persistentProfiles"] is True
+    assert [p["file"] for p in result["places"]] == ["ResonanceHall-IsolatedTest.rbxl", "MasterOverworld-IsolatedTest.rbxl"]
+    assert result["rootPlaceId"] == hall and result["universeId"] == universe
+    assert [(p["placeId"], p["destinationPlaceId"]) for p in result["places"]] == [(hall, world), (world, hall)]
+print("PASS isolated target rejection, both role guards, QA profile store and inert marketplace")
+
+# A role overlay can change the final policy even when the source checkout passes.
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    prepare = builder.prepare_world
+    drift_role = None
+
+    def prepare_with_review_note(work, *args, **kwargs):
+        project = prepare(work, *args, **kwargs)
+        role = "Hall" if kwargs["hall"] else "Overworld"
+        if role == drift_role:
+            with (work / "src/ServerScriptService/DeveloperAccess.luau").open("a", encoding="utf-8") as handle:
+                handle.write("\n-- Harmless unreviewed fixture note.\n")
+        return project
+
+    def compile_stub(command, **options):
+        if command[0] == "rojo":
+            Path(command[-1]).write_bytes(b"packaging fixture")
+
+    for isolated, universe, hall, world in (
+        (False, builder.UNIVERSE_ID, builder.HALL_ID, 115277690549844),
+        (True, 99100000001, 99100000002, 99100000003),
+    ):
+        membership = root / "places.json"
+        membership.write_text(json.dumps({"universeId": universe, "rootPlaceId": hall, "placeIds": [hall, world]}))
+        output = root / ("isolated" if isolated else "private")
+        with patch.object(builder, "prepare_world", prepare_with_review_note):
+            drift_role = None
+            with patch.object(builder.subprocess, "run", side_effect=compile_stub):
+                pair = builder.build_pair(output, world, membership, isolated=isolated)
+            before = {p.name: p.read_bytes() for p in pair.iterdir()}
+            digest = json.loads(before["pair.json"])["sourceSha256"]
+            with patch.object(builder.subprocess, "run", side_effect=AssertionError("Unexpected compilation")):
+                assert builder.build_pair(output, world, membership, isolated=isolated) == pair
+                for drift_role in ("Hall", "Overworld"):
+                    # Force the approved cache key, so bypassing the gate would silently return it.
+                    with patch.object(builder, "source_digest", return_value=digest):
+                        expect_error(lambda: builder.build_pair(output, world, membership, isolated=isolated),
+                                     f"{drift_role} DeveloperAccess gate blocked")
+                    assert list(output.iterdir()) == [pair]
+                    assert {p.name: p.read_bytes() for p in pair.iterdir()} == before
+    with patch.object(builder, "prepare_world", prepare_with_review_note), patch.object(
+        builder.subprocess, "run", side_effect=compile_stub
+    ):
+        drift_role = "Overworld"
+        local = builder.build_pair(root / "rehearsal")
+        assert json.loads((local / "pair.json").read_text())["mode"] == "local-rehearsal"
+print("PASS both staged role policies checked before private and isolated pair reuse; disposable rehearsal preserved")

@@ -3,12 +3,19 @@ local Layout={}
 function Layout.DesktopTestBesideMap(width,height,map)
  return width>=480 and height<220 and map and map.available
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom)
+function Layout.CompactTouchTestWidth(width,height,map)
+ -- Leave room for Talk between the status card and Test beneath collapsed MAP.
+ if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
+end
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim)
  local right=width-14
- if map and map.available then right=math.min(right,width-map.width-22) end
+ local mapAvailable=map and map.available
+ local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
+ local testLeft=testTools and width-14-(compactTestWidth or (width<432 and 86 or 112))
+ if mapAvailable then right=math.min(right,width-map.width-22) end
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)
- elseif testTools then right=math.min(right,width-(width<432 and 100 or 126)-8) end
+ elseif testLeft then right=math.min(right,testLeft-8) end
  local bottom=height-(touch and 203 or 110)
  local h=math.floor(math.min(height*.35,bottom-66))
  local w=math.floor(math.min(640,right-14))
@@ -30,6 +37,38 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   result.height=math.max(0,math.floor(math.min(height*.35,bottom-shiftedY)))
   result.available=result.height>=44
  end
+ if touch and statusBadges then
+  -- Keep the 228px centered boss plate clear, with an 8px gap on each side.
+  local centerClearance=114+8
+  local leftTop=math.ceil(math.max(statusBadges.y+statusBadges.height,objectiveBottom or 0)+8)
+  local leftHeight=math.floor(math.min(height*.35,bottom-leftTop,height*.6-leftTop))
+  if leftHeight>=88 then
+   result.x=statusBadges.x;result.y=leftTop
+   result.width=math.floor(math.min(statusBadges.width,width/2-centerClearance-result.x))
+   result.height=leftHeight
+  else
+   -- A shorter tablet has more usable scroll height below MAP and Test Tools.
+   result.x=math.ceil(width/2+centerClearance)
+   result.y=mapAvailable and math.max(66,math.ceil(map.height+(testTools and 74 or 22))) or 66
+   result.width=math.floor(math.min(640,width-14-result.x))
+   result.height=math.floor(math.min(height*.35,bottom-result.y))
+  end
+  result.available=result.width>=120 and result.height>=44
+ elseif statusBadges and result.available and Layout.Overlaps(result,statusBadges) then
+  local below=math.ceil(statusBadges.y+statusBadges.height+8)
+  local belowHeight=math.floor(math.min(height*.35,bottom-below))
+  if belowHeight>=result.height then
+   result.y=below
+  else
+   -- On short desktops keep the scroll height by fitting alongside the badges.
+   local left=math.floor(statusBadges.x-8)-result.x
+   local beside=math.ceil(statusBadges.x+statusBadges.width+8)
+   local rightWidth=math.floor(right-beside)
+   if rightWidth>left then result.x=beside end
+   result.width=math.min(result.width,math.max(left,rightWidth))
+   result.available=result.width>=120
+  end
+ end
  if not touch and talkVisible then
   local talkX=width/2-60
   local lastX=width-274-8-120 -- leave space to the left of the combat controls
@@ -44,15 +83,38 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
    end
   end
  end
+ -- Keep both trainer controls outside the centered world plate on roomy tablets.
+ if (trainerTalk or trainerAim) and touch and width>height and height>=540 and width>=820 and right-220>=width/2+122 then
+  result.trainerAim={x=right-220,y=66,width=220,height=40}
+ end
  if touch and talkVisible then
   local navRight=width<380 and 190 or 243
-  local x=navRight+8
+  local x=math.max(navRight,zoneRight or 0)+8
   local talk={x=width/2-60,y=height-249,width=120,height=44}
   -- Keep the default target clear of status and launchers even without a notice.
   local statusOverlap=status and Layout.Overlaps(status,talk)
   local sideWidth=math.min(talk.width,right-x)
-  if height>=239 and sideWidth>=84 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
-   talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth
+  local positioned=false
+  -- The trainer nameplate sits in the usual center Talk lane during sparring.
+  -- Reserve the full centered readout width, plus clearance from MAP and Test.
+  local trainerLeft=math.max(x,math.ceil(width/2+155+8))
+  -- Test Tools starts below the top lane when MAP owns it.
+  local trainerRight=mapAvailable and width-map.width-22 or right
+  local trainerWidth=math.floor(math.min(84,trainerRight-trainerLeft))
+  if trainerTalk and result.trainerAim then
+   talk.x=right-talk.width;talk.y=14;positioned=true
+  elseif trainerTalk and width>=600 and width<820 and height>=280 and height<450 and width>height and trainerWidth>=44 then
+   talk.x=trainerRight-trainerWidth;talk.y=14;talk.width=trainerWidth;positioned=true
+  elseif height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
+   talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth;positioned=true
+  elseif statusOverlap and height>=299 and (not mapAvailable or map.height==44) then
+   -- The launcher at y14 ends at 58. With MAP, Test Tools moves down alongside Talk.
+   local belowRight=mapAvailable and testLeft and testLeft-2 or width-14
+   local belowX=math.ceil(math.max(status.x+status.width,zoneRight or 0)+8)
+   local belowWidth=math.min(84,belowRight-belowX)
+   if belowWidth>=44 then talk.x=belowX;talk.y=60;talk.width=belowWidth;positioned=true end
+  end
+  if positioned then
    result.baseTalkX=talk.x;result.baseTalkY=talk.y;result.baseTalkWidth=talk.width
   end
   if Layout.Overlaps(result,talk) or status and Layout.Overlaps(status,talk) then

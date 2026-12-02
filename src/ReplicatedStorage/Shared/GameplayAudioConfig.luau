@@ -9,12 +9,14 @@ local Config = {
  NearDistance = 5,
  FadeOut = .035,
  Cues = {
+  Launch = {Cooldown = .16, Lifetime = .35, Spatial = false},
   Hit = {AssetId = "", Cooldown = .16, Lifetime = .20, Spatial = false},
   Dodge = {AssetId = "", Cooldown = .15, Lifetime = .40, Spatial = true},
   Break = {AssetId = "", Cooldown = .12, Lifetime = .55, Spatial = true},
   LevelUp = {AssetId = "", Cooldown = 1, Lifetime = .80, Spatial = false},
  },
  Fallbacks = {
+  Launch = {Asset = "rbxasset://sounds/action_jump.mp3", Speed = 1.28},
   Hit = {Asset = "rbxasset://sounds/action_jump_land.mp3", Speed = 1.22},
   Dodge = {Asset = "rbxasset://sounds/action_get_up.mp3", Speed = 1.16},
   Break = {Asset = "rbxasset://sounds/impact_explosion_03.mp3", Speed = 0.96},

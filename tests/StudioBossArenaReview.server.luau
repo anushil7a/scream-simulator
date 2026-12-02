@@ -10,10 +10,12 @@ do
  local busy=false
  invoke.OnInvoke=function(id,mode)
   assert(not busy,"A boss test is already active")
+  local pointBlank=mode=="point-blank"
+  local overlap=mode=="beam-overlap"
   local beamMode=mode=="beam" or mode=="beam-low"
   local bellGap=id=="conductor" and (mode=="gap" or mode=="gap-alt")
   local gapMode=bellGap or mode=="gap" and (id=="leviathan" or id=="ignis")
-  local ranged=mode=="ranged" or gapMode
+  local ranged=mode=="ranged" or gapMode or pointBlank or overlap
   assert(mode=="melee" or ranged or mode=="dodge" or beamMode,"Unrecognized local diagnostic mode")
   local ps=Players:GetPlayers()
   assert(#ps==1 and sessions[ps[1]] and sessions[ps[1]].canSave~=true,"Single temporary local participant required")
@@ -33,6 +35,7 @@ do
   local distance=beamMode and 13 or ranged and (id=="conductor" and chosen.spec.radius-9 or math.min(23,chosen.spec.radius-3)) or 7
   local angle=mode=="gap-alt" and math.pi/6 or 0
   local point=chosen.center+Vector3.new(math.sin(angle)*distance,0,math.cos(angle)*distance)
+  if pointBlank then point=chosen.center+Vector3.new(.05,0,0) end
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c};params.RespectCanCollide=true
   local floor=workspace:Raycast(point+Vector3.new(0,3,0),Vector3.new(0,-6,0),params)
   -- Ignis's authored crater pad intentionally rises .30 studs above the home.
@@ -43,7 +46,7 @@ do
    local leg=c:FindFirstChild("Left Leg");footHeight+=leg and leg.Size.Y or 2
   end
   local start=Vector3.new(point.X,floor.Position.Y+footHeight+.025,point.Z)
-  assert(not Config.InArena(start),"Test point overlaps PvP")
+  assert(Config.InArena(start)==(chosen.spec.stadium==true),"Unexpected PvP zone at diagnostic start")
   cancelSustained(p,s,os.clock())
   s.data=Profiles.Default();s.data.level=chosen.spec.level
   s.protectedUntil=0;s.dodgingUntil=0;s.knockedUntil=0
@@ -52,6 +55,27 @@ do
   c:PivotTo(CFrame.lookAt(start,Vector3.new(chosen.center.X,start.Y,chosen.center.Z)))
   r.AssemblyLinearVelocity=Vector3.zero
   chosen.turn=(mode=="gap-alt" and 2 or ranged and 0 or 1);chosen.nextAttack=os.clock()+1.3;chosen.recoverUntil=0
+  if pointBlank then
+   local now=os.clock()
+   chosen.motion.yaw=math.pi
+   chosen.root.CFrame=CFrame.new(chosen.center+Vector3.new(0,chosen.spec.aimHeight,0))*CFrame.Angles(0,chosen.motion.yaw,0)
+   chosen.recoverUntil=now+3
+   chosen.nextAttack=now
+   bosses.nextStep=0
+   assert(bosses:Hit(chosen,p,1,now)==1,"Point-blank participant could not engage")
+   bosses:Step(now)
+   local strike=assert(chosen.strike,"Missing point-blank strike")
+   local first=chosen.root.CFrame.LookVector
+   local aim=Vector3.new(strike.aimX,0,strike.aimZ)
+   local markers=chosen.warning:GetChildren()
+   local marker=markers[id=="aurelia" and 2 or 1]
+   local lane=marker.CFrame.LookVector
+   c:PivotTo(c:GetPivot()+Vector3.new(0,0,8))
+   task.wait(.22)
+   assert(chosen.strike==strike and marker.Parent==chosen.warning,"Point-blank warning did not survive movement")
+   return {style=strike.style,dot=first:Dot(aim),laneDot=math.abs(first:Dot(lane)),
+    locked=chosen.root.CFrame.LookVector:Dot(first)>.999,markers=#markers}
+  end
   if beamMode then
    -- Solo budget endpoint: no retaliation, no human aim or audio claims.
    -- Actual server clock, adapter, beam/cover resolver, boss health and rewards.
@@ -110,6 +134,29 @@ do
     assert(chosen.label.Text==expectedLabel and chosen.warning,"Missing identity or ground warning")
     print("BOSSQA_NAMEPLATE",chosen.label.Text)
     print("BOSSQA_WINDUP",id,mode,strike.style,strike.kind,#strike.shapes,strike.serial)
+    local overlapStartHealth=overlap and h.Health
+    if overlap then
+     -- Exercise the ordinary sustained resolver during a real windup with synthetic aim and power.
+     assert(s.voiceEligibility and s.voiceEligibility.fixture,"Fixture eligibility required")
+     s.sustained=sustained.New()
+     s.micReady=true
+     local begin=os.clock()
+     local sequence=1
+     local payload={sequence=sequence,power=1,aim=chosen.root.Position}
+     local started,reason=sustained.Begin(s.sustained,begin,payload,sustainedContext(p,s,begin))
+     assert(started,reason)
+     s.sustained.intent.audioStyleId=s.data.sound
+     local sample=0
+     repeat
+      task.wait(.12)
+      s.micReady=true
+      sample+=1;payload.sample=sample
+      sustained.Pulse(s.sustained,os.clock(),payload,sustainedContext(p,s,os.clock()))
+     until os.clock()>=strike.at-.12 or not s.sustained.protocol.active
+     assert(sample>=3 and chosen.health<chosen.spec.health-1,"Beam did not damage the boss during the warning")
+     cancelSustained(p,s,os.clock())
+     s.micReady=false
+    end
     local gapHealth
     if gapMode then
      gapHealth=h.Health
@@ -139,7 +186,7 @@ do
      print("BOSSQA_GAP",id,Vector3.new(safe.X-initial.X,0,safe.Z-initial.Z).Magnitude)
     elseif mode=="dodge" then s.dodgingUntil=strike.at+.18 end -- immunity negative control, not physical Q
     while os.clock()<strike.at-.075 do task.wait(.025) end
-    local before=r.Position;local health=gapHealth or h.Health
+    local before=r.Position;local health=overlapStartHealth or gapHealth or h.Health
     repeat task.wait(.025) until os.clock()>limit or chosen.model:GetAttribute("BossAttackImpactSerial")==strike.serial
     assert(chosen.model:GetAttribute("BossAttackImpactSerial")==strike.serial,"No confirmed attack resolution")
     task.wait(.12)
@@ -154,6 +201,7 @@ do
     chosen.credit={};chosen.nextAttack=os.clock()+30
     s.dodgingUntil=0
    end,debug.traceback)
+   if overlap then cancelSustained(p,s,os.clock());s.micReady=false end
    if gapMode and r.Parent then r:SetNetworkOwnershipAuto() end
    busy=false
    if not ok then warn("BOSSQA_FAILED",id,mode,why) end

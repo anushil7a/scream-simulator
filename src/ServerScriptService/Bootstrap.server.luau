@@ -16,6 +16,7 @@ local World=require(script.Parent.World)
 local Profiles=require(script.Parent.Profiles)
 local Access=require(script.Parent.DeveloperAccess)
 local Rules=require(script.Parent.CombatRules)
+local bossRules=require(ReplicatedStorage.Shared.BossRules)
 local VoiceCombat=require(ReplicatedStorage.Shared.VoiceCombat)
 local TestBeamRules=require(script.Parent.TestBeam)
 local testBeam=TestBeamRules.new(VoiceCombat,require(script.Parent.SustainedAim),require(ReplicatedStorage.Shared.SustainedAttack))
@@ -32,10 +33,10 @@ local StateSnapshot=require(script.Parent.StateSnapshot)
 -- Only disposable local fixtures bypass persistent profiles. Attack mode is independent.
 local localFixture=RunService:IsStudio() and game.PlaceId==0 and workspace:GetAttribute("LocalSustainedPrototype")==true
 local function onlinePreviewTools()
- return Access.IsCityPreviewTools(game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
+ return Access.IsOnlinePreviewTools(game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
 end
 local function toolAuthorized(p)
- return TestBeamRules.Available(Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId),localFixture)
+ return TestBeamRules.Available(Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture)
 end
 local flightBounds={min=Vector3.new(Config.MapMin.X+8,-4,Config.MapMin.Z+8),max=Vector3.new(Config.MapMax.X-8,220,Config.MapMax.Z-8),localOnly=localFixture,
  previewAuthorized=function(p)return onlinePreviewTools() and toolAuthorized(p)end}
@@ -73,6 +74,7 @@ local function remote(name) local r=Instance.new("RemoteEvent");r.Name=name;r.Pa
 local action=remote("Action");local stateRemote=remote("State");local effect=remote("Effect")
 local damageSummary=remote("DamageSummary")
 local function recordDamage(p,s,now,actual)
+ s.lastTravelCombatAt=now
  local nextState,finished=DamageSummary.Record(s.damageSummary,now,actual)
  s.damageSummary=nextState
  if finished then damageSummary:FireClient(p,"recap",0,finished) end
@@ -100,13 +102,17 @@ local function parts(p)
 end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
- effect:FireAllClients("SustainedBeamEnd",nil,p.UserId)
+ local s=sessions[p];if s then s.lastTravelCombatAt=now end
+ effect:FireAllClients("SustainedBeamEnd",nil,p.UserId,ended.sequence)
+ p:SetAttribute("SustainedInterruptedSequence",ended.reason=="timeout" and ended.sequence or nil)
  p:SetAttribute("SustainedActive",false)
+ p:SetAttribute("SustainedRangeProfile",nil)
  p:SetAttribute("SustainedEndsAt",0)
  p:SetAttribute("SustainedReadyAt",workspace:GetServerTimeNow()+math.max(0,ended.nextStart-now))
 end
 local function testBeamEnd(p,s,now,ended)
  if ended or testBeam.Stop(s,now) then
+  s.lastTravelCombatAt=now
   -- Don't let alternating test and microphone attacks bypass either cooldown.
   local ready=s.testBeamReadyAt or now
   local protocol=s.sustained and s.sustained.protocol
@@ -135,7 +141,7 @@ local function disconnectSessionSignals(s)
 end
 local function beamColor(p,s)
  if s.data.useCustomColor and s.data.customColor and Entitlements.HasSpectrum(p) then return Color3.fromHex(s.data.customColor) end
- return s.data.aura
+ return "Gold"
 end
 local function state(p,message,conversation,messageUrgent,messageKey,changedOnly)
  local s=sessions[p];if not s or not p.Parent then return end
@@ -146,17 +152,17 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  local deliveryStop=Config.GetDeliveryStop(s.deliveryStop)
  local step=QuestGuide.Step(quest,progress and progress.progress or 0,s.carrying,s.raceStart~=nil,soccer and soccer.detail,deliveryStop and deliveryStop.name)
  Equipment.SyncGear(p,Config.Gear.Selected(s.data))
- local packet={coins=s.data.coins,level=s.data.level,xp=s.data.xp,xpNext=Config.XPToNext(s.data.level),sound=s.data.sound,aura=s.data.aura,
+ local packet={bossRewardDeadlines=bosses and not s.testBaseline and bosses:RewardDeadlines(p.UserId) or nil,coins=s.data.coins,level=s.data.level,xp=s.data.xp,xpNext=Config.XPToNext(s.data.level),sound=s.data.sound,aura="Gold",
  shop=Commerce.Status(p),spectrumPass=Entitlements.HasSpectrum(p),encorePass=Entitlements.HasEncore(p),afterimagePass=Entitlements.HasAfterimage(p),cityGlowPass=Entitlements.HasCityGlow(p),signalDeckPass=Entitlements.HasSignalDeck(p),cityCrestPass=Entitlements.HasCityCrest(p),pulseFramePass=Entitlements.HasPulseFrame(p),routeLightsPass=Entitlements.HasRouteLights(p),harborBadgePass=Entitlements.HasHarborBadge(p),sprintRibbonPass=Entitlements.HasSprintRibbon(p),customColor=s.data.customColor,useCustomColor=s.data.useCustomColor,
  combatChallenges=s.data.combatChallenges,training=TrainingRules.Recommended(s.data.level).name,milestone=s.milestone,
  gearOwned=s.data.gearOwned,gearEquipped=s.data.gearEquipped,gearMultiplier=Config.Gear.Multiplier(s.data),amplifierOwned=s.data.amplifierOwned,amplifierEquipped=s.data.amplifierEquipped,megaphoneOwned=s.data.megaphoneOwned,megaphoneEquipped=s.data.megaphoneEquipped,movementPass=Entitlements.HasMovement(p),achievements=s.data.achievements,
- questNavigation=NavigationCatalog.QuestTargets(s,questGivers),availableQuests=not Config.ResonanceLayout and s.data.availableQuests or {},quests=not Config.ResonanceLayout and s.data.quests or {},collected=s.collected,activeQuest=s.activeQuest,questStep=step,questTime=soccer and soccer.remaining or s.questDeadline and math.max(0,math.ceil(s.questDeadline-os.clock())) or 0,
+ questNavigation=NavigationCatalog.QuestTargets(s,questGivers),availableQuests=not Config.ResonanceLayout and s.data.availableQuests or {},quests=not Config.ResonanceLayout and s.data.quests or {},collected=s.collected,activeQuest=s.activeQuest,questAttempt=s.activeQuest and s.questAttempt or nil,questStep=step,questTime=soccer and soccer.remaining or s.questDeadline and math.max(0,math.ceil(s.questDeadline-os.clock())) or 0,
  health=h and math.ceil(h.Health) or Config.HealthForLevel(s.data.level),maxHealth=Config.HealthForLevel(s.data.level),inWarZone=r and Config.InArena(r.Position) or false,
  voiceEligible=VoiceEligibility.Allowed(s.voiceEligibility,os.clock()),voiceStatus=VoiceEligibility.Status(s.voiceEligibility,os.clock()),
  micReady=s.micReady,
- conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
+ conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
  testBeamAvailable=s.testBeamAvailable==true,testBeamDamageAvailable=s.testBeamAvailable==true,
- testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="welcome") and messageKey or nil}
+ testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil}
  if changedOnly and StateSnapshot.Equal(packet,s.lastStatePacket) then return end
  local snapshot=StateSnapshot.Copy(packet)
  -- Timestamp only outgoing packets. Time alone does not change the boost ledger.
@@ -245,13 +251,13 @@ local function xp(p,amount)
  end
  return credited
 end
-local function questProgress(p,event,amount)
+local function questProgress(p,event,amount,progressMessage)
  local s=sessions[p];if not s or not s.activeQuest then return end
  local q=Config.GetQuest(s.activeQuest);if not q or q.retired==true or q.event~=event then return end
  local v=s.data.quests[q.id];if not v or v.claimed or v.progress>=q.goal then return end
  v.progress=math.min(q.goal,v.progress+(amount or 1))
  if v.progress==q.goal then state(p,"Quest complete! Claim your reward in Quests.",nil,false,"questClaim")
- else state(p) end
+ else state(p,progressMessage) end
 end
 local function confirmBeamDodge(target,now)
  questProgress(target,"Evade")
@@ -264,13 +270,13 @@ local function confirmBeamDodge(target,now)
 end
 local function combatChallenge(p,id,quiet)
  local s=sessions[p];if not s then return 0,0 end
- local reward,name=Config.Progression.Advance(s.data.combatChallenges,id,s.data.level)
+ local reward,name,goal=Config.Progression.Advance(s.data.combatChallenges,id,s.data.level)
  local credited=0
  if reward>0 then
   credited=xp(p,reward)
   if not quiet then state(p,name.." · +"..credited.." XP · challenge renewed") end
  end
- return reward,credited
+ return reward,credited,goal
 end
 local function sameCombatMode(a,b)
  return a~=nil and b~=nil and not a.flight and not b.flight and (a.testBaseline~=nil)==(b.testBaseline~=nil)
@@ -311,15 +317,21 @@ local function awardCombatKO(ledger,finisher,targetLevel,maximum,pool,now,victim
    local coinCredit=coins(recipient,math.floor((victim and 20 or 5)*share*factor*repeatFactor))
    if victim and recipient==finisher and underdog then questProgress(recipient,"Underdog") end
    if victim and recipient~=finisher and underdog and meaningful[id] then questProgress(recipient,"ArenaAssist") end
-   local bonus,bonusXP=0,0
+   local bonus,bonusXP,goal=0,0,nil
    if tier and factor>=.5 and meaningful[id] then
-    bonus,bonusXP=combatChallenge(recipient,"fighters",true)
+    bonus,bonusXP,goal=combatChallenge(recipient,"fighters",true)
    end
    local summary=recipient==finisher and "KO" or "Assist"
    if tier then summary=tier.name..(recipient==finisher and " defeated" or " assist") end
-   local receipt=tier and recipient==finisher and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt" or nil
+   local receipt=tier and (credited+bonusXP>0 or coinCredit>0) and "trainingReceipt" or nil
+   local challengeNote=bonus>0 and " · challenge completed & renewed" or ""
+   if bonusXP>0 then
+    challengeNote="\nChallenge renewed · +"..bonusXP.." XP included"
+   elseif bonus==0 and goal and receipt and rs.data.level<Config.Progression.MaxLevel then
+    challengeNote=string.format("\nFighters %d/%d · Bonus XP at %d",rs.data.combatChallenges.fighters,goal,goal)
+   end
    state(recipient,summary.." · +"..(credited+bonusXP).." XP"..((tier or coinCredit>0) and " · +"..coinCredit.." coins" or "")
-    ..(bonus>0 and " · challenge completed & renewed" or "")..(factor<1 and " · weaker opponent" or ""),nil,hallKnockout,receipt)
+    ..(factor<1 and " · weaker opponent" or "")..challengeNote,nil,hallKnockout,receipt)
   elseif recipient==finisher then state(recipient,"KO · no reward awarded",nil,hallKnockout) end
  end
 end
@@ -358,13 +370,14 @@ local function resetMovement(p,s,h,root)
   if not root.Anchored then root:SetNetworkOwnershipAuto() end
  end
 end
-local function eject(p,h)
+local function eject(p,h,attackerName)
  local s=sessions[p];local character=p.Character;local root=character and character:FindFirstChild("HumanoidRootPart")
  h.Health=Config.HealthForLevel(s.data.level)
  resetMovement(p,s,h,root)
  character:PivotTo(World.SafeSpawn);protect(p,s)
  s.nextHeal=os.clock()+Config.HealQuietSeconds
- state(p,"Knocked out · back at "..(World.SafeSpawnLabel or "the safe hub"),nil,Config.ResonanceLayout~=nil)
+ local message=attackerName and (attackerName.." knocked you out") or "Knocked out"
+ state(p,message.." · back at "..(World.SafeSpawnLabel or "the safe hub"),nil,true,"knockout")
 end
 local function audible(c,origin,target,targetModel)
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c,targetModel};params.RespectCanCollide=true
@@ -377,8 +390,8 @@ local function bossInBeam(boss,c,origin,direction,length,width)
  local scale=boss.spec.scale or 1
  local center=boss.root.Position
  for i=-1,1 do
-  local sample=center+Vector3.new(0,i*2.5*scale,0)
-  if Rules.InBeam(origin,direction,sample,length,width,2*scale) and audible(c,origin,sample,boss.model) then return true end
+  local depth,sample=bossRules.BeamSample(origin,direction,center,scale,width,i)
+  if depth and depth<=length and audible(c,origin,sample,boss.model) then return true end
  end
  return false
 end
@@ -405,21 +418,35 @@ end
 -- Dedicated sandbox targets. Normal combat keeps its own resolver, credit
 -- ledger and rewards; do not call those from a Test Beam.
 local function resolveTestBeam(p,s,ctx,direction,stats,now)
- if type(s.testBaseline)~="table" or s.flight or now<s.protectedUntil or not Config.InArena(ctx.root.Position) then return end
+ if type(s.testBaseline)~="table" or s.flight or now<s.protectedUntil then return end
+ local inArena=Config.InArena(ctx.root.Position)
+ local isolated=TestBeamRules.LocalFixture(localFixture)
+ if not inArena and not isolated then return end
  local ids,details={},{}
  local players=Players:GetPlayers()
  local obstruction=beamObstruction(ctx.character,ctx.origin,direction,stats.range,players)
  local length=obstruction and obstruction.Distance or stats.range
  details.length=length
- for _,target in ipairs(players) do
-  local ts=sessions[target]
-  if target~=p and ts and type(ts.testBaseline)=="table" and not ts.flight and toolAuthorized(target) then
-   local c,r,h=parts(target)
-   if r and Rules.CanTarget(ctx.root.Position,r.Position,ts.protectedUntil,now,stats.range+2)
-    and (now>=ts.dodgingUntil or ts.premiumRoll)
-    and Rules.InBeam(ctx.origin,direction,r.Position,length,stats.width,1) and audible(ctx.character,ctx.origin,r.Position,c) then
-    local id="player:"..target.UserId
-    table.insert(ids,id);details[id]={player=target,session=ts,humanoid=h}
+ if inArena then
+  for _,target in ipairs(players) do
+   local ts=sessions[target]
+   if target~=p and ts and type(ts.testBaseline)=="table" and not ts.flight and toolAuthorized(target) then
+    local c,r,h=parts(target)
+    if r and Rules.CanTarget(ctx.root.Position,r.Position,ts.protectedUntil,now,stats.range+2)
+     and (now>=ts.dodgingUntil or ts.premiumRoll)
+     and Rules.InBeam(ctx.origin,direction,r.Position,length,stats.width,1) and audible(ctx.character,ctx.origin,r.Position,c) then
+     local id="player:"..target.UserId
+     table.insert(ids,id);details[id]={player=target,session=ts,humanoid=h}
+    end
+   end
+  end
+ end
+ -- Local fixtures use temporary profiles and their own boss instances.
+ if isolated and bosses then
+  for _,boss in ipairs(bosses.bosses) do
+   if bosses:CanHit(boss,p,now) and bossInBeam(boss,ctx.character,ctx.origin,direction,length,stats.width) then
+    local id="boss:"..boss.spec.id
+    table.insert(ids,id);details[id]={boss=boss}
    end
   end
  end
@@ -431,10 +458,14 @@ local function applyTestBeam(p,s,now,hits,details)
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   if not target then continue end
+  if target.boss then
+   if TestBeamRules.LocalFixture(localFixture) then total+=bosses:Hit(target.boss,p,hit.damage,now) end
+   continue
+  end
   local ts,h=target.session,target.humanoid
   local actual=math.min(hit.damage,h.Health)
   if actual<=0 then continue end
-  total+=actual;ts.nextHeal=now+Config.HealQuietSeconds
+  total+=actual;ts.nextHeal=now+Config.HealQuietSeconds;ts.lastTravelCombatAt=now
   if h.Health<=actual then eject(target.player,h) else h.Health-=actual end
  end
  if total>0 then
@@ -452,6 +483,7 @@ local function sustainedContext(p,s,now)
 end
 local function resolveSustained(ctx,direction,stats,now)
  local ids,details,dodged={},{},{}
+ local bodyBlocked=false
  local function add(id,detail)
   if not details[id] then table.insert(ids,id);details[id]=detail end
  end
@@ -467,13 +499,16 @@ local function resolveSustained(ctx,direction,stats,now)
     if clear then
      if now<ts.dodgingUntil and not ts.premiumRoll then table.insert(dodged,p)
      else add("player:"..p.UserId,{player=p,session=ts,humanoid=h}) end
-    elseif hit and h and now>=ts.dodgingUntil and now>=(ts.nextBeamBodyBlockCueAt or 0) then
+    elseif hit and h and now>=ts.dodgingUntil then
      local ancestor=hit.Instance
      while ancestor and ancestor~=workspace do
       local blocker=ancestor:IsA("Model") and Players:GetPlayerFromCharacter(ancestor)
       if blocker and blocker~=p and blocker~=ctx.player and blocker.Character==ancestor then
-       ts.nextBeamBodyBlockCueAt=now+1
-       effect:FireClient(p,"BeamBodyBlocked",h)
+       bodyBlocked=true
+       if now>=(ts.nextBeamBodyBlockCueAt or 0) then
+        ts.nextBeamBodyBlockCueAt=now+1
+        effect:FireClient(p,"BeamBodyBlocked",h)
+       end
        break
       end
       ancestor=ancestor.Parent
@@ -501,11 +536,12 @@ local function resolveSustained(ctx,direction,stats,now)
    end
   end
  end
- return ids,details,{origin=ctx.origin,direction=direction,length=length,width=stats.width,power=stats.power,obstruction=obstruction,dodged=dodged}
+ return ids,details,{origin=ctx.origin,direction=direction,length=length,width=stats.width,power=stats.power,obstruction=obstruction,dodged=dodged,bodyBlocked=bodyBlocked}
 end
 local function clearTrainingStrike(bot)
  local strike=bot.strike
  bot.strike=nil
+ if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end
  if strike and strike.warning then strike.warning:Destroy() end
  if strike and strike.cueUntil and strike.character:GetAttribute("TrainingStrikeAt")==strike.cueUntil then
   strike.character:SetAttribute("TrainingStrikeAt",nil)
@@ -517,11 +553,13 @@ local function restoreBot(bot)
  if not bot.model.Parent then return end
  bot.recoveryVersion=(bot.recoveryVersion or 0)+1
  clearTrainingStrike(bot)
+ if bot.training then bot.model:SetAttribute("TrainingReleaseAt",nil) end
  bot.health=bot.maxHealth or Config.BotMaxHealth;bot.alive=true;bot.credit={};bot.trainingTarget=nil;World.UpdateBot(bot)
 end
 local function knockOutBot(bot)
  if not bot.alive then return end
  clearTrainingStrike(bot)
+ if bot.training then bot.model:SetAttribute("TrainingReleaseAt",nil) end
  bot.trainingTarget=nil;bot.alive=false;bot.recoveryVersion=(bot.recoveryVersion or 0)+1
  local version=bot.recoveryVersion
  task.delay(Config.BotRespawnSeconds,function()
@@ -559,11 +597,14 @@ local function stepSustained(p,s,now)
   if not intent.volleyHit then intent.volleyHit=BeachVolley.Hit(p,beam.origin,beam.direction,beam.length,beam.width,beam.power)==true end
   local noContact=#hits==0 and not intent.soccerHit and not intent.volleyHit
   local noHit=noContact and not intent.damageTotal
-  if noHit and #beam.dodged>0 and not intent.evadeReported then
+  local obstructed=beam.obstruction or beam.bodyBlocked
+  if noContact and #beam.dodged>0 and not intent.evadeReported then
    intent.evadeReported=true
-   effect:FireClient(p,"SustainedEvaded",nil,p:GetAttribute("SustainedSequence"))
-  elseif not intent.coverReported and not intent.evadeReported then
-   local blocked=beam.obstruction and noContact and #beam.dodged==0
+   local lastDamage=intent.damageTotal and math.floor(intent.damageTotal+.5)
+   effect:FireClient(p,"SustainedEvaded",nil,p:GetAttribute("SustainedSequence"),lastDamage)
+  end
+  if not intent.coverReported then
+   local blocked=obstructed and noContact and #beam.dodged==0
    intent.coverTicks=blocked and (intent.coverTicks or 0)+1 or nil
    if intent.coverTicks==2 then
     intent.coverReported=true
@@ -572,7 +613,7 @@ local function stepSustained(p,s,now)
    end
   end
   if not intent.openMissReported then
-   local open=noHit and not beam.obstruction and #beam.dodged==0 and not intent.coverReported and not intent.evadeReported
+   local open=noHit and not obstructed and #beam.dodged==0 and not intent.coverReported and not intent.evadeReported
    intent.openTicks=open and (intent.openTicks or 0)+1 or nil
    if intent.openTicks==4 then
     intent.openMissReported=true
@@ -584,12 +625,12 @@ local function stepSustained(p,s,now)
    local _,root=parts(viewer)
    if root and (root.Position-beam.origin).Magnitude<=180 then
     tint=tint or beamColor(p,s)
-    effect:FireClient(viewer,"SustainedBeam",beam.origin,p.UserId,tint,beam.direction,beam.length,beam.width,intent.audioStyleId,intent.level)
+    effect:FireClient(viewer,"SustainedBeam",beam.origin,p.UserId,tint,beam.direction,beam.length,beam.width,intent.audioStyleId,intent.level,s.sustained.protocol.active.sequence)
    end
   end
  end
  local dealt=0;local summaryDamage=0
- local contactPosition,contactChosen
+ local contactPosition,contactModel,contactChosen
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   local dealtBefore=dealt
@@ -603,11 +644,12 @@ local function stepSustained(p,s,now)
   if target.player then
    local ts,h=target.session,target.humanoid
    local actual=math.min(hit.damage,h.Health);dealt+=actual
+   if actual>0 then ts.lastTravelCombatAt=now end
    ts.credit=ts.credit or {};recordCredit(ts.credit,p,actual,h.MaxHealth,now)
    ts.nextHeal=now+Config.HealQuietSeconds
    if h.Health<=hit.damage then
     awardCombatKO(ts.credit,p,ts.data.level,h.MaxHealth,Config.PlayerKOXP(ts.data.level),now,target.player)
-    eject(target.player,h)
+    eject(target.player,h,p.DisplayName)
    else
     local previous=h.Health
     h.Health-=hit.damage
@@ -651,13 +693,16 @@ local function stepSustained(p,s,now)
    end
   end
   if not target.object then summaryDamage+=dealt-dealtBefore end
-  if dealt>dealtBefore and not contactChosen then contactChosen=true;contactPosition=position end
+  if dealt>dealtBefore and not contactChosen then
+   contactChosen=true;contactPosition=position
+   contactModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)
+  end
  end
  if summaryDamage>0 then recordDamage(p,s,now,summaryDamage) end
  if dealt>0 then
   s.nextHeal=now+Config.HealQuietSeconds
   intent.damageTotal=(intent.damageTotal or 0)+dealt
-  effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5))
+  effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5),contactModel)
  end
 end
 local function cast(p,request)
@@ -670,6 +715,7 @@ local function cast(p,request)
  local delta=aim-origin
  if delta.Magnitude<.01 or delta.Magnitude>2048 then VoiceCombat.Cancel(s.voice);return end
  if not VoiceCombat.Release(s.voice,now,request.sequence,request.power,style~=nil and style.level<=s.data.level and canCapture(p,s,now)) then return end
+ s.lastTravelCombatAt=now
  local sound=VoiceCombat.Stats(s.data.level,request.power,s.data.amplifierEquipped==true,s.data.megaphoneEquipped==true,Config.Gear.Multiplier(s.data))
  local direction=delta.Unit
  s.nextCast=s.voice.nextCast;p:SetAttribute("ScreamReleased",workspace:GetServerTimeNow());p:SetAttribute("CaptureStarted",0)
@@ -691,7 +737,7 @@ local function cast(p,request)
    end
   end
  end
- local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0
+ local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0;local bossDamage=0
  for _,bot in ipairs(World.Bots) do
   if canDamageBots(s) and bot.alive and bot.root.Parent and (not bot.training or (r.Position-bot.start).Magnitude<=TrainingRules.Radius) and Rules.InBeam(origin,direction,bot.root.Position,length,sound.width,1) and audible(c,origin,bot.root.Position,bot.model) then
    hits+=1;summaryDamage+=math.min(sound.damage,bot.health)
@@ -711,7 +757,7 @@ local function cast(p,request)
   for _,boss in ipairs(bosses.bosses) do
    if bosses:CanHit(boss,p,now) and bossInBeam(boss,c,origin,direction,length,sound.width) then
     local actual=bosses:Hit(boss,p,sound.damage,now)
-    if actual>0 then summaryDamage+=actual;s.nextHeal=now+Config.HealQuietSeconds end
+    if actual>0 then bossDamage+=actual;summaryDamage+=actual;s.nextHeal=now+Config.HealQuietSeconds end
    end
   end
  end
@@ -723,12 +769,20 @@ local function cast(p,request)
     if now<ts.dodgingUntil and not ts.premiumRoll then evades+=1;confirmBeamDodge(target,now)
     else
      playerHits+=1;summaryDamage+=math.min(sound.damage,th.Health)
+     ts.lastTravelCombatAt=now
      ts.nextHeal=now+Config.HealQuietSeconds
      ts.credit=ts.credit or {};recordCredit(ts.credit,p,math.min(sound.damage,th.Health),th.MaxHealth,now)
      if th.Health<=sound.damage then
       awardCombatKO(ts.credit,p,ts.data.level,th.MaxHealth,Config.PlayerKOXP(ts.data.level),now,target)
-      eject(target,th);knockoutMessage="Player knockout"
-     else th.Health-=sound.damage;state(target) end
+      eject(target,th,p.DisplayName);knockoutMessage="Player knockout"
+     else
+      th.Health-=sound.damage
+      if now>=(ts.nextBeamCueAt or 0) then
+       ts.nextBeamCueAt=now+1
+       effect:FireClient(target,"SustainedDamageTaken",th)
+      end
+      state(target)
+     end
     end
    end
   end
@@ -738,6 +792,7 @@ local function cast(p,request)
  if totalHits>0 then s.nextHeal=now+Config.HealQuietSeconds end
  if knockoutMessage then castMessage=knockoutMessage
  elseif totalHits>0 then castMessage=string.format("Hit %d %s · %d damage each",totalHits,totalHits==1 and "target" or "targets",sound.damage)
+ elseif bossDamage>0 and not castMessage then castMessage=string.format("Boss hit · %g damage",bossDamage)
  elseif not castMessage then castMessage=evades>0 and "Beam dodged" or obstruction and "Beam stopped by cover" or "Beam missed" end
  state(p,castMessage)
 end
@@ -788,7 +843,12 @@ local function closeConversation(p)
  if s then s.conversationBot=nil end
 end
 local function gearAction(p,s,id,intent)
+ local before=s.data.coins
  local ok,message=Config.Gear.Act(s.data,id,intent)
+ local spent=ok and before-s.data.coins or 0
+ if spent>0 then
+  state(p,Config.Gear.Get(id).name.." equipped\n"..spent.." coins spent",nil,false,"gearReceipt");return
+ end
  state(p,message,nil,not ok)
 end
 local function megaphone(p,s,toggle) gearAction(p,s,"Megaphone",toggle) end
@@ -847,9 +907,10 @@ local function talk(p,id)
 end
 local function dev(p,command)
  if Commerce.Busy(p) then state(p,"Wait for your purchase to finish saving.");return end
- local s=sessions[p];if not s or not Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId) then return end
+ local s=sessions[p];if not s or not Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId) then return end
  local valid={Coins=true,XP=true,AddLevels=true,MaxLevel=true,LevelOne=true,Heal=true,Hub=true,Arena=true,Beach=true,ResetQuests=true,ResetBots=true,StudioMovement=true,Fly=true}
  if type(command)~="string" or not valid[command] then return end
+ if command=="Beach" and Config.ResonanceLayout then return end
  if command=="Fly" and not toolAuthorized(p) then return end
  if command=="StudioMovement" and not game:GetService("RunService"):IsStudio() then return end
  if command=="ResetBots" and not localFixture then state(p,"Reset bots requires the isolated local Studio fixture; shared fights are unchanged.");return end
@@ -860,7 +921,9 @@ local function dev(p,command)
   s.testBaseline=Profiles.Sanitize(s.data);s.data=Profiles.Sanitize(s.data)
  end
  local c,_,h=parts(p)
- local positions={Hub=World.SafeSpawn,Arena=Config.CompactCity and CFrame.new(Config.CityLayout.Teleports.Arena) or CFrame.new(0,6,0),Beach=Config.CompactCity and CFrame.new(Config.CityLayout.Teleports.Beach) or CFrame.new(0,4,403)}
+ local positions={Hub=World.SafeSpawn,
+  Arena=World.TestArenaSpawn or (Config.CompactCity and CFrame.new(Config.CityLayout.Teleports.Arena) or CFrame.new(0,6,0)),
+  Beach=Config.CompactCity and CFrame.new(Config.CityLayout.Teleports.Beach) or CFrame.new(0,4,403)}
  if command=="Fly" then
   if s.flight then TestFlight.Stop(p,s)
   else
@@ -920,17 +983,25 @@ local function interactQuest(p,obj)
   if not obj.Enabled or not obj:IsDescendantOf(workspace.ScreamSimulatorWorld) then return end
   local s=sessions[p];local _,r=parts(p);local marker=obj.Parent
   if not s or s.flight or not r or not marker or not marker:IsA("BasePart") or (r.Position-marker.Position).Magnitude>12 then return end
+  local kind=marker:GetAttribute("QuestAction")
+  local markerQuest=kind=="Garden" and "garden" or kind=="Litter" and "beach"
+  local markerProgress=markerQuest and s.data.quests[markerQuest]
+  if markerProgress and markerProgress.claimed then return end
   local active=Config.GetQuest(s.activeQuest)
   local progress=active and s.data.quests[active.id]
   if progress and progress.claimed then return end
   if progress and progress.progress>=active.goal then state(p,"Task complete · claim your reward in Quests.",nil,false,"questClaim");return end
-  local kind=marker:GetAttribute("QuestAction")
+
   if kind=="Garden" and s.activeQuest=="garden" then
    if s.collected[marker.Name] then state(p,"This bed is already watered.");return end
-   s.collected[marker.Name]=true;questProgress(p,"Garden");state(p,"Flowers watered · thanks for helping the neighborhood!")
+   s.collected[marker.Name]=true
+   s.questMarkerOrigin=marker.Position
+   questProgress(p,"Garden",1,"Flowers watered · thanks for helping the neighborhood!")
   elseif kind=="Litter" and s.activeQuest=="beach" then
    if s.collected[marker.Name] then state(p,"Already collected this bottle.");return end
-   s.collected[marker.Name]=true;questProgress(p,"Litter")
+   s.collected[marker.Name]=true
+   s.questMarkerOrigin=marker.Position
+   questProgress(p,"Litter")
   elseif kind=="Pickup" and s.activeQuest=="delivery" then
    if s.carrying then state(p,"You already have an order. Check your objective for its destination.");return end
    local stop=Config.DeliveryStops[math.random(1,#Config.DeliveryStops)]
@@ -945,7 +1016,7 @@ local function interactQuest(p,obj)
    s.raceStart=os.clock();s.questDeadline=s.raceStart+25;state(p,"Go! Follow the promenade east to the finish · 25s")
   elseif kind=="RaceFinish" and s.activeQuest=="sprint" then
    if s.raceStart and os.clock()-s.raceStart>=3 and s.questDeadline and os.clock()<=s.questDeadline then s.questDeadline=nil;s.raceStart=nil;questProgress(p,"Race")
-   else state(p,"Start at the lifeguard tower and beat 25 seconds.") end
+   else state(p,QuestGuide.Step(active,0).." and beat 25 seconds.") end
   else state(p,"Accept the matching quest from the Quests menu first.") end
 end
 for _,obj in ipairs(workspace.ScreamSimulatorWorld:GetDescendants()) do
@@ -953,6 +1024,7 @@ for _,obj in ipairs(workspace.ScreamSimulatorWorld:GetDescendants()) do
 end
 action.OnServerEvent:Connect(function(p,verb,arg)
  local s=sessions[p];if not s or type(verb)~="string" then return end
+ if s.portalTransfer and verb~="Sync" then return end
  if verb=="TestBeamStop" and arg==nil then
   if testBeamEnd(p,s,os.clock()) then state(p) end
   return
@@ -991,7 +1063,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if now-s.requestWindow>=1 then s.requestWindow=now;s.requestCount=0 end
  s.requestCount+=1;if s.requestCount>30 then return end
  if verb=="TestBeamBegin" or verb=="TestBeamPulse" then
-  local authorized=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId)
+  local authorized=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
   if verb=="TestBeamPulse" then
    local _,ended=testBeam.Pulse(p,s,authorized,localFixture,now,arg)
    if ended then testBeamEnd(p,s,now,true);state(p) end
@@ -1011,6 +1083,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    if not s.testBaseline then s.testBaseline=Profiles.Sanitize(s.data);s.data=Profiles.Sanitize(s.data);s.credit={} end
    cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0)
    ok,reason=testBeam.Start(p,s,authorized,localFixture,now,arg,Config.Gear.Multiplier(s.data))
+   if ok then s.lastTravelCombatAt=now end
    state(p,ok and "Silent beam test · isolated test damage · no saved rewards" or reason)
   end
   return
@@ -1018,10 +1091,17 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if s.sustained then
   if verb=="BeginCast" or verb=="Cast" or verb=="CancelCast" then return end
   if verb=="SustainedBegin" then
-   local ok,_,ended=sustained.Begin(s.sustained,now,arg,sustainedContext(p,s,now))
+   local context=sustainedContext(p,s,now)
+   -- Reject new Hall casts off the floor through the normal sequence fence.
+   if context and Config.ResonanceLayout and not Config.InArena(context.position) then context=nil end
+   local ok,_,ended=sustained.Begin(s.sustained,now,arg,context)
    sustainedEnd(p,ended,now)
    if ok then
+    s.lastTravelCombatAt=now
     s.sustained.intent.audioStyleId=s.data.sound
+    p:SetAttribute("SustainedInterruptedSequence",nil)
+    local intent=s.sustained.intent
+    p:SetAttribute("SustainedRangeProfile",string.format("%d|%d|%.17g",arg.sequence,intent.level,intent.gearMultiplier))
     p:SetAttribute("SustainedSequence",arg.sequence)
     p:SetAttribute("SustainedEndsAt",workspace:GetServerTimeNow()+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration)
     p:SetAttribute("SustainedActive",true)
@@ -1034,7 +1114,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  end
  if verb=="BeginCast" then
   p:SetAttribute("CaptureStarted",0)
-  if VoiceCombat.Begin(s.voice,now,arg,canCapture(p,s,now)) then p:SetAttribute("CaptureStarted",workspace:GetServerTimeNow()) end;return
+  if VoiceCombat.Begin(s.voice,now,arg,canCapture(p,s,now)) then s.lastTravelCombatAt=now;p:SetAttribute("CaptureStarted",workspace:GetServerTimeNow()) end;return
  elseif verb=="CancelCast" then VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0);return
  elseif verb=="MicReady" then s.micReady=arg==true;if not s.micReady then cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0) end;return
  elseif verb=="Cast" then cast(p,arg);return elseif verb=="Dodge" then dodge(p,arg);return
@@ -1049,9 +1129,14 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   end
   return
  elseif verb=="Sprint" then if type(arg)=="boolean" then s.sprintRequested=arg end;return end
- local now=os.clock();if now<s.nextAction then return end;s.nextAction=now+0.15
+ -- Opening dialogue must not consume the cooldown for its first choice.
+ if verb=="Talk" then
+  if now<(s.nextTalkRequest or 0) then return end
+  s.nextTalkRequest=now+0.15
+  talk(p,arg);return
+ end
+ if now<s.nextAction then return end;s.nextAction=now+0.15
  if verb=="Sync" then state(p)
- elseif verb=="Talk" then talk(p,arg)
  elseif verb=="DevCommand" then dev(p,arg)
  elseif verb=="EquipSound" then local sound=type(arg)=="string" and Config.GetSound(arg);if sound and sound.level<=s.data.level then s.data.sound=sound.id;state(p,sound.name.." equipped") end
  elseif verb=="Gear" then
@@ -1070,7 +1155,11 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if hex and Entitlements.HasSpectrum(p) then s.data.customColor=hex;s.data.useCustomColor=true;state(p,"Signature color equipped") end
  elseif verb=="SetAura" and arg=="Gold" then s.data.aura=arg;s.data.useCustomColor=false;state(p)
  elseif verb=="AcceptQuest" then
-  local q=type(arg)=="string" and Config.GetQuest(arg)
+  if type(arg)~="table" or type(arg.id)~="string" or (arg.fromAttempt~=nil and type(arg.fromAttempt)~="number") then return end
+  if arg.fromAttempt~=(s.activeQuest and s.questAttempt or nil) then
+   state(p,"Your active task changed. Review Quests before switching.");return
+  end
+  local q=Config.GetQuest(arg.id)
   if q and q.retired==true then return end
   if q and q.menuAvailable~=true and not s.data.availableQuests[q.id] then state(p,"Meet "..(q.giver or "the quest giver").." to unlock this task.");return end
   if q and q.id=="nick" then
@@ -1080,12 +1169,22 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if q then local v=s.data.quests[q.id];if not v then v={progress=0,claimed=false};s.data.quests[q.id]=v end
    if not v.claimed and v.progress>=q.goal then state(p,"Task complete · claim your reward.",nil,false,"questClaim");return end
    if s.activeQuest==q.id then state(p,"Task already active · continue your current attempt.");return end
-   if not v.claimed then stopQuest(p);v.progress=0;s.activeQuest=q.id;state(p,q.name.." accepted")
+   if not v.claimed then
+    stopQuest(p);v.progress=0;s.activeQuest=q.id;s.questAttempt=(s.questAttempt or 0)+1
+    if q.id=="garden" or q.id=="beach" then
+     -- Keep the guide stable while walking. The next successful interaction advances the origin.
+     local _,root=parts(p)
+     s.questMarkerOrigin=root and root.Position or nil
+    end
+    state(p,q.name.." accepted")
     if q.id=="nick" then Soccer.Start(p,function(message) state(p,message) end,function()
      if sessions[p]==s and s.activeQuest=="nick" then s.questDeadline=nil;questProgress(p,"Soccer");state(p,"Nick: WE DID IT!") end
     end,function() if sessions[p]==s and s.activeQuest=="nick" then stopQuest(p);state(p,"Nick: Attempt ended. Return to the court and accept my task to try again.") end end) end
    end end
- elseif verb=="AbandonQuest" then stopQuest(p);state(p,"Task abandoned. Unfinished progress was reset; earned rewards remain claimable.")
+ elseif verb=="AbandonQuest" then
+  if type(arg)~="table" or type(arg.id)~="string" or type(arg.attempt)~="number" then return end
+  if s.activeQuest~=arg.id or s.questAttempt~=arg.attempt then state(p);return end
+  stopQuest(p);state(p,"Task abandoned. Unfinished progress was reset; earned rewards remain claimable.")
  elseif verb=="ClaimQuest" then
   local q=type(arg)=="string" and Config.GetQuest(arg);local v=q and s.data.quests[q.id]
   if v and not v.claimed and v.progress>=q.goal then
@@ -1100,6 +1199,46 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if type(arg.reducedShake)=="boolean" then s.data.settings.reducedShake=arg.reducedShake end;state(p)
  end
 end)
+do
+ local travelModule=script.Parent:FindFirstChild("TravelGate")
+ if travelModule then
+  local travel=require(travelModule)
+  local function travelBlocked(p,character)
+   local s=sessions[p]
+   local c,_,h=parts(p)
+   if closing or not s or s.character~=character or c~=character or not h or h.PlatformStand or s.flight then
+    return "Travel cancelled. Wait until your character is ready."
+   end
+   local protocol=s.sustained and s.sustained.protocol
+   local remaining=10-(os.clock()-(s.lastTravelCombatAt or -math.huge))
+   if s.testBeam or s.voice.capture or (protocol and protocol.active) or remaining>0 then
+    return "Travel unavailable during combat. Wait 10 seconds after combat ends."
+   end
+   if Commerce.Busy(p) then return "Wait for your purchase to finish saving before travelling." end
+  end
+  travel.SetPreparation(function(p,character,requireSave,transferring)
+   local s=sessions[p]
+   if requireSave and (not s.canSave or s.testBaseline) then
+    return false,"Saving is unavailable. Travel cancelled to protect your progress."
+   end
+   if transferring and s.canSave then
+    -- Keep the lease until PlayerRemoving so a failed transfer can resume here.
+    local saved,reason=Profiles.Save(p.UserId,s.testBaseline or s.data,false,os.clock()+8)
+    if not saved then
+     if reason=="ownership" or reason=="unavailable" then s.canSave=false end
+     return false,"Progress could not be saved. Travel cancelled. Please try again."
+    end
+   end
+   if sessions[p]~=s or s.character~=character then return false end
+   if transferring then
+    s.portalTransfer=true
+    return true,function()s.portalTransfer=nil end
+   end
+   return true
+  end,travelBlocked)
+  travel.BindButton(remote("PortalTravelRequest"))
+ end
+end
 local function arrivedFromAnotherPlace(p)
  if game.GameId==0 then return false end
  local join=p:GetJoinData()
@@ -1152,7 +1291,10 @@ local function joined(p)
  end)
  s.characterAddedConnection=p.CharacterAdded:Connect(spawn);if p.Character then task.spawn(spawn,p.Character) end
  stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())
- state(p,loadMessage or "Welcome · train for XP, unlock beam styles, and explore the coast",nil,false,
+ state(p,loadMessage or (Config.ResonanceLayout
+  and ("Fight after spawn shield ends. The cyan "
+   ..(Config.ResonanceTravel and "overworld" or "training").." portal is on the safe apron.")
+  or "Welcome · train for XP, unlock beam styles, and explore the coast"),nil,false,
   (localFixture or not loadMessage) and "welcome" or nil)
 end
 local function joinTracked(p)
@@ -1194,28 +1336,40 @@ if Config.CompactCity then
   end,
   context=function(p,now)
    local s=sessions[p];local _,r,h=parts(p)
-   if not canDamageBots(s) or not r or h.PlatformStand or Config.InArena(r.Position)
+   if not canDamageBots(s) or not r or h.PlatformStand
     or now<s.protectedUntil or now<(s.knockedUntil or 0) then return nil end
-   return {position=r.Position,level=s.data.level,identity=s.rewardIdentity}
+   return {position=r.Position,level=s.data.level,identity=s.rewardIdentity,inPvp=Config.InArena(r.Position)}
+  end,
+  rewardCoolingDown=function(p,_,remaining)
+   if sessions[p].testBaseline then return end
+   state(p,"Boss defeated · Reward cooldown "..math.ceil(remaining).."s")
   end,
   reward=function(p,spec,share)
+   if sessions[p].testBaseline then return end
    local coinCredit=coins(p,math.floor(spec.coins*share))
    local xpCredit=xp(p,math.floor(spec.xp*share))
    local reward=if xpCredit==0 and coinCredit==0 then "no XP or coins credited" else "+"..xpCredit.." XP · +"..coinCredit.." coins"
-   state(p,spec.name.." defeated · "..reward)
+   local receipt=(xpCredit>0 or coinCredit>0) and "bossReceipt" or nil
+   state(p,spec.name.." defeated · "..reward,nil,false,receipt)
   end,
   damage=function(p,amount,now,boss,strike)
    local s=sessions[p];local c,r,h=parts(p)
-   if not s or not r or not h or now<s.dodgingUntil or now<s.protectedUntil then return end
+   if not s or not r or not h or now<s.protectedUntil then return end
    if not audible(c,boss.root.Position,r.Position,boss.model) then return end
+   if now<s.dodgingUntil then
+    effect:FireClient(p,"BossDodged",h)
+    return
+   end
    s.nextHeal=now+Config.HealQuietSeconds
-   if h.Health<=amount then eject(p,h);return end
+   s.lastTravelCombatAt=now
+   if h.Health<=amount then eject(p,h,boss.spec.name);return end
    h.Health-=amount
+   effect:FireClient(p,"BossHit",h)
    if strike.push and not r.Anchored and not h.Sit and not h.SeatPart and h.FloorMaterial~=Enum.Material.Air then
     local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c};params.RespectCanCollide=true
     local target=knockback.Target(workspace,r.CFrame,boss,strike,params,h,function(pos)
      return pos.X>=Config.MapMin.X+2 and pos.X<=Config.MapMax.X-2 and pos.Z>=Config.MapMin.Z+2 and pos.Z<=Config.MapMax.Z-2
-      and not Config.InArena(pos)
+      and Config.InArena(pos)==Config.InArena(r.Position)
     end)
     if target then
      r.CFrame=CFrame.new(target)*r.CFrame.Rotation
@@ -1246,11 +1400,22 @@ local function stepTraining(now)
   if strike then
    if now>=strike.at then
     clearTrainingStrike(bot)
+    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())
     -- An announced strike resolves against the same character; cover matters at impact.
-    if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,now<s.dodgingUntil)
+    if TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false)
      and audible(bot.model,bot.root.Position,r.Position,c) then
+     if now<s.dodgingUntil then
+      effect:FireClient(p,"TrainingDodged",h)
+      continue
+     end
      s.nextHeal=now+Config.HealQuietSeconds
-     if h.Health<=bot.training.damage then eject(p,h) else h.Health-=bot.training.damage;state(p) end
+     s.lastTravelCombatAt=now
+     if h.Health<=bot.training.damage then eject(p,h,bot.training.name)
+     else
+      h.Health-=bot.training.damage
+      effect:FireClient(p,"TrainingHit",h)
+      state(p)
+     end
     end
    else
     local remaining=math.clamp((strike.at-now)/TrainingRules.Windup,0,1)
@@ -1267,6 +1432,7 @@ local function stepTraining(now)
    disc.Color=Color3.fromRGB(255,90,70);disc.Material=Enum.Material.Neon;disc.Transparency=.65;disc.CastShadow=false;disc.Parent=workspace
    local cueUntil=workspace:GetServerTimeNow()+TrainingRules.Windup
    bot.strike={at=now+TrainingRules.Windup,position=center,warning=disc,target=p,character=c,cueUntil=cueUntil}
+   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)
    c:SetAttribute("TrainingStrikeCenter",bot.strike.position)
    c:SetAttribute("TrainingStrikeAt",cueUntil)
    game:GetService("Debris"):AddItem(disc,TrainingRules.Windup+.5)
@@ -1312,7 +1478,7 @@ task.spawn(function()
     TestFlight.Step(p,s,toolAuthorized(p),flightBounds,now,.1)
    end
    if s.testBeam then
-    local preview,ended,hits,details=testBeam.Step(p,s,Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId),localFixture,now,function(ctx,direction,stats,at)
+    local preview,ended,hits,details=testBeam.Step(p,s,Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture,now,function(ctx,direction,stats,at)
      return resolveTestBeam(p,s,ctx,direction,stats,at)
     end)
     applyTestBeam(p,s,now,hits,details)

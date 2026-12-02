@@ -100,3 +100,60 @@ Rejected shortcuts: a new marker/schema/lease that deployed code ignores; changi
 References checked November 12: [Roblox data-store scope and Studio warning](https://create.roblox.com/docs/cloud-services/data-stores), [update/restart behavior](https://create.roblox.com/docs/projects/update-games). Targeted vault reading: `04 Data and Persistence/Schema Migrations - Worked Case Studies.md`, Case 6; `41 Multiplayer Services/Server Shutdowns Soft Updates and Migration.md`, sections 1-3. Their newer-reader guidance cannot be retrofitted into already-running old writers.
 
 Review outcome: independent source/design review agrees this is an operational release blocker. No schema/namespace, live data, game access, map, publication or rollback action changed. Exact rerun evidence is in `tests/evidence/quest-writer-revisit-2026-11-12.json`.
+
+
+## December 2 private pair
+
+The December 2 [release handoff](RELEASE_HANDOFF.md#december-2-private-test-candidate) pins both files from the owner ZIP. To check that pair, supply the directory containing `pair.json` and the independently recorded digests, in Hall then Overworld order. Run from the repository root with Lune 0.11.2.
+
+```powershell
+lune run tests/lune/release_pair_writers.luau build/world-pair/private-release-d6ee69384af3 6692e537ae58e2cf9bd084a29dec6f7cdc99fc79886059b34016badababa2907 5d950b394eac4b39b7678b408111c01c422e023ca48d4064b8a307b1ab3ddec6
+```
+
+The test executes the packaged save modules against a single in-memory store with separate server identities. Both three-visit routes passed with all ten quest IDs seeded as partial, completed and unclaimed, claimed, or discovered only. Across 24 acquisitions and releases (16 cross-place handoffs), the checked quest state, level, XP, coins, two purchased gear items and equipped selection survived. A released writer's save was refused. Removing the Hall's persistence quest catalog lost the first discovery flag and tripped the control. A wrong digest, swapped digests and reversed manifest roles were also rejected. An independent reviewer reran the positive test and the built-in catalog-loss control.
+
+The older `quest_writer_preflight.py --inventory` checks the single-place `AutomaticVoiceCandidate.rbxl` and its provenance. Its source parser rejects the Hall's separate persistence and gameplay quest catalogs. Use the pair command above for these place files. Neither offline check identifies deployed writers or exercises Roblox storage, teleports, or concurrent sessions.
+
+On December 2 at about 06:06 Eastern, Creator Hub's **Show published only** filter showed start place v27 (November 27 at 9:33 p.m. Eastern), preceded by v24, v23, v20 and v2. Nexus Overworld showed only v2 (December 1 at 11:35 p.m. Eastern). These are publication records for universe 10776634121. They do not identify Git commits, running server versions, external writers, or an approved rollback floor. Before public access, map each allowed serving and rollback version to reviewed source or authenticated place bytes, and document how incompatible writers are excluded. [Start place version history](https://create.roblox.com/dashboard/creations/experiences/10776634121/places/129633453937072/version-history) · [Overworld version history](https://create.roblox.com/dashboard/creations/experiences/10776634121/places/115277690549844/version-history)
+
+### Published revisions in universe 10776634121
+
+On December 2, Studio opened each published revision listed above by universe ID, place ID and version. Each copy was saved locally without playing or restoring it. The digests below identify those local Studio exports. The source comparison used script paths and source content with normalized line endings. It covers scripts only. [Roblox revision selection](https://create.roblox.com/docs/studio/cli)
+
+| Place and version | Observed scripts | Save handoff result | Local export SHA-256 |
+| --- | --- | --- | --- |
+| Start v27 | 99/99 matched `5111a87` | Passed | `819ec0ee6739feaa78a3b03d805b3432f1892152d669955b0e06f5571f229173` |
+| Start v24 | 98/98 matched `382b5bf` | Passed | `e4cfe791225a2718aebf87093763076fa1c8b022e9d7dc97acbe1255ded93527` |
+| Start v23 | Same 98 as v24 plus `Workspace.GithubService` | Selected save modules passed | `989e425227e26b580940348c5ee04ba03db58636061a8a7e7c2f8e4b638e5d61` |
+| Start v20 | 98 matched `73e1edf` plus `Workspace.GithubService` | Selected save modules passed | `8ba10077ac58e293a286b5a9e0f1b7159c60ea333d520256b3dd6297151bf2db` |
+| Start v2 | 64/64 matched `ab0c2a0` | **Failed. Acquisition removed earned Megaphone ownership from storage. Exclude from rollback.** | `84521057b2d53ecf9125952decf5d677e7e7b829c8cc7b8ebb409b8d47c650cd` |
+| Nexus Overworld v2 | Zero scripts or package links | No game save writer in this export | `95e010b941059a428e7e5fd26a1c40f6dbb42ce3b062dafccc5b97c2e61edbb5` |
+
+To repeat a historical check, append the reviewed start-place export path and its digest from the table to the Lune command above. For example, the v27 export is `build/release-preflight/Hall-published-v27-Studio-export.rbxl`. Each passing run tested 48 simulated cross-place handoffs, including 32 between that historical writer and one of the two candidates. A wrong historical digest was rejected before loading any module. The fixture only executes its named save dependencies. The extra ModuleScript in v20 and v23 was excluded from execution and has no counterpart in the matched Git sources.
+
+Use v27 as the first **profile-compatible rollback candidate** to evaluate. Its BoostLedger, Commerce and Profiles scripts also match the current game source. The old start place has no route to the new Overworld, so restoring it would require a gameplay and travel plan. The prior Nexus v2 is an empty destination. Before release, identify any still-running older servers or external writers, verify their exclusion, and rehearse the two-place rollback and persistence on isolated storage. These local tests did not access either Roblox store or enumerate live servers.
+
+### First two-place rollout and rollback
+
+For game commit `6636da32dc6d`, an offline rehearsal ran the packaged portal code with simulated transport and checked what each destination revision could do. The portal selects a place ID. Roblox can still have more than one server revision at that ID. The archived start v27 recognizes a same-universe transfer when loading the profile, but has no portal to the Overworld. The archived Overworld v2 has a spawn and no scripts.
+
+| Start serving the player | Overworld serving the player | What the rehearsal established |
+| --- | --- | --- |
+| v27 | v2 | Neither place provides an in-game route to its peer. |
+| v27 | New Overworld | The Overworld requests the start place. A v27 arrival uses normal legacy City spawning and has no in-game return route. |
+| New Hall | v2 | The Hall requests the correct child ID, but v2 has no gameplay or return route. Avoid this combination. |
+| New Hall | New Overworld | Each place requested its peer and ran the expected landing handler with simulated join data. A simulated failed profile preparation prevented departure. |
+
+The retained pair `private-release-d6ee69384af3` also passed reciprocal travel with either new role substituted, and its tested profile handoffs with v27 passed. It predates the owner Test Tools fix. Treat it as a candidate for a hosted fallback rehearsal if the fault is specific to a newer build.
+
+**Deployment order for a separately approved private test.** First rehearse the change in the isolated QA experience. When deploying to the original experience, record both current published versions and confirm the player-data writer and rollback checks above. With admissions controlled, deploy and verify the playable **Overworld first**. Confirm that an arriving player reaches a gameplay server before enabling travel from the new Hall. Then deploy the **Hall**, verify the serving versions, and test the trip both ways with an admitted player. A successful source-side teleport request alone does not prove arrival.
+
+**If a rollback is necessary**, keep a working Overworld available while any Hall server can still send players there. If returning the start to v27, migrate the affected Hall servers and verify that players already in the Overworld can leave, rejoin the legacy City, and recover their earned progress. Keep the child playable until occupants and in-flight transfers are accounted for. If the child itself is unsafe to serve, contain admissions and use a separately verified playable child or an operator-assisted recovery before reopening. Exclude start v2 from all player-data rollback paths.
+
+Restoring a revision creates a saved version that must be published to take effect. Publishing leaves existing servers running; during a delayed restart, invites and teleports can still reach a retiring server. Recheck actual serving versions and writer eligibility after migration. The local rehearsal did not publish, restart a server, observe a hosted arrival or access live storage. [Roblox version history](https://create.roblox.com/docs/projects/version-history) · [Roblox server updates and restarts](https://create.roblox.com/docs/projects/update-games)
+
+## Earned gear in the rollback probe
+
+The historical record ties City Preview v19 to Git snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` through the contemporaneous Studio source-match audit. The writer from that snapshot failed the existing quest probe. With only its quest catalog replaced by the current one, the previous probe passed in simulated storage. A level-20 profile that had spent 400 coins on the Academy Megaphone and Mosaic Studio Mic lost both upgrades and its equipped selection in that same simulated acquisition. The coin balance and quest claim stayed intact. A quest-catalog-only bridge cannot qualify as the rollback floor.
+
+The preflight now exercises these two earned purchases using the current Gear action. It checks retention at writer acquisition and release and at current reload and release. When the declared writer uses the supported gear catalog binding, the probe runs that commit's exact GearCatalog and reports its hash. Other noncatalog configuration remains mocked with current fixture values. These are finite checks on two gear items and the tested quest states. They leave operational writer exclusion, full profile compatibility, Roblox client access, and a live rollback rehearsal open.

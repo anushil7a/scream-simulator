@@ -50,9 +50,15 @@ local Color3={fromRGB=function(...)return {...}end}
 local serverClock=50
 local workspace={GetServerTimeNow=function()return serverClock end}
 local TrainingRules=require("../src/ReplicatedStorage/Shared/TrainingRules")
-local bot={training={y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player}
+local bot={training={name='Rookie',y=32,damage=8},trainingSurfaceY=32.26,alive=true,start=pos,root={Position=pos},health=80,maxHealth=80,trainingTarget=player,model=character()}
 local World={Bots={bot}}
 local function state()end
+local cues={}
+local effect={FireClient=function(_,recipient,kind,humanoid)
+ table.insert(cues,{recipient,kind,humanoid,humanoid.Health})
+end}
+local ejections=0;local knockoutSource
+local function eject(_,_,name)ejections+=1;knockoutSource=name end
 '''
 checks = r'''
 stepTraining(10)
@@ -74,6 +80,7 @@ assert(health.Health==100,"Strike hit before windup")
 stepTraining(14+TrainingRules.Windup)
 assert(mark.destroyed and health.Health==92 and not bot.strike,"Resolved strike did not clear exactly once")
 assert(strikeTime==10+TrainingRules.Windup,"Windup changed")
+local firstFeedback=cues[1];local firstFeedbackCount=#cues
 
 -- Both players initially overlap. A later hit changes the next target,
 -- but must not transfer damage for a strike already telegraphed at player.
@@ -174,7 +181,65 @@ playerCharacter=character()
 stepTraining(54+TrainingRules.Windup)
 assert(mark.destroyed and not bot.strike and health.Health==before,"Old strike damaged the replacement character")
 assert(previousCharacter:GetAttribute("TrainingStrikeAt")==nil and playerCharacter:GetAttribute("TrainingStrikeAt")==nil,"Character replacement retained a training cue")
+local sent=firstFeedback
+assert(firstFeedbackCount==1 and sent[1]==player and sent[2]=="TrainingHit" and sent[3]==health and sent[4]==92,
+ "Spar damage did not notify only the affected player after reducing health")
+local sentBefore=#cues
+bot.trainingTarget=player
+stepTraining(58);assert(bot.strike,"No dodge control strike")
+session.dodgingUntil=60
+stepTraining(58+TrainingRules.Windup)
+local dodgeCue=cues[sentBefore+1]
+assert(#cues==sentBefore+1 and dodgeCue[1]==player and dodgeCue[2]=="TrainingDodged" and dodgeCue[3]==health
+ and dodgeCue[4]==before and health.Health==before,"An in-range roll did not confirm a trainer dodge")
+stepTraining(59.3)
+assert(#cues==sentBefore+1,"An old strike repeated its dodge cue")
+stepTraining(62);assert(bot.strike,"No outside roll strike")
+root.Position=Vector3.new(pos.X+5,pos.Y,pos.Z);session.dodgingUntil=64
+stepTraining(62+TrainingRules.Windup)
+assert(#cues==sentBefore+1 and health.Health==before,"A roll outside the volume falsely confirmed a dodge")
+root.Position=pos
+stepTraining(66);assert(bot.strike,"No line-of-sight roll strike")
+clearSight=false;session.dodgingUntil=68
+stepTraining(66+TrainingRules.Windup)
+assert(#cues==sentBefore+1 and health.Health==before,"A roll behind cover falsely confirmed a dodge")
+clearSight=true;session.dodgingUntil=0;health.Health=8
+stepTraining(70);assert(bot.strike,"No lethal control strike")
+stepTraining(70+TrainingRules.Windup)
+assert(#cues==sentBefore+1 and ejections==1,"Training knockout issued extra hit feedback")
+assert(knockoutSource=="Rookie","Trainer knockout omitted its authoritative source")
 print("PASS training strike visibility, cancellation, targeting, deadlines and cue fencing")
+'''
+trainer_pose_checks = r'''
+local poseWrites=0
+bot.model:SetAttribute("TrainingReleaseAt",nil)
+local setAttribute=bot.model.SetAttribute
+function bot.model:SetAttribute(key,value)
+ poseWrites+=1
+ setAttribute(self,key,value)
+end
+health.Health=100
+bot.trainingTarget=player
+serverClock=80;stepTraining(74)
+assert(bot.model:GetAttribute("TrainingWindupEnds")==80+TrainingRules.Windup and poseWrites==1,
+ "Committed strike did not publish the model deadline once")
+assert(bot.model:GetAttribute("TrainingReleaseAt")==nil,"Windup published a premature release")
+serverClock=80.8;stepTraining(74.8)
+assert(poseWrites==1,"Trainer pose state was republished during windup")
+session.flight=true;stepTraining(75)
+assert(bot.model:GetAttribute("TrainingWindupEnds")==nil and bot.model:GetAttribute("TrainingReleaseAt")==nil and poseWrites==2,
+ "Cancelled strike retained a trainer windup or release")
+session.flight=false
+bot.trainingTarget=player
+serverClock=84;stepTraining(78)
+session.dodgingUntil=80
+serverClock=85.16;stepTraining(79.16)
+assert(bot.model:GetAttribute("TrainingWindupEnds")==nil and bot.model:GetAttribute("TrainingReleaseAt")==85.16 and poseWrites==5,
+ "Resolved strike did not release once at actual server time")
+assert(health.Health==100,"Trainer animation changed strike dodge rules")
+stepTraining(79.4)
+assert(poseWrites==5,"Settled trainer pose state was republished")
+print("PASS bounded visual phase cues through commit, cancel and actual resolve")
 '''
 
 
@@ -191,7 +256,7 @@ def run(source, expected=None, historical_rules=None):
             1,
         )
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', suffix='.luau', dir=ROOT / 'tests', delete=False) as file:
-        file.write(fixture + helper + source[start:end] + checks)
+        file.write(fixture + helper + source[start:end] + checks + (trainer_pose_checks if historical_rules is None else ''))
         path = Path(file.name)
     try:
         result = subprocess.run(['luau', str(path)], text=True, capture_output=True)
@@ -212,6 +277,23 @@ args = parser.parse_args()
 source = (ROOT / SOURCE_PATH).read_text(encoding='utf-8')
 run(source)
 if args.negative_controls:
+    dodge_cue='      effect:FireClient(p,"TrainingDodged",h)\n'
+    assert source.count(dodge_cue)==1
+    run(source.replace(dodge_cue,''),'An in-range roll did not confirm a trainer dodge')
+    run(source.replace('TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false)',
+                       '(now<s.dodgingUntil or TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false))',1),
+        'A roll outside the volume falsely confirmed a dodge')
+    run(source.replace('     and audible(bot.model,bot.root.Position,r.Position,c) then',
+                       '     and (now<s.dodgingUntil or audible(bot.model,bot.root.Position,r.Position,c)) then',1),
+        'A roll behind cover falsely confirmed a dodge')
+    source_call='eject(p,h,bot.training.name)'
+    assert source.count(source_call)==1
+    run(source.replace(source_call,'eject(p,h)'),'Trainer knockout omitted its authoritative source')
+    cue='      effect:FireClient(p,"TrainingHit",h)\n'
+    assert source.count(cue)==1
+    run(source.replace(cue,''),'Spar damage did not notify only the affected player after reducing health')
+    debit='      h.Health-=bot.training.damage\n'
+    run(source.replace(debit+cue,cue+debit),'Spar damage did not notify only the affected player after reducing health')
     baseline = subprocess.check_output(['git', 'show', f'b97f944:{SOURCE_PATH}'], cwd=ROOT, text=True, encoding='utf-8')
     baseline_rules = subprocess.check_output(['git', 'show', 'b97f944:src/ReplicatedStorage/Shared/TrainingRules.luau'], cwd=ROOT, text=True, encoding='utf-8')
     run(baseline, 'Strike retargeted during windup', baseline_rules)
@@ -226,3 +308,9 @@ if args.negative_controls:
     run(source.replace('or (strike and strike.character~=c)','or (strike and (strike.character~=c or not s.micReady))',1),'Microphone readiness interrupted an already marked strike')
     run(source.replace('     and audible(bot.model,bot.root.Position,r.Position,c) then','     then',1),'Cover at impact did not block the strike')
     run(source.replace('or (strike and strike.character~=c)','',1),'Old strike damaged the replacement character')
+    run(source.replace('   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)\n',''),
+        'Committed strike did not publish the model deadline once')
+    run(source.replace(' if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end\n',''),
+        'Cancelled strike retained a trainer windup or release')
+    run(source.replace('    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())\n',''),
+        'Resolved strike did not release once at actual server time')

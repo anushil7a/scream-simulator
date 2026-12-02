@@ -48,7 +48,7 @@ local function fits(x,y,v,origin,blocked)
  end
  return true
 end
-function View:Step(now,dt,available,gui,hud,tracked,guide,...)
+function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  if not self.phase then return end
  if now>=self.expires or (self.phase=="recap" and self.left<=0) then self:Clear();return end
  if not available then self.root.Visible=false;return end
@@ -59,7 +59,12 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,...)
  local blocked={hud,tracked,guide,...}
  local x,y
  local landscape=v.Y<=v.X and not (v.X>=820 and healthY>=v.Y*.45)
- if v.X>=820 and healthY>=v.Y*.45 then
+ if bossCard and bossCard.Visible then
+  -- Position uses this frame's authored GUI coordinates, before absolute bounds settle.
+  local position,size=bossCard.Position,bossCard.Size
+  x=position.X.Scale*v.X+position.X.Offset+size.X.Offset+8
+  y=position.Y.Scale*v.Y+position.Y.Offset+(size.Y.Offset-H)*.5
+ elseif v.X>=820 and healthY>=v.Y*.45 then
   x,y=14,healthY-H-8
  elseif v.Y>v.X then
   x,y=14,math.max(160,questBottom,guideBottom)+8

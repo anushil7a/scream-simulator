@@ -13,9 +13,11 @@ Layout.BossHomes={metronome={x=-450,y=32,z=-300},golem={x=-440,y=0,z=350},ignis=
 Layout.SupportHomes={[901]={x=55,y=32,z=-190,lookX=90,lookZ=-330},[902]={x=-40,y=16,z=118,lookX=-40,lookZ=150},[903]={x=350,y=0,z=390,lookX=310,lookZ=300},[904]={x=-150,y=32,z=-300,lookX=-300,lookZ=-300}}
 Layout.Soccer={practiceGoal=V(290,1.05,341.5),center=V(310,1.2,300),origin=V(277,1.2,305.5),min=V(254,0,257.5),max=V(366,0,342.5),lost={V(252,1.2,215.5),V(214,1.2,318.5),V(345,1.2,237.5)},gates={V(300,1.2,285.5),V(315,1.2,310.5),V(295,1.2,333.5),V(338,1.2,314.5)},obstacles={V(287,1.2,295.5),V(307,1.2,296.5),V(305,1.2,323.5),V(317,1.2,326.5)},goals={V(326,1.2,305.5),V(268,1.2,273.5),V(352,1.2,272.5),V(279,1.2,331.5),V(348,1.2,330.5)}}
 Layout.Volley={center=V(80,2,340),serve=V(80,3,324),board=V(55,4,319),min=V(60,0,314),max=V(100,0,366),playerMin=V(53,0,307),playerMax=V(107,0,373),netZ=340,netMinX=60,netMaxX=100,minimumCrossingHeight=9.2,floorBallY=1.1}
-Layout.MapLandmarks={{name="1 Academy",x=-300,y=32,z=-260},{name="2 Training",x=-300,y=32,z=-400},{name="3 Stadium",x=-330,y=0,z=120},{name="4 Gardens",x=-460,y=32,z=-160},{name="5 Market",x=-40,y=16,z=120},{name="6 Coast",x=-220,y=0,z=420},{name="7 Nick pitch",x=310,y=0,z=300},{name="8 Amphitheatre",x=90,y=32,z=-330},{name="9 Volcano",x=350,y=32,z=-80},{name="10 Shrine",x=350,y=64,z=-420}}
+local gardenPin={name="4 Gardens"}
+Layout.MapLandmarks={{name="1 Academy",x=-300,y=32,z=-260},{name="2 Training",x=-300,y=32,z=-400},{name="3 Stadium",x=-330,y=0,z=120},gardenPin,{name="5 Market",x=-40,y=16,z=120},{name="6 Coast",x=-220,y=0,z=420},{name="7 Nick pitch",x=310,y=0,z=300},{name="8 Amphitheatre",x=90,y=32,z=-330},{name="9 Volcano",x=350,y=32,z=-80},{name="10 Shrine",x=350,y=64,z=-420}}
 Layout.AmphitheatreEntrance=V(112,35,-229)
-Layout.MapRoads={{name="CoastalWalk",x=0,z=420,width=960,depth=36},{name="GardenSpine",x=-30,z=110,width=400,depth=30},{name="AcademySpine",x=-300,z=-260,width=350,depth=26},{name="GardenWest",x=-90,z=20,width=28,depth=180},{name="SportsApproach",x=300,z=240,width=30,depth=320}}
+Layout.CrowdApproach=V(-355,35,-240)
+Layout.MapRoads={{name="CoastalWalk",x=0,z=420,width=960,depth=36},{name="GardenSpine",x=-30,z=110,width=400,depth=30},{name="AcademySpine",x=-300,z=-260,width=350,depth=26},{name="GardenWest",x=-90,z=20,width=28,depth=180},{name="WestGardenDescent",x=-503,z=-20,width=26,depth=164},{name="SportsApproach",x=300,z=240,width=30,depth=320}}
 Layout.MapRegions={
 {name="Academy",x=-290,z=-300,width=460,depth=400,color=Color3.fromRGB(205,184,140)},
 {name="Music",x=90,z=-330,width=310,depth=330,color=Color3.fromRGB(109,67,143)},
@@ -162,6 +164,20 @@ Layout.PartSpecs={
 {id="VolcanoBridgeSouth",position=Vector3.new(235.12215520134322,23.00748898908637,40.0),size=Vector3.new(30,2,130.98091464026353),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-7.016501744722909,90.0,0),material="SmoothPlastic"},
 {id="ShrineAscent",position=Vector3.new(450.0,47.01725894766778,-335.18498655102724),size=Vector3.new(26,2,172.9855485293497),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-10.660348294535334,180.0,0),material="SmoothPlastic"},
 {id="ShrineApproach",position=Vector3.new(400.0,63.08,-420.0),size=Vector3.new(28,2,100.0),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(-0.0,-90.0,0),material="SmoothPlastic"},
+{id="WestGardenDescent",position=Vector3.new(-503.0,15.273905042944287,-20.193526962565564),size=Vector3.new(26,2,167.16017019613255),color=Color3.fromRGB(239,219,172),collidable=true,rotation=Vector3.new(11.158685680492333,0.0,0),material="SmoothPlastic"},
+{id="WestGardenRail-1",position=Vector3.new(-515.3,17.493905042944288,-20.193526962565564),size=Vector3.new(1.3,2.6,161.16017019613255),color=Color3.fromRGB(155,124,89),collidable=true,rotation=Vector3.new(11.158685680492333,0,0),material="Sandstone"},
+{id="WestGardenRailCap-1",position=Vector3.new(-515.3,18.88390504294429,-20.193526962565564),size=Vector3.new(1.65,0.32,161.16017019613255),color=Color3.fromRGB(53,107,104),collidable=false,rotation=Vector3.new(11.158685680492333,0,0),material="SmoothPlastic"},
+{id="WestGardenRail1",position=Vector3.new(-490.7,17.493905042944288,-20.193526962565564),size=Vector3.new(1.3,2.6,161.16017019613255),color=Color3.fromRGB(155,124,89),collidable=true,rotation=Vector3.new(11.158685680492333,0,0),material="Sandstone"},
+{id="WestGardenRailCap1",position=Vector3.new(-490.7,18.88390504294429,-20.193526962565564),size=Vector3.new(1.65,0.32,161.16017019613255),color=Color3.fromRGB(53,107,104),collidable=false,rotation=Vector3.new(11.158685680492333,0,0),material="SmoothPlastic"},
+{id="WestGardenPier0",position=Vector3.new(-503,11.933,-62.64),size=Vector3.new(18,23.866,4),color=Color3.fromRGB(156,119,80),collidable=true,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenPier1",position=Vector3.new(-503,8.051,-23.28),size=Vector3.new(18,16.102,4),color=Color3.fromRGB(156,119,80),collidable=true,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenPier2",position=Vector3.new(-503,4.168999999999999,16.08),size=Vector3.new(18,8.337999999999997,4),color=Color3.fromRGB(156,119,80),collidable=true,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenBeachSign",position=Vector3.new(-483,37,-112),size=Vector3.new(12,2.5,0.5),color=Color3.fromRGB(41,70,69),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
+{id="WestGardenBeachPost0",position=Vector3.new(-488,34,-112),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenBeachPost1",position=Vector3.new(-478,34,-112),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenGardensSign",position=Vector3.new(-483,5,67),size=Vector3.new(12,2.5,0.5),color=Color3.fromRGB(41,70,69),collidable=false,rotation=Vector3.new(0,180,0),material="SmoothPlastic"},
+{id="WestGardenGardensPost0",position=Vector3.new(-488,2,67),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
+{id="WestGardenGardensPost1",position=Vector3.new(-478,2,67),size=Vector3.new(0.7,4.1,0.75),color=Color3.fromRGB(156,119,80),collidable=false,rotation=Vector3.new(0,0,0),material="Sandstone"},
 {id="AcademySpine",position=Vector3.new(-300,32.13,-260),size=Vector3.new(350,0.2,26),color=Color3.fromRGB(239,219,172),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
 {id="AcademyTraining",position=Vector3.new(-300,32.14,-400),size=Vector3.new(360,0.2,26),color=Color3.fromRGB(239,219,172),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
 {id="GardenSpine",position=Vector3.new(-10,16.13,110),size=Vector3.new(360,0.2,30),color=Color3.fromRGB(239,219,172),collidable=false,rotation=Vector3.new(0,0,0),material="SmoothPlastic"},
@@ -731,10 +747,27 @@ do
 end
 
 Layout.Walk={V(-300,35,-260),V(-420,35,-400),V(-300,35,-400),V(-180,35,-400),V(-90,35,-170),V(-90,19,-70),V(-90,19,110),V(80,19,150),V(80,3,250),V(-220,3,420),V(220,3,420),V(310,3,300),V(-190,19,110),V(-290,3,110),V(-70,35,-330),V(90,35,-330),V(90,35,-190),V(300,35,-180),V(170,19,40),V(300,35,40),V(450,35,-250),V(450,67,-420),V(350,67,-420),V(-220,4,610),V(180,4,610)}
+-- Keep saved quest IDs, but derive the watering side from the built planter footprints.
+local gardenMarkers={
+ {id="Flowerbed228",action="Garden",text="Water flowers"},
+ {id="Flowerbed250",action="Garden",text="Water flowers"},
+ {id="Flowerbed272",action="Garden",text="Water flowers"},
+}
+for _,bed in ipairs(Layout.PartSpecs) do
+ local index=tonumber(bed.id:match("^GardenBed(%d)$"))
+ local marker=index and gardenMarkers[index+1]
+ if marker then
+  local center=bed.position
+  local apron=V(center.X,center.Y-bed.size.Y/2,center.Z+bed.size.Z/2+2)
+  marker.bedPosition,marker.apronPosition=center,apron
+  marker.position=V(apron.X,apron.Y+2,apron.Z)
+ end
+end
+for _,marker in ipairs(gardenMarkers) do assert(marker.position,"Missing planter for "..marker.id) end
+local mainBed=gardenMarkers[2].apronPosition
+gardenPin.x,gardenPin.y,gardenPin.z=mainBed.X,mainBed.Y,mainBed.Z
 Layout.QuestMarkers={
-{id="Flowerbed228",action="Garden",position=V(-490,34,-160),text="Water flowers"},
-{id="Flowerbed250",action="Garden",position=V(-460,34,-160),text="Water flowers"},
-{id="Flowerbed272",action="Garden",position=V(-430,34,-160),text="Water flowers"},
+gardenMarkers[1],gardenMarkers[2],gardenMarkers[3],
 {id="CoffeeOrder",action="Pickup",position=V(-40,18,120),text="Pick up coffee"},
 {id="BoardwalkStart",action="RaceStart",position=V(-220,2,420),text="Start 25s dash"},
 {id="PierFinish",action="RaceFinish",position=V(220,2,420),text="Finish dash"},

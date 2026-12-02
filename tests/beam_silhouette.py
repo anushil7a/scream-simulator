@@ -12,6 +12,7 @@ local function rgb(r,g,b)return setmetatable({R=r/255,G=g/255,B=b/255},Colors)en
 function Colors:Lerp(b,t)return rgb((self.R+(b.R-self.R)*t)*255,(self.G+(b.G-self.G)*t)*255,(self.B+(b.B-self.B)*t)*255)end
 local Color3={fromRGB=rgb};local color=rgb(255,203,99)''')
  pre=pre.replace('Material={Neon=1}', 'Material={Neon=1,SmoothPlastic=2}')
+ pre=pre.replace('Cylinder=1,Ball=2','Cylinder=1,Ball=2,Block=3')
  source=source.replace('require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BeamStyle"))','StyleSource')
  return pre+"\nlocal StyleSource=require('../src/ReplicatedStorage/Shared/BeamStyle')\nlocal Visuals=(function()\n"+source+'\nend)()\n'+CHECKS
 CHECKS='''
@@ -43,15 +44,29 @@ for _,level in ipairs({1,40,100})do
   check(near(r.parts[4].CFrame.Position.Z,40-depth*.5) and near(r.parts[4].CFrame.Target.Z,40),'Lens exceeds endpoint')
   check(r.parts[5].Shape==Enum.PartType.Cylinder and near(r.parts[5].Size.X,1.5) and same(r.parts[5].Color,tint),'Emitter obscures origin')
   local travel=(age*(.6+spec.tier*.025)+1/spec.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(spec.tier>=1 and 1.25 or 1)
-  local angleA=age*.9+.6;local angleB=.72*math.pi/5+angleA
-  local function collarRadius(angle)
-   if spec.collar=='diamond' then return rr/(math.abs(math.cos(angle))+math.abs(math.sin(angle)))
-   elseif spec.collar=='star' then return rr*(.72+.28*(.5+.5*math.cos(angle*5))) end
-   return rr
+  local angleA=age*spec.motif.drift+.6;local angleB=.72*math.pi/5+angleA
+  local function collarPoint(angle)
+   local radius=rr
+   if spec.tier>=9 then
+    local lead=math.min(40*.18,7*.72);local tail=math.min(40*.10,7*.46)
+    local depth=lead+travel*(40-lead-tail)
+    local maximum=math.min(depth*(spec.tier==9 and .18 or .22),7*(spec.tier==9 and .94 or 1.10),(40-depth)*.55)
+    local lobes=spec.tier==9 and (.70+.30*math.abs(math.cos(2*angle))) or (.72+.28*(.5+.5*math.cos(angle*5)))
+    radius=math.min(radius*spec.motif.radial,maximum)*lobes
+    local sweep=math.sin(2*angle)*math.min(depth*.35,(40-depth)*.5,radius*(spec.tier==9 and .28 or .36))
+    return Vector3.new(math.cos(angle)*radius,math.sin(angle)*radius,sweep)
+   end
+   if spec.collar=='diamond' then radius/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
+   elseif spec.collar=='star' then radius*=.72+.28*(.5+.5*math.cos(angle*5)) end
+   local sweep=spec.collar=='diamond' and .75*math.cos(angle)*radius or 0
+   radius*=spec.motif.radial
+   if spec.tier==3 then radius*=.73+.27*math.abs(math.cos(2*angle))
+   elseif spec.tier==6 then radius*=.75+.25*math.abs(math.sin(3*angle))
+   elseif spec.tier==8 then radius*=.85+.15*math.cos(2*angle)
+   end
+   return Vector3.new(math.cos(angle)*radius,math.sin(angle)*radius,sweep*spec.motif.sweep)
   end
-  local ra,rb=collarRadius(angleA),collarRadius(angleB)
-  local axial=spec.collar=='diamond' and .75*(math.cos(angleB)*rb-math.cos(angleA)*ra) or 0
-  check(near(r.parts[6].Size.X,math.sqrt(ra*ra+rb*rb-2*ra*rb*math.cos(angleB-angleA)+axial*axial)),'Collar has no open channel')
+  check(near(r.parts[6].Size.X,(collarPoint(angleB)-collarPoint(angleA)).Magnitude),'Collar has no open channel')
   if spec.sparks>0 then
    for i=#r.parts-spec.sparks+1,#r.parts do
     check(r.parts[i].CFrame.Target.Z<40 and r.parts[i].CFrame.Target.Z>=0,'Flare not directed back within beam')
@@ -95,7 +110,7 @@ def run(source):
 def main():
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();s=PATH.read_text();r=run(s);assert r.returncode==0,r.stdout+r.stderr;print(r.stdout.strip())
  if a.negative_controls:
-  cases=[('detailed and 1.35 or 1.65','detailed and 1.65 or 1.65','Regular body not slim'),('color:Lerp(white,.72)','white','Hot spine lost'),('finish-dir*depth,finish','finish,finish+dir*depth','Lens exceeds endpoint'),('(i-.28)*math.pi/5','i*math.pi/5','Collar has no open channel')]
+  cases=[('detailed and 1.35 or 1.65','detailed and 1.65 or 1.65','Regular body not slim'),('color:Lerp(white,.72)','white','Hot spine lost'),('finish-dir*depth,finish,diameter,color,endAlpha','finish,finish+dir*depth,diameter,color,endAlpha','Lens exceeds endpoint'),('(i-.28)*math.pi/5','i*math.pi/5','Collar has no open channel')]
   cases=cases+[('radius*.13,color:Lerp(white,.35),.45','radius*.28,color:Lerp(white,.35),.45','Reduced spine changed')]
   cases += [('math.min(radius*1.25,width*.65)','radius*1.25','Termination lens has the wrong size'),('math.min(length,radius*.22,diameter*.18)','math.min(length,radius*.22)','Termination lens has the wrong size'),('rig.contactPosition and .86 or .58','rig.contactPosition and .86 or .18','Idle termination lens obscures the target')]
   for old,new,diagnostic in cases:

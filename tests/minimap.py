@@ -85,9 +85,11 @@ client_checks=''
 if not args.baseline:
  a=client.index('local miniMapButton=');creation=client[a:client.index('local function card(',a)]
  a=client.index(' local stackedActions=academy.layoutActions');layout=client[a:client.index(' hud.Position=',a)]
+ layout+='\n academy.placeActions(viewport,touch,true,true)\n'
  a=client.index(' local miniVisible=');visibility=client[a:client.index('\nend)',a)]
  client_setup=r'''
-local gui={};local activated;local opens={};local allocations=0
+local gui={};local tracked={};local activated;local opens={};local allocations=0
+local playerGui={}
 local testButton={};local data={devAccess=false}
 local Config={CompactCity=true};local top,shop,questsToggle={}, {}, {}
 local controls,castButton,dodgeButton,sprintButton={}, {FindFirstChild=function()end}, {}, {}
@@ -138,11 +140,11 @@ print('PASS '..checks..' actual minimap module/client assertions; synthetic layo
 '''
  tracker_size=re.search(r'local tracked=label\(gui,"",(UDim2.fromOffset\(\d+,\d+\))',client)[1]
  hud_size=re.search(r'local hud=frame\(gui,"CompactHUD",(UDim2.fromOffset\(\d+,\d+\))',client)[1]
- tracker_layout=client[client.index('function academy.trackerLayout('):client.index('academy.guideLayout=function(')]
+ tracker_layout=client[client.index('function academy.trackerLayout('):client.index('function academy.starterCoinAction(')]
  tracker_rect=client[client.index(' local trackerY='):client.index(' local meterWidth,meterHeight=')]
  client_setup+='\n'+tracker_layout+'\n'
  positions=next(line for line in client.splitlines() if line.startswith(' hud.Position='))+'\n'+next(line for line in client.splitlines() if line.lstrip().startswith('talkButton.Position=UDim2.new(.5'))+'\n'+next(line for line in client.splitlines() if line.startswith(' talkButton.Size='))
- positions=tracker_rect+positions
+ layout+=tracker_rect
  notice_source=read('src/StarterPlayer/StarterPlayerScripts/NoticeLayout.luau')
  notice_view=read('src/StarterPlayer/StarterPlayerScripts/NoticeView.luau')
  height_expression=re.search(r'self.panelHeight=([^;]+);self.overflow',notice_view)[1].replace('self.textHeight','(textHeight+8)')

@@ -19,6 +19,7 @@ assert all(not part['collidable'] for part in basalt_parts)
 assert not any(re.fullmatch(r'NorthPavilion[0-3]Entablature|StadiumEntry(?:-1|1)(?:Lantern|LanternLens|GlazedPanel)|StadiumCorner-246_(?:36|204)Z', part['id']) for part in doc['parts'])
 solid_parts = [part for part in doc['parts'] if part['collidable']]
 expected_groups = {
+    r'EastBridge1Side(?:-1|1)(?:Stringer|CapRail)': 4,
     r'StadiumEntry(?:-1|1)(?:Plinth|Stone)': 4,
     r'StadiumButtress[0134567]_[01](?:Base|Stem)': 28,
     r'NorthCourtPlanter[0-3]': 4,
@@ -41,11 +42,25 @@ def footprint(part):
     if part['shape'] == 'Cylinder':
         assert part['rotation'] == [0, 0, 90]
         return x - sy/2, x + sy/2, z - sz/2, z + sz/2
-    assert rx == 0
-    width = abs(math.cos(rz)) * sx + abs(math.sin(rz)) * sy
-    hx = (abs(math.cos(ry)) * width + abs(math.sin(ry)) * sz) / 2
-    hz = (abs(math.sin(ry)) * width + abs(math.cos(ry)) * sz) / 2
+    # Match Map10Finish's yaw * pitch * roll. Project the three local box
+    # axes on world X and Z before summing their unsigned half extents.
+    cx,cy,cz = map(math.cos,(rx,ry,rz))
+    ax,ay,az = map(math.sin,(rx,ry,rz))
+    hx = (abs(cy*cz+ay*ax*az)*sx + abs(-cy*az+ay*ax*cz)*sy + abs(ay*cx)*sz)/2
+    hz = (abs(-ay*cz+cy*ax*az)*sx + abs(ay*az+cy*ax*cz)*sy + abs(cy*cx)*sz)/2
     return x - hx, x + hx, z - hz, z + hz
+
+def check_footprint(rotation,shape,expected):
+    sample={'position':[0,0,0],'size':[2,4,8],'rotation':rotation,'shape':shape}
+    assert all(math.isclose(actual,want,abs_tol=1e-8) for actual,want in zip(footprint(sample),expected)), \
+        'Incorrect rotated footprint for '+str(rotation)
+
+check_footprint([0,0,90],'Cylinder',(-2,2,-4,4))
+check_footprint([0,90,90],None,(-4,4,-2,2))
+diagonal=3/math.sqrt(2)
+check_footprint([0,0,45],None,(-diagonal,diagonal,-4,4))
+pitched_extent=6/math.sqrt(2)
+check_footprint([-45,90,0],None,(-pitched_extent,pitched_extent,-1,1))
 
 def assert_clear(name, x0, x1, z0, z1):
     for part in solid_parts:
@@ -64,6 +79,195 @@ assert_clear('Amphitheatre west bridge', -70, 90, -346, -314)
 assert_clear('coastal walkway centre', -480, 480, 410, 430)
 assert_clear('coastal pitch', 254, 366, 257.5, 342.5)
 assert_clear('dock centre', -227, -213, 430, 589)
+
+def assert_south_guard(parts):
+    deck = next(p for p in base['parts'] if p['id'] == 'VolcanoBridgeSouth')
+    pitch, yaw, _ = deck['rotation']
+    dx, dy, dz = deck['position']
+    angle = math.radians(-pitch)
+    cosine, sine = math.cos(angle), math.sin(angle)
+
+    def upper_surface(part, world_x):
+        x, y, _ = part['position']
+        grade = math.radians(-part['rotation'][0])
+        return y + (world_x - x) * math.tan(grade) + part['size'][1] / (2 * math.cos(grade))
+
+    for side in (-1, 1):
+        previous_top = None
+        for role in ('Stringer', 'CapRail'):
+            part = parts[f'EastBridge1Side{side}{role}']
+            assert part['collidable'] and part['material'] == 'Metal', 'Southern guard must be visible solid metal'
+            assert all(math.isclose(actual, expected, abs_tol=1e-6) for actual, expected in
+                       zip(part['rotation'], (pitch, yaw, 0))), 'Southern guard lost deck grade'
+            x, y, z = part['position']
+            width, height, length = part['size']
+            lateral = (z - dz) * side
+            assert deck['size'][0]/2 - .1 <= lateral + width/2 and 13.8 <= lateral - width/2 <= 14.3, (
+                'Southern guard leaves a side gap or narrows the walking lane')
+            bottom = (y - dy) * cosine - (x - dx) * sine - height/2 - deck['size'][1]/2
+            top = bottom + height
+            if role == 'Stringer':
+                assert bottom < -.1 and top > 2.25, 'Southern guard does not rise from the deck'
+            else:
+                # Native side-walk at X195 crossed 2.8 and stopped at 3.7. Check
+                # world-vertical height, including the slope, on both approaches.
+                for probe_x in (171, 195, 235, 299):
+                    rise = upper_surface(part, probe_x) - upper_surface(deck, probe_x)
+                    assert rise >= 3.80, 'Southern guard is below the tested stopping height'
+                    assert rise <= 3.85 and 5.4 - rise >= 1.55, 'Southern guard reduces beam head clearance'
+                assert bottom < previous_top, 'Southern copper cap floats above the guard'
+            previous_top = top
+            along = (x - dx) * cosine + (y - dy) * sine
+            assert abs(along) + abs(length - deck['size'][2])/2 < .5, 'Southern guard leaves an unprotected end'
+            left, right, near, far = footprint(part)
+            assert left < 171 and right > 299 and near < z < far, 'Pitched guard footprint misses its span'
+
+
+finish_by_id = {p['id']: p for p in doc['parts']}
+assert_south_guard(finish_by_id)
+if '--negative-controls' in sys.argv:
+    body = finish_by_id['EastBridge1Side-1Stringer']
+    cap = finish_by_id['EastBridge1Side-1CapRail']
+    x, y, z = body['position']
+    for part, edit, reason in [
+        (body, {'collidable': False}, 'must be visible solid'),
+        (body, {'position': [x, y, z - 3]}, 'side gap'),
+        (body, {'size': [*body['size'][:2], 100]}, 'unprotected end'),
+        (cap, {'position': [235, 24 + 2.55, 25.25]}, 'below the tested stopping height'),
+        (cap, {'position': [235, 24 + 4.1, 25.25]}, 'reduces beam head clearance'),
+    ]:
+        try:
+            assert_south_guard({**finish_by_id, part['id']: {**part, **edit}})
+        except AssertionError as exc:
+            assert reason in str(exc), exc
+        else:
+            raise AssertionError('Southern guard mutation accepted: ' + reason)
+
+
+def lower_edge(part):
+    width, height, _ = part['size']
+    roll = math.radians(part['rotation'][2])
+    vertical_extent = (abs(math.sin(roll))*width + abs(math.cos(roll))*height)/2
+    return part['position'][1] - vertical_extent
+
+def assert_arch_foot(stone, capital):
+    yaw, roll = map(math.radians, stone['rotation'][1:])
+    width, height, depth = stone['size']
+    # At the lowest transverse edge of the stone, confirm both sufficient
+    # vertical embedment and contact inside the capital's actual footprint.
+    lowest_across = -math.copysign(width/2, math.sin(roll))*math.cos(roll) + height/2*math.sin(roll)
+    dx = stone['position'][0] - capital['position'][0]
+    dz = stone['position'][2] - capital['position'][2]
+    across = dx*math.cos(yaw) - dz*math.sin(yaw) + lowest_across
+    radial = dx*math.sin(yaw) + dz*math.cos(yaw)
+    relative_yaw = math.radians(capital['rotation'][1]) - yaw
+    cap_width, cap_height, cap_depth = capital['size']
+    across_limit = (abs(math.cos(relative_yaw))*cap_width + abs(math.sin(relative_yaw))*cap_depth)/2
+    radial_limit = (abs(math.sin(relative_yaw))*cap_width + abs(math.cos(relative_yaw))*cap_depth)/2
+    radial_overlap = min(radial+depth/2,radial_limit) - max(radial-depth/2,-radial_limit)
+    cap_top = capital['position'][1] + cap_height/2
+    assert cap_top - lower_edge(stone) >= .18 and abs(across) <= across_limit-.4 and radial_overlap >= 1, \
+        f"{stone['id']} lacks a seated arch foot on {capital['id']}"
+
+def assert_west_contact(part, neighbor):
+    left, right, near, far = footprint(part)
+    other_left, other_right, other_near, other_far = footprint(neighbor)
+    height = part['size'][1]
+    other_height = neighbor['size'][1]
+    y, other_y = part['position'][1], neighbor['position'][1]
+    assert min(right,other_right)-max(left,other_left) > .025 and min(far,other_far)-max(near,other_near) > .025 \
+        and min(y+height/2,other_y+other_height/2)-max(y-height/2,other_y-other_height/2) > .025, \
+        f"{part['id']} loses contact at {neighbor['id']}"
+    assert min(abs(left-other_left),abs(right-other_right)) > .035, \
+        f"{part['id']} shares a facade plane with {neighbor['id']}"
+
+def assert_stadium_arches(parts):
+    expected_sides = {0, 4, 5, 6, 7}
+    crowns = {side: [] for side in expected_sides}
+    entry = []
+    for part in parts.values():
+        if match := re.fullmatch(r'StadiumCrown(\d)Stone\d', part['id']):
+            side = int(match[1])
+            assert side in expected_sides, 'Gallery crown over the raised garden approach'
+            crowns[side].append(part)
+        if part['id'].startswith('StadiumEntryArchStone'):
+            entry.append(part)
+    assert len(entry) == 9 and all(len(stones) == 7 for stones in crowns.values()), 'Incomplete coliseum arch'
+    for side, stones in crowns.items():
+        stones.sort(key=lambda part: part['id'])
+        for index, foot in enumerate((stones[0], stones[-1])):
+            assert_arch_foot(foot, parts[f'StadiumButtress{side}_{index}Cornice'])
+    entry.sort(key=lambda part: part['id'])
+    for foot, side in zip((entry[0], entry[-1]), (1,-1)):
+        assert_arch_foot(foot, parts[f'StadiumEntry{side}Seat'])
+    for side, stones in crowns.items():
+        yaw = math.radians(side*45)
+        top_tier = next(part for part in base['parts'] if part['id'] == f'ArenaTier4{side}')
+        back_edge = (top_tier['position'][0]+330)*math.sin(yaw) + (top_tier['position'][2]-120)*math.cos(yaw)
+        back_edge += top_tier['size'][2]/2
+        for part in stones:
+            x, _, z = part['position']
+            assert part['rotation'][:2] == [0, side*45]
+            front = (x+330)*math.sin(yaw) + (z-120)*math.cos(yaw) - part['size'][2]/2
+            assert front >= back_edge+1.99, 'Gallery crown intrudes into the seat bank'
+    gate_head = [parts['StadiumEntryFrieze'], parts['StadiumMarquee'], *entry]
+    for stones in [*crowns.values(), entry]:
+        assert all(abs(a['size'][2] - b['size'][2]) >= .07 for a, b in zip(stones, stones[1:])), \
+            'Adjacent stones share coplanar faces'
+    for part in gate_head:
+        _, _, near, far = footprint(part)
+        if near < 132 and far > 108:
+            assert lower_edge(part) >= 24, 'Coliseum entrance loses its head clearance'
+    gallery_stones = [stone for stones in crowns.values() for stone in stones]
+    west = [part for part in parts.values() if part['id'].startswith('StadiumWest')]
+    assert len(west) == 7, 'West loggia and undercroft framing must be complete'
+    undercroft = [part for part in west if part['id'].startswith(('StadiumWestSoffit', 'StadiumWestHaunch'))]
+    for part in undercroft:
+        # Inverted wedges extend down by half their height despite a 180-degree roll.
+        assert part['position'][1] - part['size'][1]/2 >= 9.75, 'Undercroft framing intrudes into its walkable opening'
+    for part in west:
+        if part not in undercroft:
+            assert part['position'][1] - part['size'][1]/2 >= 26 and footprint(part)[1] <= -475, \
+                'West loggia overhangs the seat walking space'
+    soffit = parts['StadiumWestSoffit']
+    architrave = parts['StadiumWestArchitrave']
+    assert_west_contact(soffit, next(part for part in base['parts'] if part['id'] == 'ArenaTier46'))
+    assert_west_contact(architrave, parts['StadiumCrown6Stone3'])
+    assert_west_contact(architrave, parts['StadiumWestCornice'])
+    for index in range(2):
+        assert_west_contact(parts[f'StadiumWestHaunch{index}'], soffit)
+        assert_west_contact(parts[f'StadiumWestHaunch{index}'], parts[f'StadiumButtress6_{index}Stem'])
+        assert_west_contact(parts[f'StadiumWestSpandrel{index}'], architrave)
+    assert all(not part['collidable'] for part in gate_head + gallery_stones + west), \
+        'New arch stones may affect collision or combat queries'
+
+stadium_parts = {part['id']: part for part in doc['parts'] if part['id'].startswith('Stadium')}
+assert_stadium_arches(stadium_parts)
+if '--negative-controls' in sys.argv:
+    foot_x, foot_y, foot_z = stadium_parts['StadiumCrown6Stone0']['position']
+    for name, edits, error in (
+        ('StadiumCrown6Stone3', {'position': [-477, 37.4, 120]}, 'Gallery crown intrudes into the seat bank'),
+        ('StadiumEntryFrieze', {'position': [-215, 24, 120]}, 'Coliseum entrance loses its head clearance'),
+        ('StadiumCrown0Stone3', {'collidable': True}, 'New arch stones may affect collision or combat queries'),
+        ('StadiumCrown0Stone3', {'size': [16, 5.5, 7.9]}, 'Adjacent stones share coplanar faces'),
+        ('StadiumWestHaunch0', {'position': [-473.1, 4, 92.1]}, 'Undercroft framing intrudes into its walkable opening'),
+        ('StadiumCrown6Stone0', {'position': [foot_x, foot_y+.7, foot_z]}, 'lacks a seated arch foot'),
+        ('StadiumWestSoffit', {'position': [-477, 11.87, 120]}, 'StadiumWestSoffit loses contact at ArenaTier46'),
+        ('StadiumCrown7Stone3', None, 'Incomplete coliseum arch'),
+    ):
+        mutated = dict(stadium_parts)
+        if edits is None:
+            del mutated[name]
+        else:
+            mutated[name] = {**mutated[name], **edits}
+        try:
+            assert_stadium_arches(mutated)
+        except AssertionError as exc:
+            assert error in str(exc), exc
+            print('PASS negative control:', error)
+        else:
+            raise AssertionError('Mutation accepted: '+error)
+
 def assert_planted(planter_parts):
     for index in range(4):
         soil = planter_parts[f'NorthCourtSoil{index}']
@@ -208,18 +412,26 @@ assert 'not job.supporting' in (S/'World.luau').read_text()
 subprocess.run([sys.executable,str(R/'tools/build_map10_finish.py'),'--check'],check=True)
 city_dispatch=(S/'City.luau').read_text().split('function City.Build(',1)[1].split(' rng=',1)[0]
 script='''
-local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
+local vector={}
+local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},vector)end}
+vector.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 Vector3.zero=Vector3.new(0,0,0)
 local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
 local Data=(function()
 '''+(S/'Map10FinishGeometry.luau').read_text()+'''
 end)()
+local BossCatalog=(function()
+'''+(R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text().split('local Layout=',1)[0]+'''
+return Catalog
+end)()
 local script={Parent={Map10FinishGeometry='data'}}
-local function require(k)assert(k=='data');return Data end
+local game={GetService=function(_,name)assert(name=='ReplicatedStorage');return {Shared={BossCatalog='boss'}}end}
+local function require(k)assert(k=='data' or k=='boss');return k=='data' and Data or BossCatalog end
 local mt={__mul=function(a)return a end}
 local function frame(...)return setmetatable({...},mt)end
 local CFrame={new=frame,Angles=frame}
-local UDim2={fromScale=function(...)return {...}end}
+local function dimension(...)return {...}end
+local UDim2={fromScale=dimension,fromOffset=dimension};local UDim={new=dimension}
 local enum=setmetatable({},{__index=function(_,key)return key end})
 local Enum=setmetatable({},{__index=function()return enum end})
 local nodes={}
@@ -297,12 +509,26 @@ end
 assert(count==#Data and count>600 and count<=1100,'Total finishing props outside budget')
 assert(deckFaces==5 and pavingAccents==25,'Missing promenade or pier finish')
 assert(labels==9 and inlays==3,'Expected three training inlays alongside six world signs')
-local amphitheatreSign
+local entranceSigns={}
 for _,n in ipairs(nodes) do
- if n.ClassName=='TextLabel' and n.Parent.Parent.Name=='NorthMusicMarquee' then amphitheatreSign=n.Text end
+ if n.ClassName=='TextLabel' then
+  local prop=n.Parent.Parent.Name
+  if prop=='NorthMusicMarquee' or prop=='StadiumMarquee' then
+   entranceSigns[prop]=entranceSigns[prop] or {}
+   entranceSigns[prop][n.Name or 'LandmarkTitle']=n
+  end
+ end
 end
-assert(amphitheatreSign=='AMPHITHEATRE','City marquee disagrees with the Amphitheatre map pin')
-assert(solids==78,'Expected the authored collision parts')
+local function verifyEntrance(prop,title,detail)
+ local sign=entranceSigns[prop]
+ assert(sign and sign.LandmarkTitle.Text==title,'City marquee disagrees with its map pin')
+ assert(sign.EncounterDetail and sign.EncounterDetail.Text==detail,'Arena marquee omits boss and level: '..prop)
+ assert(sign.LandmarkTitle.Position[2]+sign.LandmarkTitle.Size[2]<=sign.EncounterDetail.Position[2],
+  'Arena marquee title overlaps encounter details')
+end
+verifyEntrance('NorthMusicMarquee','AMPHITHEATRE','TYPHON · LEVEL 40+')
+verifyEntrance('StadiumMarquee','COASTAL ARENA','AURELIA · LEVEL 20+')
+assert(solids==82,'Expected the authored collision parts')
 print('PASS '..count..' actual finishing props, solid grades preserve collision properties, nine occluded world signs')
 local Layout=(function()
 '''+(R/'src/ReplicatedStorage/Shared/CompactLayout.luau').read_text()+'''
@@ -318,7 +544,7 @@ function City.Build('''+city_dispatch+'''end
 local baseParent,finishedParent={},{}
 local firstMapNode=#nodes+1
 City.Build(baseParent)
-City.Build(finishedParent,true)
+local finishedCity=City.Build(finishedParent,true)
 function finishedParent:GetChildren()
  local children={}
  for _,node in ipairs(nodes) do if node.Parent==self then table.insert(children,node) end end
@@ -327,6 +553,8 @@ end
 Finish.Build(finishedParent)
 local standalone,finished={},{}
 local pavilionCounts={}
+local shelterModel
+local shelterParts=0
 for index=firstMapNode,#nodes do
  local node=nodes[index]
  local parent=node.Parent
@@ -342,12 +570,20 @@ for index=firstMapNode,#nodes do
   pavilionCounts[parent]=(pavilionCounts[parent] or 0)+1
   parent=parent.Parent
  end
+ if node.Name and (node.Name:match("^DockShelter.+") or node.Name=="CoastDeckSurfaceDockShelterPlatform") and parent~=baseParent then
+  assert(parent.Name=="DockShelter" and parent.ClassName=="Model","Dock shelter streamed separately: "..node.Name)
+  assert(parent.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,"Dock shelter must be Atomic")
+  assert(not shelterModel or shelterModel==parent,"Dock shelter was split across models")
+  shelterModel=parent;shelterParts+=1
+  parent=parent.Parent
+ end
  if parent==baseParent then standalone[node.Name]=node
  elseif parent==finishedParent then finished[node.Name]=node end
 end
 local pavilionModels=0
 for _,count in pairs(pavilionCounts) do assert(count==27,'Pavilion must include eight structural and 19 trim parts');pavilionModels+=1 end
 assert(pavilionModels==4,'Expected four independent pavilion models')
+assert(shelterParts==10 and shelterModel.Parent==finishedParent,"Dock shelter missing its structure or deck finish")
 print('PASS four complete Atomic pavilions, including all 76 trim parts')
 local omitted=0
 for _,spec in ipairs(Layout.PartSpecs) do
@@ -365,11 +601,34 @@ for _,spec in ipairs(Layout.PartSpecs) do
 end
 assert(omitted==26,"Unexpected Map10 replacement count")
 local bedCount,flowers,markers=0,0,0
+local gardenIds={"Flowerbed228","Flowerbed250","Flowerbed272"}
+local bedColors={}
+local mar=finishedCity.jobs[1]
+assert(mar.name=="Mar Soler" and #mar.stations==3)
+local function clearGardenApron(x,z)
+ for _,part in pairs(finished) do
+  if part.ClassName=="Part" and part.CanCollide
+   and part.Position.Y+part.Size.Y/2>32.25 and part.Position.Y-part.Size.Y/2<37.5
+   and math.abs(part.Position.X-x)<part.Size.X/2+2 and math.abs(part.Position.Z-z)<part.Size.Z/2+1 then
+   error("Garden apron blocked by "..part.Name)
+  end
+ end
+end
+for x=-505,-412 do clearGardenApron(x,-126) end
 for i=0,2 do
  local soil=assert(finished["Flowers"..i])
  local bed=assert(finished["GardenBed"..i])
  assert(bed.CanCollide and bed.Material==standalone[bed.Name].Material,"Garden collider or surface changed")
  assert(soil.Material=="Ground" and standalone[soil.Name].Material=="SmoothPlastic","Garden still has flat pink slabs")
+ local marker=Layout.QuestMarkers[i+1]
+ local approach=marker.position
+ local station=mar.stations[i+1]
+ assert(marker.id==gardenIds[i+1] and marker.bedPosition==bed.Position and approach.X==bed.Position.X
+  and approach.Z==bed.Position.Z+bed.Size.Z/2+2 and approach.Y==bed.Position.Y-bed.Size.Y/2+2,
+  "Garden prompt is detached from the walk-up side of its bed")
+ clearGardenApron(approach.X,approach.Z)
+ assert(station.position.X==approach.X+5.5 and station.position.Y==35 and station.position.Z==approach.Z-1
+  and station.lookAt.X==bed.Position.X and station.lookAt.Z==bed.Position.Z,"Mar left the open apron or faces away from the bed")
  for _,node in ipairs(nodes) do
   if node.Parent==soil then
    assert(node.Name=="GardenPlantings" and node.ModelStreamingMode==Enum.ModelStreamingMode.Atomic)
@@ -378,11 +637,15 @@ for i=0,2 do
    for _,plant in ipairs(nodes) do
     if plant.Parent==node then
      assert(not plant.CanCollide and not plant.CanQuery and not plant.CanTouch and plant.Anchored,"Garden decor added physical or query surfaces")
-     assert(math.abs(plant.Position.X-soil.Position.X)+plant.Size.X/2<=soil.Size.X/2
-      and math.abs(plant.Position.Z-soil.Position.Z)+plant.Size.Z/2<=soil.Size.Z/2,"Garden planting hangs outside the bed")
+     assert(math.abs(plant.Position.X-bed.Position.X)+plant.Size.X/2<=bed.Size.X/2
+      and math.abs(plant.Position.Z-bed.Position.Z)+plant.Size.Z/2<=bed.Size.Z/2,"Garden planting hangs outside the bed")
      parts[plant.Name]=plant;flowers+=1
     end
    end
+   local color=assert(parts.Petal1_1.Color,"Missing bed petal color")
+   local key=tostring(color.R).."/"..tostring(color.G).."/"..tostring(color.B)
+   assert(not bedColors[key],"Garden beds share the same dominant flower color")
+   bedColors[key]=true
    for j=1,5 do
     local leaves,center=parts["Leaves"..j],parts["Center"..j]
     assert(leaves.Position.Y-leaves.Size.Y/2<=soil.Position.Y+soil.Size.Y/2,"Garden foliage floats above soil")
@@ -406,8 +669,25 @@ for _,node in ipairs(nodes) do
    if other.Name==node.Name and other.Parent and other.Parent.Parent==baseParent then original=other;break end
   end
   assert(original and original.Position==node.Position and not original.Transparency,"Garden prompt moved or altered in base preview")
+  local statusCount=0
+  for _,status in ipairs(nodes) do
+   if status.Parent==node and status.Name=="GardenStatus" then
+    statusCount+=1
+    assert(status.ClassName=="BillboardGui" and status.Enabled==false and status.MaxDistance==32
+     and status.StudsOffsetWorldSpace.Y>3 and status.StudsOffsetWorldSpace.Z<0,"Watering sign blocks the apron or ignores hydration")
+    local captionCount=0
+    for _,caption in ipairs(nodes) do
+     if caption.Parent==status and caption.Name=="Caption" then
+      assert(caption.ClassName=="TextLabel" and caption.Text=="","Server supplies per-player garden state")
+      captionCount+=1
+     end
+    end
+    assert(captionCount==1)
+   end
+  end
+  assert(statusCount==1,"Garden prompt missing its visible status sign")
   for _,prompt in ipairs(nodes) do
-   if prompt.Parent==node then
+   if prompt.Parent==node and prompt.ClassName=="ProximityPrompt" then
     assert(prompt.ClassName=="ProximityPrompt" and prompt.MaxActivationDistance==10 and prompt.HoldDuration==1.5
      and prompt.ActionText=="Water flowers" and prompt.ObjectText=="Community garden","Garden prompt changed")
     markers+=1
@@ -415,8 +695,8 @@ for _,node in ipairs(nodes) do
   end
  end
 end
-assert(bedCount==3 and flowers==90 and markers==3,"Community garden missing foliage or prompt")
-print("PASS three existing quest beds dressed with 90 nonphysical pieces and three unchanged prompts")
+assert(bedCount==3 and flowers==102 and markers==3,"Community garden missing foliage, trim or prompt")
+print("PASS three garden bed palettes, nonphysical plantings, clear apron, prompt bindings and Mar route")
 local bottles=0
 for _,node in ipairs(nodes) do
  local folder=node.Parent
@@ -465,6 +745,9 @@ try:
     subprocess.run(['luau', str(path)], cwd=R, check=True)
     if '--negative-controls' in sys.argv:
         for before, after, expected_error in (
+            ('NorthMusicMarquee="typhon"', 'NorthMusicMarquee="aurelia"',
+             'Arena marquee omits boss and level: NorthMusicMarquee'),
+            ('details,.53,.45', 'details,.4,.45', 'Arena marquee title overlaps encounter details'),
             ('p.Material=material', 'if not p.CanCollide then p.Material=material end',
              'Solid terrain skipped its authored surface grade'),
             ('p.CustomPhysicalProperties=p.CurrentPhysicalProperties', '',
@@ -479,16 +762,21 @@ try:
              'Training inlay label is not on the top face'),
             ('NorthTrainingInlayRookie="ROOKIE"', 'NorthTrainingInlayRookie="BRAWLER"',
              'Training inlay does not name its pad'),
-            ('model.Name=pavilion;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic',
-             'model.Name=pavilion;model.ModelStreamingMode=Enum.ModelStreamingMode.Default', 'Pavilion must be Atomic'),
-            ('p.Parent=(pavilion and pavilions["Academy"..pavilion]) or district',
+            ('model.Name=structure;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic',
+             'model.Name=structure;model.ModelStreamingMode=Enum.ModelStreamingMode.Default', 'Pavilion must be Atomic'),
+            ('p.Parent=(structure and structures[structure]) or district',
              'p.Parent=district', 'Pavilion streamed separately: NorthPavilion'),
+            (' or (starts(p.Name,"DockShelter") and "DockShelter")',
+             '', 'Dock shelter streamed separately: DockShelterPlatform'),
+            (' or id=="CoastDeckSurfaceDockShelterPlatform" and "DockShelter"',
+             '', 'Dock shelter streamed separately: CoastDeckSurfaceDockShelterPlatform'),
             (' or id:match("^Speaker[0-2]%d%d$")', '', 'Finished Map10 allocated replaced scenery Speaker046'),
             ('if bottle then dressBottle(p,index) end', 'if false then dressBottle(p,index) end', 'Bottle still has the placeholder block'),
-            ('layer("Leaves",.29', 'layer("Leaves",1.5', 'Garden foliage floats above soil'),
+            ('layer("Leaves",.42', 'layer("Leaves",1.5', 'Garden foliage floats above soil'),
             ('size,V(x+(dx or 0),top+y,z+(dz or 0)),color,false)', 'size,V(x+(dx or 0),top+y,z+(dz or 0)),color,true)', 'Garden decor added physical or query surfaces'),
-            ('local petalOffsets={{-.67,0}', 'local petalOffsets={{0,0}', 'Garden petal collapsed into center'),
-            ('then p.Transparency=1;p.CastShadow=false end', 'then p.Transparency=0;p.CastShadow=false end', 'Garden still shows a gold quest block'),
+            ('local petalOffsets={{-1.02,0}', 'local petalOffsets={{0,0}', 'Garden petal collapsed into center'),
+            ('p.Transparency=1;p.CastShadow=false\n   placeGardenStatus', 'p.Transparency=0;p.CastShadow=false\n   placeGardenStatus',
+             'Garden still shows a gold quest block'),
         ):
             assert script.count(before) == 1, before
             path.write_text(script.replace(before, after), encoding='utf-8')

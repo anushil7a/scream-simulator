@@ -5,7 +5,8 @@ local function bind(world,spawnPosition)
  ray.FilterType=Enum.RaycastFilterType.Include
  ray.FilterDescendantsInstances={world}
  ray.RespectCanCollide=true
- local point=spawnPosition+Vector3.new(8,0,0)
+ -- Keep the entrance visible from spawn, with a short walk before it can be used.
+ local point=spawnPosition+Vector3.new(14,0,0)
  local ground=assert(workspace:Raycast(point+Vector3.new(0,8,0),Vector3.new(0,-26,0),ray),"Missing Academy portal ground")
  local groundPosition=ground.Position
  -- The Academy paving is cosmetic and sits just above the collidable plateau.
@@ -77,7 +78,9 @@ local function bind(world,spawnPosition)
  prompt:AddTag("CityTravelPortal")
  prompt.RequiresLineOfSight=false;prompt.MaxActivationDistance=10;prompt.Parent=portal
  travel.Bind(prompt)
- local arrival=groundPosition+Vector3.new(-8,3.8,0)
+ workspace:SetAttribute("PvPHallPortalDistance",prompt.MaxActivationDistance)
+ workspace:SetAttribute("PvPHallPortalPosition",portal.Position)
+ local arrival=Vector3.new(spawnPosition.X,groundPosition.Y+3.8,spawnPosition.Z)
  travel.BindArrival(CFrame.lookAt(arrival,arrival-Vector3.zAxis),
   "Academy arrival. Find the training courts to the north.")
  return groundPosition

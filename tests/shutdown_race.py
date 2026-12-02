@@ -224,7 +224,7 @@ check(admitted and recovered.coins==10 and records.Player_14._lease~=nil
 sessions[ambiguousPlayer]=nil
 print('PASS '..checks..' actual shutdown/reward/join/profile race checks (synthetic store and scheduler)')
 '''
-code=setup+profiles+between+section('local function disconnectSessionSignals(','local function beamColor(')+section('local function coins(','local function syncHealth(')+section('local function xp(','local function questProgress(')+section('action.OnServerEvent:Connect(function(p,verb,arg)','local function joined(p)')+section('local function joined(p)','Players.PlayerAdded:Connect(joinTracked)')+section('local function shutdown()','game:BindToClose(shutdown)')+checks
+code=setup+profiles+between+section('local function disconnectSessionSignals(','local function beamColor(')+section('local function coins(','local function syncHealth(')+section('local function xp(','local function questProgress(')+section('action.OnServerEvent:Connect(function(p,verb,arg)','\nend)\n')+'\nend)\n'+section('local function arrivedFromAnotherPlace(p)','Players.PlayerAdded:Connect(joinTracked)')+section('local function shutdown()','game:BindToClose(shutdown)')+checks
 def run(source,expected=None):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.shutdown_race_',dir=root/'tests',encoding='utf-8',delete=False) as f:
         path=Path(f.name);f.write(source)

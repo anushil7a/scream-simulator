@@ -28,7 +28,8 @@ def callbacks(c):
  elif 'local function closeMenu()' in c: state+=re.search(r'script.Destroying:Connect\(function\(\)[^\n]*gui:Destroy\(\) end\)',c).group(0)+'\n'
  key=c[c.index('local function menuKey()'):c.index('render=function()')]
  head=c[c.index('render=function()'):];head=head[:head.index(' if selected=="Shop" then')]
- tail=c[c.index(' -- Restore only after AutomaticCanvasSize'):registration_start(c)]
+ tail_start=next((line for line in (' -- Restore stable actions',' -- Settings and Store',' -- Settings button names') if line in c),' -- Restore only after AutomaticCanvasSize')
+ tail=c[c.index(tail_start):registration_start(c)]
  return x,toggle,dev,recal,convo,state,key,head,tail
 
 def registration_start(c):
@@ -73,6 +74,9 @@ local openMicSetup;local micSetupOpen=false;local micPanel={Visible=false}
    line=next(line for line in c.splitlines() if 'ShopUI.'+verb+'(' in line)
    prefix=line.split('ShopUI.'+verb+'(')[0].strip()
    renderbody=renderbody.replace('ShopUI.'+verb+'(',prefix+'ShopUI.'+verb+'(')
+ if 'local function jump(to' in c:
+  jump=c[c.index('  local function jump(to'):c.index('  shopUsed=true;ShopUI.Render',c.index('  local function jump(to'))]
+  renderbody=renderbody.replace("then shopUsed","then\n"+jump+"f.runJump=jump;shopUsed",1)
  finish=r'''
 f.closeX=function() XCLOSE end
 f.closeDev=function() DEVCLOSE end
@@ -85,12 +89,13 @@ f.destroy=function()for _,fn in ipairs(destroyed)do fn()end end
 f.activateTab=function(name)tabs[name].callback()end
 f.selected=function()return selected end
 f.redrawFocus=function(mode)
- local card={IsA=function()return true end,IsDescendantOf=function(_,ancestor)return ancestor==content end}
+ local card={Name="RemovedAction",IsA=function()return true end,IsDescendantOf=function(_,ancestor)return ancestor==content end}
  function tabs.Settings:IsDescendantOf()return false end
  function card:Destroy()
   if GuiService.SelectedObject==self then GuiService.SelectedObject=tabs.Settings end
  end
  content.GetChildren=function()return {card}end
+ content.FindFirstChild=function()return nil end
  academy.gamepad=mode~='mouse'
  GuiService.MenuIsOpen=mode=='system'
  GuiService.SelectedObject=mode=='other tab' and tabs.Settings or card
@@ -98,6 +103,126 @@ f.redrawFocus=function(mode)
  render()
  return GuiService.SelectedObject==tabs[selected]
 end
+f.redrawShopAction=function(mode)
+ local buttons=mode=="unavailable boost" and f.buttons or f.links
+ local name=mode=="unavailable boost" and "ActivateXP" or "BrowseTimedBoosts"
+ local old
+ for _,button in ipairs(buttons)do if button.Name==name then old=button end end
+ assert(old)
+ function old:IsA(name)return name=="GuiButton" or name=="GuiObject"end
+ function old:IsDescendantOf(root)return root==content end
+ function old:Destroy()if GuiService.SelectedObject==self then GuiService.SelectedObject=tabs.Settings end end
+ local originalCount=#buttons
+ content.GetChildren=function()return {old}end
+ content.FindFirstChild=function(_,name,recursive)
+  assert(recursive)
+  if mode=="missing" then return nil end
+  for i=originalCount+1,#buttons do
+   local link=buttons[i]
+   if link.Name==name then
+    link.IsA=old.IsA;link.Visible=true
+    if link.Interactable==nil then link.Interactable=mode~="disabled" end
+    if link.Selectable==nil then link.Selectable=true end
+    return link
+   end
+  end
+ end
+ if mode=="unavailable boost" then data.shop.ready=false end
+ academy.gamepad=true;GuiService.MenuIsOpen=false;GuiService.SelectedObject=old
+ renderedMenuKey=nil
+ render()
+ local focused=GuiService.SelectedObject
+ if focused==tabs.Shop then return "tab" end
+ if focused~=old and focused.Name==old.Name then
+  focused.callback()
+  return f.destination
+ end
+ return "other"
+end
+f.redrawGearAction=function(enabled)
+ local function gearControl()
+  return {Name="Megaphone",Visible=true,Selectable=true,Interactable=enabled,
+   IsA=function(_,class)return class=="GuiObject" or class=="GuiButton" end,
+   IsDescendantOf=function(_,root)return root==content end,
+   Destroy=function()end}
+ end
+ local old,replacement=gearControl(),gearControl()
+ content.GetChildren=function()return {old}end
+ content.FindFirstChild=function(_,name,recursive)assert(recursive);return name==replacement.Name and replacement or nil end
+ academy.gamepad=true;GuiService.MenuIsOpen=false;GuiService.SelectedObject=old
+ renderedMenuKey=nil;render()
+ if GuiService.SelectedObject==replacement then return "action" end
+ if GuiService.SelectedObject==tabs.Style then return "tab" end
+ return "other"
+end
+f.redrawAction=function(mode,actionName)
+ local originalName=actionName or (mode=="claim" and "ActiveQuestAction" or "Guide_garden")
+ local travel=actionName=="WorldTravel"
+ local resized=mode=="resize"
+ local old={Name=originalName,IsA=function()return true end,IsDescendantOf=function(_,root)return root==content end,Destroy=function()end}
+ local replacement={Name=mode=="other quest" and "Guide_beach" or originalName,
+  Visible=true,Selectable=true,Interactable=mode~="disabled",IsA=old.IsA,
+  AbsolutePosition={Y=travel and 19 or mode=="same" and 60 or 107},AbsoluteSize={Y=44}}
+ content.AbsolutePosition={Y=10}
+ content.CanvasPosition=Vector2.new(0,travel and 0 or 400)
+ content.AbsoluteWindowSize={Y=resized and 47 or 98}
+ content.GetChildren=function()return {old}end
+ content.FindFirstChild=function(_,name)return replacement.Name==name and replacement or nil end
+ academy.gamepad=mode~="pointer"
+ GuiService.MenuIsOpen=mode=="system"
+ GuiService.SelectedObject=old
+ if resized then
+  gui.AbsoluteSize={X=415,Y=225}
+ else
+  renderedMenuKey=nil
+ end
+ render()
+ if mode=="change focus" then GuiService.SelectedObject=tabs.Map end
+ f.flushScroll()
+ local focus=GuiService.SelectedObject
+ return focus==replacement and "action" or focus==tabs[selected] and "tab" or focus==tabs.Map and "map" or "other",content.CanvasPosition.Y
+end
+f.startResize=function()
+ gui.AbsoluteSize={X=416,Y=240}
+ content.AbsoluteWindowSize={Y=62}
+end
+f.jumpBetweenSections=function(mode)
+ local down,up
+ for _,link in ipairs(f.links)do
+  if link.Name=="BrowseTimedBoosts" then down=link end
+  if link.Name=="BrowseSpectrumFeature" then up=link end
+  link.Selectable=true;link.Interactable=true;link.Visible=true;link.AbsoluteSize={Y=44}
+ end
+ local spectrum={AbsolutePosition={Y=60},FindFirstChild=function(_,name)return name==down.Name and down or nil end}
+ local boosts={AbsolutePosition={Y=475},FindFirstChild=function(_,name)return name==up.Name and up or nil end}
+ content.AbsolutePosition={Y=100}
+ content.FindFirstChild=function(_,name)if name=="BoostsSection" then return boosts elseif name=="SpectrumFeature" then return spectrum end end
+ up.AbsolutePosition={Y=485}
+ down.AbsolutePosition={Y=298}
+ academy.gamepad=mode~="pointer"
+ if mode=="disabled" then up.Interactable=false end
+ GuiService.MenuIsOpen=mode=="system"
+ local focused=mode=="unrelated" and tabs.Shop or down
+ setmetatable(GuiService,{
+  __index=function(_,name)if name=="SelectedObject" then return focused end end,
+  __newindex=function(self,name,value)
+   if name=="SelectedObject" then focused=value;content.CanvasPosition=Vector2.zero
+   else rawset(self,name,value)end
+  end,
+ })
+ ui.jump=assert(f.runJump)
+ down.callback()
+ local after=GuiService.SelectedObject
+ local scroll=content.CanvasPosition.Y
+ if mode=="gamepad" or mode=="short gamepad" then
+  spectrum.AbsolutePosition.Y=content.AbsolutePosition.Y-scroll
+  down.AbsolutePosition.Y=spectrum.AbsolutePosition.Y+(mode=="short gamepad" and 238 or 30)
+  up.callback()
+  return scroll,after==up,content.CanvasPosition.Y,GuiService.SelectedObject==down
+ end
+ return scroll,after==(mode=="unrelated" and tabs.Shop or down)
+end
+f.addSavedBoost=function()data.shop.inventory.xp=1 end
 f.tick=function()ShopUI.Tick()end
 f.flushScroll=function()for _,job in ipairs(f.jobs)do if #job.args==0 and coroutine.status(job.co)=='suspended'then assert(coroutine.resume(job.co))end end end
 f.priceJobs=function()local out={};for _,job in ipairs(f.jobs)do if #job.args>0 then table.insert(out,job)end end;return out end
@@ -163,10 +288,63 @@ check(fresh.redrawFocus('gamepad'),'Redrawing a focused card jumped to a differe
 check(not fresh.redrawFocus('other tab'),'Redraw stole intentional focus on another tab')
 check(not fresh.redrawFocus('mouse'),'Redraw forced controller focus in mouse mode')
 check(not fresh.redrawFocus('system'),'Redraw stole focus during a Roblox menu')
+for _,mode in ipairs({"same","missing","disabled","unavailable boost"})do
+ local store=fixture();store.addSavedBoost();store.tab("Shop")
+ local focus=store.redrawShopAction(mode)
+ if mode=="same" then check(focus=="BoostsSection","Store redraw lost the selected Boosts action")
+ else check(focus=="tab","Store restored focus to a missing or disabled action: "..mode)end
+end
+do
+ local gear=fixture();gear.tab("Style")
+ check(gear.redrawGearAction(true)=="action","Gear purchase redraw lost the selected item")
+ check(gear.redrawGearAction(false)=="tab","Gear redraw selected a disabled item")
+end
+for _,case in ipairs({
+ {"same","action",400},{"reward inserted","action",444},{"claim","tab",400},
+ {"other quest","tab",400},{"disabled","tab",400},{"pointer","other",400},
+ {"system","other",400},{"change focus","map",400},
+}) do
+ local quest=fixture();quest.tab("Quests");quest.flushScroll()
+ local focus,offset=quest.redrawAction(case[1])
+ check(focus==case[2],"Quest guide focus: "..case[1].." -> "..focus)
+ check(offset==case[3],"Quest guide scroll: "..case[1].." -> "..offset)
+end
+if HAS_TRAVEL then
+ for _,tab in ipairs({"Quests","Map"})do
+  for _,mode in ipairs({"same","disabled","pointer","system"})do
+   local menu=fixture();menu.tab(tab);menu.flushScroll()
+   local focus,offset=menu.redrawAction(mode,"WorldTravel")
+   local expected=mode=="same" and "action" or mode=="disabled" and "tab" or "other"
+   check(focus==expected,"World travel focus: "..tab.." / "..mode.." -> "..focus)
+   check(offset==0,"World travel perturbed visible scroll: "..tab.." / "..mode)
+  end
+ end
+ local map=fixture();map.startResize();map.tab("Map");map.flushScroll()
+ local focus,offset=map.redrawAction("resize","WorldTravel")
+ check(focus=="action","Nexus Map resize lost travel focus")
+ check(offset==7,"Nexus Map resize clipped the focused travel button")
+ map=fixture();map.startResize();map.tab("Map");map.flushScroll()
+ focus,offset=map.redrawAction("resize","GuidePlace_training")
+ check(focus=="action" and offset==400,"Nexus Map resize changed ordinary map scroll")
+end
+for _,mode in ipairs({"gamepad","short gamepad","pointer","disabled","unrelated","system"})do
+ local store=fixture();store.tab("Shop")
+ local scroll,focus,returnScroll,returnFocus=store.jumpBetweenSections(mode)
+ if mode=="gamepad" or mode=="short gamepad" then
+  check(focus,"Boosts shortcut left focus in the offscreen source section")
+  check(scroll==400,"Boosts shortcut lost the clamped scroll: "..mode)
+  check(returnFocus,"Passes shortcut left focus in the boosts section")
+  check(returnScroll==(mode=="short gamepad" and 82 or 0),"Passes shortcut did not scroll the focused action into view")
+ else
+  check(focus,"Boosts shortcut stole unrelated or unavailable selection: "..mode)
+  check(scroll==400,"Boosts shortcut lost the clamped scroll: "..mode)
+ end
+end
 print('PASS',n,'actual modal callback/cache + Shop price/style lifecycle assertions; mocked UI/API')
 '''
 def run(c,error=None):
- with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=R/'tests',encoding='utf-8',delete=False)as t:t.write(assemble(c)+checks);q=Path(t.name)
+ has_travel='true' if 'function academy.worldTravelButton(' in c else 'false'
+ with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=R/'tests',encoding='utf-8',delete=False)as t:t.write(assemble(c)+checks.replace('HAS_TRAVEL',has_travel));q=Path(t.name)
  try:r=subprocess.run(['luau',str(q)],capture_output=True,text=True)
  finally:q.unlink()
  out=r.stdout+r.stderr
@@ -183,8 +361,22 @@ else:
    ('local selected="Style";local render','local selected="Shop";local render','Fresh menu did not open earned gear first'),
    ('if selected~=name then toggleTab(name) end','if selected~=name then selected=name;render() end','Moving to Shop missed its refresh'),
    ('if selected~=name then toggleTab(name) end','toggleTab(name)','Tapping selected Shop closed or refreshed it'),
-   ('if focused and focused:IsDescendantOf(content) then GuiService.SelectedObject=tabs[selected] end','',
+   ('   GuiService.SelectedObject=tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
+   ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
+   ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
+   (' or sameQuestGuide','', 'Quest guide focus: same -> tab'),
+   ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")','true', 'Quest guide focus: claim -> action'),
+   (' or focused.Name=="WorldTravel"','', 'World travel focus: Quests / same -> tab'),
+   ('or selected=="Map" or selected=="Style"','or selected=="Style"','World travel focus: Map / same -> tab'),
+   ('or (selected=="Map" and actionFocus=="WorldTravel")','', 'Nexus Map resize clipped the focused travel button'),
+   ('y=math.clamp(y,math.min(top,bottom-content.AbsoluteWindowSize.Y),top)','do end','Quest guide scroll: reward inserted -> 400'),
+   ('GuiService.SelectedObject==actionToReveal and academy.gamepad','academy.gamepad','Quest guide scroll: change focus -> 444'),
+   ('GuiService.SelectedObject=destination','do end','Boosts shortcut left focus in the offscreen source section'),
+   ('candidate.Selectable and candidate.Interactable','candidate.Selectable','Boosts shortcut stole unrelated or unavailable selection: disabled'),
+   ('if destination then GuiService.SelectedObject=destination end\n   content.CanvasPosition=scroll','content.CanvasPosition=scroll\n   if destination then GuiService.SelectedObject=destination end','Boosts shortcut lost the clamped scroll: gamepad'),
+   ('offset=math.clamp(offset,minimum,top)','do end','Passes shortcut did not scroll the focused action into view'),
+   ('replacement.Selectable and replacement.Interactable','replacement.Selectable','Store restored focus to a missing or disabled action: disabled'),
   ]
   for old,new,error in mutants:
    assert client.count(old)==(2 if old=="renderedMenuKey=nil;renderRevision+=1" else 1),old;run(client.replace(old,new,1),error)

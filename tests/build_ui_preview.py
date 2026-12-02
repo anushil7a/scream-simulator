@@ -29,8 +29,10 @@ gui.Name="ScreamUI";gui.Size=UDim2.fromOffset({width},{height});gui.Position=UDi
 source=replace_once(source,original,replacement).replace('workspace.CurrentCamera.ViewportSize',f'Vector2.new({width},{height})').replace('UIS.TouchEnabled','fixtureTouch')
 source=source.replace('UIS.PreferredInput','(fixtureTouch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse)')
 source='local fixtureTouch=true\n'+source
+# Consumers split at the report declaration. Scope the remaining locals inside the function.
 source+='''
 local report={}
+return (function()
 for _,view in ipairs({{390,844,true},{844,390,true},{1280,720,false}}) do
  gui.Size=UDim2.fromOffset(view[1],view[2]);fixtureTouch=view[3]
  Run.RenderStepped:Wait();Run.RenderStepped:Wait()
@@ -86,6 +88,7 @@ notify("Nick: I lost THREE balls. You have 120 seconds! Check the north beach lo
 task.wait(.15)
 table.insert(report,{tab="Long notification",clipped=not toast.TextFits,size=tostring(toast.AbsoluteSize)})
 return report
+end)()
 '''
 (root/'build/StudioUIPreview.luau').write_text(source)
 print('UI-only preview:',width,height)

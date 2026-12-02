@@ -6,7 +6,8 @@ PATH='src/ServerScriptService/Bootstrap.server.luau'
 def source(baseline=False):
  return subprocess.check_output(['git','show','909dceb:'+PATH],cwd=ROOT,text=True) if baseline else (ROOT/PATH).read_text()
 def assemble(s,baseline=False):
- dispatcher=s[s.index('action.OnServerEvent:Connect(function'):s.index('\nlocal function joined(p)')]
+ dispatch_start=s.index('action.OnServerEvent:Connect(')
+ dispatcher=s[dispatch_start:s.index('\nend)\n',dispatch_start)+len('\nend)\n')]
  helpers=s[s.index('local function sustainedEnd('):s.index('local function beamColor(')]
  return r'''
 local nativeRequire=require
@@ -15,6 +16,13 @@ local Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local Adapter=require('../src/ServerScriptService/SustainedAttackAdapter')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local Gate=require('../src/ReplicatedStorage/Shared/VoiceActivation')
+local HallLayout=require('../prototypes/resonance-arena/Layout')
+local Config={}
+function Config.InArena(p)
+ local floor=HallLayout.Combat
+ return p.X>=floor.minX and p.X<=floor.maxX and p.Y>=floor.minY and p.Y<=floor.maxY
+  and p.Z>=floor.minZ and p.Z<=floor.maxZ and not HallLayout.IsSafeApron(p)
+end
 local require=function(_)return Attack end
 local ReplicatedStorage={Shared={SustainedAttack={}}}
 local now=0;local os={clock=function()return now end}
@@ -25,18 +33,25 @@ local VoiceCombat={Cancel=function(v)cancels+=1;v.capture=nil end}
 local sustained=Adapter.new(Attack,Combat,function()return 1 end)
 local sessions={};local dispatch
 local action={OnServerEvent={Connect=function(_,f)dispatch=f end}}
-local context={origin=0,character={},level=1,amplifier=false}
+local context={origin=0,character={},level=1,gearMultiplier=1,amplifier=false,position={X=0,Y=3,Z=49}}
 local function sustainedContext(p,s,t)if s.micReady then return context end end
 ''' + helpers+dispatcher+r'''
 local checks=0
 local function check(v,m)assert(v,m);checks+=1 end
 local function request(seq)return {sequence=seq,power=.8,aim=20}end
-local function fresh()
- now=0;broadcasts=0;attributes=0;cancels=0
- local p={UserId=42,SetAttribute=function()attributes+=1 end}
+local function player(id)
+ local p={UserId=id,attrs={},SetAttribute=function(self,key,value)attributes+=1;self.attrs[key]=value end}
  local s={sustained=sustained.New(),micReady=true,voice={},data={sound='Default'},nextAction=100}
  sessions[p]=s
+ return p,s
+end
+local function fresh()
+ now=0;broadcasts=0;attributes=0;cancels=0
+ local p,s=player(42)
  dispatch(p,'SustainedBegin',request(1));check(s.sustained.protocol.active~=nil,'Begin precondition')
+ if not BASELINE then
+  check(p.attrs.SustainedRangeProfile=='1|1|1','Accepted remote begin did not publish its range profile')
+ end
  for i=1,29 do dispatch(p,'Unknown',nil)end
  check(s.requestCount==30,'Window not saturated exactly')
  return p,s
@@ -126,6 +141,41 @@ if not baseline then
  -- A valid stop must work below saturation too.
  p,s=fresh();s.requestCount=0;now=.01;dispatch(p,'SustainedStop',1)
  check(not s.sustained.protocol.active and broadcasts==1,'Unsaturated stop regressed')
+
+ -- Use the authored arrival and just-inside floor coordinates. The same
+ -- avatar can arm in either layout; only a new Hall begin needs the floor.
+ local apron={X=HallLayout.HallEntry.x,Y=3,Z=HallLayout.HallEntry.z}
+ local floor={X=0,Y=3,Z=HallLayout.Apron.startZ-1}
+ check(not Config.InArena(apron) and Config.InArena(floor),'Hall boundary fixture drifted')
+ now=0
+ context.position=apron
+ local city,c=player(87)
+ dispatch(city,'SustainedBegin',request(1))
+ check(c.sustained.protocol.active~=nil,'Hall floor rule blocked City practice')
+ Config.ResonanceLayout=HallLayout
+ local hall,h=player(88)
+ local protocol=h.sustained.protocol
+ dispatch(hall,'SustainedBegin',request(1))
+ check(not protocol.active and not h.sustained.intent and not hall.attrs.SustainedActive
+  and not hall.attrs.SustainedEndsAt and protocol.nextStart==0,'Hall apron begin consumed the cast')
+ check(protocol.lastSequence==1,'Hall apron rejection skipped the sequence fence')
+ context.position=floor;now=.1
+ dispatch(hall,'SustainedBegin',request(1))
+ check(not protocol.active,'Rejected Hall apron sequence replayed on the floor')
+ dispatch(hall,'SustainedBegin',request(2))
+ check(protocol.active and hall.attrs.SustainedRangeProfile=='2|1|1','First fresh Hall floor begin waited for a false cooldown')
+ context.position=apron;now=.25
+ dispatch(hall,'SustainedPulse',{sequence=2,sample=1,power=.8,aim=20})
+ check(protocol.active and protocol.active.lastPulse==now,'Active Hall cast lost its apron pulse')
+ dispatch(hall,'SustainedBegin',request(3))
+ check(protocol.active and protocol.active.sequence==2,'Apron begin interrupted the existing cast')
+ dispatch(hall,'SustainedStop',2)
+ check(not protocol.active and math.abs(protocol.nextStart-5.25)<1e-6,'Ordinary stop no longer set Hall cooldown')
+ context.position=floor;now=.3
+ dispatch(hall,'SustainedBegin',request(4))
+ check(not protocol.active,'New floor begin bypassed the real cooldown')
+ now=5.25;dispatch(hall,'SustainedBegin',request(5))
+ check(protocol.active and protocol.active.sequence==5,'Hall cooldown failed to recover on the floor')
 end
 print('PASS',checks,'dispatcher/adapter assertions')
 '''.replace('BASELINE','true' if baseline else 'false')
@@ -152,3 +202,17 @@ if __name__=='__main__':
    assert failed.returncode!=0,'Mutation escaped: '+label
    assert 'assertion failed' in failed.stderr or any(x in failed.stderr for x in ['post-stop damage','bypassed quota','repeated side effects','refreshed attack','readiness true admitted']),failed.stderr
    print('PASS negative control:',label)
+  hall_gate='if context and Config.ResonanceLayout and not Config.InArena(context.position) then context=nil end'
+  assert current.count(hall_gate)==1
+  pulse='local _,_,ended=sustained.Pulse(s.sustained,now,arg,sustainedContext(p,s,now))'
+  assert current.count(pulse)==1
+  for old,new,expected in (
+   (hall_gate,'','Hall apron begin consumed the cast'),
+   (hall_gate,hall_gate.replace('context=nil','return'),'Hall apron rejection skipped the sequence fence'),
+   (hall_gate,hall_gate.replace(' and Config.ResonanceLayout',''),'Hall floor rule blocked City practice'),
+   (pulse,'local context=sustainedContext(p,s,now)\n   '+hall_gate+'\n   local _,_,ended=sustained.Pulse(s.sustained,now,arg,context)',
+    'Active Hall cast lost its apron pulse'),
+  ):
+   failed=run(current.replace(old,new,1))
+   assert failed.returncode and expected in failed.stderr,failed.stdout+failed.stderr
+   print('PASS negative control:',expected)

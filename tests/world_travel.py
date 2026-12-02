@@ -1,8 +1,14 @@
 """Actual Studio-only travel gate with engine and transport doubles."""
 from pathlib import Path
+from unittest.mock import patch
+import hashlib
+import json
 import subprocess
 import tempfile
 import sys
+
+import build_sustained_review
+import build_world_travel
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = (ROOT / 'prototypes/resonance-arena/travel/TravelGate.luau').read_text(encoding='utf-8-sig')
@@ -24,7 +30,20 @@ local function vector(x)
 end
 local workspace={}
 local Vector3={zero=vector(0)}
-local task={defer=function(callback,...)callback(...)end}
+local clock,afterWait=0,nil
+local os={clock=function()return clock end}
+local scheduled={}
+local function advance(seconds)
+ clock+=seconds
+ for index=#scheduled,1,-1 do
+  local job=scheduled[index]
+  if clock>=job.at then table.remove(scheduled,index);job.callback() end
+ end
+end
+local task={delay=function(seconds,callback)table.insert(scheduled,{at=clock+seconds,callback=callback})end,defer=function(callback,...)callback(...)end,wait=function(seconds)
+ advance(seconds)
+ if afterWait then local callback=afterWait;afterWait=nil;callback() end
+end}
 local players={PlayerRemoving=signal(),PlayerAdded=signal(),current={}}
 function players:GetPlayers() return self.current end
 local events=signal()
@@ -59,12 +78,11 @@ local function actor(x)
  local root={Position=vector(x)};local human={Health=100}
  local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return human end}
  local p={Parent=players,Character=character,CharacterAdded=signal(),CharacterRemoving=signal(),join={}}
- root.Parent=character
- function character:WaitForChild() if self.onWait then self.onWait() end;return root end
+ root.Parent=character;human.Parent=character
  function character:IsDescendantOf(world) return world==workspace end
  function character:PivotTo(destination)root.Position=destination end
- function p:SetAttribute(_,status)self.status=status end
- function p:GetAttribute()return self.status end
+ function p:SetAttribute(key,value)self[key]=value end
+ function p:GetAttribute(key)return self[key] end
  function p:GetJoinData()return self.join end
  return p,root,human
 end
@@ -75,9 +93,12 @@ local function bind(module)
 end
 local p,root,human=actor(8)
 local prompt,activate=bind(gate());activate(p)
-check(contacted==0 and #attempts==0 and p.status:find("rehearsal"),"Zero-ID rehearsal attempted service access")
+check(contacted==0 and #attempts==0 and p.TravelStatus:find("rehearsal"),"Zero-ID rehearsal attempted service access")
 check(prompt.KeyboardKeyCode=="F" and root.Position.x==8,"Rehearsal did not leave avatar at source")
 check(prompt.ActionText=="Preview portal" and prompt.ObjectText=="TRAINING CITY","Rehearsal advertised a real transfer")
+local previewStatus=p.TravelStatus
+activate(p)
+check(p.TravelStatus~=previewStatus and p.TravelStatus:find("rehearsal"),"Repeated preview reused the same status attribute")
 settings={universe=10,source=20,destination=30}
 game.GameId=10;game.PlaceId=20
 studio=false;check(not pcall(gate) and contacted==0,"Travel gate accepted live context")
@@ -87,24 +108,63 @@ game.GameId=10;prompt,activate=bind(gate())
 check(prompt.ActionText=="Return to training" and prompt.ObjectText=="TRAINING CITY","Configured travel prompt lost its action or destination")
 root.Position=vector(11);activate(p);check(#attempts==0,"Out of range started travel")
 root.Position=vector(8);human.Health=0;activate(p);check(#attempts==0,"Defeated character started travel")
-human.Health=100;mode="throw";activate(p);check(p.status:find("failed") and root.Position.x==8,"Thrown initialization left source in pending travel")
+human.Health=100;mode="throw";activate(p);check(p.TravelStatus:find("failed") and root.Position.x==8,"Thrown initialization left source in pending travel")
 mode=nil;activate(p);activate(p)
 check(#attempts==1 and attempts[1].id==30 and attempts[1].player==p,"Duplicate hold or wrong travel target")
 local first=attempts[1].options
 check(first:GetTeleportData().travelAttempt==1+1 and next(first:GetTeleportData(),"travelAttempt")==nil,"Travel carried unexpected gameplay data")
 events.emit(p,nil,nil,99,first);activate(p);check(#attempts==1,"Unrelated destination reopened travel")
-events.emit(p,nil,nil,30,first);check(p.status:find("failed"),"Matching delayed failure did not restore retry")
+advance(5.9)
+check(p.TravelStatus:match("^%d+|(.+)$")=="Opening the other world...","Delay guidance interrupted a normal transfer")
+local openingStatus=p.TravelStatus
+activate(p)
+check(p.TravelStatus~=openingStatus and p.TravelStatus:find("Opening the other world",1,true) and #attempts==1,
+ "Repeated hold during opening did not acknowledge the existing transfer")
+advance(.2);activate(p)
+check(p.TravelStatus:find("still connecting",1,true) and #attempts==1,
+ "A slow portal gave no feedback or started a second transfer")
+local slowStatus=p.TravelStatus
+advance(13)
+root.Position=vector(11);activate(p)
+check(p.TravelStatus==slowStatus,"Distant player refreshed a pending notice")
+root.Position=vector(8);human.Health=0;activate(p)
+check(p.TravelStatus==slowStatus,"Defeated player refreshed a pending notice")
+human.Health=100;activate(p)
+check(p.TravelStatus~=slowStatus and p.TravelStatus:find("still connecting",1,true) and #attempts==1,
+ "Repeated hold during a slow transfer had no acknowledgement or attempted another teleport")
+events.emit(p,nil,nil,30,first);check(p.TravelStatus:find("failed"),"Matching delayed failure did not restore retry")
 activate(p);events.emit(p,nil,nil,30,first);activate(p)
 check(#attempts==2,"Stale failure unlocked a newer pending attempt")
 players.PlayerRemoving.emit(p);p.Parent=nil;activate(p)
 check(#attempts==2 and root.Position.x==8,"Departed character reused the source prompt")
+local departingStatus=p.TravelStatus
+advance(7)
+check(p.TravelStatus==departingStatus,"Delayed guidance wrote after departure")
+local paused=actor(7)
+activate(paused)
+local completed=attempts[#attempts].options
+advance(2)
+events.emit(paused,nil,nil,30,completed)
+check(paused.TravelStatus:find("failed"),"Failed portal did not report its result")
+activate(paused)
+advance(4.1)
+check(paused.TravelStatus:match("^%d+|(.+)$")=="Opening the other world...","Stale timer changed the newer transfer")
+events.emit(paused,nil,nil,30,attempts[#attempts].options)
+advance(3)
+check(paused.TravelStatus:find("failed"),"Delayed status overwrote the failed result")
+mode="throw"
+local repeatedFailure=actor(8)
+activate(repeatedFailure);local firstFailure=repeatedFailure.TravelStatus
+activate(repeatedFailure)
+check(repeatedFailure.TravelStatus~=firstFailure and repeatedFailure.TravelStatus:find("failed"),"Repeated failures reused the same status attribute")
+mode=nil
 local landing=vector(54)
 local fromPeer={SourceGameId=10,SourcePlaceId=30}
 local direct,directRoot=actor(8)
 local existing,existingRoot=actor(9);existing.join=fromPeer
 players.current={direct,existing}
 gate().BindArrival(landing,"Safe arrival")
-check(existingRoot.Position.x==54 and existing.status=="Safe arrival","Already-spawned peer did not reach arrival")
+check(existingRoot.Position.x==54 and existing.TravelArrivalStatus=="Safe arrival","Already-spawned peer did not reach arrival")
 check(existingRoot.AssemblyLinearVelocity==Vector3.zero,"Arrival retained spawn velocity")
 check(directRoot.Position.x==8,"Direct join moved to peer arrival")
 for _,source in ipairs({{SourceGameId=10,SourcePlaceId=20},{SourceGameId=99,SourcePlaceId=30},
@@ -118,25 +178,258 @@ players.PlayerAdded.emit(traveler);players.PlayerAdded.emit(traveler)
 traveler.Character=firstCharacter;traveler.CharacterAdded.emit(firstCharacter)
 check(firstRoot.Position.x==54,"Deferred peer arrival missed its first character")
 traveler.CharacterRemoving.emit(firstCharacter)
-check(traveler.status==nil,"Arrival guidance survived character removal")
+check(traveler.TravelArrivalStatus==nil,"Arrival guidance survived character removal")
 existing:SetAttribute("TravelStatus","Opening the other world...")
 existing.CharacterRemoving.emit(existing.Character)
-check(existing.status=="Opening the other world...","Character removal cleared newer travel feedback")
+check(existing.TravelStatus=="Opening the other world...","Character removal cleared newer travel feedback")
+check(existing.TravelArrivalStatus==nil,"Character removal retained passive guidance beside newer travel feedback")
+local returning,returningRoot=actor(4);returning.join=fromPeer
+players.PlayerAdded.emit(returning)
+check(returning.TravelArrivalStatus=="Safe arrival","Returning player did not receive passive guidance")
+returningRoot.Position=vector(8);mode="throw";activate(returning);mode=nil
+check(returning.TravelArrivalStatus==nil and returning.TravelStatus:find("failed"),"Portal result retained superseded arrival guidance")
 local respawn,respawnRoot=actor(4);traveler.Character=respawn.Character
 traveler.CharacterAdded.emit(traveler.Character);players.PlayerAdded.emit(traveler)
 check(respawnRoot.Position.x==4,"Respawn replayed inbound arrival")
 local replaced,replacedRoot=actor(7);replaced.join=fromPeer
-replaced.Character.onWait=function()replaced.Character=respawn.Character end
+local oldCharacter=replaced.Character
+function oldCharacter:FindFirstChild() return nil end
+local nextCharacter,nextRoot=actor(4)
+afterWait=function()replaced.Character=nextCharacter.Character end
 players.PlayerAdded.emit(replaced)
-check(replacedRoot.Position.x==7 and respawnRoot.Position.x==4,"Arrival moved a replaced character")
+check(replacedRoot.Position.x==7 and nextRoot.Position.x==54,"Arrival moved a replaced character or skipped the new one")
+local interrupted,interruptedRoot,interruptedHumanoid=actor(5);interrupted.join=fromPeer
+local replacement,replacementRoot=actor(6)
+local interruptedCharacter=interrupted.Character
+interrupted.Character=nil
+players.PlayerAdded.emit(interrupted)
+interrupted.Character=interruptedCharacter
+interruptedHumanoid.Health=0
+afterWait=function()
+ interrupted.Character=replacement.Character
+ interrupted.CharacterAdded.emit(replacement.Character)
+end
+interrupted.CharacterAdded.emit(interruptedCharacter)
+check(interruptedRoot.Position.x==5 and replacementRoot.Position.x==54
+ and interrupted.TravelArrivalStatus=="Safe arrival","Interrupted first spawn lost the portal landing")
+local timed,timedRoot,timedHumanoid=actor(7);timed.join=fromPeer
+timedHumanoid.Health=0
+local started=clock
+players.PlayerAdded.emit(timed)
+timedHumanoid.Health=100;timed.CharacterAdded.emit(timed.Character)
+check(clock-started>=10 and clock-started<=10.05 and timedRoot.Position.x==7 and timed.TravelArrivalStatus==nil,
+ "Arrival waited past its bounded retry window or warped a late respawn")
+local departed,departedRoot,departedHumanoid=actor(8);departed.join=fromPeer
+departedHumanoid.Health=0
+afterWait=function()players.PlayerRemoving.emit(departed);departedHumanoid.Health=100 end
+players.PlayerAdded.emit(departed)
+check(departedRoot.Position.x==8 and departed.TravelArrivalStatus==nil,"Departure did not cancel pending arrival")
 local rehearsalPlayer,rehearsalRoot=actor(6)
 players.current={rehearsalPlayer}
 settings={rehearsal=true};game.GameId=0;game.PlaceId=0
 gate().BindArrival(landing,"Safe arrival")
-check(rehearsalRoot.Position.x==54 and rehearsalPlayer.status=="Arrival rehearsal. Safe arrival","Zero-ID rehearsal did not stage the same landing")
+check(rehearsalRoot.Position.x==54 and rehearsalPlayer.TravelArrivalStatus=="Arrival rehearsal. Safe arrival","Zero-ID rehearsal did not stage the same landing")
+local servicesBefore,requestsBefore=contacted,#attempts
+settings={clientTest=true,universe=10,source=20,destination=30}
+game.GameId=10;game.PlaceId=20
+check(not pcall(gate) and contacted==servicesBefore,"Client test admitted Studio")
+studio=false;game.GameId=99
+check(not pcall(gate) and contacted==servicesBefore,"Client test admitted wrong experience")
+game.GameId=10;game.PlaceId=30
+check(not pcall(gate) and contacted==servicesBefore,"Client test admitted the other endpoint")
+game.PlaceId=20
+local clientTraveler=actor(8)
+local _,departCity=bind(gate());departCity(clientTraveler)
+check(#attempts==requestsBefore+1 and attempts[#attempts].id==30,"Configured Roblox client City could not reach Hall")
+settings={clientTest=true,universe=10,source=30,destination=20};game.PlaceId=30
+local _,departHall=bind(gate());departHall(clientTraveler)
+check(#attempts==requestsBefore+2 and attempts[#attempts].id==20,"Configured Roblox client Hall could not return to City")
+
+settings={clientTest=true,universe=10,source=30,destination=20,combat=true}
+local player,activeRoot=actor(8)
+local combatGate=gate()
+local _,useCombatPortal=bind(combatGate)
+local originalAttempts=#attempts
+useCombatPortal(player)
+check(#attempts==originalAttempts and not player.TravelStatus,"Playable portal skipped missing combat preparation")
+local prepareCalls,modeBeforeTransfer=0
+local mode="reject"
+local combatReason
+local character=player.Character
+local human=character:FindFirstChildOfClass("Humanoid")
+combatGate.SetPreparation(function(p,c)
+ check(p==player and c==player.Character and #attempts==originalAttempts,"Combat cleanup did not precede transfer")
+ prepareCalls+=1
+ if mode=="replace" then p.Character={};return true end
+ if mode=="saveHit" then human.Health-=1;return true end
+ if mode=="ready" then modeBeforeTransfer="stopped";return true end
+ return false
+end,function()return combatReason end)
+activeRoot.Position=vector(11);useCombatPortal(player)
+check(prepareCalls==0 and #attempts==originalAttempts,"Out-of-range link ran combat preparation")
+activeRoot.Position=vector(8);useCombatPortal(player)
+check(prepareCalls==1 and #attempts==originalAttempts,"Rejected combat preparation started travel")
+local request={OnServerEvent=signal()}
+combatGate.BindButton(request)
+advance(1)
+combatReason="Wait until combat ends."
+local rejectedAt=clock
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and clock==rejectedAt and player.TravelStatus:find("combat"),"Button escaped the combat guard")
+combatReason=nil
+advance(1)
+request.OnServerEvent.emit(player,99)
+check(prepareCalls==1 and #attempts==originalAttempts,"Button accepted a caller-selected place")
+afterWait=function() activeRoot.Position=vector(4) end
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"Movement did not cancel the button channel")
+activeRoot.Position=vector(8)
+advance(1)
+afterWait=function()combatReason="Wait until combat ends." end
+useCombatPortal(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("combat"),"Mid-channel attack did not interrupt the prompt")
+combatReason=nil
+advance(1)
+afterWait=function()human.Health=0 end
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"Death did not cancel travel")
+human.Health=100
+advance(1)
+afterWait=function()human.Health-=1 end
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"A nonlethal hit did not cancel travel")
+advance(1)
+mode="replace";useCombatPortal(player)
+check(prepareCalls==2 and #attempts==originalAttempts,"Linked portal started travel for a replaced character")
+player.Character=character
+advance(1)
+mode="saveHit";request.OnServerEvent.emit(player)
+check(prepareCalls==3 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"A hit during preparation escaped revalidation")
+advance(1)
+local started=clock
+task.delay(1,function()useCombatPortal(player);request.OnServerEvent.emit(player)end)
+mode="ready";request.OnServerEvent.emit(player);useCombatPortal(player)
+check(modeBeforeTransfer=="stopped" and prepareCalls==4 and #attempts==originalAttempts+1,"Prepared portal did not start exactly one transfer")
+check(clock-started>=5-1e-9 and clock-started<=5.11,"Accepted transfer skipped its five-second channel")
+
+studio=true;game.GameId=0;game.PlaceId=0
+settings={rehearsal=true,combat=true}
+local rehearsal=gate()
+local _,preview=bind(rehearsal)
+local rehearsed=false
+rehearsal.SetPreparation(function()rehearsed=true;return true end,function()return nil end)
+preview(player)
+check(rehearsed and #attempts==originalAttempts+1 and activeRoot.Position.x==8 and player.TravelStatus:find("rehearsal"),
+ "Playable rehearsal skipped cleanup or moved the avatar")
 print("PASS "..count.." travel gate assertions; simulated Roblox transport and events")
 '''
 
+
+PREPARATION_CHECKS = CHECKS[:CHECKS.index('local p,root,human=actor(8)')] + r'''
+studio=false;game.GameId=10;game.PlaceId=20
+settings={clientTest=true,universe=10,source=20,destination=30,combat=true,persistent=true}
+local travel=gate()
+local player,root,human=actor(8)
+player.UserId=12
+local session={character=player.Character,voice={},canSave=true,data={}}
+local sessions={[player]=session}
+local closing=false
+local function parts(p)return p.Character,root,human end
+local script={Parent={FindFirstChild=function()return "TravelGate" end}}
+local function require(name)assert(name=="TravelGate");return travel end
+local button={OnServerEvent=signal()}
+local function remote(name)assert(name=="PortalTravelRequest");return button end
+local Commerce={Busy=function()return false end}
+local saveCalls,saveMode=0,"retry"
+local Profiles={Save=function(id,data,release,deadline)
+ check(id==12 and data==session.data and release==false and deadline>clock,"Travel released the profile before confirming departure")
+ saveCalls+=1
+ if saveMode=="retry" then return false,"retry" end
+ if saveMode=="attack" then session.lastTravelCombatAt=clock end
+ return true
+end}
+BOOTSTRAP_PREPARATION
+local function request()button.OnServerEvent.emit(player) end
+session.lastTravelCombatAt=clock
+advance(9.99);request()
+check(saveCalls==0 and player.TravelStatus:find("combat"),"Recent combat escaped the 10-second lockout")
+advance(.51);session.sustained={protocol={active=true}};request()
+check(saveCalls==0 and player.TravelStatus:find("combat"),"An active beam escaped the travel gate")
+advance(.5);session.sustained.protocol.active=nil;request()
+check(saveCalls==1 and #attempts==0 and not session.portalTransfer and session.canSave and player.TravelStatus:find("saved"),"Failed save did not leave the player ready to retry")
+saveMode="attack";request()
+check(saveCalls==2 and #attempts==0 and not session.portalTransfer and player.TravelStatus:find("combat"),"An attack during the save escaped combat revalidation")
+advance(10);saveMode="ok";request()
+check(saveCalls==3 and #attempts==1 and session.portalTransfer and attempts[1].id==30,"Successful checkpoint did not lock combat and start the configured transfer")
+events.emit(player,nil,nil,99,attempts[1].options)
+check(session.portalTransfer,"Unrelated teleport failure reopened combat")
+events.emit(player,nil,nil,30,attempts[1].options)
+check(not session.portalTransfer and player.TravelStatus:find("failed"),"Matching teleport failure left combat locked")
+mode="throw";request()
+check(saveCalls==4 and #attempts==1 and not session.portalTransfer and player.TravelStatus:find("failed"),"Thrown teleport failure left combat locked")
+mode=nil;session.canSave=false;request()
+check(saveCalls==4 and #attempts==1 and not session.portalTransfer and player.TravelStatus:find("Saving is unavailable"),"A production transfer bypassed its persistent profile requirement")
+print("PASS "..count.." actual combat and profile preparation assertions")
+'''
+
+
+WORLD = (ROOT / 'prototypes/resonance-arena/CombatWorld.luau').read_text(encoding='utf-8')
+HALL_LAYOUT = (ROOT / 'prototypes/resonance-arena/Layout.luau').read_text(encoding='utf-8')
+HALL_WORLD_SETUP = r'''
+end
+local function hallLayout()
+''' + HALL_LAYOUT + r'''
+end
+local linked=false
+local travelModule,layoutModule={},{}
+local layoutReads=0
+local getService=game.GetService
+function game:GetService(name)
+ if name=="ReplicatedStorage" then
+  layoutReads+=1
+  return {Shared={ResonanceLayout=layoutModule}}
+ end
+ return getService(self,name)
+end
+local function combatWorld()
+ local script={Parent={FindFirstChild=function(_,name)
+  assert(name=="TravelGate")
+  return linked and travelModule or nil
+ end}}
+ local function require(module)
+  if module==travelModule then return gate() end
+  assert(module==layoutModule)
+  return hallLayout()
+ end
+ local Vector3={new=function(...)return {...}end}
+ local CFrame={lookAt=function(position)return position end}
+'''
+HALL_WORLD_CHECKS = r'''
+end
+local function rejected(message)
+ local before=layoutReads
+ local ok=pcall(combatWorld)
+ check(not ok and layoutReads==before,message)
+end
+check(pcall(combatWorld),"Zero-ID standalone Hall failed to load")
+game.GameId=10;game.PlaceId=30
+rejected("Standalone Hall accepted configured IDs without a travel gate")
+linked=true;settings={rehearsal=false,universe=10,source=30,destination=20}
+local ok,world=pcall(combatWorld)
+check(ok and world.SafeSpawn[3]==hallLayout().HallEntry.z,"Configured Studio Hall rejected its own runtime")
+settings.clientTest=true;studio=false
+ok,world=pcall(combatWorld)
+check(ok and world.SafeSpawn[3]==hallLayout().HallEntry.z,"Configured Roblox-client Hall rejected its own runtime")
+studio=true
+rejected("Hall adapter bypassed its configured runtime")
+studio=false;game.PlaceId=20
+rejected("Hall adapter accepted the City endpoint")
+game.PlaceId=30;game.GameId=99
+rejected("Hall adapter accepted the wrong universe")
+game.GameId=0;game.PlaceId=0;studio=true;settings={rehearsal=true}
+check(pcall(combatWorld),"Zero-ID Hall rehearsal failed to load")
+print("PASS "..count.." composed Hall adapter and travel guard assertions")
+'''
 
 PORTAL = (ROOT / 'prototypes/resonance-arena/travel/CityPortal.luau').read_text(encoding='utf-8')
 PORTAL_SETUP = r'''
@@ -163,10 +456,11 @@ function world:FindFirstChild(name,recursive)
  return {Position=Vector3.new(-292,32.13,-260),Size=Vector3.new(350,.2,26)}
 end
 local workspace={}
+function workspace:SetAttribute(key,value)self[key]=value end
 function workspace:Raycast(origin,_,params)
- assert(origin.X==-292 and origin.Z==-260 and params.RespectCanCollide
+ assert(origin.Z==-260 and params.RespectCanCollide
   and params.FilterDescendantsInstances[1]==world,"Gateway ground probe left the Academy portal location")
- return {Position=Vector3.new(-292,32,-260)}
+ return {Position=Vector3.new(origin.X,32,origin.Z)}
 end
 local nodes={}
 local Instance={new=function(class)
@@ -183,7 +477,8 @@ local bind=(function()
 '''
 PORTAL_CHECKS = r'''
 end)()
-bind(world,Vector3.new(-300,36,-260))
+local spawn=Vector3.new(-300,36,-260)
+bind(world,spawn)
 local labels={};local direction
 for _,node in ipairs(nodes) do
  if node.Name=="ArenaDirection" then direction=node end
@@ -195,10 +490,14 @@ for _,node in ipairs(nodes) do
   end
  elseif node.class=="TextLabel" then labels[node.Text]=true end
 end
-assert(prompt.Parent.Name=="HallPortalAnchor" and prompt.Parent.Position.X==-292
+assert(prompt.Parent.Position.X-spawn.X>prompt.MaxActivationDistance,
+ "Fresh City spawn is already in portal activation range")
+assert(prompt.Parent.Name=="HallPortalAnchor" and prompt.Parent.Position.X==-286
  and prompt.Parent.Position.Y==35 and prompt.Parent.Position.Z==-260
  and prompt.HoldDuration==.25 and prompt.MaxActivationDistance==10 and not prompt.RequiresLineOfSight,
  "Gateway changed the original prompt")
+assert(workspace.PvPHallPortalPosition==prompt.Parent.Position,"Guide target does not match the bound portal")
+assert(workspace.PvPHallPortalDistance==prompt.MaxActivationDistance,"Guide range does not match the bound portal")
 assert(prompt.UIOffset and prompt.UIOffset.X==0 and prompt.UIOffset.Y==72,
  "City portal prompt lost its HUD clearance offset")
 assert(prompt.attributes.LandscapeUIOffset==prompt.UIOffset and prompt.tags.CityTravelPortal,
@@ -246,6 +545,65 @@ apply(prompt,portrait);assert(prompt.UIOffset==offset,"Unmarked prompt changed")
 print("PASS 5 mocked City prompt orientation checks")
 '''
 
+guide_start = client.index('function academy.resolveGuide(')
+guide = client[guide_start:client.index('academy.refreshGuide=function()', guide_start)]
+cards_start = client.index('  for _,id in ipairs({"training","hall_portal"}) do')
+cards = client[cards_start:client.index('  local height=300', cards_start)]
+GUIDE_SETUP = r'''
+local function typeof(v)return type(v)=="table" and v.kind or type(v)end
+local data={}
+local academy={NavigationCatalog={Resolve=function(_,id)
+ assert(id=="training","Unpublished Hall route leaked into the City catalog")
+ return {label="Rookie Training"}
+end}}
+local actions,labels,buttonText,closes,clears,redraws={},{},{},0,0,0
+local function render()redraws+=1 end
+academy.selectGuide=function(kind,id)academy.guideSelection={kind=kind,id=id}end
+academy.clearGuide=function()academy.guideSelection=nil;clears+=1 end
+local function closeMenu()closes+=1 end
+local function card()return {}end
+local function label(_,text)table.insert(labels,text)end
+local function button(_,id,text,_,_,activate)actions[id]=activate;buttonText[id]=text end
+local UDim2={new=function()end,fromOffset=function()end}
+'''
+GUIDE_CHECKS = r'''
+local function draw()
+ actions,labels,buttonText={},{},{}
+ buildCards()
+end
+draw()
+assert(actions.GuidePlace_training and not actions.GuidePlace_hall_portal,"Standard City advertised a missing gateway")
+academy.hallPortalPosition="not a position";draw()
+assert(not actions.GuidePlace_hall_portal,"Invalid portal position appeared in Map")
+local published={kind="Vector3",X=-292,Y=35,Z=-260}
+academy.hallPortalPosition=published;academy.hallPortalDistance=10;draw()
+assert(labels[1]=="Rookie Training" and labels[2]=="PvP Arena Portal","Portal lacked a distinct map destination")
+local target=academy.resolveGuide("place","hall_portal")
+assert(target.position==published,"Portal guided to a different position")
+assert(target.arrivalDistance==10,"Map guide ignored the replicated portal range")
+actions.GuidePlace_hall_portal()
+assert(academy.guideSelection.kind=="place" and academy.guideSelection.id=="hall_portal" and closes==1,
+ "Portal Guide used the wrong destination")
+data.activeQuest="garden";draw()
+assert(buttonText.GuidePlace_hall_portal=="CLEAR" and buttonText.GuidePlace_training=="GUIDE",
+ "Map did not offer Clear for the selected portal")
+actions.GuidePlace_hall_portal()
+assert(not academy.guideSelection and clears==1 and redraws==1 and closes==1 and data.activeQuest=="garden",
+ "Clearing the portal guide closed Map or changed active quest")
+draw()
+assert(buttonText.GuidePlace_hall_portal=="GUIDE","Cleared portal did not return to Guide")
+academy.guideSelection={kind="boss",id="hall_portal"};draw()
+assert(buttonText.GuidePlace_hall_portal=="GUIDE","Map treated a different guide kind as selected")
+academy.guideSelection={kind="place",id="hall_portal"};draw()
+local stale=actions.GuidePlace_hall_portal
+academy.guideSelection={kind="place",id="training"};stale()
+assert(academy.guideSelection and academy.guideSelection.id=="training" and clears==1,"Stale portal Clear removed a newer guide")
+academy.hallPortalPosition=nil;draw()
+assert(not actions.GuidePlace_hall_portal and not academy.resolveGuide("place","hall_portal"),"Stale portal route remained available")
+print("PASS twelve portal map and guide assertions")
+'''
+guide_cards = guide + '\nlocal function buildCards()\n' + cards + '\nend'
+
 
 def run(source, expected=None, setup=SETUP, checks=CHECKS):
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', suffix='.luau', delete=False) as f:
@@ -263,25 +621,382 @@ def run(source, expected=None, setup=SETUP, checks=CHECKS):
         print(result.stdout.strip())
 
 
+# Use the real client subscriptions; these doubles exercise event ordering, not stock input.
+start = client.index('do\n local tags=game:GetService("CollectionService")\n local tag=')
+prompt_guard = client[start:client.index('function academy.layoutCityTravelPrompt', start)]
+hall_source = (ROOT / 'prototypes/resonance-arena/Arena.server.luau').read_text()
+assert 'if crossPlace and apron then prompt:AddTag("HallTravelPortal") end' in hall_source
+PROMPT_SETUP = r'''
+local function exercise(hall)
+ local Config={ResonanceLayout=hall and {} or nil}
+ local expected=hall and "HallTravelPortal" or "CityTravelPortal"
+ local tagged={}
+ local add,remove={emit=function()end},{emit=function()end}
+ local tags={}
+ function tags:GetTagged(tag) assert(tag==expected,"Wrong world portal");return tagged end
+ function tags:GetInstanceAddedSignal(tag) assert(tag==expected,"Wrong world portal");return add end
+ function tags:GetInstanceRemovedSignal(tag) assert(tag==expected,"Wrong world portal");return remove end
+ local game={GetService=function(_,service) assert(service=="CollectionService");return tags end}
+ local function panel() return {Visible=false,GetPropertyChangedSignal=function(self,name)
+  assert(name=="Visible");return self
+ end} end
+ local function prompt(radius,enabled)
+  return {Enabled=enabled,MaxActivationDistance=radius,holds=0,InputHoldEnd=function(self)self.holds+=1 end}
+ end
+ local function connectClient(signal,callback) signal.emit=callback end
+ local cleanup
+ local function ownClient(callback) cleanup=callback end
+ local modal,conversationPanel,devPanel=panel(),panel(),panel()
+ local first=prompt(10,true)
+ tagged[1]=first
+'''
+PROMPT_CHECKS = r'''
+ assert(first.MaxActivationDistance==10 and first.holds==0,"Closed menu changed portal")
+ modal.Visible=true;modal.emit()
+ assert(first.MaxActivationDistance==0 and first.holds==1,"Open menu left physical portal active")
+ local streamed=prompt(8,false)
+ table.insert(tagged,streamed);add.emit(streamed)
+ assert(streamed.MaxActivationDistance==0 and not streamed.Enabled,"Streamed portal escaped open panel")
+ conversationPanel.Visible=true;conversationPanel.emit()
+ modal.Visible=false;modal.emit()
+ assert(first.MaxActivationDistance==0 and first.holds==1,"Overlapping panels released the portal")
+ first.Enabled=false
+ remove.emit(streamed);table.remove(tagged)
+ assert(streamed.MaxActivationDistance==8 and not streamed.Enabled,"Stream-out lost radius or external lock")
+ conversationPanel.Visible=false;conversationPanel.emit()
+ assert(first.MaxActivationDistance==10 and not first.Enabled,"Close overwrote independent prompt lock")
+ devPanel.Visible=true;devPanel.emit()
+ first.MaxActivationDistance=4
+ devPanel.Visible=false;devPanel.emit()
+ assert(first.MaxActivationDistance==4,"Close overwrote another radius")
+ devPanel.Visible=true;devPanel.emit()
+ cleanup()
+ assert(first.MaxActivationDistance==4 and not first.Enabled,"HUD cleanup stranded the portal")
+end
+exercise(false);exercise(true)
+print("PASS reciprocal portal panel input ownership, overlap, stream and cleanup")
+'''
+run(prompt_guard, setup=PROMPT_SETUP, checks=PROMPT_CHECKS)
+if '--negative-controls' in sys.argv:
+    for old,new,message in (
+        ('prompt:InputHoldEnd()', '', 'Open menu left physical portal active'),
+        (' or conversationPanel.Visible', '', 'Overlapping panels released the portal'),
+        ('if prompt.MaxActivationDistance==0 then', 'if true then', 'Close overwrote another radius'),
+        ('connectClient(tags:GetInstanceAddedSignal(tag),update)', '', 'Streamed portal escaped open panel'),
+    ):
+        assert old in prompt_guard
+        run(prompt_guard.replace(old,new), message, setup=PROMPT_SETUP, checks=PROMPT_CHECKS)
+
+
+server = (ROOT / 'src/ServerScriptService/Bootstrap.server.luau').read_text(encoding='utf-8')
+join_start = server.index(' stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())\n state(p,loadMessage or')
+join_end = server.index('\nend\nlocal function joinTracked', join_start)
+welcome = server[join_start:join_end]
+WELCOME_SETUP = r'''
+local Config={}
+local p,s={},{}
+local function stepVoiceEligibility()end
+local function dispatchVoiceEligibility()end
+local snapshot
+local function state(player,message,conversation,urgent,key)
+ assert(player==p and conversation==nil and urgent==false,'Join changed the State contract')
+ snapshot={message=message,key=key}
+end
+local function join(localFixture,loadMessage)
+'''
+WELCOME_CHECKS = r'''
+ return snapshot
+end
+local city=join(false,nil)
+assert(city.key=="welcome" and city.message:find("explore the coast",1,true),"City welcome changed")
+Config.ResonanceLayout={}
+local hall=join(false,nil)
+assert(hall.key=="welcome" and hall.message:find("spawn shield",1,true)
+ and hall.message:find("cyan training portal",1,true) and hall.message:find("safe apron",1,true)
+ and not hall.message:find("explore the coast",1,true),
+ "Hall got the City welcome or missing play instructions")
+assert(utf8.len(hall.message)<=84,"Hall welcome exceeded its compact copy budget")
+Config.ResonanceTravel=true
+for _,linked in {false,true} do
+ Config.ResonanceTravelLinked=linked
+ local paired=join(false,nil)
+ assert(paired.key=="welcome" and paired.message:find("cyan overworld portal",1,true)
+  and paired.message:find("safe apron",1,true) and paired.message:find("spawn shield",1,true),
+  "Paired Hall welcome does not name its overworld portal")
+ assert(utf8.len(paired.message)<=84,"Hall welcome exceeded its compact copy budget")
+end
+local recovery=join(false,"Progress may be missing")
+assert(recovery.message=="Progress may be missing" and recovery.key==nil,"Hall welcome masked profile recovery")
+local rehearsal=join(true,"Local sustained prototype · saving disabled")
+assert(rehearsal.message:find("saving disabled",1,true) and rehearsal.key=="welcome","Local fixture lost the saving notice")
+print("PASS 6 world-specific join welcome checks")
+'''
+
+run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+arena = (ROOT / 'prototypes/resonance-arena/Arena.server.luau').read_text(encoding='utf-8')
+peer_start = arena.index(' crossPlace.BindArrival(')
+peer_arrival = arena[peer_start:arena.index('\n return', peer_start)]
+PEER_SETUP = r'''
+local point, Vector3 = 10, {zAxis=1}
+local CFrame = {lookAt=function(at,toward) return {at,toward} end}
+local peerMessage
+local crossPlace = {BindArrival=function(destination,message) peerMessage=message end}
+'''
+PEER_CHECKS = r'''
+assert(utf8.len("Arrival rehearsal. "..peerMessage)<=80,"Hall peer arrival exceeded its compact copy budget")
+assert(peerMessage:find("blue line for PvP",1,true) and peerMessage:find("Cyan portal to Overworld",1,true),
+ "Hall peer arrival lost the crossing cue or Overworld exit")
+print("PASS compact Hall peer arrival and both actionable directions")
+'''
+run(peer_arrival, setup=PEER_SETUP, checks=PEER_CHECKS)
 run(GATE)
+start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
+end = server.index('local function arrivedFromAnotherPlace', start)
+run(GATE, checks=PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end]))
+for original, mutation, reason in (
+    ('select("#",...)==0', 'true', 'Button accepted a caller-selected place'),
+    ('local reason=blocked(player,character)', 'local reason=nil', 'Button escaped the combat guard'),
+    ('MOVEMENT_TOLERANCE=2.5', 'MOVEMENT_TOLERANCE=100', 'Movement did not cancel the button channel'),
+    ('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or', 'Linked portal started travel for a replaced character'),
+):
+    assert GATE.count(original) == 1, original
+    run(GATE.replace(original, mutation), expected=reason)
+run(GATE + HALL_WORLD_SETUP + WORLD, checks=HALL_WORLD_CHECKS)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
+run(guide_cards, setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+private_ids = (
+    (10776634121, 99000000002, 99000000003),
+    (99000000001, 129633453937072, 99000000003),
+    (99000000001, 99000000002, 129633453937072),
+    (99000000001, 115277690549844, 99000000003),
+    (99000000001, 99000000002, 115277690549844),
+)
+for flag in ("--travel-studio-ids", "--travel-client-ids"):
+    for ids, extra, message in (
+        ((0, 99000000002, 99000000003), (), "positive approved test universe ID"),
+        ((99000000001, 99000000002, 99000000002), (), "distinct positive test place IDs"),
+        ((10769005350, 99000000002, 99000000003), (), "known production IDs"),
+        ((10767534975, 99000000002, 99000000003), (), "known production IDs"),
+        ((99000000001, 90337242377543, 99000000003), (), "known production IDs"),
+        ((99000000001, 99000000002, 122465114514497), (), "known production IDs"),
+        ((99000000001, 99000000002, 99000000003), ("--travel-local-qa",), "separate fixture"),
+    ):
+        result = subprocess.run([sys.executable, str(ROOT / "tests/build_sustained_review.py"),
+                                 flag, *map(str, ids), *extra],
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
+    for ids in private_ids:
+        result = subprocess.run([sys.executable, str(ROOT / "tests/build_sustained_review.py"), flag, *map(str, ids)],
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == 2 and "known production IDs" in result.stderr, result.stdout + result.stderr
+print("PASS linked gameplay build input guards")
+
+with tempfile.TemporaryDirectory(prefix='travel-id-guard-') as directory:
+    output = Path(directory)
+    for ids in ((10769005350, 99000000002, 99000000003),
+                (10767534975, 99000000002, 99000000003),
+                (99000000001, 90337242377543, 99000000003),
+                (99000000001, 99000000002, 122465114514497), *private_ids):
+        with patch.object(sys, 'argv', ['build_world_travel.py', '--test-ids', *map(str, ids)]), \
+             patch.object(build_world_travel.subprocess, 'run', side_effect=AssertionError(
+                 'Geometry-only builder reached the compiler for known production IDs')) as compiler, \
+             patch.object(sys.stderr, 'write') as messages:
+            try:
+                build_world_travel.main(output)
+            except SystemExit as error:
+                assert error.code == 2 and any('known production IDs' in call.args[0] for call in messages.call_args_list)
+            else:
+                raise AssertionError('Geometry-only builder accepted known production IDs')
+            compiler.assert_not_called()
+            assert not list(output.iterdir()), 'Rejected test IDs left build artifacts'
+print('PASS geometry-only production ID guards')
+
+# Drive the actual builders against isolated output directories. A tool failure
+# after writing half an artifact must preserve both previous published files.
+def check_pair_build(builder, flags, names, metadata):
+    with tempfile.TemporaryDirectory(prefix='travel-pair-regression-') as directory:
+        output = Path(directory)
+        expected = {name: ('verified ' + name).encode() for name in (*names, *metadata)}
+        for name, raw in expected.items():
+            (output / name).write_bytes(raw)
+
+        def build(result, fail_hall=False, change_asset=False, fail_replace=False, invalid_hall_voice=False):
+            altered = False
+            read_bytes = Path.read_bytes
+            replace = Path.replace
+            referenced_asset = ROOT / 'assets/vfx/FireBeam.rbxm'
+
+            def tool(command, **kwargs):
+                nonlocal altered
+                if command[1] == 'build':
+                    target = Path(command[-1])
+                    if len(metadata) == 2:
+                        tree = json.loads(Path(command[2]).read_text())['tree']['ServerScriptService']
+                        guard = Path(tree['TravelSettings']['$path']).read_text()
+                        source = Path(tree['Bootstrap']['$path']).read_text()
+                        assert 'combat=true' in guard
+                        assert 'travel.SetPreparation(function' in source and 'PortalTravelRequest' in source
+                    if target.suffix == '.rbxlx':
+                        default_voice = 'false' if invalid_hall_voice and target.name.startswith('Hall') else 'true'
+                        target.write_text('<roblox><Item class="VoiceChatService"><Properties>'
+                                          '<token name="UseAudioApi">2</token>'
+                                          f'<bool name="EnableDefaultVoice">{default_voice}</bool>'
+                                          '</Properties></Item></roblox>')
+                        return subprocess.CompletedProcess(command, 0)
+                    target.write_bytes((result + ':' + target.name).encode())
+                    if target.name.startswith('Hall'):
+                        if fail_hall:
+                            raise subprocess.CalledProcessError(1, command)
+                        altered = change_asset
+                return subprocess.CompletedProcess(command, 0)
+
+            def staged_read(path):
+                raw = read_bytes(path)
+                return raw + b'asset changed' if altered and path == referenced_asset else raw
+
+            def staged_replace(path, target):
+                if fail_replace and path.name == names[1]:
+                    raise PermissionError('Simulated open Hall artifact')
+                return replace(path, target)
+
+            with (patch.object(sys, 'argv', ['build'] + flags),
+                  patch.object(builder.subprocess, 'run', side_effect=tool),
+                  patch.object(Path, 'read_bytes', staged_read),
+                  patch.object(Path, 'replace', staged_replace)):
+                builder.main(output)
+
+        try:
+            build('partial', fail_hall=True)
+        except subprocess.CalledProcessError:
+            pass
+        else:
+            raise AssertionError('Injected Hall failure did not stop the build')
+        assert {p.name: p.read_bytes() for p in output.iterdir()} == expected, (
+            'Failed Hall build replaced the previous verified pair', builder.__name__)
+
+        if len(metadata) == 2:
+            try:
+                build('disabled Hall voice', invalid_hall_voice=True)
+            except ValueError as error:
+                assert 'VoiceChatService' in str(error)
+            else:
+                raise AssertionError('A pair with disabled Hall voice passed the build audit')
+            assert {p.name: p.read_bytes() for p in output.iterdir()} == expected
+            try:
+                build('changed asset', change_asset=True)
+            except RuntimeError as error:
+                assert 'sources changed' in str(error)
+            else:
+                raise AssertionError('A bundled asset changed without invalidating the staged pair')
+            assert {p.name: p.read_bytes() for p in output.iterdir()} == expected
+
+        build('complete')
+        assert set(p.name for p in output.iterdir()) == set(expected)
+        if len(metadata) == 2:
+            manifests = [json.loads((output / name).read_text()) for name in metadata]
+            hashes = [entry['artifactSha256'] for entry in manifests]
+            assert manifests[0]['sourceSha256'] == manifests[1]['sourceSha256']
+            assert [(entry['sourcePlaceId'], entry['destinationPlaceId']) for entry in manifests] == [
+                (99000000002, 99000000003), (99000000003, 99000000002)]
+        else:
+            manifest = json.loads((output / metadata[0]).read_text())
+            assert [entry['file'] for entry in manifest['artifacts']] == list(names)
+            hashes = [entry['sha256'] for entry in manifest['artifacts']]
+        assert hashes == [hashlib.sha256((output / file).read_bytes()).hexdigest() for file in names]
+
+        try:
+            build('interrupted replacement', fail_replace=True)
+        except PermissionError as error:
+            assert 'open Hall' in str(error)
+        else:
+            raise AssertionError('Injected Hall replacement failure did not stop the build')
+        assert all(not (output / name).exists() for name in metadata), (
+            'An interrupted replacement advertised an incomplete pair', builder.__name__)
+
+
+for flag, suffix in (('--travel-studio-ids', 'StudioTest'), ('--travel-client-ids', 'ClientTest')):
+    names = tuple(role + 'PlayableTravel' + suffix for role in ('City', 'Hall'))
+    check_pair_build(build_sustained_review, [flag, '99000000001', '99000000002', '99000000003'],
+                     tuple(name + '.rbxl' for name in names), tuple(name + '.provenance.json' for name in names))
+check_pair_build(build_world_travel, [], ('CityTravelRehearsal.rbxl', 'HallTravelRehearsal.rbxl'), ('rehearsal.json',))
+check_pair_build(build_world_travel, ['--test-ids', '99000000001', '99000000002', '99000000003'],
+                 ('CityTravelStudioTest.rbxl', 'HallTravelStudioTest.rbxl'), ('studio-test.json',))
+print('PASS paired-build success, failed compile, disabled Hall voice, changed asset, and interrupted replacement checks')
+
+
 if '--negative-controls' in sys.argv:
+    run(GATE.replace('statusSerial.."|"..message','message'),
+        'Repeated preview reused the same status attribute')
+    run(GATE.replace('if not prepare then return end', 'if not prepare then setTravelStatus(player,"unexpected");return end'),
+        'Playable portal skipped missing combat preparation')
+    run(GATE.replace('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or'),
+        'Linked portal started travel for a replaced character')
+    hall = GATE + HALL_WORLD_SETUP + WORLD
+    run(hall.replace('if travelGate then', 'if false then'),
+        'Configured Studio Hall rejected its own runtime', checks=HALL_WORLD_CHECKS)
+    run(hall.replace(' require(travelGate)', ''),
+        'Hall adapter bypassed its configured runtime', checks=HALL_WORLD_CHECKS)
+    run(PORTAL.replace('workspace:SetAttribute("PvPHallPortalPosition",portal.Position)', ''),
+        'Guide target does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(PORTAL.replace('workspace:SetAttribute("PvPHallPortalDistance",prompt.MaxActivationDistance)', ''),
+        'Guide range does not match the bound portal', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(guide_cards.replace('arrivalDistance=academy.hallPortalDistance', 'arrivalDistance=nil'),
+        'Map guide ignored the replicated portal range', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+    run(guide_cards.replace('"PvP Arena Portal"', '"Arena"'),
+        'Portal lacked a distinct map destination', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+    run(guide_cards.replace('isGuiding and "CLEAR" or "GUIDE"', '"GUIDE"'),
+        'Map did not offer Clear for the selected portal', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+    run(guide_cards.replace('if current and current.kind=="place" and current.id==id then academy.clearGuide() end',
+                            'academy.clearGuide()'),
+        'Stale portal Clear removed a newer guide', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
+    run(welcome.replace('Config.ResonanceLayout','false'),
+        'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('(Config.ResonanceTravel and "overworld" or "training")', '"training"'),
+        'Paired Hall welcome does not name its overworld portal', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('loadMessage or (','('),
+        'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('Fight after spawn shield ends.', 'Fight on the floor after your spawn shield ends.'),
+        'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(peer_arrival.replace('Cross the blue line for PvP. Cyan portal to Overworld.',
+                             'Safe arrival. The blue line marks the arena. The overworld portal is behind you.'),
+        'Hall peer arrival exceeded its compact copy budget', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', ''),
         'Rehearsal advertised a real transfer')
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', 'prompt.ActionText="Preview portal"'),
         'Configured travel prompt lost its action or destination')
-    run(GATE.replace(' or pending[player]',''), 'Duplicate hold or wrong travel target')
-    run(GATE.replace('failed(player,data.travelAttempt,','failed(player,pending[player],'), 'Stale failure unlocked a newer pending attempt')
-    run(GATE.replace('assert(studio and (','assert(('), 'Travel gate accepted live context')
+    run(GATE.replace('  if pending[player] then\n', '  if false then\n'), 'Duplicate hold or wrong travel target')
+    run(GATE.replace('if message then setTravelStatus(player,message) end', ''),
+        'Repeated hold during opening did not acknowledge the existing transfer')
+    run(GATE.replace('  if not ready() then return end\n', '').replace('  serial+=1', '  if not ready() then return end\n  serial+=1'),
+        'Distant player refreshed a pending notice')
+    run(GATE.replace('if type(data)=="table" and data.travelAttempt==attempt.id then', 'if type(data)=="table" then'), 'Stale failure unlocked a newer pending attempt')
+    run(GATE.replace('setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")', ''),
+        'A slow portal gave no feedback or started a second transfer')
+    run(GATE.replace('pending[player]==attempt and player.Parent==players','pending[player] and player.Parent==players'),
+        'Stale timer changed the newer transfer')
+    run(GATE.replace('assert(studio~=clientTest and (','assert(('), 'Travel gate accepted live context')
+    run(GATE.replace('studio~=clientTest and (','(studio or clientTest) and ('), 'Client test admitted Studio')
+    run(GATE.replace('game.PlaceId==settings.source','(clientTest or game.PlaceId==settings.source)'),
+        'Client test admitted the other endpoint')
     run(GATE.replace(' or from.SourcePlaceId~=settings.destination',''), 'Arrival trusted a different place or payload')
     run(GATE.replace('player.CharacterAdded:Once(land)','player.CharacterAdded:Connect(land)'), 'Respawn replayed inbound arrival')
-    run(GATE.replace('player:SetAttribute("TravelStatus",nil)', ''), 'Arrival guidance survived character removal')
-    run(GATE.replace(' and player:GetAttribute("TravelStatus")==arrivalStatus', ''), 'Character removal cleared newer travel feedback')
+    run(GATE.replace('    task.wait(.05)','    do return end'), 'Arrival moved a replaced character or skipped the new one')
+    run(GATE.replace(' or not seen[player]', ''), 'Departure did not cancel pending arrival')
+    run(GATE.replace('local deadline=os.clock()+10', 'local deadline=os.clock()+20'),
+        'Arrival waited past its bounded retry window or warped a late respawn')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n      end', '\n   end'), 'Arrival guidance survived character removal')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n      end',
+                     'player:SetAttribute("TravelArrivalStatus",nil);player:SetAttribute("TravelStatus",nil)\n      end'),
+        'Character removal cleared newer travel feedback')
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\nend', 'end'),
+        'Portal result retained superseded arrival guidance')
     run(PORTAL.replace('part.CanQuery=false', 'part.CanQuery=true'), 'Gateway art changes collision or rays',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
-    run(PORTAL.replace('prompt.MaxActivationDistance=10', 'prompt.MaxActivationDistance=14'),
+    run(PORTAL.replace('prompt.MaxActivationDistance=10', 'prompt.MaxActivationDistance=13'),
         'Gateway changed the original prompt', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(PORTAL.replace('spawnPosition+Vector3.new(14,0,0)', 'spawnPosition+Vector3.new(8,0,0)'),
+        'Fresh City spawn is already in portal activation range', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('prompt.UIOffset=Vector2.new(0,72)', 'prompt.UIOffset=Vector2.new(0,0)'),
         'City portal prompt lost its HUD clearance offset', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('prompt:AddTag("CityTravelPortal")', ''),

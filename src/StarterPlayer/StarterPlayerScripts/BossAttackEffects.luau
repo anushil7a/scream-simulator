@@ -1,23 +1,54 @@
 -- Bounded local accents over actual server warning markers, never damage geometry.
 local Effects={MaxParts=24,Distance=140,Lifetime=.45}
-local colors={metronome=Color3.fromRGB(70,230,225),golem=Color3.fromRGB(194,153,98),ignis=Color3.fromRGB(70,175,255),leviathan=Color3.fromRGB(100,225,235),seagull=Color3.fromRGB(100,225,235),conductor=Color3.fromRGB(190,130,255)}
+local colors={aurelia=Color3.fromRGB(255,188,62),typhon=Color3.fromRGB(199,117,250),metronome=Color3.fromRGB(70,230,225),golem=Color3.fromRGB(194,153,98),ignis=Color3.fromRGB(70,175,255),leviathan=Color3.fromRGB(100,225,235),seagull=Color3.fromRGB(100,225,235),conductor=Color3.fromRGB(190,130,255)}
 function Effects.Build(parent,id,markers,impact)
  local folder=Instance.new("Folder");folder.Name="BossAttackAccents";folder.Parent=parent
  local pieces={}
+ local typhonWindup=id=="typhon" and not impact
  local function stroke(frame,size,color)
   if #pieces>=Effects.MaxParts then return end
   local p=Instance.new("Part");p.Name="Accent";p.Size=impact and size*1.25 or size;p.CFrame=frame;p.Color=color
-  p.Material=id=="golem" and Enum.Material.Slate or Enum.Material.Neon
+  -- Dark marks stay visible against the Stage's bright warning fill.
+  p.Material=(id=="golem" or typhonWindup) and Enum.Material.Slate or Enum.Material.Neon
+  if typhonWindup then p.Color=Color3.fromRGB(80,36,121) end
   p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Transparency=impact and .25 or .35
+  if typhonWindup then p.Transparency=.08 end
   p.Parent=folder;table.insert(pieces,{part=p,frame=frame})
  end
  -- At most six representative markers. Server warning retains the ENTIRE footprint.
  for i=1,math.min(6,#markers) do
   local marker=markers[i];local anchor=CFrame.new(marker.position+Vector3.new(0,.35,0));local color=colors[id] or colors.seagull
   if not marker.disk and marker.frame then anchor=anchor*marker.frame.Rotation end
+  local width=marker.size and marker.size.X or 1
+  local length=marker.size and marker.size.Z or 4
+  if id=="aurelia" then
+   -- A three-pronged charge marker. Keep the narrow lanes and their gaps readable.
+   local lanes=#markers>1
+   for index=1,lanes and 2 or 1 do
+    local depth=lanes and (index*2-3)*length*.21 or 0
+    for prong=-1,1 do
+     local center=prong==0
+     local size=Vector3.new(.17,.14,length*(center and .10 or .066))
+     stroke(anchor*CFrame.new(prong*width*.20,.12,depth-(center and length*.013 or 0)),size,color)
+    end
+   end
+   continue
+  elseif id=="typhon" then
+   -- Hammered beats follow the cross; the slam places them around its inner ring.
+   for j=1,4 do
+    if marker.disk then
+     local angle=(j-1)*math.pi/2
+     local radius=length*.31
+     stroke(anchor*CFrame.new(math.cos(angle)*radius,.12,math.sin(angle)*radius)
+      *CFrame.Angles(0,-angle,0),Vector3.new(.38,.20,1.6),color)
+    else
+     stroke(anchor*CFrame.new(0,.12,(j-2.5)*length*.145),
+      Vector3.new(width*.48,.20,.46),color)
+    end
+   end
+   continue
+  end
   for j=1,4 do
-   local width=marker.size and marker.size.X or 1
-   local length=marker.size and marker.size.Z or 4
    local spread=not marker.disk and (j-2.5)*math.min(math.max(width,length)*.2,5) or 0
    local base=anchor*CFrame.new(width>length and spread or 0,0,width>length and 0 or spread)
    if marker.disk and id=="golem" then

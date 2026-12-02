@@ -4,7 +4,9 @@ import subprocess
 import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
-s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();a=s.index('local function toggleVoice()');b=s.index('local function releaseCapture(',a)
+s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();a=s.index('local function toggleVoice(');b=s.index('local function releaseCapture(',a)
+flight_start=s.index('connectClient(p:GetAttributeChangedSignal("TestFlight")')
+flight=s[flight_start:s.index('connectClient(UIS.GamepadDisconnected',flight_start)]
 respawn_line=next(line for line in s.splitlines() if line.startswith('connectClient(p.CharacterRemoving,') and 'hitFeedback:DiscardThrough' in line)
 suspend_start=s.index('local function suspendGameplay()')
 suspend=s[suspend_start:s.index('connectClient(UIS.WindowFocusReleased',suspend_start)]
@@ -14,11 +16,23 @@ protection=s[protection_start:s.index('\n;(function()',protection_start)]
 setup='''
 local unavailable=false;local windowFocused=true
 local academy={lockLostUntil=0,incomingHit={}} -- Presentation dependency; voice assertions remain unchanged.
+local mic={ready=true}
+local data={micReady=true}
+local workspace={GetServerTimeNow=function()return 0 end}
+local flying=false
+local p={GetAttribute=function(_,name)if name=="TestFlight" then return flying end end,
+ GetAttributeChangedSignal=function(_,name)assert(name=="TestFlight");return {} end}
+local flightChanged
+local function connectClient(_,callback)flightChanged=callback end
+local captureSource;local cancels=0
+local function cancelCapture()cancels+=1;captureSource=nil end
 local blocked=function()return unavailable end
-local beamBlocked=blocked;local voiceEligibilityHint=function()return nil end
+local beamBlocked=function()return flying or blocked() end;local voiceEligibilityHint=function()return nil end
 local calls=0;local sustainedControl={armed=false}
 function sustainedControl:SetArmed(v)self.armed=v;calls+=1 end
-local notices={};local function notify(message)table.insert(notices,message)end
+local notices={};local noticeKey;local removedKey
+local notifications={Remove=function(_,key)removedKey=key end}
+local function notify(message,_,key)table.insert(notices,message);noticeKey=key end
 '''
 checks='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
@@ -37,6 +51,33 @@ for _,touch in ipairs({false,true}) do
  check(string.find(screamToggleLabel(false,touch),touch and 'Tap to turn on' or '[E] to turn on',1,true)~=nil,'Missing toggle action hint')
 end
 check(string.find(notices[#notices],'Voice chat is unchanged',1,true)~=nil,'Pause notice implies voice mute')
+local pad={UserInputType={Name="Gamepad1"}}
+sustainedControl={armed=false,SetArmed=function(self,v)self.armed=v end}
+windowFocused=true;data.micReady=false;toggleVoice(pad)
+check(not sustainedControl.armed and not academy.beamController,'Pending mic confirmation armed Beams')
+check(notices[#notices]=='Beams stay OFF. Wait for the mic to connect, then turn Beams on.' and noticeKey=='voice',
+ 'Pending mic confirmation omitted the retry guidance')
+data.micReady=true
+check(not sustainedControl.armed,'Mic confirmation armed Beams without another press')
+toggleVoice(pad)
+check(sustainedControl.armed and academy.beamController==pad.UserInputType,'A fresh controller press after confirmation did not arm')
+data.micReady=false;toggleVoice(pad)
+check(not sustainedControl.armed,'Pending mic confirmation prevented turning Beams off')
+data.micReady=true
+local wasPaused={armed=false,SetArmed=function()error('Test Flight allowed arming')end}
+sustainedControl=wasPaused;windowFocused=true;flying=true;toggleVoice()
+check(notices[#notices]=='Turn Fly off to use Beams.' and noticeKey=='testFlight','Test Flight toggle omitted its recovery action')
+flying=false
+sustainedControl={armed=true,SetArmed=function(self,v)self.armed=v end}
+flying=true;flightChanged()
+check(not sustainedControl.armed,'Test Flight did not disarm live voice')
+flying=false;flightChanged()
+check(removedKey=='testFlight','Landing left stale Fly guidance queued')
+check(not sustainedControl.armed,'Landing automatically re-armed live voice')
+sustainedControl=nil;captureSource="keyboard"
+flying=true;flightChanged()
+check(captureSource==nil and cancels==1,'Test Flight did not cancel legacy capture')
+flying=false
 -- Use the actual toggle helper, controller, gate and server adapter together.
 local Gate=require('../src/ReplicatedStorage/Shared/VoiceActivation')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
@@ -124,21 +165,33 @@ local deliver=sustainedControl.send
 local pending={}
 sustainedControl.send=function(verb,arg)table.insert(pending,{verb,arg})end
 advance(.4,.8)
-check(#pending==1 and pending[1][1]=='SustainedBegin' and sustainedControl.attack
+local inFlight=#pending
+check(inFlight>=2 and pending[1][1]=='SustainedBegin' and sustainedControl.attack
  and not server.protocol.active,'Delayed Begin setup did not leave a cast pending')
 local delayedSequence=pending[1][2].sequence
+for index=2,inFlight do
+ local verb,arg=table.unpack(pending[index])
+ check(verb=='SustainedPulse' and arg.sequence==delayedSequence and arg.sample==index-1,
+  'In-flight pulses lost order or sequence')
+end
 toggleVoice()
-check(not sustainedControl.armed and not sustainedControl.attack and #pending==2
- and pending[2][1]=='SustainedStop' and pending[2][2]==delayedSequence,'OFF did not queue a matching Stop for delayed Begin')
+local stopIndex=inFlight+1
+check(not sustainedControl.armed and not sustainedControl.attack and #pending==stopIndex
+ and pending[stopIndex][1]=='SustainedStop' and pending[stopIndex][2]==delayedSequence,'OFF did not queue a matching Stop for delayed Begin')
 deliver(table.unpack(pending[1]))
 check(server.protocol.active and server.protocol.active.sequence==delayedSequence,'Server did not accept in-flight Begin')
+for index=2,inFlight do
+ advance(.15,.8)
+ deliver(table.unpack(pending[index]))
+ check(server.intent and server.intent.sample==index-1,'An ordered pulse did not reach the in-flight cast')
+end
 advance(.1,.8) -- The controller now sees the old sequence active with a Stop still in transit.
-check(not sustainedControl.armed and not sustainedControl.attack and #pending==2
+check(not sustainedControl.armed and not sustainedControl.attack and #pending==stopIndex
  and server.protocol.active,'Late acknowledgement resumed local attack or emitted another request')
-deliver(table.unpack(pending[2]))
+deliver(table.unpack(pending[stopIndex]))
 check(not server.protocol.active and server.protocol.nextStart>now,'Delayed Stop did not end the matching cast and start cooldown')
 advance(7,.8)
-check(not sustainedControl.armed and not server.protocol.active and #pending==2
+check(not sustainedControl.armed and not server.protocol.active and #pending==stopIndex
  and now>server.protocol.nextStart and mic.power==.8,'Continued loud input restarted Beams after delayed Stop')
 print('PASS '..checks..' actual voice toggle checks with mocked availability')
 '''
@@ -157,9 +210,22 @@ def run(payload, expected_failure=None):
     finally:
         path.unlink()
 
-payload=setup+s[a:b]+checks
+payload=setup+s[a:b]+flight+checks
 run(payload)
 if '--negative-controls' in sys.argv:
+    needle='or beamBlocked() or data.micReady~=true) then'
+    assert payload.count(needle)==1
+    run(payload.replace(needle,'or beamBlocked()) then'), 'Pending mic confirmation armed Beams')
+    needle='if not sustainedControl.armed and (localVoiceRetry or not windowFocused or beamBlocked() or data.micReady~=true) then'
+    assert payload.count(needle)==1
+    run(payload.replace(needle,'if data.micReady~=true or not sustainedControl.armed and (not windowFocused or beamBlocked()) then'),
+        'Pending mic confirmation prevented turning Beams off')
+    needle='  notifications:Remove("testFlight");return\n end\n'
+    assert payload.count(needle)==1
+    run(payload.replace(needle,needle+' if true then return end\n'),
+        'Test Flight did not disarm live voice')
+    run(payload.replace(needle,'  return\n end\n'),
+        'Landing left stale Fly guidance queued')
     # Isolated fault injection into actual controller instances; production files untouched.
     needle="toggleVoice()\ncheck(not sustainedControl.armed and not sustainedControl.attack and not server.protocol.active"
     assert payload.count(needle)==1
@@ -180,7 +246,7 @@ if '--negative-controls' in sys.argv:
         'Cleared protection update disarmed an active cast')
     run(payload.replace(needle,' and (p:GetAttribute("ProtectionEnds") or 0)>now'),
         'Late protection grant did not disarm')
-    needle='deliver(table.unpack(pending[2]))'
+    needle='deliver(table.unpack(pending[stopIndex]))'
     assert payload.count(needle)==1
     run(payload.replace(needle,'deliver("SustainedStop",delayedSequence+1)'),
         'Delayed Stop did not end the matching cast and start cooldown')

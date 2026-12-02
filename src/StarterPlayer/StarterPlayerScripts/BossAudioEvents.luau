@@ -14,23 +14,31 @@ function Events.new(play,cancel)
   if current>entry.serial then
    entry.serial=current;entry.tell=false;entry.pendingAt=now;entry.expectedAt=nil
   end
+  -- The impact serial can arrive before the phase or impact timestamp.
+  local confirmed=impact>0 and impact==entry.serial
   if not entry.tell then
-   if state=='Windup' and type(deadline)=='number' and deadline>now and deadline-now<=4 then
+   if confirmed then entry.tell=true
+   elseif state=='Windup' and type(deadline)=='number' and deadline>now and deadline-now<=4 then
     entry.tell=true;entry.expectedAt=deadline
     if eligible then play(id,'tell',current,position,now) end
    elseif now-(entry.pendingAt or now)>.3 then entry.tell=true end
   end
   if impact>entry.impact then
-   if entry.pendingImpact~=impact then entry.pendingImpact=impact;entry.impactSeenAt=now end
+   if entry.pendingImpact~=impact then
+    entry.pendingImpact=impact;entry.impactSeenAt=now;entry.suppressedImpact=false
+   end
+   if not eligible then entry.suppressedImpact=true end
    -- Impact serial/time may replicate separately; a brief retry never extends cue freshness.
    local fresh=type(impactAt)=='number' and impactAt>entry.impactTime and now>=impactAt and now-impactAt<=.25
     and (not entry.expectedAt or impactAt>=entry.expectedAt-.25)
-   if fresh then
+   -- An impact may arrive before its matching attack number. Keep that cue
+   -- pending while eligible, without reviving a cue first observed suppressed.
+   if fresh and (impact<=entry.serial or entry.suppressedImpact) then
     entry.impact=impact;entry.impactTime=impactAt
-    if eligible and impact==entry.serial then cancel(id);play(id,'impact',impact,position,now) end
+    if eligible and not entry.suppressedImpact and impact==entry.serial then cancel(id);play(id,'impact',impact,position,now) end
    elseif now-(entry.impactSeenAt or now)>.3 then entry.impact=impact end
   end
-  if not eligible or (state~='Windup' and entry.impact~=entry.serial) then cancel(id) end
+  if not eligible or ((confirmed or state~='Windup') and entry.impact~=entry.serial) then cancel(id) end
  end
  function self:RemoveAbsent(present)
   for id in pairs(self.seen) do if not present[id] then cancel(id,true);self.seen[id]=nil end end

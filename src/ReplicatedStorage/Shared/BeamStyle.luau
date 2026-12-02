@@ -15,9 +15,9 @@ end
 -- Cosmetic only: never feed these widths back to combat or contact placement.
 local profiles={
  [0]={widthScale=1.00,rings=1,strands=0,sparks=0},
- [1]={widthScale=1.22,rings=1,strands=1,sparks=0},
- [2]={widthScale=1.46,rings=1,strands=1,sparks=2},
- [3]={widthScale=1.72,rings=1,strands=1,sparks=4},
+ [1]={widthScale=1.22,rings=1,waveSegments=10,strands=0,sparks=0},
+ [2]={widthScale=1.46,rings=2,waveSegments=10,strands=0,sparks=2},
+ [3]={widthScale=1.72,rings=0,forkSegments=12,strands=0,sparks=0},
  [4]={widthScale=2.00,rings=1,strands=2,sparks=4},
  [5]={widthScale=2.30,rings=1,strands=2,sparks=6},
  [6]={widthScale=2.62,rings=1,strands=2,sparks=8},
@@ -71,8 +71,7 @@ Style.SpecialBeams={
   emitterCount=48,
  },
 }
-function Style.StyleForLevel(level)
- local tier=Style.Tier(level)
+local function styleForTier(tier)
  if tier>=8 then
   return Style.Styles.hollow_purple
  elseif tier>=4 then
@@ -80,13 +79,36 @@ function Style.StyleForLevel(level)
  end
  return Style.Styles.starter
 end
+function Style.StyleForLevel(level)
+ return styleForTier(Style.Tier(level))
+end
+-- Shape cues from the approved concept sheets, independent of tint and hit width.
+local motifs={
+ [0]={radial=.72,sweep=0,drift=.2},
+ {radial=1.04,sweep=.75,drift=.35},
+ {radial=1.36,sweep=.48,drift=.8},
+ {radial=1.13,sweep=1.20,drift=.32},
+ {radial=.83,sweep=.40,drift=.2},
+ {radial=1.28,sweep=.90,drift=.44},
+ {radial=1.42,sweep=1.10,drift=.6},
+ {radial=1.23,sweep=.62,drift=.3},
+ {radial=1.06,sweep=.52,drift=.38},
+ {radial=1.52,sweep=1.25,drift=.5},
+ {radial=1.68,sweep=1.40,drift=.55},
+}
+-- Detail is read every animation step. Reuse immutable descriptions across rigs.
+local fullDetail,quietDetail={},{}
+for tier,profile in pairs(profiles) do
+ local styleId=styleForTier(tier).id
+ fullDetail[tier]=table.freeze({tier=tier,rings=profile.rings,strands=profile.strands,sparks=profile.sparks,
+  collar=profile.forkSegments and "fork" or profile.waveSegments and "sonic" or tier>=8 and "star" or tier>=1 and "diamond" or "round",
+  waveSegments=profile.waveSegments,forkSegments=profile.forkSegments,
+  ribbon="lightning",turns=1.5+tier*.2,style=styleId,motif=table.freeze(motifs[tier])})
+ quietDetail[tier]=table.freeze({tier=tier,rings=0,strands=0,sparks=0,style=styleId})
+end
 function Style.Detail(level,reduced,distance)
  local tier=Style.Tier(level)
- local styleId=Style.StyleForLevel(level).id
- if reduced or distance>Style.FarDistance then return {tier=tier,rings=0,strands=0,sparks=0,style=styleId} end
- local profile=profiles[tier]
- return {tier=tier,rings=profile.rings,strands=profile.strands,sparks=profile.sparks,
-  collar=tier>=8 and "star" or tier>=1 and "diamond" or "round",
-  ribbon="lightning",turns=1.5+tier*.2,style=styleId}
+ if reduced or distance>Style.FarDistance then return quietDetail[tier] end
+ return fullDetail[tier]
 end
 return Style

@@ -10,7 +10,9 @@ game.GameId=10769005350
 local a=acquire(ordinary);local b=acquire(third)
 check(Access.PrelaunchAllTesters==false,'Release default must disable prelaunch tools')
 dev(ordinary,'MaxLevel');check(a.data.level==1 and a.testBaseline==nil,'Release default allowed tester command')
-check(not Access.IsCityPreviewTools(Enum.CreatorType.User,Access.OwnerUserId,false,10769005350,90337242377543),'Release default enabled City Preview-only tools')
+check(Access.IsCityPreviewTools(Enum.CreatorType.User,Access.OwnerUserId,false,10769005350,90337242377543),'Exact City Preview owner tools unavailable')
+check(not Access.IsCityPreviewTools(Enum.CreatorType.User,Access.OwnerUserId,false,10769005350,90337242377544),'Owner-only tools escaped City Preview')
+check(not Access.IsAuthorized(ordinary,Enum.CreatorType.User,Access.OwnerUserId,false,10769005350),'Owner-only tools authorized a visitor')
 Access.PrelaunchAllTesters=true -- Exercise the isolated temporary policy below.
 local beforeA=Profiles.Sanitize(a.data);local beforeB=Profiles.Sanitize(b.data)
 for _,command in ipairs({'bad',{},false})do dev(ordinary,command)end

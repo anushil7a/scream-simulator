@@ -19,8 +19,8 @@ local objects={};Instance={new=function(class)local o={ClassName=class,Destroyin
 Color3={fromRGB=function(...)return {...}end};Enum={RaycastFilterType={Exclude=1},Material={SmoothPlastic=1},PathStatus={Success=1}}
 RaycastParams={new=function()return {}end}
 local tasks={};task={spawn=function(fn)table.insert(tasks,fn)end}
-local paths={};local corner=nil;local fail=false;local wall=false;local ground=true;local lowWall=false;local laterWall;local floorCase;local floorPart={};local rayCount=0
-local world={};function world:Raycast(origin,direction,params)
+local paths={};local corner=nil;local fail=false;local wall=false;local ground=true;local lowWall=false;local laterWall;local backWall;local floorCase;local floorPart={Color={R=.2,G=.2,B=.2},Transparency=0};local rayCount=0
+local world={Terrain={}};function world:Raycast(origin,direction,params)
  rayCount+=1
  if floorCase then
   local hitFloor=floorCase~='fake floor' and floorPart or {}
@@ -42,7 +42,8 @@ local world={};function world:Raycast(origin,direction,params)
  -- Newly streamed vertical barrier at X=2, from floor to 1.5 studs high.
  if lowWall and origin.Y<1.5 and direction.X>0 and origin.X<2 and origin.X+direction.X>=2 then return {} end
  if laterWall and origin.Y<1.5 and direction.X>0 and origin.X<laterWall and origin.X+direction.X>=laterWall then return {} end
- if direction.Y==-9 then if ground then return {Position=Vector3.new(origin.X,0,origin.Z),Normal=Vector3.new(0,1,0)} end
+ if backWall and origin.Y<1.5 and direction.X<0 and origin.X>backWall and origin.X+direction.X<=backWall then return {} end
+ if direction.Y==-9 then if ground then return {Instance=floorPart,Position=Vector3.new(origin.X,0,origin.Z),Normal=Vector3.new(0,1,0)} end
  elseif wall then return {} end
  return nil
 end
@@ -89,12 +90,107 @@ g:SetTarget({position=Vector3.new(math.huge,0,0)});check(g.target==nil,'reject i
 g:SetTarget({position=Vector3.new(20,0,0)});g:Step(root2,20,true);owner.Destroying.fn();flush()
 check(g.destroyed and g.folder.destroyed and g.points==nil,'owner and pending task cleanup');g:Destroy();g:Step(root2,21,true)
 check(owner.Destroying.fn==nil,'owner connection disconnected')
+-- Arrival is proximity state, even while pathfinding is throttled or in flight.
+local arrival=Guide.new(nil)
+local approach={Position=Vector3.new(86,2.5,0),Parent={}}
+arrival:SetTarget({position=Vector3.new(100,2.5,0)})
+arrival:Step(approach,0,true)
+approach.Position=Vector3.new(95,2.5,0);arrival:Step(approach,.1,true)
+check(arrival.status=='Arrived' and arrival.visibleDots==0,'Pending path hid arrival')
+flush()
+check(arrival.status=='Arrived' and not arrival.path,'Late route completion overrode arrival')
+approach.Position=Vector3.new(90,2.5,0);arrival:Step(approach,.2,true)
+check(arrival.status=='Finding route' and #tasks==0 and arrival.visibleDots==0,
+ 'Leaving the arrival radius kept stale instructions during retry')
+arrival:Step(approach,3.2,true);flush();arrival:Step(approach,3.4,true)
+check(arrival.status=='Follow the markers' and arrival.visibleDots>0,'Guide did not resume after departure')
+local retained=arrival.path
+approach.Position=Vector3.new(94,2.5,0);arrival:Step(approach,3.45,true)
+check(arrival.status=='Arrived' and arrival.visibleDots==0,'Return did not stop the guide')
+approach.Position=Vector3.new(90,2.5,0);arrival:Step(approach,3.46,true)
+check(arrival.status=='Follow the markers' and arrival.path==retained and #tasks==0,
+ 'A valid retained route did not restore its status before the next draw')
+approach.Position=Vector3.new(94,2.5,0);arrival:Step(approach,3.5,true)
+retained.Blocked.fn(2)
+check(arrival.status=='Arrived' and not arrival.path,'A blocked retained route dismissed arrival')
+arrival:Destroy()
+local crossing=Guide.new(nil)
+approach.Position=Vector3.new(86,2.5,0)
+crossing:SetTarget({position=Vector3.new(100,2.5,0)});crossing:Step(approach,0,true)
+approach.Position=Vector3.new(94,2.5,0);flush()
+check(not crossing.path,'Late computation used distance from the previous step')
+crossing:Destroy()
+local portal=Guide.new(nil)
+portal:SetTarget({position=Vector3.new(100,2.5,0),label="PvP Arena Portal",arrivalDistance=10})
+approach.Position=Vector3.new(86,2.5,0);portal:Step(approach,0,true)
+approach.Position=Vector3.new(91,2.5,0);portal:Step(approach,.1,true)
+check(portal.status=='Arrived' and portal.visibleDots==0,'The guide kept routing inside portal prompt range')
+flush()
+check(portal.status=='Arrived' and not portal.path,'Late path installed inside portal prompt range')
+approach.Position=Vector3.new(90,2.5,0);portal:Step(approach,.2,true)
+check(portal.status=='Arrived','Guide missed the inclusive portal range')
+approach.Position=Vector3.new(89.9,2.5,0);portal:Step(approach,.3,true)
+check(portal.status~='Arrived','Portal hold guidance survived leaving prompt range')
+portal:Destroy()
+local boss=Guide.new(nil)
+local function bossAt(x,y,z,t)
+ approach.Position=Vector3.new(x,y,z);boss:Step(approach,t,true)
+end
+boss:SetTarget({position=Vector3.new(100,2.5,0),label="Captain",encounter={floor=-.5,radius=24,height=12}})
+bossAt(72,2.5,0,0);flush();bossAt(72,2.5,0,.1)
+check(boss.status=='Follow the markers' and boss.visibleDots>0,'Boss guide stopped outside the encounter')
+bossAt(84,2.5,0,.2)
+check(boss.status=='Arrived' and boss.visibleDots==0,'Boss guide kept routing 16 studs inside the encounter')
+bossAt(76,11.5,0,.3)
+check(boss.status=='Arrived','Boss guide missed inclusive encounter bounds at the floor-relative top')
+bossAt(76,11.51,0,.4)
+check(boss.status~='Arrived','Boss guide arrived above the encounter')
+bossAt(100,-12.5,0,.5)
+check(boss.status=='Arrived','Boss guide missed the floor-relative bottom')
+bossAt(100,-12.51,0,.6)
+check(boss.status~='Arrived','Boss guide arrived below the encounter')
+bossAt(80,2.5,20,.7)
+check(boss.status~='Arrived','Boss guide used a square encounter footprint')
+bossAt(84,2.5,0,.8)
+check(boss.status=='Arrived','Boss guide failed to register reentry')
+boss:Clear()
+boss:SetTarget({position=Vector3.new(100,2.5,0),encounter={floor=-.5,radius=24,height=12}})
+bossAt(72,2.5,0,0)
+approach.Position=Vector3.new(84,2.5,0);flush()
+check(not boss.path,'Late boss route installed after encounter entry')
+boss:Destroy()
 local stable=Guide.new(nil);local r={Position=Vector3.new(0,2.5,0),Parent={}}
 stable:SetTarget({position=Vector3.new(100,0,0)});stable:Step(r,0,true);flush()
 stable:Step(r,4,true);check(#tasks==0,'healthy route not recalculated each throttle period')
 stable:Step(r,9,true);check(#tasks==1,'old routes revalidated');flush()
 r.Position=Vector3.new(0,2.5,40);stable:Step(r,12,true);check(#tasks==1 and stable.points==nil,'off-route invalidation');flush()
 stable:Destroy()
+local refreshing=Guide.new(nil)
+r.Position=Vector3.new(0,2.5,0)
+refreshing:SetTarget({position=Vector3.new(100,0,0)});refreshing:Step(r,0,true);flush()
+refreshing:Step(r,4.9,true)
+local firstPath=refreshing.path
+check(#tasks==0 and refreshing.visibleDots>0,'Route began refresh too early')
+refreshing:Step(r,5,true)
+check(#tasks==1 and refreshing.path==firstPath and refreshing.visibleDots>0,'Guide did not refresh before expiry while keeping the checked trail')
+refreshing:Step(r,6,true);flush()
+check(firstPath.destroyed and refreshing.path~=firstPath and refreshing.visibleDots>0,'Replacing a route blanked the checked trail')
+refreshing:Step(r,11,true);check(#tasks==1,'Replacement did not refresh on its own clock')
+refreshing:Step(r,14.1,true)
+check(refreshing.path==nil and refreshing.visibleDots==0 and refreshing.status=='Finding route','Expired path still showed markers or said to follow them')
+flush();refreshing:Step(r,14.3,true)
+check(refreshing.visibleDots>0 and refreshing.status=='Follow the markers','Late valid refresh did not restore the trail')
+refreshing:Destroy()
+local turning=Guide.new(nil)
+corner={{Position=Vector3.new(0,0,0)},{Position=Vector3.new(5,0,0)},{Position=Vector3.new(20,0,0)},{Position=Vector3.new(100,0,0)}}
+turning:SetTarget({position=corner[4].Position});turning:Step(r,0,true);flush()
+turning:Step(r,5,true)
+local oldTurn=turning.path
+r.Position=Vector3.new(6,2.5,0);turning:Step(r,5.2,true)
+r.Position=Vector3.new(9,2.5,0);backWall=8;turning:Step(r,5.4,true)
+flush();turning:Step(r,5.6,true)
+check(turning.path==oldTurn and not oldTurn.destroyed and turning.visibleDots>0,'A refresh behind the player blanked a usable route around a corner')
+backWall=nil;corner=nil;turning:Destroy()
 local moving=Guide.new(nil)
 moving:SetTarget({position=Vector3.new(28,0,0)});moving:Step(root,0,true)
 moving:SetTarget({position=Vector3.new(32,0,0)},true);flush()
@@ -202,7 +298,23 @@ crossing=false;route:Step(slowRoot,2.6,true,true)
 check(route.dots[1].Color~=goldColor and route.dots[2].Color==goldColor and not route:HasPvPAhead(),'Route Lights painted PvP ground on a route without a warning')
 route:Step(slowRoot,2.8,true,false)
 check(route.dots[1].Color==goldColor,'Route Lights tint persisted after access was removed')
-route:Destroy()
+-- Pale sandstone at the first Academy turn, followed by dark and invisible floors.
+floorPart.Color={R=200/255,G=174/255,B=132/255}
+route:Step(slowRoot,3,true,false)
+local bronze=route.dots[1].Color
+check(bronze~=goldColor and route.dots[1].Transparency==0,'Ordinary markers washed out on pale sandstone')
+crossing=true;route:Step(slowRoot,3.2,true,true)
+check(route.dots[1].Color~=bronze and route.dots[1].Color~=goldColor and route.dots[2].Color==dangerColor,
+ 'Pale floor replaced the Route Lights or PvP tint')
+crossing=false;floorPart.Transparency=1;route:Step(slowRoot,3.4,true,false)
+check(route.dots[1].Color==goldColor,'Invisible support dictated path tint')
+floorPart.Transparency=0;floorPart.Color={R=.18,G=.13,B=.1};route:Step(slowRoot,3.6,true,false)
+check(route.dots[1].Color==goldColor and route.dots[1].Transparency==.22,'Dark floor retained pale-floor marker style')
+local ordinaryFloor=floorPart
+world.Terrain.Color={R=1,G=1,B=1};world.Terrain.Transparency=0
+floorPart=world.Terrain;route:Step(slowRoot,3.8,true,false)
+check(route.dots[1].Color==goldColor,'Terrain inherited tint from an unrelated part color')
+floorPart=ordinaryFloor;route:Destroy()
 print('PASS '..count..' NavigationGuide mocked lifecycle checks; native pathfinding/streaming unverified')
 '''
 def run(module):
@@ -218,21 +330,50 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if parser.parse_args().negative_controls:
  for old,new,message in (
+  ('and now-self.pathAt<MAX_AGE-RETRY then return end','then return end',
+   'Guide did not refresh before expiry while keeping the checked trail'),
+  ('self:_dropPath(true);self.path=path','self:_dropPath();self.path=path',
+   'Replacing a route blanked the checked trail'),
+  ('or offRoute then self:_dropPath();self.status="Finding route"','or offRoute then self:_dropPath()',
+   'Expired path still showed markers or said to follow them'),
+  ('if length<.1 or not checkedGround(self.raycast,from,from+delta.Unit*math.min(SPACING,length)) then',
+   'if false then','A refresh behind the player blanked a usable route around a corner'),
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
+   'if false then','Late route completion overrode arrival'),
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
+   'if root.Parent and self.distance<=self.target.arrivalDistance then','Late computation used distance from the previous step'),
+  ('if hasArrived(self.target,root.Position,delta,self.distance) then','if self.distance<=ARRIVAL_DISTANCE then',
+   'The guide kept routing inside portal prompt range'),
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
+   'if root.Parent and (self.target.position-root.Position).Magnitude<=ARRIVAL_DISTANCE then',
+   'Late path installed inside portal prompt range'),
+  ('local bounds=target.encounter','local bounds=nil',
+   'Boss guide kept routing 16 studs inside the encounter'),
+  ('math.abs(position.Y-bounds.floor)<=bounds.height','math.abs(delta.Y)<=bounds.height',
+   'Boss guide arrived above the encounter'),
+  ('if root.Parent and hasArrived(self.target,root.Position) then',
+   'if root.Parent and (self.target.encounter==nil and hasArrived(self.target,root.Position)) then',
+   'Late boss route installed after encounter entry'),
+  ('if self.status~="Arrived" then self.status="Finding route" end',
+   'self.status="Finding route"','A blocked retained route dismissed arrival'),
+  ('if self.status=="Arrived" then','if false then',
+   'Leaving the arrival radius kept stale instructions during retry'),
   ('if keepThrottle and valid and self.target and self.target.label==label then','if false then','Small moving target update cleared a compatible route'),
   ('if self.points and ((self.pathGoal-target.position).Magnitude>MAX_TARGET_DRIFT\n   or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then','if false then','A large move kept a stale route'),
   ('or (self.target.position-destination).Magnitude>MAX_TARGET_DRIFT then','then','A large move admitted an old in-flight route'),
   ('or (points[#points].Position-self.target.position).Magnitude>MAX_TARGET_DRIFT then','then','A replacement endpoint too far from live Mar was accepted'),
   ('or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then',') then','A retained endpoint too far from live Mar was left visible'),
   ('if count>0 then break end','', 'A later obstacle hid the checked-clear path or showed a dot past it'),
-  ('local recovered=lowHit and floorClearance(self.raycast,from,point,lowHit,previousGround)','local recovered=nil','Walkable descent lost to the waypoint chord'),
+  ('local recovered=lowHit and floorClearance(raycast,from,point,lowHit,previousGround)','local recovered=nil','Walkable descent lost to the waypoint chord'),
   ('or not mildDescent(start.Position,middle.Position)\n  or not mildDescent(middle.Position,finish.Position)','', 'Floor recovery showed a route across steep'),
   ('if Workspace:Raycast(start.Position+LOW_RAY,delta,raycast)\n  or Workspace:Raycast(start.Position+HIGH_RAY,delta,raycast) then return end','', 'Floor recovery showed a route across wall'),
   ('self.visibleDots=0;self.pvpAhead=false','self.visibleDots=0','A hidden guide retained its PvP warning'),
+  ('brightness>=.60 and BRONZE_COLOR or ROUTE_COLOR','ROUTE_COLOR','Ordinary markers washed out on pale sandstone'),
   ('if pvp then color=PVP_COLOR','if pvp then color=ROUTE_COLOR','Dangerous and safe dots did not show distinct states'),
   (' and self.allowsRouteLights(ground.Position)','', 'Route Lights painted PvP ground on a route without a warning'),
   ('elseif routeLights and self.allowsRouteLights', 'elseif self.allowsRouteLights', 'Dangerous and safe dots did not show distinct states'),
-  ('if pvp then color=PVP_COLOR\n  elseif routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR end',
-   'if routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR elseif pvp then color=PVP_COLOR end',
+  ('if pvp then color=PVP_COLOR\n  elseif routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR',
+   'if routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR elseif pvp then color=PVP_COLOR',
    'Route Lights overrode the red warning or missed the safe tint'),
   ('self.isPvP(ground.Position)==true','self.isPvP(ground.Position+Vector3.new(0,.45,0))==true','PvP classifier received the dot offset instead of its support'),
  ):

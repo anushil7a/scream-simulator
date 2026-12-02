@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: staged-patch-check
+        name: Check staged changes for whitespace errors and conflict markers
+        language: system
+        entry: git diff --cached --check
+        pass_filenames: false
+        always_run: true

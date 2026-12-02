@@ -17,6 +17,15 @@ assert {name: texture for name,texture in roles.items() if name.startswith('Core
 }, roles
 ENV=r'''
 function V.__eq(a,b)return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
+function Colors.__eq(a,b)return a.R==b.R and a.G==b.G and a.B==b.B end
+local tintLerps=0
+local helixTintLerps=0
+local lerpTint=Colors.Lerp
+function Colors:Lerp(color,alpha)
+ tintLerps+=1
+ if alpha==.22 or alpha==.42 then helixTintLerps+=1 end
+ return lerpTint(self,color,alpha)
+end
 local objects={}
 local methods={}
 local mt={__index=function(self,k)if k=='Parent' then return rawget(self,'_parent')end;return methods[k]end,
@@ -64,7 +73,16 @@ local p=make('Part','Part',starter);beam(p,1.5);beam(p,.7)
 local a=make('Attachment','Attachment',p);emitter(a)
 local e=make('Part','Part1',starter);emitter(make('Attachment','Attachment',e))
 local fire=make('Folder','FireBeam',templates)
-local f=make('MeshPart','Beam',fire);beam(f,15);beam(f,8);make('MeshPart','Beam',f)
+local f=make('MeshPart','Beam',fire);beam(f,15);beam(f,8)
+local fireInner=make('MeshPart','Beam',f)
+local fireLeft=make('Attachment','Left',fireInner);local fireRight=make('Attachment','Right',fireInner)
+local unavailableSlash='rbxassetid://129799098294780'
+local retainedSlash='rbxassetid://132896267631926'
+for index,slashWidth in ipairs({10,3,20,5,5,20}) do
+ local slash=beam(fireLeft,slashWidth,'Beam Slash 1')
+ slash.Attachment0=fireLeft;slash.Attachment1=fireRight
+ slash.Texture=(index==2 or index==4 or index==5) and retainedSlash or unavailableSlash
+end
 for i=1,4 do emitter(f) end
 local hollow=make('Folder','HollowPurpleBeam',templates)
 local h=make('Part','Hollow Purple',hollow)
@@ -84,21 +102,62 @@ local function near(a,b)return math.abs(a-b)<.00001 end
 local manager=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy)
 for _,width in ipairs({1,7})do
  local prior=0
- for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
+ for _,level in ipairs({1,10,20,40,50,60,70,80,90,100})do
   -- Same actual manager update contract used for local and remote SustainedBeam.
   for _,id in ipairs({11,22})do
    manager:Update(id,0,Vector3.zero,Vector3.zAxis,40,width,color,level,false)
    local r=manager.entries[id].visual
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    local v=r.vfx;check(v and v.styleId==StyleSource.StyleForLevel(level).id,'native family missing')
+   if level>=40 and level<80 then
+    local retained=0
+    for _,entry in ipairs(v.beams) do
+     local slash=entry.inst
+     if slash.Texture==retainedSlash then
+      retained+=1
+      local index=({2,4,5})[retained]
+      local expected=.22+(index%3)*.26-.08
+      local matched=false
+      for _,offset in ipairs(v.attOffsets) do
+       if offset.att==slash.Attachment0 then matched=near(offset.midFrac,expected) end
+      end
+      check(matched and not entry.isCore,'Healthy FireBeam slash lost its original slot or role')
+     end
+    end
+    for _,descendant in ipairs(v.root:GetDescendants()) do
+     check(not descendant:IsA('Beam') or descendant.Texture~=unavailableSlash,
+      'Unavailable FireBeam slash remained in the cloned render tree')
+    end
+    local sourceFailed=0
+    for _,sourceSlash in ipairs(fireLeft:GetChildren()) do
+     if sourceSlash.Texture==unavailableSlash then sourceFailed+=1 end
+    end
+    check(retained==3 and #fireLeft:GetChildren()==6 and sourceFailed==3,
+     'FireBeam slash exclusion altered healthy siblings or the source template')
+   end
    local widest=0;for _,entry in ipairs(v.beams)do widest=math.max(widest,entry.inst.Width0,entry.inst.Width1)end
    check(near(widest,width*.6*StyleSource.WidthScale(level,false)),'native milestone width lost')
    if id==11 then check(widest>prior,'native decade did not grow');prior=widest end
    local spec=StyleSource.Detail(level,false,0)
-   check(#r.parts==5+spec.rings*10+spec.strands*12+spec.sparks,'native part recipe mismatch')
+   check(#r.parts==5+spec.rings*(spec.waveSegments or 10)+2*(spec.forkSegments or 0)+spec.strands*12+spec.sparks,'native part recipe mismatch')
    for i,part in ipairs(r.parts)do
     check(part.Shape~=Enum.PartType.Ball,'sphere returned')
     if i>5 then check(part.LocalTransparencyModifier==0,'native hides milestone decoration')end
+   end
+   if level<40 then
+    for _,entry in ipairs(v.beams) do check(entry.inst.LightEmission==.2,'Early near-template glow washed out the tint') end
+   end
+   if spec.waveSegments then
+    local sonicParts=spec.rings*spec.waveSegments
+    for i=6,5+sonicParts do
+     local wave=r.parts[i]
+     local shade=.88
+     check(wave.Shape==Enum.PartType.Cylinder and wave.Material==Enum.Material.Neon and near(wave.Color.R,color.R*shade)
+      and near(wave.Color.G,color.G*shade) and near(wave.Color.B,color.B*shade),'Native tint diluted the sonic wave')
+    end
+    Visuals.Animate(r,r.born+.6,vec(0,width*.66,12),false,true,false,false,true)
+    check(#r.parts==4 and r.proximityQuiet,'Close camera retained the first unlock collar')
+    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    end
    for _,o in ipairs(v.root:GetDescendants())do check(not o:IsA('Script'),'script cloned')end
    if level>=80 then
@@ -121,14 +180,35 @@ for _,width in ipairs({1,7})do
      'Crowded native texture retained the broad firing width')
     check(entry.inst.TextureSpeed==entry.baseTextureSpeed,'Crowded mode changed core motion')
    end
-   for i=1,5 do
+   local first=r.parts[1]
+   if level>=80 then
+    local expectedSpan=if level<90 then .45 elseif level<100 then .7 else 1.15
+    local expectedRadius=width*(.24+spec.tier*.012)*StyleSource.WidthScale(level,true)*.72
+    local diamond=level>=90 and level<100
+    check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
+      and near(first.Size.X,expectedSpan) and near(first.Size.Y,expectedRadius/(diamond and math.sqrt(2) or 1))
+      and first.Shape==(diamond and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,
+     'Crowded high-tier launch collar missing, oversized or emissive')
+    local size=first.Size
+    Visuals.Animate(r,r.born+.65,Vector3.zero,false,true,false,true)
+    check(near(first.Size.Y,size.Y),'Crowded collar pulses')
+   else
+    check(first.LocalTransparencyModifier==1,'Crowded starter or mid-tier shell became visible')
+   end
+   for i=level>=80 and 2 or 1,5 do
     check(near(r.parts[i].Size.X,sizes[i].X) and near(r.parts[i].Size.Y,sizes[i].Y)
      and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
    end
    for _,entry in ipairs(v.emitters)do check(not entry.inst.Enabled,'Crowded mode kept particles')end
+   if level<40 and width==7 then
+    for _,entry in ipairs(v.beams) do
+     check(entry.inst.LightEmission==entry.baseLightEmission,'Crowded starter retained altered glow')
+    end
+   end
    check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
-   check(#r.parts>5 and r.parts[4].Transparency==.58,'Crowded mode did not restore after overlap')
+   check(#r.parts>5 and r.parts[4].Transparency==.58 and r.parts[1].LocalTransparencyModifier==1,
+    'Crowded mode did not restore after overlap')
    for i,entry in ipairs(v.beams)do
     check(near(entry.inst.Width0,widths[i][1]) and near(entry.inst.Width1,widths[i][2]),'Crowded texture width did not restore')
    end
@@ -141,7 +221,8 @@ for _,width in ipairs({1,7})do
      local first=r.parts[1]
      if level>=80 then
       check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
-       and near(first.Size.X,1.15) and first.Color==color,'Quiet high-tier launch collar missing or emissive')
+       and near(first.Size.X,if level<90 then .45 elseif level<100 then .7 else 1.15)
+       and first.Shape==(level>=90 and level<100 and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,'Quiet high-tier launch collar missing or emissive')
      else
       check(first.LocalTransparencyModifier==1,'Quiet starter or mid-tier shell became visible')
      end
@@ -171,6 +252,40 @@ for _,width in ipairs({1,7})do
  end
  manager:Clear()
 end
+-- A fresh fork needs no native root. An existing starter root is parked and reused at lower LOD.
+for _,width in ipairs({1,7})do
+ local r=Visuals.Create()
+ local function update(level) Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,width,color,level,false) end
+ local function animate(viewer,quiet,crowded,guard)
+  Visuals.Animate(r,r.born+.6,viewer or Vector3.zero,quiet,true,false,crowded,guard)
+ end
+ update(30);animate()
+ check(r.vfx==nil and #r.parts==29,'Fork started a covering native column')
+ check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
+  and r.parts[3].Color==color and r.parts[3].LocalTransparencyModifier==0,'Fork channel retained a broad or whitened shaft')
+ local lead=r.parts[11]
+ local t=lead.CFrame.Target;local size=lead.Size;local tint=lead.Color
+ update(20);animate()
+ local v=r.vfx
+ check(v and v.root.Parent==workspace,'Regular lower tier did not restore native column')
+ update(30);animate()
+ check(v.root.Parent==nil and r.vfx==v and #r.parts==29,'Fork did not detach cached native column')
+ local actual=r.parts[11]
+ check(near(t.X,actual.CFrame.Target.X) and near(t.Y,actual.CFrame.Target.Y)
+  and near(size.Y,actual.Size.Y) and near(tint.R,actual.Color.R) and near(tint.G,actual.Color.G)
+  and near(tint.B,actual.Color.B) and actual.LocalTransparencyModifier==0,'Fork geometry depends on the native column')
+ animate(nil,false,true)
+ check(v.root.Parent==workspace and #r.parts==5 and r.parts[4].Transparency==.95,'Crowded fork lost restored starter core')
+ animate(vec(0,0,111))
+ check(v.root.Parent==workspace and #r.parts==4,'Far fork did not restore starter core')
+ animate(nil,true)
+ check(v.root.Parent==nil and #r.parts==4,'Quiet fork retained streams')
+ animate(vec(0,width*.66,12),false,false,true)
+ check(v.root.Parent==nil and #r.parts==4 and r.proximityQuiet,'Close camera retained fork streams')
+ animate()
+ check(v.root.Parent==nil and #r.parts==29,'Fork did not restore after quiet mode')
+ Visuals.Destroy(r)
+end
 local writes=0
 local function countWrites(object,keys)
  local values,watched={},{}
@@ -187,6 +302,10 @@ local function countWrites(object,keys)
    if watched[k] then writes+=1;values[k]=v else original.__newindex(self,k,v) end
   end,
  })
+ return function()
+  setmetatable(object,original)
+  for key in pairs(watched) do rawset(object,key,values[key]) end
+ end
 end
 manager:Update(1,0,Vector3.zero,Vector3.zAxis,40,7,color,100,true)
 local r=manager.entries[1].visual
@@ -208,11 +327,41 @@ for _,mode in ipairs({{false,false},{false,true},{true,false},{false,false}}) do
  check(v.emitters[1].inst.clearCount==clears,'Steady mode cleared particles again')
 end
 check(v.emitters[1].inst.clearCount==initialClears+1 and v.emitters[1].inst.Enabled,'Particle transition failed to clear or restore')
+Visuals.Contact(r,Vector3.zAxis*40,r.born+.81,1)
+Visuals.Animate(r,r.born+.82,Vector3.zero,false,true,false)
+check(#r.contact.parts>0,'Transparency write sample did not create contact parts')
+local restore={}
+for _,parts in ipairs({r.parts,r.contact.parts}) do
+ for _,part in ipairs(parts) do table.insert(restore,countWrites(part,{'LocalTransparencyModifier'})) end
+end
+writes=0
+tintLerps=0
+Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
+local visibleParts=#r.parts+#r.contact.parts
+local warmTintLerps=tintLerps
+check(writes==visibleParts,'Procedural transparency was written more than once per part')
+check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.25
+ and r.contact.parts[1].LocalTransparencyModifier==0,'Beam transparency did not settle to its native values')
+for _,reset in ipairs(restore) do reset() end
 local tint=Color3.fromRGB(32,235,88)
 local base=Color3.fromRGB(255,203,99)
 local light=tint:Lerp(Color3.fromRGB(245,252,255),.32)
 local baseLight=base:Lerp(Color3.fromRGB(245,252,255),.32)
 local function sameColor(a,b)return near(a.R,b.R) and near(a.G,b.G) and near(a.B,b.B) end
+local pale=Color3.fromRGB(245,252,255)
+local railWarm,railBright=tint:Lerp(pale,.22),tint:Lerp(pale,.42)
+local priorWarm=r.parts[26].Color
+helixTintLerps=0
+Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,100,false)
+Visuals.Animate(r,r.born+.86,Vector3.zero,false,true,false)
+check(helixTintLerps==2 and not sameColor(priorWarm,r.parts[26].Color)
+ and sameColor(r.parts[26].Color,railWarm) and sameColor(r.parts[44].Color,railBright),
+ "Changed equipped color did not rebuild both helix tints")
+helixTintLerps=0
+Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,Color3.fromRGB(32,235,88),100,false)
+Visuals.Animate(r,r.born+.87,Vector3.zero,false,true,false)
+check(helixTintLerps==0 and sameColor(r.parts[26].Color,railWarm) and sameColor(r.parts[44].Color,railBright),
+ "Unchanged equipped color repeated helix tint calculations")
 for _,level in ipairs({100,50,10}) do
  manager:Update(1,1,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
  Visuals.Animate(r,r.born+1,Vector3.zero,false,false,false)
@@ -319,6 +468,8 @@ end
 Visuals.Clear()
 for _,root in ipairs(spareRoots) do check(root.dead,'Clear left an idle imported root') end
 check(Visuals.Budget()==0,'Template reuse changed procedural cleanup')
+check(warmTintLerps<=10,'Full beam and contact repeat tint calculations: '..warmTintLerps)
+print('Warm level-100 beam and contact tint blends: '..warmTintLerps)
 print('PASS '..checks..' native-builder/manager milestone checks; Instance doubles, NOT native Studio')
 '''
 def run(source):
@@ -334,6 +485,22 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
+ ('if rig.helixTint~=color then','if true then','Unchanged equipped color repeated helix tint calculations'),
+ ('if rig.helixTint~=color then','if not rig.helixTint then','Changed equipped color did not rebuild both helix tints'),
+ ('p.Color=detailTint','p.Color=color:Lerp(accent,.35)','repeat tint calculations'),
+ ('if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end',
+  'if helixFirst or i>semanticCollarEnd then p.Color=detailTint end','Changed equipped color did not rebuild both helix tints'),
+ ('if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end',
+  'if not helixFirst or i<helixFirst or i>helixLast then p.Color=detailTint end','Native tint diluted the sonic wave'),
+ ('starterGlow and .2 or entry.baseLightEmission','entry.baseLightEmission','Early near-template glow washed out the tint'),
+ ('       b:Destroy()\n       continue','       continue',
+  'Unavailable FireBeam slash remained in the cloned render tree'),
+ ('slashIdx+=1','if b.Texture~="rbxassetid://129799098294780" then slashIdx+=1 end',
+  'Healthy FireBeam slash lost its original slot or role'),
+ ('cp.Color=i%2==1 and contactShadow or contactTint','cp.Color=i%2==1 and color:Lerp(black,.8) or color:Lerp(white,.45)','repeat tint calculations'),
+ (' -- Apply native visibility once, after the beam and contact geometry are drawn.',
+  ' if isRoblox then part.LocalTransparencyModifier=0 end','Procedural transparency was written more than once per part'),
  ('if vfx and not spareVfx[vfx.styleId] then','if vfx and false then','Ended cast did not release a reusable detached root'),
  ('if vfx and not spareVfx[vfx.styleId] then','if vfx then','Idle template cap retained a second spare'),
  ('if speedChanged then em.Speed=','if rescale then em.Speed=','Moving endpoint left particle speed at the old travel distance'),
@@ -343,16 +510,22 @@ controls=[
  ('for _,vfx in pairs(spareVfx) do vfx.root:Destroy() end','for _,vfx in pairs(spareVfx) do end','Clear left an idle imported root'),
  ('source.Name=="CoreSpine" or source.Name=="CoreFlow"','#vfx.beams<2','Hollow Purple chose core layers by sibling order'),
  ('elseif i==2 and hasVfx then','elseif partKind[p]=="detail" or (i==2 and hasVfx) then','native hides milestone decoration'),
- ('p.LocalTransparencyModifier=quietCollar and 0 or 1','p.LocalTransparencyModifier=1','Quiet high-tier launch collar missing or emissive'),
+ ('p.LocalTransparencyModifier=launchCollar and 0 or 1','p.LocalTransparencyModifier=1','Crowded high-tier launch collar missing, oversized or emissive'),
+ ('local launchCollar=quietCollar or crowdedCollar','local launchCollar=quietCollar',
+  'Crowded high-tier launch collar missing, oversized or emissive'),
+ ('local crowdedCollar=isRoblox and detailed and high and suppressSecondary','local crowdedCollar=isRoblox and detailed and suppressSecondary',
+  'Crowded starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet','Quiet starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet and high',
   'Past the detail distance, a quiet beam must not render the collar'),
- ('wScale=width*.6*scale/widest','wScale=width*.6/widest','native milestone width lost'),
+ ('wScale=width*importedWidthFraction*scale/widest','wScale=width*importedWidthFraction/widest','native milestone width lost'),
  ('local quiet=reduced or rig.reduced or contactReduced','local quiet=reduced or rig.reduced','quiet native retained dynamic parts'),
  ('b.TextureSpeed=far and 0 or entry.baseTextureSpeed','b.TextureSpeed=entry.baseTextureSpeed','distance template motion'),
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),
- ('local hasVfx=not quiet and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
- ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode kept particles'),
+ ('local hasVfx=not quiet and not fork and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
+ ('if quiet or fork then','if quiet then','Fork started a covering native column'),
+ ('p.Color=fork and color or color:Lerp(white,.55)','p.Color=color:Lerp(white,.55)','Fork channel retained a broad or whitened shaft'),
+ ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode hid a core or kept a secondary template'),
  ('local crowded=not far and suppressSecondary','local crowded=false','Crowded native texture retained the broad firing width'),
  ('local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58','local endAlpha=.58','Crowded mode retained the opaque endpoint lens'),
  ('local visibilityChanged=vfx.showSecondary~=showSecondary','local visibilityChanged=true','Steady mode rewrote template properties'),
@@ -365,5 +538,5 @@ controls=[
 ]
 for old,new,message in controls:
  assert old in s
- result=run(s.replace(old,new));assert result.returncode and message in result.stderr,result.stdout+result.stderr
+ result=run(s.replace(old,new));assert result.returncode and message in result.stderr,(old,result.stdout+result.stderr)
 print(f'PASS {len(controls)} native-path negative controls')

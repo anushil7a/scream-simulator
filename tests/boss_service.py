@@ -10,16 +10,20 @@ rules=(root/'src/ReplicatedStorage/Shared/BossRules.luau').read_text()
 service=(root/'src/ServerScriptService/BossService.luau').read_text().split('local Service={}',1)[1]
 setup=r'''
 workspace={GetServerTimeNow=function()return 10000 end}
+local testClock=0
 local V={};V.__index=function(t,k) if k=="Magnitude" then return math.sqrt(t.X*t.X+t.Y*t.Y+t.Z*t.Z) elseif k=="Unit" then return t/t.Magnitude else return V[k] end end
 V.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 V.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 V.__mul=function(a,b)return Vector3.new(a.X*b,a.Y*b,a.Z*b)end
 V.__div=function(a,b)return Vector3.new(a.X/b,a.Y/b,a.Z/b)end
 Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end}
+Vector2={new=function(x,y)return {X=x,Y=y}end}
 Color3={fromRGB=function(...)return {...}end};UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
-local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position},CF) end
-CFrame={new=function(pos,y,z)return setmetatable({Position=type(pos)=="number" and Vector3.new(pos,y,z) or pos},CF)end,Angles=function(...)return setmetatable({},CF)end}
-Enum={Material={Neon=1,SmoothPlastic=2},PartType={Cylinder=1}}
+UDim={new=function(scale,offset)return {Scale=scale,Offset=offset}end}
+local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position,Rotation=b and b.Rotation},CF) end
+CFrame={new=function(pos,y,z)return setmetatable({Position=type(pos)=="number" and Vector3.new(pos,y,z) or pos},CF)end,Angles=function(...)return setmetatable({Rotation={...}},CF)end}
+Enum={Material={Neon=1,SmoothPlastic=2},PartType={Cylinder=1},NormalId={Top=1,Bottom=2,Right=3},SurfaceGuiSizingMode={FixedSize=1,PixelsPerStud=2},
+ ApplyStrokeMode={Border=1},BorderStrokePosition={Inner=1,Outer=2},LineJoinMode={Miter=1}}
 local labelWrites=0;local created={}
 Instance={new=function(class)
  local attrs={}
@@ -34,12 +38,13 @@ end}
 tests=r'''
 local checks=0
 local function check(v,message)assert(v,message);checks+=1 end
-local users={};local contexts={};local rewards={};local damage={};local rewardIdentities={}
+local users={};local contexts={};local rewards={};local cooldowns={};local damage={};local rewardIdentities={}
 Catalog.Entries[1].y=32 -- exercise elevated terrain without changing production catalog
 local service=Service.new({}, {
  player=function(id)return users[id]end,
  context=function(p)return contexts[p.UserId]end,
  rewardIdentity=function(p)return rewardIdentities[p.UserId]end,
+ rewardCoolingDown=function(p,spec,remaining)table.insert(cooldowns,{id=p.UserId,boss=spec.id,remaining=remaining})end,
  reward=function(p,spec,share)table.insert(rewards,{id=p.UserId,coins=math.floor(spec.coins*share),xp=math.floor(spec.xp*share)})end,
  damage=function(p,amount,now,b,strike)table.insert(damage,{p=p,amount=amount,push=strike.push,kind=strike.kind,serial=strike.serial})end,
 })
@@ -51,13 +56,27 @@ check(service.bosses[1].center.Y==32 and service.bosses[1].root.Position.Y==32+C
 check(service.bosses[1].root.Transparency==1,"obsolete box body visible")
 local function nameplates()
  for _,b in ipairs(service.bosses) do
-  check(b.label.Name=="NameAndLevel" and b.label.Text==b.spec.name.." · Lv "..b.spec.level and not b.label.TextWrapped,
+  local board=b.label.Parent
+  local offset=board.StudsOffsetWorldSpace
+  check(offset and offset.X==0 and offset.Y>0 and offset.Z==0 and not board.StudsOffset,
+    "nameplate height must follow world up")
+  local rigHeight=(b.root.Position.Y+offset.Y-b.center.Y)/b.spec.scale
+  check(rigHeight>=10-1e-6 and rigHeight<=11.5+1e-6,
+    "nameplate offset must place the anchor above the scaled rig from ground level")
+  check(board.SizeOffset and board.SizeOffset.X==0 and board.SizeOffset.Y==.5,
+    "nameplate lower edge must start at its anchor")
+  check(board.Parent==b.root and board.AlwaysOnTop==false and board.MaxDistance==90,
+    "nameplate lost root tracking, depth testing or draw distance")
+  check(b.label.Name=="NameAndLevel" and b.label.Text==b.spec.name.." · Lv "..b.spec.level,
     "nameplate contains descriptive or transient boss copy")
-  check(b.label.Parent.Size[1]==296 and b.label.Parent.Size[2]==32 and b.label.Size[2]==-16
-    and b.label.Position[1]==8,"nameplate lost the measured glyph/padding budget")
+  check(b.label.TextWrapped,"long boss name spills past its nameplate")
+  check(b.label.Parent.Size[1]==228 and b.label.Parent.Size[2]==52 and b.label.Size[2]==-16
+    and b.label.Size[3]==0 and b.label.Size[4]==44 and b.label.Position[1]==8 and b.label.Position[2]==4,
+    "nameplate lost the two-line glyph/padding budget")
  end
 end
 nameplates()
+local metroLaneService=Service.new({},service.callbacks)
 local beforeIdle=labelWrites
 for tick=1,100 do service:Step(tick*.11) end
 check(labelWrites==beforeIdle,"identity labels rewritten in idle")
@@ -69,12 +88,25 @@ for b,list in pairs(targetLists) do check(b.targets==list,"idle target list chur
 service.nextStep=0
 
 local byId={};for _,b in ipairs(service.bosses) do byId[b.spec.id]=b end
-local expected={metronome=10,golem=30,ignis=50,leviathan=70,conductor=95}
+local expected={metronome=10,aurelia=20,golem=30,typhon=40,ignis=50,leviathan=70,conductor=95}
 local count=0;for id,level in pairs(expected) do count+=1;check(byId[id] and byId[id].spec.level==level,"exact requested boss level: "..id) end
 check(#service.bosses==count,"exact roster")
 local function player(id,b,level)
- local p={UserId=id};local identity={};users[id]=p;rewardIdentities[id]=identity
+ local p={UserId=id,Character=Instance.new("Model")};local identity={};users[id]=p;rewardIdentities[id]=identity
  contexts[id]={identity=identity,position=b.center+Vector3.new(0,3,8),level=level or b.spec.level};return p
+end
+for _,id in ipairs({"aurelia","typhon","golem"}) do
+ local b=byId[id]
+ local now=1
+ local challenger=player(999,b)
+ local ctx=contexts[999]
+ ctx.inPvp=true
+ local actual=service:Hit(b,challenger,13,now)
+ check(actual==(id=="aurelia" and 13 or 0),"Stadium-only admission for "..id)
+ ctx.inPvp=false
+ ctx.level=b.spec.level-1
+ check(service:Hit(b,challenger,13,now)==0,"Level gate lost for "..id)
+ Rules.Reset(b,b.spec,0);contexts[999]=nil;users[999]=nil;rewardIdentities[999]=nil
 end
 for _,b in ipairs(service.bosses) do
  service.nextStep=0
@@ -93,17 +125,42 @@ for _,b in ipairs(service.bosses) do
  check(service:Hit(b,p,-1,1)==0,"negative")
  local q=player(2,b)
  local before=#rewards
- service:Hit(b,p,hp*.6,2);service:Hit(b,q,hp,3)
+ testClock=3.25
+ service:Hit(b,p,hp*.6,2)
+ check(b.model:GetAttribute("BossRespawnAt")==nil,"surviving boss published a respawn deadline")
+ service:Hit(b,q,hp,3)
+ check(b.model:GetAttribute("BossRespawnAt")==10000+Catalog.Respawn-.25,"respawn deadline must use server epoch and remaining duration")
  check(b.health==0 and b.readyAt==3+Catalog.Respawn,"KO cooldown")
  check(#b.targets==0,"KO retained participant references")
  check(#rewards==before+2,"assist and finisher rewarded")
+ local rewardDeadline=10000+Catalog.RewardCooldown-.25
+ check(service:RewardDeadlines(p.UserId)[b.spec.id]==rewardDeadline
+  and service:RewardDeadlines(q.UserId)[b.spec.id]==rewardDeadline
+  and service:RewardDeadlines(800)==nil,"reward deadlines are stable, private, and in the synced epoch")
  check(rewards[#rewards].coins+rewards[#rewards-1].coins<=b.spec.coins,"bounded coin pot")
  check(rewards[#rewards].xp+rewards[#rewards-1].xp<=b.spec.xp,"bounded XP pot")
  check(service:Hit(b,p,100,4)==0 and #rewards==before+2,"no duplicate KO")
  local respawn=4+Catalog.Respawn
  service:Step(respawn);check(b.health==hp,"respawn")
- service:Hit(b,p,hp,respawn+1);check(#rewards==before+2,"per-player cooldown")
- service:Step(respawn+Catalog.Respawn+2);check(b.health==hp,"second respawn")
+ check(b.model:GetAttribute("BossRespawnAt")==nil,"respawn did not clear the completed deadline")
+ local repeatAt=respawn+1
+ local noticesBefore=#cooldowns
+ service:Hit(b,p,hp*.6,repeatAt-.25)
+ local newcomer=player(73,b)
+ local ineligible=player(74,b)
+ service:Hit(b,ineligible,1,repeatAt-.125)
+ service:Hit(b,newcomer,hp,repeatAt)
+ check(#rewards==before+3 and rewards[#rewards].id==newcomer.UserId,"repeat defeat pays only newly eligible contributors")
+ check(#cooldowns==noticesBefore+1 and cooldowns[#cooldowns].id==p.UserId and cooldowns[#cooldowns].boss==b.spec.id
+  and cooldowns[#cooldowns].remaining==3+Catalog.RewardCooldown-repeatAt,"repeat defeat explains the remaining reward cooldown")
+ check(service:Hit(b,p,hp,repeatAt+.25)==0 and #cooldowns==noticesBefore+1,"duplicate KO repeated the cooldown notice")
+ check(service:RewardDeadlines(p.UserId)[b.spec.id]==rewardDeadline,"repeat defeat changed the published deadline")
+ local expiry=3+Catalog.RewardCooldown
+ service:Step(expiry);check(b.health==hp,"second respawn")
+ local deadlines=service:RewardDeadlines(p.UserId)
+ check(not deadlines or deadlines[b.spec.id]==nil,"expired reward deadline retained")
+ service:Hit(b,p,hp,expiry)
+ check(#rewards==before+4 and rewards[#rewards].id==p.UserId and #cooldowns==noticesBefore+1,"repeat defeat must not extend reward cooldown")
 end
 -- In a melee cadence slot, a close participant wins over the distant
 -- rotation target; if both are distant, the boss casts a ranged tell.
@@ -128,7 +185,7 @@ do
 end
 -- Exercise each exact catalog cadence/footprint and fixed aim independently.
 for _,b in ipairs(service.bosses) do
- local now=1000;Rules.Reset(b,b.spec,now);service.nextStep=0;b.turn=0
+ local now=1000;Rules.Reset(b,b.spec,now);service.nextStep=0;b.turn=0;b.motion=Motion.New();b.recoverUntil=0
  local p=player(20,b);service:Hit(b,p,1,now+2)
  for i=1,2 do
   now=1002+(i-1)*b.spec.interval
@@ -138,7 +195,7 @@ for _,b in ipairs(service.bosses) do
   check(math.abs(b.nextAttack-now-b.spec.interval)<.001,"catalog cadence "..b.spec.id)
   check(#b.strike.shapes<=16,"bounded markers "..b.spec.id)
   local style=i==1 and "Ranged" or "Melee"
-  check(b.strike.kind==style and (b.strike.push~=nil)==(i==2),"one melee and one ranged mode per boss")
+  check(b.strike.kind==style and (b.strike.push~=nil)==(i==2),"one melee and one ranged mode per boss: "..b.spec.id)
   check(b.model:GetAttribute("BossAttackKind")==style and b.model:GetAttribute("BossAttackStyle")==b.strike.style,"server animation cue semantics")
   check(b.model:GetAttribute("BossAttackStartAt")==b.model:GetAttribute("BossStateAt"),"shared server start clock")
   local before=#damage
@@ -212,11 +269,87 @@ for index,mode in ipairs({"outside","protected","knocked","uncached character","
   and share.xp==math.floor(b.spec.xp*amount/b.spec.health),"earned share changed while inactive: "..mode) end
 end
 Rules.Reset(b,b.spec,0);b.readyAt=0;service.nextStep=0
+local insetWarningStyles={AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+local function checkTopWarning(boss)
+ local strike=boss.strike
+ local legacy=strike.style=="FaultLine" or strike.style=="PendulumSweep"
+ local alpha=strike.kind=="Melee" and .27 or .45
+ local inset=insetWarningStyles[strike.style]==true
+ local count=0
+ for _,marker in ipairs(created) do
+  if marker.Parent~=boss.warning then continue end
+  count+=1
+  local shape=strike.shapes[count]
+  local disk=shape.kind=="disk"
+  local label=strike.style..(disk and " disk" or " bar")
+  local rotation=marker.CFrame.Rotation
+  check(marker.Name=="Hazard" and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery
+   and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z,
+   label.." changed marker placement or physics")
+  if disk then
+   check(marker.Shape==Enum.PartType.Cylinder and marker.Size.X==.12
+    and marker.Size.Y==shape.radius*2 and marker.Size.Z==shape.radius*2
+    and rotation[1]==0 and rotation[2]==0 and rotation[3]==math.pi/2,
+    label.." requires its original footprint with local right pointing up")
+  else
+   check(marker.Shape~=Enum.PartType.Cylinder and marker.Size.X==shape.width and marker.Size.Y==.12
+    and marker.Size.Z==shape.length and rotation[1]==0 and rotation[2]==shape.angle and rotation[3]==0,
+    label.." requires its original width, length and yaw")
+  end
+  check(marker.Transparency==1 and marker.Material~=Enum.Material.Neon and not marker.CastShadow,
+   label.." can wash the view from below")
+  local surfaces=0
+  for _,surface in ipairs(created) do
+   if surface.Parent~=marker or surface.ClassName~="SurfaceGui" then continue end
+   surfaces+=1
+   check(surface.Name==strike.style.."Top" and surface.Face==(disk and Enum.NormalId.Right or Enum.NormalId.Top)
+    and not surface.AlwaysOnTop and not surface.Active,label.." fill is not confined to the depth-tested top")
+   check(surface.LightInfluence==0 and (legacy and surface.Brightness==nil or not legacy and surface.Brightness==2.5),
+    label.." changed warning contrast")
+   local fills=0
+   for _,fill in ipairs(created) do
+    if fill.Parent~=surface then continue end
+    fills+=1
+    check(fill.Name=="Fill" and fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1
+     and fill.BorderSizePixel==0 and fill.BackgroundColor3==marker.Color and fill.BackgroundTransparency==alpha,
+     label.." lost its original warning color or alpha")
+    local corners,outlines=0,0
+    for _,detail in ipairs(created) do
+     if detail.Parent~=fill then continue end
+     if detail.ClassName=="UIStroke" then
+      outlines+=1
+      check(detail.ApplyStrokeMode==Enum.ApplyStrokeMode.Border and detail.BorderStrokePosition==Enum.BorderStrokePosition.Inner
+       and detail.LineJoinMode==Enum.LineJoinMode.Miter and detail.Thickness==5,
+       label.." outline must stay inside its hazard footprint")
+      check(detail.Color[1]==42 and detail.Color[2]==31 and detail.Color[3]==34,label.." lost the dark outline")
+     else
+      corners+=1
+      check(detail.ClassName=="UICorner" and detail.CornerRadius.Scale==.5 and detail.CornerRadius.Offset==0,
+       label.." fill must be a true circle")
+     end
+    end
+    check(corners==(disk and 1 or 0),label.." wrong fill shape")
+    check(outlines==(inset and 1 or 0),label.." wrong inset outline count")
+    if inset then
+     check(surface.SizingMode==Enum.SurfaceGuiSizingMode.PixelsPerStud and surface.PixelsPerStud==12,
+      label.." outline thickness must track world size")
+    end
+    if disk then
+     check(surface.SizingMode==Enum.SurfaceGuiSizingMode.FixedSize and surface.CanvasSize.X==surface.CanvasSize.Y,
+      label.." needs a square canvas to render a circle")
+    end
+   end
+   check(fills==1,label.." needs exactly one fill")
+  end
+  check(surfaces==1,label.." needs exactly one top surface")
+ end
+ check(count==#strike.shapes,strike.style.." changed marker count")
+end
 -- Every shape's true corners/circumference stay inside the public boundary.
 for _,spec in ipairs(Catalog.Entries) do
  check(spec.scale==2.8 and spec.aimHeight==14 and spec.engageHeight==12,"shared scale/range definition")
  local ranged=Patterns.Build(spec.id,1,0,30,spec.radius,spec.moveLeash)
- local reach=spec.id=="conductor" and 20 or 30
+ local reach=spec.id=="conductor" and 20 or spec.id=="typhon" and 27 or 30
  check(Patterns.Hits(ranged,0,reach),"distinct ranged attack reaches farther than previous pattern")
  local melee=Patterns.Build(spec.id,2,0,8,spec.radius,spec.moveLeash)
  check(melee.push>0 and melee.push<=6.5 and not Patterns.Hits(melee,0,reach),"melee remains close and separately bounded")
@@ -251,10 +384,14 @@ for _,spec in ipairs(Catalog.Entries) do
  local hint=warning:GetAttribute("BossAttackHint")
  local expectedHints={PendulumSweep="Leave the sweep lane",ResonanceKick="Avoid the kick zone",
   BellCascade="Step off the circles",OrganFlames="Step between lanes",TwinSirens="Find the center gap",
-  WooferSlam="Leave the circle",FaultLine="Step into a gap",Backdraft="Leave the circle",
-  CutlassBroadside="Step back or aside",BatonSweep="Step back or aside"}
+  WooferSlam="Leave the circle",FaultLine="Clear both lines",Backdraft="Leave the circle",
+  CutlassBroadside="Step back or aside",BatonSweep="Step back or aside",
+  TridentThrust="Step back or aside",AnthemLanes="Step between lanes",TremorSlam="Leave the circle",TremorCross="Clear both lines"}
  check(boss.strike.kind=="Ranged" and hint==expectedHints[boss.strike.style],"Wrong escape instruction for the committed pattern")
- check(warning:GetAttribute("BossHintRange")== (hint and spec.radius+spec.moveLeash+1 or nil),"Escape range should include patrol reach")
+ checkTopWarning(boss)
+ check(warning:GetAttribute("BossHintCenter")==boss.center
+  and warning:GetAttribute("BossHintRange")==spec.radius
+  and warning:GetAttribute("BossHintHeight")==spec.engageHeight,"Warning bounds differ from combat admission")
  contexts[90].position=boss.center+Vector3.new(spec.radius+1,3,0)
  service:Step(2002.2)
  check(not boss.strike and not boss.warning and warning.destroyed,"empty encounter cancels before impact")
@@ -287,6 +424,89 @@ for _,spec in ipairs(Catalog.Entries) do
  service:Hit(boss,attacker,1,2302);service:Step(2302)
  check(boss.strike.kind=="Melee" and boss.warning:GetAttribute("BossAttackHint")==expectedHints[boss.strike.style],
   "Melee warning omitted its escape instruction: "..boss.strike.style)
+ checkTopWarning(boss)
+ local rimCases={typhon={13,"TremorRim","Tremor Slam"},golem={12,"WooferRim","Woofer Slam"},
+  ignis={10,"BackdraftRim","Backdraft"}}
+ local rimCase=rimCases[spec.id]
+ if rimCase then
+  local warning=boss.warning
+  local radius,rimName,styleName=table.unpack(rimCase)
+  local markers,rims=0,0
+  for _,node in ipairs(created) do
+   if node.Parent==warning then
+    markers+=1
+    check(node.Name=="Hazard" and node.Shape==Enum.PartType.Cylinder and node.Size.Y==2*radius
+     and not node.CanCollide and not node.CanTouch and not node.CanQuery,styleName.." footprint or physics changed")
+   end
+   local marker=node.Parent
+   if node.Name==rimName and marker and marker.Parent==warning then
+    rims+=1
+    check(node.ClassName=="CylinderHandleAdornment" and node.Adornee==marker and not node.AlwaysOnTop,
+     styleName.." rim must stay depth-tested on its own marker")
+    check(node.Radius==radius and math.abs(node.InnerRadius-(radius-.4))<1e-6 and node.Angle==360
+     and node.CFrame.Position.X-node.Height/2>marker.Size.X/2,styleName.." rim must outline the committed circle")
+   end
+  end
+  check(markers==1 and rims==1 and warning:GetAttribute("BossMarkerCount")==1,
+   styleName.." needs one nested rim and one hazard marker")
+ end
+end
+-- A late entrant cannot inherit a warning that no original participant can receive.
+for _,id in ipairs({"aurelia","typhon"}) do
+ local boss=byId[id];local spec=boss.spec
+ Rules.Reset(boss,spec,2400);boss.motion=Motion.New();boss.turn=0;service.nextStep=0
+ local original=player(701,boss)
+ local nextPlayer=player(702,boss)
+ local inRing=boss.center+Vector3.new(0,3,12)
+ contexts[701].position=inRing;contexts[702].position=inRing
+ service:Hit(boss,original,2,2402);service:Step(2402)
+ local serial=boss.strike.serial
+ check(Rules.WarningTargets(original.Character,id,serial) and not Rules.WarningTargets(nextPlayer.Character,id,serial),
+  "Personal warning did not match committed participants")
+ check(not Rules.WarningTargets(Instance.new("Model"),id,serial),"Replacement avatar inherited a personal warning")
+ local warning=boss.warning
+ local oldImpact=boss.model:GetAttribute("BossAttackImpactSerial")
+ service:Hit(boss,nextPlayer,3,2402.1)
+ contexts[701].position=boss.center+Vector3.new(spec.radius+2,3,0)
+ service:Step(2402.2)
+ check(not boss.strike and not boss.warning and warning.destroyed,"Late entrant kept an orphaned boss warning")
+ check(boss.model:GetAttribute("BossState")=="Recovery" and boss.model:GetAttribute("BossAttackImpactSerial")==oldImpact,
+  "Cancelled windup recorded a false impact")
+ check(boss.credit[701].damage==2 and boss.credit[702].damage==3,"Cancelling the orphaned tell dropped contribution")
+ service:Step(2403)
+ check(not boss.warning,"Late entrant received a new warning before the handoff delay")
+ service:Step(2404.3)
+ check(boss.warning and boss.strike.serial>serial and boss.strike.participants[702]==contexts[702].identity
+  and not boss.strike.participants[701],"Next warning did not commit a fresh participant set")
+ check(Rules.WarningTargets(nextPlayer.Character,id,boss.strike.serial) and not Rules.WarningTargets(original.Character,id,boss.strike.serial),
+  "Next warning kept the previous target")
+ local shape=boss.strike.shapes[1]
+ local firstHit=#damage
+ contexts[702].position=boss.center+Vector3.new(shape.x,3,shape.z)
+ service:Step(2404.4+spec.windup)
+ check(#damage==firstHit+1 and damage[#damage].p==nextPlayer,"New participant could not receive damage after a full warning")
+ contexts[702]=nil;contexts[701]=nil
+ Rules.Reset(boss,spec,2405)
+end
+-- Point-blank directional attacks still commit a facing with their ground warning.
+for _,id in ipairs({"aurelia","typhon"}) do
+ local boss=byId[id]
+ for _,offset in ipairs({.05,0}) do
+  Rules.Reset(boss,boss.spec,3000);boss.turn=0;service.nextStep=0
+  boss.motion=Motion.New();boss.motion.yaw=math.pi/2;boss.recoverUntil=3003
+  local p=player(93,boss)
+  contexts[93].position=boss.center+Vector3.new(offset,3,0)
+  check(service:Hit(boss,p,1,3002)==1,"Point-blank challenger cannot engage "..id)
+  service:Step(3002)
+  local strike=boss.strike
+  local yaw=boss.motion.yaw
+  check(strike and strike.kind=="Ranged" and math.abs(-math.sin(yaw)-strike.aimX)<.00001
+   and math.abs(-math.cos(yaw)-strike.aimZ)<.00001,"Point-blank facing disagrees with the tell: "..id)
+  local warning=boss.warning
+  contexts[93].position=boss.center+Vector3.new(0,3,8)
+  service:Step(3002.15)
+  check(boss.motion.yaw==yaw and boss.warning==warning and boss.strike==strike,"Point-blank tell tracked movement")
+ end
 end
 -- Pure authoritative patrol: deterministic, bounded, speed-capped even after stalls.
 for _,spec in ipairs(Catalog.Entries) do
@@ -300,7 +520,7 @@ for _,spec in ipairs(Catalog.Entries) do
  end
  local x,z=a.x,a.z;Motion.Step(a,spec,100)
  check(math.sqrt((a.x-x)^2+(a.z-z)^2)<=spec.moveSpeed*.25+.0001,"stall cannot teleport")
- for turn=1,2 do
+ for turn=1,3 do
   local pattern=Patterns.Build(spec.id,turn,22,0,spec.radius,spec.moveLeash)
   for _,shape in ipairs(pattern.shapes) do
    if shape.kind=="disk" then
@@ -357,19 +577,50 @@ do
   end
  end
 end
--- Both palettes outline committed bars without adding hazard markers.
-for i,case in ipairs({{"leviathan",2,{37,44,54}},{"ignis",3,{245,225,177}}}) do
- local id,lanes,color=table.unpack(case)
+-- Contrast edges outline committed bars without adding hazard markers.
+local edgeCases={
+ {"leviathan",2,{37,44,54},"Find the center gap"},
+ {"ignis",3,{245,225,177},"Step between lanes"},
+ {"aurelia",1,{72,49,33},"Step back or aside","TridentThrust",1,7},
+ {"aurelia",3,{72,49,33},"Step between lanes","AnthemLanes",0,23},
+ {"golem",2,{44,25,52},"Clear both lines"},
+ {"metronome",1,{28,48,62},"Leave the sweep lane","PendulumSweep"},
+}
+for i,case in ipairs(edgeCases) do
+ local id,lanes,color,hint,style,turn,range=table.unpack(case)
+ local battle=service
  local boss=byId[id];local now=4000+i*100
+ if id=="metronome" then
+  battle=metroLaneService
+  for _,candidate in ipairs(battle.bosses) do if candidate.spec.id==id then boss=candidate;break end end
+ end
  Rules.Reset(boss,boss.spec,now)
- boss.turn=0;boss.nextAttack=0;service.nextStep=0
+ boss.turn=turn or 0;boss.nextAttack=0;battle.nextStep=0
  local tester=player(122+i,boss)
- contexts[122+i].position=boss.center+Vector3.new(0,3,23)
- service:Hit(boss,tester,1,now);service:Step(now)
- check(boss.warning:GetAttribute("BossAttackHint")== (id=="ignis" and "Step between lanes" or "Find the center gap"),"Lane warning omitted its escape instruction")
- local edgeCount=0
+ contexts[122+i].position=boss.center+Vector3.new(0,3,range or 23)
+ battle:Hit(boss,tester,1,now);battle:Step(now)
+ check(boss.warning:GetAttribute("BossAttackHint")==hint,"Lane warning omitted its escape instruction")
+ if style then check(boss.strike.style==style,"Committed lane warning missed "..style) end
+ checkTopWarning(boss)
+ local edgeCount,markerCount=0,0
  for _,p in ipairs(created) do
   local marker=p.Parent
+  if marker==boss.warning then
+   markerCount+=1
+   if style=="PendulumSweep" then
+    local shape=boss.strike.shapes[markerCount]
+    check(p.Name=="Hazard" and p.Size.X==shape.width and p.Size.Y==.12 and p.Size.Z==shape.length
+     and p.Position.X==boss.center.X+shape.x and p.Position.Z==boss.center.Z+shape.z
+     and not p.CanCollide and not p.CanTouch and not p.CanQuery,"Pendulum Sweep footprint changed")
+   end
+   if style=="AnthemLanes" then
+    local shape=boss.strike.shapes[markerCount]
+    check(p.Size.X==3.5 and p.Size.Y==.12 and p.Size.Z==shape.length and shape.width==3.5
+     and p.Position.X==boss.center.X+shape.x and p.Position.Z==boss.center.Z+shape.z,
+     "Anthem lane footprint changed")
+    check(p.Color[1]==245 and p.Color[2]==206 and p.Color[3]==118,"Anthem lane lost its gold fill")
+   end
+  end
   if p.Name=="LaneEdge" and marker and marker.Parent==boss.warning then
    edgeCount+=1
    local offset=p.CFrame.LocalOffset
@@ -378,10 +629,11 @@ for i,case in ipairs({{"leviathan",2,{37,44,54}},{"ignis",3,{245,225,177}}}) do
    check(math.abs(offset.X)+p.Size.X/2<=marker.Size.X/2+1e-6
     and math.abs(offset.Z)+p.Size.Z/2<=marker.Size.Z/2+1e-6,"Lane edge extends outside committed damage geometry")
    check(offset.Y-p.Size.Y/2>marker.Size.Y/2,"Lane edge submerged in warning fill")
-   check(p.Color[1]==color[1] and p.Color[2]==color[2] and p.Color[3]==color[3],"Wrong contrast palette for "..id)
+   check(p.Color[1]==color[1] and p.Color[2]==color[2] and p.Color[3]==color[3],"Wrong contrast palette for "..(style or id))
   end
  end
- check(edgeCount==4*lanes and boss.warning:GetAttribute("BossMarkerCount")==lanes,"Lane borders missing or altered hazard roster for "..id)
+ check(edgeCount==4*lanes and markerCount==lanes and boss.warning:GetAttribute("BossMarkerCount")==lanes,
+  "Lane borders missing or altered hazard roster for "..id)
 end
 do
  local boss=byId.conductor
@@ -439,10 +691,97 @@ for i,boss in ipairs(service.bosses) do
  check(boss.model:GetAttribute("BossHealth")==boss.spec.health,"respawn refill replicated")
 end
 check(labelWrites==beforeIdle,"strike/defeat rewrote the identity label")
+-- The Golem must challenge a player in a diagonal gap without chasing their sidestep.
+for i,case in ipairs({{13,15,4,0},{-15,13,0,4},{-13,-15,-4,0},{15,-13,0,-4}}) do
+ local x,z,mx,mz=table.unpack(case)
+ for _,sidestep in ipairs({false,true}) do
+  local fight=Service.new({},service.callbacks)
+  local boss
+  for _,candidate in ipairs(fight.bosses) do if candidate.spec.id=="golem" then boss=candidate;break end end
+  boss.motion.x,boss.motion.z=mx,mz
+  local now=3900
+  local challenger=player(700+i,boss)
+  local context=contexts[challenger.UserId]
+  context.position=boss.center+Vector3.new(x,3,z)
+  check(fight:Hit(boss,challenger,40,now)==40,"Golem rejected eligible diagonal challenger")
+  fight:Step(now)
+  local strike=boss.strike
+  check(strike.style=="FaultLine" and #strike.shapes==2,"Golem lost its two Fault-line bars")
+  check(Patterns.Hits(strike,x,z),"Golem Fault-line missed the stationary diagonal challenger")
+  for _,shape in ipairs(strike.shapes) do
+   check(shape.width==6 and math.abs(math.sin(2*shape.angle))<1e-6,"Golem lost its map-aligned lanes")
+  end
+  checkTopWarning(boss)
+  local markerCount=0
+  for _,marker in ipairs(created) do
+   if marker.Parent==boss.warning then
+    markerCount+=1
+    local shape=strike.shapes[markerCount]
+    check(marker.Name=="Hazard" and marker.Size.X==shape.width and marker.Size.Y==.12 and marker.Size.Z==shape.length
+     and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z
+     and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery,"Fault-line marker no longer represents its hazard")
+   end
+  end
+  check(markerCount==2 and boss.warning:GetAttribute("BossMarkerCount")==2,"Fault-line changed marker roster")
+  if sidestep then
+   local stepX,stepZ=0,0
+   if math.abs(x-mx)<=math.abs(z-mz) then stepX=4 else stepZ=4 end
+   context.position+=Vector3.new(stepX,0,stepZ)
+   fight:Step(now+.25)
+   check(boss.strike==strike and not Patterns.Hits(strike,x+stepX,z+stepZ),"Golem tracked the sidestep or closed its gap")
+  end
+  local before=#damage
+  fight:Step(now+boss.spec.windup)
+  check(#damage==before+(sidestep and 0 or 1),"Golem damage disagreed with the committed hazard")
+  if not sidestep then
+   check(damage[#damage].amount==26 and damage[#damage].p==challenger,"Golem diagonal hit changed damage or target")
+  end
+ end
+end
+-- The warning's visible variant should advance on every committed ranged
+-- attack, including melee fallback. Actual melee must not consume a variant.
+for _,id in ipairs({"metronome","conductor"}) do
+ local isolated=Service.new({},service.callbacks)
+ local boss
+ for _,candidate in ipairs(isolated.bosses) do if candidate.spec.id==id then boss=candidate;break end end
+ local challenger=player(610,boss)
+ for turn,variant in ipairs({0,1,0,-1,1}) do
+  local now=960+(turn-1)*boss.spec.interval
+  local ctx=contexts[610]
+  local close=variant==-1
+  if close then boss.motion=Motion.New() end
+  ctx.position=boss.center+Vector3.new(0,3,close and 7 or 22)
+  isolated:Hit(boss,challenger,1,now);isolated:Step(now)
+  local strike=boss.strike
+  check(strike and strike.serial==turn and boss.turn==turn,"Fallback changed the encounter cadence or serial: "..id)
+  if close then
+   check(strike.kind=="Melee","A reachable melee turn was skipped: "..id)
+  else
+   local shape=strike.shapes[1]
+   local offset=id=="metronome" and shape.angle-math.atan2(strike.aimX,strike.aimZ)
+    or math.atan2(shape.x-strike.x,shape.z-strike.z)-math.pi/3
+   local expected=variant*(id=="metronome" and math.pi/2 or math.pi/6)
+   check(strike.kind=="Ranged" and math.abs(offset-expected)<.001,"Ranged fallback repeated a warning variant: "..id.." turn "..turn)
+   if id=="metronome" then
+    local position=ctx.position-boss.center
+    check(Patterns.Hits(strike,position.X,position.Z),"Metronome sweep missed its stationary target on turn "..turn)
+    local exit=Vector3.new(math.cos(shape.angle),0,-math.sin(shape.angle))*(shape.width/2+.2)
+    ctx.position+=exit
+    check(not Patterns.Hits(strike,position.X+exit.X,position.Z+exit.Z),"Metronome sweep lost its sidestep")
+    if turn~=5 then ctx.position-=exit end
+   end
+  end
+  local previousHits=#damage
+  isolated:Step(now+boss.spec.windup+.11)
+  if id=="metronome" and variant~=-1 then
+   check(#damage==previousHits+(turn==5 and 0 or 1),"Metronome swing did not match its committed footprint")
+  end
+ end
+end
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
-def run_service(source, expected=None):
-    code=setup+'\nlocal Layout=(function()\n'+layout+'\nend)()\nlocal script={Parent={CompactLayout="CompactLayout"}}\nlocal function require(name) assert(name=="CompactLayout");return Layout end\nlocal Catalog=(function()\n'+cat+'\nend)()\nlocal Rules=(function()\n'+rules+'\nend)()\nlocal Motion=(function()\n'+motion+'\nend)()\nlocal Patterns=(function()\n'+patterns+'\nend)()\nlocal Service=(function()\nlocal Service={}'+source+'\nend)()\n'+tests
+def run_service(source, expected=None, pattern_source=patterns):
+    code=setup+'\nlocal Layout=(function()\n'+layout+'\nend)()\nlocal script={Parent={CompactLayout="CompactLayout"}}\nlocal function require(name) assert(name=="CompactLayout");return Layout end\nlocal Catalog=(function()\n'+cat+'\nend)()\nlocal Rules=(function()\n'+rules+'\nend)()\nlocal Motion=(function()\n'+motion+'\nend)()\nlocal Patterns=(function()\n'+pattern_source+'\nend)()\nlocal Service=(function()\nlocal Service={}\nlocal os={clock=function()return testClock end}'+source+'\nend)()\n'+tests
     with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
         f.write(code);name=f.name
     try:
@@ -458,17 +797,94 @@ def run_service(source, expected=None):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service, 'Metronome sweep missed its stationary target on turn 2',
+                patterns.replace('lane(offset,5,a+(across and math.pi/2 or 0))','lane(0,5,a+(across and math.pi/2 or 0))'))
+    golem_lane='lane(math.clamp(x,-maxOffset,maxOffset),6,0)'
+    assert patterns.count(golem_lane)==1
+    run_service(service, 'Golem Fault-line missed the stationary diagonal challenger',
+                patterns.replace(golem_lane,'lane(0,6,0)'))
+    golem_cross='lane(math.clamp(-z,-maxOffset,maxOffset),6,math.pi/2)'
+    assert patterns.count(golem_cross)==1
+    run_service(service, 'Golem Fault-line missed the stationary diagonal challenger',
+                patterns.replace(golem_cross,'lane(math.clamp(z,-maxOffset,maxOffset),6,math.pi/2)'))
+    run_service(service.replace('workspace:GetServerTimeNow()+(b.readyAt-os.clock())','workspace:GetServerTimeNow()+Catalog.Respawn'),
+                'respawn deadline must use server epoch and remaining duration')
+    run_service(service.replace('b.model:SetAttribute("BossRespawnAt",nil)',''),
+                'respawn did not clear the completed deadline')
+    run_service(service.replace('label.TextWrapped=true','label.TextWrapped=false',1),'long boss name spills past its nameplate')
     for old,new,expected in (
-        ('if strike.style=="BellCascade" then markBellRim(marker) end','',
+        ('self.callbacks.rewardCoolingDown(player,b.spec,remaining)', '',
+         'repeat defeat explains the remaining reward cooldown'),
+        ('self.callbacks.rewardCoolingDown(player,b.spec,remaining)',
+         'self.callbacks.rewardCoolingDown(player,b.spec,remaining);cooldown.expiresAt=now+Catalog.RewardCooldown',
+         'expired reward deadline retained'),
+        ('if committed and not hasParticipant then', 'if #targets==0 and b.strike then',
+         'Late entrant kept an orphaned boss warning'),
+        ('m.yaw=math.atan2(-strike.aimX,-strike.aimZ)\n    pose(b)',
+         'if x*x+z*z>.01 then m.yaw=math.atan2(-strike.aimX,-strike.aimZ);pose(b) end',
+         'Point-blank facing disagrees with the tell: aurelia'),
+        ('if strike.kind=="Ranged" then b.rangedAttacks=(b.rangedAttacks or 0)+1 end',
+         'if strike.kind=="Ranged" and b.turn%2~=0 then b.rangedAttacks=(b.rangedAttacks or 0)+1 end',
+         'Ranged fallback repeated a warning variant: metronome turn 3'),
+        ('if strike.kind=="Ranged" then b.rangedAttacks=(b.rangedAttacks or 0)+1 end',
+         'b.rangedAttacks=(b.rangedAttacks or 0)+1',
+         'Ranged fallback repeated a warning variant: metronome turn 5'),
+        ('or (c.inPvp and not b.spec.stadium)', '', 'Stadium-only admission for'),
+        (' FaultLine=Color3.fromRGB(44,25,52),','',
+         'Lane borders missing or altered hazard roster for golem'),
+        (' TridentThrust=aureliaLaneEdge,','',
+         'Lane borders missing or altered hazard roster for aurelia'),
+        (' TridentThrust=aureliaLaneEdge,',' TridentThrust=Color3.fromRGB(245,206,118),',
+         'Wrong contrast palette for TridentThrust'),
+        (' AnthemLanes=aureliaLaneEdge,',' AnthemLanes=Color3.fromRGB(255,230,157),',
+         'Wrong contrast palette for AnthemLanes'),
+        ('if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end','',
          'Bell Cascade lost its six nested rims or original marker count'),
+        ('if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end','',
+         'Tremor Slam needs one nested rim and one hazard marker'),
+        ('if strike.style=="WooferSlam" then markWarningRim(marker,"WooferRim",.4) end','',
+         'Woofer Slam needs one nested rim and one hazard marker'),
+        ('if strike.style=="Backdraft" then markWarningRim(marker,"BackdraftRim",.4) end','',
+         'Backdraft needs one nested rim and one hazard marker'),
         ('rim.AlwaysOnTop=false','rim.AlwaysOnTop=true',
-         'Bell rim must stay depth-tested on its own marker'),
+         'rim must stay depth-tested on its own marker'),
         ('BatonSweep="Step back or aside",','',
          'Melee warning omitted its escape instruction: BatonSweep'),
-        ('FaultLine="Step into a gap",','',
+        (' PendulumSweep=Color3.fromRGB(28,48,62),','',
+         'Lane borders missing or altered hazard roster for metronome'),
+        ('marker.Transparency=1;marker.CastShadow=false',
+         'marker.Transparency=strike.style=="TremorSlam" and .45 or 1;marker.CastShadow=false',
+         'TremorSlam disk can wash the view from below'),
+        ('marker.Transparency=1;marker.CastShadow=false',
+         'marker.Transparency=strike.style=="TremorCross" and .45 or 1;marker.CastShadow=false',
+         'TremorCross bar can wash the view from below'),
+        ('disk and Enum.NormalId.Right or Enum.NormalId.Top','Enum.NormalId.Top',
+         'WooferSlam disk fill is not confined to the depth-tested top'),
+        ('disk and Enum.NormalId.Right or Enum.NormalId.Top','disk and Enum.NormalId.Right or Enum.NormalId.Bottom',
+         'PendulumSweep bar fill is not confined to the depth-tested top'),
+        ('AnthemLanes=true,TridentThrust=true,','TridentThrust=true,',
+         'AnthemLanes bar wrong inset outline count'),
+        ('BatonSweep=true}','BatonSweep=true,ResonanceKick=true}',
+         'ResonanceKick bar wrong inset outline count'),
+        ('Enum.BorderStrokePosition.Inner','Enum.BorderStrokePosition.Outer',
+         'outline must stay inside its hazard footprint'),
+        ('surface.PixelsPerStud=12','surface.PixelsPerStud=24',
+         'outline thickness must track world size'),
+        ('corner.CornerRadius=UDim.new(.5,0)','corner.CornerRadius=UDim.new(0,0)',
+         'WooferSlam disk fill must be a true circle'),
+        ('marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)',
+         'marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,-math.pi/2)',
+         'WooferSlam disk requires its original footprint with local right pointing up'),
+        ('surface.Brightness=2.5','surface.Brightness=1',
+         'ResonanceKick bar changed warning contrast'),
+        ('surface.AlwaysOnTop=false','surface.AlwaysOnTop=true',
+         'PendulumSweep bar fill is not confined to the depth-tested top'),
+        ('FaultLine="Clear both lines",','FaultLine="Step into a gap",',
          'Wrong escape instruction for the committed pattern'),
-        ('if c then table.insert(targets,{player=p,context=c}) end',
-         'if c then table.insert(targets,{player=p,context=c}) else b.credit[id]=nil end',
+        ('TremorCross="Clear both lines",','TremorCross="Step into a gap",',
+         'Wrong escape instruction for the committed pattern'),
+        ('if committed and committed[id]==c.identity then hasParticipant=true end\n     end',
+         'if committed and committed[id]==c.identity then hasParticipant=true end\n     else b.credit[id]=nil end',
          'escape loses attack targeting but keeps earned contribution'),
         ('local identity=player and self.callbacks.rewardIdentity(player)',
          'local ctx=player and self:Valid(b,player,now);local identity=ctx and ctx.identity',
@@ -507,13 +923,15 @@ local Players={GetPlayerByUserId=function(_,id)return id end}
 local function canDamageBots(s)return s~=nil and not s.flight and (s.testBaseline==nil or fixture)end
 local function parts(p)return {},p.root,p.h end
 local rewards={coins=0,xp=0};local function coins(_,n)rewards.coins+=n;return n end;local function xp(_,n)rewards.xp+=n;return n end
-local function state()end
-local ejected=0;local function eject()ejected+=1 end
+local notices={};local function state(_,message,_,urgent,key)if message then table.insert(notices,{message=message,urgent=urgent,key=key}) end end
+local ejected=0;local knockoutSource
+local function eject(_,_,name)ejected+=1;knockoutSource=name end
+local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
 local bosses
 '''
 post=r'''
 local p={root={Position=V(0,3,0),CFrame=CFrame.new(V(0,3,0))},h={Health=100}}
-local boss={root={Position=V(0,14,0)},model={}}
+local boss={root={Position=V(0,14,0)},model={},spec={name="Aurelia, Dame of the Deadly Anthem"}}
 local ranged,melee={}, {push=4}
 sessions[p]={data={level=95},rewardIdentity={},micReady=false,protectedUntil=0,dodgingUntil=0}
 local identity=sessions[p].rewardIdentity
@@ -533,29 +951,76 @@ p.root=root;sessions[p].knockedUntil=10
 check(callbacks.rewardIdentity(p)==identity,"knockback erased the reward owner")
 sessions[p].knockedUntil=nil
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"protected players unharmed")
+check(#cues==0,"Spawn protection showed a boss result")
 sessions[p].protectedUntil=0;sessions[p].dodgingUntil=10
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"dodge avoids hazard")
+check(#cues==1 and cues[1][1]==p and cues[1][2]=="BossDodged" and cues[1][3]==p.h
+ and shoves==0 and not sessions[p].nextHeal,"Effective boss dodge missed its private cue or changed combat")
+table.clear(cues)
+cover=true;callbacks.damage(p,20,1,boss,melee)
+check(#cues==0,"Taking cover during a roll showed a false boss dodge")
 sessions[p].dodgingUntil=0;cover=true
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100 and shoves==0,"cover blocks melee damage and shove")
+check(#cues==0,"Blocked, protected or dodged attack showed a hit")
 cover=false;callbacks.damage(p,20,1,boss,ranged)
 check(p.h.Health==80 and sessions[p].nextHeal==13,"normal damage and healing delay")
 check(shoves==0,"ranged hit never shoves")
+check(#cues==1 and cues[1][1]==p and cues[1][2]=="BossHit" and cues[1][3]==p.h and cues[1][4]==80,
+ "Landed boss hit missed its private current-humanoid cue")
 p.h.FloorMaterial=Enum.Material.Air
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==60 and shoves==0,"airborne player not shoved")
 p.h.FloorMaterial=nil;query=V(4,3,0)
 callbacks.damage(p,20,1,boss,melee)
 check(p.h.Health==40 and shoves==1 and p.root.CFrame.Position==query and p.root.AssemblyLinearVelocity==Vector3.zero,"valid grounded melee shifts once")
-callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1,"lethal damage only uses existing safe ejection")
+callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1 and #cues==3,"lethal damage only uses existing safe ejection")
+check(knockoutSource==boss.spec.name,"Boss knockout omitted its authoritative source")
 callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
 check(rewards.coins==10 and rewards.xp==31,"fractional share rounded down")
-p.root.Position.arena=true;check(callbacks.context(p,1)==nil,"arena isolation")
+check(#notices==1 and notices[1].key=="bossReceipt","paid defeat retains its receipt")
+callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
+check(#notices==2 and notices[2].message=="Boss defeated · Reward cooldown 2s"
+ and notices[2].key==nil and not notices[2].urgent,"cooldown notice states remaining time without reward priority")
+check(rewards.coins==10 and rewards.xp==31,"cooldown notice cannot credit XP or coins")
+sessions[p].testBaseline={}
+callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
+check(#notices==2,"test session must not show the ordinary reward cooldown")
+sessions[p].testBaseline=nil
+p.root.Position.arena=true;check(callbacks.context(p,1).inPvp==true,"Arena context did not reach encounter-specific admission")
 check(callbacks.rewardIdentity(p)==identity,"arena entry erased a prior reward owner")
 sessions[p]=nil;check(callbacks.rewardIdentity(p)==nil,"departed session can collect")
 print("Boss bootstrap callbacks: "..checks.." assertions passed (mocked)")
 '''
-with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:f.write(setup+pre+block+post);name=f.name
-try:subprocess.run(['luau',name],check=True,cwd=root)
-finally:Path(name).unlink()
+def run_adapter(adapter, expected=None):
+    with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
+        f.write(setup+pre+adapter+post);name=f.name
+    try:
+        result=subprocess.run(['luau',name],capture_output=True,text=True,cwd=root)
+    finally:
+        Path(name).unlink()
+    if expected:
+        assert result.returncode and expected in result.stderr, result.stdout+result.stderr
+        print('PASS control: '+expected)
+    else:
+        assert result.returncode==0,result.stdout+result.stderr
+        print(result.stdout,end='')
+run_adapter(block)
+if '--negative-controls' in sys.argv:
+    source_call='eject(p,h,boss.spec.name)'
+    assert block.count(source_call)==1
+    run_adapter(block.replace(source_call,'eject(p,h)'),'Boss knockout omitted its authoritative source')
+    cue='   effect:FireClient(p,"BossHit",h)\n'
+    assert block.count(cue)==1
+    run_adapter(block.replace(cue,''),'Landed boss hit missed its private current-humanoid cue')
+    dodge_cue='    effect:FireClient(p,"BossDodged",h)\n'
+    assert block.count(dodge_cue)==1
+    run_adapter(block.replace(dodge_cue,''),'Effective boss dodge missed its private cue or changed combat')
+    cover_gate='   if not audible(c,boss.root.Position,r.Position,boss.model) then return end\n'
+    dodge_gate='   if now<s.dodgingUntil then\n'+dodge_cue+'    return\n   end\n'
+    assert block.count(cover_gate+dodge_gate)==1
+    run_adapter(block.replace(cover_gate+dodge_gate,dodge_gate+cover_gate),'Taking cover during a roll showed a false boss dodge')
+    early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')
+    assert early!=block
+    run_adapter(early,'Effective boss dodge missed its private cue or changed combat')
 assert 'add("boss:"..boss.spec.id,{boss=boss})' in server
 assert 'dealt+=bosses:Hit(target.boss,p,hit.damage,now)' in server
 assert 'bosses:Hit(boss,p,sound.damage,now)' in server

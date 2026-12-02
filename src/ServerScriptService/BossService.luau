@@ -3,6 +3,10 @@ local Rules=require(game:GetService("ReplicatedStorage").Shared.BossRules)
 local Patterns=require(game:GetService("ReplicatedStorage").Shared.BossPatterns)
 local Motion=require(game:GetService("ReplicatedStorage").Shared.BossMotion)
 local Service={}
+-- Ground-relative heights in unscaled rig units, with clearance for both attack poses.
+local nameplateHeight={
+ metronome=10,aurelia=11.25,golem=10.25,typhon=11.5,ignis=10.5,leviathan=10.75,conductor=10.25,
+}
 local function phase(b,name,at)
  if b.phase~=name then
   b.phase=name;at=at or workspace:GetServerTimeNow()
@@ -18,14 +22,27 @@ local function part(parent,name,size,position,color)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.Position=position;p.Color=color
  p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
 end
+local aureliaLaneEdge=Color3.fromRGB(72,49,33)
+local defaultBrightnessStyles={FaultLine=true,PendulumSweep=true}
+local insetWarningStyles={AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+local insetWarningColor=Color3.fromRGB(42,31,34)
 local laneEdgeColors={
+ PendulumSweep=Color3.fromRGB(28,48,62),
+ FaultLine=Color3.fromRGB(44,25,52),
  TwinSirens=Color3.fromRGB(37,44,54),
  OrganFlames=Color3.fromRGB(245,225,177),
+ AnthemLanes=aureliaLaneEdge,
+ TridentThrust=aureliaLaneEdge,
+ TremorCross=Color3.fromRGB(230,194,255),
 }
 local escapeHints={
  PendulumSweep="Leave the sweep lane",
  ResonanceKick="Avoid the kick zone",
- FaultLine="Step into a gap",
+ TridentThrust="Step back or aside",
+ AnthemLanes="Step between lanes",
+ TremorSlam="Leave the circle",
+ TremorCross="Clear both lines",
+ FaultLine="Clear both lines",
  WooferSlam="Leave the circle",
  OrganFlames="Step between lanes",
  Backdraft="Leave the circle",
@@ -47,13 +64,13 @@ local function markLaneEdges(marker,color)
   edge(0,side*(length-thickness)/2,width-2*thickness,thickness)
  end
 end
-local function markBellRim(marker)
+local function markWarningRim(marker,name,thickness)
  local rim=Instance.new("CylinderHandleAdornment")
- rim.Name="BellRim"
+ rim.Name=name
  rim.Adornee=marker
  rim.Color3=Color3.fromRGB(44,25,52)
  rim.Radius=marker.Size.Y/2
- rim.InnerRadius=rim.Radius-.28
+ rim.InnerRadius=rim.Radius-thickness
  rim.Angle=360
  rim.Height=.03
  rim.DoubleSided=true
@@ -76,33 +93,59 @@ function Service.new(parent,callbacks)
    local a=i*2*math.pi/segments
    part(model,"Boundary",Vector3.new(1,.15,1),center+Vector3.new(math.cos(a)*spec.radius,.3,math.sin(a)*spec.radius),color).Material=Enum.Material.Neon
   end
-  local board=Instance.new("BillboardGui");board.Name="BossNameplate";board.Size=UDim2.fromOffset(296,32);board.StudsOffset=Vector3.new(0,math.max(5.5,3.2*spec.scale),0);board.MaxDistance=90;board.Parent=root
-  local label=Instance.new("TextLabel");label.Name="NameAndLevel";label.Size=UDim2.new(1,-16,1,0);label.Position=UDim2.fromOffset(8,0);label.BackgroundTransparency=.25;label.BackgroundColor3=Color3.fromRGB(20,20,35);label.TextColor3=color;label.TextSize=14;label.TextWrapped=false;label.Text=spec.name.." · Lv "..spec.level;label.Parent=board
+  local board=Instance.new("BillboardGui");board.Name="BossNameplate";board.Size=UDim2.fromOffset(228,52)
+  board.StudsOffsetWorldSpace=Vector3.new(0,nameplateHeight[spec.id]*spec.scale-spec.aimHeight,0)
+  board.SizeOffset=Vector2.new(0,.5);board.AlwaysOnTop=false;board.MaxDistance=90;board.Parent=root
+  local label=Instance.new("TextLabel");label.Name="NameAndLevel";label.Size=UDim2.new(1,-16,0,44);label.Position=UDim2.fromOffset(8,4);label.BackgroundTransparency=.25;label.BackgroundColor3=Color3.fromRGB(20,20,35);label.TextColor3=color;label.TextSize=14;label.TextWrapped=true;label.Text=spec.name.." · Lv "..spec.level;label.Parent=board
+  local corner=Instance.new("UICorner");corner.Parent=label
   local b=Rules.New(spec);b.spec=spec;b.model=model;b.root=root;b.center=center;b.label=label;b.targets={};b.motion=Motion.New();phase(b,"Idle")
   model:SetAttribute("BossMaxHealth",spec.health);model:SetAttribute("BossHealth",b.health)
+  if spec.stadium then model:SetAttribute("BossStadium",true) end
   table.insert(self.bosses,b)
  end
  function self:Valid(b,p,now)
   local c=self.callbacks.context(p,now)
-  if not c or c.level<b.spec.level then return nil end
+  if not c or c.level<b.spec.level or (c.inPvp and not b.spec.stadium) then return nil end
   local d=c.position-b.center
   if d.X~=d.X or d.Y~=d.Y or d.Z~=d.Z or math.abs(d.Y)>b.spec.engageHeight or d.X*d.X+d.Z*d.Z>b.spec.radius*b.spec.radius then return nil end
   return c
  end
  function self:CanHit(b,p,now) return b.health>0 and now>=b.readyAt and self:Valid(b,p,now)~=nil end
+ function self:RewardDeadlines(userId)
+  local deadlines
+  for _,b in ipairs(self.bosses) do
+   local cooldown=self.cooldowns[b.spec.id..":"..userId]
+   if cooldown then
+    deadlines=deadlines or {}
+    deadlines[b.spec.id]=cooldown.displayUntil
+   end
+  end
+  return deadlines
+ end
  function self:Hit(b,p,damage,now)
   if not self:CanHit(b,p,now) then return 0 end
   local c=self:Valid(b,p,now)
   local actual=Rules.Hit(b,b.spec,p.UserId,c.identity,damage,now)
   if actual>0 then b.model:SetAttribute("BossHealth",b.health) end
   if b.health<=0 then
+   b.readyAt=now+Catalog.Respawn
+   -- Publish the clock-relative deadline in the epoch the client can read.
+   b.model:SetAttribute("BossRespawnAt",workspace:GetServerTimeNow()+(b.readyAt-os.clock()))
    phase(b,"Defeated")
-   if b.warning then b.warning:Destroy();b.warning=nil end;b.strike=nil;b.readyAt=now+Catalog.Respawn
+   if b.warning then b.warning:Destroy();b.warning=nil end;b.strike=nil
    for id,entry in pairs(b.credit) do
     local player=self.callbacks.player(id);local identity=player and self.callbacks.rewardIdentity(player)
     local key=b.spec.id..":"..id
-    if identity and Rules.Eligible(entry,identity,b.spec,now) and now>=(self.cooldowns[key] or 0) then
-     self.cooldowns[key]=now+Catalog.RewardCooldown;self.callbacks.reward(player,b.spec,math.min(1,entry.damage/b.spec.health))
+    if identity and Rules.Eligible(entry,identity,b.spec,now) then
+     local cooldown=self.cooldowns[key]
+     local remaining=cooldown and cooldown.expiresAt-now or 0
+     if remaining>0 then
+      self.callbacks.rewardCoolingDown(player,b.spec,remaining)
+     else
+      local expiresAt=now+Catalog.RewardCooldown
+      self.cooldowns[key]={expiresAt=expiresAt,displayUntil=workspace:GetServerTimeNow()+(expiresAt-os.clock())}
+      self.callbacks.reward(player,b.spec,math.min(1,entry.damage/b.spec.health))
+     end
     end
    end
    b.credit={};table.clear(b.targets)
@@ -112,10 +155,14 @@ function Service.new(parent,callbacks)
  function self:Step(now)
   if now<(self.nextStep or 0) then return end;self.nextStep=now+.1
   local dt=math.clamp(now-(self.lastStep or now),0,.25);self.lastStep=now
-  for key,expiry in pairs(self.cooldowns) do if now>=expiry then self.cooldowns[key]=nil end end
+  for key,cooldown in pairs(self.cooldowns) do if now>=cooldown.expiresAt then self.cooldowns[key]=nil end end
   for _,b in ipairs(self.bosses) do
    if b.health<=0 then
-    if now>=b.readyAt then Rules.Reset(b,b.spec,now);b.model:SetAttribute("BossHealth",b.health);b.motion=Motion.New();pose(b);phase(b,"Idle") end
+    if now>=b.readyAt then
+     Rules.Reset(b,b.spec,now);b.model:SetAttribute("BossHealth",b.health)
+     b.model:SetAttribute("BossRespawnAt",nil)
+     b.motion=Motion.New();pose(b);phase(b,"Idle")
+    end
     continue
    end
    if now-b.lastHit>Catalog.ResetAfter and b.health<b.spec.health then
@@ -127,6 +174,8 @@ function Service.new(parent,callbacks)
    end
    local targets=b.targets;table.clear(targets)
    if next(b.credit)==nil and not b.strike then continue end
+   local committed=b.strike and b.strike.participants
+   local hasParticipant=false
    for id,entry in pairs(b.credit) do
     local p=self.callbacks.player(id)
     if not p or self.callbacks.rewardIdentity(p)~=entry.identity or now-entry.at>Catalog.CreditExpiry then
@@ -134,10 +183,14 @@ function Service.new(parent,callbacks)
     else
      -- Leaving the ring or losing combat eligibility does not erase damage already dealt.
      local c=self:Valid(b,p,now)
-     if c then table.insert(targets,{player=p,context=c}) end
+     if c then
+      table.insert(targets,{player=p,context=c})
+      if committed and committed[id]==c.identity then hasParticipant=true end
+     end
     end
    end
-   if #targets==0 and b.strike then
+   -- Late entrants get their own full tell and cannot keep this one alive.
+   if committed and not hasParticipant then
     if b.warning then b.warning:Destroy();b.warning=nil end
     b.strike=nil;b.nextAttack=now+2;b.recoverUntil=now+b.spec.recovery;phase(b,"Recovery")
    end
@@ -165,7 +218,11 @@ function Service.new(parent,callbacks)
      return d.X-m.x,d.Z-m.z
     end
     local x,z=groundAim(targets[first+1])
-    local strike=Patterns.Build(b.spec.id,b.turn,x,z,b.spec.radius,b.spec.moveLeash)
+    -- Aim rotation follows all turns. Pattern variation follows the ranged
+    -- strikes that actually committed, including any skipped melee slots.
+    local rangedTurn=2*(b.rangedAttacks or 0)+1
+    local patternTurn=b.turn%2==0 and b.turn or rangedTurn
+    local strike=Patterns.Build(b.spec.id,patternTurn,x,z,b.spec.radius,b.spec.moveLeash)
     if strike.kind=="Melee" then
      -- Prefer a melee tell only when it has a reachable participant. Keep
      -- target rotation deterministic; nobody follows the tell after commit.
@@ -173,16 +230,25 @@ function Service.new(parent,callbacks)
      for i=0,#targets-1 do
       local tx,tz=groundAim(targets[(first+i)%#targets+1])
       local candidate=Patterns.Build(b.spec.id,b.turn,tx,tz,b.spec.radius,b.spec.moveLeash)
-      if Patterns.Hits(candidate,tx,tz) then strike=candidate;x=tx;z=tz;found=true;break end
+      if Patterns.Hits(candidate,tx,tz) then strike=candidate;found=true;break end
      end
-     if not found then strike=Patterns.Build(b.spec.id,b.turn+1,x,z,b.spec.radius,b.spec.moveLeash) end
+     if not found then strike=Patterns.Build(b.spec.id,rangedTurn,x,z,b.spec.radius,b.spec.moveLeash) end
     end
-    if x*x+z*z>.01 then m.yaw=math.atan2(-strike.aimX,-strike.aimZ);pose(b) end
-    -- Commit both pose and ground shapes once. Never follow a target during the tell.
+    if strike.kind=="Ranged" then b.rangedAttacks=(b.rangedAttacks or 0)+1 end
+    -- Use the pattern's committed aim even when the target overlaps the core.
+    m.yaw=math.atan2(-strike.aimX,-strike.aimZ)
+    pose(b)
+    -- Commit the ground shapes once. Never follow a target during the tell.
     for _,shape in ipairs(strike.shapes) do shape.x+=m.x;shape.z+=m.z end
     strike.x=m.x;strike.z=m.z;strike.participants={}
-    for _,target in ipairs(targets) do strike.participants[target.player.UserId]=target.context.identity end
     b.attackSerial=(b.attackSerial or 0)+1;strike.serial=b.attackSerial
+    local targetAttribute=Rules.WarningTargetAttribute(b.spec.id)
+    for _,target in ipairs(targets) do
+     strike.participants[target.player.UserId]=target.context.identity
+     -- The current character and serial scope this hint to one committed strike.
+     local character=target.player.Character
+     if character then character:SetAttribute(targetAttribute,strike.serial) end
+    end
     local startAt=workspace:GetServerTimeNow()
     b.model:SetAttribute("BossAttackKind",strike.kind)
     b.model:SetAttribute("BossAttackStyle",strike.style)
@@ -197,19 +263,52 @@ function Service.new(parent,callbacks)
     local hint=escapeHints[strike.style]
     if hint then
      warning:SetAttribute("BossAttackHint",hint)
-     -- The visible Core can patrol away from someone still inside the arena.
-     warning:SetAttribute("BossHintRange",b.spec.radius+b.spec.moveLeash+1)
+     -- The HUD follows the same fixed arena bounds as combat eligibility.
+     warning:SetAttribute("BossHintCenter",b.center)
+     warning:SetAttribute("BossHintRange",b.spec.radius)
+     warning:SetAttribute("BossHintHeight",b.spec.engageHeight)
     end
     local edgeColor=laneEdgeColors[strike.style]
+    local fillAlpha=strike.kind=="Melee" and .27 or .45
     for _,shape in ipairs(strike.shapes) do
      local pos=b.center+Vector3.new(shape.x,.5,shape.z)
      local size=shape.kind=="disk" and Vector3.new(.12,shape.radius*2,shape.radius*2) or Vector3.new(shape.width,.12,shape.length)
      local marker=part(warning,"Hazard",size,pos,Color3.fromRGB(table.unpack(b.spec.color)))
      if shape.kind=="disk" then marker.Shape=Enum.PartType.Cylinder;marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)
      else marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,shape.angle,0) end
-     marker.Material=Enum.Material.Neon;marker.Transparency=strike.kind=="Melee" and .27 or .45
+     -- A horizontal surface keeps the fill out of a camera below the warning.
+     marker.Transparency=1;marker.CastShadow=false
+     local disk=shape.kind=="disk"
+     local surface=Instance.new("SurfaceGui")
+     surface.Name=strike.style.."Top"
+     -- The cylinder's positive X face points up after its quarter turn.
+     surface.Face=disk and Enum.NormalId.Right or Enum.NormalId.Top
+     surface.AlwaysOnTop=false;surface.Active=false;surface.LightInfluence=0
+     if not defaultBrightnessStyles[strike.style] then surface.Brightness=2.5 end
+     local fill=Instance.new("Frame")
+     fill.Name="Fill";fill.Size=UDim2.fromScale(1,1);fill.BorderSizePixel=0
+     fill.BackgroundColor3=marker.Color;fill.BackgroundTransparency=fillAlpha
+     if disk then
+      surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+      surface.CanvasSize=Vector2.new(128,128)
+      local corner=Instance.new("UICorner")
+      corner.CornerRadius=UDim.new(.5,0);corner.Parent=fill
+     elseif insetWarningStyles[strike.style] then
+      surface.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
+      surface.PixelsPerStud=12
+      local outline=Instance.new("UIStroke")
+      outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+      outline.BorderStrokePosition=Enum.BorderStrokePosition.Inner
+      outline.LineJoinMode=Enum.LineJoinMode.Miter
+      outline.Thickness=5;outline.Color=insetWarningColor
+      outline.Parent=fill
+     end
+     fill.Parent=surface;surface.Parent=marker
      if edgeColor then markLaneEdges(marker,edgeColor) end
-     if strike.style=="BellCascade" then markBellRim(marker) end
+     if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end
+     if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end
+     if strike.style=="WooferSlam" then markWarningRim(marker,"WooferRim",.4) end
+     if strike.style=="Backdraft" then markWarningRim(marker,"BackdraftRim",.4) end
     end
     warning.Parent=b.model;b.warning=warning
    end

@@ -6,9 +6,12 @@ import tempfile
 root=Path(__file__).resolve().parents[1]
 c=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();c=c[c.index('local function previewAttackOrigin('):c.index('local function playerTargetInfo(')]
 s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
+rules=(root/'src/ServerScriptService/CombatRules.luau').read_text()
+geometry=rules[rules.index('function Rules.InBeam('):rules.index('function Rules.VehicleSweep(')]
 a=s[s.index('local function audible('):s.index('local function canCapture(')]
 o=s[s.index('local function attackOrigin('):s.index('local function beamObstruction(')]
 setup='''
+local academy={};local Rules={}
 local mt={};local function v(x,y,z)return setmetatable({X=x,Y=y,Z=z},mt)end
 mt.__add=function(a,b)return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 mt.__sub=function(a,b)return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
@@ -48,7 +51,7 @@ for _,case in ipairs({{distance=2,part=true},{distance=4.99,part=true},{distance
 end
 head=nil
 local aim=v(28,1,0)
-local stats={range=21,maxRange=30}
+local stats={range=21,maxRange=30,width=4}
 for _,pvp in ipairs({false,true})do
  local far,current=beamTargetRange(root,{Position=v(31,1,0)},aim,stats,pvp)
  check(far and current,'HUD advertised reach past the true endpoint')
@@ -59,6 +62,21 @@ for _,pvp in ipairs({false,true})do
  far,current=beamTargetRange(root,{Position=v(21,1,0)},aim,stats,pvp)
  check(not far and not current,'Exact current endpoint was rejected')
 end
+local edgeTarget={Position=v(16,1,0)}
+for _,width in ipairs({4,7})do
+ stats.width=width
+ for _,offset in ipairs({0,width/2+1,width/2+1.001})do
+  local edgeOrigin=v(0,1,-offset)
+  head={Position=edgeOrigin,IsA=function()return true end}
+  local edgePoint=edgeOrigin+v(16,0,0)
+  local tooFar,powerFar,_,offAxis=beamTargetRange(root,edgeTarget,edgePoint,stats,true)
+  local lands=Rules.InBeam(edgeOrigin,v(1,0,0),edgeTarget.Position,stats.range,width,1)
+  check(not tooFar and not powerFar and (not offAxis)==lands,'PvP aim preview disagreed with the server at the beam edge')
+  local _,_,_,residentOffAxis=beamTargetRange(root,edgeTarget,edgePoint,stats,false)
+  check(not residentOffAxis,'PvP width warning leaked into residence guidance')
+ end
+end
+head=nil
 local wideTarget={Position=v(20.99,1,13)}
 local far,current=beamTargetRange(root,wideTarget,aim,stats,false)
 check(not far and not current,'Resident used radial distance in place of beam travel')
@@ -93,7 +111,7 @@ print('PASS '..checks..' client/server cover and endpoint checks with mocked vec
 '''
 def run(client, expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-  path=Path(f.name);f.write(setup+client+a+o+checks)
+  path=Path(f.name);f.write(setup+geometry+client+a+o+checks)
  try: result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
  finally: path.unlink()
  if expected:
@@ -108,6 +126,9 @@ if '--negative-controls' in sys.argv:
  for old,new,expected in [
   ('return obstruction~=nil and obstruction.Distance<projection','return false','Cover on actual aim path was missed'),
   ('obstruction.Distance<projection','obstruction.Distance<=projection','Cover at the inclusive endpoint rejected the preview'),
+  ('>stats.width/2+1','>=stats.width/2+1','PvP aim preview disagreed with the server at the beam edge'),
+  ('>stats.width/2+1','>stats.width/2+2','PvP aim preview disagreed with the server at the beam edge'),
+  ('local offCenter=pvp and','local offCenter=','PvP width warning leaked into residence guidance'),
   ('table.insert(excluded,player.Character)','table.insert(excluded,targetModel)','Beam path includes an excluded avatar or resident'),
   ('projection>stats.maxRange','projection>stats.maxRange+2','HUD advertised reach past the true endpoint'),
   ('projection>stats.range','projection>stats.range+2','Current beam endpoint inherited the root allowance'),

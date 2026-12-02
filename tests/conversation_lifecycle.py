@@ -52,10 +52,21 @@ end
 print('PASS '..checks..' actual dialogue lifecycle checks with mocked UI/characters')
 '''
 request_start=source.index('local function requestTalk()')
-request_end=source.index('local talkButton=button(',request_start)
+request_end=source.index('academy.surface(talkButton,gold)',request_start)+len('academy.surface(talkButton,gold)')
+focus_start=source.index('function academy.releaseActionFocus(')
+focus_end=source.index('local castButton=button(',focus_start)
 request_setup='''
 local windowFocused=true
 local GuiService={MenuIsOpen=false}
+local academy={surface=function()end}
+local gui={}
+local gold
+local UDim2={fromOffset=function()end,new=function()end}
+local function button(parent,name,_,_,_,activate)
+ local control={activate=activate}
+ parent[name]=control
+ return control
+end
 local UIS={GetFocusedTextBox=function()return nil end}
 local devPanel={Visible=false}
 local sent={}
@@ -79,10 +90,28 @@ visible=false;requestTalk()
 check(#sent==1 and stopped==0,'Blocked resident sent a request or cancelled capture')
 visible=true;modal.Visible=true;requestTalk()
 check(#sent==1 and stopped==0,'Open menu sent a request or cancelled capture')
+modal.Visible=false;talkTarget.Name='Rookie'
+function talkTarget:GetAttribute() return 'rookie' end
+local cross={UserInputType={Name='Gamepad1'}}
+GuiService.SelectedObject=talkButton
+talkButton.activate(cross)
+check(#sent==2 and sent[2][1]=='Talk' and sent[2][2]=='rookie','HUD Talk did not send one Rookie request')
+check(GuiService.SelectedObject==nil,'Rookie tip left Talk selected on controller')
+local otherSelection={}
+GuiService.SelectedObject=otherSelection
+talkButton.activate(cross)
+check(GuiService.SelectedObject==otherSelection,'HUD Talk discarded unrelated selection')
+GuiService.SelectedObject=talkButton
+talkButton.activate({UserInputType={Name='MouseButton1'}})
+check(GuiService.SelectedObject==talkButton,'Mouse Talk discarded controller selection')
+visible=false
+talkButton.activate(cross)
+check(GuiService.SelectedObject==nil and #sent==4,'Stale Talk focus survived or sent a request')
 print('PASS '..n..' actual Talk request checks with mocked availability')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-    path=Path(f.name);f.write(setup+source[a:b]+checks+request_setup+source[request_start:request_end]+request_checks)
+    path=Path(f.name)
+    f.write(setup+source[a:b]+checks+request_setup+source[focus_start:focus_end]+source[request_start:request_end]+request_checks)
 try:
     subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally:

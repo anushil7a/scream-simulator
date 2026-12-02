@@ -3,6 +3,8 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Gui=game:GetService("GuiService")
 local Effects=require(script.Parent:WaitForChild("BossAttackEffects"))
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BossRules=require(Shared:WaitForChild("BossRules"))
 local states={};local stopped=false;local connection
 local function clear(model)
  local s=states[model];if s and s.effect then s.effect:Destroy() end;states[model]=nil
@@ -11,32 +13,38 @@ local function reduced()
  local ok,value=pcall(function()return Gui.ReducedMotionEnabled end)
  return not ok or value==true or Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false
 end
-local visibleHint
+local visibleHint,visibleArenaHint,visibleHintSource
 local function updateHint(player,root,models,now)
- local message
+ local message,arenaHint,source
  if root and models then
   local nearest=math.huge
   for _,model in ipairs(models) do
-   local core=model:FindFirstChild("Core")
-   local warning=core and model:FindFirstChild("DodgeWarning")
+   local warning=model:FindFirstChild("DodgeWarning")
    local hint=warning and warning:GetAttribute("BossAttackHint")
    if type(hint)~="string" or model:GetAttribute("BossState")~="Windup" then continue end
    local serial=model:GetAttribute("BossAttackSerial")
    local deadline=model:GetAttribute("BossAttackAt")
+   local center=warning:GetAttribute("BossHintCenter")
    local range=warning:GetAttribute("BossHintRange")
-   local delta=root.Position-core.Position
+   local height=warning:GetAttribute("BossHintHeight")
+   if typeof(center)~="Vector3" or type(range)~="number" or type(height)~="number" then continue end
+   local delta=root.Position-center
    local distance=delta.X^2+delta.Z^2
    local expected=warning:GetAttribute("BossMarkerCount")
-   if type(serial)=="number" and warning:GetAttribute("BossAttackSerial")==serial
-    and model:GetAttribute("BossAttackImpactSerial")~=serial and type(deadline)=="number" and deadline>now
-    and type(range)=="number" and math.abs(delta.Y)<=14 and distance<=range^2 and distance<nearest
-    and type(expected)=="number" and expected>=1 and expected<=16 and #warning:GetChildren()==expected then
-    message=hint;nearest=distance
+   local children=warning:GetChildren()
+   if BossRules.WarningTargets(player.Character,model.Name,serial) and warning:GetAttribute("BossAttackSerial")==serial
+    and model:GetAttribute("BossAttackImpactSerial")~=serial and BossRules.WarningTimeOpen(deadline,now)
+    and math.abs(delta.Y)<=height and distance<=range^2 and distance<nearest
+    and type(expected)=="number" and expected>=1 and expected<=16 and #children==expected then
+    message=BossRules.DodgeHint(hint,children,root.Position)
+    source=model.Name
+    arenaHint=model:GetAttribute("BossStadium")==true and message or nil;nearest=distance
    end
   end
  end
- if message==visibleHint then return end
- player:SetAttribute("BossCombatHint",message);visibleHint=message
+ if message~=visibleHint then player:SetAttribute("BossCombatHint",message);visibleHint=message end
+ if arenaHint~=visibleArenaHint then player:SetAttribute("ArenaBossCombatHint",arenaHint);visibleArenaHint=arenaHint end
+ if source~=visibleHintSource then player:SetAttribute("BossCombatHintSource",source);visibleHintSource=source end
 end
 local elapsed=0
 connection=Run.Heartbeat:Connect(function(dt)
@@ -58,7 +66,7 @@ connection=Run.Heartbeat:Connect(function(dt)
     if s and s.serial~=serial then clear(model);s=nil end
     local deadline=model:GetAttribute("BossAttackAt")
     if not s and type(serial)=="number" and warning and model:GetAttribute("BossState")=="Windup"
-     and type(deadline)=="number" and deadline>now and deadline-now<=4
+     and BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4
      and model:GetAttribute("BossAttackImpactSerial")~=serial then
      -- Replication can expose the folder before all of its committed parts.
      local expected=warning:GetAttribute("BossMarkerCount")
@@ -79,12 +87,13 @@ connection=Run.Heartbeat:Connect(function(dt)
     end
     if s then
      local impact=model:GetAttribute("BossAttackImpactSerial");local at=model:GetAttribute("BossAttackImpactAt")
-     if (s.mode=="warning" or s.mode=="awaiting") and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
+     if (s.mode=="warning" or s.mode=="awaiting" and now<=s.untilAt)
+      and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
       if s.effect then s.effect:Destroy() end;s.effect=Effects.Build(workspace,model.Name,s.markers,true);s.mode="impact";s.at=at
-     elseif s.mode=="warning" and not warning then
-      -- Hold only bookkeeping for replication reordering near the committed deadline.
-      -- Never render an impact without its matching server confirmation.
-      local deadline=model:GetAttribute("BossAttackAt")
+     elseif s.mode=="warning" and (not warning or warning:GetAttribute("BossAttackSerial")~=serial
+      or model:GetAttribute("BossState")~="Windup" or impact==serial or not BossRules.WarningTimeOpen(deadline,now)) then
+      -- Stop drawing even if the old folder has not replicated away. Near the
+      -- deadline, keep the footprint briefly for a matching impact confirmation.
       if type(deadline)=="number" and math.abs(now-deadline)<=.25 and model:GetAttribute("BossState")~="Defeated" then
        s.effect:Destroy();s.effect=nil;s.mode="awaiting";s.untilAt=now+.2
       else clear(model);s=nil end
@@ -103,4 +112,6 @@ script.Destroying:Connect(function()
  stopped=true;if connection then connection:Disconnect() end
  for model in pairs(states) do clear(model) end
  if visibleHint then Players.LocalPlayer:SetAttribute("BossCombatHint",nil)end
+ if visibleArenaHint then Players.LocalPlayer:SetAttribute("ArenaBossCombatHint",nil)end
+ if visibleHintSource then Players.LocalPlayer:SetAttribute("BossCombatHintSource",nil)end
 end)

@@ -62,7 +62,7 @@ for p in (base+finish):
     for prefix,as_mat,rgb in grades:
         if name.startswith(prefix):
             if rgb:colour=tuple(int(v) for v in rgb.split(','))
-            if not p['collidable']:mat=as_mat
+            mat=as_mat
             break
     key=(shape,tuple(colour),mat)
     if key not in mesh_variants:

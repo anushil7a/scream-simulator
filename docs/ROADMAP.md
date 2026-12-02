@@ -1,5 +1,1746 @@
 # Scream Simulator development roadmap
 
+## Preparing the two places for publication
+
+The two-place rollback rehearsal identified a one-way trip if the new Hall sends a player to the archived empty Overworld. Bring up the playable child first. The next rollback check needs a hosted transfer and rejoin on isolated storage. [Revision combinations and rollback order](QUEST_WRITER_ROLLOUT_REVIEW.md#first-two-place-rollout-and-rollback)
+
+Two new level-one players completed a first fight in a local Studio server. The defender took 27 damage on the PvP floor and none on the safe apron during the same beam. The next voice check needs two admitted players with headsets in the isolated experience. [First-fight test and limits](RELEASE_HANDOFF.md#first-fight-from-the-hall-spawn)
+
+Native Studio confirmed the Hall Arena shortcut lands at Pulse Rally and the former Beach shortcut can no longer drop the owner into the void. Arena, Beach and Safe hub remain usable in the Overworld. Both worlds are in the [updated private test package](RELEASE_HANDOFF.md#december-2-private-test-candidate).
+
+The revised Hall and Overworld recognize the current experience owner for temporary levels, Fly and silent Fire. The old pair denied the owner. The rebuilt files passed 38 offline permission cases and 48 simulated save handoffs with start-place v27. Verify the HUD on owner and ordinary accounts in the hosted game after an approved upload. [Current place files and hashes](RELEASE_HANDOFF.md#december-2-private-test-candidate)
+
+Creator Hub showed a 50-player cap in each place and excludes playtesters under 16 from this private experience. Check the isolated test experience separately before booking the two-player voice and travel session. [Tester access and voice prerequisites](RELEASE_HANDOFF.md#tester-access-and-voice-prerequisites)
+
+The current maps can now be built for a separate private test experience with persistent QA progress and purchases disabled. The older travel-fixture commands also reject the production universe and both production place IDs. The next device run needs the owner's QA universe and two place IDs. [Isolated build and playtest](RELEASE_HANDOFF.md#build-for-an-isolated-two-player-test)
+
+Studio's read-only lookup and the store listing agreed for all eleven off-sale passes. With these responses, both packaged shops disabled every purchase button in the offline replay. The next commerce check needs configured offers and an approved entitlement/receipt test environment. [Store evidence](RELEASE_HANDOFF.md#private-two-place-build)
+
+The pinned Hall and Overworld passed 16 simulated save handoffs. The published start place v27 also preserved the checked progress in both directions with each candidate. Start place v2 removed a purchased Megaphone during acquisition. Exclude that revision from rollback, verify the active server versions, and rehearse a compatible two-place rollback on isolated storage. [Release files and remaining checks](RELEASE_HANDOFF.md#december-2-private-test-candidate) · [Published revision results](QUEST_WRITER_ROLLOUT_REVIEW.md#published-revisions-in-universe-10776634121)
+
+## Controller travel from the PvP Hall
+
+From the Rules tab, one D-pad Down now selects **Travel to Overworld**. Up returns to Rules. At the physical portal, opening a game panel hides its stock X prompt and cancels a hold already in progress. Closing the panel restores the prompt for a fresh hold. The Rules button still starts the usual five-second travel check. [Matched focus views](images/controller-travel-2026-12-02/first-down.jpg) and [portal prompt visibility](images/controller-travel-2026-12-02/portal-prompt.jpg).
+
+## Planting the Nexus plaza and Academy approaches
+
+The first walk from Nexus now passes low groups of four foliage crowns in six round plaza beds and four square Academy planters. They use the supplied KayKit bush, with different heights and rotations around the route. [Desktop comparison](images/nexus-planters-2026-12-02/plaza-desktop.jpg) and [phone-profile comparison](images/nexus-planters-2026-12-02/plaza-phone.jpg).
+
+## Reaching Ignis across the southern bridge
+
+Players can walk from the Garden across the bridge to Ignis without stepping through either side rail. The crest above the courtyard has a broken basalt rim and exposed amber rock at the low southern lip. [Summit before and after](images/caldera-summit-2026-12-02/summit-approach.jpg) and [bridge playtest](PLAYTEST_BACKLOG.md#caldera-summit-and-southern-bridge).
+
+## Reading the Captain’s Twin Sirens while firing
+
+When a player stood in one of the Captain’s two marked lanes, the ordinary phone camera compressed the gap into a thin band behind the avatar. The boss card, zone status and tracked guide now give the gap’s direction relative to the camera. In the same committed strike the cue changed from “Gap left” to “Stay in the clear,” then to “Gap back-right” after the player crossed into the opposite lane and turned the camera. [Before and after](images/stormbreak-2026-12-02/gap-bearing.jpg) · [Playtest conditions](PLAYTEST_BACKLOG.md#finding-the-captains-gap-while-aiming)
+
+## Seeing the level-30 beam while aiming at a boss
+
+With Aurelia under the reticle on the iPhone landscape profile, the avatar hid almost the entire level-30 beam. The two streams now spread earlier and stay apart through the middle of the shot. Their tips are visible on both sides of the player while the boss stays in view. From the side, both streams meet at the impact point. Beam Collection now explains the visual unlock every ten levels and the audio effect of equipping a sound. [Matched phone views](images/beam-unlocks-2026-12-02/centered-phone-before-after.jpg) · [Test conditions and limits](reviews/BEAM_MILESTONES_2026_11_16.md#level-20-and-30-on-phone-and-xbox-profiles)
+
+## Aurelia’s limestone coliseum
+
+Players approaching from Nexus City can see the arched entrance over the east ramp. Five open galleries frame the boss floor. The west gallery has a raised cornice and stone brackets above the existing walkable passage. The gallery positions leave the Garden slopes and the four original cover blocks clear. The stadium finish uses 142 parts, down from 144. [Floor view](images/aurelia-coliseum-2026-12-02/final-west-far-floor.jpg) · [Studio walkthrough and fight](PLAYTEST_BACKLOG.md#aurelias-entrance-galleries-and-beam-sightlines)
+
+## Keeping the player profile visible during boss fights
+
+In compact desktop windows, an aimed boss card could hide the coin count. The boss identity and damage now use separate rows in Roblox’s top inset when it has room. Studio verified aim changes and resizing during a live beam. Two local clients also confirmed that Aurelia’s lane instructions followed each player’s position during simultaneous fire. Next test touch movement with a second player on a physical phone. [Combat captures and limits](PLAYTEST_BACKLOG.md#two-players-firing-during-anthem-lanes)
+
+## Reading the counterstrike warning on a phone
+
+The Academy’s incoming-strike message now uses bold cream text on burgundy within the existing status strip. A timed tap on the visible Dodge button cleared the Rookie’s strike in Studio. The next check is whether a new player on a physical phone notices the warning in time during ordinary play. [Phone and desktop playtest](PLAYTEST_BACKLOG.md#spotting-and-acting-on-the-trainer-warning)
+
+## Academy trainer counterstrikes
+
+The Rookie braces behind mint cuffs, the Brawler twists into a coral-gloved strike, and the Elite raises both gold gauntlets. All three move during the existing 1.1-second floor warning. The floor ring remains the clearest cue from across the court. [Three strikes recorded in Studio](images/trainer-models-2026-12-02/counterstrikes.jpg)
+
+## Staying at the Rookie court after a knockout
+
+Players following the training guide can fight from outside the center marker. During a knockout, the guide now shows the selected fighter recovering and keeps the challenge count visible. The sparring cue returns when the fighter becomes reachable again. [Phone view during the recovery](images/rookie-court-2026-12-01/rookie-knockout.jpg)
+
+## Following the first fighter guide
+
+The Rookie route uses dark bronze markers on pale paving. Near a reachable fighter, the guide switches to sparring instructions and the fighter count while the remaining path stays visible. Walking away restores the distance and direction. [Phone playtest at the fountain and the court](images/rookie-court-2026-12-01/rookie-route-and-range.jpg)
+
+## First directions in Resonance Hall
+
+The Hall welcome now fits above the beam controls on the iPhone 7 landscape profile. It names the spawn shield and the portal on the safe apron. Players arriving from the other world also get a short direction to cross the blue line for PvP. [Join message in the phone HUD](images/hall-and-harbor-2026-12-02/hall-join-notice.jpg)
+
+## Distant water from Astral Sanctuary
+
+The high shrine overlooks the edge of the Terrain ocean. The distant water tiles now use a muted blue that follows the nearer water into the horizon. The Stormbreak lookout still looks across the animated Terrain surface. [Matched water views](images/astral-viaduct-2026-12-01/distant-water.jpg)
+
+## From the viaduct into Astral Sanctuary
+
+Plum slate paving now follows the turn from the Caldera ascent into the shrine. The existing arrow sits above the paving, and a bronze sill marks where the path meets the circular island. The survey crystal and Eclipse Conductor remain visible from the approach. [Matched Studio views](images/astral-viaduct-2026-12-01/shrine-landing.jpg)
+
+## Read the PvP boundary at Hall spawn
+
+The entrance board now says “CROSS LINE FOR PvP” above the ordinary touch HUD. The existing posts still define the same physical passage. On the two landscape phone profiles, the warning fits beside the menu at spawn and remains visible as players approach the blue boundary. [Before and after on both phone profiles](images/hall-and-harbor-2026-12-02/apron-warning.jpg)
+
+## Trees at Nexus and the Garden
+
+Six plaza beds hold broadleaf trees from the supplied KayKit forest pack. Three stone-pine silhouettes frame the east overlook above the seat. The Meridian, Garden and coastal approaches have eight date palms with divided, drooping fronds. Their original trunks still govern movement and beam cover. [Tree models and license](ASSET_INVENTORY.md#nexus-tree-models-on-the-current-development-branch)
+
+## Recognizing the Hall and Stormbreak on arrival
+
+Resonance Hall has a concert stage behind the north wall, seating along the sides and two lighting booms over the first pair of fighting-floor speakers. The protected apron, welcome message and Settings now name the Overworld portal in the paired Hall. The standalone practice place still names Training Landing. Stormbreak’s lighthouse has a pitched copper lantern roof, gallery rail and a keeper’s entrance that can be picked out from the harbor approach.
+
+The next release check is a private Hall → Nexus → Hall round trip on Roblox, including arrival on a physical phone and console. The local pair rehearses the travel channel in place. [Two-place handoff](RELEASE_HANDOFF.md#private-two-place-build)
+
+## Restored Overworld Garden PvP
+
+The five lower Garden terraces are back in play on either side of the café path. The old Garden floor covered 151,560 square studs. A staging overlay had disabled it and restricted Overworld PvP to the 10,568-square-stud Meridian Bowl. The restored floor covers 142,657.88 square studs; the current north promenade and the short coach approach account for the difference. The café and connectors retain their original safe routes. The Bowl keeps its taller combat volume, and Aurelia's separate coliseum stays safe from player PvP. The full map, minimap, world edge stripes and HUD use the same Garden boundaries.
+
+In two local Studio clients, a level-one beam reduced the defender’s health from 100 to 86 on grass, stayed at 86 for six aligned ticks on the safe café path, and fell to 73 on reentry. The HUD switched between the matching Garden and safe labels. The beam used synthetic microphone power. [Garden boundary and crossing evidence](../tests/evidence/overworld-garden-restoration-2026-12-01.json)
+
+## A meeting point in the PvP Hall
+
+Players can meet at the gold pulse just beyond the cyan spawn line. Two players standing on opposite sides of the pulse are within starting-beam range. A native no-jump walk from spawn covered 33 studs in 1.95 seconds, and rays between two positions 20 studs apart cleared the cover. The 12 new decorative parts do not register movement or beam hits. After moving the entrance sign 12 studs west, a second player-height Studio review found the warning readable at spawn and the center lane visible at the crossing. Clicking the Hall Rules travel button reached the expected local rehearsal confirmation. [Rally geometry check](../tests/evidence/hall-rally-2026-12-01.json)
+
+## PvP-first entry and return travel
+
+The private build pairs the Hall start place with Nexus Overworld. The Hall floor is 790 × 760 studs with nine fighting areas. After subtracting boundaries, the protected apron and cover, the playable footprint is about 54.6% of the union of the seven main Overworld island tops. This measures area; coast details and ornamental extensions sit outside the denominator. The old Hall occupied about 2.5% on the same reference. A zero-ID Studio run checked eight walking routes, eight rail jumps, all nine bay floors and the standalone practice portal. Linked travel, real device controls and permanent pass ownership still need private client verification. [Build and place handoff](RELEASE_HANDOFF.md#private-two-place-build)
+
+In the integrated local Hall, a server-accepted synthetic beam interrupted the attacking player's travel and reduced the other player's health from 100 to 97, cancelling their travel too. After recovery, the portal hold completed in 5.32 seconds including input time. In Nexus, a 4-stud move cancelled the channel and a native virtual-pointer click on the 652 × 44 travel button completed in 5.45 seconds. The terminal message fit in both desktop views. Both runs ended in their local place. [Native travel results](../tests/evidence/paired-travel-2026-12-01.json)
+
+
+The [Chronos workshop row](PLAYTEST_BACKLOG.md#the-watchmakers-row-in-chronos) connects three shopfronts to a single paved walk. Local Studio traversal reached the clockmaker’s threshold. The clock tower now has a pitched roof and a visible six-spoke escapement.
+
+In a [two-client Metronome encounter](COMBAT_PLAYTEST_QA.md#two-players-against-whispering-metronome), both players received the XP and coins for their individual damage shares and completed their own survey. The local fixture is available under `tests/metronome_coop`.
+
+On Meridian Bowl turf a Studio client with no nearby boss made 45 clock and 45 comfort calls in the original 1.5-second sample, and zero after the change. At spawn and near Metronome both builds sampled each animation slot. [Native counters](../tests/evidence/boss-scheduler-2026-12-01.json).
+
+## Microphone recovery during a spar
+
+The [touch retry shortcut](PLAYTEST_BACKLOG.md#recovering-from-a-failed-local-microphone-check) opens Settings at the existing retry control. The extra microphone panel previously covered part of a Rookie attack warning. The next device check is a real denied-permission and recovery cycle on touch hardware.
+
+## Project resident labels only when they can appear
+
+The resident scan checks eligibility for Talk, damage and speech before asking the camera to project a head. A wounded trainer can still qualify through its training court even at a distance. Stale labels still clear, and off-screen residents receive no Talk reach raycast.
+
+In a zero-ID Studio client, the previous and revised functions ran against the same 18 cloned residents and actual camera. Distant healthy residents needed 18 projections before and zero after. A distant wounded trainer in the viewer's training court needed one after. Mixed examples needed two or three depending on speech state. All returned the same Talk target and enabled the same boards. Ten native fixture assertions passed. A mocked 207-resident case fell to five projections, and reverting the gate restored all 207. These are per-scan counts, not whole-frame or physical-device measurements.
+
+[Tideglass Grotto](PLAYTEST_BACKLOG.md#the-sea-cut-shelter-at-tideglass) has a sea-cut arch and Keeper alcove. Native checks covered both pier routes and return travel after attunement.
+
+[Nexus fountain and civic gardens](PLAYTEST_BACKLOG.md#water-and-gardens-on-the-nexus-arrival-route) have native tablet-simulation views and three verified walking approaches.
+
+The [concert terrace overlooking Meridian](PLAYTEST_BACKLOG.md#the-concert-terrace-facing-meridian) has a shallow stone face beneath the speakers. Studio verified a continuous walk along the base.
+
+The [north entrance to Meridian Bowl](PLAYTEST_BACKLOG.md#entering-meridian-bowl-from-the-academy) frames the coach and ring. Two local Studio clients also [crossed the circular boundary during a sustained beam](PVP_READINESS_REVIEW.md#december-1--one-beam-across-the-meridian-bowl-boundary). Damage stopped outside and resumed on reentry. Physical microphone input and internet latency remain playtest gates.
+
+The [tablet sparring HUD](PLAYTEST_BACKLOG.md#seeing-the-trainer-during-a-tablet-spar) now clears the trainer and avatar during aimed attacks on roomy landscape touch layouts.
+
+The [trainer HUD check](PLAYTEST_BACKLOG.md#reading-trainer-health-while-sparring) covers the first spar on two landscape phone profiles, including the Galaxy safe area.
+
+The [first Rookie spar](PLAYTEST_BACKLOG.md#from-nexus-city-to-the-first-spar) now has a world-space introduction and a marked court entrance. Local Studio verified the Guide route from spawn and a level-one beam hit.
+
+[Titan Stadium](PLAYTEST_BACKLOG.md#watching-the-golem-from-titan-stadium) has open west spectator aisles and a slate resonator floor. Native Studio verified all twelve stair routes, the Golem sightline, and both attack warnings.
+
+The [landscape phone status strip](PLAYTEST_BACKLOG.md#reading-zone-warnings-on-a-landscape-phone) now uses 15 px text. Four phone profiles and one tablet passed native Studio fit checks.
+
+The [moving Bell Cascade check](PLAYTEST_BACKLOG.md#crossing-a-bell-cascade-warning-while-firing) verified that the aimed warning and zone status agree across a committed circle boundary. Human safe-route selection under beam effects remains open.
+
+The [Eclipse Conductor wardrobe](BOSS_FIDELITY_REVIEW.md#eclipse-conductors-coat-and-bells) passed matched Studio visual review and a local scripted beam hit against the active boss.
+
+The [Caldera–Astral viaduct](PLAYTEST_BACKLOG.md#recognizing-the-calderaastral-viaduct) now marks the ascent and shrine turn. The [cleared passage](PLAYTEST_BACKLOG.md#walking-from-the-caldera-to-the-shrine-ascent) retains its original walking surfaces and tether clearance.
+
+The [Eclipse Shrine arrival](PLAYTEST_BACKLOG.md#seeing-the-eclipse-shrine-from-the-causeway) passed native approach, combat and visual checks. The [compact level-lock card](PLAYTEST_BACKLOG.md#one-level-requirement-on-compact-touch-screens) now restores the overhead label on loss of aim or host visibility.
+
+The [boss warning roster](PLAYTEST_BACKLOG.md#reading-boss-warnings-at-floor-level) covers all fourteen patterns in local Studio. A follow-camera desktop fight also confirmed a walkable gap between Aurelia’s lanes on the light coliseum paving while the player fired a yellow beam. The next field check is how a new player reads those lanes on a physical phone with another player firing nearby.
+
+The [Metronome sickle study](BOSS_FIDELITY_REVIEW.md#whispering-metronomes-sickle) passed the native silhouette and moving-pose review. The [Pendulum Sweep camera check](PLAYTEST_BACKLOG.md#seeing-the-metronome-through-pendulum-sweep) records the corrected low-angle wash and the remaining physical-device checks.
+
+The [phone resident interaction check](PLAYTEST_BACKLOG.md#identifying-the-first-resident-on-a-phone) covers crowded spawn, switching conversation targets and native simulated touch. Check physical-phone readability while walking.
+
+The [first-session microphone check](PLAYTEST_BACKLOG.md#arriving-without-a-microphone-input) measured discovery and verified actionable overworld guidance in Studio. Next, test a physical microphone disconnect and reconnect with Beams off.
+
+The [Ignis organ and crest study](BOSS_FIDELITY_REVIEW.md#pyro-tenor-igniss-organ-shoulders-and-flame-crest) passed the scoped native visual review. The [quiet-stop timing follow-up](reviews/BEAM_MILESTONES_2026_11_16.md#quiet-stop-timing-follow-up) measured five Golem encounters; all ended by explicit stop. Physical-device input and frame-time checks remain open.
+
+The [Golem warning and high-tier beam review](PLAYTEST_BACKLOG.md#seeing-the-golem-during-a-high-tier-beam) records the corrected low-camera wash. The [level-100 capstone comparison](reviews/BEAM_MILESTONES_2026_11_16.md#galactic-singularity-at-level-100) distinguishes its paired rails from level-90 lightning. Physical-phone recognition from a moving player's camera remains open.
+
+The owner activated [Adaptive Swarm V3](SWARM.md) on December 1. The [staging audit and improvement queue](PLAYTEST_BACKLOG.md#december-1-staging-audit) track native evidence, reviewer findings and outstanding gates. Visual work comes first.
+
+Chronos now has a traversable clock court. Boss labels, notifications and tablet action placement have matched Studio evidence in the staging audit. A local basalt shelf study passed visual and traversal checks on EastLava11. The wider channel still needs an approved surface treatment. The early base-Gold waves and FireBeam slash correction have native evidence. An oblique Aurelia encounter exposed a free-aim miss on her torso. The corrected shot and solid-cover control passed in Studio. Aurelia’s ranged warning now has bronze edges that read over pale paving during a gold beam. The wide-screen boss card and optional damage recap now clear the impact point. The [level-30 fork](reviews/BEAM_MILESTONES_2026_11_16.md#level-30-from-the-firing-players-camera) now reads as a narrow channel beside the level-20 wave in stock desktop views. The [Aurelia study](BOSS_FIDELITY_REVIEW.md) records the new shin plates in native combat and the early beam comparison on a constrained phone profile. The [landscape phone correction](PLAYTEST_BACKLOG.md#keep-boss-warnings-visible-on-landscape-phones) clears the warning at the player’s feet. Aurelia’s revised face and collar passed native field and moving close-up review. Typhon and the Golem now identify both crossing lines; test whether players can spot the far strip and reach safety from an ordinary phone camera.
+
+Development tooling was audited December 1, 2026. The [registry](../TOOL_REGISTRY.md) links the versioned Lune fixture and security decisions. Use Studio for the next native gameplay or rendering check.
+
+The [Stormbreak gatehouse](PLAYTEST_BACKLOG.md#stormbreak-gatehouse-and-guarded-shore-lookout) now connects the harbor approach to the shore lookout. Desktop and landscape phone-profile traversal passed. The [cove beneath the lookout](PLAYTEST_BACKLOG.md#stormbreak-cove-below-the-harbor-lookout) now slopes to the sea and back. Typhon's [phone escape cue](PLAYTEST_BACKLOG.md#find-an-exit-from-typhons-cross-on-a-phone) passed a native stationary damage control and a walking escape with a moving obstacle. The [Golem's revised gauntlets](BOSS_FIDELITY_REVIEW.md#decibel-golems-speaker-gauntlets) passed the scoped Studio review. The [landscape phone voice header](PLAYTEST_BACKLOG.md#keep-voice-guidance-beside-the-beams-control-on-landscape-phones) now leaves the aiming area visible. Check additional boss and NPC silhouettes from normal player viewpoints.
+
+## Master Overworld staging playtest
+
+Build the separate local place with `python staging/master-overworld/build.py` and open `build/MasterOverworld-Studio.rbxl` in Studio. Press Play to construct the world. The stage uses temporary progress and the existing combat, voice, gear, boss, and quest systems.
+
+Nexus City and five boss districts connect through the existing island routes. Meridian Bowl uses a circular server combat volume and matching minimap. Each regional crystal unlocks a Nexus return dial and a local survey objective. The outer pier leads to Tideglass Grotto and a sparring deck. The daily signal grants local coins once per UTC day during the session.
+
+Independent offline review caught and corrected a misplaced arena coach, obstructed clock dial, and blocked sightlines to the Astral portal and caldera. A one-player native Studio run verified 748 anchored stage parts, ground under all seven boss homes, streamed arena turf, the safe and PvP HUD states, native water and ridge voxels, and the transit labels. Native pathfinding returned Success for all five crystal-to-boss routes plus four hub, arena and pier routes. A scripted daily prompt displayed 10 coins. Physical input and a second player remain open. Before promotion, check streamed entry, multiplayer boundaries and boss approaches, controller interaction, lighting and mobile performance. The generated route overview and seven-view geometry study are in the local build folder.
+
+## Keep the Siren Captain's horns inside the Twin Sirens warning lanes
+
+- Reduced the Captain's body roll during the Twin Sirens windup from -4 to -1.5 degrees and at confirmed impact from +3 to +2 degrees. The horns still follow the body. Warning geometry, cast timing and server damage use the existing rules.
+- The Luau pose fixture reproduced the right horn pointing outside its lane at full windup and the left horn mouth sitting outside its lane at confirmed impact. At the far edge, the right windup centerline moved from +8.72 to +7.91 studs in the [4, 8] lane. At impact, the left mouth moved from -8.02 to -7.82 studs in the [-8, -4] lane.
+- The regression checks both horns at full windup and confirmed impact, from the lip centroid to the lane's far edge. Restoring either original roll fails its corresponding check. This measures the authored transforms in a numeric Luau fixture. Studio review of the animation, warning readability and full horn silhouette is pending.
+
+
+## Skip redundant combat HUD writes
+
+- Beam screen feedback leaves its resting frames alone. Only the active launch rays or active hit marks update. Each group returns to its original resting appearance when it expires, is blocked, or clears. Existing timing, hit limits, reduced effects and cast color remain intact.
+- The aimed-target card now applies the final text and color only if either changed. Raycast cadence and all target, range, warning, cooldown and boss-health decisions keep their existing rules.
+- Counted GUI doubles measured 9,900 writes before and zero after across 300 idle beam-feedback frames. The same steady aimed target went from 240 text and 120 color writes to zero across 120 aim samples. An independent 1,800-frame mixed-effect replay matched all visual properties and timing fields while reducing writes from 60,395 to 33,363. The replay used 60 Hz frames, launch attempts every 19 frames, hit attempts every 11, periodic Clear, hidden and reduced states. Matching properties and assignment counts were verified in the mock runtime. Frame-time impact remains unmeasured.
+- Focused checks passed 126 beam-feedback assertions, 101 client hookup assertions and 200 aimed-readout assertions, with negative controls for idle work and lost HUD feedback. See build/verify-combat-hud-writes-final.json. Studio had no connected test session. Next compare normal and reduced effects in a signed-in Studio run with overlapping casts and representative devices.
+
+
+## Hand controller focus to the first-upgrade quest
+
+- Using View Quest or Solo Quest from the Megaphone card now takes a controller from the selected Gear shortcut to the promoted quest’s Accept, Switch, or Restart button. That button still requires a separate press. A disabled or unavailable action, pointer activation, and an open Roblox system menu leave focus on the Quests tab.
+- The mocked Gear callback at 80 coins reproduced the old handoff to the Quests tab while Beach was unlocked. The correction exercises eight handoff cases and preserves the server’s confirmation requirement. The full quest renderer checks cover promotion, compact action size and switch/restart wording. See build/verify-gear-quest-focus-final.json.
+- Independent review cleared the focus and state transitions. Studio remained unavailable for a native rerun. First-upgrade rewards and equip have earlier staged coverage. The unified unassisted first upgrade and repeat controller-button dispatch on a physical device remain open.
+
+
+## Preserve touch controls disabled by another client component
+
+- The HUD now changes Roblox’s touch-control setting only for a menu interval. If the controls were enabled and the HUD hid them, closing the panel or retiring the HUD restores them once. An already-disabled setting is preserved. If the HUD observes another component re-enable the controls during that interval, it releases its claim.
+- The old client failed a regression by overriding an external disable during ordinary touch gameplay. The focused fixture passed 58 navigation checks with seven negative controls. The startup lifecycle fixture covers both HUD-owned teardown and an intervening external change. See build/verify-touch-controls-ownership-final.json.
+- The native rerun stopped at the Studio sign-in screen. The previous emulated hybrid trace still does not establish a movement failure. Next verify sustained before-and-after controller movement and touch-menu access on an actual tablet or in a signed-in Studio session.
+
+
+## Show the controller Menu shortcut on touch-capable devices
+
+- A gamepad player now sees MENU [Y/△] when the Menu button is at least 74 pixels wide, including on a device with touch available. Smaller buttons keep MENU, and switching to touch removes the shortcut. Gear Ready retains its own line.
+- In the same zero-ID City Studio place, the iPad Pro M4 preset and PS5 controller emulator reported a touchscreen and one controller with Gamepad preferred. The normal 74 × 46 HUD button previously said MENU and now says MENU [Y/△]. Its native text measured 71 × 14 pixels and fit. Staged probes confirmed the Gear Ready caption, compact fallback and touch-return copy. See build/hybrid-menu-caption-native/native-result.json.
+- The test reproduced the missing shortcut before the fix. Independent review and the focused action suite passed 35 assertions and 16 negative controls. See build/verify-hybrid-menu-caption-final.json. The separate mixed-input movement hypothesis and a real tablet/controller handoff remain open. The prior Studio preset and start page were restored.
+
+
+## Preserve beam readiness on the Hall’s safe apron
+
+- Players can turn Beams on before stepping onto the floor. New automatic casts wait until the player enters the PvP floor. Continued apron speech asks for quiet at entry, and a fresh onset can then fire. On the apron, the meter keeps the floor instruction and hides the start threshold. Existing cooldown, active cast and portal cleanup paths retain priority.
+- Matched zero-ID Hall Studio runs fed staged amplitude through the normal client. The baseline sent and accepted an apron Begin and had 4.82 seconds of cooldown after it stopped. The candidate sent no Begin on the apron or on entry with held speech, showed Go quiet at entry and accepted the fresh onset after silence. In the candidate, an already active floor cast remained active on the return to the apron.
+- A native Action RemoteEvent probe rejected a raw apron request without acknowledgement or cooldown, fenced its sequence against replay after entry and accepted a newer request on the floor. Holding the actual Training City prompt then stopped a floor-started cast carried onto the apron, cleared its profile and showed the local rehearsal confirmation with 4.90 seconds of cooldown left. See build/hall-apron-admission-native/native-result.json. Input and positions were scripted. Real speech, controller movement, two-person damage and linked travel remain release checks.
+- Independent review cleared the change. Focused checks passed 60 client-control assertions, 123 server dispatcher assertions, 312 voice HUD assertions and 874 notice assertions, with negative controls for missed admission, stale quiet, replay, City practice and active-cast continuity. See build/verify-hall-apron-admission-final.json.
+
+
+## Give Decibel Golem’s Woofer Slam ground contact
+
+- Both fists now drive down into the marked circle and rise from the floor during recovery. The change uses the existing confirmed impact and preserves the windup, warning footprint, reduced-effects pose and server damage.
+- Matched zero-ID City Studio runs used a staged level-30 avatar and the live 292-part rig. Each fist’s lowest sampled point went from 5.96 studs above the floor to 0.37. Both runs dealt 31 damage and recorded zero foot drift after the committed turn settled. The first baseline sampled the turn itself, so the matched runs started the foot measurement late in windup. See build/golem-woofer-native/native-result.json.
+- The numeric pose suite passed 313,625 assertions and four new negative controls covering missed contact, floor penetration, foot drift and shoulder separation. The lowest fist or knuckle at the exact authored contact was 0.168 studs above the floor and 9.62 studs from the center of the 12-stud warning circle. See build/verify-golem-woofer-final.json.
+- Next, review whether an automatic beam should start on the Hall’s safe apron. A synthetic playthrough reproduced a full cooldown from a harmless apron cast just before entering the floor. The tablet preset reported no connected controller, so native hybrid movement remains open.
+
+
+## Stop HUD sprint when its controller disconnects
+
+- Using A or Cross on the selected Sprint button now ties the toggle to that controller. It stays on after an L3 release, then sends Sprint OFF once if the owning controller disconnects. Disconnects from other controllers leave it alone. The ordinary L3 hold, keyboard hold and touch toggle keep their existing release behavior.
+- The baseline left sprint on after the owning controller disconnected. Independent review reproduced the failure and passed the correction. The focused run exercised 119 actual client callback assertions and 25 negative controls using simulated input. See the full build report at build/verify-hud-sprint-disconnect-final.json.
+- Matched zero-ID City Studio sessions staged the HUD activation and controller disconnect callbacks. The baseline kept the client toggle and server sprint request on after both disconnects. The candidate stayed on after Gamepad2 disconnected and turned both states off after Gamepad1 disconnected. The real local Action RemoteEvent carried the requests. See build/sprint-disconnect-native/native-result.json. The first probe failed because its fixture used a shadowed variable and was rebuilt before the comparison.
+- The local City and Hall travel rehearsals still contain the two portal prompts. The travel replay passed 60 simulated gate assertions, 8 adapter and guard checks and 12 map-guide checks. Confirm the round trip with the approved isolated place pair. Test actual controller disconnect on physical hardware.
+
+
+## Explain a timed-out beam while aiming
+
+- The aimed PvP and training cards now say **Beam interrupted** during cooldown when the replicated timeout belongs to the matching ended cast. A normal release keeps **Beam cooldown**. Cover, spawn protection, and an incoming training strike retain their priority.
+- The regression reproduced the generic cooldown on both target cards. The beam control and aim card now share the sequence comparison. See `build/verify-beam-interrupt-aim-final.json`.
+- Matched zero-ID City Studio fixtures used Rookie's native aim ray and the real server timeout after a scripted start. With about 4.58 seconds of cooldown remaining, the revised white label said **Beam interrupted**. A scripted stop and a deliberately staged older timeout marker used **Beam cooldown**. All eight samples fit the 310 × 40 card. The fixture used synthetic mic readiness and a staged input sequence. The Beams control continued to show its local retry caption in the fixture. See `build/beam-interrupt-aim-native/native-result.json`.
+- Independent review cleared the change with 200 aim checks and 86 negative controls plus the VoiceReactor and server deadline suites. Both disposable Studio sessions closed. Physical controls and live input interruptions remain open.
+
+## Answer a repeated portal hold while the transfer is pending
+
+- A valid repeat hold now re-shows the current opening or connecting notice while a transport attempt is pending. It returns before combat preparation and keeps the original attempt. The existing queue leaves an identical visible notice alone. A matching failure still allows a fresh hold to start a new attempt.
+- Previous native timing showed gaps of 2.07 and 14.92 seconds with no portal notice while an attempt was still pending. The focused regression failed on the old silent repeat and now covers both waiting phases, out-of-range and defeated avatars, and stale failure handling. See `build/verify-portal-pending-feedback-final.json`.
+- Matched zero-ID Hall Studio runs used the actual Training City prompt and UI with an in-memory transporter. After the connecting notice expired, a second hold left the baseline HUD blank. The corrected build showed the connecting message again and both stayed at one transfer attempt. Both showed a matching simulated failure and accepted a new hold for attempt two. All visible samples fit the 624 × 16 label. See `build/portal-pending-feedback-native/native-result.json`.
+- Independent review cleared the change. It passed 60 travel gate assertions and 874 notice assertions with negative controls. Both disposable fixtures closed. An actual round trip still requires the authorized isolated City and Hall places.
+
+## Keep a high-tier near miss from washing out the defender
+
+- A nearby, uncrowded incoming beam at levels 80–100 now uses the existing quiet silhouette when the local avatar is within the widest imported ribbon's radius. The check uses the finite beam path and the shared width multiplier. The attacker's rendering, smaller tiers and server damage retain their existing rules.
+- The baseline failed a client regression for an avatar inside the broad ribbon and outside the attack cylinder. The corrected run retained the exit margin and restored detail outside it. Independent review cleared the change, with 495 client assertions and 7,514 template and pool assertions. See `build/verify-hollow-defender-guard-final.json`.
+- Matched zero-ID Studio screenshots at a five-stud offset showed a white ribbon and lightning around the mannequin's head before the fix. The revised view kept a thin shaft and yellow collar, with the caster and defender easier to see. Both camera angles changed from 77 procedural pieces and a 13.53-stud imported ribbon to four pieces and no imported ribbon. The centered control kept eight staged contact strokes in both builds. See `build/beam-readability-native/native-result.json` and its six source-matched screenshots.
+- The fixture used fixed cameras, staged avatars and a synthetic contact. It does not establish moving-camera readability, real damage or physical-device performance.
+
+## Verify beam template texture loading in Studio
+
+- A disposable zero-ID Studio client cloned the production effects at levels 1, 50 and 100. All 87 Beam and ParticleEmitter texture requests succeeded, as did a subsequent Decal check for all 44 distinct IDs. Both Hollow Purple core layers fetched. The generic `203785492` warning also occurred in the existing blank-place control. See the [asset inventory](ASSET_INVENTORY.md#current-beam-template-textures) and `build/beam-texture-native/native-result.json`.
+- The widest enabled native Beam endpoint at a staged combat width of 5.5 studs measured 3.30 studs for Starter Beam, 7.59 for FireBeam and 13.53 for Hollow Purple. These are textured plane dimensions. Pixels, contrast and overlap still need gameplay-camera comparison before changing the authored scaling.
+- Independent source review confirmed the texture dependencies and existing solid-line and procedural fallbacks. Game source and assets were preserved. Next verify visual contrast and fetch permissions in the approved isolated experience before release.
+
+## Reuse steady tint and ring calculations during beam effects
+
+- The client computes shared ring appearance once per ring and reuses tints for filaments, details and confirmed-hit strokes. The same colors, geometry, opacity and cleanup rules apply across regular, crowded and Reduced Effects paths.
+- A warmed level-100 beam with confirmed contact took 147 tint blends before and 10 afterward in the instrumented renderer with Instance doubles. The 7,514 milestone checks and 34 negative controls passed. Four new controls restore repeated tint work in individual effect paths. See `build/verify-beam-tint-reuse-final.json`.
+- Matched zero-ID Studio runs checked 55 native property snapshots across 11 levels and five effect modes. Part, beam and emitter counts matched in all 12 alternating timing pairs. Each block measured 30 warmed samples of 24 level-100 beams at 1919 × 1079. The median of block medians changed from 4.126 to 3.828 ms with regular effects, 0.860 to 0.863 ms in crowded mode and 0.261 to 0.263 ms with Reduced Effects. All four regular medians and p95s fell. Crowded and Reduced Effects timings showed no clear gain. Both pools cleared. See `build/beam-tint-native/native-result.json`.
+- Independent review cleared the renderer change. The native comparison measures synchronous scripting time on this PC. GPU work, whole-frame time, real multiplayer and physical-device performance remain open.
+
+## Move controller focus from Gear to the earned reward
+
+- Activating **View Rewards** from the selected Gear button with a controller now focuses the live **Claim** action in Quests. A separate activation still claims the reward. Pointer and touch activation retain the normal Quests opening behavior. The handoff avoids taking focus from another selected control or from the Roblox menu.
+- Reproduced the old focus on the Quests tab. The regression covers both active and previously completed quests, mouse input, an unselected shortcut and the Roblox menu. See `build/verify-gear-claim-focus-final.json`.
+- Matched zero-ID Studio runs invoked the live callbacks with staged input. The baseline selected the Quests tab, while the corrected build selected the fully visible 116 × 44 **Claim** button. The wallet stayed at 20 when opening and reached 100 after a separate claim. Repeating the server request kept it at 100. Pointer activation still selected the Quests tab in both builds. See `build/gear-claim-focus-native/native-result.json`.
+- Independent review passed the Gear, modal focus and server claim suites, including 38 Gear and 25 modal negative controls. Both fixtures closed. Physical controller button dispatch and an unassisted first upgrade remain open.
+
+## Make the aimed Rookie card warn about an incoming strike
+
+- The aimed fighter card now says **Move or dodge** while the shared warning check puts the player inside a live training strike. It returns to the normal fighter cue when the player moves clear or the warning expires. Spawn protection and movement restrictions keep their priority, and ordinary resident cards retain their existing guidance.
+- The regression failed on the original gold ready cue and verifies warning, cooldown priority, shield, dodge, ordinary residents and recovery. See `build/verify-rookie-strike-aim-final.json`.
+- Matched zero-ID Studio fixtures aimed the actual camera ray at Rookie. Inside a staged strike, the old card stayed gold and the revised card showed **Move or dodge** in white. Stepping five studs clear or expiring the warning restored gold. Both builds showed **Finish dodge** during an active dodge. All ten settled samples fit the 310 × 40 card. An early sample in each showed **Turn on Beams** before readiness settled. See `build/rookie-strike-aim-native/native-result.json`. The fixture staged microphone readiness, strike attributes and dodge timing. Both Studio sessions closed.
+- Independent review cleared the change with 196 aim assertions and 84 negative controls, plus the zone and strike suites. Human reaction timing and physical controls remain open.
+
+## Give Ignis a planted Backdraft stomp
+
+- Ignis winds up Backdraft by drawing his right boot back from the hip, then returns it flat to its standing position on confirmed impact. The left boot stays planted. An interrupted attack relaxes out of anticipation, and Reduced Effects uses the standing pose. The server still owns the timing, warning circle and damage.
+- The authored rig regression reproduced the old flat-foot lift. Independent review passed 312,887 pose and controller assertions and three new negative controls for a flat windup, a floating contact and a moving supporting foot. See `build/verify-ignis-stomp-final.json`.
+- Matched zero-ID City Studio runs sampled the live 269-part boss rig. Windup pitch changed from 0 to about 22 degrees back, with a flat return at impact in both runs. The revised toe landed about 1.36 studs closer to its standing position. Both staged hits dealt 43 damage. One candidate run sampled a brief change as the boss turned. A fresh replay recorded zero supporting-foot drift through the committed windup and recovery. See `build/ignis-stomp-native/native-result.json`. No screenshots, real microphone input or physical-device play were captured.
+
+## Give players an aim correction at the edge of a PvP target
+
+- The aim card used to show a gold **Arena opponent** label if the camera ray hit a player model inside range and clear of cover. A beam could still miss if the opponent's root was outside the beam cylinder. The card now says **Aim at center** in white when that happens. Shield, movement, range, cover and beam readiness keep their existing priority.
+- The lane check reproduced the mismatch before the fix and compares the actual client preview to the server's inclusive beam-width rule at two widths. Independent review passed 282 focused checks and 89 negative controls. See `build/verify-pvp-aim-edge-final.json` for the aggregate. Aim feedback estimates current positions. The server still determines damage using its own positions at the time it processes the attack.
+- Matched two-client, zero-ID Hall Studio runs fired through the actual Action remote with staged positions, a fixture part on the target avatar, native raycasts and synthetic mic power. The off-center cast left the target at 100 HP in both runs. The old card was gold and the revised card showed **Aim at center** in white. Centered shots damaged the target in both runs. Post-stop cards showed **Beam cooldown**, and all eight labels fit. See `build/pvp-edge-native/native-result.json`. Physical aim and real microphone input remain untested in this pass.
+
+## Keep optional Megaphone purchases out of stronger gear guidance
+
+- Gear now shows the Megaphone cost and coin shortfall without sending players to Mar when they already own stronger gear. Fresh players still get the route, and players with enough coins can intentionally buy and equip the Megaphone.
+- Matched zero-ID City Studio fixtures checked fresh and stronger-gear wallets at 80 coins, then tested the actual server Gear action at 100 coins. The old card sent both 80-coin players to Mar. The revised stronger-gear card showed a disabled **Need 20 coins** action. The purchase equipped Megaphone and left zero coins. All sampled labels fit at 1919 × 992. See `build/optional-megaphone-native/native-result.json`.
+- Regression coverage includes legacy and current ownership records and two negative controls for the route and farming copy. The Studio runs used seeded wallets and scripted action requests. Physical controls and an unassisted, real-voice first session remain open. See `build/verify-optional-megaphone-final.json`.
+
+## Explain when the next beam is available at Rookie training
+
+- The aimed training card now says **Beam cooldown** or **Go quiet** when the beam is throttled or needs a reset. It matches the sparring guide and shares the PvP card's beam status checks. Shield, range, cover and movement retain their priority.
+- In matched zero-ID City Studio fixtures, the old card stayed gold during cooldown, quiet reset and retry even though the guide said to wait. The corrected card showed the three neutral restrictions and returned to gold on readiness. All four labels fit the 310 × 40 card. See `build/rookie-readiness-native/native-result.json`.
+- Independent review passed 187 readout assertions with 78 negative controls, 80 cover checks and 310 VoiceReactor checks. See `build/verify-rookie-readiness-final.json`. The probe staged aim and microphone states. Unassisted real-voice play from spawn through the first upgrade still needs eligible players on physical devices.
+
+## Show the response when a player uses the PvP portal
+
+- Actionable portal updates now interrupt ordinary receipts and guidance. Save warnings and urgent notices still take priority. The latest portal result replaces older progress messages, and the suspended receipt resumes afterward. Passive arrival guidance keeps its ordinary priority.
+- In matched zero-ID City Studio rehearsals, a scripted hold on the real portal prompt worked in both builds. The baseline HUD kept the Rookie receipt. The revised HUD confirmed the hold, showed the staged save and knockout warnings first, then showed the staged retry and returned to the receipt. All six sampled labels fit, and the final queue had no stale portal notice. See `build/portal-response-native/native-result.json`.
+- Independent review cleared the change. Passed 874 notice assertions with 74 negative controls, 255 save/State assertions with 26 controls and the focused travel suite with 39 controls. See `build/verify-portal-response-final.json` for the full run. The receipt, warnings and retry were staged. The real City–Hall round trip still needs an approved isolated experience and both test place IDs.
+
+## Make Metronome's Resonance Kick read as a kick
+
+- The left boot and greave now draw back, swing forward from the hip at confirmed impact and settle. The supporting foot stays planted. The client uses the existing attack stages and preserves the server's warning lane and damage.
+- Matched zero-ID City Studio runs staged the same strike against a level-10 avatar. The old boot stayed vertical. The new boot pitched about 12 degrees in windup and 32 degrees in follow-through. Its toe reached 7.38 studs forward at 4.16 studs high, with no supporting-foot displacement during the sampled strike. Both runs used the native 275-part boss rig and dealt 23 damage. See `build/metronome-kick-native/native-result.json`.
+- Independent review passed 312,637 pose/controller assertions and the four new negative controls for missing anticipation, translation-only impact, overrotation and floor penetration. See `build/verify-metronome-kick-final.json`. Physical-device readability and unassisted play remain open. Next local candidate: reproduce an actionable portal result queued behind an unread training receipt, preserving save-warning priority.
+
+## Let controllers read long notices without leaving menu focus
+
+- **RT / R2** pages an overflowing notice with overlapping lines. The notice still needs bottom exposure and reading time before the queue advances. A press works with digital or analog controller events and pages once per release cycle. Pointer and touch scrolling still work.
+- In a zero-ID City Studio playtest, the PS5 emulator sent analog changes without a button-begin event. The final build moved the staged save warning from 0 to 28 and then to its 64-pixel bottom over three trigger presses. The header and body fit their text allocations, the last line was visible, and the Quests tab stayed selected through dismissal. The fixture staged the notice size, controller mode and window focus for the docked emulator. Earlier diagnostic fixtures failed to initialize or did not page. See `build/controller-notice-native/native-result.json`.
+- Independent review passed 866 notice assertions with 70 negative controls and 116 controller assertions with 23 negative controls. See `build/verify-controller-notice-analog-final.json` for the full run. Physical console, real voice, linked travel and live persistence remain open. Next local visual candidate: Metronome's committed kick moves the boot forward without pitching it. Check the authored rig and preserve its existing warning footprint.
+
+## Explain the quiet reset on the aimed PvP card
+
+- The opponent card now says **Go quiet** while the armed voice gate is waiting for silence or a failed start acknowledgement is still in its retry delay. Aiming at an otherwise reachable opponent returns to gold after the reset. Cooldown, shields, range and cover continue to take precedence where applicable.
+- Matched zero-ID Studio runs with two local clients reproduced the old gold cue during both quiet and retry states. The corrected live card showed neutral **Go quiet** in both, returned to gold after quiet input, and retained **Beam cooldown** and **Your spawn shield**. All five samples fit the 310 × 40 card. See `build/pvp-voice-reset-native/native-result.json`.
+- Independent review cleared the change. Passed 181 focused assertions, 76 negative controls and all 323 verification commands including Rojo builds. See `build/verify-pvp-quiet-final.json`. Studio staged the microphone amplitude and retry deadline. Physical microphones, console and phone hardware, and live multiplayer remain unverified.
+
+## Match the aimed PvP card to current beam readiness
+
+- An otherwise reachable PvP target now shows **Check Beams**, **Turn on Beams**, or **Beam cooldown** in the neutral color while the player cannot fire. Zone, protection, movement, range and cover cues retain priority. The gold opponent cue returns when the local beam is armed and ready.
+- In matched zero-ID Studio Server & Clients runs, a real local opponent stood eight studs away in the white Coliseum. The baseline retained the gold cue with the mic unavailable, Beams off and an active cooldown. The rebuilt card showed all three corresponding states and the existing shield warning. All five samples fit the 310 × 40 native card. See `build/pvp-voice-readiness-native/native-result.json`.
+- Independent review passed 176 aimed-readout assertions, 73 negative controls, cover and VoiceReactor checks, and a mocked replay of the real call path. See `build/verify-pvp-readiness-final.json` for full local verification. Studio staged camera, readiness, cooldown and shield. No beam was fired, and live voice and physical console checks remain open.
+
+## Show both confirmed outcomes when a named strike overlaps a dodge
+
+- The defender badge now displays red **HIT + DODGE** while both confirmations are current. The boss, trainer, or beam caption appears when its hit is the only current result. Hit and dodge timing continues to come from the existing client feedback windows.
+- Matched zero-ID Studio runs sent real local Effect packets to the live Humanoid in the white Coliseum. The old badge hid the evade when a boss hit and beam dodge overlapped in either order. The corrected label fit the 116 × 18 allocation in both orders and after a trainer dodge followed by a hit. The later boss hit resumed its named cue when the earlier dodge expired. A later dodge cleared with its earlier hit, with no evasion-only tail. See `build/defender-mixed-source-native/native-result.json`.
+- Independent review cleared the change. The focused suite passed 489 integration assertions and 75 negative controls, plus 1,828 HUD checks. See `build/verify-mixed-defender-final.json` for full local verification. The local Effect packets were staged. No real damage, mic input or physical-device multiplayer was exercised in this fixture.
+
+## Show Boardwalk Dash actions at the start and finish
+
+- The selected guide uses the server’s current race marker to name the Start or Finish prompt at arrival. The compact objective retains progress and the countdown. A finish marker whose remaining time reaches zero briefly says **Expired** until the server clears it.
+- In matched zero-ID Studio runs, the old full guide said **Arrived** at both endpoints and the compact tracker omitted the prompt action. The rebuilt full guide named both prompts, and both compact clones fit at 104 × 46 and 52 × 46. At the finish they kept the 22-second count. The normal server prompt handler still started 25 seconds and settled the run at 1/1 in both builds. The fixture staged positions and invoked the handler directly. See `build/dash-arrival-native/native-result.json`.
+- Independent review passed the navigation catalog, 334 guide and compact assertions, 67 negative controls, and the local prompt suite. See `build/verify-dash-arrival-final.json` for full verification. The zero-time finish guard passed a separate negative control. This pass did not rerun the full promenade or use a physical device.
+
+## Guide the active Crowd quest into the west courtyard
+
+- Before acceptance, the route still leads to Eric Sol to unlock Three’s a Crowd. An active quest, including the Guide Quest shortcut on the Megaphone card, now leads farther into the west courtyard. The arrival says **Hit 3 NPCs in one beam** and the compact objective keeps a short cue and quest progress.
+- The zero-ID Studio baseline arrived at Eric and still said **Talk to Eric Sol**. The corrected native guide reported a route about 12 studs from the staged start near Eric. Roblox pathfinding succeeded and a scripted Humanoid walk arrived on Academy Plateau. The live guide and both 104 × 46 and 52 × 46 compact clones fit. See `build/crowd-route-native/native-result.json`.
+- Independent review checked quest and Gear behavior. The navigation catalog suite, 324 guide and compact assertions, 65 layout controls, and 190 combat quest checks passed. See `build/verify-crowd-route-final.json` for full local verification. The courtyard is a search area for roaming NPCs. Human voice, finding three targets and completing the quest unassisted were outside this staged route check.
+
+## Preserve controller focus on a quest Guide through progress updates
+
+- Quests restores focus to the same quest's Guide after a redraw. If a new reward card moves it, the scroll adjusts to keep the selected button fully visible. Removed guides and transactional actions such as Claim continue to fall back to the Quests tab.
+- In matched zero-ID Studio runs with PS5 emulation and staged controller mode, Garden progress 0→1 moved focus from Guide to the Quests tab in the baseline. The final build kept Garden Guide selected at scroll Y = 900, then adjusted to Y = 966.6 when the Beach reward card appeared. The first correction clipped 0.4 pixels after reward insertion. A one-pixel scroll margin cleared the clipping in the rebuilt fixture. Completing Garden and then claiming it each returned focus to Quests. The fixture staged temporary quest progress and claims through State. See `build/quest-guide-focus-native/native-result.json`.
+- Independent review and the focused checks passed 168 modal assertions, 25 negative controls and 1,822 quest rendering assertions. See `build/verify-quest-guide-focus-final.json` for full verification. A physical controller test and unassisted first-upgrade play remain open.
+
+## Match Rookie training instructions to an incoming strike
+
+- The selected training guide shares the zone badge's existing player-position and strike-window check. It says **Move or dodge** instead of inviting the player to fire from inside a committed strike. The most compact button says **Dodge** and retains progress and Clear.
+- Paired zero-ID Studio runs staged the player on the Rookie pad and set the strike attributes. The old zone badge warned **Move or dodge** while the live guide and both compact clones invited a shot. The corrected live guide warned at the center and resumed **Aim at the fighter and speak** after moving five studs east or expiring the strike. Both settled compact clones fit at 104 × 46 and 52 × 46 pixels. The first compact sample immediately after staging showed **Sparring pad**. See `build/rookie-strike-guide-native/native-result.json`.
+- Independent review cleared the change. The focused guide suite passed 319 assertions and 64 negative controls, and the map and zone suite passed 15,164 assertions. See `build/verify-rookie-strike-guide-final.json` for the full local verification. Studio staged the strike and microphone state. Human reaction timing and physical controls remain open.
+
+## Keep Ignis’s flame warnings clear of crater scenery
+
+- Moved all ten matte crater plates outward three studs and routed the western lava branch around the 38-stud fight area. The generated City finish retains 1,100 pieces, and the boss attack pattern, damage footprint and collision settings are unchanged.
+- In a zero-ID Studio fixture the two crater plates covered the warning at (387, −80) and (313, −80). The western molten strip covered the fill at (313.625, −86.1875). With the generated fix loaded, the same casts still hit those coordinates, the floor still measured Y = 32, and 18,125 half-stud-spaced native rays found none of the 64 inspected decorations above the warning fill plane inside the arena. See `build/ignis-clearance-native/native-result.json`.
+- Independent review passed the generator parity check, both prior-position negative controls and 32,230 floor and clearance samples. See `build/verify-ignis-clearance-final.json` for full local verification. The Studio check used staged casts and raycasts. Rendered readability on player devices remains open.
+
+## Keep boss animation cadence steady across frame rates
+
+- The boss animation loop now carries fractional scheduling time toward its 30 Hz target. It still sends actual elapsed time to root smoothing, capped at 100 ms, and runs at most one update per heartbeat.
+- In zero-ID Studio, both versions posed the 238-part Typhon rig with native BulkMoveTo. Over ten simulated seconds at 31, 61, 91 and 121 Hz, the previous loop submitted 155, 203, 227 and 242 updates. The revised loop submitted 299, 300, 300 and 300. At 31 Hz, the first 105 ms of the staged Tremor Slam recovery had three pose samples instead of one. The other sampled rates had two in both versions. See `build/boss-cadence-native/native-result.json`.
+- Independent review passed nine fixed rates, jitter, stall and smoothing checks, two cadence controls, and 312,230 pose and controller assertions. See `build/verify-boss-cadence-final.json` for full local checks. The fixture used controlled intervals. Physical-device animation and production frame time remain open.
+
+## Measure warmed beam update time in a matched Studio run
+
+- A zero-ID Studio client compared the renderer from `d604b71` with the current renderer at `34fb18f`. Both ran 24 scripted level-100 beams at the same camera, 1919 × 1079 viewport and saved quality preference. Each mode ran four alternating-order pairs, with seven warmup events and 30 measured events per block. Parts, enabled beams and enabled emitters matched in every pair. Both pools cleared.
+- Median of the four block medians in milliseconds per 24 renderer calls was **4.135 → 3.967** for regular effects, **0.923 → 0.828** for crowded effects, and **0.309 → 0.249** for reduced effects. All 12 candidate block medians were lower. The block p95 was lower in 10 of 12 pairs. See `build/beam-native-timing/native-result.json` and `build/beam-native-timing/probe.luau`.
+- These timings cover only the synchronous animation calls during warmed Studio render events. They include natural garbage collection and scheduling variation. Whole-frame cost, GPU work, real voice, network play and physical-device performance remain open. The disposable fixture closed. No gameplay source changed.
+
+## Bind the local playtest ZIP to the verified build outputs
+
+- The local verification report now hashes the explicit file inputs of root Rojo projects. The previous report stayed green when a referenced binary model changed during a test session.
+- The packaging command requires the verified inputs and the exact City build and City/Hall rehearsal files, including their provenance. A staged older rehearsal pair passed its own hashes and was rejected by the new command. The previous ZIP survived the stale-pair and changed-asset checks.
+- See `build/verify-playtest-bundle-provenance-final.json` for the full run and [the rebuild commands](RELEASE_HANDOFF.md#november-30-local-playtest-bundle). Physical controls, voice, linked travel, live purchases, persistence and the writer-fleet gate require separate evidence.
+
+## November 30 reuse beam visual profiles and write opacity once
+
+- The 30 Hz renderer shares 22 immutable style profiles across tiers and detail modes. Each active procedural beam and contact part now receives its final native opacity once per step.
+- In zero-ID Studio Play, 1,296 descriptor requests produced 1,296 distinct tables before and 22 after. All 800 descriptor comparisons matched, along with rendered part and imported beam properties in 168 samples across 24 rigs. The sweep covered full, crowded, reduced, far, culled and restored effects, contacts and pooled part reuse. Peak allocation stayed at the existing 512-part cap and both pools cleared. See `build/beam-render-reuse-native/native-result.json`.
+- The independent 24-beam Instance-double comparison counted 384 opacity assignments before and 192 after, with identical final opacity. The revised milestone test passed 7,513 assertions and 30 controls. See `build/verify-beam-render-reuse-final.json` for full local checks. Native frame time and physical-device performance remain unmeasured.
+
+## November 30 match the selected boss guide to expired windup feedback
+
+- The selected boss guide now says **Watch the boss** after an expired, unconfirmed windup. Existing reward cooldowns, shields and movement prompts retain priority. Guidance resumes when the server confirms a late impact or updates the phase.
+- In zero-ID Studio, the live selected Metronome guide previously said **Aim at boss and speak** with the staged expired windup. The candidate showed **Watch the boss** in the 204 × 54 guide. The two cloned compact controls fit **Watch the boss / Clear guide** at 104 × 46 and **Clear / Watch** at 52 × 46. The fixture staged approach, timestamps and beam readiness. See `build/boss-guide-expiry-native/native-result.json`.
+- Independent review passed 408 navigation checks and 83 negative controls. See `build/verify-boss-guide-expiry-final.json` for full local tests. The disposable Studio tab closed. Live latency and physical-device reaction timing remain open.
+
+## November 30 clear expired dodge orders from the boss aim card
+
+- When a coherent boss windup deadline passes its 250 ms warning grace without impact, the aim card shows **Watch the boss** or the current beam restriction. A newly replicated windup keeps its warning while its deadline catches up. A late confirmed impact can still show its actual opening.
+- In zero-ID Studio, the baseline Typhon label still showed **Incoming attack · Dodge** at the cutoff. The candidate showed **Watch the boss** at 168 × 28 in the 310 × 40 clone, **Behind cover** when staged behind cover, and **Opening · Strike now** after the matching late impact. Both versions preserved a fresh warning when its phase arrived ahead of its deadline. All 14 staged label samples fit. See `build/boss-expired-windup-native/native-result.json`.
+- Independent review passed 169 readout checks, 71 negative controls, 1,008 effect checks and 60 lifecycle checks. See `build/verify-boss-expired-windup-final.json` for the full local checks. The disposable Studio tab closed. The selected guide retains its existing expiry behavior. Actual network delivery and physical-device reaction timing remain open.
+
+## November 30 keep Mar's solo upgrade guide visible on compact HUDs
+
+- An explicitly selected Mar route keeps its directions and Clear action while Team Effort, Underdog or Can't Touch This is active without a timer. Clearing the route brings the PvP quest back to the compact control. Timed quests and active solo quest interactions retain priority.
+- In zero-ID Studio, a fresh temporary profile accepted Team Effort through the regular server handler. The fixture selected the Mar route and staged arrival. The baseline priority showed **QUEST / 0/1** on the 52-pixel clone. The revised label showed **CLEAR / En route**, then **CLEAR / Talk Mar** at 41 × 21 pixels inside a 52 × 46 button. The 104 × 46 clone fit **Talk to Mar Soler**. Clearing the route restored Team Effort at 0/1, with the same quest attempt and zero coins. See `build/compact-mar-native/native-result.json`.
+- Independent review passed 313 navigation assertions with 63 negative controls and the gear suite with 31 controls. See `build/verify-compact-mar-solo-final.json` for full local checks. The disposable Studio tab closed. Physical touch, physical controller and an unassisted first-upgrade run remain open.
+
+## November 30 switch City portal guidance at prompt range
+
+- The City Map guide reads the portal prompt's activation radius. Entering that range shows the hold instruction and stops the trail, even while a path calculation is pending. Other destinations retain the standard eight-stud arrival range.
+- In zero-ID Studio with PS5 emulation, the baseline still said **Finding route** at nine studs. The revised guide showed **Hold X/Square at the portal**, resumed directions at eleven studs, and restored the hold cue back at nine. The actual prompt radius measured ten studs. A scripted hold produced the native same-place rehearsal confirmation. See `build/portal-range-native/native-result.json`.
+- Independent review passed 218 navigation assertions with 25 negative controls, 295 layout and objective assertions with 60 controls, and the paired travel suite. See `build/verify-portal-prompt-range-final.json` for the full local checks. Physical controls and actual City-to-Hall-to-City travel still require the approved isolated experience and both test place IDs.
+
+## November 30 preserve high-tier launch cues in crowded fights
+
+- Nearby crowded beams retain a short round collar at level 80, a diamond at 90 and an extended round collar at 100. The cue reuses the hidden shell slot at reduced-motion width. These crowded beams still use five primitive parts, two active imported core beams and zero active emitters.
+- In zero-ID Studio Play, the old and new renderers ran against actual instances and templates. Forty staged samples covered levels 70, 80, 90 and 100 in normal, crowded, reduced-motion, far and restored modes. The baseline hid all three crowded cues. The candidate showed them at 0.45, 0.70 and 1.15 studs and hid them when normal rendering resumed. The disposable tab closed. See `build/crowded-beam-native/native-result.json`.
+- Independent review passed 7,510 milestone assertions and 29 mutation checks, the simulated 25-attacker budget, 485 client integration checks and 10 fallback and pool transitions. See `build/verify-crowded-beam-collars-final.json` for full local checks. Physical-device readability, live match frame time and real voice remain open.
+
+## November 30 fit dodge feedback in the compact combat HUD
+
+- The compact status card uses 11-point defender cues, keeping **Strike Dodged** within its lane. The outgoing badge preserves the exact damage total and the dodge or cover suffix. It uses **DMG** in the narrowest top bar and restores the full word as the view widens.
+- In zero-ID Studio, **Strike Dodged** originally measured 100 pixels in a 94-pixel label. The correction fit at all five sampled card widths. The old 148-pixel lane needed 160 pixels for **9999 DAMAGE · DODGED**. Wide-digit stress samples for the final layout measured 147, 170, 184 and 215 pixels at the 148, 174, 188 and 218 pixel cutoffs. These were native cloned-label measurements with staged messages. Both disposable Play sessions closed. See `build/compact-reaction-native/native-result.json`.
+- Focused tests passed 1,828 HUD and 485 combat-integration assertions, with 108 negative controls. See `build/verify-compact-reaction-fit-final.json` for the full local report. Physical handset legibility and live multiplayer feedback remain open.
+
+## November 30 distinguish beam style sounds from launch cues
+
+- Settings now labels the style recording control **Beam Style SFX**. The help explains that **Gameplay SFX** controls short cues, including beam launch and boss warning sounds. The Beam Collection says **No Style Sound** on the starter, which has no equipped style recording.
+- The actual Settings and Collection renderer fit all revised labels at 1919 × 992 and at 415 × 171 safe pixels in the iPhone landscape simulator. An initial scratch resize failed and was replaced by Studio device emulation. The PS5 preset was restored and both disposable tabs closed. See `build/audio-control-scope-native/native-result.json`.
+- Independent review passed 481 settings/mixer assertions, 2,148 LOW-mix comparisons and 636 copy/layout assertions with 25 negative controls. The change is presentation only. See `build/verify-audio-control-scope-final.json` for full local verification. Actual listening balance and real headset play remain open.
+
+## November 30 offer a solo route to the Megaphone during player-dependent arena quests
+
+- When a player is short of coins with **Underdog** or **Can't Touch This** active, Gear offers the unlocked solo quest or the existing guide to Mar just as it does for Team Effort. An earned reward still takes priority, and the original arena route remains available when there is no solo alternative.
+- In zero-ID Studio with 80 temporary coins and Beach unlocked, both baseline buttons read **Guide Quest**. Both updated buttons fit **Solo Quest · Need 20 coins** at 135 × 44 pixels. Real Studio mouse clicks opened Beach with **Switch** visible and left the wallet, active PvP quest and attempt intact. A separate Switch click accepted Beach and advanced the attempt from 2 to 3 while preserving the balance. The session staged the wallet and quest unlocks. See `build/first-upgrade-pvp-alternatives-native/native-result.json`. The test tab closed.
+- Independent review confirmed that the two quests receive credit from player opponents. The focused tests passed, including controls that removed each PvP classification in turn. See `build/verify-first-upgrade-pvp-alternatives-final.json` for full local verification. Unassisted first-upgrade play, physical controls and voice remain open.
+
+## November 30 keep the backup boss warning ahead of beam restrictions
+
+- A targeted boss windup now shows **Incoming attack** when the committed ground-marker cue is unavailable, even if the player's beam is out of range, behind cover, or misaligned. Valid escape directions retain priority. Bystanders and confirmed impacts keep their existing cover guidance.
+- In zero-ID Studio a 310 × 40 clone fit all 14 staged samples from the old and revised readout. At the 252 × 30 minimum inset, the Conductor's health fraction made the new warning fail text fit. The tight fallback now leaves health on the boss nameplate. All seven boss warnings fit in the native clone with the final helper. The fixture tab closed. See `build/boss-fallback-priority-native/native-result.json`.
+- Independent review passed 160 focused assertions and 69 negative controls, including the stock and narrow inset branches. Full local evidence is in `build/verify-boss-fallback-priority-final.json`. Actual network ordering, phone readability in a fight, and physical controls remain open.
+
+## November 30 put the active boss warning in the selected guide
+
+- When a selected boss commits a strike against the player, the arrived guide shows the escape direction or **Stay in the clear**. If the warning geometry is incomplete or the player is already rolling or knocked down, it shows **Incoming attack**. The cue expires with the strike and leaves non-targeted players and shielded players on their existing guidance.
+- In matched zero-ID City Studio runs the actual Metronome service committed Pendulum Sweep to a staged level-10 player. The baseline guide stayed on **Check the Beams button**. The revised guide showed **Leave the sweep lane**, switched to **Stay in the clear** after a scripted move out of the lane, and returned to **Check the Beams button** after impact. HP remained 121 after the staged escape. All measured guide text fit, including the hidden 104 × 46 and 52 × 46 widget copies. Both fixtures closed. See `build/boss-guide-windup-native/native-result.json`.
+- Independent review passed 384 focused assertions and 77 negative controls. A separate aim-readout suite passed 155 assertions and 67 controls. All 323 local verification and build commands passed. See `build/verify-boss-guide-windup-final.json`. Physical controller and touch play, unassisted reaction timing and real microphone input remain open.
+
+## November 30 name the hold action at City’s PvP portal
+
+- On arrival at the PvP Arena Portal, the full guide shows **Hold F at the portal**, **Hold X/Square at the portal**, or **Hold the portal prompt** based on preferred input. The compact objective retains Clear Guide. At 52 × 46 pixels it uses **Hold prompt** for touch and gamepad, leaving the exact gamepad button to the native prompt.
+- In zero-ID City Studio Play the actual guide arrived at the native portal from a staged position. It displayed all three full labels at 204 × 54 pixels with staged input preferences. The initial compact touch text measured 109 pixels in a 104-pixel button. **Hold prompt** measured 72 × 24 in the same cloned native widget. The native F / ButtonX prompt required a 0.25-second hold, and a scripted hold produced the expected local rehearsal response. See `build/portal-hold-hints-native/native-result.json`. The final rebuild fit all nine samples. Closed both fixture tabs and restored Studio’s start page.
+- Independent review passed 295 guide, layout and objective assertions and 60 negative controls, plus the travel suite. Full build evidence is in `build/verify-portal-hold-hints-final.json`. Physical controls and the linked City–Hall round trip remain open. The latter needs an approved isolated universe and both test place IDs.
+
+## November 30 wait for microphone confirmation before arming Beams
+
+- If local microphone setup finishes before the server confirms it, pressing Beams shows a wait message and leaves attacks OFF. Once confirmed, a fresh press arms them. Turning Beams OFF remains available through the pending state.
+- Matched zero-ID City Studio runs called the production toggle with a staged Gamepad1 input and staged readiness. The baseline armed and said **Speech can fire** while server readiness was false. The revised client waited, stayed OFF when confirmation arrived, and armed on the next press. It also turned an already armed control OFF with readiness false. The first probe had a missing fixture dependency and was rebuilt without editing game code. All disposable sessions closed. See `build/mic-confirm-toggle-native/native-result.json`.
+- Independent review passed 1,392 focused assertions and 38 negative controls. All 323 local verification and build commands passed. See `build/verify-mic-confirm-toggle-final.json`. Physical gamepad and real headset input remain open.
+- The paired portal audit passed its simulated transport, composition and local movement suites. The existing Studio emulator records cover Xbox X on both rehearsal portals and PS5 Square in City. To verify cross-place travel, use the paired build with an approved isolated universe and both test place IDs.
+
+## November 30 match the Rookie aim card to beam readiness
+
+- A Rookie in range now shows **CHECK BEAMS** when the microphone or beam input is unavailable, or **TURN ON BEAMS** when input is ready and the toggle is off. Cover, distance, pad and shield cues keep their precedence.
+- In zero-ID Studio Play the baseline showed a gold **TRAINING FIGHTER** card alongside **Check the Beams button**. The revised client displayed both white cues and both fit the 310 × 40 card with staged inputs. The fixture did not sustain the armed state. See `build/rookie-voice-readout-native/native-result.json`. Real microphone and physical controller play remain open.
+- Independent review reran 155 target readout assertions and 67 negative controls, covering the ready/armed branch as well. All 323 local verification and build commands passed. See `build/verify-rookie-voice-readout-final.json`.
+
+## November 30 label the compact knockout disclosure
+
+- When the full knockout message cannot fit during gameplay, the existing shortcut reads **KNOCK OUT** and opens its notice. Save warnings still take precedence with their existing label. The same message states who landed the knockout and where the player returned.
+- In matched zero-ID Studio Play at 677 × 280 safe pixels with Samsung Galaxy S22 Ultra landscape, a staged lethal Rookie strike returned the avatar to full health at the safe spawn. The baseline showed **NOTICE** after the viewport regained focus. The revised 78 × 46 shortcut fit **KNOCK OUT** and a real Studio mouse click showed the full Rookie message. The routine route notice resumed after it. An earlier iPhone 7 pass had a taller 666 × 316 HUD and could show notices directly. Both disposable windows closed. See `build/knockout-shortcut-native/native-result.json`.
+- Independent review reran 24 recovery and 842 notice assertions with negative controls, including the shortest mocked layout and save-warning precedence. The server-to-client key was also observed in the revised Studio run. See `build/verify-knockout-shortcut-final.json`. Physical touch and unassisted microphone play remain open.
+
+## November 30 keep arrival actions on short quest trackers
+
+- At the selected active quest’s destination, the compact button now shows **Water**, **Collect**, **Pick up** or **Deliver** with the progress count. The Delivery countdown stays visible and the regular-width guide names the Deliver prompt at the drop-off. The button still opens the quest details.
+- The original compact Garden case failed the focused regression. Independent review reran 289 navigation and tracker assertions and 59 negative controls, covering the current target, approach, unrelated routes, Delivery timing and the quest button. All 323 local checks and builds passed. See `build/verify-compact-quest-cues-final.json`.
+- In zero-ID Studio Play, the actual NavigationGuide reported Arrived at the flowerbed, bottle, café and coastal drop-off with staged temporary quest state. Cloned native buttons fit all eight samples at 104 × 46 and 52 × 46. The tight drop-off text measured 40 × 32 and still contained the 88-second timer. The first scratch fixture failed at its frame sampler and the corrected retry passed with identical game source. Both windows closed. See `build/compact-quest-cue-native/native-result.json`. Next confirm route selection, prompt use and the first upgrade during unassisted physical touch play.
+
+## November 30 outline the Decibel Golem’s Fault-line Quake
+
+- Thin dark strips run inside both existing warning lanes, using the same ink as Woofer Slam. The server still exposes two direct hazard markers. The eight nested strips cannot collide, intercept rays or cast shadows, and leave with their warning.
+- A fixed-camera Studio comparison on the actual quarry floor showed the old yellow lane losing separation from two crossing Quiet beams. The revised outlines made the edges easier to follow around the glow. The comparison cloned the real markers and applied the current renderer. See `build/golem-edge-native/FaultLineBefore.jpg` and `FaultLineAfter.jpg`.
+- In a separate fresh zero-ID Studio build, the production encounter created two markers and eight strips, resolved 26 damage when the staged challenger held position, and removed the warning after impact. A scripted 4.24-stud walk cleared the same tell with no damage or active roll. Both disposable windows closed. See `build/golem-edge-native/native-result.json`.
+- Independent review reran 11,978 boss service, 1,008 effect and 60 lifecycle assertions with negative controls. All 323 local verification and build commands passed. See `build/verify-golem-warning-edges-final.json`. Next check readability while moving through the quarry on a phone or controller with other players casting.
+
+## November 30 close the Decibel Golem diagonal safe spot
+
+- Fault-line Quake commits one quarry-aligned lane through the selected challenger at windup. The other lane still crosses the Golem. Both remain fixed until impact. The two-second tell, six-stud lane width, 26 damage and separate Woofer Slam are unchanged.
+- The baseline could not hit a player 14 studs along both home axes at any tested patrol position. In matched zero-ID City Studio runs, the quarry position had a clear line to the boss within the level-30 beam budget. The old attack hit zero warning markers and did zero damage. The revised attack covered the same position with one marker and dropped a stationary avatar from 172 to 146 HP. A separate scripted 4.37-stud sidestep cleared the same frozen warning, with health staying at 172 and no active roll. The probe enrolled the challenger through the actual boss service with staged beam damage. All disposable Studio windows closed after their local save prompts. See `build/golem-diagonal-native/native-result.json`.
+- Independent review recreated the permanent gap and sampled 9,600 revised diagonal and patrol combinations. The four-stud sidestep and arena-corner checks passed in both directions. The focused service suite passed 11,944 assertions, including the old lane and incorrect offset-sign controls. Full results are in `build/verify-golem-diagonal-final.json`. Unassisted camera readability, multiplayer target rotation and real physical input remain open.
+
+## November 30 retire confirmed boss tells when phase replication lags
+
+- The aimed boss card keeps the short opening for a confirmed, timestamped impact, then returns to ordinary beam guidance while waiting for the replicated phase. A newer windup can still surface when its timing arrives before its serial.
+- In zero-ID Studio Play, the old phase function showed **INCOMING ATTACK · DODGE** for Typhon at 0.70 seconds after a confirmed impact when the locally staged phase still said Windup. The revised function showed **AIM & SPEAK**. Both showed **OPENING · STRIKE NOW** at 0.10 seconds after impact. The new windup showed the dodge cue before and after its serial arrived. All six samples fit the cloned 310 × 40 production label. See `build/boss-finished-windup-native.json`. This staged attribute order and used production readout functions. Network and physical-device play remain open.
+- The regression failed on the old code. Independent review cleared the final diff and reran 149 focused checks and 64 negative controls. See `build/verify-boss-finished-windup-final.json` for the complete build and checks. Next audit whether the Decibel Golem's fixed zones leave a permanent attack position within normal beam range.
+
+## November 30 show the knockout before routine City guidance
+
+- Arena, trainer, boss and other knockout recoveries now use the existing urgent notice tier in City as well as Hall. When the notice panel can render, an unread routine guide yields and stays queued. Save warnings keep higher priority.
+- The baseline actual-function and queue regression failed because a Rookie knockout waited behind unread route guidance. The correction passed 24 mocked recovery assertions. Independent review also passed 255 notification priority assertions and 26 negative controls. See `build/verify-city-knockout-priority-final.json` for the full build and check report.
+- This batch used the real Luau functions with a simulated display step. Next, confirm visibility and text fit in a compact Studio viewport when a staged lethal Rookie strike returns an avatar to Academy Plaza.
+
+## November 30 flash the NPC that actually took beam damage
+
+- Hit flashes use the server-confirmed NPC model. Player and prop hits, missing models, and inactive NPCs do not redirect the flash to a bystander. The damage badge, hit position, and authoritative damage remain unchanged.
+- In two matched zero-ID City Studio runs with Gameplay Effects muted, a scripted sustained beam lowered the defender from 100 to 94 HP and left Pau Vidal unharmed seven studs away. Both runs showed the damage badge. The baseline flashed Pau's model. The revised run did not. In a separate positive control, aiming at Pau lowered his health from 60 to 50, flashed his model, and left the player at 100 HP. The initial ack sample missed the baseline active flag, but both documented PvP runs received two actual server hit packets. See `build/hit-flash-identity/native-result.json`.
+- Independent review and the focused server differential (191 assertions, 11 negative controls) and client contact integration (478 assertions) passed. See `build/verify-hit-flash-identity-final.json` for full verification. Disposable places closed. Next check the first Rookie spar with unassisted voice and physical controls when available.
+
+## November 30 duck the beam ignition cue during speech
+
+- The existing local ignition sound now shares the quiet gameplay mixer. It follows the combined cue budget, microphone ducking, mute, and character cleanup. The starter has no continuous beam sound, and the owner-selected unlock recordings are unaffected.
+- In zero-ID City Studio on a temporary level-one profile, the production launch handler used the same packaged recording at 1.28×. Effective gain was 0.060 with quiet input and 0.021 with scripted speech activity versus a fixed 0.070 in the old source. The stock clip loaded, measured 0.340 seconds at normal speed, and retired after both tests. One first-run voice playback flag was false when sampled, and the repeat observed both cues playing. See `build/launch-mix/native-result.json`.
+- Independent review, 182 focused assertions, seven wiring checks and 23 negative controls passed. See `build/verify-launch-mix-final.json`. The fixture called the live presentation handler directly. Real microphone, device listening and actual mix perception remain open.
+
+## November 30 explain the standalone Hall return portal
+
+- Settings now names **Return to arena** on the Training Landing for keyboard, touch and controller users in standalone Hall. City and linked Hall retain their existing directions.
+- In a zero-ID Hall Studio test, the actual prompts took a staged avatar to Z 240 and back to Z 54. The new keyboard instruction fit in its 644 × 34 text box. The test opened Settings and held the prompts programmatically and staged the approach to each portal. Earlier diagnostics failed to initialize and were closed. See `build/hall-return-settings/native-result.json`.
+- Independent review, 636 focused assertions, 14 controls and all 323 local verification and build commands passed. Physical touch, controller and linked City–Hall travel still need an isolated playtest.
+
+## November 30 verify a sidestep out of Aurelia’s Trident Thrust
+
+- A staged temporary avatar used ordinary Humanoid movement with the Roblox follow camera. In the sidestep run the server measured 10.96 studs from lane center before impact, beyond its 5.5-stud half-width. HP stayed 480 without an active roll. The prior standing control on the same source lost 27 HP. A first roll also cleared the lane, but its timing sample did not rule out dodge protection.
+- With two locally staged level-80 and level-100 Quiet beams, the native HUD showed **PvP ON • Step back or aside**, then **PvP ON • Stay in the clear**, and returned to **ARENA • PvP ON** after cleanup. Both warning messages fit. At least one edge center projected on screen in 63 of 63 samples as the camera moved 11.34 studs. Projection does not establish that a player could see the line through overlapping effects.
+- See `build/trident-dodge/native-result.json`. Both disposable sessions closed. No game source changed. Next evaluate unassisted timing and readability with real microphone input and physical devices when available.
+
+## November 30 outline Aurelia’s Trident Thrust
+
+- The gold melee warning now has four thin, dark, nonphysical edges inside its existing 11 × 15 footprint. The warning still uses one hazard marker and retains its step-back cue, timing and authoritative shape.
+- In matched zero-ID Studio Edit captures, two staged Quiet yellow beams washed out sections of the old boundary. The revised dark edge was easier to follow where the beams did not directly obscure it. Both compiled BossService versions reported 27 damage and 4.5 push in the staged callback. The first comparison misplaced cloned strips and was rerun with every strip aligned. See `build/trident-edge/TridentBefore.jpg`, `TridentAfter.jpg` and `native-result.json`.
+- A separate zero-ID City Play test triggered the real encounter with a staged entry. The avatar dropped from 480 to 453 HP, the client saw four edges, and the warning cleared on both server and client at impact serial 1. Independent review cleared the footprint and lifecycle. The focused suites passed 12,089 assertions and 29 controls. See `build/verify-trident-edge-final.json`.
+- Next sample the warning with moving avatars and ordinary cameras. The overlap captures used fixed geometry and the Play check used a stationary avatar. Real microphones, physical devices and linked play remain open.
+
+## November 30 distinguish level 80, 90 and 100 Quiet beams
+
+- Quiet beams near the observer use the existing matte collar slot for three launch shapes. Level 80 gets a 0.45-stud round ring, level 90 gets a 0.70-stud square rolled around the beam, and level 100 keeps the 1.15-stud round ring. The angular crest fits the old radial envelope. All three keep the authoritative tint and four-part limit.
+- In a zero-ID Studio Edit comparison using both actual renderers with the same input width and yellow tint, the original rings all measured 1.15 studs. The new shapes measured 0.45, 0.70 and 1.15 studs. The level-90 local X axis matched the beam direction and its span stayed inside a 0.05-stud test beam in three directions. See `build/quiet-crest/native-result.json` and `QuietBeamCrestsBeforeAfter.jpg` in that folder. The image uses a fixed staged camera, not a match with moving players.
+- Independent review cleared geometry, tint and reuse. The focused suites passed 13,572 assertions and 44 negative controls. See `build/verify-quiet-crest-final.json` for full verification and builds. Next check these shapes with ordinary player cameras and overlapping beams near boss warnings.
+
+## November 30 retire Garden and Beach interactions after their rewards
+
+- Claimed Garden beds keep their scenery and lose the Water prompt for the claimant. Claimed Beach bottles stay hidden with no Collect prompt. Another player's view and the shared server prompts stay available. A stale interaction no longer tells the claimant to accept the finished quest.
+- Both matched zero-ID Studio builds credited 80 Garden coins and 50 Beach coins using the regular acceptance and claim remotes. The baseline claimant's last Flowerbed272 and Bottle6 prompts returned and a stale interaction produced the accept hint for each. The revised client disabled both, left the flowerbed's local transparency unchanged and hid Bottle6. The other client and server prompts stayed enabled. The fixture staged quest availability and positions and called the production prompt handler directly. An initial baseline Beach claim was too close to acceptance for the action cooldown. See `build/claimed-quest-markers/native-result.json`.
+- Independent review cleared the change including restoration after a test-session reset with delayed marker metadata. The focused suites passed 71 assertions and nine negative controls. See `build/verify-claimed-quest-markers-final.json`. Native live reload and unassisted opening-route play remain open.
+- Next, use the existing opening playtest route for acceptance with eligible voice and physical controls when available. Continue local scene and combat readability checks with staged input in the meantime.
+
+## November 30 show confirmed damage inside NPC dialogue
+
+- NPC dialogue uses its existing Close button to show **HIT / CLOSE** after a confirmed hit. The ordinary X returns after the warning. Dialogue stays open and its existing controls still work.
+- In matched zero-ID City Studio runs with two clients, Player2 opened Pau Vidal's dialogue from the PvP grass at Z 128 through the normal Talk remote. Both defenders dropped from 100 to 94 HP and received one private hit signal after a scripted automatic attack through the normal sustained remotes. The baseline showed X throughout. The revised two-line warning fit the rendered 38 × 34 button, then returned to X while dialogue remained open. The fixture staged position, focus, microphone readiness and beam input. See `build/dialogue-hit-feedback/native-result.json`.
+- Independent review cleared the change. The focused integration suite passed 478 assertions and 70 negative controls. Controller and panel callback suites passed 109 and 71 checks respectively. See `build/verify-dialogue-hit-feedback-final.json` for full verification. Real microphone, physical controls, internet multiplayer and linked travel remain open.
+- Next, revisit the opening route from spawn through the first paid upgrade. Prioritize an observed navigation or reward issue and keep unassisted voice and device acceptance as release gates.
+
+## November 30 confirm hold-to-cast boss hits
+
+- A legacy cast that damages only bosses reports the actual confirmed damage. Existing player knockouts, other hit results and explicit prop messages keep priority.
+- In matched zero-ID Studio City tests, the Whispering Metronome went from 265 to 246 HP in both builds. The visible baseline toast said **Beam missed**. The revised toast said **Boss hit · 19 damage** and fit its label. A server-staged capture exercised the real cast and boss service after an initial remote-driven attempt acknowledged capture without applying damage. See `build/legacy-boss-feedback/native-result.json`.
+- Independent review cleared the final priority guard. The damage suite passed 31 assertions and six negative controls. The cast feedback contract passed four cases and three controls. See `build/verify-legacy-boss-feedback-final.json`. Real microphone, physical controls and linked travel remain open.
+- Next, reproduce the swarm's report that NPC dialogue can hide incoming damage when talking from the City PvP side of the safe border. Test the actual dialogue and defender HUD before changing behavior.
+
+## November 30 show hit feedback for hold-to-cast beams
+
+- A nonlethal legacy beam hit uses the existing private defender cue, with the same one-second throttle as automatic beams. Damage and cooldown are unchanged.
+- Both zero-ID City Studio fixtures dealt 18 damage through the normal hold-to-cast remotes. The baseline defender received no cue. The revised defender received one and its visible text fit the HUD. Neither attacker received the defender cue. The two native Studio clients used scripted aim and power. See `build/legacy-hit-feedback/native-result.json`.
+- Independent review cleared the change. The focused regression passed 28 checks and three negative controls. See `build/verify-legacy-hit-feedback-final.json` for the full verification and builds. Real microphone, physical controller and internet multiplayer play remain open.
+
+## November 30 explain a body-blocked beam to the attacker
+
+- A valid defender screened by another avatar contributes to the existing two-tick **Beam hit cover** cue if the beam has no target contact or confirmed dodge. The private **Body block** cue has its own throttle. The blocking avatar's identity is absent from the attacker result.
+- In matched zero-ID Hall Studio runs with three clients, a spawn-protected avatar's UpperTorso blocked the ray to the far target. Both stayed at 100 HP. The baseline attacker received no result during the sampled cast, while the candidate showed **BEAM HIT COVER** once. Only the far defender showed **BODY BLOCK** in both. One candidate attempt never acknowledged the synthetic cast and was excluded from the comparison. See `build/hall-body-feedback/native-result.json`.
+- Independent review cleared the combat and privacy checks. The focused suite passed 15,527 assertions and 16 negative controls, including missing attacker feedback and coupling it to the defender throttle. See `build/verify-hall-body-feedback-final.json`. The cast used scripted aim and power through the normal remote. Real microphone, physical controls and internet multiplayer remain open.
+
+## November 30 give armed Hall players a next action on the safe apron
+
+- The Beams HUD says **Step onto the PvP floor** while armed and ready on the safe apron. Compact layouts use **Enter PvP floor**. Spawn shield, microphone setup, cooldown, quiet reset and active attack feedback retain priority.
+- In matched zero-ID Hall Studio runs, an armed player at Z 54 saw **Aim and speak** before the fix and **Step onto the PvP floor** afterward. At Z 47, both displayed **Aim and speak** and the server and HUD agreed the player was on the PvP floor. The live meter text fit. Native font measurement for the compact two-line cue was 85 × 24 pixels at size 12. Positions, microphone readiness, focus and expired protection were staged.
+- Independent review cleared the placement and status priority. The focused voice suite passed 310 assertions and 32 controls, including reproducing the old apron hint. See `build/hall-apron-guide/native-result.json` and `build/verify-hall-apron-guide-final.json`. Actual headset input, physical controls and linked transfers remain open.
+
+## November 30 route Beach Cleanup to a nearby unfinished bottle
+
+- The Beach guide starts from the acceptance position and advances from each confirmed pickup. It keeps its target while the player walks and skips collected bottles. Garden and Beach share the existing per-attempt guide origin. Switching or abandoning clears it.
+- In matched zero-ID City Studio runs starting near Bottle 4, the original server target and active client guide pointed to Bottle 1 at X −180 both before and after pickup. The revised guide began at Bottle 4 at X 140 and advanced to Bottle 3 at X 80. That reduces the along-shore target distance from 320 to 60 studs. The tie between Bottle 3 and Bottle 5 follows catalog order. Both runs advanced Beach Cleanup to 1/6. Quest availability, placement and input were staged, using the real quest acceptance remote and calling the production prompt handler.
+- The original catalog failed the nearby-pickup regression. The revised catalog, 17 acceptance checks, 31 server prompt checks, 30 local presentation checks and five presentation negative controls passed. Independent review cleared the shared origin, duplicate guards and quest transitions. See `build/beach-pickup-guide/native-result.json` and `build/verify-beach-pickup-guide-final.json`. Physical input and unassisted route timing remain open.
+
+## November 30 sharpen Ignis's Backdraft warning
+
+- Backdraft now uses a thin, dark inset rim around the cyan warning. The edge is visible with Reduced Effects and respects occlusion. The rim follows the same 10-stud hazard and clears with it.
+- In zero-ID City Studio, the original fill was visible but its bloom softened the circle edge. Two player-height screenshots compared the frozen engine-generated warning with and without the inset rim. Separate baseline and rebuilt encounters each dealt 43 damage to the staged stationary player. Both used Reduced Effects. The revised warning had one depth-tested rim from 9.6 to 10 studs and cleared when impact serial 1 resolved. See `build/ignis-backdraft/native-result.json`.
+- Independent review cleared the change. The focused boss suite passed 11,870 service assertions and negative controls for a missing rim and an outline drawn through geometry. See `build/verify-ignis-backdraft-final.json` for the full check and build. Physical-device readability and overlapping beams remain open.
+
+## November 30 bring Eclipse Conductor's Baton Sweep down to the warning lane
+
+- The Conductor now leans from the hips with feet planted and sweeps the baton down across the marked lane at confirmed contact. The raised windup, model and authoritative attack remain in place.
+- Matched disposable zero-ID City runs measured the baton tip at 20.26 studs above the warning with the original pose and 6.08 with the revision. Samples were 0.100 and 0.101 seconds after impact. The tip was inside the 15 × 7 warning footprint in both. The grip drifted less than 0.00005 studs relative to the glove, the rig stayed at 421 parts, and the staged stationary challenger took 77 damage in both runs. Level, position, initial attack selection and camera were staged.
+- Independent review checked the authored geometry and planted-foot pose. The new numeric regression fails with the original keyframe and samples the full 0.6-second recovery for stage penetration. See `build/conductor-contact/native-result.json` and `build/verify-conductor-contact-final.json`. Physical-device visibility and human reaction timing are still open.
+
+## November 30 explain and enforce the Beams restriction during Test Fly
+
+- The server already rejected beam input during Test Fly. The client now blocks new captures, disarms on flight entry, and shows **Turn Fly off**. Landing removes flight-only notices and leaves Beams OFF until the player re-enables them.
+- Reproduced the missing gate by running the new assertion against the prior client. The corrected client passed 24 capture checks, 50 voice toggle checks and nine toggle negative controls. Independent review caught the stale queued notice and the lifecycle fixture mock. The fix includes a dedicated notice key and a landing negative control.
+- In zero-ID City Studio with the console layout, **BEAMS: OFF [RB/R1] / Turn Fly off** fit during native server-authorized flight. Landing restored the existing voice-access caption. The fixture invoked client helpers and the real flight RemoteEvent. The microphone never reached ready, so native arming and actual microphone input remain unverified. See `build/test-flight-review/native-result.json` and `build/verify-test-flight-voice-reviewed.json`.
+
+## November 30 expose the active route at the top of compact Map
+
+- When an active route is open in the sidebar Map layout, its destination and **Clear** appear above the normal Map cards. Opening that layout resets the Map scroll so the current route is visible immediately. The idle Map keeps its normal card order and remembered scroll. Clear leaves the menu and active quest open and refuses callbacks from retired renders or older route selections.
+- In zero-ID Studio with 491 × 145 usable pixels on the adjusted iPhone 7 preset, the staged Map reopened from scroll 300 to 0. **GUIDING / Mar's work area** fit, and the 76 × 44 Clear target fit at y60–104. Clicking it cleared Mar's route, kept Map open and left Team Effort on attempt 1 with zero coins. The initial quest, guide and scroll were staged. The disposable places closed and the PS5 preset was restored.
+- Independent review identified and cleared the same-route reopen callback edge. The focused navigation and modal suites passed with negative controls. The first aggregate overlapped the revision correction and detected changed inputs, so the reviewed version ran in a fresh verification. See `build/short-map-route/native-result.json` and `build/verify-short-map-route-reviewed.json`. Physical touch, controller reach and actual linked travel remain unverified.
+
+## November 30 keep the first Gear action on short landscape screens
+
+- At wide enough landscape widths, the sidebar starts at 144 usable pixels high. The two tab rows draw closer only as needed to fit the panel. Each tab keeps its 44-pixel target and the card pane stays scrollable.
+- In a zero-ID City session using the adjusted iPhone 7 landscape preset at 491 × 145 usable pixels, the baseline Gear button began at y162. On the rebuilt place its fitted 112 × 44 button occupied y58–102 inside the 81-pixel pane. All six tab labels fit and the second row ended at y141. A native click selected Mar's route without changing Team Effort or the zero-coin balance. The nearby guide card was hidden at this height. See `build/short-gear/native-result.json`.
+- The old layout failed the first-action regression. Independent review caught a UDim2 test-double mismatch in the first draft. The reviewed revision passed 761 menu assertions and 19 negative controls, plus the Gear checks and their 29 controls. See `build/verify-short-gear-reviewed.json`. The fixture closed and the PS5 preset was restored. Physical touch and heights below the tested band remain open.
+
+## November 30 keep Mar's switch warning and action visible on short screens
+
+- Short landscape dialogue puts the first fresh switch action right after the reset warning. Its task description follows. Wider layouts restore the normal order. If the destination itself has unfinished progress, its separate restart warning still comes before that action.
+- In matched zero-ID Studio sessions, the adjusted iPhone 7 landscape preset gave a 491 × 145 usable HUD and 77-pixel dialogue window. At scroll zero, the baseline Garden switch occupied y54–102 and clipped its last 25 pixels. The candidate put it at y20–68 with the warning at y0–14 and the description starting at y74. Clicking the fitted button in the emulator activated Garden on attempt 2. Temporary quest state, the Talk request, and character and NPC positions were staged.
+- Independent review cleared the reorder and reran 168 dialogue assertions with 12 negative controls. Both disposable places closed and the PS5 preset was restored. See `build/compact-switch/native-result.json` and `build/verify-compact-switch-final.json`. Physically measured touch and narrower layouts with longer or multiple reset warnings remain open.
+
+## November 30 name the task a dialogue switch will replace
+
+- NPC dialogue now says **Switch to** when a choice would replace the active task. The warning names that task and says unfinished progress resets. Claim, Continue and a standalone Restart keep distinct labels. The server still checks the attempt captured when the dialogue rendered.
+- In a fresh zero-ID City Studio run with Team Effort active, the native Mar panel displayed **Switching ends Team Effort. Unfinished progress resets.** in a fitted 414 × 14 label. Both switch buttons fit at 414 × 48. A native click on **Switch to: A Little More Color** moved the server from Team Effort attempt 1 to Garden attempt 2. Initial Team Effort acceptance, position and camera were staged. The test place closed.
+- The baseline failed the switch-label assertion. Independent review caught a lifecycle fixture still looking for the old button prefix. After correcting the fixture, 165 dialogue assertions, ten dialogue negative controls, 71 panel assertions, 14 panel negative controls and 14 quest acceptance checks passed. See `build/dialogue-switch-label/native-result.json` and `build/verify-dialogue-switch-label-reviewed.json`. Small-screen native fit and physical console navigation remain open.
+
+## November 30 guide fresh Team Effort players to Mar for starter coins
+
+- With Team Effort active and an unclaimed solo task still undiscovered, the Megaphone card now offers **Guide to Mar**. Unlocked solo tasks and earned rewards keep their priority. If Mar's tasks are exhausted or the City route is unavailable, Gear can still show the Team Effort route.
+- A fresh zero-coin Studio profile accepted Team Effort through the regular server action. The visible **Guide to Mar / Need 100 Coins** fit the 135 × 44 button. A mouse click showed Mar's work area 188 studs away and kept Team Effort on attempt 1. After a staged arrival, the guide said **Talk to Mar Soler**. The actual Talk key unlocked both solo quests. Mar displayed the existing reset warning, and clicking **Accept** switched to Garden on attempt 2. The wallet stayed at zero.
+- The fixture scripted the initial acceptance and positioned the avatar near Mar. It did not measure the walk, discovery time or physical controls. The disposable place closed. The focused regression failed before the correction, and independent review cleared the final route, reward priority and stale action guards. See `build/first-mar-route/native-result.json` and `build/verify-first-mar-route-final.json`.
+
+## November 30 put a conducting baton in Eclipse Conductor's sweep
+
+- The right glove now carries an ivory baton with a dark grip, gold collar and blue tip, drawn from the approved Conductor palette. Blender generated four native primitives. The Conductor rose from 417 to 421 parts within its 450-part cap, and the export comparison found no other geometry changes. The baton follows the existing right-arm animation as a non-colliding visual.
+- In disposable zero-ID Studio Play, the staged level-95 encounter produced the real Baton Sweep. The visible rig had 421 parts. Across 93 windup and 38 recovery samples, the baton grip's displacement relative to the glove stayed below 0.00006 studs. The tip direction swung about 94 degrees from the final windup sample, and the existing impact dealt 77 damage to the stationary avatar. Level, position, camera and attack selection were staged. The disposable place closed. See `build/conductor-baton/native-result.json` and the editable `build/boss-fidelity/conductor.blend`.
+- Independent review cleared the model and pose assignment. The focused check failed on the empty glove, and negative controls cover missing geometry and detached grouping. Reduced Effects is covered by numeric pose checks. See `build/verify-conductor-baton-final.json` for aggregate results. Physical-device visibility and a human reaction test remain open.
+
+## November 30 make Metronome's sideways sweep commit across the challenger
+
+- The alternate Pendulum Sweep now crosses the selected player's position at windup instead of running sideways through the boss. The lane stays fixed after commit and is clamped to fit inside the arena. A player near the edge can still start outside it. The 1.5-second tell, 19 damage, and 4.5-second interval are unchanged.
+- Matched zero-ID Studio Play runs staged a level-10 challenger at 22 studs and selected the sideways variant. The baseline sweep resolved for zero damage while the avatar stood still. The candidate resolved for 19 damage (121 to 102 HP). A second candidate run walked 5.36 studs out of the same committed warning and took zero damage. The fixture scripted opt-in, attack selection and movement. Both disposable places closed. See `build/metronome-sweep/native-result.json`.
+- Independent review passed the placement math and reproduced the regression with the prior centered lane. The focused service suite passed 11,866 assertions with the expanded corner checks. Aggregate evidence is in `build/verify-metronome-sweep-final.json`. Unassisted first-boss difficulty, real microphone play and physical controls remain open.
+- The visual audit found an empty glove in Eclipse Conductor’s Baton Sweep. The baton work above addresses that finding.
+
+## November 30 match boss arrival guidance to beam readiness
+
+- Arriving at a boss with automatic beams now shows the same beam readiness as the aim card. The route gives a next action for unavailable and disarmed voice, cooldown, quiet gating, and active beams. Level requirements, defeated bosses and reward timers keep their existing priority.
+- With a staged level-10 character and camera in disposable zero-ID Studio Play, the real Metronome route changed from **Follow the markers** to **Check the Beams button** on arrival. The visible aim card said **CHECK BEAMS · 265/265**. The guide fit in 204 × 54 at a 1919 × 992 safe viewport. Native TextService measured all eight tight labels within 52 × 46. These are font measurements for the tight layout. The session did not exercise a physical phone, headset or controller and the disposable place was closed.
+- The pre-fix regression offered **Hit boss to join** with unavailable voice. Independent review cleared the correction and reran 48 selection checks, 33 guide states and eight negative controls. See `build/boss-arrival/native-result.json` and `build/verify-boss-arrival-final.json`.
+
+## November 30 return controller focus after talking to Rookie
+
+- Pressing A/Cross on the selected Talk HUD button now returns focus to gameplay. Rookie's sparring tip does not open a conversation, so the old button could stay selected. The direct LT/L2 Talk binding retains its existing behavior.
+- The production callback failed the new focus assertion before the fix. It now passes 29 dialogue and nine Talk checks with mocked characters, input and UI, including a stale target, mouse activation and unrelated selection. Independent review reran the focused suite. The aggregate build evidence is in `build/verify-talk-focus-final.json`. Physical stick movement after the tip remains to be verified.
+- The City and Hall rehearsals still provide the outbound and return gates. Travel across places needs approved City and Hall IDs in an isolated Roblox experience. The next boss guidance issue is reproducible in Luau: a level-10 player at Metronome with Beams off and the microphone unavailable sees **Hit boss to join** in the guide while the aim card says **Check Beams**.
+
+## November 30 keep controller focus on the gear the player equipped
+
+- The Gear panel now uses the menu's existing same-action selection restore. It falls back to the Gear tab if the replacement action cannot be selected.
+- In matched zero-ID PS5-emulated Studio sessions, a normal Gear request spent 100 temporary coins. The baseline moved focus from Megaphone to the Gear tab. The candidate kept it on Megaphone through purchase, unequip and re-equip. The respective card actions fit, and the wallet stayed at 35 coins after both equipment changes. The fixture staged controller selection and submitted the normal request directly. Emulated Cross did not register on the baseline fixture.
+- Independent review passed. The modal suite ran 144 assertions and 21 negative controls. See `build/gear-action-focus/native-result.json` and `build/verify-gear-action-focus-final.json`. Both disposable Studio sessions closed. Physical controller purchase navigation and live save/rejoin remain open.
+
+## November 30 walk out of Typhon's committed Tremor Cross
+
+- In a disposable City build, a staged level-40 player walked 4.54 studs into the gap during the actual Tremor Cross windup. The server still had the same warning and confirmed impact. HP stayed at 206. In the stationary control, the same move lowered HP from 206 to 176.
+- The fitted warning switched from **Step Into a Gap** to **Stay in the Clear** during the walk. The server picked a nearby walkable gap from the committed shapes. The first 0.45-second sample had only moved 2.52 studs and was still inside, so the fixture sampled again after 0.85 seconds in a fresh run.
+- The two mace silhouettes were distinct in the pose probe. The fixture staged level, starting position and aim. It used synthetic microphone power to provoke the attack and scripted Humanoid movement to escape. No production behavior changed. See `build/typhon-gap/native-result.json`. Independent review and the focused boss service checks passed. The disposable place closed. Human reaction, headset play and physical console testing remain open.
+
+## November 30 make Aurelia's Anthem Lanes trident read from the arena
+
+- Aurelia raises the three tines clear of her helmet and conducts forward over the lanes on confirmed impact. The rotation follows her hand throughout. A canceled cast relaxes from its tell without the forward strike. Reduced Effects returns the original rest pose.
+- In disposable zero-ID Studio Edit with the production 249-part appearance and a fixed three-quarter camera, the trident's forward-axis component changed from +0.819 to −0.214 in the held windup and +0.909 to −0.895 at impact. Local −Z is forward. Grip drift stayed below 0.000003 studs at the sampled candidate poses. A 241-pose native CFrame sample found no shaft-centerline or tine-vertex overlap with the three approximate helmet bounds. Both renders used staged timing and reference lanes.
+- Independent review cleared the pose. The focused suite passed 311,614 CFrame assertions and 32 negative controls. See `build/anthem-lanes-pose/native-result.json`, the before/after JPEGs, and `build/verify-anthem-lanes-final.json`. The disposable place closed. Live animation timing, the full arena fight and physical devices were outside this pass.
+- Follow-up at `ecfadc4` ran two fresh solo Studio Play sessions on the real City encounter with PS5 viewport emulation. Synthetic voice activated the production beam path and lowered Aurelia from 350 to 306 HP by the end of the exchange. All 57 sampled windup frames had three warning markers and the trident shaft center projected on-screen. The fitted personal warning appeared in 56. The matching impact resolved at windup age 1.90 seconds and lowered the stationary player from 144 to 122 HP. The shaft's peak forward dot in recovery was 0.879.
+- The second session moved the challenger outside the ring during windup. The warning cleared, no matching impact was recorded, and health stayed at 144. The shaft reached 0.245 at most in canceled recovery. Level, camera, and positioning were staged. The server ran its own attack timing, and the screen projection does not establish line of sight or audience readability. Independent review confirmed the scope. Both sessions closed. See `build/anthem-live/native-result.json` for frame data. Physical input, voice, and multiplayer remain open.
+
+## November 30 match the fallback boss warning to Dodge availability
+
+- While a targeted windup waits for its ground markers, the aim card says **Dodge** if the control is ready, **Move Clear** if the player can move but cannot roll, and **Incoming Attack** if the player is immobilized. Complete ground instructions and neutral bystander messages retain priority.
+- In zero-ID City Studio with staged windup state, Typhon's old card said **Dodge** with 2.9 seconds left. The candidate said **Move Clear** with 2.7 seconds left, suggested **Dodge** at readiness, showed **Step Into a Gap** after the marker arrived, and showed **Boss Attack in Progress** for the bystander. **Move Clear** fit at 268 × 28 inside the 310 × 40 card. Both local fixtures closed.
+- Independent review passed 145 focused checks and 62 negative controls. See `build/boss-roll/native-result.json` and `build/verify-boss-roll-reviewed.json`. Airborne and immobilized cases were checked with doubles. Actual network timing, human reactions and physical devices remain open.
+
+## November 30 match the boss aim card to beam readiness
+
+- The automatic beam card now gives the next input for idle and moving bosses. It points to Beams when voice is unavailable, asks players to turn Beams on when disarmed, and reflects cooldown, quiet gating and active casts. Boss escape, range, cover and movement cues retain priority.
+- In matched zero-ID City Studio with the PS5 viewport preset, Typhon's aimed card switched from **BOSS · HIT TO FIGHT · 565/565** to **CHECK BEAMS · 565/565**. The Beams button said **Check Roblox Voice** in both runs, and the text fit the 310 × 40 card. The fixture staged level, placement and camera, and both places closed.
+- Independent review cleared 139 focused checks and 59 negative controls. See `build/boss-ready/native-result.json` and `build/verify-boss-ready-final.json`. Physical input and live voice remain open. The reviewer separately reproduced an unavailable dodge instruction when the targeted windup arrives before the warning markers and Dodge is cooling down. Rehearse the unavailable-dodge fallback before changing it.
+
+## November 30 return controller focus after Dodge and Beams
+
+- The Dodge and automatic Beams HUD buttons release their controller selection on A/Cross, including when an action is unavailable. Sprint uses the same exact-button focus check. The raw bindings and legacy hold-to-cast follow their existing paths.
+- Matched zero-ID City Studio runs staged HUD selection and used the PS5 emulator. Gamepad1/ButtonA moved the avatar about 14 studs with Dodge in both fixtures. The baseline kept Dodge selected and the candidate cleared it. Beams stayed OFF with the same voice-unavailable status in both fixtures, with focus now cleared.
+- Independent review passed. The mocked controller dispatch suite ran 109 checks and 20 negative controls. See `build/action-focus/native-result.json` and `build/verify-action-focus-final.json`. Both local playtests closed. Physical console and real voice remain open.
+
+## November 30 release controller focus after using the Sprint HUD button
+
+- Cross/A on the selected Sprint button returns control to gameplay and toggles Sprint. The held L3 and Shift paths keep their existing input ownership.
+- In matched zero-ID PS5 Studio fixtures with staged Sprint selection, Cross activated Sprint in both builds. The baseline retained selection and forward moved focus to Minimap without moving the avatar. The candidate cleared selection immediately. Forward taps registered on the emulator axis, but did not produce measurable movement. Sustained stick movement and physical console play remain open.
+- Independent review passed, including 101 focused checks and 17 negative controls. See `build/sprint-focus-baseline/native-result.json` and `build/verify-sprint-focus-final.json`. Both disposable places closed.
+
+## November 30 update the Menu binding when input changes
+
+- Menu refreshes its shortcut when Roblox's preferred input changes. The current button width and Gear Ready state still determine the caption layout.
+- In the zero-ID City baseline, pressing a keyboard key in the PS5 preview left the controller hint visible even after preferred input switched to keyboard and mouse. In the rebuilt preview, reselecting the PS5 preset and then pressing a keyboard key changed **MENU [B] → MENU [Y/△] → MENU [B]**. All three captions fit the same 74 × 36 button in the same 1919 × 992 usable HUD.
+- Independent review cleared the fix. The focused suite reproduced the old binding and covered the change back with Gear Ready active. See `build/menu-input-final/native-result.json` and `build/verify-menu-input-final.json`. Studio used an emulated input preset and actual keyboard input. Both fixtures closed, the default viewport was restored, and physical console input remains open.
+
+## November 30 name the player who landed a PvP knockout
+
+- Ordinary automatic and hold-release beams now name the server-confirmed finisher in the defender's return notice. The existing destination text and protected recovery use the same path as before.
+- In two local Hall clients, the baseline showed **Knocked out · back at the Training City portal**. The rebuilt HUD showed **Player1 knocked you out · back at the Training City portal**, with text fitting and the safe apron status visible. Both runs restored the defender to 100 HP at the protected apron. The attacker saw **KO · no reward awarded** in both runs because the fixture staged a one-HP defender.
+- Independent review cleared the patch. The focused payout suite distinguished the last hit from the largest contributor and passed the attribution mutation; recovery assertions also passed. See `build/hall-ko-source-final/native-result.json` and `build/verify-pvp-ko-source-reviewed.json`. The Hall replay used synthetic beam requests and staged positions. Hold-release wiring was checked in source. Physical devices and online combat remain open. Both test sessions closed.
+
+## November 30 offer a solo route to the first gear upgrade
+
+- When Team Effort is active and a starter solo quest is unlocked, the Megaphone card offers **Solo Quest**. It opens the existing quest details with the same explicit **Switch** and progress-reset warning. Earned claims take priority and the team route is available from Quests.
+- In a disposable City Studio session with a staged 80-coin wallet and completed Garden claim, the old Gear action opened the arena route. After a normal desktop click on the new action, **Leave Only Footprints** opened and Team Effort stayed active on attempt 1. Clicking **Switch** activated the beach task on attempt 2 with 80 coins. The final label measured 96 × 28 in a native 112 × 44 clone, after a longer draft exceeded its width.
+- Independent review cleared the action logic. Gear and Quests checks passed with negative controls for active and earned quest priorities. See `build/solo-gear-final/native-result.json` and `build/verify-solo-gear-reviewed.json`. Both Studio fixtures closed. The compact fit probe used a native button clone. Physical input and a fresh, unassisted earning run remain open.
+
+## November 30 keep a checked training route visible during refresh
+
+- The guide requests a replacement after five seconds and keeps the checked trail until the replacement's first marker passes the normal clearance and floor checks. If the saved trail expires or the player leaves it before a usable replacement is ready, the markers clear and the status says **Finding route**.
+- In matched zero-ID City Studio at Academy spawn, the 184.55-stud route to training lost all 18 breadcrumbs for about 100 ms in the baseline while reporting **Follow the markers**. The revised path refreshed at 5.10 seconds with 18 markers throughout the 9.3-second observation. See `build/route-refresh-final/native-result.json`.
+- Independent review caught and cleared a regression where a replacement behind a player who had rounded a corner could blank the trail. The focused suite passed 214 checks and 23 negative controls. The Studio probe held the player stationary, so the corner case was verified with collision doubles. Both disposable tabs closed. Next investigate the Megaphone's guidance when a solo player has an active team quest.
+
+## November 30 show personal boss guidance to the targets of the current strike
+
+- Only a character enrolled in the current windup receives a personal escape instruction. Bystanders still get the public ground warning. The aimed readout can say **Boss attack in progress**, with the existing range, access, and movement guidance taking priority. Server damage and reward rules are unchanged.
+- In the two-client City baseline, the late entrant saw **Step between lanes** despite taking no damage from Aurelia. The rebuilt replay showed **Arena • PvP on** for that visitor and fitted lane guidance for the committed challenger. The next strike reversed the roles and the guidance followed the new challenger. Both builds dealt 22 damage only to the committed target in each round.
+- Independent review cleared the change. Focused warning effects, boss service and aimed readout checks passed with negative controls for stale and untargeted guidance. The local fixture staged level, positions and timing and disabled streaming to match marker availability. See `build/boss-target-guidance-final/native-result.json` and `build/verify-boss-target-guidance-final.json`. Both disposable places and clients closed. Live streaming order, physical-device play and human reactions remain open.
+
+## November 30 confirm an effective roll against an overworld boss
+
+- **STRIKE DODGED** now confirms a boss attack that an active roll prevented. The boss service still requires a valid participant in the committed strike footprint. The damage callback checks protection and cover before confirming the player's roll. Confirmed damage retains priority when both cues arrive.
+- In disposable City Studio, Aurelia's Anthem Lanes and Typhon's Tremor Cross both left the player at 480 HP during the staged roll, with no visible result in the baseline. The rebuilt HUD showed the fitted confirmation on desktop and in iPhone 7 landscape at 666 × 316 usable pixels. Outside-footprint and behind-cover cases stayed quiet. Unprotected hits did 22 and 30 damage respectively in all three runs.
+- The fixture used real boss windup selection, strike resolution and HUD handlers with staged levels, position, impact timing and roll deadline. Independent review cleared the patch. See `build/boss-dodge-final/native-result.json` and `build/verify-boss-dodge-cue-final.json`. Both fixtures closed and the desktop preset was restored. Human reaction timing, physical controls and live multiplayer remain open.
+
+## November 30 explain a stalled microphone check on the Beams control
+
+- When server voice access is allowed but the local check still owns its request after 10 seconds, the Beams button now says **Voice check stuck**. The full meter uses **Wait or rejoin**, and selecting the button advises waiting and rejoining if it stays stuck. The notice clears when that state no longer applies. Roblox's existing request slot and the attack gate still control what can happen next.
+- In the zero-ID Studio City baseline the button kept saying **Connecting mic** after the staged timeout, and invoking the normal toggle gave generic advice. The candidate's new caption fit on desktop and in iPhone 7 landscape emulation at 666 × 316 usable pixels; the notice cleared when a completed local check was staged. Server denial still pointed to Roblox settings. Both fixtures closed and the desktop preset was restored.
+- Independent review cleared the fix. Focused suites passed 1,591 assertions and 49 negative controls. See `build/voice-check-stall-final/native-result.json` and `build/verify-voice-check-stall-final.json`. Studio staged voice-check state and invoked the toggle directly. Actual Roblox provider delays, physical controls, and voice transport remain open. The swarm also identified missing feedback when an in-range roll prevents an overworld boss strike; reproduce it in a disposable boss fight before changing that cue.
+
+## November 30 check overlapping beams from the Hall defender view
+
+- On `9517802`, four local Studio clients rehearsed level 60, 80, and 100 beams converging on a level-100 defender. All three attackers dealt damage in both rounds. The defender HUD displayed a fitted **BEAM HIT YOU** warning at 1274 × 671. Both staged camera angles projected the defender's head within the viewport. Projection does not measure visual occlusion. On the defender client, both rounds peaked at 12 procedural beam parts and zero imported beam roots. Beam parts and active casts cleared by the cleanup sample around 2.17 seconds.
+- In each round, 144 idle samples and 33 samples in the overlap window measured native client render-step intervals. Close view p95 was 17.73 ms idle and 17.58 ms during overlap. Off-axis p95 was 17.75 ms idle and 17.67 ms during overlap. These short windows on this PC cannot establish an optimization gain or a lower-end device budget. See `build/hall-mixed-load-native/native-result.json`.
+- The fixture staged power, aim, camera and positions. Physical device performance, moving-camera silhouette readability, real voice, and online play remain open. The disposable place and all four local clients closed.
+
+## November 30 report cover after a dodged beam
+
+- A continuous beam can now confirm one dodge and one cover obstruction in either order. Cover still takes two consecutive blocked samples. An evade between those samples resets the count. Damage, eligibility, and rewards use their existing rules.
+- In the baseline two-client Hall rehearsal, a confirmed dodge appeared after initial damage, but the next SpeakerCover phase gave no cover feedback. In the rebuilt rehearsal, cast 1 displayed **9 DAMAGE · DODGED**, then **12 DAMAGE · COVER**. Both labels fit. The defender stayed at 88 HP across the cover phase and damage resumed when the aim returned to an open lane. The fixture timed positions, aim, and dodge immunity and sent synthetic beam requests through the normal server handler. Separate runs had slightly different damage tick timing.
+- Both local multiplayer sessions and their disposable places closed. Independent review cleared the change. The authority path passed 15,511 synthetic assertions and 14 negative controls, including reversed ordering and a split obstruction. See `build/hall-dodge-cover-native.json` and `build/verify-hall-dodge-cover-final.json`. Physical dodge input during this sequence, real voice, and internet multiplayer remain open.
+
+## November 30 show the actual voice-check state on the microphone meter
+
+- The full meter now distinguishes a pending check, an automatic retry, and Roblox voice denial. A completed local check failure still points to the in-game Settings retry, and a muted input points to Roblox unmute. The Beams button retains its existing states. No eligibility, attack, or voice transport logic changed.
+- In staged zero-ID Studio Play the old desktop meter displayed the same unavailable/settings message for all three server states. The rebuilt live HUD showed distinct captions on desktop and in iPhone 7 portrait emulation at 374 × 608 usable pixels. The three captions fit the 132 × 40 phone label. All five status strings also fit a native 102 × 40 label clone. The default device view was restored and the disposable places closed.
+- Independent review cleared the change. Focused UI checks passed 302 contracts and 31 controls. See `build/voice-meter-status-native.json` and `build/verify-voice-meter-status-final.json`. The probe staged client state, so a real voice-provider retry and physical headset use remain open. The next combat feedback candidate is whether turning a dodged beam into cover suppresses the cover cue for that cast.
+
+## November 30 earn and renew the first sparring challenge from scratch
+
+- A fresh temporary profile on `d0287b3` walked from Academy spawn to Rookie in 11.17 seconds using three scripted Humanoid waypoints. Injected E armed Beams through the normal client binding. Staged microphone power and aim went through the usual client and server beam handlers. No fighter credit, wallet, level, or XP was seeded.
+- Four real Rookie knockouts advanced Fighters **1/3 → 2/3 → 0/3 → 1/3**. Rookie recovered to 80 HP between fights. Win three awarded 82 XP including the 34 XP bonus and displayed **Challenge renewed · +34 XP included**. The fourth brought the profile to level 3, 76 XP and 20 coins. The avatar stayed still during each fight and finished with 9 HP at 74.83 seconds.
+- The client received all four receipts. The three distinct receipt texts fit their rendered label. The observer deduplicated identical text, so it did not count a second rendering of the 1/3 receipt. The fixture switched to iPhone 7 landscape during the run, without timestamping the switch against each receipt. The desktop preset was restored and the disposable place closed.
+- Focused combat and challenge checks passed 213 assertions and 20 negative controls. Evidence and the disposable place are in `build/rookie-renewal-native/`. No gameplay source changed. This establishes reward and renewal on the staged client path. An unassisted player, physical input, and persistence across servers remain to be tested.
+
+## November 30 confirm an effective roll against a training strike
+
+- The server now gives the targeted player a brief **STRIKE DODGED** confirmation when an active roll prevents a strike that would otherwise land. Stepping out of the strike or taking cover does not trigger it. Trainer damage, knockouts, and PvP quest credit follow their existing rules.
+- In the zero-ID Studio baseline the staged in-range roll left the player at 100 HP but produced no result on the HUD. In the rebuilt fixture the same roll left HP at 100 and displayed the new confirmation. A step outside at impact stayed quiet. An unprotected in-range hit still dealt 8 damage and displayed **TRAINER HIT**. The fixture staged positions, called the server dodge directly and advanced the impact deterministically.
+- The iPhone 7 landscape emulator displayed the confirmation in the existing 116 × 18 label, with 100 × 13 text bounds in the 666 × 316 usable HUD. Both places closed and the desktop viewport was restored. Physical touch and unassisted onboarding remain open.
+- Independent review cleared the change. The focused server and client suites passed 81 combined negative controls. See `build/rookie-dodge-native.json` and `build/verify-rookie-dodge-final.json`.
+
+## November 30 skip repeated boss transforms
+
+- The client still samples nearby boss motion at its existing cadence. It submits only groups whose world transforms changed, and marks a group current after a successful write. An interrupted write leaves the affected groups eligible for retry.
+- In matched detached Studio Edit runs, 20 idle samples submitted 343 transforms instead of 6,860 for the Captain (the initial pose only) and 4,635 instead of 8,340 for the Conductor. All 94,240 corresponding part transforms matched exactly across 124 samples per rig, including turns, walking, windup, impact, and both effects modes. These counts measure work submitted to the engine. Device frame time remains unmeasured.
+- In the rebuilt zero-ID Studio Play fixture, the normal desktop client showed the Captain's blade and the Conductor's bell assembly moving after confirmed server impacts. The staged hits dealt 59 and 58 HP, and both warnings cleared. The disposable windows and places closed.
+- Independent review cleared the fix after partial-write recovery was added. The numeric motion suite passed 311,364 assertions and 30 controls. See `build/boss-pose-write-native.json` and `build/verify-boss-frame-cache-final.json`. For a follow-up opening playtest, verify whether Rookie feedback distinguishes an in-range roll from a missed strike.
+
+## November 30 align the Seagull Siren Captain’s broadside with its warning
+
+- The Captain now lowers and draws in the cutlass at the peak of the confirmed strike. The server still uses the same 24 × 5 stud danger strip and damage.
+- In matched detached Studio Edit shots, the 2.8× rig projected its original cutlass tip 3.80 studs beyond the far edge and 8.39 above the floor. The updated tip sits 0.14 studs inside the far edge and 3.97 above the floor at the same instant. The staged floor marker represents the actual server footprint.
+- In the updated zero-ID Studio Play fixture, a staged participant took 59 damage inside the strip and zero damage when placed about 3.8 studs beyond the far edge. Both warnings cleared at impact. The normal desktop client showed the assembled rig moving during the first confirmed recovery. Both disposable places closed.
+- Independent review cleared the production diff. The pose test rejects both the original overshoot and a shortened strike that falls outside its target range. See `build/cutlass-broadside-native.json`, the paired JPGs, and `build/verify-cutlass-final.json`. Unassisted combat and physical-device viewing remain open.
+
+## November 30 clarify the Decibel Golem’s Woofer Slam boundary
+
+- Woofer Slam now draws a dark, depth-tested outline just inside its 12-stud warning circle. The existing hazard boundary and attack timing are unchanged.
+- In a matched Studio comparison, the original yellow fill was visible on the pale path, and the inset outline made its edge easier to see. In the rebuilt zero-ID Studio fixture, the server produced one warning marker with one outline, the “Leave the circle” hint fit, and the marker cleared on impact. The staged player went from 172 to 141 HP. A separate windup retained the outline after Reduced Effects was enabled.
+- Independent review cleared the change. The targeted boss runner passed 23 negative controls, and the full local check and build passed. See `build/woofer-rim-native.json`, the paired JPGs, and `build/verify-woofer-rim-final.json`. The disposable places were closed. Physical-device readability and unassisted combat remain open.
+
+## November 30 keep the Decibel Golem’s chest speaker seated
+
+- During Fault-line Quake and Woofer Slam, the chest speaker still retracts during windup and springs back to its resting mount on the confirmed impact. The arms, torso, attack area, timing, and damage are unaffected.
+- The same native 2.8× rig and staged timestamps in zero-ID Studio Edit measured the gap behind the largest ring at 0.812 studs for Fault-line and 0.644 for Slam before the fix. Both returned to the 0.028-stud resting clearance after it. The canceled, settled, Reduced Effects and windup samples matched. The rebuilt Play client registered both server-confirmed impacts with normal effects and measured 0.028 studs for each.
+- See `build/golem-speaker-native.json` and the paired Fault-line JPGs. The Play diagnostic staged the participant. Both disposable fixtures closed. The numeric pose suite passed 312,046 assertions and 24 negative controls, including the original offset for each attack. Independent review cleared the change. See `build/verify-golem-speaker-final.json` for the full local run. Unassisted physical-device combat remains open.
+
+## November 30 complete the first gear purchase in the phone emulator
+
+- A new zero-coin profile in the disposable City at `75b1ab9` used Gear’s Guide to Mar button, opened the fitted Guide, and completed all three flowerbed prompts. View Rewards led to the Garden claim for 130 XP and 80 coins. The Gear card then showed View Quest and Need 20 Coins, and opened Leave Only Footprints with its Accept button fully in view.
+- Six real bottle prompts made Beach claimable for 100 XP and 50 coins. Gear Ready reopened Gear with a fitted 135 × 44 Buy & Equip control. The regular purchase path spent 100 of the 130 earned coins, equipped the Academy Megaphone at 1.06× beam power, and showed Unequip. The server receipt confirmed the amount, and the final balance was 30 coins at level 3. No progression values were seeded.
+- This used the iPhone 7 landscape emulator at 666 × 316 usable pixels. The camera and positions were staged, Mar’s conversation and Garden acceptance used scripted actions, and the prompt holds used F. The first bed and first bottle were retried after staging. See `build/first-gear-full-touch-preview.json`. Focused quest and gear checks passed. The default viewport was restored and the disposable tab closed. An unassisted playthrough and physical input remain unverified.
+
+## November 30 verify an in-lane touch dodge during a beam
+
+- Two zero-ID Studio clients ran the current Hall rehearsal at `850c8ed`. The defender used the normal client in the iPhone 7 landscape emulator (666 × 374 camera pixels). An injected pointer click on the live Dodge button registered as Touch 0.612 seconds into the second round and the server started the roll at 0.632 seconds. The preceding attempt clicked too early and served only to check input delivery.
+- Two confirmed hits reduced the defender from 100 to 93 HP before the roll. All ten server samples during the dodge and the roll start stayed at 93 HP with PvP and beam active and the avatar on the centerline. Damage resumed at 1.415 seconds and reduced HP to 90. The actual defender label displayed fitted HIT + DODGE before returning to BEAM HIT YOU. The visible Beam, Dodge and Sprint targets fit and were arranged with separate bounds.
+- The fixture staged positions and aim, and sent synthetic beam requests through the normal server Action handler with the attacker's microphone client disabled. No gameplay source changed. Local evidence is in `build/hall-touch-dodge-native.json`. The emulator, both clients, server and test tab closed. Physical touch, microphone behavior and internet play remain open.
+
+## November 30 bring Typhon’s maces down on Tremor Slam
+
+- The confirmed strike pose now dips Typhon’s torso and drives both maces toward the stage. The windup, canceled strike, Reduced Effects and settled poses follow their existing paths. The server’s hit timing, area and damage are unaffected.
+- A matched zero-ID Studio Edit comparison using the 2.8× rig measured the bottom of each mace sphere at 4.37 studs over the reference floor before and 0.65 after. The lowest spike bounds moved from 3.82 to 0.13 studs. Boots, windup, cancel, Reduced Effects and settled measurements matched. During an actual server-confirmed slam in the rebuilt zero-ID Play fixture, both mace heads came within 0.69 studs of the authored MusicStage with normal effects. The diagnostic staged the participant. Both fixtures closed.
+- The focused numeric pose suite passed 311,916 assertions and 22 negative controls, including restoring the hovering strike and forcing stage penetration. Independent review cleared the change. See `build/verify-typhon-slam-pose-final.json`, `build/typhon-slam-pose-native.json` and the paired pose JPGs. Unassisted fights and physical-device viewing remain open.
+
+## November 30 walk the Hall cover loop and return to the portal
+
+- In the zero-ID Hall rehearsal at `576d332`, the avatar walked from the normal arrival pad around the west and east outer lanes and back to the apron. The live Humanoid reached all 13 waypoints at its configured WalkSpeed of 16. The HUD changed from TRAINING PORTAL • SAFE to RESONANCE HALL • PvP ON and back. The path used scripted MoveTo with server-owned character physics.
+- A simulated F hold about six studs from the return anchor produced the local same-place confirmation, with no transfer. A separate straight walk into SpeakerCover stopped at Z=46.11 instead of reaching Z=42. The native ray hit that same cover. The disposable session and tab were closed. See `build/hall-outer-loop-native.json`.
+- Hall map, return portal and paired travel simulation suites passed with controls. The real client round trip still needs the authorized isolated universe and two test place IDs. The walk establishes path and collision behavior in Studio. Physical controller play and live multiplayer performance remain open.
+
+## November 30 stabilize nearby boss models
+
+- The City client keeps the current boss model through small changes in nearest distance using a 16-stud preference. It still keeps only one model within the strict 180-stud radius. A clear approach to a different boss can switch models. Server combat and boss placements are unaffected.
+- In the disposable Studio baseline, alternating across six staged positions at two points on the stadium tiers about ten studs apart switched the live client between Aurelia (249 descendants) and the Decibel Golem (292) five times. Physics raycasts from those points had a clear path toward Aurelia and hit stadium geometry toward the Golem. Repeating the same positions in the rebuilt fixture kept Aurelia loaded for all five crossings. Staging a clear move toward the Golem switched once, and moving out of range removed the model. Both fixtures were closed.
+- Independent review cleared the change. The focused suites passed 62,252 renderer/lifecycle assertions and 311,850 pose/controller assertions using mocks, with negative controls for removing the margin, making it too large, or allowing it past the range cap. See `build/verify-boss-handoff-final.json` for aggregate evidence. Selection still uses distance. Unassisted play on the tiers and physical device frame time during multi-player fights remain open.
+
+## November 30 avoid recommending weaker starter gear
+
+- Gear Ready now clears when the player already owns gear with a higher beam power bonus, even when that item is unequipped. The existing affordability cue still works for a first upgrade. The Megaphone remains in the catalog.
+- Two disposable zero-ID play sessions started with 300 seeded coins and used the real Gear action. Both spent 200 coins and equipped Micro-speaker for 1.12× power. Before the fix the visible button still said MENU [B] / GEAR READY. On the rebuilt client it said MENU [B]. Buying the optional Megaphone then spent the remaining 100 local coins and equipped it at 1.06×. The setup seeded a temporary wallet and used scripted input. Both fixtures closed.
+- The focused suite failed before the fix and passed 29 action/queue checks and 13 negative controls after it. Independent review cleared the change and reran gear equipment, notification and Client compilation checks. Aggregate evidence is in `build/verify-starter-gear-final.json`. Real first-player progression and physical-device acceptance remain open.
+
+## November 30 point Boardwalk Dash to the west promenade
+
+- Map10 quest details, tracker and premature-finish message now point to the actual **Start 25s dash** prompt on the west promenade at (-220, 2, 420). The timed route still runs east to (220, 2, 420). The legacy map keeps its tower as the landmark.
+- The original code failed both tracker and finish-retry assertions. The final suites passed 59 quest prompt checks, 190 combat quest assertions and the stale-start negative control. Independent review caught a compatibility-fixture failure in the first implementation and cleared the revision after the writer checks passed.
+- In a disposable zero-ID Studio place, staged NPC interaction accepted the quest, and the live State event carried the west-promenade prompt. A simulated keyboard hold on **Finish dash** before starting returned the same directions. A hold on **Start 25s dash** switched live guidance east with 25 seconds remaining. This covered the native prompt path with staged positions. That session covered prompts only. The disposable Studio tab was closed.
+
+- A full follow-up on `3e0dfb8` completed the native route in zero-ID Studio. A stationary attempt expired at 25 seconds and the normal quest action accepted a retry. On the retry, injected keyboard input held the actual start prompt and sprinted east with normal collision and stamina. The Humanoid WalkSpeed samples showed 25 during sprint, 16 after exhaustion and 25 again after recovery. The avatar reached X=215.33 after 19.515 seconds and completed the finish prompt at 1/1. The server credited 120 XP and 50 coins exactly once after two claim requests, leaving level 2 and 49 XP.
+- The fixture staged the runner interaction, start position and camera, and stopped movement once the avatar arrived. The timed traversal used no repositioning or speed overrides. The disposable tab closed. Local evidence is in `build/boardwalk-full-run-native.json`. Physical gamepad and phone runs remain open.
+
+## November 30 remove the duplicate boss readout on compact touch
+
+- On compact landscape touch, aiming at a boss now hides its overhead plate while the target card shows that boss’s HP. Restriction copy without HP keeps the overhead plate, including cover, level and ring warnings. The client restores its plate on look-away, menu, teardown or viewport changes. Independently disabled plates stay disabled.
+- In disposable zero-ID Studio at 750 × 381 iPhone 17 Pro emulator pixels, the matched near-stage aim showed fitted Typhon text with 565/565 HP and hid the overhead plate. Looking away cleared the card and restored the plate. Reacquiring the boss suppressed it again. The native Menu button restored the plate and returning to desktop left it enabled. See `build/compact-boss-plate-native.json`. Both test tabs closed.
+- The pre-fix regression failed for the overlapping readouts. The final target suite passed 131 assertions and 55 negative controls. Independent review also replayed free aim and dodge. Aggregate report in `build/verify-compact-boss-plate-final.json`. Staged camera checks do not cover physical phones or a natural multiplayer fight.
+
+## November 30 outline Typhon’s actual slam boundary
+
+- The saturated slam fill competed with the larger decorative stage circle at a low camera angle in the iPhone 17 Pro emulator. A matched visual proxy with Reduced Effects on showed a clearer edge when the actual 26-stud disc got a dark inset rim.
+- Tremor Slam now uses one depth-tested adornment nested under its existing marker. In a separate native zero-ID Studio Edit probe, the production service created one hazard and a 13-stud rim with a 12.6-stud inner radius. The service invoked the original 37-damage callback for a staged participant at center, then removed the warning and rim. See `build/typhon-rim-native.json`. Both disposable tabs closed.
+- The initial fixture failed the missing-rim assertion. The focused service suite passed 11,786 assertions and 19 service negative controls after the fix. Independent review cleared the diff. See `build/verify-typhon-rim.json` for aggregate checks. Unassisted fights on real devices with overlapping player beams remain open.
+
+- A follow-up in the actual zero-ID Studio Play client at 750 × 381 iPhone 17 Pro pixels observed the replicated rim in all 42 sampled Tremor Slam frames with Reduced Effects on. The hint appeared in 41 samples. Impact lowered the stationary avatar from 176 to 139 HP and removed the replicated rim and warning. Before the slam, a synthetic beam had reduced Typhon from 565 to 441 HP. See `build/typhon-rim-play-native.json`.
+- In that session, aiming up at Typhon from the near side of the stage put the world nameplate partly under the compact target card. The overlap was visible at two staged aim angles. Next test a compact-only fix that restores the world plate when the target card clears. The Studio viewport was restored and the disposable tab closed.
+
+## November 30 exercise both arena warnings during an active beam
+
+- In a disposable zero-ID City at 750 × 381 iPhone 17 Pro emulator pixels, a synthetic beam lowered Typhon from 565 to 440 HP. All 40 sampled Tremor Cross frames had an active beam and the Step into a gap hint with normal effects. The later Tremor Slam had Leave the circle in 39 of 40 samples with Reduced Effects and no active beam. The stationary avatar finished the sample at 139/206 HP.
+- The same fixture lowered Aurelia from 350 to 268 HP. With Reduced Effects on, 35 of 36 sampled Anthem Lanes frames had both an active beam and Step between lanes. After switching back to normal effects, 37 of 38 Trident Thrust samples had Step back or aside. The stationary avatar finished the sample at 95/144 HP.
+- The fixture staged levels, positions, camera aim and microphone power. Some marker centers were outside the staged view. Projection samples do not establish edge contrast. The next presentation check is unassisted combat from normal camera angles with multiple real players. No runtime edits. See `build/boss-warning-road-test.json`. The desktop viewport was restored and the fixture closed.
+
+## November 30 clear a PvP route without interrupting a quest
+
+- City Map now changes the selected portal or training card from Guide to Clear. Clear keeps Map open and resets to Guide. It uses the existing route cleanup and leaves the active quest alone. A callback from an older render cannot clear a newer destination.
+- The pre-fix destination-card test failed because the selected portal still said Guide. The fixed travel suite passed eleven Map assertions and 37 travel negative controls. Navigation passed 278 assertions and 55 negative controls. Independent review caught a fixture boundary affected by a comment edit. The corrected shop lifecycle suite passed 141 assertions and all 20 controls.
+- In the zero-ID City rehearsal with iPhone 17 Pro landscape emulation (750 × 381), Garden was activated with scripted requests through the ordinary local remotes after positioning near Mar. Real UI clicks selected the portal guide, reopened Map to Clear it, and showed Guide again with Map still open. After closing Map, the HUD still showed Garden 0/3 on attempt 1. The native fixture precedes a source-comment correction only. See `build/compact-portal-clear/native.json`. The default viewport was restored and the disposable tab closed.
+- A follow-up on `8e28400` cleared the portal route in both PS5 and Xbox One Studio emulation. The menu and Map were initially opened with the mouse on PS5. The virtual D-pad and Cross or A started the route, and Triangle or Y reopened Map. The same portal card kept its focus ring when Clear changed back to Guide. The artifact SHA-256 was `a78f2a2db917e82a9ad47d05440e7451228e2001e6a41e46e6017fe08af1b2d0`. The desktop preset was restored and the test tab closed.
+- Full verification is recorded in `build/verify-compact-portal-clear-final.json`. Physical touch, physical console focus, real microphone and the isolated City–Hall transfer remain open.
+
+## November 30 clarify console headset and portal setup
+
+- The console Settings card now covers Roblox Voice Chat eligibility, Join Voice if shown, both mute controls and arming Beams. The access-denied message tells players where to check without guessing why Roblox denied access.
+- The handoff names the City rehearsal, the Academy Plaza gate, Map guidance and the Hall return arch. The existing native PS5 and Xbox One Studio runs verified guide and prompt interaction with no place transfer. The current travel suite passed 56 simulated gate assertions and 35 negative controls.
+- The Settings test passed 429 assertions with mocked text metrics and five negative controls. Independent review repeated that test and compiled the Client. All 323 local checks and builds passed. In the source-matched City rehearsal, the gamepad D-pad reached and scrolled Settings under PS5 and Xbox One Studio emulation. The complete headset text was visible in both 1919 × 1079 viewports. Text measured 632 × 58 in the 644 × 70 label. The initial menu open used the mouse. See `build/console-headset-native.json`. The emulator and rehearsal closed. Physical headset and actual two-way travel tests remain open.
+
+## November 30 recheck the current two-world portal handoff
+
+- Rebuilt the playable rehearsal pair from `e607225382fb11f9b8d802ba08511bd8933a4fdb`. With staged temporary avatars, two holds each on the actual City Resonance Hall prompt and Hall Training City prompt produced new fitted notices. Both prompts had a configured 0.25-second hold. Neither avatar moved. An additional Hall hold staged at 15 studs left the result unchanged. Both disposable places closed.
+- The separate City cast probe did not establish that the portal stopped the cast: the staged cast ended and its profile cleared, but no matching portal confirmation was observed in that attempt. The travel suite still passed 56 simulated gate assertions, all 35 negative controls, and both isolated build modes with placeholder IDs. No runtime source change was warranted.
+- A follow-up at `a18b29e` used the normal automatic client with synthetic microphone power and aim in both zero-ID rehearsals. After the client saw the active cast acknowledgement, it held each actual ProximityPrompt. The only recorded cancellation in each run came from TravelGate, started a five-second cooldown, cleared the cast profile and showed the same-place confirmation. Neither avatar moved. The first client samples showed 4.92 and 4.93 seconds of cooldown remaining. See `build/portal-cast-current/evidence.json`. Both places closed.
+- A service round trip needs the universe ID and two distinct place IDs in one approved nonproduction experience, plus authorized Studio access to those places. Keep Studio API access off and start with the temporary-profile pair. The zero-ID results above verify local interaction and feedback only.
+
+## November 30 keep the dock shelter together during streaming
+
+- An earlier City sweep saw part of the dock shelter without its roof. The finished City now streams its nine structural parts and deck finish together in one Atomic model. Authored geometry, collision flags and the standalone map are unchanged.
+- In a disposable zero-ID Studio sweep with the usual 64/512 radii, the client recorded 319 empty samples and 329 complete samples, with zero partial samples. It observed two stream-ins and one stream-out. A collision ray still hit the shelter platform, and another hit the sloped roof. The sweep used staged avatar positions on one desktop client. The fixture closed.
+- The focused Map10 test failed on the previous flat hierarchy. The fixed test and all 24 negative controls passed, including separate removal of the shelter structure and deck finish from the group. Independent review cleared the change. See `build/verify-dock-shelter-streaming.json` for aggregate verification. Physical-device streaming and crowded client performance remain separate gates.
+
+## November 30 preserve the authored timing of custom gameplay sounds
+
+- The Roblox adapter applied each bundled fallback's speed even when configured to play a different recording. Custom hit, dodge, break and level-up audio now plays at 1×. The exact bundled fallback keeps its tuned speed. The focused fixture failed with the original adapter and passed 28 adapter and six client wiring checks after the fix. Independent review also replayed the failure and cleared the change.
+- In a disposable zero-ID City, the production adapter reported that each bundled fallback loaded and played at its intended speed. Hit was 1.22×, dodge 1.16×, break 0.96× and level-up 1.24×. Those properties were measured on actual Sound instances invoked by the local probe. This was not a listening or custom upload test.
+- The separate blank zero-ID Rojo place had zero scripts and Sounds in Edit. Its local Play session with a default avatar emitted the same three warning lines for asset 203785492. No runtime Sound in the blank client's visible data model had that ID. The warning does not require any Scream Simulator code or content. The exact Roblox object is still unidentified. Both disposable tabs closed.
+- See `build/verify-gameplay-cue-speed.json` for the full verification. Next record a listening pass with the owner's approved cue assets and nearby headset voice.
+
+## November 30 restore aim UI only when the player can use it
+
+- The reticle and target card used to remain eligible through death, missing avatar parts and lost window focus. The reticle now waits for a living avatar and focused gameplay. The aim card hides immediately and returns only after a fresh nonempty ray sample. Existing visible cards still move into their new layout lane as soon as the viewport changes.
+- In a disposable zero-ID PS5-emulated Studio build, virtual controller input enabled the reticle. It disappeared after staged Humanoid death and returned after normal respawn. The virtual Triangle opened Menu, hid the reticle and selected Gear. Closing Menu cleared selection and restored the reticle with no stale target card. The native replay used the same visibility gates and preceded the final restoration of immediate resize layout. The desktop preset was restored and the emulator and disposable tab closed.
+- The negative controls caught removal of the avatar/focus gate and the fresh target requirement. Review identified the resize regression, which was corrected before all 323 checks and builds passed with unchanged inputs. See `build/verify-aim-avatar-gate-final.json`. Physical console and real voice testing remain open.
+
+## November 30 explain why a beam is unavailable during a PvP dodge
+
+- The target readout could highlight Arena Opponent while a local dodge or knockdown prevented a beam. It now shows Finish Dodge or Recovering from Knockdown in the neutral color. Zone, spawn shield and opponent dodge warnings keep priority. The card skips cover checks while movement blocks the beam.
+- In a disposable two-client Studio Garden PvP session, the actual card identified the second local player at 8 studs. As the observer's local movement state was changed on the server, the card showed Arena Opponent, Finish Dodge, Recovering from Knockdown with only PlatformStand set, and Arena Opponent again. All four fitted the 310 × 40 label. The longest measured 215 × 28. The camera and movement states were staged. The server, both clients and the disposable tab closed.
+- Independent review cleared the change. The target suite passed 121 checks and 50 negative controls. All 323 checks and builds passed with unchanged inputs. See `build/verify-pvp-motion-readout.json`. Next verify the interaction during a real microphone match and on physical consoles.
+
+## November 30 show when movement blocks a beam during a boss fight
+
+- The boss aim card could offer Hit to Fight while the player was dodging and could miss a knockdown when PlatformStand was set before its timer arrived. It now identifies both states and resumes the ordinary cue on recovery. During a windup the committed escape instruction stays visible. If that instruction is unavailable and the player cannot dodge, the fallback says Incoming Attack.
+- In the final disposable zero-ID Studio build, staged aim at Typhon showed Hit to Fight, Finish Dodge, Recovering from Knockdown with only PlatformStand set, and then Hit to Fight again. All four samples fit at 224 × 28 in the 310 × 40 desktop card. The test used staged movement state and camera, and the windup priority was tested with state doubles. Both disposable tabs closed.
+- Independent review identified the need for neutral fallback wording during a restricted windup. The final focused suite passed 117 checks and 48 negative controls. See `build/verify-boss-motion-gate-final.json` for full checks. Next observe the warnings in complete fights with real voice and physical controls.
+
+## November 30 show what to do at the end of a starter quest route
+
+- The Gear-to-quest route stopped at generic arrival status. The Mar route now says to look for her at the work area or talk to her when the live NPC is the target. Arriving at the selected active Garden, Beach or coffee delivery marker names its interaction. The shortest active quest layout keeps its existing progress and timer. Its compact Mar guide has space for both the next action and Clear.
+- In a disposable zero-ID Studio City, normal Menu and Gear clicks opened the active Garden route from the Megaphone card. The staged arrival changed directions to Water flowers / Use the Water prompt. The text measured 120 × 24 in a 204 × 54 desktop label. A programmatic hold on the actual 1.5-second prompt advanced server progress to 1/3 and routed to the next bed 30 studs east. The test tab closed without saving the probe. Beach, coffee and the narrow Mar variants passed the layout suite and still need native or physical-device testing.
+- Independent review cleared the change. The focused suite passed 278 assertions and 55 negative controls. All 323 checks and builds passed with unchanged inputs. See `build/verify-academy-quest-arrival.json`. Next validate the full onboarding flow with real microphone input and physical controls when testers are available.
+
+## November 30 keep the aim preview in step with an active beam
+
+- Leveling up during a cast could show a target as reachable before the server granted the extra range. The aim readout uses the accepted level and gear for that cast and resumes using current progression as soon as the cast ends. If the snapshot arrives in pieces, the readout temporarily uses the conservative level-one range. Attack rules are unchanged.
+- The regression failed on the original HUD. A synthetic cast verified 21.54 studs of server reach against a target 22 studs away after the session advanced to level 10 and stronger gear. The readout suite passed 1,268 assertions and 10 negative controls. The dispatcher suite verified publication from an accepted remote Begin. Independent review cleared the production logic. All 323 checks and builds passed with unchanged inputs. See `build/verify-active-cast-range-final2.json`.
+- A disposable zero-ID Studio transport fixture ran normal client and server controls with synthetic microphone input and a staged level-up. The client received level one for the active cast while the session had level 10. The profile cleared on stop, and the fixture passed all 53 assertions. The disposable tab closed without saving its probe. The exact target boundary was tested in Luau. Real voice, physical devices and the linked City–Hall round trip remain open.
+
+## November 30 show the first gear bonus at half mic input
+
+- Gear now compares a clear sustained beam at 50% mic input with and without the selected gear, or previews the Academy Megaphone before purchase. At level one the Megaphone example goes from 21.00 to 21.54 studs and from 10.9 to 11.1 sustained DPS. Gear boosts the beam after voice triggers it. The separate Beam Collection readout now identifies the displayed full-power damage rate as the maximum.
+- The card and existing sustained damage ticks share the contact-rate calculation. Deterministic server-adapter casts verified both reach values and 43 versus 44 whole damage over four seconds. The legacy Gear card order and copy passed their existing checks. Independent review cleared the final change after the initial build exposed the legacy card ordering regression.
+- In a disposable zero-ID Studio place, the actual Gear panel text measured 329 by 58 in a 644 by 96 label. A 194 by 142 native clone fit the compact text. A normal Buy & Equip click debited 100 test coins. Subsequent clear shots with staged aim and synthetic half input produced native server beam lengths of 21.54 and 21.00 studs before and after unequipping. The server shots did not measure target damage. Both disposable tabs closed. See `build/gear-preview-studio.json`.
+- The final 323 aggregate checks and builds passed with unchanged inputs, including the updated startup fixture. The rebuilt local Studio file matched the tested binary. See `build/verify-gear-preview-release.json`. A separate source audit found that a level-up during a cast may affect aim preview before it changes authoritative range. Reproduce that with a matched cast before changing behavior.
+
+## November 30 show whether vendor gear is available before buying
+
+- With 80 coins, the vendor offered Buy Academy Megaphone at 100 coins and closed the dialogue on a request the server could only decline. The dialogue now displays the live shortfall, unlock level or owned state. An unavailable item is skipped by controller selection and keeps the dialogue open. If an offer becomes unavailable while selected, focus moves to Close before the offer is disabled. An available offer uses the established purchase and receipt path.
+- In zero-ID desktop Studio, a temporary wallet at 80 coins showed Need 20 more and a level-one profile saw the Mosaic Studio Mic's level-15 lock. Three staged wallet updates changed the same open offer between available and unavailable. Native selection moved to Close. A normal Studio click spent exactly 100 in-game coins and equipped the Megaphone. The text fit. Both disposable places closed. This used staged proximity, wallet and controller selection, with no physical device or live service. See `build/vendor-offers-studio.json`.
+- Independent review cleared the source change. The panel suite passed 71 checks and 14 negative controls. The action-feedback suite passed 27 checks and 11 controls. Aggregate replay exposed two mocked fixtures that needed the new conversation fields; the conversation-stop suite passed 21 checks and six controls after the stubs were corrected.
+- The final aggregate passed all 323 checks and builds with unchanged inputs. See `build/verify-vendor-offers-release.json`.
+
+## November 30 explain why Rookie beams pause during a dodge or knockdown
+
+- The aimed training card used to stay gold during a dodge or knockdown while the route guide directed the player to check Beams. Both now name the movement restriction. The target card uses its neutral color and restores the gold training cue when the restriction clears. Pad, cover, range, fighter recovery and spawn shield keep their priority. Combat eligibility and cooldown use the existing rules.
+- In paired zero-ID Studio sessions, an actual Rookie Guide click and staged aim showed the old labels during a roll, knockdown and PlatformStand. The revised production HUD showed Finish Dodge or Knockdown with matching guide instructions. Both labels fit, spawn shield still won, and the gold cue returned after recovery. Four compact strings fit on native clones, including both 52 by 46 layouts. The probes staged movement state and used no actual combat, microphone or physical phone. Both disposable places closed. See `build/training-motion-native.json`.
+- Independent review cleared the patch. The target suite passed 109 checks and 43 negative controls. Navigation passed 264 checks and 52 controls. All 323 aggregate checks and builds passed with unchanged inputs. See `build/verify-training-motion-final.json`.
+
+## November 30 let an automatic beam start on a slow connection
+
+- The client could abandon a server-accepted cast after 400 ms and consume the player's cooldown before it saw the acknowledgement. It now waits up to 900 ms and keeps the existing 125 ms input cadence while acknowledgement is pending. Those ordered samples can only update the matching server-accepted cast. Silence, OFF and a blocked UI still stop locally at once. Server input timeout, damage, duration and cooldown keep their existing rules.
+- In temporary-profile City Studio with 250 ms delay each way, zero imposed jitter and zero loss, the baseline server accepted Begin but received Stop about 401 ms later. At a measured round trip of 563 ms, the client timed out before it saw acknowledgement. The updated controller received acknowledgement on a measured 564 ms round trip and sent ten pulses before manual OFF ended the cast. The main client script was paused during this probe so its microphone reports would not overwrite synthetic readiness. See `build/beam-latency-native.json`.
+- The rebuilt guarded transport fixture passed 54 native checks with unshaped Studio transport and synthetic input. It audited rejection of pending pulses after a declined Begin and observed explicit quiet and OFF stops before server expiry. The deterministic delayed-link check verified sustained damage and quiet stop using the actual client and server protocols. Restoring either the short deadline or acknowledgement-only pulses defeated the regression. Independent review reran 121 focused checks and seven toggle negative controls. Both disposable places closed and all simulator settings returned to their original zero values.
+- The City fresh-spawn probe also confirmed Beams OFF, fitted desktop HUD labels and a working Rookie Guide button. Real headset input, packet loss and physical devices remain separate checks.
+- All 323 local checks and builds passed with unchanged inputs. See `build/verify-beam-latency-final.json` and `build/beam-latency-transport-native.json`.
+
+## November 30 show cover immediately after beam contact
+
+- A confirmed beam hit followed by cover left only the previous damage total visible for the rest of its display window. The badge now shows Damage and Cover together while both results are current. It returns to the short cover-only message when the total expires, clears the cover suffix when a newer hit lands, and retains its existing dodge cue. Damage, timing, audio and server validation follow their existing paths.
+- The focused Client integration suite reproduced the baseline and passed 458 checks with 66 negative controls after the change. Independent review reran the suite and cleared it. Steady combined feedback stays on the existing change-only write path.
+- A disposable zero-ID Studio Client probe cloned the real HUD badge and staged the exact baseline and candidate render blocks. The revised 6 damage label measured 129 pixels in the 148-pixel inset, and a four-digit total measured 148 pixels there. All seven rendered rows fit, including short touch, desktop, renewed contact and cover alone. Ending the cast hid the badge. The disposable place closed. See `build/beam-cover-native.json`. Physical devices and human voice were outside this staged check.
+- The first aggregate detected the test edits made during its run. The fresh run passed all 323 checks and builds with unchanged inputs. See `build/verify-beam-cover-complete.json`.
+
+## November 30 point Aurelia’s trident into the strike lane
+
+- The old thrust moved Aurelia’s arm forward while the upright trident pitched backward. At confirmed impact the arm now uses its authored forward drive, and the weapon pivots around the existing grip. The tines point into the lane. The committed warning and damage still use the server’s timing and geometry.
+- A disposable zero-ID Studio Edit probe staged the same peak pose with both source versions and the real 249-part visual. The original shaft pointed backward with a local Z component of +0.875. The revised shaft points forward at −0.838 and the central tip is 0.72 studs off the lane centerline. Two tines project about one stud beyond the far edge of the warning. Grip drift stayed below 0.00001 studs at the revised peak, and cancel, Reduced Motion and settled samples matched the baseline. See `build/aurelia-thrust-native.json` and the paired JPEGs. The fixture closed.
+- Independent review cleared the change. The pose suite passed 311,850 assertions and 20 negative controls, including the direction, width, grip and shoulder seam checks. The first aggregate detected edits to its inputs. The fresh run passed all 323 checks and builds with unchanged inputs. See `build/verify-aurelia-thrust-final.json`. Follow up with an unassisted fight to verify the thrust reads clearly at normal gameplay distance and on physical devices.
+
+## November 30 keep aimed boss cards in sync with confirmed impacts
+
+- A confirmed impact could put the aimed card back on Incoming attack while it waited for Recovery. The card now displays Impact confirmed while the matching timestamp is in transit, and Opening after it receives timing consistent with the current windup. An older attack cannot open a newer windup. Cover and other beam restrictions keep their explanatory copy.
+- A disposable zero-ID City Studio session reproduced the original Dodge message. The real HUD label cloned at 310 by 40 pixels fit all five staged samples, including confirmation, cover, cooldown during the opening and the next windup. The Academy PvP Map guide matched the portal anchor, and holding F at 6.81 studs produced the local preview confirmation. The disposable place closed. See `build/boss-aim-impact-native.json`. Network arrival order was staged, and actual City–Hall travel needs two approved test places in the same experience.
+- The target readout suite passed 102 checks and 39 negative controls. All 323 aggregate checks and builds passed with unchanged inputs. Follow up separately on the trident thrust pose, whose arm transform currently omits the authored forward offset.
+
+## November 30 keep new incoming beams visible in saturated fights
+
+- At the 24-rig limit, a new beam that crosses the defender can replace the oldest unrelated remote visual. Admission uses the finite rendered path and the avatar's current position. It preserves the local beam and any earlier incoming beams. When every eligible slot already shows an incoming beam, new arrivals wait for a slot. A near miss or remote Test Beam cannot displace one. Server damage and the global visual limits keep their existing rules.
+- In a disposable zero-ID Hall Studio probe, the baseline dropped the new crossing beam. The candidate drew four low-glare parts, kept the earlier crossing beam and local beam, and retired the oldest unrelated rig. Both revisions used 24 rigs and 191 allocated procedural parts in this staged scene. A beam ending short and an unrelated Test Beam were rejected. This used native parts and scripted updates in Edit. It did not measure device frame rates or live multiplayer. The test tab closed. See `build/beam-incoming-cap-native.json`.
+- Independent review cleared the change. Pool composition passed 115,477 assertions and 14 negative controls. Client integration passed 456 assertions and 65 controls. See `build/verify-beam-incoming-cap-final.json` for the aggregate. Real multiplayer, headset and device checks and the linked City–Hall transfer remain open.
+
+## November 30 keep the player's beam visible at the visual cap
+
+- With 24 active remote effects, the client could discard its own beam visual even while that attack dealt damage. A local beam or local Test Beam now replaces the least recently refreshed remote visual at capacity. Existing remote effects can still refresh, and new remote effects do not evict each other.
+- In a disposable zero-ID Hall Studio Edit probe, the original manager admitted no local rig after 24 staged remote rigs. The candidate admitted it, released the evicted rig, drew 77 normal local parts and 16 confirmed-contact parts, and used four local parts with Reduced Effects. The candidate held 24 rigs, allocated 208 of the 512 procedural parts, and returned to zero on cleanup. See `build/beam-owner-limit-native.json`. This used native Instances and scripted render updates, without a 25-player session or frame-rate measurement. The test tab closed.
+- Independent review cleared the change. The pool suite passed 115,443 assertions and 10 controls, and client integration passed 454 expectations with 64 controls. See `build/verify-beam-owner-limit-final.json` for the aggregate. Real crowded play, lower-end phone frame time, headset input and the linked City–Hall portal remain release checks.
+
+## November 30 reattach equipped gear after an avatar mount is replaced
+
+- Gear sync now compares the current hand or torso to the part it mounted against. It retires a detached model and restores the same equipped item when the replacement arrives. An explicit mount reference keeps authored internal welds from causing repeated rebuilds. Gameplay gear ownership, stats, and saves use their existing paths.
+- In disposable zero-ID Studio Edit, the old visual survived limb removal and had zero welds to the replacement. The corrected visual disappeared during the gap, then restored 13 welds for the fallback Megaphone hand, 13 for the fallback Organ torso, and two for an authored arm model with its own internal weld. All three remounted when replacement happened between two syncs and kept the same model when the mount was stable. The probe used native parts and staged limb replacement. It did not play an avatar loading or respawn sequence. See `build/gear-mount-native.json`. The tab closed.
+- Independent review cleared the final implementation. The focused gear suite passed 27 negative controls. See `build/verify-gear-mount-final.json` for the aggregate. Live avatar loading, physical headset and console play, and the City–Hall transfer remain release checks.
+
+## November 30 return gameplay focus after the Roblox menu closes
+
+- Closing the Roblox system menu now clears a selected gameplay HUD button when no game panel is open. Selection outside the gameplay UI and focus inside an open game menu, dialogue or Test Tools are preserved. The existing system-menu sprint stop and Beam disarm stay in effect.
+- In guarded City Studio Play, a simulated Start opened the actual system menu. After closing, the original client selected Cast. The candidate finished with no selected gameplay button. Closing the system overlay above an open game menu kept its Close button selected. Studio reported the injected Start as a keyboard event. This did not measure left-stick movement or exercise a physical controller. The disposable play session and tab closed. See `build/system-menu-focus-native.json`.
+- Independent review cleared the change. Focused checks passed 97 input assertions, 483 startup/lifecycle scenarios and 26 negative controls. See `build/verify-system-menu-focus-final.json` for the aggregate. Physical console input, real microphone behavior and linked travel remain release checks.
+
+## November 30 return controller focus after clearing the Rookie Guide
+
+- Clearing a route from the full or compact gameplay HUD now releases focus when the Clear button owns it. The compact button can return to the Rookie objective. The Map menu and automatic route clears still preserve the current focus.
+- In a disposable zero-ID City play session, the original full and compact callbacks left their native buttons selected immediately after clearing. The revised callbacks set GuiService.SelectedObject to nil for both buttons and preserved an unrelated selection and a Map-style clear. The comparison staged selection and invoked the real callbacks. It did not send a physical controller activation or measure avatar movement. See `build/guide-clear-focus-native.json`. The play session and tab closed.
+- Independent review cleared the change. Focused checks passed 262 assertions and 50 negative controls. See `build/verify-guide-clear-focus-final.json` for the aggregate. The physical console walk immediately after Clear and the unassisted upgrade loop remain release checks.
+
+## November 30 preserve boss warning variety after melee fallback
+
+- A melee turn with no reachable target used the upcoming ranged variant, and the next turn used that same variant again. Target rotation still counts every attack turn. Metronome sweeps and Eclipse Conductor circles now alternate when ranged warnings are committed, including fallbacks. A committed melee consumes no ranged variant.
+- In disposable zero-ID Studio Edit, both service revisions created native warning parts. The old third warning repeated 90 degrees for Metronome and 30 degrees for Conductor. The new third warning returned to zero for both. A staged participant moved to each warning's center at impact and triggered the expected service damage callback. The tab closed. See `build/boss-variation-native.json`.
+- Independent review cleared the change. Focused verification passed 11,980 assertions and 21 negative controls. See `build/verify-boss-variation-final.json` for the aggregate. Studio exercised native geometry with simulated participants and controlled time. Human dodge timing and phone or console visibility still need device testing.
+
+## November 30 avoid redundant combat badge updates
+
+- The damage badge updates only when visibility, position, size or displayed feedback changes. Simulated checks cover steady, mixed damage and dodge, expiration, and changes to the safe inset and GUI origin. The 449 focused assertions and 63 negative controls passed. Independent review and standalone client compilation cleared the change.
+- In a disposable zero-ID Studio file, the original and updated render blocks agreed for 14 staged states using native TextLabel, Rect and Vector2 values. The isolated median dropped from 1.42 to 0.55 microseconds per desktop update, 1.85 to 0.72 for the phone inset, and 1.92 to 0.68 for the short touch lane. These are code-block timings from nine batches of 2,400 updates, without rendering the labels. The test tab closed. See `build/hud-damage-dedup-native.json` and `build/verify-damage-badge-final.json`.
+- End-to-end frame rate on physical devices, live voice and the real City–Hall round trip remain release checks. The local portal audit reconfirmed both prompts and the reciprocal configuration guards. The stand-alone City candidate still lacks a configured Hall destination.
+
+## November 30 show when a dodge interrupts an active beam
+
+- A dodge-only tick now reports the evade to the attacker even if their beam already dealt damage. The cue carries the latest confirmed total. A tick that also deals damage or registers an activity hit cannot report an attacker evade. New damage clears the older cue.
+- In a zero-ID Hall test with two local Studio clients, a matched roll held defender HP at 97 until damage resumed and both sequences finished at 84 HP. The old HUD showed 3 Damage and then 6 Damage. The final HUD displayed fitted 3 Damage · Dodged for about 0.47 seconds between those values. A preliminary run received the corrected event but showed no dodge because the damage badge masked it. See `build/midcast-dodge-native/evidence.json`. The disposable Studio clients, server and tab closed.
+- Focused verification passed 187 server assertions with 15 controls and 440 client assertions with 59 controls. Independent review cleared the work. See `build/verify-midcast-dodge-final.json` for full verification. The Studio test used scripted inputs and staged positions. Real headset play, physical devices and live linked travel remain open.
+
+## November 30 make the first beam hit where the crosshair points
+
+- At an offset third-person angle, the camera crossed Rookie's visible head but sent a farther column as the aim point. A normal head-origin beam missed while the HUD showed Training Fighter. The HUD and beam now share the exact visible head intersection. An earlier solid hit or a tie still wins. A head overlapping the camera cannot produce a zero-length aim point.
+- At a staged 13-stud distance in disposable Studio, both 0.45-power synthetic casts reached the actual server. The old point passed 3.76 studs from the fighter's center and dealt no damage. The corrected point passed 1.56 studs away and brought Rookie from 80 to 76 HP. A solid camera obstruction hid the Rookie card, which returned when the obstacle was removed. See `build/training-head-aim-native.json`. The emulator and disposable tab closed.
+- Independent review cleared the change. Focused checks passed seven free-aim controls and 93 readout assertions with 33 controls. Full verification is in `build/verify-training-head-aim-final.json`. Native aim and power were staged. Unassisted aim with a real headset on phone or console, first-upgrade discovery and linked travel remain open.
+
+## November 30 protect an active quest from a stale Switch request
+
+- In the baseline, an old Accept or Switch action could discard progress from a newer task. The Quests card and NPC dialogue now send the attempt shown when the action was offered. A mismatch keeps the current progress and asks the player to review Quests. A fresh Switch still resets the old unfinished task as disclosed.
+- In disposable zero-ID Studio, a request from an idle card and a request from the original Garden attempt were both rejected after the active attempt changed. The restarted Garden kept its staged progress. A native click on the current Beach Switch button started Beach attempt 4 and cleared the unfinished Garden progress. See `build/quest-switch-native.json`. The test tab closed.
+- Independent review cleared the fix. Focused checks passed 63 panel assertions, 14 acceptance checks, 157 dialogue assertions, 186 combat quest assertions and 1,822 quest UI assertions. See `build/verify-quest-switch-attempt.json` for the aggregate. This protects active attempts and uses matched client and server scripts. Physical first-upgrade, voice, linked travel and durable saves remain open.
+
+## November 30 protect quest progress from an old Abandon action
+
+- The baseline Abandon request cleared whichever quest was active when it arrived. The card now captures its quest ID and the server's session attempt number. A switch or restart changes the attempt. The server refreshes stale cards without changing the newer attempt. The attempt number is not stored in the profile.
+- In zero-ID Studio with staged progress and a temporary profile, normal acceptance reported Garden attempt 1, Beach attempt 2 and restarted Garden attempt 3. Repeating the old Garden request preserved one progress point in Beach and the restarted Garden. Clicking the fitted current Abandon button cleared the current unfinished progress and removed the card. See `build/quest-abandon-native.json`. The disposable tab closed.
+- Independent review cleared the change. Focused verification passed 59 panel checks, 10 negative controls and five historical reproductions, plus 14 quest acceptance and 1,822 quest UI assertions. See `build/verify-quest-abandon-attempt-final.json` for the aggregate. This uses the matched client/server build. The unassisted first-upgrade run, real headset play, linked travel and durable saves remain release checks.
+
+## November 30 keep controller selection visible across Store shortcuts
+
+- Boosts and Passes already scrolled the Store, but focus stayed attached to the offscreen source. With a controller and the source shortcut selected, the game now moves focus to the visible return shortcut. The requested scroll accounts for a short viewport and is assigned after focus so Roblox does not override it.
+- A zero-ID Studio probe ran the normal jump with staged focus and simulated activation. The no-transfer control left focus 1,344 pixels above the visible window. In the corrected build, Boosts and Passes both displayed the selected button within the window, including Passes with a reduced 190-pixel scroll window. See `build/store-section-focus-native.json`. The emulator and test tab closed.
+- Focused verification passed 141 modal assertions with 20 controls and 214 price assertions with 23 controls. Independent review cleared the final ordering. See `build/verify-store-section-focus-final.json` for the aggregate. Physical controller activation, TV visibility, real headset combat and City–Hall travel remain release checks.
+
+## November 30 keep controller focus on Store actions during refresh
+
+- A Store redraw sent the controller from Boosts back to the Store tab. Same-panel redraws now retain a matching visible, selectable and interactive action. Missing or disabled controls fall back to the tab. Unavailable saved-boost actions are disabled for pointer and controller.
+- In a disposable zero-ID City with the Xbox Controller Emulator, a probe staged Boosts selection and changed a local field through the actual Store renderer. Both builds replaced the button. The baseline selected Store. The patched client selected the new Boosts button and showed its focus outline. Xbox A activation did not register in this run. The emulator and disposable tab closed. See `build/store-focus-native/evidence.json`.
+- Independent review cleared the fix. The focused mock suites passed 119 modal, 214 price and 29,074 boost layout/behavior assertions, with 55 combined controls. All 323 local checks and builds passed with unchanged inputs. See `build/verify-store-controller-focus-checkpoint.json`. Physical controller navigation, TV visibility, headset voice, portal travel and real commerce remain open.
+
+## November 30 show feedback on repeat City portal holds
+
+- A repeated Portal reached result reused the same attribute value, so a second hold after the toast expired could appear to do nothing. Each confirmed result now has its own revision. The client ignores a consumed revision when arrival guidance clears.
+- The regression failed on the baseline. Focused checks passed 56 travel assertions and 35 negative controls, plus 837 notice assertions and 64 negative controls. Independent review cleared the change. See `build/verify-repeat-portal.json` for full local verification.
+- In the disposable zero-ID City rehearsal, two native F holds showed the same fitted notice. The first expired after about four seconds before the second hold. See `build/portal-repeat-native/evidence.json`. The Studio test tab closed. Real City–Hall round trips still require an approved isolated experience with both place IDs.
+
+## November 30 preserve fresh boss impact cues across split updates
+
+- A simulated fresh impact was lost when its confirmation and timestamp arrived before the matching attack number. The event gate now waits for that match inside the existing freshness window. A pending impact that is observed while audio is disabled, suppressed or out of range stays silent after it becomes eligible. That suppression ends with the impact serial.
+- The baseline failed both ordering cases. The focused run passed 31 actual event assertions, 26 adapter/mix assertions and six controls. The full check report is `build/verify-boss-audio-serial-final.json`.
+- This is synthetic delivery through the production event gate with recording callbacks. Packaged audio availability, real playback timing and mix balance with nearby voice still require approved assets and an isolated session. No audio configuration or publication was performed.
+
+## November 30 keep the committed warning on the boss target card
+
+- In the iPhone 7 landscape Studio baseline, Ignis's zone label said Step between lanes while the target card said Beyond current range. The target card now prioritizes a committed windup cue over range, cover or alignment advice. Level, arena limits, spawn shield and other combat restrictions retain priority. Range and cover still govern attack availability.
+- At 666 × 316 safe pixels in the matched diagnostic, both labels fit without overlapping the Beams control. The target card showed Step between lanes, then Stay in the clear during the normal scripted sidestep, and Beyond current range after impact. The avatar took zero damage. See `build/compact-boss-warning-native.json`. Studio returned to the desktop preset and the disposable file closed.
+- The focused regression failed before the fix. Independent review reran 93 target-readout assertions and 33 controls. See `build/verify-compact-boss-warning.json` for full checks. This used scripted movement and camera. Real voice and unassisted phone and console play remain open.
+
+## November 30 show when players have stepped out of a boss warning
+
+- Boss windup guidance now reads the committed block and circle markers for the player’s position. The escape instruction stays within one stud of a marked footprint. Beyond that margin the zone and aimed cards say Stay in the clear. Unknown shapes keep the original wording. Warning timing, ground shapes and damage stay server-authoritative.
+- The new suite reproduced the stale escape direction on the previous client. Independent review caught an unsupported-shape fallback and verified the corrected behavior. Focused checks passed 1,008 effects assertions, 60 client warning checks, and 90 target-readout checks, plus the relevant controls.
+- In disposable zero-ID desktop Studio with the final fallback applied in memory, the regular boss diagnostic moved a temporary avatar 2.60 studs out of Ignis’s Organ Flames and 14.79 studs out of the Conductor’s Bell Cascade. Both visible zone labels fit, switched to Stay in the clear before impact and reverted after it. Both inflicted zero damage and shove. The disposable file closed. See `build/boss-footprint-hint-native.json`.
+- Full verification restarted after the fallback change and is recorded in `build/verify-boss-footprint-hint-final.json`. The native pass used scripted movement and checked the desktop zone label. Aimed-card fit, reaction timing and physical-device usability still need an unassisted playtest.
+
+## November 30 reject playable builds that disable Roblox voice
+
+- The standalone candidate previously passed its source audit when the serialized place omitted VoiceChatService. Audit the Rojo XML for explicit Audio API enablement and default voice before replacing the City candidate or either playable City/Hall pair. Geometry-only previews are outside this check.
+- The baseline accepted the missing service. The corrected staging tests reject omitted or disabled voice settings and preserve the last verified artifacts. A real Rojo run rejected Disabled, Automatic, and default voice off, preserving the previous candidate and its provenance in each case. Both isolated Studio and Roblox-client pairs built with synthetic IDs and passed the serialized checks.
+- See `build/verify-serialized-voice.json` for full local verification. This checks built configuration. The approved test universe still needs voice enabled and physical headset validation on both console families. [Creator Hub voice setup](https://create.roblox.com/docs/chat/voice-chat)
+
+## November 30 clear retry guidance as a new voice check starts
+
+- A stale Retry Voice Access toast could remain visible or queued while the Beams button already said Connecting microphone. The HUD now drops the obsolete retry before selecting the next visible notice. The save warning and reward queues retain their priority.
+- The baseline failed the new lifecycle regression. Independent review reran 1,226 notice assertions with six controls, 27 action feedback assertions with 11 controls, and client compilation.
+- In disposable desktop Studio, a staged failed check and the normal Beams toggle callback produced a fitted retry notice. Staging a pending check cleared it and restored Connecting microphone. With a staged save warning active, the retry cleared from the queue and the warning stayed active. The test tab closed. See `build/voice-retry-notice-native.json`.
+- See `build/verify-voice-retry-notice.json` for the full verification. Physical headset recovery, live City/Hall travel and the real-device first-upgrade playtest remain open.
+
+## November 30 point players to the local voice retry
+
+- When server voice is allowed but the local check finishes unsuccessfully, Beams now says Retry in Settings. On a narrow control it says Retry voice. A blocked attempt points to Menu, Settings, and Retry Voice Access. Mic mute and server eligibility messages retain their priority. A pending check remains Connecting microphone.
+- The prior client failed the new retry-caption assertion. Focused suites passed 298 voice presentation assertions, 123 eligibility assertions and 55 retry callback assertions. Independent review found no blocker. All 323 local checks and builds passed with unchanged inputs.
+- Disposable zero-ID desktop Studio staged the failed and pending outcomes on the actual client. Both captions fit in the 260 by 44 button and Beams stayed OFF. The disposable file closed without saving staged changes. See `build/local-voice-retry-native.json`. The refusal toast may remain briefly after a new check begins. Physical headset recovery and unassisted first-upgrade play still need an approved test experience.
+
+## November 30 keep the active notice shortcut through quest updates
+
+- The State receiver could replace NOTICE with a quest count until the next render. The render loop also scanned the quest catalog and assigned caption and visibility every frame. Count the rewards on State updates and let render choose the current role. Only changed shortcut properties are written.
+- The regression reproduced the early overwrite on the previous client. The corrected callback retained NOTICE immediately, restored the latest quest count on dismissal, and made zero caption or visibility assignments over 60 identical simulated frames. The notice suite passed 834 assertions and 62 controls, including both reintroduced failures. Independent review also passed 255 notification-priority assertions and 26 controls.
+- See `build/verify-quest-shortcut-caption.json` for the full verification. The write count is from the actual client logic with mocked GUI and State delivery. Live frame timing and the physical first-upgrade run remain open.
+
+## November 30 show one clear action after the final Garden bed
+
+- Partial watering still shows “Flowers watered.” The final bed now publishes the completed quest and its claim reminder in one update, without queuing routine watering feedback after it.
+- The regression failed on the previous server code. Independent review ran 28 server and 30 client prompt assertions, five presentation controls, and the 255 notification priority assertions with 26 controls. All 323 local checks and builds passed with unchanged inputs.
+- In a disposable zero-ID desktop Studio place, the avatar was staged by each bed and held F on the regular prompts. The client received watering notices at 1/3 and 2/3, and only the claim reminder at 3/3. Two scripted regular claim requests credited 130 XP and 80 coins once. The displayed receipt fit, the test closed, and the tested binary matched the rebuilt standalone City candidate. See `build/garden-completion-native.json`.
+- The next release test is an unassisted first-upgrade run with real voice and physical devices in an approved isolated experience. The live City/Hall round trip remains open.
+
+## November 30 prepare a source-matched local playtest bundle
+
+- Rebuilt the ordinary City candidate and both playable portal rehearsals from `c333df2`. The archive includes the three builds, provenance, all binary hashes and the Studio walkthrough. The 323-command report inputs matched current source and the archive payload verified byte for byte. See [the release handoff](RELEASE_HANDOFF.md#november-30-local-playtest-bundle).
+- The next linked playtest needs an approved isolated universe, both place IDs, and two voice-eligible accounts. Physical controls, commerce and durable saves retain separate release checks.
+
+## November 30 name the Hall portal for its actual destination
+
+- Standalone Hall signs, prompt and Rules now say Training Landing. Its portal moves players to the preview deck in the same file. The paired rehearsal identifies the Training City portal as a preview. Configured linked builds still point to Training City.
+- Desktop Studio verified four spawn signs and six marked route legs. A scripted Humanoid walked the marked route in 11.05 seconds. Both marquee lines fit, and normal E holds moved the avatar to the local landing at z240 and back to the Hall at z54. The disposable place closed. See `build/hall-training-destination-native.json`.
+- The standalone label and Rules regressions failed before the correction. Independent review cleared the final wayfinding fixture. The physical-device and linked-place tests remain open.
+- All 323 checks and builds passed with unchanged inputs after the controller help fixture adopted the new wording. The rebuilt standalone Hall matched the tested binary by SHA-256.
+
+## November 30 reject known production IDs in both portal test builders
+
+- The geometry-only rehearsal builder previously reached the compiler with a known production universe. It now shares the same approved test-ID validation as the playable Studio and Roblox-client builders. The guard rejects known production universes and places before writing outputs.
+- Four geometry-only cases and fourteen playable input cases passed. The geometry builder rebuilt its rehearsal during verification. All three configured modes also built six local artifacts with synthetic IDs, and their binary hashes matched their manifests. Actual Roblox travel still needs an approved isolated universe and both place IDs.
+- Independent review cleared the change. All 323 checks and builds passed with unchanged inputs. See `build/verify-travel-test-id-guard.json`.
+
+## November 30 skip unchanged combat button captions
+
+- Beams, Dodge and Sprint write their captions only when the text changes. The actual client paths attempted 180 writes across 60 identical frames before the change and three first-frame writes afterward. State transitions still use the same captions and timers.
+- The focused suites passed 293 voice checks and 27 controls, plus 106 dodge geometry and 13 HUD checks with four controls. Independent review cleared the change. A disposable desktop Studio place displayed fitted idle, dodge cooldown, sprint recovery and replenished charge captions using staged attributes. The fixture closed. See `build/action-caption-native.json`. Write counts do not establish frame-time gains on devices.
+- All 323 local checks and builds passed with unchanged inputs. The rebuilt City candidate matched the tested Studio file by SHA-256.
+
+## November 30 route hidden gear receipts to Gear on short screens
+
+- A purchase receipt that cannot fit in the HUD now uses GEAR in the existing notice slot. The shortcut opens the Gear tab with the receipt visible. A save warning keeps its ordinary NOTICE route, including when it replaces a receipt between the last rendered frame and the tap.
+- The short-screen regression failed before the label and route change. Independent review reproduced the stale click and cleared the correction. The final focused suite passed 832 assertions and 60 negative controls with simulated GUI sizing and input.
+- A disposable Studio touch preview at 455 by 218 safe pixels used a staged 135-coin wallet and the regular Gear remote. The fitted 45 by 46 GEAR shortcut opened the Gear tab via Studio mouse input. The fitted receipt read Academy Megaphone equipped and 100 coins spent, the wallet showed 35 coins, and the gear action was UNEQUIP. The preset was restored and the fixture closed. See `build/gear-purchase-native/compact-evidence.json`. Physical phone use remains open.
+- All 323 checks and builds passed with unchanged inputs. See `build/verify-compact-gear-receipt-final.json`.
+
+## November 30 confirm paid gear purchases promptly
+
+- Actual coin purchases now show the equipped item and the server-measured debit. The notice is prioritized with other receipts, below save warnings and urgent errors. A repeat buy with no debit produces no second receipt.
+- The baseline failed the ordering regression. A disposable zero-ID Studio session seeded 135 coins and sent two normal Gear requests. The Academy Megaphone mounted, the wallet landed at 35, and one fitted desktop receipt showed 100 coins spent. See `build/gear-purchase-native/evidence.json`. The disposable session closed.
+- Independent review cleared the change. State and queue checks passed 255 assertions and 26 negative controls. All 323 local checks and builds passed with unchanged inputs. Native receipt testing covered the Megaphone price and desktop layout.
+
+## November 30 show Fighters bonus progress in paid training receipts
+
+- The first two qualifying training wins or assists now include the updated Fighters count and the bonus goal. The line appears only after authoritative challenge credit and below the level cap. Completion still reports the XP actually included in the payout.
+- A disposable zero-ID Studio probe staged a full Rookie contribution through the regular award helper. The normal State event showed 48 XP, five coins and Fighters 1/3 on the visible desktop notice. The two lines measured 248 by 32 in a 624 by 32 label. Earlier timing-only sampling missed the notice. A client observer attached before the final award captured it. See `build/challenge-progress-native/evidence.json`. The probe closed.
+- The first-win check failed before the fix. Independent review passed 213 focused assertions and 22 controls. All 323 checks and builds passed with unchanged inputs. The compact reward notice and real first fight still need physical-device playtesting.
+
+## November 30 explain spawn protection in the Rookie route guide
+
+- At a ready fighter, the guide now says to wait for the spawn shield. The compact and tight layouts show the shield while retaining fighter progress and the Clear action. Fighter recovery and active quests retain precedence.
+- In a disposable zero-ID Studio City, a guarded hook selected the regular guide and a server probe staged the avatar and shield deadline. The visible 118 by 24 desktop text said Wait for spawn shield during protection. At the next sample after expiry, the fitted guide reverted to Check the Beams button because no live mic was available. See `build/training-guide-shield-native/evidence.json`. The play session and probe tab closed.
+- The baseline failed the new regression. Independent review cleared the change. All 257 focused assertions, 47 negative controls, and 323 local checks and builds passed. Physical device, real headset and unassisted first-fight validation remain open.
+
+## November 30 show the beam toggle binding on narrow controller layouts
+
+- When a touch-capable narrow viewport reports controller input, the Beams button now shows RB/R1 while ready. Mic setup, protection, cooldown and other actionable status keep their text lane. The baseline failed the new controller regression. Crossing the narrow-width threshold can retain the old idle hint for one frame.
+- A disposable zero-ID Studio run checked native text bounds with staged widths and states on a clone of the game HUD button. All nine samples fit, including the OFF/ON hints and microphone setup at 96 by 44. See `build/narrow-controller-native/evidence.json`. The test session and disposable places closed.
+- Independent review cleared the diff. The focused checks passed 291 meter assertions, 26 negative controls and 43 toggle checks. All 323 checks and builds passed with unchanged inputs. Verify actual controller and headset use on physical devices.
+
+## November 30 keep local verification running through a brief report lock
+
+- A Windows reader without delete sharing prevented the local verifier from replacing its JSON report and interrupted a previous build check. The reporter now retries the atomic replacement up to five times over 250 ms of retry delay. A lasting lock returns the error and preserves the last complete report. Unrelated errors still fail immediately.
+- The new regression failed before the fix. All 44 focused assertions passed afterward, including an actual Windows file handle and simulated persistent and unrelated errors. Independent review cleared the change. This is a verifier change. The linked portal round trip, physical device playtests and isolated persistence remain release checks.
+- All 323 checks and builds passed with unchanged inputs. See `build/verify-report-sharing-retry.json`.
+
+## November 30 explain when a trainer cannot advance the Fighters challenge
+
+- The aimed training card now shows No Challenge Credit when the shared reward factor falls below the server's challenge cutoff. The fighter can still take damage and pay ordinary XP and coins. Range, cover, pad boundaries and spawn protection retain priority.
+- In a disposable desktop Studio fixture, the same Rookie target showed Training Fighter at level 44 and No Challenge Credit at level 45. The new two-line card measured 148 by 28 in a 310 by 40 allocation. This used staged level, position, and aim. It did not play out a new fight. See `build/training-band-native/evidence.json`. The fixture closed.
+- Independent review cleared the change. The focused suite passed 88 assertions and 32 controls. All 323 local checks and builds passed with unchanged inputs. Verify comprehension in an unassisted device playtest.
+
+## November 30 prioritize paid training assist receipts
+
+- Paid training assists now use the same receipt priority as paid solo wins. The receipt keeps the Assist wording and exact credited XP and coins. The compact Reward button opens either receipt. Save warnings and urgent errors stay higher priority. Reward amounts, credit eligibility and the queue limit are unchanged.
+- The baseline credited 24 XP and two coins for a split Rookie defeat without a receipt category. In the disposable native Studio test, the actual server award function used a staged 40/80-damage ledger and a simulated finisher. The real State event rendered Rookie assist with the credited amounts ahead of routine spar guidance. The text measured 223 by 16 in a 624 by 16 label. The fixture closed. See `build/assist-receipt-native/evidence.json`. The compact disclosure was tested with GUI doubles.
+- Independent review cleared the change. Focused checks passed 67 reward, 826 notice, and 252 queue and State assertions with their negative controls. All 323 local checks and builds passed with unchanged inputs. A real cooperative spar and physical-device readability remain open.
+
+## November 30 keep the training warning visible through a late strike
+
+- A trainer can resolve a strike after its advertised timestamp on the next combat step. The HUD and local ring use a shared 250 ms grace window while the marked strike remains active. The timing ring holds its final radius. Clearing the marker ends the cues, and stale metadata expires at the window boundary. Server damage, range, dodge checks and timing are unchanged.
+- The old HUD failed the delayed-impact regression. In disposable native Studio, staged strike metadata kept the fitted Move or Dodge instruction and ring visible 65 ms past the deadline. Removing the deadline cleared both, and a deliberately stale marker expired normally. See `build/training-strike-grace-native.json`. This exercised native rendering with staged strike metadata. The disposable session closed.
+- Independent review cleared the change. The focused HUD suite passed 15,162 assertions with 17 controls, and 11 server strike controls passed. All 323 local checks and builds passed with unchanged inputs. Live network timing and player reactions in an unassisted spar remain open.
+
+## November 30 avoid rewriting steady mic meter graphics
+
+- The mic meter no longer sets the fill, waveform heights or palette when their values are unchanged. Normal motion still samples the same history. Reduced motion immediately follows the live reading, with the history retained for switching back. Mic eligibility, attack gating and cooldown are outside this presentation change.
+- The baseline attempted 1,740 size writes and 1,680 color writes over 60 quiet frames in UI doubles. The new code attempted zero. The focused suite passed 287 assertions and 24 negative controls. A disposable native Studio probe checked 4,200 bar sizes, 4,200 colors and 150 fill states over synthetic power/availability/motion transitions. See `build/voice-meter-writes-native.json`. The fixture closed. This does not measure frame time or use actual mic input.
+- Independent review cleared the change. All 323 local checks and builds passed with unchanged inputs, and the rebuilt standard City candidate matched the file tested in Studio. Measure actual handset frame time and test headset input during the isolated playtest.
+
+## November 30 restore route guidance when players step away
+
+- A pending path calculation could replace Arrived while the player was still in range. After leaving, the previous arrival instruction could persist during a path retry. Completed calculations now check current proximity before changing the guide. Leaving the radius immediately restores the retained route or shows Finding route. A blocked retained route clears its markers and leaves the arrival state intact while in range.
+- The disposable desktop Studio run used the Map card and ordinary keyboard movement. The HUD said Use the portal prompt at 6.73 studs and returned to Follow the markers after backing out to 13.67 studs. A separate native probe staged positions and a retry clock, saw zero breadcrumbs while finding, and drew four after the actual Studio pathfinder completed. See `build/city-guide-departure-native.json`. The disposable tab closed.
+- Independent review cleared the change. The focused suite passed 207 assertions and 19 negative controls. All 323 local checks and builds passed with unchanged inputs. Physical devices, live streaming behavior and linked travel remain release checks.
+
+## November 30 leave room to choose the PvP portal from City spawn
+
+- In the original playable City rehearsal, holding F at a stationary fresh spawn activated the portal from 8.02 studs away. Move the entrance six studs east so the ten-stud prompt requires a short approach. Preserve the north-facing return landing and the marquee's PvP Arena arrow.
+- In a matching desktop Studio run, holding F at spawn 14.01 studs away produced no portal response. The Map guide pointed 14 studs east. A short D hold moved the avatar into range at 7.10 studs. The guide and portal plaque were visible, the guide text fit, and holding F produced the expected local rehearsal response. Both disposable fixtures closed. See `build/city-first-join-portal-native.json`.
+- Independent review cleared the change. The focused suite passed 54 gate assertions and 34 negative controls. A Windows report-file lock interrupted the first aggregate run, and a fresh report run passed all 323 checks and builds with unchanged inputs. The rebuilt City rehearsal binary matched the one tested in Studio. Live cross-place travel and physical-device behavior remain open.
+
+## November 30 preserve the last verified standalone City build
+
+- An injected partial compiler write reproduced the loss of the previous verified City file and its provenance. The standalone builder now stages its XML audit, binary, and sidecar before replacing the prior output. It replaces the binary first and the sidecar second. A stale sidecar after an interrupted replacement fails artifact hash verification.
+- Independent review cleared the change. The focused suite passed 23 assertions covering the release configuration, failed binary compilation, changed sources, both replacement locks and successful verification. A disposable minimal Rojo project also exercised real Windows file locks. A binary lock preserved both original files, a sidecar lock produced a rejected hash mismatch, and a clean retry validated.
+- All 323 local checks and builds passed with unchanged inputs. The rebuilt standalone City and both zero-ID rehearsal binaries matched their sidecars and their previous byte hashes. The paired rehearsal source fingerprints matched each other. The local developer-access gate passed, and writer preflight still blocked release without the reviewed serving and rollback inventory. These were build checks. Physical voice and console, approved linked travel and live-service validation remain pending.
+
+## November 30 show late-arriving boss warning accents
+
+- The HUD already kept a committed warning open briefly when a boss attack ran late. Local accents now use that same 250 ms window when the final warning marker arrives. The client still requires a complete warning for the current windup and rejects confirmed impacts, expired warnings, and warnings outside its normal range. The server still owns hazard geometry and damage.
+- The baseline failed the delayed marker regression. In disposable native Studio, a synthetic warning had zero accents while incomplete and eight at the first positive sample 72 ms after its deadline. The HUD hint was present at that sample. Both cleared after the grace window. See `build/boss-late-initial-accent-native.json`. This staged client probe does not measure replication timing on a live network. The disposable session and place closed.
+- Independent review cleared the change. The focused suite passed 1,008 effect assertions, 60 client checks and 25 negative controls. All 323 local checks and builds passed with unchanged inputs. Verify player reactions and warning readability in an unassisted fight on phone and console during the isolated playtest.
+
+## November 30 show the next action at the City portal
+
+- The selected PvP Arena Portal guide now tells players to use the portal prompt when they reach it. Compact layouts keep Clear explicit on the guide button, and active quests retain priority. Roblox supplies the interaction for the current device.
+- In the rebuilt zero-ID City Studio rehearsal, opening Map with M and clicking Guide displayed the new instruction 7.63 studs from the portal. The text fit at 120 by 24 inside its 204 by 54 label. Holding F produced the local rehearsal response. The two narrower strings fit in native cloned widgets, 103 by 24 inside 104 by 46 and 32 by 32 inside 52 by 46. The clone checks measure text fit only. See `build/city-portal-guide-arrival-native.json`. The disposable session and tab closed.
+- Independent review cleared the change. The focused suite passed 253 assertions and 45 negative controls. All 323 local checks and builds passed with unchanged inputs. Physical-device readability and the actual two-place round trip remain release gates.
+
+## November 30 stop active casts at linked portal prompts
+
+- Both playable worlds now run the existing combat preparation when a portal accepts a player. It ends the current voice or test beam and preserves the normal cooldown. The portal checks the same living avatar and prompt range again before requesting travel.
+- In a disposable native Studio Hall rehearsal, a programmatic client hold on the actual prompt ended a synthetic sustained beam, left 4.90 seconds of cooldown and moved the avatar zero studs. The local rehearsal notice appeared. See `build/portal-cast-native/evidence.json`.
+- Independent review cleared the change. The travel and standalone portal suites passed 54 and 16 focused assertions respectively, plus 36 combined negative controls. All 323 local checks and builds passed with unchanged inputs. Live cross-place travel and physical-console voice still require the isolated linked test experience.
+
+## November 30 verify City and Hall builds as a pair
+
+- A simulated Hall build failure wrote partial bytes after City succeeded. The old builder replaced the verified City file while Hall and its metadata were incomplete. The playable and travel-only builders now stage both files and their metadata in the destination build folder before replacing the previous outputs. They write verification metadata after the binaries. If final replacement is interrupted, only a pair with complete matching metadata can be accepted.
+- The playable fingerprint now includes four files referenced by the build project: three beam templates and the mosaic fountain. The injected asset change and Hall failure both preserved the previous pair. An injected Hall-file lock during final replacement left verification metadata unavailable. Real Rojo builds produced the two Studio and two Roblox-client artifacts with fictitious IDs. The sidecars had reciprocal endpoints and matching per-mode source and artifact hashes.
+- Independent review, focused travel checks, and all 323 local checks and builds passed with unchanged verification inputs. See the [pair verification rule](RELEASE_HANDOFF.md#resonance-hall-and-the-two-world-goal). Final replacement is sequential. Each output pair should have one build at a time. Live teleport, physical-console voice and shared persistence still require the approved isolated environment.
+
+## November 30 add Aurelia and Typhon audio source files
+
+- Aurelia has an ascending three-pluck warning and bright trident impact chord. Typhon has a two-hit drum warning and falling tremor impact. The four original, local WAVs are listed in the [source manifest](../assets/audio/bosses/manifest.json). No runtime cue entries or asset IDs are assigned.
+- The generator now accepts Windows CRLF for its text outputs while checking every WAV byte. Independent review matched all ten previous WAVs and audit records. All 14 files passed deterministic regeneration, peak and DC bounds, silent endpoints, and the new warning pulse checks. Corruption controls rejected altered WAV bytes and a changed manifest.
+- The next playback test needs owner-approved assets, matching experience permissions, and actual listening alongside speech. The earlier Studio fallback fetch failures remain open.
+
+## November 30 stop the boss tell on confirmed impact
+
+- A matching impact serial can arrive before the phase and timestamp. The audio gate now stops a playing tell and consumes any pending tell for that serial immediately. A fresh impact timestamp can still start one impact cue. Mute, voice duck, range, and mixer limits are unchanged.
+- The unchanged gate failed the reordered metadata regression. Focused verification passed 26 adapter checks, 23 ordering checks, both negative controls, and the preference and metadata checks. A disposable Studio client loaded the actual event module and recorded Tell 1, Stop Tell, Impact 1, Impact 2 with staged fields and recording callbacks. Independent review and all 323 local checks and builds passed. The Studio fixture closed.
+- The separate production-mixer probe allocated no Golem emitters. All six unique packaged sound URLs returned AssetFetchStatus.Failure in this Windows Studio session. The five boss themes still have empty custom IDs, and Aurelia and Typhon have no audio theme entries. The HUD and ground warnings remain available. See `build/boss-audio-order-native.json` and [boss audio configuration](BOSS_AUDIO_REVIEW.md). Cue availability and listening balance require approved assets and an actual player test.
+
+## November 30 keep boss dodge cues through a late impact
+
+- Boss HUD directions and local warning accents used to cut out at the advertised deadline even if the matching attack, complete warning, and server windup were still live. These cues now allow up to 250 ms past that deadline while the committed warning remains valid. Phase, serial, and impact checks still clear it. A confirmed impact can clear it before its timestamp finishes replicating. Server damage and attack timing are unchanged.
+- In the desktop Studio baseline, Aurelia resolved 99.8 ms after the advertised deadline. The sampled post-deadline windup still had its server markers but no HUD direction or local accent. In the matched candidate with an 82.1 ms delay, Step between lanes and the accents both stayed visible at the post-deadline windup sample, and the HUD cleared during recovery. Both hits went from 144 to 122 HP. The other candidate replay resolved about 0.8 ms late and also kept the cue through its deadline sample. See `build/boss-warning-timing-native.json` for artifact hashes and frame samples.
+- Independent review found no blocker. Focused target, effect, and pose checks passed, including controls for premature warning removal, bounded stale cleanup, and an impact serial arriving before its timestamp. All 323 checks and builds passed with unchanged inputs. Both disposable Studio places closed. These were staged local attacks. Live network timing, physical-device readability and human dodge reactions remain open.
+
+## November 30 identify the trainer or boss that knocked the player out
+
+- Lethal trainer and boss attacks previously sent a generic knockout notice. The existing server notice now names the training tier or boss and still identifies the safe hub. Health restoration, relocation, protection and ordinary Hall/PvP notice behavior retain their established paths.
+- A disposable zero-ID Studio test staged a lethal Rookie strike through the normal training step and separately invoked Aurelia's normal lethal damage callback. Both restored 100 HP at the safe spawn and applied protection. The two source-and-destination notices fit the 640 × 44 desktop notice panel. See `build/knockout-source-native/evidence.json`. The Studio test stopped and the place closed.
+- Independent review cleared the change. Three new checks failed against the baseline, and the two attribution-removal controls failed as expected. Focused recovery, training and boss checks passed. All 323 full checks and builds passed with unchanged inputs. Physical phone/TV readability, unassisted fights, headset input and live linked travel remain open.
+
+## November 30 show spawn protection on the aimed training fighter
+
+- Before the fix, aiming at an in-range Rookie during spawn protection showed the gold Training Fighter card while attack starts were blocked. The training card now says Your Spawn Shield in neutral white and restores the ordinary in-range card after expiry. An off-pad player still sees Move Toward Pad Center. City resident guidance and server attack eligibility are unchanged.
+- In a disposable desktop Studio place, a scripted camera aimed at Rookie from a staged six-stud position. Both the white Your Spawn Shield and gold Training Fighter cards fit; the latter was sampled 0.314 seconds after the staged server-clock deadline. The moving control lost range later in the run, so the final replay held Rookie at its pad. See `build/rookie-shield-native/evidence.json`. The session stopped and its place closed.
+- Independent review cleared the change. The baseline failed the new regression. Focused checks passed 83 target readout assertions, three new negative controls and 80 cover assertions. The full 323-command run, including 99 production compilations and rebuilds, passed with unchanged verification inputs. Physical headsets, unassisted discovery and linked-place travel remain open.
+
+## November 30 keep Talk clear of health in the narrow tester HUD
+
+- At 384 × 315 safe pixels, the collapsed minimap puts Test Tools beside nearby Talk. With the 86-pixel Test Tools launcher, the remaining Talk lane was 42 pixels wide, so Talk fell back over health. In the applicable 356–385-pixel touch landscape band, the shorter 56-pixel Test button gives Talk at least a 44 × 44 target. At 386 pixels the ordinary launcher fits again.
+- The Luau layout checks executed the actual client launcher and notice geometry. The prior geometry failed the new regression. Independent review cleared the layout. Both Dodge negative controls were also rerun after correcting the stale shield mutation. No new Studio/device reading was taken for this narrow band.
+- On a physical phone with tester access, open Test, close it, approach a resident, and confirm Talk and the health card remain readable and independently usable. Keep the physical console and linked-world checks in the release handoff.
+
+## November 30 keep the input that started sprint in control
+
+- Shift release previously stopped sprint started by L3 or the on-screen toggle. An L3 press could take over a keyboard hold. The first hold now owns its release. Pressing a second input during that hold cannot take over, and a fresh press can start another hold after release. The existing on-screen toggle remains independent.
+- In disposable Studio with scripted mixed input and actual client, server and Humanoid movement, Shift release left a controller-started sprint at 25 studs/s. L3 release and disconnection left a keyboard-started sprint at 25. Both owner releases returned to 16. Opening Menu stopped the held sprint and closing it left the avatar walking.
+- The verified baseline failed the new input regression. Independent review and 92 input assertions, 12 negative controls, and the focused sprint authority, recovery and movement suites passed. No physical keyboard/controller combination or console was tested.
+
+## November 30 explain interrupted beams
+
+- A silent gap in automatic beam updates ends the cast on the server. Previously the HUD presented this as an ordinary cooldown. It now shows Beam interrupted with the server countdown for the matching ended cast. The timer, damage, eligibility and release rules are unchanged.
+- In the disposable Studio transport fixture, the actual client started a cast and sent valid pulses. The fixture then suppressed its synthetic pulses. The server timed out the cast, the desktop button fit Beam interrupted, and 4.85 seconds remained in the established cooldown at sampling. After quiet and cooldown, cast two started and a normal quiet release showed the fitted ordinary cooldown. The fixture disabled saves and used synthetic mic power, not real voice or network fault simulation.
+- The verified baseline failed the new renderer regression. Focused checks passed 282 voice HUD assertions and 1,185 renderer/adapter checks, with sequence, compact-copy, missing reason and wrong reason negative controls. Independent review cleared the change. Physical-device readability and real headset or network results remain open.
+
+## November 30 western Garden-to-Beach access
+
+- The standard City pathfinder routed both Garden approaches to the first Beach bottle through 224 sampled studs inside PvP. The new western descent is 26 studs wide with a 19.7% grade. It connects the upper flowerbeds to the shore outside the Stadium and Garden combat boundaries. Stone rails and piers, directional signs at both ends, and a minimap segment mark the route.
+- In matched native Studio path probes, the eastern approach fell from 1,115 to 776 studs and the western approach from 1,210 to 755. Both selected paths had zero sampled PvP exposure. The café approach still measured 457 studs with 26 inside PvP. Both signs fit. A staged avatar walked down and back up at 16 studs/s in 12.32 seconds each way, clearing both landings without entering PvP.
+- Independent review confirmed all 609 prior base geometry records were preserved and the 14 new records matched the generator. The active map contract, ground, render, ramp, and PvP checks passed. This used path sampling and scripted walking on the descent in a local place. Unassisted wayfinding and physical-device or multiplayer traversal remain open.
+
+## November 30 guide Garden players to the nearest unwatered bed
+
+- At the eastern Rambla flowerbed, the old active quest packet pointed to the far western bed 60.83 studs away. The server now picks the nearest unwatered bed from the avatar position on acceptance and from the bed just watered after each valid prompt. The selected destination stays steady while the player moves. The guide origin lives only for the current attempt.
+- Matched disposable Studio fixtures staged Mar and the avatar at the same eastern approach. The revised state packet pointed 1.97 studs to the east bed. Scripted holds of the three native prompts advanced progress from 0 to 3 and routed east, middle, west. The ordinary server claim awarded 80 coins and reached level 2 with 59 XP. The avatar was positioned at the beds by the probe, so this does not establish unassisted traversal.
+- Focused catalog, acceptance, prompt, panel and combat quest suites passed. Negative controls caught the old ordering and independently omitted the acceptance, watering and reset updates. Independent review cleared the change. Physical player navigation and the larger release gates remain open.
+
+## November 30 resume an active quest from resident dialogue
+
+- Talking to Mar with the Garden task already active showed Accept again. It sent a redundant request and closed the conversation. An active task with an available route now offers Continue and opens the existing guide. If the route is unavailable it displays In progress. A stale Continue action leaves the dialogue open and sends no quest request.
+- In a disposable Studio City, the probe staged Mar and the avatar, then sent the initial Talk and Accept through the ordinary game remotes. The rendered Continue button fit in its 414 by 48 pixel target. A desktop click closed the dialogue, left the observed Accept request count at one, and displayed Water flowers. Moving the staged avatar eight studs clear of Mar changed the route to Follow the markers.
+- The focused suites cover the active, missing-route, switched, new, restart and claim cases, including stale callbacks. Physical controls and unassisted route discovery are separate acceptance checks.
+
+## November 30 boss warning range
+
+- Dodge guidance follows the same fixed center, horizontal radius and height band as the server's boss arena checks. Before the fix, a position one stud below the center could be eligible for damage while the HUD hid the warning. The old moving-model check could also warn above the arena or outside the ring.
+- Luau regressions cover both vertical boundaries, the horizontal ring edge and core displacement. Negative controls restore the moving anchor, excess height or patrol padding separately. Independent review confirmed that the geometry and committed-warning checks agree with the server.
+- The disposable Studio run staged a single grounded player in each arena. The client displayed Aurelia's lane warning before a server-confirmed 22 HP hit, and Typhon's gap warning before a 30 HP hit. Boundary positions were exercised in Luau fixtures. A human reaction and physical-device pass remain open.
+
+## Fit the sparring challenge receipt on smaller phones (2026-11-30)
+
+- The prior receipt fit in the iPhone 17 Pro Studio preview after the viewport regained focus. The iPhone 7 preview gave the same receipt 47 pixels of visible height and 69 pixels of content, so the included bonus required scrolling. The receipt now puts the credited totals and the included challenge XP on separate, shorter lines.
+- In the matched iPhone 7 preview, the server again credited 80 XP and five coins, including 32 challenge XP, and reset the counter. Both lines fit in the same 252-pixel label. The full scroll area and visible panel both measured 44 pixels, so the sampled receipt needed no scrolling. The guarded fixture staged the first two fighter credits and invoked the normal Rookie award. See `build/training-challenge-compact-native.json`.
+- Independent review cleared the change. The focused tests passed 64 reward checks, 14 negative controls and 23 combat payout checks. This was a Studio device preview with a staged award. Physical-device readability, headset input and combat remain separate checks.
+
+## Show the included XP on a completed sparring challenge (2026-11-30)
+
+- The existing sparring reward showed one combined XP total and reset the fighter counter at completion. It now identifies how much of that total came from the challenge. The amount comes from the credited award, so expiring boosts and XP caps cannot inflate the receipt. A challenge can still complete and renew at the cap.
+- In a guarded zero-ID Studio City, a probe seeded two prior fighter credits and invoked the normal award for Rookie. The server granted 80 XP and five coins, advanced the player to level two, and reset the counter to zero. The desktop receipt rendered the included 32 challenge XP and reported `TextFits=true` in its 624 by 32 text area. The phone preview showed the new balance and level, but the live receipt was not captured there. No combat or voice input was exercised by this probe. See `build/training-challenge-receipt-native.json`.
+- Independent review cleared the change. The focused suites passed 63 credited-reward checks, 13 negative controls and 23 combat payout checks. Physical devices and the actual first-session journey remain separate acceptance checks.
+
+## Keep the voice instruction on the narrow training guide (2026-11-30)
+
+- When a notice or reward shared the row, the selected training guide shortened “Aim & speak” to “Aim.” The 52-pixel Guide now shows Clear and fighter progress together, with Aim and Speak on their own lines. The copy only appears in the existing arrived, armed, ready and in-range state.
+- The focused test reproduced the missing word and passed 247 assertions and 42 negative controls after the change. Independent review cleared the patch. In the iPhone Studio preview, the exact before-and-after renderer functions ran on clones of the game’s button with staged arrival data. The new text measured 40–42 by 32 pixels in the existing 52 by 46 target for 1/3 and 3/3. See `build/tight-training-guide-native.json`. Real voice and physical touch remain separate checks.
+
+## Make the sparring signs work across input devices (2026-11-30)
+
+- In the disposable PS5 Studio preview, the Rookie sign told players to press E while the HUD showed RB/R1. All three sparring signs now tell players to hit with a beam to start and move out of red rings. The HUD continues to show the current input binding.
+- The rebuilt Rookie sign fit all four lines in desktop, PS5 and touch previews. Studio measured 183 by 48 pixels of text in the existing 280 by 76 label. The local probe staged the camera and avatar near the pad. Native layout evidence is in `build/training-pad-copy-native.json`.
+- The focused regression failed on the old keyboard-only copy, then passed 149 mocked checks, four source contracts and 11 negative controls. Independent review cleared the change. Physical display legibility, real microphone onboarding and live linked travel still need the approved playtest.
+
+## Disarm Beams when the controller that armed them disconnects (2026-11-30)
+
+- Confirming the selectable Beams button with a controller could arm it without recording that controller. The HUD button and RB/R1 now use the same activation input. Disconnecting the controller that armed Beams turns them off. Another controller disconnecting leaves them armed, and mouse, touch or keyboard can rearm without inheriting old controller ownership.
+- The baseline failed the new disconnect regression in an input simulation. The fixed client passed 87 input assertions and 10 negative controls, 43 voice toggle checks and seven negative controls, and 1,221 notice lifecycle assertions and four negative controls. Independent review cleared the change.
+- In the zero-ID Hall fixture, a probe staged HUD selection only. Studio's PS5 Controller Emulator sent Cross to the real selected Cast button as `Gamepad1:ButtonA`. Beams reported unavailable microphone input. The disconnect and rearm outcomes were checked in simulation. Physical consoles and headset voice remain open.
+
+## Signpost both directions at the Hall arrival apron (2026-11-30)
+
+- The four combat spawns had return directions, while the portal arrival faced the floor with the Training City arch behind it. The existing mixing desk now carries a non-solid sign reading “PvP ahead” and “Training City behind you.”
+- In the rebuilt zero-ID Hall, the arrival was at z54 and the return prompt at z62. Both sign lines fit on screen with a forward-facing camera in desktop Studio and the iPhone 17 Pro simulator. The shorter projected line was 23.6 px on desktop and 10.9 px in the phone viewport. An oblique camera can still put the sign off screen. The native directional and geometry assertions passed and rejected a reversed sign face. See `build/hall-arrival-wayfinding-native.json`.
+- Independent review cleared the change. Physical console and phone checks and actual travel still require the approved test universe and both place IDs.
+
+## Keep players informed during slow portal transfers (2026-11-30)
+
+- A pending transfer could outlast the opening toast, and another hold was intentionally ignored while it was pending. After six seconds the current attempt now posts one still-connecting notice. The timer cannot start another transfer, unlock a pending attempt, or overwrite a newer attempt or reported failure.
+- A guarded zero-ID Hall used the normal F prompt and HUD with a simulated Roblox transport. Opening, still connecting and failure all rendered and fit a 624 by 16 desktop label. The slow notice first rendered 6.05 seconds after opening. A repeated hold made no new request during the delay. After the simulated failure, a new hold made request two. See `build/slow-portal-notice-native.json`. The disposable session and tab closed without saving fixture edits.
+- Independent review cleared the update. The travel suite passed 45 assertions and both new negative controls, the notice suite passed 820 assertions, and all 323 full checks and builds passed with unchanged inputs. Both configured pairs rebuilt with placeholder IDs. A true City to Hall to City test still needs the approved universe and both place IDs. [Roblox transfer failure handling](https://create.roblox.com/docs/projects/teleport#handle-failed-teleports)
+
+## Let linked Hall test builds start in their configured places (2026-11-30)
+
+- The shared Hall World module admitted only Studio with zero place and universe IDs. Bootstrap required that module even in the approved-ID Studio and Roblox-client test builds, so both failed before gameplay initialization. Paired Hall now uses the same exact runtime, universe and destination guard as its arena script. Standalone Hall still requires zero-ID Studio.
+- The composed regression reproduced the failure and passed eight runtime checks after the fix. It rejects the wrong runtime, City endpoint and wrong universe before loading the Hall layout. Both new negative controls failed as intended. Rebuilt all four configured artifacts with placeholder IDs and verified their manifest hashes and reciprocal targets. Full verification passed 323 commands and builds with unchanged inputs.
+- In a disposable zero-ID Studio Hall, the world initialized, the level-one avatar landed safely at z54, the arena floor reported PvP enabled and the Training City return prompt existed. See `build/linked-hall-startup-native.json`. The session and tab closed. Independent review cleared the diff. Real City to Hall to City transfer still requires the approved test universe and both place IDs.
+
+## Land portal arrivals after an interrupted first spawn (2026-11-30)
+
+- The paired City and Hall builds previously consumed the arrival when the first avatar was dead or replaced during spawn. The arrival now waits up to ten seconds from the first character, places the current living avatar once, and cancels on departure. A later ordinary respawn does not replay the landing or its message.
+- In the disposable zero-ID City rehearsal, the test staged an expired first avatar and used two real Studio character loads. The replacement arrived on the staged marker, and the ordinary respawn was 20.38 studs from it with the portal message cleared. See `build/portal-arrival-retry-native.json`. The disposable play session and tab closed.
+- Independent review cleared the change. The focused suites passed 39 travel and 16 local portal assertions and 30 combined negative controls. All 323 full checks and builds passed with unchanged inputs. Linked City to Hall to City travel still requires the approved nonproduction universe and both place IDs. The standard City candidate has no live Hall destination configured.
+
+## Sync the verified playable candidate (2026-11-30)
+
+- Fast-forwarded the existing GitHub development branch `feature/standout-vertical-slice` from `5111a87` to tested gameplay commit `a5b2368bdd990cafbaa2fc8f5d00e524db47cf8d`. A remote read confirmed the update and main still at `5111a87`. GitHub returned no PR for the development branch.
+- Rebuilt the City candidate and both playable travel rehearsals from the clean gameplay checkout. The main candidate audited 99 production sources and its SHA-256 is `d5ef0dff4ae38599553558c28dae9e8a098f48d872b88e4a6a3179d49e333b9d`. The 323-command verification passed, and portal reruns passed 27 negative controls. Rehearsal prompts stay local to each Studio file.
+- The local developer access check passed. The quest writer preflight exited 2 because the serving and rollback inventory is still missing. The next release check needs an approved isolated two-place experience and two voice-eligible human testers for a real microphone and City to Hall to City pass on physical devices. Keep publication and live persistence on hold.
+
+## Keep Dodge visible during short landscape fights (2026-11-30)
+
+- At 455 by 218 usable touch pixels, the aimed Metronome card covered 109 by 37 pixels of Dodge. The revised compact layout fits the card and damage feedback in separate rows inside the measured Roblox top-bar area. The card remains input-passive. Wider and legacy layouts keep their prior card sizing.
+- The paired zero-ID Studio fixtures used staged camera aim. The revised 283 by 30 card and the 106 by 18 damage sample both fit, with 2px between them and no overlap with Beams, Dodge or Sprint. Damage display was seeded in the fixture. The widest sampled boss card string measured 244px at the compact font size. See `build/short-touch-aim-native.json`. Both disposable places closed and desktop preview was restored.
+- Independent re-review cleared the final diff. The focused suites passed 79 target-readout and 433 beam-contact assertions with their negative controls. All 323 full checks and builds passed with unchanged inputs. GitHub DNS failed and the connector found no open PR. Real touch, microphone combat, physical consoles and linked-place travel remain open.
+
+## Show boss reward eligibility before a rematch (2026-11-29)
+
+- After a player with an active reward cooldown arrives at their selected boss guide, a live boss shows remaining reward wait time. The server supplies only that player's deadlines and still uses its monotonic reward timer. Level requirements and the boss's public respawn timer retain priority. Payout and combat rules are unchanged.
+- A disposable native Studio session showed Hit boss to join, Returns in 88s after a staged defeat, then Reward cooldown 292s after accelerating only respawn. The 455 by 218 touch canvas exposed 128px of text spilling from a 104px guide. The rebuilt fixture fit the shorter label in 81px of that button after opening and closing the reward receipt. With the receipt shortcut present, the 52px guide fit Loot wait in 46px. See `build/boss-guide-rewards-native.json`. Both test places closed and desktop preview was restored.
+- Independent review cleared the server and guide behavior. Focused boss and navigation regressions and negative controls passed, followed by all 323 commands and builds with unchanged inputs. Timed expiry was checked in simulation. Physical devices, real voice combat, and linked-place travel remain open. GitHub DNS failed and the connector found no open PR.
+
+## Explain repeat boss reward cooldowns (2026-11-29)
+
+- Boss respawn and reward eligibility use separate timers. Eligible repeat contributors now get a private notice with the seconds remaining at defeat. The notice grants no XP or coins and does not extend the prior timer. A teammate whose own cooldown is clear still receives the ordinary payout.
+- In a disposable desktop Studio test, Whispering Metronome awarded 100 XP and 35 coins on the first defeat. A repeat defeat showed a fitted reward cooldown notice for about four seconds, with progress still at 100 XP and 35 coins. Both notices fit their 624 × 16 labels. The fixture staged hits and advanced only the respawn deadline. See `build/boss-repeat-reward-native.json`. The play session and fixture tab closed.
+- Independent review found no production blocker. The boss service suite passed 11,741 assertions, including the mixed contributor and exact-expiry checks. Both new mutants failed as expected. The full verification passed 323 commands with unchanged inputs. Real combat balance, physical consoles and cross-place travel still need an approved playtest. GitHub DNS failed and the connector found no open PR.
+
+## Verify a full Aurelia fight, payout and natural respawn (2026-11-29)
+
+- A staged level-40 avatar with 206 HP defeated full-health Aurelia through three ordinary sustained beam casts. The local Test Tools profile earned no reward as intended. The server set the 90-second deadline and restored 350 HP about 0.047 seconds after it elapsed. After a scripted reposition for HUD observation, the fitted compact guide showed Back 1s and returned to Hit boss.
+- A fresh temporary profile staged at level 40 without entering Test Tools defeated Aurelia again through three beam casts, with 108 player HP left. The server credited one receipt for 150 XP and 50 coins. At 558 × 201 safe pixels, clicking the fitted Notice button opened the full fitted receipt. Two level-20 scripted attempts were knocked out first with 19 and 13 boss HP remaining. These paths used staged aim and synthetic mic input. They do not establish player difficulty or real voice performance.
+- Focused boss service and guide checks passed with their negative controls. Gameplay source remained unchanged. The evidence and fixture hash are in `build/aurelia-full-fight-native.json`. Studio was restored to its default viewport and the disposable place closed. GitHub returned no open PR. Human boss combat, physical devices and voice still require the approved playtest.
+
+## Keep boss arrival instructions visible on small screens (2026-11-29)
+
+- The compact HUD reduced boss arrivals to Arrived and then hid the guide in the PvP stadium. The wide and compact guides now share the same level, join, defeated, respawn and unavailable checks. The compact PvP exception requires that the player explicitly selected a boss, arrived and has no active quest. The button still clears the route.
+- In disposable iPhone 7 emulation at 558 × 201 safe pixels, the pre-visibility-fix build hid the selected guide inside the stadium. The matched final build showed fitted Requires Lv 20 at 104 × 46, and fitted Hit boss, Back 90s, Defeated and No boss at 52 × 46. A fixture selected the real route, staged the avatar and boss attributes, and used guarded level commands. See `build/compact-boss-guide-native.json`. This was a UI test with staged encounter state. Both tabs closed and the default viewport was restored.
+- Independent review cleared the change. Focused tests passed 48 selection and 16 regular HUD assertions plus six compact state checks, 246 layout assertions and 41 layout negative controls. All 323 checked commands and builds passed with unchanged inputs. GitHub returned no open PR. Physical touch, real voice combat and live round-trip travel remain release checks.
+
+## Verify the City gateway guide with both console presets (2026-11-29)
+
+- On the source-matched City rehearsal, native PS5 and Xbox One Studio emulation opened the game menu, reached Map with the D-pad, selected the PvP Arena Portal Guide and cleared menu focus. Left stick moved the avatar about 6.4 studs on PS5 and 5.6 studs on Xbox. Holding Square or X triggered the same-place portal response. The Xbox guide fit and said Arrived. See `build/city-portal-guide-controller-native.json`.
+- An early menu-caption observation showed the keyboard label during emulator focus changes. A diagnostic retest and a clean Xbox run showed the controller caption, so no gameplay source changed. The default desktop viewport was restored and the emulator panel and disposable place closed. Physical consoles, headset input and actual two-way travel remain unverified.
+
+## Find the PvP Hall gateway from the City Map (2026-11-29)
+
+- City Map now shows a dedicated PvP Arena Portal Guide alongside training when the City gateway is bound. The guide uses the replicated position of the actual prompt anchor and remains usable while its geometry streams. Standard City without a gateway keeps its regular Map, and the Hall still uses Rules without a Map tab.
+- On the guarded native City fixture, desktop M opened the Map and both the portal label and Guide button fit. The actual mouse click closed the menu and showed Follow the markers 32 studs east. A scripted Humanoid walk went 27.18 studs and reached 4.89 studs from the anchor. The guide showed Arrived and the regular keyboard F hold produced local rehearsal feedback. A synthetic ButtonA probe stayed in keyboard mode and did not activate; the new card still needs controller playtesting. The fixture tabs closed. See `build/city-portal-guide-native.json`.
+- Independent review cleared the final guide. Focused travel verification passed six new map/guide cases and 24 negative controls. All 323 full commands and builds passed with unchanged inputs. GitHub showed no open PR. Real two-way travel still needs an approved linked City/Hall test experience.
+
+## Accept the first quest directly from Mar (2026-11-29)
+
+- Opening Talk used the same 150 ms server cooldown as the quest choice. A quick accept could be ignored while the client closed the dialogue. Talk now has its own 150 ms cooldown after the global 30-request gate. The existing reach, resident reservation, successful-talk cooldown, quest and vendor checks still apply.
+- On the old City fixture, Mar offered Garden. A scripted immediate Accept and End left the quest inactive. The delayed retry activated it. In the rebuilt fixture the same immediate sequence activated Garden and the visible tracker fit at 0/3. Both sessions used temporary profiles and posed the avatar five studs from Mar. Both disposable tabs closed. See `build/dialogue-quest-acceptance-native.json`. This used real Studio remotes with scripted timing.
+- Independent review cleared the final diff. The actual dispatcher regression failed before the fix and passed after it. Conversation checks passed 20 assertions and six negative controls. All 323 full commands and builds passed with unchanged inputs. GitHub showed no open PR and local Git could not resolve its hostname. Real device, headset, linked travel and durable saves remain release checks.
+
+## Verify the first earned gear on a fresh City profile (2026-11-29)
+
+- One native Studio session ran from Academy Plaza to the Rookie reward, then through Mar, Garden and Beach. Two synthetic microphone casts earned five coins. Three flowerbeds and six bottles paid 80 and 50 coins through ordinary quest claims, bringing the wallet to 135. Buy & Equip spent 100 coins and mounted the Academy Megaphone. The normal respawn following a staged death restored the equipped rig and showed 35 coins. See `build/fresh-journey-to-megaphone-native.json`.
+- Scripted walking used the live Humanoid at 16 studs/s, and camera aim was scripted. The first Garden dialogue acceptance did not visibly take effect. The Quests menu accepted it and native F holds registered all nine interactions. No dialogue defect was established. The first Beach objective was 69.67 seconds of walking from the last flowerbed. Capture unassisted discovery and pacing with human testers, then check headset input, console, cross-place transfer and durable rejoin in an approved environment.
+- The temporary profile ran with place and universe IDs of zero. The fixture hash matched the existing verified City candidate, and the disposable tab closed without saving. Production gameplay source was unchanged.
+
+## Match the Rookie target preview to the first beam (2026-11-29)
+
+- A fresh profile used Guide from spawn and walked to Rookie at 16 studs/s without repositioning. At the pad the guide said Aim at the fighter and speak while the idle aimed readout said Beyond Current Range. The subsequent beam hit from that position. The idle automatic-voice target now previews at least the activation power for training fighters. The same power feeds the range guidance on arrival. Pending and active casts keep their live range, and the existing cover, pad, maximum range and other target rules retain their priority.
+- The corrected fresh profile walked 188.30 studs in 11.93 seconds. With the live fighter 12.59 studs from the head, the fitted target card said Training Fighter while the guide said Aim at the fighter and speak. Silent range was 12 studs and activation range was 17.94. A native E toggle armed the candidate. Two synthetic casts through the production client and server earned 48 XP and five coins, advanced Fighters to 1/3, and left the player at 76 HP. Movement, camera aim and input power were scripted. Both disposable tabs closed. See `build/fresh-training-range-native.json`.
+- Independent review cleared the change. Focused verification passed 243 navigation assertions, 40 negative controls and 75 target readout checks. All 323 full checks and builds passed with unchanged inputs. GitHub returned no open PR, and local Git could not resolve github.com. Continue human discovery, headset, console and cross-place playtests in the approved environment.
+
+
+## Reject rollback writers that lose earned gear (2026-11-29)
+
+- The recorded City Preview v19 source snapshot `1111917ce846a2b77a42d75aae26a0b826ae4c8f` failed the existing isolated quest probe. Giving that historical writer the current quest catalog passed the previous preflight, but removed the Academy Megaphone, Mosaic Studio Mic and equipped selection during acquisition while keeping the 400-coin debit. Current source passed the expanded probe.
+- The declared-writer preflight now seeds actual coin purchases and checks ownership and equipped selection at acquisition, release and current reload. For writers using the supported gear binding, it executes and hashes the writer's own GearCatalog. See `build/rollback-gear-release-evidence.json`. Independent re-review cleared the guard. The focused suites passed 46 compatibility assertions, 16 negative controls, 43 preflight checks and five preflight controls. All 323 final checks and builds passed with unchanged inputs. The candidate preflight still requires a writer inventory. These tests use simulated storage. Keep v19 excluded from the rollback floor and use the [rollback evidence requirements](QUEST_WRITER_ROLLOUT_REVIEW.md#earned-gear-in-the-rollback-probe) before any cutover.
+
+
+## Recheck the save cutover on the current candidate (2026-11-29)
+
+- The City artifact matched its manifest and audited 99 production sources. The current fake-store replay still showed the pinned historical writer discarding the Arena Assist claim while keeping its 50 coins. A second claim then brought the balance to 100. Current City/Hall writers preserved the four tested City quest states and economy.
+- The focused compatibility suite passed 46 assertions and 12 negative controls. The preflight suite passed 36 checks and four negative controls. The preflight against the actual build exited 2 because the reviewed serving and rollback writer inventory is missing. The next cutover step remains identifying the actual writers and proving incompatible instances are excluded. No live storage or runtime was used. See [the cutover review](QUEST_WRITER_ROLLOUT_REVIEW.md#required-rolloutrollback-boundary).
+
+
+## Keep boss opening guidance in sync with an active beam (2026-11-29)
+
+- The readout's previous recovery branch said Strike Now while a beam request was pending or a beam was already firing. The target card now says Starting Beam, Keep Aiming during an acknowledged cast, or Beam Ending while the last server-active state clears. Cooldown, mic readiness, cover, shield, and the committed windup responses retain priority.
+- In a disposable native Typhon review, synthetic readiness and power used the normal attack client and server. The avatar, camera and client recovery phase were staged. During the cast Typhon's HP dropped from 565 to 558 and the fitted card said Keep Aiming. Quiet then stopped the cast and the fitted card said Beam Cooldown with 4.97 seconds remaining. The file closed without saving fixture edits. See `build/boss-opening-active-native.json`. Native checks sampled the active and cooldown states. The focused simulated checks covered starting, ending and warning precedence.
+- Independent review found no blocker and identified a duplicate microphone readiness check. The final revision uses the original shared readiness predicate. The focused suite passed 75 assertions and 24 negative controls. All 323 full checks and builds passed with unchanged inputs. Real voice, physical console play and the linked portal round trip remain release checks.
+
+
+## Prepare the two-way portal for isolated console playtests (2026-11-29)
+
+- The previous linked pair requires Studio. A new Roblox-client test build targets the exact approved nonproduction universe and respective City or Hall place. It uses the Academy Plaza gateway and the Hall's Training City return arch with reciprocal destinations. Both generated roles use temporary profiles and no purchase store.
+- Rebuilt both local playable rehearsals from 1b08c3b. The City gateway is beside Academy Plaza spawn and the Hall return arch follows the cyan route from the safe apron. The focused rerun passed 36 simulated travel assertions, 14 rejected build invocations and 22 negative controls. Earlier Studio sessions confirmed local keyboard prompt feedback at both ends. The next step is a full controller round trip using the approved nonproduction universe and both place IDs.
+- Independent review identified a gap excluding only one production universe. Both known production universes are now rejected, including configurations for different places in those universes. Both configured modes reject the two known production place IDs and ambiguous or invalid fixture arguments.
+- A fictitious-ID pair was inspected in Studio. Embedded destinations were reciprocal, and neither generated profile nor commerce module had a DataStoreService reference. Both detached Play attempts logged the guard refusal before either world or the combat remotes appeared. Both disposable tabs closed. See `build/linked-client-detached-native.json`. This was a refusal test. Actual Roblox-client access, headset combat and the round trip require an approved test experience, exact IDs and testers.
+- Final local verification passed 323 commands with unchanged inputs, including 99 production compilations and all standard builds. The client pair rebuilt separately. Focused verification passed 36 simulated travel assertions, 14 rejected build invocations and 22 negative controls. Independent re-review cleared the corrected guard. GitHub returned no open PR.
+
+
+## Keep controller focus when Settings updates (2026-11-29)
+
+- In the PS5 Controller Emulator, Cross changed City Audio from 55% to 80% and focus jumped from the volume control to the Settings tab. The refreshed Settings panel now restores the same named control when it still exists. If a control disappears, focus falls back to Settings.
+- On the rebuilt City rehearsal, repeated Cross inputs changed 55% → 80% → 100% without renavigating. Reduced Effects changed from OFF to ON and retained focus. Both disposable sessions closed and the desktop viewport was restored. Focused checks passed 50 assertions, eight mutation controls and five historical baseline controls. All 323 full checks and builds passed with unchanged inputs under test.
+- The rebuilt City rehearsal shows the cyan Resonance Hall / PvP Arena gate beside Academy Plaza spawn. The stock F hold at 8.04 studs returned the expected same-place rehearsal response. See `build/console-settings-and-city-portal-native.json`. The Hall has the reciprocal Training City arch in the rehearsal pair. The standard City candidate does not include the portal. Actual two-way travel needs the [configured isolated pair](RELEASE_HANDOFF.md#playable-studio-transfer-test-pair). Physical headset and controls, live saves and launch configuration remain open.
+
+
+## Follow an active coin-paying quest from the first Gear card (2026-11-29)
+
+- When the Megaphone is unaffordable, Gear can now open the current objective for any active coin-paying City quest with a valid route. Ready rewards keep priority. Missing, retired and nonpaying targets stay unavailable. The shortcut uses the existing local Guide and does not claim or spend.
+- With Coffee on the Coast active and 40 coins, paired disposable Studio fixtures at 666 × 316 reproduced the disabled Need 60 Coins label, then showed a fitted Guide Quest action. Clicking closed Gear and drew 18 route dots. The wider HUD confirmed Pick up coffee and then coastal music stop after the test staged the pickup state. The wallet remained 40 coins, with zero quest progress and no gear owned. Both fixtures closed. See `build/delivery-gear-native.json`.
+- Independent review cleared the change. Focused gear tests passed 24 negative controls. All 323 local checks passed with unchanged inputs. GitHub returned no open PR. The first native session staged the pickup state.
+- A follow-up used the same source-matched City fixture. The test seeded 40 coins and the active quest, then positioned the avatar within reach of each prompt. The normal F holds picked up coffee and delivered it to the assigned timber pier. The guide followed the assigned stop. View Rewards opened the claim card, Claim changed the wallet from 40 to 100, and Buy & Equip changed it to 0 with the Academy Megaphone owned and equipped. Studio returned to its start page. See `build/delivery-first-upgrade-native.json`. Walking the route unassisted and physical-controller play still need testing.
+- The timed follow-up let the normal pickup assign dock lookout. Scripted avatar movement covered 576.34 studs at the default 16-stud speed and reached prompt range in 37.23 seconds, with no repositioning after pickup. A normal F hold delivered the order and the UI completed the same 40 → 100 → 0 coin sequence with the Megaphone equipped. The same no-jump pathfinder returned routes of 418 studs to the music stop, 578 to the lookout and 1,049 to the timber pier. Only the lookout route was walked. Initial coins, quest and pickup position were staged. See `build/delivery-walk-native.json`. The disposable Studio place closed. Human route discovery and physical console tests remain open.
+
+- A separate native timed run assigned the timber pier on the third roll. From the staged pickup, the avatar walked 1,044.81 studs at the default 16 studs/s, reaching prompt range in 67.50 seconds. The stock F hold delivered after 73.03 seconds, with 16.97 seconds left on the 90-second timer. Server progress advanced to 1. This run stopped before claiming. See `build/delivery-pier-native.json`.
+
+## Verify the first Gear route with PlayStation input (2026-11-29)
+
+- In the source-matched disposable City build, the PS5 Controller Emulator sent Gamepad1 Triangle, D-pad Down twice and Cross. The Gear tab took focus, the Megaphone card action was reachable, and activating Guide to Mar closed the menu, displayed the 188-stud route, and cleared focus. Opening Gear again and pressing Circle closed it with focus cleared.
+- See `build/console-gear-route-native.json`. This pass verified the native menu and route activation. Sustained stick motion was not established by the mapped taps in this session. Earlier emulator passes cover walking and centered aim. The PlayStation emulator was closed, the current device restored, and the disposable place closed. Physical Xbox and PlayStation, headset beam damage, normal voice with Beams OFF, live console access and linked travel remain in the [release handoff](RELEASE_HANDOFF.md#physical-console-playtest).
+
+## Confirm trainer damage in the first spar (2026-11-29)
+
+- A confirmed nonlethal strike from a training fighter now displays TRAINER HIT in the affected player's health HUD. The event uses the current humanoid and follows the damage debit. Dodged, blocked, canceled and lethal strikes follow their existing paths. The most recent confirmed damage sets the cue when sources overlap.
+- Paired guarded iPhone 7 landscape Studio runs staged the avatar by Rookie. HP went from 100 to 92 in both builds. The corrected build displayed the fitted cue in the 116 × 18 health-card row and cleared it after the hit. A staged dodge stayed at 100 HP with no cue. See `build/trainer-hit-cue-native.json`. Both disposable places closed and the simulator returned to default.
+- Independent review cleared the change and identified a test assertion that now checks trainer expiry before a new boss hit. The final client suite passed 431 assertions. The training strike suite passed its positive cases and ten negative controls. All 323 local checks and builds passed with unchanged inputs. GitHub returned no open PR. The next first-play gate is an unassisted rookie path with real voice and physical controls.
+
+## Confirm a boss hit in the health HUD (2026-11-29)
+
+- A confirmed nonlethal boss hit now shows BOSS HIT YOU to the damaged player in the existing health-card cue. The server sends it after applying damage. Existing protection, dodge, cover, knockout and cleanup rules still apply. If a beam and a boss both land damage, the most recent damage determines the label.
+- In paired disposable Studio runs at 666 × 316, Aurelia lowered HP from 144 to 122 in both builds. The baseline showed no cue. The corrected cue fit in 116 × 18 pixels and expired. A separate staged dodge kept 144 HP with no hit cue. All test places closed and the simulator returned to default. See `build/boss-hit-cue-native.json`.
+- Independent review found no blocker. The focused suites passed 427 client, 11,720 boss-service and 24 adapter assertions. Negative controls caught missing, premature and mislabeled cues. All 323 local checks passed with unchanged inputs. The standard City candidate audited 99 production sources. GitHub returned no open PR. Next verify readability through an unassisted fight on actual phone and console controls.
+
+## Show complete boss rigs from the first frame (2026-11-29)
+
+- Aurelia's client rig previously entered Workspace before its batched construction finished. A staged native approach recorded seven partially assembled frames starting with 33 of 249 parts. New rigs build under the local script, then enter Workspace after the first successful pose. Obsolete, failed and defeated staged rigs are discarded. Construction remains batched.
+- On the paired zero-ID Studio build, the first in-world samples showed all 249 Aurelia parts and all 238 Typhon parts. Moving from Aurelia to Typhon cleaned up Aurelia's visual. The avatar and cameras were staged, and the probe counted on-screen part centers before render. Both local test places closed. See `build/boss-assembly-native.json`.
+- Independent review found no blocker. Focused suites passed 62,247 geometry/lifecycle and 311,705 pose assertions with 23 negative controls. All 323 local checks and builds passed with unchanged inputs. The standard candidate audited 99 production sources. GitHub returned no open PR.
+- The complete rig now enters the renderer in one frame. Check that transition on lower-end phones and physical consoles before drawing performance conclusions. The paired test covered visual assembly and cleanup. Real voice, actual multiplayer encounters and linked City/Hall travel remain open.
+- A same-viewport desktop Studio timing pass used six measured Aurelia approaches per build after one warm-up. The longest frame around reveal was 18.92 ms before and 19.34 ms after, with no frames above 25 ms in the measured entry windows. The first visible rig had 33 parts before and 249 after in all measured approaches. Both disposable places closed. See `build/boss-entry-frame-timing-native.json` for per-frame samples and artifact hashes. This measures local frame cadence with a staged avatar and camera. The next performance check remains a repeat at the arena on a physical lower-end phone and console, followed by a live combat comparison when an isolated test place is available.
+
+## Keep linked arrivals out of active Hall combat (2026-11-29)
+
+- The playable test builds now distinguish passive arrival guidance from the result of using a portal. Narrow Hall combat defers arrival guidance behind NOTICE. Explicit portal failures use the action-feedback path. Respawn removes the old arrival tip, and pending or failed travel takes precedence.
+- Paired disposable Studio tests staged the avatar on the PvP floor and the linked-arrival text through the server attributes. At 566 × 240 safe pixels the older Hall showed the tip over combat. The corrected Hall kept NOTICE visible with the tip hidden and rendered the staged portal failure with fitted text. Both places closed and Studio returned to its start page. See `build/linked-arrival-notice-native.json`.
+- Independent review cleared the change. Focused tests passed 820 notice, 31 simulated travel and 20 knockout assertions, with mutation controls for notice priority, respawn and action replacement. The full build and verification passed all 323 commands with unchanged inputs. The standard City candidate audited 99 production sources. GitHub returned no open PR. The actual linked round trip still requires an approved isolated City and Hall pair.
+
+## Recheck console HUD on the source-matched City candidate (2026-11-29)
+
+- In a disposable City session, the Xbox One and PS5 presets both reported Gamepad and a 1919 × 1079 camera viewport. Beams, Dodge, Sprint and Menu all fit within the measured 1919 × 992 HUD. The Beams control displayed RB/R1 and Check Roblox Voice. The build artifact, 99 production source hashes, project configuration and referenced assets matched the candidate manifest.
+- Focused simulations passed 83 sprint and controller assertions with nine negative controls, free-aim and target selection checks, 111 modal assertions, and 43 voice-toggle assertions with seven negative controls. This pass measured the native layouts and did not exercise button presses or a headset. Earlier controller-emulator inputs are documented below.
+- Evidence is in `build/console-layout-refresh.json`. The test session closed and Studio returned to its start page. Physical controller and headset acceptance remains open. See [the physical console playtest](RELEASE_HANDOFF.md#physical-console-playtest).
+
+## Build a playable pair for the isolated City and Hall transfer test (2026-11-29)
+
+- The playable rehearsal stayed in one place, and the configured Studio transfer pair contained only geometry and travel. The build now supports an opt-in City/Hall pair with gameplay for the exact approved test universe and place IDs. Profiles are temporary, commerce is disabled, and the sidecars record both routes and artifact hashes. Hall Rules distinguishes the linked test from the same-place preview.
+- Built the pair with fictitious IDs. Native Studio inspection showed reciprocal routes, exact Bootstrap guards and no DataStore lookup in either generated Profiles module. Detached zero-ID play logged the guard refusals and started neither world nor combat remotes. See build/playable-linked-guard-native.json. Both test windows closed. Actual transfer and joined gameplay require the approved environment and matching association. No live DataStores, purchases or publication.
+- Independent source review found no blocker. Focused travel tests passed six linked-builder input guards and 28 mocked transport assertions, and Hall Rules covered all three modes. All 323 full checks passed with unchanged inputs. The standard local City candidate audited 99 production sources. The previously verified GitHub destination has no open PR. See [the isolated playtest command and required IDs](RELEASE_HANDOFF.md#playable-studio-transfer-test-pair).
+
+## Give Resonance Hall its own join guidance (2026-11-29)
+
+- Healthy Hall joins use PvP-floor, spawn-shield and Training City return-portal guidance. City uses its existing welcome. Save/recovery notices and the explicit local-fixture saving-disabled notice still take precedence.
+- Two disposable desktop Studio runs staged a healthy join without enabling persistence. The fixture omitted the local saving-disabled message and delayed the join notice by three seconds to expose the normal welcome. The baseline showed the City coastline copy in the Hall. The candidate showed the Hall message fitted in the same 640 × 44 panel without scrolling. See build/hall-welcome-native.json. Both disposable places closed.
+- Independent review cleared the change. The focused suite passed four join scenarios and two new negative controls. All 323 full checks and builds passed with unchanged inputs. The City candidate audited 99 production sources and the playable City/Hall rehearsal pair rebuilt. An approved read-only GitHub check confirmed the current remote branch at 5111a87bc46f99d34589e530470bf87ac3cc42ab and found no open pull request. This checkpoint stays local pending a delivery destination. Physical devices, live join, real voice and cross-place travel remain release checks.
+
+## Clear the idle microphone panel from narrow landscape (2026-11-29)
+
+- The iPhone 7 landscape baseline kept a 230 × 84 microphone panel on-screen while Beams were OFF. Narrow landscape touch now shows that meter only when armed. The Beams control retains the toggle prompt and unavailable-input guidance. Voice communication, desktop, controller, portrait and wide tablet behavior retain their existing paths.
+- Matched disposable Studio tests used the 666 × 374 iPhone 7 landscape viewport and staged microphone readiness. Emulated clicks on the actual Beams button restored the live meter while armed and hid it after disarming. The fitted button kept Waiting for mic input when the fixture staged a missing device. See build/compact-landscape-beams-native.json. Both disposable places closed and Studio returned to the default viewport.
+- Independent review checked the status priority and flagged mixed input. The final predicate preserves the previous meter with a controller on a touch-capable device. Focused checks passed 278 assertions and 18 negative controls. All 323 full checks and builds passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked reconciliation and the connector returned no open PR. Real microphone, physical touch and normal-player onboarding remain release checks.
+
+## Show the respawn countdown on the arena nameplate (2026-11-29)
+
+- A defeated boss now uses the existing health row for its server-timed countdown. The authored title and plate depth/range rules remain in place. If the deadline is absent or elapsed while the boss still appears defeated, the row says Defeated. Live health returns when the server confirms respawn. The countdown schedules only one update per defeated plate and cancels during teardown.
+- In disposable Studio, a staged Metronome defeat showed fitted 79- and 68-second countdowns on desktop and in iPhone 7 landscape. The status fit inside the board with a four-pixel gap under the title. The emulated phone HUD obscured part of the plate in the deliberately centered staging shot, and a second shot aimed below the title kept it clear. At one second remaining the health row was still hidden. After the natural 90-second respawn, the health row returned at 265 HP and the status hid. See build/boss-nameplate-native.json. The camera and simulator reset and the disposable place closed.
+- Independent review cleared the change. The focused suite passed 488 mocked assertions and eight negative controls. All 323 full steps passed with unchanged inputs. The standard candidate audited 99 production sources. GitHub DNS blocked reconciliation and the connector found no open PR. Human aiming and physical-device readability, including nameplate occlusion across normal camera angles, remain unverified.
+
+## Skip repeated stationary boss poses with Reduced Effects (2026-11-29)
+
+- A stationary reduced-effects rig reapplied identical part transforms on each animation update. It now reuses the last static pose for an unchanged root transform. Movement, a new position or facing, full effects and defeat keep their existing transitions. Returning from full effects reapplies the static pose.
+- A matched disposable Studio Edit-mode probe ran the production Typhon rig through 300 calls with freshly constructed native CFrames. The baseline sent 300 BulkMoveTo batches with 71,400 part transforms. The candidate sent one batch with 238 transforms. Rotation, translation, movement, full effects and returning to reduced effects each sent a new batch in both builds. See build/boss-quiet-rig-native.json. This measures the rig update path in isolation. Both benchmark models and disposable places were removed and the original Studio window returned to its start page.
+- Independent review found no blocker. The focused numeric suite passed 311,705 assertions and 16 negative controls. All 323 full checks passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked remote verification and the connector returned no open PR. Full-scene frame time, physical consoles and phones, real voice and live multiplayer remain separate checks.
+
+## Fade out and retire defeated boss rigs (2026-11-29)
+
+- In the baseline, all 275 Metronome rig parts remained visible at zero HP. A defeated boss now holds its last pose and fades out over 0.45 seconds, or disappears on the next visual update under reduced motion. The client releases the rig after the fade. Defeated bosses also skip new client construction, so an invisible actor cannot occupy the only visual slot. The nameplate and server-controlled respawn remain available.
+- Disposable Studio exercised the actual boss service with a staged Metronome defeat. The desktop client sampled 23 intermediate fade frames, removed all 275 rig parts about 0.48 seconds after the hit and kept the nameplate. A scripted exit and reentry during the wait did not reconstruct the rig. After the normal 90-second respawn, all 275 parts returned with the boss at 265 HP. See build/boss-defeat-visual-native.json. All disposable places closed and the original Studio window returned to its start page.
+- Independent review reproduced the earlier draft's occupied visual slot and verified its correction. The focused suite passed 303,310 assertions and 14 negative controls, including reduced motion and the nearby living boss case in simulation. All 323 full checks passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked remote verification and the connector found no open PR. Real voice, physical devices, live multiplayer and performance measurements remain separate gates.
+
+## Show earned boss rewards before routine milestone notices (2026-11-29)
+
+- Boss payouts now use the receipt priority when the server credits positive XP or coins. A boss payout can display before an accompanying milestone, while urgent and save warnings take precedence. Awards, cap calculations and boss eligibility are unchanged. The bounded toast queue remains subject to overflow.
+- In matched disposable Studio runs using iPhone 7 landscape, a staged Metronome defeat took the player from level 19 to 20 and credited 100 XP and 35 coins. The baseline showed the milestone first and displayed the fitted payout about 4.05 seconds later. The candidate showed the fitted payout in its first sampled visible state after the level changed, then displayed the milestone about 4.05 seconds later. See build/boss-receipt-native.json. Both disposable places closed and the default viewport was restored.
+- Independent review cleared the change. Reward credit passed 60 assertions, save/notification integration passed 252, and the action feedback suite passed both its 14 action and 13 gear checks. All 323 full checks passed with unchanged inputs. The rebuilt standard candidate audited 99 production sources. GitHub DNS blocked reconciliation and the connector returned no open PR. The Studio fixture used a staged final hit and temporary profile. Real microphone, physical devices, live persistence and multiplayer remain release checks.
+
+## Show when a defeated boss will return (2026-11-29)
+
+- The guide showed Boss defeated for the full 90-second wait. It now uses the server's respawn deadline to display Returns in Ns when the selected boss is defeated. If the deadline is missing or elapsed while the boss still appears defeated, the guide says Boss defeated. Level requirements still take priority.
+- In disposable Studio, a staged hit through the real boss service KO'd the Whispering Metronome at 265 HP. The visible guide fit at 204 pixels on desktop and at the iPhone 7 landscape preset. It showed Returns in 82s, 43s, 22s and 1s during the unmodified 90-second wait. Once the real server respawned the boss at 265 HP and removed the deadline, the guide returned to Hit boss to join. See build/boss-return-native.json. Studio returned to its default viewport and the disposable place closed.
+- Independent review found no blocker. The focused suites passed 11,720 boss-service assertions and 16 guide states, with 14 service and three navigation negative controls. All 323 full checks passed with unchanged inputs. The standard candidate audited 99 production sources. GitHub DNS blocked remote verification and the connector found no open PR. This staged test did not verify human voice, a physical device or live network replication. Next check whether the boss reward cue tells eligible contributors what they earned without competing with the end of the fight.
+
+## Make controller headset setup actionable (2026-11-29)
+
+- An eligible controller player waiting for a microphone input saw only Waiting for mic input on the Beams control. The control now says Check Roblox Voice. The game’s Settings tab explains where to find Voice Chat in the Roblox menu, use Join Voice if shown and unmute. The input state does not establish why the device is missing. Denied, muted and inactive input retain their own guidance. Movement, aim and combat do not change.
+- Disposable Studio Xbox and PS5 display presets reported Gamepad and a 1919 × 1079 viewport. With voice eligibility and missing input staged, the production HUD displayed a visible, fitted Beams prompt and the headset guidance fit inside its 644 × 70 text area. The desktop prompt stayed Waiting for mic input. The fixture opened Settings directly. See build/console-headset-native.json. Both disposable places closed and Studio returned to the default viewport.
+- Independent review refined the copy so it does not assume a missing device means the player needs to join. The focused suite passed 272 checks and 16 negative controls. All 323 full checks passed with unchanged inputs. The rebuilt standard candidate audited 99 production sources. GitHub DNS prevented verification and the connector returned no open PR. The remaining gate is an approved isolated experience, a physical Xbox and PlayStation, voice-eligible accounts and headsets to verify real beam damage, proximity voice with Beams OFF, controller navigation and TV readability.
+
+## Keep the boss card visible for an edge hit (2026-11-29)
+
+- The offset Typhon approach exposed a mismatch between the narrow center-ray selection and the beam's width. In the local baseline the center ray missed, the real beam lowered Typhon from 565 to 559 HP, and the card stayed blank. On a center miss, the HUD now checks the existing beam samples, range and cover for a boss in the player's eligible ring. Directly aimed targets remain first in the selection order.
+- In the candidate the center ray still missed while the card identified Typhon and the server lowered him from 565 to 558 HP. Looking away and adding a solid local cover wall both cleared the card. The boss patrolled between runs, so offset and damage values are individual observations. See build/boss-edge-aim-native.json. The test used staged camera aim and synthetic microphone power in disposable Studio.
+- Independent review cleared the change. The focused beam checks and 69 target readout checks passed, with 25 total negative controls. All 323 full checks and builds passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector found no open PR. Both disposable places closed and Studio returned to its start page. Human free aim on touch and controller, real voice and external release gates remain open.
+
+## Show the committed escape direction on boss targets (2026-11-29)
+
+- The aimed boss card previously showed a generic dodge instruction while the ground marker and zone badge identified a specific escape path. It now uses that instruction once all warning markers for the current attack have arrived. A missing, incomplete, old, expired or already impacted warning falls back to generic guidance. Level, ring, cover and player restrictions retain priority.
+- In disposable Studio at the iPhone 7 landscape preset, scripted walks through the usual follow camera took roughly 6.54 seconds to Aurelia and 6.11 seconds to Typhon's center approach. The actual client and server accepted staged aim and synthetic mic power. Aurelia took 36 damage and rendered fitted Step Between Lanes. Typhon took 62 damage and rendered fitted Step Into a Gap on the center approach. The trident and mace stayed on-screen across 38 and 41 windup samples. At the offset Typhon approach the zone badge still showed the instruction, but the aimed card was absent during the sampled tell. See build/arena-first-combat-native.json.
+- Independent review cleared the change. The focused suite passed 69 assertions and 21 negative controls. All 323 full checks and builds passed with unchanged inputs, and the standard candidate audited 99 production sources. GitHub DNS blocked the push and the connector found no open PR. Both disposable places closed. The walk and combat aim were staged, and real microphone, physical devices and unassisted aiming remain open.
+
+## Identify the arena bosses before entering (2026-11-29)
+
+- The entrances previously named the venues without identifying their encounters. Aurelia and Typhon were about 122 and 102 studs away, outside the overhead cards' 90-stud range. The Coastal Arena sign now reads Aurelia · Level 20+ below its venue name. The Amphitheatre sign reads Typhon · Level 40+. Names, minimum levels and accents come from the catalog.
+- Final Studio checks found both sign lines on-screen, front-facing, unobstructed and fitted on desktop and iPhone 7 landscape. From the staged phone camera, projected encounter text height was about 18.8 pixels for Aurelia and 12.3 for Typhon. The earlier Typhon revision measured 9.7 pixels. These are projected glyph-box heights. With the normal follow camera and scripted movement from each entrance, the avatar reached the inner approach in 6.53 and 4.96 seconds. All 12 and 9 samples respectively saw the boss core without a solid blocker. See build/arena-walkin-native.json.
+- Independent source review cleared the sign implementation. The map suite passed all 1,100 finishing props and 22 negative controls. The final 323 checks passed with unchanged inputs and the standard build audited 99 production sources. GitHub DNS blocked head reconciliation and the connector found no open PR. All disposable places closed and Studio returned to its start page. Unassisted navigation and combined walk-in and attack animation checks remain open.
+
+## Keep the target card clear of the phone combat HUD (2026-11-29)
+
+- At 666 × 316 safe pixels, Typhon's previous target card covered 78 × 40 pixels of the health and progression panel and 96 × 21 pixels of Beams. The card now uses Roblox's measured free top-bar area on touch landscape from 540 to 899 safe pixels when the full card fits and the damage cue has its own lane. The reticle remains at center, and the card is input-passive. Layout tests verify fallback when the inset or viewport is too small or the short layout reserves the same lane for damage.
+- In paired Studio fixtures, the corrected 310 × 40 card fit entirely inside the measured inset and cleared all sampled HUD controls. The iPhone portrait and Xbox samples still used their original placement. During a native Typhon windup, the production UI simultaneously fit Incoming Attack · Dodge and 7 Damage in disjoint lanes. Synthetic microphone power and staged movement took Typhon from 565 to 517 HP while the temporary player moved 4.94 studs and kept 206 HP. See build/mobile-boss-aim-native.json.
+- Independent review caught and cleared the short-layout slot conflict. Focused checks passed 63 target readout and layout assertions, 17 negative controls, and 422 beam-contact integration assertions. All 323 full checks and builds passed with unchanged inputs. The normal candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector found no open PR. Both disposable places closed and Studio returned to its start page. Real touch, voice hardware and unassisted player approaches remain open. Next check the composed boss approach and attack silhouettes through the ordinary camera.
+
+## Fit arena boss names and show their health (2026-11-29)
+
+- Native Studio reproduced overflowing names on desktop and iPhone 7 landscape. Aurelia needed 372 pixels and Typhon 310 pixels inside a 280-pixel label. The bosses were visible along the sampled near and ring-side sightlines. The revised 212 × 44 label fits the full names and levels in two lines inside a narrower, rounded plate.
+- The health binder used an original five-boss allowlist and skipped both arena bosses. It now uses the shared boss catalog. The binder extends the authored billboard and places health 4 pixels below the title. The engine reported fitted labels and a 4-pixel gap in all ten sampled Aurelia, Typhon and Metronome shots. A staged server attribute replay filled Aurelia's bar to 175/350 and Typhon's to 282/565, then restored their values. See build/boss-approach-native.json.
+- Independent review cleared the final change. The focused suites passed 11,699 boss service assertions, 22 bootstrap assertions, 169 knockback assertions and 433 health presentation/discovery assertions, with 17 negative controls across the reports. All 323 full checks and builds passed with unchanged inputs. The normal candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector found no open PR. All disposable places closed and Studio returned to its start page. The cameras were staged and this did not validate an unassisted walk-in, attack animations at entry, or play on physical devices. Next inspect close-range mobile aim HUD overlap under the normal camera and measure tells during a full approach.
+
+## Show the next beam action during a boss opening (2026-11-29)
+
+- The previous client displayed Strike Now while the Beams toggle was OFF. The recovery card now shows Beam Cooldown, Beam Unavailable, Beams Off or Go Quiet when those conditions apply. A ready player still sees Strike Now. Incoming attacks, cover, range, ring and shield cues retain priority. Independent review caught a legacy readiness gap, and both input modes now require the server's microphone acknowledgement before inviting a strike.
+- Paired native Studio runs at 1919 × 1021 safe pixels reproduced Strike Now with Beams OFF and then showed fitted Beams Off, Go Quiet and Strike Now as the player armed and cleared the quiet gate. The separate Windup cue still said Incoming Attack · Dodge. This was a disposable Xbox display preset with staged boss phase and aim, synthetic microphone input and the production client. See build/typhon-availability-native.json. All disposable places closed and Studio returned to its start page.
+- The focused run passed 55 checks and 14 negative controls. All 323 final checks and builds passed with unchanged inputs, and the normal candidate audited 99 production sources. GitHub DNS prevented reconciliation and the connector returned no open PR. An intermediate UI preview exceeded Luau's local limit and the helper was moved to the existing client helper table. Real microphone and physical console checks remain open. Next verify that boss silhouettes and tells stay legible when approaching each arena in ordinary third-person play.
+
+## Refresh console playability evidence (2026-11-29)
+
+- On the current disposable Studio build, the Xbox One and PS5 display presets reported Large with a 1919 × 1079 camera viewport and a 1919 × 1021 safe HUD. The ready Beams control fit with RB/R1 on both presets. After reselecting Xbox in the Controller Emulator, a Gamepad1 Y press opened Gear and focused its tab. Gamepad1 B closed Gear and cleared game HUD focus when the disposable fixture restored the viewport focus flag after Studio had released it. An emulated right-stick drag turned the camera. Short left-stick drags recorded input without measurable walking, and the PS5 widget button probe did not yield a gameplay event. See build/console-current-native.json.
+- Earlier guarded Xbox runs verified sustained left-stick walking, right-stick beam steering, toggle and dodge, and portal rehearsal. This pass made no controller binding changes. On an approved isolated experience, use one voice-eligible account and a working microphone on each physical console to verify joining, headset-triggered training damage, Beams OFF proximity voice, movement after closing a menu, controller-only portal navigation and TV readability. Studio emulation alone does not close these gates.
+
+## Match Typhon's recovery cue to beam cooldown (2026-11-29)
+
+- In the previous local replay, Typhon's card said Strike Now while Beams had four seconds of cooldown. During recovery the readout now says Beam Cooldown when the same timer used by the attack control is running. Incoming-attack and cover guidance retain priority. The existing Strike Now message is specific to an encounter opening once cooldown ends.
+- In guarded native Studio at 666 × 316 safe pixels, the actual client sent synthetic voice input through the normal server path. The beam lowered Typhon from 565 to 517 HP while the staged avatar moved 4.80 studs into a warning gap and kept 206 HP. The fitted cue said Beam Cooldown alongside 4.1 seconds. The first damage arrived about 0.60 seconds after power was applied. Camera and movement were staged. See build/typhon-client-native.json.
+- Independent review found no blocker. The focused suite passed 47 assertions and nine negative controls. All 323 checks and builds passed with unchanged tested inputs. The normal candidate audited 99 production sources. Both disposable places closed and Studio returned to its start page. Git DNS prevented remote reconciliation and the connector returned no open PR. Voice hardware and real network behavior remain open.
+
+## Give late boss challengers a fresh attack warning (2026-11-29)
+
+- The previous server kept Aurelia and Typhon winding up when the original challenger left and only a late challenger remained. That attack could still publish an impact without a valid victim. The server now cancels that warning when no committed session identity remains eligible. An original participant who stays keeps the warning active. The existing recovery and two-second delay let the new participant see a full tell before taking damage.
+- A paired native BossService replay used real Roblox warning instances and staged participants. Both old warnings stayed parented and recorded an impact on the baseline. The candidate removed both without an impact and kept both contributions. The late challenger received 27 damage from Aurelia and 37 from Typhon only after a new tell. With an original participant still present, the original ranged impacts applied 22 and 30 damage to that participant alone.
+- The separate in-world Seagull Captain gap test moved the temporary avatar 4.66 studs before impact and kept health at 328. The Typhon overlap fixture failed its pulse-count gate twice while the unready microphone client was enabled. With the main client disabled in the disposable session, the server-only retry lowered Typhon from 564 to 505 HP while the stationary player took 30 damage and the observed cooldown began at 5.00 seconds. That retry verified authoritative contact and timing with synthetic aim and power. Client warning readability and live microphones were outside that retry. See build/boss-handoff-native.json.
+- Independent review cleared the participant guard. The focused boss suite passed 11,678 service assertions, 22 bootstrap and 169 knockback checks plus 11 negative controls. All 323 verification steps passed with unchanged inputs, and the normal candidate audited 99 sources. Both disposable places closed. Git DNS prevented remote reconciliation and the connector found no open PR.
+- Real multiplayer boss handoff, physical-device movement and headset play remain open. Next use a fixture that explicitly owns client voice readiness when testing a moving player and boss retaliation in the same cast.
+
+## Explain why Beams is blocked during spawn protection (2026-11-29)
+
+- A native zero-ID Studio respawn with synthetic microphone readiness reproduced a fitted [E] to turn on prompt while about 4.0 seconds of server-granted spawn protection remained. Pressing the production toggle helper kept Beams off and showed a generic wait message. The Beams button now shows the existing shield countdown on wide viewports as well as compact ones. The refusal names what blocked the attempt, including when an important save notice delays it.
+- Native desktop replay showed the countdown and restored the E prompt at expiry. On the final Xbox display preset, the RB/R1 label and short countdown fit and the exact production toggle returned the clarified refusal. Beams remained off at expiry and armed only after a second invocation. The fixture used the real server respawn but invoked the client toggle through a guarded helper.
+- In the intermediate desktop candidate, Studio phone emulation and staged camera aim at level-one Rookie took 80 HP to 78 through the normal client and server beam path. First damage arrived about 0.55 seconds after synthetic power began and the client showed 2 Damage. Quiet input stopped the cast and the first cooldown sample had 4.98 seconds left. The final copy revision changes only the refusal wording. See build/spawn-readiness-native.json.
+- Independent review caught the delayed-notice wording issue. The focused runs passed 268 voice UI assertions, 1,221 notice lifecycle assertions, 43 toggle assertions and 19 negative controls. All 323 local checks passed with unchanged inputs and the normal candidate audited 99 sources. Both device presets were reset and all disposable places closed. Git DNS prevented remote reconciliation and the connector returned no open PR.
+- Human voice, physical phone/controller input, and an unassisted first-session route remain unverified. Next exercise a later-game encounter with player movement, the attack tell, cooldown and beam contact visible together.
+
+## Keep beam results clear of the landscape health card (2026-11-29)
+
+- At 391 × 315 safe pixels, the previous cover cue crossed 110.5 × 8.5 pixels of the health and progression card when the existing event was staged in Studio. Compact landscape now centers the cue in Roblox's measured open top-bar space when the area can fit it. The crosshair stays in its existing layer. The cue returns to its regular placement and size when the area is unusable or the viewport is wider.
+- In the paired zero-ID Studio replay, the actual client showed No Hit Yet, Beam Hit Cover, Opponent Dodged and 3 Damage at both 391 × 315 and 321 × 305. The labels fit entirely in the measured inset and cleared the health card, quest tracker and combat controls. Opponent Dodged measured 175px at 16px type and 138px at 12px type, respectively. Both replays cleared the cue at expiry. Resizing to 666 × 374 restored the fitted 16px cue near the center. See build/combat-cue-topbar-native.json.
+- Independent read-only review found no blocker. The actual-client fixture passed 422 assertions and 54 negative controls, including a repaired test mutation for the previous short-HUD expression. All 323 local checks passed with unchanged inputs, and the normal candidate audited 99 production sources. Both disposable Studio places closed. Git DNS prevented remote reconciliation and the connector returned no open PR.
+- This tested staged server events through the production client, with no new measurement of beam aim, cooldown or damage authority. Physical phones, top-bar layout on notched devices, real microphone attacks and console headsets remain release checks. Next prioritize a measured first-session path and late-game combat rather than another presentation-only pass.
+
+## Keep nearby Talk clear as the minimap appears (2026-11-29)
+
+- At 391 × 315 safe pixels, the Studio baseline placed Talk at (135.5,66), covering 96.5 × 44 pixels of health and progression. The candidate placed a fitted 49 × 44 Talk button at (240,60), clear of MAP, Test Tools, health and Beams. An automated pointer click opened resident dialogue. The layout also covers the corresponding no-tools case in the source tests.
+- In the same candidate, the Boardwalk runner offered Boardwalk Dash. An automated click accepted it and the local start prompt armed the 25-second countdown. The native tracker fit the full directions and timer in 216 × 50. Character proximity was staged and the prompt was exercised through its hold API. See build/map-talk-native.json.
+- The focused suite passed 818 assertions and 56 negative controls. All 323 local verification steps passed with unchanged inputs. The normal candidate build audited 99 production sources. Both disposable Studio places closed and the default viewport was restored. Git DNS prevented remote reconciliation and the connector found no open PR.
+- Independent source review found an existing squeeze at 384 × 315 with Test Tools, where only 42px of width remains for the lower Talk target. This tester-only case may require grouping the launchers at smaller sizes. Physical touch and real headset validation remain open. Return to native combat and first-session readability for the next production pass.
+
+## Keep combat and navigation readable in phone landscape (2026-11-29)
+
+- At 454 × 305 safe pixels, the previous Studio capture showed Beams covering the status card. The rebuilt local fixture kept a 12px gap, with health and progression visible and all combat labels fitting. The fitted row keeps 44px-high touch targets. At 321 × 305, Studio reproduced clipping on the former SHIELDED label. The final SHIELD label fit in the 44 × 44 Dodge button, along with the staged Sprint rest timer and health/progression text.
+- At 391 × 305, the status and quest panels end 8px before Beams. With Test Tools using the top lane and MAP unavailable, the 84 × 44 Talk button fit below the launcher and opened real resident dialogue using an automated pointer. Guide initially started a route without displaying its status or Clear. After the fix, an automated Guide click showed the fitted route text and 72 × 44 Clear. Clicking Clear restored the Rookie tracker. The route may borrow that slot only when no quest is active.
+- Independent review found no blocker. The focused HUD, notice, navigation and Dodge suites passed their assertions, including checks that reproduce the missing geometry and route selection. All 323 verification steps passed with unchanged inputs. The rebuilt normal candidate audited 99 production sources. See build/compact-packing-native.json and build/compact-packing-playtest-verify.json. All disposable places closed and Studio returned to its start page.
+- The test used Studio's iPhone landscape emulator with staged state and pointer clicks. Physical touch and headset input remain open. The 315px minimap transition with Test Tools can still leave no top or below-launcher slot for Talk. Check this interaction and long active quest text next. Git DNS prevented remote reconciliation and the connector found no open PR.
+
+## Return controller players to walking after closing a panel (2026-11-29)
+
+- Opening Gear from a selected HUD and pressing Xbox Back closed the menu but restored ShopToggle focus in the zero-ID baseline. A subsequent emulated left-stick input was recorded and the avatar stayed stationary. Closing Gear in the candidate cleared the selection. A later 0.9-second Xbox-emulated backward input moved the avatar 14.57 studs without another Back or View press. The first forward-input probe did not move the avatar, so the distance is evidence of recovery, not a matched movement benchmark.
+- Closing the menu, resident dialogue or Test Tools now clears focus owned by the game HUD. Focus outside the game HUD survives cleanup. The existing left-stick walk, following camera and right-stick beam aim remain the console controls. The PS5 display preset rendered fitted Menu, Beams, Dodge and Sprint labels at 1919 × 1079. Native evidence is in build/console-focus-native.json. Both disposable Studio sessions closed and the pre-existing Studio window returned to its start page.
+- Independent review found no blocker. The focused harness passed 83 assertions and nine negative controls. Full local verification passed all 323 commands with unchanged inputs. The normal candidate build audited 99 production sources. See build/console-focus-verify.json. Git DNS prevented remote reconciliation and the GitHub connector returned no open PR.
+- A physical Xbox and PlayStation, a voice-eligible account and a working headset on each, and an approved isolated Roblox test experience are needed to check joining, real microphone damage, Beams OFF voice, mute and reconnect, TV readability, controller-only onboarding and arena travel. Live publication and experience settings still require approval.
+
+## Keep Talk clear of the compact combat warning (2026-11-29)
+
+- In Studio phone-landscape emulation at 454 × 305 safe pixels, the nearby-resident Talk button overlapped the combat badge by 37 × 7 pixels. Talk now uses the existing top row when a 44-pixel-wide slot can fit to the right of the badge and navigation. The paired candidate placed a fitted 69 × 44 Talk button at (251,14), clear of the warning. An automated pointer click opened the actual resident dialogue.
+- Separate native replay of Aurelia's Anthem Lanes with a synthetic beam showed the full PvP ON • Step between lanes warning fitting in the existing 190 × 14 badge at the same safe size. The paired layout captures staged the warning text beside the resident. See build/compact-warning-native.json. Both places closed and Studio returned to its normal viewport.
+- Independent review reran the notice and minimap suites. The notice suite passed 813 assertions and includes negative controls for both an oversized Talk width requirement and layout that ignores the zone right edge. All 323 local checks and builds passed. See build/compact-warning-verify.json.
+- At widths where the top row has less than 44 pixels of room, such as 390 × 305 with Test Tools, the existing lower Talk placement can still overlap. The native capture also showed Beams covering part of the health and progression card at 454 × 305. Next solve the compact action and status-card packing together. Physical touch and human voice were not exercised.
+
+## Keep boss warnings accurate during beam combat (2026-11-29)
+
+- If a warning folder lingered after cancellation or expiry, the client could keep drawing its decorative accents after the HUD instruction had cleared. The client now removes those accents when the windup, deadline or matching warning serial no longer authorizes them. It holds the footprint for up to 0.2 seconds near the deadline and only plays an impact with matching server confirmation.
+- A paired zero-ID Studio replay deliberately retained the same warning folder through both orderings. The baseline kept drawing canceled or expired accents. The candidate cleared them while the folder was still present and played the matching impact that arrived within the wait window. This replay staged attribute ordering in the client.
+- A separate native Studio replay used actual Aurelia and Typhon windups with the normal sustained server adapter, synthetic power and aim. Client samples found 30 and 44 beam objects, respectively, while the HUD showed Step between lanes and Step into a gap. Sampled boss HP was already 344/350 and 557/565. Standing through impact deducted 22 and 30 player HP. The held captures show open ground gaps beside both beams, with the beam obscuring part of each boss. See build/boss-overlap-native.json for measurements. The disposable places closed and the spawned window was closed.
+- Independent review cleared the production change and identified a fixture timing issue. Starting HP is now captured at windup before the beam loop to avoid sampling after impact during a long frame. Focused checks passed 1,008 effect assertions, 55 client checks and 17 negative controls. See build/boss-overlap-verify.json for full check results. Physical-device legibility, human voice aiming and dodge timing, and simultaneous player casts still need separate playtests. Next use the overlap findings to improve the compact combat HUD without adding more controls.
+
+## Distinguish the two gladiators' attack warnings (2026-11-29)
+
+- Aurelia and Typhon both used the Seagull Captain's cyan slashes. Aurelia now marks the lane and thrust with gold trident prongs. Typhon uses dark purple percussion marks on the cross and around the inner slam ring, with brighter violet on impact. Local accents stay inside the existing server footprints.
+- In the matched zero-ID Studio comparison, Aurelia's three lanes rendered 18 gold accents instead of 12 cyan and silver streaks. Typhon's four slam accents spread across 16.12 studs instead of 1.14. The first revision still washed out on the purple stage, so the final windup uses dark, non-emissive Slate. The post-change screenshot showed the darker marks against the stage fill. Native corner sampling found zero accents crossing the committed boundaries on all four attacks, including a rotated cross. Screenshots used sampled warning geometry at a staged camera. See `build/boss-motif-native.json`.
+- Independent review reran 1,008 effect checks, 48 client checks and 14 negative controls, and calculated footprint bounds at full impact size. All 323 local checks and builds passed. See `build/boss-motif-verify.json`. The disposable Studio places and two spawned windows closed.
+- The Studio pass used staged attacks and temporary profiles. It did not measure a physical device, player reaction during a voice cast, or several live players fighting at once. Next run a combined beam-and-boss visibility pass and use that to guide the next HUD and combat polish.
+
+## Align boss windups with their ground warnings (2026-11-29)
+
+- A target within 0.1 studs of the core could commit a new direction for the warning while the boss still faced its patrol direction. The server now applies the committed pattern facing at every range, including exact overlap. Attack footprints, timing and damage use their existing rules.
+- Disposable Studio comparison staged a challenger 0.05 studs along +X while the boss faced +Z. Aurelia's Anthem Lanes and Typhon's Tremor Cross both started about 90 degrees out of alignment on the baseline. The candidate measured a facing-to-aim dot product and an absolute facing-to-lane dot product of 1 for both, with the facing and warnings holding after the challenger moved. Separate normal camera samples found each model on-screen during the staged Windup and Recovery. See `build/boss-facing-native.json`. All disposable places closed.
+- The boss service passed 11,666 mocked assertions and ten negative controls. Independent review expanded the near-zero and exact-overlap cases to all seven bosses and checked alternate melee target selection and ranged fallback. The authored gladiator poses are now included in the timed pose checks. See `build/boss-facing-verify.json`.
+- The paired test measured actual server geometry in Studio with staged positions. Physical devices, human reaction time, real microphone input and live multiplayer remain open. Next check the visual separation between the two attack styles while dodging or firing a beam from ordinary gameplay distance.
+
+## Guide players from an earned reward to their first upgrade (2026-11-29)
+
+- At 40 coins, a completed Coffee on the Coast reward left the Megaphone card disabled while Delivery was active. With the same completed progress and no active quest, the card sent the player toward Mar. Both cases failed in the actual Gear renderer before the change.
+- City Gear and Quests now share the reward lookup. View Rewards opens the top claim card for the active completed quest or the first eligible completed quest in catalog order. The player still presses Claim and Buy & Equip separately. Already claimed, incomplete or unavailable tasks do not offer View Rewards. The shortcut works even when City directions are unavailable.
+- Disposable zero-ID Studio staged the completed Delivery on a temporary profile. Normal UI clicks showed the fitted reward card, left the wallet at 40 on opening, credited 60 only on Claim, and equipped the 100-coin Megaphone with 0 coins remaining. See `build/gear-reward-native.json`. Independent review checked ordering with simultaneous rewards and the Hall and stale-click guards. Studio returned to its normal viewport and the disposable file closed.
+- See `build/gear-reward-verify.json` for the local check and build report. The rejoin case used mocked state. Native quest completion, durable reload, physical input and real microphone are separate gates. GitHub DNS prevented remote Git reconciliation and the connector returned no open PR. Next compare boss windup animation and player camera readability in the authored stadium and Music Stage encounters.
+
+## Controller play and Test Tools focus (2026-11-29)
+
+- The shipped console input scheme uses the left stick for walking with a following camera and the right stick to turn the camera and aim through the center reticle. Prior local Xbox emulator runs exercised movement, beam steering and toggle, dodge, quest actions, earned gear, and both rehearsal portal prompts. The test-only panel was outside controller focus management and its Back branch left it open.
+- Test Tools now contains directional focus, starts on a visible command, and closes with B/Circle. Closing releases its focus back to gameplay. The existing hidden-panel handler stops a test beam. Existing tester authorization still applies.
+- A disposable zero-ID Studio play session using the PS5 display preset reported Gamepad, a Large display and a 1919 × 1079 viewport. Staged opening selected BeamZero with the preview visible and XP when BeamZero was hidden. Staged closing released focus in both cases. No Gamepad1 button event was recorded in this run. The actual Back handler passed 77 focused mocked assertions and nine mutation controls. The full check passed all 323 commands with unchanged inputs. See `build/console-tools-native.json` and `build/console-tools-verify.json`. The disposable place and emulator overlay closed and Studio returned to its prior display mode.
+- The remaining console release gate is end-to-end play on physical Xbox and PlayStation with voice-eligible accounts and headsets in an approved test experience. Check join, HUD readability at normal TV distance, controller-only onboarding, a real voice-driven training hit, both arena paths and headsets through mute and reconnect. Keep the reproduced earned-quest Gear handoff issue next in the local backlog.
+
+## Keep route actions across HUD layout transitions (2026-11-29)
+
+- A before-and-after check at 566 × 346 safe pixels reproduced the old touch HUD losing the Guide, route status and Clear control after selecting Rookie. When neither full route lane fits, the new layout uses the compact top rail. The final native candidate displayed `FOLLOW GUIDE / 0/3 · Clear`, showed 18 breadcrumbs, and hid them on Clear while restoring Rookie Guide.
+- Native 500 × 312 desktop kept the route and Clear visible. Resizing an active route to 1280 × 720 restored the separate guide card and preserved all 18 breadcrumbs. In the final build at 600 × 210, the staged Boardwalk Dash state restored the full QuestTracker with the action and deadline, then switched back when the quest cleared. See `build/route-rail-native.json`. All disposable tabs closed and Studio returned to its default viewport.
+- Full verification passed 323 commands. Independent review cleared the active-quest guard and reran 359 navigation checks and 34 negative controls. The source-audited normal candidate and Studio playtest were rebuilt. Next focus on first equipment discovery and route handoff. Physical touch, human microphone input, live place transfer and live persistence still require separate evidence.
+
+## Keep Aurelia's warning and the Rookie Guide visible (2026-11-29)
+
+- The stadium's PvP indicator now includes the current escape instruction for its own boss. The client checks the replicated stadium flag and existing warning serial, deadline and marker gates. Garden PvP and Resonance Hall keep their own labels.
+- The Rookie action stays in the compact top rail when the normal tracker would overlap combat on short desktop or lose the selected route on narrow landscape touch. Tests reproduced both failures on the old code and check the restored full-tracker thresholds.
+- In disposable Studio, Aurelia's real Anthem Lanes windup showed `PvP ON • Step between lanes` while fitting the native text box. The 500 × 210 desktop measurement put Guide at (123,2) and Dodge at (226,160). At 509 × 241 with touch emulation, a 104 × 46 Rookie Guide displayed Follow Guide after an automated pointer click and returned to Rookie Guide after Clear. See `build/stadium-short-hud-native.json`. Studio returned to its default viewport and the disposable file closed.
+- Full verification passed 323 commands, including 29 synthetic suites, 169 mocked-service suites, 99 production scripts and review builds. Independent review confirmed the target sizes and noted a remaining taller narrow touch case (509–566 × 346 safe pixels) without persistent selected-route status. Continue with that route and the live first-equipment handoff. Physical touch, real microphone play, live Hall transfer and persistence gates remain open.
+
+## Match boss HUD cover to beam hits (2026-11-29)
+
+- The HUD previously treated a blocked ray to the boss center as cover even when the server could hit an exposed upper or lower sample. It also extended displayed reach by the lateral hit tolerance. Client preview and server now share the same three sample positions and lateral test. The preview uses the firing aim point, actual beam range and separate obstruction and body sightlines.
+- The aimed boss label explains blocked shots, low-power range, aiming alignment, spawn shield, knockdown, test flight and temporary published test sessions. The existing windup, recovery and HP cues still appear for a reachable boss.
+- In disposable Studio, the native raycast hit a staged wall toward Aurelia's center and cleared her upper body. The stock HUD showed `BOSS · HIT TO FIGHT · 350/350` for the exposed shot. It showed `BEHIND COVER` when the wall blocked the center and upper-body rays. See `build/boss-readout-cover-native.json`. Camera and avatar were staged. This did not use a real microphone or test a real phone or network.
+- Independent review confirmed the normal voice attack path and reran the aim and cover negative controls. The silent Test Beam still uses separate slider power and camera-center aim. The boss readout has normal microphone semantics while that tool is open.
+- Full verification passed all 323 commands, including 29 synthetic suites, 169 mocked-service suites, 99 production compiles and the review builds. The normal candidate was rebuilt and source-audited.
+- Next compare the opening HUD at popular phone sizes and desktop from spawn through the first earned gear. Focus on whether first-time players can follow the objective without opening the map and whether reactive controls remain visible in combat. The quest-writer fleet and live place gates still apply.
+
+## Overworld gladiators, beam silhouettes and boss damage (2026-11-29)
+
+- Added Aurelia at level 20 in the white stadium and Typhon at level 40 on the purple Music Stage. Both use original Blender-authored geometry, animated weapon poses and distinct server-owned hazard footprints. The original five visual models are byte-identical. The ring survey checked 5,173 floor and clearance samples for Aurelia and 3,976 for Typhon, whose 33-stud ring clears the stage equalizer.
+- The stadium admits Aurelia while other boss encounters still reject players inside PvP. Silent Test Beam can damage bosses in a disposable zero-ID Studio fixture. The published variant remains isolated from shared bosses, regular profiles and rewards. City Preview (place 90337242377543, universe 10769005350) enables extended tools for the owning account. The all-tester switch remains disabled.
+- Decade beam silhouettes use distinct collar and strand profiles based on the ten approved concept sheets. Yellow is the effective default at every level. The server checks Spectrum ownership for custom hues and retains stored style choices. The effect pool still caps at 512 parts.
+- Disposable Studio ran the normal sustained damage resolver with synthetic power and aim. With the fixture client microphone reporter paused to prevent its no-mic signal interrupting the scripted run, Aurelia lost 350 HP in five casts over 36.77s and Typhon lost 565 HP in five casts over 37.53s. Separately, scripted client copies of Test Beam begin/pulse/stop traversed the actual RemoteEvent and reduced the Golem from 435 to 376 HP. No live services or device claims follow from these checks.
+- Open `build/TestToolsLocalPlay.rbxl` in Studio and press Play for a manual boss check. The unpublished, source-audited normal candidate is `build/AutomaticVoiceCandidate.rbxl`. Recheck actual microphone play, rendered effects and the owner account's access in the intended place before release. The quest-writer fleet gate remains blocked.
+
 ## Polish the opening vertical slice, combat feel, Map 10 landmarks, and UI clarity (2026-11-26)
 
 - **Branch & Scope:** Feature branch `feature/standout-vertical-slice` (off `3699089` / `origin/main` `d0d14a0`). Kept development-only gates (`DeveloperAccess.PrelaunchAllTesters == false`, `Config.ObjectDestruction == false`) intact with zero cloud publish actions.

@@ -1,9 +1,10 @@
 -- Server-owned finishing art. Only authored structural pieces take part in collision.
 local Data=require(script.Parent.Map10FinishGeometry)
+local BossCatalog=require(game:GetService("ReplicatedStorage").Shared.BossCatalog)
 local Finish={}
 local grades={
- {"ArenaTier", "Concrete",Color3.fromRGB(159,149,129)},
- {"ArenaCover","Sandstone",Color3.fromRGB(141,132,115)},
+ {"ArenaTier", "Concrete",Color3.fromRGB(213,203,181)},
+ {"ArenaCover","Sandstone",Color3.fromRGB(166,153,130)},
  {"IslandCore","Sandstone",Color3.fromRGB(204,171,122)},
  {"CliffFacet","Sandstone",nil},{"SideCliff","Sandstone",nil},
  {"AcademyPlateau","Sandstone",Color3.fromRGB(200,174,132)},
@@ -25,32 +26,45 @@ local names={
  CoastDockMarquee="TIMBER PIER",
  EastShrineMarquee="ECLIPSE SHRINE",
 }
+local approachSigns={WestGardenBeachSign="BEACH ACCESS →",WestGardenGardensSign="← GARDENS ACCESS"}
+local encounterSignIds={StadiumMarquee="aurelia",NorthMusicMarquee="typhon"}
+local encounters={}
+for _,spec in ipairs(BossCatalog.Entries) do encounters[spec.id]=spec end
 local trainingNames={
  NorthTrainingInlayRookie="ROOKIE",
  NorthTrainingInlayBrawler="BRAWLER",
  NorthTrainingInlayElite="ELITE",
 }
 local function starts(s,p) return string.sub(s,1,#p)==p end
-local function mark(part,title,face)
+local function signLine(gui,name,text,y,height,color)
+ local line=Instance.new("TextLabel");line.Name=name
+ line.Position=UDim2.fromScale(.065,y);line.Size=UDim2.fromScale(.87,height)
+ line.Text=text;line.Font=Enum.Font.GothamBold;line.TextScaled=true
+ line.TextColor3=color;line.BackgroundTransparency=1;line.Parent=gui
+end
+local function mark(part,title,face,encounter)
  local gui=Instance.new("SurfaceGui");gui.Name="LandmarkSign"
  gui.Face=face or Enum.NormalId.Front;gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
  gui.PixelsPerStud=30;gui.LightInfluence=0;gui.AlwaysOnTop=false
- local text=Instance.new("TextLabel")
- text.Position=UDim2.fromScale(.065,.1);text.Size=UDim2.fromScale(.87,.8)
- text.Text=title;text.Font=Enum.Font.GothamBold;text.TextScaled=true
- text.TextColor3=Color3.fromRGB(246,222,177);text.BackgroundTransparency=1;text.Parent=gui
+ signLine(gui,"LandmarkTitle",title,encounter and .04 or .1,encounter and .45 or .8,Color3.fromRGB(246,222,177))
+ if encounter then
+  local name=encounter.name:match("^[^,]+")
+  local details=string.format("%s · LEVEL %d+",string.upper(name),encounter.level)
+  signLine(gui,"EncounterDetail",details,.53,.45,Color3.fromRGB(table.unpack(encounter.color)))
+ end
  gui.Parent=part
 end
 function Finish.Build(world)
- local pavilions={}
+ local structures={}
  for _,p in ipairs(world:GetChildren()) do
   if not p:IsA("BasePart") then continue end
-  local pavilion=p.Name:match("^(AcademyPavilion[0-3])")
-  if pavilion then
-   local model=pavilions[pavilion]
+  if approachSigns[p.Name] then mark(p,approachSigns[p.Name]) end
+  local structure=p.Name:match("^(AcademyPavilion[0-3])") or (starts(p.Name,"DockShelter") and "DockShelter")
+  if structure then
+   local model=structures[structure]
    if not model then
-    model=Instance.new("Model");model.Name=pavilion;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
-    pavilions[pavilion]=model
+    model=Instance.new("Model");model.Name=structure;model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    structures[structure]=model
    end
    p.Parent=model
   end
@@ -86,8 +100,9 @@ function Finish.Build(world)
   p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth
   p.CFrame=CFrame.new(pos)*CFrame.Angles(0,math.rad(rot.Y),0)*CFrame.Angles(math.rad(rot.X),0,math.rad(rot.Z))
   local pavilion=id:match("^North(Pavilion[0-3])")
-  p.Parent=(pavilion and pavilions["Academy"..pavilion]) or district
-  if names[id] then mark(p,names[id])
+  local structure=pavilion and "Academy"..pavilion or id=="CoastDeckSurfaceDockShelterPlatform" and "DockShelter"
+  p.Parent=(structure and structures[structure]) or district
+  if names[id] then mark(p,names[id],nil,encounters[encounterSignIds[id]])
   elseif trainingNames[id] then mark(p,trainingNames[id],Enum.NormalId.Top) end
   if material=="Neon" and (id:match("^CoastLanternGlass") or id:match("^CoastBeaconLens") or id=="NorthPylonCore" or id=="NorthTotemCrystal") then
    local glow=Instance.new("PointLight");glow.Name="WarmAccent";glow.Color=Color3.fromRGB(255,214,148)
@@ -95,7 +110,7 @@ function Finish.Build(world)
   end
  end
  -- Attach the finished columns, roofs and their trim as a single streaming unit.
- for _,model in pairs(pavilions) do model.Parent=world end
+ for _,model in pairs(structures) do model.Parent=world end
  return root
 end
 return Finish

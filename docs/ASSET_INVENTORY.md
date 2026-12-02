@@ -2,6 +2,22 @@
 
 Source inspection: October 2, 2026. Applies to `feature/microphone-city-redesign`, not the historical published version 32.
 
+## Nexus tree models on the current development branch
+
+The six plaza trees use Kay Lousberg’s `Tree_1_C_Color1`. The three pines on the east overlook use `Tree_3_C_Color1`. Both come from the owner-supplied *KayKit Forest Nature Pack 1.0 FREE*. Its included license grants CC0 use. The source OBJ SHA-256 hashes are `b9d9fa054391177a411c7705ca9ccde0012a383a6dfdc0ea6da166c2bc69fbf7` and `c66d6b71fccf6900d6b9bb1090529e70032bed312aa95600bc99ef3ae9b1e791`, respectively. [Kay Lousberg](https://kaylousberg.com/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+Blender reduced the plaza and overlook source meshes from 1,364 and 2,228 triangles to 172 and 181 respectively before the Studio bake. Each template contains one bark union, one foliage union and one trunk collider. The nine planted models use 27 parts in total. Both templates live in `staging/master-overworld/CivicTrees.rbxm`. The Overworld builder includes them in ServerScriptService. The district script plants them at varied heights and rotations. The eight feather-leaved date palms are original Roblox geometry. [Date palm reference](https://ask.ifas.ufl.edu/publication/ST439)
+
+### Plaza and Academy shrubs
+
+The six circular plaza planters and four rectangular Academy beds share KayKit's CC0 `Bush_1_F_Color1.obj` from the same pack. The source SHA-256 is `95e4727b92c30eff063cabc9557ffe667599d9bea3ceb7a869d1065bec3256e9`. Four differently sized crowns form a single shrub. Blender reduced the four crowns from 576 triangles to 224 while retaining each crown's bounds. The final local template weighs 222,336 bytes, compared with 541,173 for the initial bake. Both Overworld packages embed the geometry. Each of the ten planted shrubs has four anchored visual unions with collision, touch and spatial queries disabled.
+
+To reproduce the geometry, run the following with the owner's Forest Nature Pack ZIP and local Blender executable. Execute the generated Luau in a disposable zero-ID Studio place, then export `ServerStorage.CivicShrubs` as a local model. The committed model is `staging/master-overworld/CivicShrubs.rbxm`, SHA-256 `3af0e6dc70245359f139981dbaffae3f45441ddd670ee2c3f3c7dc11b5c5d656`. The geometry script is reproducible. Studio serialization can produce different binary identifiers on a fresh bake.
+
+```powershell
+python tools/prepare_civic_shrub.py "<path-to-Forest-Nature-Pack.zip>" "build/civic-shrub-bake.luau" --blender "<path-to-blender.exe>"
+```
+
 ## Authored geometry and visuals
 
 - `src/ServerScriptService/City.luau`: city buildings, storefronts, courtyards, roads, promenade, beach furniture, lookout, pier, soccer court, terrain water and coastal backdrop. Geometry is generated from Roblox primitives and built-in materials. No imported city mesh pack is referenced by current source.
@@ -18,6 +34,20 @@ Source inspection: October 2, 2026. Applies to `feature/microphone-city-redesign
 - `Residents.client.luau` implements local joint animation for generated resident rigs, occupational routines, reading/resting and Nick's practice behavior. Work/action timing comes from server attributes.
 - The absence of custom animation IDs avoids a missing-upload dependency; it does **not** establish finished animation quality or compatibility with every avatar. R6/R15 physical controls, blending, interruption and equipment grips remain release checks.
 - Player avatars and Roblox's injected character scripts may reference platform assets at runtime. A source-only scan does not inventory each player's accessories or the platform's default animation assets.
+
+## Current beam template textures
+
+The standalone City build packages Starter Beam, FireBeam and Hollow Purple. The table reports cloned effects from the current renderer at levels 1, 50 and 100. It covers the central Hollow Purple example used in play.
+
+| Family | Successful native texture requests | Distinct texture IDs |
+| --- | ---: | ---: |
+| Starter Beam | 25 / 25 | 16 |
+| FireBeam | 53 / 53 | 19 |
+| Hollow Purple | 9 / 9 | 9 |
+
+All 44 distinct IDs also fetched when attached to temporary Decals after the main probe. Hollow Purple's named core layers fetched as `107624017803706` (CoreSpine) and `13135259077` (CoreFlow). These are local zero-ID Studio fetch results. Verify permission and reuse rights for the actual destination before release. [IDs, source hashes and local results](../tests/evidence/beam-texture-fetch-native-2026-11-30.json)
+
+The generic Studio warning for `203785492` also occurs in the [blank-place control](ROADMAP.md#november-30-preserve-the-authored-timing-of-custom-gameplay-sounds). Roblox renders a solid line while a Beam texture is invalid or loading. The game also retains a procedural spine. Fetch success leaves rendered contrast, cold-client latency and published experience permissions open. [Roblox Beam texture behavior](https://create.roblox.com/docs/reference/engine/classes/Beam#Texture)
 
 ## Audio
 
@@ -38,6 +68,12 @@ Source inspection: October 2, 2026. Applies to `feature/microphone-city-redesign
 - `research/BARCELONA_PLAN.md` and `research/github-review.json` record earlier design/reference and repository review work. References are not installed dependencies or ownership grants for downloadable art.
 - Current generated geometry does not require a downloaded city package. Any future imported mesh, texture, sound or animation must record its source, creator/license, platform ID, ownership/access status, permitted use and script inspection here before being included in a release build.
 - Game-pass and badge identifiers remain owner configuration work. They are not substitute placeholder asset IDs and should not be represented as purchasable/redeemable content until configured and tested.
+
+## EastLava11 basalt bank study
+
+The [Blender authoring script](../staging/master-overworld/author_caldera_bank.py) produces an editable master, a GLB, triangle data and a zero-ID Studio preview in a fresh output directory. Run its documented background command from the project root. The broader caldera remains in development.
+
+The first [upright bank](images/caldera-study-2026-12-01/lava-basalt-bank.jpg) looked like a fence. Two lower, interrupted shelves and six rubble pieces replaced it. Terra accepted this localized shape in the [approach](images/caldera-study-2026-12-01/lava-shelves.jpg) and [oblique view](images/caldera-study-2026-12-01/lava-oblique-shelves.jpg). The GLB has eight closed meshes and 140 triangles. Studio rendered a disposable 224-wedge proxy from the visible faces. All proxy pieces were anchored with collision, touch and query disabled. The route across the bank returned seven waypoints both before and after insertion, and a character crossed to within 0.98 studs of its target. The production map does not instantiate this study. The channel still needs work on the transition between molten surface and rock.
 
 ## Release handoff
 

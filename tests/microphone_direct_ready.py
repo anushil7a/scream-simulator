@@ -66,12 +66,12 @@ for _=1,120 do mic:Step(.05);frame()end
 check(#sends==beforeLoss+1 and sends[#sends][1]=='CancelCast','Unplugged legacy loss amplified cancellation')
 check(not mic.ready and mic.input==nil and mic.analyzer==nil and mic.wire==nil,'Missing input retained graph')
 local afterLoss=mic.interruptionEpoch
-player.input={Parent=true,Muted=false,Active=true};mic:Step(.05);frame()
+player.input={Parent=true,Muted=false,Active=true};now+=.5;mic:Step(.05);frame()
 check(mic.ready and mic.model.floor==.003 and mic.model.ceiling==.06,'Replacement lost default readiness')
 check(mic.interruptionEpoch==afterLoss,'Recovery fabricated another loss')
 player.input.Parent=nil;player.input=nil;mic:Step(.05);frame()
 check(#sends==beforeLoss+2,'Second loss episode was not distinct')
-player.input={Parent=true,Muted=false,Active=true};mic:Step(.05);sustainedControl=controller;frame()
+player.input={Parent=true,Muted=false,Active=true};now+=.5;mic:Step(.05);sustainedControl=controller;frame()
 -- Error retry uses same actual bounded Check; pending clicks create no extra jobs.
 now=6;deferCheck=true;voice.IsVoiceEnabledForUserIdAsync=function()error('synthetic unavailable')end
 mic:Check();for _=1,120 do mic:Check()end
@@ -104,7 +104,7 @@ assert 'micStatus=mic.status' in c
 print('PASS 3 no-wall/status source contracts')
 if '--negative-controls' in sys.argv:
  controls=[(m.replace('else self.ready=true;', 'elseif self.model.calibrated then self.ready=true;'),c,'Live input requires calibration'),(m,c.replace('data.voiceEligible==true,false)','data.voiceEligible==true,true)'),'First readiness autoarmed'),(m.replace('self.interruptionEpoch+=1','self.interruptionEpoch+=0'),c,'Loss epoch missing'),(m,c.replace('observedMicInterruption=micInterruption\n  if sustainedControl then sustainedControl:SetArmed(false) end','observedMicInterruption=micInterruption'),'Loss did not disarm')]
- controls.extend([(m.replace(' self:Interrupt()\n self.generation+=1',' self.generation+=1'),c,'Fast Check recovery retained armed attack'),(m.replace(' self.input=nil\n self:Cancel();',' self:Cancel();'),c,'Unplugged legacy loss amplified cancellation')])
+ controls.extend([(m.replace(' self:Interrupt()\n self.nextInputSearchAt=nil',' self.nextInputSearchAt=nil'),c,'Fast Check recovery retained armed attack'),(m.replace('  self.input=nil\n  if self.wire','  if self.wire'),c,'Unplugged legacy loss amplified cancellation')])
  for ms,cs,message in controls:
   out=run(build(ms,cs));assert out.returncode and message in out.stderr,(message,out.stdout,out.stderr)
  print('PASS 6 direct-ready negative controls')

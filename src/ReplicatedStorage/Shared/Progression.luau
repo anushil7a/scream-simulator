@@ -36,7 +36,7 @@ function Progression.Advance(challenges,id,level)
   if spec.id==id then
    local count=math.clamp(math.floor(challenges[id] or 0),0,spec.goal-1)+1
    challenges[id]=count==spec.goal and 0 or count
-   return count==spec.goal and Progression.ChallengeXP(level) or 0,spec.name
+   return count==spec.goal and Progression.ChallengeXP(level) or 0,spec.name,spec.goal
   end
  end
  return 0

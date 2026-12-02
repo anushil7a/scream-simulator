@@ -5,6 +5,9 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root / 'src/StarterPlayer/StarterPlayerScripts/DamageReadout.luau').read_text()
+client = (root / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
+aim_start = client.index('function academy.shortAimInset(')
+aim_layout = client[aim_start:client.index('function academy.updateAimedBossPlate(', aim_start)]
 fixture = r'''
 local function V(x,y)
  return setmetatable({X=x,Y=y},{__sub=function(a,b)return V(a.X-b.X,a.Y-b.Y)end})
@@ -25,9 +28,9 @@ local tracked=box(16,160,290,50)
 local guide=box(0,0,0,0,false)
 local widget=View.new(gui,function() return {} end,function()return {}end,function()end)
 local n=0
-local function check(v)assert(v,debug.traceback());n+=1 end
+local function check(v,message)assert(v,message or debug.traceback());n+=1 end
 local function step(now,available,...)
- widget:Step(now,.25,available,gui,hud,tracked,guide,...)
+ widget:Step(now,.25,available,gui,hud,tracked,guide,nil,...)
 end
 widget:Receive("active",20,60,0);step(.1,true);check(not widget.root.Visible)
 widget:SetEnabled(true)
@@ -65,10 +68,45 @@ widget:Receive("active",1,3,25);step(25,true);check(widget.root.Visible)
 widget:Receive("clear",0,0,25);check(not widget.root.Visible)
 widget:Receive("active",1,3,26);widget:SetEnabled(false);check(not widget.root.Visible and widget.phase==nil)
 check(not widget.root.Active and not widget.root.Interactable and not widget.root.Selectable)
+do
+ local aimInfo={Visible=true}
+ local academy={}
+ local aimGui={}
+ local Config={}
+ local UDim2={
+  new=function(xs,x,ys,y)return {X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end,
+  fromOffset=function(x,y)return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end,
+ }
+ AIM_LAYOUT
+ widget:SetEnabled(true)
+ for _,size in ipairs({{1000,640},{1280,720}})do
+  local w,h=table.unpack(size)
+  gui=box(0,0,w,h);hud=box(14,h-108,242,94);tracked=box(16,64,290,50);guide=box(16,120,290,62)
+  hud.Position=UDim2.new(0,14,1,-108)
+  local map=box(w-174,14,160,172)
+  local notice=box(14,252,640,math.floor(h*.35))
+  local talk=box(w/2-60,h-108,120,34)
+  for _,phase in ipairs({"active","recap"}) do
+   widget:Receive(phase,20,73,30)
+   academy.layoutAimCard(gui.AbsoluteSize,false,false,true)
+   local anchor=aimInfo.Position
+   aimInfo.AbsolutePosition=V(anchor.X.Scale*w+anchor.X.Offset,anchor.Y.Scale*h+anchor.Y.Offset)
+   aimInfo.AbsoluteSize=V(aimInfo.Size.X.Offset,aimInfo.Size.Y.Offset)
+   widget:Step(30,.25,true,gui,hud,tracked,guide,aimInfo,map,notice,talk)
+   check(widget.root.Visible and widget.root.Position.X==332 and widget.root.Position.Y==h-158,
+    "Boss target hid or overlapped the optional fight stats")
+   check(widget.left==5-(phase=="recap" and .25 or 0),"Placement changed the visible recap dwell")
+   academy.layoutAimCard(gui.AbsoluteSize,false,false,false)
+   widget:Step(30,0,true,gui,hud,tracked,guide,nil,map,talk)
+   check(widget.root.Visible and widget.root.Position.X==14 and widget.root.Position.Y==h-160,
+    "Leaving boss aim did not restore the usual fight stats placement")
+  end
+ end
+end
 print("Damage readout: "..n.." layout/lifecycle checks")
 '''
 with tempfile.NamedTemporaryFile('w', suffix='.luau', dir=root/'tests', delete=False) as handle:
-    handle.write(fixture + source + test)
+    handle.write(fixture + source + test.replace('AIM_LAYOUT', aim_layout))
     path = Path(handle.name)
 try:
     subprocess.run(['luau', str(path)], check=True, cwd=root)

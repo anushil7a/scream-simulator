@@ -8,21 +8,31 @@ from tempfile import TemporaryDirectory
 client = Path(__file__).resolve().parents[1] / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 source = client.read_text(encoding='utf-8')
 assert not re.search(r'\b(?:LockOn|LockTarget|LockedTarget|lockContext|lockController|toggleLock|resolveLock|ButtonR3|KeyCode\.R)\b', source), 'Target lock returned'
-assert 'reticle.Visible=usesCenterAim() and gameplayVisible' in source
-assert re.search(r'if aimInfo.Visible then\s+local ray,hit=aimRay\(\)', source)
-assert re.search(r'local function releaseCapture\(source\).*?local ray,hit=aimRay\(\)', source, re.S)
-assert 'return hit and hit.Position or ray.Origin+ray.Direction*1000' in source
-hud = source[source.index(' if aimInfo.Visible then'):source.index(' local targetPlayer=object', source.index(' if aimInfo.Visible then'))]
-assert 'if ray and (not object or object==workspace) then' in hud, 'HUD fallback must preserve direct targets'
-assert 'academy.trainingHeadAt(ray,hit and hit.Distance or 1000)' in hud, 'HUD fallback must stop at existing solid cover'
-assert 'local aimPoint=hit and hit.Position or ray.Origin+ray.Direction*1000' in source, 'Training head selection changed the free aim point'
+reticle_visibility = next(line.strip().split('reticle.Visible=',1)[1] for line in source.splitlines() if 'reticle.Visible=' in line and 'usesCenterAim() and aimVisible' in line)
+target_visibility = next(line.strip().split('=',1)[1] for line in source.splitlines() if line.strip().startswith('aimInfo.Visible=aimShown'))
+aim_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimVisible='))
+card_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local hasAimCard='))
+shown_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimShown='))
+assert 'local ray,hit,trainer,aimPoint,bossHit=aimRay();local object=trainer or hit and hit.Instance' in source
+assert 'academy.bossAt(bossHit,bossRoot,aimPoint,beamStats,data.level)' in source
+assert re.search(r'local function releaseCapture\(source\).*?local _,_,_,point=aimRay\(\).*?aim=point', source, re.S)
+assert 'local _,_,_,point=aimRay()\n   return point' in source, 'Voice cast no longer uses the same aim point as the HUD'
 head_start = 'function academy.trainingHeadAt('
-head_end = 'local sprinting=false'
+head_end = 'local function usesCenterAim()'
 assert head_start in source, 'Training heads are invisible to the aim HUD'
 head_helper = source[source.index(head_start):source.index(head_end,source.index(head_start))]
 aim = source[source.index("local function usesCenterAim()"):source.index('if remotes:GetAttribute("AutomaticVoice")')]
 setup = """
 local cast, projected, hit, ray
+local traceModel,traceDistance,checkedLimit
+local traceBoss,bossEntry,bossDepth,bossLimit
+local academy={
+ trainingHeadAt=function(_,limit)checkedLimit=limit;if traceModel and traceDistance<limit then return traceModel,traceDistance end end,
+ bossIntersection=function(_,limit)
+  bossLimit=limit
+  if traceBoss and bossEntry<limit then return traceBoss,bossDepth end
+ end,
+}
 local p={Character={}}
 local mouse={X=125,Y=61}
 local UIS={PreferredInput='mouse',GetMouseLocation=function()return mouse end}
@@ -33,7 +43,7 @@ local viewport=setmetatable({X=640,Y=360},{__div=function(_,divisor)
 end})
 local camera={ViewportSize=viewport,ViewportPointToRay=function(_,x,y)
  projected={x,y}
- ray={Origin={},Direction=setmetatable({},{__mul=function(_,distance)return distance end})}
+ ray={Origin=setmetatable({},{__add=function(_,distance)return distance+1000 end}),Direction=setmetatable({},{__mul=function(_,distance)return distance end})}
  return ray
 end}
 local workspace={Raycast=function(_,origin,distance,params)
@@ -56,6 +66,27 @@ assert(projected[1]==125 and projected[2]==61,'Mouse aim moved off the cursor')
 assert(cast.origin==ray.Origin and cast.distance==1000,'Camera ray range changed')
 assert(cast.params.FilterType=='exclude' and cast.params.FilterDescendantsInstances[1]==p.Character
  and cast.params.RespectCanCollide==true,'Free aim stopped respecting avatar exclusion or cover')
+traceModel={};traceDistance=7
+hit.Distance=9
+local aimedRay,solid,headModel,point=aimRay()
+assert(aimedRay==ray and solid==hit and headModel==traceModel and point==1007 and checkedLimit==9,
+ 'Visible training head did not use the exact camera ray entry')
+traceBoss={};bossEntry=5;bossDepth=6
+local _,behindBoss,trainerBehind,torsoPoint,bossModel=aimRay()
+assert(bossModel==traceBoss and torsoPoint==1006 and behindBoss==nil and trainerBehind==nil and bossLimit==7,
+ 'Visible boss torso did not set the shared free aim point')
+bossEntry=8;bossDepth=8.5
+local _,cover,nearestTrainer,nearestPoint,farBoss=aimRay()
+assert(farBoss==nil and nearestTrainer==traceModel and nearestPoint==1007,'Boss farther than the trainer intercepted the ray')
+traceModel=nil;bossEntry=10;bossDepth=10
+local _,worldHit,_,wallPoint,occludedBoss=aimRay()
+assert(occludedBoss==nil and worldHit==hit and wallPoint==hit.Position and bossLimit==9,
+ 'Boss behind the first solid hit intercepted the ray')
+hit=nil;bossEntry=5;bossDepth=8
+local _,miss,_,openPoint,openBoss=aimRay()
+assert(openBoss==traceBoss and openPoint==1008 and miss==nil,'Sky behind the boss pulled the cast past its torso')
+traceBoss=nil
+traceModel=nil
 local first=sampled
 mouse.X=430
 hit=nil
@@ -86,6 +117,192 @@ def run(implementation, expected=None, preamble=setup, verify=checks):
 
 
 run(aim)
+visibility = """
+local function visibility(gameplayVisible,windowFocused,alive,root,text,overlayEnabled,hostEnabled)
+ local academy={}
+ local aimGui={Enabled=overlayEnabled~=false}
+ local aimInfo={Text=text or 'Target',Parent={Enabled=hostEnabled~=false}}
+ AIM_GATE
+ CARD_GATE
+ SHOWN_GATE
+ return RETICLE,TARGET
+end
+UIS.PreferredInput=Enum.PreferredInput.Gamepad
+local shown,target=visibility(true,true,true,{})
+assert(shown and target,'Gamepad lost its aim UI in gameplay')
+for _,state in ipairs({{true,true,false,{}},{true,true,true,nil},{true,false,true,{}},{false,true,true,{}}}) do
+ shown,target=visibility(table.unpack(state,1,4))
+ assert(not shown and not target,'Aim UI survived an unavailable avatar or gameplay view')
+end
+UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse
+shown,target=visibility(true,true,true,{})
+assert(not shown and target,'Mouse lost its target card or gained a reticle')
+UIS.PreferredInput=Enum.PreferredInput.Gamepad
+shown,target=visibility(true,true,true,{},'')
+assert(shown and not target,'Empty target card resurfaced without a new aim sample')
+shown,target=visibility(true,true,true,{},'Boss',true,false)
+assert(shown and not target,'Disabled host left its aim card eligible to suppress the world plate')
+shown,target=visibility(true,true,true,{},'Boss',false,true)
+assert(not shown and target,'Disabled overlay hid a card on the enabled main GUI')
+print('PASS aim UI visibility across menu, focus, respawn and input modes')
+""".replace('AIM_GATE',aim_gate).replace('CARD_GATE',card_gate).replace('SHOWN_GATE',shown_gate).replace('RETICLE',reticle_visibility).replace('TARGET',target_visibility)
+run(aim,verify=visibility)
+run(aim,'Aim UI survived an unavailable avatar or gameplay view',verify=visibility.replace(aim_gate,'local aimVisible=gameplayVisible'))
+run(aim,'Empty target card resurfaced without a new aim sample',verify=visibility.replace(card_gate,'local hasAimCard=aimVisible'))
+run(aim,'Disabled host left its aim card eligible to suppress the world plate',
+    verify=visibility.replace(shown_gate,'local aimShown=hasAimCard'))
+early_start = source.index(' if aimVisible and (layoutChanged or academy.actionAimDirty)')
+early = source[early_start:source.index(' if sustainedBeams then',early_start)]
+assert early_start < source.index('elapsed+=dt;if elapsed<.15')
+damage_placement = source[source.index('function academy.shortAimInset('):source.index('function academy.bossCardHitsProfile(')]
+plate_start = source.index('function academy.updateAimedBossPlate(')
+plate_placement = source[plate_start:source.index('\nownClient(',plate_start)]
+early_setup = """
+local viewport={X=750,Y=381}
+local touch,topDamageLane=true,true
+local oldHost,disabledHost={Enabled=true},{Enabled=false}
+local aimInfo={Text='Boss',Visible=true,Parent=oldHost}
+local board={Enabled=false}
+local core={FindFirstChild=function(_,name)if name=='BossNameplate' then return board end end}
+board.Parent=core
+local academy={hiddenBossPlate=board}
+local aimGui={AbsolutePosition={X=0,Y=-58}}
+local hitText={Visible=true}
+local Config={}
+local UDim2={fromOffset=function(x,y)return {X=x,Y=y}end,
+ new=function(_,x,_,y)return {X=x,Y=y}end}
+local inset={Min={X=164,Y=-58},Max={X=568,Y=0},Width=404,Height=58}
+local function armPreviousCard()
+ aimInfo.Parent=oldHost;aimInfo.Visible=true;board.Enabled=false
+ academy.hiddenBossPlate=board;academy.desktopBossAimInset=inset
+ academy.layoutDamageBadge(viewport,touch,topDamageLane)
+end
+function academy.layoutAimCard() aimInfo.Parent=disabledHost end
+""" + damage_placement + plate_placement + "\nlocal function step(aimVisible,layoutChanged)\n"
+early_checks = """
+end
+armPreviousCard()
+step(true,true)
+assert(aimInfo.Parent==disabledHost and not aimInfo.Visible and board.Enabled,
+ 'Changing to a disabled host did not restore the plate before the next aim sample')
+assert(not academy.desktopBossAimInset and hitText.Visible and hitText.Position.Y==10 and hitText.Size.Y==26,
+ 'Changing to a disabled host did not clear the desktop damage inset immediately')
+armPreviousCard()
+step(false,false)
+assert(not aimInfo.Visible and board.Enabled and not academy.desktopBossAimInset and hitText.Position.Y==10,
+ 'Closing the early aim gate did not restore the plate and damage lane')
+print('PASS early aim visibility restores the boss plate and damage lane (mock GUI)')
+"""
+run(early, preamble=early_setup, verify=early_checks)
+run(early.replace('or not (aimInfo.Parent and aimInfo.Parent.Enabled)',''),
+    'Changing to a disabled host did not restore the plate before the next aim sample',early_setup,early_checks)
+run(early.replace('academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane);',''),
+    'Changing to a disabled host did not clear the desktop damage inset immediately',early_setup,early_checks)
+# Run the real throttled target-selection block against counted UI properties.
+sample_start = source.index('elapsed+=dt;if elapsed<.15')
+sample_start = source.index('\n', sample_start)
+sample_end = source.index('\n local miniVisible=',sample_start)
+sample = source[sample_start:sample_end]
+sample_setup = """
+local original={Text='',TextColor3='gold',Visible=false,BackgroundTransparency=1}
+local writes={Text=0,TextColor3=0}
+local aimEdge={Transparency=1}
+local aimInfo=setmetatable({Parent={Enabled=true},FindFirstChild=function()return aimEdge end},{
+ __index=function(_,key)return original[key] end,
+ __newindex=function(_,key,value)
+  if writes[key] then writes[key]+=1 end
+  original[key]=value
+ end,
+})
+local focus={word='Rookie',ready=true,active=true}
+local lastBossLayout,lastPlateCore,lastTrainerLayout
+local recapReflows={}
+local academy={
+ damageReadout={phase='recap'},
+ beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
+ compactBossReadout=function()return false end,
+ updateAimedBossPlate=function(core)lastPlateCore=core end,trainerAimClear=function()return true end,
+ bossAt=function(hit)return hit,true end,
+ bossInsideRing=function()return true end,bossDisplayPhase=function()return 'Idle' end,
+ BossCatalog={Entries={{id='test-boss',name='Tester',level=1}}},
+}
+academy.layoutAimCard=function(_,_,_,boss,trainer)
+ lastBossLayout=boss;lastTrainerLayout=trainer
+ academy.bossAimOnRail=boss==true
+end
+academy.stepDamageReadout=function(_,dt,available)
+ table.insert(recapReflows,{dt=dt,available=available,boss=academy.bossAimOnRail and original.Visible})
+end
+local boss={Name='test-boss',FindFirstChild=function()return {}end,GetAttribute=function()end}
+local body={GetAttribute=function(_,key)
+ if key=='NpcId' then return 'rookie' elseif key=='TrainingTier' and focus.trainer then return 'rookie' end
+end,IsA=function()return true end,FindFirstChild=function()return {}end,FindFirstChildOfClass=function()return {}end}
+local p={Character={FindFirstChild=function()return {Position={}}end},GetAttribute=function()end}
+local Players={GetPlayerFromCharacter=function()end}
+local gold,white='gold','white'
+local data={level=1,micReady=true}
+local workspace={}
+local power,voiceActive,protectionRemaining=1,false,0
+local gameplayVisible,windowFocused,alive=true,true,true
+local noticeNow,devPanel=1,{Visible=false}
+local viewport,touch,topDamageLane={X=750,Y=381},true,false
+local hitText={Visible=false}
+local cd=0
+local function aimRay()
+ if not focus.active then return end
+ if focus.boss then return {},nil,nil,{},boss end
+ return {},nil,body,{}
+end
+local function beamTargetRange()end
+local function targetCovered()return false end
+local function residentTargetInfo()return focus.word,focus.ready end
+local function bossTargetInfo()return focus.word,focus.ready,focus.replaces end
+""" + damage_placement + "\nlocal function step(aimVisible)\n"
+sample_checks = """
+end
+step(true)
+assert(original.Text=='Rookie' and original.Visible and original.TextColor3=='gold','Target was not shown')
+writes.Text,writes.TextColor3=0,0
+for _=1,120 do step(true) end
+assert(writes.Text==0 and writes.TextColor3==0, string.format('Stationary aim rewrote %d texts and %d colors',writes.Text,writes.TextColor3))
+focus.word='Rookie · cooldown';focus.ready=false
+step(true)
+assert(original.Text==focus.word and original.TextColor3=='white' and writes.Text==1 and writes.TextColor3==1,'Aim feedback failed to update')
+academy.desktopBossAimInset={}
+focus.active=false;step(true)
+assert(original.Text=='' and not original.Visible,'Aim miss left stale text')
+assert(not academy.desktopBossAimInset,'Aim miss retained the desktop damage inset')
+writes.Text,writes.TextColor3=0,0
+step(false);step(false)
+assert(writes.Text==0 and writes.TextColor3==0,'Hidden aim card rewrote text')
+focus.active=true;step(true)
+assert(original.Text==focus.word and original.Visible,'Aim card did not recover after a miss')
+focus.boss=true;focus.word='Boss · waiting';step(true)
+assert(original.Visible and original.Text==focus.word and lastBossLayout==true,
+ 'Boss card without a health fraction did not use the boss layout')
+assert(#recapReflows==1 and recapReflows[1].boss and recapReflows[1].dt==0 and recapReflows[1].available,
+ 'Fight recap did not move in the same frame as boss aim')
+assert(lastPlateCore==nil,'Nonreplacement boss card hid the world plate')
+focus.replaces=true;step(true)
+assert(lastPlateCore~=nil,'Replacement boss card did not hide the world plate')
+focus.boss=false;focus.word='Rookie';step(true)
+assert(lastPlateCore==nil,'Trainer card left the world boss plate hidden')
+assert(original.Visible and original.Text==focus.word and lastBossLayout==false,
+ 'Boss-to-trainer transition retained the boss layout')
+assert(#recapReflows==2 and not recapReflows[2].boss and recapReflows[2].dt==0 and recapReflows[2].available,
+ 'Fight recap did not restore in the same frame as boss aim cleared')
+focus.trainer=true;step(true)
+assert(lastTrainerLayout==true and lastBossLayout==false,'Aimed trainer did not request its tablet rail')
+focus.trainer=false;step(true)
+assert(lastTrainerLayout==false,'Ordinary aim inherited the trainer rail')
+local disabledHost={Enabled=false}
+academy.layoutAimCard=function() aimInfo.Parent=disabledHost end
+focus.boss=true;focus.word='Boss · locked';focus.replaces=true;step(true)
+assert(aimInfo.Parent==disabledHost and not original.Visible and lastPlateCore==nil,
+ 'Sample suppressed the plate using the old host instead of the host selected by layout')
+print('PASS native-source aim card block with 120 unchanged samples and transition checks (mock GUI)')
+"""
+run(sample, preamble=sample_setup, verify=sample_checks)
 head_setup = '''
 local academy={}
 local tagged={}
@@ -112,7 +329,11 @@ tagged={far,inactive,offAxis,behind,near,{Parent=nil}}
 assert(academy.trainingHeadAt(ray,1000)==near.Parent,'Nearest active intersected head was not selected')
 assert(academy.trainingHeadAt(ray,6)==nil,'Solid cover was ignored')
 assert(academy.trainingHeadAt(ray,7)==nil,'Head tied with solid geometry won')
-assert(academy.trainingHeadAt(ray,7.25)==near.Parent,'Turned head used the wrong local axis')
+local model,distance=academy.trainingHeadAt(ray,7.25)
+assert(model==near.Parent and distance==7,'Turned head used the wrong local axis')
+local cameraOverlap=head('camera overlap',0,0,0,false,true)
+tagged={cameraOverlap,near}
+assert(academy.trainingHeadAt(ray,1000)==near.Parent,'Camera inside a head produced a zero-distance aim point')
 tagged={inactive,offAxis,behind}
 assert(academy.trainingHeadAt(ray,1000)==nil,'Inactive or missed head selected')
 tagged={}
@@ -121,11 +342,39 @@ print('PASS fighter head selection, nearest geometry, cover and inactive targets
 '''
 run(head_helper, preamble=head_setup, verify=head_checks)
 if '--negative-controls' in sys.argv:
+    run(sample.replace(' local aimText,aimColor=""', ' aimInfo.Text=""\n local aimText,aimColor=""'),
+        'Stationary aim rewrote 240 texts and 0 colors', sample_setup, sample_checks)
+    run(sample.replace('aimColor and aimInfo.TextColor3~=aimColor', 'aimColor'),
+        'Stationary aim rewrote 0 texts and 120 colors', sample_setup, sample_checks)
+    run(sample.replace('bossCard=text~=nil','bossCard=replacesPlate'),
+        'Boss card without a health fraction did not use the boss layout', sample_setup, sample_checks)
+    run(sample.replace('trainerCard=training and text~=nil','trainerCard=false'),
+        'Aimed trainer did not request its tablet rail', sample_setup, sample_checks)
+    run(sample.replace('if replacesPlate then aimedBossCore=bossCore end',''),
+        'Replacement boss card did not hide the world plate', sample_setup, sample_checks)
+    layout_call=(' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)\n'
+                 ' else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end')
+    show_call=' aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())'
+    assert sample.count(layout_call)==1
+    run(sample.replace(' else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end',' end'),
+        'Aim miss retained the desktop damage inset', sample_setup, sample_checks)
+    run(sample.replace(layout_call+'\n','').replace(show_call,layout_call+'\n'+show_call),
+        'Sample suppressed the plate using the old host instead of the host selected by layout', sample_setup, sample_checks)
+    run(sample.replace('hasAimCard and bossCard==true','hasAimCard and (bossCard==true or academy.bossAimCard)'),
+        'Boss-to-trainer transition retained the boss layout', sample_setup, sample_checks)
+    run(sample.replace('if academy.damageReadout.phase and hadBossRail~=','if false and hadBossRail~='),
+        'Fight recap did not move in the same frame as boss aim', sample_setup, sample_checks)
     run(head_helper, 'Turned head used the wrong local axis', head_setup.replace('if rotated then','if false then'), head_checks)
     run(head_helper.replace(' local picked',' distance=1000\n local picked',1),
         'Solid cover was ignored', head_setup, head_checks)
+    run(head_helper.replace('enter>.01 and ', ''),
+        'Camera inside a head produced a zero-distance aim point', head_setup, head_checks)
     run(head_helper.replace('if not model or model:GetAttribute("ResidentActive")==false then','if not model then'),
         'Nearest active intersected head was not selected', head_setup, head_checks)
+    run(aim.replace('local point=trainer and (ray.Origin+ray.Direction*distance) or','local point='),
+        'Visible training head did not use the exact camera ray entry')
+    run(aim.replace('if boss then return ray,nil,nil,ray.Origin+ray.Direction*bossDepth,boss end',''),
+        'Visible boss torso did not set the shared free aim point')
     run(aim.replace(' or input==Enum.PreferredInput.Gamepad', ''), 'Gamepad aim reused a parked mouse')
     run(aim.replace('usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation()', 'camera.ViewportSize/2'),
         'Mouse aim moved off the cursor')

@@ -1,0 +1,182 @@
+{
+  "environment": "Disposable zero-ID Roblox Studio; Hall server and two local clients, Overworld server and one local client. Simulated voice power, synthetic prompt hold and native virtual pointer. No Roblox transport, commerce or DataStores.",
+  "nativeRuns": [
+    {
+      "preBeam": {
+        "hp": 100,
+        "micReady": true,
+        "context": true,
+        "inArena": true
+      },
+      "promptDistance": 10,
+      "placeId": 0,
+      "role": "Hall",
+      "damage": {
+        "before": 100,
+        "after": 97
+      },
+      "ok": true,
+      "channelSeconds": 5.316372699999192,
+      "portal": [
+        0,
+        3.200000047683716,
+        362
+      ],
+      "checks": [
+        {
+          "message": "1|Travel starts in 5 seconds. Stay still and out of combat.",
+          "method": "remote",
+          "ui": true
+        },
+        {
+          "method": "move",
+          "message": "2|Travel cancelled. Stay still and safe to travel."
+        },
+        {
+          "message": "3|Travel starts in 5 seconds. Stay still and out of combat.",
+          "method": "remote",
+          "ui": true
+        },
+        {
+          "message": "4|Travel starts in 5 seconds. Stay still and out of combat.",
+          "method": "remote",
+          "ui": true
+        },
+        {
+          "method": "attacker",
+          "message": "5|Travel unavailable during combat. Wait 10 seconds after combat ends."
+        },
+        {
+          "method": "victim",
+          "message": "6|Travel cancelled. Stay still and safe to travel."
+        },
+        {
+          "message": "7|Travel unavailable during combat. Wait 10 seconds after combat ends.",
+          "method": "remote",
+          "ui": true
+        },
+        {
+          "message": "8|Travel unavailable during combat. Wait 10 seconds after combat ends.",
+          "method": "remote",
+          "ui": true
+        },
+        {
+          "message": "9|Travel starts in 5 seconds. Stay still and out of combat.",
+          "method": "prompt",
+          "ui": {
+            "gamepad": "ButtonX",
+            "hold": 0.25,
+            "keyboard": "F"
+          }
+        }
+      ],
+      "notice": {
+        "visible": true,
+        "fit": true,
+        "size": [
+          624,
+          16
+        ]
+      },
+      "spawnSafe": true,
+      "beam": {
+        "last": 19.154168099994422,
+        "defender": 100,
+        "micReady": true,
+        "active": true
+      },
+      "gameId": 0,
+      "terminal": "10|Portal reached. This local rehearsal stays in the same place.",
+      "spawnGateDistance": 7.875056266784668,
+      "spawn": [
+        0.0156252384185791,
+        3.775228977203369,
+        354.14599609375
+      ]
+    },
+    {
+      "ok": true,
+      "channelSeconds": 5.449061799998162,
+      "portal": [
+        -286,
+        35,
+        -260
+      ],
+      "checks": [
+        {
+          "message": "1|Travel starts in 5 seconds. Stay still and out of combat.",
+          "method": "remote",
+          "ui": true
+        },
+        {
+          "method": "move",
+          "message": "2|Travel cancelled. Stay still and safe to travel."
+        },
+        {
+          "message": "3|Travel starts in 5 seconds. Stay still and out of combat.",
+          "method": "menu",
+          "ui": {
+            "button": "TRAVEL TO PVP ARENA",
+            "selectable": true,
+            "viewport": [
+              1274.4000244140625,
+              634.4000244140625
+            ],
+            "size": [
+              652,
+              44
+            ]
+          }
+        }
+      ],
+      "promptDistance": 10,
+      "placeId": 0,
+      "role": "Overworld",
+      "gateFloor": "AcademyPlateau0",
+      "gameId": 0,
+      "notice": {
+        "visible": true,
+        "fit": true,
+        "size": [
+          624,
+          16
+        ]
+      },
+      "terminal": "4|Portal reached. This local rehearsal stays in the same place.",
+      "spawnGateDistance": 13.801017761230469,
+      "spawn": [
+        -299.7801513671875,
+        35.7573356628418,
+        -260.0440979003906
+      ]
+    }
+  ],
+  "standaloneGeometry": {
+    "arena": {
+      "solid": 65,
+      "normalRange": 54.75,
+      "railJumps": 8,
+      "walked": 8,
+      "parts": 530
+    },
+    "wayfinding": {
+      "solid": 65,
+      "trainingWalkSeconds": 2.6343993000045884,
+      "markedSpawns": 1,
+      "markedRouteLegs": 4,
+      "parts": 530
+    },
+    "area": {
+      "gross": 600400,
+      "overworldCore": 1079950
+    },
+    "before": {
+      "size": "176, 3, 152",
+      "ratio": 0.024771517199870363,
+      "protectedSpawn": false,
+      "placeId": 0,
+      "expandedBayGrounded": false,
+      "area": 26752
+    }
+  }
+}

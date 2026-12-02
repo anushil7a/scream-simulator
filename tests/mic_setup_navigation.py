@@ -31,17 +31,19 @@ print('REPRO notification hides otherwise available minimap; no native rendering
 
 def current(source):
  blocked=source[source.index('local function blocked()'):source.index('local function beginCapture(')]
- touch_update = next(row.strip() for row in source.splitlines() if 'lastTouchControls=showTouchControls;' in row)
- frame='\n'.join((line(source,'local gameplayVisible='),line(source,'local showTouchControls='),touch_update,line(source,'local miniVisible=')))+'\n'+line(source[source.index('local miniVisible='):],'if miniMapButton then miniMapButton.Visible=')
+ touch_owner=source[source.index('local touchControlsClaim'):source.index('local p=Players.LocalPlayer')]
+ frame='\n'.join((line(source,'local gameplayVisible='),line(source,'updateTouchControls('),
+                  line(source,'local miniVisible=')))+'\n'+line(source[source.index('local miniVisible='):],'if miniMapButton then miniMapButton.Visible=')
  return r"""
 local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local workspace={GetServerTimeNow=function()return 100 end};local attrs={};local humanoid={Health=100,PlatformStand=false}
 local p={Character={FindFirstChildOfClass=function()return humanoid end},GetAttribute=function(_,k)return attrs[k]end}
 local modal={Visible=false};local devPanel={Visible=false};local conversationPanel={Visible=false}
 local mic={ready=false};local data={voiceEligible=false,devAccess=false};local GuiService={MenuIsOpen=false};local focus
-local UIS={TouchEnabled=true,GetFocusedTextBox=function()return focus end};GuiService.TouchControlsEnabled=true;local originalTouchControls=true;local lastTouchControls
+local UIS={TouchEnabled=true,GetFocusedTextBox=function()return focus end};GuiService.TouchControlsEnabled=true
+local function ownClient() end
 local academy={testLauncherBlocked=false};local miniMapAvailable=true;local windowFocused=true;local toast={Visible=false};local miniMapButton={}
-"""+blocked+'\nlocal function frame()\n'+frame+'\nreturn gameplayVisible,showTouchControls,miniVisible end\n'+r"""
+"""+touch_owner+blocked+'\nlocal function frame()\n'+frame+'\nreturn gameplayVisible,GuiService.TouchControlsEnabled,miniVisible end\n'+r"""
 for _,ready in ipairs({false,true})do for _,eligible in ipairs({false,true})do
  mic.ready=ready;data.voiceEligible=eligible
  for _,access in ipairs({false,true})do for _,notice in ipairs({false,true})do
@@ -57,8 +59,8 @@ for _,panel in ipairs({modal,conversationPanel})do
  panel.Visible=true;local g,t,m=frame();check(not g and not t and not m and blocked() and beamBlocked(),'Open panel leaked gameplay');panel.Visible=false
 end
 devPanel.Visible=true;local g,t,m=frame();check(g and t and m and blocked() and beamBlocked(),'Open devPanel hid HUD/minimap or leaked attack');devPanel.Visible=false
-GuiService.MenuIsOpen=true;local g,t,m=frame();check(not g and not t and not m and blocked(),'Roblox menu leaked gameplay');GuiService.MenuIsOpen=false
-originalTouchControls=false;g,t,m=frame();check(not t,'Overrode user touch setting');originalTouchControls=true
+GuiService.MenuIsOpen=true;local g,t,m=frame();check(not g and not t and not m and blocked(),'Roblox menu leaked gameplay');GuiService.MenuIsOpen=false;frame()
+GuiService.TouchControlsEnabled=false;g,t,m=frame();check(not t,'Ordinary touch gameplay overrode an external off');GuiService.TouchControlsEnabled=true
 modal.Visible=true;frame();check(not GuiService.TouchControlsEnabled,'Touch menu did not hide stock controls')
 modal.Visible=false;frame();check(GuiService.TouchControlsEnabled,'Touch menu did not restore stock controls')
 UIS.TouchEnabled=false
@@ -69,6 +71,18 @@ end
 GuiService.TouchControlsEnabled=false;frame()
 check(not GuiService.TouchControlsEnabled,'HUD overwrote another owner without a touchscreen')
 UIS.TouchEnabled=true;frame()
+check(not GuiService.TouchControlsEnabled,'Ordinary touch gameplay overrode an external off')
+modal.Visible=true;frame()
+modal.Visible=false;frame()
+check(not GuiService.TouchControlsEnabled,'Closing touch menu reenabled controls it did not disable')
+GuiService.TouchControlsEnabled=true
+modal.Visible=true;frame()
+check(not GuiService.TouchControlsEnabled,'Control menu did not claim enabled touch controls')
+GuiService.TouchControlsEnabled=true
+frame()
+check(GuiService.TouchControlsEnabled,'Open touch menu undid an observable external change')
+modal.Visible=false;frame()
+check(GuiService.TouchControlsEnabled,'Closing menu changed externally restored touch controls')
 
 windowFocused=false;g,t,m=frame();check(not m,'Unfocused minimap stayed visible');windowFocused=true
 focus={};check(blocked(),'Typing did not block actions');focus=nil
@@ -82,9 +96,15 @@ else:
  source=(R/PATH).read_text();assert 'micPanel' not in source and 'openMicSetup' not in source and 'mic:Calibrate()' not in source,'Retired setup wall returned'
  run(current(source))
  if args.negative_controls:
-  mutants=[('local gameplayVisible=not GuiService.MenuIsOpen','local gameplayVisible=mic.ready and not GuiService.MenuIsOpen','Microphone/access/notice trapped navigation'),('local miniVisible=miniMapAvailable and gameplayVisible and windowFocused','local miniVisible=miniMapAvailable and gameplayVisible and windowFocused and not toast.Visible','Microphone/access/notice trapped navigation'),('return not mic.ready or data.voiceEligible~=true or blocked()','return data.voiceEligible~=true or blocked()','Beam prerequisite changed'),('return not mic.ready or data.voiceEligible~=true or blocked()','return not mic.ready or blocked()','Beam prerequisite changed')]
-  mutants.append(('if UIS.TouchEnabled and GuiService.TouchControlsEnabled~=showTouchControls then',
-                   'if GuiService.TouchControlsEnabled~=showTouchControls then',
-                   'Panel changed stock controls without a touchscreen'))
+  mutants=[('local gameplayVisible=not GuiService.MenuIsOpen','local gameplayVisible=mic.ready and not GuiService.MenuIsOpen','Microphone/access/notice trapped navigation'),('local miniVisible=miniMapAvailable and gameplayVisible and windowFocused','local miniVisible=miniMapAvailable and gameplayVisible and windowFocused and not toast.Visible','Microphone/access/notice trapped navigation'),('return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','return data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','Beam prerequisite changed'),('return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','return not mic.ready or p:GetAttribute("TestFlight")==true or blocked()','Beam prerequisite changed')]
+  mutants.extend([
+   ('updateTouchControls(UIS.TouchEnabled and not gameplayVisible)',
+    'updateTouchControls(not gameplayVisible)','Panel changed stock controls without a touchscreen'),
+   ('local restore=touchControlsClaim','local restore=true',
+    'Closing touch menu reenabled controls it did not disable'),
+   ('elseif touchControlsClaim and GuiService.TouchControlsEnabled then\n   touchControlsClaim=false',
+    'elseif touchControlsClaim and GuiService.TouchControlsEnabled then\n   GuiService.TouchControlsEnabled=false',
+    'Open touch menu undid an observable external change'),
+  ])
   for old,new,message in mutants:
    assert source.count(old)==1,old;run(current(source.replace(old,new)),message)

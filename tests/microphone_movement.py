@@ -29,7 +29,8 @@ def assemble(src):
  dodge_end=re.search(r'^ local direction(?:[,=])',src[dodge_start:],re.M)
  assert dodge_end,'Missing dodge direction boundary'
  dodge=src[dodge_start:dodge_start+dodge_end.start()]+'end\n'
- handler=src[src.index('action.OnServerEvent:Connect('):src.index('local function joined(')]
+ dispatch_start=src.index('action.OnServerEvent:Connect(')
+ handler=src[dispatch_start:src.index('\nend)\n',dispatch_start)+len('\nend)\n')]
  begin=src.index('    h.WalkSpeed=',src.index('local function stepSprint('));end=src.index('    local healed,',begin)
  apply='local function applyMovement(running)\n'+src[begin:end]+'end\n'
  begin=src.index('   -- Crossing into PvP');end=src.index('   if s.sustained and s.sustained.protocol.active then stepSustained(',begin)

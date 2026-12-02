@@ -38,15 +38,15 @@ for _,width in ipairs({288,328,358,592,672})do
  check(top.children[1].text==(level==100 and (automatic and 'BEAM SOUNDS' or 'BEAM STYLES') or (automatic and 'NEXT SOUND' or 'NEXT STYLE')),'Milestone heading was wrong')
  check(top.children[2].text==(level==100 and 'All unlocked' or 'Cap · Lv 100'),'Next unlock or cap was wrong')
  if automatic then
-  check(top.children[4].text=='NOW · VOICE ONLY','Missing starter sound status')
-  check(string.find(cards[1].children[1].text,'VOICE ONLY',1,true)~=nil,'Starter card did not disclose missing sound')
-  check(string.find(cards[2].children[1].text,'VOICE ONLY',1,true)==nil,'Configured sound was mislabeled')
+  check(top.children[4].text=='NOW · NO STYLE SOUND','Missing starter sound status')
+  check(string.find(cards[1].children[1].text,'NO STYLE SOUND',1,true)~=nil,'Starter card did not disclose missing sound')
+  check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)==nil,'Configured sound was mislabeled')
  end
  check(top.children[3].text=='VIEW GEAR' and top.children[3].size[2]==(narrow and 92 or 112) and top.children[3].size[4]==44,'Gear shortcut was removed')
  nextTab=nil;top.children[3].callback()
  check(nextTab=='Style','Gear shortcut did not open Gear')
  check(top.children[2].pos[2]+width+top.children[2].size[2]<width+top.children[3].pos[2],'Milestone overlapped the Gear shortcut')
- check(string.find(text,'Sound styles change audio, not damage or range.',1,true),'Shared explanation removed')
+ check(string.find(text,automatic and 'Equipping a sound changes only the audio.' or 'Your equipped style sets the burst effect.',1,true),'Wrong collection explanation')
  for _,c in ipairs(cards)do
   check(#c.children==(automatic and 2 or 3),'Unexpected description row')
   check(c.height==(automatic and (narrow and 108 or 64) or (narrow and 150 or 76)),'Empty card space retained')
@@ -65,13 +65,15 @@ for _,width in ipairs({288,328,358,592,672})do
  end end
 end
 draw({level=100,sound='cap'},true,{})
-check(cards[1].height==70 and #cards[1].children==3,'Configured equipped sound retained voice-only milestone')
-check(string.find(cards[2].children[1].text,'VOICE ONLY',1,true)~=nil,'Unequipped starter lost its voice-only label')
+check(cards[1].height==70 and #cards[1].children==3,'Configured equipped sound retained no-style-sound milestone')
+check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)~=nil,'Unequipped starter lost its no-style-sound label')
 local Enum={PreferredInput={Gamepad='gamepad',Touch='touch',KeyboardAndMouse='keyboard'}}
-local function settings(preferredInput,touchSupported,sustainedControl,hall)
+local function settings(preferredInput,touchSupported,sustainedControl,hall,travel,linked)
  messages={};local sustainedRules={MaxDuration=4,Cooldown=5};local mic={status='Microphone ready'}
  local UIS={TouchEnabled=touchSupported,PreferredInput=preferredInput}
  Config.ResonanceLayout=hall
+ Config.ResonanceTravel=travel
+ Config.ResonanceTravelLinked=linked
  Config.DodgeCooldown=4;Config.SprintDuration=6;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 '''+help+r'''
 return messages
@@ -84,7 +86,7 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
   check(has(1,'RB/R1'),'Controller beam key missing')
   check(has(3,'Left stick') and has(3,'Right stick') and has(3,'LB/L1') and has(3,'L3'),'Controller movement keys missing')
   check(has(4,'Y/Triangle') and has(4,'B/Circle'),'Controller menu keys missing')
-  check(hall and has(4,'Training City') or not hall and has(4,'LT/L2'),'Controller world help wrong')
+  check(hall and has(4,'cyan signs') and has(4,'training portal prompt') or not hall and has(4,'LT/L2'),'Controller world help wrong')
   check(not has(3,'W/A/S/D') and not has(4,'F:'),'Controller help leaked keyboard keys')
  elseif input=='touch' then
   check(has(1,automatic and 'Tap BEAMS' or 'Hold BEAM') and has(4,hall and 'Touch and hold' or 'Tap TALK'),'Touch help wrong')
@@ -100,6 +102,18 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
   check(string.find(rows[1],'voice chat is unchanged',1,true),'OFF voice distinction removed')
  else check(string.find(rows[1],'Hold',1,true) and string.find(rows[1],'release',1,true),'Legacy controls mislabeled')end
 end end end
+for _,input in ipairs({'gamepad','touch','keyboard'}) do
+ local standalone=settings(input,true,{},true)[4]
+ check(string.find(standalone,'training portal',1,true) and string.find(standalone,'Return to arena',1,true)
+  and string.find(standalone,'Training Landing',1,true),
+  'Standalone Hall Settings did not explain both portal directions')
+ for _,linked in {false,true} do
+  local paired=settings(input,true,{},true,true,linked)[4]
+  check(string.find(paired,'overworld portal',1,true) and not string.find(paired,'training portal',1,true),
+   'Paired Hall Settings did not name the overworld portal for '..input)
+  check(not string.find(paired,'Return to arena',1,true),'Paired Hall Settings advertised the standalone return')
+ end
+end
 print('PASS '..checks..' actual copy/renderer rectangle assertions; no native text fit claim')
 '''
 def run(c):
@@ -114,13 +128,22 @@ if '--negative-controls' in sys.argv:
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
  out=run(source.replace('if not sustainedRules then\n   label(c,s.description,','if true then\n   label(c,s.description,'));assert out.returncode and 'Unexpected description row' in out.stderr,out.stderr
  for old,new,message in [
-   ('local milestone=card(voiceOnlyEquipped and 86 or 70)','local milestone=card(140)','Next unlock must share the first card with Gear'),
+   ('local milestone=card(noStyleSoundEquipped and 86 or 70)','local milestone=card(140)','Next unlock must share the first card with Gear'),
    ('function() toggleTab("Style") end)','function() toggleTab("Map") end)','Gear shortcut did not open Gear'),
-   ('label(milestone,"NOW · VOICE ONLY",','label(milestone,"",','Missing starter sound status'),
+   ('label(milestone,"NOW · NO STYLE SOUND",','label(milestone,"",','Missing starter sound status'),
    ('gamepad and "RB/R1" or touch and "Tap BEAMS"', 'touch and "Tap BEAMS"', 'Controller beam key missing'),
    ('local touch=UIS.PreferredInput==Enum.PreferredInput.Touch', 'local touch=UIS.TouchEnabled', 'Keyboard help wrong on hybrid device'),
    ('sustainedRules and not attackAudioSettings.AssetForLevel(s.level)','sustainedRules','Configured sound was mislabeled'),
  ]:
   assert old in source
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
- print('PASS 12 copy/layout negative controls')
+ for old,new,message in [
+  ('Config.ResonanceLayout and not Config.ResonanceTravel and', 'Config.ResonanceLayout and false and',
+   'Standalone Hall Settings did not explain both portal directions'),
+  ('Config.ResonanceLayout and not Config.ResonanceTravel and', 'Config.ResonanceLayout and',
+   'Paired Hall Settings advertised the standalone return'),
+  ('Config.ResonanceTravel and "overworld portal" or "training portal"', '"training portal"',
+   'Paired Hall Settings did not name the overworld portal'),
+ ]:
+  out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
+ print('PASS 15 copy/layout negative controls')

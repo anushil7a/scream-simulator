@@ -13,18 +13,65 @@ from datetime import datetime, timezone
 def utc(): return datetime.now(timezone.utc).isoformat()
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 
+PLAYTEST_STEMS = ("AutomaticVoiceCandidate", "CityPlayableTravelRehearsal", "HallPlayableTravelRehearsal")
+PLAYTEST_FILES = tuple(stem + suffix for stem in PLAYTEST_STEMS for suffix in (".rbxl", ".provenance.json"))
+
+
+def playtest_hashes(files):
+    pair_sources = []
+    for stem in PLAYTEST_STEMS:
+        artifact = files[stem + ".rbxl"]
+        provenance = json.loads(files[stem + ".provenance.json"])
+        if provenance.get("artifactSha256") != hashlib.sha256(artifact).hexdigest():
+            raise ValueError(f"Artifact hash does not match provenance for {stem}")
+        if stem.endswith("TravelRehearsal"):
+            source = provenance.get("sourceSha256")
+            if provenance.get("build") != stem or not isinstance(source, str) or not source:
+                raise ValueError(f"Invalid local rehearsal provenance for {stem}")
+            pair_sources.append(source)
+    if pair_sources[0] != pair_sources[1]:
+        raise ValueError("City and Hall rehearsals were built from different inputs")
+    return {name: hashlib.sha256(files[name]).hexdigest() for name in PLAYTEST_FILES}
+
+
+def project_paths(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "$path":
+                yield Path(value)
+            else:
+                yield from project_paths(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from project_paths(value)
+
+
 def snapshot(root):
-    paths=[]
+    root = root.resolve()
+    paths=set()
     for folder, suffixes in (("src", {".luau"}), ("prototypes/resonance-arena", {".luau"}), ("tests", {".py", ".luau"}), ("tools", {".py"})):
         for p in (root/folder).rglob("*"):
             rel=p.relative_to(root)
             if p.is_file() and p.suffix in suffixes and not any(x.startswith((".", "tmp")) or x=="__pycache__" for x in rel.parts):
                 if p.is_symlink(): raise ValueError("Symlink in evidence scope")
-                paths.append(p)
+                paths.add(p)
     for p in root.glob("*.project.json"):
         if p.name.startswith((".", "tmp")): continue
         if p.is_symlink(): raise ValueError("Symlink in project evidence scope")
-        if p.is_file(): paths.append(p)
+        if not p.is_file(): continue
+        paths.add(p)
+        for reference in project_paths(json.loads(p.read_text(encoding="utf-8-sig"))):
+            target = root / reference
+            resolved = target.resolve()
+            if target.is_symlink() or not resolved.is_relative_to(root):
+                raise ValueError("Project reference escapes the evidence scope")
+            relative = resolved.relative_to(root)
+            if not relative.parts or relative.parts[0] in {"build", "vault"} or any(
+                part.startswith((".", "tmp")) or part == "__pycache__" for part in relative.parts
+            ):
+                raise ValueError("Project reference targets an excluded evidence path")
+            if target.is_file():
+                paths.add(resolved)
     if len(paths)>2000: raise ValueError("Evidence scope exceeds 2000 files")
     if any(p.stat().st_size>8*1024*1024 for p in paths): raise ValueError("Evidence file exceeds 8 MiB")
     return {p.relative_to(root).as_posix():digest(p) for p in sorted(paths)}
@@ -46,13 +93,22 @@ class Report:
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self.logpath=self.path.with_name(self.path.stem+"."+uuid.uuid4().hex+".log")
         self.start=time.monotonic()
-        self.data={"schemaVersion":1,"execution":"local-not-CI","status":"RUNNING","startedAtUtc":utc(),"command":list(command),"commands":[],"scope":"src/**/*.luau; prototypes/resonance-arena/**/*.luau; tests/**/*.py,luau; tools/**/*.py; root *.project.json. Input selection excludes hidden/tmp paths, vault, build outputs and evidence JSON. This is path selection, not secret detection.","limits":["baseCommit is metadata, not a testedCommit claim","Default aggregate does not enable optional negative controls","Native references are historical; mismatch does not fail local tests","Release gates remain separate; no publication approval"],**git_metadata(self.root)}
+        self.data={"schemaVersion":1,"execution":"local-not-CI","status":"RUNNING","startedAtUtc":utc(),"command":list(command),"commands":[],"scope":"src/**/*.luau; prototypes/resonance-arena/**/*.luau; tests/**/*.py,luau; tools/**/*.py; root *.project.json and their explicit file references. Input selection excludes hidden/tmp paths, vault, build outputs and evidence JSON. This is path selection, not secret detection.","limits":["baseCommit is metadata, not a testedCommit claim","Default aggregate does not enable optional negative controls","Native references are historical; mismatch does not fail local tests","Release gates remain separate; no publication approval"],**git_metadata(self.root)}
         self.log=self.logpath.open("w",encoding="utf8")
         self.save()
     def save(self):
         tmp=self.path.with_name(self.path.name+"."+uuid.uuid4().hex+".tmp")
         try:
-            tmp.write_text(json.dumps(self.data,indent=2)+"\n",encoding="utf8");os.replace(tmp,self.path)
+            tmp.write_text(json.dumps(self.data,indent=2)+"\n",encoding="utf8")
+            # Windows readers can briefly deny replacement when they omit delete sharing.
+            for attempt in range(6):
+                try:
+                    os.replace(tmp,self.path)
+                    break
+                except PermissionError as exc:
+                    if attempt==5 or getattr(exc,"winerror",None) not in (5,32,33):
+                        raise
+                    time.sleep(0.05)
         finally: tmp.unlink(missing_ok=True)
     def write(self,text): self.log.write(text);self.log.flush()
     def run(self, command, env, quiet=False):

@@ -16,7 +16,8 @@ def build(baseline=False,mutation=None):
  claim=bootstrap.split(' elseif verb=="ClaimQuest" then',1)[1].split(' elseif verb=="SetSettings"',1)[0]
  guarded=bootstrap[bootstrap.index('local function stepSustained('):bootstrap.index('  for _,viewer in ipairs(Players:GetPlayers())',bootstrap.index('local function stepSustained('))]+' end\nend\n'
  legacy=bootstrap[bootstrap.index(' local castMessage',bootstrap.index('local function cast(')):bootstrap.index(' if obstruction then',bootstrap.index(' local castMessage',bootstrap.index('local function cast(')))]
- return "local realQuestLifecycle=require('../src/ReplicatedStorage/Shared/QuestLifecycle')\nlocal realGuide=require('../src/ReplicatedStorage/Shared/QuestGuide')\nlocal realCredit=require('../src/ReplicatedStorage/Shared/CombatCredit')\nlocal realTraining=require('../src/ReplicatedStorage/Shared/TrainingRules')\n"+PRE+progression+AFTER_PROGRESSION+config+AFTER_CONFIG+profiles+'\nend\nlocal P=loadProfiles()\n'+SETUP+hooks+guarded+'\nlocal function accept(p,s,arg)\n'+accept+'\nend\nlocal function claim(p,s,arg)\n'+claim+'\nend\n'+CHECKS
+ receive_accept=("local function accept(p,s,arg)\n" if baseline else "local function accept(p,s,id)\n local arg={id=id,fromAttempt=s.activeQuest and s.questAttempt or nil}\n")
+ return "local realQuestLifecycle=require('../src/ReplicatedStorage/Shared/QuestLifecycle')\nlocal realGuide=require('../src/ReplicatedStorage/Shared/QuestGuide')\nlocal realCredit=require('../src/ReplicatedStorage/Shared/CombatCredit')\nlocal realTraining=require('../src/ReplicatedStorage/Shared/TrainingRules')\n"+PRE+progression+AFTER_PROGRESSION+config+AFTER_CONFIG+profiles+'\nend\nlocal P=loadProfiles()\n'+SETUP+hooks+guarded+'\n'+receive_accept+accept+'\nend\nlocal function claim(p,s,arg)\n'+claim+'\nend\n'+CHECKS
 PRE="\nlocal Healing=require('../src/ReplicatedStorage/Shared/Healing')\nlocal Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')\nlocal Lease=require('../src/ReplicatedStorage/Shared/ProfileLease')\nlocal Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}\nlocal Color3={fromRGB=function(r,g,b)return {r,g,b}end}\nlocal Progression=(function()\n"
 AFTER_PROGRESSION="\nend)()\n-- MUTATION_INSERT\nlocal script={Parent={WaitForChild=function(_,name)return name end}}\nlocal config\nlocal require=function(name)\n if name=='Healing' then return Healing elseif name=='VoiceCombat' then return Combat elseif name=='Progression' then return Progression\n elseif name=='Config' then return config elseif name=='Lease' then return Lease end\n error('Unexpected dependency '..tostring(name))\nend\nlocal function loadConfig()\n"
 AFTER_CONFIG="\nend\nconfig=loadConfig()\nlocal now,clock,guid=1000,100,0\nlocal os={time=function()return now end,clock=function()return clock end}\nlocal task={wait=function(t)now+=t;clock+=t end}\nlocal durable;local writes=0\nlocal store={UpdateAsync=function(_,key,transform)\n assert(key=='Player_7','Unexpected test key');writes+=1\n local result=transform(durable)\n if result~=nil then durable=result end\n return result\nend}\nlocal services={DataStoreService={GetDataStore=function(_,name)assert(name=='ScreamSimulator_v1','Wrong fake store');return store end},\n ReplicatedStorage={Shared={Config='Config',ProfileLease='Lease'}},RunService={IsStudio=function()return false end},\n HttpService={GenerateGUID=function()guid+=1;return 'retirement-'..guid end}}\nlocal game={JobId='retirement-fixture',GetService=function(_,name)return services[name]end}\nlocal warn=function()end\nlocal function loadProfiles()\n"
@@ -34,9 +35,9 @@ local QuestLifecycle=realQuestLifecycle
 local function stopQuest(p)QuestLifecycle.Clear(sessions[p],Config.GetQuest) end
 local fixtureHumanoids={};local evadeCues,attackerCues,openCues={},{},{}
 local function parts(player)return nil,nil,fixtureHumanoids[player] end
-local effect={FireClient=function(_,player,kind,humanoid,sequence)
+local effect={FireClient=function(_,player,kind,humanoid,sequence,lastDamage)
  if kind=="BeamDodged" then table.insert(evadeCues,{player,kind,humanoid})
- elseif kind=="SustainedEvaded" then table.insert(attackerCues,{player,sequence})
+ elseif kind=="SustainedEvaded" then table.insert(attackerCues,{player,sequence,lastDamage})
  elseif kind=="SustainedNoHit" then table.insert(openCues,{player,sequence}) end
 end}
 local task={delay=function()end}
@@ -58,6 +59,14 @@ local n=0;local function check(v,m)assert(v,m);n+=1 end
 check(Config.GetQuest('practice_beams')~=nil and Config.GetQuest('arena_assist')~=nil,'Additive combat quest IDs missing')
 local legacy={nick={1,1800,1200,'Soccer'},garden={3,130,80,'Garden'},beach={6,100,50,'Litter'},delivery={1,120,60,'Delivery'},crowd={1,100,40,'Crowd'},sprint={1,120,50,'Race'},dodge={3,160,70,'Evade'},arena={1,180,80,'Underdog'}}
 check(#Config.Quests==10,'Unexpected quest catalog size')
+local dash=Config.GetQuest('sprint')
+local start=realGuide.Step(dash,0)
+check(start=='Use Start 25s dash on the west promenade'
+ and dash.description:find(start,1,true)==1,'Compact Boardwalk Dash still pointed away from the start')
+check(realGuide.Step(dash,0,false,true)=='Run east along the promenade!',
+ 'Running dash lost its finish direction')
+check(realGuide.Step({id='sprint',goal=1},0)=='Start beside the lifeguard tower',
+ 'Legacy dash guide lost the fallback landmark')
 local crowd=Config.GetQuest('crowd').description
 check(crowd:find('3 different NPCs',1,true) and crowd:find('residents or training fighters',1,true) and crowd:find('during one beam',1,true) and crowd:find('do not need to be hit at the same instant',1,true),'Crowd copy lost distinct-target/non-simultaneous clarification')
 for _,row in ipairs({{'crowd','Hit 3 different NPCs during one beam'},{'arena_assist','Assist an equal/higher-level player KO'}})do
@@ -217,8 +226,12 @@ if confirmBeamDodge then
  stepSustained(p,{sustained={intent={}}},12.6)
  check(#evadeCues==3 and #attackerCues==3 and ds.data.quests.dodge.progress==3,'Mixed hit and evade advertised an attacker dodge')
  fixtureHits=nil
- stepSustained(p,{sustained={intent={damageTotal=3}}},13.8)
- check(#evadeCues==4 and #attackerCues==3,'A cast with prior damage showed attacker dodge feedback')
+ local interrupted={sustained={intent={damageTotal=3.6}}}
+ stepSustained(p,interrupted,13.8)
+ check(#evadeCues==4 and #attackerCues==4 and attackerCues[4][1]==p and attackerCues[4][2]==7
+  and attackerCues[4][3]==4,'A dodge interrupting damage did not send the prior total')
+ stepSustained(p,interrupted,14)
+ check(#evadeCues==4 and #attackerCues==4,'An ongoing dodge repeated the attacker cue')
 
  local open={sustained={intent={}}}
  fixtureBeam={dodged={}}
@@ -259,10 +272,12 @@ if __name__=='__main__':
     values[which]=values[which].replace(old,new,1);return tuple(values)
    return mutate
   controls=[
+   ('stale Boardwalk start',change(0,'sprint.startHint="Use Start 25s dash on the west promenade"','sprint.startHint="Start beside the lifeguard tower"'),'Compact Boardwalk Dash still pointed away from the start'),
    ('early open cue',change(2,'if intent.openTicks==4 then','if intent.openTicks==3 then'),'Open cue appeared before four ticks'),
    ('open streak reset on cover',change(2,'+1 or nil\n   if intent.openTicks','+1 or intent.openTicks\n   if intent.openTicks'),'Obstructed tick did not reset the open streak'),
    ('suppress open cue after specific cue',change(2,' and not intent.coverReported and not intent.evadeReported\n   intent.openTicks','\n   intent.openTicks'),'Prior contact or specific cue allowed an open advisory'),
-   ('attacker mixed contact gate',change(2,'local noHit=noContact and not intent.damageTotal','local noHit=not intent.damageTotal'),'Mixed hit and evade advertised an attacker dodge'),
+   ('attacker mixed contact gate',change(2,'if noContact and #beam.dodged>0','if #beam.dodged>0'),'Mixed hit and evade advertised an attacker dodge'),
+   ('dodge after prior damage',change(2,'if noContact and #beam.dodged>0','if noHit and #beam.dodged>0'),'A dodge interrupting damage did not send the prior total'),
    ('missing private dodge cue',change(2,'effect:FireClient(target,"BeamDodged",humanoid)',''),'Actual PvP evade did not send'),
    ('dodge burst rate limit',change(2,'now<(s.nextBeamDodgeCueAt or 0)','false'),'Defender throttle changed quests or attacker feedback'),
    ('cast dodge deduplication',change(2,'if not intent.evaded[target.UserId] then','if true then'),'Cast replay renewed a dodge cue'),

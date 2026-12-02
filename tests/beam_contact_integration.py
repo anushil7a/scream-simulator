@@ -17,7 +17,7 @@ def fragments(client):
     render_start = client.rfind(' if sustainedBeams then', 0, render_end)
     render = client[render_start:render_end]
     hud_start = client.index(' local confirmed=hitFeedback:Read(')
-    hud = client[hud_start:client.index(' local showVoiceMeter=', hud_start)]
+    hud = client[hud_start:client.index(' local dockVoice=', hud_start)]
     assert event.count('BeamVisuals.Contact(') == render.count('BeamVisuals.Animate(') == 1
     return helpers, event, render, hud
 
@@ -28,23 +28,26 @@ local BeamVisuals=Visuals
 local Hits=require('../src/StarterPlayer/StarterPlayerScripts/HitFeedback')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local Beams=require('../src/StarterPlayer/StarterPlayerScripts/SustainedBeams')
-local hitFeedback=Hits.new();local sustainedBeams=Beams.new(BeamVisuals.Create,BeamVisuals.Update,BeamVisuals.Destroy)
+local hitFeedback=Hits.new()
 local attrs={};local idleRoot=vec(12,0,0);local root={Position=idleRoot};local h={Health=100,PlatformStand=false}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return h end}
 local p={UserId=7,Character=character,GetAttribute=function(_,key)return attrs[key]end}
+local academy={beamViewerPosition=function()return root.Position end}
+local sustainedBeams=__MANAGER_INIT__
 workspace.GetServerTimeNow=function()return clock end
 workspace.CurrentCamera={CFrame={Position=Vector3.zero}}
 local GuiService={MenuIsOpen=false};local typing;local UIS={GetFocusedTextBox=function()return typing end}
 local white=Color3.fromRGB(245,252,255)
 local modal={Visible=false,Close={Text='X',TextSize=14,TextColor3=white}};local devPanel={Visible=false};local conversationPanel={Visible=false}
+local conversationView={close={Text='X',TextSize=14,TextColor3=white}}
 local mic={ready=true};local data={voiceEligible=true,settings={reducedShake=false}}
 local clientDestroyed=false;local windowFocused=true;local platformReducedMotion=false
 local gate={Cancel=function(self)self.next=nil end,Step=function(self)local n=self.next;self.next=nil;return n end}
 local sent={};local sustainedControl=Controls.new(gate,function(verb,arg)table.insert(sent,{verb,arg})end,function()return {}end)
 local callbacks={};local function connectClient(signal,callback)callbacks[signal]=callback end
 local remotes={Effect={OnClientEvent={}}};local gold=color
-local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9) and {} or nil end}
-local academy={testToolsAllowed=function()return true end,incomingHit={}}
+local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<125) and {} or nil end}
+academy.testToolsAllowed=function()return true end;academy.incomingHit={}
 local legacy=Color3.fromRGB(146,226,181)
 local base=Color3.fromRGB(255,203,99)
 local Config={Auras={Gold=base,Mint=legacy},GetSound=function()return nil end}
@@ -59,19 +62,25 @@ local beamScreenFeedback={Hit=function()screenHits+=1 end,Begin=function()end,Cl
 local function playGameplayCue(kind)check(kind=='Hit','Hit changed sound cue');cues+=1 end
 local beamFrame=0;local gameplayVisible=true
 local protectionRemaining=0;local alive=true
+local badgeWrites=0
 '''
 
 HUD_SETUP = r'''
-aimGui={AbsoluteSize={Y=374}};local dark=Color3.fromRGB(17,25,29)
+aimGui={AbsoluteSize={Y=374},AbsolutePosition={X=-9,Y=-58}}
+touch=false;viewport={X=391,Y=315}
+function GuiService:GetInsetArea(kind) assert(kind=='topbar');return topbar end
+local dark=Color3.fromRGB(17,25,29)
 local UDim={new=function(scale,offset)return {Scale=scale,Offset=offset}end}
 local function layout(xs,xo,ys,yo)return {X=UDim.new(xs,xo),Y=UDim.new(ys,yo)}end
 UDim2={new=layout,fromOffset=function(x,y)return layout(0,x,0,y)end}
 local Vector2={new=function(x,y)return {X=x,Y=y}end}
+Enum.ScreenInsets={TopbarSafeInsets='topbar'}
 local Enum={AutomaticSize={X='X'},TextXAlignment={Center='Center'},Font={GothamBold='GothamBold'}}
 local decorations={}
 local Instance={new=function(class)local item={};decorations[class]=item;return item end}
 local function label(parent,value,size,position,textSize,color)
- return {Parent=parent,Text=value,Size=size,Position=position,TextSize=textSize,TextColor3=color,BackgroundTransparency=1}
+ local properties={Parent=parent,Text=value,Size=size,Position=position,TextSize=textSize,TextColor3=color,BackgroundTransparency=1}
+ return setmetatable({},{__index=properties,__newindex=function(_,key,v)badgeWrites+=1;properties[key]=v end})
 end
 '''
 HUD_CHECKS = r'''
@@ -128,6 +137,31 @@ check(hitText.Position.Y.Scale==.5 and hitText.Position.Y.Offset==-82,'Combat cu
 academy.shortObjective=true;aimGui.AbsoluteSize.Y=316;hud()
 check(hitText.Position.Y.Scale==0 and hitText.Position.Y.Offset==10,'Combat cue covered the compact objective row')
 academy.shortObjective=false;aimGui.AbsoluteSize.Y=374
+touch=true
+topbar={Min={X=164,Y=-58},Max={X=391,Y=0},Width=227,Height=58}
+hud()
+check(hitText.Position.X.Scale==0 and hitText.Position.X.Offset==286.5 and hitText.Position.Y.Offset==16 and hitText.TextSize==16,
+ 'Phone beam cue ignored the clear topbar inset or its coordinate origin')
+local originalInset=topbar
+topbar={Min={X=172,Y=-58},Max={X=399,Y=0},Width=227,Height=58};hud()
+check(hitText.Position.X.Offset==294.5,'Shifted inset left the badge in its old position')
+topbar=originalInset;hud()
+topbar={Min={X=164,Y=-48},Max={X=321,Y=0},Width=157,Height=48};viewport.X=321;hud()
+check(hitText.Position.X.Offset==251.5 and hitText.Position.Y.Offset==21 and hitText.TextSize==12,
+ 'Narrow topbar cue did not fit its reduced lane')
+topbar={Min={X=190,Y=-48},Max={X=321,Y=0},Width=131,Height=48};hud()
+check(hitText.Position.X.Scale==.5 and hitText.TextSize==16,'Cue adopted a topbar lane too narrow for its label')
+viewport={X=455,Y=218};aimGui.AbsoluteSize.Y=276
+topbar={Min={X=164,Y=-58},Max={X=455,Y=0},Width=291,Height=58};hud()
+check(hitText.Position.Y.Offset==36 and hitText.Size.Y.Offset==18 and hitText.TextSize==14,
+ 'Short touch damage cue overlapped the target lane')
+local shortBadgeX=hitText.Position.X.Offset
+local originalAimOrigin=aimGui.AbsolutePosition
+aimGui.AbsolutePosition={X=originalAimOrigin.X+10,Y=originalAimOrigin.Y};hud()
+check(hitText.Position.X.Offset==shortBadgeX-10,'Moved aim GUI left the badge offset stale')
+aimGui.AbsolutePosition=originalAimOrigin;hud()
+touch=false;viewport={X=391,Y=315};aimGui.AbsoluteSize.Y=374;hud()
+check(hitText.Size.Y.Offset==26 and hitText.TextSize==16,'Touch damage height leaked into the normal lane')
 attrs.SustainedActive=false;hud()
 check(not hitText.Visible,'Inactive cast showed cover')
 attrs.SustainedActive=true
@@ -138,13 +172,57 @@ check(not hitText.Visible,'Old cover resurfaced after damage')
 local _,freshCoverId=make()
 hit(freshCoverId,6,anchor)
 clock+=.4;send('SustainedCover',nil,freshCoverId,6);hud()
-check(hitText.Visible and hitText.Text=='6 DAMAGE','Fresh cover replaced damage too early')
+check(hitText.Visible and hitText.Text=='6 DAMAGE · COVER','Fresh cover did not appear alongside confirmed damage')
+local coverWrites=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==coverWrites,'Steady mixed cover feedback repeated writes')
 clock+=.35;hud()
 check(hitText.Visible and hitText.Text=='BEAM HIT COVER','Fresh cover after damage was discarded')
-hit(freshCoverId,9,anchor);clock+=.75;hud()
+hit(freshCoverId,9,anchor);hud()
+check(hitText.Text=='9 DAMAGE','Restored contact kept the previous cover cue')
+clock+=.75;hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 send('SustainedCover',nil,freshCoverId,6);hud()
 check(not hitText.Visible,'Cover tagged with older damage showed after a new hit')
+local _,midcastDodgeId=make()
+hit(midcastDodgeId,6,anchor)
+clock+=.4;send('SustainedEvaded',nil,midcastDodgeId,6);hud()
+check(hitText.Visible and hitText.Text=='6 DAMAGE · DODGED','Dodge did not appear alongside confirmed damage')
+clock+=.35;hud()
+check(hitText.Visible and hitText.Text=='OPPONENT DODGED','Fresh dodge after damage was discarded')
+hit(midcastDodgeId,8,anchor);clock+=.75;hud()
+check(not hitText.Visible,'New damage did not clear midcast dodge')
+send('SustainedEvaded',nil,midcastDodgeId,6);hud()
+check(not hitText.Visible,'Dodge tagged with older damage showed after a new hit')
+local _,stableId=make()
+hit(stableId,6,anchor)
+local before=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==before,'Steady damage badge repeated writes')
+send('SustainedEvaded',nil,stableId,6);hud()
+check(hitText.Text=='6 DAMAGE · DODGED' and badgeWrites==before+1,'Dodge transition did not make exactly one badge write')
+before=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==before,'Steady mixed feedback repeated writes')
+clock+=1;hud()
+check(not hitText.Visible and badgeWrites==before+1,'Expired badge did not hide once')
+before=badgeWrites
+for _=1,60 do hud()end
+check(badgeWrites==before,'Hidden badge repeated writes')
+local _,boundedId=make()
+hit(boundedId,32768,anchor)
+send('SustainedEvaded',nil,boundedId,32768)
+touch=true;viewport={X=391,Y=315}
+topbar={Min={X=164,Y=-48},Max={X=312,Y=0},Width=148,Height=48};hud()
+check(hitText.Text=='32768 DMG · DODGED' and hitText.TextSize==12,'Tight topbar badge overflowed with mixed feedback')
+topbar={Min={X=164,Y=-48},Max={X=332,Y=0},Width=168,Height=48};hud()
+check(hitText.Text=='32768 DMG · DODGED','Topbar dropped the abbreviation before wide digits fit')
+topbar={Min={X=164,Y=-48},Max={X=352,Y=0},Width=188,Height=48};hud()
+check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==14,'Wider topbar did not restore full damage text at a safe size')
+topbar={Min={X=164,Y=-48},Max={X=374,Y=0},Width=210,Height=48};hud()
+check(hitText.TextSize==14,'Topbar enlarged the badge before wide digits fit')
+touch=false;hud()
+check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==16,'Normal badge did not restore its text size')
 local _,openId=make()
 send('SustainedNoHit',nil,openId+1);hud()
 check(not hitText.Visible,'Stale open cue appeared')
@@ -243,6 +321,28 @@ check(modal.Close.Text=='X','Menu hit cue replayed after protection')
 modal.Visible=false;gameplayVisible=true;send('SustainedDamageTaken',h);hud()
 check(academy.incomingHit.Visible and modal.Close.Text=='X','Defender cue failed to restore after closing')
 
+make();gameplayVisible=false;conversationPanel.Visible=true;modal.Visible=true
+send('BeamDodged',h);send('BeamBodyBlocked',h);send('SustainedDamageTaken',{});hud()
+check(conversationView.close.Text=='X','Dialogue called an evade, cover, or unrelated hit damage')
+send('SustainedDamageTaken',h);hud()
+check(conversationView.close.Text=='HIT\nCLOSE' and modal.Close.Text=='X' and not academy.incomingHit.Visible,
+ 'Dialogue concealed confirmed damage or updated the underlying menu')
+check(conversationView.close.TextSize==11 and conversationView.close.TextColor3.R>conversationView.close.TextColor3.G,
+ 'Dialogue did not emphasize confirmed damage')
+GuiService.MenuIsOpen=true;hud();check(conversationView.close.Text=='X','Dialogue cue escaped into the Roblox menu')
+GuiService.MenuIsOpen=false;windowFocused=false;hud();check(conversationView.close.Text=='X','Dialogue cue escaped inactive window')
+windowFocused=true;alive=false;hud();check(conversationView.close.Text=='X','Dialogue hit cue appeared after defeat')
+alive=true;hud();check(conversationView.close.Text=='HIT\nCLOSE','Dialogue did not restore an active warning')
+conversationPanel.Visible=false;modal.Visible=false;gameplayVisible=true;hud()
+check(conversationView.close.Text=='X' and academy.incomingHit.Visible,'Closing dialogue did not restore normal damage feedback')
+conversationPanel.Visible=true;gameplayVisible=false;hud()
+clock+=1.5;hud()
+check(conversationView.close.Text=='X' and conversationView.close.TextSize==14 and conversationView.close.TextColor3==white,
+ 'Dialogue kept a stale hit cue after expiry')
+send('SustainedDamageTaken',h);hud();protectionRemaining=1;hud();protectionRemaining=0;hud()
+check(conversationView.close.Text=='X','Dialogue cue replayed after protection')
+conversationPanel.Visible=false;gameplayVisible=true
+
 local rig,id=make();check(sustainedControl.attack.acknowledged,'Real Controls did not acknowledge')
 hit(id,10,anchor);send('SustainedDamageTaken',h);hud();retained(10);frame(1/30)
 check(academy.incomingHit.Visible and hitText.Visible,'Outgoing damage replaced defender cue')
@@ -327,11 +427,12 @@ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
   local visual=sustainedBeams.entries[attacker].visual
   local spec=StyleSource.Detail(level,false,0)
   check(visual.level==level and visual.width==7 and visual.length==40,'Packet lost attacker level or changed gameplay dimensions')
-  check(#visual.parts==5+spec.rings*10+spec.strands*12+spec.sparks,'Packet milestone recipe lost')
+  check(#visual.parts==5+spec.rings*(spec.waveSegments or 10)+2*(spec.forkSegments or 0)+spec.strands*12+spec.sparks,
+   'Packet milestone recipe lost')
  end
 end
 rig,id=make()
-beam(8)
+send('SustainedBeam',Vector3.zero,8,'Gold',Vector3.zAxis,40,7,'TinyAah',50)
 local incomingVisual=sustainedBeams.entries[8].visual
 local function aimCamera(x,z)
  workspace.CurrentCamera.CFrame.Position=vec(x,0,z)
@@ -365,7 +466,20 @@ root.Position=vec(0,0,46);aimCamera(12,14)
 check(#incomingVisual.parts>5,'Off-axis avatar guard ignored the finite endpoint')
 root.Position=vec(0,0,14);alive=false;aimCamera(12,14)
 check(#incomingVisual.parts>5,'Off-axis avatar guard followed a defeated character')
-alive=true;root.Position=idleRoot
+alive=true
+-- The authored imported ribbon can cover a defender beyond the hit cylinder.
+root.Position=vec(7,0,14);beam(8);aimCamera(12,14)
+check(#incomingVisual.parts==4,'High-tier outer ribbon bypassed the defender guard')
+check(#rig.parts>5,'High-tier defender protection reduced the owner beam')
+root.Position=vec(9,0,14);aimCamera(12,14)
+check(#incomingVisual.parts==4,'High-tier defender guard lost its exit margin')
+root.Position=vec(10,0,14);aimCamera(12,14)
+check(#incomingVisual.parts>5,'High-tier beam stayed quiet past its visual guard')
+root.Position=vec(9,0,14);aimCamera(12,14)
+check(#incomingVisual.parts>5,'High-tier defender guard entered in the exit margin')
+root.Position=vec(0,0,50);aimCamera(12,14)
+check(#incomingVisual.parts>5,'High-tier defender guard crossed the finite endpoint')
+root.Position=idleRoot
 
 rig,id=make()
 workspace.CurrentCamera.CFrame.Position=vec(0,10,0)
@@ -406,6 +520,75 @@ send('TestBeam',Vector3.zero,7,color,Vector3.zAxis,40,7,nil,100)
 aimCamera(6,14)
 check(#sustainedBeams.entries['test:7'].visual.parts>5,'Camera guard reduced the test beam')
 send('TestBeamEnd',nil,7)
+clock+=2;pcall(send,'BossHit',{});hud()
+check(not academy.incomingHit.Visible,'Boss cue accepted an obsolete humanoid')
+local bossCueHandled=pcall(send,'BossHit',h);hud()
+check(bossCueHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='BOSS HIT YOU','Landed boss hit did not appear')
+send('SustainedDamageTaken',h);hud()
+check(academy.incomingHit.Text=='BEAM HIT YOU','A new beam hit retained the previous boss label')
+send('BossHit',h);gameplayVisible=false;modal.Visible=true;hud()
+check(modal.Close.Text=='HIT\nCLOSE','Boss hit lost the existing open-menu warning')
+modal.Visible=false;gameplayVisible=true;protectionRemaining=1;hud();protectionRemaining=0;hud()
+check(not academy.incomingHit.Visible,'Boss hit survived spawn protection')
+send('BossHit',h);hud()
+clock+=.3;send('BeamDodged',h);hud()
+check(academy.incomingHit.Visible and academy.incomingHit.Text=='HIT + DODGE','Boss hit hid a later beam dodge')
+clock+=1.2;hud()
+check(not academy.incomingHit.Visible,'A beam dodge outlived its earlier boss hit')
+send('BeamDodged',h);hud()
+clock+=.3;send('BossHit',h);hud()
+check(academy.incomingHit.Text=='HIT + DODGE','A later boss hit hid a current beam dodge')
+clock+=1.15;hud()
+check(academy.incomingHit.Visible and academy.incomingHit.Text=='BOSS HIT YOU','Boss hit source did not return after the earlier beam dodge')
+clock+=.3;hud()
+pcall(send,'TrainingHit',{});hud()
+check(not academy.incomingHit.Visible,'Spar cue accepted an obsolete humanoid')
+local trainingCueHandled=pcall(send,'TrainingHit',h);hud()
+check(trainingCueHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='TRAINER HIT','Landed training strike did not appear')
+clock+=2;hud()
+check(not academy.incomingHit.Visible,'Training cue outlived the damage window')
+send('TrainingHit',h);send('BossHit',h);hud()
+check(academy.incomingHit.Text=='BOSS HIT YOU','A newer boss hit retained the training label')
+clock+=2;hud()
+pcall(send,'TrainingDodged',{});hud()
+check(not academy.incomingHit.Visible,'Trainer dodge accepted an obsolete humanoid')
+local trainerDodgeHandled=pcall(send,'TrainingDodged',h);hud()
+check(trainerDodgeHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='STRIKE DODGED',
+ 'Confirmed trainer dodge did not appear')
+send('BeamDodged',h);hud()
+check(academy.incomingHit.Text=='BEAM DODGED','A new beam dodge retained the trainer caption')
+send('TrainingDodged',h);send('TrainingHit',h);hud()
+check(academy.incomingHit.Text=='HIT + DODGE','Trainer overlap lost a confirmed result')
+protectionRemaining=1;hud();protectionRemaining=0;hud()
+check(not academy.incomingHit.Visible,'Trainer dodge replayed after protection')
+pcall(send,'BossDodged',{});hud()
+check(not academy.incomingHit.Visible,'Boss dodge accepted an obsolete humanoid')
+local bossDodgeHandled=pcall(send,'BossDodged',h);hud()
+check(bossDodgeHandled and academy.incomingHit.Visible and academy.incomingHit.Text=='STRIKE DODGED','Confirmed boss dodge did not appear')
+send('BossHit',h);hud()
+check(academy.incomingHit.Text=='HIT + DODGE','Boss overlap lost a confirmed result')
+clock+=2;hud()
+check(not academy.incomingHit.Visible,'Boss dodge survived its feedback window')
+rig,id=make()
+root.Position=idleRoot
+sustainedBeams:Remove(p.UserId)
+for remote=100,123 do clock+=.005;beam(remote)end
+frame(1/30)
+check(sustainedBeams.count==Beams.Limit and not sustainedBeams.entries[p.UserId],'Could not stage a saturated remote scene')
+beam()
+local crowdedOwn=sustainedBeams.entries[p.UserId]
+check(crowdedOwn and not sustainedBeams.entries[100] and sustainedBeams.count==Beams.Limit,
+ 'Client did not prioritize its own beam at capacity')
+hit(id,6,anchor);frame(1/30)
+check(#crowdedOwn.visual.parts>5 and #crowdedOwn.visual.contact.parts==16,'Full scene hid the local beam or confirmed damage')
+local r=root.Position
+send('SustainedBeam',vec(r.X,r.Y,r.Z-15),124,'Gold',Vector3.zAxis,40,7,nil,100)
+frame(1/30)
+local danger=sustainedBeams.entries[124]
+check(danger and #danger.visual.parts==4 and not sustainedBeams.entries[101],
+ 'Incoming packet at capacity did not show the beam crossing the defender')
+check(sustainedBeams.entries[p.UserId]==crowdedOwn and #crowdedOwn.visual.contact.parts==16,
+ 'Incoming admission hid the local beam or confirmed hit')
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
@@ -415,8 +598,13 @@ def build(client, visual):
     helpers, event, render, hud = fragments(client)
     start = client.index('local hitText=label(aimGui,')
     creation = client[start:client.index('\nlocal ', start + len('local hitText'))]
-    hud_creation = 'local hitText, aimGui, UDim2\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
-    return support.fixture(visual, SETUP + hud_creation + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    hud_creation = 'local hitText, aimGui, UDim2, touch, viewport, topbar\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
+    shared_inset = client[client.index('function academy.shortAimInset('):client.index('function academy.layoutAimCard(')]
+    init = next(line.strip().split('=', 1)[1] for line in client.splitlines()
+                if 'sustainedBeams=sustainedBeams.new(' in line)
+    setup = SETUP.replace('__MANAGER_INIT__', init.replace('sustainedBeams.new', 'Beams.new')
+                          .replace('createOwnedBeam', 'BeamVisuals.Create'))
+    return support.fixture(visual, setup + hud_creation + shared_inset + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
 
 
 def run(client, visual, expected=None):
@@ -445,7 +633,15 @@ def main():
     run(client, visual)
     if args.negative_controls:
         helpers, event, render, hud = fragments(client)
+        damage_layout = client[client.index('function academy.layoutDamageBadge('):client.index('function academy.setDesktopBossAimInset(')]
         cases = [
+            (damage_layout, '(topbar.Min.X+topbar.Max.X)*.5-origin.X', '(topbar.Min.X+topbar.Max.X)*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
+            (damage_layout, 'topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
+            (damage_layout, 'useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"', '"DAMAGE"', 'Tight topbar badge overflowed with mixed feedback'),
+            (damage_layout, 'topbar.Width<174','topbar.Width<168','Topbar dropped the abbreviation before wide digits fit'),
+            (damage_layout, 'topbar.Width>=218','topbar.Width>=210','Topbar enlarged the badge before wide digits fit'),
+            (hud, ' or unit~=academy.badgeUnit', '', 'Wider topbar did not restore full damage text at a safe size'),
+            (damage_layout, 'topbar.Width>=148', 'true', 'Cue adopted a topbar lane too narrow for its label'),
             (event, 'if hitFeedback:Accept(id,aura,os.clock()) then', 'if (function()hitFeedback:Accept(id,aura,os.clock());return true end)() then', 'Duplicate/backward total replayed'),
             (event, 'attack and attack.acknowledged and attack.sequence==id', 'attack and attack.sequence==id', 'Ineligible hit decorated new rig: no acknowledgement'),
             (event, 'and attack.sequence==id', '', 'Ineligible hit decorated new rig: local sequence mismatch'),
@@ -456,15 +652,33 @@ def main():
             (event, 'and windowFocused and not beamBlocked()', '', 'Blocked hit created contact'),
             (event, 'playGameplayCue("Hit");', '', 'Accepted hit lost retained sound/HUD'),
             (event, ' and id==p:GetAttribute("SustainedSequence")', '', 'Stale sequence showed cover'),
-            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover after damage was discarded'),
-            (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Old cover resurfaced after damage'),
-            (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Opponent dodge cue missing or played a hit effect'),
+            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover did not appear alongside confirmed damage'),
+            (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not appear alongside confirmed damage'),
+            (hud, 'academy.attackCueKind=="SustainedEvaded" and " · DODGED"', 'false', 'Dodge did not appear alongside confirmed damage'),
+            (hud, 'or academy.attackCueKind=="SustainedCover" and " · COVER"', '', 'Fresh cover did not appear alongside confirmed damage'),
+            (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Cover hid confirmed damage'),
+            (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
-            (event, 'if kind=="BeamDodged" then','if false then', 'A recent evade concealed damage'),
-            (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=false and modal.Visible', 'Open menu concealed confirmed damage'),
-            (hud, 'local menuHit=hit and modal.Visible', 'local menuHit=(hit or dodged or covered) and modal.Visible', 'Menu called an evade, cover, or unrelated hit damage'),
-            (hud, 'alive and not GuiService.MenuIsOpen and not conversationPanel.Visible', 'alive and not conversationPanel.Visible', 'Hit cue escaped into the Roblox system menu'),
-            (hud, 'dodged and "HIT + DODGE" or "BEAM HIT YOU"', '"BEAM HIT YOU"', 'A recent evade concealed damage'),
+            (event, 'if kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" then','if false then', 'A recent evade concealed damage'),
+            (damage_layout, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady mixed cover feedback repeated writes'),
+            (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix or unit~=academy.badgeUnit then','if true then','Steady mixed cover feedback repeated writes'),
+            (damage_layout, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
+            (damage_layout, 'or origin~=academy.damageOrigin', '', 'Moved aim GUI left the badge offset stale'),
+            (hud, 'conversationPanel.Visible and conversationView.close or modal.Visible and modal.Close',
+             'modal.Visible and modal.Close', 'Dialogue concealed confirmed damage'),
+            (hud, 'local activeClose=conversationPanel.Visible and conversationView.close or modal.Visible and modal.Close',
+             'local activeClose=modal.Visible and modal.Close or conversationPanel.Visible and conversationView.close',
+             'Dialogue concealed confirmed damage'),
+            (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=false and windowFocused', 'Open menu concealed confirmed damage'),
+            (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=(hit or dodged or covered) and windowFocused', 'Menu called an evade, cover, or unrelated hit damage'),
+            (hud, 'alive and not GuiService.MenuIsOpen', 'alive', 'Hit cue escaped into the Roblox system menu'),
+            (hud, 'hit and dodged and "HIT + DODGE"\n    or ', '', 'A recent evade concealed damage'),
+            (hud, 'hit and dodged and "HIT + DODGE"', 'hit and not academy.defenderHitText and dodged and "HIT + DODGE"',
+             'Boss hit hid a later beam dodge'),
+            (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
+            (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Landed training strike did not appear'),
+            (event, 'kind~="BeamDodged" and "STRIKE DODGED" or nil', 'nil', 'Confirmed trainer dodge did not appear'),
+            (event, 'or kind=="BossDodged" or kind=="BeamBodyBlocked"', 'or kind=="BeamBodyBlocked"', 'Confirmed boss dodge did not appear'),
             (event, 'hitUntil and hitUntil>now and hitUntil or expires','expires','A dodge-only tail outlived the mixed damage window'),
             (event, ' or kind=="BeamBodyBlocked" then', ' then', 'Body cover was not shown'),
             (event, 'if now>=math.max(academy.defenderHitUntil or 0,academy.defenderDodgeUntil or 0) then', 'if true then', 'Body cover outlived a higher-priority hit'),
@@ -474,8 +688,9 @@ def main():
             (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),
             (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end', '', 'Defender cue replayed after protection'),
             (hud, 'aimGui.AbsoluteSize.Y<300', 'false', 'Short combat cue overlapped the Beams control'),
-            (hud, 'academy.shortObjective or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),
-            (hud, 'hitText.Visible=gameplayVisible and (confirmed~=nil or attackCue)', 'hitText.Visible=gameplayVisible and attackCue', 'Cover hid confirmed damage'),
+            (damage_layout, 'shortArea.Min.Y+36-origin.Y', 'shortArea.Min.Y+4-origin.Y', 'Short touch damage cue overlapped the target lane'),
+            (hud, 'academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),
+            (hud, 'local showDamage=gameplayVisible and (confirmed~=nil or attackCue)', 'local showDamage=gameplayVisible and attackCue', 'Cover hid confirmed damage'),
             (render, 'windowFocused and not beamBlocked() and attack', 'attack', 'Blocked frame retained contact'),
             (render, 'attack and attack.acknowledged', 'attack', 'Current-state frame gate retained contact: lost acknowledgement'),
             (render, 'and p:GetAttribute("SustainedActive")==true', '', 'Current-state frame gate retained contact: inactive'),
@@ -495,6 +710,11 @@ def main():
             assert client.count(fragment) == 1
             run(client.replace(fragment, fragment.replace(old, new)), visual, expected)
         for old, new, expected in [
+            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition)',
+             'sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy)',
+             'Client did not prioritize its own beam at capacity'),
+            (',p.UserId,academy.beamViewerPosition)', ',p.UserId)',
+             'Incoming packet at capacity did not show the beam crossing the defender'),
             ('hitText.BackgroundTransparency=.08', 'hitText.BackgroundTransparency=1', 'Combat cue lost its contrast backing'),
             ('hitText.AutomaticSize=Enum.AutomaticSize.X', 'hitText.AutomaticSize=nil', 'Combat cue must fit its text'),
             ('UDim2.new(.5,0,.5,-82),16,gold)', 'UDim2.new(.5,0,.5,-48),16,gold)', 'Combat cue dropped into the training nameplate lane'),
@@ -506,7 +726,8 @@ def main():
             ('math.clamp(offset:Dot(rig.direction),0,rig.length)\n    near=', 'math.max(0,offset:Dot(rig.direction))\n    near=', 'Ray extension beyond the endpoint counted as nearby'),
             ('math.clamp(offset:Dot(rig.direction),0,rig.length)\n local separation=', 'math.max(0,offset:Dot(rig.direction))\n local separation=', 'Camera guard reduced a beam beyond its endpoint'),
             ('local margin=rig.proximityQuiet and .75 or 0', 'local margin=0', 'Incoming beam flickered at the camera guard edge'),
-            ('nearRenderedSegment(rig,avatar,rig.width*.5+1+margin)', 'nearRenderedSegment(rig,avatar,rig.width*.5+1)', 'Off-axis avatar guard flickered at the edge'),
+            ('nearRenderedSegment(rig,avatar,avatarRadius+margin)', 'nearRenderedSegment(rig,avatar,avatarRadius)', 'Off-axis avatar guard flickered at the edge'),
+            ('avatarRadius=math.max(avatarRadius,ribbonRadius)', 'avatarRadius=rig.width*.5+1', 'High-tier outer ribbon bypassed the defender guard'),
             ('if not near and distance<=Style.DrawDistance then', 'if not near then', 'Culled beam counted as nearby'),
         ]:
             assert visual.count(old) == 1, old

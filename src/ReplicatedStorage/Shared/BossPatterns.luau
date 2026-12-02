@@ -23,7 +23,11 @@ function Patterns.Build(id,turn,x,z,radius,leash)
    shapes={forward(5.5,8,8)}
   else
    name="Pendulum sweep · step sideways";style="PendulumSweep"
-   shapes={lane(0,5,a+((turn-1)/2%2)*math.pi/2)}
+   local across=(turn-1)/2%2==1
+   -- The sideways variant crosses the target's committed position. Keep a
+   -- margin inside the reserved circle so its ends stay on the arena floor.
+   local offset=across and -math.min(math.sqrt(x*x+z*z),math.max(0,room-3)) or 0
+   shapes={lane(offset,5,a+(across and math.pi/2 or 0))}
   end
  elseif id=="golem" then
   if melee then
@@ -31,7 +35,13 @@ function Patterns.Build(id,turn,x,z,radius,leash)
    shapes={disk(0,0,12)}
   else
    name="Fault-line quake · find a corner";style="FaultLine"
-   shapes={lane(0,6,0),lane(0,6,math.pi/2)}
+   -- Keep the quarry grid, but commit the nearer axis through the challenger.
+   local maxOffset=math.max(0,room-3)
+   if math.abs(x)<=math.abs(z) then
+    shapes={lane(math.clamp(x,-maxOffset,maxOffset),6,0),lane(0,6,math.pi/2)}
+   else
+    shapes={lane(0,6,0),lane(math.clamp(-z,-maxOffset,maxOffset),6,math.pi/2)}
+   end
   end
  elseif id=="ignis" then
   if melee then
@@ -55,6 +65,22 @@ function Patterns.Build(id,turn,x,z,radius,leash)
    local distance=math.sqrt(x*x+z*z)
    if distance>=8 then a-=math.asin(6/distance) end
    for _,side in ipairs({-1,1}) do table.insert(shapes,lane(side*6,4,a)) end
+  end
+ elseif id=="aurelia" then
+  if melee then
+   name="Trident thrust · step back or aside";style="TridentThrust";push=4.5
+   shapes={forward(8,11,15)}
+  else
+   name="Anthem trident · slip between lanes";style="AnthemLanes"
+   for i=-1,1 do table.insert(shapes,lane(i*8,3.5,a)) end
+  end
+ elseif id=="typhon" then
+  if melee then
+   name="Mace slam · leave the circle";style="TremorSlam";push=6
+   shapes={disk(0,0,13)}
+  else
+   name="Tremor drums · find a corner";style="TremorCross"
+   shapes={lane(0,7,a),lane(0,7,a+math.pi/2)}
   end
  elseif id=="conductor" then
   if melee then

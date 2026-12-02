@@ -6,13 +6,17 @@ p=argparse.ArgumentParser();p.add_argument('--baseline',action='store_true');p.a
 name='src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 client=subprocess.check_output(['git','show','327e1dd:'+name],cwd=root,text=True,encoding='utf-8') if args.baseline else (root/name).read_text(encoding='utf-8')
 a=client.index(' cueContext();gameplayAudio:Step(os.clock(),dt)',client.index('connectClient(Run.RenderStepped'))
-fragment=client[a:client.index(' aimInfo.Text=',a)]
+# Include both sides of the old cadence ordering so the frozen baseline still
+# exercises audio after the throttle without collecting unrelated HUD state.
+b=max(client.index(' attackAudio:Step(',a),client.index(' elapsed+=dt;',a))
+fragment=client[a:client.index('\n',b)+1]
 context=client[client.index('local function cueContext()'):client.index('local function playGameplayCue(')]
 setup=r'''
 local Mix=require('../src/StarterPlayer/StarterPlayerScripts/BeamAudioMix')
 local settings=require('../src/ReplicatedStorage/Shared/AttackAudioConfig')
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.0000001 end
+local academy={} -- No boss warning card in the audio-only fixture.
 local p={SetAttribute=function()end}
 local function make()
  local now=0;local os={clock=function()return now end};local elapsed=0

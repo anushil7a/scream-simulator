@@ -1,9 +1,9 @@
-"""Original Map10 eastern finish; append-only cosmetic geometry, no gameplay edits.
+"""Original Map10 eastern finishes and the southern bridge guard.
 
 Reference: actual MAP-10_Master_Overworld_Blueprint.jpg pixels, MAP10_REVIEW.md
 vault make-map/style/level-flow guidance. Preserve the readable two bridges,
-crater boss disk and east approach to the tethered shrine. The caller owns
-noncollision for every emitted prop. No external meshes, scripts or textures.
+crater boss disk and east approach to the tethered shrine. The builder enables
+collision on the southern guard body and cap. No external meshes, scripts or textures.
 """
 import math
 
@@ -21,9 +21,9 @@ def add(box, disk, line):
     # narrow incandescent center. Flat, nonphysical art never becomes damage.
     channels = [
         ((330, -210), (320, -165), 8),
-        ((320, -165), (315, -115), 7),
-        ((315, -115), (308, -74), 7),
-        ((308, -74), (310, -40), 8),
+        ((320, -165), (312, -115), 7),
+        ((312, -115), (305, -74), 7),
+        ((305, -74), (310, -40), 8),
         ((310, -40), (280, 5), 7),
         ((310, -40), (335, 0), 6),
         ((335, 0), (355, 75), 8),
@@ -33,14 +33,13 @@ def add(box, disk, line):
         ((393, -75), (420, -135), 7),
         ((420, -135), (395, -185), 7),
         ((320, -165), (269, -125), 4),
-        ((308, -74), (274, -60), 4),
+        ((305, -74), (274, -60), 4),
         ((335, 0), (369, 18), 4),
         ((405, 5), (449, -12), 4),
         ((420, -135), (456, -158), 4),
         ((395, -185), (365, -215), 4),
     ]
     for i, (a, b, width) in enumerate(channels):
-        # This source deliberately skirts the full existing radius32 boss pad.
         for layer, extra, y, color, mat in [
             ('Shoulder', 5, 32.48, [60, 40, 45], 'Slate'),
             ('Melt', 0, 32.58, [184, 62, 22], 'SmoothPlastic'),
@@ -49,11 +48,11 @@ def add(box, disk, line):
             line(f'EastLava{i}{layer}', [a[0], y, a[1]],
                  [b[0], y, b[1]], width + extra, .10, color, material=mat)
 
-    # Broken crater lip frames the reserved boss pad without entering its
-    # radius32 floor. Dark matte plates, not a second neon combat boundary.
+    # Keep the crater rim outside Ignis's 38-stud combat area so it cannot
+    # cover the ends of ground warnings. The plates extend inward by about 3 studs.
     for i in range(10):
         a = i * math.tau / 10
-        x, z = 350 + math.cos(a) * 39, -80 + math.sin(a) * 39
+        x, z = 350 + math.cos(a) * 42, -80 + math.sin(a) * 42
         box(f'EastCraterLip{i}', [x, 32.8, z], [6, 1.3, 15],
             [83, 65, 69] if i % 3 else [106, 80, 72],
             rot=[0, -math.degrees(a), (i % 3 - 1) * 5], material='Slate')
@@ -75,21 +74,35 @@ def add(box, disk, line):
         box(f'EastMineralSeam{i}', [x - 5, 43 + height * .46, z - 5],
             [2, height * .43, 3], ash, rot=[lean, turn, lean * .35], material='Rock')
 
-    # Bridge edge engineering, not obstacles: continuous iron side stringers,
-    # warm cap rails, spaced riveted uprights and underslung diagonal braces.
-    # Endpoints and clear widths exactly track the existing two walking ramps.
+    # Both sets of rails follow their original walking decks.
     bridges = [([90, 32, -190], [300, 32, -180], 28),
                ([170, 16, 40], [300, 32, 40], 30)]
     for bi, (a, b, width) in enumerate(bridges):
         dx, dz = b[0] - a[0], b[2] - a[2]
         distance = math.hypot(dx, dz)
         nx, nz = -dz / distance, dx / distance
-        def at(t, side, dy):
-            return [a[0] + dx * t + nx * side * (width / 2 + 2.8),
+        def at(t, side, dy, edge=width / 2 + 2.8):
+            return [a[0] + dx * t + nx * side * edge,
                     a[1] + (b[1] - a[1]) * t + dy,
-                    a[2] + dz * t + nz * side * (width / 2 + 2.8)]
+                    a[2] + dz * t + nz * side * edge]
         for side in (-1, 1):
             prefix = f'EastBridge{bi}Side{side}'
+            if bi == 1:
+                # One continuous iron parapet overlaps the deck edge. Its copper
+                # cap is the highest solid; ribs and rivets dress its outer face.
+                edge = width / 2 - .25
+                line(prefix + 'Stringer', at(0, side, .62, edge), at(1, side, .62, edge),
+                     1.25, 5.55, iron, material='Metal')
+                line(prefix + 'CapRail', at(0, side, 3.57, edge), at(1, side, 3.57, edge),
+                     1.62, .5, copper, material='Metal')
+                for j in range(5):
+                    t = (.8 + (distance - 1.6) * j / 4) / distance
+                    box(prefix + f'Post{j}', at(t, side, .68, edge), [1.2, 5.45, 1.5], slate, material='Metal')
+                    box(prefix + f'Rivet{j}', at(t, side, 2.82, edge + .75), [.42, .42, .16], copper, material='Metal')
+                for j in range(4):
+                    line(prefix + f'Truss{j}', at(j / 4, side, -1.65, edge + .63),
+                         at((j + 1) / 4, side, 2.92, edge + .63), .17, .31, slate, material='Metal')
+                continue
             line(prefix + 'Stringer', at(0, side, -1.5), at(1, side, -1.5),
                  2.6, 4, iron, material='Metal')
             line(prefix + 'CapRail', at(0, side, 6.8), at(1, side, 6.8),

@@ -4,11 +4,23 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from build_world_pair import PROTECTED_IDS
+
 HALL = ROOT / 'prototypes/resonance-arena'
 TRAVEL = HALL / 'travel'
+
+
+def validate_test_ids(parser, ids):
+    universe, city, hall = ids
+    if not all(0 < value < 2**53 for value in ids) or city == hall:
+        parser.error('Use a positive approved test universe ID and distinct positive test place IDs.')
+    if PROTECTED_IDS.intersection(ids):
+        parser.error('The travel test pair cannot target known production IDs.')
 
 
 def place(role, universe, source, destination, temporary, out):
@@ -39,22 +51,29 @@ def place(role, universe, source, destination, temporary, out):
             'sourcePlaceId': source, 'destinationPlaceId': destination}
 
 
-def main():
+def main(output_dir=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--test-ids', type=int, nargs=3, metavar=('UNIVERSE', 'CITY', 'HALL'))
     args = parser.parse_args()
     universe, city, hall = args.test_ids or (0, 0, 0)
-    if args.test_ids and (not all(0 < n < 2**53 for n in (universe, city, hall)) or city == hall):
-        parser.error('Use a positive approved test universe ID and distinct positive test place IDs.')
-    out = ROOT / 'build' / 'world-travel'
+    if args.test_ids:
+        validate_test_ids(parser, args.test_ids)
+    out = output_dir or ROOT / 'build' / 'world-travel'
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='world-travel-') as directory:
+    with tempfile.TemporaryDirectory(prefix='world-travel-', dir=out) as directory:
         temporary = Path(directory)
-        artifacts = [place('City', universe, city, hall, temporary, out), place('Hall', universe, hall, city, temporary, out)]
-    manifest = {'mode': 'studio-test' if args.test_ids else 'zero-id-rehearsal', 'universeId': universe,
-                'artifacts': artifacts, 'scope': 'Map geometry and travel only. No gameplay profiles or commerce.'}
-    suffix = 'studio-test' if args.test_ids else 'rehearsal'
-    (out / f'{suffix}.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        artifacts = [place('City', universe, city, hall, temporary, temporary),
+                     place('Hall', universe, hall, city, temporary, temporary)]
+        manifest = {'mode': 'studio-test' if args.test_ids else 'zero-id-rehearsal', 'universeId': universe,
+                    'artifacts': artifacts, 'scope': 'Map geometry and travel only. No gameplay profiles or commerce.'}
+        suffix = 'studio-test' if args.test_ids else 'rehearsal'
+        filename = f'{suffix}.json'
+        (temporary / filename).write_text(json.dumps(manifest, indent=2) + '\n')
+        (out / filename).unlink(missing_ok=True)
+        for artifact in artifacts:
+            name = artifact['file']
+            (temporary / name).replace(out / name)
+        (temporary / filename).replace(out / filename)
 
 
 if __name__ == '__main__':

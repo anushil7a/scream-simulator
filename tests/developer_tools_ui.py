@@ -23,7 +23,8 @@ local action={FireServer=function(_,verb,arg)table.insert(calls,{verb,arg})end}
 local function button(parent,key,text,size,pos,callback)
  local b={text=text,size=size,Position=pos,call=callback};buttons[key]=b;return b
 end
-local function render(isStudio,flight,online)
+local function render(isStudio,flight,online,hall)
+ Config.ResonanceLayout=hall and {} or nil
  capability=online;data.devAccess=true;data.testBeamAvailable=true
  localFlightTools=flight==true;studio=isStudio;buttons={};calls={};academy.testerToolsVisible=nil
 """
@@ -63,6 +64,14 @@ capability=false;buttons.Fly.call();check(#calls==0,'Queued Fly dispatched after
 academy.layoutTestCommands(academy.testToolsAllowed());check(not buttons.Fly.Visible and buttons.XP.Position.Y==0,'Revoke did not restore original normal-command layout')
 for _,v in ipairs({false,1,'true'})do render(false,false,v);check(not buttons.Fly.Visible,'Malformed/missing online capability showed Fly')end
 render(false,false,true);data.devAccess=false;buttons.Fly.call();check(#calls==0,'Fly bypassed per-user State gate')
+for _,localHall in ipairs({false,true}) do
+ render(localHall,localHall,not localHall,true)
+ check(buttons.Beach==nil,'Hall advertised the absent Beach destination')
+ check(buttons.Arena~=nil and buttons.Hub~=nil,'Hall lost supported destinations')
+ buttons.Arena.call();check(calls[1][1]=='DevCommand' and calls[1][2]=='Arena','Hall Arena sends the wrong command')
+end
+render(false,false,true)
+buttons.Beach.call();check(calls[1][1]=='DevCommand' and calls[1][2]=='Beach','Overworld Beach control changed')
 print('PASS '..checks..' actual test-tool UI checks; synthetic geometry and events only')
 """
 def run(code,expected=None):
@@ -84,3 +93,4 @@ if __name__=='__main__':
   run(code.replace('{"AddLevels","+10 levels"},',''),'Missing +10 test-level control')
   run(code.replace('math.ceil(index/2)*47','47'),'Test control outside scroll canvas')
   run(code.replace('data.devAccess==true','data.devAccess~=nil'),'Test-tools visibility trusts nonboolean access')
+  run(code.replace('if not Config.ResonanceLayout then','if true then'),'Hall advertised the absent Beach destination')

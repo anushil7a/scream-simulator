@@ -5,7 +5,8 @@ ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--baseline',action='store_true');p.add_argument('--negative-controls',action='store_true');args=p.parse_args()
 b=(ROOT/'src/ServerScriptService/Bootstrap.server.luau').read_text(encoding='utf-8')
 c=subprocess.check_output(['git','show','44f1f60:src/StarterPlayer/StarterPlayerScripts/Client.client.luau'],cwd=ROOT,text=True,encoding='utf-8') if args.baseline else (ROOT/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
-dispatch=b[b.index('action.OnServerEvent:Connect(function'):b.index('\nlocal function joined(p)')]
+dispatch_start=b.index('action.OnServerEvent:Connect(')
+dispatch=b[dispatch_start:b.index('\nend)\n',dispatch_start)+len('\nend)\n')]
 helper=c[c.index('local sprinting=false'):c.index('\nlocal function targetCovered(')]
 step=b[b.index('local function stepSprint('):b.index('\ntask.spawn(function()',b.index('local function stepSprint('))]
 setup=r'''

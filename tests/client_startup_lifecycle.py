@@ -13,7 +13,7 @@ EXPECTED_COMMON = [
  'wait:PlayerScripts/BeamScreenFeedback','require:BeamScreenFeedback','wait:PlayerScripts/NotificationQueue','require:NotificationQueue',
  'wait:PlayerScripts/NoticeLayout','require:NoticeLayout','wait:PlayerScripts/NoticeView','require:NoticeView']
 EXPECTED_AUTO = ['wait:Shared/SustainedAttack','require:SustainedAttack','wait:Shared/VoiceActivation','require:VoiceActivation','wait:PlayerScripts/SustainedControls','require:SustainedControls']
-EXPECTED_TAIL = ['wait:PlayerScripts/VoiceReactor','require:VoiceReactor','wait:PlayerScripts/HitFeedback','require:HitFeedback','wait:Shared/NavigationCatalog','require:NavigationCatalog','wait:Shared/TrainingRules','require:TrainingRules','wait:Shared/BossCatalog','require:BossCatalog','wait:PlayerScripts/NavigationGuide','require:NavigationGuide','wait:PlayerScripts/BeamVisuals','require:BeamVisuals']
+EXPECTED_TAIL = ['wait:PlayerScripts/VoiceReactor','require:VoiceReactor','wait:PlayerScripts/HitFeedback','require:HitFeedback','wait:Shared/NavigationCatalog','require:NavigationCatalog','wait:Shared/TrainingRules','require:TrainingRules','wait:Shared/BossCatalog','require:BossCatalog','wait:Shared/BossRules','require:BossRules','wait:PlayerScripts/NavigationGuide','require:NavigationGuide','wait:PlayerScripts/BeamVisuals','require:BeamVisuals']
 SETUP=r'''
 local RealControls=require("../src/StarterPlayer/StarterPlayerScripts/SustainedControls")
 local RealTestBeamTools=require("../src/StarterPlayer/StarterPlayerScripts/TestBeamTools")
@@ -40,7 +40,7 @@ local methods={}
 local mt={__index=function(t,k)
  if methods[k] then return methods[k] end
  if k=="Parent" or k=="dead" then return nil end
- if k=='Destroying' or k=='ChildAdded' or k=='AncestryChanged' or k=='Activated' or k=='InputBegan' or k=='InputEnded' or k=='OnClientEvent' or k=='CharacterAdded' or k=='CharacterRemoving' or k=='PlayerRemoving' or k=='Heartbeat' or k=='RenderStepped' or k=='GamepadDisconnected' or k=='JumpRequest' or k=='WindowFocusReleased' or k=='WindowFocused' or k=='MenuOpened' then local s=signal(t.Name..'.'..k);rawset(t,k,s);return s end
+ if k=='Destroying' or k=='ChildAdded' or k=='ChildRemoved' or k=='AncestryChanged' or k=='Activated' or k=='InputBegan' or k=='InputChanged' or k=='InputEnded' or k=='OnClientEvent' or k=='CharacterAdded' or k=='CharacterRemoving' or k=='PlayerRemoving' or k=='Heartbeat' or k=='RenderStepped' or k=='GamepadDisconnected' or k=='JumpRequest' or k=='WindowFocusReleased' or k=='WindowFocused' or k=='MenuOpened' or k=='MenuClosed' then local s=signal(t.Name..'.'..k);rawset(t,k,s);return s end
  for _,o in ipairs(objects)do if rawget(o,"Parent")==t and rawget(o,"Name")==k then return o end end
  return nil
 end}
@@ -68,10 +68,15 @@ workspace.CurrentCamera=object('Camera',workspace);workspace.CurrentCamera.Viewp
 function workspace:GetServerTimeNow()return 100 end
 local services={};function game:GetService(n)assert(services[n],'Missing service '..n);return services[n] end
 for _,n in ipairs({'Players','ReplicatedStorage','UserInputService','RunService','TweenService','Debris','TextService','GuiService','HttpService','CollectionService','ProximityPromptService'})do services[n]=object(n,game)end
+function services.CollectionService:GetTagged(_)return {} end
+function services.CollectionService:GetInstanceAddedSignal(tag)return self:GetPropertyChangedSignal('added:'..tag)end
+function services.CollectionService:GetInstanceRemovedSignal(tag)return self:GetPropertyChangedSignal('removed:'..tag)end
 services.ProximityPromptService.PromptShown=signal('PromptShown')
 local player=object('Player',services.Players);services.Players.LocalPlayer=player
 player.CameraMode='original';player.CameraMinZoomDistance=.5;player.CameraMaxZoomDistance=12
 player.PlayerGui=object('PlayerGui',player);player.Character=nil
+player.PlayerGui.ChildAdded=signal('PlayerGui.ChildAdded')
+player.PlayerGui.ChildRemoved=signal('PlayerGui.ChildRemoved')
 services.GuiService.TouchControlsEnabled=true;services.GuiService.ReducedMotionEnabled=false
 local scriptParent=object('PlayerScripts',player);local script=object('Client',scriptParent)
 local shared=object('Shared',services.ReplicatedStorage);services.ReplicatedStorage.Shared=shared
@@ -93,17 +98,21 @@ local function resource(name)
  local o={name=name,destroyed=0,ready=false,power=0,gate={OnPower=.5},sequence=0}
  function o:Destroy()self.destroyed+=1;table.insert(cleanupOrder,name);if variant=="cleanup-error" and name=="Microphone" then error("fixture cleanup error")end end
  function o:Clear()end
+ function o:Remove()end
  function o:Cancel()end
  function o:Pulse()end
  if name~='NotificationQueue' and name~='HitFeedback' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
 end
-for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','TrainingRules','BossCatalog','NavigationGuide','TestBeamTools'})do
+for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
 modules.TestBeamTools=RealTestBeamTools
 modules.DodgeVisuals={Destroy=function()end,Play=function()end}
-modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
+modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
+modules.SustainedAttack=require("../src/ReplicatedStorage/Shared/SustainedAttack")
+modules.Config.Quests={}
+function modules.Config.GetQuest(id) for _,quest in ipairs(modules.Config.Quests) do if quest.id==id then return quest end end end
 modules.DamageReadout.new=function(parent) return {root=object("DamageReadout",parent),Clear=function()end} end
 modules.VoiceReactor.new=function(parent)
  local root=object('MicPower',parent)
@@ -200,12 +209,11 @@ end
 print('END frames='..frames..' sync='..sync..' objects='..#objects..' resources='..#owned)
 '''
 def run(source,automatic=True,pause=0,mode='destroy',fixed=False,variant='normal'):
- # Execute only the exact production touch-write statement inside Client lexical scope.
- # This does not run or simulate the rest of RenderStepped.
+ # Exercise the production touch helper before retiring the client.
  if variant in ('touch-owned','touch-replacement'):
-  line=next(line for line in source.splitlines() if 'lastTouchControls=showTouchControls;' in line)
-  source+='\nUIS.TouchEnabled=true\nlocal showTouchControls=false\n'+line+'\n'
-  if variant=='touch-replacement':source+='showTouchControls=true\n'+line+'\nGuiService.TouchControlsEnabled=false\n'
+  source+='\nupdateTouchControls(true)\n'
+  if variant=='touch-replacement':
+   source+='GuiService.TouchControlsEnabled=true\nupdateTouchControls(true)\nGuiService.TouchControlsEnabled=false\n'
  text=SETUP.replace('VARIANT',repr(variant)).replace('FIXED',str(fixed).lower()).replace('AUTO',str(automatic).lower()).replace('PAUSE',str(pause))+source+TAIL.replace('INVALIDATE',repr(mode))
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:f.write(text);path=Path(f.name)
  try:return subprocess.run(['luau',str(path)],capture_output=True,text=True,timeout=15)
@@ -217,7 +225,7 @@ if __name__=='__main__':
  for auto in [False,True]:
   r=run(source,auto,fixed=not args.baseline);assert r.returncode==0,r.stdout+r.stderr
   boundaries=re.findall(r'^BOUNDARY (\d+) (.+)$',r.stdout,re.M)
-  expected=([name for name in EXPECTED_COMMON if args.baseline or name not in ('wait:Shared/FirstBeamGuide','require:FirstBeamGuide')])+(EXPECTED_AUTO if auto else [])+([name for name in EXPECTED_TAIL if not args.baseline or not any(module in name for module in ("VoiceReactor","NavigationCatalog","TrainingRules","BossCatalog","NavigationGuide"))])+(['wait:PlayerScripts/SustainedBeams','require:SustainedBeams'] if auto else [])
+  expected=([name for name in EXPECTED_COMMON if args.baseline or name not in ('wait:Shared/FirstBeamGuide','require:FirstBeamGuide')])+(EXPECTED_AUTO if auto else [])+([name for name in EXPECTED_TAIL if not args.baseline or not any(module in name for module in ("VoiceReactor","NavigationCatalog","TrainingRules","BossCatalog","BossRules","NavigationGuide"))])+(['wait:PlayerScripts/SustainedBeams','require:SustainedBeams'] if auto else [])
   if not args.baseline:
    expected[2:2]=['wait:PlayerScripts/DodgeVisuals','require:DodgeVisuals']
    remote_boundary=expected.index('wait:Player/PlayerGui')
@@ -245,8 +253,10 @@ if __name__=='__main__':
    mutations=[('table.insert(clientConnections,script.Destroying:Connect(retireClient))','',1,'destroy','normal'),('if not clientDestroyed and not script:IsDescendantOf(game) then retireClient() end','',1,'ancestor','normal'),('if clientDestroyed then attemptClientCleanup(cleanup) else table.insert(clientCleanups,cleanup) end','if not clientDestroyed then table.insert(clientCleanups,cleanup) end',0,'destroy','late-Microphone'),('if shopUsed then ShopUI.Clear() end','ShopUI.Clear()',0,'destroy','normal'),('if screamEffectsUsed then ScreamEffects.Clear() end','ScreamEffects.Clear()',0,'destroy','normal'),('if beamVisualsUsed then BeamVisuals.Clear() end','BeamVisuals.Clear()',0,'destroy','normal')]
    mutations += [('screamEffectsUsed=true;ScreamEffects.Render(', 'ScreamEffects.Render(',0,'destroy','used-effects'),('if verb=="SustainedStop" or not clientDestroyed then','if not clientDestroyed then',0,'destroy','active-stop'),('local ok=pcall(callback)','callback();local ok=true',0,'destroy','cleanup-error')]
    mutations += [('ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)','ownClient(function() closeMenu() end)',0,'destroy','used-shop-switch')]
-   restore='if lastTouchControls~=nil and GuiService.TouchControlsEnabled==lastTouchControls then GuiService.TouchControlsEnabled=originalTouchControls end'
-   mutations += [(restore,'',0,'destroy','touch-owned'),(restore,'GuiService.TouchControlsEnabled=originalTouchControls',0,'destroy','touch-replacement')]
+   release='ownClient(function() updateTouchControls(false) end)'
+   revoke='elseif touchControlsClaim and GuiService.TouchControlsEnabled then\n   touchControlsClaim=false'
+   mutations += [(release,'',0,'destroy','touch-owned'),
+                 (revoke,'elseif false then',0,'destroy','touch-replacement')]
    for old,new,pause,mode,variant in mutations:
     assert source.count(old)==1,old
     r=run(source.replace(old,new),True,pause,mode,True,variant)

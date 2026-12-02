@@ -74,7 +74,10 @@ local function graph(old,current,a,b,oldTimer,newTimer,boost)
    local brandedLabel=key=='Text' and type(a.Text)=='string' and (a.Text:find(' / ',1,true)~=nil or a.Text=='FREERUNNER')
    local purchaseState=a.ClassName=='TextButton' and string.sub(a.Name,1,3)=='Buy'
      and (key=='BackgroundColor3' or key=='Selectable' or key=='Interactable')
-   if not brandedLabel and not purchaseState then
+   local savedActivation=(b.Name=='ActivateXP' or b.Name=='ActivateCoins') and (key=='Selectable' or key=='Interactable')
+   if savedActivation then
+    check(b[key]==b.AutoButtonColor,'Saved boost focus disagreed with availability: '..b.Name..' '..key)
+   elseif not brandedLabel and not purchaseState then
     check(equal(a[key],b[key]),'Protected UI property changed: '..tostring(a.Name)..' '..key)
    end
   end

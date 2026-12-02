@@ -19,13 +19,31 @@ function View.new(parent,text)
  connect(scroll:GetPropertyChangedSignal("CanvasPosition"),function()self.pauseUntil=os.clock()+1 end)
  return self
 end
-function View:Update(message,layout,visible,now,textSize,entry)
+function View:PageDown(now)
+ if not self.visible or not self.overflow or not self.gamepad or self.destroyed then return false end
+ local position=self.scroll.CanvasPosition
+ local nextY=math.min(position.Y+self.visibleHeight-16,self.contentHeight-self.visibleHeight)
+ if nextY<=position.Y then return false end
+ -- A parked pointer should not hold the queue after the player pages with a controller.
+ self.hover=false
+ self.pauseUntil=now+1
+ self.canAdvance=false
+ self.scroll.CanvasPosition=Vector2.new(position.X,nextY)
+ return true
+end
+function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  if self.destroyed then return end
  local fresh=false
  if message~=self.message or entry~=self.entry then self.entry=entry;self.message=message;fresh=true;self.text.Text=message;self.scroll.CanvasPosition=Vector2.zero;self.atBottom=false;self.key=nil;self.renderedHeight=nil;self.renderedHintHeight=nil end
  self.layout=layout;self.visible=visible==true and layout.available and message~=""
  self.root.Visible=self.visible;self.text.Visible=message~=""
  if not self.visible then self.hover=false;return end
+ if self.gamepad~=(gamepad==true) then
+  self.gamepad=gamepad==true
+  self.hint.Text=self.gamepad and "RT / R2: scroll" or "Scroll for full notice"
+  self.renderedHintHeight=nil;self.key=nil
+  fresh=true
+ end
  self.root.Position=UDim2.fromOffset(layout.x,layout.y)
  local rendered=self.text.TextBounds
  if not fresh and rendered and self.measuredHeight and rendered.Y>self.measuredHeight then self.renderedHeight=rendered.Y;self.key=nil end

@@ -9,7 +9,7 @@ function TestBeam.LocalFixture(localFixture)
 end
 function TestBeam.Available(authorized,localFixture)
  return authorized==true and (TestBeam.LocalFixture(localFixture)
-  or Access.IsCityPreviewTools(game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId))
+  or Access.IsOnlinePreviewTools(game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId))
 end
 function TestBeam.new(Combat,directionFor,Attack)
  local api={}

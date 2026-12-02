@@ -92,6 +92,68 @@ local function nameplate(parent, words)
     return text,health,track,fill,panel
 end
 
+local function trainingBillboard(parent, tier)
+    local sign = part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false)
+    sign.Transparency = 1
+    local words = billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\nMove out of red rings",Vector3.zero,280)
+    words.Parent.Size = UDim2.fromOffset(280,76)
+    words.Parent.MaxDistance = 100
+end
+
+local function trainingCourtSign(parent, tier)
+    local mount = CFrame.new(tier.x-15,tier.y,tier.z+34)*CFrame.Angles(0,math.rad(-23),0)
+    local timber = Color3.fromRGB(142,97,63)
+    local copper = Color3.fromRGB(177,119,64)
+    local ivory = Color3.fromRGB(223,220,197)
+    local accent = tier.id=="brawler" and Color3.fromRGB(246,171,147) or Color3.fromRGB(252,216,137)
+    local function trim(name, size, offset, color, material, solid)
+        local p = part(parent,name,size,mount*CFrame.new(offset),color,material,solid==true)
+        p.CanTouch = false
+        return p
+    end
+    local postHeight = 6.12
+    for _,side in {-1,1} do
+        trim("Training board footing",Vector3.new(1.5,.34,1.5),Vector3.new(side*3.6,.14,0),ivory,Enum.Material.Limestone)
+        trim("Training board post",Vector3.new(.46,postHeight,.52),Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,true)
+    end
+    local board = trim("TrainingSign_"..tier.id,Vector3.new(10.1,4.46,.45),Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,true)
+    local rows = {
+        {tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,accent},
+        {tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
+        {"Hit with a beam to start sparring",.56,.17,ivory},
+        {"Move out of red rings",.76,.17,Color3.fromRGB(234,185,151)},
+    }
+    for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
+        local screen = Instance.new("SurfaceGui")
+        screen.Name = "TrainingIntroduction"
+        screen.Face = face
+        screen.CanvasSize = Vector2.new(560,240)
+        screen.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+        screen.MaxDistance = 85
+        screen.LightInfluence = .15
+        screen.AlwaysOnTop = false
+        screen.Active = false
+        screen.Parent = board
+        local panel = Instance.new("Frame")
+        panel.Size = UDim2.fromScale(.968,.938)
+        panel.Position = UDim2.fromScale(.016,.031)
+        panel.BorderSizePixel = 0
+        panel.BackgroundColor3 = Color3.fromRGB(34,57,70)
+        panel.Parent = screen
+        for index,row in ipairs(rows) do
+            local text = Instance.new("TextLabel")
+            text.Size = UDim2.fromScale(.9,row[3])
+            text.Position = UDim2.fromScale(.05,row[2])
+            text.BackgroundTransparency = 1
+            text.Font = index==1 and Enum.Font.GothamBold or Enum.Font.GothamMedium
+            text.TextColor3 = row[4]
+            text.TextScaled = true
+            text.Text = row[1]
+            text.Parent = panel
+        end
+    end
+end
+
 local function vehicle(parent, kind, paint)
     local model = Instance.new("Model")
     model.Name = kind .. "Car"
@@ -304,8 +366,8 @@ local function trainerOutfit(model,torso,leftArm,rightArm,leftLeg,rightLeg,tier)
     accessory(model,torso,"AcademySeamRight",Vector3.new(.07,1.12,.06),CFrame.new(.73,.12,-.7),navy)
     accessory(model,leftLeg,"AcademyKneeLeft",Vector3.new(.68,.54,.16),CFrame.new(0,0,-.58),ivory)
     accessory(model,rightLeg,"AcademyKneeRight",Vector3.new(.68,.54,.16),CFrame.new(0,0,-.58),ivory)
-    accessory(model,leftLeg,"AcademyBootLeft",Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0),ivory)
-    accessory(model,rightLeg,"AcademyBootRight",Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0),ivory)
+    accessory(model,leftLeg,"AcademyBootLeft",Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05),ivory)
+    accessory(model,rightLeg,"AcademyBootRight",Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05),ivory)
     accessory(model,torso,"AcademyRank",Vector3.new(.36,.16,.08),CFrame.new(-.48,.52,-.72),accent)
     accessory(model,torso,"AcademyBuckle",Vector3.new(.36,.3,.13),CFrame.new(0,-.77,-.59),navy)
 end
@@ -632,7 +694,13 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
     local shoeColor = avatarRng:NextNumber() < 0.5 and Color3.fromRGB(38, 42, 47) or Color3.fromRGB(230, 224, 209)
     accessory(model, ll, "LeftShoe", Vector3.new(1.05, 0.43, 1.22), CFrame.new(0, -0.78, -0.1), shoeColor)
     accessory(model, rl, "RightShoe", Vector3.new(1.05, 0.43, 1.22), CFrame.new(0, -0.78, -0.1), shoeColor)
-    if outfit == 1 then
+    if role=="Gardener" and job then
+        local upright=CFrame.Angles(0,0,math.pi/2)
+        local straw=Color3.fromRGB(218,181,119)
+        accessory(model,head,"GardenHatBrim",Vector3.new(.15,2.85,2.56),CFrame.new(0,.51,0)*upright,straw,Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+        accessory(model,head,"GardenHatCrown",Vector3.new(.48,1.97,1.65),CFrame.new(0,.775,0)*upright,straw,Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+        accessory(model,head,"GardenHatBand",Vector3.new(.13,2.00,1.68),CFrame.new(0,.615,0)*upright,Color3.fromRGB(60,96,81),Enum.Material.Fabric,Enum.PartType.Cylinder)
+    elseif outfit == 1 then
         accessory(model, head, "Beanie", Vector3.new(2.2, 0.6, 1.25), CFrame.new(0, 0.66, 0), hairColor, Enum.Material.Fabric, Enum.PartType.Ball)
         accessory(model, head, "BeanieBand", Vector3.new(2.24, 0.22, 1.3), CFrame.new(0, 0.34, 0), shirt, Enum.Material.Fabric, Enum.PartType.Ball)
     elseif outfit == 2 then
@@ -647,6 +715,9 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         accessory(model, head, "Hair", Vector3.new(2.17, 0.62, 1.27), CFrame.new(0, 0.66, 0), hairColor, nil, Enum.PartType.Ball)
         for _, dx in ipairs({-1.07, 1.07}) do
             accessory(model, head, "HeadphoneEar", Vector3.new(0.35, 0.8, 0.7), CFrame.new(dx, 0.05, 0), C.dark)
+            local side=math.sign(dx)
+            accessory(model,head,"HeadphoneYoke",Vector3.new(.16,.64,.32),
+                CFrame.new(side*1.055,.67,0)*CFrame.Angles(0,0,side*.12),C.dark,Enum.Material.SmoothPlastic)
         end
         accessory(model, head, "HeadphoneBand", Vector3.new(2.3, 0.18, 0.5), CFrame.new(0, 1.0, 0), C.dark)
     else
@@ -688,10 +759,35 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         accessory(model,torso,"GuitarSoundhole",Vector3.new(.45,.45,.04),CFrame.new(.2,-.1,-1.17),Color3.fromRGB(55,41,32),nil,Enum.PartType.Ball)
         accessory(model,torso,"GuitarNeck",Vector3.new(.35,2.3,.17),CFrame.new(-.3,.9,-.92)*CFrame.Angles(0,0,-.35),Color3.fromRGB(112,74,47),Enum.Material.Wood)
     elseif role=="Gardener" then
-        local canGrip=CFrame.new(0,-1.15,-.35)*CFrame.Angles(-1.15,0,0)
-        jobTool=accessory(model,ra,"WateringCan",Vector3.new(.9,.85,.7),canGrip,Color3.fromRGB(77,133,123),Enum.Material.Metal)
-        accessory(model,ra,"CanSpout",Vector3.new(.2,.2,.9),canGrip*CFrame.new(0,.1,-.65),Color3.fromRGB(77,133,123),Enum.Material.Metal)
-        local outlet=Instance.new("Attachment");outlet.Position=Vector3.new(0,.1,-1.1);outlet.Parent=jobTool
+        local apron=Color3.fromRGB(153,127,88)
+        accessory(model,torso,"GardenApron",Vector3.new(1.58,1.49,.14),CFrame.new(0,-.18,-.55),apron,Enum.Material.SmoothPlastic)
+        accessory(model,torso,"GardenApronTie",Vector3.new(2.04,.19,1.06),CFrame.new(0,-.56,0),apron,Enum.Material.SmoothPlastic)
+        accessory(model,torso,"GardenApronBackStrap",Vector3.new(.21,1.37,.09),CFrame.new(0,.03,.53)*CFrame.Angles(0,0,.39),apron,Enum.Material.SmoothPlastic)
+
+        local enamel=Color3.fromRGB(73,133,137)
+        local edging=Color3.fromRGB(210,167,96)
+        local grip=CFrame.new(0,-1.15,-.35)*CFrame.Angles(-1.15,0,0)
+        local tankAxis=CFrame.Angles(0,0,math.pi/2)
+        jobTool=accessory(model,ra,"WateringCan",Vector3.new(.76,1.02,.94),grip*tankAxis,enamel,Enum.Material.Metal,Enum.PartType.Cylinder)
+        accessory(model,ra,"CanRim",Vector3.new(.11,1.08,.99),grip*CFrame.new(0,.375,0)*tankAxis,edging,Enum.Material.Metal,Enum.PartType.Cylinder)
+        accessory(model,ra,"CanFoot",Vector3.new(.10,1.05,.97),grip*CFrame.new(0,-.375,0)*tankAxis,Color3.fromRGB(52,98,101),Enum.Material.Metal,Enum.PartType.Cylinder)
+        local function tube(name,a,b,diameter,color)
+            local frame=CFrame.lookAt((a+b)/2,b)*CFrame.Angles(0,math.pi/2,0)
+            return accessory(model,ra,name,Vector3.new((b-a).Magnitude,diameter,diameter),grip*frame,color,Enum.Material.Metal,Enum.PartType.Cylinder)
+        end
+        local neck=Vector3.new(0,-.08,-.35)
+        local rose=Vector3.new(0,.12,-1.23)
+        local tip=Vector3.new(0,-.015,-1.37)
+        tube("CanSpout",neck,rose,.19,enamel)
+        tube("CanRose",rose,tip,.47,edging)
+        local handleTop,handleBottom=Vector3.new(.65,.46,.62),Vector3.new(.68,-.14,.68)
+        tube("CanHandleTop",Vector3.new(.30,.28,.33),handleTop,.145,edging)
+        tube("CanHandleBack",handleTop,handleBottom,.145,edging)
+        tube("CanHandleBottom",handleBottom,Vector3.new(.30,-.26,.35),.145,edging)
+        local outlet=Instance.new("Attachment")
+        -- Preserve the rose's local pour axis through the tank's cylinder rotation.
+        outlet.CFrame=tankAxis:ToObjectSpace(CFrame.lookAt(tip,tip+(tip-rose)))
+        outlet.Parent=jobTool
         water=Instance.new("ParticleEmitter");water.Name="WaterDrops";water.EmissionDirection=Enum.NormalId.Front;water.Rate=12;water.Lifetime=NumberRange.new(.35,.6);water.Speed=NumberRange.new(1,2);water.Acceleration=Vector3.new(0,-12,0);water.Size=NumberSequence.new(.08);water.Color=ColorSequence.new(Color3.fromRGB(134,213,235));water.Enabled=false;water.Parent=outlet
     elseif role=="Artist" then
         jobTool=accessory(model,ra,"PaintBrush",Vector3.new(.14,1.3,.14),CFrame.new(0,-1.1,-.35),Color3.fromRGB(131,88,61),Enum.Material.Wood)
@@ -752,6 +848,7 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         bot.trainingRoamStep=index
         model:SetAttribute("TrainingTier",training.id)
         Collection:AddTag(head,"TrainingAimHead")
+        nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)
         nameLabel.Parent.MaxDistance=65
         return bot
     end
@@ -991,9 +1088,11 @@ function World.Build()
         end
         local pad=part(parent,"TrainingPad_"..tier.id,Vector3.new(64,.2,64),Vector3.new(tier.x,Config.CompactCity and (tier.y or 0)+.1 or 1.1,tier.z),padColor,Enum.Material.SmoothPlastic)
         if finishMap10 then pad.Transparency=1;pad.CastShadow=false end
-        local sign=part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false);sign.Transparency=1
-        local words=billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\n[E] Beams · hit to spar · dodge red rings",Vector3.zero,280)
-        words.Parent.Size=UDim2.fromOffset(280,76);words.Parent.MaxDistance=100
+        if finishMap10 and tier.id~="rookie" then
+            trainingCourtSign(parent,tier)
+        else
+            trainingBillboard(parent,tier)
+        end
         local bot=makeBot(parent,#World.Bots+1,tier.x,tier.z,"Fighter",nil,tier)
         local padSurface=pad.Position.Y+pad.Size.Y/2
         bot.trainingSurfaceY=math.max(padSurface,paintSurface or padSurface)

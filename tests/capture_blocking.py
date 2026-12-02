@@ -23,6 +23,10 @@ checks='''
 local checks=0
 local function check(value,message)assert(value,message);checks+=1 end
 check(not beamBlocked(),'Healthy available character blocked')
+attrs.TestFlight=true
+check(beamBlocked(),'Test Flight accepted capture')
+check(not blocked(),'Test Flight blocked ordinary gameplay input')
+attrs.TestFlight=false;check(not beamBlocked(),'Landing did not restore capture')
 humanoid.PlatformStand=true;check(beamBlocked(),'Ragdoll accepted capture')
 humanoid.PlatformStand=false;check(not beamBlocked(),'Ragdoll recovery remained blocked')
 humanoid.Health=0;check(beamBlocked(),'Dead character accepted capture');humanoid.Health=100

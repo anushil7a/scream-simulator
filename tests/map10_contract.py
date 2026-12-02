@@ -38,6 +38,36 @@ for code in (layout,(R/'src/ReplicatedStorage/Shared/Map10Geometry.luau').read_t
  row=next(line for line in code.splitlines() if line.startswith('{id="GardenCoast"'))
  check('size=Vector3.new('+','.join(map(str,coast_ramp['size']))+')' in row
        and 'collidable=true' in row,'Coast ramp runtime and preview support differ')
+descent=by_id['WestGardenDescent']
+x,y,z=descent['position']
+pitch=math.radians(descent['rotation'][0])
+top_y=y+math.cos(pitch)
+top_z=z+math.sin(pitch)
+def descent_top(z):
+ return top_y-math.tan(pitch)*(z-top_z)
+check(x==-503 and descent['collidable'] and descent['size'][0]==26,'West descent disconnected or too narrow')
+check(abs(descent_top(-100)-32)<.1 and abs(descent_top(62))<.15,'West descent has a lip at a landing')
+for side in (-1,1):
+ rail=by_id[f'WestGardenRail{side}']
+ cap=by_id[f'WestGardenRailCap{side}']
+ check(rail['collidable'] and not cap['collidable'] and rail['rotation']==cap['rotation']==descent['rotation'],'West descent railing drifted')
+ check(abs(rail['position'][0]-x)-rail['size'][0]/2>=11.5,'West descent rail obstructs the walking lane')
+for i in range(3):
+ pier=by_id[f'WestGardenPier{i}']
+ px,py,pz=pier['position']
+ height=pier['size'][1]
+ check(pier['collidable'] and px==x and py==height/2 and descent_top(pz)-2<height<descent_top(pz)-.5,'West descent support moved off grade')
+runtime_descent=(R/'src/ReplicatedStorage/Shared/Map10Geometry.luau').read_text()
+for part in (p for p in parts if p['id'].startswith('WestGarden')):
+ prefix='{id="'+part['id']+'"'
+ a=next(line for line in layout.splitlines() if line.startswith(prefix))
+ b=next(line for line in runtime_descent.splitlines() if line.startswith(prefix))
+ check(a==b,part['id']+' runtime and preview differ')
+for name,yaw in (('Beach',0),('Gardens',180)):
+ sign=by_id[f'WestGarden{name}Sign']
+ check(not sign['collidable'] and sign['rotation'][1]==yaw and sign['position'][0]-sign['size'][0]/2>x+13,
+       'West descent sign faces the wrong approach or obstructs the lane')
+check('name="WestGardenDescent",x=-503,z=-20,width=26,depth=164' in layout,'West descent missing from minimap')
 sea=by_id['Sea']
 water=[p for p in parts if p['id']=='Sea' or p['id'].startswith('SeaHorizon')]
 check(len(water)==9,'Pier sea ends at the inner tile')
@@ -141,6 +171,6 @@ for tower_index in range(3):
     check(field+'=Vector3.new('+','.join(map(str,cone[field]))+')' in entry,name+' runtime and preview '+field+' differ')
    check('shape="Cylinder"' in entry and 'collidable=false' in entry,name+' runtime flags differ')
 world=(R/'src/ServerScriptService/World.luau').read_text();check('(training.y or 0)+3.2' in world,'trainer grounding');check('nil,nil,spot.y' in world,'seed elevation');check('SupportingNPCs.AtHome' in world,'support placement adapter')
-nav=(R/'src/ReplicatedStorage/Shared/NavigationCatalog.luau').read_text();check('(boss.y or 0)+3' in nav and '(landmark.y or 0)+3' in nav,'elevated guides')
+nav=(R/'src/ReplicatedStorage/Shared/NavigationCatalog.luau').read_text();check('local floor=boss.y or 0' in nav and 'Vector3.new(boss.x,floor+3,boss.z)' in nav and '(landmark.y or 0)+3' in nav,'elevated guides')
 check('home=Layout.BossHomes' in (R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text(),'boss bindings')
 print('PASS',checks,'Map10 contract checks (no native claims)')

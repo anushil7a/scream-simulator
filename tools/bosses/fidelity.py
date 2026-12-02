@@ -1,4 +1,4 @@
-"""Original five-boss silhouettes, Blender-authored and exported as upload-free runtime geometry.
+"""Original boss silhouettes, Blender-authored and exported as upload-free runtime geometry.
 Run blender --background --python tools/bosses/fidelity.py. Roblox units, Y up, facing -Z.
 No external meshes/textures; source reference images stay in the user's vault.
 """
@@ -9,16 +9,20 @@ from mathutils.geometry import tessellate_polygon
 ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'build/boss-fidelity';OUT.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 C={'gold':(183,137,61),'edge':(233,191,102),'teal':(24,76,80),'cyan':(66,237,232),'dark':(26,32,39),'stone':(110,116,113),'lightstone':(157,159,141),'amber':(255,172,40),'iron':(65,70,79),'orange':(227,101,26),'silver':(147,179,184),'blue':(37,175,255),'purple':(89,40,137),'navy':(29,25,59),'ivory':(208,213,223),'coral':(193,96,126),'sea':(30,76,80),'skin':(91,102,156)}
-C.update({'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35)})
+C.update({'garnet':(128,34,74),'coat':(22,64,83),'white':(233,237,232),'beak':(244,185,31),'leather':(83,55,35),'face':(227,169,124),'faceShadow':(66,39,48),'crest':(75,102,179)})
+# Conductor cloth and bell enamel must stay distinct under Astral lighting.
+C.update({'conductorCoat':(126,85,191),'conductorSleeve':(88,98,184),'conductorVest':(105,66,155),
+          'conductorBell':(141,72,200),'conductorBellLip':(238,182,88)})
 # Runtime and Blender share a material hierarchy; colors are authored in sRGB.
-METAL={'gold','edge','silver','iron'}
+METAL={'gold','edge','silver','iron','conductorBellLip'}
 STONE={'stone','lightstone'}
 FABRIC={'purple','navy','coat'}
+SATIN={'conductorCoat','conductorSleeve','conductorVest'}
 def style(c):
  return {'material':'Metal' if c in METAL else 'Slate' if c in STONE else 'Fabric' if c in FABRIC else 'SmoothPlastic','reflectance':.055 if c in METAL else 0}
 M={}
 for n,c in C.items():
- m=bpy.data.materials.new(n);m.diffuse_color=tuple((v/255)**2.2 for v in c)+(1,);m.use_nodes=True;q=m.node_tree.nodes.get('Principled BSDF');q.inputs['Base Color'].default_value=m.diffuse_color;q.inputs['Roughness'].default_value=.38 if n in ['gold','edge','silver'] else .65;q.inputs['Metallic'].default_value=.55 if n in ['gold','edge','silver','iron'] else .1
+ m=bpy.data.materials.new(n);m.diffuse_color=tuple((v/255)**2.2 for v in c)+(1,);m.use_nodes=True;q=m.node_tree.nodes.get('Principled BSDF');q.inputs['Base Color'].default_value=m.diffuse_color;q.inputs['Roughness'].default_value=.38 if n in ['gold','edge','silver','conductorBellLip'] else .48 if n in SATIN else .65;q.inputs['Metallic'].default_value=.55 if n in METAL else .1
  if n in ['cyan','amber','blue']:q.inputs['Emission Color'].default_value=m.diffuse_color;q.inputs['Emission Strength'].default_value=.65
  if n in STONE or n in FABRIC:
   noise=m.node_tree.nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=32 if n in STONE else 65;noise.inputs['Detail'].default_value=2
@@ -114,8 +118,36 @@ for x,y,r in [(0,4.35,.62),(.8,4.05,.35),(-.7,4.7,.32)]:
   a=k*math.tau/8;box('GearTooth',(x+(r+.08)*math.cos(a),y+(r+.08)*math.sin(a),-1.05),(.18,.18,.15),'edge')
  cylinder('GearHub',(x,y,-1.18),r*.28,.16,'edge')
 rod('Pendulum',(0,4.35,-1.3),(.75,6.6,-1.3),.065,'gold');ball('PendulumTip',(.75,6.6,-1.3),(.3,.4,.12),'cyan')
-rod('SickleHandle',(-2.85,3.5,-.6),(-2.85,2,-.6),.12,'gold')
-panel('CrescentBlade',[(-3.55,2.4),(-3.05,1.4),(-1.2,.8),(.9,.95),(1.6,1.35),(-.6,1.2),(-2.25,1.8)],-.6,.12,'cyan')
+grip=(-2.93,3.66,-.30)
+socket=(-3.32,2.48,-.63)
+rod('SickleHandle',grip,socket,.16,'gold')
+rod('SickleGrip',(-2.96,3.54,-.34),(-3.16,2.94,-.51),.19,'dark')
+rod('SickleFerrule',(-3.25,2.70,-.57),(-3.44,2.30,-.70),.27,'edge')
+# A closed bronze hook sweeps outward and forward. Its cyan spine remains
+# visible when the shoulder turns side-on.
+hook=[
+ ((-3.29,2.30),(-3.50,2.67),-.63,.25),
+ ((-4.38,1.80),(-4.28,2.44),-1.02,.30),
+ ((-5.53,2.29),(-4.99,2.69),-1.53,.21),
+ ((-5.42,3.64),(-5.29,3.46),-1.78,.035),
+]
+blade=[]
+for outer,inner,z,half in hook:
+ blade.extend([(*outer,z-half),(*inner,z-half),(*inner,z+half),(*outer,z+half)])
+blade_faces=[[0,1,2,3]]
+for station in range(len(hook)-1):
+ start=station*4
+ for corner in range(4):
+  a=start+corner
+  b=start+(corner+1)%4
+  blade_faces.append([a,a+4,b+4,b])
+blade_faces.append(list(range(len(blade)-1,len(blade)-5,-1)))
+mesh('CrescentBlade',blade,blade_faces,'gold')
+heel=(-4.38,1.80,-1.02)
+bend=(-5.53,2.29,-1.53)
+rod('SickleEdge',heel,bend,.10,'cyan')
+rod('SickleEdge',bend,(-5.43,3.47,-1.75),.10,'cyan')
+ball('SickleEdgeJoint',bend,(.2,.2,.2),'cyan')
 # Restrained clock-face engraving and dimensional cheek guard; brightest areas remain visor/blade.
 for side in [-1,1]:
  rod('VisorBrow',(side*.05,7.32,-1.38),(side*.42,7.42,-1.33),.055,'edge')
@@ -138,14 +170,29 @@ for x in [-.4,-.2,0,.2,.4]:box('SkullTooth',(x,6.65,-.8),(.13,.28,.1),'lightston
 for side in [-1,1]:
  profile('ShoulderCabinet',[(side*2.1,5.4,0,.58,.62),(side*2.1,6.7,0,.78,.72)],'stone');box('ShoulderGrille',(side*2.1,6.15,-.79),(1.2,1.3,.08),'dark')
  rod('ArmPiston',(side*2.1,5.5,0),(side*2.65,3.8,0),.32,'iron')
- box('ForearmSpeaker',(side*2.7,4.05,0),(1.35,1.85,1.4),'stone');cylinder('ArmDriver',(side*2.7,4.1,-.77),.54,.15,'dark');cylinder('ArmCone',(side*2.7,4.1,-.87),.35,.12,'sea')
- box('Fist',(side*2.7,2.9,-.2),(1.2,.9,1.15),'stone')
- for j in range(3):box('Knuckle',(side*2.7+(j-1)*.32,2.9,-.8),(.26,.7,.25),'lightstone')
+ # Broad stone housing, narrow inset wrist, and a heavy clenched striking bank.
+ palmAxis=(1,side*.18,0)
+ primitive('ForearmSpeaker',(side*2.67,4.28,.00),(1.52,1.24,1.42),'stone',axis=palmAxis)
+ primitive('ForearmSpeaker',(side*2.69,3.69,.04),(.91,.90,1.03),'iron',axis=palmAxis)
+ # Paired broad bevel planes bind the upper speaker housing to the narrower wrist.
+ for edge in [-1,1]:
+  cheek=[(side*(2.68+edge*.72),4.57,-.71),(side*(2.68+edge*.72),4.63,.55),
+         (side*(2.68+edge*.43),3.50,.47),(side*(2.68+edge*.43),3.43,-.48)]
+  faces=[(0,1,2),(0,2,3)]
+  mesh('ForearmSpeaker',cheek,faces if side*edge==1 else [tuple(reversed(f)) for f in faces],'stone')
+ driverAxis=(side*.16,0,-1)
+ cylinder('ArmDriver',(side*2.67,4.22,-.68),.618,.21,'gold',driverAxis)
+ cylinder('ArmDriver',(side*2.686,4.22,-.775),.544,.103,'dark',driverAxis)
+ cylinder('ArmCone',(side*2.699,4.22,-.85),.285,.066,'iron',driverAxis)
+ primitive('Fist',(side*2.80,2.94,-.08),(1.42,.90,1.26),'stone',axis=palmAxis)
+ primitive('Knuckle',(side*2.97,2.87,-.68),(1.12,.63,.52),'lightstone',axis=palmAxis)
+ primitive('Knuckle',(side*3.30,2.97,-.27),(.56,.72,.83),'stone',axis=(1,-side*.21,0))
+ # Angled thumb crosses into the inset wrist on the inside of the raised striking bank.
+ primitive('Knuckle',(side*2.21,3.22,-.56),(.43,.62,.50),'lightstone',axis=(1,-side*.55,0))
  for y in [7.1,8.15]:
   box('EarSpeaker',(side*1.75,y,.1),(1.05,1,1),'iron');cylinder('EarDriver',(side*1.75,y,-.45),.35,.1,'gold');cylinder('EarCone',(side*1.75,y,-.52),.21,.06,'dark')
 for side in [-1,1]:
  rod('ChestCopperConduit',(side*1.2,6.3,-.84),(side*.85,5.65,-.98),.09,'gold')
- rod('KnuckleEtch',(side*2.4,3.1,-.94),(side*3,3.1,-.94),.035,'amber')
  for k in range(4):box('ShoulderGrilleSlat',(side*2.1,5.7+k*.25,-.86),(1.05,.035,.03),'iron')
  rod('SkullCheek',(side*.65,6.9,-.78),(side*.5,6.55,-.76),.1,'stone')
 save_group('golem')
@@ -155,19 +202,37 @@ profile('ArmoredTorso',[(0,3.1,0,.85,.55),(0,4.5,0,.85,.6),(0,6.1,0,1.2,.65)],'i
 for side in [-1,1]:
  panel('SkirtArmor',[(side*.15,4),(side*1.05,4.3),(side*1.55,2.1),(side*.4,1.55)],-.45,.3,'orange')
  rod('SkirtTrim',(side*.3,3.8,-.65),(side*.6,1.8,-.65),.09,'silver')
- ball('ShoulderArmor',(side*1.55,5.9,0),(1.6,1.3,1.3),'silver');ball('ShoulderInset',(side*1.55,5.9,-.1),(1.3,1.1,1.2),'iron')
- for k in range(3):
-  x=side*(1.2+k*.3);top=6.9+(1-k*.35)
-  rod('OrganPipe',(x,6.1,0),(x,top,0),.14,'orange');cylinder('PipeMouth',(x,top+.02,0),.1,.03,'dark',(0,1,0))
+ # Stack the organ chamber and its raked front staff on the same arm assembly.
+ shoulder_axis=(1,side*.22,0)
+ primitive('ShoulderArmor',(side*1.56,5.92,.02),(1.58,.81,1.38),'iron',axis=shoulder_axis)
+ primitive('ShoulderInset',(side*1.60,6.20,.01),(1.53,.25,1.30),'silver',axis=shoulder_axis)
+ for k,(base_x,tip_x,height,bore) in enumerate(((1.24,1.32,7.26,.158),(1.56,1.74,7.57,.185),(1.88,2.13,7.89,.22))):
+  base=Vector((side*base_x,6.19+.05*k,.03))
+  tip=Vector((side*tip_x,height,.14+.05*k))
+  axis=(tip-base).normalized()
+  rod('OrganPipe',base,tip,bore*.83,'orange')
+  cylinder('PipeMouth',tip-axis*.035,bore,.15,'edge',axis)
+  cylinder('PipeMouth',tip+axis*.045,bore*.72,.021,'dark',axis)
  rod('UpperArm',(side*1.6,5.6,0),(side*1.95,4.5,-.1),.4,'iron');rod('Gauntlet',(side*1.95,4.5,-.1),(side*2.1,3.7,-.3),.44,'orange')
- box('ShoulderMusicStaff',(side*1.55,6.1,-.7),(1.4,.5,.07),'dark')
- for k in [-1,0,1]:box('StaffLine',(side*1.55,6.1+k*.12,-.76),(1.35,.025,.03),'silver')
- cylinder('ShoulderNote',(side*1.2,5.9,-.85),.3,.08,'silver')
+ primitive('ShoulderMusicStaff',(side*1.57,6.06,-.665),(1.46,.51,.20),'dark',axis=shoulder_axis)
+ for k in [-1,0,1]:
+  primitive('StaffLine',(side*1.57,6.06+k*.137,-.775),(1.32,.05,.06),'silver',axis=shoulder_axis)
+ cylinder('ShoulderNote',(side*1.24,5.96,-.84),.25,.14,'edge')
+ cylinder('ShoulderNote',(side*1.24,5.96,-.92),.15,.032,'orange')
 profile('VisoredHelm',[(0,6.25,0,.4,.4),(0,7.3,0,.66,.5),(0,7.7,0,.25,.32)],'orange')
 panel('FaceMask',[(-.5,7.2),(0,6.45),(.5,7.2),(0,7.45)],-.55,.09,'dark')
 for side in [-1,1]:rod('FlameEye',(side*.08,7.1,-.65),(side*.37,7.2,-.64),.06,'cyan')
 cylinder('VoiceCore',(0,5.25,-.74),.58,.16,'silver');cylinder('VoiceCoreInset',(0,5.25,-.85),.46,.12,'teal');wave('VoiceWave',0,5.25,-.94,.73)
-for x,y in [(0,8.3),(-1.9,7.7),(1.9,7.7)]:
+# The crown fan bridges the helmet and the separately animated central flame.
+cylinder('HelmCrestSocket',(0,7.68,-.08),.24,.29,'edge',(0,1,0))
+crest=[(-.17,7.65,-.20),(.17,7.65,-.20),(0,7.86,-.30),
+       (-.43,8.17,-.03),(0,8.34,-.03),(.43,8.17,-.03)]
+mesh('HelmCrestFan',crest,[(0,3,4),(4,5,1)],'gold')
+mesh('HelmCrestBlade',crest,[(0,4,2),(2,4,1)],'orange')
+panel('AzureFlame',[(-.18,7.96),(-.48,8.18),(-.52,8.46),(-.31,8.38),
+                    (-.36,8.66),(-.13,8.94),(-.09,9.24),(.17,9.02),
+                    (.19,8.69),(.40,8.82),(.49,8.52),(.33,8.16),(.15,7.96)],-.04,.10,'blue')
+for x,y in [(-1.9,7.7),(1.9,7.7)]:
  panel('AzureFlame',[(x-.3,y-.4),(x-.52,y+.1),(x-.12,y+.8),(x+.04,y+.3),(x+.32,y+.6),(x+.4,y-.1),(x+.2,y-.4)],0,.13,'blue')
 rod('ForkGrip',(-2.1,3.8,-.3),(-2.8,2.6,-.7),.14,'gold')
 for d in [-.28,.28]:rod('TuningForkTine',(-2.7+d,2.8,-.75),(-3.3+d,.75,-.9),.12,'orange')
@@ -179,13 +244,21 @@ for side in [-1,1]:
  rod('BreastplateRib',(side*.48,4.3,-.64),(side*.95,4.95,-.7),.06,'gold')
  cylinder('CuffBand',(side*2.1,3.8,-.28),.45,.13,'silver',(side*.3,1,.2))
  panel('FlameCore',[(side*1.9-.12,7.3),(side*1.9,8),(side*1.9+.18,7.3)],-.12,.03,'cyan')
-panel('HelmFlameCore',[(-.14,7.95),(.05,8.85),(.23,7.95)],-.13,.03,'cyan')
+panel('HelmFlameCore',[(-.09,8.02),(-.33,8.32),(.02,8.96),(.29,8.48),(.10,8.02)],-.14,.03,'cyan')
 save_group('ignis')
 # SEAGULL SIREN CAPTAIN: stable leviathan save/encounter key; original concept-derived art.
 # Broad coat mass, readable hooked bill, tricorn and paired open brass horns first.
 profile('CaptainCoat',[(0,2.3,.12,1.5,.65),(0,4.1,0,1.05,.72),(0,6.2,0,1.55,.7)],'coat')
 for s in [-1,1]:
- panel('CoatTail',[(s*.45,3.8),(s*1.55,4),(s*1.95,1.7),(s*.85,2.1)],.55,.1,'coat')
+ # Cut the rear skirts into two folded tails. Each waist edge is recessed
+ # into the body, and each back fold fans out while the center slit opens.
+ vs=[(s*x,y,z) for x,y,z in [
+  (.12,3.78,.70),(1.20,3.98,.69),(1.96,1.70,1.02),
+  (1.05,1.92,1.06),(.51,2.16,.91),(.35,2.52,.83),
+  (.77,2.87,1.09)]]
+ faces=[[0,1,6],[1,2,6],[2,3,6],[3,4,6],[4,5,6],[5,0,6]]
+ mesh('CoatTail',vs,faces if s==1 else [f[::-1] for f in faces],'coat')
+ rod('RearCoatSeam',(s*.78,2.90,1.115),(s*1.03,1.97,1.092),.036,'gold')
  rod('CoatPiping',(s*1.5,2.3,-.55),(s*1.05,4.1,-.73),.055,'gold')
  panel('CaptainLapel',[(s*.3,4.35),(s*1.42,6.3),(s*.95,6.45)],-.76,.1,'gold')
  panel('LapelInset',[(s*.49,4.85),(s*1.24,6.18),(s*.99,6.25)],-.79,.1,'coat')
@@ -253,12 +326,12 @@ save_group('leviathan')
 # CONDUCTOR: slim long split coat silhouette, gold lapels/crown, six flared floating bells.
 for side in [-1,1]:
  profile('Trouser',[(side*.43,.55,0,.28,.3),(side*.43,3.5,0,.31,.35)],'navy');box('Shoe',(side*.43,.25,-.2),(.65,.45,1),'navy')
-profile('Waistcoat',[(0,3.3,0,.58,.4),(0,5.7,0,.8,.45),(0,6.25,0,.65,.4)],'purple')
+profile('Waistcoat',[(0,3.3,0,.58,.4),(0,5.7,0,.8,.45),(0,6.25,0,.65,.4)],'conductorVest')
 for side in [-1,1]:
- panel('LongSplitCoat',[(side*.18,4.7),(side*.85,5.8),(side*1.3,2.4),(side*.65,1.4)],.2,.22,'purple')
+ panel('LongSplitCoat',[(side*.18,4.7),(side*.85,5.8),(side*1.3,2.4),(side*.65,1.4)],.2,.22,'conductorCoat')
  rod('CoatGoldEdge',(side*.65,1.4,.04),(side*1.3,2.4,.04),.05,'edge');rod('CoatGoldEdge',(side*1.3,2.4,.04),(side*.85,5.8,.04),.05,'edge')
  panel('Lapel',[(side*.1,4.8),(side*.9,6.25),(side*.4,5.9)],-.52,.07,'gold')
- rod('Sleeve',(side*.85,5.85,0),(side*1.7,4.5,-.1),.3,'purple');cylinder('Epaulette',(side*.9,5.95,0),.43,.14,'gold',(0,1,0));ball('Glove',(side*1.8,4.3,-.12),(.35,.65,.35),'ivory')
+ rod('Sleeve',(side*.85,5.85,0),(side*1.7,4.5,-.1),.3,'conductorSleeve');cylinder('Epaulette',(side*.9,5.95,0),.43,.14,'gold',(0,1,0));ball('Glove',(side*1.8,4.3,-.12),(.35,.65,.35),'ivory')
  for j in range(4):rod('EpauletteFringe',(side*.9+(j-1.5)*.15,5.95,-.37),(side*.9+(j-1.5)*.15,5.6,-.37),.04,'edge')
 chamfer_head('CarvedFace',0,6.83,0,.41,1.03,.35,'skin')
 rod('Mouth',(-.09,6.53,-.36),(.09,6.53,-.36),.018,'navy')
@@ -273,7 +346,7 @@ for idx,(x,y) in enumerate([(-2.05,7.8),(2.05,7.8),(-2.65,6.35),(2.65,6.35),(-2.
  for yy,r in [(y-.43,.5),(y+.4,.23)]:
   for k in range(8):a=k*math.tau/8;vs.append((x+r*math.cos(a),yy,.3+r*math.sin(a)))
  fs=[[k,(k+1)%8,(k+1)%8+8,k+8] for k in range(8)]
- mesh('OrbitBell'+str(idx),vs,fs,'purple');cylinder('BellGoldLip',(x,y-.45,.3),.53,.09,'gold',(0,1,0));cylinder('BellDarkInterior',(x,y-.51,.3),.4,.04,'navy',(0,1,0));ball('Clapper',(x,y-.62,.3),(.18,.23,.18),'gold');ball('BellCrown',(x,y+.45,.3),(.4,.2,.35),'gold')
+ mesh('OrbitBell'+str(idx),vs,fs,'conductorBell');cylinder('BellGoldLip',(x,y-.45,.3),.53,.09,'conductorBellLip',(0,1,0));cylinder('BellDarkInterior',(x,y-.51,.3),.4,.04,'navy',(0,1,0));ball('Clapper',(x,y-.62,.3),(.18,.23,.18),'gold');ball('BellCrown',(x,y+.45,.3),(.4,.2,.35),'conductorBellLip')
  rod('BellRune',(x-.13,y+.1,-.05),(x+.12,y-.15,-.05),.04,'edge')
 for side in [-1,1]:
  rod('LapelPiping',(side*.1,4.8,-.58),(side*.9,6.25,-.58),.035,'edge')
@@ -281,7 +354,130 @@ for side in [-1,1]:
  cylinder('GloveCuff',(side*1.73,4.45,-.12),.22,.15,'edge',(side*.5,1,0))
  for k in range(3):rod('GloveFinger',(side*1.82+(k-1)*.075,4.18,-.15),(side*1.85+(k-1)*.075,3.96,-.18),.035,'ivory')
  rod('CoatEmbroideredSeam',(side*.4,3.7,.04),(side*.65,2.2,.04),.03,'gold')
+# A conducting baton projects forward from the right glove. Four native
+# primitives keep it legible without adding wedges to the animated rig.
+baton_grip=Vector((1.80,4.28,-.14))
+baton_axis=Vector((.52,.36,-2.36)).normalized()
+rod('BatonGrip',baton_grip-baton_axis*.27,baton_grip+baton_axis*.32,.145,'dark')
+cylinder('BatonCollar',baton_grip+baton_axis*.32,.17,.18,'edge',baton_axis)
+rod('BatonShaft',baton_grip+baton_axis*.35,baton_grip+baton_axis*2.17,.095,'ivory')
+ball('BatonTip',baton_grip+baton_axis*2.18,(.24,.24,.24),'blue')
 save_group('conductor')
+# AURELIA: polished greaves, layered ivory and gold, a lyre crest, trident and shield.
+for side in (-1,1):
+ x=side*.73
+ # Retain the sole contact and ankle overlap under a sloping armored toe.
+ box('Boot',(x,.16,-.3),(1.15,.22,1.6),'dark')
+ box('Boot',(x,.55,-.045),(.96,.60,1.09),'dark')
+ box('Boot',(x,.355,-.754),(.92,.24,.43),'dark')
+ box('Boot',(x,.33,-.93),(.84,.18,.32),'gold')
+ # Align the cap's thin axis to the sloped surface normal.
+ primitive('Boot',(x,.49,-.77),(.24,.56,.90),'gold','Block',(0,1,-.44))
+ # The dark undersuit tapers from the original knee envelope to the existing boot.
+ shell=[]
+ for y,w,front,rear in ((.75,.40,-.44,.48),(3.05,.60,-.52,.60)):
+  shell.extend((x+side*u*w,y,z) for u,z in (
+   (-.65,front),(.65,front),(1,front+.19),(1,rear),(-1,rear),(-1,front+.19)))
+ shell_faces=[[0,1,2,3,4,5],[11,10,9,8,7,6]]
+ shell_faces.extend([i,i+6,(i+1)%6+6,(i+1)%6] for i in range(6))
+ mesh('Greave',shell,[face if side>0 else face[::-1] for face in shell_faces],'dark')
+ # Two bent ivory faces share a raised shin ridge, with the bronze bevel meeting them
+ # edge-to-edge instead of placing another outline or intersecting layer on top.
+ inset=[]
+ for y,mid,w,z,point in ((.87,-.03,.19,-.54,.08),(2.57,.055,.38,-.655,.075)):
+  inset.extend(((x+side*(mid-w),y,z),(x+side*mid,y+point,z-.075),(x+side*(mid+w),y,z)))
+ inset_faces=[[0,3,4,1],[1,4,5,2]]
+ mesh('Greave',inset,[face if side>0 else face[::-1] for face in inset_faces],'ivory')
+ # Each warm bevel is one broad triangle, narrowing into the lower plate.
+ gold_ring=inset+[(x+side*(.055+u*.465),2.54,-.395) for u in (-1,1)]
+ bevel_faces=[[0,6,3],[2,5,7]]
+ mesh('Greave',gold_ring,[face if side>0 else face[::-1] for face in bevel_faces],'gold')
+ ball('Knee',(x,2.8,-.53),(.83,.71,.48),'gold')
+ ball('Knee',(x,2.81,-.73),(.64,.52,.13),'ivory')
+profile('AnthemCuirass',[(0,3.12,0,.83,.68),(0,4.42,0,.67,.56),(0,5.56,0,1.12,.69),(0,6.1,0,.81,.53)],'gold')
+ball('SilverBreastplate',(0,5.24,-.58),(1.72,1.52,.74),'white')
+panel('IvoryTabard',[(-.55,4.18),(.55,4.18),(.4,2.14),(0,1.68),(-.4,2.14)],-.76,.08,'ivory')
+cylinder('BeltMedallion',(0,4.17,-.77),.31,.16,'edge')
+# A domed crown and swept cheek plates frame a warm, sculpted face.
+# The gorget overlaps the cuirass and helmet shell, set back from the exposed jaw.
+cylinder('Gorget',(0,6.23,.06),.36,.36,'dark',(0,1,0))
+cylinder('GorgetRim',(0,6.10,.06),.435,.14,'gold',(0,1,0))
+ball('GoldCorinthianHelm',(0,6.69,.06),(1.10,1.24,1.07),'gold')
+mesh('FacePlate',[
+ (-.41,7.04,-.51),(0,7.09,-.56),(.41,7.04,-.51),
+ (-.34,6.58,-.52),(.34,6.58,-.52),
+ (-.18,6.24,-.53),(0,6.18,-.56),(.18,6.24,-.53),
+ (0,6.61,-.70),(0,6.45,-.58),
+],[(0,1,8),(1,2,8),(0,8,3),(8,2,4),(3,8,9,5),(8,4,7,9),(5,9,7,6)],'face')
+mesh('HelmBrow',[
+ (-.52,6.95,-.45),(-.29,7.22,-.48),(0,7.33,-.41),(.29,7.22,-.48),
+ (.52,6.95,-.45),(0,6.99,-.62),
+],[(0,1,5),(1,2,5),(2,3,5),(3,4,5)],'edge')
+for side in [-1,1]:
+ cheek=[(side*.52,6.95,-.45),(side*.38,6.94,-.56),
+        (side*.19,6.23,-.56),(side*.49,6.53,-.19)]
+ faces=[(0,1,2),(0,2,3)]
+ mesh('HelmCheek',cheek, faces if side==-1 else [tuple(reversed(f)) for f in faces],'gold')
+ eye=[(side*.085,6.83,-.662),(side*.345,6.955,-.570),(side*.22,6.765,-.626)]
+ mesh('RecessedEye',eye,[tuple(range(3)) if side==1 else (2,1,0)],'faceShadow')
+panel('LowerLip',[(-.10,6.408),(.10,6.408),(0,6.366)],-.573,.016,'faceShadow')
+# A forked crest follows the crown backwards, with bright cyan at the swept tips.
+mesh('CrestSpine',[
+ (-.14,7.22,.07),(0,7.51,.06),(0,8.28,.72),
+ (.19,8.52,1.13),(.04,7.77,.87),(.14,7.06,.47),
+],[(0,1,4),(1,2,4),(2,3,4),(0,4,5)],'crest')
+for side in [-1,1]:
+ plume=[(side*.22,7.16,.24),(side*.39,7.55,.26),
+        (side*.72,8.10,.83),(side*.60,7.59,.82)]
+ faces=[(0,1,3),(1,2,3)]
+ mesh('CrestFlare',plume,faces if side==1 else [tuple(reversed(f)) for f in faces],'crest')
+ tip=[(side*.42,7.60,.26),(side*.72,8.103,.826),(side*.62,7.80,.70)]
+ mesh('CrestEdge',tip,[(0,1,2) if side==1 else (2,1,0)],'cyan')
+mesh('CrestEdge',[(0,8.28,.714),(.19,8.52,1.124),(.10,7.98,.94)],[(0,1,2)],'cyan')
+for side in [-1,1]:
+ x=side
+ ball('GoldPauldron',(x*1.39,5.8,.01),(1.42,.95,1.36),'edge')
+ ball('IvoryPauldron',(x*1.39,5.89,-.07),(1.12,.67,1.14),'ivory')
+ rod('Arm',(x*1.45,5.6,.02),(x*2.03,4.13,-.28),.32,'dark')
+ rod('GildedBracer',(x*1.82,4.78,-.14),(x*2.03,4.22,-.31),.38,'gold')
+ panel('IvoryCape',[(x*.73,5.69),(x*1.14,5.62),(x*1.56,2.64),(x*.67,2.05)],.82,.1,'ivory')
+ rod('Lyre',(x*.57,5.43,.66),(x*1.54,6.74,.72),.11,'gold')
+ ball('LyreFinial',(x*1.54,6.74,.72),(.37,.37,.31),'edge')
+ for string in range(3):
+  u=string*.16;rod('LyreString',(x*(.55+u),5.52,.72),(x*(1.05+u),6.45-u,.72),.025,'cyan')
+cylinder('RoundShieldRim',(2.14,4.66,-.71),1.12,.24,'gold')
+cylinder('RoundShieldFace',(2.14,4.66,-.86),.98,.14,'ivory')
+cylinder('ShieldBoss',(2.14,4.66,-1),.32,.19,'gold')
+ring('ShieldInlay',(2.14,4.66,-.95),.74,'edge',.05)
+rod('TridentShaft',(-2.17,.86,-.55),(-2.17,7.34,-.55),.09,'gold')
+for side in [-1,0,1]:
+ x=-2.17+side*.52;tip=8.62 if side==0 else 8.2
+ rod('TridentBranch',(-2.17,7.02,-.55),(x,7.35,-.55),.085,'gold')
+ panel('TridentBlade',[(x-.19,7.34),(x+.19,7.34),(x,tip)],-.6,.1,'blue')
+save_group('aurelia')
+
+# TYPHON: heavier steel plates, drum pauldrons, magenta plume and twin maces.
+armor_legs('iron',1.04)
+profile('TremorCuirass',[(0,3.12,0,1.21,.74),(0,4.22,0,1.04,.83),(0,5.56,0,1.68,.91),(0,6.16,0,1.26,.72)],'iron')
+panel('TremorChest',[(-1.12,5.83),(1.12,5.83),(.67,4.79),(0,4.39),(-.67,4.79)],-.95,.08,'purple')
+cylinder('TremorMedallion',(0,4.81,-1.02),.35,.18,'gold')
+chamfer_head('TremorHelmet',0,6.78,0,.74,1.21,.66,'iron')
+box('TremorVisor',(0,6.84,-.67),(.74,.13,.05),'garnet')
+panel('TremorPlume',[(-.31,7.31),(-.26,8.24),(.31,8.38),(.42,7.77),(.24,7.31)],.03,.11,'garnet')
+for side in [-1,1]:
+ x=side
+ rod('UpperArm',(x*1.59,5.5,0),(x*2.2,4.45,-.16),.51,'iron')
+ rod('TremorGauntlet',(x*2.2,4.45,-.16),(x*2.63,3.92,-.5),.48,'dark')
+ cylinder('ShoulderDrum',(x*1.82,5.95,-.06),1.02,.71,'dark',(x*.52,.33,-.83))
+ cylinder('DrumGoldRim',(x*2.02,6.08,-.39),.98,.14,'gold',(x*.52,.33,-.83))
+ cylinder('DrumSkin',(x*2.07,6.11,-.47),.8,.13,'purple',(x*.52,.33,-.83))
+ rod('MaceShaft',(x*2.42,4.11,-.48),(x*3.05,2.2,-1.39),.13,'gold')
+ ball('MaceHead',(x*3.05,2.2,-1.39),(1.08,1.08,1.08),'iron')
+ for spike in range(6):
+  angle=spike*math.tau/6;u,v=math.cos(angle),math.sin(angle);xx=x*3.05;yy=2.2
+  panel('MaceSpikes',[(xx+.43*u-.12*v,yy+.43*v+.12*u),(xx+.43*u+.12*v,yy+.43*v-.12*u),(xx+.75*u,yy+.75*v)],-1.5,.1,'garnet')
+ for fringe in range(3):box('ArmoredFringe',(x*(.2+fringe*.3),3.06,-.76),(.21,1.15-fringe*.17,.19),'garnet')
+save_group('typhon')
 # Export immutable authored primitive + surface data. Exact same geometry goes to Roblox.
 def lua(v):
  if isinstance(v,str):return json.dumps(v)
@@ -307,7 +503,7 @@ scene.render.resolution_x=700;scene.render.resolution_y=760;scene.render.resolut
 import os
 only=os.environ.get('BOSS_RENDER_ONLY')
 for id,objects in groups.items():
- if only and id!=only:continue
+ if only and id not in only.split(','):continue
  for group,oo in groups.items():
   for o in oo:o.hide_render=group!=id;o.hide_set(group!=id)
  bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(id+'.blend')))
@@ -316,10 +512,12 @@ for id,objects in groups.items():
  saved=camera.matrix_world.copy();camera.location=(0,-30,4.4);camera.rotation_euler=(Vector((0,0,4.4))-camera.location).to_track_quat('-Z','Y').to_euler()
  black=bpy.data.materials.get('Silhouette') or bpy.data.materials.new('Silhouette');black.diffuse_color=(0,0,0,1);black.use_nodes=True;black.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(0,0,0,1)
  scene.view_layers[0].material_override=black;scene.render.filepath=str(OUT/(id+'_silhouette.png'));bpy.ops.render.render(write_still=True);scene.view_layers[0].material_override=None;camera.matrix_world=saved
+if only:
+ print('BOSS_FIDELITY',json.dumps(report));raise SystemExit(0)
 for oo in groups.values():
  for o in oo:o.hide_render=False;o.hide_set(False)
 for i,(id,oo) in enumerate(groups.items()):
- for o in oo:o.location.x+=(i-2)*9
-camera.location=(12,-45,15);camera.rotation_euler=(Vector((0,0,4))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.ortho_scale=47
+ for o in oo:o.location.x+=(i-(len(groups)-1)/2)*9
+camera.location=(12,-45,15);camera.rotation_euler=(Vector((0,0,4))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.ortho_scale=9*len(groups)+2
 scene.render.resolution_x=1900;scene.render.resolution_y=600;scene.render.filepath=str(OUT/'lineup.png');bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'BossFidelity.blend'));bpy.ops.render.render(write_still=True)
 print('BOSS_FIDELITY',json.dumps(report))

@@ -20,7 +20,13 @@ local function hierarchy(rig,spec,tint,age)
    check(equal(p.Color,ring==1 and tint or tint:Lerp(black,.2)),'High-tier support tint changed')
    check(near(p.Transparency,ring==1 and .26+travel*.32 or .6+travel*.25),'High-tier support alpha changed')
   elseif i>collarEnd and i<=ribbonEnd then
-   check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,.35)) and p.Transparency==.22,'High-tier lightning hierarchy changed')
+   if spec.tier==10 then
+    local coreBlend=i<=collarEnd+18 and .22 or .42
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and p.Transparency==.14,
+     'Galactic rail hierarchy changed')
+   else
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,.35)) and p.Transparency==.22,'High-tier lightning hierarchy changed')
+   end
   elseif i>ribbonEnd then
    check(p.Material==Enum.Material.SmoothPlastic and equal(p.Color,tint) and p.Transparency==.55,'High-tier corona competed with contact')
   end
@@ -34,7 +40,17 @@ end
 local prior
 for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99,100})do
  local current=StyleSource.Detail(level,false,0);local old=OldStyle.Detail(level,false,0)
- for _,key in ipairs({'tier','rings','strands','sparks','collar','ribbon','turns'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
+ for _,key in ipairs({'tier','ribbon','turns'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
+ if level>=30 and level<40 then
+  check(current.collar=='fork' and current.rings==0 and current.forkSegments==12
+   and current.strands==0 and current.sparks==0,'Sonic fork profile changed')
+ elseif level>=10 and level<30 then
+  check(current.collar=='sonic' and current.rings==current.tier and current.strands==0
+   and current.waveSegments==10 and current.sparks==(level>=20 and 2 or 0),
+   'Early wave profile changed')
+ else
+  for _,key in ipairs({'rings','strands','sparks','collar'})do check(current[key]==old[key],'Milestone profile changed: '..key)end
+ end
  local identity=current.rings..current.strands..current.sparks..current.collar..current.ribbon..current.turns
  if level==1 or level%10==0 then check(identity~=prior,'Ten-level identity collapsed');prior=identity end
 end
@@ -45,7 +61,7 @@ for _,level in ipairs({79,80,89,90,99,100})do
    Visuals.Update(current,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
    Baseline.Update(old,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
    local time=clock+age;Visuals.Animate(current,time,Vector3.zero,false);Baseline.Animate(old,time,Vector3.zero,false)
-   unchanged(old.parts,current.parts,level>=80 and spec or nil,.58)
+   unchanged(old.parts,current.parts,level>=80 and spec or nil,.58,spec)
    if level>=80 then hierarchy(current,spec,tint,age)end
    check(Visuals.Contact(current,vec(2,1,24),time,7) and Baseline.Contact(old,vec(2,1,24),time,7),'Contact differential setup failed')
    for _,mode in ipairs({{false,0,false},{false,0,true},{true,0,false},{false,0,false,true},{false,111,false},{false,181,false}})do
@@ -56,7 +72,7 @@ for _,level in ipairs({79,80,89,90,99,100})do
     local nearRegular=not mode[1] and not mode[3] and not mode[4] and mode[2]==0
     local highSpec=level>=80 and not mode[1] and not mode[4] and mode[2]==0 and spec or nil
     local quiet=mode[1] or mode[3] or mode[4]
-    if not quiet then unchanged(old.parts,current.parts,highSpec,nearRegular and .86) end
+    if not quiet then unchanged(old.parts,current.parts,highSpec,nearRegular and .86,nearRegular and spec or nil) end
     if quiet or mode[2]>110 then
      unchanged(old.contact.parts,current.contact.parts)
     else
@@ -115,7 +131,7 @@ def main():
             ('local support=high and ring>1', 'local support=false', 'High-tier collar material hierarchy lost'),
             ('support and .1 or .16+tier*.012', 'support and .2 or .16+tier*.012', 'High-tier collar thickness hierarchy lost'),
             ('support and .6+travel*.25', 'support and .3+travel*.25', 'High-tier support alpha changed'),
-            ('color:Lerp(white,.35),.22,Enum.Material.Neon', 'color:Lerp(white,.8),.22,Enum.Material.Neon', 'Original beam property changed'),
+            ('local strandColor=spec.strands>0 and color:Lerp(white,.35)', 'local strandColor=spec.strands>0 and color:Lerp(white,.8)', 'Original beam property changed'),
             ('high and .55 or .3', 'high and .3 or .3', 'High-tier corona competed with contact'),
             ('radius*(detailed and .10 or .28)', 'radius*(detailed and .11 or .28)', 'Original beam property changed'),
             ('rig.contactPosition-contactDir*.7', 'rig.contactPosition-contactDir*.6', 'Contact stroke left target front plane'),

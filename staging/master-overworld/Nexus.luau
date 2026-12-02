@@ -1,0 +1,374 @@
+-- The Academy plateau is at y=32. Its fountain, spawn spine and training
+-- strip are north of these southern lots. Entrances face the spawn spine.
+local Players = game:GetService("Players")
+local v = Vector3.new
+local rgb = Color3.fromRGB
+local mat = Enum.Material
+local ivory = rgb(223, 220, 197)
+local ink = rgb(34, 57, 70)
+local copper = rgb(177, 119, 64)
+local glass = rgb(65, 105, 123)
+local cedar = rgb(142, 97, 63)
+local mint = rgb(114, 220, 201)
+
+local function lot(root, name, x, z)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = root
+	local function piece(name_, size, pos, color, material, solid, tilt, class)
+		local part = Instance.new(class or "Part")
+		part.Name = name_
+		part.Anchored = true
+		part.Size = size
+		part.CFrame = CFrame.new(v(x,32,z) + pos) * (tilt or CFrame.identity)
+		part.Color = color
+		part.Material = material
+		part.CanCollide = solid == true
+		part.CanQuery = part.CanCollide
+		part.CanTouch = class == "Seat"
+		part.CastShadow = material ~= mat.Neon
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Parent = model
+		return part
+	end
+	return model, piece
+end
+
+local function inscription(part, words)
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 30
+	surface.MaxDistance = 115
+	surface.LightInfluence = 0.24
+	surface.Parent = part
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(.94,.87)
+	text.Position = UDim2.fromScale(.03,.065)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextColor3 = rgb(228,241,230)
+	text.TextScaled = true
+	text.Text = words
+	text.Parent = surface
+	return text
+end
+
+local function atelierFixtures(part)
+	local gold = rgb(255,221,74)
+	local brass = rgb(199,151,85)
+	local instrument = rgb(83,101,98)
+	local function optic(name, x, width, diameter, color, material)
+		local disc = part(name,v(width,diameter,diameter),v(x,5.23,5.2),color,material)
+		disc.Shape = Enum.PartType.Cylinder
+	end
+	-- A sample emitter, two alignment plates and a receiver share one bench rail.
+	part("Calibration rail base",v(6.9,.34,1.7),v(-4.26,4.35,5.2),cedar,mat.Wood)
+	part("Optical rail",v(6.46,.15,.97),v(-4.27,4.59,5.2),brass,mat.Metal)
+	optic("Beam sample emitter",-6.83,1.22,1.16,instrument,mat.Metal)
+	optic("Emitter bezel",-6.18,.23,.85,brass,mat.Metal)
+	for index,x in ipairs({-4.92,-3.1}) do
+		part("Alignment plate foot",v(.32,.38,1.08),v(x,4.83,5.2),brass,mat.Metal)
+		optic("Alignment plate",x,.24,index==1 and 1.34 or 1.05,brass,mat.Metal)
+		optic("Alignment optic",x,.29,index==1 and .91 or .68,rgb(148,171,159),mat.SmoothPlastic)
+	end
+	optic("Calibration receiver",-1.49,.47,1.25,instrument,mat.Metal)
+	part("Gold reference beam",v(4.48,.25,.25),v(-3.84,5.23,5.2),gold,mat.Neon).CastShadow=false
+
+	-- A workshop reference panel shows a measured pulse in metal and enamel.
+	part("Waveform reference plate",v(6.5,2.42,.25),v(3.52,6.31,8.1),ink,mat.Metal)
+	part("Reference plate rail",v(6.16,.1,.08),v(3.52,7.32,7.944),brass,mat.Metal)
+	part("Pulse datum",v(5.38,.085,.08),v(3.52,5.62,7.944),brass,mat.SmoothPlastic)
+	for index,height in ipairs({.34,.66,1.38,1.04,.62,.35}) do
+		part("Pulse sample",v(.38,height,.075),v(3.52+(index-3.5)*.72,5.71+height/2,7.946),ivory,mat.SmoothPlastic)
+	end
+	part("Optics service tray",v(3.25,.13,1.8),v(5.65,4.26,4.6),brass,mat.Metal)
+	for index,diameter in ipairs({.92,1.22}) do
+		local housing = part("Spare brass coupler",v(.27,diameter,diameter),v(4.48+index*.76,4.45,4.6),brass,mat.Metal,
+			false,CFrame.Angles(0,0,math.pi/2))
+		housing.Shape = Enum.PartType.Cylinder
+	end
+end
+
+local function arcade(root, name, title, tab, x, z, floors, accent)
+	local _, part = lot(root, name, x, z)
+	-- Each storefront opens directly onto its own paved walk from the spawn spine.
+	local thresholdZ = z-12
+	local avenueEdgeZ = -247
+	local walkDepth = thresholdZ-avenueEdgeZ
+	local walkZ = (thresholdZ+avenueEdgeZ)/2-z
+	part("ArcadeWalk",v(8,.08,walkDepth),v(0,.04,walkZ),rgb(188,173,146),mat.Pavement)
+	for _,side in {-1,1} do
+		part("WalkBorder",v(.38,.08,walkDepth),v(side*4.19,.04,walkZ),ivory,mat.Limestone)
+	end
+	-- Open six-stud shopfront. A recessed ground-floor counter sits behind the colonnade.
+	part("Floor", v(30,.6,20), v(0,.3,0), ivory, mat.Concrete, true)
+	part("BackWall", v(28,8,1), v(0,4.6,8.7), ivory, mat.Concrete, true)
+	for _, side in {-1,1} do
+		part("StairCheek",v(2,1,5),v(side*13,.5,-10),ink,mat.Slate,true)
+		part("ArcadePier",v(1.25,9,1.25),v(side*12.6,5.1,-7.8),ink,mat.Metal,true)
+		part("WingWall",v(1,8,11),v(side*13.5,4.6,3.2),ivory,mat.Concrete,true)
+	end
+	part("Threshold",v(24,.3,2),v(0,.15,-11),ivory,mat.Limestone,true)
+	part("Counter", v(16,3.2,3),v(0,2.2,4.6),cedar,mat.WoodPlanks,true)
+	local desk = part("CounterTop",v(17,.4,3.7),v(0,4,4.6),ink,mat.Slate,true)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name.."Terminal"
+	prompt.ObjectText = title
+	prompt.ActionText = "Browse"
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("NexusTab", tab)
+	prompt.Parent = desk
+	if tab == "Style" then atelierFixtures(part) end
+	part("Canopy",v(31,1,19),v(0,10,.3),ink,mat.Metal,true)
+	local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
+	inscription(fascia,title)
+	for floor = 1,floors do
+		local y = 10.5 + (floor-1)*6
+		local setback = floor == floors and 2 or 0
+		local width = 26-setback*2
+		part("WindowReveal",v(width,5.5,12-setback),v(0,y+2.75,2+setback/2),glass,mat.SmoothPlastic,true)
+		for _, side in {-1,1} do
+			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),ivory,mat.Concrete)
+		end
+		for _, column in {-1,0,1} do
+			part("Mullion",v(.28,5.5,.32),v(column*6,y+2.75,-4+setback-.16),ink,mat.Metal)
+		end
+		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),ivory,mat.Concrete,true)
+		part("BalconyLip",v(width+2.5,.6,.42),v(0,y+6.3,-5.9+setback),accent,mat.Metal)
+	end
+	local roofY=10.5+floors*6
+	part("Crown",v(14,2.5,9),v(1,roofY+1.25,2.5),ink,mat.Metal,true)
+	for i=1,3 do
+		part("AcousticFin",v(.7,3+i,8),v(-3+2*i,roofY+2.5+(3+i)/2,2.5),accent,mat.Metal,false,
+			CFrame.Angles(0,0,math.rad(-9)))
+	end
+	part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon)
+end
+
+local function fountainCrown(root)
+	local _, part = lot(root,"AcademyResonator",-300,-300)
+	local bronze = rgb(183,128,78)
+	local diagonal = CFrame.Angles(0,math.rad(45),0)
+	part("BronzeYoke",v(4.6,.72,4.6),v(0,9.4,0),bronze,mat.SmoothPlastic,false,diagonal)
+	-- Four rising arms read as a low cradle from both plaza axes.
+	local rise = CFrame.Angles(0,0,math.rad(-45))
+	for quarter = 0,3 do
+		local turn = CFrame.Angles(0,math.rad(45 + quarter*90),0)
+		part("BronzeArm",v(1.25,5.42,2.1),turn*v(3.47,11.13,0),bronze,mat.SmoothPlastic,false,turn*rise)
+		part("IvoryRib",v(.24,3.1,1.22),turn*v(3.15,11.78,0),ivory,mat.Marble,false,turn*rise)
+		part("TealTip",v(1.05,.42,1.58),turn*v(5.5,13.16,0),rgb(49,106,106),mat.Metal,false,turn*rise)
+	end
+end
+
+local function fountainWater(root, world)
+	local finishing = world:FindFirstChild("Map10Finishing")
+	local north = finishing and finishing:FindFirstChild("North")
+	local upper = north and north:FindFirstChild("NorthFountainUpperWater")
+	local pool = world:FindFirstChild("FountainWater")
+	local rim = world:FindFirstChild("FountainBowl")
+	if not (upper and upper:IsA("BasePart") and not upper.CanCollide
+		and pool and pool:IsA("BasePart") and not pool.CanCollide and rim and rim:IsA("BasePart")) then return end
+	pool.Color = rgb(61,132,137)
+	upper.Color = rgb(81,154,154)
+
+	local _, part = lot(root,"AcademySpillways",pool.Position.X,pool.Position.Z)
+	local poolY = pool.Position.Y+pool.Size.X/2-32
+	local upperY = upper.Position.Y+upper.Size.X/2-32
+	local rimRadius = rim.Size.Y/2
+	for quarter = 0,3 do
+		local turn = CFrame.Angles(0,math.rad(45+quarter*90),0)
+		local radial = turn.ZVector
+		local outlet = part("Limestone spillway",v(1.55,.24,2.05),
+			radial*(rimRadius-.58)+v(0,upperY-.075,0),ivory,mat.Limestone,false,turn)
+		local channel = part("Wetted spillway channel",v(.68,.035,1.91),
+			radial*(rimRadius-.53)+v(0,upperY+.054,0),rgb(106,174,173),mat.SmoothPlastic,false,turn)
+		channel.CastShadow = false
+		local landing = part("Water landing ripple",v(.024,.65,.65),
+			radial*(rimRadius+2.65)+v(0,poolY+.03,0),rgb(181,221,213),mat.SmoothPlastic,false,
+			CFrame.Angles(0,0,math.pi/2))
+		landing.Shape = Enum.PartType.Cylinder
+		landing.Transparency = 1
+		landing.CastShadow = false
+
+		local lip = Instance.new("Attachment")
+		lip.Name = "Water outlet"
+		lip.Parent = outlet
+		lip.WorldCFrame = CFrame.fromMatrix(channel.Position+radial*.89+v(0,.028,0),radial,Vector3.yAxis)
+		local splash = Instance.new("Attachment")
+		splash.Name = "Water landing"
+		splash.Parent = landing
+		splash.WorldCFrame = CFrame.fromMatrix(landing.Position,-Vector3.yAxis,radial)
+
+		local flow = Instance.new("Beam")
+		flow.Name = "Falling water"
+		flow.Attachment0, flow.Attachment1 = lip, splash
+		flow.Width0, flow.Width1 = .58, .46
+		flow.CurveSize0, flow.CurveSize1 = 1.38, 2.85
+		flow.Segments, flow.FaceCamera = 12, true
+		flow.Color = ColorSequence.new(rgb(199,235,230),rgb(123,192,190))
+		flow.Transparency = NumberSequence.new(.28,.42)
+		flow.LightInfluence = .57
+		flow.Parent = outlet
+
+		-- Emission along the cylinder's upward axis keeps the expanding foam parallel to the pool.
+		local foam = Instance.new("ParticleEmitter")
+		foam.Name = "Water landing foam"
+		foam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		foam.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+		foam.EmissionDirection = Enum.NormalId.Right
+		foam.Speed = NumberRange.new(.07,.12)
+		foam.Rate = 2
+		foam.Lifetime = NumberRange.new(.65,.95)
+		foam.Rotation = NumberRange.new(0,360)
+		foam.Size = NumberSequence.new(.45,2.65)
+		foam.Color = ColorSequence.new(rgb(197,230,222))
+		foam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0,.72),
+			NumberSequenceKeypoint.new(.2,.50),
+			NumberSequenceKeypoint.new(1,1),
+		})
+		foam.LightInfluence = .62
+		foam.Parent = landing
+	end
+end
+
+local function rankings(root)
+	local model, part = lot(root,"NexusForum",-270,-211)
+	for _, side in {-1,1} do
+		part("Standard",v(1.25,13,1.25),v(side*8,6.5,0),ink,mat.Metal,true)
+		part("StandardFoot",v(2.5,.6,2.5),v(side*8,.3,0),ivory,mat.Limestone,true)
+	end
+	local board = part("RankingBoard",v(15,9,1),v(0,8,0),ink,mat.Metal,true)
+	local header = part("Header",v(18,2,1.4),v(0,13.6,0),copper,mat.Metal,true)
+	inscription(header,"NEXUS  /  SERVER RANKS")
+	local readout = inscription(board,"Waiting for levels")
+	local function refresh(exclude)
+		local rows = {}
+		for _, player in Players:GetPlayers() do
+			local level = player:GetAttribute("ScreamLevel")
+			if player ~= exclude and type(level) == "number" then
+				table.insert(rows, {name=player.DisplayName, id=player.UserId, level=level})
+			end
+		end
+		table.sort(rows,function(a,b)
+			if a.level == b.level then return a.id < b.id end
+			return a.level > b.level
+		end)
+		local lines = {}
+		for i=1,math.min(4,#rows) do
+			local row = rows[i]
+			lines[i] = string.format("%d    %s    Lv %d",i,row.name,row.level)
+		end
+		readout.Text = #lines > 0 and table.concat(lines,"\n") or "Waiting for levels"
+	end
+	local listeners = {}
+	local function watch(player)
+		if listeners[player] then return end
+		listeners[player] = player:GetAttributeChangedSignal("ScreamLevel"):Connect(refresh)
+		refresh()
+	end
+	local joined = Players.PlayerAdded:Connect(watch)
+	local leaving = Players.PlayerRemoving:Connect(function(player)
+		if listeners[player] then listeners[player]:Disconnect(); listeners[player] = nil end
+		refresh(player)
+	end)
+	for _, player in Players:GetPlayers() do watch(player) end
+	model.Destroying:Connect(function()
+		joined:Disconnect()
+		leaving:Disconnect()
+		for _, signal in listeners do signal:Disconnect() end
+	end)
+	for _, side in {-1,1} do
+		local seatX=side*10
+		local turn=CFrame.Angles(0,math.pi,0)
+		part("BenchBase",v(4,.8,2),v(seatX,.4,-11),ink,mat.Metal,true)
+		part("ForumSeat",v(4,.55,2.4),v(seatX,1.075,-11),cedar,mat.Wood,true,turn,"Seat")
+		part("BenchBack",v(4,1.5,.35),v(seatX,1.65,-12.35),cedar,mat.Wood,true)
+	end
+end
+
+local function rookieCourt(root, world)
+	local rules = require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
+	local tier = rules.Tiers[1]
+	local pad = world:FindFirstChild("TrainingPad1")
+	local legacy = world:FindFirstChild("TrainingSign_rookie")
+	local floating = legacy and legacy:FindFirstChildOfClass("BillboardGui")
+	assert(tier.id=="rookie" and pad and pad.Shape==Enum.PartType.Cylinder and not pad.CanCollide
+		and math.abs(pad.Size.Y/2-rules.Radius)<.01 and floating,"Missing Rookie court geometry")
+	-- World.Build has already installed the legacy introduction and combat pad.
+	floating.Enabled = false
+	local x, z = pad.Position.X, pad.Position.Z
+	local _, part = lot(root,"RookieCourt",x,z)
+	pad.Color = rgb(112,151,143)
+	pad.Material = mat.Slate
+	local floor = pad.Position.Y + pad.Size.X/2 - 32
+	local teal = rgb(84,126,120)
+	-- Wide, interrupted apron trim keeps all existing approaches and floor labels open.
+	for _, bearing in {29,54,126,151,209,234,306,331} do
+		local angle = math.rad(bearing)
+		local turn = CFrame.Angles(0,angle,0)
+		local center = v(math.sin(angle)*30.9, floor+.025, math.cos(angle)*30.9)
+		part("Dressed court edging",v(10.4,.05,1.25),center,teal,mat.SmoothPlastic,false,turn).CastShadow=false
+	end
+	for _, side in {-1,1} do
+		part("Entry edge inlay",v(.48,.055,7),v(side*5.2,floor+.047,25),copper,mat.SmoothPlastic).CastShadow=false
+		part("Court threshold stone",v(2.8,.13,1.3),v(side*6.1,floor+.04,30),ivory,mat.Limestone).CastShadow=false
+	end
+
+	-- The left shoulder is open. Turn the board toward arrivals on the center walk.
+	local towardApproach = CFrame.Angles(0,math.rad(20),0)
+	local mount = CFrame.new(-11.4,floor,26)*towardApproach
+	for _, side in {-1,1} do
+		part("Board footing",v(1.6,.36,1.65),mount*v(side*3.55,.10,-.24),ivory,mat.Limestone,false,towardApproach)
+		part("Board post",v(.46,10.15,.52),mount*v(side*3.55,5.125,-.25),cedar,mat.Wood,false,towardApproach)
+	end
+	local face = towardApproach*CFrame.Angles(0,math.pi,0)
+	part("Copper board surround",v(10.1,4.46,.55),mount*v(0,9.68,0),copper,mat.Metal,false,face)
+	local board = part("Rookie introduction",v(9.78,4.17,.20),mount*v(0,9.68,.27),ink,mat.SmoothPlastic,false,face)
+	local readable = Instance.new("SurfaceGui")
+	readable.Name = "RookieIntro"
+	readable.Face = Enum.NormalId.Front
+	readable.CanvasSize = Vector2.new(560,240)
+	readable.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	readable.MaxDistance = 85
+	readable.LightInfluence = .15
+	readable.AlwaysOnTop = false
+	readable.Active = false
+	readable.Parent = board
+	local rows = {
+		{tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,mint},
+		{tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
+		{"Hit with a beam to start sparring",.56,.17,ivory},
+		{"Move out of red rings",.76,.17,rgb(234,185,151)},
+	}
+	for index, row in ipairs(rows) do
+		local words = Instance.new("TextLabel")
+		words.Name = "Instruction"..index
+		words.Size = UDim2.fromScale(.9,row[3])
+		words.Position = UDim2.fromScale(.05,row[2])
+		words.BackgroundTransparency = 1
+		words.Font = index==1 and Enum.Font.GothamBold or Enum.Font.GothamMedium
+		words.TextColor3 = row[4]
+		words.TextScaled = true
+		words.Text = row[1]
+		words.Parent = readable
+	end
+end
+
+return function(parent)
+	local root = Instance.new("Folder")
+	root.Name = "NexusCity"
+	root.Parent = parent
+	rookieCourt(root,parent.Parent)
+	fountainCrown(root)
+	fountainWater(root,parent.Parent)
+	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
+	arcade(root,"ColourHouse","COLOUR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
+	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))
+	rankings(root)
+	return root
+end

@@ -1,6 +1,7 @@
 -- Standalone arena and portal-layout playtest.
 local travelGate=script.Parent:FindFirstChild("TravelGate")
 local crossPlace=travelGate and require(travelGate)
+local trainingDestination=crossPlace and "OVERWORLD" or "TRAINING LANDING"
 if not crossPlace then
  assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0,
   "Open the unpublished Resonance Arena draft in Studio")
@@ -52,6 +53,12 @@ local function disk(parent,name,position,diameter,height,color)
  part.Shape=Enum.PartType.Cylinder
 end
 
+local function stageBar(parent,name,from,to,height,depth,color)
+ local span=to-from
+ local pose=CFrame.new((from+to)/2)*CFrame.Angles(0,0,math.atan2(span.Y,span.X))
+ return block(parent,name,Vector3.new(span.Magnitude+height/2,height,depth),pose,color,false)
+end
+
 local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
  local gui=Instance.new("SurfaceGui")
@@ -75,7 +82,7 @@ local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  sub.TextColor3=paper
  sub.Text=body
  sub.Parent=gui
- return plate
+ return plate,sub
 end
 
 local function speaker(parent,x,z,face,spec)
@@ -138,6 +145,7 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  prompt.HoldDuration=.25
  prompt.MaxActivationDistance=10
  prompt.RequiresLineOfSight=false
+ if crossPlace and apron then prompt:AddTag("HallTravelPortal") end
  prompt.Parent=anchor
  if crossPlace then
   crossPlace.Bind(prompt)
@@ -153,24 +161,151 @@ arena.Name="Hall"
 arena.Parent=world
 local hall=Layout.Hall
 box(arena,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
+local edgeX,edgeZ=hall.width/2,hall.depth/2
+local routeTurn=Layout.HallEntry.z
 for _,side in ipairs({-1,1}) do
- box(arena,"BackWall",0,8,side*75,176,16,2,ink,true)
- box(arena,"SideWall",side*87,8,0,2,16,150,ink,true)
- box(arena,"SideTrack",side*78,.035,0,.5,.06,121,gold,false)
- -- The exit route follows the walkable outer lane around the speaker cover.
- box(arena,"TrainingLane",side*69,.035,5,.28,.06,100,routeBlue,false)
- box(arena,"TrainingTurn",side*(69+Layout.Apron.halfWidth)/2,.035,55,69-Layout.Apron.halfWidth,.06,.28,routeBlue,false)
- box(arena,"WallLight",side*85.94,12,0,.11,.35,112,trim,false)
- for index=1,7 do
-  local barHeight=2+math.sin(index*1.1)^2*6
-  box(arena,"Equalizer",side*85.8,6,index*6-24,.2,barHeight,2,index%2==0 and gold or trim,false)
+ local outerLane=edgeX-30
+ box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
+ box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-2,ink,true)
+ box(arena,"SideTrack",side*(edgeX-15),.035,0,.5,.06,hall.depth-30,gold,false)
+ box(arena,"TrainingLane",side*outerLane,.035,0,.28,.06,routeTurn*2,routeBlue,false)
+ box(arena,"TrainingTurn",side*(outerLane+Layout.Apron.halfWidth)/2,.035,routeTurn,
+  outerLane-Layout.Apron.halfWidth,.06,.28,routeBlue,false)
+ -- Two direct routes bypass the central desk. The south split meets the
+ -- blue threshold without forcing a fight through the protected entry.
+ for _,z in {-176,176} do
+  box(arena,"CenterLane",side*18,.035,z,.28,.06,330,routeBlue,false)
+  box(arena,"BayCrossing",side*190,.035,z,344,.06,.28,routeBlue,false)
+ end
+ for _,z in {-250,0,250} do
+  box(arena,"WallLight",side*(edgeX-2.06),12,z,.11,.35,112,trim,false)
  end
 end
 
-disk(arena,"RecordOuter",Vector3.new(0,.035,0),67,.06,slate)
-disk(arena,"RecordGroove",Vector3.new(0,.067,0),55,.06,trim)
-disk(arena,"RecordInner",Vector3.new(0,.099,0),53.5,.06,slate)
-disk(arena,"RecordLabel",Vector3.new(0,.131,0),20,.06,deck)
+-- The stage and gallery scenery begin behind the existing perimeter walls.
+local shell=Color3.fromRGB(51,63,81)
+local fascia=Color3.fromRGB(139,153,168)
+local amber=Color3.fromRGB(217,174,102)
+local stage=Instance.new("Model")
+stage.Name="ConcertStage"
+-- Keep the far-end silhouette visible from arrival even if streaming is enabled.
+stage.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+stage.Parent=arena
+local stageZ=-edgeZ
+box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false)
+box(stage,"StageApron",0,19,stageZ-25,284,2,50,trim,false)
+box(stage,"StageBack",0,48,stageZ-51,220,62,6,ink,false)
+box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
+box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
+box(stage,"DisplayCabinet",0,55,stageZ-43,142,53,5,slate,false)
+box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,ink,false)
+for _,side in {-1,1} do
+ local front=stageZ-5
+ local low=Vector3.new(side*139,20,front)
+ local high=Vector3.new(side*80,98,front)
+ stageBar(stage,"CanopyColumn",low,high,13,10,shell)
+ stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4),high+Vector3.new(0,0,4),3,2,fascia)
+ stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
+ box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
+ box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
+ for i=0,3 do
+  box(stage,"LineArrayCabinet",side*(97-i*.8),60-i*6,stageZ-18+i*.6,17,5.5,8,ink,false)
+  box(stage,"LineArrayGrille",side*(97-i*.8),60-i*6,stageZ-13.8+i*.6,14,3.6,.4,trim,false)
+ end
+end
+local wave={Vector2.new(-52,55),Vector2.new(-26,63),Vector2.new(-16,47),
+ Vector2.new(-2,72),Vector2.new(11,39),Vector2.new(23,62),Vector2.new(36,55),Vector2.new(52,55)}
+for i=2,#wave do
+ local from,to=wave[i-1],wave[i]
+ stageBar(stage,"WaveDisplay",Vector3.new(from.X,from.Y,stageZ-39.4),
+  Vector3.new(to.X,to.Y,stageZ-39.4),2.7,.4,amber)
+end
+
+for _,side in {-1,1} do
+ local gallery=Instance.new("Model")
+ gallery.Name=side<0 and "WestGallery" or "EastGallery"
+ gallery.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ gallery.Parent=arena
+ local z=-116
+ for i=0,2 do
+  local width,height=48-i*12,18+i*7
+  box(gallery,"GalleryTier",side*(edgeX+48-width/2),height/2,z,width,height,300-i*10,
+   i==1 and slate or shell,false)
+ end
+ box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
+ box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+ for _,offset in {-128,0,128} do
+  box(gallery,"GalleryPier",side*(edgeX+41),39.5,z+offset,5,15,7,trim,false)
+ end
+end
+
+local bays={}
+for _,bay in ipairs(Layout.Bays) do
+ local group=Instance.new("Model")
+ group.Name=string.format("CombatBay_%d_%d",bay.x,bay.z)
+ group.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ group.Parent=arena
+ bays[bay]=group
+ disk(group,"RecordOuter",Vector3.new(bay.x,.035,bay.z),67,.06,slate)
+ disk(group,"RecordGroove",Vector3.new(bay.x,.067,bay.z),55,.06,trim)
+ disk(group,"RecordInner",Vector3.new(bay.x,.099,bay.z),53.5,.06,slate)
+ disk(group,"RecordLabel",Vector3.new(bay.x,.131,bay.z),20,.06,deck)
+end
+for _,cover in ipairs(Layout.Speakers) do
+ local nearest,distance
+ for _,bay in ipairs(Layout.Bays) do
+  local d=(cover.x-bay.x)^2+(cover.z-bay.z)^2
+  if not distance or d<distance then nearest,distance=bay,d end
+ end
+ speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover)
+end
+
+-- The two entrance cabinets carry lighting booms over the first combat bay.
+-- From spawn these frame the rally even when the distant stage is culled.
+local rigs=Instance.new("Model")
+rigs.Name="EntranceLighting"
+rigs.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+rigs.Parent=arena
+for _,side in {-1,1} do
+ local function point(x,y)
+  return Vector3.new(side*x,y,266)
+ end
+ local foot,elbow,tip=point(53,12.4),point(49,26),point(36,29)
+ box(rigs,"MountShoe",foot.X,12.4,foot.Z,6,.8,4,slate,false)
+ stageBar(rigs,"LightingMast",foot,elbow,2.8,2.8,shell)
+ stageBar(rigs,"LightingBoom",elbow,tip,2.3,2.8,shell)
+ stageBar(rigs,"BoomStay",point(52,17),point(41,27.8),.7,.9,fascia)
+ for _,x in {37,43} do
+  local lamp=point(x,28.2-(x-36)*3/13)
+  box(rigs,"FloodHousing",lamp.X,lamp.Y,lamp.Z,3.6,1.9,3.1,ink,false)
+  box(rigs,"FloodLens",lamp.X,lamp.Y-.16,lamp.Z+1.61,2.65,.79,.14,gold,false,neon)
+ end
+end
+
+-- A meeting point in the first beam's range, inside the PvP floor.
+-- The sign sits on the existing east speaker. The lane stays open to crossfire.
+local rally=Instance.new("Model")
+rally.Name="PulseRally"
+rally.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+rally.Parent=arena
+local rallyX,rallyZ=Layout.Rally.x,Layout.Rally.z
+disk(rally,"RallyRim",Vector3.new(rallyX,.036,rallyZ),24,.06,gold)
+disk(rally,"RallyInlay",Vector3.new(rallyX,.071,rallyZ),22.5,.06,ink)
+for i,length in ipairs({3,7,13,8,4}) do
+ box(rally,"PulseBar",rallyX+(i-3)*2.35,.117,rallyZ,1.05,.025,length,gold,false)
+end
+for _,side in {-1,1} do
+ local from=Vector3.new(side*8,.095,Layout.Apron.startZ-2)
+ local to=Vector3.new(rallyX+side*4,.095,rallyZ+13)
+ local seam=CFrame.lookAt((from+to)/2,to)
+ block(rally,"LeadIn",Vector3.new(.55,.035,(to-from).Magnitude),seam,gold,false)
+end
+local signZ=edgeZ-54
+for _,x in {24,32} do
+ box(rally,"SignBracket",x,11.15,signZ,.45,2.3,.6,trim,false)
+end
+sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+
 local console=Layout.Desk
 box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
 box(arena,"ConsoleShell",0,8.15,0,29.5,1,8.5,trim,false)
@@ -180,57 +315,60 @@ for _,side in ipairs({-1,1}) do
   box(arena,"ChannelMeter",i*2.6-11.7,5.7,side*4.05,.5,h,.14,gold,false)
  end
 end
-sign(arena,"HallSign",0,13.3,-73.6,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
-for _,side in ipairs({-1,1}) do
- for i,height in ipairs({1.4,3.2,5.6,8.9,6.5,4.3,2.6}) do
-  box(arena,"StageWave",side*(19+i*2.3),7,-73.8,1.15,height,.25,trim,false)
- end
-end
+local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
+ console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD",trainingDestination.." BEHIND YOU",blue,Enum.NormalId.Back)
+returnDirection.Position=UDim2.fromScale(.03,.64)
+returnDirection.Size=UDim2.fromScale(.94,.32)
+sign(arena,"HallSign",0,13.3,-edgeZ+2.4,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
 
-for _,xSide in ipairs({-1,1}) do
- for _,zSide in ipairs({-1,1}) do
-  local x,z=xSide*69,zSide*55
-  for _,cover in ipairs(Layout.Speakers) do
-   speaker(arena,xSide*cover.x,zSide*cover.z,zSide,cover)
-  end
-  disk(arena,"SpawnMark",Vector3.new(x,.031,z),11,.06,slate)
-  disk(arena,"SpawnRing",Vector3.new(x,.063,z),8,.06,gold)
-  disk(arena,"SpawnCenter",Vector3.new(x,.095,z),7,.06,slate)
-  local spawn=Instance.new("SpawnLocation")
-  spawn.Name="Spawn_"..xSide.."_"..zSide
-  spawn.Size=Vector3.new(5,.2,5)
-  spawn.CFrame=CFrame.lookAt(Vector3.new(x,.1,z),Vector3.new(x-xSide*10,.1,z-zSide*10))
-  local outerSpeaker=Layout.Speakers[1]
-  local direction=xSide==1 and "← TRAINING CITY" or "→ TRAINING CITY"
-  local center=Vector3.new(xSide*outerSpeaker.x,8.5,zSide*outerSpeaker.z)
-  local corner=Vector3.new(x,center.Y,z)
-  local outward=(corner-center).Unit
-  -- A cabinet bracket keeps the complete sign in a landscape spawn view.
-  local position=center+outward*8.5
-  block(arena,"TrainingSignBracket",Vector3.new(2.8,2,3.5),CFrame.lookAt(position-outward*1.75,corner),trim,false)
-  local board=sign(arena,"TrainingDirection_"..xSide.."_"..zSide,
-   position.X,position.Y,position.Z,14,4,direction,"SAFE AT PORTAL · BLUE LINE",routeBlue)
-  board.CFrame=CFrame.lookAt(board.Position,corner)
-  spawn.Transparency=1
-  spawn.Anchored=true
-  spawn.CanCollide=false
-  spawn.CanTouch=false
-  spawn.CanQuery=false
-  spawn.Duration=0
-  spawn.Parent=arena
+-- Wayfinding lives at full scale near the stations, where it can actually be read.
+for _,side in {-1,1} do
+ for _,z in {-304,-72,150,routeTurn} do
+  local x=side*(edgeX-39)
+  box(arena,"TrainingSignPost",x,3.5,z+.33,.54,7,.54,trim,false)
+  local _,sub=sign(arena,"TrainingDirection",x,7,z,16,4,
+   z==routeTurn and (side==1 and "← " or "→ ")..trainingDestination or trainingDestination,
+   "FOLLOW THE BLUE LINE",routeBlue,Enum.NormalId.Front)
+  sub.TextWrapped=true
  end
 end
+-- Keep the plate above the touch HUD and west of the center duel lane.
+local entrySignX,entrySignY,entrySignZ=-9.35,13.45,Layout.Apron.startZ-5
+local supportZ=entrySignZ-.33
+for _,side in {-1,1} do
+ local postX=-12+side*7
+ box(arena,"ApronSignPost",postX,4.05,supportZ,.42,8.1,.42,trim,true)
+ stageBar(arena,"ApronSignSupport",Vector3.new(postX,7.96,supportZ),
+  Vector3.new(entrySignX+side*4.65,entrySignY-1.42,supportZ),.42,.42,trim)
+end
+sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,10.6,3.5,
+ "RESONANCE HALL","CROSS LINE FOR PvP",blue,Enum.NormalId.Back)
+
+local entry=Layout.HallEntry
+disk(arena,"SpawnMark",Vector3.new(entry.x,.075,entry.z),11,.06,slate)
+disk(arena,"SpawnRing",Vector3.new(entry.x,.107,entry.z),8,.06,gold)
+disk(arena,"SpawnCenter",Vector3.new(entry.x,.139,entry.z),7,.06,slate)
+local spawn=Instance.new("SpawnLocation")
+spawn.Name="ProtectedHallSpawn"
+spawn.Size=Vector3.new(5,.2,5)
+spawn.CFrame=CFrame.lookAt(Vector3.new(entry.x,.1,entry.z),Vector3.new(entry.x,.1,entry.z-10))
+spawn.Transparency=1
+spawn.Anchored=true
+spawn.CanCollide=false
+spawn.CanTouch=false
+spawn.CanQuery=false
+spawn.Duration=0
+spawn.Parent=arena
 
 local arrival=Layout.PracticeEntry
-portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),"TRAINING CITY",
- crossPlace and "CITY TRAINING" or "RETURN TO PRACTICE","Return to training",
+portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),trainingDestination,
+ crossPlace and "NEXUS ARRIVAL" or "RETURN TO PRACTICE",crossPlace and "Travel to overworld" or "Return to training",
  CFrame.lookAt(Vector3.new(arrival.x,3.5,arrival.z),Vector3.new(Layout.PracticePortal.x,3.5,Layout.PracticePortal.z)),Layout.ApronFootprint())
 if crossPlace then
  world.Parent=workspace
- local entry=Layout.HallEntry
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "Safe arrival. The blue line marks the arena. The portal behind you leads to City training.")
+  "Cross the blue line for PvP. Cyan portal to Overworld.")
  return
 end
 
@@ -244,8 +382,7 @@ for _,side in ipairs({-1,1}) do
  box(training,"SideRail",practice.x+side*(practice.width/2-1),railHeight/2,practice.z,2,railHeight,practice.depth,ink,true)
  box(training,"EndRail",practice.x,railHeight/2,practice.z+side*(practice.depth/2-1),practice.width-4,railHeight,2,ink,true)
 end
-sign(training,"ArrivalSign",-20,10,258,25,4.8,"TRAINING CITY","LOCAL PREVIEW",blue)
-local entry=Layout.HallEntry
+sign(training,"ArrivalSign",practice.x-20,10,practice.z+10,25,4.8,"TRAINING LANDING","LOCAL PREVIEW",blue)
 portal(training,"ArenaPortal",Vector3.new(Layout.PracticePortal.x,0,Layout.PracticePortal.z),"RESONANCE HALL","RETURN TO THE ARENA","Return to arena",
  CFrame.lookAt(Vector3.new(entry.x,3.5,entry.z),Vector3.new(entry.x,3.5,0)))
 world.Parent=workspace

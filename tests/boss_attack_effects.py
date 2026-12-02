@@ -62,6 +62,39 @@ check(#broad.pieces==4 and #siren.pieces==24)
 check(broad.pieces[1].part.Size.X==1.5 and siren.pieces[1].part.Size.Y==1.1)
 check(siren.pieces[1].part.Color[1]==100 and siren.pieces[1].part.Color[2]==225)
 broad:Destroy();siren:Destroy()
+local function gladiators()
+ for _,impact in ipairs({false,true}) do
+  local lane={position=v(),frame=frame(),size=v(3.5,.12,42)}
+  lane.frame.Rotation=frame()
+  local trident=Effects.Build({},'aurelia',{lane,lane,lane},impact)
+  assert(#trident.pieces==18 and trident.pieces[1].part.Color[2]>trident.pieces[1].part.Color[3],
+   'Aurelia lanes reuse the Captain streaks')
+  for _,entry in ipairs(trident.pieces)do
+   check(math.abs(entry.frame.Position.X)+entry.part.Size.X/2<1.75)
+   check(math.abs(entry.frame.Position.Z)+entry.part.Size.Z/2<21)
+  end
+  local thrust=Effects.Build({},'aurelia',{{position=v(),size=v(11,.12,15)}},impact)
+  check(#thrust.pieces==3 and thrust.pieces[2].part.Size.Z>thrust.pieces[1].part.Size.Z)
+  local cross=Effects.Build({},'typhon',{{position=v(),size=v(7,.12,44)},{position=v(),size=v(7,.12,44)}},impact)
+  assert(#cross.pieces==8 and cross.pieces[1].part.Color[3]>cross.pieces[1].part.Color[2],
+   'Typhon cross reuses cyan blade streaks')
+  for _,entry in ipairs(cross.pieces)do
+   check(entry.part.Material==(impact and 'Neon' or 'Slate'))
+   check(entry.part.Transparency==(impact and .25 or .08))
+   check(math.abs(entry.frame.Position.X)+entry.part.Size.X/2<3.5)
+  end
+  local slam=Effects.Build({},'typhon',{{position=v(),disk=true,size=v(.12,26,26)}},impact)
+  assert(#slam.pieces==4 and math.abs(slam.pieces[1].frame.Position.X-slam.pieces[3].frame.Position.X)>13,
+   'Typhon slam clusters accents at the center')
+  for _,entry in ipairs(slam.pieces)do
+   local x,z=entry.frame.Position.X,entry.frame.Position.Z
+   check(math.sqrt(x*x+z*z)+math.max(entry.part.Size.X,entry.part.Size.Z)<13)
+  end
+  trident:Destroy();thrust:Destroy();cross:Destroy();slam:Destroy()
+ end
+end
+gladiators()
+
 print('PASS '..count..' actual VFX budget/physics/fade/cleanup assertions (doubles)')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -69,7 +102,7 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossAttackAccents.client.luau').read_text()
-for contract in ['count<5','Effects.Distance','not reduced()','impact==serial','now-at<=Effects.Lifetime','elseif s.mode=="warning" and not warning','s.serial~=serial','not seen[model]','connection:Disconnect()']:
+for contract in ['count<5','Effects.Distance','not reduced()','impact==serial','now-at<=Effects.Lifetime','elseif s.mode=="warning" and (not warning','s.serial~=serial','not seen[model]','connection:Disconnect()']:
  assert contract in client,contract
 service=(R/'src/ServerScriptService/BossService.luau').read_text()
 impact=service.index('SetAttribute("BossAttackImpactSerial"')
@@ -80,26 +113,41 @@ print('PASS visibility/reduced/cancel/stale/teardown and server-only impact sour
 pre2='''
 local n=0;local function check(v)assert(v);n+=1 end
 local now=0;local callback;local destroy;local built=0;local cleared=0;local lastMarkerCount
-local delta={Magnitude=10,X=10,Y=-10,Z=0}
-local pos=setmetatable({},{__sub=function()return delta end})
+local delta={Magnitude=10,X=10,Y=3,Z=0}
+local center={}
+local coreOffset={X=0,Y=14,Z=0}
+local pos=setmetatable({},{__sub=function(_,anchor)
+ if anchor==center then return delta end
+ return {Magnitude=delta.Magnitude,X=delta.X-coreOffset.X,Y=delta.Y-coreOffset.Y,Z=delta.Z-coreOffset.Z}
+end})
+local typeof=function(value)return value==center and 'Vector3' or type(value)end
 local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact)
  built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end}
 end}
 local attrs={BossReducedEffects=false}
+local targetAttrs={}
+local function character()
+ return {FindFirstChild=function()return {Position=pos}end,GetAttribute=function(_,k)return targetAttrs[k] end}
+end
 local player={Character={FindFirstChild=function()return {Position=pos}end},GetAttribute=function(_,k)return attrs[k]end,
  SetAttribute=function(_,k,v)attrs[k]=v end}
-local Enum={PartType={Cylinder='Cylinder'}}
-local marker={Name='Hazard',Position=pos,IsA=function(_,class)return class=='Part' end}
+local Enum={PartType={Cylinder={Name='Cylinder'},Block={Name='Block'}}}
+local localPoint={X=0,Y=0,Z=0}
+local marker={Name='Hazard',Position=pos,Shape=Enum.PartType.Block,IsA=function(_,class)return class=='Part' end,
+ CFrame={PointToObjectSpace=function()return localPoint end},Size={X=4,Y=8,Z=10}}
 local a={BossAttackSerial=1,BossState='Windup',BossAttackAt=2}
 local children={marker, marker}
 local expected,warningSerial,hint=2,1,nil
 local hintRange=30
+local hintHeight=12
 local function newWarning()
  return {GetChildren=function()return children end,GetAttribute=function(_,key)
   if key=='BossMarkerCount' then return expected end
   if key=='BossAttackSerial' then return warningSerial end
   if key=='BossAttackHint' then return hint end
   if key=='BossHintRange' then return hintRange end
+  if key=='BossHintCenter' then return center end
+  if key=='BossHintHeight' then return hintHeight end
  end}
 end
 local warning=newWarning()
@@ -110,9 +158,16 @@ local workspace={GetServerTimeNow=function()return now end,FindFirstChild=functi
 local disconnected=false
 local Run={Heartbeat={Connect=function(_,fn)callback=fn;return {Disconnect=function()disconnected=true end}end}}
 local Gui={ReducedMotionEnabled=false}
-local game={GetService=function(_,name)if name=='Players'then return {LocalPlayer=player} elseif name=='RunService'then return Run else return Gui end end}
+local rulesModule=require('../src/ReplicatedStorage/Shared/BossRules')
+local shared={WaitForChild=function(_,name)return name end}
+local game={GetService=function(_,name)
+ if name=='Players' then return {LocalPlayer=player}
+ elseif name=='RunService' then return Run
+ elseif name=='ReplicatedStorage' then return {WaitForChild=function()return shared end}
+ else return Gui end
+end}
 local script={Parent={WaitForChild=function()return {}end},Destroying={Connect=function(_,fn)destroy=fn end}}
-local require=function()return FX end
+local require=function(key)return key=='BossRules' and rulesModule or FX end
 '''
 post2='''
 a.BossState='Recovery';callback(.05);check(built==0)
@@ -132,7 +187,7 @@ warning=newWarning();warningSerial=3;a.BossAttackSerial=3;callback(.05);check(bu
 attrs.BossReducedEffects=true;callback(.05);check(cleared==4)
 attrs.BossReducedEffects=false;callback(.05);check(built==5)
 player.Character=nil;callback(.05);check(cleared==5)
-player.Character={FindFirstChild=function()return {Position=pos}end};callback(.05);check(built==6)
+player.Character=character();callback(.05);check(built==6)
 a.BossAttackAt=now;warning=nil;callback(.05);check(cleared==6 and built==6)
 a.BossAttackImpactSerial=3;a.BossAttackImpactAt=now;callback(.05);check(built==7 and cleared==6)
 now+=1;callback(.05);check(cleared==7)
@@ -143,13 +198,47 @@ expected=6;callback(.05);check(not attrs.BossCombatHint and cleared==8)
 children={marker,marker,marker,marker,marker,marker};warningSerial=3
 callback(.05);check(not attrs.BossCombatHint)
 warningSerial=4;callback(.05)
-check(attrs.BossCombatHint==hint and built==8)
-delta.Y=15;callback(.05);check(not attrs.BossCombatHint);delta.Y=-10
-delta.X=31;callback(.05);check(not attrs.BossCombatHint);delta.X=10
+assert(not attrs.BossCombatHint,'Bystander received a personal boss warning')
+targetAttrs.BossTarget_conductor=3;callback(.05)
+assert(not attrs.BossCombatHint,'Previous strike warned a bystander')
+targetAttrs.BossTarget_conductor=4;callback(.05)
+check(attrs.BossCombatHint==hint and built==8 and not attrs.ArenaBossCombatHint)
+a.BossStadium=true;callback(.05);check(attrs.ArenaBossCombatHint==hint)
+local previousHint=hint
+hint='Step between lanes'
+localPoint.X=2.5;callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Near the edge stopped showing the escape direction')
+localPoint.X=4;callback(.05)
+assert(attrs.ArenaBossCombatHint=='Stay in the clear','A player clear of a committed lane was told to leave their position')
+localPoint.X=0;callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Returning to a marked lane did not restore the escape direction')
+marker.Shape=Enum.PartType.Cylinder
+localPoint.X=100;localPoint.Y=0;localPoint.Z=0;callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Disk warning used its local thickness as a ground coordinate')
+localPoint.Y=6;callback(.05)
+assert(attrs.ArenaBossCombatHint=='Stay in the clear','Disk warning did not recognize a clear position')
+marker.Shape={Name='Ball'};callback(.05)
+assert(attrs.ArenaBossCombatHint==hint,'Unexpected marker shape reported a clear position')
+marker.Shape=Enum.PartType.Block;localPoint.X=0;localPoint.Y=0;hint=previousHint
+a.BossStadium=nil;callback(.05);check(not attrs.ArenaBossCombatHint and attrs.BossCombatHint==hint)
+delta.Y=-1;callback(.05)
+assert(attrs.BossCombatHint==hint,'An admitted player below the arena center lost the windup warning')
+delta.Y=12;callback(.05);check(attrs.BossCombatHint==hint)
+delta.Y=12.01;callback(.05)
+assert(not attrs.BossCombatHint,'A player above boss engagement received a dodge warning')
+delta.Y=-12;callback(.05);check(attrs.BossCombatHint==hint)
+delta.Y=-12.01;callback(.05);check(not attrs.BossCombatHint);delta.Y=3
+coreOffset.X=4;delta.X=31;callback(.05)
+assert(not attrs.BossCombatHint,'Core patrol extended the warning outside the combat ring')
+coreOffset.X=-4;delta.X=30;callback(.05)
+assert(attrs.BossCombatHint==hint,'Core patrol hid the warning at the combat ring edge')
+coreOffset.X=0;delta.X=10
 callback(.05);check(attrs.BossCombatHint==hint)
 player.Character=nil;callback(.05);check(not attrs.BossCombatHint);player.Character=savedCharacter
 callback(.05);check(attrs.BossCombatHint==hint)
-now=a.BossAttackAt;callback(.05);check(not attrs.BossCombatHint)
+now=a.BossAttackAt+.1;callback(.05)
+assert(attrs.BossCombatHint==hint,'Live windup lost its HUD cue before impact')
+now=a.BossAttackAt+.25;callback(.05);check(not attrs.BossCombatHint)
 a.BossAttackAt=now+2;callback(.05);check(attrs.BossCombatHint==hint)
 a.BossAttackImpactSerial=4;callback(.05);check(not attrs.BossCombatHint)
 local active=warning
@@ -157,6 +246,7 @@ a.BossAttackImpactSerial=nil;warning=nil;callback(.05);check(not attrs.BossComba
 warning=active;callback(.05);check(attrs.BossCombatHint==hint)
 for _,case in ipairs({{'ignis','Step between lanes',3},{'leviathan','Find the center gap',2}}) do
  model.Name,hint,expected=table.unpack(case);hintRange=43
+ targetAttrs['BossTarget_'..model.Name]=4
  children={marker,marker}
  if expected==3 then table.insert(children,marker) end
  delta.X=42;callback(.05);check(attrs.BossCombatHint==hint)
@@ -165,8 +255,47 @@ for _,case in ipairs({{'ignis','Step between lanes',3},{'leviathan','Find the ce
  table.remove(children);callback(.05);check(not attrs.BossCombatHint)
  table.insert(children,marker);callback(.05);check(attrs.BossCombatHint==hint)
 end
-destroy();check(cleared==8 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==8)
+-- A delayed folder removal cannot keep an expired or canceled accent visible.
+attrs.BossReducedEffects=false;expected=2;children={marker,marker}
+warning=newWarning();warningSerial=5;a.BossAttackSerial=5;a.BossAttackAt=now+1
+callback(.05);check(built==9)
+a.BossState='Recovery';callback(.05)
+assert(cleared==9 and built==9,'Canceled windup retained its local accents while the folder lingered')
+a.BossState='Windup';warningSerial=6;a.BossAttackSerial=6;a.BossAttackAt=now+1
+callback(.05);check(built==10)
+now=a.BossAttackAt+.1;callback(.05)
+assert(cleared==9 and built==10,'Live windup lost its warning accent before impact')
+a.BossAttackImpactSerial=6;callback(.05)
+assert(built==10 and cleared==10 and not attrs.BossCombatHint,'Confirmed impact left a warning while its timestamp replicated')
+a.BossState='Recovery';a.BossAttackImpactAt=now;callback(.05)
+check(built==11 and cleared==10)
+now+=1;callback(.05);check(cleared==11)
+a.BossState='Windup';warningSerial=7;a.BossAttackSerial=7;a.BossAttackAt=now+1
+callback(.05);check(built==12)
+warning=nil
+now=a.BossAttackAt;callback(.05);check(cleared==12)
+now+=.3
+a.BossAttackImpactSerial=7;a.BossAttackImpactAt=now;callback(.05)
+check(built==12 and cleared==12)
+a.BossState='Windup';warning=newWarning();warningSerial=8;a.BossAttackSerial=8;a.BossAttackAt=now+1
+callback(.05);check(built==13)
+now=a.BossAttackAt+.26;callback(.05)
+assert(cleared==13 and built==13,'Expired windup retained its local accents while the folder lingered')
+-- A complete current warning can arrive during the same grace window the HUD uses.
+warningSerial=9;a.BossAttackSerial=9;a.BossAttackAt=now+1
+targetAttrs['BossTarget_'..model.Name]=9
+children={marker};now=a.BossAttackAt;callback(.05)
+check(built==13 and not attrs.BossCombatHint)
+children={marker,marker};now+=.1;callback(.05)
+assert(built==14 and attrs.BossCombatHint==hint,'Late complete warning lost its initial accent')
+now=a.BossAttackAt+.25;callback(.05)
+check(built==14 and cleared==14 and not attrs.BossCombatHint)
+warningSerial=10;a.BossAttackSerial=10;a.BossAttackAt=now-.26;callback(.05)
+assert(built==14 and not attrs.BossCombatHint,'Expired late warning allocated a new accent')
+warningSerial=11;a.BossAttackSerial=11;a.BossAttackAt=now-.1;a.BossAttackImpactSerial=11
+callback(.05);check(built==14 and not attrs.BossCombatHint)
+destroy();check(cleared==14 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==14)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -174,11 +303,29 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
+ ('personal warning for a bystander',pre2+client.replace('BossRules.WarningTargets(player.Character,model.Name,serial) and ','')+post2),
+ ('canceled windup with lingering folder',pre2+client.replace('or model:GetAttribute("BossState")~="Windup" ', '')+post2),
+ ('expired windup with lingering folder',pre2+client.replace('or not BossRules.WarningTimeOpen(deadline,now)) then', ') then')+post2),
+ ('late live warning accent',pre2+client.replace('not BossRules.WarningTimeOpen(deadline,now)) then', 'deadline<=now) then')+post2),
+ ('late live warning HUD',pre2+client.replace('and BossRules.WarningTimeOpen(deadline,now)\n', 'and deadline>now\n')+post2),
+ ('late initial warning accent',pre2+client.replace('BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4','deadline>now and deadline-now<=4')+post2),
+ ('expired initial warning accent',pre2+client.replace('BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4','deadline-now<=4')+post2),
+ ('confirmed impact with delayed timestamp',pre2+client.replace(' or impact==serial or not BossRules.WarningTimeOpen', ' or not BossRules.WarningTimeOpen')+post2),
+ ('confirmation accepted past the wait window',pre2+client.replace('s.mode=="awaiting" and now<=s.untilAt','s.mode=="awaiting"')+post2),
  ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if #markers==expected then','if #markers>0 then')+post2),
  ('stale warning folder',pre2+client.replace('warning:GetAttribute("BossAttackSerial")==serial and ','')+post2),
  ('stale-warning admission',pre2+client.replace('and model:GetAttribute("BossState")=="Windup"','')+post2),
+ ('always shows the escape action',pre2+client.replace('BossRules.DodgeHint(hint,children,root.Position)','hint')+post2),
  ('reduced effects hiding the hint',pre2+client.replace(' updateHint(player,root,models,now)',' if not reduced() then updateHint(player,root,models,now) end')+post2),
  ('fixed 30-stud hint radius',pre2+client.replace('distance<=range^2','distance<=30^2')+post2),
+ ('boss core as hint anchor',pre2+client.replace('local delta=root.Position-center','local delta=root.Position-model:FindFirstChild("Core").Position')+post2),
+ ('permissive warning height',pre2+client.replace('math.abs(delta.Y)<=height','math.abs(delta.Y)<=14')+post2),
+ ('warning range padded for patrol',pre2+client.replace('distance<=range^2','distance<=(range+4)^2')+post2),
+ ('Aurelia fallback would reuse captain streaks',pre+module.replace('  if id=="aurelia" then','  if false then')+post),
+ ('Typhon fallback would reuse captain streaks',pre+module.replace('  elseif id=="typhon" then','  elseif false then')+post),
+ ('Typhon warning loses contrast',pre+module.replace('local typhonWindup=id=="typhon" and not impact','local typhonWindup=false')+post),
+ ('collapsed Typhon slam marks',pre+module.replace('local radius=length*.31','local radius=0')+post),
+ ('Aurelia prongs leak into the gap',pre+module.replace('prong*width*.20','prong*width*.51')+post),
  ('captain siren motif',pre+module.replace('and width<length then','and false then')+post),
  ('repeated windup property writes',pre+module.replace('  if not impact then return end\n','')+post),
  ('wrong initial warning opacity',pre+module.replace('p.Transparency=impact and .25 or .35','p.Transparency=.25')+post),

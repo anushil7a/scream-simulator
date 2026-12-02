@@ -3,7 +3,7 @@
 local Controls={}
 Controls.__index=Controls
 local PULSE_INTERVAL=.125
-local ACK_TIMEOUT=.4
+local ACK_TIMEOUT=.9
 local MIN_PULSE_POWER=.08
 
 function Controls.new(gate,send,getAim,onArmedChanged)
@@ -29,7 +29,7 @@ function Controls:ObserveAvailability(available,autoArmAllowed)
  if not available then self:SetArmed(false);return end
  if not self.initialized then self.initialized=true;self:SetArmed(autoArmAllowed~=false) end
 end
-function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingDown)
+function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingDown,canStart)
  if self.destroyed then return end
  if not self.armed or not allowed or not ready then self:Cancel();return end
  local attack=self.attack
@@ -48,6 +48,9 @@ function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingD
   end
  elseif active then
   self.gate:Cancel();return
+ elseif canStart==false then
+  -- The apron can satisfy quiet, but speech there cannot carry onto the floor.
+  self.gate:Step(dt,power,true,true,true,true);return
  end
  local transition=self.gate:Step(dt,power,self.armed,allowed,ready)
  if transition=="stop" then self:Cancel();return end
@@ -57,7 +60,10 @@ function Controls:Step(dt,now,power,allowed,ready,active,serverSequence,coolingD
   self.unconfirmedUntil=0;self.sequence+=1
   self.attack={sequence=self.sequence,sample=0,nextPulse=now+PULSE_INTERVAL,ackDeadline=now+ACK_TIMEOUT}
   self.send("SustainedBegin",{sequence=self.sequence,power=power,aim=aim})
- elseif attack and attack.acknowledged and now>=attack.nextPulse and power>=MIN_PULSE_POWER then
+ -- Begin and pulses use the same ordered remote. A pending pulse can keep an
+ -- accepted cast alive while replication catches up. The server still checks
+ -- the active sequence and rejects every pulse for a declined begin.
+ elseif attack and (attack.acknowledged or not active) and now>=attack.nextPulse and power>=MIN_PULSE_POWER then
   local aim=self.getAim()
   if not aim then self:Cancel();return end
   attack.sample+=1;attack.nextPulse=now+PULSE_INTERVAL

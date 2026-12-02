@@ -41,6 +41,8 @@ local script={Parent={WaitForChild=function()return "mix" end}}
 local require=function(name)return name=="settings" and settings or RealMix end
 local Enum={RollOffMode={InverseTapered="tapered"},AssetFetchStatus={Success="Success"}}
 local Vector3={one={}}
+local originalTypeof=typeof
+local typeof=function(value)return value==game and "Instance" or originalTypeof(value) end
 local Audio=(function()
 '''
 checks='''
@@ -49,8 +51,10 @@ local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local mixer=Audio.new()
 check(#nodes==2 and nodes[1].class=="SoundGroup" and nodes[2].Parent==nodes[1],"Cue group/EQ missing")
 check(nodes[1].Volume==settings.GroupVolume and nodes[2].MidGain<0,"Voice-friendly mix missing")
+check(settings.Cues.Launch and settings.Fallbacks.Launch and not settings.Cues.Launch.Spatial,
+ "Beam ignition bypassed the shared gameplay mixer")
 check(not mixer:Play("Hit",0) and #nodes==2,"Cold cue allocated before preload")
-loadJobs();check(attempts==4,"Configured cues not preloaded once")
+loadJobs();check(attempts==5,"Configured cues not preloaded once")
 check(mixer:Play("Hit",0),"Nonspatial hit did not play")
 local hit=nodes[3]
 check(hit.Parent==soundService and hit.SoundGroup==nodes[1],"Hit used a world emitter")
@@ -73,7 +77,7 @@ mixer:Destroy();mixer:Destroy()
 check(nodes[1].destroys==1,"Group cleanup was missing or repeated")
 check(not mixer:Play("Hit",10),"Queued call revived adapter")
 failAll=true;local failed=Audio.new();local before=attempts;local previousWaits=waits
-loadJobs();check(attempts-before==12 and waits-previousWaits==8,"Failed preload retries were not bounded")
+loadJobs();check(attempts-before==15 and waits-previousWaits==10,"Failed preload retries were not bounded")
 check(not failed:Play("Hit",10) and #failed.entries==0,"Failed asset allocated a sound")
 failed:Destroy();failAll=false
 local cancelled=Audio.new();before=attempts;cancelled:Destroy();loadJobs()
@@ -88,6 +92,31 @@ local suppressed=Audio.new();suppressed:SetContext(false,true);before=#nodes;loa
 check(#nodes==before and not suppressed:Play("Hit",30),"Late preload played during calibration")
 suppressed:SetContext(false,false);check(suppressed:Play("Hit",31),"Calibrated preload could not serve a fresh request")
 suppressed:Destroy()
+settings.Asset=function(kind)
+ if kind=="Hit" then return settings.Fallbacks.Hit.Asset end
+end
+local fallback=Audio.new()
+check(fallback:Play("Hit",40),"Packaged hit fallback did not play")
+local fallbackSound=nodes[#nodes]
+check(fallbackSound.SoundId==settings.Fallbacks.Hit.Asset and fallbackSound.PlaybackSpeed==settings.Fallbacks.Hit.Speed,
+ "Packaged fallback lost its tuned playback speed")
+fallback:Destroy()
+settings.Asset=function(kind)return settings.Fallbacks[kind] and settings.Fallbacks[kind].Asset end
+local ignition=Audio.new()
+ignition:SetContext(true,false)
+check(ignition:Play("Launch",50),"Ready ignition was not played")
+local launch=nodes[#nodes]
+check(launch.SoundGroup and launch.SoundGroup.Name=="QuietGameplayEffects" and launch.Parent==soundService
+ and launch.SoundId==settings.Fallbacks.Launch.Asset and launch.PlaybackSpeed==1.28,"Ignition lost the grouped stock sound")
+check(math.abs(launch.volumeAtPlay-settings.TotalVolume*settings.VoiceDuck)<.000001,"Ignition did not duck before Play")
+check(ignition:Play("Hit",50.02),"Launch exhausted the mix")
+local layered=nodes[#nodes]
+check(layered.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,"Ignition and confirmed hit exceeded the shared ducked limit")
+ignition:SetContext(true,true)
+check(launch.stops==1 and layered.stops==1 and not ignition:Play("Launch",51),"Calibration did not silence ignition")
+ignition:SetContext(false,false);ignition:SetEnabled(false)
+check(not ignition:Play("Launch",52),"Muted ignition played")
+ignition:Destroy()
 print("PASS "..checks.." actual gameplay audio adapter checks with mocked instances")
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.gameplay_audio_',dir=root/'tests',delete=False) as f:
@@ -104,4 +133,6 @@ assert 'playGameplayCue("Dodge",pos)' in client and 'playGameplayCue("Break",pos
 assert 'gameplayAudio:Clear()' in client and 'gameplayAudio:Destroy()' in client
 assert 'gameplayAudioSettings.Range' in client
 assert client.index('gameplayAudio:Step(os.clock(),dt)')<client.index('elapsed+=dt;if elapsed<.15')
-print('PASS 6 client hookup source-contract checks; not native event execution')
+launch=client[client.index(' function academy.onLaunchFeedback()'):client.index(' function academy.stepCombatFeedback(')]
+assert 'if windowFocused and not beamBlocked() then playGameplayCue("Launch") end' in launch and 'BeamLaunchCue' not in client
+print('PASS 7 client hookup source-contract checks; not native event execution')

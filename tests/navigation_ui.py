@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess, sys, tempfile
 R=Path(__file__).resolve().parents[1]
 s=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-f=s[s.index('academy.clearGuide=function()'):s.index('academy.compactObjective=button(')]
+f=s[s.index('academy.clearGuide=function('):s.index('academy.compactObjective=button(')]
 setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local data={};local Config={CompactCity=true};local target=nil;local sets,clears=0,0
@@ -87,8 +87,10 @@ assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
  control='if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end'
- assert f.count(control)==1
- result=run(f.replace(control,''))
+ start=f.index('academy.selectGuide=function(')
+ selection=f[start:]
+ assert selection.count(control)==1
+ result=run(f[:start]+selection.replace(control,''))
  assert result.returncode!=0 and 'Guide left HUD selection active' in result.stderr,result.stdout+result.stderr
  print('PASS guide focus release negative control')
 assert s.count('academy.guideSelection={')==1
@@ -100,6 +102,80 @@ assert 'selectGuide' not in state and 'academy.refreshGuide()' in state
 assert 'academy.guide:Step' in s
 print('PASS explicit-only wiring, stage refresh, ownership and HUD source contracts')
 
+route_menu=s[s.index('academy.guideMenu=function('):s.index('-- On landscape phones')]
+map_start=s.index('  title.Text="CITY & COAST"')
+map_start_cards=s[map_start:s.index('  for _,id in ipairs({"training","hall_portal"}) do',map_start)]
+map_end_start=s.index('  if Config.CompactCity~=false then',map_start)
+map_end_cards=s[map_end_start:s.index('  info("OPTIONAL DESTINATIONS',map_end_start)]
+travel_button=s[s.index('function academy.worldTravelButton('):s.index('ownClient(function() modal.Visible=false')]
+map_toggle=s[s.index('local function toggleTab('):s.index('local function toggle()',s.index('local function toggleTab('))]
+map_setup=r'''
+local Config={CompactCity=true}
+local remotes={FindFirstChild=function(_,name)assert(name=="PortalTravelRequest");return nil end}
+local title,subtitle,data={},{},{activeQuest='arena_assist'}
+local academy={sidebarMenu=true,guideSelection={kind='mar',id='gardens'},guideTarget={label="Mar's work area"}}
+local cards,labels,clear,redraws={},{},nil,0
+local modal={Visible=true}
+local selected,renderedTab,renderedMenuKey,renderRevision='Map','Map','old',0
+local function card(height) table.insert(cards,height);return {} end
+local function label(_,text)table.insert(labels,text);return {}end
+local Enum={TextTruncate={AtEnd=true}}
+local UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end}
+local function button(_,_,text,size,position,click)clear={text=text,size=size,pos=position,click=click}end
+academy.clearGuide=function()academy.guideSelection=nil;academy.guideTarget=nil end
+local function render()redraws+=1;renderRevision+=1 end
+local function closeMenu()modal.Visible=false end
+'''
+map_checks=r'''
+local function draw()
+ cards,labels,clear={},{},nil
+ drawMap()
+end
+draw()
+assert(cards[1]==60 and labels[1]:find("Mar's work area",1,true),'Selected route was below the first short Map view')
+assert(clear.size[2]==44 and clear.pos[4]+44<=cards[1],'Short route Clear was clipped')
+assert(#cards==2,'Active route card was duplicated')
+local firstClear=clear.click
+modal.Visible=false;firstClear()
+assert(academy.guideSelection and redraws==0,'Hidden Map Clear removed the route')
+toggleTab('Map')
+assert(modal.Visible and not renderedTab and not renderedMenuKey,'Short Map reopened at the old scroll with an active route')
+redraws=0
+firstClear()
+assert(academy.guideSelection and redraws==0,'Reopened Map accepted a stale Clear action')
+draw()
+firstClear=clear.click
+academy.guideSelection={kind='boss',id='aurelia'}
+firstClear()
+assert(academy.guideSelection and academy.guideSelection.id=='aurelia' and redraws==0,'Stale Map Clear removed a newer route')
+draw();clear.click()
+assert(not academy.guideSelection and data.activeQuest=='arena_assist' and redraws==1,'Map Clear changed the active quest or failed to clear the route')
+draw()
+assert(cards[1]==300,'Idle Map no longer puts its normal destinations first')
+modal.Visible=false;renderedTab='Map';renderedMenuKey='idle';toggleTab('Map')
+assert(renderedTab=='Map' and renderedMenuKey=='idle','Idle Map lost its remembered scroll')
+print('PASS active short Map route, clear ownership and idle ordering')
+'''
+def check_map(position=map_start_cards, menu=route_menu, toggle=map_toggle, failure=None):
+ fragment=map_setup+menu+toggle+travel_button+'\nlocal function drawMap()\n'+position+'\ncard(300)\n'+map_end_cards+'\nend\nend\n'+map_checks
+ with tempfile.TemporaryDirectory() as directory:
+  path=Path(directory)/'map-guide.luau'
+  path.write_text(fragment,encoding='utf-8')
+  result=subprocess.run(['luau',str(path)],capture_output=True,text=True)
+ if failure:
+  assert result.returncode and failure in result.stderr,result.stdout+result.stderr
+  print('PASS negative control:',failure)
+ else:
+  assert not result.returncode,result.stderr
+  print(result.stdout,end='')
+
+check_map()
+if '--negative-controls' in sys.argv:
+ check_map(map_start_cards.replace('if routeOnTop then','if false then'),failure='Selected route was below the first short Map view')
+ check_map(menu=route_menu.replace(' or academy.guideSelection~=selection',''),failure='Stale Map Clear removed a newer route')
+ check_map(menu=route_menu.replace(' or revision~=renderRevision',''),failure='Reopened Map accepted a stale Clear action')
+ check_map(toggle=map_toggle.replace('and academy.guideTarget then resetScroll=true','and false then resetScroll=true'),failure='Short Map reopened at the old scroll with an active route')
+
 # Render the actual HUD block with a selected guide and staged routing/level state.
 render=s[s.index(' local guideUsesTracker=false'):s.index('\n tracked.Visible=')]
 arrival=r'''
@@ -108,12 +184,30 @@ local UDim2={fromOffset=function(...)return {...} end}
 local viewport,touch,tracked,devPanel={},true,{Position={Y={Offset=0}}},{Visible=false}
 local showQuest,gameplayVisible=true,true
 local data={level=9}
+local Config={GetQuest=function()return nil end}
 local mode,compact,distance='Arrived',true,8
 local health,state=265,'Moving'
+local serverNow,deadline=10000,nil
+local attackAttrs={}
+local targetSerial
+local root={Position={X=0,Y=0,Z=0}}
+local p={Character={FindFirstChild=function()return root end,GetAttribute=function(_,key)
+ if key=='BossTarget_metronome' then return targetSerial end
+end}}
+local markers={}
+local warningAttrs={BossAttackSerial=9,BossMarkerCount=1,BossAttackHint='Leave the sweep lane'}
+local warning={GetAttribute=function(_,key)return warningAttrs[key]end,GetChildren=function()return markers end}
+local voiceCooldown,protectionRemaining=0,0
+local sustainedControl,voiceActive
+local windowFocused,inputMuted,blocked=true,false,false
+local function voiceEligibilityHint()return nil,inputMuted end
+local function beamBlocked()return blocked end
 local boss={GetAttribute=function(_,key)
  if key=='BossHealth' then return health end
  if key=='BossState' then return state end
-end}
+ if key=='BossRespawnAt' then return deadline end
+ return attackAttrs[key]
+end,FindFirstChild=function(_,name)if name=='DodgeWarning' then return warning end end}
 local encounter=boss
 local bosses={FindFirstChild=function(_,id)
  assert(id=='metronome','Wrong boss queried for arrival')
@@ -124,6 +218,7 @@ local workspace={FindFirstChild=function(_,name) if name=='ScreamSimulatorWorld'
 local academy={
  guideLayout=function()return 0,0,245,44,compact end,
  guidePanel={},guideText={},
+ compactObjective={},
  guideTarget={label="Whispering Metronome · Lv 10",minimumLevel=10},
  guideSelection={kind="boss",id="metronome"},
  guide={GetStatus=function()return mode,distance,distance==8 and 'NW' or nil end},
@@ -138,19 +233,151 @@ local function check(text)
  n+=1
 end
 check("Requires Lv 10")
+academy.refreshCompactObjective(false,0,serverNow)
+assert(academy.compactObjective.Text=="Requires Lv 10\nClear guide","Compact boss guide lost the level requirement")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nLv 10+","Tight boss guide lost the level requirement")
 data.level=10
 check("Hit boss to join")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nHit boss","Tight boss guide lost the action to join")
 compact=false
 check("Whispering Metronome · Lv 10\nHit boss to join")
+sustainedControl={armed=false,gate={needsQuiet=false}}
+data.micReady=false
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nBeams","Tight boss guide lost the microphone cue")
+data.micReady=true
+check("Whispering Metronome · Lv 10\nTurn Beams on")
+academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="Turn Beams on\nClear guide","Compact boss guide lost the arming cue")
+sustainedControl.armed=true
+check("Whispering Metronome · Lv 10\nAim at boss and speak")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nAim\nSpeak","Tight boss guide lost how to attack")
+state='Windup'
+attackAttrs={BossAttackSerial=9,BossAttackAt=10001,BossStateAt=9999}
+targetSerial=9
+data.bossRewardDeadlines={metronome=10209}
+check("Whispering Metronome · Lv 10\nIncoming attack")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nAttack","Tight guide hid the incoming targeted strike")
+markers={{Name='Hazard',IsA=function(_,class)return class=='Part' end,
+ CFrame={PointToObjectSpace=function(_,pos)return pos end},Shape={Name='Block'},Size={X=8,Z=24}}}
+check("Whispering Metronome · Lv 10\nLeave the sweep lane")
+academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="Move clear\nClear guide","Compact guide hid how to react")
+-- Feed the bearing from the encounter classifier through both actual compact guide layouts.
+local committedHint=academy.committedBossHint
+for _,bearing in ipairs({"left","right","ahead","behind","ahead-left","ahead-right","back-left","back-right"}) do
+ academy.committedBossHint=function()return "Gap "..bearing end
+ academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+ assert(academy.compactObjective.Text=="Gap "..bearing.."\nClear guide","Compact guide lost the gap bearing")
+ academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+ local depth,side=string.match(bearing,"^(%a+)%-(%a+)$")
+ local expected=depth and ((depth=="ahead" and "Ahead" or "Back").."\n"..side) or "Gap\n"..bearing
+ assert(academy.compactObjective.Text=="CLEAR\n"..expected,"Tight guide lost the gap bearing")
+end
+academy.committedBossHint=committedHint
+root.Position={X=7,Y=0,Z=0}
+check("Whispering Metronome · Lv 10\nStay in the clear")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nStay\nclear","Tight guide told a safe player to move")
+root.Position={X=0,Y=0,Z=0}
+academy.trainingMovement="KNOCKDOWN"
+check("Whispering Metronome · Lv 10\nIncoming attack")
+academy.trainingMovement=nil
+protectionRemaining=2
+check("Whispering Metronome · Lv 10\nReward cooldown 209s")
+protectionRemaining=0
+targetSerial=8
+check("Whispering Metronome · Lv 10\nReward cooldown 209s")
+targetSerial=9
+attackAttrs.BossAttackImpactSerial=9;attackAttrs.BossAttackImpactAt=10001;serverNow=10001.1
+check("Whispering Metronome · Lv 10\nReward cooldown 208s")
+attackAttrs.BossAttackImpactSerial=nil;serverNow=10001.26
+check("Whispering Metronome · Lv 10\nReward cooldown 208s")
+data.bossRewardDeadlines=nil
+check("Whispering Metronome · Lv 10\nWatch the boss")
+academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="Watch the boss\nClear guide","Compact guide lost the expired-windup cue")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nWatch","Tight guide lost the expired-windup cue")
+protectionRemaining=2
+check("Whispering Metronome · Lv 10\nWait for spawn shield")
+protectionRemaining=0;academy.trainingMovement="FINISH DODGE"
+check("Whispering Metronome · Lv 10\nFinish your dodge")
+academy.trainingMovement=nil
+attackAttrs.BossAttackImpactSerial=9;attackAttrs.BossAttackImpactAt=10001.29;serverNow=10001.30
+check("Whispering Metronome · Lv 10\nAim at boss and speak")
+attackAttrs.BossAttackImpactSerial=nil;attackAttrs.BossAttackImpactAt=nil
+attackAttrs.BossStateAt=10002;serverNow=10002.01
+check("Whispering Metronome · Lv 10\nAim at boss and speak")
+attackAttrs.BossAttackAt=10004
+check("Whispering Metronome · Lv 10\nLeave the sweep lane")
+state,serverNow='Moving',10000
+data.bossRewardDeadlines=nil
+voiceCooldown=3
+check("Whispering Metronome · Lv 10\nWait for beam cooldown")
+academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+assert(academy.compactObjective.Text=="CLEAR\nWait","Tight boss guide lost the cooldown")
+voiceCooldown=0; sustainedControl.gate.needsQuiet=true
+check("Whispering Metronome · Lv 10\nGo quiet, then speak")
+sustainedControl.gate.needsQuiet=false; sustainedControl.attack={}
+check("Whispering Metronome · Lv 10\nStarting beam…")
+sustainedControl.attack.acknowledged=true; voiceActive=true
+check("Whispering Metronome · Lv 10\nKeep aiming")
+sustainedControl.attack=nil
+check("Whispering Metronome · Lv 10\nBeam ending")
+voiceActive=false;protectionRemaining=2
+check("Whispering Metronome · Lv 10\nWait for spawn shield")
+protectionRemaining=0;academy.trainingMovement="FINISH DODGE"
+check("Whispering Metronome · Lv 10\nFinish your dodge")
+academy.trainingMovement="KNOCKDOWN"
+check("Whispering Metronome · Lv 10\nRecovering from knockdown")
+academy.trainingMovement=nil
+inputMuted=true
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+inputMuted=false;blocked=true
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+blocked=false;windowFocused=false
+check("Whispering Metronome · Lv 10\nCheck the Beams button")
+windowFocused=true;sustainedControl=nil
+data.bossRewardDeadlines={metronome=10209.25}
+check("Whispering Metronome · Lv 10\nReward cooldown 210s")
+academy.refreshCompactObjective(false,0,serverNow)
+assert(academy.compactObjective.Text=="Loot wait 210s\nClear guide","Compact boss cooldown needs a shorter label")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nLoot wait","Tight boss guide hides the reward cooldown")
 compact=true
+check("Reward cooldown 210s")
+serverNow=10209.25
+check("Hit boss to join")
+serverNow=10000
 health=0
 check("Boss defeated")
+deadline=10090
+check("Returns in 90s")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nBack 90s","Tight boss guide lost the return countdown")
+serverNow=10087.01
+check("Returns in 3s")
 health,state=265,"Defeated"
+check("Returns in 3s")
+serverNow=10089.99
+check("Returns in 1s")
+serverNow=10090
 check("Boss defeated")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nDefeated","Tight boss guide lost the defeated state")
+serverNow=10089.99
 state="Idle"
-check("Hit boss to join")
+check("Reward cooldown 120s")
 encounter=nil
 check("Boss unavailable")
+academy.refreshCompactObjective(true,0,serverNow)
+assert(academy.compactObjective.Text=="CLEAR\nNo boss","Tight boss guide reported an unavailable boss as ready")
 encounter=boss
 health,state=265,nil
 check("Boss unavailable")
@@ -162,12 +389,65 @@ check("Requires Lv 10")
 mode,compact,distance="Follow the markers",true,42
 check("Follow the markers · 42 studs")
 mode,distance="Arrived",nil
+local formerTraining={kind="place",id="training"}
+academy.trainingGuideTarget={label="Rookie Training"}
+academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end}
+academy.trainingReachSelection=formerTraining
+academy.trainingReachCharacter=p.Character
 academy.guideSelection={kind="place",id="coast"}
 academy.guideTarget={label="Coast"}
 check("Arrived")
 print("PASS",n,"actual guide HUD state checks")
 '''
-with tempfile.TemporaryDirectory() as directory:
- p=Path(directory)/'guide-arrival.luau'
- p.write_text(arrival+render+expected,encoding='utf-8')
- subprocess.run(['luau',str(p)],check=True)
+compact_start=s.index('academy.bossArrivalVoiceText=')
+compact_end=s.index('function academy.refreshMenuCaption(',compact_start)
+compact_source=s[compact_start:compact_end]
+training_source=s[s.index('function academy.trainingArrival('):compact_start]
+opening_start=s.index('function academy.bossOpeningStatus(')
+opening_source=s[opening_start:s.index('local function bossTargetInfo(',opening_start)]
+boss_rules=(R/'src/ReplicatedStorage/Shared/BossRules.luau').read_text()
+
+def check_arrival(source, failure=None, compact=compact_source):
+ with tempfile.TemporaryDirectory() as directory:
+  p=Path(directory)/'guide-arrival.luau'
+  p.write_text(arrival.removesuffix('local function render()\n')+
+   'academy.BossRules=(function()\n'+boss_rules+'\nend)()\n'+opening_source+training_source+compact+
+   'local function render()\n'+source+expected,encoding='utf-8')
+  result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
+ if failure:
+  assert result.returncode and failure in result.stderr,result.stdout+result.stderr
+  print('PASS negative control:', failure)
+ else:
+  assert not result.returncode,result.stderr
+  print(result.stdout,end='')
+
+check_arrival(render)
+if '--negative-controls' in sys.argv:
+ check_arrival(render,'Watch the boss',
+  compact_source.replace('if phase=="WindupExpired" and not shielded and not academy.trainingMovement then','if false then'))
+ check_arrival(render,'Wait for spawn shield',
+  compact_source.replace('phase=="WindupExpired" and not shielded and not academy.trainingMovement','phase=="WindupExpired"'))
+ check_arrival(render,'Finish your dodge',
+  compact_source.replace('phase=="WindupExpired" and not shielded and not academy.trainingMovement','phase=="WindupExpired" and not shielded'))
+ check_arrival(render,'Check the Beams button',
+  compact_source.replace('if not sustainedControl then return "Hit boss to join","Hit boss" end',
+                         'if true then return "Hit boss to join","Hit boss" end'))
+ check_arrival(render,'Tight boss guide lost how to attack',
+  compact_source.replace('"Aim\\nSpeak"','"Hit boss"'))
+ check_arrival(render,'Wait for beam cooldown',
+  compact_source.replace('bossOpeningStatus((voiceCooldown or 0)>0,','bossOpeningStatus(false,'))
+ check_arrival(render,'Reward cooldown 209s',compact_source.replace('rewardDeadline>serverNow','rewardDeadline<serverNow'))
+ check_arrival(render,'Guide showed Returns in 0s instead of Boss defeated',compact_source.replace('deadline>serverNow','deadline>=serverNow'))
+ check_arrival(render,'Guide showed Returns in 2s instead of Returns in 3s',compact_source.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'))
+ check_arrival(render,'Compact boss guide lost the level requirement',
+  compact_source.replace('and selection.kind=="boss" and target','and false and target'))
+ check_arrival(render,'Incoming attack',
+  compact_source.replace('if not shielded and phase=="Windup"','if false and phase=="Windup"'))
+ check_arrival(render,'Reward cooldown 209s',
+  compact_source.replace('and academy.BossRules.WarningTargets(character,id,boss:GetAttribute("BossAttackSerial")) then','then'))
+ check_arrival(render,'Reward cooldown 208s',
+  compact_source.replace('academy.bossDisplayPhase(boss,serverNow)','boss:GetAttribute("BossState")'))
+ check_arrival(render,'instead of Whispering Metronome · Lv 10\nAim at boss and speak',
+  compact_source.replace('and academy.BossRules.WarningTimeOpen(boss:GetAttribute("BossAttackAt"),serverNow)',''))
+ check_arrival(render,'Incoming attack',
+  compact_source.replace('root and not academy.trainingMovement and academy.committedBossHint','root and academy.committedBossHint'))

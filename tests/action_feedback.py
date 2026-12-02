@@ -7,7 +7,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 server = (root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-receiver = client[client.index('local lastMilestone'):client.index('connectClient(UIS.InputBegan')]
+receiver = client[client.index('local lastMilestone'):client.index('academy.noticeTriggerDown={}')]
 speaker = server[server.index('local function gearAction('):server.index('local function vendorPurchase(')]
 start = server.index(' elseif verb=="ClaimQuest" then') + len(' elseif verb=="ClaimQuest" then')
 claim = server[start:server.index(' elseif verb=="SetSettings"', start)]
@@ -29,7 +29,7 @@ local questsToggle={};local stats={};local xpText={};local xf={};local zone={};l
 local gold='gold';local white='white';local trackedQuestText
 local Color3={fromRGB=function()return 'red' end}
 local UDim2={fromScale=function(x,y)return {x,y}end}
-local gui={AbsoluteSize={X=390}};local modal={Visible=false}
+local gui={AbsoluteSize={X=390}};local modal={Visible=false};local conversationPanel={Visible=false}
 local function refreshQuestObjects()end;local function refreshHealth()end
 local function progressLabel()return 'progress' end;local function showConversation()end;local function render()end
 local s={data={coins=10,achievements={},quests={garden={progress=3,claimed=false}}}}
@@ -97,10 +97,22 @@ gear_setup = setup.replace(
 local notifications
 local function notify(message,urgent,key)notifications:Push(message,urgent,key)end""",
 )
+gear_setup+='\n'+client[client.index('function academy.hasStrongerGear('):client.index('local function toggleTab(')]
 menu_caption_start=client.index('function academy.refreshMenuCaption(')
 gear_setup+='\nlocal shop={Size={X={Offset=74}}};local UIS={TouchEnabled=false}\n'
 gear_setup+=client[menu_caption_start:client.index('function academy.layoutObjectiveNav(',menu_caption_start)]
-render_hint = client.split('connectClient(Run.RenderStepped,function(dt)\n -- The optional gear hint', 1)[1]
+input_start=client.index('connectClient(UIS:GetPropertyChangedSignal("PreferredInput")')
+input_end=client.index('-- JumpRequest',input_start)
+input_caption_setup='''
+local inputChanged
+local Enum={PreferredInput={KeyboardAndMouse="keyboard",Gamepad="gamepad",Touch="touch"}}
+UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse
+function UIS:GetPropertyChangedSignal(name)assert(name=="PreferredInput");return name end
+do
+local function connectClient(_,handler)inputChanged=handler end
+local selected="Settings"
+'''+client[input_start:input_end]+'end\n'
+render_hint = client.split(' -- The optional gear hint', 1)[1]
 render_hint = ' -- The optional gear hint' + render_hint.split(' local notice=notifications:Step(0,false)', 1)[0]
 gear_checks = r"""
 local function update(coins, options, message)
@@ -145,6 +157,11 @@ reset();update(80);update(130,nil,'Reward');update(90)
 check(not waitFor(hint) and frame()=='' and not academy.starterGearReady,'Falling below price left a queued hint')
 reset();update(80);update(130,nil,'Reward');update(130,{megaphoneOwned=true})
 check(not waitFor(hint) and frame()=='','Ownership did not cancel a pending hint')
+reset();update(80,{amplifierOwned=true,amplifierEquipped=true});update(130,{amplifierOwned=true,amplifierEquipped=true})
+check(frame()=='' and not academy.starterGearReady,'Stronger legacy gear advertised a downgrade')
+reset();update(80);update(130,nil,'Reward');update(130,{gearOwned={MosaicMic=true}})
+check(not waitFor(hint) and shop.Text=='MENU [B]' and not academy.starterGearReady,
+ 'Higher gear purchase left a queued starter hint or Menu override')
 reset();update(80);update(130,{testSession=true})
 check(frame()=='' and not academy.starterGearReady,'Temporary test coins advertised the gear')
 update(130)
@@ -152,9 +169,24 @@ check(frame()=='','Leaving test mode was mistaken for an earning event')
 Config.ResonanceLayout=true
 reset();update(80);update(130)
 check(frame()=='' and not academy.starterGearReady,'City guidance leaked into Resonance Hall')
+academy.refreshMenuCaption(125,false,false);shop.Size.X.Offset=125
+UIS.PreferredInput=Enum.PreferredInput.Gamepad;inputChanged()
+check(shop.Text=='MENU [Y/△]' and shop.Size.X.Offset==125,'Controller menu binding stayed on keyboard until relayout')
+academy.starterGearReady=true
+UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse;inputChanged()
+check(shop.Text=='MENU [B]\nGEAR READY','Keyboard return retained the controller binding or hid Gear Ready')
+UIS.TouchEnabled=true
+UIS.PreferredInput=Enum.PreferredInput.Gamepad;inputChanged()
+check(shop.Text=='MENU [Y/△]\nGEAR READY','Touchscreen hid the active controller Menu shortcut')
+shop.Size.X.Offset=73;inputChanged()
+check(shop.Text=='MENU\nGEAR','Narrow hybrid Menu tried to squeeze in a shortcut')
+shop.Size.X.Offset=74;inputChanged()
+check(shop.Text=='MENU [Y/△]\nGEAR READY','Wide hybrid Menu did not restore the controller shortcut')
+UIS.PreferredInput=Enum.PreferredInput.Touch;inputChanged()
+check(shop.Text=='MENU\nGEAR READY','Returning to touch kept the controller shortcut')
 print('PASS '..n..' actual gear affordability/queue checks; simulated State and render timing')
 """
-gear_payload = gear_setup + '\nlocal frameHint\nlocal function reset()\n local coins={}\n notifications=Queue.new()\n' + receiver + '\n frameHint=function()\n' + render_hint + '\n end\nend\n' + gear_checks
+gear_payload = gear_setup + input_caption_setup + '\nlocal frameHint\nlocal function reset()\n local coins={}\n notifications=Queue.new()\n' + receiver + '\n frameHint=function()\n' + render_hint + '\n end\nend\n' + gear_checks
 run(gear_payload)
 if '--negative-controls' in sys.argv:
     for before, after, expected in (
@@ -163,15 +195,24 @@ if '--negative-controls' in sys.argv:
         ('   starterGear.pending=nil\n   notifications:Remove("starterGear")', '   notifications:Remove("starterGear")', 'Falling below price left a queued hint'),
         ('   notifications:Remove("starterGear")', '', 'Buying the item left stale affordability text'),
         ('not starterGear.shown and starterGear.lastCoins', 'starterGear.lastCoins', 'Repeated crossing replayed'),
+        ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'false', 'Stronger legacy gear advertised a downgrade'),
+        ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'ownedGear.id==data.gearEquipped', 'Stronger legacy gear advertised a downgrade'),
         ('gearReady=ready==true', 'gearReady=ready==true and not notifications.active', 'Reward queue delayed the Menu gear cue'),
         ('  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled)', '', 'Reward queue delayed the Menu gear cue'),
+        (' academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)', '', 'Controller menu binding stayed on keyboard until relayout'),
+        ('narrow and "MENU" or gamepad and "MENU [Y/△]" or touch and "MENU" or "MENU [B]"',
+         '(narrow or touch) and "MENU" or gamepad and "MENU [Y/△]" or "MENU [B]"',
+         'Touchscreen hid the active controller Menu shortcut'),
+        ('narrow and "MENU" or gamepad and "MENU [Y/△]"',
+         'gamepad and "MENU [Y/△]" or narrow and "MENU"',
+         'Narrow hybrid Menu tried to squeeze in a shortcut'),
     ):
         assert before in gear_payload
         run(gear_payload.replace(before, after, 1), expected)
 if reproduce:
     print('REPRODUCED: authoritative upgrade rejection, reward confirmation and completion disappear inside the milestone window; debit/reward guards remain correct.')
 if '--negative-controls' in sys.argv:
-    run(payload.replace('if data.message and (not newMilestone or data.messageUrgent or key=="trainingReceipt") then','if data.message and os.clock()>=106 then'), 'Milestone hid upgrade rejection')
+    run(payload.replace('if data.message and (not newMilestone or data.messageUrgent or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt") then','if data.message and os.clock()>=106 then'), 'Milestone hid upgrade rejection')
     run(payload.replace('data.milestone~=lastMilestone','(data.milestone~=lastMilestone or not data.message)'), 'Repeated milestone snapshots replayed a notification')
     run(payload.replace('not v.claimed and v.progress>=q.goal','v.progress>=q.goal'), 'Repeated claim duplicated reward/notice')
-    run(payload.replace('(not newMilestone or data.messageUrgent or key=="trainingReceipt")', '(not newMilestone or key=="trainingReceipt")'), 'Same-packet milestone hid critical warning')
+    run(payload.replace('(not newMilestone or data.messageUrgent or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt")', '(not newMilestone or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt")'), 'Same-packet milestone hid critical warning')

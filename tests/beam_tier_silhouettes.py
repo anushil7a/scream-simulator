@@ -9,8 +9,8 @@ CHECKS='''
 local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.00001 end
 local expected={
- {1,1,0,0,'round','lightning',1.5},{10,1,1,0,'diamond','lightning',1.7},
- {20,1,1,2,'diamond','lightning',1.9},{30,1,1,4,'diamond','lightning',2.1},
+ {1,1,0,0,'round','lightning',1.5},{10,1,0,0,'sonic','lightning',1.7},
+ {20,2,0,2,'sonic','lightning',1.9},{30,0,0,0,'fork','lightning',2.1},
  {40,1,2,4,'diamond','lightning',2.3},{50,1,2,6,'diamond','lightning',2.5},
  {60,1,2,8,'diamond','lightning',2.7},{70,2,3,8,'diamond','lightning',2.9},
  {80,2,3,10,'star','lightning',3.1},{90,2,3,12,'star','lightning',3.3},
@@ -22,6 +22,9 @@ for i,e in ipairs(expected)do
  if expected[i+1] and expected[i+1][1]-1>e[1] then local last=table.clone(e);last[1]=expected[i+1][1]-1;table.insert(cases,last)end
 end
 check(StyleSource.Tier('bad')==0 and StyleSource.Tier(0/0)==0 and StyleSource.Tier(-math.huge)==0 and StyleSource.Tier(math.huge)==10 and StyleSource.Tier(999)==10,'Malformed/clamped tier failed')
+local radialByTier={[0]=.72,1.04,1.36,1.13,.83,1.28,1.42,1.23,1.06,1.52,1.68}
+local driftByTier={[0]=.2,.35,.8,.32,.2,.44,.6,.3,.38,.5,.55}
+local sweepByTier={[0]=0,.75,.48,1.20,.40,.90,1.10,.62,.52,1.25,1.40}
 local previous
 for _,e in ipairs(cases)do
  local level=e[1];local s=StyleSource.Detail(level,false,0)
@@ -34,36 +37,218 @@ for _,e in ipairs(cases)do
   local r=Visuals.Create();Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
   local age=.6;local radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,false)
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
-  check(#r.parts==5+s.rings*10+s.strands*12+s.sparks,'Actual geometry count mismatches profile')
-  check(r.parts[1].Transparency==(level>=80 and .78 or .55) and r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
-  local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*.9+.6
+  check(#r.parts==5+s.rings*(s.waveSegments or 10)+2*(s.forkSegments or 0)+s.strands*12+s.sparks,
+   'Actual geometry count mismatches profile')
+  if e[5]~='fork' then
+   check(r.parts[1].Transparency==(level>=80 and .78 or .55) and r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
+  end
+  if e[5]=='sonic' then
+   local previousCenter,previousRadius
+   for wave=1,s.rings do
+    local first=5+(wave-1)*s.waveSegments+1
+    local last=first+s.waveSegments-1
+    local depthStart,depthEnd,maxSide=math.huge,-math.huge,0
+    local firstPoint,previousPoint,waveRadius
+    local middle=r.parts[first+math.floor(s.waveSegments/2)-1]
+    for i=first,last do
+     local p=r.parts[i];local point=p.CFrame.Target
+     local start=p.CFrame.Position*2-point
+     local radial=math.sqrt(point.X*point.X+point.Y*point.Y)
+     if previousPoint then check((start-previousPoint).Magnitude<.00001,'Sonic wave has disconnected strokes') end
+     firstPoint=firstPoint or start
+     previousPoint=point;waveRadius=radial
+     depthStart=math.min(depthStart,start.Z,point.Z);depthEnd=math.max(depthEnd,start.Z,point.Z)
+     maxSide=math.max(maxSide,math.abs(point.Y))
+     check(p.Shape==Enum.PartType.Cylinder and radial+p.Size.Y*.5<=7*.5+1,'Sonic wave exceeded its safe radial budget')
+     check(p.Material==Enum.Material.Neon and math.abs(p.Color.R/p.Color.G-tint.R/tint.G)<.00001
+      and p.Transparency<.75,'Sonic wave lost the equipped tint or became invisible')
+    end
+    check((firstPoint-previousPoint).Magnitude>waveRadius*.35,'Sonic wave closed its opening')
+    check(depthEnd-depthStart>=7 and maxSide>=2.4,'Sonic wave lacks side-view depth or silhouette height')
+    local mid=middle.CFrame.Target
+    local midRadius=math.sqrt(mid.X*mid.X+mid.Y*mid.Y)
+    check(waveRadius<midRadius*.67 and math.sqrt(firstPoint.X^2+firstPoint.Y^2)<midRadius*.67,
+     'Sonic wave ends float above the beam shaft')
+    check(r.parts[first].Size.Y<middle.Size.Y*.70 and r.parts[last].Size.Y<middle.Size.Y*.70
+     and r.parts[first].Transparency>middle.Transparency+.15 and r.parts[last].Transparency>middle.Transparency+.15
+     and middle.Transparency<.42,'Sonic wave ends lost their tapered fade')
+    check(depthStart>=0 and depthEnd<=40,'Sonic wave escaped the axial segment')
+    local waveCenter=(depthStart+depthEnd)*.5
+    if previousCenter then check(previousCenter-waveCenter>4 and previousRadius>waveRadius*1.1,
+     'Sonic harmonics lost spacing or taper') end
+    previousCenter,previousRadius=waveCenter,waveRadius
+   end
+  elseif e[5]=='fork' then
+   check(s.forkSegments==12 and s.rings==0 and s.sparks==0,'Fork lost its 24-stream recipe')
+   check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
+    and r.parts[3].Transparency>=.82 and r.parts[3].Size.Y<.20,'Fork channel contains an opaque central shaft')
+   local function radial(point)return vec(point.X,point.Y,0) end
+   local function startOf(part)return part.CFrame.Position*2-part.CFrame.Target end
+   local tone=tint:Lerp(Color3.fromRGB(245,252,255),.12)
+   for i=1,s.forkSegments do
+    local left,right=r.parts[5+i],r.parts[5+s.forkSegments+i]
+    local a,b=left.CFrame.Target,right.CFrame.Target
+    check(a.Z==b.Z and near(a.Z,40*i/s.forkSegments) and radial(a+b).Magnitude<.00001,
+     'Fork strands lost symmetric axial alignment')
+    check(left.Material==Enum.Material.Neon and left.Shape==Enum.PartType.Cylinder
+     and near(left.Color.R,tone.R) and near(left.Color.G,tone.G) and near(left.Color.B,tone.B),
+     'Fork lost its equipped tint')
+    check(radial(a).Magnitude+left.Size.Y*.5<=7*.49 and a.Z<=40,'Fork escaped the beam footprint')
+    if i==1 or i==s.forkSegments-1 then
+     check(math.abs(a.X)>2 and math.abs(a.Y)<.2*math.abs(a.X),'Fork shoulders disappeared into the firing axis')
+    elseif i>=2 and i<=s.forkSegments-2 then
+     check(math.abs(a.X)>2.65,'Fork narrowed before the contact approach')
+    end
+    if i<s.forkSegments then
+     check((startOf(r.parts[6+i])-a).Magnitude<.00001,'Fork broke into detached fragments')
+    else
+     check(radial(a).Magnitude<.00001 and radial(b).Magnitude<.00001,'Fork strands failed to converge at impact')
+    end
+   end
+   local left,right=r.parts[11],r.parts[23]
+   check((left.CFrame.Target-right.CFrame.Target).Magnitude-left.Size.Y>4.8,
+    'Fork lost the open midsection')
+   check((startOf(r.parts[6])).Magnitude<.00001 and (startOf(r.parts[18])).Magnitude<.00001,
+    'Fork begins at detached origins')
+   check(r.parts[6].Size.Y<left.Size.Y*.65 and r.parts[17].Size.Y<left.Size.Y*.65,
+    'Fork lost thickness taper at the endpoints')
+  else
+  local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local radial=rr
-  if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif e[5]=='star' then radial*=.72+.28*(.5+.5*math.cos(angle*5)) end
+  local depth=travel*40
+  if s.tier>=9 then
+   local lead,tail=math.min(40*.18,7*.72),math.min(40*.10,7*.46)
+   depth=lead+travel*(40-lead-tail)
+   local envelope=math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .94 or 1.10),(40-depth)*.55)
+   radial=math.min(radial,envelope/radialByTier[s.tier])
+  end
+  if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif s.tier==9 then radial*=.70+.30*math.abs(math.cos(2*angle))
+  elseif e[5]=='star' then radial*=.72+.28*(.5+.5*math.cos(angle*5)) end
+  local sweep=e[5]=='diamond' and math.cos(angle)*radial*.75 or 0
+  radial*=radialByTier[s.tier]
+  if s.tier==3 then radial*=.73+.27*math.abs(math.cos(2*angle))
+  elseif s.tier==6 then radial*=.75+.25*math.abs(math.sin(3*angle))
+  elseif s.tier==8 then radial*=.85+.15*math.cos(2*angle)
+  elseif s.tier>=9 then
+   sweep=math.sin(2*angle)*math.min(depth*.35,(40-depth)*.5,radial*(s.tier==9 and .28 or .36))/sweepByTier[s.tier]
+  end
   local endPoint=r.parts[6].CFrame.Target
   check(near(endPoint.X,math.cos(angle)*radial) and near(endPoint.Y,math.sin(angle)*radial),'Actual collar ignores authored silhouette')
-  check(near(endPoint.Z,travel*40+(e[5]=='diamond' and math.cos(angle)*radial*.75 or 0)),'Side-view collar sweep missing')
+  check(near(endPoint.Z,depth+sweep*sweepByTier[s.tier]),'Side-view collar sweep missing')
   check(near(r.parts[6].Size.Y,.16+s.tier*.012),'Readable collar thickness missing')
   if level>=80 then
    for i=16,5+s.rings*10 do check(near(r.parts[i].Size.Y,.1) and near(r.parts[i].Size.Z,.1),'Supporting collar thickness changed')end
   end
-  if s.strands>0 then
+  end
+  if s.tier==10 then
+   for rail=1,2 do
+    local previous=Vector3.zero
+    local previousRadial
+    for i=1,18 do
+     local part=r.parts[25+(rail-1)*18+i]
+     local point=part.CFrame.Target
+     local start=part.CFrame.Position*2-point
+     local radial=vec(point.X,point.Y,0)
+     check(near(point.Z,40*i/18) and (previous-start).Magnitude<.00001,
+      'Galactic finale did not draw two continuous 18-segment rails')
+     if previousRadial and i<18 then
+      local turn=previousRadial.X*radial.Y-previousRadial.Y*radial.X
+      check((rail==1 and turn>0) or (rail==2 and turn<0),'Galactic rails do not counter-wind')
+     end
+     if i==9 then
+      check(part.Size.Y>=.35 and radial.Magnitude>=2,'Galactic midshaft lost its visible rail weight')
+      local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .22 or .42)
+      check(near(part.Color.R,gold.R) and near(part.Color.G,gold.G) and near(part.Color.B,gold.B),
+       'Galactic rail lost the equipped tint')
+     end
+     previous,previousRadial=point,radial
+    end
+    check(previousRadial.Magnitude<.00001,'Galactic helix escaped its contact')
+   end
+   local before=r.parts[34].CFrame.Target
+   Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
+   check((r.parts[34].CFrame.Target-before).Magnitude>.15,'Galactic rails did not revolve')
+   Visuals.Animate(r,r.born+age,Vector3.zero,false)
+  elseif s.strands>0 then
    for strand=1,s.strands do
     for i=1,12 do
      local t=i/12
      local phase=strand*math.pi*2/s.strands+t*s.turns+age*.35
-     local distance=radius*(i%2==0 and .95 or .48)*math.sin(t*math.pi)
+     local taper=if s.tier==5 then t^.7 elseif s.tier==6 then math.sin(t*math.pi)^.5
+      elseif s.tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
+     local shoulder=i%2==0 and .95 or .48
+     local distance=radius*shoulder*taper*radialByTier[s.tier]
+     if s.tier>=9 then
+      local depth=40*t
+      local envelope=math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .94 or 1.10),(40-depth)*.55)
+      distance=math.min(radius*taper*radialByTier[s.tier],envelope)*shoulder
+     end
      local part=r.parts[5+s.rings*10+(strand-1)*12+i];local endpoint=part.CFrame.Target
      check(near(endpoint.X,math.cos(phase)*distance) and near(endpoint.Y,math.sin(phase)*distance) and near(endpoint.Z,40*t),'Actual ribbon ignores authored silhouette')
     end
    end
   end
+  if e[5]=='sonic' then
+   local previousZ=r.parts[6].CFrame.Target.Z
+   Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
+   check(r.parts[6].CFrame.Target.Z>previousZ+1.8,'Sonic wave did not travel')
+  elseif e[5]=='fork' then
+   local before=r.parts[11].CFrame.Target
+   Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
+   local after=r.parts[11].CFrame.Target
+   check((after-before).Magnitude>.03 and (after-before).Magnitude<.6,'Fork lost subtle beam motion')
+   local shoulders={}
+   for _,launchAge in ipairs({0,.04,.12}) do
+    Visuals.Animate(r,r.born+launchAge,Vector3.zero,false)
+    table.insert(shoulders,math.abs(r.parts[7].CFrame.Target.X))
+   end
+   check(shoulders[1]<shoulders[2] and shoulders[2]<shoulders[3] and shoulders[1]<shoulders[3]*.6,
+    'Fork jumped to full lateral reach on launch')
+  end
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
   radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
   Visuals.Animate(r,r.born+age,Vector3.zero,true)
-  check(#r.parts==4 and near(r.parts[1].Size.Y,radius*.72) and r.parts[1].Transparency==(level>=80 and .42 or .83) and near(r.parts[1].Size.X,level>=80 and 1.15 or 40),'Reduced geometry changed')
+  local collarLength=if s.tier==8 then .45 elseif s.tier==9 then .7 elseif s.tier==10 then 1.15 else 40
+  check(#r.parts==4 and near(r.parts[1].Size.X,collarLength),'Quiet tiers share a launch profile')
+  local square=s.tier==9
+  local shape=square and Enum.PartType.Block or Enum.PartType.Cylinder
+  check(r.parts[1].Shape==shape and near(r.parts[1].Size.Y,radius*.72/(square and math.sqrt(2) or 1))
+   and r.parts[1].Transparency==(level>=80 and .42 or .83),'Quiet crest escaped its existing radius or lost its tier shape')
   for i,p in ipairs(r.parts)do check(p.Material==(i==3 and Enum.Material.Neon or Enum.Material.SmoothPlastic),'Reduced material changed')end
   Visuals.Animate(r,r.born+age,vec(0,0,111),false)
   check(#r.parts==4 and near(r.parts[1].Size.Y,radius*1.65) and r.parts[1].Transparency==.68,'Far geometry changed')
+  Visuals.Destroy(r)
+ end
+end
+-- Sample full-detail muzzle wraps and 30 distinct ages on both short and long casts.
+for _,level in ipairs({90,100}) do
+ for _,length in ipairs({4,22,40,72}) do
+  local r=Visuals.Create()
+  Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,7,color,level,false)
+  for step=1,30 do
+   Visuals.Animate(r,r.born+step*.125,Vector3.zero,false)
+   local spec=StyleSource.Detail(level,false,0)
+   local function radial(p)return math.sqrt(p.X*p.X+p.Y*p.Y) end
+   for i=6,25 do
+    local part=r.parts[i];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
+    check(a.Z>0 and b.Z>0 and a.Z<length and b.Z<length,'High-tier collar swept behind the origin or across contact')
+    check(radial(a)<=math.min(a.Z*.27,7*1.10)+.001 and radial(b)<=math.min(b.Z*.27,7*1.10)+.001,
+     'High-tier collar aperture clips the launch')
+   end
+   local strands,segments=spec.tier==10 and 2 or spec.strands,spec.tier==10 and 18 or 12
+   for strand=1,strands do
+    local previous=Vector3.zero
+    local biggest=0
+    for segment=1,segments do
+     local part=r.parts[25+(strand-1)*segments+segment];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
+     check((a-previous).Magnitude<.00001 and b.Z>a.Z,'High-tier lightning detached or reversed')
+     check(radial(b)<=b.Z*.22+.001,'High-tier lightning opens too wide at the muzzle')
+     biggest=math.max(biggest,radial(b))
+     previous=b
+    end
+    check(biggest>=math.min(length*.065,2.2) and radial(previous)<.00001,'High-tier lightning lost forward expansion or contact convergence')
+   end
+  end
   Visuals.Destroy(r)
  end
 end
@@ -89,9 +274,38 @@ def main():
   plain=visual.replace(fade,'').replace('color,.26+.74*fade)','color,.26+travel*.32)')
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
-  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('local offset=collarOffset','local offset=offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
-  cases += [(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('.16+tier*.012,support and color','.055+tier*.008,support and color'),'Readable collar thickness missing')]
+  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
+  cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
+            (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
+            (style,visual.replace('collarRadius/math.sqrt(2)','collarRadius'),'Quiet crest escaped its existing radius')]
+  cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('local ringWidth=support and .1 or .16+tier*.012','local ringWidth=support and .1 or .055+tier*.008'),'Readable collar thickness missing')]
+  cases += [(style,visual.replace('local depth=math.min(length*.20,r*1.25)','local depth=0'),'Sonic wave lacks side-view depth'),
+            (style,visual.replace('local taper=1-(wave-1)*.13','local taper=1'),'Sonic harmonics lost spacing or taper'),
+            (style,visual.replace('local waveColor=color:Lerp(black,.12)','local waveColor=color:Lerp(white,.65)'),'Sonic wave lost the equipped tint'),
+            (style,visual.replace('local travel=(age*.70)%1','local travel=.42'),'Sonic wave did not travel'),
+            (style,visual.replace('fraction*math.pi*1.81','fraction*math.pi*2'),'Sonic wave closed its opening'),
+            (style,visual.replace('local radiusTaper=1-.4*(2*fraction-1)^2','local radiusTaper=1'),'Sonic wave ends float above the beam shaft'),
+            (style,visual.replace('(.42+.58*stroke)','1'),'Sonic wave ends lost their tapered fade'),
+            (style,visual.replace('(.48+.52*stroke)','1'),'Sonic wave ends lost their tapered fade')]
+  cases += [(style,visual.replace('radius*.12,color,1,Enum.Material.SmoothPlastic','radius*.12,color,.3,Enum.Material.SmoothPlastic'),'Fork channel contains an opaque central shaft'),
+            (style,visual.replace('length*.19)*launchScale','length*.19)'),'Fork jumped to full lateral reach on launch'),
+            (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=shoulder*(2-shoulder)*(1-.55*math.sin(t*math.pi)^8)'),'Fork narrowed before the contact approach'),
+            (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=math.sin(t*math.pi)'),'Fork shoulders disappeared into the firing axis'),
+            (style,visual.replace('math.min(1,t*6,(1-t)*6)','math.min(1,t*6)'),'Fork strands failed to converge at impact'),
+            (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
+  cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),
+             'Actual ribbon ignores'),
+            (style,visual.replace('if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end', ''),
+             'Actual ribbon ignores'),
+            (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),
+             'Actual collar ignores')]
+  cases += [(style,visual.replace('if tier==10 then\n    -- Use the same filament allocation','if false then\n    -- Use the same filament allocation'),
+             'Galactic finale did not draw two continuous 18-segment rails'),
+            (style,visual.replace('local hand=rail==1 and 1 or -1','local hand=1'),
+             'Galactic rails do not counter-wind'),
+            (style,visual.replace('math.min(.42,width*.060,length*.068)','math.min(.18,width*.060,length*.068)'),
+             'Galactic midshaft lost its visible rail weight')]
   for st,vs,message in cases:
    assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
-  print('PASS 7 targeted silhouette controls')
+  print('PASS',len(cases),'targeted silhouette controls')
 if __name__=='__main__':main()

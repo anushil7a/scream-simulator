@@ -5,10 +5,12 @@ import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
 source=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-start=source.index('local function playerTargetInfo(')
+start=source.index('function academy.attackMovementStatus(')
 end=source.index('local sprintButton=',start)
 setup='''
-local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
+local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules'),
+ BossRules=require('../src/ReplicatedStorage/Shared/BossRules')}
+local Progression=require('../src/ReplicatedStorage/Shared/Progression')
 local vectorMeta={__sub=function(a,b)return {Magnitude=vector.magnitude(a.value-b.value)}end}
 local function position(x,y,z)return setmetatable({value=vector.create(x,y,z)},vectorMeta)end
 local function typeof(v)return type(v)=='table' and getmetatable(v)==vectorMeta and 'Vector3' or type(v)end
@@ -19,6 +21,14 @@ local h={Health=72.5,MaxHealth=135};local checks=0
 local function check(v,msg)assert(v,msg);checks+=1 end
 local text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(ready and text=='Test Player · LV 100\\nARENA OPPONENT','Opponent name/level/status text incorrect')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,'FINISH DODGE')
+check(not ready and text=='Test Player · LV 100\\nFINISH DODGE','PvP target looked attackable during the local dodge')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,'KNOCKDOWN')
+check(not ready and text=='Test Player · LV 100\\nRECOVERING FROM KNOCKDOWN','PvP target looked attackable during local knockdown')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,'FINISH DODGE')
+check(not ready and text=='Test Player · LV 100\\nYOUR SPAWN SHIELD','Local movement hid the spawn shield')
+text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,'FINISH DODGE')
+check(not ready and text=='Test Player · LV 100\\nTARGET OUTSIDE PvP','Local movement hid the target zone boundary')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true)
 check(not ready and text=='Test Player · LV 100\\nYOUR SPAWN SHIELD','Own spawn shield left the opponent looking attackable')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false)
@@ -56,6 +66,48 @@ text,ready=playerTargetInfo(target,h,true,true,true,10,true)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Current range hid absolute cap')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false)
 check(ready and string.find(text,'ARENA OPPONENT',1,true),'In-range target stayed unavailable')
+local beams={armed=false,gate={needsQuiet=false}}
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
+check(not ready and text:find('TURN ON BEAMS',1,true),'Disarmed PvP readout left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,true,false,false,20)
+check(not ready and text:find('CHECK BEAMS',1,true),'Unavailable voice did not explain the PvP block')
+beams.armed=true
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'PvP cooldown left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
+check(ready and text:find('ARENA OPPONENT',1,true),'Armed PvP readout stayed blocked')
+beams.gate.needsQuiet=true
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'PvP quiet reset left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'Quiet reset displaced the PvP cooldown')
+beams.gate.needsQuiet=false
+beams.unconfirmedUntil=21
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'PvP failed acknowledgement left an opponent highlighted')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,false,21)
+check(ready and text:find('ARENA OPPONENT',1,true),'Expired retry delay still blocked the opponent')
+beams.gate.needsQuiet=true
+beams.attack={acknowledged=true}
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,true,20)
+check(ready and text:find('ARENA OPPONENT',1,true),'Active beam showed a misleading quiet reset')
+beams.attack=nil
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,true,true,false,20)
+check(not ready and text:find('BEHIND COVER',1,true),'PvP readiness displaced cover')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,true,nil,beams,true,true,false,20)
+check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'PvP readiness displaced the spawn shield')
+text,ready=playerTargetInfo(target,h,true,false,false,10,false,false,false,nil,beams,true,true,false,20)
+check(not ready and text:find('TARGET OUTSIDE PvP',1,true),'PvP readiness displaced the arena boundary')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,false,true,20,true)
+check(not ready and text:find('AIM AT CENTER',1,true),'Off-axis opponent still looked attackable')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,false,false,true,20,true)
+check(not ready and text:find('BEHIND COVER',1,true),'Off-axis aim masked cover')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20,true)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'Off-axis aim masked cooldown')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,beams,false,true,false,20,false,true)
+check(not ready and text:find('BEAM INTERRUPTED',1,true),'Timed-out beam looked like an ordinary cooldown on the PvP card')
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,false,true,false,20,false,true)
+check(not ready and text:find('BEHIND COVER',1,true),'Beam interruption hid cover')
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
 local residentActive=true;local trainingHome,trainingTier
@@ -70,6 +122,56 @@ check(not ready and string.find(text,'BEYOND CURRENT RANGE',1,true),'Resident cu
 trainingTier='rookie'
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
 check(ready and string.find(text,'TRAINING FIGHTER',1,true),'Training tier did not identify a fighter')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Own spawn shield left the fighter looking attackable')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after shield expiry')
+
+local disarmed={armed=false}
+local armed={armed=true,gate={needsQuiet=false}}
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
+check(not ready and text=='Gardener\\nCHECK BEAMS','Unavailable mic left an in-range fighter ready')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,false)
+check(not ready and text=='Gardener\\nTURN ON BEAMS','Disarmed beam left an in-range fighter ready')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Armed fighter lost its ready cue')
+armed.gate.needsQuiet=true
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20)
+check(not ready and text:find('BEAM COOLDOWN',1,true),'Cooling beam left Rookie highlighted')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'Quiet reset left Rookie highlighted')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text:find('BEHIND COVER',1,true),'Quiet reset displaced training cover')
+armed.attack={acknowledged=true}
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,true,20)
+check(ready and text:find('TRAINING FIGHTER',1,true),'Active beam lost its ready fighter cue')
+armed.attack=nil
+armed.gate.needsQuiet=false
+armed.unconfirmedUntil=21
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text:find('GO QUIET',1,true),'Unconfirmed start left Rookie highlighted')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,21)
+check(ready and text:find('TRAINING FIGHTER',1,true),'Expired retry delay still blocked Rookie')
+
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,1,disarmed,true)
+check(not ready and text=='Gardener\\nBEHIND COVER','Voice cue hid the cover restriction')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true,1,disarmed,true)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Voice cue hid the spawn shield')
+trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
+check(ready and text=='Gardener\\nCITY RESIDENT','Voice cue leaked to an ordinary resident')
+trainingTier='rookie'
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,44)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Last level in the Rookie challenge band was excluded')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,45)
+check(ready and text=='Gardener\\nNO CHALLENGE CREDIT','Outleveled Rookie looked like a qualifying fight')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8),false,45)
+check(not ready and text=='Gardener\\nBEHIND COVER','Challenge guidance displaced a combat restriction')
+trainingTier='brawler'
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,45)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Same-level Brawler appeared to be ineligible')
+trainingTier='rookie'
+
 trainingHome=position(10,5,-8)
 text,ready=residentTargetInfo(resident,h,false,false,false,position(42.01,5,-8))
 check(not ready and string.find(text,'MOVE TOWARD PAD CENTER',1,true),'Outside the sparring pad looked attackable')
@@ -79,7 +181,57 @@ text,ready=residentTargetInfo(resident,h,false,false,false,position(42,6,-8))
 check(not ready and string.find(text,'MOVE TOWARD PAD CENTER',1,true),'Training pad check ignored height')
 text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8))
 check(not ready and string.find(text,'BEHIND COVER',1,true),'Pad admission masked cover')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(42.01,5,-8),true)
+check(not ready and text=='Gardener\\nMOVE TOWARD PAD CENTER','Own shield hid the sparring pad restriction')
+sampleTrainingMovement(true,false,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(not ready and text=='Gardener\\nFINISH DODGE','Rolling left the fighter looking attackable')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Motion displaced the spawn shield')
+text,ready=residentTargetInfo(resident,h,false,false,true,position(10,5,-8))
+check(not ready and text=='Gardener\\nBEHIND COVER','Motion concealed cover')
+sampleTrainingMovement(true,true,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(not ready and text=='Gardener\\nKNOCKDOWN','Knockdown left the fighter looking attackable')
+sampleTrainingMovement(false,false,true)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(not ready and text=='Gardener\\nKNOCKDOWN','Platform stand left the fighter looking attackable')
 trainingHome=nil;trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(ready and text=='Gardener\\nCITY RESIDENT','Motion changed ordinary resident guidance')
+trainingTier='rookie';sampleTrainingMovement(false,false,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8))
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Fighter stayed unavailable after motion cleared')
+trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true)
+check(ready and text=='Gardener\\nCITY RESIDENT','Own shield changed ordinary resident guidance')
+trainingTier='rookie'
+armed.unconfirmedUntil=nil
+academy.trainingWarning=true
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text=='Gardener\\nMOVE OR DODGE','Incoming strike left the aimed fighter looking ready')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20)
+check(not ready and text=='Gardener\\nMOVE OR DODGE','Beam cooldown hid an incoming strike')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),true,1,armed,false,false,false,20)
+check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Incoming strike displaced spawn protection')
+sampleTrainingMovement(true,false,false)
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(not ready and text=='Gardener\\nFINISH DODGE','Warning urged another dodge while rolling')
+sampleTrainingMovement(false,false,false)
+trainingTier=nil
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(ready and text=='Gardener\\nCITY RESIDENT','Warning changed the ordinary resident card')
+trainingTier='rookie'
+academy.trainingWarning=false
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,false,false,20)
+check(ready and text=='Gardener\\nTRAINING FIGHTER','Leaving the strike did not restore the ready cue')
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20,true)
+check(not ready and text:find('BEAM INTERRUPTED',1,true),'Timed-out beam looked like an ordinary cooldown on the training card')
+academy.trainingWarning=true
+text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,armed,false,true,false,20,true)
+check(not ready and text:find('MOVE OR DODGE',1,true),'Beam interruption hid the ongoing training strike')
+academy.trainingWarning=false
+trainingTier=nil
 residentActive=false;text,ready=residentTargetInfo(resident,h,false,false)
 check(text==nil and not ready,'Recovering resident with live Humanoid retained readout')
 residentActive=true
@@ -98,20 +250,400 @@ text,ready=playerTargetInfo(target,h,true,true,true,10,true,true)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Cover hid maximum range')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,false)
 check(ready,'Cleared cover retained unavailable status')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,1,265,265,'Idle',true,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,1,265,265,'Idle',true)
 check(not ready and text=='Whispering Metronome · LV 10\\nREQUIRES LV 10','Under-level boss looked available')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',true,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',true)
 check(not ready and text=='Whispering Metronome · LV 10\\nSTEP INTO RING TO FIGHT','Outside boss ring looked attackable')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,true,true,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,'OUT OF MAX RANGE')
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Out-of-range boss looked attackable')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,false,false,true)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Idle',false,'BEHIND COVER')
 check(not ready and string.find(text,'BEHIND COVER',1,true),'Covered boss looked attackable')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup',false,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,265,265,'Windup',false)
 check(ready and text=='Whispering Metronome · LV 10\\nINCOMING ATTACK · DODGE · 265/265','Boss windup warning missing')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false,false,false,false)
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,140,265,'Recovery',false)
 check(ready and text=='Whispering Metronome · LV 10\\nOPENING · STRIKE NOW · 140/265','Boss recovery window cue missing')
-text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false,false,false,false)
+local control={armed=false,gate={needsQuiet=true}}
+local function opening(cooling,unavailable,active)
+ return academy.bossOpeningStatus(cooling,control,unavailable,10,active)
+end
+check(opening(false,false)=='BEAMS OFF','Disarmed beam invites a strike')
+check(opening(true,false)=='BEAM COOLDOWN','Cooldown lost priority')
+check(opening(false,true)=='BEAM UNAVAILABLE','Unavailable beam invites a strike')
+control.armed=true
+check(opening(false,false)=='GO QUIET','Quiet gate invites a strike')
+control.gate.needsQuiet=false
+control.unconfirmedUntil=11
+check(opening(false,false)=='GO QUIET','Failed acknowledgement invites a strike')
+control.unconfirmedUntil=10
+check(opening(false,false)=='STRIKE NOW','Ready beam lost its opening cue')
+control.attack={acknowledged=false}
+check(opening(false,false,false)=='STARTING BEAM','Starting beam invites a second strike')
+control.attack.acknowledged=true
+check(opening(false,false,true)=='KEEP AIMING','Active beam invites a second strike')
+check(opening(true,false,true)=='BEAM COOLDOWN','Stale active packet masks cooldown')
+check(opening(false,true,true)=='BEAM UNAVAILABLE','Active beam masks newly unavailable input')
+control.attack=nil
+check(opening(false,false,true)=='BEAM ENDING','Ending beam invites a second strike')
+check(opening(false,false,false)=='STRIKE NOW','Ready beam did not recover after active packet cleared')
+check(academy.bossOpeningStatus(false,nil,false,10)=='STRIKE NOW','Legacy beam lost its opening cue')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAMS OFF')
+check(ready and text=='Typhon\\nOPENING · BEAMS OFF · 518/565','Recovery hides the off cue')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,academy.bossOpeningStatus(true,nil,false,10))
+check(ready and text=='Typhon\\nOPENING · BEAM COOLDOWN · 518/565','Boss recovery invites a beam during cooldown')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Idle',false,nil,nil,nil,nil,'FINISH DODGE')
+check(not ready and text=='Typhon\\nFINISH DODGE','Boss idle cue invited a beam mid-dodge')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,nil,nil,'BEAM COOLDOWN',nil,'KNOCKDOWN')
+check(not ready and text=='Typhon\\nRECOVERING FROM KNOCKDOWN','Boss recovery hid the player knockdown')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,'Clear both lines','FINISH DODGE')
+check(not ready and text=='Typhon\\nCLEAR BOTH LINES · 518/565','Rolling hid the committed warning or looked attackable')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,'BEHIND COVER',nil,nil,nil,'FINISH DODGE')
+check(not ready and text=='Typhon\\nINCOMING ATTACK · 518/565','Rolling hid the backup incoming warning or suggested another dodge')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,nil,'KNOCKDOWN')
+check(not ready and text=='Typhon\\nINCOMING ATTACK · 518/565','Knockdown fallback invited an unavailable dodge')
+local idleBoss={GetAttribute=function(_,key)return ({BossState='Idle',BossHealth=518,BossMaxHealth=565})[key] end}
+sampleTrainingMovement(true,false,false)
+check(aimedTyphon(idleBoss,10)=='Typhon\\nFINISH DODGE','Aimed boss did not receive the movement restriction')
+sampleTrainingMovement(false,false,true)
+check(aimedTyphon(idleBoss,10)=='Typhon\\nRECOVERING FROM KNOCKDOWN','PlatformStand was missing from the aimed boss readout')
+sampleTrainingMovement(false,false,false)
+check(aimedTyphon(idleBoss,10)=='Typhon\\nBOSS · HIT TO FIGHT · 518/565','Boss stayed unavailable after movement recovered')
+local bossControl={armed=false,gate={}}
+check(aimedTyphon(idleBoss,10,false,bossControl,false,0)=='Typhon\\nCHECK BEAMS · 518/565','Unavailable voice offered a boss attack')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0)=='Typhon\\nTURN ON BEAMS · 518/565','Disarmed voice offered a boss attack')
+bossControl.armed=true
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0)=='Typhon\\nAIM & SPEAK · 518/565','Ready voice lost its boss action')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,2)=='Typhon\\nBEAM COOLDOWN · 518/565','Idle boss hid beam cooldown')
+bossControl.gate.needsQuiet=true
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0)=='Typhon\\nGO QUIET · 518/565','Idle boss ignored quiet gate')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0,true)=='Typhon\\nCHECK BEAMS · 518/565','Muted voice offered a boss attack')
+check(aimedTyphon(idleBoss,10,false,bossControl,true,0,false,'BEHIND COVER')=='Typhon\\nBEHIND COVER','Voice cue concealed boss cover')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'ImpactConfirmed',false,'BEHIND COVER')
+check(not ready and text=='Typhon\\nBEHIND COVER','Pending impact timestamp concealed cover')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Recovery',false,'BEHIND COVER',nil,'BEAM COOLDOWN')
+check(not ready and text=='Typhon\\nBEHIND COVER','Cooldown hides boss cover')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,'BEAM COOLDOWN')
+check(ready and text:find('INCOMING ATTACK',1,true),'Cooldown hides incoming boss attack')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE',nil,nil,'Step between lanes')
+check(not ready and text:find('STEP BETWEEN LANES',1,true),'Beam range hid the committed escape cue')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'LINE UP THE BEAM',nil,nil,'Stay in the clear')
+check(not ready and text:find('STAY IN THE CLEAR',1,true),'Beam alignment hid the clear-position cue')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE',nil,nil,nil,nil,' · MOVE CLEAR')
+check(not ready and text:find('INCOMING ATTACK · MOVE CLEAR',1,true),'Beam range hid the fallback attack warning')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,'BEHIND COVER')
+check(not ready and text:find('INCOMING ATTACK · DODGE',1,true),'Beam cover hid the fallback attack warning')
+text,ready=bossTargetInfo('Typhon',40,40,518,565,'UntargetedWindup',false,'BEHIND COVER')
+check(not ready and text:find('BEHIND COVER',1,true),'Bystander lost cover guidance')
+text,ready=bossTargetInfo('Ignis',50,50,300,350,'Windup',false,'BEYOND CURRENT RANGE','YOUR SPAWN SHIELD',nil,'Step between lanes')
+check(not ready and text:find('YOUR SPAWN SHIELD',1,true),'Committed cue masked the active spawn shield')
+do
+ local attrs={BossAttackSerial=5,BossAttackAt=12,BossState='Windup',BossStateAt=10,BossHealth=518,BossMaxHealth=565}
+ local warningAttrs={BossAttackSerial=5,BossAttackHint="Clear both lines",BossMarkerCount=2}
+ local children={{},{}}
+ local warning={GetAttribute=function(_,key)return warningAttrs[key]end,GetChildren=function()return children end}
+ local boss={GetAttribute=function(_,key)return attrs[key]end,FindFirstChild=function()return warning end}
+ local hint=academy.committedBossHint(boss,10)
+ check(hint=="Clear both lines",'Committed warning lost its exact movement instruction')
+ text,ready=bossTargetInfo('Typhon',40,40,518,565,'Windup',false,nil,nil,nil,hint)
+ check(ready and text=='Typhon\\nCLEAR BOTH LINES · 518/565','Boss card lost committed movement instruction')
+ local marker={Name='Hazard',Shape={Name='Block'},Size={X=4,Z=10},
+  IsA=function(_,kind)return kind=='Part' end,CFrame={PointToObjectSpace=function(_,where)return where end}}
+ children={marker,marker}
+ local clear=academy.committedBossHint(boss,10,{X=4,Y=3,Z=0})
+ check(clear=='Stay in the clear','Aim card ignored the clear warning position')
+ check(academy.committedBossHint(boss,10,{X=2.5,Y=3,Z=0})==hint,'Aim card dropped the edge warning')
+ warningAttrs.BossAttackSerial=4
+ check(not academy.committedBossHint(boss,10),'Stale warning supplied a direction')
+ warningAttrs.BossAttackSerial=5
+ check(academy.committedBossHint(boss,12.1)=="Clear both lines",'Live windup lost its aimed cue before impact')
+ check(not academy.committedBossHint(boss,12.25),'Expired warning supplied a direction')
+ local openingControl={armed=true,gate={}}
+ local exact=aimedTyphon(boss,12.249,false,openingControl,true)
+ check(exact:find('CLEAR BOTH LINES',1,true),'Boss aim discarded a live grace-window warning')
+ for _,now in ipairs({12.25,13,30}) do
+  for _,bystander in ipairs({false,true}) do
+   local expired=aimedTyphon(boss,now,bystander,openingControl,true)
+   check(expired=='Typhon\\nWATCH THE BOSS · 518/565','Expired unconfirmed windup retained an attack cue')
+  end
+ end
+ check(aimedTyphon(boss,13,false,openingControl,true,0,false,'BEHIND COVER')=='Typhon\\nBEHIND COVER',
+  'Expired unconfirmed windup hid the current beam restriction')
+ attrs.BossAttackImpactSerial=5;attrs.BossAttackImpactAt=12.32
+ check(aimedTyphon(boss,12.33):find('OPENING',1,true),'Late confirmed impact lost its real recovery cue')
+ attrs.BossAttackImpactSerial=nil;attrs.BossAttackImpactAt=nil
+ attrs.BossAttackImpactSerial=5
+ check(not academy.committedBossHint(boss,10),'Impacted warning supplied a direction')
+ local result=aimedTyphon(boss,12.05)
+ check(result:find('IMPACT CONFIRMED',1,true),'Confirmed impact still told the player to dodge')
+ attrs.BossAttackImpactAt=12.05
+ check(aimedTyphon(boss,12.06):find('OPENING · BEAM COOLDOWN',1,true),'Fresh impact did not show the actionable opening')
+ for _,now in ipairs({12.31,12.80,14.50}) do
+  local delayed=aimedTyphon(boss,now)
+  check(not delayed:find('INCOMING ATTACK',1,true) and not delayed:find('OPENING',1,true),
+   'Confirmed strike revived after its impact window')
+ end
+ attrs.BossStateAt=14.9
+ check(aimedTyphon(boss,14.95):find('INCOMING ATTACK',1,true),'Old impact concealed a newer phase before its deadline')
+ attrs.BossStateAt=15
+ check(aimedTyphon(boss,12.08):find('INCOMING ATTACK',1,true),'Old impact concealed a newer windup')
+ attrs.BossAttackAt=17
+ check(aimedTyphon(boss,15):find('INCOMING ATTACK',1,true),'New windup timing inherited an old impact')
+ attrs.BossStateAt=10
+ check(aimedTyphon(boss,15):find('INCOMING ATTACK',1,true),'Future deadline inherited an old impact')
+ check(aimedTyphon(boss,17):find('IMPACT CONFIRMED',1,true),'Stale impact timestamp claimed a new recovery')
+ attrs.BossAttackImpactAt=16.9
+ check(aimedTyphon(boss,17):find('IMPACT CONFIRMED',1,true),'Pre-deadline impact claimed a new recovery')
+ attrs.BossAttackSerial=6;attrs.BossAttackAt=12
+ check(aimedTyphon(boss,12.05):find('INCOMING ATTACK',1,true),'Nonmatching impact concealed the current windup')
+ local bystander=aimedTyphon(boss,12.05,true)
+ check(bystander:find('BOSS ATTACK IN PROGRESS',1,true) and not bystander:find('DODGE',1,true),'Bystander aim card gave a personal dodge order')
+ attrs.BossAttackSerial=5
+ attrs.BossAttackImpactSerial=nil;table.remove(children)
+ check(not academy.committedBossHint(boss,10),'Incomplete warning supplied a direction')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nINCOMING ATTACK · MOVE CLEAR · 518/565','Cooling dodge was still suggested by the boss card')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,0,'LAND FIRST')=='Typhon\\nINCOMING ATTACK · MOVE CLEAR · 518/565','Airborne dodge was still suggested by the boss card')
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,true)=='Typhon\\nINCOMING ATTACK · 518/565','Immobile player was told to move clear')
+ check(aimedTyphon(boss,10)=='Typhon\\nINCOMING ATTACK · DODGE · 518/565','Ready dodge lost its fallback cue')
+ aimLayoutFixture.setInset({Width=260,Height=58})
+ local shortText,shortReplaces=aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,false,true)
+ check(shortText=='Typhon · 518/565'..string.char(10)..'INCOMING ATTACK · MOVE CLEAR' and shortReplaces,
+  'Shortest actual aim layout crowded its escape instruction or lost HP')
+ aimLayoutFixture.setInset(nil)
+ check(aimedTyphon(boss,10,true,nil,nil,0,nil,nil,3.0)=='Typhon\\nBOSS ATTACK IN PROGRESS · 518/565','Cooling bystander received personal guidance')
+ table.insert(children,marker)
+ check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0)=='Typhon\\nCLEAR BOTH LINES · 518/565','Cooling dodge hid the committed escape cue')
+end
+text,ready=bossTargetInfo('Whispering Metronome · LV 10',10,15,0,265,'Defeated',false)
 check(text==nil and not ready,'Defeated boss retained readout')
+text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Windup',false,nil,'YOUR SPAWN SHIELD')
+check(not ready and string.find(text,'YOUR SPAWN SHIELD',1,true),'Boss looked vulnerable during own spawn shield')
+text,ready=bossTargetInfo('Aurelia',20,20,350,350,'Idle',false,'LINE UP THE BEAM')
+check(not ready and string.find(text,'LINE UP THE BEAM',1,true),'Misaligned boss looked attackable')
+local lockText,lockReady,lockReplaces=bossTargetInfo('Eclipse Conductor',95,80,1570,1570,'Idle',false)
+check(lockText=='Eclipse Conductor\\nREQUIRES LV 95' and not lockReady and lockReplaces,
+ 'Level-lock card did not replace duplicate overhead boss identity')
+local _,_,defeatReplaces=bossTargetInfo('Eclipse Conductor',95,80,0,1570,'Defeated',false)
+check(not defeatReplaces,'Defeated card suppressed the overhead respawn timer')
+local function patchable(level,phase,blocked,outside)
+ local _,_,_,warningHP=bossTargetInfo("Eclipse Conductor",95,level,1500,1570,phase,outside,nil,blocked,nil,"Step off the circles")
+ return warningHP
+end
+check(patchable(95,"Windup")== " · 1500/1570","Visible warning lost its sampled HP suffix")
+check(not patchable(80,"Windup") and not patchable(95,"Windup","YOUR SPAWN SHIELD")
+ and not patchable(95,"UntargetedWindup") and not patchable(95,"Windup",nil,true),
+ "A higher priority boss status was eligible for a live cue patch")
+local _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false)
+check(showsHealth,'Focused boss health did not replace the overhead HP')
+_,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false,'BEHIND COVER')
+check(not showsHealth,'Cover cue suppressed the only boss HP display')
+local _,_,rangeReplaces=bossTargetInfo('Eclipse Conductor',95,95,1400,1570,'Idle',false,'BEYOND CURRENT RANGE')
+check(not rangeReplaces,'Range cue suppressed the only boss HP display')
+_,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Windup',false,nil,nil,nil,'Leave the circle')
+check(showsHealth,'Windup with HP did not replace the overhead HP')
+local narrowText,narrowReady,narrowHealth=bossTargetInfo('Eclipse Conductor',95,95,1800,1800,'Windup',false,
+ 'BEYOND CURRENT RANGE',nil,nil,nil,nil,' · MOVE CLEAR',true)
+check(not narrowReady and not narrowHealth and narrowText=='Eclipse Conductor\\nINCOMING ATTACK · MOVE CLEAR',
+ 'Tight fallback carried the health fraction or hid the warning')
+do
+ local aim=aimLayoutFixture
+ local phone={X=666,Y=316}
+ aim.setInset({Width=502,Height=58,Min={X=164,Y=-58},Max={X=666,Y=0}})
+ academy.layoutAimCard(phone,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Position[1]==260 and aim.card.Position[2]==9,
+   'Phone target card stayed over combat HUD')
+ academy.layoutAimCard({X=666,Y=220},true,true)
+ check(aim.card.Parent==aim.hud,'Target card stole the short viewport damage lane')
+ academy.layoutAimCard({X=539,Y=316},true)
+ check(aim.card.Parent==aim.hud and aim.card.Position[1]==.5,'Narrow damage lane was taken by target card')
+ academy.layoutAimCard({X=374,Y=608},true)
+ check(aim.card.Parent==aim.hud,'Portrait target card left the reticle lane')
+ academy.layoutAimCard(phone,false)
+ check(aim.card.Parent==aim.hud,'Desktop target card left the reticle lane')
+ aim.compactHud.Position=UDim2.fromOffset(14,64)
+ aim.compactHud.Size=UDim2.fromOffset(242,94)
+ local compact={X=568,Y=242}
+ aim.overlay.AbsoluteSize={X=568,Y=300}
+ aim.setInset({Width=404,Height=58,Min={X=164,Y=-58},Max={X=568,Y=0}})
+ aim.damage.Visible=true
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Position.X.Offset==211 and aim.card.Position.Y.Offset==4,
+  'Compact desktop boss card overlapped CompactHUD')
+ check(aim.card.Size.X.Offset==310 and aim.card.Size.Y.Offset==30 and aim.card.TextSize==12 and not aim.card.TextScaled,
+  'Compact boss card lost room for the full fixed-size warning')
+ check(aim.damage.Position.X.Offset==366 and aim.damage.Position.Y.Offset==36 and aim.damage.Size.Y.Offset==18
+  and aim.card.Position.Y.Offset+aim.card.Size.Y.Offset<aim.damage.Position.Y.Offset,
+  'Compact desktop boss card overlapped confirmed damage')
+ local shifted={X=650,Y=276}
+ aim.overlay.AbsoluteSize={X=650,Y=334}
+ aim.setInset({Width=486,Height=58,Min={X=164,Y=-58},Max={X=650,Y=0}})
+ academy.layoutAimCard(shifted,false,false,true)
+ check(aim.card.Position.X.Offset==252 and aim.damage.Visible and aim.damage.Position.X.Offset==407
+  and aim.damage.Position.Y.Offset==36,'Visible damage did not follow the resized boss inset')
+ academy.layoutAimCard(shifted,false,false,false)
+ check(aim.card.Parent==aim.hud and aim.damage.Visible and aim.damage.Position.Y.Scale==.5
+  and aim.damage.Position.Y.Offset==-82 and aim.damage.Size.Y.Offset==26,
+  'Visible damage did not restore immediately when aiming away')
+ academy.layoutAimCard(shifted,false,false,true)
+ check(aim.damage.Visible and aim.damage.Position.Y.Offset==36 and aim.damage.Size.Y.Offset==18,
+  'Visible damage did not return on reacquiring the boss')
+ academy.setDesktopBossAimInset(nil,shifted,false,false)
+ check(not academy.desktopBossAimInset and aim.damage.Visible and aim.damage.Position.Y.Offset==-82,
+  'Visible damage retained the boss lane after clearing aim')
+ academy.gamepad=true
+ aim.overlay.AbsoluteSize={X=568,Y=300}
+ aim.setInset({Width=404,Height=58,Min={X=164,Y=-58},Max={X=568,Y=0}})
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.overlay and academy.desktopBossAimInset,'Controller on desktop lost the compact boss lane')
+ academy.gamepad=false
+ aim.overlay.AbsolutePosition={X=0,Y=0}
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.hud and not academy.desktopBossAimInset,
+  'Invalid inset origin placed the boss card off screen')
+ aim.overlay.AbsoluteSize={X=568,Y=242}
+ aim.setInset({Width=404,Height=0,Min={X=164,Y=0},Max={X=568,Y=0}})
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.hud and aim.card.Position[1]==.5 and aim.card.Size.X.Offset==310
+  and aim.card.Size.Y.Offset==40 and aim.damage.Position.Y.Offset==10,
+  'Zero inset changed the existing compact desktop layout')
+ aim.setInset({Width=404,Height=58,Min={X=164,Y=0},Max={X=568,Y=58}})
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Position.Y.Offset==4 and aim.damage.Position.Y.Offset==36,
+  'Valid zero-origin inset did not place both labels')
+ aim.compactHud.Position=UDim2.new(0,14,1,-108)
+ academy.layoutAimCard({X=1280,Y=720},false,false,true)
+ check(aim.card.Parent==aim.hud and not academy.desktopBossAimInset and aim.damage.Visible
+  and aim.damage.Position.Y.Offset==-82,'Widening left visible damage in the compact boss inset')
+ aim.damage.Visible=false
+ aim.overlay.AbsolutePosition={X=0,Y=-58}
+ aim.setInset(nil)
+ academy.layoutAimCard({X=959,Y=400},true)
+ check(aim.card.Parent==aim.hud,'Wide target card left the reticle lane')
+ for _,sample in ipairs({{2042,872,false,true},{1280,720,false,true},{1000,640,false,true},
+  {999,720,false,false},{1280,639,false,false},{1000,600,false,false},{1280,720,true,false}}) do
+  local w,h,touch,wide=table.unpack(sample)
+  academy.layoutAimCard({X=w,Y=h},touch,false,true)
+  local pos=aim.card.Position
+  if wide then
+   check(aim.card.Parent==aim.hud and pos[1]==0 and pos[2]==14 and pos[3]==1 and pos[4]==-156
+    and aim.card.Size[2]==40,'Wide boss target card did not clear CompactHUD by eight pixels')
+   local viewport={X=w,Y=h}
+   academy.layoutZone(viewport,false,aim.saveNotice)
+   local _,guideTop,_,guideHeight=academy.guideLayout(viewport,false,64)
+   local note=aim.noticeLayout.Get(w,h,false,{available=true,width=160,height=172},true,false,
+    {X=14,Y=h-108},{X=242,Y=94},guideTop+guideHeight,0,academy.statusBadgeArea)
+   check(note.available and note.y+note.height+8<=pos[3]*h+pos[4],
+    'Full-height desktop notice overlaps the relocated boss target card')
+  else
+   check(pos[1]==.5 and pos[2]==-155 and pos[3]==.5 and pos[4]==-56,
+    'Wide boss placement leaked into touch or a short/narrow window')
+  end
+  academy.layoutAimCard({X=w,Y=h},touch,false,false)
+  check(aim.card.Position[1]==.5 and aim.card.Position[4]==-56,'Ordinary target kept the wide boss placement')
+ end
+ aim.compactHud.Position={X={Scale=0,Offset=18},Y={Scale=1,Offset=-112}}
+ academy.layoutAimCard({X=1280,Y=720},false,false,true)
+ check(aim.card.Position[2]==18 and aim.card.Position[4]==-160,'Wide boss target card ignored the CompactHUD anchor')
+ academy.layoutAimCard({X=1280,Y=720},false)
+ check(aim.card.Position[1]==.5 and aim.card.Position[4]==-56,'Missing target category kept the wide boss placement')
+ aim.setInset({Width=317,Height=58,Min={X=200,Y=-58},Max={X=517,Y=0}});academy.layoutAimCard(phone,true)
+ check(aim.card.Parent==aim.hud,'Target card exceeded top-bar width')
+ aim.setInset({Width=502,Height=47});academy.layoutAimCard(phone,true)
+ check(aim.card.Parent==aim.hud,'Target card exceeded top-bar height')
+ aim.setInset({Width=291,Height=58,Min={X=164,Y=-58},Max={X=455,Y=0}})
+ academy.layoutAimCard({X=455,Y=218},true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==283 and aim.card.Size[2]==30
+   and aim.card.Position[1]==168 and aim.card.Position[2]==4 and aim.card.TextSize==12,
+   'Short touch card covers the action buttons')
+ check(academy.shortAimInset({X=455,Y=218},true,true)~=nil,'Short touch damage lane did not reserve its own slot')
+ Config.ObjectDestruction=true
+ academy.layoutAimCard({X=455,Y=218},true,true)
+ check(aim.card.Parent==aim.hud,'Legacy three-line destructible card lost its full height')
+ Config.ObjectDestruction=false
+ aim.setInset({Width=291,Height=57,Min={X=164,Y=-57},Max={X=455,Y=0}})
+ academy.layoutAimCard({X=455,Y=218},true,true)
+ check(aim.card.Parent==aim.hud and aim.card.Size[1]==310 and aim.card.TextSize==14,'Short inset overflow or stale target size')
+end
+do
+ local aim=aimLayoutFixture
+ local tablet={X=959,Y=541}
+ academy.trainerAimRail={x=605,y=66,width=220,height=40}
+ academy.layoutAimCard(tablet,true,false,false,true)
+ check(aim.card.Parent==aim.hud and aim.card.Position[1]==605 and aim.card.Position[2]==66 and aim.card.Size[1]==220,
+  "Tablet trainer aim did not use its reserved rail")
+ academy.layoutAimCard(tablet,true,false,true,false)
+ check(aim.card.Position[1]==.5 and aim.card.Size[1]==310,"Tablet boss used the trainer rail")
+ academy.layoutAimCard(tablet,true,false,false,false)
+ check(aim.card.Position[1]==.5 and aim.card.Size[1]==310,"Tablet resident used the trainer rail")
+ academy.trainerAimRail=nil
+ academy.layoutAimCard(tablet,true,false,false,true)
+ check(aim.card.Position[1]==.5 and aim.card.Size[1]==310,"Trainer aim did not recover the default anchor")
+end
+do
+ local phone={X=750,Y=381}
+ local function plate(enabled)
+  local board={Enabled=enabled,Parent=true,IsA=function(_,class)return class=="BillboardGui" end}
+  return board,{FindFirstChild=function(_,name)if name=="BossNameplate" then return board end end}
+ end
+ local first,core=plate(true)
+ local second,otherCore=plate(true)
+ local disabled,disabledCore=plate(false)
+ local update=academy.updateAimedBossPlate or function()end
+ local boss={GetAttribute=function(_,key)
+  return ({BossState="Idle",BossHealth=208,BossMaxHealth=265})[key]
+ end}
+ local status,compactReplaces=aimedTyphon(boss,10,false,nil,nil,0,false,"BEYOND CURRENT RANGE",nil,nil,nil,true,phone)
+ check(status=="Typhon"..string.char(10).."BEYOND CURRENT RANGE · 208/265" and compactReplaces,
+  "Phone range card lost its HP or left a second readout")
+ update(compactReplaces and core or nil,phone,true)
+ check(not first.Enabled,"Phone range card retained the overlapping world plate")
+ update(nil,phone,true)
+ check(first.Enabled,"Phone range card failed to release the world plate")
+ local desktop,desktopReplaces=aimedTyphon(boss,10,false,nil,nil,0,false,"BEYOND CURRENT RANGE",nil,nil,nil,false,{X=1280,Y=720})
+ check(desktop=="Typhon"..string.char(10).."BEYOND CURRENT RANGE" and not desktopReplaces,
+  "Phone status behavior changed the desktop range card")
+ for _,consider in ipairs({
+  {10,true,"YOUR SPAWN SHIELD","STEP INTO RING TO FIGHT"},
+  {10,false,"YOUR SPAWN SHIELD","YOUR SPAWN SHIELD"},
+  {10,false,nil,"STEP FORWARD OR BACK"},
+ }) do
+  local level,outside,blocked,action=table.unpack(consider,1,4)
+  local text,_,replaces=bossTargetInfo("Whispering Metronome · LV 10",10,level,208,265,"Windup",
+   outside,"BEYOND CURRENT RANGE",blocked,nil,"Step forward or back",nil,nil,false,true)
+  check(text=="Whispering Metronome · LV 10"..string.char(10)..action.." · 208/265" and replaces,
+   "Phone HP changed the critical instruction priority")
+ end
+ local locked,_,lockedReplaces=bossTargetInfo("Whispering Metronome · LV 10",10,4,208,265,"Windup",
+  true,"BEYOND CURRENT RANGE","YOUR SPAWN SHIELD",nil,"Step forward or back",nil,nil,false,true)
+ check(locked=="Whispering Metronome · LV 10"..string.char(10).."REQUIRES LV 10" and lockedReplaces,
+  "Phone changed the level-locked card or restored its duplicate identity")
+ local _,_,withoutHP=bossTargetInfo("Typhon",40,40,208,nil,"Idle",false,"BEYOND CURRENT RANGE",nil,nil,nil,nil,nil,false,true)
+ check(not withoutHP,"Phone hid the world plate without replacement HP")
+ update(core,phone,true)
+ check(not first.Enabled and second.Enabled,'Compact aim left two copies of the boss readout')
+ academy.layoutAimCard(phone,true,false,true)
+ check(aimInfo.TextScaled,"Compact boss card cannot fit its identity, status and HP")
+ academy.layoutAimCard(phone,true,false,false)
+ check(not aimInfo.TextScaled,"Resident card kept compact boss text fitting")
+ academy.layoutAimCard({X=1280,Y=720},false,false,true)
+ check(not aimInfo.TextScaled,"Desktop boss card adopted compact phone fitting")
+ update(otherCore,phone,true)
+ check(first.Enabled and not second.Enabled,'Changing aim left the previous boss plate hidden')
+ update(nil,phone,true)
+ check(second.Enabled,'Clearing aim did not restore the boss plate')
+ update(disabledCore,phone,true)
+ update(nil,phone,true)
+ check(not disabled.Enabled,'Clearing aim enabled a plate already disabled')
+ update(core,phone,false)
+ update(otherCore,{X=960,Y=400},true)
+ check(first.Enabled and second.Enabled,'Suppressed a boss plate outside compact touch')
+ update(core,phone,true)
+ update(core,phone,false)
+ check(first.Enabled,'Switching away from compact touch did not restore the plate')
+ update(core,phone,true)
+ first.Parent=nil
+ update(nil)
+ first.Parent=true
+ check(first.Enabled,'Streamed-in plate stayed hidden after the compact target cleared')
+end
 print('PASS '..checks..' actual target readout checks with mocked replicated state')
 '''
 def run(fragment, expected=None):
@@ -129,16 +661,190 @@ def run(fragment, expected=None):
         print(result.stdout.strip())
 
 
-readout=source[start:end]
+layout=source[source.index('function academy.shortAimInset('):source.index('local reportedReady=nil;')]
+layout+=source[source.index('function academy.layoutZone('):source.index('\nlocal tracked=',source.index('function academy.layoutZone('))]
+layout+='\n'+source[source.index('academy.guideLayout=function('):source.index('function academy.questReward(',source.index('academy.guideLayout=function('))]
+
+setup+='''
+local function ownClient()end
+local Config={Progression=Progression}
+local gui={AbsolutePosition={X=0,Y=0}}
+local hud={Position={X={Scale=0,Offset=14},Y={Scale=1,Offset=-108}}}
+local aimGui={AbsolutePosition={X=0,Y=-58}}
+local aimInfo={Parent=gui}
+local hitText={}
+local UDim2={fromOffset=function(x,y)return {x,y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end,
+ new=function(xs,x,ys,y)return {xs,x,ys,y,X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end}
+local zone={}
+local inset
+local Enum={ScreenInsets={TopbarSafeInsets=1}}
+local GuiService={GetInsetArea=function()return inset end}
+local aimLayoutFixture={card=aimInfo,hud=gui,compactHud=hud,overlay=aimGui,damage=hitText,setInset=function(value)inset=value end,
+ saveNotice={Size=UDim2.fromOffset(250,28)},noticeLayout=require('../src/StarterPlayer/StarterPlayerScripts/NoticeLayout')}
+'''
+candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
+assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)'), 'Aimed fighter did not receive live shield and beam state'
+aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
+aimed_end=source.index('    aimText=text or "";',aimed_start)
+aimed='''
+local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting,touchLayout,aimViewport)
+ bossModel.Name="typhon"
+ local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
+ local labelText,reqLevel="Typhon",40
+ local data={level=40,micReady=micReady~=false}
+ local bossRoot={Position={X=0,Y=3,Z=0}}
+ local windowFocused=true
+ local function beamBlocked()return false end
+ local voiceActive
+ local voiceCooldown=cooldown or 1
+ local viewport=aimViewport or {X=455,Y=218}
+ local touch,topDamageLane=touchLayout==true,true
+ cd=cd or 0
+''' + source[aimed_start:aimed_end] + '''
+ return text,replacesPlate
+end
+'''
+motion_line=next(line for line in source.splitlines() if 'academy.trainingMovement=' in line)
+motion='''
+local function sampleTrainingMovement(rolling,knocked,platformStand)
+ local humanoid={PlatformStand=platformStand}
+'''+motion_line+'\nend\n'
+readout=source[start:end]+layout+aimed+motion
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
-        ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the opponent looking attackable'),
+        ('or movement or voiceStatus','or movement','Unavailable mic left an in-range fighter ready'),
+        ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
+        ('incoming and "MOVE OR DODGE" or ', '', 'Incoming strike left the aimed fighter looking ready'),
+        ('local available=not incoming and not outsidePad', 'local available=not outsidePad', 'Incoming strike left the aimed fighter looking ready'),
+        ('local incoming=training and academy.trainingWarning', 'local incoming=academy.trainingWarning', 'Warning changed the ordinary resident card'),
+        ('and not trainingShielded and not movement\n local status=incoming', 'and not trainingShielded\n local status=incoming', 'Warning urged another dodge while rolling'),
+        ('voiceStatus=training and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
+        ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
+        ('  or academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
+        ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
+        ('and not rolling and not movement and not far', 'and not rolling and not far', 'PvP target looked attackable during the local dodge'),
+        ('  or phase=="Windup" and ("INCOMING ATTACK"',
+         '  or phase=="Windup" and not movement and beamStatus\n  or phase=="Windup" and ("INCOMING ATTACK"',
+         'Beam range hid the fallback attack warning'),
+        ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
+        (',academy.trainingMovement,dodgeCue,tightWarning,', ',nil,dodgeCue,tightWarning,', 'Aimed boss did not receive the movement restriction'),
+        ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout crowded its escape instruction or lost HP'),
+        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local hint=',
+         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local hint=',
+         'Cooling dodge was still suggested by the boss card'),
+        ('cd>0 or dodgeStatus~=nil', 'dodgeStatus~=nil', 'Cooling dodge was still suggested by the boss card'),
+        ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
+        ('dodgeWaiting and "" or (cd>0', '(cd>0', 'Immobile player was told to move clear'),
+        ('local phase=academy.bossDisplayPhase(bossModel,serverNow)', 'local phase=bossModel:GetAttribute("BossState")',
+         'Expired unconfirmed windup retained an attack cue'),
+        ('or model:GetAttribute("BossAttackImpactSerial")~=serial', '',
+         'Boss aim discarded a live grace-window warning'),
+        ('local fallback=not warningOpen and currentDeadline and "WindupExpired" or phase',
+         'local fallback=phase','Expired unconfirmed windup retained an attack cue'),
+        ('not warningOpen and currentDeadline and "WindupExpired"', 'not warningOpen and "WindupExpired"',
+         'Old impact concealed a newer phase before its deadline'),
+        ('and "Recovery" or "Moving"', 'and "Recovery" or phase',
+         'Confirmed strike revived after its impact window'),
+        ('and "Recovery" or "Moving"', 'and "Recovery" or "Recovery"',
+         'Confirmed strike revived after its impact window'),
+        ('type(stateAt)~="number" or impactAt>=stateAt-.05', 'true',
+         'Old impact concealed a newer phase before its deadline'),
+        (' or now<deadline-.05', '', 'New windup timing inherited an old impact'),
+        ('impactAt>=deadline-.05 and ', '', 'Stale impact timestamp claimed a new recovery'),
+        ('  or beamStatus\n  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)',
+         '  or phase=="ImpactConfirmed" and ("IMPACT CONFIRMED"..hpSuffix)\n  or beamStatus',
+         'Pending impact timestamp concealed cover'),
+        ('or warning:GetAttribute("BossAttackSerial")~=serial', '', 'Stale warning supplied a direction'),
+        ('or not academy.BossRules.WarningTimeOpen(deadline,now)', '', 'Expired warning supplied a direction'),
+        ('phase=="Windup" and not academy.BossRules.WarningTargets', 'false and not academy.BossRules.WarningTargets', 'Bystander aim card gave a personal dodge order'),
+        ('academy.BossRules.DodgeHint(hint,children,position)','hint','Aim card ignored the clear warning position'),
+        ('not academy.BossRules.WarningTimeOpen(deadline,now)', 'deadline<=now', 'Live windup lost its aimed cue before impact'),
+        ('or #children~=count', '', 'Incomplete warning supplied a direction'),
+        ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
+        ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
+        ('if inset and inset.Width>=318 and inset.Height>=58\n','if false\n',
+         'Compact desktop boss card overlapped CompactHUD'),
+        ('shortArea.Min.Y+36-origin.Y','shortArea.Min.Y+4-origin.Y',
+         'Compact desktop boss card overlapped confirmed damage'),
+        ('if hitText.Visible then academy.layoutDamageBadge(viewport,touch,topDamageLane) end',
+         'if hitText.Visible and inset then academy.layoutDamageBadge(viewport,touch,topDamageLane) end',
+         'Visible damage did not restore immediately when aiming away'),
+        ('and inset.Min.X+4>=origin.X and inset.Min.Y+4>=origin.Y',
+         'and inset.Min.X+4>=origin.X',
+         'Invalid inset origin placed the boss card off screen'),
+        ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
+        ('if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then','if false then',
+         'Wide boss target card did not clear CompactHUD by eight pixels'),
+        ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
+         'Wide boss placement leaked into touch or a short/narrow window'),
+        ('viewport.X>=540 and ', '', 'Narrow damage lane was taken by target card'),
+        ('local visibleWarning=not locked and not outsideRing and not blocked and phase=="Windup" and hint',
+         'local visibleWarning=hint',
+         'A higher priority boss status was eligible for a live cue patch'),
+        ('locked or (hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix))',
+         'hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)',
+         'Level-lock card did not replace duplicate overhead boss identity'),
+        ('local trainerRail=trainerCard and academy.trainerAimRail','local trainerRail=nil',
+         'Tablet trainer aim did not use its reserved rail'),
+        ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Phone range card retained the overlapping world plate'),
+        ('hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)', 'true', 'Cover cue suppressed the only boss HP display'),
+        ('if compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then', 'if false then',
+         'Shortest actual aim layout crowded its escape instruction or lost HP'),
+        ('local scaleBoss=bossCard==true and academy.compactBossReadout(viewport,touch)', 'local scaleBoss=false',
+         'Compact boss card cannot fit its identity, status and HP'),
+        ('if previous then previous.Enabled=true end', '', 'Phone range card failed to release the world plate'),
+        ('board:IsA("BillboardGui") and board.Enabled', 'board:IsA("BillboardGui")', 'Clearing aim enabled a plate already disabled'),
+        ('core and academy.compactBossReadout(viewport,touch)', 'core', 'Suppressed a boss plate outside compact touch'),
+        (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),
+        ('active and control.attack.acknowledged and "KEEP AIMING" or ', '', 'Active beam invites a second strike'),
+        ('or "STARTING BEAM"', 'or "STRIKE NOW"', 'Starting beam invites a second strike'),
+        ('  if active then return "BEAM ENDING" end\n', '', 'Ending beam invites a second strike'),
+        ('  if not control.armed then return "BEAMS OFF" end\n', '', 'Disarmed beam invites a strike'),
+        (' if unavailable then return "BEAM UNAVAILABLE" end\n', '', 'Unavailable beam invites a strike'),
+        ('control.gate.needsQuiet or ', '', 'Quiet gate invites a strike'),
+        ('or now<(control.unconfirmedUntil or 0)', '', 'Failed acknowledgement invites a strike'),
+        (' or sustainedControl and (phase=="Idle" or phase=="Moving")', '', 'Unavailable voice offered a boss attack'),
+        ('local unavailable=inputMuted or not windowFocused', 'local unavailable=not windowFocused', 'Muted voice offered a boss attack'),
+        ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
+        ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
+        ('or voiceStatus or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
+        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow,interrupted)',
+         'Cooling beam left Rookie highlighted'),
+        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow,interrupted)',
+         'Quiet reset left Rookie highlighted'),
+        ('or offCenter and "AIM AT CENTER"', '', 'Off-axis opponent still looked attackable'),
+        ('and not voiceStatus and not offCenter', 'and not voiceStatus', 'Off-axis opponent still looked attackable'),
+        ('or voiceCooling and (interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN")','', 'PvP cooldown left an opponent highlighted'),
+        ('interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN"', '"BEAM COOLDOWN"',
+         'Timed-out beam looked like an ordinary cooldown on the PvP card'),
+        ('local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
+         'Timed-out beam looked like an ordinary cooldown on the training card'),
+        ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
+        ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),
+        ('or not voiceActive and not voiceControl.attack', 'or true', 'Active beam showed a misleading quiet reset'),
+        ('or localShielded and "YOUR SPAWN SHIELD"', '', 'Local movement hid the spawn shield'),
         ('and not localShielded and protection<=0', 'and protection<=0', 'Own spawn shield left the opponent looking attackable'),
-        ('(model:GetAttribute("TrainingTier")~=nil and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
-        ('model:GetAttribute("TrainingTier")~=nil', 'false', 'Training tier did not identify a fighter'),
+        ('(training and "TRAINING FIGHTER" or "CITY RESIDENT")', '"TRAINING RESIDENT"', 'Ordinary resident presented as a training fighter'),
+        ('trainingTier~=nil', 'false', 'Training tier did not identify a fighter'),
+        ('status="NO CHALLENGE CREDIT"', 'status="TRAINING FIGHTER"', 'Outleveled Rookie looked like a qualifying fight'),
+        ('RewardLevel(tier,level))<.5', 'RewardLevel(tier,level))<=.5', 'Last level in the Rookie challenge band was excluded'),
+        ('if training and available and level then', 'if training and level then', 'Challenge guidance displaced a combat restriction'),
+        ('or trainingShielded and "YOUR SPAWN SHIELD"', '', 'Own spawn shield left the fighter looking attackable'),
+        ('not outsidePad and not trainingShielded and not far', 'not outsidePad and not far', 'Own spawn shield left the fighter looking attackable'),
+        ('local trainingShielded=training and localShielded', 'local trainingShielded=localShielded', 'Own shield changed ordinary resident guidance'),
+        ('local movement=training and academy.trainingMovement', 'local movement=academy.trainingMovement', 'Motion changed ordinary resident guidance'),
+        ('or rolling and "FINISH DODGE" or nil', 'or nil', 'Rolling left the fighter looking attackable'),
+        ('(knocked or humanoid and humanoid.PlatformStand)', 'knocked', 'Platform stand left the fighter looking attackable'),
+        ('and not covered and not movement', 'and not covered', 'Rolling left the fighter looking attackable'),
         ('typeof(home)=="Vector3" and (position-home).Magnitude>academy.TrainingRules.Radius', 'false', 'Outside the sparring pad looked attackable'),
         ('Magnitude>academy.TrainingRules.Radius', 'Magnitude>=academy.TrainingRules.Radius', 'Exact sparring radius did not match server'),
+        ('  or blocked\n  or phase=="Windup" and hint', '  or phase=="Windup" and hint', 'Committed cue masked the active spawn shield'),
+        ('and not beamStatus and not blocked','and not blocked','Out-of-range boss looked attackable'),
+        ('and not blocked and not movement','and not blocked','Boss idle cue invited a beam mid-dodge'),
     ]:
         assert readout.count(old)==1
         run(readout.replace(old,new),expected)

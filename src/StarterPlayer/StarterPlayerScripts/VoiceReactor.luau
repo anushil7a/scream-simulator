@@ -10,6 +10,9 @@ end
 function Reactor.CompactPortrait(width,height,touch)
  return touch and type(height)=="number" and height>width and width>=344 and width<452
 end
+function Reactor.CompactLandscape(width,height,touch,gamepad)
+ return touch and not gamepad and width>height and width<900 and height<450
+end
 function Reactor.Layout(width,touch,height)
  local wide=width>=1100 and not touch
  if Reactor.CompactPortrait(width,height,touch) then
@@ -18,23 +21,34 @@ function Reactor.Layout(width,touch,height)
  end
  return wide and 300 or math.min(230,math.max(140,width-28)),wide and 96 or 84
 end
-function Reactor.InputStatus(mic,serverReady,compact)
+function Reactor.InputStatus(mic,serverReady,compact,gamepad)
  if not mic.ready then
   local input=mic.input
   if input and input.Parent then
    if input.Active==false then return "Mic inactive" end
    if mic.signalUnavailable then return "No mic signal" end
-  elseif mic.eligible then return "Waiting for mic input" end
+  elseif mic.eligible then
+   if gamepad then return "Check Roblox Voice" end
+   if mic.missingInput then return compact and "No mic · check Voice" or "No Roblox mic · check Voice" end
+   return "Waiting for mic input"
+  end
  end
  if not mic.ready or serverReady~=true then
   return compact and "Connecting mic" or "Connecting microphone…"
  end
 end
-function Reactor.Status(defaultText,unavailable,off,width,height,touch)
- local compact=Reactor.CompactPortrait(width,height,touch)
- if unavailable then
-  return compact and "MIC UNAVAILABLE\nOpen voice settings" or "MIC UNAVAILABLE\nOpen Settings for voice access"
+function Reactor.IsInterrupted(interrupted,sequence)
+ return type(interrupted)=="number" and interrupted==sequence
+end
+function Reactor.CooldownStatus(remaining,needsQuiet,compact,interrupted,sequence)
+ if Reactor.IsInterrupted(interrupted,sequence) then
+  return string.format(compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs",remaining)
  end
+ return string.format(needsQuiet and "Cooldown %.1fs · go quiet" or "Cooldown %.1fs",remaining)
+end
+function Reactor.Status(defaultText,eligibilityHint,off,width,height,touch)
+ if eligibilityHint then return eligibilityHint end
+ local compact=Reactor.CompactPortrait(width,height,touch)
  if off then
   return compact and "BEAMS OFF\nVoice chat unchanged" or "BEAMS OFF · TALK FREELY\nVoice chat is unchanged"
  end
@@ -63,18 +77,42 @@ function Reactor.new(parent)
  local track=frame("Track",UDim2.new(1,-20,0,3),UDim2.new(0,10,1,-5),theme.Well,root)
  local fill=frame("Fill",UDim2.fromScale(0,1),UDim2.new(),theme.Edge,track)
  local self={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
+ function self:DockTrack(button)
+  local parent=button or root
+  if track.Parent==parent then return end
+  -- The Cast face owns the live input rail. Its lower rail still shows attack/cooldown time.
+  track.Position=button and UDim2.fromOffset(10,3) or UDim2.new(0,10,1,-5)
+  track.Parent=parent
+ end
+ local heights=table.create(#bars,2)
+ local lastPower,lastReduced,lastEnabled=0,false,false
  function self:Step(power,dt,reduced,enabled)
-  power=Reactor.Power(power);self.fill.Size=UDim2.fromScale(power,1)
+  power=Reactor.Power(power)
+  reduced=not not reduced;enabled=not not enabled
+  local powerChanged=power~=lastPower
+  if powerChanged then self.fill.Size=UDim2.fromScale(power,1) end
   self.elapsed+=math.clamp(type(dt)=="number" and dt==dt and dt or 0,0,.2)
-  if self.elapsed>=.04 then
+  local sampled=self.elapsed>=.04
+  if sampled then
    self.elapsed=0;table.remove(self.history,1);table.insert(self.history,power)
   end
-  for i,bar in ipairs(self.bars) do
-   -- Reduced motion shows a static bank whose heights only follow current input.
-   local amplitude=reduced and power or self.history[i]
-   bar.Size=UDim2.new(1/28,-3,0,2+amplitude*20)
-   bar.BackgroundColor3=not enabled and Reactor.Theme.Quiet or (i<=18 and Reactor.Theme.Cyan or Reactor.Theme.Violet)
+  -- Normal motion changes on history samples. Reduced motion follows current input.
+  local geometryChanged=reduced~=lastReduced or (reduced and powerChanged or not reduced and sampled)
+  local paletteChanged=enabled~=lastEnabled
+  if geometryChanged or paletteChanged then
+   for i,bar in ipairs(self.bars) do
+    if geometryChanged then
+     local amplitude=reduced and power or self.history[i]
+     local height=2+amplitude*20
+     if height~=heights[i] then
+      bar.Size=UDim2.new(1/28,-3,0,height)
+      heights[i]=height
+     end
+    end
+    if paletteChanged then bar.BackgroundColor3=enabled and (i<=18 and theme.Cyan or theme.Violet) or theme.Quiet end
+   end
   end
+  lastPower,lastReduced,lastEnabled=power,reduced,enabled
  end
  return self
 end

@@ -19,7 +19,8 @@ function Audio.new()
    parent=anchor
   end
   local sound=Instance.new("Sound");sound.Name="Gameplay"..kind;sound.SoundId=asset
-  sound.Looped=false;sound.Volume=0;sound.PlaybackSpeed=isRoblox and Settings.Fallbacks and Settings.Fallbacks[kind] and Settings.Fallbacks[kind].Speed or 1;sound.PlayOnRemove=false
+  local fallback=Settings.Fallbacks[kind]
+  sound.Looped=false;sound.Volume=0;sound.PlaybackSpeed=fallback and asset==fallback.Asset and fallback.Speed or 1;sound.PlayOnRemove=false
   sound.RollOffMode=Enum.RollOffMode.InverseTapered
   sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
   sound.SoundGroup=group;sound.Parent=parent

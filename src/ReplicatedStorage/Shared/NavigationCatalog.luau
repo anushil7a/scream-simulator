@@ -23,7 +23,10 @@ function Catalog.Resolve(kind,id,data)
  if kind=="boss" then
   for _,boss in ipairs(BossCatalog.Entries) do
    if boss.id==id then
-    return {position=Vector3.new(boss.x,(boss.y or 0)+3,boss.z),label=boss.name.." · Lv "..boss.level,minimumLevel=boss.level}
+    local floor=boss.y or 0
+    return {position=Vector3.new(boss.x,floor+3,boss.z),label=boss.name.." · Lv "..boss.level,minimumLevel=boss.level,
+     encounter=type(boss.radius)=="number" and type(boss.engageHeight)=="number"
+      and {floor=floor,radius=boss.radius,height=boss.engageHeight} or nil}
    end
   end
  elseif kind=="place" then
@@ -65,10 +68,17 @@ function Catalog.QuestTargets(session,givers)
  if not Config.CompactCity then return result end
  local data=session.data
  local eligibility={quests=data.quests,availableQuests=data.availableQuests,activeQuest=session.activeQuest}
- local function marker(action)
+ local function marker(action,origin)
+  local nearest,nearestDistance=nil,math.huge
   for _,m in ipairs(Config.CityLayout.QuestMarkers) do
-   if m.action==action and not (session.collected or {})[m.id] then return target(m.position,m.text) end
+   if m.action==action and not (session.collected or {})[m.id] then
+    if not origin then return target(m.position,m.text) end
+    local x,z=m.position.X-origin.X,m.position.Z-origin.Z
+    local distance=x*x+z*z
+    if distance<nearestDistance then nearest,nearestDistance=m,distance end
+   end
   end
+  if nearest then return target(nearest.position,nearest.text) end
  end
  for _,q in ipairs(Config.Quests) do
   if eligible(q,eligibility) then
@@ -76,14 +86,18 @@ function Catalog.QuestTargets(session,givers)
    local destination=giver and target(giver.position,"Talk to "..(q.giver or "quest giver")) or nil
    if q.id=="arena_assist" then destination=target(Config.CityLayout.Teleports.Arena,"Arena · team effort") end
    if session.activeQuest==q.id then
-    if q.id=="garden" then destination=marker("Garden")
-    elseif q.id=="beach" then destination=marker("Litter")
+    if q.id=="garden" then destination=marker("Garden",session.questMarkerOrigin)
+    elseif q.id=="beach" then destination=marker("Litter",session.questMarkerOrigin)
     elseif q.id=="delivery" then
      if session.carrying then
       local stop=Config.GetDeliveryStop(session.deliveryStop)
       destination=stop and target(stop.position,stop.name) or nil
      else destination=marker("Pickup") end
-    elseif q.id=="sprint" then destination=marker(session.raceStart and "RaceFinish" or "RaceStart")
+    elseif q.id=="crowd" then destination=target(Config.CityLayout.CrowdApproach,"West courtyard")
+    elseif q.id=="sprint" then
+     local action=session.raceStart and "RaceFinish" or "RaceStart"
+     destination=marker(action)
+     if destination then destination.action=action end
     elseif q.id=="dodge" or q.id=="arena" then destination=target(Config.CityLayout.Teleports.Arena,"Arena · "..q.name)
     end
    end

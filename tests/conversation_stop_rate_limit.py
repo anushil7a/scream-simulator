@@ -9,7 +9,8 @@ c=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 def assemble(s):
  close=s[s.index('local function closeConversation(p)'):s.index('local function microSpeaker(')]
  capture=s[s.index('local function canCapture('):s.index('local function attackOrigin(')]
- dispatcher=s[s.index('action.OnServerEvent:Connect(function'):s.index('\nlocal function joined(p)')]
+ dispatch_start=s.index('action.OnServerEvent:Connect(')
+ dispatcher=s[dispatch_start:s.index('\nend)\n',dispatch_start)+len('\nend)\n')]
  client=c[c.index('closeConversation=function()'):c.index('local function refreshConversation()')]
  return r'''local n=0;local function check(v,m)assert(v,m);n+=1 end
 local now=100;local os={clock=function()return now end};local sessions={};local dispatch
@@ -26,6 +27,7 @@ local reserved=s.conversationBot
 for i=1,30 do dispatch(p,'Unknown')end
 check(s.requestCount==30 and not canCapture(p,s,now),'Saturation setup failed')
 local academy={refreshTestLauncher=function()end};local sends=0;local conversationPanel={Visible=true};local conversationNPC={};local conversationRevision=0
+local conversationView={products={}}
 -- Actual client helper and synchronous transport; no native network scheduling claim.
 local serverClose=closeConversation
 local action={FireServer=function(_,verb,arg)sends+=1;dispatch(p,verb,arg)end}
@@ -33,6 +35,7 @@ local closeConversation
 '''+client+r'''
 closeConversation()
 check(not conversationPanel.Visible and sends==1,'Client close did not hide/send once')
+check(conversationView.products==nil,'Closed vendor retained its button bindings')
 check(s.conversationBot==nil and reserved.talkingTo==nil and reserved.socialUntil==0,'Saturated close retained conversation')
 check(canCapture(p,s,now),'Closed UI still blocks capture')
 check(s.requestCount==30 and s.requestWindow==100 and s.nextTalk==102 and s.voice.nextCast==105,'Close reset quota or talk/attack cooldown')
@@ -51,7 +54,9 @@ check(s.conversationBot==nil and foreign.talkingTo==stranger and foreign.socialU
 dispatch(p,'Talk','npc');dispatch(p,'BeginCast',1);dispatch(p,'VendorPurchase',{})
 check(talkCalls==0 and beginCalls==0 and vendorCalls==0,'Start or purchase bypassed saturated quota')
 now=101.01;dispatch(p,'Talk','npc');check(talkCalls==1,'Window did not recover')
-dispatch(p,'Talk','npc');dispatch(p,'VendorPurchase',{});check(talkCalls==1 and vendorCalls==0,'Action cooldown bypassed')
+dispatch(p,'Talk','npc');check(talkCalls==1,'Talk cooldown bypassed')
+dispatch(p,'VendorPurchase',{});check(vendorCalls==1,'Talk consumed the vendor action cooldown')
+dispatch(p,'VendorPurchase',{});check(vendorCalls==1,'Vendor action cooldown bypassed')
 now=102.1;s.conversationBot=bot(p);local malformedOwner=s.conversationBot;dispatch(p,'EndConversation',false)
 check(s.conversationBot==malformedOwner,'Unsaturated malformed close cleared reservation')
 -- Nil close retains existing current-conversation semantics; no protocol ID added.
@@ -75,5 +80,6 @@ if args.negative_controls:
  ('if verb=="EndConversation" and arg==nil then','if verb=="EndConversation" then','Malformed close bypassed quota'),
  ('if s.conversationBot then closeConversation(p) end','closeConversation(p)','Repeated close amplifies state/output'),
  ('if bot and bot.talkingTo==p then','if bot then','Close stole foreign reservation'),
- ('s.requestCount>30','s.requestCount>3000','Start or purchase bypassed saturated quota')]:
+ ('s.requestCount>30','s.requestCount>3000','Start or purchase bypassed saturated quota'),
+ ('if now<(s.nextTalkRequest or 0) then return end','if false then return end','Talk cooldown bypassed')]:
   assert s.count(old)==1,old;run(s.replace(old,new),error)

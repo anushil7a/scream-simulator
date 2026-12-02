@@ -37,15 +37,15 @@ end
 function Presentation.Boss(model,board,label)
  if board:FindFirstChild("LocalBossHealth") then return nil end
  local alive=true
- local originalSize,originalLabelSize=board.Size,label.Size
+ local originalSize=board.Size
  local originalTop,originalDistance=board.AlwaysOnTop,board.MaxDistance
- local ownedSize=UDim2.fromOffset(296,46)
- local ownedLabelSize=UDim2.new(1,-16,0,32)
- board.Size=ownedSize;label.Size=ownedLabelSize
+ local nameplateHeight=originalSize.Y.Offset
+ local ownedSize=UDim2.new(originalSize.X.Scale,originalSize.X.Offset,originalSize.Y.Scale,nameplateHeight+14)
+ board.Size=ownedSize
  board.AlwaysOnTop=false;board.MaxDistance=math.min(originalDistance>0 and originalDistance or 90,90)
  local ownedDistance=board.MaxDistance
  local row=Instance.new("Frame");row.Name="LocalBossHealth";row.BackgroundTransparency=1
- row.Size=UDim2.new(1,-16,0,12);row.Position=UDim2.fromOffset(8,32);row.Active=false;row.Selectable=false;row.Interactable=false;row.Parent=board
+ row.Size=UDim2.new(1,-16,0,12);row.Position=UDim2.fromOffset(8,nameplateHeight);row.Active=false;row.Selectable=false;row.Interactable=false;row.Parent=board
  local track=Instance.new("Frame");track.Name="Track";track.BorderSizePixel=0
  track.BackgroundColor3=Color3.fromRGB(6,10,18);track.BackgroundTransparency=.12
  track.Size=UDim2.fromOffset(130,5);track.Position=UDim2.new(.5,-65,.5,-2)
@@ -53,29 +53,53 @@ function Presentation.Boss(model,board,label)
  local fill=Instance.new("Frame");fill.Name="Fill";fill.BorderSizePixel=0
  fill.BackgroundColor3=label.TextColor3;fill.BackgroundTransparency=0
  fill.Size=UDim2.fromScale(1,1);fill.Active=false;fill.Selectable=false;fill.Interactable=false;fill.Parent=track
- local lastRatio,lastVisible
+ local status=Instance.new("TextLabel");status.Name="LocalBossStatus";status.BackgroundTransparency=.15
+ status.BackgroundColor3=track.BackgroundColor3;status.BorderSizePixel=0
+ status.Size=UDim2.fromOffset(130,14);status.Position=UDim2.new(.5,-65,0,nameplateHeight)
+ status.TextColor3=label.TextColor3;status.Font=Enum.Font.GothamMedium;status.TextSize=11
+ status.Active=false;status.Selectable=false;status.Interactable=false;status.Visible=false;status.Parent=board
+ local lastRatio,lastVisible,timer
+ local function stopTimer()
+  if timer then task.cancel(timer);timer=nil end
+ end
  local function refresh()
   if not alive then return end
-  local ratio=Presentation.Value(model:GetAttribute("BossHealth"),model:GetAttribute("BossMaxHealth"),model:GetAttribute("BossState"))
+  stopTimer()
+  local health,state=model:GetAttribute("BossHealth"),model:GetAttribute("BossState")
+  local ratio=Presentation.Value(health,model:GetAttribute("BossMaxHealth"),state)
   local visible=ratio~=nil
   if visible~=lastVisible then row.Visible=visible;lastVisible=visible end
   if visible then
    if ratio~=lastRatio then fill.Size=UDim2.fromScale(ratio,1);lastRatio=ratio end
   end
+  local defeated=health==0 or state=="Defeated"
+  if status.Visible~=defeated then status.Visible=defeated end
+  if defeated then
+   local deadline=model:GetAttribute("BossRespawnAt")
+   local remaining=finite(deadline) and deadline-workspace:GetServerTimeNow() or 0
+   local text="Defeated"
+   if remaining>0 then
+    local seconds=math.ceil(remaining)
+    text=string.format("Returns in %ds",seconds)
+    timer=task.delay(math.max(.05,remaining-seconds+1),function()
+     timer=nil;refresh()
+    end)
+   end
+   if status.Text~=text then status.Text=text end
+  end
  end
  local connections={}
- for _,name in ipairs({"BossHealth","BossMaxHealth","BossState"}) do
+ for _,name in ipairs({"BossHealth","BossMaxHealth","BossState","BossRespawnAt"}) do
   table.insert(connections,model:GetAttributeChangedSignal(name):Connect(refresh))
  end
  refresh()
  return {Destroy=function()
-  if not alive then return end;alive=false;disconnect(connections);row:Destroy()
+  if not alive then return end;alive=false;stopTimer();disconnect(connections);row:Destroy();status:Destroy()
   pcall(function()
    if board.Size==ownedSize then board.Size=originalSize end
    if board.AlwaysOnTop==false then board.AlwaysOnTop=originalTop end
    if board.MaxDistance==ownedDistance then board.MaxDistance=originalDistance end
   end)
-  pcall(function()if label.Size==ownedLabelSize then label.Size=originalLabelSize end end)
  end}
 end
 -- Event-driven binding: no WaitForChild task may install a stale respawn observer.
