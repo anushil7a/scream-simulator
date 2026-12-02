@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Crossing the Captain’s center gap during a beam
+
+A level-70 player fired at Seagull Siren Captain from 17 horizontal studs away in a zero-ID Studio session using the landscape iPhone 17 Pro profile. A fixture tracked the boss with the camera above floor level and supplied synthetic microphone power. Inside the committed Twin Sirens lane both the aimed card and zone status showed “Find the center gap.” The fixture then issued a six-stud walking command toward the midpoint of the two actual markers. Both labels changed to “Stay in the clear,” and player health was 328 before movement and 328 after the matching impact. The gold beam produced 17 updates and took the Captain from 1,100 to 904 HP.
+
+An independent reviewer could distinguish the two outlined strips and both instructions in the [firing view](images/beam-review-2026-12-01/captain-center-gap.jpg). The avatar and beam hid part of the gap near the feet. This check establishes that walking and the HUD agree in that encounter. The scripted movement and camera cannot establish whether a person can find the gap unaided.
+
 ## Keeping boss health visible after knockback
 
 Before the change, an iPhone 17 Pro Studio recording showed the world nameplate behind the target card when Metronome knocked the player out of beam range. A native probe confirmed that both were enabled. Compact landscape touch now puts the health fraction alongside the range instruction and suppresses the redundant plate while the card is visible. The level requirement still takes precedence for locked bosses. Clearing aim restores the original world label.
