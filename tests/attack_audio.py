@@ -149,15 +149,86 @@ check(own.sound.plays==1 and mixer.entries[7].sound==own,"Local priority restart
 check(mixer:Pulse(7,6.19,71,true,100,71),"Existing local range update was rejected")
 check(not mixer:Pulse(35,6.20,2,false,10,2) and mixer.entries[7].sound==own,"Remote arrival evicted a range-muted local cast")
 mixer:Clear()
+-- A normal local cast can displace a played remote while its server cast stays active.
+local ranges={10,20,68,69}
+for id,d in ipairs(ranges) do check(mixer:Pulse(id,7,d,false,20,d,1),"Sequence fixture allocation") end
+mixer:Step(7.14,.14,false)
+local played=mixer.entries[4].sound
+check(played.sound.plays==1 and mixer:Pulse(5,7.21,1,true,30,1,1),"Local priority fixture did not start")
+check(played.anchor.destroyed and not mixer.entries[4],"Local priority kept the farthest clip")
+mixer:Remove(4,7.41) -- A clipped beam update removes only its current emitter.
+check(mixer:Pulse(3,7.42,71,false,20,71,1),"Range-muted remote pulse was rejected")
+check(not mixer:Pulse(4,7.42,69,false,20,69,1) and not mixer.entries[4] and mixer.entries[3],
+ "Evicted live sequence restarted from the beginning")
+-- Admit a distinct sequence immediately, without using a Stop or cooldown as a fence.
+check(mixer:Pulse(4,7.43,69,false,30,69,2) and mixer.count==settings.Limit,
+ "Next sequence was blocked by the evicted sequence")
+local nextCast=mixer.entries[4].sound
+mixer:Stop(4,7.44,1)
+mixer:Step(7.47,.05,false)
+check(not mixer.entries[4].stopped and nextCast.sound.plays==1 and nextCast.sound.SoundId==settings.AssetForLevel(30),
+ "Old end blocked the new sequence")
+mixer:Clear()
+local function evict(now,loaded)
+ for id,d in ipairs(ranges) do mixer:Pulse(id,now,d,false,20,d,10) end
+ mixer.entries[4].sound.sound.IsLoaded=loaded
+ mixer:Step(now+.14,.14,false)
+ mixer:Pulse(5,now+.21,1,true,30,1,10)
+end
+evict(8,false)
+mixer:Pulse(3,8.42,71,false,20,71,10)
+check(mixer:Pulse(4,8.42,69,false,20,69,10),"Never-played evicted asset could not take a freed slot")
+mixer:Clear();evict(9,true)
+mixer:Remove(4)
+check(not mixer.retired[4],"Departed player kept an evicted playback record")
+mixer:Clear();evict(10,true)
+mixer:Stop(4,10.3,10)
+check(not mixer.retired[4],"Matching beam end kept an evicted playback record")
+mixer:Clear();evict(11,true)
+mixer:Step(15.6,.25,false)
+check(not mixer.retired[4],"Missing end leaked an evicted playback record")
+mixer:Clear();evict(16,true)
+mixer:SetLevel("OFF")
+check(not mixer.retired[4] and mixer.count==0,"Mute kept evicted playback state or emitters")
+mixer:SetLevel("NORMAL")
+local function clipEmitter(id,now) __CLIP_CALL__ end
+-- A clipped ray yields an explicit visual emitter drop. Distance can instead
+-- suppress updates entirely until the mixer's inactivity fade completes.
+for i,mode in ipairs({"clip","timeout"}) do
+ local t=20+i*2
+ check(mixer:Pulse(9,t,10,false,20,10,20),"Emitter-loss fixture allocation failed")
+ mixer:Step(t+.14,.14,false)
+ local first=mixer.entries[9].sound
+ check(first.sound.plays==1,"Emitter-loss fixture did not start playback")
+ if mode=="clip" then clipEmitter(9,t+.5)
+ else mixer:Step(t+.51,.25,false);mixer:Step(t+.68,.17,false) end
+ check(first.anchor.destroyed and mixer.count==0,"Emitter loss kept an active slot")
+ check(not mixer:Pulse(9,t+.7,10,false,20,10,20),"Playback replayed after "..mode)
+ check(mixer:Pulse(9,t+.7,10,false,20,10,21),"Emitter loss suppressed a distinct sequence")
+ mixer:Clear()
+ check(mixer:Pulse(9,t+1,10,false,20,10,30),"Never-played loss fixture allocation failed")
+ mixer.entries[9].sound.sound.IsLoaded=false
+ mixer:Step(t+1.14,.14,false)
+ if mode=="clip" then clipEmitter(9,t+1.5)
+ else mixer:Step(t+1.51,.25,false);mixer:Step(t+1.68,.17,false) end
+ check(mixer:Pulse(9,t+1.7,10,false,20,10,30),"Never-played emitter could not resume after "..mode)
+ mixer:Clear()
+end
 mixer:Destroy();check(nodes[1].destroyed,"Teardown leaked SoundGroup")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
 '''
 mix = (root/'src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau').read_text()
-def run(mixer_source):
+client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
+clip_branch = client[client.index(' if kind=="SustainedBeam" then'):client.index(' local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end')]
+clip_call = clip_branch.split("sustainedBeams:Remove(id);")[1].split(";return")[0]
+
+def run(mixer_source, clip=clip_call):
+    clip = clip.replace("attackAudio:", "mixer:").replace("os.clock()", "now")
+    fixture = checks.replace('__CLIP_CALL__', clip)
     with tempfile.NamedTemporaryFile(mode='w', suffix='.luau', prefix='.attack_audio_', dir=root/'tests', delete=False) as f:
         path = Path(f.name)
-        f.write(setup.replace('__MIX__', mixer_source) + source + checks)
+        f.write(setup.replace('__MIX__', mixer_source) + source + fixture)
     try:
         return subprocess.run(['luau', str(path)], cwd=root, capture_output=True, text=True)
     finally:
@@ -168,7 +239,11 @@ assert result.returncode == 0, result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
     for old, new, diagnostic in (
-        ('  if distance and distance>self.settings.Range then return false end', '', 'Distant first pulse allocated audio'),
+        ('now-entry.stopped>=self.settings.FadeOut then self:Remove(id,now) end',
+         'now-entry.stopped>=self.settings.FadeOut then self:Remove(id) end', 'Playback replayed after timeout'),
+        ('if retired.sequence==sequence and now<retired.expires then return false end', '', 'Evicted live sequence restarted from the beginning'),
+        ('retired.sequence==sequence and now<retired.expires', 'now<retired.expires', 'Next sequence was blocked by the evicted sequence'),
+        ('  if distance and distance>self.settings.Range then return false end' , '', 'Distant first pulse allocated audio'),
         ('(not entry.distance or entry.distance<=self.settings.Range) and ', '', 'Distant clip was not silently advanced'),
         (' or not self.canCreate(tier)', '', 'Unassigned starter evicted a live handle'),
         ('isLocal and -math.huge or self.settings.Range', 'self.settings.Range', 'Four nearby remote beams starved the local clip'),
@@ -177,4 +252,4 @@ if '--negative-controls' in sys.argv:
         assert mix.count(old) == 1, old
         result = run(mix.replace(old, new))
         assert result.returncode and diagnostic in result.stderr, result.stderr
-    print('PASS 5 audio range and priority negative controls')
+    print('PASS 9 audio range, priority, emitter loss and sequence negative controls')

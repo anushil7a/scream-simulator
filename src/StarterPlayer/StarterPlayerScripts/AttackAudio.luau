@@ -30,7 +30,7 @@ function Audio.new()
   -- Keep a completed one-shot from replaying without reserving mix gain.
   if handle.started then return handle.sound.IsPlaying end
   return not fading and handle.sound.IsLoaded
- end,Settings.AssetForLevel)
+ end,Settings.AssetForLevel,function(handle) return handle.started end)
  local destroy=mix.Destroy
  function mix:Destroy() destroy(self);group:Destroy() end
  return mix

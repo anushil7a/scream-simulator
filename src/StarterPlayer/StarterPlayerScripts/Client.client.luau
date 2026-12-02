@@ -3306,7 +3306,7 @@ if sustainedControl then
  connectClient(Players.PlayerRemoving,function(leaving) attackAudio:Remove(leaving.UserId) end)
 
 end
-connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel)
+connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence)
  -- The test packet deliberately returns before all attack/gameplay audio paths.
  if kind=="TestBeamEnd" then
   if sustainedBeams then sustainedBeams:Remove("test:"..tostring(id)) end
@@ -3374,14 +3374,14 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   return
  end
  if kind=="SustainedBeamEnd" then
+  local endedSequence=aura
   if id==p.UserId then
-   -- End has no sequence payload. Consume the current local attempt, failing quiet
-   -- if an old End overlaps a new attempt, rather than launch after a known stop.
+   -- Clear local screen feedback on an end, including an attempt waiting for acknowledgment.
    local ended=sustainedControl and sustainedControl.attack
    if ended then beamScreenFeedback:Begin(ended.sequence,os.clock(),nil,false) end
    beamScreenFeedback:Clear()
   end
-  attackAudio:Stop(id,os.clock())
+  attackAudio:Stop(id,os.clock(),endedSequence)
   if sustainedBeams then sustainedBeams:Remove(id) end
   return
  end
@@ -3390,12 +3390,12 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
   local distance=root and (root.Position-pos).Magnitude
   if not Players:GetPlayerByUserId(id) or not distance or distance>180 or length<.05 then
-   sustainedBeams:Remove(id);attackAudio:Remove(id);return
+   sustainedBeams:Remove(id);attackAudio:Remove(id,os.clock());return
   end
   local color=typeof(aura)=="Color3" and aura or Config.Auras[aura] or Config.Auras.Gold
   sustainedBeams:Update(id,os.clock(),pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
   local style=distance<=attackAudioSettings.Range and type(audioStyleId)=="string" and Config.GetSound(audioStyleId)
-  attackAudio:Pulse(id,os.clock(),pos,id==p.UserId,style and style.level,distance)
+  attackAudio:Pulse(id,os.clock(),pos,id==p.UserId,style and style.level,distance,audioSequence)
   return
  end
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end

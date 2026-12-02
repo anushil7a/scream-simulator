@@ -101,7 +101,7 @@ local function parts(p)
 end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
- effect:FireAllClients("SustainedBeamEnd",nil,p.UserId)
+ effect:FireAllClients("SustainedBeamEnd",nil,p.UserId,ended.sequence)
  p:SetAttribute("SustainedInterruptedSequence",ended.reason=="timeout" and ended.sequence or nil)
  p:SetAttribute("SustainedActive",false)
  p:SetAttribute("SustainedRangeProfile",nil)
@@ -619,7 +619,7 @@ local function stepSustained(p,s,now)
    local _,root=parts(viewer)
    if root and (root.Position-beam.origin).Magnitude<=180 then
     tint=tint or beamColor(p,s)
-    effect:FireClient(viewer,"SustainedBeam",beam.origin,p.UserId,tint,beam.direction,beam.length,beam.width,intent.audioStyleId,intent.level)
+    effect:FireClient(viewer,"SustainedBeam",beam.origin,p.UserId,tint,beam.direction,beam.length,beam.width,intent.audioStyleId,intent.level,s.sustained.protocol.active.sequence)
    end
   end
  end
