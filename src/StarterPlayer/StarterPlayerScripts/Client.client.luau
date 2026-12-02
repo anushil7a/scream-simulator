@@ -2155,6 +2155,14 @@ function academy.refreshMenuCaption(width,touch,gamepad)
  shop.Text=menuText
  shop.TextSize=academy.starterGearReady and 11 or narrow and 12 or 14
 end
+function academy.trainingTopObjective(viewport,touch)
+ local selection=academy.guideSelection
+ if not (Config.CompactCity==true and not Config.ResonanceLayout and touch
+  and viewport.X>=600 and viewport.Y>=280 and viewport.Y<315 and not data.activeQuest
+  and academy.guideTarget and selection and selection.kind=="place" and selection.id=="training") then return false end
+ local _,_,_,_,_,centerTracker=academy.trackerLayout(viewport,touch,160)
+ return centerTracker==true
+end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
  local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
@@ -2179,7 +2187,8 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
   and (x+width<=w-274 or y+height<=h-102)
  local routeFallback=city and not compact and topFits and not canShare and not keepQuestTracker
   and not academy.guideLayout(viewport,touch,y)
- compact=city and (compact or routeFallback)
+ -- On short landscape phones, the borrowed guide card covers the trainer and player.
+ compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch))
  academy.shortObjective=compact
  academy.routeRailFallback=routeFallback
  local narrowNav=stacked or tight or compact
@@ -3381,10 +3390,12 @@ connectClient(Run.RenderStepped,function(dt)
  local touch=UIS.TouchEnabled
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
  academy.updateControllerFocus()
+ local trainingTop=academy.trainingTopObjective(viewport,touch)
  local layoutChanged=viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
-  or academy.questLayoutActive~=(data.activeQuest~=nil)
+  or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
  if layoutChanged then
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
+  academy.trainingTopLayout=trainingTop
  end
  if layoutChanged then conversationView.layout(viewport) end
  refreshConversation()
