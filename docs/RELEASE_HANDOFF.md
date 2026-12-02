@@ -17,6 +17,10 @@ Open the files under `build/world-pair/local-rehearsal-*` individually for Studi
 
 The eleven permanent pass assets are registered in this universe. Creator Hub listed all eleven as Offsale on December 1. The shop resolves availability and price through Roblox. The target Robux amounts in `ShopCatalog.luau` are design values. Enable sales after the matching grants have been deployed and verified. The double-XP and double-coins offers still need separate developer-product IDs. No purchases or live ownership grants were tested. [Creator Hub passes](https://create.roblox.com/dashboard/creations/experiences/10776634121/monetization/passes)
 
+### Checking the Hall portal on touch
+
+In the local Hall, turn toward the cyan arch and walk within ten studs of the prompt anchor. With the iPhone 7 landscape profile, the visible hand control is labeled **OVERWORLD / Preview portal**. The native Studio window showed this control and the Roblox menu icons even when the viewport-only capture omitted them. A 650 ms pointer hold on the visible hand control produced touch input, a hold-began event, a trigger event and the same-place rehearsal confirmation with place and universe IDs both zero. Capture the device window for touch acceptance. For an authorized private-client test, hold the on-screen control and verify arrival in the intended place in both directions. [Phone views at spawn and at the arch](images/hall-and-harbor-2026-12-02/phone-portal.jpg)
+
 ## Historical November 30 single-City playtest bundle
 
 This earlier bundle uses `build/ScreamSimulator-LocalPlaytest-Latest.zip`. Its manifest records the exact source commit and hashes for the City candidate and both portal rehearsals. Verify the hashes before testing any replacement files. The City candidate and both rehearsals are also available as individual files in `build/`.
