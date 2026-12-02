@@ -505,6 +505,21 @@ do
  check(aim.card.Parent==aim.hud and aim.card.Size[1]==310 and aim.card.TextSize==14,'Short inset overflow or stale target size')
 end
 do
+ local aim=aimLayoutFixture
+ local tablet={X=959,Y=541}
+ academy.trainerAimRail={x=605,y=66,width=220,height=40}
+ academy.layoutAimCard(tablet,true,false,false,true)
+ check(aim.card.Parent==aim.hud and aim.card.Position[1]==605 and aim.card.Position[2]==66 and aim.card.Size[1]==220,
+  "Tablet trainer aim did not use its reserved rail")
+ academy.layoutAimCard(tablet,true,false,true,false)
+ check(aim.card.Position[1]==.5 and aim.card.Size[1]==310,"Tablet boss used the trainer rail")
+ academy.layoutAimCard(tablet,true,false,false,false)
+ check(aim.card.Position[1]==.5 and aim.card.Size[1]==310,"Tablet resident used the trainer rail")
+ academy.trainerAimRail=nil
+ academy.layoutAimCard(tablet,true,false,false,true)
+ check(aim.card.Position[1]==.5 and aim.card.Size[1]==310,"Trainer aim did not recover the default anchor")
+end
+do
  local phone={X=750,Y=381}
  local function plate(enabled)
   local board={Enabled=enabled,Parent=true,IsA=function(_,class)return class=="BillboardGui" end}
@@ -665,6 +680,8 @@ if '--negative-controls' in sys.argv:
         ('locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix)',
          'hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix',
          'Level-lock card did not replace duplicate overhead boss identity'),
+        ('local trainerRail=trainerCard and academy.trainerAimRail','local trainerRail=nil',
+         'Tablet trainer aim did not use its reserved rail'),
         ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Compact aim left two copies of the boss readout'),
         ('hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix', 'true', 'Cover cue suppressed the only boss HP display'),
         ('if previous then previous.Enabled=true end', '', 'Changing aim left the previous boss plate hidden'),

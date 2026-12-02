@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [tablet sparring HUD](PLAYTEST_BACKLOG.md#seeing-the-trainer-during-a-tablet-spar) now clears the trainer and avatar during aimed attacks on roomy landscape touch layouts.
+
 The [trainer HUD check](PLAYTEST_BACKLOG.md#reading-trainer-health-while-sparring) covers the first spar on two landscape phone profiles, including the Galaxy safe area.
 
 The [first Rookie spar](PLAYTEST_BACKLOG.md#from-nexus-city-to-the-first-spar) now has a world-space introduction and a marked court entrance. Local Studio verified the Guide route from spawn and a level-one beam hit.

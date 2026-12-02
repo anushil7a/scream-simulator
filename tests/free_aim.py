@@ -119,6 +119,7 @@ def run(implementation, expected=None, preamble=setup, verify=checks):
 run(aim)
 visibility = """
 local function visibility(gameplayVisible,windowFocused,alive,root,text,overlayEnabled,hostEnabled)
+ local academy={}
  local aimGui={Enabled=overlayEnabled~=false}
  local aimInfo={Text=text or 'Target',Parent={Enabled=hostEnabled~=false}}
  AIM_GATE
@@ -188,18 +189,18 @@ local aimInfo=setmetatable({Parent={Enabled=true},FindFirstChild=function()retur
  end,
 })
 local focus={word='Rookie',ready=true,active=true}
-local lastBossLayout,lastPlateCore
+local lastBossLayout,lastPlateCore,lastTrainerLayout
 local recapReflows={}
 local academy={
  damageReadout={phase='recap'},
  beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
- updateAimedBossPlate=function(core)lastPlateCore=core end,
+ updateAimedBossPlate=function(core)lastPlateCore=core end,trainerAimClear=function()return true end,
  bossAt=function(hit)return hit,true end,
  bossInsideRing=function()return true end,bossDisplayPhase=function()return 'Idle' end,
  BossCatalog={Entries={{id='test-boss',name='Tester',level=1}}},
 }
-academy.layoutAimCard=function(_,_,_,boss)
- lastBossLayout=boss
+academy.layoutAimCard=function(_,_,_,boss,trainer)
+ lastBossLayout=boss;lastTrainerLayout=trainer
  academy.bossAimOnRail=boss==true
 end
 academy.stepDamageReadout=function(_,dt,available)
@@ -207,7 +208,7 @@ academy.stepDamageReadout=function(_,dt,available)
 end
 local boss={Name='test-boss',FindFirstChild=function()return {}end,GetAttribute=function()end}
 local body={GetAttribute=function(_,key)
- if key=='NpcId' then return 'rookie' end
+ if key=='NpcId' then return 'rookie' elseif key=='TrainingTier' and focus.trainer then return 'rookie' end
 end,IsA=function()return true end,FindFirstChild=function()return {}end,FindFirstChildOfClass=function()return {}end}
 local p={Character={FindFirstChild=function()return {Position={}}end},GetAttribute=function()end}
 local Players={GetPlayerFromCharacter=function()end}
@@ -260,6 +261,10 @@ assert(original.Visible and original.Text==focus.word and lastBossLayout==false,
  'Boss-to-trainer transition retained the boss layout')
 assert(#recapReflows==2 and not recapReflows[2].boss and recapReflows[2].dt==0 and recapReflows[2].available,
  'Fight recap did not restore in the same frame as boss aim cleared')
+focus.trainer=true;step(true)
+assert(lastTrainerLayout==true and lastBossLayout==false,'Aimed trainer did not request its tablet rail')
+focus.trainer=false;step(true)
+assert(lastTrainerLayout==false,'Ordinary aim inherited the trainer rail')
 local disabledHost={Enabled=false}
 academy.layoutAimCard=function() aimInfo.Parent=disabledHost end
 focus.boss=true;focus.word='Boss · locked';focus.replaces=true;step(true)
@@ -313,10 +318,12 @@ if '--negative-controls' in sys.argv:
         'Stationary aim rewrote 0 texts and 120 colors', sample_setup, sample_checks)
     run(sample.replace('bossCard=text~=nil','bossCard=replacesPlate'),
         'Boss card without a health fraction did not use the boss layout', sample_setup, sample_checks)
+    run(sample.replace('trainerCard=training and text~=nil','trainerCard=false'),
+        'Aimed trainer did not request its tablet rail', sample_setup, sample_checks)
     run(sample.replace('if replacesPlate then aimedBossCore=bossCore end',''),
         'Replacement boss card did not hide the world plate', sample_setup, sample_checks)
-    layout_call=' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end'
-    show_call=' aimInfo.Visible=aimShown==true'
+    layout_call=' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard) end'
+    show_call=' aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())'
     run(sample.replace(layout_call+'\n','').replace(show_call,layout_call+'\n'+show_call),
         'Sample suppressed the plate using the old host instead of the host selected by layout', sample_setup, sample_checks)
     run(sample.replace('hasAimCard and bossCard==true','hasAimCard and (bossCard==true or academy.bossAimCard)'),

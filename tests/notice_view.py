@@ -5,6 +5,7 @@ R=Path(__file__).resolve().parents[1];p=argparse.ArgumentParser();p.add_argument
 paths=['NoticeLayout','NoticeView'];sources={n:(R/f'src/StarterPlayer/StarterPlayerScripts/{n}.luau').read_text(encoding='utf-8-sig') for n in paths}
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text();city=(R/'src/StarterPlayer/StarterPlayerScripts/CityMap.luau').read_text();mini=city[city.index('function CityMap.MiniLayout('):city.index('function CityMap.MiniUpdate(')]
 integration=client[client.index(' -- Pause queue time while covered,'):client.index(' beamScreenFeedback:Step(',client.index(' -- Pause queue time while covered,'))]
+trainer_aim=client[client.index('function academy.shortAimInset('):client.index('function academy.updateAimedBossPlate(')]
 badge_layout=client[client.index('function academy.layoutZone('):client.index('\nlocal tracked=',client.index('function academy.layoutZone('))]
 assert 'local arenaActive=academy.refreshZone()' in client[client.index('connectClient(Run.RenderStepped,function(dt)'):client.index(integration)]
 builder=(R/'tests/build_sustained_review.py').read_text(encoding='utf-8')
@@ -218,6 +219,9 @@ local function rect(x,y,w,h)return {Visible=true,AbsolutePosition=Vector2.new(x,
 academy.guidePanel=rect(16,270,290,62);local meter=rect(490,612,300,96)
 local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked=rect(16,214,290,50);local zone=rect(40,12,240,28);local saveNotice=rect(35,40,250,28)
 local residentTalkTarget={GetAttribute=function()return nil end}
+local aimInfo={Visible=false}
+local aimVisible=false
+TRAINER_AIM
 local trainerTalkTarget={GetAttribute=function(_,name)if name=="TrainingTier" then return "rookie" end end}
 local function frame()
  local notice=notifications:Step(0,false)
@@ -701,8 +705,58 @@ do
   end
  end
 end
+do
+ local previousTalk,previousTouch,previousViewport,previousBadge=talkTarget,touch,viewport,academy.statusBadgeArea
+ viewport=Vector2.new(959,541);touch=true
+ hud=rect(14,64,242,94);tracked=rect(16,160,290,50);zone=rect(14,49,190,14)
+ academy.guidePanel=rect(16,216,290,62)
+ academy.statusBadgeArea={x=16,y=284,width=250,height=28}
+ academy.trainerAimCard=true;aimInfo.Visible=true;aimVisible=true;talkTarget=trainerTalkTarget
+ gui.AbsoluteSize=viewport;gui.Enabled=true
+ aimInfo.Text="Rookie · Lv 1\nTURN ON BEAMS"
+ local aimMoves=0
+ local originalLayout=academy.layoutAimCard
+ academy.layoutAimCard=function(...) aimMoves+=1;originalLayout(...) end
+ local function finalAim()
+  return {x=aimInfo.Position.X.Scale*viewport.X+aimInfo.Position.X.Offset,
+   y=aimInfo.Position.Y.Scale*viewport.Y+aimInfo.Position.Y.Offset,width=aimInfo.Size.X.Offset,height=aimInfo.Size.Y.Offset}
+ end
+ notifications=Queue.new();data.devAccess=true;academy.hideMap=false;frame()
+ local rail=academy.trainerAimRail
+ check(rail and rail.x==605 and rail.y==66 and rail.width==220 and rail.height==40
+  and talkButton.Position.X.Offset==705 and talkButton.Position.Y.Offset==14
+  and talkButton.Size.X.Offset==120 and talkButton.Size.Y.Offset==44,
+  "Tablet spar controls did not move to clear separate upper rails")
+ check(not Layout.Overlaps(rail,{x=833,y=66,width=112,height=44}),"Tablet trainer aim covered Test Tools")
+ notifications:Push("An active notice",true,"save");frame()
+ check(noticeView.visible and academy.trainerAimRail and not Layout.Overlaps(academy.trainerAimRail,noticeView.layout)
+  and aimMoves==1,"Tablet spar rail moved needlessly or covered the live notice")
+ data.devAccess=false;academy.hideMap=true;frame()
+ check(noticeView.visible and academy.trainerAimRail==nil and aimMoves==2 and aimInfo.Visible
+  and not Layout.Overlaps(finalAim(),noticeView.layout),
+  "Tablet trainer aim did not immediately yield to a notice on a free rail")
+ notifications=Queue.new();frame()
+ check(academy.trainerAimRail and academy.trainerAimRail.x==725 and aimMoves==3
+  and talkButton.Position.X.Offset==825 and talkButton.Position.Y.Offset==14,
+  "Tablet spar rail did not recover with no MAP or Test Tools")
+ viewport=Vector2.new(959,599);gui.AbsoluteSize=viewport
+ notifications:Push(string.rep("A long notice must stay readable. ",160),true,"save");frame()
+ check(noticeView.visible and Layout.Overlaps(finalAim(),noticeView.layout) and not aimInfo.Visible,
+  "Tablet trainer aim remained visible across a tall notice")
+ notifications=Queue.new();frame()
+ check(not noticeView.visible and aimInfo.Visible and finalAim().y==66,
+  "Tablet trainer aim did not restore immediately after a tall notice cleared")
+ talkTarget=residentTalkTarget;frame()
+ check(talkButton.Position.X.Scale==.5,"Tablet trainer rail moved ordinary Talk")
+ local narrow=Layout.Get(820,541,true,{available=true,width=160,height=100},true,true,nil,nil,278,204,
+  academy.statusBadgeArea,true)
+ check(not narrow.trainerAim and not narrow.baseTalkX,"Trainer rail escaped into centered tablet space")
+ talkTarget,touch,viewport,academy.statusBadgeArea=previousTalk,previousTouch,previousViewport,previousBadge
+ academy.trainerAimCard=nil;academy.trainerAimRail=nil;academy.layoutAimCard=originalLayout;aimInfo.Visible=false;aimVisible=false
+ academy.hideMap=false;data.devAccess=true
+end
 print('PASS',n,'notice module/Client assertions; mock text metrics/GUI, no native access claim')
-'''.replace('STATUS_BADGES',badge_layout).replace('MINI',mini).replace('SAMPLES','{'+','.join(json.dumps(t) for t in texts)+'}').replace('INTEGRATION',integration).replace('HALL_NOTICE_POLICY',client[client.index('do\n local function ambient(entry)'):client.index('\nend',client.index(' function academy.deferArrivalNotice('))+len('\nend')]).replace('TRAVEL_NOTICE',travel_callback).replace('TOGGLE',client[client.index('local function toggleTab('):client.index('local shop=button(')]).replace('MENU_BUTTON',next(x for x in client.splitlines() if x.startswith('local shop=button('))).replace('QUEST_LABEL',client[client.index('local function questLauncherText()'):client.index('local hud=frame(gui,"CompactHUD"')]).replace('RECEIVER_COUNT',client[client.index(' local unclaimed=0'):client.index(' refreshQuestObjects();stats.Text=')]).replace('PASS_BUTTON',client[client.index('academy.passesToggle=button('):client.index('local function questLauncherText()')]).replace('QUEST_BUTTON',client[client.index('local questsToggle=button('):client.index('questsToggle.Visible=false')])
+'''.replace('STATUS_BADGES',badge_layout).replace('TRAINER_AIM',trainer_aim).replace('MINI',mini).replace('SAMPLES','{'+','.join(json.dumps(t) for t in texts)+'}').replace('INTEGRATION',integration).replace('HALL_NOTICE_POLICY',client[client.index('do\n local function ambient(entry)'):client.index('\nend',client.index(' function academy.deferArrivalNotice('))+len('\nend')]).replace('TRAVEL_NOTICE',travel_callback).replace('TOGGLE',client[client.index('local function toggleTab('):client.index('local shop=button(')]).replace('MENU_BUTTON',next(x for x in client.splitlines() if x.startswith('local shop=button('))).replace('QUEST_LABEL',client[client.index('local function questLauncherText()'):client.index('local hud=frame(gui,"CompactHUD"')]).replace('RECEIVER_COUNT',client[client.index(' local unclaimed=0'):client.index(' refreshQuestObjects();stats.Text=')]).replace('PASS_BUTTON',client[client.index('academy.passesToggle=button('):client.index('local function questLauncherText()')]).replace('QUEST_BUTTON',client[client.index('local questsToggle=button('):client.index('questsToggle.Visible=false')])
 def run(layout,view,body=checks,error=None):
  code=setup+layout+'\nend\nlocal Layout=loadLayout();local function require(k)if k=="layout"then return Layout end;return _G.require(k)end\nlocal function loadView()\n'+view+'\nend\nlocal View=loadView()\n'+body
  # Preserve ordinary file require while mocking just the module dependency.
@@ -815,6 +869,12 @@ if a.negative_controls:
  run(sources['NoticeLayout'].replace('width-map.width-74','width-map.width-22'),sources['NoticeView'],error='Desktop TALK overlaps Test next to MAP')
  run(sources['NoticeLayout'].replace('topWidth>=(toolsBesideMap and 64 or 72)','topWidth>=72'),sources['NoticeView'],error='Short desktop TALK fell onto the status card when MAP appeared')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120','splitTalkLane and 44 or stackedActions and 84 or noticeLayout.baseTalkWidth or 120'),'Compact touch TALK did not keep its allocated width across frames')
+ run(sources['NoticeLayout'].replace('and right-220>=width/2+122','and false'),
+     sources['NoticeView'],error='Tablet spar controls did not move to clear separate upper rails')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if trainerRail and trainerNotice and NoticeLayout.Overlaps(trainerRail,trainerNotice)','if false'),
+     'Tablet trainer aim did not immediately yield to a notice')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('and academy.trainerAimClear()', 'and true'),
+     'Tablet trainer aim remained visible across a tall notice')
  run(sources['NoticeLayout'].replace('local trainerRight=mapAvailable and width-map.width-22 or right',
      'local trainerRight=right'),sources['NoticeView'],error='Trainer TALK obstructed the centered nameplate')
  run(sources['NoticeLayout'].replace('height>=280 and height<450','height>=315 and height<450'),

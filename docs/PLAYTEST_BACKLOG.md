@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Seeing the trainer during a tablet spar
+
+On the Galaxy Tab A9+ Studio profile (959 x 541 usable), TALK covered the avatar's torso and the aimed trainer instruction crossed its face. The new upper-right slots place TALK beside MAP and the aimed cue below TALK. The world nameplate remains above the trainer. When a notice takes the aimed slot, the client can use its ordinary position. If the notice also covers that position, the cue waits until space is available. The regression checks actual rendered bounds and visibility at 959 x 599; this notice case was verified in a mocked renderer.
+
+The level-one player traversed the 41 guide points and a staged microphone shot reduced Rookie health from 80 to 60 in Studio. Independent visual review confirmed that TALK, the trainer cue and the HP readout remained legible. The lower microphone meter still covers ground in this composition. Physical touch, multiple players and real voice remain open. [Tablet comparison](images/rookie-court-2026-12-01/tablet-spar.jpg).
+
 ## Reading trainer health while sparring
 
 On the original iPhone layout, TALK covered the Rookie nameplate. A first correction cleared the button, but the avatar could still obscure the HP digits. The eligible trainer button now uses the upper-right rail. Trainer nameplates sit 3.7 studs above their anchor and preserve depth occlusion. Resident plates retain their 2.5-stud offset. [Studio comparison](images/rookie-court-2026-12-01/trainer-hud.jpg).

@@ -825,9 +825,17 @@ function academy.shortAimInset(viewport,touch,topDamageLane)
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  return inset and inset.Width>=260 and inset.Height>=58 and inset
 end
-function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard)
+function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard)
  academy.actionAimDirty=false
  academy.bossAimOnRail=false
+ local trainerRail=trainerCard and academy.trainerAimRail
+ if trainerRail then
+  if aimInfo.Parent~=gui then aimInfo.Parent=gui end
+  aimInfo.Size=UDim2.fromOffset(trainerRail.width,trainerRail.height)
+  aimInfo.TextSize=14
+  aimInfo.Position=UDim2.fromOffset(trainerRail.x,trainerRail.y)
+  return
+ end
  local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
  if shortArea then
   local origin=aimGui.AbsolutePosition
@@ -869,6 +877,20 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard)
    aimInfo.Position=UDim2.new(.5,-155,.5,-56)
   end
  end
+end
+function academy.trainerAimClear()
+ local notice=academy.trainerAimNotice
+ if not notice then return true end
+ local parent=aimInfo.Parent
+ if not parent then return false end
+ local position,size=aimInfo.Position,aimInfo.Size
+ local origin=parent.AbsolutePosition-gui.AbsolutePosition
+ local width,height=parent.AbsoluteSize.X,parent.AbsoluteSize.Y
+ local x=origin.X+width*position.X.Scale+position.X.Offset
+ local y=origin.Y+height*position.Y.Scale+position.Y.Offset
+ local right=x+width*size.X.Scale+size.X.Offset
+ local bottom=y+height*size.Y.Scale+size.Y.Offset
+ return right<=notice.x or notice.x+notice.width<=x or bottom<=notice.y or notice.y+notice.height<=y
 end
 function academy.updateAimedBossPlate(core,viewport,touch)
  local board=core and touch and viewport.X<900 and viewport.X>viewport.Y and core:FindFirstChild("BossNameplate")
@@ -3806,7 +3828,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  if aimVisible and (layoutChanged or academy.actionAimDirty) and aimInfo.Text~="" then
-  academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard)
+  academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
  end
  if not aimVisible or not (aimInfo.Parent and aimInfo.Parent.Enabled) then
   aimInfo.Visible=false;academy.updateAimedBossPlate()
@@ -3852,7 +3874,7 @@ connectClient(Run.RenderStepped,function(dt)
   math.max(tracked.Visible and tracked.AbsolutePosition.Y+tracked.AbsoluteSize.Y or 0,
    academy.guidePanel.Visible and academy.guidePanel.AbsolutePosition.Y+academy.guidePanel.AbsoluteSize.Y or 0)-gui.AbsolutePosition.Y,
   touch and zone.AbsolutePosition.X+zone.AbsoluteSize.X-gui.AbsolutePosition.X,academy.statusBadgeArea,
-  touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil)
+  touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil,academy.trainerAimCard)
  if modal.Visible then noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape) end
  local noticeVisible=(gameplayVisible or modal.Visible) and windowFocused and not GuiService.MenuIsOpen
  local noticeNow=os.clock()
@@ -3862,6 +3884,20 @@ connectClient(Run.RenderStepped,function(dt)
  if nextNotice~=notice then
   notice=nextNotice;noticeDeferred=academy.deferArrivalNotice(shortLandscape,arenaActive)
   noticeView:Update(notice,noticeLayout,noticeVisible and not noticeDeferred,noticeNow,viewport.X<820 and 14 or 16,notifications.active,academy.gamepad)
+ end
+ local trainerRail=noticeLayout.trainerAim
+ local trainerNotice=noticeView.visible and touch and viewport.X>=820 and viewport.Y>=540 and viewport.X>viewport.Y
+  and noticeView.layout or nil
+ if trainerRail and trainerNotice and NoticeLayout.Overlaps(trainerRail,trainerNotice) then trainerRail=nil end
+ local previousTrainerRail=academy.trainerAimRail
+ academy.trainerAimRail=trainerRail
+ academy.trainerAimNotice=trainerNotice
+ if academy.trainerAimCard and aimVisible and aimInfo.Text~="" then
+  if (trainerRail and trainerRail.x)~=(previousTrainerRail and previousTrainerRail.x) then
+   academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
+  end
+  local trainerShown=aimInfo.Parent and aimInfo.Parent.Enabled and academy.trainerAimClear()
+  if aimInfo.Visible~=(trainerShown==true) then aimInfo.Visible=trainerShown==true end
  end
  title.Visible=not (shortLandscape and modal.Visible and noticeView.visible)
  shop.Visible=not GuiService.MenuIsOpen and not (conversationPanel and conversationPanel.Visible)
@@ -3907,7 +3943,7 @@ connectClient(Run.RenderStepped,function(dt)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  local hadBossRail=academy.bossAimOnRail==true and aimInfo.Visible
  local aimText,aimColor=""
- local aimedBossCore,bossCard,aimedWarning
+ local aimedBossCore,bossCard,aimedWarning,trainerCard
  if aimVisible then
   local voiceCooling=(voiceCooldown or 0)>0
   local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
@@ -3941,6 +3977,7 @@ connectClient(Run.RenderStepped,function(dt)
     local voiceUnavailable=training and sustainedControl and (inputMuted or data.micReady~=true or beamBlocked())
     local text,available=residentTargetInfo(object,object:FindFirstChildOfClass("Humanoid"),far,currentFar,not far and not currentFar and targetCovered(origin,npcRoot,object,aimPoint),root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)
     aimText=text or "";aimColor=available and gold or white
+    trainerCard=training and text~=nil
    end
   elseif object and object~=workspace and object:GetAttribute("RequiredLevel") then
    local required=object:GetAttribute("RequiredLevel");local hp=object:GetAttribute("ObjectHealth") or 0
@@ -4010,9 +4047,10 @@ connectClient(Run.RenderStepped,function(dt)
  if aimColor and aimInfo.TextColor3~=aimColor then aimInfo.TextColor3=aimColor end
  local hasAimCard=aimVisible and aimInfo.Text~=""
  academy.bossAimCard=hasAimCard and bossCard==true
- if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard) end
+ academy.trainerAimCard=hasAimCard and trainerCard==true
+ if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard) end
  local aimShown=hasAimCard and aimInfo.Parent and aimInfo.Parent.Enabled
- aimInfo.Visible=aimShown==true
+ aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())
  academy.aimedBossWarning=aimShown and aimedWarning or nil
  academy.updateAimedBossPlate(aimShown and aimedBossCore or nil,viewport,touch)
  if academy.damageReadout.phase and hadBossRail~=(academy.bossAimOnRail==true and aimShown) then

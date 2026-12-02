@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -83,6 +83,10 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
    end
   end
  end
+ -- Keep both trainer controls outside the centered world plate on roomy tablets.
+ if (trainerTalk or trainerAim) and touch and width>height and height>=540 and width>=820 and right-220>=width/2+122 then
+  result.trainerAim={x=right-220,y=66,width=220,height=40}
+ end
  if touch and talkVisible then
   local navRight=width<380 and 190 or 243
   local x=math.max(navRight,zoneRight or 0)+8
@@ -97,7 +101,9 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   -- Test Tools starts below the top lane when MAP owns it.
   local trainerRight=mapAvailable and width-map.width-22 or right
   local trainerWidth=math.floor(math.min(84,trainerRight-trainerLeft))
-  if trainerTalk and width>=600 and width<820 and height>=280 and height<450 and width>height and trainerWidth>=44 then
+  if trainerTalk and result.trainerAim then
+   talk.x=right-talk.width;talk.y=14;positioned=true
+  elseif trainerTalk and width>=600 and width<820 and height>=280 and height<450 and width>height and trainerWidth>=44 then
    talk.x=trainerRight-trainerWidth;talk.y=14;talk.width=trainerWidth;positioned=true
   elseif height>=239 and sideWidth>=44 and (statusOverlap or talk.y<0 or (talk.y<56 and talk.x<navRight)) then
    talk.x=x;talk.y=math.min(14,height-239);talk.width=sideWidth;positioned=true
