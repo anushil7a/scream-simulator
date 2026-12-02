@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## The Beam Atelier calibration bench
+
+The previously empty Atelier counter now holds a yellow reference beam passing through two alignment optics, with a pulse chart behind it and spare couplers on a service tray. In the first build the reference line blended into the brass apparatus. Independent review identified the revised luminous sample from the street and could follow it through the optics from the counter. [Matched cameras with the fixtures hidden and visible](images/rookie-court-2026-12-01/atelier.jpg).
+
+All 24 fixtures are anchored, noncolliding, nonqueryable and touch-disabled. Studio found a seven-waypoint path from the avenue to the counter. A simulated hold on its existing Browse prompt opened Gear & Beam Color, including the equipped yellow base. The bench is a static display. No product or purchase was configured.
+
 ## Recognizing and checking the Nexus daily reward
 
 Previously the receiver still offered 10 coins after the server had paid them. Its cabinet now has a tuning scale, speaker grille, antenna and elevated two-sided nameplate. At interaction distance the avatar covers much of the cabinet, but the antenna and title remain visible. [Same interaction approach, before and after](images/rookie-court-2026-12-01/daily-signal.jpg).

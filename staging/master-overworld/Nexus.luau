@@ -56,6 +56,42 @@ local function inscription(part, words)
 	return text
 end
 
+local function atelierFixtures(part)
+	local gold = rgb(255,221,74)
+	local brass = rgb(199,151,85)
+	local instrument = rgb(83,101,98)
+	local function optic(name, x, width, diameter, color, material)
+		local disc = part(name,v(width,diameter,diameter),v(x,5.23,5.2),color,material)
+		disc.Shape = Enum.PartType.Cylinder
+	end
+	-- A sample emitter, two alignment plates and a receiver share one bench rail.
+	part("Calibration rail base",v(6.9,.34,1.7),v(-4.26,4.35,5.2),cedar,mat.Wood)
+	part("Optical rail",v(6.46,.15,.97),v(-4.27,4.59,5.2),brass,mat.Metal)
+	optic("Beam sample emitter",-6.83,1.22,1.16,instrument,mat.Metal)
+	optic("Emitter bezel",-6.18,.23,.85,brass,mat.Metal)
+	for index,x in ipairs({-4.92,-3.1}) do
+		part("Alignment plate foot",v(.32,.38,1.08),v(x,4.83,5.2),brass,mat.Metal)
+		optic("Alignment plate",x,.24,index==1 and 1.34 or 1.05,brass,mat.Metal)
+		optic("Alignment optic",x,.29,index==1 and .91 or .68,rgb(148,171,159),mat.SmoothPlastic)
+	end
+	optic("Calibration receiver",-1.49,.47,1.25,instrument,mat.Metal)
+	part("Gold reference beam",v(4.48,.25,.25),v(-3.84,5.23,5.2),gold,mat.Neon).CastShadow=false
+
+	-- A workshop reference panel shows a measured pulse in metal and enamel.
+	part("Waveform reference plate",v(6.5,2.42,.25),v(3.52,6.31,8.1),ink,mat.Metal)
+	part("Reference plate rail",v(6.16,.1,.08),v(3.52,7.32,7.944),brass,mat.Metal)
+	part("Pulse datum",v(5.38,.085,.08),v(3.52,5.62,7.944),brass,mat.SmoothPlastic)
+	for index,height in ipairs({.34,.66,1.38,1.04,.62,.35}) do
+		part("Pulse sample",v(.38,height,.075),v(3.52+(index-3.5)*.72,5.71+height/2,7.946),ivory,mat.SmoothPlastic)
+	end
+	part("Optics service tray",v(3.25,.13,1.8),v(5.65,4.26,4.6),brass,mat.Metal)
+	for index,diameter in ipairs({.92,1.22}) do
+		local housing = part("Spare brass coupler",v(.27,diameter,diameter),v(4.48+index*.76,4.45,4.6),brass,mat.Metal,
+			false,CFrame.Angles(0,0,math.pi/2))
+		housing.Shape = Enum.PartType.Cylinder
+	end
+end
+
 local function arcade(root, name, title, tab, x, z, floors, accent)
 	local _, part = lot(root, name, x, z)
 	-- Each storefront opens directly onto its own paved walk from the spawn spine.
@@ -86,6 +122,7 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("NexusTab", tab)
 	prompt.Parent = desk
+	if tab == "Style" then atelierFixtures(part) end
 	part("Canopy",v(31,1,19),v(0,10,.3),ink,mat.Metal,true)
 	local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
 	inscription(fascia,title)
