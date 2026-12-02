@@ -1,14 +1,7 @@
 -- A side route off the timber pier. Discoveries unlock return travel from Nexus
 -- during the local playtest session without spending or awarding profile currency.
 local Players = game:GetService("Players")
-local sites = {
-    {"Chronos District", Vector3.new(-415,32,-328), Color3.fromRGB(87,161,203)},
-    {"Titan Stadium", Vector3.new(-392,0,342), Color3.fromRGB(166,111,215)},
-    {"Inferno Caldera", Vector3.new(302,32,-118), Color3.fromRGB(245,128,67)},
-    {"Stormbreak Coast", Vector3.new(370,0,446), Color3.fromRGB(82,179,174)},
-    {"Astral Sanctuary", Vector3.new(414,64,-420), Color3.fromRGB(158,145,245)},
-    {"Tideglass Grotto", Vector3.new(106,0,649), Color3.fromRGB(122,220,205)},
-}
+local surveys = require(game:GetService("ReplicatedStorage").Shared.SurveySites)
 local function stone(parent,name,size,cf,color,material,solid,class)
     local part = Instance.new(class or "Part")
     part.Name, part.Size, part.CFrame = name,size,cf
@@ -217,15 +210,15 @@ return function(parent,claimDaily,notify)
     prompt(keeper,"Talk","Tidekeeper",function(player)
         notify(player,"My apprentice spars on the deck east of here. Attune the tideglass to open a return route from Nexus City.")
     end)
-    for i,site in ipairs(sites) do
-        local name,point,color=table.unpack(site)
+    for i,site in ipairs(surveys.Entries) do
+        local name,point,color=site.name,site.origin,site.color
         local base=CFrame.new(point)
-        if i < #sites then
+        if site.boss then
             local support=workspace:Raycast(point+Vector3.new(0,8,0),Vector3.new(0,-14,0))
             if support then base=CFrame.new(point.X,support.Position.Y,point.Z) end
         end
         local pad=stone(folder,name.." survey plinth",Vector3.new(3.4,.8,3.4),base*CFrame.new(0,.4,0),brass,Enum.Material.Metal,true)
-        local crystal=stone(folder,name.." resonance shard",Vector3.new(1.5,2.2,1.5),base*CFrame.new(0,2.4,0)*CFrame.Angles(.3,.6,.5),color,Enum.Material.Neon,false)
+        local crystal=stone(folder,name.." resonance shard",Vector3.new(1.5,2.2,1.5),base*CFrame.new(surveys.CrystalOffset)*CFrame.Angles(.3,.6,.5),color,Enum.Material.Neon,false)
         local key="SurveyedRegion"..i
         crystal:SetAttribute("SurveyKey",key)
         prompt(crystal,"Attune crystal",name,function(player)
@@ -233,15 +226,16 @@ return function(parent,claimDaily,notify)
             if discoveries[player][i] then return end
             discoveries[player][i]=true
             player:SetAttribute(key,true)
-            notify(player, i < 6 and (name.." survey started. Earn a defeat reward from the regional boss. Nexus return route unlocked.") or "Tideglass discovered. Nexus return route unlocked.")
+            notify(player, site.boss and (name.." survey started. Earn a defeat reward from the regional boss. Nexus return route unlocked.") or "Tideglass discovered. Nexus return route unlocked.")
         end)
         local terminal=stone(folder,"Return dial "..i,Vector3.new(3.7,1.15,.24),CFrame.new(-285+i*4,33.9,-239.33),ink,Enum.Material.Metal,false)
-        placard(terminal,({"CHRONOS","TITAN","INFERNO","COAST","ASTRAL","TIDEGLASS"})[i])
+        placard(terminal,site.dial)
         local dial=stone(folder,"Tuned enamel dial",Vector3.new(.25,1.15,1.15),terminal.CFrame*CFrame.new(0,1,-.06)*CFrame.Angles(0,math.pi/2,0),color,Enum.Material.Metal,false)
         dial.Shape=Enum.PartType.Cylinder
         terminal:SetAttribute("SurveyKey",key)
         terminal:SetAttribute("SurveyDial",true)
-        local arrival=pad.Position+Vector3.new(0,4,5)
+        terminal:SetAttribute("GuidePlaceId",site.id)
+        local arrival=pad.Position+surveys.ApproachOffset+Vector3.new(0,4,0)
         prompt(terminal,"Travel",name,function(player,character)
             if discoveries[player] and discoveries[player][i] then character:PivotTo(CFrame.new(arrival)) end
         end)

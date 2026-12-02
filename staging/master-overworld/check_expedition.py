@@ -2,8 +2,12 @@
 import subprocess
 import tempfile
 from pathlib import Path
+from shutil import copyfile
+
+from atlas import apply as apply_atlas
 
 STAGE = Path(__file__).resolve().parent
+SHARED = STAGE.parents[1] / "src/ReplicatedStorage/Shared"
 PRE = """
 local mt={}
 mt.__index=function(t,k) if k=="Magnitude" then return math.sqrt(t.X^2+t.Y^2+t.Z^2) end end
@@ -19,8 +23,12 @@ Enum={Material={SmoothPlastic="matte",Neon="neon"},Font={},SurfaceGuiSizingMode=
 Vector2=Vector3
 UDim2={fromScale=function()return {}end}
 local function signal()return {Connect=function(self,f)self.fire=f end}end
-local service={PlayerRemoving=signal()}
+local service={PlayerRemoving=signal(),Shared={SurveySites="SurveySites"}}
 game={GetService=function()return service end}
+local modules={}
+local function require(name)return assert(modules[name],name)end
+local script={Parent={CompactLayout="CompactLayout",
+ WaitForChild=function(_,name)return name end}}
 workspace={Raycast=function(_,o)return {Position=Vector3.new(o.X,o.Y-8,o.Z)}end,
  GetServerTimeNow=function()return 86400*51+.1 end}
 local prompts={}
@@ -80,8 +88,26 @@ root.Position=Vector3.new(106,3.5,641);keeperPrompt.Triggered.fire(p)
 assert(#notices==1 and string.find(notices[1],"My apprentice spars",1,true),"Tidekeeper approach prompt failed")
 print("PASS Tidekeeper atomic wardrobe, sole solid torso and Talk approach")
 assert(#shards==6 and #dials==6)
+local nav=modules.NavigationCatalog
+local sites=modules.SurveySites
+local selected={}
 for i,shard in ipairs(shards)do
  local dial=dials[i]
+ local site=sites.Entries[i]
+ local id=dial.Parent.GuidePlaceId
+ assert(id==site.id and not selected[id],"Dial lost its unique crystal place ID")
+ selected[id]=true
+ local destination=assert(nav.Resolve("place",id,{}))
+ assert(destination.label==site.name.." crystal","Map destination did not identify its survey crystal")
+ assert((destination.position-shard.Parent.Position-sites.ApproachOffset).Magnitude<.001,
+  "District guide missed its corresponding crystal approach")
+ assert(destination.arrivalDistance and (destination.position-shard.Parent.Position).Magnitude
+  +destination.arrivalDistance<shard.MaxActivationDistance,"Guide arrives beyond prompt range")
+ if site.boss then
+  local boss=assert(nav.Resolve("boss",site.boss,{}))
+  assert(boss.minimumLevel and boss.label:find(site.name.." / ",1,true)==1
+   and (boss.position-destination.position).Magnitude>39,"Crystal replaced the separate boss guide")
+ end
  root.Position=dial.Parent.Position; dial.Triggered.fire(p); assert(not p.Character.last)
  shard.Triggered.fire(p); assert(not p["SurveyedRegion"..i])
  root.Position=shard.Parent.Position; h.Health=0; shard.Triggered.fire(p); assert(not p["SurveyedRegion"..i])
@@ -98,6 +124,11 @@ for i,shard in ipairs(shards)do
   and arrival.Z==crystal.Position.Z+5,"Return arrival drifted from the verified landing")
  p.Character.last=nil
 end
+local pier=assert(nav.Resolve("place","timber_spur",{}))
+assert(pier.label=="Timber pier spur" and pier.position.X==106 and pier.position.Y==3 and pier.position.Z==621,
+ "The Timber pier destination changed")
+assert(selected.tideglass_crystal and #nav.Places==14,"Tideglass crystal is not discoverable beside the stock destinations")
+print("PASS six map guide targets within prompt range, separate boss routes and unchanged Timber pier")
 service.PlayerRemoving.fire(p)
 dials[6].Triggered.fire(p); assert(not p.Character.last)
 print("PASS six survey routes, range, living character, locked/repeat access, player isolation, departure and daily proximity")
@@ -167,9 +198,9 @@ assert(not next(scheduled),"Destroyed daily prompt retained a scheduled wakeup")
 player.attrs.StagedDailySignalDay=nil
 changed:Fire()
 assert(streamed.ActionText=="Collected today","Destroyed daily prompt subscribed to player changes")
-local dial=prompt({SurveyKey="SurveyedRegion1",SurveyDial=true})
+local dial=prompt({SurveyKey="SurveyedRegion1",SurveyDial=true,GuidePlaceId="district_metronome"})
 prompts.PromptShown:Fire(dial)
-assert(dial.ActionText=="Visit crystal to unlock","Existing survey status lost")
+assert(dial.ActionText=="Guide to crystal","Existing survey status lost")
 player.attrs.SurveyedRegion1=true
 otherChanged:Fire()
 assert(dial.ActionText=="Travel to crystal","Existing survey watch stopped updating")
@@ -203,16 +234,38 @@ print("PASS authoritative daily callback: closed/missing session, first claim, d
 if __name__ == "__main__":
     body = (STAGE / "Expedition.luau").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as temp:
-        path = Path(temp) / "survey.luau"
-        path.write_text(PRE+"\nlocal init=(function()\n"+body+"\nend)()\n"+CHECK, encoding="utf-8")
+        work = Path(temp)
+        path = work / "survey.luau"
+        copyfile(SHARED / "NavigationCatalog.luau", work / "NavigationCatalog.luau")
+        apply_atlas(work)
+        def module(name, directory):
+            return f'\nmodules.{name}=(function()\n' + (directory / f"{name}.luau").read_text(encoding="utf-8") + "\nend)()\n"
+        setup = PRE + module("CompactLayout", SHARED) + module("BossCatalog", SHARED) + module("TrainingRules", SHARED)
+        setup += "modules.Config={CompactCity=true,CityLayout=modules.CompactLayout}\n" + module("SurveySites", work)
+        location = module("NavigationCatalog", work)
+        def fixture(expedition, catalog=location):
+            return setup + catalog + "\nlocal init=(function()\n" + expedition + "\nend)()\n" + CHECK
+        path.write_text(fixture(body), encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
-        offset = "local arrival=pad.Position+Vector3.new(0,4,5)"
+        offset = "local arrival=pad.Position+surveys.ApproachOffset+Vector3.new(0,4,0)"
         assert body.count(offset) == 1
         centered = body.replace(offset, "local arrival=pad.Position+Vector3.new(0,4,0)")
-        path.write_text(PRE+"\nlocal init=(function()\n"+centered+"\nend)()\n"+CHECK, encoding="utf-8")
+        path.write_text(fixture(centered), encoding="utf-8")
         control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
         assert control.returncode and "Return arrival overlaps the survey shard" in control.stderr, control.stderr
         print("PASS centered-return negative control")
+        fallback = "position=site.origin+surveys.CrystalOffset+surveys.ApproachOffset,"
+        assert location.count(fallback) == 1
+        boss_approach = location.replace(fallback, """position=(function()
+            for _,boss in ipairs(BossCatalog.Entries) do
+                if boss.id == site.boss then return Vector3.new(boss.x,boss.y+3,boss.z) end
+            end
+            return site.origin+surveys.CrystalOffset+surveys.ApproachOffset
+        end)(),""")
+        path.write_text(fixture(body, boss_approach), encoding="utf-8")
+        control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
+        assert control.returncode and "District guide missed its corresponding crystal approach" in control.stderr, control.stderr
+        print("PASS boss-center destination negative control")
         client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
         path.write_text(CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)

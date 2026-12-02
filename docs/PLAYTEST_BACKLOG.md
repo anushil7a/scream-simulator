@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding the crystal that unlocks a Nexus transit dial
+
+Holding a locked dial now selects the walking guide to its crystal. The five district place entries previously ended at boss centers, 44.8 to 64.0 studs from the crystal, outside its 9-stud attunement range. The six crystal destinations now share their authored locations with the expedition. Separate boss guides and the Timber Pier destination remain selectable.
+
+In local Studio, holding the locked Chronos dial displayed 18 route markers and a distance of 155 studs. A scripted Humanoid walk completed all 32 waypoint moves, reached the guide's Arrived state with zero remaining markers and attuned the crystal from 5.58 studs away. Holding the locked Titan dial then selected Titan. Using the unlocked Chronos dial transported the player to Chronos and preserved the selected Titan guide. Full-geometry Studio paths to all six approaches succeeded with 33 to 283 waypoints. Only Chronos was walked end to end in this check. Streamed long-distance routes and unaided navigation on physical devices remain open.
+
 ## The Beam Atelier calibration bench
 
 The previously empty Atelier counter now holds a yellow reference beam passing through two alignment optics, with a pulse chart behind it and spare couplers on a service tray. In the first build the reference line blended into the brass apparatus. Independent review identified the revised luminous sample from the street and could follow it through the optics from the counter. [Matched cameras with the fixtures hidden and visible](images/rookie-court-2026-12-01/atelier.jpg).

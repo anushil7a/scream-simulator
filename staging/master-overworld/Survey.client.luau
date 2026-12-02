@@ -54,7 +54,7 @@ prompts.PromptShown:Connect(function(prompt)
     local function refresh()
         local unlocked = player:GetAttribute(key)
         if mount:GetAttribute("SurveyDial") then
-            prompt.ActionText = unlocked and "Travel to crystal" or "Visit crystal to unlock"
+            prompt.ActionText = unlocked and "Travel to crystal" or "Guide to crystal"
         else
             prompt.ActionText = unlocked and "Return route unlocked" or "Attune crystal"
         end

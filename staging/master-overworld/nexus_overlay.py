@@ -6,10 +6,20 @@ from build import replace_once
 ANCHOR = "local function toggle()"
 HOOK = """connectClient(game:GetService("ProximityPromptService").PromptTriggered,function(prompt,actor)
  if actor~=p or modal.Visible or GuiService.MenuIsOpen or not render then return end
- local tab=prompt:GetAttribute("NexusTab")
- if tab~="Shop" and tab~="Style" and tab~="Quests" then return end
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
  local stage=world and world:FindFirstChild("MasterOverworld")
+ local mount=prompt.Parent
+ if mount and mount:GetAttribute("SurveyDial") then
+  local trail=stage and stage:FindFirstChild("Resonance Trail")
+  local key=mount:GetAttribute("SurveyKey")
+  local id=mount:GetAttribute("GuidePlaceId")
+  if trail and mount.Parent==trail and type(id)=="string" and type(key)=="string" and not p:GetAttribute(key) then
+   academy.selectGuide("place",id)
+  end
+  return
+ end
+ local tab=prompt:GetAttribute("NexusTab")
+ if tab~="Shop" and tab~="Style" and tab~="Quests" then return end
  local nexus=stage and stage:FindFirstChild("NexusCity")
  if nexus and prompt:IsDescendantOf(nexus) then toggleTab(tab,true) end
 end)
