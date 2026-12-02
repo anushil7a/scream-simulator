@@ -18,25 +18,41 @@ end)
 
 def apply(server: Path, client: Path):
     geometry = server / "Map10FinishGeometry.luau"
-    # Lower the boards against the fountain silhouette while keeping the post bases at y=31.8.
+    # Keep the city subtitle below the larger direction panel and both posts on the existing bases.
     replace_once(
         geometry,
         '{"NorthAcademyMarquee",Vector3.new(-286,44.68,-277),Vector3.new(10.6,1.42,0.3),Color3.fromRGB(34,57,60),Vector3.new(0,180,0),"Metal","Block"},',
-        '{"NorthAcademyMarquee",Vector3.new(-282,38.85,-277),Vector3.new(8,1.05,0.3),Color3.fromRGB(34,57,60),Vector3.new(0,180,0),"Metal","Block"},',
+        '{"NorthAcademyMarquee",Vector3.new(-285.2,38.85,-277),Vector3.new(8,1.05,0.3),Color3.fromRGB(34,57,60),Vector3.new(0,180,0),"Metal","Block"},',
     )
     replace_once(
         geometry,
         '{"NorthRookieDirection",Vector3.new(-286,46.7,-277),Vector3.new(12.8,2.06,0.34),Color3.fromRGB(35,91,94),Vector3.new(0,180,0),"Metal","Block"},',
-        '{"NorthRookieDirection",Vector3.new(-282,40.2,-277),Vector3.new(9.6,1.55,0.34),Color3.fromRGB(35,91,94),Vector3.new(0,180,0),"Metal","Block"},',
+        '{"NorthRookieDirection",Vector3.new(-285.2,40.72,-277),Vector3.new(13.2,2.3,0.34),Color3.fromRGB(27,62,65),Vector3.new(0,180,0),"SmoothPlastic","Block"},',
     )
     # The boards face +Z after the 180-degree turn, so recess their posts toward -Z.
-    for side, old_x, new_x in (("L", -291.05, -285.6), ("R", -280.95, -278.4)):
+    for side, old_x, new_x in (("L", -291.05, -288.8), ("R", -280.95, -281.6)):
         replace_once(
             geometry,
             f'{{"NorthAcademyMarqueePost{side}",Vector3.new({old_x},39,-277),Vector3.new(0.8,14.4,0.8),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
-            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},36,-277.36),Vector3.new(0.6,8.4,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
+            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},36.4,-277.36),Vector3.new(0.6,9.2,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
         )
-    replace_once(server / "Map10Finish.luau", 'NorthAcademyMarquee="ACADEMY PLAZA",', 'NorthAcademyMarquee="NEXUS CITY",')
+    finish = server / "Map10Finish.luau"
+    replace_once(finish, 'NorthAcademyMarquee="ACADEMY PLAZA",', 'NorthAcademyMarquee="NEXUS CITY",')
+    replace_once(finish, 'NorthRookieDirection="←  ROOKIE TRAINING",', 'NorthRookieDirection="ROOKIE TRAINING",')
+    replace_once(
+        finish,
+        ' signLine(gui,"LandmarkTitle",title,encounter and .04 or .1,encounter and .45 or .8,Color3.fromRGB(246,222,177))',
+        ''' if part.Name=="NorthRookieDirection" then
+  signLine(gui,"DirectionArrow","←",.05,.90,Color3.fromRGB(249,201,111))
+  gui.DirectionArrow.Position=UDim2.fromScale(.035,.05)
+  gui.DirectionArrow.Size=UDim2.fromScale(.18,.90)
+  signLine(gui,"LandmarkTitle",title,.08,.84,Color3.fromRGB(254,243,218))
+  gui.LandmarkTitle.Position=UDim2.fromScale(.218,.08)
+  gui.LandmarkTitle.Size=UDim2.fromScale(.74,.84)
+ else
+  signLine(gui,"LandmarkTitle",title,encounter and .04 or .1,encounter and .45 or .8,Color3.fromRGB(246,222,177))
+ end''',
+    )
 
     path = client / "Client.client.luau"
     source = path.read_text(encoding="utf-8")

@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding Rookie Training from the Nexus fountain
+
+The spawn sign now gives its gold left arrow a separate space beside the training title. Its first enlarged placement tucked the end of TRAINING behind MAP on the smaller phone. Moving the existing sign and posts 3.2 studs toward the plaza center cleared the title in both captured views. [Paired spawn views on the two landscape phone profiles](images/rookie-court-2026-12-01/phone-wayfinding.jpg).
+
+At the stock spawn camera, projected board height rose from 16.4 to 24.7 pixels on the iPhone 17 Pro profile and from 14.9 to 23.0 on the iPhone 7 profile. The panel is noncolliding. Studio found an 11-waypoint path from spawn past the sign. Independent visual review confirmed the full arrow and title clear MAP in both final captures. The city subtitle is small on the narrower view. These checks cover Studio rendering and path computation. An unaided first-time player on a physical phone is still needed to judge whether the cue is enough to find the court.
+
 ## Seeing the beam while aiming with a controller
 
 The stock centered camera hid much of the level 30 split beam behind the shooter when aiming up at Aurelia. With Beams ON, the controller view now shifts up to 2.3 studs to screen right. Left-stick travel and right-stick aim remain available. [Level 30 split and level 20 wave, in that order](images/rookie-court-2026-12-01/controller-beams.jpg).
