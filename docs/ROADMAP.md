@@ -2,7 +2,7 @@
 
 ## Preparing the two places for publication
 
-The pinned Hall and Overworld passed 16 simulated save handoffs using their packaged modules. Creator Hub lists v27 for the start place and v2 for Nexus Overworld. Identify the source and rollback options for those deployed versions before evaluating compatibility with existing player saves. [Release files and remaining checks](RELEASE_HANDOFF.md#december-2-private-test-candidate) · [Repeat the save test](QUEST_WRITER_ROLLOUT_REVIEW.md#december-2-private-pair)
+The pinned Hall and Overworld passed 16 simulated save handoffs. The published start place v27 also preserved the checked progress in both directions with each candidate. Start place v2 removed a purchased Megaphone during acquisition. Exclude that revision from rollback, verify the active server versions, and rehearse a compatible two-place rollback on isolated storage. [Release files and remaining checks](RELEASE_HANDOFF.md#december-2-private-test-candidate) · [Published revision results](QUEST_WRITER_ROLLOUT_REVIEW.md#published-revisions-in-universe-10776634121)
 
 ## Controller travel from the PvP Hall
 

@@ -107,7 +107,7 @@ Review outcome: independent source/design review agrees this is an operational r
 The December 2 [release handoff](RELEASE_HANDOFF.md#december-2-private-test-candidate) pins both files from the owner ZIP. To check that pair, supply the directory containing `pair.json` and the independently recorded digests, in Hall then Overworld order. Run from the repository root with Lune 0.11.2.
 
 ```powershell
-lune run tests/release_pair_writers.luau build/world-pair/private-release-d6ee69384af3 6692e537ae58e2cf9bd084a29dec6f7cdc99fc79886059b34016badababa2907 5d950b394eac4b39b7678b408111c01c422e023ca48d4064b8a307b1ab3ddec6
+lune run tests/lune/release_pair_writers.luau build/world-pair/private-release-d6ee69384af3 6692e537ae58e2cf9bd084a29dec6f7cdc99fc79886059b34016badababa2907 5d950b394eac4b39b7678b408111c01c422e023ca48d4064b8a307b1ab3ddec6
 ```
 
 The test executes the packaged save modules against a single in-memory store with separate server identities. Both three-visit routes passed with all ten quest IDs seeded as partial, completed and unclaimed, claimed, or discovered only. Across 24 acquisitions and releases (16 cross-place handoffs), the checked quest state, level, XP, coins, two purchased gear items and equipped selection survived. A released writer's save was refused. Removing the Hall's persistence quest catalog lost the first discovery flag and tripped the control. A wrong digest, swapped digests and reversed manifest roles were also rejected. An independent reviewer reran the positive test and the built-in catalog-loss control.
@@ -115,6 +115,23 @@ The test executes the packaged save modules against a single in-memory store wit
 The older `quest_writer_preflight.py --inventory` checks the single-place `AutomaticVoiceCandidate.rbxl` and its provenance. Its source parser rejects the Hall's separate persistence and gameplay quest catalogs. Use the pair command above for these place files. Neither offline check identifies deployed writers or exercises Roblox storage, teleports, or concurrent sessions.
 
 On December 2 at about 06:06 Eastern, Creator Hub's **Show published only** filter showed start place v27 (November 27 at 9:33 p.m. Eastern), preceded by v24, v23, v20 and v2. Nexus Overworld showed only v2 (December 1 at 11:35 p.m. Eastern). These are publication records for universe 10776634121. They do not identify Git commits, running server versions, external writers, or an approved rollback floor. Before public access, map each allowed serving and rollback version to reviewed source or authenticated place bytes, and document how incompatible writers are excluded. [Start place version history](https://create.roblox.com/dashboard/creations/experiences/10776634121/places/129633453937072/version-history) · [Overworld version history](https://create.roblox.com/dashboard/creations/experiences/10776634121/places/115277690549844/version-history)
+
+### Published revisions in universe 10776634121
+
+On December 2, Studio opened each published revision listed above by universe ID, place ID and version. Each copy was saved locally without playing or restoring it. The digests below identify those local Studio exports. The source comparison used script paths and source content with normalized line endings. It covers scripts only. [Roblox revision selection](https://create.roblox.com/docs/studio/cli)
+
+| Place and version | Observed scripts | Save handoff result | Local export SHA-256 |
+| --- | --- | --- | --- |
+| Start v27 | 99/99 matched `5111a87` | Passed | `819ec0ee6739feaa78a3b03d805b3432f1892152d669955b0e06f5571f229173` |
+| Start v24 | 98/98 matched `382b5bf` | Passed | `e4cfe791225a2718aebf87093763076fa1c8b022e9d7dc97acbe1255ded93527` |
+| Start v23 | Same 98 as v24 plus `Workspace.GithubService` | Selected save modules passed | `989e425227e26b580940348c5ee04ba03db58636061a8a7e7c2f8e4b638e5d61` |
+| Start v20 | 98 matched `73e1edf` plus `Workspace.GithubService` | Selected save modules passed | `8ba10077ac58e293a286b5a9e0f1b7159c60ea333d520256b3dd6297151bf2db` |
+| Start v2 | 64/64 matched `ab0c2a0` | **Failed. Acquisition removed earned Megaphone ownership from storage. Exclude from rollback.** | `84521057b2d53ecf9125952decf5d677e7e7b829c8cc7b8ebb409b8d47c650cd` |
+| Nexus Overworld v2 | Zero scripts or package links | No game save writer in this export | `95e010b941059a428e7e5fd26a1c40f6dbb42ce3b062dafccc5b97c2e61edbb5` |
+
+To repeat a historical check, append the reviewed start-place export path and its digest from the table to the Lune command above. For example, the v27 export is `build/release-preflight/Hall-published-v27-Studio-export.rbxl`. Each passing run tested 48 simulated cross-place handoffs, including 32 between that historical writer and one of the two candidates. A wrong historical digest was rejected before loading any module. The fixture only executes its named save dependencies. The extra ModuleScript in v20 and v23 was excluded from execution and has no counterpart in the matched Git sources.
+
+Use v27 as the first **profile-compatible rollback candidate** to evaluate. Its BoostLedger, Commerce and Profiles scripts also match the current game source. The old start place has no route to the new Overworld, so restoring it would require a gameplay and travel plan. The prior Nexus v2 is an empty destination. Before release, identify any still-running older servers or external writers, verify their exclusion, and rehearse the two-place rollback and persistence on isolated storage. These local tests did not access either Roblox store or enumerate live servers.
 
 ## Earned gear in the rollback probe
 

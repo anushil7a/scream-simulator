@@ -1,4 +1,4 @@
--- Offline, opt-in. Run: lune run tests/release_pair_writers.luau PAIR_DIR HALL_SHA256 OVERWORLD_SHA256
+-- Offline, opt-in. Args: PAIR_DIR HALL_SHA256 OVERWORLD_SHA256 [START_EXPORT START_SHA256]
 -- Supply independently reviewed digests. Executes only pinned packaged modules against an in-memory store.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -6,8 +6,8 @@ local process = require("@lune/process")
 local rb = require("@lune/roblox")
 local serde = require("@lune/serde")
 
-local dir, hallHash, worldHash = table.unpack(process.args)
-assert(#process.args == 3, "Expected a private pair directory, Hall SHA-256, and Overworld SHA-256")
+local dir, hallHash, worldHash, startFile, startHash = table.unpack(process.args)
+assert(#process.args == 3 or #process.args == 5, "Expected a private pair and hashes, optionally a reviewed start-place export and digest")
 local manifest = serde.decode("json", fs.readFile(dir .. "/pair.json"))
 local hallId, worldId, universe = 129633453937072, 115277690549844, 10776634121
 assert(manifest.mode == "private-release" and manifest.persistentProfiles == true
@@ -26,6 +26,12 @@ end
 
 local hall = readPlace(1, "Hall", "ResonanceHall-PrivateRelease.rbxl", hallId, worldId, hallHash)
 local world = readPlace(2, "Overworld", "MasterOverworld-PrivateRelease.rbxl", worldId, hallId, worldHash)
+local historical
+if startFile then
+    local bytes = fs.readFile(startFile)
+    assert(serde.hash("sha256", bytes) == startHash:lower(), "Historical start-place hash mismatch")
+    historical = rb.deserializePlace(bytes)
+end
 
 local function copy(value)
     if type(value) ~= "table" then return value end
@@ -55,7 +61,9 @@ local function writer(place, role, id)
     local game = {GameId = universe, PlaceId = id, JobId = "offline-" .. role,
         GetService = function(_, name) return assert(services[name], name) end}
     local modules = {}
-    local names = {"Healing", "VoiceCombat", "Progression", "CompactLayout", "GearCatalog", "ProfileLease"}
+    local names = {"Healing", "VoiceCombat", "Progression", "CompactLayout", "ProfileLease"}
+    -- Some historical Config modules predate earned gear entirely.
+    if role ~= "HistoricalStart" or shared:FindFirstChild("GearCatalog") then table.insert(names, "GearCatalog") end
     if role == "Hall" then table.insert(names, "ResonanceLayout") end
     table.insert(names, "Config")
     table.insert(names, "Profiles")
@@ -90,7 +98,8 @@ local function verify(actual, seed)
         end
     end
     assert(actual.coins == 177 and actual.xp == 7 and actual.level == 20, "Economy changed")
-    assert(actual.megaphoneOwned and actual.gearOwned.MosaicMic and actual.gearEquipped == "MosaicMic", "Gear changed")
+    assert(actual.megaphoneOwned, "Lost earned Megaphone")
+    assert(actual.gearOwned and actual.gearOwned.MosaicMic and actual.gearEquipped == "MosaicMic", "Mosaic gear changed")
 end
 
 local function cycle(route, state)
@@ -116,11 +125,19 @@ local function cycle(route, state)
     end
 end
 
-for _, route in {{h, w, h}, {w, h, w}} do
+local routes = {{h, w, h}, {w, h, w}}
+if historical then
+    local old = writer(historical, "HistoricalStart", hallId)
+    for _, candidate in {h, w} do
+        table.insert(routes, {candidate, old, candidate})
+        table.insert(routes, {old, candidate, old})
+    end
+end
+for _, route in routes do
     for _, state in {"partial", "complete", "claimed", "discovered"} do cycle(route, state) end
 end
 -- A Hall build that drops the persistence catalog must fail for an identified loss.
 h.config.ProfileQuestCatalog = nil
 local ok, reason = pcall(cycle, {h}, "claimed")
 assert(not ok and tostring(reason):find("Discovery lost: nick", 1, true), "Hall catalog-loss control did not discriminate: " .. tostring(reason))
-print("PASS 24 acquisitions/releases, 16 reciprocal handoffs, ten quest IDs, four states, economy and earned gear; Hall catalog-loss control rejected.")
+print(string.format("PASS %d acquisitions/releases, %d reciprocal handoffs, ten quest IDs, four states, economy and earned gear; Hall catalog-loss control rejected.", #routes * 12, #routes * 8))
