@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Four Rookie fights from the edge of the court
+
+A fresh level-one player stood about 14 studs from the Rookie training home. The original guide switched to walking directions on knockout, even as the reward showed Fighters 1/3. With the revised guide, both the recovery cue and 1/3 progress fit in the iPhone 7 landscape card. The first knockout awarded 48 XP and five coins. The Rookie returned with 80 HP after six seconds, the guide switched back to combat guidance, and a subsequent cast dealt damage. [Matched knockout views](images/rookie-court-2026-12-01/rookie-knockout.jpg)
+
+Across four consecutive knockouts, the challenge count went 1 → 2 → 0 → 1 and the coin balance reached 20. The third reward showed 82 XP, including 34 bonus XP for renewing the challenge. All four receipts fit. The player ended the final trial at level 3 with 9 HP. This was a zero-ID Studio run with temporary progress, scripted movement and aim, and synthetic microphone readiness and power. It exercised the normal client activation and server damage, retaliation, knockout, reward and recovery paths. Actual speech, proximity chat, network conditions and saved progress still require separate checks. [Physical phone playtest](AUTOMATIC_VOICE_PLAYTEST.md#first-rookie-fight-on-a-physical-phone)
+
 ## From the fountain to the first fight
 
 Tapping GUIDE on the iPhone 7 Studio profile produced a 184-stud northwest route. The original pale markers blended into the Academy sandstone. The final zero-ID Overworld rendered all 18 markers at the first turn in opaque bronze. Existing gold, Route Lights and PvP tints have regression coverage for other surfaces and route states. The first-turn camera was fixed for visual comparison. The original route was walked with emulated touch input.

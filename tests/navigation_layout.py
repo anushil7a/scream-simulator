@@ -100,6 +100,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.marPosition=marPosition
  academy.trainingGuideFighter=fighterReady~=nil and {Parent={},GetAttribute=function()return fighterReady end} or nil
  academy.trainingGuideTarget=academy.guideTarget
+ academy.trainingGuideReadiness=earlyReach and true or nil
  academy.trainingReachSelection=earlyReach and selection or nil
  academy.trainingReachCharacter=earlyReach and p.Character or nil
  academy.guide={GetStatus=function()return routeStatus or 'Follow the markers',42,'N' end}
@@ -214,7 +215,7 @@ start=s.index('function academy.isPlayerQuest(')
 player_quest=s[start:s.index('function academy.starterCoinAction(',start)]
 start=s.index('academy.compactObjective=button(')
 compact_ui=s[start:s.index('\nacademy.guideMenu=',start)]
-reach_start=s.index('function academy.trainingReachable(')
+reach_start=s.index('function academy.trainingCourtReadiness(')
 reach_source=s[reach_start:s.index('function academy.trainingArrival(',reach_start)]
 compact_ui=compact_ui.replace(reach_source,'')
 start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
@@ -291,6 +292,7 @@ academy.refreshCompactObjective(true);check(b.Text=='CLEAR\nEn route\n1/3','Tigh
 academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end}
 academy.guideTarget={label='Rookie Training'}
 academy.trainingGuideTarget=academy.guideTarget
+academy.trainingGuideReadiness=true
 academy.trainingReachSelection=academy.guideSelection
 academy.trainingReachCharacter=p.Character
 refresh(true);check(b.Text=='HIT TO SPAR\n1/3 · Clear','Short guide kept directions for a reachable fighter')
@@ -310,6 +312,7 @@ refresh(true);check(b.Text=='SPARRING PAD\n1/3 · Clear','Changed tier reused th
 status='Follow the markers'
 academy.guideTarget=nil
 academy.trainingGuideTarget=nil
+academy.trainingGuideReadiness=nil
 academy.trainingReachSelection=nil
 academy.trainingReachCharacter=nil
 status='Arrived'
@@ -633,16 +636,19 @@ check(not b.Visible,'PvP place exposed the Academy objective')
 academy.layoutObjectiveNav({X=491,Y=150},false,false);refresh(true)
 check(not b.Visible,'PvP place exposed the desktop Academy objective')
 end
-print('PASS '..checks..' total navigation and compact objective assertions')
 '''
 refresh_start=s.index('function academy.refreshTrainingGuide(')
 refresh_end=s.index('\nend',refresh_start)+len('\nend')
+training_cue_source=arrival_source[:arrival_source.index('academy.bossArrivalVoiceText=')]
 code+=r'''
 do
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
-local data={level=1}
+local data={level=1,micReady=true}
 local p={Character={}}
-local sustainedControl={}
+local sustainedControl={armed=true,gate={needsQuiet=false,onset=0}}
+local windowFocused=true
+local function voiceEligibilityHint()return nil,false end
+local function beamBlocked()return false end
 local function vector(x,y,z)
  return setmetatable({X=x,Y=y,Z=z},{__sub=function(a,b)
   return {Magnitude=math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)}
@@ -659,7 +665,11 @@ end
 function academy.trainingLaunchStats()return {range=22}end
 local status='Follow the markers'
 academy.guide={GetStatus=function()return status end}
-''' + reach_source + s[refresh_start:refresh_end] + r'''
+function academy.trainingNeedsCloser()
+ check(status=='Follow the markers','Recovery scenario left its early route')
+ return false
+end
+''' + reach_source + s[refresh_start:refresh_end] + '\n' + training_cue_source + r'''
 
 local root={Position=vector(10,1,9)}
 local attributes={TrainingTier=academy.TrainingRules.Recommended(data.level).id,TrainingHome=vector(0,0,0),ResidentActive=true}
@@ -673,7 +683,7 @@ academy.guideSelection=selection
 academy.guideTarget={label='Rookie Training'}
 local function sample()
  academy.refreshTrainingGuide(root,{other,actor})
- return academy.trainingReachSelection==selection
+ return academy.trainingReachSelection==selection and academy.trainingGuideReadiness==true
 end
 check(sample() and academy.trainingGuideFighter==actor and academy.trainingGuideTarget==academy.guideTarget
  and academy.trainingReachCharacter==p.Character and rays==1,
@@ -703,7 +713,42 @@ status='Follow the markers'
 check(sample(),'Actor reset did not restore the early cue')
 academy.refreshTrainingGuide(root,{other})
 check(not academy.trainingReachSelection and not academy.trainingGuideFighter,'Missing selected fighter retained the early cue')
+local function cue(short)return academy.trainingGuideCue(status,short,0,false)end
+root.Position=vector(13.05,1,9)
+check(sample() and cue()=='Aim at the fighter and speak','Active Rookie did not offer the early spar cue at 15.9 studs')
+attributes.ResidentActive=false
+actorRoot.Position=vector(0,-100,0)
+check(not cue(),'Live sample reused a newly inactive fighter before refresh')
+local previousRays=rays
+sample()
+check(cue()=='Fighter recovering' and cue(true)=='FIGHTER RESTING' and rays==previousRays,
+ 'Known recovery sent a player in the court back to the route')
+attributes.ResidentActive=nil
+check(not cue(),'Missing state retained the recovery cue')
+sample()
+check(not cue() and not academy.trainingReachSelection,'Unknown actor state offered recovery')
+attributes.ResidentActive=false
+sample()
+check(cue()=='Fighter recovering','Joining during another spar recovery did not explain the wait')
+root.Position=vector(15,29,0)
+sample()
+check(not cue(),'Recovery sent a visitor outside the 3D court to wait')
+root.Position=vector(13.05,1,9)
+sample()
+status='Route unavailable'
+check(not cue(),'Unavailable route reused the recovery cue')
+status='Follow the markers'
+attributes.ResidentActive=true
+actorRoot.Position=vector(0,0,0)
+check(not cue(),'Resting sample advertised a freshly restored fighter')
+blocked=true;sample()
+check(not cue(),'Newly restored fighter behind cover offered a spar cue')
+blocked=false;actorRoot.Position=vector(-14,0,0);previousRays=rays;sample()
+check(not cue() and rays==previousRays,'Newly restored fighter outside launch reach offered a spar cue')
+actorRoot.Position=vector(0,0,0)
+check(sample() and cue()=='Aim at the fighter and speak','Clear restored fighter did not regain the spar cue')
 end
+print('PASS '..checks..' total navigation and compact objective assertions')
 '''
 def run(payload):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='tmp_layout_',dir=root/'tests',delete=False) as f:
@@ -768,14 +813,14 @@ cases = [
     (' and h<346 and w-274>=314',' and w-274>=314','Landscape guide clear button overlaps Talk on taller narrow screens'),
     ('if not selection or selection.kind~="place" or selection.id~="training" then return nil end',
      'if not selection or selection.kind~="place" then return nil end', 'Another destination showed fight instructions'),
-    ('status=="Follow the markers" and ready==true', 'ready==true', 'Unresolved route reused a stale spar cue'),
+    ('status=="Follow the markers" and ready~=nil', 'ready~=nil', 'Unresolved route reused a stale spar cue'),
     ('academy.trainingReachSelection==selection and academy.trainingReachCharacter==p.Character',
      'academy.trainingReachCharacter==p.Character', 'Replaced selection reused a stale spar cue'),
     ('academy.trainingGuideTarget==academy.guideTarget and academy.trainingGuideFighter',
      'academy.trainingGuideFighter', 'Changed tier reused a stale spar cue'),
     (' and academy.trainingReachCharacter==p.Character) then return nil end', ') then return nil end',
      'Respawn reused a stale spar cue'),
-    (' and ready==true\n  and academy.trainingReachSelection', '\n  and academy.trainingReachSelection',
+    (' and ready~=nil and academy.trainingGuideReadiness==ready\n  and academy.trainingReachSelection', '\n  and academy.trainingReachSelection',
      'Unloaded fighter reused a stale spar cue'),
     ('  heading=academy.trainingGuideCue(status,true,voiceCooldown,shielded) or heading', '',
      'Short guide kept directions for a reachable fighter'),
@@ -795,6 +840,14 @@ cases = [
      'Solid cover did not restore directions'),
     ('delta.Magnitude<=academy.trainingLaunchStats().range and ', '',
      'Out-of-range fighter triggered the spar cue or a sightline ray'),
+    ('if active==false then return false end', 'if active==false then return nil end',
+     'Known recovery sent a player in the court back to the route'),
+    ('if active==false then return false end', 'if active~=true then return false end',
+     'Unknown actor state offered recovery'),
+    ('academy.trainingGuideReadiness==ready\n', '(ready==false or academy.trainingGuideReadiness==ready)\n',
+     'Live sample reused a newly inactive fighter before refresh'),
+    ('academy.trainingGuideReadiness==ready\n', '(ready==true or academy.trainingGuideReadiness==ready)\n',
+     'Resting sample advertised a freshly restored fighter'),
     ('if ready==false then return short', 'if false then return short', 'Recovery or progress is missing on the shared tracker'),
     ('or "Sparring pad" end', 'or "Fighter recovering" end', 'An unobserved fighter was reported alive or recovering'),
     (' or data.micReady~=true or beamBlocked()', ' or beamBlocked()', 'Regular guide did not reflect automatic beam availability'),
@@ -842,7 +895,7 @@ cases = [
      'if sourceButton then GuiService.SelectedObject=nil end', 'Compact guide cleared unrelated focus'),
 ]
 for old,new,reason in cases:
-    expected=2 if old in arrival_source else 1
+    expected=1+(old in arrival_source)+(old in training_cue_source)
     assert code.count(old)==expected,old
     result=run(code.replace(old,new))
     assert result.returncode and reason in result.stderr,(old,result.stderr)

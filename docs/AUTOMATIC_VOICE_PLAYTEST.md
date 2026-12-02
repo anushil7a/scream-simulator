@@ -4,6 +4,12 @@
 
 Beams start **OFF**. Use **E** on keyboard, the **BEAMS** button on touch, or **RB/R1** on controller to enable attacks, then allow fresh quiet before speaking. **Normal speech may trigger attacks while ON.** OFF stops attacks without muting the microphone or ordinary proximity voice. No calibration, setup panel or mic-testing area is required. Mic readiness and server voice eligibility still gate attacks, not movement. Actual microphone sensitivity and comfortable-speech behavior remain unverified. Historical calibration-specific checks below are retained as evidence context, not current setup instructions.
 
+## First Rookie fight on a physical phone
+
+Use one voice-eligible account on a physical phone in the approved private test experience. In Nexus Overworld, tap GUIDE and follow the route to Rookie Training. Stay a few steps off the center of the court with the fighter in clear view. Tap BEAMS, go quiet, then speak at a comfortable volume while aiming. Check that the fighter loses HP and stops taking beam damage when the cast ends.
+
+On the first knockout in a fresh, unboosted level-one session, look for the XP and coin receipt, Fighters 1/3 and the recovery cue. Stay still until the fighter returns, then try another cast after cooldown. Record the device, whether ordinary speech triggered a cast, the on-screen amounts and any missing cue. A second nearby listener is needed separately to confirm proximity voice while Beams are OFF.
+
 ## Owner-selected attack audio review
 
 All ten tier assets passed silent local Studio loading; see `tests/evidence/attack-audio-assets-2026-11-09.json`. Actual gameplay listening and City Preview asset access remain pending. Equip each tier 10 through 100 and confirm its assigned sound plays once at original pitch; level 1 is voice-only. Change equipped style between attacks and verify remote listeners hear the attacker's selection, not their own. Short clips should finish naturally; long clips fade with attack end. Compare one and four simultaneous beams near/far, with headphones and speakers. Player voice must remain intelligible; check local-mic ducking, NORMAL/LOW/OFF, end/dodge/respawn/departure and missing-update cleanup. Check that speaker playback does not falsely trigger microphone attacks. Synthetic mix/adapter tests do not establish listening balance. See `assets/audio/README.md` for the exact mapping and mix.

@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Staying at the Rookie court after a knockout
+
+Players following the training guide can fight from outside the center marker. During a knockout, the guide now shows the selected fighter recovering and keeps the challenge count visible. The sparring cue returns when the fighter becomes reachable again. [Phone view during the recovery](images/rookie-court-2026-12-01/rookie-knockout.jpg)
+
 ## Following the first fighter guide
 
 The Rookie route uses dark bronze markers on pale paving. Near a reachable fighter, the guide switches to sparring instructions and the fighter count while the remaining path stays visible. Walking away restores the distance and direction. [Phone playtest at the fountain and the court](images/rookie-court-2026-12-01/rookie-route-and-range.jpg)

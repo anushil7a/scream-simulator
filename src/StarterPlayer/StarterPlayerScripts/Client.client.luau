@@ -1979,6 +1979,7 @@ function academy.refreshTrainingGuide(playerRoot,residents)
  local selection=academy.guideSelection
  academy.trainingGuideFighter=nil
  academy.trainingGuideTarget=nil
+ academy.trainingGuideReadiness=nil
  academy.trainingReachSelection=nil
  academy.trainingReachCharacter=nil
  if not selection or selection.kind~="place" or selection.id~="training" then return end
@@ -1987,9 +1988,13 @@ function academy.refreshTrainingGuide(playerRoot,residents)
   if resident.Parent and resident:GetAttribute("TrainingTier")==tier then
    academy.trainingGuideFighter=resident
    academy.trainingGuideTarget=academy.guideTarget
-   if academy.guide:GetStatus()=="Follow the markers" and academy.trainingReachable(playerRoot,resident) then
-    academy.trainingReachSelection=selection
-    academy.trainingReachCharacter=p.Character
+   if academy.guide:GetStatus()=="Follow the markers" then
+    local readiness=academy.trainingCourtReadiness(playerRoot,resident)
+    if readiness~=nil then
+     academy.trainingGuideReadiness=readiness
+     academy.trainingReachSelection=selection
+     academy.trainingReachCharacter=p.Character
+    end
    end
    return
   end
@@ -2067,17 +2072,20 @@ function academy.trainingNeedsCloser()
  local launchRange=academy.trainingLaunchStats().range
  return (fighterRoot.Position-previewAttackOrigin(root)).Magnitude>launchRange
 end
-function academy.trainingReachable(root,fighter)
- -- Sample with the resident refresh, and use the same court center and solid sightline as combat.
- if not sustainedControl or not root or fighter:GetAttribute("ResidentActive")~=true then return false end
+function academy.trainingCourtReadiness(root,fighter)
+ -- Sample with the resident refresh. Only a known, nearby recovery can use false.
+ if not root then return nil end
  local home=fighter:GetAttribute("TrainingHome")
- if typeof(home)~="Vector3" or (root.Position-home).Magnitude>academy.TrainingRules.Radius then return false end
+ if typeof(home)~="Vector3" or (root.Position-home).Magnitude>academy.TrainingRules.Radius then return nil end
+ local active=fighter:GetAttribute("ResidentActive")
+ if active==false then return false end
+ if not sustainedControl or active~=true then return nil end
  local fighterRoot=fighter:FindFirstChild("HumanoidRootPart")
  local humanoid=fighter:FindFirstChildOfClass("Humanoid")
- if not (fighterRoot and humanoid and humanoid.Health>0) then return false end
+ if not (fighterRoot and humanoid and humanoid.Health>0) then return nil end
  local origin=previewAttackOrigin(root)
  local delta=fighterRoot.Position-origin
- return delta.Magnitude<=academy.trainingLaunchStats().range and not targetLineBlocked(origin,delta,fighter)
+ return (delta.Magnitude<=academy.trainingLaunchStats().range and not targetLineBlocked(origin,delta,fighter)) or nil
 end
 function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if ready==false then return short and "FIGHTER RESTING" or "Fighter recovering" end
@@ -2112,7 +2120,7 @@ function academy.trainingGuideCue(status,short,voiceCooldown,shielded)
  if not selection or selection.kind~="place" or selection.id~="training" then return nil end
  local fighter=academy.trainingGuideTarget==academy.guideTarget and academy.trainingGuideFighter or nil
  local ready=fighter and fighter.Parent and fighter:GetAttribute("ResidentActive")
- if status~="Arrived" and not (status=="Follow the markers" and ready==true
+ if status~="Arrived" and not (status=="Follow the markers" and ready~=nil and academy.trainingGuideReadiness==ready
   and academy.trainingReachSelection==selection and academy.trainingReachCharacter==p.Character) then return nil end
  return academy.trainingArrival(ready,short,voiceCooldown,shielded)
 end
