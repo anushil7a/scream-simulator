@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading Metronome's sweep on a phone
+
+On the iPhone 17 Pro landscape Studio profile, the corrected above-floor test camera aimed up at Metronome from 17 studs away. The lane edges fell below the frame or behind the avatar. Before the change both orientations gave the same instruction. After the change the visible ZoneStatus label showed both “Step left or right” and “Step forward or back” during a single encounter, and reported TextFits for both. The synthetic level-10 beam reduced Metronome from 265 to 208 HP. The player stayed still and took damage. The hint describes the direction across the lane and does not promise a clear walking path.
+
+The control test rotates the marker and camera independently and checks missing geometry, near-vertical views, diagonal views and unconfirmed warnings. A real player still needs to judge whether the cue arrives in time to dodge on a phone or controller.
+
 ## Challenging Chronos at level 10
 
 In two fresh zero-ID Studio sessions from b4f238f0, a temporary level-10 player with 121 HP faced Whispering Metronome (265 HP). Both runs started 17 horizontal studs from the arena center on the same side. Each burst used synthetic microphone power 0.78 for 3.8 seconds. The normal beam protocol, cooldown, hit detection, boss attack selection and reward logic ran. A test-only camera driver tracked the moving target on the iPhone 17 Pro Studio profile.

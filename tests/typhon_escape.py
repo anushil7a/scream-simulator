@@ -207,6 +207,46 @@ assert(not sampleNow(true,true) and card.hint=="Step off the circles","Expired w
 playerAttributes.BossCombatHintSource=nil
 assert(academy.refreshZone()=="Stay in the clear","Absent source lost the cached fallback")
 print("PASS "..count.." Typhon cue states plus shared scan bound and moved Bell Cascade tests")
+do
+ sourceBossId="metronome";boss.Name=sourceBossId;targetSerial=7
+ attributes.BossAttackSerial=7;attributes.BossAttackStyle="PendulumSweep";attributes.BossAttackAt=13
+ attributes.BossAttackImpactSerial=nil;attributes.BossState="Windup"
+ metadata.BossAttackSerial=7;metadata.BossMarkerCount=1;metadata.BossAttackHint="Leave the sweep lane"
+ metadata.BossHintCenter=v(0,0,0);metadata.BossHintRange=35;metadata.BossHintHeight=10
+ local lane=bar(false)
+ lane.CFrame.RightVector=v(1,0,0);lane.CFrame.UpVector=v(0,1,0)
+ local surface=true
+ function lane:FindFirstChild(name) return surface and name=="PendulumSweepTop" and {} or nil end
+ markers={lane}
+ workspace.CurrentCamera={CFrame={LookVector=v(0,0,-1)}}
+ local before=casts
+ cue("Step left or right",10,0,0,"Original lane did not cue its lateral exit")
+ workspace.CurrentCamera.CFrame.LookVector=v(1,0,0)
+ cue("Step forward or back",10,0,0,"Rotated camera did not show the longitudinal escape")
+ workspace.CurrentCamera.CFrame.LookVector=v(1,0,-1).Unit
+ cue("Leave the sweep lane",10,0,0,"Diagonal near-tie received overconfident guidance")
+ workspace.CurrentCamera.CFrame.LookVector=v(.02,.9998,0)
+ cue("Leave the sweep lane",10,0,0,"Near-vertical camera received directional guidance")
+ workspace.CurrentCamera=nil
+ cue("Leave the sweep lane",10,0,0,"Missing camera lost the original cue")
+ workspace.CurrentCamera={CFrame={LookVector=v(0,0,-1)}}
+ lane.CFrame.RightVector=v(0,0,1)
+ cue("Step forward or back",10,0,0,"Rotated warning did not use its actual width axis")
+ lane.CFrame.RightVector=v(1,0,0)
+ surface=false
+ cue("Leave the sweep lane",10,0,0,"Uncertain marker received directional guidance")
+ surface=true
+ cue("Leave the sweep lane",10,4,0,"Near-edge buffer became an inside-lane direction")
+ cue("Stay in the clear",10,8,0,"Safe ground still displayed an escape direction")
+ targetSerial=0
+ cue("Leave the sweep lane",10,0,0,"Unconfirmed participant received a direction")
+ targetSerial=7;attributes.BossAttackImpactSerial=7
+ cue(nil,10,0,0,"Confirmed impact kept the escape direction")
+ attributes.BossAttackImpactSerial=nil
+ cue(nil,13.25,0,0,"Expired marker kept the escape direction")
+ assert(casts==before,"Metronome direction ran a spatial query")
+ print("PASS Metronome short escape cue, actual and rotated width axis, fallback, outside-safe, and no spatial queries")
+end
 """
 
 pre_gate = client.index(' if academy.aimedBossWarning and aimVisible')
@@ -239,6 +279,8 @@ for fragment, replacement, expected in [
     ("if workspace:Blockcast", "if false and workspace:Blockcast", "Obstacle on the left did not redirect"),
     ("and hit.Position.Y or nil", "and hit.Position.Y or position.Y-3", "Suggested a route"),
     ("forward:Dot(cached.forward)>.985", "true", "Rotation retained stale screen direction"),
+    ("local axis=marker.CFrame.RightVector", "local axis=v(1,0,0)", "Rotated warning did not use its actual width axis"),
+    ("if longitudinal-lateral>.25 then", "if false then", "Rotated camera did not show the longitudinal escape"),
 ]:
     assert source.count(fragment) == 1
     control = run(source.replace(fragment, replacement))

@@ -1193,6 +1193,26 @@ function academy.committedBossHint(model,now,position)
   and academy.BossRules.WarningTargets(p.Character,"typhon",serial) then
   return academy.typhonEscape(model,warning,children,now,position) or hint
  end
+ if position and cue==hint and count==1 and model.Name=="metronome"
+  and model:GetAttribute("BossAttackStyle")=="PendulumSweep"
+  and academy.BossRules.WarningTargets(p.Character,"metronome",serial) then
+  local marker,camera=children[1],workspace.CurrentCamera
+  if not camera or marker.Name~="Hazard" or not marker:IsA("Part") or marker.Shape.Name~="Block"
+   or marker.Size.Z<marker.Size.X*1.7 or marker.CFrame.UpVector.Y<.98
+   or not marker:FindFirstChild("PendulumSweepTop") then return cue end
+  local point=marker.CFrame:PointToObjectSpace(position)
+  if math.abs(point.X)>marker.Size.X/2 or math.abs(point.Z)>marker.Size.Z/2 then return cue end
+  local look=camera.CFrame.LookVector
+  local forward=Vector3.new(look.X,0,look.Z)
+  if forward.Magnitude<.15 then return cue end
+  forward=forward.Unit
+  -- The marker's local X is its width. Compare crossings in the camera's movement plane.
+  local axis=marker.CFrame.RightVector
+  local lateral=math.abs(axis:Dot(forward:Cross(Vector3.yAxis)))
+  local longitudinal=math.abs(axis:Dot(forward))
+  if lateral-longitudinal>.25 then return "Step left or right" end
+  if longitudinal-lateral>.25 then return "Step forward or back" end
+ end
  return cue
 end
 -- Revalidate the accent-selected encounter before using its live position cue.
