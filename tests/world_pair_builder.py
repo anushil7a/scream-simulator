@@ -62,11 +62,13 @@ with tempfile.TemporaryDirectory() as directory:
         for module in ("Profiles.luau", "Commerce.luau"):
             assert (server / module).read_bytes() == (ROOT / "src/ServerScriptService" / module).read_bytes()
         if role == "Hall":
+            assert not (server / "CivicTrees.rbxm").exists(), "Overworld trees leaked into the PvP place"
             config = (work / "src/ReplicatedStorage/Shared/Config.luau").read_text()
             assert "Config.ProfileQuestCatalog=Config.Quests\nConfig.Quests={}" in config
             assert "Config.ResonanceLayout.IsSafeApron(p)" in config
             assert "BeachVolley.Start(workspace.ScreamSimulatorWorld)" not in bootstrap
         else:
+            assert (server / "CivicTrees.rbxm").read_bytes() == (builder.STAGE / "CivicTrees.rbxm").read_bytes()
             assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
             assert "local coins" not in bootstrap
 

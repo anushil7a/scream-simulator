@@ -2,6 +2,12 @@
 
 Source inspection: October 2, 2026. Applies to `feature/microphone-city-redesign`, not the historical published version 32.
 
+## Nexus tree models on the current development branch
+
+The six plaza trees use Kay Lousberg’s `Tree_1_C_Color1`. The three pines on the east overlook use `Tree_3_C_Color1`. Both come from the owner-supplied *KayKit Forest Nature Pack 1.0 FREE*. Its included license grants CC0 use. The source OBJ SHA-256 hashes are `b9d9fa054391177a411c7705ca9ccde0012a383a6dfdc0ea6da166c2bc69fbf7` and `c66d6b71fccf6900d6b9bb1090529e70032bed312aa95600bc99ef3ae9b1e791`, respectively. [Kay Lousberg](https://kaylousberg.com/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+Blender reduced the plaza and overlook source meshes from 1,364 and 2,228 triangles to 172 and 181 respectively before the Studio bake. Each template contains one bark union, one foliage union and one trunk collider. The nine planted models use 27 parts in total. Both templates live in `staging/master-overworld/CivicTrees.rbxm`. The Overworld builder includes them in ServerScriptService. The district script plants them at varied heights and rotations. The eight feather-leaved date palms are original Roblox geometry. [Date palm reference](https://ask.ifas.ufl.edu/publication/ST439)
+
 ## Authored geometry and visuals
 
 - `src/ServerScriptService/City.luau`: city buildings, storefronts, courtyards, roads, promenade, beach furniture, lookout, pier, soccer court, terrain water and coastal backdrop. Geometry is generated from Roblox primitives and built-in materials. No imported city mesh pack is referenced by current source.

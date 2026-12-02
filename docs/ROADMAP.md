@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Trees at Nexus and the Garden
+
+Six plaza beds hold broadleaf trees from the supplied KayKit forest pack. Three stone-pine silhouettes frame the east overlook above the seat. The Meridian, Garden and coastal approaches have eight date palms with divided, drooping fronds. Their original trunks still govern movement and beam cover. [Tree models and license](ASSET_INVENTORY.md#nexus-tree-models-on-the-current-development-branch)
+
 ## Recognizing the Hall and Stormbreak on arrival
 
 Resonance Hall has a concert stage behind the north wall, seating along the sides and two lighting booms over the first pair of fighting-floor speakers. The protected apron, welcome message and Settings now name the Overworld portal in the paired Hall. The standalone practice place still names Training Landing. Stormbreak’s lighthouse has a pitched copper lantern roof, gallery rail and a keeper’s entrance that can be picked out from the harbor approach.

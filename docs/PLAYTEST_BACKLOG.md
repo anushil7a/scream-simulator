@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Nexus trees and Garden palms
+
+Six plaza planters now use broadleaf trees and the east overlook has three spreading pines from the supplied KayKit pack. The ground shrubs in the plaza still share the planting beds. A close Studio view showed the three overlook trunks meeting the soil. Their measured footholds agreed with the bed surface within 0.001 stud. The nine models use 18 visual unions and nine solid trunk colliders. [Matched plaza and overlook views](images/nexus-trees-2026-12-02/plaza-and-overlook.jpg)
+
+Eight palms now have divided leaves and ringed bark. Native checks compared the original trunks’ sizes, transforms, materials and collision flags against the authored layout. The direct child bark sleeve stays aligned with the physical trunk. Both the foliage and the sleeve allow beam queries to pass. Six existing coastal palms retain their previous artwork. [Matched desktop and phone-profile palm views](images/nexus-trees-2026-12-02/date-palms.jpg)
+
+Eight no-jump walks on the four adjacent routes took 0.80–1.95 seconds. The 36 floor samples and 16 sightline probes matched the previous map. A constrained physics probe hit the two trunk types at 3.57 and 3.44 studs of travel. Disabling just the respective collider let the probe travel 6.86 and 6.88 studs. Removing a crown and turning a palm bark sleeve sideways each failed the native regression. Restoring the fixtures passed all nine tree, eight palm and 36 trunk-ray checks.
+
+The Studio rehearsal used zero universe and place IDs. The reopened Rojo place displayed the embedded art on desktop and in the iPhone 7 landscape emulator. A separate reviewer inspected both profiles. Physical-phone frame time and public-client delivery remain unmeasured.
+
 ## Concert stage and harbor lighthouse
 
 Eight paired Studio views covered the Hall at spawn, rally, midfloor and center, on desktop Automatic graphics and the iPhone 7 landscape profile. The waveform stage was visible from the center on desktop and from spawn on the phone profile. Desktop Automatic culled the distant stage at spawn and midfloor. The nearer lighting booms remained visible from spawn. The normal small-phone HUD still obscures part of the physical “Cross the line” sign. [Matched Hall views](images/hall-and-harbor-2026-12-02/hall-stage.jpg)

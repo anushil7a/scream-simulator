@@ -1,5 +1,6 @@
 """Install the Nexus arrival signs and kiosk actions in the disposable stage."""
 from pathlib import Path
+from shutil import copyfile
 
 from build import replace_once
 
@@ -27,6 +28,7 @@ end)
 
 
 def apply(server: Path, client: Path):
+    copyfile(Path(__file__).with_name("CivicTrees.rbxm"), server / "CivicTrees.rbxm")
     geometry = server / "Map10FinishGeometry.luau"
     # Keep the city subtitle below the larger direction panel and both posts on the existing bases.
     replace_once(

@@ -229,6 +229,51 @@ local function amphitheatreRetainingFace(parent)
     end
 end
 
+-- The two authored models share a ten-stud height and a pivot at the foot of the trunk.
+local function plantTree(parent, species, name, origin, height)
+    local templates=script.Parent:FindFirstChild("CivicTrees")
+    local template=templates and templates:FindFirstChild(species)
+    if not (template and template:IsA("Model") and template:FindFirstChild("Pine trunk base")) then
+        return false
+    end
+    local tree=template:Clone()
+    tree.Name=name
+    tree.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    tree.WorldPivot=CFrame.identity
+    tree:ScaleTo(height/10)
+    tree:PivotTo(origin)
+    tree.Parent=parent
+    return true
+end
+
+local function nexusPlazaTrees(parent)
+    local finishing=parent.Parent:FindFirstChild("Map10Finishing")
+    local landmark=finishing and finishing:FindFirstChild("Landmark")
+    if not landmark then return end
+    local planters={
+        {"-388_-326",13.4}, {"-216_-326",12.9}, {"-400_-369",12.6},
+        {"-205_-369",13.5}, {"-469_-218",12.2}, {"-128_-217",13.1},
+    }
+    for _,planter in planters do
+        local suffix,height=table.unpack(planter)
+        local key="LandmarkPlazaGarden"..suffix
+        local trunk=landmark:FindFirstChild(key.."Trunk1")
+        local crown=landmark:FindFirstChild(key.."Cypress1")
+        local soil=landmark:FindFirstChild(key.."Soil")
+        if not (trunk and crown and soil and trunk:IsA("BasePart") and crown:IsA("BasePart") and soil:IsA("BasePart")) then continue end
+        local towardSoil=soil.Position-trunk.Position
+        local yaw=math.atan2(-towardSoil.Z,towardSoil.X)
+        local origin=V(trunk.Position.X,soil.Position.Y+soil.Size.X/2,trunk.Position.Z)*CF(0,yaw,0)
+        if not plantTree(parent,"Plaza","Nexus plaza tree "..suffix,origin,height) then continue end
+        trunk:Destroy()
+        crown:Destroy()
+        -- Cypress0 is the old tree's second crown, suspended three studs above
+        -- the soil. Cypress2 is the separate shrub growing in the same planter.
+        local secondary=landmark:FindFirstChild(key.."Cypress0")
+        if secondary then secondary:Destroy() end
+    end
+end
+
 -- Dress only the two open pockets beside the original northern pavilion.
 local function nexusCivicTerraces(parent)
     local model=group(parent,"Nexus · civic garden terraces")
@@ -271,20 +316,104 @@ local function nexusCivicTerraces(parent)
     stonework(east,"East garden bed",3,1.65,-4.3,31,1.85,12.4,stone,Enum.Material.Slate,true)
     stonework(east,"East garden cap",3,2.55,1.7,31.4,.22,.52,limestone,Enum.Material.Limestone,false)
     stonework(east,"East garden soil",3,2.62,-4.3,30.65,.1,11.8,soil,Enum.Material.Grass,false)
-    for _,tree in {{-7,-4.6,12,8},{2,-6.2,18,11},{12,-4.4,14,9}} do
-        local x,z,height,width=table.unpack(tree)
-        stonework(east,"Garden tree trunk",x,3.1+height*.30,z,1.05,height*.66,1.05,cedar,Enum.Material.Wood,false)
-        block(model,"Angular garden crown",east*V(x,3.1+height*.67,z)*CF(0,math.rad(x*3),.09),
-            vec(width,height*.58,width*.72),leaf,Enum.Material.Grass,false,true)
-        block(model,"Sunward garden crown",east*V(x+.8,3.1+height*.77,z+1.1)*CF(0,math.rad(58),-.19),
-            vec(width*.72,height*.61,width*.56),youngLeaf,Enum.Material.Grass,false,true)
+    for index,tree in {{-7,-4.6,12.2,-.9},{2,-6.2,16.2,2.6},{12,-4.4,13.7,1.3}} do
+        local x,z,height,yaw=table.unpack(tree)
+        plantTree(model,"Overlook","East overlook pine "..index,east*V(x,2.67,z)*CF(0,yaw,0),height)
     end
     stonework(east,"Overlook stone seat",13,1.68,7.7,10,.68,2.2,limestone,Enum.Material.Limestone,true)
     stonework(east,"Overlook seat bed",13,1.05,7.7,8,.97,1.6,stone,Enum.Material.Slate,true)
 end
 
+local function datePalmCrown(parent,name,trunk,phase)
+    local crown=group(parent,name.." feathered crown")
+    local origin=trunk.CFrame*V(0,trunk.Size.Y/2,0)
+    local span=trunk.Size.Y
+    local diameter=math.min(trunk.Size.X,trunk.Size.Z)
+    local rib=Color3.fromRGB(133,150,83)
+    local lower=Color3.fromRGB(83,127,68)
+    local upper=Color3.fromRGB(126,161,83)
+    local tip=Color3.fromRGB(105,147,77)
+    local function bark(name,y,length,width,color)
+        local frame=origin*V(0,y,0)*CF(0,0,math.pi/2)
+        local part=block(crown,name,frame,vec(length,width,width),color,Enum.Material.Wood,false)
+        part.Shape=Enum.PartType.Cylinder
+        part.CastShadow=false
+    end
+    -- The tinted inner core remains visible if the cosmetic bark is still streaming.
+    trunk.Color=Color3.fromRGB(101,72,50)
+    local core=Instance.new("SpecialMesh")
+    core.Name="Palm bark core"
+    core.MeshType=Enum.MeshType.Brick
+    core.Scale=vec(.64,1,.64)
+    core.Parent=trunk
+    local skin=block(trunk,"Rounded palm bark",trunk.CFrame*CF(0,0,math.pi/2),
+        vec(span,.955*diameter,.955*diameter),Color3.fromRGB(119,88,60),Enum.Material.Wood,false)
+    skin.Shape=Enum.PartType.Cylinder
+    for _,at in {.18,.39,.62,.81} do
+        bark("Palm leaf scar",-span*(1-at),.024*span,diameter,Color3.fromRGB(99,73,51))
+    end
+    bark("Palm crown collar",.012*span,.084*span,1.27*diameter,Color3.fromRGB(108,98,56))
+
+    local function leaf(name,from,to,width,roll,color)
+        local direction=(to-from).Unit
+        local transverse=CFrame.fromAxisAngle(direction,roll):VectorToWorldSpace(direction:Cross(Vector3.yAxis).Unit)
+        local normal=direction:Cross(transverse)
+        local frame=CFrame.fromMatrix((from+to)/2,normal,direction,transverse)
+        local part=block(crown,name,frame,vec(.042*span,(to-from).Magnitude,width),color,Enum.Material.Grass,false,true)
+        part.CastShadow=false
+    end
+    for frond,offset in {0,1.49,3.08,4.77,.86,3.48} do
+        -- The shorter, upright inner fronds break the profile of the drooping outer ring.
+        local young=frond>=5
+        local frame=origin*CF(0,phase+offset,0)
+        local reach=(young and .69 or 1)+(frond%3-1)*.07
+        local lift=young and .17 or (frond%3-1)*.025
+        local function node(across,y,out)
+            return frame:PointToWorldSpace(vec(across,y,out*reach)*span)
+        end
+        local first=node(0,-.022,0)
+        local arch=node(-.027,.176+lift,.23)
+        local bend=node(.013,.129+lift,.45)
+        for index,segment in {{first,arch,young and .109 or .078},{arch,bend,young and .148 or .124}} do
+            local a,b,width=table.unpack(segment)
+            local banking=(frond%2==0 and 1 or -1)*.25
+            local chord=CFrame.lookAt((a+b)/2,b)*CF(0,0,banking)
+            local part=block(crown,"Frond rib",chord,vec(width*span,.042*span,(b-a).Magnitude+.021*span),
+                index==1 and rib or young and upper or tip,Enum.Material.Grass,false)
+            part.CastShadow=false
+        end
+        leaf("Frond tip",bend,node(.049,-.096+lift,.68),(young and .129 or .122)*span,.40,young and upper or lower)
+        for _,side in {-1,1} do
+            leaf("Frond leaflet",arch,node(side*.143,-.007+lift,.41),.125*span,side*.70,young and upper or lower)
+            if not young then
+                leaf("Frond leaflet",arch:Lerp(bend,.62),node(side*.114,-.07+lift,.56),.099*span,side*.71,tip)
+            end
+        end
+    end
+end
+
+local function renewPalmCrowns(parent)
+    local world=parent.Parent
+    for index,name in {"Palm3","Palm4","Palm5","Palm6","Palm7","Palm8","Palm9","GardenTree3"} do
+        local trunk=world:FindFirstChild(name.."Trunk")
+        if not (trunk and trunk:IsA("BasePart")) then continue end
+        local blades={}
+        for blade=0,4 do
+            local old=world:FindFirstChild(name.."Palm"..blade)
+            if old and old:IsA("BasePart") and not old.CanCollide and not old.CanQuery then
+                table.insert(blades,old)
+            end
+        end
+        if #blades~=5 then continue end
+        datePalmCrown(parent,name,trunk,index*.39)
+        for _,old in blades do old:Destroy() end
+    end
+end
+
 return function(parent)
+    nexusPlazaTrees(parent)
     nexusCivicTerraces(parent)
+    renewPalmCrowns(parent)
     titanResonator(parent)
     amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
