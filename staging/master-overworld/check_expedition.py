@@ -86,7 +86,13 @@ for i,shard in ipairs(shards)do
  dial.Triggered.fire(p); assert(not p.Character.last)
  root2.Position=dial.Parent.Position; dial.Triggered.fire(other); assert(not other.Character.last)
  root.Position=dial.Parent.Position; dial.Triggered.fire(p); assert(p.Character.last)
- assert((p.Character.last.Position-shard.Parent.Position).Magnitude<4)
+ local crystal=shard.Parent
+ local arrival=p.Character.last.Position
+ -- Even the tilted crystal fits within its bounding sphere. Keep a 3-stud avatar width clear of it.
+ local shardRadius=crystal.Size.Magnitude/2
+ assert(arrival.Z-1.5>crystal.Position.Z+shardRadius,"Return arrival overlaps the survey shard")
+ assert(arrival.X==crystal.Position.X and math.abs(arrival.Y-crystal.Position.Y-2)<.001
+  and arrival.Z==crystal.Position.Z+5,"Return arrival drifted from the verified landing")
  p.Character.last=nil
 end
 service.PlayerRemoving.fire(p)
@@ -99,3 +105,10 @@ if __name__ == "__main__":
         path = Path(temp) / "survey.luau"
         path.write_text(PRE+"\nlocal init=(function()\n"+body+"\nend)()\n"+CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
+        offset = "local arrival=pad.Position+Vector3.new(0,4,5)"
+        assert body.count(offset) == 1
+        centered = body.replace(offset, "local arrival=pad.Position+Vector3.new(0,4,0)")
+        path.write_text(PRE+"\nlocal init=(function()\n"+centered+"\nend)()\n"+CHECK, encoding="utf-8")
+        control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
+        assert control.returncode and "Return arrival overlaps the survey shard" in control.stderr, control.stderr
+        print("PASS centered-return negative control")

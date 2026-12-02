@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Landing beside survey crystals
+
+The Chronos return dial previously placed the player directly on the shard. After the avatar settled, Roblox counted 11 intersecting character parts and accessory handles, including the torso. All six Nexus dials now land the player five studs beside the crystal. Each regional arrival was checked against solid floor and a clear 3 by 5.7 by 3 stud standing volume.
+
+In a fresh zero-ID Studio session a player was positioned at each interaction, attuned all six shards and returned through each matching Nexus dial using simulated holds on the normal prompts. Settled positions were 4.994 to 5.003 studs along world +Z from the crystal, with zero intersecting character parts at every destination. Floors included the Academy and Volcano plateaus, Titan and Coast island ground, Shrine Approach and the grotto shelf. The six-route regression rejects the former centered placement. Different avatar sizes and live streaming remain open.
+
 ## Finding Rookie Training from the Nexus fountain
 
 The spawn sign now gives its gold left arrow a separate space beside the training title. Its first enlarged placement tucked the end of TRAINING behind MAP on the smaller phone. Moving the existing sign and posts 3.2 studs toward the plaza center cleared the title in both captured views. [Paired spawn views on the two landscape phone profiles](images/rookie-court-2026-12-01/phone-wayfinding.jpg).

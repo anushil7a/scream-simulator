@@ -221,7 +221,7 @@ return function(parent,claimDaily,notify)
         dial.Shape=Enum.PartType.Cylinder
         terminal:SetAttribute("SurveyKey",key)
         terminal:SetAttribute("SurveyDial",true)
-        local arrival=pad.Position+Vector3.new(0,4,0)
+        local arrival=pad.Position+Vector3.new(0,4,5)
         prompt(terminal,"Travel",name,function(player,character)
             if discoveries[player] and discoveries[player][i] then character:PivotTo(CFrame.new(arrival)) end
         end)
