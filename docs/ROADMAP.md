@@ -101,7 +101,7 @@ The [Caldera–Astral viaduct](PLAYTEST_BACKLOG.md#recognizing-the-calderaastral
 
 The [Eclipse Shrine arrival](PLAYTEST_BACKLOG.md#seeing-the-eclipse-shrine-from-the-causeway) passed native approach, combat and visual checks. The [compact level-lock card](PLAYTEST_BACKLOG.md#one-level-requirement-on-compact-touch-screens) now restores the overhead label on loss of aim or host visibility.
 
-The [boss warning roster](PLAYTEST_BACKLOG.md#reading-boss-warnings-at-floor-level) covers all fourteen patterns in local Studio. The next field check is whether players can identify a safe route while the camera and boss move, especially on the light paving at the coliseum.
+The [boss warning roster](PLAYTEST_BACKLOG.md#reading-boss-warnings-at-floor-level) covers all fourteen patterns in local Studio. A follow-camera desktop fight also confirmed a walkable gap between Aurelia’s lanes on the light coliseum paving while the player fired a yellow beam. The next field check is how a new player reads those lanes on a physical phone with another player firing nearby.
 
 The [Metronome sickle study](BOSS_FIDELITY_REVIEW.md#whispering-metronomes-sickle) passed the native silhouette and moving-pose review. The [Pendulum Sweep camera check](PLAYTEST_BACKLOG.md#seeing-the-metronome-through-pendulum-sweep) records the corrected low-angle wash and the remaining physical-device checks.
 
