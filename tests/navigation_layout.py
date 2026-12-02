@@ -66,7 +66,7 @@ check(meter.Position.x==14 and meter.Position.y==164 and meter.Position.x+meter.
 meterLayout(750,323,true)
 check(meter.Position.x==-115 and meter.Position.y==-96 and meter.Size.y==84 and meter.RecentAmplitude.Visible,
  'Full meter did not restore after resize')
-local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput)
+local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput,earlyReach)
  local Config={ResonanceLayout=preview and {} or nil}
  local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
  local UIS={PreferredInput=preferredInput or (touch and 'touch' or 'keyboard')}
@@ -84,6 +84,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.trainingNeedsCloser=function()return voice and voice.far end
  academy.trainingWarning=voice and voice.strike or false
  local protectionRemaining=voice and voice.protected and 1 or 0
+ local p={Character={}}
  __ARRIVAL__
  local devPanel={Visible=false}
  local function offset(x,y)return {X={Offset=x},Y={Offset=y}}end
@@ -98,6 +99,9 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guideSelection=selection
  academy.marPosition=marPosition
  academy.trainingGuideFighter=fighterReady~=nil and {Parent={},GetAttribute=function()return fighterReady end} or nil
+ academy.trainingGuideTarget=academy.guideTarget
+ academy.trainingReachSelection=earlyReach and selection or nil
+ academy.trainingReachCharacter=earlyReach and p.Character or nil
  academy.guide={GetStatus=function()return routeStatus or 'Follow the markers',42,'N' end}
  academy.trainingGuideButton={}
  academy.canGuideTraining=function()return not active and not selected end
@@ -133,10 +137,14 @@ check(arrival=='Sparring pad\nFighters 1/3','An unobserved fighter was reported 
 _,_,_,arrival=visibility(false,true,false,true,{X=666,Y=316},training,'Arrived',false,true,1)
 check(arrival=='Hit the fighter to spar\nFighters 1/3','A returned fighter did not restore the action')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Follow the markers')
-check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Training arrival cue appears before reaching the pad')
-_,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='place',id='gardens'},'Arrived')
+check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Unconfirmed fighter cut short the training route')
+_,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},training,'Follow the markers',false,true,0,nil,nil,nil,true)
+check(arrival=='Training courtyard\nHit the fighter to spar','Regular guide kept directions for a reachable fighter')
+_,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Finding a route',false,true,0,{ready=true},nil,nil,true)
+check(arrival=='Training courtyard\nFinding a route · 42 studs N','Unresolved route reused a stale spar cue')
+_,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='place',id='gardens'},'Arrived',false,true)
 check(arrival=='Training courtyard\nArrived · 42 studs N','Another destination showed fight instructions')
-_,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='quest',id='training'},'Arrived')
+_,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},{kind='quest',id='training'},'Arrived',false,true)
 check(arrival=='Training courtyard\nArrived · 42 studs N','Another guide type showed fight instructions')
 local portal={kind='place',id='hall_portal'}
 local _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Arrived')
@@ -206,6 +214,9 @@ start=s.index('function academy.isPlayerQuest(')
 player_quest=s[start:s.index('function academy.starterCoinAction(',start)]
 start=s.index('academy.compactObjective=button(')
 compact_ui=s[start:s.index('\nacademy.guideMenu=',start)]
+reach_start=s.index('function academy.trainingReachable(')
+reach_source=s[reach_start:s.index('function academy.trainingArrival(',reach_start)]
+compact_ui=compact_ui.replace(reach_source,'')
 start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
 compact_render=s[start:s.index('\n local guideUsesTracker=false',start)]
 start=s.index(' local trainingTop=academy.trainingTopObjective(viewport,touch)')
@@ -277,6 +288,30 @@ academy.refreshCompactObjective(true)
 b.Activated();refresh(true)
 check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Compact training route missing progress or Clear')
 academy.refreshCompactObjective(true);check(b.Text=='CLEAR\nEn route\n1/3','Tight row concealed the active route clear action')
+academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end}
+academy.guideTarget={label='Rookie Training'}
+academy.trainingGuideTarget=academy.guideTarget
+academy.trainingReachSelection=academy.guideSelection
+academy.trainingReachCharacter=p.Character
+refresh(true);check(b.Text=='HIT TO SPAR\n1/3 · Clear','Short guide kept directions for a reachable fighter')
+academy.guideSelection={kind='place',id='training'}
+refresh(true);check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Replaced selection reused a stale spar cue')
+academy.trainingReachSelection=academy.guideSelection
+academy.trainingReachCharacter={}
+refresh(true);check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Respawn reused a stale spar cue')
+academy.trainingReachCharacter=p.Character
+academy.trainingGuideFighter.Parent=nil
+refresh(true);check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Unloaded fighter reused a stale spar cue')
+academy.trainingGuideFighter.Parent={}
+academy.guideTarget={label='Brawler Training'}
+refresh(true);check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Changed tier reused a stale spar cue')
+status='Arrived'
+refresh(true);check(b.Text=='SPARRING PAD\n1/3 · Clear','Changed tier reused the old actor at arrival')
+status='Follow the markers'
+academy.guideTarget=nil
+academy.trainingGuideTarget=nil
+academy.trainingReachSelection=nil
+academy.trainingReachCharacter=nil
 status='Arrived'
 academy.guideSelection={kind='place',id='hall_portal'}
 refresh(true);check(b.Text=='Clear guide\nHold prompt','Compact portal objective omits the touch hold')
@@ -563,6 +598,7 @@ check(refreshes==3,'Steady Galaxy idle relaid out the HUD')
 academy.guideSelection={kind='place',id='training'}
 academy.guideTarget={label='Rookie Training'}
 academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end,FindFirstChild=function()return fighterRoot end}
+academy.trainingGuideTarget=academy.guideTarget
 academy.trainingMovement=nil
 sustainedControl={armed=false,gate={needsQuiet=false,onset=0,OnPower=.33}}
 data.micReady=true;data.activeQuest=nil;data.questTime=0;status='Arrived'
@@ -598,6 +634,76 @@ academy.layoutObjectiveNav({X=491,Y=150},false,false);refresh(true)
 check(not b.Visible,'PvP place exposed the desktop Academy objective')
 end
 print('PASS '..checks..' total navigation and compact objective assertions')
+'''
+refresh_start=s.index('function academy.refreshTrainingGuide(')
+refresh_end=s.index('\nend',refresh_start)+len('\nend')
+code+=r'''
+do
+local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
+local data={level=1}
+local p={Character={}}
+local sustainedControl={}
+local function vector(x,y,z)
+ return setmetatable({X=x,Y=y,Z=z},{__sub=function(a,b)
+  return {Magnitude=math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)}
+ end})
+end
+local function typeof(value)return type(value)=='table' and getmetatable(value)~=nil and 'Vector3' or type(value) end
+local function previewAttackOrigin(root)return vector(root.Position.X,root.Position.Y+1.4,root.Position.Z) end
+local blocked,rays=false,0
+local function targetLineBlocked(origin,delta,model)
+ check(origin.Y>0 and delta.Magnitude>0 and model.Parent,'Reach used the wrong sightline')
+ rays+=1
+ return blocked
+end
+function academy.trainingLaunchStats()return {range=22}end
+local status='Follow the markers'
+academy.guide={GetStatus=function()return status end}
+''' + reach_source + s[refresh_start:refresh_end] + r'''
+
+local root={Position=vector(10,1,9)}
+local attributes={TrainingTier=academy.TrainingRules.Recommended(data.level).id,TrainingHome=vector(0,0,0),ResidentActive=true}
+local actorRoot={Position=vector(0,0,0)}
+local humanoid={Health=10}
+local actor={Parent={},GetAttribute=function(_,name)return attributes[name]end,
+ FindFirstChild=function()return actorRoot end,FindFirstChildOfClass=function()return humanoid end}
+local other={Parent={},GetAttribute=function()return 'other-tier' end}
+local selection={kind='place',id='training'}
+academy.guideSelection=selection
+academy.guideTarget={label='Rookie Training'}
+local function sample()
+ academy.refreshTrainingGuide(root,{other,actor})
+ return academy.trainingReachSelection==selection
+end
+check(sample() and academy.trainingGuideFighter==actor and academy.trainingGuideTarget==academy.guideTarget
+ and academy.trainingReachCharacter==p.Character and rays==1,
+ 'Reachable streamed fighter stayed in travel guidance beyond the arrival radius')
+blocked=true
+check(not sample() and academy.trainingReachCharacter==nil and rays==2,'Solid cover did not restore directions')
+blocked=false
+root.Position=vector(33,0,0);actorRoot.Position=vector(30,0,0)
+check(not sample() and rays==2,'Reachable fighter outside the court replaced directions')
+root.Position=vector(15,29,0);actorRoot.Position=vector(14,28,0)
+check(not sample() and rays==2,'Court gate ignored elevation')
+root.Position=vector(32,0,0);actorRoot.Position=vector(30,0,0)
+check(sample() and rays==3,'Court boundary excluded the server radius')
+actorRoot.Position=vector(8,0,0)
+check(not sample() and rays==3,'Out-of-range fighter triggered the spar cue or a sightline ray')
+root.Position=vector(10,1,9);actorRoot.Position=vector(0,0,0)
+attributes.TrainingHome=nil
+check(not sample() and rays==3,'Missing TrainingHome triggered a spar cue')
+attributes.TrainingHome=vector(0,0,0);attributes.ResidentActive=false
+check(not sample() and rays==3,'Inactive fighter triggered a spar cue')
+attributes.ResidentActive=true;humanoid.Health=0
+check(not sample() and rays==3,'Dead fighter triggered a spar cue')
+humanoid.Health=10
+status='Arrived'
+check(not sample() and academy.trainingGuideFighter==actor and rays==3,'Arrived guide needlessly resampled reach')
+status='Follow the markers'
+check(sample(),'Actor reset did not restore the early cue')
+academy.refreshTrainingGuide(root,{other})
+check(not academy.trainingReachSelection and not academy.trainingGuideFighter,'Missing selected fighter retained the early cue')
+end
 '''
 def run(payload):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='tmp_layout_',dir=root/'tests',delete=False) as f:
@@ -660,8 +766,35 @@ cases = [
     ('and not (guideUsesTracker and academy.guidePanel.Visible)','and true','Selected route does not replace idle progress'),
     ('w-274>=314 and defaultY+50<=h-102','true','Tracker enters thumbstick lane'),
     (' and h<346 and w-274>=314',' and w-274>=314','Landscape guide clear button overlaps Talk on taller narrow screens'),
-    ('status=="Arrived" and selection.kind=="place" and selection.id=="training"', 'status=="Arrived" and selection.kind=="place"', 'Another destination showed fight instructions'),
-    ('status=="Arrived" and selection.kind=="place" and selection.id=="training"', 'selection and selection.kind=="place" and selection.id=="training"', 'Training arrival cue appears before reaching the pad'),
+    ('if not selection or selection.kind~="place" or selection.id~="training" then return nil end',
+     'if not selection or selection.kind~="place" then return nil end', 'Another destination showed fight instructions'),
+    ('status=="Follow the markers" and ready==true', 'ready==true', 'Unresolved route reused a stale spar cue'),
+    ('academy.trainingReachSelection==selection and academy.trainingReachCharacter==p.Character',
+     'academy.trainingReachCharacter==p.Character', 'Replaced selection reused a stale spar cue'),
+    ('academy.trainingGuideTarget==academy.guideTarget and academy.trainingGuideFighter',
+     'academy.trainingGuideFighter', 'Changed tier reused a stale spar cue'),
+    (' and academy.trainingReachCharacter==p.Character) then return nil end', ') then return nil end',
+     'Respawn reused a stale spar cue'),
+    (' and ready==true\n  and academy.trainingReachSelection', '\n  and academy.trainingReachSelection',
+     'Unloaded fighter reused a stale spar cue'),
+    ('  heading=academy.trainingGuideCue(status,true,voiceCooldown,shielded) or heading', '',
+     'Short guide kept directions for a reachable fighter'),
+    ('local trainingCue=academy.trainingGuideCue(status,false,voiceCooldown,protectionRemaining>0)',
+     'local trainingCue=status=="Arrived" and academy.trainingGuideCue(status,false,voiceCooldown,protectionRemaining>0)',
+     'Regular guide kept directions for a reachable fighter'),
+    ('or (root.Position-home).Magnitude>academy.TrainingRules.Radius', '',
+     'Reachable fighter outside the court replaced directions'),
+    ('(root.Position-home).Magnitude>academy.TrainingRules.Radius',
+     '(root.Position-home).Magnitude>=academy.TrainingRules.Radius', 'Court boundary excluded the server radius'),
+    ('(root.Position-home).Magnitude', 'math.abs(root.Position.X-home.X)',
+     'Court gate ignored elevation'),
+    ('typeof(home)~="Vector3" or (root.Position-home).Magnitude>academy.TrainingRules.Radius',
+     'home and (root.Position-home).Magnitude>academy.TrainingRules.Radius', 'Missing TrainingHome triggered a spar cue'),
+    ('delta.Magnitude<=academy.trainingLaunchStats().range and not targetLineBlocked(origin,delta,fighter)',
+     'delta.Magnitude<=academy.trainingLaunchStats().range and not (targetLineBlocked(origin,delta,fighter) and false)',
+     'Solid cover did not restore directions'),
+    ('delta.Magnitude<=academy.trainingLaunchStats().range and ', '',
+     'Out-of-range fighter triggered the spar cue or a sightline ray'),
     ('if ready==false then return short', 'if false then return short', 'Recovery or progress is missing on the shared tracker'),
     ('or "Sparring pad" end', 'or "Fighter recovering" end', 'An unobserved fighter was reported alive or recovering'),
     (' or data.micReady~=true or beamBlocked()', ' or beamBlocked()', 'Regular guide did not reflect automatic beam availability'),
@@ -669,7 +802,8 @@ cases = [
     ('if inputMuted or not windowFocused', 'if not windowFocused', 'Regular guide did not reflect automatic beam availability'),
     ('if voiceCooldown>0 then return short', 'if false then return short', 'automatic beam availability: Wait for cooldown'),
     ('if sustainedControl.gate.needsQuiet or os.clock()', 'if os.clock()', 'automatic beam availability: Go quiet, then speak'),
-    ('status=academy.trainingArrival(ready,false,voiceCooldown,protectionRemaining>0)', 'status=academy.trainingArrival(ready,false,0,protectionRemaining>0)', 'automatic beam availability: Wait for cooldown'),
+    ('local trainingCue=academy.trainingGuideCue(status,false,voiceCooldown,protectionRemaining>0)',
+     'local trainingCue=academy.trainingGuideCue(status,false,0,protectionRemaining>0)', 'automatic beam availability: Wait for cooldown'),
     ('if shielded then return short', 'if false then return short', 'automatic beam availability: Wait for spawn shield'),
     ('["SPAWN SHIELD"]="Shield"', '["SPAWN SHIELD"]="Guide"', 'Tight route lost its shield status or Clear'),
     ('local movement=academy.trainingMovement','local movement=nil','Compact route lost its dodge wait instruction'),

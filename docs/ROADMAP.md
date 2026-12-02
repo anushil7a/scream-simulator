@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Following the first fighter guide
+
+The Rookie route uses dark bronze markers on pale paving. Near a reachable fighter, the guide switches to sparring instructions and the fighter count while the remaining path stays visible. Walking away restores the distance and direction. [Phone playtest at the fountain and the court](images/rookie-court-2026-12-01/rookie-route-and-range.jpg)
+
 ## First directions in Resonance Hall
 
 The Hall welcome now fits above the beam controls on the iPhone 7 landscape profile. It names the spawn shield and the portal on the safe apron. Players arriving from the other world also get a short direction to cross the blue line for PvP. [Join message in the phone HUD](images/hall-and-harbor-2026-12-02/hall-join-notice.jpg)

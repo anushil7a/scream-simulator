@@ -10,6 +10,7 @@ local REPATH_DRIFT,MAX_TARGET_DRIFT,ARRIVAL_DISTANCE=3,8,8
 local LOW_RAY,HIGH_RAY=Vector3.new(0,.5,0),Vector3.new(0,2.5,0)
 local GROUND_RAY=Vector3.new(0,-9,0)
 local ROUTE_COLOR,PVP_COLOR=Color3.fromRGB(213,186,122),Color3.fromRGB(255,140,139)
+local BRONZE_COLOR=Color3.fromRGB(114,66,14)
 local ROUTE_LIGHTS_COLOR=Color3.fromRGB(135,212,255)
 local BEARINGS={"N","NE","E","SE","S","SW","W","NW"}
 local function validPosition(p)
@@ -92,6 +93,13 @@ function Guide:GetStatus()
   end
  end
  return self.status,self.distance,bearing
+end
+-- Use the already checked floor to keep ordinary markers visible on pale authored paving.
+local function floorMarkerColor(part)
+ if part==Workspace.Terrain or part.Transparency>=.5 then return ROUTE_COLOR end
+ local c=part.Color
+ local brightness=.2126*c.R+.7152*c.G+.0722*c.B
+ return brightness>=.60 and BRONZE_COLOR or ROUTE_COLOR
 end
 local function groundAt(raycast,point,height)
  local hit=Workspace:Raycast(Vector3.new(point.X,height+3,point.Z),GROUND_RAY,raycast)
@@ -250,11 +258,12 @@ function Guide:Step(root,now,visible,routeLights)
   local dot=self.dots[count]
   local pvp=self.isPvP and self.isPvP(ground.Position)==true
   self.pvpAhead=self.pvpAhead or pvp==true
-  local color=ROUTE_COLOR
+  local color
   if pvp then color=PVP_COLOR
-  elseif routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR end
+  elseif routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR
+  else color=floorMarkerColor(ground.Instance) end
   if dot.Color~=color then dot.Color=color end
-  dot.Position=ground.Position+Vector3.new(0,.45,0);dot.Transparency=.22
+  dot.Position=ground.Position+Vector3.new(0,.45,0);dot.Transparency=color==BRONZE_COLOR and 0 or .22
   distance+=step;from=recovered and ground.Position or point;previousGround=ground
   if step>=length then index+=1 end
  end

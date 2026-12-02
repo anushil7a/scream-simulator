@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## From the fountain to the first fight
+
+Tapping GUIDE on the iPhone 7 Studio profile produced a 184-stud northwest route. The original pale markers blended into the Academy sandstone. The final zero-ID Overworld rendered all 18 markers at the first turn in opaque bronze. Existing gold, Route Lights and PvP tints have regression coverage for other surfaces and route states. The first-turn camera was fixed for visual comparison. The original route was walked with emulated touch input.
+
+At 15.9 studs from the training home, the old card still gave walking directions. At the same player position in the rebuilt file, the Rookie had a clear sightline and stood 12.9 studs from the beam origin, inside the level-one launch preview of 17.9 studs. With microphone input unavailable the card read “Check the Beams button” and “Fighters 0/3”. Four route markers remained. An emulated joystick moved the player outside the court to 43.2 studs, where the distance and northwest direction returned. The synthetic beam attempt on the baseline produced no acknowledged hit. A physical phone and a voice-eligible player are still needed to confirm the experience through a microphone-driven KO. [Phone captures](images/rookie-court-2026-12-01/rookie-route-and-range.jpg)
+
 ## Hall spawn on the iPhone 7 landscape profile
 
 The old direct-join welcome needed 21 logical pixels of scrolling. We displayed the old and revised server strings in the same native notice widget with saving disabled. The revised text occupied two lines and used a 44-pixel canvas in a 44-pixel viewport. The fixture still showed temporary progress. This comparison exercised the real renderer with injected join copy. [Matched direct-join messages](images/hall-and-harbor-2026-12-02/hall-join-notice.jpg)

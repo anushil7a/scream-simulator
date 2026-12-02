@@ -988,11 +988,14 @@ function academy.previewObstruction(origin,direction,length,targetModel)
  params.FilterDescendantsInstances=excluded;params.RespectCanCollide=true
  return workspace:Raycast(origin,direction*length,params)
 end
-local function targetCovered(origin,targetRoot,targetModel,aimPoint)
- local delta=targetRoot.Position-origin
+local function targetLineBlocked(origin,delta,targetModel)
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude
  params.FilterDescendantsInstances={p.Character,targetModel};params.RespectCanCollide=true
- if workspace:Raycast(origin,delta,params) then return true end
+ return workspace:Raycast(origin,delta,params)~=nil
+end
+local function targetCovered(origin,targetRoot,targetModel,aimPoint)
+ local delta=targetRoot.Position-origin
+ if targetLineBlocked(origin,delta,targetModel) then return true end
  local aim=aimPoint-origin
  if aim.Magnitude<.01 then return false end
  local direction=aim.Unit
@@ -1972,14 +1975,22 @@ function academy.refreshMarGuide(playerRoot,residents)
  end
  academy.refreshGuide()
 end
-function academy.refreshTrainingGuide(residents)
+function academy.refreshTrainingGuide(playerRoot,residents)
  local selection=academy.guideSelection
  academy.trainingGuideFighter=nil
+ academy.trainingGuideTarget=nil
+ academy.trainingReachSelection=nil
+ academy.trainingReachCharacter=nil
  if not selection or selection.kind~="place" or selection.id~="training" then return end
  local tier=academy.TrainingRules.Recommended(data.level).id
  for _,resident in ipairs(residents) do
   if resident.Parent and resident:GetAttribute("TrainingTier")==tier then
    academy.trainingGuideFighter=resident
+   academy.trainingGuideTarget=academy.guideTarget
+   if academy.guide:GetStatus()=="Follow the markers" and academy.trainingReachable(playerRoot,resident) then
+    academy.trainingReachSelection=selection
+    academy.trainingReachCharacter=p.Character
+   end
    return
   end
  end
@@ -2056,6 +2067,18 @@ function academy.trainingNeedsCloser()
  local launchRange=academy.trainingLaunchStats().range
  return (fighterRoot.Position-previewAttackOrigin(root)).Magnitude>launchRange
 end
+function academy.trainingReachable(root,fighter)
+ -- Sample with the resident refresh, and use the same court center and solid sightline as combat.
+ if not sustainedControl or not root or fighter:GetAttribute("ResidentActive")~=true then return false end
+ local home=fighter:GetAttribute("TrainingHome")
+ if typeof(home)~="Vector3" or (root.Position-home).Magnitude>academy.TrainingRules.Radius then return false end
+ local fighterRoot=fighter:FindFirstChild("HumanoidRootPart")
+ local humanoid=fighter:FindFirstChildOfClass("Humanoid")
+ if not (fighterRoot and humanoid and humanoid.Health>0) then return false end
+ local origin=previewAttackOrigin(root)
+ local delta=fighterRoot.Position-origin
+ return delta.Magnitude<=academy.trainingLaunchStats().range and not targetLineBlocked(origin,delta,fighter)
+end
 function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if ready==false then return short and "FIGHTER RESTING" or "Fighter recovering" end
  if ready~=true then return short and "SPARRING PAD" or "Sparring pad" end
@@ -2083,6 +2106,15 @@ function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  if sustainedControl.gate.onset>0 then return short and "KEEP SPEAKING" or "Keep speaking" end
  if academy.trainingNeedsCloser() then return short and "MOVE CLOSER" or "Move closer to the fighter" end
  return short and "AIM & SPEAK" or "Aim at the fighter and speak"
+end
+function academy.trainingGuideCue(status,short,voiceCooldown,shielded)
+ local selection=academy.guideSelection
+ if not selection or selection.kind~="place" or selection.id~="training" then return nil end
+ local fighter=academy.trainingGuideTarget==academy.guideTarget and academy.trainingGuideFighter or nil
+ local ready=fighter and fighter.Parent and fighter:GetAttribute("ResidentActive")
+ if status~="Arrived" and not (status=="Follow the markers" and ready==true
+  and academy.trainingReachSelection==selection and academy.trainingReachCharacter==p.Character) then return nil end
+ return academy.trainingArrival(ready,short,voiceCooldown,shielded)
 end
 academy.bossArrivalVoiceText={
  ["BEAM COOLDOWN"]={"Wait for beam cooldown","Wait","Beam cooldown"},
@@ -2205,11 +2237,7 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
  end
  local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then
-  if status=="Arrived" then
-   local fighter=academy.trainingGuideFighter
-   local ready=fighter and fighter.Parent and fighter:GetAttribute("ResidentActive")
-   heading=academy.trainingArrival(ready,true,voiceCooldown,shielded)
-  end
+  heading=academy.trainingGuideCue(status,true,voiceCooldown,shielded) or heading
   return heading.."\n"..count.."/3 · Clear"
  end
  return heading.."\nClear guide"
@@ -3629,7 +3657,7 @@ connectClient(Run.RenderStepped,function(dt)
   local residents=game:GetService("CollectionService"):GetTagged("CityResident")
   talkTarget=refreshResidentLabels(root,workspace.CurrentCamera,residents)
   academy.refreshMarGuide(root,residents)
-  academy.refreshTrainingGuide(residents)
+  academy.refreshTrainingGuide(root,residents)
  end
  local confirmed=hitFeedback:Read(os.clock())
  local attackCue=alive and windowFocused and p:GetAttribute("SustainedActive")==true
@@ -3870,10 +3898,9 @@ connectClient(Run.RenderStepped,function(dt)
    local status,distance,bearing=academy.guide:GetStatus()
    local selection=academy.guideSelection
    local heading=compact and "" or academy.guideTarget.label.."\n"
-   if status=="Arrived" and selection.kind=="place" and selection.id=="training" then
-    local fighter=academy.trainingGuideFighter
-    local ready=fighter and fighter.Parent and fighter:GetAttribute("ResidentActive")
-    status=academy.trainingArrival(ready,false,voiceCooldown,protectionRemaining>0)
+   local trainingCue=academy.trainingGuideCue(status,false,voiceCooldown,protectionRemaining>0)
+   if trainingCue then
+    status=trainingCue
     distance=nil
     if guideUsesTracker then
      heading=""

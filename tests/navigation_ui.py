@@ -377,6 +377,11 @@ check("Requires Lv 10")
 mode,compact,distance="Follow the markers",true,42
 check("Follow the markers · 42 studs")
 mode,distance="Arrived",nil
+local formerTraining={kind="place",id="training"}
+academy.trainingGuideTarget={label="Rookie Training"}
+academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end}
+academy.trainingReachSelection=formerTraining
+academy.trainingReachCharacter=p.Character
 academy.guideSelection={kind="place",id="coast"}
 academy.guideTarget={label="Coast"}
 check("Arrived")
@@ -385,6 +390,7 @@ print("PASS",n,"actual guide HUD state checks")
 compact_start=s.index('academy.bossArrivalVoiceText=')
 compact_end=s.index('function academy.refreshMenuCaption(',compact_start)
 compact_source=s[compact_start:compact_end]
+training_source=s[s.index('function academy.trainingArrival('):compact_start]
 opening_start=s.index('function academy.bossOpeningStatus(')
 opening_source=s[opening_start:s.index('local function bossTargetInfo(',opening_start)]
 boss_rules=(R/'src/ReplicatedStorage/Shared/BossRules.luau').read_text()
@@ -393,7 +399,7 @@ def check_arrival(source, failure=None, compact=compact_source):
  with tempfile.TemporaryDirectory() as directory:
   p=Path(directory)/'guide-arrival.luau'
   p.write_text(arrival.removesuffix('local function render()\n')+
-   'academy.BossRules=(function()\n'+boss_rules+'\nend)()\n'+opening_source+compact+
+   'academy.BossRules=(function()\n'+boss_rules+'\nend)()\n'+opening_source+training_source+compact+
    'local function render()\n'+source+expected,encoding='utf-8')
   result=subprocess.run(['luau',str(p)],capture_output=True,text=True)
  if failure:

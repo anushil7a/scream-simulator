@@ -19,8 +19,8 @@ local objects={};Instance={new=function(class)local o={ClassName=class,Destroyin
 Color3={fromRGB=function(...)return {...}end};Enum={RaycastFilterType={Exclude=1},Material={SmoothPlastic=1},PathStatus={Success=1}}
 RaycastParams={new=function()return {}end}
 local tasks={};task={spawn=function(fn)table.insert(tasks,fn)end}
-local paths={};local corner=nil;local fail=false;local wall=false;local ground=true;local lowWall=false;local laterWall;local backWall;local floorCase;local floorPart={};local rayCount=0
-local world={};function world:Raycast(origin,direction,params)
+local paths={};local corner=nil;local fail=false;local wall=false;local ground=true;local lowWall=false;local laterWall;local backWall;local floorCase;local floorPart={Color={R=.2,G=.2,B=.2},Transparency=0};local rayCount=0
+local world={Terrain={}};function world:Raycast(origin,direction,params)
  rayCount+=1
  if floorCase then
   local hitFloor=floorCase~='fake floor' and floorPart or {}
@@ -43,7 +43,7 @@ local world={};function world:Raycast(origin,direction,params)
  if lowWall and origin.Y<1.5 and direction.X>0 and origin.X<2 and origin.X+direction.X>=2 then return {} end
  if laterWall and origin.Y<1.5 and direction.X>0 and origin.X<laterWall and origin.X+direction.X>=laterWall then return {} end
  if backWall and origin.Y<1.5 and direction.X<0 and origin.X>backWall and origin.X+direction.X<=backWall then return {} end
- if direction.Y==-9 then if ground then return {Position=Vector3.new(origin.X,0,origin.Z),Normal=Vector3.new(0,1,0)} end
+ if direction.Y==-9 then if ground then return {Instance=floorPart,Position=Vector3.new(origin.X,0,origin.Z),Normal=Vector3.new(0,1,0)} end
  elseif wall then return {} end
  return nil
 end
@@ -298,7 +298,23 @@ crossing=false;route:Step(slowRoot,2.6,true,true)
 check(route.dots[1].Color~=goldColor and route.dots[2].Color==goldColor and not route:HasPvPAhead(),'Route Lights painted PvP ground on a route without a warning')
 route:Step(slowRoot,2.8,true,false)
 check(route.dots[1].Color==goldColor,'Route Lights tint persisted after access was removed')
-route:Destroy()
+-- Pale sandstone at the first Academy turn, followed by dark and invisible floors.
+floorPart.Color={R=200/255,G=174/255,B=132/255}
+route:Step(slowRoot,3,true,false)
+local bronze=route.dots[1].Color
+check(bronze~=goldColor and route.dots[1].Transparency==0,'Ordinary markers washed out on pale sandstone')
+crossing=true;route:Step(slowRoot,3.2,true,true)
+check(route.dots[1].Color~=bronze and route.dots[1].Color~=goldColor and route.dots[2].Color==dangerColor,
+ 'Pale floor replaced the Route Lights or PvP tint')
+crossing=false;floorPart.Transparency=1;route:Step(slowRoot,3.4,true,false)
+check(route.dots[1].Color==goldColor,'Invisible support dictated path tint')
+floorPart.Transparency=0;floorPart.Color={R=.18,G=.13,B=.1};route:Step(slowRoot,3.6,true,false)
+check(route.dots[1].Color==goldColor and route.dots[1].Transparency==.22,'Dark floor retained pale-floor marker style')
+local ordinaryFloor=floorPart
+world.Terrain.Color={R=1,G=1,B=1};world.Terrain.Transparency=0
+floorPart=world.Terrain;route:Step(slowRoot,3.8,true,false)
+check(route.dots[1].Color==goldColor,'Terrain inherited tint from an unrelated part color')
+floorPart=ordinaryFloor;route:Destroy()
 print('PASS '..count..' NavigationGuide mocked lifecycle checks; native pathfinding/streaming unverified')
 '''
 def run(module):
@@ -352,11 +368,12 @@ if parser.parse_args().negative_controls:
   ('or not mildDescent(start.Position,middle.Position)\n  or not mildDescent(middle.Position,finish.Position)','', 'Floor recovery showed a route across steep'),
   ('if Workspace:Raycast(start.Position+LOW_RAY,delta,raycast)\n  or Workspace:Raycast(start.Position+HIGH_RAY,delta,raycast) then return end','', 'Floor recovery showed a route across wall'),
   ('self.visibleDots=0;self.pvpAhead=false','self.visibleDots=0','A hidden guide retained its PvP warning'),
+  ('brightness>=.60 and BRONZE_COLOR or ROUTE_COLOR','ROUTE_COLOR','Ordinary markers washed out on pale sandstone'),
   ('if pvp then color=PVP_COLOR','if pvp then color=ROUTE_COLOR','Dangerous and safe dots did not show distinct states'),
   (' and self.allowsRouteLights(ground.Position)','', 'Route Lights painted PvP ground on a route without a warning'),
   ('elseif routeLights and self.allowsRouteLights', 'elseif self.allowsRouteLights', 'Dangerous and safe dots did not show distinct states'),
-  ('if pvp then color=PVP_COLOR\n  elseif routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR end',
-   'if routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR elseif pvp then color=PVP_COLOR end',
+  ('if pvp then color=PVP_COLOR\n  elseif routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR',
+   'if routeLights and self.allowsRouteLights and self.allowsRouteLights(ground.Position) then color=ROUTE_LIGHTS_COLOR elseif pvp then color=PVP_COLOR',
    'Route Lights overrode the red warning or missed the safe tint'),
   ('self.isPvP(ground.Position)==true','self.isPvP(ground.Position+Vector3.new(0,.45,0))==true','PvP classifier received the dot offset instead of its support'),
  ):
