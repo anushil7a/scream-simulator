@@ -47,6 +47,7 @@ task.spawn(require(script.Parent.Ridgelines))""")
     if session.stageRewardDay == day then state(player, "Daily signal already collected this session.") return end
     session.stageRewardDay = day
     local amount = coins(player, 10)
+    player:SetAttribute("StagedDailySignalDay", session.stageRewardDay)
     state(player, "Daily signal collected: +" .. amount .. " local coins.")
 end, function(player, message) state(player, message) end)
 local function syncHealth(p,full)""")

@@ -16,9 +16,9 @@ local function stone(parent,name,size,cf,color,material,solid,class)
     part.Material,part.Color,part.Parent = material,color,parent
     return part
 end
-local function placard(part, words)
+local function placard(part, words, face)
     local sign = Instance.new("SurfaceGui")
-    sign.Face = Enum.NormalId.Front
+    sign.Face = face or Enum.NormalId.Front
     sign.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
     sign.PixelsPerStud = 42
     sign.MaxDistance = 75
@@ -187,11 +187,31 @@ return function(parent,claimDaily,notify)
     stone(folder,"Enamel console",Vector3.new(25.2,2.9,2.6),CFrame.new(-271,33.65,-237.9),ink,Enum.Material.Metal,true)
     local legend=stone(folder,"Station header",Vector3.new(25.3,.9,.38),CFrame.new(-271,35.65,-237),ink,Enum.Material.Metal,true)
     placard(legend,"NEXUS   /   RESONANCE TRANSIT")
-    local daily=stone(folder,"Daily signal receiver",Vector3.new(3,4,3),CFrame.new(-245,34,-238),brass,Enum.Material.Metal,true)
-    placard(daily,"DAILY SIGNAL")
-    stone(folder,"Receiver dish",Vector3.new(.4,3.7,3.7),daily.CFrame*CFrame.new(0,2.5,0)*CFrame.Angles(0,0,1.25),ink,Enum.Material.Metal,true).Shape=Enum.PartType.Cylinder
+    local daily=stone(folder,"Daily signal receiver",Vector3.new(3,4,3),CFrame.new(-245,34,-238),ink,Enum.Material.Metal,true)
+    -- The receiver cabinet is the only solid part. The roofline carries its identity above a nearby avatar.
+    local function receiverPiece(name,x,y,z,sx,sy,sz,color,angle)
+        return stone(folder,name,Vector3.new(sx,sy,sz),daily.CFrame*CFrame.new(x,y,z)*CFrame.Angles(0,0,angle or 0),
+            color,Enum.Material.Metal,false)
+    end
+    receiverPiece("Receiver plinth",0,-1.83,0,3.35,.34,3.32,brass)
+    receiverPiece("Radio cabinet lip",0,1.88,0,3.3,.22,3.2,brass)
+    local display=receiverPiece("Signal tuning scale",0,.64,-1.53,2.48,.93,.12,ink)
+    placard(display,"FM   /   NEXUS")
+    for i=1,4 do
+        receiverPiece("Loudspeaker grille",0,.03-i*.23,-1.53,2.37,.095,.12,brass)
+    end
+    receiverPiece("Antenna mast",-1.17,4.16,.65,.21,4.45,.21,brass)
+    receiverPiece("Mast brace",-.80,2.82,.65,.12,1.85,.12,brass,-.43)
+    local sign=receiverPiece("Daily signal nameplate",.62,4.96,.65,4.5,1.05,.18,ink)
+    placard(sign,"DAILY SIGNAL")
+    placard(sign,"DAILY SIGNAL",Enum.NormalId.Back)
+    receiverPiece("Aerial boom",-1.17,6.27,.65,3.65,.14,.14,brass,.15)
+    for i=0,3 do
+        receiverPiece("Aerial element",-2.64+i*.93,6.05+i*.14,.65,.13,.13,2.6-i*.44,ink)
+    end
+    daily:SetAttribute("DailySignal",true)
     prompt(daily,"Receive daily signal","10 coins · local session",function(player)
-        claimDaily(player,math.floor(os.time()/86400))
+        claimDaily(player,math.floor(workspace:GetServerTimeNow()/86400))
     end)
     local keeper=tidekeeper(folder)
     prompt(keeper,"Talk","Tidekeeper",function(player)

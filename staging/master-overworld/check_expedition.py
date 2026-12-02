@@ -21,7 +21,8 @@ UDim2={fromScale=function()return {}end}
 local function signal()return {Connect=function(self,f)self.fire=f end}end
 local service={PlayerRemoving=signal()}
 game={GetService=function()return service end}
-workspace={Raycast=function(_,o)return {Position=Vector3.new(o.X,o.Y-8,o.Z)}end}
+workspace={Raycast=function(_,o)return {Position=Vector3.new(o.X,o.Y-8,o.Z)}end,
+ GetServerTimeNow=function()return 86400*51+.1 end}
 local prompts={}
 local instances={}
 Instance={new=function(kind)
@@ -41,7 +42,8 @@ end
 CHECK = """
 local dailyCount=0
 local notices={}
-init({},function()dailyCount+=1 end,function(_,message)table.insert(notices,message)end)
+init({},function(_,day)assert(day==51,"Daily claim did not use the synchronized server day");dailyCount+=1 end,
+ function(_,message)table.insert(notices,message)end)
 local p,root,h=avatar()
 local other,root2=avatar()
 local shards,dials={},{}
@@ -51,6 +53,7 @@ for _,pr in ipairs(prompts)do
  elseif pr.ActionText=="Travel" then table.insert(dials,pr)
  elseif pr.ObjectText=="Tidekeeper" then keeperPrompt=pr
  elseif pr.ActionText=="Receive daily signal" then
+  assert(pr.Parent.DailySignal==true,"Daily receiver is missing its client status marker")
   pr.Triggered.fire(p); assert(dailyCount==0)
   root.Position=pr.Parent.Position; pr.Triggered.fire(p); assert(dailyCount==1)
  end
@@ -99,6 +102,104 @@ service.PlayerRemoving.fire(p)
 dials[6].Triggered.fire(p); assert(not p.Character.last)
 print("PASS six survey routes, range, living character, locked/repeat access, player isolation, departure and daily proximity")
 """
+CLIENT_PRE = """
+local function signal()
+ local handlers={}
+ return {
+  Connect=function(_,callback)
+   local connection={Disconnect=function(self)handlers[self]=nil end}
+   handlers[connection]=callback
+   return connection
+  end,
+  Fire=function(_,...)for _,callback in pairs(handlers)do callback(...)end end,
+ }
+end
+local prompts={PromptShown=signal(),PromptHidden=signal()}
+local now=86400*4-20
+local workspace={GetServerTimeNow=function()return now end}
+local changed=signal()
+local otherChanged=signal()
+local player={attrs={},GetAttribute=function(self,name)return self.attrs[name]end,
+ GetAttributeChangedSignal=function(_,key)
+  return key=="StagedDailySignalDay" and changed or otherChanged
+ end}
+local game={GetService=function(_,service)
+ return service=="Players" and {LocalPlayer=player} or prompts
+end}
+local scheduled={}
+local task={delay=function(delay,callback)
+ local handle={}
+ scheduled[handle]={at=now+delay,callback=callback}
+ return handle
+end,cancel=function(handle) assert(scheduled[handle]);scheduled[handle]=nil end}
+local function advance(seconds)
+ now+=seconds
+ for handle,event in pairs(scheduled)do
+  if event.at<=now then scheduled[handle]=nil;event.callback() end
+ end
+end
+local function prompt(attributes)
+ return {Parent={GetAttribute=function(_,key)return attributes[key]end},
+ ActionText="Receive daily signal",ObjectText="10 coins · local session",Destroying=signal()}
+end
+"""
+CLIENT_CHECK = """
+local daily=prompt({DailySignal=true})
+prompts.PromptShown:Fire(daily)
+assert(daily.ActionText=="Receive daily signal" and not next(scheduled),"Available daily prompt writes or polls unnecessarily")
+player.attrs.StagedDailySignalDay=3
+changed:Fire()
+assert(daily.ActionText=="Collected today" and daily.ObjectText=="Resets at 00:00 UTC",
+ "A normal claim leaves the daily prompt inviting a repeat")
+assert(next(scheduled),"Daily prompt does not schedule UTC rollover")
+advance(21)
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="10 coins · local session" and not next(scheduled),
+ "Visible daily prompt stayed claimed through UTC rollover")
+player.attrs.StagedDailySignalDay=4
+changed:Fire()
+prompts.PromptHidden:Fire(daily)
+assert(not next(scheduled),"Hidden daily prompt retained a scheduled wakeup")
+local streamed=prompt({DailySignal=true})
+prompts.PromptShown:Fire(streamed)
+assert(streamed.ActionText=="Collected today","Daily status was lost on reapproach")
+streamed.Destroying:Fire()
+assert(not next(scheduled),"Destroyed daily prompt retained a scheduled wakeup")
+player.attrs.StagedDailySignalDay=nil
+changed:Fire()
+assert(streamed.ActionText=="Collected today","Destroyed daily prompt subscribed to player changes")
+local dial=prompt({SurveyKey="SurveyedRegion1",SurveyDial=true})
+prompts.PromptShown:Fire(dial)
+assert(dial.ActionText=="Visit crystal to unlock","Existing survey status lost")
+player.attrs.SurveyedRegion1=true
+otherChanged:Fire()
+assert(dial.ActionText=="Travel to crystal","Existing survey watch stopped updating")
+print("PASS per-player daily claim, visible UTC rollover, reapproach and listener cleanup")
+"""
+DAILY_SERVER = """
+local p,other={attrs={},balance=0},{attrs={},balance=0}
+local function setAttribute(self,key,value)self.attrs[key]=value end
+p.SetAttribute,other.SetAttribute=setAttribute,setAttribute
+local closing=false
+local sessions={[p]={}}
+local notices={}
+local function state(_,message)table.insert(notices,message)end
+local function coins(player,amount)player.balance+=amount;return amount end
+local claim=function(player,day)
+__CALLBACK__
+end
+closing=true;claim(p,3);closing=false
+claim(other,3)
+assert(p.balance==0 and other.balance==0 and not next(p.attrs) and not next(other.attrs),"Daily reward bypassed live session")
+claim(p,3)
+assert(p.balance==10 and sessions[p].stageRewardDay==3 and p.attrs.StagedDailySignalDay==3,"Daily status did not follow paid session day")
+claim(p,3)
+assert(p.balance==10 and notices[#notices]=="Daily signal already collected this session.","Duplicate daily claim paid")
+sessions[other]={};claim(other,3)
+assert(other.balance==10 and other.attrs.StagedDailySignalDay==3 and p.balance==10,"Daily status crossed players")
+claim(p,4)
+assert(p.balance==20 and p.attrs.StagedDailySignalDay==4 and other.attrs.StagedDailySignalDay==3,"UTC rollover did not allow a new independent claim")
+print("PASS authoritative daily callback: closed/missing session, first claim, duplicate, per-player isolation and next day")
+"""
 if __name__ == "__main__":
     body = (STAGE / "Expedition.luau").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as temp:
@@ -112,3 +213,23 @@ if __name__ == "__main__":
         control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
         assert control.returncode and "Return arrival overlaps the survey shard" in control.stderr, control.stderr
         print("PASS centered-return negative control")
+        client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
+        path.write_text(CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
+        subprocess.run(["luau", str(path)], check=True)
+        build = (STAGE / "build.py").read_text(encoding="utf-8")
+        hook = build.split("require(script.Parent.Expedition)(stage, function(player, day)\n", 1)[1].split("\nend, function(player, message)", 1)[0]
+        server = DAILY_SERVER.replace("__CALLBACK__", hook)
+        path.write_text(server, encoding="utf-8")
+        subprocess.run(["luau", str(path)], check=True)
+        cases = (
+            (server, 'player:SetAttribute("StagedDailySignalDay", session.stageRewardDay)', "",
+             "Daily status did not follow paid session day"),
+            (server, "if session.stageRewardDay == day then", "if false then", "Duplicate daily claim paid"),
+            (CLIENT_PRE + client + CLIENT_CHECK, "if collected then", "if false then", "does not schedule UTC rollover"),
+        )
+        for source, anchor, replacement, expected in cases:
+            assert source.count(anchor) == 1, anchor
+            path.write_text(source.replace(anchor, replacement), encoding="utf-8")
+            control = subprocess.run(["luau", str(path)], capture_output=True, text=True)
+            assert control.returncode and expected in control.stderr, control.stderr
+            print("PASS daily negative control:", expected)

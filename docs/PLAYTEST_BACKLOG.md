@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Recognizing and checking the Nexus daily reward
+
+Previously the receiver still offered 10 coins after the server had paid them. Its cabinet now has a tuning scale, speaker grille, antenna and elevated two-sided nameplate. At interaction distance the avatar covers much of the cabinet, but the antenna and title remain visible. [Same interaction approach, before and after](images/rookie-court-2026-12-01/daily-signal.jpg).
+
+In zero-ID Studio the first simulated prompt hold raised the wallet from 0 to 10. The active native prompt changed from Receive daily signal to Collected today and showed Resets at 00:00 UTC. A repeat hold and another after leaving and returning kept the wallet at 10. The fixed station has 16 anchored parts and one solid, queryable cabinet. Per-player independence and the midnight transition were exercised separately with a simulated clock. Daily rewards in this stage are session-local. Physical-device input, a live midnight transition and persistent rewards were outside this check.
+
 ## Landing beside survey crystals
 
 The Chronos return dial previously placed the player directly on the shard. After the avatar settled, Roblox counted 11 intersecting character parts and accessory handles, including the torso. All six Nexus dials now land the player five studs beside the crystal. Each regional arrival was checked against solid floor and a clear 3 by 5.7 by 3 stud standing volume.
