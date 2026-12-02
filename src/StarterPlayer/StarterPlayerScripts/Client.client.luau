@@ -865,9 +865,58 @@ end
 function academy.compactBossReadout(viewport,touch)
  return touch==true and viewport.X<900 and viewport.X>viewport.Y
 end
+function academy.layoutDamageBadge(viewport,touch,topDamageLane)
+ local shortArea=academy.desktopBossAimInset or academy.shortAimInset(viewport,touch,topDamageLane)
+ local topbar=not shortArea and touch and viewport.X<540 and viewport.X>viewport.Y
+  and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+ local useTopbar=topbar and topbar.Width>=148 and topbar.Height>=34
+ local lane=shortArea and "short" or useTopbar and "inset" or topDamageLane and "top" or "center"
+ local area=shortArea or (useTopbar and topbar or nil)
+ local origin=area and aimGui.AbsolutePosition
+ if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then
+  academy.damageLane,academy.damageInset,academy.damageOrigin=lane,area,origin
+  hitText.Size=UDim2.fromOffset(0,shortArea and 18 or 26)
+  if shortArea then
+   hitText.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-origin.X,shortArea.Min.Y+36-origin.Y)
+   hitText.TextSize=14
+  elseif useTopbar then
+   -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
+   hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
+   -- Allow for wide five-digit totals, the DODGED suffix, and padding.
+   hitText.TextSize=topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12
+  else
+   hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
+   hitText.TextSize=16
+  end
+ end
+ return useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"
+end
+function academy.setDesktopBossAimInset(inset,viewport,touch,topDamageLane)
+ if academy.desktopBossAimInset==inset then return end
+ academy.desktopBossAimInset=inset
+ if hitText.Visible then academy.layoutDamageBadge(viewport,touch,topDamageLane) end
+end
+function academy.bossCardHitsProfile(viewport,x,y,width,height)
+ local p,s=hud.Position,hud.Size
+ local left=viewport.X*p.X.Scale+p.X.Offset
+ local top=viewport.Y*p.Y.Scale+p.Y.Offset
+ return x<left+s.X.Offset and x+width>left and y<top+s.Y.Offset and y+height>top
+end
 function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard)
  academy.actionAimDirty=false
  academy.bossAimOnRail=false
+ local left,top=viewport.X*.5-155,viewport.Y*.5-56
+ local desktopInset
+ if bossCard and not touch and viewport.X<820 and academy.bossCardHitsProfile(viewport,left,top,310,40) then
+  local inset=GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+  local origin,size=aimGui.AbsolutePosition,aimGui.AbsoluteSize
+  if inset and inset.Width>=318 and inset.Height>=58
+   and inset.Min.X+4>=origin.X and inset.Min.Y+4>=origin.Y
+   and inset.Max.X-4<=origin.X+size.X and inset.Min.Y+54<=origin.Y+size.Y then
+   desktopInset=inset
+  end
+ end
+ academy.setDesktopBossAimInset(desktopInset,viewport,touch,topDamageLane)
  local scaleBoss=bossCard==true and academy.compactBossReadout(viewport,touch)
  if aimInfo.TextScaled~=scaleBoss then aimInfo.TextScaled=scaleBoss end
  local trainerRail=trainerCard and academy.trainerAimRail
@@ -879,6 +928,7 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
   return
  end
  local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
+ shortArea=desktopInset or shortArea
  if shortArea then
   local origin=aimGui.AbsolutePosition
   local width=math.min(310,shortArea.Width-8)
@@ -906,7 +956,6 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
    return
   end
   local actions=touch and academy.shiftedActions
-  local left,top=viewport.X*.5-155,viewport.Y*.5-56
   if actions and left+310>actions.x and left<actions.x+actions.width and top+40>actions.y and top<actions.y+actions.height then
    local above=actions.y-48
    -- Short tablets still need the status badges and an unobstructed Cast target.
@@ -3680,33 +3729,10 @@ connectClient(Run.RenderStepped,function(dt)
  local showDamage=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible~=showDamage then hitText.Visible=showDamage end
  if showDamage then
-  local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
-  local topbar=not shortArea and touch and viewport.X<540 and viewport.X>viewport.Y
-   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
-  local useTopbar=topbar and topbar.Width>=148 and topbar.Height>=34
-  local lane=shortArea and "short" or useTopbar and "inset" or topDamageLane and "top" or "center"
-  local area=shortArea or (useTopbar and topbar or nil)
-  local origin=area and aimGui.AbsolutePosition
-  if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then
-   academy.damageLane,academy.damageInset,academy.damageOrigin=lane,area,origin
-   hitText.Size=UDim2.fromOffset(0,shortArea and 18 or 26)
-   if shortArea then
-    hitText.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-origin.X,shortArea.Min.Y+36-origin.Y)
-    hitText.TextSize=14
-   elseif useTopbar then
-    -- GetInsetArea and AbsolutePosition share Roblox's inset-relative coordinates.
-    hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
-    -- Allow for wide five-digit totals, the DODGED suffix, and padding.
-    hitText.TextSize=topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12
-   else
-    hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
-    hitText.TextSize=16
-   end
-  end
+  local unit=academy.layoutDamageBadge(viewport,touch,topDamageLane)
   if confirmed then
    local suffix=attackCue and (academy.attackCueKind=="SustainedEvaded" and " · DODGED"
     or academy.attackCueKind=="SustainedCover" and " · COVER") or ""
-   local unit=useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"
    if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix or unit~=academy.badgeUnit then
     academy.badgeTotal,academy.badgeSuffix,academy.badgeUnit=confirmed,suffix,unit
     hitText.Text=string.format("%d %s%s",confirmed,unit,suffix)
@@ -4032,7 +4058,7 @@ connectClient(Run.RenderStepped,function(dt)
   academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
  end
  if not aimVisible or not (aimInfo.Parent and aimInfo.Parent.Enabled) then
-  aimInfo.Visible=false;academy.updateAimedBossPlate()
+  aimInfo.Visible=false;academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane);academy.updateAimedBossPlate()
  elseif layoutChanged then
   academy.updateAimedBossPlate(academy.hiddenBossPlate and academy.hiddenBossPlate.Parent,viewport,touch)
  end
@@ -4249,7 +4275,8 @@ connectClient(Run.RenderStepped,function(dt)
  local hasAimCard=aimVisible and aimInfo.Text~=""
  academy.bossAimCard=hasAimCard and bossCard==true
  academy.trainerAimCard=hasAimCard and trainerCard==true
- if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard) end
+ if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
+ else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end
  local aimShown=hasAimCard and aimInfo.Parent and aimInfo.Parent.Enabled
  aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())
  academy.aimedBossWarning=aimShown and aimedWarning or nil

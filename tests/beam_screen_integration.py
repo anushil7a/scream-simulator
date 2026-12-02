@@ -155,7 +155,7 @@ if args.negative_controls:
  ('screenAttack and screenAttack.acknowledged and','screenAttack and','Frame hook admitted unacknowledged'),
  ('and p:GetAttribute("SustainedSequence")==screenAttack.sequence then','then','Frame hook admitted mismatched'),
  ('and p:GetAttribute("SustainedActive")==true and','and','Frame hook admitted inactive'),
- ('if id==p.UserId then\n   -- End has no sequence payload.','if true then\n   -- End has no sequence payload.','Remote end cleared'),
+ ('local endedSequence=aura\n  if id==p.UserId then','local endedSequence=aura\n  if true then','Remote end cleared'),
  ('if hitFeedback:Accept(id,aura,os.clock()) then','if true then','Duplicate hit replayed'),
  ('not platformReducedMotion and not beamBlocked()','not platformReducedMotion','Eligibility bypass 4'),
  ('not clientDestroyed and windowFocused and sustainedControl~=nil','windowFocused and sustainedControl~=nil','Eligibility bypass 1'),
@@ -173,10 +173,15 @@ if args.negative_controls:
  ]
  hook_start=c.index(' -- A current local acknowledgement,',c.index('connectClient(Run.RenderStepped'))
  hook_end=c.index(' -- Pause queue time',hook_start);hook=c[hook_start:hook_end]
+ eligibility_start=c.index('local function screenFeedbackAllowed()')
+ eligibility_end=c.index('\nlocal function ',eligibility_start+len('local function '))
+ eligibility=c[eligibility_start:eligibility_end]
  for old,new,error in cases:
-  # Contact has its own acknowledgement fence; mutate only the screen hook here.
+  # Mutate the screen hook's own guards without changing separate combat callers.
   if old in hook:
    assert hook.count(old)==1,old;run(c[:hook_start]+hook.replace(old,new)+c[hook_end:],error)
+  elif old in eligibility:
+   assert eligibility.count(old)==1,old;run(c[:eligibility_start]+eligibility.replace(old,new)+c[eligibility_end:],error)
   else:
    assert c.count(old)==1,old;run(c.replace(old,new),error)
  line=next(s for s in c.splitlines()if s.strip().startswith('beamScreenFeedback:Step('));gate=next(s for s in c.splitlines() if s.strip().startswith('elapsed+=dt;if elapsed<.15'))

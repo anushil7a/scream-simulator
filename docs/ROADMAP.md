@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Keeping the player profile visible during boss fights
+
+In compact desktop windows, an aimed boss card could hide the coin count. The boss identity and damage now use separate rows in Roblox’s top inset when it has room. Studio verified aim changes and resizing during a live beam. Two local clients also confirmed that Aurelia’s lane instructions followed each player’s position during simultaneous fire. Next test touch movement with a second player on a physical phone. [Combat captures and limits](PLAYTEST_BACKLOG.md#two-players-firing-during-anthem-lanes)
+
 ## Reading the counterstrike warning on a phone
 
 The Academy’s incoming-strike message now uses bold cream text on burgundy within the existing status strip. A timed tap on the visible Dodge button cleared the Rookie’s strike in Studio. The next check is whether a new player on a physical phone notices the warning in time during ordinary play. [Phone and desktop playtest](PLAYTEST_BACKLOG.md#spotting-and-acting-on-the-trainer-warning)

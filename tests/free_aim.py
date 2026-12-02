@@ -154,24 +154,50 @@ run(aim,'Disabled host left its aim card eligible to suppress the world plate',
 early_start = source.index(' if aimVisible and (layoutChanged or academy.actionAimDirty)')
 early = source[early_start:source.index(' if sustainedBeams then',early_start)]
 assert early_start < source.index('elapsed+=dt;if elapsed<.15')
+damage_placement = source[source.index('function academy.shortAimInset('):source.index('function academy.bossCardHitsProfile(')]
+plate_start = source.index('function academy.updateAimedBossPlate(')
+plate_placement = source[plate_start:source.index('\nownClient(',plate_start)]
 early_setup = """
 local viewport={X=750,Y=381}
-local touch=true
-local aimVisible,layoutChanged=true,true
+local touch,topDamageLane=true,true
 local oldHost,disabledHost={Enabled=true},{Enabled=false}
 local aimInfo={Text='Boss',Visible=true,Parent=oldHost}
-local board={Enabled=false,Parent={}}
+local board={Enabled=false}
+local core={FindFirstChild=function(_,name)if name=='BossNameplate' then return board end end}
+board.Parent=core
 local academy={hiddenBossPlate=board}
+local aimGui={AbsolutePosition={X=0,Y=-58}}
+local hitText={Visible=true}
+local Config={}
+local UDim2={fromOffset=function(x,y)return {X=x,Y=y}end,
+ new=function(_,x,_,y)return {X=x,Y=y}end}
+local inset={Min={X=164,Y=-58},Max={X=568,Y=0},Width=404,Height=58}
+local function armPreviousCard()
+ aimInfo.Parent=oldHost;aimInfo.Visible=true;board.Enabled=false
+ academy.hiddenBossPlate=board;academy.desktopBossAimInset=inset
+ academy.layoutDamageBadge(viewport,touch,topDamageLane)
+end
 function academy.layoutAimCard() aimInfo.Parent=disabledHost end
-function academy.updateAimedBossPlate(core) board.Enabled=core==nil end
-"""
+""" + damage_placement + plate_placement + "\nlocal function step(aimVisible,layoutChanged)\n"
 early_checks = """
+end
+armPreviousCard()
+step(true,true)
 assert(aimInfo.Parent==disabledHost and not aimInfo.Visible and board.Enabled,
  'Changing to a disabled host did not restore the plate before the next aim sample')
+assert(not academy.desktopBossAimInset and hitText.Visible and hitText.Position.Y==10 and hitText.Size.Y==26,
+ 'Changing to a disabled host did not clear the desktop damage inset immediately')
+armPreviousCard()
+step(false,false)
+assert(not aimInfo.Visible and board.Enabled and not academy.desktopBossAimInset and hitText.Position.Y==10,
+ 'Closing the early aim gate did not restore the plate and damage lane')
+print('PASS early aim visibility restores the boss plate and damage lane (mock GUI)')
 """
 run(early, preamble=early_setup, verify=early_checks)
 run(early.replace('or not (aimInfo.Parent and aimInfo.Parent.Enabled)',''),
     'Changing to a disabled host did not restore the plate before the next aim sample',early_setup,early_checks)
+run(early.replace('academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane);',''),
+    'Changing to a disabled host did not clear the desktop damage inset immediately',early_setup,early_checks)
 # Run the real throttled target-selection block against counted UI properties.
 sample_start = source.index('elapsed+=dt;if elapsed<.15')
 sample_start = source.index('\n', sample_start)
@@ -219,6 +245,8 @@ local workspace={}
 local power,voiceActive,protectionRemaining=1,false,0
 local gameplayVisible,windowFocused,alive=true,true,true
 local noticeNow,devPanel=1,{Visible=false}
+local viewport,touch,topDamageLane={X=750,Y=381},true,false
+local hitText={Visible=false}
 local cd=0
 local function aimRay()
  if not focus.active then return end
@@ -229,8 +257,7 @@ local function beamTargetRange()end
 local function targetCovered()return false end
 local function residentTargetInfo()return focus.word,focus.ready end
 local function bossTargetInfo()return focus.word,focus.ready,focus.replaces end
-local function step(aimVisible)
-"""
+""" + damage_placement + "\nlocal function step(aimVisible)\n"
 sample_checks = """
 end
 step(true)
@@ -241,8 +268,10 @@ assert(writes.Text==0 and writes.TextColor3==0, string.format('Stationary aim re
 focus.word='Rookie · cooldown';focus.ready=false
 step(true)
 assert(original.Text==focus.word and original.TextColor3=='white' and writes.Text==1 and writes.TextColor3==1,'Aim feedback failed to update')
+academy.desktopBossAimInset={}
 focus.active=false;step(true)
 assert(original.Text=='' and not original.Visible,'Aim miss left stale text')
+assert(not academy.desktopBossAimInset,'Aim miss retained the desktop damage inset')
 writes.Text,writes.TextColor3=0,0
 step(false);step(false)
 assert(writes.Text==0 and writes.TextColor3==0,'Hidden aim card rewrote text')
@@ -323,8 +352,12 @@ if '--negative-controls' in sys.argv:
         'Aimed trainer did not request its tablet rail', sample_setup, sample_checks)
     run(sample.replace('if replacesPlate then aimedBossCore=bossCore end',''),
         'Replacement boss card did not hide the world plate', sample_setup, sample_checks)
-    layout_call=' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard) end'
+    layout_call=(' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)\n'
+                 ' else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end')
     show_call=' aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())'
+    assert sample.count(layout_call)==1
+    run(sample.replace(' else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end',' end'),
+        'Aim miss retained the desktop damage inset', sample_setup, sample_checks)
     run(sample.replace(layout_call+'\n','').replace(show_call,layout_call+'\n'+show_call),
         'Sample suppressed the plate using the old host instead of the host selected by layout', sample_setup, sample_checks)
     run(sample.replace('hasAimCard and bossCard==true','hasAimCard and (bossCard==true or academy.bossAimCard)'),

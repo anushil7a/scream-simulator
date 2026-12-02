@@ -458,6 +458,63 @@ do
  check(aim.card.Parent==aim.hud,'Portrait target card left the reticle lane')
  academy.layoutAimCard(phone,false)
  check(aim.card.Parent==aim.hud,'Desktop target card left the reticle lane')
+ aim.compactHud.Position=UDim2.fromOffset(14,64)
+ aim.compactHud.Size=UDim2.fromOffset(242,94)
+ local compact={X=568,Y=242}
+ aim.overlay.AbsoluteSize={X=568,Y=300}
+ aim.setInset({Width=404,Height=58,Min={X=164,Y=-58},Max={X=568,Y=0}})
+ aim.damage.Visible=true
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Position.X.Offset==211 and aim.card.Position.Y.Offset==4,
+  'Compact desktop boss card overlapped CompactHUD')
+ check(aim.card.Size.X.Offset==310 and aim.card.Size.Y.Offset==30 and aim.card.TextSize==12 and not aim.card.TextScaled,
+  'Compact boss card lost room for the full fixed-size warning')
+ check(aim.damage.Position.X.Offset==366 and aim.damage.Position.Y.Offset==36 and aim.damage.Size.Y.Offset==18
+  and aim.card.Position.Y.Offset+aim.card.Size.Y.Offset<aim.damage.Position.Y.Offset,
+  'Compact desktop boss card overlapped confirmed damage')
+ local shifted={X=650,Y=276}
+ aim.overlay.AbsoluteSize={X=650,Y=334}
+ aim.setInset({Width=486,Height=58,Min={X=164,Y=-58},Max={X=650,Y=0}})
+ academy.layoutAimCard(shifted,false,false,true)
+ check(aim.card.Position.X.Offset==252 and aim.damage.Visible and aim.damage.Position.X.Offset==407
+  and aim.damage.Position.Y.Offset==36,'Visible damage did not follow the resized boss inset')
+ academy.layoutAimCard(shifted,false,false,false)
+ check(aim.card.Parent==aim.hud and aim.damage.Visible and aim.damage.Position.Y.Scale==.5
+  and aim.damage.Position.Y.Offset==-82 and aim.damage.Size.Y.Offset==26,
+  'Visible damage did not restore immediately when aiming away')
+ academy.layoutAimCard(shifted,false,false,true)
+ check(aim.damage.Visible and aim.damage.Position.Y.Offset==36 and aim.damage.Size.Y.Offset==18,
+  'Visible damage did not return on reacquiring the boss')
+ academy.setDesktopBossAimInset(nil,shifted,false,false)
+ check(not academy.desktopBossAimInset and aim.damage.Visible and aim.damage.Position.Y.Offset==-82,
+  'Visible damage retained the boss lane after clearing aim')
+ academy.gamepad=true
+ aim.overlay.AbsoluteSize={X=568,Y=300}
+ aim.setInset({Width=404,Height=58,Min={X=164,Y=-58},Max={X=568,Y=0}})
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.overlay and academy.desktopBossAimInset,'Controller on desktop lost the compact boss lane')
+ academy.gamepad=false
+ aim.overlay.AbsolutePosition={X=0,Y=0}
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.hud and not academy.desktopBossAimInset,
+  'Invalid inset origin placed the boss card off screen')
+ aim.overlay.AbsoluteSize={X=568,Y=242}
+ aim.setInset({Width=404,Height=0,Min={X=164,Y=0},Max={X=568,Y=0}})
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.hud and aim.card.Position[1]==.5 and aim.card.Size.X.Offset==310
+  and aim.card.Size.Y.Offset==40 and aim.damage.Position.Y.Offset==10,
+  'Zero inset changed the existing compact desktop layout')
+ aim.setInset({Width=404,Height=58,Min={X=164,Y=0},Max={X=568,Y=58}})
+ academy.layoutAimCard(compact,false,true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Position.Y.Offset==4 and aim.damage.Position.Y.Offset==36,
+  'Valid zero-origin inset did not place both labels')
+ aim.compactHud.Position=UDim2.new(0,14,1,-108)
+ academy.layoutAimCard({X=1280,Y=720},false,false,true)
+ check(aim.card.Parent==aim.hud and not academy.desktopBossAimInset and aim.damage.Visible
+  and aim.damage.Position.Y.Offset==-82,'Widening left visible damage in the compact boss inset')
+ aim.damage.Visible=false
+ aim.overlay.AbsolutePosition={X=0,Y=-58}
+ aim.setInset(nil)
  academy.layoutAimCard({X=959,Y=400},true)
  check(aim.card.Parent==aim.hud,'Wide target card left the reticle lane')
  for _,sample in ipairs({{2042,872,false,true},{1280,720,false,true},{1000,640,false,true},
@@ -611,17 +668,18 @@ layout+='\n'+source[source.index('academy.guideLayout=function('):source.index('
 setup+='''
 local function ownClient()end
 local Config={Progression=Progression}
-local gui={}
+local gui={AbsolutePosition={X=0,Y=0}}
 local hud={Position={X={Scale=0,Offset=14},Y={Scale=1,Offset=-108}}}
 local aimGui={AbsolutePosition={X=0,Y=-58}}
 local aimInfo={Parent=gui}
+local hitText={}
 local UDim2={fromOffset=function(x,y)return {x,y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end,
  new=function(xs,x,ys,y)return {xs,x,ys,y,X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end}
 local zone={}
 local inset
 local Enum={ScreenInsets={TopbarSafeInsets=1}}
 local GuiService={GetInsetArea=function()return inset end}
-local aimLayoutFixture={card=aimInfo,hud=gui,compactHud=hud,overlay=aimGui,setInset=function(value)inset=value end,
+local aimLayoutFixture={card=aimInfo,hud=gui,compactHud=hud,overlay=aimGui,damage=hitText,setInset=function(value)inset=value end,
  saveNotice={Size=UDim2.fromOffset(250,28)},noticeLayout=require('../src/StarterPlayer/StarterPlayerScripts/NoticeLayout')}
 '''
 candidate_call=next(line for line in source.splitlines() if 'local text,available=residentTargetInfo(' in line)
@@ -705,6 +763,16 @@ if '--negative-controls' in sys.argv:
         ('or #children~=count', '', 'Incomplete warning supplied a direction'),
         ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
         ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
+        ('if inset and inset.Width>=318 and inset.Height>=58\n','if false\n',
+         'Compact desktop boss card overlapped CompactHUD'),
+        ('shortArea.Min.Y+36-origin.Y','shortArea.Min.Y+4-origin.Y',
+         'Compact desktop boss card overlapped confirmed damage'),
+        ('if hitText.Visible then academy.layoutDamageBadge(viewport,touch,topDamageLane) end',
+         'if hitText.Visible and inset then academy.layoutDamageBadge(viewport,touch,topDamageLane) end',
+         'Visible damage did not restore immediately when aiming away'),
+        ('and inset.Min.X+4>=origin.X and inset.Min.Y+4>=origin.Y',
+         'and inset.Min.X+4>=origin.X',
+         'Invalid inset origin placed the boss card off screen'),
         ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
         ('if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then','if false then',
          'Wide boss target card did not clear CompactHUD by eight pixels'),

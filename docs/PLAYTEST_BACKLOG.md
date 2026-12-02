@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Two players firing during Anthem Lanes
+
+The compact desktop test revealed a layout collision. At 568 × 300, the boss card covered the entire coin label. Its rectangle overlapped the player profile by 127 × 40 pixels. The revised card and damage number occupy two separate rows in the Roblox top inset when the centered card would cover the profile and there is enough space. During a final replay at the same size, the boss name, health, lane warning, damage, coin count and a staged notice all fitted together. Looking away and reacquiring the boss moved the active damage number between the usual and compact positions. Widening the window mid-beam restored the wide layout. Windows without a usable inset keep the earlier positioning and may still show the overlap. [Original compact view](images/boss-floor-warnings-2026-12-01/compact-profile-before.jpg) · [Rebuilt compact fight](images/boss-floor-warnings-2026-12-01/compact-profile-fight.jpg)
+
+In a separate final-build iPhone 7 landscape replay, Studio reported touch enabled at 667 × 375. The boss name, health, damage and warning fitted while the thumbstick, jump and combat controls stayed visible; standing in the lane cost 22 HP. This was one Studio client with synthetic mic input. [Emulated phone fight](images/boss-floor-warnings-2026-12-01/iphone7-profile-fight.jpg)
+
+Two local Studio clients engaged Aurelia using their separate level-20 Beams. Both received visual updates from each shooter, and the server credited both players. The player who stood in the center lane fell from 144 to 122 HP. The other player, already in a gap, stayed at 144. In a second fight the first player walked sideways into the gap and both retained 144 HP. At resolution the moving player was 3.73 and 4.27 studs from the adjacent lane centerlines, each 1.75 studs from its edge to its center. Both beams were active and each player had dealt 47 damage. The moving player saw “Step between lanes” change to “Stay in the clear.” The other player saw “Stay in the clear” throughout the warning.
+
+The two gold beams and lane borders were visible together on desktop. Aiming at Aurelia’s torso showed her name and current health even when her headplate was above the camera. The smaller client measured 567 × 299 with touch disabled. It used the normal combat code with scripted arming, aim, microphone power and character movement. A physical phone, human voice and internet latency remain separate checks. [Desktop view during simultaneous fire](images/boss-floor-warnings-2026-12-01/aurelia-two-client-warning.png)
+
 ## Spotting and acting on the trainer warning
 
 On an emulated 667 × 375 iPhone 7, the coral “MOVE OR DODGE” text occupied the full 15-pixel height of its status strip. The revised strip uses bold cream lettering on burgundy during a trainer windup. The glyph bounds still measure 114 × 15 on the phone and 104 × 13 on the 1920 × 819 desktop viewport. Three samples during the 1.1-second warning fitted on both profiles. The normal zone colors and font returned after resolution.
