@@ -77,12 +77,16 @@ def verify(args, report=None):
     for name in mocked:
         print(f'Checking {name} (mocked services)', flush=True)
         run([sys.executable, str(ROOT / 'tests' / name)])
+    if map10:
+        run([sys.executable, 'staging/master-overworld/check_arena.py'])
     sources = sorted((ROOT / 'src').rglob('*.luau'))
     for path in sources:
         run(['luau-compile', str(path)], quiet=True)
     print(f'Compiled {len(sources)} production scripts; no Studio execution.', flush=True)
     if args.build:
         run([sys.executable, 'tests/build_candidate.py'])
+        if map10:
+            run([sys.executable, 'tools/build_world_pair.py'])
         run([sys.executable, 'tests/build_sustained_review.py'])
         run([sys.executable, 'tests/build_sustained_review.py', '--resonance-local-qa'])
         run([sys.executable, 'tests/build_sustained_review.py', '--travel-local-qa'])

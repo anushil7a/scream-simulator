@@ -2823,12 +2823,12 @@ render=function()
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
  -- Restore stable actions. A Quest claim or switch can change meaning on redraw.
- local questGuide
+ local actionToReveal
  if actionFocus and GuiService.SelectedObject==tabs[selected] then
   local replacement=content:FindFirstChild(actionFocus,true)
   if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then
    GuiService.SelectedObject=replacement
-   if selected=="Quests" then questGuide=replacement end
+   if selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
   end
  end
  -- Restore only after AutomaticCanvasSize has measured the replacement cards.
@@ -2836,7 +2836,7 @@ render=function()
   Run.Heartbeat:Wait()
   if revision~=renderRevision then return end
   local y=scroll.Y
-  local reveal=questGuide and GuiService.SelectedObject==questGuide and academy.gamepad and not GuiService.MenuIsOpen and questGuide
+  local reveal=actionToReveal and GuiService.SelectedObject==actionToReveal and academy.gamepad and not GuiService.MenuIsOpen and actionToReveal
   if academy.focusMicRetry then
    academy.focusMicRetry=nil
    if modal.Visible and selected=="Settings" then reveal=content:FindFirstChild("RetryVoiceAccess",true) end

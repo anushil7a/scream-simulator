@@ -1,5 +1,8 @@
 # Scream Simulator — microphone city redesign
 
+The current private release candidate starts players in **Resonance Hall**. Its portal and travel button lead to **Nexus Overworld**, where players can train or fight on the marked Garden terraces. The two files must be built and tested together. [Paired build instructions and place IDs](docs/RELEASE_HANDOFF.md#private-two-place-build)
+
+
 **Combat progression:** health / full-power DPS at levels 1, 25, 50, 75 and 100 are **100/15, 150/23, 225/34, 325/49 and 450/68**, interpolated between levels. Large level gaps intentionally favor the stronger player; equal-level perfect-aim simulations take two attacks. Healing restores 20% after 12 seconds without dealing or taking damage, then every 12 quiet seconds. [Balance evidence](tests/evidence/level-progression-2026-11-09.json).
 
 **Attack audio:** [owner-selected tier effects](assets/audio/README.md) now map levels 10 through 100 to the ten supplied Roblox IDs, with original pitch, selectable NORMAL/LOW/OFF mixing and local-mic ducking. NORMAL raises the non-speaking mix budget; LOW preserves the old quiet mix, and detected local voice retains the old ceiling. All ten loaded in a silent local Studio check; gameplay listening and City Preview access remain unverified. Level 1 stays voice-only. Attack duration stays four seconds.
@@ -49,7 +52,7 @@ The [release handoff](docs/RELEASE_HANDOFF.md) records the latest local build, l
 - Central PvP district, safe city surroundings, spawn protection, separate dodge, sprint stamina, level-scaled health and quiet-time healing.
 - Compact Barcelona-inspired draft with west courtyard/training, central arena, north market/gardens, east landmark blocks and a south promenade/sports area. It is pedestrian-only with static cover and bounded rescue; art, native route/collision checks and balance remain under review. The larger original city is preserved separately.
 - Eleven city residents/quest workers plus three training enemies in the compact layout, retaining grounded navigation, conversations and reactions. Nick retains his multi-stage optional soccer quest in a relocated full-sized court. Three training enemies now stroll within their own pads, pause for telegraphed strikes and resume after recovery; original home-based combat eligibility remains. [Roaming behavior and checks](docs/TRAINING_ROAM_REVIEW.md).
-- Selected NPC quest givers, vendor equipment purchases, earnable micro-speaker and unconfigured premium entitlement hooks. No object destruction or repair runs in the compact candidate.
+- Selected NPC quest givers, vendor equipment purchases, earnable micro-speaker and universe-scoped premium entitlement checks. No object destruction or repair runs in the compact candidate.
 - Versioned profiles, session leases and temporary test progress separated from legitimate saved progress.
 
 These are source/integration milestones, not blanket verification of every device, multiplayer case or saved-data path. The detailed status log distinguishes observed behavior from untested requirements.
@@ -71,7 +74,7 @@ Open **PASSES** on the HUD or **STORE** in the main menu. The Pass Shop keeps th
 
 Two additional passes are available in the local build. **Harbor Badge** (proposed 49 Robux) shows a private overhead badge in safe areas. **Sprint Ribbon** (proposed 69 Robux) shows a private trail during a normal safe-area sprint. Both apply automatically while owned and leave combat and movement stats alone. The ribbon respects reduced motion.
 
-Source IDs remain disabled pending owner configuration. See the [pass list, proposed launch prices and setup](docs/SHOP_AND_BEAMS.md). Configured offers display the player's runtime Roblox price.
+Eleven permanent pass IDs are configured for the private experience. All eleven were Offsale in Creator Hub on December 1, and both timed product IDs remain unconfigured. See the [pass list, proposed launch prices and setup](docs/SHOP_AND_BEAMS.md). Configured offers display the player's runtime Roblox price.
 
 ### Boost delivery
 
@@ -87,7 +90,7 @@ Outstanding release gates include real microphones and eligible accounts, physic
 
 ### Still unfinished
 
-- Real paid game passes and published Roblox badges: product/badge IDs and ownership/award verification are not configured. Cosmetic options, entitlement hooks, Studio movement testing and in-game Nick achievements exist.
+- The private experience has eleven configured permanent passes, currently Offsale. Live ownership grants, developer products and badge awards still need verification. Cosmetic options, entitlement hooks, Studio movement testing and in-game Nick achievements exist.
 - Two-account live voice listening, permission/reconnect behavior and comfortable-volume sensitivity across actual microphones.
 - Physical phone/touch and multiplayer combat, roll/attack cancellation, quests and static-cover interactions. Traffic and object destruction/repair are excluded from the compact candidate.
 - Live test-universe save/rejoin, migration and concurrent-session verification.
@@ -106,7 +109,7 @@ Requires local `luau` and `luau-compile`, plus `rojo` for `--build`. This runs p
 
 ### Studio movement-pass testing
 
-In local Studio Play, open **TEST TOOLS**, scroll to **Test movement**, and toggle it on. Movement does not require microphone setup; microphone-driven attacks still require usable voice input and eligibility. This grants a temporary movement entitlement only in Studio; safe-area movement limits and arena cooldowns remain enforced. Toggle again to remove it. The server rejects this command outside Studio, including for the owner. No purchase is prompted, and legitimate save progress is frozen before the test mutation. Real pass IDs remain unconfigured.
+In local Studio Play, open **TEST TOOLS**, scroll to **Test movement**, and toggle it on. Movement does not require microphone setup; microphone-driven attacks still require usable voice input and eligibility. This grants a temporary movement entitlement only in Studio; safe-area movement limits and arena cooldowns remain enforced. Toggle again to remove it. The server rejects this command outside Studio, including for the owner. No purchase is prompted, and legitimate save progress is frozen before the test mutation. The eleven configured pass IDs apply only to the owner's matching Roblox universe outside Studio.
 
 ### Standalone microphone feasibility lab
 

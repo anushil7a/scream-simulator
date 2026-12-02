@@ -2,13 +2,16 @@ local RunService = game:GetService("RunService")
 assert(RunService:IsStudio() and game.PlaceId == 0 and game.GameId == 0,
 	"Meridian entry probe requires a local zero-ID Studio place")
 
+local shared = game:GetService("ReplicatedStorage").Shared
+local config = require(shared.Config)
+local layout = require(shared.CompactLayout)
 local world = assert(workspace:FindFirstChild("ScreamSimulatorWorld"))
 local stage = assert(world:FindFirstChild("MasterOverworld"))
 local bowl = assert(stage:FindFirstChild("Meridian Bowl"))
 local road = assert(world:FindFirstChild("GardenNorth"))
 local threshold = assert(bowl:FindFirstChild("Limestone promenade threshold"))
 local spur = assert(bowl:FindFirstChild("North approach paving"))
-local rim = assert(bowl:FindFirstChild("Coral combat boundary"))
+local rim = assert(bowl:FindFirstChild("Bronze field rim"))
 local tablet = assert(bowl:FindFirstChild("Meridian Bowl gate tablet"))
 
 local function top(part)
@@ -37,7 +40,7 @@ end
 visualOnly(threshold)
 visualOnly(spur)
 assert(rim.Shape == Enum.PartType.Cylinder and rim.CFrame.RightVector.Y > .999,
-	"Meridian boundary changed shape or orientation")
+	"Meridian rim changed shape or orientation")
 local roadEdge = road.Position.Z + road.Size.Z/2
 local thresholdEdge = threshold.Position.Z + threshold.Size.Z/2
 local spurStart = spur.Position.Z - spur.Size.Z/2
@@ -50,8 +53,25 @@ assert(top(threshold)-top(road) >= .02 and top(threshold)-top(road) <= .06,
 assert(thresholdEdge-spurStart >= .2 and insidePlan(threshold, Vector3.new(spur.Position.X, 0, spurStart)),
 	"Threshold misses the spur")
 assert(rimEdge-spurEnd >= .5 and rimEdge-spurEnd <= 2,
-	"Spur overlaps the coral boundary or stops too far away")
+	"Spur overlaps the Bowl rim or stops too far away")
 assert(insidePlan(threshold, tablet.Position), "Inscription fell outside the threshold")
+
+local marks = assert(world:FindFirstChild("GardenPvPBoundary"))
+assert(#marks:GetChildren() == #layout.GardenPvpEdges, "World marks differ from the shared PvP boundary")
+local markedSpurEnd
+for index, edge in ipairs(layout.GardenPvpEdges) do
+	local stripe = assert(marks:FindFirstChild("GardenPvP"..index))
+	visualOnly(stripe)
+	local x, z = (edge.x1+edge.x2)/2, (edge.z1+edge.z2)/2
+	assert(math.abs(stripe.Position.X-x-edge.inX*.48)<.01 and math.abs(stripe.Position.Z-z-edge.inZ*.48)<.01,
+		"Rendered PvP line drifted away from the shared edge")
+	if math.abs(z-spurEnd)<.01 and edge.z1==edge.z2 and edge.x1<0 and edge.x2>0 then
+		markedSpurEnd = stripe
+	end
+end
+assert(markedSpurEnd, "Garden PvP line missing at approach crossing")
+assert(not config.InArena(spur.Position+Vector3.new(0,3,0)), "North approach is exposed to PvP")
+assert(config.InArena(markedSpurEnd.Position+Vector3.new(0,3,0)), "Garden PvP line lies on the safe side")
 
 local arenaRays = include(bowl)
 local groundRays = include(world)
@@ -105,6 +125,6 @@ for _,x in {-4,0,4} do
 	end
 end
 
-print(string.format("PASS Meridian promenade joins threshold (+%.3f stud), spur overlaps %.2f, coral clearance %.2f",
+print(string.format("PASS Meridian promenade joins threshold (+%.3f stud), safe spur overlaps %.2f, Bowl rim clearance %.2f",
 	top(threshold)-top(road), thresholdEdge-spurStart, rimEdge-spurEnd))
 print(string.format("PASS two supported solid meter piers and %d open center corridor rays", corridorRays))

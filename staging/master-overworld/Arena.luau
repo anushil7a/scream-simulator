@@ -30,13 +30,13 @@ return function(parent)
 		return p
 	end
 
-	-- The narrow vermilion band is centered on the server radius.
+	-- A bronze rim frames the field inside the larger Garden combat area.
 	local function disc(name, r, height, y, color, material)
 		local p = piece(bowl, name, v(height, 2*r, 2*r), floor*CFrame.new(0,y,0)*CFrame.Angles(0,0,math.pi/2), color, material, true)
 		p.Shape = Enum.PartType.Cylinder
 		p.CastShadow = false
 	end
-	disc("Coral combat boundary",radius+.55,.24,.12,signal,Enum.Material.Concrete)
+	disc("Bronze field rim",radius+.55,.24,.12,bronze,Enum.Material.Concrete)
 	disc("Field turf",radius-.55,.16,.26,Color3.fromRGB(92,132,80),Enum.Material.Grass)
 
 	for i=1,4 do
@@ -80,12 +80,13 @@ return function(parent)
 		model.Parent=bowl
 	end
 	-- North entrance faces the Academy approach. Players can read the rule
-	-- and speak to the coach while standing outside the combat circle.
+	-- and speak to the coach from the safe promenade.
 	-- The crosscourt cap clears the existing 0.24-stud promenade surface.
-	local threshold = floor*CFrame.new(0,.12,-68.55)
-	piece(bowl,"Limestone promenade threshold",v(62.8,.30,5.9),threshold,limestone,Enum.Material.Pavement,false)
-	local apron = floor*CFrame.new(0,.055,-radius-4.85)
-	piece(bowl,"North approach paving",v(10,.12,6.7),apron,limestone,Enum.Material.Pavement,false)
+	local threshold = layout.MeridianThreshold
+	piece(bowl,"Limestone promenade threshold",threshold.size,CFrame.new(threshold.position),limestone,Enum.Material.Pavement,false)
+	local approach = layout.MeridianApproach
+	local apron = CFrame.new(approach.position)
+	piece(bowl,"North approach paving",approach.size,apron,limestone,Enum.Material.Pavement,false)
 	for _,side in {-1,1} do
 		piece(bowl,"Bronze approach edge",v(.24,.035,6.55),apron*CFrame.new(side*4.72,.07,0),bronze,Enum.Material.SmoothPlastic,false)
 		-- The meters bracket the coach and tablet, leaving a broad path down the middle.
@@ -116,7 +117,7 @@ return function(parent)
 		title.TextColor3=Color3.fromRGB(245,224,175)
 		title.Font=Enum.Font.GothamBold
 		title.TextSize=51
-		title.Text="MERIDIAN BOWL\nPvP inside ring"
+		title.Text="MERIDIAN BOWL\nSAFE PROMENADE\nCross coral for PvP"
 		title.Parent=gui
 		gui.Parent=board
 	end

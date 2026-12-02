@@ -55,6 +55,19 @@ end
 for _,bay in ipairs(layout.Bays) do
  floorAt(Vector3.new(bay.x+18,3.5,bay.z),"ArenaFloor")
 end
+local rally=assert(world.Hall:FindFirstChild("PulseRally"),"Missing first combat meeting point")
+local center=rally.RallyRim.Position
+assert(center.Z<layout.Apron.startZ and not layout.IsSafeApron(center),"Rally encroaches on protected spawn")
+for _,side in {-1,1} do
+ local duelPoint=center+Vector3.new(side*10,3.5,0)
+ floorAt(duelPoint,"ArenaFloor")
+ assert(not cast(duelPoint,Vector3.new(-side*20,0,0)),"The opening duel line is obstructed")
+end
+for _,item in rally:GetDescendants() do
+ if item:IsA("BasePart") then
+  assert(not item.CanCollide and not item.CanTouch and not item.CanQuery,"A rally decoration intercepts movement or beams")
+ end
+end
 local halfWidth,halfDepth=layout.Hall.width/2,layout.Hall.depth/2
 for _,side in ipairs({-1,1}) do
  floorAt(Vector3.new(side*(halfWidth-12),3.5,0),"ArenaFloor")

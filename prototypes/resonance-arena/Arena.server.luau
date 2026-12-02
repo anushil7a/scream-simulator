@@ -200,6 +200,30 @@ for _,cover in ipairs(Layout.Speakers) do
  speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover)
 end
 
+-- A meeting point in the first beam's range, inside the PvP floor.
+-- The sign sits on the existing east speaker. The lane stays open to crossfire.
+local rally=Instance.new("Model")
+rally.Name="PulseRally"
+rally.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+rally.Parent=arena
+local rallyZ=Layout.Apron.startZ-24
+disk(rally,"RallyRim",Vector3.new(0,.036,rallyZ),24,.06,gold)
+disk(rally,"RallyInlay",Vector3.new(0,.071,rallyZ),22.5,.06,ink)
+for i,length in ipairs({3,7,13,8,4}) do
+ box(rally,"PulseBar",(i-3)*2.35,.117,rallyZ,1.05,.025,length,gold,false)
+end
+for _,side in {-1,1} do
+ local from=Vector3.new(side*8,.095,Layout.Apron.startZ-2)
+ local to=Vector3.new(side*4,.095,rallyZ+13)
+ local seam=CFrame.lookAt((from+to)/2,to)
+ block(rally,"LeadIn",Vector3.new(.55,.035,(to-from).Magnitude),seam,gold,false)
+end
+local signZ=edgeZ-54
+for _,x in {24,32} do
+ box(rally,"SignBracket",x,11.15,signZ,.45,2.3,.6,trim,false)
+end
+sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+
 local console=Layout.Desk
 box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
 box(arena,"ConsoleShell",0,8.15,0,29.5,1,8.5,trim,false)
@@ -231,11 +255,12 @@ for _,side in {-1,1} do
   sub.TextWrapped=true
  end
 end
-local entrySignZ=Layout.Apron.startZ-5
+-- Leave the center of the entrance clear at third-person camera height.
+local entrySignX,entrySignZ=-12,Layout.Apron.startZ-5
 for _,side in {-1,1} do
- box(arena,"ApronSignPost",side*7,4.05,entrySignZ-.33,.42,8.1,.42,trim,true)
+ box(arena,"ApronSignPost",entrySignX+side*7,4.05,entrySignZ-.33,.42,8.1,.42,trim,true)
 end
-sign(arena,"ApronEntrySign",0,8.6,entrySignZ,15.2,3.5,"RESONANCE HALL","CROSS THE LINE TO ENTER PvP",blue,Enum.NormalId.Back)
+sign(arena,"ApronEntrySign",entrySignX,8.6,entrySignZ,15.2,3.5,"RESONANCE HALL","CROSS THE LINE TO ENTER PvP",blue,Enum.NormalId.Back)
 
 local entry=Layout.HallEntry
 disk(arena,"SpawnMark",Vector3.new(entry.x,.075,entry.z),11,.06,slate)

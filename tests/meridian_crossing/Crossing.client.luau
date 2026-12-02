@@ -20,12 +20,13 @@ do
    if not shot then return end
    local layout=require(RS.Shared.CompactLayout)
    local center=layout.MasterArenaCenter
+   local edgeZ=assert(probe:GetAttribute("GardenEdgeZ"))
    local samples={}
    local function position(player)
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if not root then return nil end
     local d=root.Position-center
-    return {x=d.X,y=d.Y,z=d.Z,radial=math.sqrt(d.X*d.X+d.Z*d.Z)-layout.MasterArenaRadius}
+    return {x=d.X,y=d.Y,z=d.Z,signedDistance=edgeZ-root.Position.Z}
    end
    local other
    for _,player in ipairs(game.Players:GetPlayers()) do if player~=p then other=player end end

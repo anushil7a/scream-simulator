@@ -19,9 +19,12 @@ task.spawn(function()
   assert(localFixture and game.GameId==0 and game.PlaceId==0)
   local layout=require(ReplicatedStorage.Shared.CompactLayout)
   local center,radius=layout.MasterArenaCenter,layout.MasterArenaRadius
-  assert(center and radius==58,"missing committed Meridian overlay")
+  local approach=layout.MeridianApproach
+  assert(center and radius==58 and approach,"missing restored Garden PvP overlay")
+  local entryX=approach.position.X
+  local edgeZ=approach.position.Z+approach.size.Z/2
   result.placeId,result.gameId=game.PlaceId,game.GameId
-  result.center,result.radius=point(center),radius
+  result.center,result.radius,result.edgeZ=point(center),radius,edgeZ
   local players=waitFor(function()
    local list=Players:GetPlayers()
    if #list~=2 then return end
@@ -35,13 +38,16 @@ task.spawn(function()
   local sa,sd=sessions[attacker],sessions[defender]
   assert(not sa.canSave and not sd.canSave and sa.data.level==1 and sd.data.level==1)
   local function at(z)
-   return center+Vector3.new(.5,0,-math.sqrt(.75))*(radius-z)+Vector3.new(0,3.4,0)
+   return Vector3.new(entryX,center.Y+3.4,edgeZ+z)
   end
   local startA,startD,finishD=at(15),at(6),at(-7)
+  assert(Config.InMeridianBowl(startA) and Config.InMeridianBowl(startD))
+  assert(Config.InArena(at(.6)) and not Config.InMeridianBowl(at(.6)),"Garden combat must continue outside the Bowl rim")
   local probe=Instance.new("RemoteEvent")
   probe.Name="MeridianReentryLabels"
   local ready={}
   probe:SetAttribute("AttackerId",attacker.UserId)
+  probe:SetAttribute("GardenEdgeZ",edgeZ)
   probe.OnServerEvent:Connect(function(player,kind,samples)
    local role=player==attacker and "attacker" or player==defender and "defender"
    if not role then return end
@@ -80,8 +86,7 @@ task.spawn(function()
    local hp=dh.Health
    local hitDamage=lastHp-hp
    lastHp=hp
-   local offset=defenderPosition-center
-   local signedDistance=math.sqrt(offset.X*offset.X+offset.Z*offset.Z)-radius
+   local signedDistance=edgeZ-defenderPosition.Z
    local onRay=Rules.InBeam(beam.origin,beam.direction,defenderPosition,beam.length,beam.width,1)
    local unobstructed=audible(ac,beam.origin,defenderPosition,dc)
    local sequence=attacker:GetAttribute("SustainedSequence")
@@ -120,13 +125,13 @@ task.spawn(function()
   assert(result.moveAt==3 and result.returnAt and (result.reentryRun or 0)>=2,
    "expected three damaging baseline ticks, three safe ticks, and two damaging reentry ticks")
   for i,s in ipairs(result.samples) do
-   assert((s.signedDistance<=0)==(s.zone=="arena"),"zone disagrees with measured radius at sample "..i)
+   assert(math.abs(s.defender[1]-entryX)<approach.size.X/2,"defender left the marked crossing lane")
+   assert((s.signedDistance<0)==(s.zone=="arena"),"zone disagrees with marked Garden edge at sample "..i)
    assert(s.attackerZone=="arena" and s.sequence==1 and s.aligned and s.clear and not s.protected,
     "ineligible geometric/control window at sample "..i)
    assert(s.damage>=0 and s.hp>35,"unexpected HP at sample "..i)
    if s.zone=="safe" then
-    assert(math.abs(s.defender[1]-center.X)<radius and math.abs(s.defender[3]-center.Z)<radius,"escaped old rectangle")
-    assert(s.damage==0 and not s.contact,"damage/contact outside the ring at sample "..i)
+    assert(s.damage==0 and not s.contact,"damage/contact on the safe approach at sample "..i)
    elseif i<=3 then
     assert(s.damage>0 and s.contact,"missing baseline damage/contact at sample "..i)
    end
@@ -144,16 +149,16 @@ task.spawn(function()
   end
   local attackReadable=false
   for _,sample in ipairs(result.clients.attacker) do
-   if sample.own and sample.own.radial< -1 and sample.text=="ARENA • PvP ON" and readable(sample) then
+   if sample.own and sample.own.signedDistance< -2.5 and sample.text=="ARENA • PvP ON" and readable(sample) then
     attackReadable=true
    end
   end
   local phase=0
   for _,sample in ipairs(result.clients.defender) do
-   local radial=sample.own and sample.own.radial
-   if radial and readable(sample) then
-    if radial< -1 and sample.text=="ARENA • PvP ON" and phase%2==0 then phase+=1
-    elseif radial>1 and sample.text=="SAFE • PvP OFF" and phase==1 then phase+=1 end
+   local distance=sample.own and sample.own.signedDistance
+   if distance and readable(sample) then
+    if distance< -2.5 and sample.text=="ARENA • PvP ON" and phase%2==0 then phase+=1
+    elseif distance>1 and sample.text=="SAFE • PvP OFF" and phase==1 then phase+=1 end
    end
   end
   result.readability={attacker=attackReadable,defenderPhase=phase}

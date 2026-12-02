@@ -14,13 +14,42 @@ def apply(shared_dir, client_dir):
     shared = Path(shared_dir).resolve()
     client = Path(client_dir).resolve()
     production = Path(__file__).resolve().parents[2] / "src"
-    paths = [shared / "CompactLayout.luau", shared / "Config.luau", client / "CityMap.luau"]
+    paths = [shared / "CompactLayout.luau", shared / "Config.luau", client / "CityMap.luau", client / "Client.client.luau"]
     for path in paths:
         if path.resolve().is_relative_to(production):
             raise ValueError("Arena overlay requires a staging copy")
 
-    layout, config, city_map = [path.read_text(encoding="utf-8-sig") for path in paths]
-    layout = replace_once(layout, "return Layout", """-- Staged Meridian Bowl replaces the rectangular dueling floor and garden combat.
+    layout, config, city_map, client_script = [path.read_text(encoding="utf-8-sig") for path in paths]
+    layout = replace_once(layout, "Layout.GardenPvpMinY=16", """-- Keep the coach approach safe wherever its paving extends beyond GardenNorth.
+Layout.MeridianThreshold={position=V(0,16.12,-48.55),size=V(62.8,.30,5.9)}
+Layout.MeridianApproach={position=V(0,16.055,-42.85),size=V(10,.12,6.7)}
+Layout.GardenPvpMinY=16""")
+    layout = replace_once(layout, ' local terraces={}\n local cuts=', ''' local function footprint(part)
+  local p,s=part.position,part.size
+  return rect(p.X-s.X/2,p.X+s.X/2,p.Z-s.Z/2,p.Z+s.Z/2)
+ end
+ local terraces={}
+ local cuts=''')
+    layout = replace_once(layout, ''' for _,part in ipairs(Layout.PartSpecs) do
+  if part.id:match("^CentralGardenTerrace%d+$") or part.id=="GardenSpine" then
+   local p,s=part.position,part.size
+   local footprint=rect(p.X-s.X/2,p.X+s.X/2,p.Z-s.Z/2,p.Z+s.Z/2)
+   table.insert(part.id=="GardenSpine" and cuts or terraces,footprint)
+  end
+ end''', ''' table.insert(cuts,footprint(Layout.MeridianThreshold))
+ table.insert(cuts,footprint(Layout.MeridianApproach))
+ for _,part in ipairs(Layout.PartSpecs) do
+  if part.id=="GardenSpine" or part.id=="GardenNorth" then
+   table.insert(cuts,footprint(part))
+   if part.id=="GardenNorth" then
+    local p,s=part.position,part.size
+    table.insert(Layout.MapRoads,{name=part.id,x=p.X,z=p.Z,width=s.X,depth=s.Z})
+   end
+  elseif part.id:match("^CentralGardenTerrace%d+$") then
+   table.insert(terraces,footprint(part))
+  end
+ end''')
+    layout = replace_once(layout, "return Layout", """-- Meridian Bowl replaces the former western dueling floor and extends combat upwards at its center.
 Layout.MasterArenaCenter=V(0,16,20)
 Layout.MasterArenaRadius=58
 Layout.MasterArenaCoach=V(-13,16,-48)
@@ -29,8 +58,6 @@ Layout.ZoneMin=center-V(radius,1,radius)
 Layout.ZoneMax=center+V(radius,80,radius)
 Layout.Teleports.Arena=center+V(0,4,0)
 Layout.MapLandmarks[3]={name="3 Meridian Bowl",x=center.X,y=center.Y,z=center.Z}
-Layout.GardenPvpEdges=nil
-Layout.GardenPvpRects=nil
 -- These numbered trees were ornamental planting islands on the former garden court.
 for i=#Layout.PartSpecs,1,-1 do
  local id=Layout.PartSpecs[i].id
@@ -39,24 +66,35 @@ for i=#Layout.PartSpecs,1,-1 do
  end
 end
 return Layout""")
-    config = replace_once(config, 'function Config.HasGardenPvp() return Config.CompactCity and CompactLayout.MapId=="Map10" end',
-                          'function Config.HasGardenPvp() return false end')
     config = replace_once(config, "Arena coach · west arena gate", "Arena coach · Meridian Bowl north entrance")
     city_map = replace_once(city_map, "Pale café path: safe. PvP ends at marked boundaries.",
-                            "Meridian Bowl: PvP inside the coral ring. Meet the arena coach at its north entrance.")
+                            "Garden terraces and Meridian Bowl: PvP. The pale café path and north promenade are safe. Coral lines mark the PvP boundary.")
     old = re.findall(r"^function Config\.InArena\(p\)[^\n]* end$", config, re.M)
     if len(old) != 1:
         raise ValueError("Expected the city arena predicate")
-    config = replace_once(config, old[0], """function Config.InArena(p)
+    config = replace_once(config, old[0], """function Config.InMeridianBowl(p)
  local center=CompactLayout.MasterArenaCenter
  local dx,dz=p.X-center.X,p.Z-center.Z
  return p.Y>=Config.ZoneMin.Y and p.Y<=Config.ZoneMax.Y and dx*dx+dz*dz<=CompactLayout.MasterArenaRadius^2
+end
+function Config.InArena(p)
+ return Config.InMeridianBowl(p) or Config.InGardenPvp(p)
 end""")
-    city_map = replace_once(city_map, "arenaWidth*arenaHeight*100", "arenaWidth*arenaHeight*math.pi/4*100")
+    client_script = replace_once(client_script, "local garden=enabled and Config.InGardenPvp and Config.InGardenPvp(position)==true",
+                                 "local garden=enabled and Config.InGardenPvp(position) and not Config.InMeridianBowl(position)")
+    city_map = replace_once(city_map, "CityMap.arenaPercent=math.floor(arenaWidth*arenaHeight*100+.5)\n", "")
+    city_map = replace_once(city_map, "local landmarks=", """local gardenArea=0
+for _,r in ipairs(CompactLayout.GardenPvpRects) do
+ gardenArea+=(r.maxX-r.minX)*(r.maxZ-r.minZ)
+end
+CityMap.arenaPercent=math.floor(100*gardenArea/((Config.MapMax.X-Config.MapMin.X)*(Config.MapMax.Z-Config.MapMin.Z))+.5)
+local landmarks=""")
     city_map = replace_once(city_map, " box(map,'Arena',arenaX,arenaZ,arenaWidth,arenaHeight,Color3.fromRGB(111,66,69))\n", "")
-    city_map = replace_once(city_map, "boundary.BackgroundTransparency=1", """boundary.BackgroundColor3=Color3.fromRGB(168,87,73);boundary.BackgroundTransparency=.55
+    city_map = replace_once(city_map, "'ArenaBoundary',arenaX", "'MeridianBowl',arenaX")
+    city_map = replace_once(city_map, "boundary.BackgroundTransparency=1", """boundary.BackgroundTransparency=1;boundary.ZIndex=2
  local rim=Instance.new('UICorner');rim.CornerRadius=UDim.new(.5,0);rim.Parent=boundary""")
-    for path, content in zip(paths, [layout, config, city_map]):
+    city_map = replace_once(city_map, "stroke.Color=Color3.fromRGB(247,139,120)", "stroke.Color=Color3.fromRGB(216,208,179)")
+    for path, content in zip(paths, [layout, config, city_map, client_script]):
         path.write_text(content, encoding="utf-8")
 
 

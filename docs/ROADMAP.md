@@ -1,5 +1,15 @@
 # Scream Simulator development roadmap
 
+## Restored Overworld Garden PvP
+
+The five lower Garden terraces are back in play on either side of the café path. The old Garden floor covered 151,560 square studs. A staging overlay had disabled it and restricted Overworld PvP to the 10,568-square-stud Meridian Bowl. The restored floor covers 142,657.88 square studs; the current north promenade and the short coach approach account for the difference. The café and connectors retain their original safe routes. The Bowl keeps its taller combat volume, and Aurelia's separate coliseum stays safe from player PvP. The full map, minimap, world edge stripes and HUD use the same Garden boundaries.
+
+In two local Studio clients, a level-one beam reduced the defender’s health from 100 to 86 on grass, stayed at 86 for six aligned ticks on the safe café path, and fell to 73 on reentry. The HUD switched between the matching Garden and safe labels. The beam used synthetic microphone power. [Garden boundary and crossing evidence](../tests/evidence/overworld-garden-restoration-2026-12-01.json)
+
+## A meeting point in the PvP Hall
+
+Players can meet at the gold pulse just beyond the cyan spawn line. Two players standing on opposite sides of the pulse are within starting-beam range. A native no-jump walk from spawn covered 33 studs in 1.95 seconds, and rays between two positions 20 studs apart cleared the cover. The 12 new decorative parts do not register movement or beam hits. After moving the entrance sign 12 studs west, a second player-height Studio review found the warning readable at spawn and the center lane visible at the crossing. Clicking the Hall Rules travel button reached the expected local rehearsal confirmation. [Rally geometry check](../tests/evidence/hall-rally-2026-12-01.json)
+
 ## PvP-first entry and return travel
 
 The private build pairs the Hall start place with Nexus Overworld. The Hall floor is 790 × 760 studs with nine fighting areas. After subtracting boundaries, the protected apron and cover, the playable footprint is about 54.6% of the union of the seven main Overworld island tops. This measures area; coast details and ornamental extensions sit outside the denominator. The old Hall occupied about 2.5% on the same reference. A zero-ID Studio run checked eight walking routes, eight rail jumps, all nine bay floors and the standalone practice portal. Linked travel, real device controls and permanent pass ownership still need private client verification. [Build and place handoff](RELEASE_HANDOFF.md#private-two-place-build)

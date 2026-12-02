@@ -47,6 +47,7 @@ assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and
 floorAt(entry,"ArenaFloor")
 local marquee=assert(world.Hall:FindFirstChild("ApronEntrySign"),"Missing directions in the Hall arrival view")
 assert(not marquee.CanCollide and not marquee.CanQuery and not marquee.CastShadow)
+assert(marquee.Position.X+marquee.Size.X/2<=-4,"Entry sign obstructs the center duel sightline")
 local eye=entry+Vector3.yAxis*2
 assert(prompt.Parent.Position.Z>entry.Z and marquee.Position.Z<entry.Z and not cast(eye,marquee.Position-eye),
  "Mixing desk marquee is obstructed from the arrival apron")

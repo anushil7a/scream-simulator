@@ -155,26 +155,36 @@ f.redrawGearAction=function(enabled)
  if GuiService.SelectedObject==tabs.Style then return "tab" end
  return "other"
 end
-f.redrawQuestGuide=function(mode)
- local originalName=mode=="claim" and "ActiveQuestAction" or "Guide_garden"
+f.redrawAction=function(mode,actionName)
+ local originalName=actionName or (mode=="claim" and "ActiveQuestAction" or "Guide_garden")
+ local travel=actionName=="WorldTravel"
+ local resized=mode=="resize"
  local old={Name=originalName,IsA=function()return true end,IsDescendantOf=function(_,root)return root==content end,Destroy=function()end}
  local replacement={Name=mode=="other quest" and "Guide_beach" or originalName,
   Visible=true,Selectable=true,Interactable=mode~="disabled",IsA=old.IsA,
-  AbsolutePosition={Y=mode=="same" and 60 or 107},AbsoluteSize={Y=44}}
+  AbsolutePosition={Y=travel and 19 or mode=="same" and 60 or 107},AbsoluteSize={Y=44}}
  content.AbsolutePosition={Y=10}
- content.CanvasPosition=Vector2.new(0,400)
- content.AbsoluteWindowSize={Y=98}
+ content.CanvasPosition=Vector2.new(0,travel and 0 or 400)
+ content.AbsoluteWindowSize={Y=resized and 47 or 98}
  content.GetChildren=function()return {old}end
  content.FindFirstChild=function(_,name)return replacement.Name==name and replacement or nil end
  academy.gamepad=mode~="pointer"
  GuiService.MenuIsOpen=mode=="system"
  GuiService.SelectedObject=old
- renderedMenuKey=nil
+ if resized then
+  gui.AbsoluteSize={X=415,Y=225}
+ else
+  renderedMenuKey=nil
+ end
  render()
  if mode=="change focus" then GuiService.SelectedObject=tabs.Map end
  f.flushScroll()
  local focus=GuiService.SelectedObject
- return focus==replacement and "guide" or focus==tabs.Quests and "tab" or focus==tabs.Map and "map" or "other",content.CanvasPosition.Y
+ return focus==replacement and "action" or focus==tabs[selected] and "tab" or focus==tabs.Map and "map" or "other",content.CanvasPosition.Y
+end
+f.startResize=function()
+ gui.AbsoluteSize={X=416,Y=240}
+ content.AbsoluteWindowSize={Y=62}
 end
 f.jumpBetweenSections=function(mode)
  local down,up
@@ -290,14 +300,32 @@ do
  check(gear.redrawGearAction(false)=="tab","Gear redraw selected a disabled item")
 end
 for _,case in ipairs({
- {"same","guide",400},{"reward inserted","guide",444},{"claim","tab",400},
+ {"same","action",400},{"reward inserted","action",444},{"claim","tab",400},
  {"other quest","tab",400},{"disabled","tab",400},{"pointer","other",400},
  {"system","other",400},{"change focus","map",400},
 }) do
  local quest=fixture();quest.tab("Quests");quest.flushScroll()
- local focus,offset=quest.redrawQuestGuide(case[1])
+ local focus,offset=quest.redrawAction(case[1])
  check(focus==case[2],"Quest guide focus: "..case[1].." -> "..focus)
  check(offset==case[3],"Quest guide scroll: "..case[1].." -> "..offset)
+end
+if HAS_TRAVEL then
+ for _,tab in ipairs({"Quests","Map"})do
+  for _,mode in ipairs({"same","disabled","pointer","system"})do
+   local menu=fixture();menu.tab(tab);menu.flushScroll()
+   local focus,offset=menu.redrawAction(mode,"WorldTravel")
+   local expected=mode=="same" and "action" or mode=="disabled" and "tab" or "other"
+   check(focus==expected,"World travel focus: "..tab.." / "..mode.." -> "..focus)
+   check(offset==0,"World travel perturbed visible scroll: "..tab.." / "..mode)
+  end
+ end
+ local map=fixture();map.startResize();map.tab("Map");map.flushScroll()
+ local focus,offset=map.redrawAction("resize","WorldTravel")
+ check(focus=="action","Nexus Map resize lost travel focus")
+ check(offset==7,"Nexus Map resize clipped the focused travel button")
+ map=fixture();map.startResize();map.tab("Map");map.flushScroll()
+ focus,offset=map.redrawAction("resize","GuidePlace_training")
+ check(focus=="action" and offset==400,"Nexus Map resize changed ordinary map scroll")
 end
 for _,mode in ipairs({"gamepad","short gamepad","pointer","disabled","unrelated","system"})do
  local store=fixture();store.tab("Shop")
@@ -315,7 +343,8 @@ end
 print('PASS',n,'actual modal callback/cache + Shop price/style lifecycle assertions; mocked UI/API')
 '''
 def run(c,error=None):
- with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=R/'tests',encoding='utf-8',delete=False)as t:t.write(assemble(c)+checks);q=Path(t.name)
+ has_travel='true' if 'function academy.worldTravelButton(' in c else 'false'
+ with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=R/'tests',encoding='utf-8',delete=False)as t:t.write(assemble(c)+checks.replace('HAS_TRAVEL',has_travel));q=Path(t.name)
  try:r=subprocess.run(['luau',str(q)],capture_output=True,text=True)
  finally:q.unlink()
  out=r.stdout+r.stderr
@@ -337,9 +366,12 @@ else:
    ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
    ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
    (' or sameQuestGuide','', 'Quest guide focus: same -> tab'),
-   ('and string.sub(focused.Name,1,6)=="Guide_"','', 'Quest guide focus: claim -> guide'),
+   ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")','true', 'Quest guide focus: claim -> action'),
+   (' or focused.Name=="WorldTravel"','', 'World travel focus: Quests / same -> tab'),
+   ('or selected=="Map" or selected=="Style"','or selected=="Style"','World travel focus: Map / same -> tab'),
+   ('or (selected=="Map" and actionFocus=="WorldTravel")','', 'Nexus Map resize clipped the focused travel button'),
    ('y=math.clamp(y,math.min(top,bottom-content.AbsoluteWindowSize.Y),top)','do end','Quest guide scroll: reward inserted -> 400'),
-   ('GuiService.SelectedObject==questGuide and academy.gamepad','academy.gamepad','Quest guide scroll: change focus -> 444'),
+   ('GuiService.SelectedObject==actionToReveal and academy.gamepad','academy.gamepad','Quest guide scroll: change focus -> 444'),
    ('GuiService.SelectedObject=destination','do end','Boosts shortcut left focus in the offscreen source section'),
    ('candidate.Selectable and candidate.Interactable','candidate.Selectable','Boosts shortcut stole unrelated or unavailable selection: disabled'),
    ('if destination then GuiService.SelectedObject=destination end\n   content.CanvasPosition=scroll','content.CanvasPosition=scroll\n   if destination then GuiService.SelectedObject=destination end','Boosts shortcut lost the clamped scroll: gamepad'),
