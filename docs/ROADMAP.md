@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Microphone recovery during a spar
+
+The [touch retry shortcut](PLAYTEST_BACKLOG.md#recovering-from-a-failed-local-microphone-check) opens Settings at the existing retry control. The extra microphone panel previously covered part of a Rookie attack warning. The next device check is a real denied-permission and recovery cycle on touch hardware.
+
 ## Project resident labels only when they can appear
 
 The resident scan checks eligibility for Talk, damage and speech before asking the camera to project a head. A wounded trainer can still qualify through its training court even at a distance. Stale labels still clear, and off-screen residents receive no Talk reach raycast.
@@ -12,7 +16,7 @@ In a zero-ID Studio client, the previous and revised functions ran against the s
 
 The [concert terrace overlooking Meridian](PLAYTEST_BACKLOG.md#the-concert-terrace-facing-meridian) has a shallow stone face beneath the speakers. Studio verified a continuous walk along the base.
 
-The [north entrance to Meridian Bowl](PLAYTEST_BACKLOG.md#entering-meridian-bowl-from-the-academy) now frames the coach and ring. Native checks verified pier collision, safe passage, both PvP state transitions and access to the coach.
+The [north entrance to Meridian Bowl](PLAYTEST_BACKLOG.md#entering-meridian-bowl-from-the-academy) frames the coach and ring. Two local Studio clients also [crossed the circular boundary during a sustained beam](PVP_READINESS_REVIEW.md#december-1--one-beam-across-the-meridian-bowl-boundary). Damage stopped outside and resumed on reentry. Physical microphone input and internet latency remain playtest gates.
 
 The [tablet sparring HUD](PLAYTEST_BACKLOG.md#seeing-the-trainer-during-a-tablet-spar) now clears the trainer and avatar during aimed attacks on roomy landscape touch layouts.
 

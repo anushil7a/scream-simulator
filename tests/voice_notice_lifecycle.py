@@ -26,6 +26,11 @@ local academy={lockLostUntil=0,incomingHit={}} -- Presentation dependency; voice
 local gui={Enabled=true,AbsoluteSize={X=750,Y=381}}
 local GuiService={MenuIsOpen=false}
 local modal={Visible=false}
+local openedTab
+local function toggleTab(tab,resetScroll)
+ openedTab=tab
+ modal.Visible=true
+end
 local UIS={TouchEnabled=true,PreferredInput="Touch"}
 local Enum={PreferredInput={Gamepad="Gamepad"}}
 local Vector2={new=function(x,y)return {X=x,Y=y}end}
@@ -58,6 +63,33 @@ local hitFeedback={DiscardThrough=function()end};local function setSprint()end
 local function cancelCapture()end;local closeConversation=nil
 '''+beam_blocked+constructor+toggle+removal+suspend+'\nlocal function renderVoiceNotice()\n local localVoiceRetry,localVoiceStalled=retryAvailable,stalled\n'+notice_clear+'\nend\n'+'''
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
+local touchPress={UserInputType={Name="Touch"}}
+retryAvailable=true;mic.ready=false;data.micReady=false
+toggleVoice(touchPress)
+check(openedTab=="Settings" and modal.Visible and not sustainedControl.armed,
+ 'Recoverable touch mic denial did not open Settings without arming')
+check(not notifications.active,'Opening Settings queued redundant retry guidance')
+modal.Visible=false;openedTab=nil
+local mousePress={UserInputType={Name="MouseButton1"}}
+UIS.PreferredInput="KeyboardAndMouse"
+toggleVoice(mousePress)
+check(openedTab=="Settings" and modal.Visible and not sustainedControl.armed,
+ 'Hybrid mouse click did not open Settings without arming')
+modal.Visible=false;openedTab=nil
+UIS.TouchEnabled=false
+toggleVoice(mousePress)
+check(not openedTab and not modal.Visible and not sustainedControl.armed and notifications.active.text==retryText,
+ 'Mouse-only retry changed its existing notice or action')
+UIS.TouchEnabled=true
+UIS.PreferredInput="Touch"
+toggleVoice()
+check(not openedTab and notifications.active and notifications.active.text==retryText,
+ 'Keyboard retry guidance opened Settings or lost the existing notice')
+toggleVoice({UserInputType={Name="Gamepad1"}})
+check(not openedTab and not modal.Visible and not sustainedControl.armed,
+ 'Controller retry opened the touch Settings shortcut')
+retryAvailable=false;mic.ready=true;data.micReady=true
+renderVoiceNotice()
 local function noVoice(reason)
  check(not (notifications.active and notifications.active.key=='voice'),reason..': stale active voice notice')
  for _,entry in ipairs(notifications.pending) do check(entry.key~='voice',reason..': stale queued voice notice') end
@@ -191,6 +223,11 @@ def run(source,failure=None):
  finally:path.unlink()
 run(payload)
 if '--negative-controls' in sys.argv:
+ run(payload.replace(' or inputName=="MouseButton1" and UIS.TouchEnabled',''),
+  'Hybrid mouse click did not open Settings without arming')
+ run(payload.replace('inputName=="MouseButton1" and UIS.TouchEnabled','inputName=="MouseButton1"'),
+  'Mouse-only retry changed its existing notice or action')
+ run(payload.replace('toggleTab("Settings",true)',''), 'Recoverable touch mic denial did not open Settings without arming')
  run(payload.replace('windowFocused and mic.missingInput then','windowFocused and mic.missingInput and not beamBlocked() then'),'Missing input omitted device guidance')
  run(payload.replace('notifications:Remove("micMissing")',''),'Recovered input left stale advice or removed save')
  run(payload.replace('if not inline then','if true then'),'Fitting phone toggle retained stale voice guidance')

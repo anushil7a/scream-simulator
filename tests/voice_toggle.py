@@ -216,7 +216,7 @@ if '--negative-controls' in sys.argv:
     needle='or beamBlocked() or data.micReady~=true) then'
     assert payload.count(needle)==1
     run(payload.replace(needle,'or beamBlocked()) then'), 'Pending mic confirmation armed Beams')
-    needle='if not sustainedControl.armed and (not windowFocused or beamBlocked() or data.micReady~=true) then'
+    needle='if not sustainedControl.armed and (localVoiceRetry or not windowFocused or beamBlocked() or data.micReady~=true) then'
     assert payload.count(needle)==1
     run(payload.replace(needle,'if data.micReady~=true or not sustainedControl.armed and (not windowFocused or beamBlocked()) then'),
         'Pending mic confirmation prevented turning Beams off')

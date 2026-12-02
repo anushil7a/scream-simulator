@@ -122,6 +122,12 @@ On the Galaxy Tab A9+ Studio profile (959 x 541 usable), TALK covered the avatar
 
 The level-one player traversed the 41 guide points and a staged microphone shot reduced Rookie health from 80 to 60 in Studio. Independent visual review confirmed that TALK, the trainer cue and the HP readout remained legible. The lower microphone meter still covers ground in this composition. Physical touch, multiple players and real voice remain open. [Tablet comparison](images/rookie-court-2026-12-01/tablet-spar.jpg).
 
+### Recovering from a failed local microphone check
+
+When a completed local check denies access on a touch device, the Beams button now opens Settings and reveals **Retry Voice Access**. The player chooses whether to retry. Beams stay off and the redundant microphone card clears the lower-center view.
+
+In Studio the original card covered 145 of 512 projected sample points on an active Rookie warning disc. The revised HUD hid the card while **MOVE OR DODGE** remained visible. The existing 44-pixel Retry button fit inside the Settings scroller. The [native measurements](../tests/evidence/rookie-touch-mic-retry-2026-12-01.json) used a desktop viewport with touch layout forced, a staged local denial, and a directly invoked toggle handler. The trainer roamed independently in each run. A fresh missing-device session gave the expected Roblox Voice guidance. Physical touch, OS permission recovery and a real microphone remain untested.
+
 ## Reading trainer health while sparring
 
 On the original iPhone layout, TALK covered the Rookie nameplate. A first correction cleared the button, but the avatar could still obscure the HP digits. The eligible trainer button now uses the upper-right rail. Trainer nameplates sit 3.7 studs above their anchor and preserve depth occlusion. Resident plates retain their 2.5-stud offset. [Studio comparison](images/rookie-court-2026-12-01/trainer-hud.jpg).

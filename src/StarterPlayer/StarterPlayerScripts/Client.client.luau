@@ -259,6 +259,7 @@ local subtitle=label(modal,"Train for XP. Unlock a new beam style every ten leve
 local renderedMenuKey,renderedTab
 local renderRevision=0
 local function closeMenu()
+ academy.focusMicRetry=nil
  modal.Visible=false
  academy.menuNoticeRequested=nil
  academy.menuQuestFocus=nil
@@ -668,8 +669,16 @@ end
 local function toggleVoice(input)
  if not sustainedControl then return end
  -- Pausing is always allowed; arming must be an available gameplay action.
- if not sustainedControl.armed and (not windowFocused or beamBlocked() or data.micReady~=true) then
-  local hint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint()
+ local hint,inputMuted,localVoiceRetry,localVoiceStalled
+ if not sustainedControl.armed then hint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint() end
+ local inputName=input and input.UserInputType and input.UserInputType.Name
+ if localVoiceRetry and (inputName=="Touch" or inputName=="MouseButton1" and UIS.TouchEnabled)
+  and windowFocused and not modal.Visible and not GuiService.MenuIsOpen then
+  academy.focusMicRetry=true
+  toggleTab("Settings",true)
+  return
+ end
+ if not sustainedControl.armed and (localVoiceRetry or not windowFocused or beamBlocked() or data.micReady~=true) then
   if inputMuted then academy.muteNoticePending=true end
   if localVoiceRetry then academy.retryNoticePending=true end
   if localVoiceStalled then academy.stalledNoticePending=true end
@@ -2789,10 +2798,15 @@ render=function()
   Run.Heartbeat:Wait()
   if revision~=renderRevision then return end
   local y=scroll.Y
-  if questGuide and GuiService.SelectedObject==questGuide and academy.gamepad and not GuiService.MenuIsOpen then
+  local reveal=questGuide and GuiService.SelectedObject==questGuide and academy.gamepad and not GuiService.MenuIsOpen and questGuide
+  if academy.focusMicRetry then
+   academy.focusMicRetry=nil
+   if modal.Visible and selected=="Settings" then reveal=content:FindFirstChild("RetryVoiceAccess",true) end
+  end
+  if reveal then
    -- Leave a pixel at each edge for fractional layout and scroll rounding.
-   local top=questGuide.AbsolutePosition.Y-content.AbsolutePosition.Y+content.CanvasPosition.Y-1
-   local bottom=top+questGuide.AbsoluteSize.Y+2
+   local top=reveal.AbsolutePosition.Y-content.AbsolutePosition.Y+content.CanvasPosition.Y-1
+   local bottom=top+reveal.AbsoluteSize.Y+2
    y=math.clamp(y,math.min(top,bottom-content.AbsoluteWindowSize.Y),top)
   end
   content.CanvasPosition=Vector2.new(0,math.clamp(y,0,math.max(0,content.AbsoluteCanvasSize.Y-content.AbsoluteWindowSize.Y)))
@@ -3650,7 +3664,8 @@ connectClient(Run.RenderStepped,function(dt)
   end
  end
  local dockVoice=sustainedControl and academy.VoiceReactor.CompactLandscape(viewport.X,viewport.Y,touch,academy.gamepad)
- local showVoiceMeter=viewport.Y>=315 and not dockVoice and not (not touch and viewport.X>=820 and talkTarget~=nil)
+ local retryOnTouchToggle=localVoiceRetry and touch and not academy.gamepad and sustainedControl and not sustainedControl.armed
+ local showVoiceMeter=viewport.Y>=315 and not dockVoice and not retryOnTouchToggle and not (not touch and viewport.X>=820 and talkTarget~=nil)
   and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)
  local compactVoice=not showVoiceMeter
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
@@ -3853,12 +3868,13 @@ connectClient(Run.RenderStepped,function(dt)
   -- Keep the next voice action on the toggle when the meter has no lane.
   local status
   local wideDock=dockVoice and viewport.X>=540 and viewport.Y>=300
-  if compactVoice or protectionRemaining>0 or inputMuted or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
+  if compactVoice or protectionRemaining>0 or inputMuted or eligibilityHint or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
    status=captureHint
    if inputMuted then
     status="Unmute in Roblox"
    elseif localVoiceRetry then
-    status=wideDock and "No mic access · Retry in Settings" or academy.narrowTouchActions and "Retry voice" or eligibilityHint
+    status=retryOnTouchToggle and (academy.narrowTouchActions and "Mic settings" or "Open mic settings") or wideDock and "No mic access · Retry in Settings"
+     or academy.narrowTouchActions and "Retry voice" or eligibilityHint
    elseif localVoiceStalled then
     status=wideDock and "Voice check stuck · Wait or rejoin" or "Voice check stuck"
    elseif eligibilityHint then

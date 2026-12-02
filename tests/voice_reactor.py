@@ -149,10 +149,10 @@ local _,_,_,_,localRetryMeter=cue(0,false,false,false,0,false,{localReady=false,
 check(localRetryMeter=='NO MIC ACCESS\nRetry in Settings','Local check failure hid the game retry action')
 check(short({voiceStatus='checking',voiceEligible=true})=='BEAMS: ON\nAim and speak','Eligible player was treated as still checking')
 check(short({localReady=false},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Local mic unavailable reported ready')
-check(short({localReady=false,localCheckPending=false},0,false,false,false,0,false)=='BEAMS: OFF\nRetry in Settings','Completed local voice check failed to direct retry')
+check(short({localReady=false,localCheckPending=false},0,false,false,false,0,false)=='BEAMS: OFF\nOpen mic settings','Completed local voice check failed to direct retry')
 check(short({localReady=false,localCheckPending=true},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Pending local check invited retry')
 check(short({localReady=false,localCheckPending=false,voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Local retry masked server voice denial')
-check(short({localReady=false,localCheckPending=false,narrow=true},0,false,false,false,0,false)=='BEAMS: OFF\nRetry voice','Narrow local retry lost its short cue')
+check(short({localReady=false,localCheckPending=false,narrow=true},0,false,false,false,0,false)=='BEAMS: OFF\nMic settings','Narrow local retry lost its short cue')
 
 check(short({localReady=false,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nMic inactive','Inactive input was labeled as connecting')
 check(short({localReady=false,invalidSignal=true},0,false,false,false,0,false)=='BEAMS: OFF\nNo mic signal','Invalid signal was labeled as connecting')
@@ -202,7 +202,7 @@ check(dockedCaption({localReady=false,voiceStatus='unavailable'})=='BEAMS: OFF\n
  'Phone delayed voice check offered the wrong recovery action')
 check(dockedCaption({localReady=false,localCheckPending=true,localCheckStalled=true})=='BEAMS: OFF\nVoice check stuck · Wait or rejoin',
  'Phone stalled check omitted its recovery action')
-check(dockedCaption({width=400,narrow=true,localReady=false,localCheckPending=false})=='BEAMS: OFF\nRetry voice',
+check(dockedCaption({width=400,narrow=true,localReady=false,localCheckPending=false})=='BEAMS: OFF\nMic settings',
  'Narrow phone retry does not fit the Cast button')
 local _,_,touchOn,touchOnMeter,_,_,docked=cue(0,false,false,false,0,true,{touch=true,width=666,height=316})
 check(not touchOnMeter and touchOn=='BEAMS: ON\nAim and speak' and docked,'Phone layout lost ready instructions or live input rail')
@@ -231,6 +231,10 @@ for _,size in ipairs({{900,400},{820,450},{819,500}})do
  local _,_,_,visible=cue(0,false,false,false,0,true,{touch=true,width=size[1],height=size[2]})
  check(visible,'Roomy tablet lost the existing meter')
 end
+local _,_,tabletRetry,tabletRetryMeter=cue(0,false,false,false,0,false,
+ {touch=true,width=1179,height=819,localReady=false,localCheckPending=false})
+check(not tabletRetryMeter and tabletRetry=='BEAMS: OFF\nOpen mic settings',
+ 'Tablet retry left a redundant card or hid the Settings action')
 local roomyState={touch=true,width=800,height=500,button={}}
 local _,_,idleCaption,idleVisible,_,_,idleRail=cue(0,false,false,false,0,false,roomyState)
 check(not idleVisible and idleRail.Parent==roomyState.academy.reactor.root and idleRail.Position.Y.Scale==1 and idleCaption=='BEAMS: OFF\nTap to turn on',
@@ -299,7 +303,7 @@ check(short(stuck,0,false,false,false,0,false)=='BEAMS: OFF\nVoice check stuck',
 local _,_,wideStuck,_,stuckMeter=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=true,localCheckStalled=true})
 check(wideStuck=='BEAMS: OFF\nVoice check stuck' and stuckMeter=='VOICE CHECK STUCK\nWait or rejoin','Full HUD omitted stalled check guidance')
 check(short({localReady=false,localCheckPending=true,localCheckStalled=true,voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Stalled local check masked server denial')
-check(short({localReady=false,localCheckPending=false,localCheckStalled=true},0,false,false,false,0,false)=='BEAMS: OFF\nRetry in Settings','Stalled check guidance survived local completion')
+check(short({localReady=false,localCheckPending=false,localCheckStalled=true},0,false,false,false,0,false)=='BEAMS: OFF\nOpen mic settings','Stalled check guidance survived local completion')
 print('PASS '..n..' VoiceReactor contracts with UI doubles; no Studio or live mic')
 '''
 s=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
@@ -374,7 +378,7 @@ if '--negative-controls' in sys.argv:
    'Armed Hall apron invites an ineffective attack'),
   ('status=captureHint','status=nil','Short cooldown hides the quiet cue'),
   ('mic.checkPending==false','mic.checkPending==true','Local check failure hid the game retry action'),
-  ('academy.narrowTouchActions and "Retry voice" or eligibilityHint','eligibilityHint','Narrow local retry lost its short cue'),
+  ('retryOnTouchToggle and (academy.narrowTouchActions and "Mic settings" or "Open mic settings") or','', 'Completed local voice check failed to direct retry'),
   ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
   ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),
@@ -390,6 +394,9 @@ if '--negative-controls' in sys.argv:
   ('if gamepad then return "Check Roblox Voice" end', '', 'Controller missing input did not explain how to join voice'),
   ('if mic.missingInput then','if false then','Confirmed missing input lacked Roblox Voice guidance'),
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
+  ('academy.narrowTouchActions and "Mic settings" or "Open mic settings"','"Open mic settings"',
+   'Narrow local retry lost its short cue'),
+  (' and not retryOnTouchToggle' ,'', 'Tablet retry left a redundant card or hid the Settings action'),
   ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
   ('elseif localVoiceStalled then', 'elseif false then','Phone stalled check omitted its recovery action'),
