@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Creator Hub showed a 50-player cap in each place and excludes playtesters under 16 from this private experience. Check the isolated test experience separately before booking the two-player voice and travel session. [Tester access and voice prerequisites](RELEASE_HANDOFF.md#tester-access-and-voice-prerequisites)
+
 The current maps can now be built for a separate private test experience with persistent QA progress and purchases disabled. The older travel-fixture commands also reject the production universe and both production place IDs. The next device run needs the owner's QA universe and two place IDs. [Isolated build and playtest](RELEASE_HANDOFF.md#build-for-an-isolated-two-player-test)
 
 Studio's read-only lookup and the store listing agreed for all eleven off-sale passes. With these responses, both packaged shops disabled every purchase button in the offline replay. The next commerce check needs configured offers and an approved entitlement/receipt test environment. [Store evidence](RELEASE_HANDOFF.md#private-two-place-build)
