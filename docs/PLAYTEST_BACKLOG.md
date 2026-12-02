@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## From Nexus City to the first spar
+
+The original Rookie introduction followed the phone camera as a 280 by 76 pixel billboard. On the approach, the right-hand controls covered its instructions. The staged court now has teal slate paving, a marked entry and a world-space board on the left shoulder. Its four rows preserve the recommended level, health and base XP, beam-start instruction, and red-ring warning. Moving the first design away from the raised planter cleared its corner. Raising the face by 5.85 studs from its first design cleared the visitor's avatar and the nearby TALK button in the sampled reading views. The other two tier signs are unchanged. [Court comparison](images/rookie-court-2026-12-01/court.jpg) and [phone reading views](images/rookie-court-2026-12-01/reading.jpg).
+
+In zero-ID Studio, a programmatically focused Guide button activated through a synthesized Return key. A level-one Humanoid walked all 41 waypoints supplied by the Guide from spawn without jumping. It arrived 1.26 studs from the Rookie target in 14.65 seconds. Two preliminary shots aimed the camera center after keyboard input had selected pointer aiming and missed. With the camera aligned to the active pointer and a staged microphone level, a beam lowered Rookie health from 80 to 59, triggered the red strike warning and ended. This verifies a mouse-aimed synthetic spar. A physical touchscreen tap, real microphone onset and first-time human wayfinding remain open.
+
+The native check covers 33 ground probes along the entry, both post connections, planter clearance, twelve eye-to-board rays, original training-surface height and independently enabled Brawler and Elite signs. All 18 additions are anchored and decorative. Independent visual review found every line visible in both close reading cases. The HUD still covers part of the board from a distant, off-axis approach.
+
 ## Watching the Golem from Titan Stadium
 
 The western ruin terrace crossed the spectator stairs. Without jumping, a Studio character stopped at local z55.3 on the right aisle of the 258-degree gallery. From the top row a ray toward the ring hit a sandstone pier just 7.91 studs away. The ruins now stand 32 studs farther west, behind the galleries. Bronze entry sills and silver tread edges pick out the west aisles. The final character walked up all 12 aisles without jumping and the top-row ray reached the ring. [Matched native spectator and approach views](images/titan-stadium-2026-12-01/gallery.jpg).

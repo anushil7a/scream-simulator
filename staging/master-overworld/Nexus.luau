@@ -182,10 +182,79 @@ local function rankings(root)
 	end
 end
 
+local function rookieCourt(root, world)
+	local rules = require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
+	local tier = rules.Tiers[1]
+	local pad = world:FindFirstChild("TrainingPad1")
+	local legacy = world:FindFirstChild("TrainingSign_rookie")
+	local floating = legacy and legacy:FindFirstChildOfClass("BillboardGui")
+	assert(tier.id=="rookie" and pad and pad.Shape==Enum.PartType.Cylinder and not pad.CanCollide
+		and math.abs(pad.Size.Y/2-rules.Radius)<.01 and floating,"Missing Rookie court geometry")
+	-- World.Build has already installed the legacy introduction and combat pad.
+	floating.Enabled = false
+	local x, z = pad.Position.X, pad.Position.Z
+	local _, part = lot(root,"RookieCourt",x,z)
+	pad.Color = rgb(112,151,143)
+	pad.Material = mat.Slate
+	local floor = pad.Position.Y + pad.Size.X/2 - 32
+	local teal = rgb(84,126,120)
+	-- Wide, interrupted apron trim keeps all existing approaches and floor labels open.
+	for _, bearing in {29,54,126,151,209,234,306,331} do
+		local angle = math.rad(bearing)
+		local turn = CFrame.Angles(0,angle,0)
+		local center = v(math.sin(angle)*30.9, floor+.025, math.cos(angle)*30.9)
+		part("Dressed court edging",v(10.4,.05,1.25),center,teal,mat.SmoothPlastic,false,turn).CastShadow=false
+	end
+	for _, side in {-1,1} do
+		part("Entry edge inlay",v(.48,.055,7),v(side*5.2,floor+.047,25),copper,mat.SmoothPlastic).CastShadow=false
+		part("Court threshold stone",v(2.8,.13,1.3),v(side*6.1,floor+.04,30),ivory,mat.Limestone).CastShadow=false
+	end
+
+	-- The left shoulder is open. Turn the board toward arrivals on the center walk.
+	local towardApproach = CFrame.Angles(0,math.rad(20),0)
+	local mount = CFrame.new(-11.4,floor,26)*towardApproach
+	for _, side in {-1,1} do
+		part("Board footing",v(1.6,.36,1.65),mount*v(side*3.55,.10,-.24),ivory,mat.Limestone,false,towardApproach)
+		part("Board post",v(.46,10.15,.52),mount*v(side*3.55,5.125,-.25),cedar,mat.Wood,false,towardApproach)
+	end
+	local face = towardApproach*CFrame.Angles(0,math.pi,0)
+	part("Copper board surround",v(10.1,4.46,.55),mount*v(0,9.68,0),copper,mat.Metal,false,face)
+	local board = part("Rookie introduction",v(9.78,4.17,.20),mount*v(0,9.68,.27),ink,mat.SmoothPlastic,false,face)
+	local readable = Instance.new("SurfaceGui")
+	readable.Name = "RookieIntro"
+	readable.Face = Enum.NormalId.Front
+	readable.CanvasSize = Vector2.new(560,240)
+	readable.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	readable.MaxDistance = 85
+	readable.LightInfluence = .15
+	readable.AlwaysOnTop = false
+	readable.Active = false
+	readable.Parent = board
+	local rows = {
+		{tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,mint},
+		{tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
+		{"Hit with a beam to start sparring",.56,.17,ivory},
+		{"Move out of red rings",.76,.17,rgb(234,185,151)},
+	}
+	for index, row in ipairs(rows) do
+		local words = Instance.new("TextLabel")
+		words.Name = "Instruction"..index
+		words.Size = UDim2.fromScale(.9,row[3])
+		words.Position = UDim2.fromScale(.05,row[2])
+		words.BackgroundTransparency = 1
+		words.Font = index==1 and Enum.Font.GothamBold or Enum.Font.GothamMedium
+		words.TextColor3 = row[4]
+		words.TextScaled = true
+		words.Text = row[1]
+		words.Parent = readable
+	end
+end
+
 return function(parent)
 	local root = Instance.new("Folder")
 	root.Name = "NexusCity"
 	root.Parent = parent
+	rookieCourt(root,parent.Parent)
 	fountainCrown(root)
 	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
 	arcade(root,"ColourHouse","COLOUR HOUSE","Shop",-315,-193,2,rgb(112,151,140))

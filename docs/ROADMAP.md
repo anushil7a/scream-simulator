@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [first Rookie spar](PLAYTEST_BACKLOG.md#from-nexus-city-to-the-first-spar) now has a world-space introduction and a marked court entrance. Local Studio verified the Guide route from spawn and a level-one beam hit.
+
 [Titan Stadium](PLAYTEST_BACKLOG.md#watching-the-golem-from-titan-stadium) has open west spectator aisles and a slate resonator floor. Native Studio verified all twelve stair routes, the Golem sightline, and both attack warnings.
 
 The [landscape phone status strip](PLAYTEST_BACKLOG.md#reading-zone-warnings-on-a-landscape-phone) now uses 15 px text. Four phone profiles and one tablet passed native Studio fit checks.
