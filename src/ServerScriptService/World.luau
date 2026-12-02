@@ -92,6 +92,68 @@ local function nameplate(parent, words)
     return text,health,track,fill,panel
 end
 
+local function trainingBillboard(parent, tier)
+    local sign = part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false)
+    sign.Transparency = 1
+    local words = billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\nMove out of red rings",Vector3.zero,280)
+    words.Parent.Size = UDim2.fromOffset(280,76)
+    words.Parent.MaxDistance = 100
+end
+
+local function trainingCourtSign(parent, tier)
+    local mount = CFrame.new(tier.x-15,tier.y,tier.z+34)*CFrame.Angles(0,math.rad(-23),0)
+    local timber = Color3.fromRGB(142,97,63)
+    local copper = Color3.fromRGB(177,119,64)
+    local ivory = Color3.fromRGB(223,220,197)
+    local accent = tier.id=="brawler" and Color3.fromRGB(246,171,147) or Color3.fromRGB(252,216,137)
+    local function trim(name, size, offset, color, material, solid)
+        local p = part(parent,name,size,mount*CFrame.new(offset),color,material,solid==true)
+        p.CanTouch = false
+        return p
+    end
+    local postHeight = 6.12
+    for _,side in {-1,1} do
+        trim("Training board footing",Vector3.new(1.5,.34,1.5),Vector3.new(side*3.6,.14,0),ivory,Enum.Material.Limestone)
+        trim("Training board post",Vector3.new(.46,postHeight,.52),Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,true)
+    end
+    local board = trim("TrainingSign_"..tier.id,Vector3.new(10.1,4.46,.45),Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,true)
+    local rows = {
+        {tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,accent},
+        {tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
+        {"Hit with a beam to start sparring",.56,.17,ivory},
+        {"Move out of red rings",.76,.17,Color3.fromRGB(234,185,151)},
+    }
+    for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
+        local screen = Instance.new("SurfaceGui")
+        screen.Name = "TrainingIntroduction"
+        screen.Face = face
+        screen.CanvasSize = Vector2.new(560,240)
+        screen.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+        screen.MaxDistance = 85
+        screen.LightInfluence = .15
+        screen.AlwaysOnTop = false
+        screen.Active = false
+        screen.Parent = board
+        local panel = Instance.new("Frame")
+        panel.Size = UDim2.fromScale(.968,.938)
+        panel.Position = UDim2.fromScale(.016,.031)
+        panel.BorderSizePixel = 0
+        panel.BackgroundColor3 = Color3.fromRGB(34,57,70)
+        panel.Parent = screen
+        for index,row in ipairs(rows) do
+            local text = Instance.new("TextLabel")
+            text.Size = UDim2.fromScale(.9,row[3])
+            text.Position = UDim2.fromScale(.05,row[2])
+            text.BackgroundTransparency = 1
+            text.Font = index==1 and Enum.Font.GothamBold or Enum.Font.GothamMedium
+            text.TextColor3 = row[4]
+            text.TextScaled = true
+            text.Text = row[1]
+            text.Parent = panel
+        end
+    end
+end
+
 local function vehicle(parent, kind, paint)
     local model = Instance.new("Model")
     model.Name = kind .. "Car"
@@ -1023,9 +1085,11 @@ function World.Build()
         end
         local pad=part(parent,"TrainingPad_"..tier.id,Vector3.new(64,.2,64),Vector3.new(tier.x,Config.CompactCity and (tier.y or 0)+.1 or 1.1,tier.z),padColor,Enum.Material.SmoothPlastic)
         if finishMap10 then pad.Transparency=1;pad.CastShadow=false end
-        local sign=part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false);sign.Transparency=1
-        local words=billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\nMove out of red rings",Vector3.zero,280)
-        words.Parent.Size=UDim2.fromOffset(280,76);words.Parent.MaxDistance=100
+        if finishMap10 and tier.id~="rookie" then
+            trainingCourtSign(parent,tier)
+        else
+            trainingBillboard(parent,tier)
+        end
         local bot=makeBot(parent,#World.Bots+1,tier.x,tier.z,"Fighter",nil,tier)
         local padSurface=pad.Position.Y+pad.Size.Y/2
         bot.trainingSurfaceY=math.max(padSurface,paintSurface or padSurface)

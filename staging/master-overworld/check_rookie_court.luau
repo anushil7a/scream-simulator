@@ -11,18 +11,42 @@ local intro=assert(board:FindFirstChild("RookieIntro"))
 local surround=assert(court:FindFirstChild("Copper board surround"))
 assert(not legacy.Enabled and intro:IsA("SurfaceGui") and not intro.AlwaysOnTop and not intro.Active,
 	"Rookie introduction has duplicate or non-depth-tested presentation")
-for _,id in {"brawler","elite"} do
-	assert(world["TrainingSign_"..id]:FindFirstChildOfClass("BillboardGui").Enabled,
-		"Rookie change suppressed another training tier")
-end
 local rules=require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
-local tier=rules.Tiers[1]
-local info={
-	tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,
-	tier.health.." HP  ·  "..tier.xp.." base XP",
-	"Hit with a beam to start sparring",
-	"Move out of red rings",
-}
+local function trainingCopy(tier)
+	return {
+		tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,
+		tier.health.." HP  ·  "..tier.xp.." base XP",
+		"Hit with a beam to start sparring",
+		"Move out of red rings",
+	}
+end
+for index=2,3 do
+	local tier=rules.Tiers[index]
+	local mounted=assert(world:FindFirstChild("TrainingSign_"..tier.id))
+	assert(mounted:IsA("BasePart") and mounted.Anchored and mounted.CanCollide and mounted.CanQuery
+		and not mounted.CanTouch and not mounted:FindFirstChildOfClass("BillboardGui"),
+		tier.name.." lacks a solid world-space training board")
+	local faces={}
+	for _,screen in mounted:GetChildren() do
+		assert(screen:IsA("SurfaceGui") and screen.Name=="TrainingIntroduction" and screen.Enabled
+			and not screen.AlwaysOnTop and not screen.Active and screen.MaxDistance==85,
+			tier.name.." has invalid world-space training instructions")
+		assert(not faces[screen.Face],tier.name.." has duplicate training board faces")
+		faces[screen.Face]=true
+		local panel=assert(screen:FindFirstChildOfClass("Frame"))
+		local children=panel:GetChildren()
+		local expected=trainingCopy(tier)
+		assert(#children==#expected,tier.name.." training board lost its four facts")
+		for _,label in children do
+			local entry=label:IsA("TextLabel") and table.find(expected,label.Text)
+			assert(entry,tier.name.." training board copy drifted")
+			table.remove(expected,entry)
+		end
+	end
+	assert(#mounted:GetChildren()==2 and faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back],
+		tier.name.." training board needs both faces")
+end
+local info=trainingCopy(rules.Tiers[1])
 assert(#intro:GetChildren()==#info,"Rookie introduction lost its four facts")
 for i,line in ipairs(info) do
 	assert(intro["Instruction"..i].Text==line,"Rookie introduction copy drifted")
@@ -118,4 +142,5 @@ for _,x in {-4,0,4} do
 		assert(hit and math.abs(hit.Position.Y-32)<.25,"Rookie approach contains an obstacle or gap")
 	end
 end
-print("PASS Rookie four-fact sign, other tiers, 18 nonphysics pieces, warning height, planter clearance, close reading sightline and 33 route probes")
+print("PASS Rookie four-fact sign, 18 nonphysics pieces, warning height, planter clearance, close reading sightline and 33 route probes")
+print("PASS solid Brawler and Elite replacements, four facts on both world-space faces, no floating billboards")

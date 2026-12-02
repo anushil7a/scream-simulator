@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading the advanced sparring courts
+
+Brawler and Elite previously drew large camera-facing cards over the Nexus gardens from the fountain. Each now has a two-sided physical sign at the shoulder of its court. Both faces display the tier's level, health, base XP and two sparring instructions. The Rookie introduction and alternate map remain available. [Same garden view before and after, with close views below](images/rookie-court-2026-12-01/training-boards.jpg).
+
+In local Studio tablet simulation, the first board height put the avatar's head over the last line. The final panels sit 1.6 studs higher. Native rays hit both panels, and a Humanoid passed both boards walking eight studs to their side. The normal third-person approach was captured at Brawler. The updated native three-court sign probe also ran. Physical screen legibility and console viewing distance still need device testing.
+
 ## Water and gardens on the Nexus arrival route
 
 Four curved streams carry water from the fountain rim to the lower basin. The original pavilion now has an open pergola to its west and a planted overlook to its east. [Matched Studio arrival and side views, before at left](images/rookie-court-2026-12-01/nexus-gardens.jpg).
