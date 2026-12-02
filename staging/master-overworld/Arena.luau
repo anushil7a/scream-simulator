@@ -81,6 +81,28 @@ return function(parent)
 	end
 	-- North entrance faces the Academy approach. Players can read the rule
 	-- and speak to the coach while standing outside the combat circle.
+	-- The crosscourt cap clears the existing 0.24-stud promenade surface.
+	local threshold = floor*CFrame.new(0,.12,-68.55)
+	piece(bowl,"Limestone promenade threshold",v(62.8,.30,5.9),threshold,limestone,Enum.Material.Pavement,false)
+	local apron = floor*CFrame.new(0,.055,-radius-4.85)
+	piece(bowl,"North approach paving",v(10,.12,6.7),apron,limestone,Enum.Material.Pavement,false)
+	for _,side in {-1,1} do
+		piece(bowl,"Bronze approach edge",v(.24,.035,6.55),apron*CFrame.new(side*4.72,.07,0),bronze,Enum.Material.SmoothPlastic,false)
+		-- The meters bracket the coach and tablet, leaving a broad path down the middle.
+		local meter = floor*CFrame.new(side*28,0,-68)
+		local lean = CFrame.Angles(0,0,math.rad(side*9))
+		piece(bowl,"Meter footing",v(5.4,.72,4.6),meter*CFrame.new(0,.36,0),basalt,Enum.Material.Slate,false)
+		piece(bowl,"Limestone meter pier",v(3.55,11.48,3.7),meter*CFrame.new(-side*.62,5.6,0)*lean,limestone,Enum.Material.Limestone,true)
+		piece(bowl,"Folded meter crown",v(3.92,1.15,4.1),meter*CFrame.new(-side*1.56,11.58,0)*lean,canopy,Enum.Material.Metal,false)
+		for _,face in {-1,1} do
+			local grille = meter*CFrame.new(-side*.87,7.2,face*1.9)*lean
+			piece(bowl,"Recessed meter face",v(2.53,4.8,.19),grille,canopy,Enum.Material.Metal,false)
+			for index=1,3 do
+				local height = 1.35 + index*.72
+				piece(bowl,"Coral meter index",v(.29,height,.12),grille*CFrame.new((index-2)*.53,(height-3.55)/2,face*.12),signal,Enum.Material.SmoothPlastic,false)
+			end
+		end
+	end
 	local entry = floor*CFrame.new(13,0,-68)
 	piece(bowl,"North entrance plinth",v(10,.5,2.4),entry*CFrame.new(0,.25,0),limestone,Enum.Material.Limestone,true)
 	local board=piece(bowl,"Meridian Bowl gate tablet",v(9,5,.8),entry*CFrame.new(0,3,0),basalt,Enum.Material.Slate,true)

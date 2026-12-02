@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Entering Meridian Bowl from the Academy
+
+The existing coral boundary and spectator canopies were visible from the promenade, but the northern entry had only a freestanding plaque beside the coach. A pair of inclined limestone sound meters now marks the approach from both directions. A shallow paved threshold joins their feet and the existing plaque to the spur leading toward the turf. The update adds 26 anchored parts. Two visible limestone shafts block movement and queries. The other 24 provide surface detail. The earlier isolated-pier candidate prompted the connecting threshold. [Matched Studio views](images/rookie-court-2026-12-01/meridian-gate.jpg).
+
+The native geometry probe measured a 0.03-stud height difference at the promenade, a 0.60-stud join to the spur and a 0.95-stud clearance from the coral boundary. Both pier raycasts hit their visible shafts. All six center corridor rays were clear. In a disposable local Studio session, a Humanoid walked from the north promenade across the ring and back, showing ARENA / PvP ON inside and SAFE / PvP OFF outside. The player then walked to the coach and opened the dialogue with a synthesized Return press. Independent review approved the entrance in the matched views. The far-field sign can still fall behind HUD panels at some angles. Two-player PvP and physical-device frame time were not measured.
+
 ## Seeing the trainer during a tablet spar
 
 On the Galaxy Tab A9+ Studio profile (959 x 541 usable), TALK covered the avatar's torso and the aimed trainer instruction crossed its face. The new upper-right slots place TALK beside MAP and the aimed cue below TALK. The world nameplate remains above the trainer. When a notice takes the aimed slot, the client can use its ordinary position. If the notice also covers that position, the cue waits until space is available. The regression checks actual rendered bounds and visibility at 959 x 599; this notice case was verified in a mocked renderer.

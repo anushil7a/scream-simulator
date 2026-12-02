@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [north entrance to Meridian Bowl](PLAYTEST_BACKLOG.md#entering-meridian-bowl-from-the-academy) now frames the coach and ring. Native checks verified pier collision, safe passage, both PvP state transitions and access to the coach.
+
 The [tablet sparring HUD](PLAYTEST_BACKLOG.md#seeing-the-trainer-during-a-tablet-spar) now clears the trainer and avatar during aimed attacks on roomy landscape touch layouts.
 
 The [trainer HUD check](PLAYTEST_BACKLOG.md#reading-trainer-health-while-sparring) covers the first spar on two landscape phone profiles, including the Galaxy safe area.
