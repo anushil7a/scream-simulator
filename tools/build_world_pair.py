@@ -131,6 +131,14 @@ def file_digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def matches_fields(record, expected):
+    # JSON true and false compare equal to 1 and 0 in Python.
+    return isinstance(record, dict) and all(
+        type(record.get(key)) is type(value) and record[key] == value
+        for key, value in expected.items()
+    )
+
+
 def build_pair(output, overworld_id=None, verification=None):
     if (overworld_id is None) != (verification is None):
         raise ValueError("A release requires the Overworld place ID and saved universe verification.")
@@ -158,12 +166,16 @@ def build_pair(output, overworld_id=None, verification=None):
 
         sha = source_digest(snapshot)
         destination = output / f"{mode}-{sha[:12]}"
+        header = {"mode": mode, "universeId": universe, "rootPlaceId": hall_id,
+                  "persistentProfiles": release, "sourceSha256": sha}
         if destination.exists():
             manifest = json.loads((destination / "pair.json").read_text(encoding="utf-8"))
-            if manifest.get("sourceSha256") != sha or len(manifest.get("places", [])) != len(places) or any(
-                any(saved.get(key) != value for key, value in place.items())
-                or file_digest(destination / place["file"]) != saved.get("sha256")
-                for place, saved in zip(places, manifest["places"])
+            if not matches_fields(manifest, header):
+                raise ValueError(f"Existing pair metadata differs from the build inputs: {destination}")
+            saved_places = manifest.get("places")
+            if not isinstance(saved_places, list) or len(saved_places) != len(places) or any(
+                not matches_fields(saved, place) or file_digest(destination / place["file"]) != saved.get("sha256")
+                for place, saved in zip(places, saved_places)
             ):
                 raise ValueError(f"Existing pair evidence differs from the build inputs: {destination}")
             return destination
@@ -178,8 +190,7 @@ def build_pair(output, overworld_id=None, verification=None):
                 artifact = bundle / place["file"]
                 subprocess.run(["rojo", "build", str(work / "world.project.json"), "-o", str(artifact)], check=True)
                 place["sha256"] = file_digest(artifact)
-            manifest = {"mode": mode, "universeId": universe, "rootPlaceId": hall_id,
-                        "persistentProfiles": release, "sourceSha256": sha, "places": places}
+            manifest = {**header, "places": places}
             (bundle / "pair.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
             bundle.rename(destination)
         return destination

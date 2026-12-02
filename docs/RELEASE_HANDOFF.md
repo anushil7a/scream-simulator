@@ -8,7 +8,7 @@ At 15% remaining in a reported Codex allowance, finish verifying the current cha
 
 The private **scream sim** experience is universe **10776634121**. **Resonance Hall (PvP)** belongs in its existing start place **129633453937072**. **Nexus Overworld** is the new Baseplate child **115277690549844**. Creator Hub and Roblox’s universe and place-list endpoints confirmed these identities on December 1. The child was created empty. These paired gameplay files are local candidates awaiting deployment and a private round trip. [Creator Hub places](https://create.roblox.com/dashboard/creations/experiences/10776634121/places) · [Universe record](https://develop.roblox.com/v1/universes/10776634121) · [Place list](https://develop.roblox.com/v1/universes/10776634121/places?limit=100)
 
-Build both files together from a clean checkout. Reconfirm the root and child against the above records before deploying. Each output directory includes a manifest with both file hashes and reciprocal destination IDs.
+Build both files together from a clean checkout. Reconfirm the root and child against the above records before deploying. Each output directory includes a manifest with both file hashes and reciprocal destination IDs. Reusing an existing pair also verifies the mode, universe, start place and persistence setting. If any field or file disagrees, the builder stops and leaves the directory intact. For a fresh comparison, build into a separate output directory.
 
 ```powershell
 python tools/build_world_pair.py

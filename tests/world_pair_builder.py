@@ -109,4 +109,21 @@ with tempfile.TemporaryDirectory() as directory:
         for value in manifest["places"]:
             assert builder.file_digest(built / value["file"]) == value["sha256"]
 
+        manifest_path = built / "pair.json"
+        for key, wrong in (("mode", "private-release"), ("universeId", 123),
+                           ("rootPlaceId", False), ("persistentProfiles", 0),
+                           ("persistentProfiles", True)):
+            modified = {**manifest, key: wrong}
+            manifest_path.write_text(json.dumps(modified))
+            expect_error(lambda: builder.build_pair(output), "pair metadata differs")
+            assert json.loads(manifest_path.read_text()) == modified, "Rejected manifest was overwritten"
+        del modified["persistentProfiles"]
+        manifest_path.write_text(json.dumps(modified))
+        expect_error(lambda: builder.build_pair(output), "pair metadata differs")
+        bad_places = [{**manifest["places"][0], "placeId": False}, manifest["places"][1]]
+        manifest_path.write_text(json.dumps({**manifest, "places": bad_places}))
+        expect_error(lambda: builder.build_pair(output), "pair evidence differs")
+        manifest_path.write_text(json.dumps(manifest))
+        assert builder.build_pair(output) == built
+
 print("PASS verified universe guards, reciprocal release settings and atomic local pair packaging")
