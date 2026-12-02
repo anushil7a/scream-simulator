@@ -1,7 +1,7 @@
 -- Standalone arena and portal-layout playtest.
 local travelGate=script.Parent:FindFirstChild("TravelGate")
 local crossPlace=travelGate and require(travelGate)
-local trainingDestination=crossPlace and "TRAINING CITY" or "TRAINING LANDING"
+local trainingDestination=crossPlace and "OVERWORLD" or "TRAINING LANDING"
 if not crossPlace then
  assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0,
   "Open the unpublished Resonance Arena draft in Studio")
@@ -154,24 +154,52 @@ arena.Name="Hall"
 arena.Parent=world
 local hall=Layout.Hall
 box(arena,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
+local edgeX,edgeZ=hall.width/2,hall.depth/2
+local routeTurn=Layout.HallEntry.z
 for _,side in ipairs({-1,1}) do
- box(arena,"BackWall",0,8,side*75,176,16,2,ink,true)
- box(arena,"SideWall",side*87,8,0,2,16,150,ink,true)
- box(arena,"SideTrack",side*78,.035,0,.5,.06,121,gold,false)
- -- The exit route follows the walkable outer lane around the speaker cover.
- box(arena,"TrainingLane",side*69,.035,5,.28,.06,100,routeBlue,false)
- box(arena,"TrainingTurn",side*(69+Layout.Apron.halfWidth)/2,.035,55,69-Layout.Apron.halfWidth,.06,.28,routeBlue,false)
- box(arena,"WallLight",side*85.94,12,0,.11,.35,112,trim,false)
- for index=1,7 do
-  local barHeight=2+math.sin(index*1.1)^2*6
-  box(arena,"Equalizer",side*85.8,6,index*6-24,.2,barHeight,2,index%2==0 and gold or trim,false)
+ local outerLane=edgeX-30
+ box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
+ box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-2,ink,true)
+ box(arena,"SideTrack",side*(edgeX-15),.035,0,.5,.06,hall.depth-30,gold,false)
+ box(arena,"TrainingLane",side*outerLane,.035,0,.28,.06,routeTurn*2,routeBlue,false)
+ box(arena,"TrainingTurn",side*(outerLane+Layout.Apron.halfWidth)/2,.035,routeTurn,
+  outerLane-Layout.Apron.halfWidth,.06,.28,routeBlue,false)
+ -- Two direct routes bypass the central desk. The south split meets the
+ -- blue threshold without forcing a fight through the protected entry.
+ for _,z in {-176,176} do
+  box(arena,"CenterLane",side*18,.035,z,.28,.06,330,routeBlue,false)
+  box(arena,"BayCrossing",side*190,.035,z,344,.06,.28,routeBlue,false)
+ end
+ for _,z in {-250,0,250} do
+  box(arena,"WallLight",side*(edgeX-2.06),12,z,.11,.35,112,trim,false)
+  for index=1,7 do
+   local barHeight=2+math.sin(index*1.1)^2*6
+   box(arena,"Equalizer",side*(edgeX-2.2),6,z+index*6-24,.2,barHeight,2,index%2==0 and gold or trim,false)
+  end
  end
 end
 
-disk(arena,"RecordOuter",Vector3.new(0,.035,0),67,.06,slate)
-disk(arena,"RecordGroove",Vector3.new(0,.067,0),55,.06,trim)
-disk(arena,"RecordInner",Vector3.new(0,.099,0),53.5,.06,slate)
-disk(arena,"RecordLabel",Vector3.new(0,.131,0),20,.06,deck)
+local bays={}
+for _,bay in ipairs(Layout.Bays) do
+ local group=Instance.new("Model")
+ group.Name=string.format("CombatBay_%d_%d",bay.x,bay.z)
+ group.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ group.Parent=arena
+ bays[bay]=group
+ disk(group,"RecordOuter",Vector3.new(bay.x,.035,bay.z),67,.06,slate)
+ disk(group,"RecordGroove",Vector3.new(bay.x,.067,bay.z),55,.06,trim)
+ disk(group,"RecordInner",Vector3.new(bay.x,.099,bay.z),53.5,.06,slate)
+ disk(group,"RecordLabel",Vector3.new(bay.x,.131,bay.z),20,.06,deck)
+end
+for _,cover in ipairs(Layout.Speakers) do
+ local nearest,distance
+ for _,bay in ipairs(Layout.Bays) do
+  local d=(cover.x-bay.x)^2+(cover.z-bay.z)^2
+  if not distance or d<distance then nearest,distance=bay,d end
+ end
+ speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover)
+end
+
 local console=Layout.Desk
 box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
 box(arena,"ConsoleShell",0,8.15,0,29.5,1,8.5,trim,false)
@@ -185,57 +213,55 @@ local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
  console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD",trainingDestination.." BEHIND YOU",blue,Enum.NormalId.Back)
 returnDirection.Position=UDim2.fromScale(.03,.64)
 returnDirection.Size=UDim2.fromScale(.94,.32)
-sign(arena,"HallSign",0,13.3,-73.6,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
+sign(arena,"HallSign",0,13.3,-edgeZ+2.4,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
 for _,side in ipairs({-1,1}) do
  for i,height in ipairs({1.4,3.2,5.6,8.9,6.5,4.3,2.6}) do
-  box(arena,"StageWave",side*(19+i*2.3),7,-73.8,1.15,height,.25,trim,false)
+  box(arena,"StageWave",side*(19+i*2.3),7,-edgeZ+2.2,1.15,height,.25,trim,false)
  end
 end
 
-for _,xSide in ipairs({-1,1}) do
- for _,zSide in ipairs({-1,1}) do
-  local x,z=xSide*69,zSide*55
-  for _,cover in ipairs(Layout.Speakers) do
-   speaker(arena,xSide*cover.x,zSide*cover.z,zSide,cover)
-  end
-  disk(arena,"SpawnMark",Vector3.new(x,.031,z),11,.06,slate)
-  disk(arena,"SpawnRing",Vector3.new(x,.063,z),8,.06,gold)
-  disk(arena,"SpawnCenter",Vector3.new(x,.095,z),7,.06,slate)
-  local spawn=Instance.new("SpawnLocation")
-  spawn.Name="Spawn_"..xSide.."_"..zSide
-  spawn.Size=Vector3.new(5,.2,5)
-  spawn.CFrame=CFrame.lookAt(Vector3.new(x,.1,z),Vector3.new(x-xSide*10,.1,z-zSide*10))
-  local outerSpeaker=Layout.Speakers[1]
-  local direction=(xSide==1 and "← " or "→ ")..trainingDestination
-  local center=Vector3.new(xSide*outerSpeaker.x,8.5,zSide*outerSpeaker.z)
-  local corner=Vector3.new(x,center.Y,z)
-  local outward=(corner-center).Unit
-  -- A cabinet bracket keeps the complete sign in a landscape spawn view.
-  local position=center+outward*8.5
-  block(arena,"TrainingSignBracket",Vector3.new(2.8,2,3.5),CFrame.lookAt(position-outward*1.75,corner),trim,false)
-  local board=sign(arena,"TrainingDirection_"..xSide.."_"..zSide,
-   position.X,position.Y,position.Z,14,4,direction,"SAFE AT PORTAL · BLUE LINE",routeBlue)
-  board.CFrame=CFrame.lookAt(board.Position,corner)
-  spawn.Transparency=1
-  spawn.Anchored=true
-  spawn.CanCollide=false
-  spawn.CanTouch=false
-  spawn.CanQuery=false
-  spawn.Duration=0
-  spawn.Parent=arena
+-- Wayfinding lives at full scale near the stations, where it can actually be read.
+for _,side in {-1,1} do
+ for _,z in {-304,-72,150,routeTurn} do
+  local x=side*(edgeX-39)
+  box(arena,"TrainingSignPost",x,3.5,z+.33,.54,7,.54,trim,false)
+  local _,sub=sign(arena,"TrainingDirection",x,7,z,16,4,
+   z==routeTurn and (side==1 and "← " or "→ ")..trainingDestination or trainingDestination,
+   "FOLLOW THE BLUE LINE",routeBlue,Enum.NormalId.Front)
+  sub.TextWrapped=true
  end
 end
+local entrySignZ=Layout.Apron.startZ-5
+for _,side in {-1,1} do
+ box(arena,"ApronSignPost",side*7,4.05,entrySignZ-.33,.42,8.1,.42,trim,true)
+end
+sign(arena,"ApronEntrySign",0,8.6,entrySignZ,15.2,3.5,"RESONANCE HALL","CROSS THE LINE TO ENTER PvP",blue,Enum.NormalId.Back)
+
+local entry=Layout.HallEntry
+disk(arena,"SpawnMark",Vector3.new(entry.x,.075,entry.z),11,.06,slate)
+disk(arena,"SpawnRing",Vector3.new(entry.x,.107,entry.z),8,.06,gold)
+disk(arena,"SpawnCenter",Vector3.new(entry.x,.139,entry.z),7,.06,slate)
+local spawn=Instance.new("SpawnLocation")
+spawn.Name="ProtectedHallSpawn"
+spawn.Size=Vector3.new(5,.2,5)
+spawn.CFrame=CFrame.lookAt(Vector3.new(entry.x,.1,entry.z),Vector3.new(entry.x,.1,entry.z-10))
+spawn.Transparency=1
+spawn.Anchored=true
+spawn.CanCollide=false
+spawn.CanTouch=false
+spawn.CanQuery=false
+spawn.Duration=0
+spawn.Parent=arena
 
 local arrival=Layout.PracticeEntry
 portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),trainingDestination,
- crossPlace and "CITY TRAINING" or "RETURN TO PRACTICE","Return to training",
+ crossPlace and "NEXUS ARRIVAL" or "RETURN TO PRACTICE",crossPlace and "Travel to overworld" or "Return to training",
  CFrame.lookAt(Vector3.new(arrival.x,3.5,arrival.z),Vector3.new(Layout.PracticePortal.x,3.5,Layout.PracticePortal.z)),Layout.ApronFootprint())
 if crossPlace then
  world.Parent=workspace
- local entry=Layout.HallEntry
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "Safe arrival. The blue line marks the arena. The Training City portal is behind you.")
+  "Safe arrival. The blue line marks the arena. The overworld portal is behind you.")
  return
 end
 
@@ -249,8 +275,7 @@ for _,side in ipairs({-1,1}) do
  box(training,"SideRail",practice.x+side*(practice.width/2-1),railHeight/2,practice.z,2,railHeight,practice.depth,ink,true)
  box(training,"EndRail",practice.x,railHeight/2,practice.z+side*(practice.depth/2-1),practice.width-4,railHeight,2,ink,true)
 end
-sign(training,"ArrivalSign",-20,10,258,25,4.8,"TRAINING LANDING","LOCAL PREVIEW",blue)
-local entry=Layout.HallEntry
+sign(training,"ArrivalSign",practice.x-20,10,practice.z+10,25,4.8,"TRAINING LANDING","LOCAL PREVIEW",blue)
 portal(training,"ArenaPortal",Vector3.new(Layout.PracticePortal.x,0,Layout.PracticePortal.z),"RESONANCE HALL","RETURN TO THE ARENA","Return to arena",
  CFrame.lookAt(Vector3.new(entry.x,3.5,entry.z),Vector3.new(entry.x,3.5,0)))
 world.Parent=workspace

@@ -1,10 +1,25 @@
 # Scream Simulator release handoff
 
-Updated November 30, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+Updated December 1, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
-## November 30 local playtest bundle
+## Private two-place build
 
-Use `build/ScreamSimulator-LocalPlaytest-Latest.zip` for the current local playtest. Its manifest records the exact source commit and hashes for the City candidate and both portal rehearsals. Verify the hashes before testing any replacement files. The City candidate and both rehearsals are also available as individual files in `build/`.
+The private **scream sim** experience is universe **10776634121**. **Resonance Hall (PvP)** belongs in its existing start place **129633453937072**. **Nexus Overworld** is the new Baseplate child **115277690549844**. Creator Hub and Roblox’s universe and place-list endpoints confirmed these identities on December 1. The child was created empty. These paired gameplay files are local candidates awaiting deployment and a private round trip. [Creator Hub places](https://create.roblox.com/dashboard/creations/experiences/10776634121/places) · [Universe record](https://develop.roblox.com/v1/universes/10776634121) · [Place list](https://develop.roblox.com/v1/universes/10776634121/places?limit=100)
+
+Build both files together from a clean checkout. Reconfirm the root and child against the above records before deploying. Each output directory includes a manifest with both file hashes and reciprocal destination IDs.
+
+```powershell
+python tools/build_world_pair.py
+python tools/build_world_pair.py --release 115277690549844 --verified-places tools/private-world-places.json
+```
+
+Open the files under `build/world-pair/local-rehearsal-*` individually for Studio practice. The Hall starts on the protected apron with the cyan return arch behind you. **Menu → Rules → Travel to Overworld** also works away from the arch. In the Overworld, the marked arch is 14 studs from Nexus spawn. **Menu → Map → Travel to PvP Arena** uses the same server checks as the physical portal. A recent attack or hit blocks travel for ten seconds. Moving more than 2.5 studs from the start of the five-second channel, taking damage, or losing your character cancels it. A linked departure requires a successful save. The zero-ID rehearsal shows the result in place and uses temporary profiles. The `private-release-*` pair is bound to the two Roblox place IDs and is intended for a separately approved upload.
+
+The eleven permanent pass assets are registered in this universe. Creator Hub listed all eleven as Offsale on December 1. The shop resolves availability and price through Roblox. The target Robux amounts in `ShopCatalog.luau` are design values. Enable sales after the matching grants have been deployed and verified. The double-XP and double-coins offers still need separate developer-product IDs. No purchases or live ownership grants were tested. [Creator Hub passes](https://create.roblox.com/dashboard/creations/experiences/10776634121/monetization/passes)
+
+## Historical November 30 single-City playtest bundle
+
+This earlier bundle uses `build/ScreamSimulator-LocalPlaytest-Latest.zip`. Its manifest records the exact source commit and hashes for the City candidate and both portal rehearsals. Verify the hashes before testing any replacement files. The City candidate and both rehearsals are also available as individual files in `build/`.
 
 Rebuild and package from the clean development branch with the same report.
 
@@ -42,7 +57,7 @@ For the standalone City file, run one build at a time and verify the binary agai
 
 ## Resonance Hall and the two-world goal
 
-Full local verification also builds `ResonanceArenaLocalDraft.rbxl` (geometry and portals) and `ResonanceCombatLocalReview.rbxl` (guarded combat). Both are Studio-only. The Hall uses the 176 × 152 stud sound-themed arena and a separate, local 72 × 48 stud training landing. The blue route and actual prompts take a player from the Hall to the landing and back within the same file. The City remains the current training world and release priority.
+Full local verification also builds `ResonanceArenaLocalDraft.rbxl` (geometry and portals) and `ResonanceCombatLocalReview.rbxl` (guarded combat). Both are Studio-only. The original Hall used a 176 × 152 stud sound-themed arena and a separate, local 72 × 48 stud training landing. The blue route and actual prompts take a player from the Hall to the landing and back within the same file. The private two-place build above supersedes that release layout.
 
 An opt-in playable Studio test pair can now be generated for an approved nonproduction experience. The Hall review guard requires Studio and zero place/universe IDs, and its profile store is disabled. For the future shared-save contract, the Hall's generated configuration now retains the canonical City quest catalog for profile sanitization and keeps its active quest catalog empty. Hall state packets omit City quest progress and discoveries. An isolated profile test preserved partial, completed-unclaimed, claimed and discovered-only City state through Hall acquisition, release and City reload. Removing the retained catalog reproduced the previous loss while keeping economy values. This verifies the configured catalog boundary in simulation. It does not exercise real cross-place persistence or clear the historical writer-fleet gate.
 
@@ -90,7 +105,7 @@ Pause development and notify the owner only after one identified candidate passe
 - Real speech starts and sustains a beam in ordinary play, and another player takes server-confirmed damage. Two eligible participants should also verify that Beams OFF preserves ordinary proximity voice.
 - Higher levels deal more beam damage and have more health. Deterministic checks and the local two-client Hall spot check cover the level 1 to 100 health increase from 100 to 480 and stronger high-level damage. Compare same- and mixed-level fights with real players to assess the intended balance, including that large level advantages matter.
 - Testers can read the HUD, find training and the arena, and enjoy a continuous first-upgrade and PvP session. Check both visual quality and play feel on the actual reference devices.
-- Each intended game pass grants its advertised entitlement through Roblox, and the shop shows accurate availability. The source catalog currently has 11 passes and two timed products, all with zero IDs. Local ownership and receipt simulations cover the code paths. Actual entitlements and receipts need owner-approved IDs and a separately authorized isolated test. If the timed boosts ship with the passes, verify delivery, rejoin and offline expiry too.
+- Each intended game pass grants its advertised entitlement through Roblox, and the shop shows accurate availability. The private universe has eleven configured permanent pass IDs. The two timed products still have zero IDs. Local ownership and receipt simulations cover the code paths. Actual entitlements and receipts need owner-approved IDs and a separately authorized isolated test. If the timed boosts ship with the passes, verify delivery, rejoin and offline expiry too.
 
 A local fixture or code check cannot stand in for the real-device or Roblox commerce results. Keep the current no-publication, no-live-persistence boundaries until separately authorized.
 

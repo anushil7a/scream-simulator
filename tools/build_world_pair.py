@@ -1,0 +1,203 @@
+"""Compile the local rehearsal or the verified private City/Hall pair without publishing."""
+
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGE = ROOT / "staging/master-overworld"
+ARENA = ROOT / "prototypes/resonance-arena"
+UNIVERSE_ID = 10776634121
+HALL_ID = 129633453937072
+ARCHIVED_PLACE_IDS = {90337242377543, 122465114514497}
+
+
+def confirmed_overworld(place_id, verification_path):
+    if type(place_id) is not int or not 0 < place_id < 2**53 or place_id in ARCHIVED_PLACE_IDS | {HALL_ID}:
+        raise ValueError("Use the distinct child Overworld place ID in the approved private universe.")
+    record = json.loads(verification_path.read_text(encoding="utf-8-sig"))
+    if not isinstance(record, dict) or record.get("universeId") != UNIVERSE_ID or record.get("rootPlaceId") != HALL_ID:
+        raise ValueError("The saved verification must name the approved private universe and Hall root place.")
+    places = record.get("placeIds")
+    if not isinstance(places, list) or not {HALL_ID, place_id} <= {value for value in places if type(value) is int}:
+        raise ValueError("The saved verification must include both places in the same universe.")
+    return place_id
+
+
+def rewrite(path, base, replacement):
+    source = path.read_text(encoding="utf-8")
+    if source.count(base) != 1:
+        raise ValueError(f"Build hook changed in {path.name}: {base}")
+    path.write_text(source.replace(base, replacement), encoding="utf-8")
+
+
+def prepare_hall(work, release):
+    server = work / "src/ServerScriptService"
+    shared = work / "src/ReplicatedStorage/Shared"
+    client = work / "src/StarterPlayer/StarterPlayerScripts"
+    for source, destination in (
+        (ARENA / "Arena.server.luau", server / "Arena.server.luau"),
+        (ARENA / "CombatWorld.luau", server / "World.luau"),
+        (ARENA / "Layout.luau", shared / "ResonanceLayout.luau"),
+        (ARENA / "Map.luau", client / "CityMap.luau"),
+    ):
+        if destination == client / "CityMap.luau":
+            destination.rename(client / "CityMapBase.luau")
+        shutil.copy2(source, destination)
+    rewrite(server / "Bootstrap.server.luau", "BeachVolley.Start(workspace.ScreamSimulatorWorld)\n", "")
+    rewrite(shared / "Config.luau", "\nreturn Config", f"""
+Config.CompactCity=false
+Config.ResonanceTravel=true
+Config.ResonanceTravelLinked={str(release).lower()}
+Config.ResonanceLayout=require(script.Parent:WaitForChild("ResonanceLayout"))
+Config.ProfileQuestCatalog=Config.Quests
+Config.Quests={{}}
+local hall=Config.ResonanceLayout.Hall
+Config.MapMin=Vector3.new(hall.x-hall.width/2,-20,hall.z-hall.depth/2)
+Config.MapMax=Vector3.new(hall.x+hall.width/2,120,hall.z+hall.depth/2)
+local combat=Config.ResonanceLayout.Combat
+Config.ZoneMin=Vector3.new(combat.minX,combat.minY,combat.minZ)
+Config.ZoneMax=Vector3.new(combat.maxX,combat.maxY,combat.maxZ)
+local inHall=Config.InArena
+function Config.InArena(p)
+ return inHall(p) and not Config.ResonanceLayout.IsSafeApron(p)
+end
+return Config""")
+
+
+def prepare_world(work, name, universe, source, destination, *, hall):
+    release = universe != 0
+    server = work / "src/ServerScriptService"
+    client = work / "src/StarterPlayer/StarterPlayerScripts"
+    if hall:
+        prepare_hall(work, release)
+    else:
+        # Its overlay imports other stage modules by name.
+        sys.path.insert(0, str(STAGE))
+        try:
+            spec = importlib.util.spec_from_file_location("master_overworld_stage", STAGE / "build.py")
+            stage = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(stage)
+            stage.prepare_overworld(work, local_review=not release)
+        finally:
+            sys.path.pop(0)
+        shutil.copy2(ARENA / "travel/CityPortal.luau", server / "CityPortal.luau")
+        rewrite(server / "Bootstrap.server.luau", "World.Build()", 'World.Build()\n'
+                'require(script.Parent.CityPortal)(workspace.ScreamSimulatorWorld,World.SafeSpawn.Position)')
+
+    shutil.copy2(ARENA / "travel/TravelGate.luau", server / "TravelGate.luau")
+    (server / "TravelSettings.luau").write_text(
+        f"return {{rehearsal={str(not release).lower()},universe={universe},source={source},destination={destination},"
+        f"clientTest={str(release).lower()},combat=true,persistent={str(release).lower()}}}\n", encoding="utf-8")
+    # Run the guard before any required module or profile/commerce service starts.
+    guard = (f'if game:GetService("RunService"):IsStudio()~={str(not release).lower()}\n'
+             f' or game.GameId~={universe} or game.PlaceId~={source} then return end\n')
+    for script in (server / "Bootstrap.server.luau", client / "Client.client.luau"):
+        script.write_text(guard + script.read_text(encoding="utf-8"), encoding="utf-8")
+    project = json.loads((ROOT / "default.project.json").read_text(encoding="utf-8"))
+    project["name"] = name
+    workspace = project["tree"]["Workspace"]
+    if not release:
+        workspace.setdefault("$attributes", {})["LocalSustainedPrototype"] = True
+    return project
+
+
+def copy_assets(project, work):
+    for key, value in project.items():
+        if isinstance(value, dict):
+            copy_assets(value, work)
+        elif key == "$path" and value.startswith("assets/"):
+            target = work / value
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / value, target)
+
+
+def source_digest(work):
+    digest = hashlib.sha256()
+    for path in sorted(p for p in work.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(work).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def file_digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build_pair(output, overworld_id=None, verification=None):
+    if (overworld_id is None) != (verification is None):
+        raise ValueError("A release requires the Overworld place ID and saved universe verification.")
+    release = overworld_id is not None
+    overworld_id = confirmed_overworld(overworld_id, verification) if release else 0
+    universe, hall_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
+    mode = "private-release" if release else "local-rehearsal"
+    suffix = "PrivateRelease" if release else "LocalRehearsal"
+    roles = (("Hall", "ResonanceHall", hall_id, overworld_id),
+             ("Overworld", "MasterOverworld", overworld_id, hall_id))
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="world-pair-source-") as directory:
+        snapshot = Path(directory)
+        source = snapshot / "src"
+        shutil.copytree(ROOT / "src", source)
+        places = []
+        for role, title, place_id, peer_id in roles:
+            work = snapshot / role
+            name = f"{title}-{suffix}"
+            shutil.copytree(source, work / "src")
+            project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall")
+            copy_assets(project, work)
+            (work / "world.project.json").write_text(json.dumps(project), encoding="utf-8")
+            places.append({"role": role, "file": f"{name}.rbxl", "placeId": place_id, "destinationPlaceId": peer_id})
+
+        sha = source_digest(snapshot)
+        destination = output / f"{mode}-{sha[:12]}"
+        if destination.exists():
+            manifest = json.loads((destination / "pair.json").read_text(encoding="utf-8"))
+            if manifest.get("sourceSha256") != sha or len(manifest.get("places", [])) != len(places) or any(
+                any(saved.get(key) != value for key, value in place.items())
+                or file_digest(destination / place["file"]) != saved.get("sha256")
+                for place, saved in zip(places, manifest["places"])
+            ):
+                raise ValueError(f"Existing pair evidence differs from the build inputs: {destination}")
+            return destination
+
+        with tempfile.TemporaryDirectory(prefix="world-pair-delivery-", dir=output) as delivery:
+            bundle = Path(delivery) / "pair"
+            bundle.mkdir()
+            for place in places:
+                work = snapshot / place["role"]
+                for script in sorted((work / "src").rglob("*.luau")):
+                    subprocess.run(["luau-compile", str(script)], check=True, stdout=subprocess.DEVNULL)
+                artifact = bundle / place["file"]
+                subprocess.run(["rojo", "build", str(work / "world.project.json"), "-o", str(artifact)], check=True)
+                place["sha256"] = file_digest(artifact)
+            manifest = {"mode": mode, "universeId": universe, "rootPlaceId": hall_id,
+                        "persistentProfiles": release, "sourceSha256": sha, "places": places}
+            (bundle / "pair.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            bundle.rename(destination)
+        return destination
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", type=int, metavar="OVERWORLD_PLACE_ID")
+    parser.add_argument("--verified-places", type=Path, help="Saved verified universeId, rootPlaceId and placeIds JSON")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/world-pair")
+    args = parser.parse_args()
+    if (args.release is None) != (args.verified_places is None):
+        parser.error("--release and --verified-places must be supplied together.")
+    try:
+        print(build_pair(args.output.resolve(), args.release, args.verified_places))
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

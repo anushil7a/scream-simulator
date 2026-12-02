@@ -509,6 +509,27 @@ ownClient(function() noticeView:Destroy() end);if not clientCheckpoint() then re
 
 local function notify(t,urgent,key) notifications:Push(t,urgent,key) end
 do
+ local lastStatusUpdate
+ local function travelNotice()
+  local update=p:GetAttribute("TravelStatus")
+  if update and update==lastStatusUpdate then return end
+  lastStatusUpdate=update
+  local result=type(update)=="string" and update:gsub("^%d+|","",1)
+  local message=result or p:GetAttribute("TravelArrivalStatus")
+  if message then
+   local key=result and "travel" or "travelArrival"
+   notifications:Remove(key=="travel" and "travelArrival" or "travel")
+   notify(message,false,key)
+  else
+   notifications:Remove("travelArrival")
+   notifications:Remove("travel")
+  end
+ end
+ connectClient(p:GetAttributeChangedSignal("TravelStatus"),travelNotice)
+ connectClient(p:GetAttributeChangedSignal("TravelArrivalStatus"),travelNotice)
+ travelNotice()
+end
+do
  local function ambient(entry)
   return entry and not entry.urgent and (entry.key=="welcome" or entry.key=="travelArrival")
  end
@@ -1694,6 +1715,18 @@ function academy.menuContentWidth()
  return width+content.Size.X.Offset
 end
 local function info(text,height) local width=math.max(1,academy.menuContentWidth()-36);local fit=TextService:GetTextSize(text,15,Enum.Font.GothamMedium,Vector2.new(width,10000)).Y+24;local c=card(math.max(height or 70,fit));label(c,text,UDim2.new(1,-28,1,-20),UDim2.fromOffset(14,10),15);return c end
+function academy.worldTravelButton(makeButton)
+ local remote=remotes:FindFirstChild("PortalTravelRequest")
+ if not remote then return end
+ local destination=Config.ResonanceLayout and "OVERWORLD" or "PVP ARENA"
+ local row=card(62)
+ local control=makeButton(row,"WorldTravel","TRAVEL TO "..destination,UDim2.new(1,-20,0,44),UDim2.fromOffset(10,9),function()
+  if remote.Parent~=remotes then return end
+  closeMenu()
+  remote:FireServer()
+ end)
+ academy.surface(control,gold)
+end
 ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)
 -- Guidance is session-local and can only be selected by an explicit button.
 academy.NavigationCatalog=loadClientDependency(shared,"NavigationCatalog");if not clientCheckpoint() then return end
@@ -2400,7 +2433,7 @@ render=function()
   local focused=GuiService.SelectedObject
   -- Move focus before the selected card is destroyed and Roblox picks a neighboring tab.
   if focused and focused:IsDescendantOf(content) then
-   local sameQuestGuide=sameTab and selected=="Quests" and string.sub(focused.Name,1,6)=="Guide_"
+   local sameQuestGuide=sameTab and selected=="Quests" and (string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")
    if (restoreAction or sameQuestGuide) and focused:IsA("GuiButton") then actionFocus=focused.Name end
    GuiService.SelectedObject=tabs[selected]
   end
@@ -2479,11 +2512,15 @@ render=function()
   end
  elseif selected=="Quests" and Config.ResonanceLayout then
   title.Text="RESONANCE HALL";subtitle.Text="Combat & travel"
-  local travel=Config.ResonanceTravel and "Follow the cyan portal signs. This preview stays in the Hall."
-   or "Follow the cyan portal signs. Use the return portal to come back."
-  if Config.ResonanceTravelLinked then travel="Follow the cyan portal signs to enter Training City." end
-  local destination=Config.ResonanceTravel and "TRAINING CITY" or "TRAINING LANDING"
-  info("PVP FLOOR\nFight past the safe apron once your spawn shield ends.\n\n"..destination.."\n"..travel,92)
+  local combat="Fight past the safe apron once your spawn shield ends."
+  if Config.ResonanceTravel then
+   academy.worldTravelButton(button)
+   local route="Use the cyan overworld portal or travel button. Wait 10 seconds after combat, then stand still for 5 seconds."
+   local mode=Config.ResonanceTravelLinked and "Enter the overworld." or "This preview stays in the Hall."
+   info(combat.."\n\nOVERWORLD\n"..route.." "..mode,100)
+  else
+   info(combat.."\n\nTRAINING LANDING\nFollow the cyan portal signs. Use the return portal to come back.",92)
+  end
  elseif selected=="Quests" then
   title.Text="QUESTS & COMBAT";subtitle.Text="Beam combat first. One active task."
   local current=Config.GetQuest(data.activeQuest)
@@ -2673,6 +2710,7 @@ render=function()
  elseif selected=="Map" then
   title.Text="CITY & COAST"
   subtitle.Text="Red: PvP • Pale café path: safe."
+  academy.worldTravelButton(button)
   local routeOnTop=Config.CompactCity~=false and academy.sidebarMenu and academy.guideTarget~=nil
   if routeOnTop then academy.guideMenu(true) end
   for _,id in ipairs({"training","hall_portal"}) do
@@ -4208,4 +4246,11 @@ end)
 connectClient(UIS.JumpRequest,function()
  local character=p.Character;local h=character and character:FindFirstChildOfClass("Humanoid")
  if h and h.FloorMaterial==Enum.Material.Air and data.movementPass and not data.inWarZone and not blocked() then action:FireServer("ExtraJump") end
+end)
+
+connectClient(remotes.ChildAdded,function(child)
+ if child.Name=="PortalTravelRequest" and modal.Visible and render and (selected=="Map" or selected=="Quests") then
+  renderedMenuKey=nil
+  render()
+ end
 end)

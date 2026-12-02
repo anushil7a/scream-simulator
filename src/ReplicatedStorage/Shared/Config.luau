@@ -24,7 +24,8 @@ Config.SprintDuration = 10
 Config.SprintRecovery = 5
 Config.SprintRegenDelay = 1 -- continuous time without granted sprint before partial refill
 Config.SpawnProtection = 5
-Config.MovementPassId = 0 -- Configure only after the owner creates the pass.
+Config.MovementPassId = game and game.GameId==10776634121 and not game:GetService("RunService"):IsStudio()
+ and game:GetService("Workspace"):GetAttribute("LocalSustainedPrototype")~=true and 2108824383 or 0
 Config.Gear=require(script.Parent:WaitForChild("GearCatalog"))
 Config.MicroSpeakerPrice = Config.Gear.Get("MicroSpeaker").price
 Config.MegaphonePrice = Config.Gear.Get("Megaphone").price

@@ -107,9 +107,11 @@ map_start=s.index('  title.Text="CITY & COAST"')
 map_start_cards=s[map_start:s.index('  for _,id in ipairs({"training","hall_portal"}) do',map_start)]
 map_end_start=s.index('  if Config.CompactCity~=false then',map_start)
 map_end_cards=s[map_end_start:s.index('  info("OPTIONAL DESTINATIONS',map_end_start)]
+travel_button=s[s.index('function academy.worldTravelButton('):s.index('ownClient(function() modal.Visible=false')]
 map_toggle=s[s.index('local function toggleTab('):s.index('local function toggle()',s.index('local function toggleTab('))]
 map_setup=r'''
 local Config={CompactCity=true}
+local remotes={FindFirstChild=function(_,name)assert(name=="PortalTravelRequest");return nil end}
 local title,subtitle,data={},{},{activeQuest='arena_assist'}
 local academy={sidebarMenu=true,guideSelection={kind='mar',id='gardens'},guideTarget={label="Mar's work area"}}
 local cards,labels,clear,redraws={},{},nil,0
@@ -155,7 +157,7 @@ assert(renderedTab=='Map' and renderedMenuKey=='idle','Idle Map lost its remembe
 print('PASS active short Map route, clear ownership and idle ordering')
 '''
 def check_map(position=map_start_cards, menu=route_menu, toggle=map_toggle, failure=None):
- fragment=map_setup+menu+toggle+'\nlocal function drawMap()\n'+position+'\ncard(300)\n'+map_end_cards+'\nend\nend\n'+map_checks
+ fragment=map_setup+menu+toggle+travel_button+'\nlocal function drawMap()\n'+position+'\ncard(300)\n'+map_end_cards+'\nend\nend\n'+map_checks
  with tempfile.TemporaryDirectory() as directory:
   path=Path(directory)/'map-guide.luau'
   path.write_text(fragment,encoding='utf-8')

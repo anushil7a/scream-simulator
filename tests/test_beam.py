@@ -119,7 +119,8 @@ print('PASS '..checks..' actual silent TestBeam guard/power/timing/lifecycle ass
 '''
 server=(ROOT/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 end_helper=server[server.index('local function testBeamEnd('):server.index('local function cancelSustained(')]
-dispatcher=server[server.index('action.OnServerEvent:Connect(function'):server.index('\nlocal function joined(p)')]
+dispatch_start=server.index('action.OnServerEvent:Connect(')
+dispatcher=server[dispatch_start:server.index('\nend)\n',dispatch_start)+len('\nend)\n')]
 integration_pre=r'''
 local TestBeamRules=Rules;local testBeam=Beam
 local RunService=game:GetService("RunService")

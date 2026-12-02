@@ -15,7 +15,11 @@ do
   assert(ac and bc and not sa.canSave and not sb.canSave,"Two living temporary profiles required")
   assert(not sa.testBaseline and not sb.testBaseline and not sa.flight and not sb.flight,"Restart with standard local profiles")
   assert(#World.Bots==0 and not workspace.ScreamSimulatorWorld:FindFirstChild("BeachVolley"))
-  assert(Config.InArena(at(69,55)) and not Config.InArena(at(0,55)) and not Config.InArena(at(0,240)))
+  local layout=assert(Config.ResonanceLayout)
+  local safe=at(layout.HallEntry.x,layout.HallEntry.z)
+  local exposed=at(layout.HallEntry.x,layout.Apron.startZ-6)
+  assert(Config.InArena(at(69,55)) and Config.InArena(exposed) and not Config.InArena(safe)
+   and not Config.InArena(at(layout.PracticeEntry.x,layout.PracticeEntry.z)))
   local before={}
   for _,p in ipairs(list) do
    local s=sessions[p]
@@ -30,8 +34,8 @@ do
    {"open flank",at(-18,-12),at(-18,12),3},
    {"mixing desk",at(0,-11),at(0,11),0},
    {"speaker cover",at(-53,-32),at(-53,-51),0},
-   {"portal protects defender",at(0,44),at(0,55),0},
-   {"portal protects from outgoing cast",at(0,55),at(0,44),0},
+   {"portal protects defender",exposed,safe,0},
+   {"portal protects from outgoing cast",safe,exposed,0},
    {"dodge",at(18,-12),at(18,12),0,"dodge"},
    {"spawn protection",at(18,-12),at(18,12),0,"protected"},
    {"knockout to safe apron",at(18,-12),at(18,12),2,"ko"},

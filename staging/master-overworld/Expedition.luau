@@ -208,9 +208,11 @@ return function(parent,claimDaily,notify)
         receiverPiece("Aerial element",-2.64+i*.93,6.05+i*.14,.65,.13,.13,2.6-i*.44,ink)
     end
     daily:SetAttribute("DailySignal",true)
-    prompt(daily,"Receive daily signal","10 coins · local session",function(player)
-        claimDaily(player,math.floor(workspace:GetServerTimeNow()/86400))
-    end)
+    if claimDaily then
+        prompt(daily,"Receive daily signal","10 coins · local session",function(player)
+            claimDaily(player,math.floor(workspace:GetServerTimeNow()/86400))
+        end)
+    end
     local keeper=tidekeeper(folder)
     prompt(keeper,"Talk","Tidekeeper",function(player)
         notify(player,"My apprentice spars on the deck east of here. Attune the tideglass to open a return route from Nexus City.")

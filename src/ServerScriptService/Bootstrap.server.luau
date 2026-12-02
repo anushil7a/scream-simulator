@@ -74,6 +74,7 @@ local function remote(name) local r=Instance.new("RemoteEvent");r.Name=name;r.Pa
 local action=remote("Action");local stateRemote=remote("State");local effect=remote("Effect")
 local damageSummary=remote("DamageSummary")
 local function recordDamage(p,s,now,actual)
+ s.lastTravelCombatAt=now
  local nextState,finished=DamageSummary.Record(s.damageSummary,now,actual)
  s.damageSummary=nextState
  if finished then damageSummary:FireClient(p,"recap",0,finished) end
@@ -101,6 +102,7 @@ local function parts(p)
 end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
+ local s=sessions[p];if s then s.lastTravelCombatAt=now end
  effect:FireAllClients("SustainedBeamEnd",nil,p.UserId,ended.sequence)
  p:SetAttribute("SustainedInterruptedSequence",ended.reason=="timeout" and ended.sequence or nil)
  p:SetAttribute("SustainedActive",false)
@@ -110,6 +112,7 @@ local function sustainedEnd(p,ended,now)
 end
 local function testBeamEnd(p,s,now,ended)
  if ended or testBeam.Stop(s,now) then
+  s.lastTravelCombatAt=now
   -- Don't let alternating test and microphone attacks bypass either cooldown.
   local ready=s.testBeamReadyAt or now
   local protocol=s.sustained and s.sustained.protocol
@@ -462,7 +465,7 @@ local function applyTestBeam(p,s,now,hits,details)
   local ts,h=target.session,target.humanoid
   local actual=math.min(hit.damage,h.Health)
   if actual<=0 then continue end
-  total+=actual;ts.nextHeal=now+Config.HealQuietSeconds
+  total+=actual;ts.nextHeal=now+Config.HealQuietSeconds;ts.lastTravelCombatAt=now
   if h.Health<=actual then eject(target.player,h) else h.Health-=actual end
  end
  if total>0 then
@@ -638,6 +641,7 @@ local function stepSustained(p,s,now)
   if target.player then
    local ts,h=target.session,target.humanoid
    local actual=math.min(hit.damage,h.Health);dealt+=actual
+   if actual>0 then ts.lastTravelCombatAt=now end
    ts.credit=ts.credit or {};recordCredit(ts.credit,p,actual,h.MaxHealth,now)
    ts.nextHeal=now+Config.HealQuietSeconds
    if h.Health<=hit.damage then
@@ -708,6 +712,7 @@ local function cast(p,request)
  local delta=aim-origin
  if delta.Magnitude<.01 or delta.Magnitude>2048 then VoiceCombat.Cancel(s.voice);return end
  if not VoiceCombat.Release(s.voice,now,request.sequence,request.power,style~=nil and style.level<=s.data.level and canCapture(p,s,now)) then return end
+ s.lastTravelCombatAt=now
  local sound=VoiceCombat.Stats(s.data.level,request.power,s.data.amplifierEquipped==true,s.data.megaphoneEquipped==true,Config.Gear.Multiplier(s.data))
  local direction=delta.Unit
  s.nextCast=s.voice.nextCast;p:SetAttribute("ScreamReleased",workspace:GetServerTimeNow());p:SetAttribute("CaptureStarted",0)
@@ -761,6 +766,7 @@ local function cast(p,request)
     if now<ts.dodgingUntil and not ts.premiumRoll then evades+=1;confirmBeamDodge(target,now)
     else
      playerHits+=1;summaryDamage+=math.min(sound.damage,th.Health)
+     ts.lastTravelCombatAt=now
      ts.nextHeal=now+Config.HealQuietSeconds
      ts.credit=ts.credit or {};recordCredit(ts.credit,p,math.min(sound.damage,th.Health),th.MaxHealth,now)
      if th.Health<=sound.damage then
@@ -1012,6 +1018,7 @@ for _,obj in ipairs(workspace.ScreamSimulatorWorld:GetDescendants()) do
 end
 action.OnServerEvent:Connect(function(p,verb,arg)
  local s=sessions[p];if not s or type(verb)~="string" then return end
+ if s.portalTransfer and verb~="Sync" then return end
  if verb=="TestBeamStop" and arg==nil then
   if testBeamEnd(p,s,os.clock()) then state(p) end
   return
@@ -1070,6 +1077,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    if not s.testBaseline then s.testBaseline=Profiles.Sanitize(s.data);s.data=Profiles.Sanitize(s.data);s.credit={} end
    cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0)
    ok,reason=testBeam.Start(p,s,authorized,localFixture,now,arg,Config.Gear.Multiplier(s.data))
+   if ok then s.lastTravelCombatAt=now end
    state(p,ok and "Silent beam test · isolated test damage · no saved rewards" or reason)
   end
   return
@@ -1083,6 +1091,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    local ok,_,ended=sustained.Begin(s.sustained,now,arg,context)
    sustainedEnd(p,ended,now)
    if ok then
+    s.lastTravelCombatAt=now
     s.sustained.intent.audioStyleId=s.data.sound
     p:SetAttribute("SustainedInterruptedSequence",nil)
     local intent=s.sustained.intent
@@ -1099,7 +1108,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  end
  if verb=="BeginCast" then
   p:SetAttribute("CaptureStarted",0)
-  if VoiceCombat.Begin(s.voice,now,arg,canCapture(p,s,now)) then p:SetAttribute("CaptureStarted",workspace:GetServerTimeNow()) end;return
+  if VoiceCombat.Begin(s.voice,now,arg,canCapture(p,s,now)) then s.lastTravelCombatAt=now;p:SetAttribute("CaptureStarted",workspace:GetServerTimeNow()) end;return
  elseif verb=="CancelCast" then VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0);return
  elseif verb=="MicReady" then s.micReady=arg==true;if not s.micReady then cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0) end;return
  elseif verb=="Cast" then cast(p,arg);return elseif verb=="Dodge" then dodge(p,arg);return
@@ -1184,6 +1193,46 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if type(arg.reducedShake)=="boolean" then s.data.settings.reducedShake=arg.reducedShake end;state(p)
  end
 end)
+do
+ local travelModule=script.Parent:FindFirstChild("TravelGate")
+ if travelModule then
+  local travel=require(travelModule)
+  local function travelBlocked(p,character)
+   local s=sessions[p]
+   local c,_,h=parts(p)
+   if closing or not s or s.character~=character or c~=character or not h or h.PlatformStand or s.flight then
+    return "Travel cancelled. Wait until your character is ready."
+   end
+   local protocol=s.sustained and s.sustained.protocol
+   local remaining=10-(os.clock()-(s.lastTravelCombatAt or -math.huge))
+   if s.testBeam or s.voice.capture or (protocol and protocol.active) or remaining>0 then
+    return "Travel unavailable during combat. Wait 10 seconds after combat ends."
+   end
+   if Commerce.Busy(p) then return "Wait for your purchase to finish saving before travelling." end
+  end
+  travel.SetPreparation(function(p,character,requireSave,transferring)
+   local s=sessions[p]
+   if requireSave and (not s.canSave or s.testBaseline) then
+    return false,"Saving is unavailable. Travel cancelled to protect your progress."
+   end
+   if transferring and s.canSave then
+    -- Keep the lease until PlayerRemoving so a failed transfer can resume here.
+    local saved,reason=Profiles.Save(p.UserId,s.testBaseline or s.data,false,os.clock()+8)
+    if not saved then
+     if reason=="ownership" or reason=="unavailable" then s.canSave=false end
+     return false,"Progress could not be saved. Travel cancelled. Please try again."
+    end
+   end
+   if sessions[p]~=s or s.character~=character then return false end
+   if transferring then
+    s.portalTransfer=true
+    return true,function()s.portalTransfer=nil end
+   end
+   return true
+  end,travelBlocked)
+  travel.BindButton(remote("PortalTravelRequest"))
+ end
+end
 local function arrivedFromAnotherPlace(p)
  if game.GameId==0 then return false end
  local join=p:GetJoinData()
@@ -1305,6 +1354,7 @@ if Config.CompactCity then
     return
    end
    s.nextHeal=now+Config.HealQuietSeconds
+   s.lastTravelCombatAt=now
    if h.Health<=amount then eject(p,h,boss.spec.name);return end
    h.Health-=amount
    effect:FireClient(p,"BossHit",h)
@@ -1351,6 +1401,7 @@ local function stepTraining(now)
       continue
      end
      s.nextHeal=now+Config.HealQuietSeconds
+     s.lastTravelCombatAt=now
      if h.Health<=bot.training.damage then eject(p,h,bot.training.name)
      else
       h.Health-=bot.training.damage

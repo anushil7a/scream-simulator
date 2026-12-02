@@ -17,6 +17,7 @@ local Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local attackAudioSettings=require('../src/ReplicatedStorage/Shared/AttackAudioConfig')
 local Attack=require('../src/ReplicatedStorage/Shared/SustainedAttack')
 local Adapter=require('../src/ServerScriptService/SustainedAttackAdapter').new(Attack,Combat,function(origin,aim)return aim-origin end)
+local sessions={}
 local checks=0
 local function check(v,msg)assert(v,msg);checks+=1 end
 local function near(a,b)return math.abs(a-b)<1e-6 end

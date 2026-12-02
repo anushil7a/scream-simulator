@@ -1,4 +1,4 @@
--- Set IDs only after the owner creates and approves the matching Roblox products.
+-- IDs are scoped to the owner's private universe; local fixtures stay unconfigured.
 local Catalog={Duration=30*60}
 Catalog.Items={
  {key="Spectrum",name="SPECTRUM",tag="PERMANENT PASS",description="Choose your beam hue. Your signature.",kind="pass",id=0,suggestedPrice=149},
@@ -16,6 +16,13 @@ Catalog.Items={
  {key="SprintRibbon",name="SPRINT RIBBON",tag="PERMANENT PASS",description="Leave a short ribbon while sprinting in safe areas. Only you can see it.",kind="pass",id=0,suggestedPrice=69},
 }
 function Catalog.Get(key) for _,item in ipairs(Catalog.Items) do if item.key==key then return item end end end
+if game and game.GameId==10776634121 and not game:GetService("RunService"):IsStudio()
+ and game:GetService("Workspace"):GetAttribute("LocalSustainedPrototype")~=true then
+ local ids={Spectrum=2105957023,Encore=2104061126,Afterimage=2105771067,CityGlow=2104421091,
+  SignalDeck=2108344544,CityCrest=2104961025,PulseFrame=2104583069,RouteLights=2108890379,
+  HarborBadge=2104433057,SprintRibbon=2108716407}
+ for key,id in pairs(ids) do Catalog.Get(key).id=id end
+end
 local function effectiveId(item,movementPassId)
  if item.key=="Movement" then return movementPassId end
  return item.id

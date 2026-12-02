@@ -166,8 +166,7 @@ end)
         builds = [("SustainedLocalPlay", ""), ("SustainedNativeFixture", fixture), ("PerformanceReview", performance), ("VoiceTransportReview", transport_fixture), ("TrainingRoamReview", (ROOT / "tests/StudioTrainingRoam.server.luau").read_text())]
         if travel_pair:
             suffix = "ClientTest" if client_travel else "StudioTest" if travel_ids else "Rehearsal"
-            preparation = portal_prep.replace("script.Parent.PortalTravel", "script.Parent.TravelGate")
-            builds = [(role + "PlayableTravel" + suffix, preparation) for role in ("City", "Hall")]
+            builds = [(role + "PlayableTravel" + suffix, "") for role in ("City", "Hall")]
         elif args.resonance_local_qa:
             builds = [("ResonanceCombatLocalReview", portal_prep + arena_cases.read_text())]
         elif args.test_beam_damage_local_qa:
@@ -272,8 +271,10 @@ Config.ResonanceTravelLinked=''' + str(travel_ids is not None).lower() + '''
 Config.ResonanceLayout=require(script.Parent:WaitForChild("ResonanceLayout"))
 Config.ProfileQuestCatalog=Config.Quests
 Config.Quests={}
-Config.MapMin=Vector3.new(-88,-20,-76)
-Config.MapMax=Vector3.new(88,120,Config.ResonanceTravel and 76 or 272)
+local hall,practice=Config.ResonanceLayout.Hall,Config.ResonanceLayout.Practice
+Config.MapMin=Vector3.new(hall.x-hall.width/2,-20,hall.z-hall.depth/2)
+Config.MapMax=Vector3.new(hall.x+hall.width/2,120,
+ Config.ResonanceTravel and hall.z+hall.depth/2 or practice.z+practice.depth/2)
 local combat=Config.ResonanceLayout.Combat
 Config.ZoneMin=Vector3.new(combat.minX,combat.minY,combat.minZ)
 Config.ZoneMax=Vector3.new(combat.maxX,combat.maxY,combat.maxZ)
@@ -301,29 +302,7 @@ return Config'''))
                         clients[path.name.removesuffix(".client.luau").removesuffix(".luau")] = {"$path": str(path)}
                 client_source = Path(clients["Client"]["$path"]).read_text(encoding="utf-8")
                 client_copy = temp / "Client.client.luau"
-                client_copy.write_text(role_guard.split("workspace:SetAttribute", 1)[0] + client_source + """
-do
- local lastStatusUpdate
- local function travelNotice()
-  local update=p:GetAttribute("TravelStatus")
-  if update and update==lastStatusUpdate then return end
-  lastStatusUpdate=update
-  local result=type(update)=="string" and update:gsub("^%d+|","",1)
-  local message=result or p:GetAttribute("TravelArrivalStatus")
-  if message then
-   local key=result and "travel" or "travelArrival"
-   notifications:Remove(key=="travel" and "travelArrival" or "travel")
-   notify(message,false,key)
-  else
-   notifications:Remove("travelArrival")
-   notifications:Remove("travel")
-  end
- end
- connectClient(p:GetAttributeChangedSignal("TravelStatus"),travelNotice)
- connectClient(p:GetAttributeChangedSignal("TravelArrivalStatus"),travelNotice)
- travelNotice()
-end
-""", encoding="utf-8")
+                client_copy.write_text(role_guard.split("workspace:SetAttribute", 1)[0] + client_source, encoding="utf-8")
                 subprocess.run([compiler, str(client_copy)], check=True, stdout=subprocess.DEVNULL)
                 clients["Client"] = {"$path": str(client_copy)}
             if name.startswith("VoiceTransport"):

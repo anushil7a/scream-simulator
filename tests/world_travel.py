@@ -254,34 +254,122 @@ useCombatPortal(player)
 check(#attempts==originalAttempts and not player.TravelStatus,"Playable portal skipped missing combat preparation")
 local prepareCalls,modeBeforeTransfer=0
 local mode="reject"
+local combatReason
+local character=player.Character
+local human=character:FindFirstChildOfClass("Humanoid")
 combatGate.SetPreparation(function(p,c)
  check(p==player and c==player.Character and #attempts==originalAttempts,"Combat cleanup did not precede transfer")
  prepareCalls+=1
  if mode=="replace" then p.Character={};return true end
+ if mode=="saveHit" then human.Health-=1;return true end
  if mode=="ready" then modeBeforeTransfer="stopped";return true end
  return false
-end)
+end,function()return combatReason end)
 activeRoot.Position=vector(11);useCombatPortal(player)
 check(prepareCalls==0 and #attempts==originalAttempts,"Out-of-range link ran combat preparation")
 activeRoot.Position=vector(8);useCombatPortal(player)
 check(prepareCalls==1 and #attempts==originalAttempts,"Rejected combat preparation started travel")
-local character=player.Character
+local request={OnServerEvent=signal()}
+combatGate.BindButton(request)
+advance(1)
+combatReason="Wait until combat ends."
+local rejectedAt=clock
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and clock==rejectedAt and player.TravelStatus:find("combat"),"Button escaped the combat guard")
+combatReason=nil
+advance(1)
+request.OnServerEvent.emit(player,99)
+check(prepareCalls==1 and #attempts==originalAttempts,"Button accepted a caller-selected place")
+afterWait=function() activeRoot.Position=vector(4) end
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"Movement did not cancel the button channel")
+activeRoot.Position=vector(8)
+advance(1)
+afterWait=function()combatReason="Wait until combat ends." end
+useCombatPortal(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("combat"),"Mid-channel attack did not interrupt the prompt")
+combatReason=nil
+advance(1)
+afterWait=function()human.Health=0 end
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"Death did not cancel travel")
+human.Health=100
+advance(1)
+afterWait=function()human.Health-=1 end
+request.OnServerEvent.emit(player)
+check(prepareCalls==1 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"A nonlethal hit did not cancel travel")
+advance(1)
 mode="replace";useCombatPortal(player)
 check(prepareCalls==2 and #attempts==originalAttempts,"Linked portal started travel for a replaced character")
 player.Character=character
-mode="ready";useCombatPortal(player);useCombatPortal(player)
-check(modeBeforeTransfer=="stopped" and prepareCalls==3 and #attempts==originalAttempts+1,"Prepared portal did not start exactly one transfer")
+advance(1)
+mode="saveHit";request.OnServerEvent.emit(player)
+check(prepareCalls==3 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"A hit during preparation escaped revalidation")
+advance(1)
+local started=clock
+task.delay(1,function()useCombatPortal(player);request.OnServerEvent.emit(player)end)
+mode="ready";request.OnServerEvent.emit(player);useCombatPortal(player)
+check(modeBeforeTransfer=="stopped" and prepareCalls==4 and #attempts==originalAttempts+1,"Prepared portal did not start exactly one transfer")
+check(clock-started>=5-1e-9 and clock-started<=5.11,"Accepted transfer skipped its five-second channel")
 
 studio=true;game.GameId=0;game.PlaceId=0
 settings={rehearsal=true,combat=true}
 local rehearsal=gate()
 local _,preview=bind(rehearsal)
 local rehearsed=false
-rehearsal.SetPreparation(function()rehearsed=true;return true end)
+rehearsal.SetPreparation(function()rehearsed=true;return true end,function()return nil end)
 preview(player)
 check(rehearsed and #attempts==originalAttempts+1 and activeRoot.Position.x==8 and player.TravelStatus:find("rehearsal"),
  "Playable rehearsal skipped cleanup or moved the avatar")
 print("PASS "..count.." travel gate assertions; simulated Roblox transport and events")
+'''
+
+
+PREPARATION_CHECKS = CHECKS[:CHECKS.index('local p,root,human=actor(8)')] + r'''
+studio=false;game.GameId=10;game.PlaceId=20
+settings={clientTest=true,universe=10,source=20,destination=30,combat=true,persistent=true}
+local travel=gate()
+local player,root,human=actor(8)
+player.UserId=12
+local session={character=player.Character,voice={},canSave=true,data={}}
+local sessions={[player]=session}
+local closing=false
+local function parts(p)return p.Character,root,human end
+local script={Parent={FindFirstChild=function()return "TravelGate" end}}
+local function require(name)assert(name=="TravelGate");return travel end
+local button={OnServerEvent=signal()}
+local function remote(name)assert(name=="PortalTravelRequest");return button end
+local Commerce={Busy=function()return false end}
+local saveCalls,saveMode=0,"retry"
+local Profiles={Save=function(id,data,release,deadline)
+ check(id==12 and data==session.data and release==false and deadline>clock,"Travel released the profile before confirming departure")
+ saveCalls+=1
+ if saveMode=="retry" then return false,"retry" end
+ if saveMode=="attack" then session.lastTravelCombatAt=clock end
+ return true
+end}
+BOOTSTRAP_PREPARATION
+local function request()button.OnServerEvent.emit(player) end
+session.lastTravelCombatAt=clock
+advance(9.99);request()
+check(saveCalls==0 and player.TravelStatus:find("combat"),"Recent combat escaped the 10-second lockout")
+advance(.51);session.sustained={protocol={active=true}};request()
+check(saveCalls==0 and player.TravelStatus:find("combat"),"An active beam escaped the travel gate")
+advance(.5);session.sustained.protocol.active=nil;request()
+check(saveCalls==1 and #attempts==0 and not session.portalTransfer and session.canSave and player.TravelStatus:find("saved"),"Failed save did not leave the player ready to retry")
+saveMode="attack";request()
+check(saveCalls==2 and #attempts==0 and not session.portalTransfer and player.TravelStatus:find("combat"),"An attack during the save escaped combat revalidation")
+advance(10);saveMode="ok";request()
+check(saveCalls==3 and #attempts==1 and session.portalTransfer and attempts[1].id==30,"Successful checkpoint did not lock combat and start the configured transfer")
+events.emit(player,nil,nil,99,attempts[1].options)
+check(session.portalTransfer,"Unrelated teleport failure reopened combat")
+events.emit(player,nil,nil,30,attempts[1].options)
+check(not session.portalTransfer and player.TravelStatus:find("failed"),"Matching teleport failure left combat locked")
+mode="throw";request()
+check(saveCalls==4 and #attempts==1 and not session.portalTransfer and player.TravelStatus:find("failed"),"Thrown teleport failure left combat locked")
+mode=nil;session.canSave=false;request()
+check(saveCalls==4 and #attempts==1 and not session.portalTransfer and player.TravelStatus:find("Saving is unavailable"),"A production transfer bypassed its persistent profile requirement")
+print("PASS "..count.." actual combat and profile preparation assertions")
 '''
 
 
@@ -566,6 +654,17 @@ print("PASS 4 world-specific join welcome checks")
 
 run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
 run(GATE)
+start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
+end = server.index('local function arrivedFromAnotherPlace', start)
+run(GATE, checks=PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end]))
+for original, mutation, reason in (
+    ('select("#",...)==0', 'true', 'Button accepted a caller-selected place'),
+    ('local reason=blocked(player,character)', 'local reason=nil', 'Button escaped the combat guard'),
+    ('MOVEMENT_TOLERANCE=2.5', 'MOVEMENT_TOLERANCE=100', 'Movement did not cancel the button channel'),
+    ('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or', 'Linked portal started travel for a replaced character'),
+):
+    assert GATE.count(original) == 1, original
+    run(GATE.replace(original, mutation), expected=reason)
 run(GATE + HALL_WORLD_SETUP + WORLD, checks=HALL_WORLD_CHECKS)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
@@ -630,7 +729,7 @@ def check_pair_build(builder, flags, names, metadata):
                         guard = Path(tree['TravelSettings']['$path']).read_text()
                         source = Path(tree['Bootstrap']['$path']).read_text()
                         assert 'combat=true' in guard
-                        assert 'require(script.Parent.TravelGate).SetPreparation(function' in source
+                        assert 'travel.SetPreparation(function' in source and 'PortalTravelRequest' in source
                     if target.suffix == '.rbxlx':
                         default_voice = 'false' if invalid_hall_voice and target.name.startswith('Hall') else 'true'
                         target.write_text('<roblox><Item class="VoiceChatService"><Properties>'
@@ -722,9 +821,9 @@ print('PASS paired-build success, failed compile, disabled Hall voice, changed a
 if '--negative-controls' in sys.argv:
     run(GATE.replace('statusSerial.."|"..message','message'),
         'Repeated preview reused the same status attribute')
-    run(GATE.replace('if combat and (not prepare or not prepare(player,character) or not ready()) then return end', ''),
+    run(GATE.replace('if not prepare then return end', 'if not prepare then setTravelStatus(player,"unexpected");return end'),
         'Playable portal skipped missing combat preparation')
-    run(GATE.replace('or not prepare(player,character) or not ready()', 'or not prepare(player,character)'),
+    run(GATE.replace('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or'),
         'Linked portal started travel for a replaced character')
     hall = GATE + HALL_WORLD_SETUP + WORLD
     run(hall.replace('if travelGate then', 'if false then'),
@@ -755,10 +854,9 @@ if '--negative-controls' in sys.argv:
     run(GATE.replace('  if pending[player] then\n', '  if false then\n'), 'Duplicate hold or wrong travel target')
     run(GATE.replace('if message then setTravelStatus(player,message) end', ''),
         'Repeated hold during opening did not acknowledge the existing transfer')
-    run(GATE.replace('  if not ready() then return end\n  if pending[player] then',
-                     '  if pending[player] then').replace('  if combat and', '  if not ready() then return end\n  if combat and'),
+    run(GATE.replace('  if not ready() then return end\n', '').replace('  serial+=1', '  if not ready() then return end\n  serial+=1'),
         'Distant player refreshed a pending notice')
-    run(GATE.replace('failed(player,data.travelAttempt,','failed(player,pending[player],'), 'Stale failure unlocked a newer pending attempt')
+    run(GATE.replace('if type(data)=="table" and data.travelAttempt==attempt.id then', 'if type(data)=="table" then'), 'Stale failure unlocked a newer pending attempt')
     run(GATE.replace('setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")', ''),
         'A slow portal gave no feedback or started a second transfer')
     run(GATE.replace('pending[player]==attempt and player.Parent==players','pending[player] and player.Parent==players'),

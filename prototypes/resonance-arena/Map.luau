@@ -9,8 +9,8 @@ local Map={
  mapHelp="Gold arrow: you. Cyan: protected portal areas.",
  legend=travel and "RESONANCE HALL · red shows the PvP floor." or "RESONANCE HALL · red shows the PvP floor.\nTRAINING LANDING · local practice preview.",
  legendHeight=66,
- activityHelp=Config.ResonanceTravelLinked and "Use the cyan portal to enter Training City."
-  or travel and "Use the cyan Training City portal to rehearse. This preview stays in the current Studio file."
+ activityHelp=Config.ResonanceTravelLinked and "Use the cyan portal to enter the overworld."
+  or travel and "Use the cyan overworld portal to rehearse. This preview stays in the current Studio file."
   or "Use the cyan training portal to reach the local landing. Use the return portal at the landing to come back.",
 }
 local background=Color3.fromRGB(20,28,38)
@@ -31,7 +31,9 @@ local function label(parent,name,x,y,w,h,words,color)
  item.Font=Enum.Font.GothamBold;item.TextSize=11;item.Parent=parent
  return item
 end
-local hall={x=travel and .10 or .045,y=.16,w=travel and .8 or .65,h=.72,bounds=Layout.Hall}
+local hallHeight=.72
+local hallWidth=hallHeight*Layout.Hall.width/Layout.Hall.depth/Map.aspectRatio
+local hall={x=travel and (1-hallWidth)/2 or .045,y=.16,w=hallWidth,h=hallHeight,bounds=Layout.Hall}
 local practice={x=.76,y=.30,w=.195,h=.40,bounds=Layout.Practice}
 local function project(panel,x,z)
  local bounds=panel.bounds
@@ -59,13 +61,12 @@ function Map.create(parent,compact)
  local desk=Layout.Desk
  footprint(map,hall,"MixingDesk",desk.x,desk.z,desk.width,desk.depth,background)
  for _,speaker in ipairs(Layout.Speakers) do
-  for _,side in ipairs({-1,1}) do
-   for _,endSide in ipairs({-1,1}) do
-    footprint(map,hall,"SpeakerCover",speaker.x*side,speaker.z*endSide,speaker.width,speaker.depth,background)
-   end
-  end
+  footprint(map,hall,"SpeakerCover",speaker.x,speaker.z,speaker.width,speaker.depth,background)
  end
  footprint(map,hall,"TrainingPortal",Layout.HallPortal.x,Layout.HallPortal.z,14,4,cyan)
+ local px,pz=project(hall,Layout.HallPortal.x,Layout.HallPortal.z)
+ local pin=frame(map,"TrainingPortalPin",px,pz,0,0,cyan)
+ pin.AnchorPoint=Vector2.new(.5,.5);pin.Size=UDim2.fromOffset(compact and 6 or 9,compact and 6 or 9)
  if not travel then footprint(map,practice,"ReturnPortal",Layout.PracticePortal.x,Layout.PracticePortal.z,14,4,cyan) end
  if not compact then
   local hallLabel=label(map,"HallLabel",hall.x,.03,hall.w,.10,"HALL",gold)

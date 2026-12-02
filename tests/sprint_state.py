@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 source=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 a=source.index('local function stepSprint(');b=source.index('task.spawn(function()\n local tick=0',a)
 step=source[a:b]
-a=source.index('action.OnServerEvent:Connect(');b=source.index('local function joined(',a)
+a=source.index('action.OnServerEvent:Connect(');b=source.index('\nend)\n',a)+len('\nend)\n')
 handler=source[a:b]
 setup='''local Config={SprintDuration=10,SprintRecovery=5,SprintRegenDelay=1}
 local now=0;local os={clock=function()return now end}

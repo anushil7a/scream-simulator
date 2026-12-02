@@ -15,7 +15,7 @@ local function cast(origin,direction)
 end
 local function floorAt(point,name)
  local hit=cast(point+Vector3.yAxis*10,Vector3.new(0,-25,0))
- assert(hit and hit.Instance.Name==name and math.abs(hit.Position.Y)<.01,"Missing or uneven walking surface")
+ assert(hit and hit.Instance.Name==name and math.abs(hit.Position.Y)<.01,"Missing or uneven walking surface at "..tostring(point).." expected "..name.." got "..(hit and hit.Instance.Name or "nil"))
 end
 local parts,solid=0,0
 for _,item in ipairs(world:GetDescendants()) do
@@ -25,9 +25,10 @@ for _,item in ipairs(world:GetDescendants()) do
   assert(item.Anchored and not item.CanTouch and item.CanCollide==item.CanQuery,"Unexpected contact/query flags")
  end
 end
-assert(parts<=200 and solid<=28,"The draft exceeded its simple geometry budget")
-assert(world.Hall.ArenaFloor.Size==Vector3.new(176,3,152))
 local layout=require(game.ReplicatedStorage.Shared.ResonanceLayout)
+assert(parts<=560 and solid<=65,"The draft exceeded its simple geometry budget")
+assert(world.Hall.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth))
+assert(world.Hall.ProtectedHallSpawn and layout.IsSafeApron(world.Hall.ProtectedHallSpawn.Position))
 local apron=world.Hall.TrainingPortalDeck
 local threshold=world.Hall.SafeApronThreshold
 assert(math.abs(apron.Position.Z-apron.Size.Z/2-layout.Apron.startZ)<.01 and apron.Size.X==layout.Apron.halfWidth*2)
@@ -51,31 +52,38 @@ assert(cover and cover.Instance.Name=="MixingDesk","Central obstacle does not bl
 for _,side in ipairs({-1,1}) do
  assert(not cast(Vector3.new(side*18,3.5,-24),Vector3.new(0,0,48)),"Central flank obstructed")
 end
-floorAt(Vector3.new(0,3.5,51),"ArenaFloor")
-floorAt(Vector3.new(0,3.5,240),"TrainingDeck")
+for _,bay in ipairs(layout.Bays) do
+ floorAt(Vector3.new(bay.x+18,3.5,bay.z),"ArenaFloor")
+end
+local halfWidth,halfDepth=layout.Hall.width/2,layout.Hall.depth/2
+for _,side in ipairs({-1,1}) do
+ floorAt(Vector3.new(side*(halfWidth-12),3.5,0),"ArenaFloor")
+ floorAt(Vector3.new(0,3.5,side*(halfDepth-12)),"ArenaFloor")
+end
+floorAt(Vector3.new(layout.PracticeEntry.x,3.5,layout.PracticeEntry.z),"TrainingDeck")
 local limit=54.75
 local exits={}
-for _,sx in ipairs({-1,1}) do
- for _,sz in ipairs({-1,1}) do
-  local spawn=world.Hall["Spawn_"..sx.."_"..sz]
-  local start=Vector3.new(spawn.Position.X,3.5,spawn.Position.Z)
-  floorAt(start,"ArenaFloor")
-  local combatPeek=Vector3.new(sx*34,3.5,sz*20)
-  local line=start-combatPeek
-  local shelter=cast(combatPeek,line)
-  assert(line.Magnitude<limit and shelter and shelter.Instance.Name=="SpeakerCover","An in-range lane sees into the spawn")
-  for _,finish in ipairs({Vector3.new(sx*69,3.5,sz*23),Vector3.new(sx*33,3.5,sz*55)}) do
-   local offset=finish-start
-   for _,margin in ipairs({-2,0,2}) do
-    local pad=offset.Unit:Cross(Vector3.yAxis)*margin
-    assert(not cast(start+pad,offset),"A spawn exit is obstructed")
-    for step=0,4 do floorAt(start+pad+offset*(step/4),"ArenaFloor") end
-   end
-   exits[#exits+1]={start,finish}
+local exposed=Vector3.new(entry.X,3.5,layout.Apron.startZ-9)
+assert(not layout.IsSafeApron(exposed))
+for _,side in ipairs({-1,1}) do
+ local pocket=Vector3.new(side*28,3.5,halfDepth-47)
+ local rayStart=pocket-Vector3.zAxis*21
+ local shelter=cast(rayStart,pocket-rayStart)
+ assert(shelter and shelter.Instance.Name=="SpeakerCover","Arrival retreat pocket lacks cover")
+ for _,leg in ipairs({{entry,exposed},{exposed,pocket},{pocket,exposed},{exposed,entry}}) do
+  local offset=leg[2]-leg[1]
+  for _,margin in ipairs({-2,0,2}) do
+   local pad=offset.Unit:Cross(Vector3.yAxis)*margin
+   assert(not cast(leg[1]+pad,offset),"An apron/cover route is obstructed")
+   for step=0,4 do floorAt(leg[1]+pad+offset*(step/4),"ArenaFloor") end
   end
+  exits[#exits+1]=leg
  end
 end
 -- Each movement leg is independent; no jump or teleport through its corridor.
+local before=character:GetPivot()
+local originalOwner=root:GetNetworkOwner()
+root:SetNetworkOwner(nil)
 local walkSpeed=humanoid.WalkSpeed
 local previousJump=humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping)
 humanoid.WalkSpeed=16
@@ -96,13 +104,11 @@ local rails={
  {28,248,45,248}, {29,248,45,248}, {31,248,45,248}, {32,248,45,248},
  {-29,248,-45,248}, {20,230,20,215}, {20,265,20,282}, {29,265,44,281},
 }
-local before=character:GetPivot()
-local originalOwner=root:GetNetworkOwner()
-root:SetNetworkOwner(nil)
 local checked=0
 local failed
 for i,leg in ipairs(rails) do
  local x,z,targetX,targetZ=table.unpack(leg)
+ z+=practice.z-248;targetZ+=practice.z-248
  character:PivotTo(CFrame.new(x,3.8,z))
  root.AssemblyLinearVelocity=Vector3.zero
  humanoid:MoveTo(root.Position)

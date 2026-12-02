@@ -111,7 +111,9 @@ if case=='other-attacker'then
  local otherSession={sustained={intent={level=10,damageTotal=0,audioStyleId='TinyAah'}},data={level=10},botRewards={},nextHeal=1}
  stepSustained(partner,otherSession,10.2)
 end
-defender.nextBeamCueAt=nil -- Omit presentation-only state from damage/reward comparison.
+-- These separate presentation/travel fields are not part of damage or rewards.
+defender.nextBeamCueAt=nil
+defender.lastTravelCombatAt=nil
 return {calls=calls,intent=s.sustained.intent,nextHeal=s.nextHeal,health=h.Health,defender=defender,botHealth=bot.health,botAlive=bot.alive,botCredit=bot.credit,trainingTarget=bot.trainingTarget and bot.trainingTarget.UserId,lastTrainingHit=bot.lastTrainingHit,objectHealth=object.health,rewards=s.botRewards,playerRoot=type(playerRoot)=='table' and playerRoot.Position or playerRoot,botRoot=botRoot.Position},contacts,defenderCues,victim,h,flashModels,bot.model
 end
 '''
@@ -162,6 +164,10 @@ if __name__=='__main__':
  new=new.replace(boss_branch,'',1)
  # Separate private damage telemetry is exercised by its own tests, not part of old feedback comparison.
  new=new.replace('  if not target.object then summaryDamage+=dealt-dealtBefore end\n','',1)
+ # The travel guard records incoming combat without altering damage or rewards.
+ stamp='   if actual>0 then ts.lastTravelCombatAt=now end\n'
+ assert new.count(stamp)==1
+ new=new.replace(stamp,'')
  # PvP payout tests cover the new presentation-only finisher argument.
  assert new.count('eject(target.player,h,p.DisplayName)')==1
  new=new.replace('eject(target.player,h,p.DisplayName)','eject(target.player,h)',1)

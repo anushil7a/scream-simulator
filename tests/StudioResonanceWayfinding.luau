@@ -25,9 +25,9 @@ for _,item in ipairs(world:GetDescendants()) do
   assert(item.Anchored and not item.CanTouch and item.CanCollide==item.CanQuery,"Unexpected contact/query flags")
  end
 end
-assert(parts<=200 and solid<=28,"The draft exceeded its simple geometry budget")
-assert(world.Hall.ArenaFloor.Size==Vector3.new(176,3,152))
 local layout=require(game.ReplicatedStorage.Shared.ResonanceLayout)
+assert(parts<=560 and solid<=65,"The draft exceeded its simple geometry budget")
+assert(world.Hall.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth))
 local apron=world.Hall.TrainingPortalDeck
 local threshold=world.Hall.SafeApronThreshold
 assert(math.abs(apron.Position.Z-apron.Size.Z/2-layout.Apron.startZ)<.01 and apron.Size.X==layout.Apron.halfWidth*2)
@@ -45,7 +45,7 @@ local prompt=assert(world.Hall:FindFirstChild("TrainingPortal",true))
 local entry=Vector3.new(layout.HallEntry.x,3.8,layout.HallEntry.z)
 assert((entry-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance and layout.IsSafeApron(entry))
 floorAt(entry,"ArenaFloor")
-local marquee=assert(world.Hall:FindFirstChild("TrainingReturnMarquee"),"Missing directions in the Hall arrival view")
+local marquee=assert(world.Hall:FindFirstChild("ApronEntrySign"),"Missing directions in the Hall arrival view")
 assert(not marquee.CanCollide and not marquee.CanQuery and not marquee.CastShadow)
 local eye=entry+Vector3.yAxis*2
 assert(prompt.Parent.Position.Z>entry.Z and marquee.Position.Z<entry.Z and not cast(eye,marquee.Position-eye),
@@ -54,7 +54,7 @@ local marqueeGui=marquee:FindFirstChildOfClass("SurfaceGui")
 assert(marqueeGui and marqueeGui.Face==Enum.NormalId.Back,"Mixing desk marquee faces away from arriving players")
 local directionLines={}
 for _,label in ipairs(marqueeGui:GetChildren()) do directionLines[label.Text]=true end
-assert(directionLines["PVP AHEAD"] and directionLines["TRAINING LANDING BEHIND YOU"] and prompt.ObjectText=="TRAINING LANDING",
+assert(directionLines["RESONANCE HALL"] and directionLines["CROSS THE LINE TO ENTER PvP"] and prompt.ObjectText=="TRAINING LANDING",
  "Arrival directions do not match the local training portal")
 assert(not world.Hall:FindFirstChild("TrainingPortalField"), "Hall return camera still looks through a portal pane")
 local headerWaves=0
@@ -67,7 +67,9 @@ end
 assert(headerWaves==7 and world.TrainingPreview:FindFirstChild("ArenaPortalField"), "Portal art changed outside the Hall header")
 
 
-local markedSpawns=0
+local spawn=assert(world.Hall:FindFirstChild("ProtectedHallSpawn"))
+assert(layout.IsSafeApron(spawn.Position))
+local laneX,turnZ=layout.Hall.width/2-30,layout.HallEntry.z
 local markedRoutes=0
 local lineCount=0
 for _,part in world.Hall:GetChildren() do
@@ -79,43 +81,13 @@ for _,part in world.Hall:GetChildren() do
 end
 assert(lineCount==4,"Missing the continuous training route")
 for _,side in ipairs({-1,1}) do
- local lane=Vector3.new(side*69,3.5,0)
- local corner=Vector3.new(side*69,3.5,55)
- local portalApproach=Vector3.new(side*2,3.5,55)
- local start=Vector3.new(side*69,3.5,-55)
- for _,leg in ipairs({{start,lane},{lane,corner},{corner,portalApproach}}) do
+ local start=Vector3.new(side*laneX,3.5,-turnZ)
+ local corner=Vector3.new(side*laneX,3.5,turnZ)
+ local portalApproach=Vector3.new(side*2,3.5,turnZ)
+ for _,leg in ipairs({{start,corner},{corner,portalApproach}}) do
   assert(not cast(leg[1],leg[2]-leg[1]),"Training route is obstructed")
-  for sample=0,8 do floorAt(leg[1]:Lerp(leg[2],sample/8),"ArenaFloor") end
+  for sample=0,16 do floorAt(leg[1]:Lerp(leg[2],sample/16),"ArenaFloor") end
   markedRoutes+=1
- end
-end
-for _,sx in ipairs({-1,1}) do
- for _,sz in ipairs({-1,1}) do
-  local spawn=world.Hall["Spawn_"..sx.."_"..sz]
-  local start=Vector3.new(spawn.Position.X,3.5,spawn.Position.Z)
-  floorAt(start,"ArenaFloor")
-  local board=assert(world.Hall:FindFirstChild("TrainingDirection_"..sx.."_"..sz),"Missing training directions")
-  local head=start+Vector3.yAxis*2
-  assert(not board.CanCollide and not board.CanQuery and board.CFrame.LookVector:Dot((head-board.Position).Unit)>.85,
-   "Training direction board collides or faces away from its spawn")
-  for _,x in ipairs({-.44,0,.44}) do
-   for _,y in ipairs({-.38,0,.38}) do
-    local textPoint=board.Position+board.CFrame.RightVector*(x*board.Size.X)+Vector3.yAxis*(y*board.Size.Y)
-    assert(not cast(head,textPoint-head),"Training directions hidden by cover")
-   end
-  end
-  local walkDirection=sz==-1 and Vector3.zAxis or Vector3.new(-sx,0,0)
-  local arrow=spawn.CFrame.RightVector:Dot(walkDirection)<0 and "←" or "→"
-  local matchingArrow,safeFirst=false,false
-  for _,label in board:GetDescendants() do
-   if label:IsA("TextLabel") and label.Text:find("TRAINING LANDING",1,true) then
-    matchingArrow=label.Text:find(arrow,1,true)==1
-   elseif label:IsA("TextLabel") then
-    safeFirst=label.Text:find("SAFE AT PORTAL",1,true)==1
-   end
-  end
-  assert(matchingArrow and safeFirst,"Training sign must lead with its exit arrow and safe threshold")
-  markedSpawns+=1
  end
 end
 local speed=humanoid.WalkSpeed
@@ -124,12 +96,13 @@ humanoid.WalkSpeed=16
 humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
 local travelOwner=root:GetNetworkOwner()
 root:SetNetworkOwner(nil)
-character:PivotTo(CFrame.new(69,3.5,-55))
+local before=character:GetPivot()
+character:PivotTo(CFrame.new(18,3.5,turnZ-27))
 root.AssemblyLinearVelocity=Vector3.zero
 humanoid:MoveTo(root.Position)
 task.wait(.2)
 local trainingWalkStarted=os.clock()
-for _,waypoint in ipairs({Vector3.new(69,3.5,0),Vector3.new(69,3.5,55),Vector3.new(0,3.5,55)}) do
+for _,waypoint in ipairs({Vector3.new(18,3.5,turnZ),Vector3.new(0,3.5,turnZ)}) do
  humanoid:MoveTo(waypoint)
  local deadline=os.clock()+6
  repeat task.wait(.05) until (root.Position-waypoint).Magnitude<2 or os.clock()>=deadline
@@ -138,7 +111,8 @@ end
 assert(layout.IsSafeApron(root.Position) and (root.Position-prompt.Parent.Position).Magnitude<prompt.MaxActivationDistance,
  "Signed route did not reach the protected portal")
 local trainingWalkSeconds=os.clock()-trainingWalkStarted
+character:PivotTo(before)
 root:SetNetworkOwner(travelOwner)
 humanoid.WalkSpeed=speed
 humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping,jumping)
-return {parts=parts,solid=solid,markedSpawns=markedSpawns,markedRouteLegs=markedRoutes,trainingWalkSeconds=trainingWalkSeconds}
+return {parts=parts,solid=solid,markedSpawns=1,markedRouteLegs=markedRoutes,trainingWalkSeconds=trainingWalkSeconds}

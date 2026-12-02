@@ -17,22 +17,19 @@ def replace_once(path, original, replacement):
     path.write_text(source.replace(original, replacement), encoding="utf-8")
 
 
-def build():
-    OUTPUT.parent.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as directory:
-        work = Path(directory)
-        shutil.copytree(ROOT / "src", work / "src")
-        server = work / "src/ServerScriptService"
-        shared = work / "src/ReplicatedStorage/Shared"
-        client = work / "src/StarterPlayer/StarterPlayerScripts"
-        for name in ("Arena", "Regions", "Nexus", "Expedition", "Ridgelines", "Districts", "StormbreakCove"):
-            shutil.copy2(STAGE / f"{name}.luau", server)
-        shutil.copy2(STAGE / "Atmosphere.client.luau", client)
-        shutil.copy2(STAGE / "Survey.client.luau", client)
-        shutil.copy2(STAGE / "Clockwork.client.luau", client)
-        for script in (server / "Bootstrap.server.luau",):
-            replace_once(script, "local TestFlight=", 'if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 or game.GameId ~= 0 then return end\nlocal TestFlight=')
-        replace_once(server / "Bootstrap.server.luau", "World.Build()", """World.Build()
+def prepare_overworld(work, *, local_review):
+    server = work / "src/ServerScriptService"
+    shared = work / "src/ReplicatedStorage/Shared"
+    client = work / "src/StarterPlayer/StarterPlayerScripts"
+    for name in ("Arena", "Regions", "Nexus", "Expedition", "Ridgelines", "Districts", "StormbreakCove"):
+        shutil.copy2(STAGE / f"{name}.luau", server)
+    shutil.copy2(STAGE / "Atmosphere.client.luau", client)
+    shutil.copy2(STAGE / "Survey.client.luau", client)
+    shutil.copy2(STAGE / "Clockwork.client.luau", client)
+    if local_review:
+        script = server / "Bootstrap.server.luau"
+        replace_once(script, "local TestFlight=", 'if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 or game.GameId ~= 0 then return end\nlocal TestFlight=')
+    replace_once(server / "Bootstrap.server.luau", "World.Build()", """World.Build()
 local stage = Instance.new("Folder")
 stage.Name = "MasterOverworld"
 stage.Parent = workspace.ScreamSimulatorWorld
@@ -41,7 +38,7 @@ require(script.Parent.Regions)(stage)
 require(script.Parent.Districts)(stage)
 require(script.Parent.Nexus)(stage)
 task.spawn(require(script.Parent.Ridgelines))""")
-        replace_once(server / "Bootstrap.server.luau", "local function syncHealth(p,full)", """require(script.Parent.Expedition)(stage, function(player, day)
+    claim_daily = """function(player, day)
     local session = sessions[player]
     if not session or closing then return end
     if session.stageRewardDay == day then state(player, "Daily signal already collected this session.") return end
@@ -49,23 +46,33 @@ task.spawn(require(script.Parent.Ridgelines))""")
     local amount = coins(player, 10)
     player:SetAttribute("StagedDailySignalDay", session.stageRewardDay)
     state(player, "Daily signal collected: +" .. amount .. " local coins.")
-end, function(player, message) state(player, message) end)
-local function syncHealth(p,full)""")
-        replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')
-        from arena_overlay import apply as apply_arena
-        from nexus_overlay import apply as apply_nexus
-        from arena_overlay import clear_old_planting_trim
-        from arena_overlay import apply_arena_guidance
-        from atlas import apply as apply_atlas
-        from trails import apply as add_trails
-        add_trails(server)
-        apply_arena_guidance(server)
-        from sightlines import apply as clear_sightlines
-        clear_sightlines(shared, server)
-        apply_atlas(shared)
-        apply_arena(shared, client)
-        clear_old_planting_trim(server / "Map10FinishGeometry.luau")
-        apply_nexus(server, client)
+end""" if local_review else "nil"
+    replace_once(server / "Bootstrap.server.luau", "local function syncHealth(p,full)",
+                 f"require(script.Parent.Expedition)(stage, {claim_daily}, function(player, message) state(player, message) end)\n"
+                 "local function syncHealth(p,full)")
+    replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')
+    from arena_overlay import apply as apply_arena
+    from nexus_overlay import apply as apply_nexus
+    from arena_overlay import clear_old_planting_trim
+    from arena_overlay import apply_arena_guidance
+    from atlas import apply as apply_atlas
+    from trails import apply as add_trails
+    add_trails(server)
+    apply_arena_guidance(server)
+    from sightlines import apply as clear_sightlines
+    clear_sightlines(shared, server)
+    apply_atlas(shared)
+    apply_arena(shared, client)
+    clear_old_planting_trim(server / "Map10FinishGeometry.luau")
+    apply_nexus(server, client)
+
+
+def build():
+    OUTPUT.parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as directory:
+        work = Path(directory)
+        shutil.copytree(ROOT / "src", work / "src")
+        prepare_overworld(work, local_review=True)
         project = json.loads((ROOT / "default.project.json").read_text())
         project["name"] = "MasterOverworld_LocalReview"
         project["tree"]["Workspace"]["$attributes"] = {"LocalSustainedPrototype": True}

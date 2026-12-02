@@ -95,6 +95,7 @@ local function resource(name)
  local o={name=name,destroyed=0,ready=false,power=0,gate={OnPower=.5},sequence=0}
  function o:Destroy()self.destroyed+=1;table.insert(cleanupOrder,name);if variant=="cleanup-error" and name=="Microphone" then error("fixture cleanup error")end end
  function o:Clear()end
+ function o:Remove()end
  function o:Cancel()end
  function o:Pulse()end
  if name~='NotificationQueue' and name~='HitFeedback' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o

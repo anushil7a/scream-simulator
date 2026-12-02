@@ -63,7 +63,8 @@ finally: path.unlink()
 
 # Execute the real dispatcher with an explicit clock so the first choice
 # can reach the server before its ordinary action cooldown expires.
-dispatcher=source[source.index('action.OnServerEvent:Connect(function'):source.index('\nlocal function arrivedFromAnotherPlace')]
+dispatch_start=source.index('action.OnServerEvent:Connect(')
+dispatcher=source[dispatch_start:source.index('\nend)\n',dispatch_start)+len('\nend)\n')]
 dispatch_setup='''
 local now=0
 local os={clock=function()return now end}

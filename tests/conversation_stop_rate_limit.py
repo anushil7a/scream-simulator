@@ -9,7 +9,8 @@ c=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 def assemble(s):
  close=s[s.index('local function closeConversation(p)'):s.index('local function microSpeaker(')]
  capture=s[s.index('local function canCapture('):s.index('local function attackOrigin(')]
- dispatcher=s[s.index('action.OnServerEvent:Connect(function'):s.index('\nlocal function joined(p)')]
+ dispatch_start=s.index('action.OnServerEvent:Connect(')
+ dispatcher=s[dispatch_start:s.index('\nend)\n',dispatch_start)+len('\nend)\n')]
  client=c[c.index('closeConversation=function()'):c.index('local function refreshConversation()')]
  return r'''local n=0;local function check(v,m)assert(v,m);n+=1 end
 local now=100;local os={clock=function()return now end};local sessions={};local dispatch

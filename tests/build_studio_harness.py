@@ -28,6 +28,13 @@ def inline(path):
             raise RuntimeError(f"Unknown dependency {name} in {path}")
         return 'modules.'+name
     text=path.read_text()
+    if 'require(travelModule)' in text and path.resolve() == (server/'Bootstrap.server.luau').resolve():
+        # The standalone harness has no paired-place modules or travel settings.
+        binding = (' local travelModule=script.Parent:FindFirstChild("TravelGate")\n'
+                   ' if travelModule then\n  local travel=require(travelModule)')
+        if text.count(binding) != 1 or "TravelGate" in MODULES:
+            raise RuntimeError("Review the standalone harness travel binding")
+        text = text.replace(binding, " local travel=nil\n if travel then", 1)
     # Only this audited alias chain is accepted. Standalone bundles already own Config;
     # retaining waits would incorrectly require external Shared/Config instances.
     if path.resolve()==(client/'Residents.client.luau').resolve() and 'require(configModule)' in text:

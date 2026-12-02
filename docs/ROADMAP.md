@@ -1,5 +1,12 @@
 # Scream Simulator development roadmap
 
+## PvP-first entry and return travel
+
+The private build pairs the Hall start place with Nexus Overworld. The Hall floor is 790 × 760 studs with nine fighting areas. After subtracting boundaries, the protected apron and cover, the playable footprint is about 54.6% of the union of the seven main Overworld island tops. This measures area; coast details and ornamental extensions sit outside the denominator. The old Hall occupied about 2.5% on the same reference. A zero-ID Studio run checked eight walking routes, eight rail jumps, all nine bay floors and the standalone practice portal. Linked travel, real device controls and permanent pass ownership still need private client verification. [Build and place handoff](RELEASE_HANDOFF.md#private-two-place-build)
+
+In the integrated local Hall, a server-accepted synthetic beam interrupted the attacking player's travel and reduced the other player's health from 100 to 97, cancelling their travel too. After recovery, the portal hold completed in 5.32 seconds including input time. In Nexus, a 4-stud move cancelled the channel and a native virtual-pointer click on the 652 × 44 travel button completed in 5.45 seconds. The terminal message fit in both desktop views. Both runs ended in their local place. [Native travel results](../tests/evidence/paired-travel-2026-12-01.json)
+
+
 The [Chronos workshop row](PLAYTEST_BACKLOG.md#the-watchmakers-row-in-chronos) connects three shopfronts to a single paved walk. Local Studio traversal reached the clockmaker’s threshold. The clock tower now has a pitched roof and a visible six-spoke escapement.
 
 In a [two-client Metronome encounter](COMBAT_PLAYTEST_QA.md#two-players-against-whispering-metronome), both players received the XP and coins for their individual damage shares and completed their own survey. The local fixture is available under `tests/metronome_coop`.

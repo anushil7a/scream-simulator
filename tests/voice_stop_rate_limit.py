@@ -6,7 +6,8 @@ PATH='src/ServerScriptService/Bootstrap.server.luau'
 def source(baseline=False):
  return subprocess.check_output(['git','show','909dceb:'+PATH],cwd=ROOT,text=True) if baseline else (ROOT/PATH).read_text()
 def assemble(s,baseline=False):
- dispatcher=s[s.index('action.OnServerEvent:Connect(function'):s.index('\nlocal function joined(p)')]
+ dispatch_start=s.index('action.OnServerEvent:Connect(')
+ dispatcher=s[dispatch_start:s.index('\nend)\n',dispatch_start)+len('\nend)\n')]
  helpers=s[s.index('local function sustainedEnd('):s.index('local function beamColor(')]
  return r'''
 local nativeRequire=require

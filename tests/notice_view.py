@@ -8,8 +8,7 @@ integration=client[client.index(' -- Pause queue time while covered,'):client.in
 trainer_aim=client[client.index('function academy.shortAimInset('):client.index('function academy.updateAimedBossPlate(')]
 badge_layout=client[client.index('function academy.layoutZone('):client.index('\nlocal tracked=',client.index('function academy.layoutZone('))]
 assert 'local arenaActive=academy.refreshZone()' in client[client.index('connectClient(Run.RenderStepped,function(dt)'):client.index(integration)]
-builder=(R/'tests/build_sustained_review.py').read_text(encoding='utf-8')
-travel_callback=builder[builder.index(' local function travelNotice()'):builder.index(' connectClient(p:GetAttributeChangedSignal("TravelStatus")')]
+travel_callback=client[client.index(' local function travelNotice()'):client.index(' connectClient(p:GetAttributeChangedSignal("TravelStatus")')]
 texts=[]
 for f in (R/'src').rglob('*.luau'):
  for t in re.findall(r'"([^"\n]+)"',f.read_text(encoding='utf-8-sig')):
