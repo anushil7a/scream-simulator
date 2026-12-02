@@ -127,8 +127,11 @@ local RunService=game:GetService("RunService")
 local now=0;local os={clock=function()return now end}
 local workspace={GetServerTimeNow=function()return now+100 end}
 local localFixture=true;local auth=true;local busy=false;local sanitized=0
-local Access={IsAuthorized=function()return auth end}
-local function toolAuthorized()return Rules.Available(auth,localFixture)end
+local useRealAccess=false
+local Access={IsAuthorized=function(...)return auth and (not useRealAccess or AccessModule.IsAuthorized(...))end}
+local function toolAuthorized(p)
+ return Rules.Available(Access.IsAuthorized(p,game.CreatorType,game.CreatorId,studio,game.GameId,game.PlaceId),localFixture)
+end
 local Commerce={Busy=function()return busy end}
 local Config={Gear={Multiplier=function()return 1.32 end}}
 local function copy(t)local out={};for k,v in pairs(t)do out[k]=type(v)=='table'and copy(v)or v end;return out end
@@ -276,6 +279,24 @@ dispatch(p,"Cast",{aim=V.new(0,12,-100)})
 check(s.testBeam~=nil,"Concurrent legacy cast was not blocked")
 now=1.2;dispatch(p,"TestBeamStop")
 check(s.voice.nextCast==6.2 and s.nextCast==6.2,"Test stop did not preserve legacy cooldown")
+
+-- Both published places accept silent Fire for their owner with the all-tester policy disabled.
+useRealAccess=true
+AccessModule.PrelaunchAllTesters=false
+game.GameId=10776634121;game.CreatorType=Enum.CreatorType.User;game.CreatorId=218290636
+for _,place in ipairs({129633453937072,115277690549844}) do
+ game.PlaceId=place
+ p,s=freshDispatch();p.UserId=218290636;s.micReady=false
+ dispatch(p,"TestBeamBegin",req(100))
+ check(s.testBeam and s.testBaseline and sanitized==2 and s.micReady==false,"Paired owner silent Fire denied: "..place)
+ now=.1;dispatch(p,"TestBeamPulse",req(80))
+ check(s.testBeam.power==80,"Paired owner pulse rejected")
+ now=.2;dispatch(p,"TestBeamStop")
+ check(not s.testBeam and s.testBeamReadyAt==5.2 and events[1][1]=="TestBeamEnd","Paired owner stop did not preserve silent cooldown")
+ local visitor,visitorState=freshDispatch()
+ dispatch(visitor,"TestBeamBegin",req(100))
+ check(not visitorState.testBeam and not visitorState.testBaseline and sanitized==0,"Paired visitor started silent Fire: "..place)
+end
 
 print('PASS '..checks..' total module + actual Action dispatcher preview assertions; synthetic only')
 '''

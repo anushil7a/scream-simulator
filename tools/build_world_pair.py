@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 
+from developer_access_preflight import release_gate as developer_access_gate
+
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "staging/master-overworld"
@@ -194,6 +196,11 @@ def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
             project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall", isolated=isolated)
             copy_assets(project, work)
             (work / "world.project.json").write_text(json.dumps(project), encoding="utf-8")
+            if release:
+                access = work / "src/ServerScriptService/DeveloperAccess.luau"
+                gate = developer_access_gate(access.read_text(encoding="utf-8"))
+                if gate["status"] != "PASS_LOCAL_DISABLED_CONFIG_ONLY":
+                    raise ValueError(f"{role} DeveloperAccess gate blocked {mode}: {gate['reason']}")
             places.append({"role": role, "file": f"{name}.rbxl", "placeId": place_id, "destinationPlaceId": peer_id})
 
         sha = source_digest(snapshot)

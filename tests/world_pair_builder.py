@@ -244,3 +244,51 @@ assert(not commerce.Busy(player) and not commerce.HasTransactions() and dbCalls=
     assert result["rootPlaceId"] == hall and result["universeId"] == universe
     assert [(p["placeId"], p["destinationPlaceId"]) for p in result["places"]] == [(hall, world), (world, hall)]
 print("PASS isolated target rejection, both role guards, QA profile store and inert marketplace")
+
+# A role overlay can change the final policy even when the source checkout passes.
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    prepare = builder.prepare_world
+    drift_role = None
+
+    def prepare_with_review_note(work, *args, **kwargs):
+        project = prepare(work, *args, **kwargs)
+        role = "Hall" if kwargs["hall"] else "Overworld"
+        if role == drift_role:
+            with (work / "src/ServerScriptService/DeveloperAccess.luau").open("a", encoding="utf-8") as handle:
+                handle.write("\n-- Harmless unreviewed fixture note.\n")
+        return project
+
+    def compile_stub(command, **options):
+        if command[0] == "rojo":
+            Path(command[-1]).write_bytes(b"packaging fixture")
+
+    for isolated, universe, hall, world in (
+        (False, builder.UNIVERSE_ID, builder.HALL_ID, 115277690549844),
+        (True, 99100000001, 99100000002, 99100000003),
+    ):
+        membership = root / "places.json"
+        membership.write_text(json.dumps({"universeId": universe, "rootPlaceId": hall, "placeIds": [hall, world]}))
+        output = root / ("isolated" if isolated else "private")
+        with patch.object(builder, "prepare_world", prepare_with_review_note):
+            drift_role = None
+            with patch.object(builder.subprocess, "run", side_effect=compile_stub):
+                pair = builder.build_pair(output, world, membership, isolated=isolated)
+            before = {p.name: p.read_bytes() for p in pair.iterdir()}
+            digest = json.loads(before["pair.json"])["sourceSha256"]
+            with patch.object(builder.subprocess, "run", side_effect=AssertionError("Unexpected compilation")):
+                assert builder.build_pair(output, world, membership, isolated=isolated) == pair
+                for drift_role in ("Hall", "Overworld"):
+                    # Force the approved cache key, so bypassing the gate would silently return it.
+                    with patch.object(builder, "source_digest", return_value=digest):
+                        expect_error(lambda: builder.build_pair(output, world, membership, isolated=isolated),
+                                     f"{drift_role} DeveloperAccess gate blocked")
+                    assert list(output.iterdir()) == [pair]
+                    assert {p.name: p.read_bytes() for p in pair.iterdir()} == before
+    with patch.object(builder, "prepare_world", prepare_with_review_note), patch.object(
+        builder.subprocess, "run", side_effect=compile_stub
+    ):
+        drift_role = "Overworld"
+        local = builder.build_pair(root / "rehearsal")
+        assert json.loads((local / "pair.json").read_text())["mode"] == "local-rehearsal"
+print("PASS both staged role policies checked before private and isolated pair reuse; disposable rehearsal preserved")

@@ -22,6 +22,13 @@ for bad in ['',source.replace(flag,''),source.replace(flag,'Access.PrelaunchAllT
  check(gate.release_gate(bad)['status']=='BLOCKED','Unknown/malformed/unsafe source accepted')
 check(gate.release_gate(source.replace('and placeId == 90337242377543',''))['status']=='BLOCKED','Exact City Preview helper bypass accepted')
 check(gate.release_gate(source.replace('Access.CityPreviewOwnerTools = true','Access.CityPreviewOwnerTools = false'))['status']=='BLOCKED','Changed owner-tool policy passed release')
+for old,new in (
+ ('WORLD_PAIR_OWNER_TOOLS = true','WORLD_PAIR_OWNER_TOOLS = false'),
+ ('WORLD_PAIR_OWNER_USER_ID = 218290636','WORLD_PAIR_OWNER_USER_ID = 11499795799'),
+ ('WORLD_PAIR_UNIVERSE_ID = 10776634121','WORLD_PAIR_UNIVERSE_ID = 10776634122'),
+ ('placeId == 115277690549844','true'),
+):
+ check(old in source and gate.release_gate(source.replace(old,new))['status']=='BLOCKED','Unreviewed world-pair policy passed release')
 old=gate.ACCESS;gate.ACCESS=R/'build'/'intentionally-absent-prelaunch-config.luau'
 try:check(gate.release_gate()['status']=='BLOCKED','Missing config accepted')
 finally:gate.ACCESS=old

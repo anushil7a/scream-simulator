@@ -58,7 +58,7 @@ local VoiceCombat=Combat;local function cancelSustained()end
 local localFixture=false
 local TestBeamRules={Available=function(authorized,fixture)
  return authorized and ((fixture and studio and game.GameId==0 and game.PlaceId==0)
-  or Access.IsCityPreviewTools(game.CreatorType,game.CreatorId,studio,game.GameId,game.PlaceId))
+  or Access.IsOnlinePreviewTools(game.CreatorType,game.CreatorId,studio,game.GameId,game.PlaceId))
 end}
 local flightBounds={localOnly=true};local flightStarts=0;local flightStops=0
 local TestFlight={Start=function(p,s,authorized,bounds,now)
@@ -168,10 +168,39 @@ Access.PrelaunchUniverseIds[10769005350]=nil
 s=fresh(owner,1);dev(owner,'Fly')
 check(not s.flight and not s.testBaseline,'Owner bypassed removed preview universe allowlist entry')
 
+Access.PrelaunchAllTesters=false
+local pairOwner={UserId=218290636,SetAttribute=function()end}
+for _,context in ipairs({
+ {'Hall',10776634121,129633453937072,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'Overworld',10776634121,115277690549844,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'Visitor',10776634121,129633453937072,Enum.CreatorType.User,218290636,ordinary,false},
+ {'Historical account',10776634121,115277690549844,Enum.CreatorType.User,218290636,owner,false},
+ {'Historical creator',10776634121,129633453937072,Enum.CreatorType.User,11499795799,owner,false},
+ {'Group creator',10776634121,129633453937072,Enum.CreatorType.Group,218290636,pairOwner,false},
+ {'Foreign creator',10776634121,129633453937072,Enum.CreatorType.User,99,pairOwner,false},
+ {'Foreign universe',10776634122,129633453937072,Enum.CreatorType.User,218290636,pairOwner,false},
+ {'String universe','10776634121',129633453937072,Enum.CreatorType.User,218290636,pairOwner,false},
+ {'Unknown place',10776634121,129633453937073,Enum.CreatorType.User,218290636,pairOwner,false},
+ {'Missing place',10776634121,nil,Enum.CreatorType.User,218290636,pairOwner,false},
+ {'String place',10776634121,'129633453937072',Enum.CreatorType.User,218290636,pairOwner,false},
+ {'Archived City Preview',10769005350,90337242377543,Enum.CreatorType.User,218290636,pairOwner,false},
+}) do
+ local label,p,allowed=context[1],context[6],context[7]
+ game.GameId,game.PlaceId,game.CreatorType,game.CreatorId=context[2],context[3],context[4],context[5]
+ Access.PrelaunchAllTesters=label=='Visitor'
+ check(visible(p)==allowed,'Paired state access: '..label)
+ if label=='Visitor' then check(onlinePreviewTools(),'Place capability incorrectly depended on player authorization') end
+ s=fresh(p,1);dev(p,'AddLevels')
+ check(s.data.level==(allowed and 11 or 1) and (s.testBaseline~=nil)==allowed,'Paired +10 command: '..label)
+ if allowed then check(s.testBaseline.level==1 and s.testBaseline~=s.data,'Paired +10 failed profile isolation: '..label) end
+ s=fresh(p,1);dev(p,'Fly')
+ check((s.flight~=nil)==allowed and (s.testBaseline~=nil)==allowed,'Paired Fly command: '..label)
+end
+
 print('PASS '..n..' actual developer access/command/sanitizer assertions; mocked engine, no native or real save validation')
 """
 def assemble(access_source=access,dev_source=dev):
- tool_guard='' if args.baseline else server[server.index('local function toolAuthorized('):server.index('local flightBounds=')]
+ tool_guard='' if args.baseline else server[server.index('local function onlinePreviewTools('):server.index('local flightBounds=')]
  return preamble+config+between+profiles+helpers+access_source+setup+tool_guard+'\nAccess.PrelaunchAllTesters=false -- retained owner-only policy matrix; enabled policy covered separately\n'+dev_source+'\nlocal function visible(p)return '+visibility+' end\n'
 def run(code,expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',encoding='utf-8',delete=False) as f:
@@ -194,8 +223,8 @@ else:
  assert len(saves)==4 and sum('s.testBaseline or s.data' in line for line in saves)==3,saves
  late=server[server.index(' if closing or not p.Parent then',server.index('local function joined(p)')):server.index(' local s={data=data',server.index('local function joined(p)'))]
  assert 'pcall(Profiles.Save,p.UserId,data,true,shutdownSaveDeadline)' in late and 'return' in late,'Unexpected raw-data save outside pre-session late-load release'
- assert 'devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId)' in server,'Visibility omitted server Studio/universe context'
- assert 'return TestBeamRules.Available(Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId),localFixture)' in server
+ assert 'devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)' in server,'Visibility omitted server Studio, universe or place context'
+ assert 'return TestBeamRules.Available(Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture)' in server
  assert 'TestFlight.Step(p,s,toolAuthorized(p),flightBounds,now,.1)' in server
  assert 'TestFlight.Start(p,s,toolAuthorized(p),flightBounds,os.clock())' in server
  print('PASS three persistence call-site baseline selections and server-side visibility wiring (source checks only)')
@@ -203,6 +232,15 @@ else:
   bad_access=re.sub(r'function Access.IsAuthorized\(.*?\nend', 'function Access.IsAuthorized(player,creatorType,creatorId,isStudio)\n return player~=nil\nend',access,flags=re.S)
   assert bad_access!=access
   run(assemble(bad_access)+checks,'Ordinary live player authorized')
+  for old,new,context in (
+   ('return player.UserId == WORLD_PAIR_OWNER_USER_ID','return true','Visitor'),
+   ('and creatorId == WORLD_PAIR_OWNER_USER_ID and universeId == WORLD_PAIR_UNIVERSE_ID','and universeId == WORLD_PAIR_UNIVERSE_ID','Foreign creator'),
+   ('WORLD_PAIR_OWNER_TOOLS and isStudio == false and creatorType == Enum.CreatorType.User','WORLD_PAIR_OWNER_TOOLS and isStudio == false','Group creator'),
+   ('and (placeId == 129633453937072 or placeId == 115277690549844)','and true','Unknown place'),
+   ('local WORLD_PAIR_OWNER_TOOLS = true','local WORLD_PAIR_OWNER_TOOLS = false','Hall'),
+  ):
+   assert old in access
+   run(assemble(access.replace(old,new))+checks,'Paired state access: '+context)
   uncapped=dev.replace('math.min(Config.MaxLevel,s.data.level+10)','s.data.level+10')
   assert uncapped!=dev,'Cap mutation did not match source'
   run(assemble(dev_source=uncapped)+checks,'AddLevels did not add exactly ten with cap')

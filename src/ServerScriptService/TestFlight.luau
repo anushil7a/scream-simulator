@@ -1,6 +1,6 @@
 -- Server-authoritative, explicitly activated developer-test flight only.
 -- Bounds are server-owned. The standalone local fixture supplies localOnly;
--- the full game supplies its exact City Preview authorization callback too.
+-- the full game supplies its online preview authorization callback too.
 -- No client CFrame, velocity or speed is accepted.
 local Flight={}
 local RunService=game:GetService("RunService")
