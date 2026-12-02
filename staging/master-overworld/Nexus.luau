@@ -127,6 +127,78 @@ local function fountainCrown(root)
 	end
 end
 
+local function fountainWater(root, world)
+	local finishing = world:FindFirstChild("Map10Finishing")
+	local north = finishing and finishing:FindFirstChild("North")
+	local upper = north and north:FindFirstChild("NorthFountainUpperWater")
+	local pool = world:FindFirstChild("FountainWater")
+	local rim = world:FindFirstChild("FountainBowl")
+	if not (upper and upper:IsA("BasePart") and not upper.CanCollide
+		and pool and pool:IsA("BasePart") and not pool.CanCollide and rim and rim:IsA("BasePart")) then return end
+	pool.Color = rgb(61,132,137)
+	upper.Color = rgb(81,154,154)
+
+	local _, part = lot(root,"AcademySpillways",pool.Position.X,pool.Position.Z)
+	local poolY = pool.Position.Y+pool.Size.X/2-32
+	local upperY = upper.Position.Y+upper.Size.X/2-32
+	local rimRadius = rim.Size.Y/2
+	for quarter = 0,3 do
+		local turn = CFrame.Angles(0,math.rad(45+quarter*90),0)
+		local radial = turn.ZVector
+		local outlet = part("Limestone spillway",v(1.55,.24,2.05),
+			radial*(rimRadius-.58)+v(0,upperY-.075,0),ivory,mat.Limestone,false,turn)
+		local channel = part("Wetted spillway channel",v(.68,.035,1.91),
+			radial*(rimRadius-.53)+v(0,upperY+.054,0),rgb(106,174,173),mat.SmoothPlastic,false,turn)
+		channel.CastShadow = false
+		local landing = part("Water landing ripple",v(.024,.65,.65),
+			radial*(rimRadius+2.65)+v(0,poolY+.03,0),rgb(181,221,213),mat.SmoothPlastic,false,
+			CFrame.Angles(0,0,math.pi/2))
+		landing.Shape = Enum.PartType.Cylinder
+		landing.Transparency = 1
+		landing.CastShadow = false
+
+		local lip = Instance.new("Attachment")
+		lip.Name = "Water outlet"
+		lip.Parent = outlet
+		lip.WorldCFrame = CFrame.fromMatrix(channel.Position+radial*.89+v(0,.028,0),radial,Vector3.yAxis)
+		local splash = Instance.new("Attachment")
+		splash.Name = "Water landing"
+		splash.Parent = landing
+		splash.WorldCFrame = CFrame.fromMatrix(landing.Position,-Vector3.yAxis,radial)
+
+		local flow = Instance.new("Beam")
+		flow.Name = "Falling water"
+		flow.Attachment0, flow.Attachment1 = lip, splash
+		flow.Width0, flow.Width1 = .58, .46
+		flow.CurveSize0, flow.CurveSize1 = 1.38, 2.85
+		flow.Segments, flow.FaceCamera = 12, true
+		flow.Color = ColorSequence.new(rgb(199,235,230),rgb(123,192,190))
+		flow.Transparency = NumberSequence.new(.28,.42)
+		flow.LightInfluence = .57
+		flow.Parent = outlet
+
+		-- Emission along the cylinder's upward axis keeps the expanding foam parallel to the pool.
+		local foam = Instance.new("ParticleEmitter")
+		foam.Name = "Water landing foam"
+		foam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		foam.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+		foam.EmissionDirection = Enum.NormalId.Right
+		foam.Speed = NumberRange.new(.07,.12)
+		foam.Rate = 2
+		foam.Lifetime = NumberRange.new(.65,.95)
+		foam.Rotation = NumberRange.new(0,360)
+		foam.Size = NumberSequence.new(.45,2.65)
+		foam.Color = ColorSequence.new(rgb(197,230,222))
+		foam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0,.72),
+			NumberSequenceKeypoint.new(.2,.50),
+			NumberSequenceKeypoint.new(1,1),
+		})
+		foam.LightInfluence = .62
+		foam.Parent = landing
+	end
+end
+
 local function rankings(root)
 	local model, part = lot(root,"NexusForum",-270,-211)
 	for _, side in {-1,1} do
@@ -256,6 +328,7 @@ return function(parent)
 	root.Parent = parent
 	rookieCourt(root,parent.Parent)
 	fountainCrown(root)
+	fountainWater(root,parent.Parent)
 	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
 	arcade(root,"ColourHouse","COLOUR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
 	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))

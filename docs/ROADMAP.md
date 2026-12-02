@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+[Nexus fountain and civic gardens](PLAYTEST_BACKLOG.md#water-and-gardens-on-the-nexus-arrival-route) have native tablet-simulation views and three verified walking approaches.
+
 The [concert terrace overlooking Meridian](PLAYTEST_BACKLOG.md#the-concert-terrace-facing-meridian) has a shallow stone face beneath the speakers. Studio verified a continuous walk along the base.
 
 The [north entrance to Meridian Bowl](PLAYTEST_BACKLOG.md#entering-meridian-bowl-from-the-academy) now frames the coach and ring. Native checks verified pier collision, safe passage, both PvP state transitions and access to the coach.

@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Water and gardens on the Nexus arrival route
+
+Four curved streams carry water from the fountain rim to the lower basin. The original pavilion now has an open pergola to its west and a planted overlook to its east. [Matched Studio arrival and side views, before at left](images/rookie-court-2026-12-01/nexus-gardens.jpg).
+
+In a local Galaxy Tab A9+ Studio simulation, all four streams connected upper outlets at Y 41.222 to landings at Y 34.230. Two fixed-camera captures showed changing foam at the landing and a stationary control patch. A Humanoid crossed each garden entrance and the adjacent approach along X -358, -242 and -329. The garden additions contain 37 parts. The original pavilion roof still aligns behind the fountain crown on the central spawn axis. Physical mobile performance and multiplayer streaming remain unmeasured.
+
 ## The concert terrace facing Meridian
 
 From the field, the amphitheatre speakers stood over a blank, near-black face. Native rays identified the original plateau at Z -165. Four shallow slate bays now articulate its exposed foundation with grounded sills, a coping below the upper walk, and groups of three fins echoing the speakers' level meters. The bays end before the eastern supporting terrain drops away. [Matched west views and final field view](images/rookie-court-2026-12-01/concert-edge.jpg).

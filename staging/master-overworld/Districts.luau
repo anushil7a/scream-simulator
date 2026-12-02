@@ -147,7 +147,62 @@ local function amphitheatreRetainingFace(parent)
     end
 end
 
+-- Dress only the two open pockets beside the original northern pavilion.
+local function nexusCivicTerraces(parent)
+    local model=group(parent,"Nexus · civic garden terraces")
+    local limestone=Color3.fromRGB(202,187,158)
+    local paving=Color3.fromRGB(181,174,156)
+    local stone=Color3.fromRGB(71,102,102)
+    local copper=Color3.fromRGB(161,121,80)
+    local cedar=Color3.fromRGB(139,100,74)
+    local soil=Color3.fromRGB(99,110,78)
+    local leaf=Color3.fromRGB(84,121,90)
+    local youngLeaf=Color3.fromRGB(107,141,101)
+    local function stonework(origin,name,x,y,z,w,h,d,color,material,solid)
+        return block(model,name,origin*V(x,y,z),vec(w,h,d),color,material,solid)
+    end
+    local west=V(-358,32,-451)
+    stonework(west,"Garden walk",0,.28,0,38,.56,25,paving,Enum.Material.Pavement,true)
+    stonework(west,"West riser",-4,.16,12.9,30,.32,1.2,limestone,Enum.Material.Limestone,true)
+    stonework(west,"Recessed garden bed",0,1.2,-7.4,31,1.4,6.7,stone,Enum.Material.Slate,true)
+    stonework(west,"Dressed garden edge",0,1.92,-4.3,31.4,.22,.46,limestone,Enum.Material.Limestone,false)
+    stonework(west,"West garden soil",0,1.94,-7.4,30.7,.12,6.2,soil,Enum.Material.Grass,false)
+    for _,x in {-14,13.2} do
+        stonework(west,"Pergola stone shoe",x,1.15,4,2.8,1.2,2.8,limestone,Enum.Material.Limestone,true)
+        stonework(west,"Pergola pier",x,8.6,4,1.7,14.4,1.7,stone,Enum.Material.Slate,true)
+        stonework(west,"Pergola copper bracket",x,15.45,4,2.8,.84,3.2,copper,Enum.Material.Metal,false)
+    end
+    stonework(west,"Garden shade beam",-.4,16.4,4,32,1.4,2.2,cedar,Enum.Material.Wood,false)
+    for _,x in {-12.4,-6.2,0,6.2,12.4} do
+        block(model,"Tapered cedar shade blade",west*V(x,17.25,1.6)*CF(0,math.pi,0),
+            vec(1.9,1.2,13.8),cedar,Enum.Material.Wood,false,true)
+    end
+    stonework(west,"Garden shade back tie",-.1,17.4,-4.5,28.8,.7,.8,copper,Enum.Material.Metal,false)
+    for _,x in {-10,0,10} do
+        block(model,"Folded hedge",west*V(x,3.25,-7.1)*CF(0,math.rad(12),0),
+            vec(9.4,3.2,4.65),x==0 and youngLeaf or leaf,Enum.Material.Grass,false,true)
+    end
+
+    local east=V(-242,32,-462)
+    stonework(east,"East overlook deck",0,.38,0,40,.76,26,paving,Enum.Material.Pavement,true)
+    stonework(east,"East overlook tread",1,.19,13.45,35,.38,1.4,limestone,Enum.Material.Limestone,true)
+    stonework(east,"East garden bed",3,1.65,-4.3,31,1.85,12.4,stone,Enum.Material.Slate,true)
+    stonework(east,"East garden cap",3,2.55,1.7,31.4,.22,.52,limestone,Enum.Material.Limestone,false)
+    stonework(east,"East garden soil",3,2.62,-4.3,30.65,.1,11.8,soil,Enum.Material.Grass,false)
+    for _,tree in {{-7,-4.6,12,8},{2,-6.2,18,11},{12,-4.4,14,9}} do
+        local x,z,height,width=table.unpack(tree)
+        stonework(east,"Garden tree trunk",x,3.1+height*.30,z,1.05,height*.66,1.05,cedar,Enum.Material.Wood,false)
+        block(model,"Angular garden crown",east*V(x,3.1+height*.67,z)*CF(0,math.rad(x*3),.09),
+            vec(width,height*.58,width*.72),leaf,Enum.Material.Grass,false,true)
+        block(model,"Sunward garden crown",east*V(x+.8,3.1+height*.77,z+1.1)*CF(0,math.rad(58),-.19),
+            vec(width*.72,height*.61,width*.56),youngLeaf,Enum.Material.Grass,false,true)
+    end
+    stonework(east,"Overlook stone seat",13,1.68,7.7,10,.68,2.2,limestone,Enum.Material.Limestone,true)
+    stonework(east,"Overlook seat bed",13,1.05,7.7,8,.97,1.6,stone,Enum.Material.Slate,true)
+end
+
 return function(parent)
+    nexusCivicTerraces(parent)
     titanResonator(parent)
     amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
