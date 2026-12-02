@@ -53,6 +53,12 @@ local function disk(parent,name,position,diameter,height,color)
  part.Shape=Enum.PartType.Cylinder
 end
 
+local function stageBar(parent,name,from,to,height,depth,color)
+ local span=to-from
+ local pose=CFrame.new((from+to)/2)*CFrame.Angles(0,0,math.atan2(span.Y,span.X))
+ return block(parent,name,Vector3.new(span.Magnitude+height/2,height,depth),pose,color,false)
+end
+
 local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
  local gui=Instance.new("SurfaceGui")
@@ -172,10 +178,63 @@ for _,side in ipairs({-1,1}) do
  end
  for _,z in {-250,0,250} do
   box(arena,"WallLight",side*(edgeX-2.06),12,z,.11,.35,112,trim,false)
-  for index=1,7 do
-   local barHeight=2+math.sin(index*1.1)^2*6
-   box(arena,"Equalizer",side*(edgeX-2.2),6,z+index*6-24,.2,barHeight,2,index%2==0 and gold or trim,false)
-  end
+ end
+end
+
+-- The stage and gallery scenery begin behind the existing perimeter walls.
+local shell=Color3.fromRGB(51,63,81)
+local fascia=Color3.fromRGB(139,153,168)
+local amber=Color3.fromRGB(217,174,102)
+local stage=Instance.new("Model")
+stage.Name="ConcertStage"
+-- Keep the far-end silhouette visible from arrival even if streaming is enabled.
+stage.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+stage.Parent=arena
+local stageZ=-edgeZ
+box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false)
+box(stage,"StageApron",0,19,stageZ-25,284,2,50,trim,false)
+box(stage,"StageBack",0,48,stageZ-51,220,62,6,ink,false)
+box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
+box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
+box(stage,"DisplayCabinet",0,55,stageZ-43,142,53,5,slate,false)
+box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,ink,false)
+for _,side in {-1,1} do
+ local front=stageZ-5
+ local low=Vector3.new(side*139,20,front)
+ local high=Vector3.new(side*80,98,front)
+ stageBar(stage,"CanopyColumn",low,high,13,10,shell)
+ stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4),high+Vector3.new(0,0,4),3,2,fascia)
+ stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
+ box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
+ box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
+ for i=0,3 do
+  box(stage,"LineArrayCabinet",side*(97-i*.8),60-i*6,stageZ-18+i*.6,17,5.5,8,ink,false)
+  box(stage,"LineArrayGrille",side*(97-i*.8),60-i*6,stageZ-13.8+i*.6,14,3.6,.4,trim,false)
+ end
+end
+local wave={Vector2.new(-52,55),Vector2.new(-26,63),Vector2.new(-16,47),
+ Vector2.new(-2,72),Vector2.new(11,39),Vector2.new(23,62),Vector2.new(36,55),Vector2.new(52,55)}
+for i=2,#wave do
+ local from,to=wave[i-1],wave[i]
+ stageBar(stage,"WaveDisplay",Vector3.new(from.X,from.Y,stageZ-39.4),
+  Vector3.new(to.X,to.Y,stageZ-39.4),2.7,.4,amber)
+end
+
+for _,side in {-1,1} do
+ local gallery=Instance.new("Model")
+ gallery.Name=side<0 and "WestGallery" or "EastGallery"
+ gallery.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ gallery.Parent=arena
+ local z=-116
+ for i=0,2 do
+  local width,height=48-i*12,18+i*7
+  box(gallery,"GalleryTier",side*(edgeX+48-width/2),height/2,z,width,height,300-i*10,
+   i==1 and slate or shell,false)
+ end
+ box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
+ box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+ for _,offset in {-128,0,128} do
+  box(gallery,"GalleryPier",side*(edgeX+41),39.5,z+offset,5,15,7,trim,false)
  end
 end
 
@@ -198,6 +257,28 @@ for _,cover in ipairs(Layout.Speakers) do
   if not distance or d<distance then nearest,distance=bay,d end
  end
  speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover)
+end
+
+-- The two entrance cabinets carry lighting booms over the first combat bay.
+-- From spawn these frame the rally even when the distant stage is culled.
+local rigs=Instance.new("Model")
+rigs.Name="EntranceLighting"
+rigs.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+rigs.Parent=arena
+for _,side in {-1,1} do
+ local function point(x,y)
+  return Vector3.new(side*x,y,266)
+ end
+ local foot,elbow,tip=point(53,12.4),point(49,26),point(36,29)
+ box(rigs,"MountShoe",foot.X,12.4,foot.Z,6,.8,4,slate,false)
+ stageBar(rigs,"LightingMast",foot,elbow,2.8,2.8,shell)
+ stageBar(rigs,"LightingBoom",elbow,tip,2.3,2.8,shell)
+ stageBar(rigs,"BoomStay",point(52,17),point(41,27.8),.7,.9,fascia)
+ for _,x in {37,43} do
+  local lamp=point(x,28.2-(x-36)*3/13)
+  box(rigs,"FloodHousing",lamp.X,lamp.Y,lamp.Z,3.6,1.9,3.1,ink,false)
+  box(rigs,"FloodLens",lamp.X,lamp.Y-.16,lamp.Z+1.61,2.65,.79,.14,gold,false,neon)
+ end
 end
 
 -- A meeting point in the first beam's range, inside the PvP floor.
@@ -238,11 +319,6 @@ local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
 returnDirection.Position=UDim2.fromScale(.03,.64)
 returnDirection.Size=UDim2.fromScale(.94,.32)
 sign(arena,"HallSign",0,13.3,-edgeZ+2.4,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
-for _,side in ipairs({-1,1}) do
- for i,height in ipairs({1.4,3.2,5.6,8.9,6.5,4.3,2.6}) do
-  box(arena,"StageWave",side*(19+i*2.3),7,-edgeZ+2.2,1.15,height,.25,trim,false)
- end
-end
 
 -- Wayfinding lives at full scale near the stations, where it can actually be read.
 for _,side in {-1,1} do

@@ -451,7 +451,7 @@ function academy.refreshZone()
  if layout and position then
   if enabled then value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"
   elseif not Config.ResonanceTravel and layout.Contains(layout.Practice,position) then value="TRAINING LANDING • SAFE"
-  elseif hallApron then value="TRAINING PORTAL • SAFE" end
+  elseif hallApron then value=Config.ResonanceTravel and "OVERWORLD PORTAL • SAFE" or "TRAINING PORTAL • SAFE" end
  end
  if zone.Text~=value then
   zone.Text=value
@@ -2781,17 +2781,19 @@ render=function()
   else attackHelp=touch and "Hold BEAM, speak into your mic, then release to fire toward the center of your view." or "Hold E / BEAM, speak into your mic, then release to fire toward your aim." end
   info(attackHelp,touch and 130 or 100)
   info("VOICE SAFETY\nAvoid profanity. Roblox's profanity rules depend on the game's rating and settings; harassment, threats and hate speech are not allowed. Rule violations may restrict voice or your account.\nRoblox records voice for moderation. The beam mechanic reads volume, not words. Stopping attacks does not mute voice. Use Roblox's mic control to mute, or Report Abuse for violations.",100)
+  local hallPortal=Config.ResonanceTravel and "overworld portal" or "training portal"
   local hallReturn=Config.ResonanceLayout and not Config.ResonanceTravel and "\nTraining Landing: use Return to arena." or ""
   if gamepad then
    info(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge · %.0fs arena cooldown\nHold L3 while moving to sprint for up to %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
-   local worldHelp=Config.ResonanceLayout and "Follow the cyan signs and use the training portal prompt." or "LT/L2: talk near a resident. Follow the quest prompts."
+   local worldHelp=Config.ResonanceLayout and ("Follow the cyan signs and use the "..hallPortal.." prompt.") or "LT/L2: talk near a resident. Follow the quest prompts."
    info(worldHelp..hallReturn.."\nY/Triangle: menu · B/Circle: close",80)
    info("HEADSET SETUP\nUse an age-checked 13+ Roblox account in a supported region. In Roblox’s in-experience Settings, turn on Voice Chat or choose Join Voice if shown. Unmute in Roblox and on your headset, then turn Beams on.",90)
   else
    local direction=touch and "move to choose a direction" or "W/A/S/D"
    info(string.format("Third-person camera\n%s: dodge (%s) · %.0fs arena cooldown\n%s: %.0fs moving sprint; %.0fs rest when empty. Refill starts after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
    if Config.ResonanceLayout then
-    info((touch and "Touch and hold the training portal prompt. Follow the cyan signs around the Hall." or "F: hold at the training portal · B: toggle menu")..hallReturn,touch and 80 or 54)
+    info((touch and ("Touch and hold the "..hallPortal.." prompt. Follow the cyan signs around the Hall.")
+     or ("F: hold at the "..hallPortal.." · B: toggle menu"))..hallReturn,touch and 80 or 54)
    else
     info(touch and "Tap TALK near a resident. Follow the on-screen quest prompts. Tap MENU to open the tabs or X to close them." or "T: talk · F: quest interactions · M: map · B: toggle menu",touch and 80 or 54)
    end

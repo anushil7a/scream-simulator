@@ -645,11 +645,19 @@ assert(hall.key=="welcome" and hall.message:find("spawn shield",1,true)
  and hall.message:find("cyan training portal",1,true) and hall.message:find("safe apron",1,true)
  and not hall.message:find("explore the coast",1,true),
  "Hall got the City welcome or missing play instructions")
+Config.ResonanceTravel=true
+for _,linked in {false,true} do
+ Config.ResonanceTravelLinked=linked
+ local paired=join(false,nil)
+ assert(paired.key=="welcome" and paired.message:find("cyan overworld portal",1,true)
+  and paired.message:find("safe apron",1,true) and paired.message:find("spawn shield",1,true),
+  "Paired Hall welcome does not name its overworld portal")
+end
 local recovery=join(false,"Progress may be missing")
 assert(recovery.message=="Progress may be missing" and recovery.key==nil,"Hall welcome masked profile recovery")
 local rehearsal=join(true,"Local sustained prototype · saving disabled")
 assert(rehearsal.message:find("saving disabled",1,true) and rehearsal.key=="welcome","Local fixture lost the saving notice")
-print("PASS 4 world-specific join welcome checks")
+print("PASS 6 world-specific join welcome checks")
 '''
 
 run(welcome, setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
@@ -845,6 +853,8 @@ if '--negative-controls' in sys.argv:
         'Stale portal Clear removed a newer guide', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
     run(welcome.replace('Config.ResonanceLayout','false'),
         'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('(Config.ResonanceTravel and "overworld" or "training")', '"training"'),
+        'Paired Hall welcome does not name its overworld portal', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),
         'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', ''),

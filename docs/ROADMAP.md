@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Recognizing the Hall and Stormbreak on arrival
+
+Resonance Hall has a concert stage behind the north wall, seating along the sides and two lighting booms over the first pair of fighting-floor speakers. The protected apron, welcome message and Settings now name the Overworld portal in the paired Hall. The standalone practice place still names Training Landing. Stormbreak’s lighthouse has a pitched copper lantern roof, gallery rail and a keeper’s entrance that can be picked out from the harbor approach.
+
+The next release check is a private Hall → Nexus → Hall round trip on Roblox, including arrival on a physical phone and console. The local pair rehearses the travel channel in place. [Two-place handoff](RELEASE_HANDOFF.md#private-two-place-build)
+
 ## Restored Overworld Garden PvP
 
 The five lower Garden terraces are back in play on either side of the café path. The old Garden floor covered 151,560 square studs. A staging overlay had disabled it and restricted Overworld PvP to the 10,568-square-stud Meridian Bowl. The restored floor covers 142,657.88 square studs; the current north promenade and the short coach approach account for the difference. The café and connectors retain their original safe routes. The Bowl keeps its taller combat volume, and Aurelia's separate coliseum stays safe from player PvP. The full map, minimap, world edge stripes and HUD use the same Garden boundaries.

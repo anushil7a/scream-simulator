@@ -68,6 +68,19 @@ for _,item in rally:GetDescendants() do
   assert(not item.CanCollide and not item.CanTouch and not item.CanQuery,"A rally decoration intercepts movement or beams")
  end
 end
+local mounts={}
+for _,item in world.Hall.EntranceLighting:GetChildren() do
+ assert(item.Anchored and not item.CanCollide and not item.CanQuery and not item.CanTouch,
+  "Entrance lighting changed a combat or movement contact")
+ if item.Name=="MountShoe" then
+  local hit=cast(item.Position+Vector3.yAxis,Vector3.new(0,-4,0))
+  assert(hit and hit.Instance.Name=="SpeakerCover" and math.abs(hit.Position.Y-(item.Position.Y-item.Size.Y/2))<.03,
+   "A lighting mast is no longer seated on its cabinet")
+  assert(hit.Position.Z<center.Z,"A lighting mast moved ahead of the rally point on approach")
+  mounts[math.sign(hit.Position.X)]=true
+ end
+end
+assert(mounts[-1] and mounts[1],"Entrance lights must frame both sides of the rally")
 local halfWidth,halfDepth=layout.Hall.width/2,layout.Hall.depth/2
 for _,side in ipairs({-1,1}) do
  floorAt(Vector3.new(side*(halfWidth-12),3.5,0),"ArenaFloor")

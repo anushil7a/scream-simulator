@@ -395,6 +395,53 @@ local function coast(m,o)
 	end
 	piece(m,"Fresnel lens",V(4,4.6,4.6),o*CF(0,35,0)*A(0,0,pi/2),Color3.fromRGB(255,212,144),glow,false,"Disc")
 	piece(m,"Keeper door",V(4,7,.4),o*CF(0,5.5,-6.4),iron,metal,false)
+
+	-- The copper canopy sheds toward the gallery and has a solid weather surface.
+	-- The tower drums support the decorative rail, windows and keeper's door.
+	local lantern=Instance.new("Folder")
+	lantern.Name="Lantern workshop"
+	lantern.Parent=m
+	local verdigris=Color3.fromRGB(71,105,106)
+	local copper=Color3.fromRGB(114,142,133)
+	local sandstone=Color3.fromRGB(201,173,136)
+	local eaveHeight,roofRadius=40.48,7.35
+	local peak=V(0,46.3,0)
+	-- Close the underside of the roof overhang and seat it on the old lantern cap.
+	piece(lantern,"Rolled copper soffit",V(.42,14.8,14.8),o*CF(0,40.28,0)*A(0,0,pi/2),verdigris,metal,false,"Disc")
+	for i=0,7 do
+		local a,b=i*pi/4,(i+1)*pi/4
+		local u,v=V(cos(a),0,sin(a)),V(cos(b),0,sin(b))
+		local left,right=u*roofRadius+V(0,eaveHeight,0),v*roofRadius+V(0,eaveHeight,0)
+		local mid=(left+right)/2
+		local slope=peak-mid
+		-- Each pair of thin right triangles forms one full pitched copper panel.
+		for _,edge in {left,right} do
+			local across=mid-edge
+			local frame=CFrame.fromMatrix((edge+peak)/2,slope.Unit:Cross(across.Unit),slope.Unit,across.Unit)
+			piece(lantern,"Copper roof facet",V(.13,slope.Magnitude,across.Magnitude),o*frame,verdigris,metal,true,"Wedge")
+		end
+		rod(lantern,"Standing seam",o,left,peak,.14,copper,metal)
+		local foot=u*7.03+V(0,31.4,0)
+		local railTop=foot+V(0,2.15,0)
+		piece(lantern,"Gallery stanchion",V(.23,2.15,.23),o*CF((foot+railTop)/2),iron,metal,false)
+		rod(lantern,"Gallery handrail",o,railTop,v*7.03+V(0,33.55,0),.28,iron,metal)
+	end
+	piece(lantern,"Finial socket",V(.75,1.05,1.05),o*CF(0,46.35,0)*A(0,0,pi/2),bronze,metal,false,"Disc")
+	piece(lantern,"Weather vane spindle",V(.22,1.9,.22),o*CF(0,47.48,0),bronze,metal,false)
+	rod(lantern,"Pennant yard",o,V(-1.7,47.65,0),V(1.6,47.65,0),.17,iron,metal)
+
+	for _,y in {33.0,37.0} do
+		piece(lantern,"Lamp keeper ring",V(.32,4.95,4.95),o*CF(0,y,0)*A(0,0,pi/2),bronze,metal,false,"Disc")
+	end
+	for _,opening in {{0,24.6,5.75},{pi/2,16.4,6.2}} do
+		local face=o*A(0,opening[1],0)*CF(0,opening[2],-opening[3])
+		piece(lantern,"Watch slit",V(1.5,2.85,.19),face,iron,metal,false)
+		piece(lantern,"Dressed window head",V(2.25,.46,.52),face*CF(0,1.61,-.03),sandstone,Enum.Material.Limestone,false)
+		piece(lantern,"Window sill",V(2.12,.34,.58),face*CF(0,-1.55,-.04),pale,Enum.Material.Limestone,false)
+	end
+	piece(lantern,"Keeper door lintel",V(4.75,.54,.78),o*CF(0,9.25,-6.39),sandstone,Enum.Material.Limestone,false)
+	piece(lantern,"Tarred oak door",V(3.35,6.5,.18),o*CF(0,5.4,-6.63),Color3.fromRGB(110,76,53),Enum.Material.WoodPlanks,false)
+	piece(lantern,"Keeper latch",V(.51,.18,.29),o*CF(1.13,5.18,-6.79),bronze,metal,false)
 end
 
 local sites={

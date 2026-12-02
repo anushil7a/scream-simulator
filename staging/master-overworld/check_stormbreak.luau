@@ -63,4 +63,29 @@ pathBetween("Stormbreak survey to Captain", survey, captain)
 pathBetween("Stormbreak survey to gate approach", survey, front)
 pathBetween("Stormbreak Captain to gate approach", captain, front)
 
-return {gateWaypoints = #waypoints, beamClearance = true, deckAndGuards = true, routes = 4}
+-- Sample inside both halves of every roof face. Each inner hit must rise towards
+-- the finial, and the underlying flat lantern cap must never satisfy this check.
+local tower = assert(world:FindFirstChild("Stormbreak Coast", true))
+local cap = assert(tower:FindFirstChild("Lantern cap"))
+local base = V(cap.Position.X, cap.Position.Y - 39.75, cap.Position.Z)
+local peak = base + V(0,46.3,0)
+local function eave(angle)
+	return base + V(7.35 * math.cos(angle), 40.48, 7.35 * math.sin(angle))
+end
+local roofProbes = 0
+for i = 0, 7 do
+	local left, right = eave(i * math.pi / 4), eave((i + 1) * math.pi / 4)
+	for _, side in {0.22, 0.78} do
+		local edge = left:Lerp(right, side)
+		for _, slope in {0.25, 0.7} do
+			local point = edge:Lerp(peak, slope)
+			local hit = ray(point + V(0, 6, 0), point - V(0, 6, 0))
+			assert(hit and hit.Instance.Name == "Copper roof facet" and hit.Instance:IsDescendantOf(tower)
+				and math.abs(hit.Position.Y - point.Y) < 0.18 and hit.Normal.Y > 0.6,
+				string.format("Missing pitched lantern surface on face %d at %.2f, %.2f", i, side, slope))
+			roofProbes += 1
+		end
+	end
+end
+
+return {gateWaypoints = #waypoints, beamClearance = true, deckAndGuards = true, routes = 4, roofProbes = roofProbes}

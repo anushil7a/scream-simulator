@@ -13,6 +13,7 @@ zone=zone[:zone.index('\nend',zone.index('function academy.layoutZone('))+4]
 guide_start=client.index('academy.guide=academy.NavigationGuide.new(gui,function(ground)')
 guide=client[guide_start:client.index('\nownClient(',guide_start)]
 PRE=r'''
+local hallLayout=require('../prototypes/resonance-arena/Layout')
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local function near(a,b)return math.abs(a-b)<1e-8 end
 local Vector3={}
@@ -179,17 +180,24 @@ Config.ResonanceLayout={Contains=function()return false end}
 academy.refreshZone()
 check(not classified(terrace) and zone.Text=='SAFE • PvP OFF','City route warning leaked into Resonance Hall')
 local cityArena,originalTime=Config.InArena,now
-Config.ResonanceLayout={Hall={},Contains=function()return true end,IsSafeApron=function(pos)return pos.Z>=50 end}
-Config.ResonanceTravel=true
-Config.InArena=function(pos)return pos.Z<50 end
+Config.ResonanceLayout=hallLayout
+Config.InArena=function(pos)return hallLayout.Contains(hallLayout.Hall,pos) and not hallLayout.IsSafeApron(pos) end
 protectionEnds=now+1
-root.Position=Vector3.new(0,3.8,54);academy.refreshZone()
-check(zone.Text=='TRAINING PORTAL • SAFE','Spawn shield replaced the safe apron label')
-root.Position=Vector3.new(0,3.8,49);academy.refreshZone()
+root.Position=Vector3.new(hallLayout.HallEntry.x,3.8,hallLayout.HallEntry.z)
+academy.refreshZone()
+check(zone.Text=='TRAINING PORTAL • SAFE','Standalone Hall lost the training portal badge')
+Config.ResonanceTravel=true
+for _,linked in {false,true} do
+ Config.ResonanceTravelLinked=linked
+ academy.refreshZone()
+ check(zone.Text=='OVERWORLD PORTAL • SAFE','Paired Hall apron does not name its overworld portal')
+end
+root.Position=Vector3.new(0,3.8,hallLayout.Apron.startZ-1);academy.refreshZone()
 check(zone.Text=='PvP • SPAWN SHIELD' and zone.TextColor3==gold,'Hall PvP badge omitted active spawn shield')
 now=protectionEnds;academy.refreshZone()
 check(zone.Text=='RESONANCE HALL • PvP ON' and zone.TextColor3~=gold,'Hall badge retained an expired spawn shield')
 protectionEnds=nil;Config.InArena=cityArena;Config.ResonanceTravel=nil;now=originalTime
+Config.ResonanceTravelLinked=nil
 Config.ResonanceLayout=nil
 root.Position=Vector3.new(80,19.8,126);academy.refreshZone()
 check(zone.Text=='GARDEN • PvP ON','Advance warning displaced live Garden PvP')
@@ -270,6 +278,8 @@ if __name__=='__main__':
     'type(strikeAt)=="number" and workspace:GetServerTimeNow()<strikeAt','Training cue disappeared before a delayed impact'),
    ('academy.TrainingRules.WarningTimeOpen(strikeAt,workspace:GetServerTimeNow())','true','Cleared training strike retained grace'),
    ('or pvpAhead and "SAFE • PvP AHEAD"', 'or false and "SAFE • PvP AHEAD"', 'Approach did not distinguish safe now from upcoming PvP'),
+   ('Config.ResonanceTravel and "OVERWORLD PORTAL • SAFE" or "TRAINING PORTAL • SAFE"',
+    '"TRAINING PORTAL • SAFE"', 'Paired Hall apron does not name its overworld portal'),
    ('value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"',
     'value="RESONANCE HALL • PvP ON"', 'Hall PvP badge omitted active spawn shield'),
    ('layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)',

@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Concert stage and harbor lighthouse
+
+Eight paired Studio views covered the Hall at spawn, rally, midfloor and center, on desktop Automatic graphics and the iPhone 7 landscape profile. The waveform stage was visible from the center on desktop and from spawn on the phone profile. Desktop Automatic culled the distant stage at spawn and midfloor. The nearer lighting booms remained visible from spawn. The normal small-phone HUD still obscures part of the physical “Cross the line” sign. [Matched Hall views](images/hall-and-harbor-2026-12-02/hall-stage.jpg)
+
+The paired Hall has 532 parts, including its original 57 collision and query surfaces. Their positions, sizes and flags matched the baseline. Native checks covered 136 floor samples, nine beam routes and the 33-stud walk to the rally. The integrated Overworld portal completed a 5.40-second local rehearsal from inside its prompt range. The standalone Hall passed eight walking routes, eight rail jumps and a local practice round trip. Lifting a lighting mount one stud caused the support check to fail as expected. The linked Hall HUD, Settings and welcome now identify the Overworld exit. The standalone place keeps its training exit.
+
+Stormbreak’s original flat lantern cap now supports a pitched copper roof. Native rays struck both halves of all eight faces at two heights each. Removing the new lantern assembly failed the roof check. Restoring it passed all 32 probes, four navigation routes and the existing beam, deck and guard checks. The assembly adds 55 anchored pieces, including 16 solid roof facets. The comparison uses identical cameras; the Captain moved between exposures. No physical-device frame time was measured. [Matched Stormbreak views](images/hall-and-harbor-2026-12-02/stormbreak-lighthouse.jpg)
+
 ## The watchmakers’ row in Chronos
 
 From the workshop walk, the old tower roof rose at its outside edges and dipped beneath the lightning rod. Its blue metal slopes now meet above the clock dial and span the cornice. A ridge cap and bronze socket support the finial at its original height. In Studio, downward rays hit the revised roof at 35.38 studs near the ridge, 32.63 halfway down and 29.95 near the eave, relative to the tower base. The original roof failed the same slope check.
