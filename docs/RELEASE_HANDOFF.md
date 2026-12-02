@@ -17,7 +17,13 @@ The earlier 1bb0fe6 build denied the experience owner access to Test Tools becau
 
 In the Hall, **Test Tools → Arena** lands on the concrete at Pulse Rally facing the mixing desk. **Safe hub** returns to the protected apron. The Hall has no Beach button. In the earlier build, Arena landed on the desk and Beach dropped the owner beyond the floor until fall rescue returned them. In the corrected zero-ID Studio rehearsal, the avatar remained grounded after both Hall landings. A stale Beach request left the avatar and its temporary progress state alone and an active silent test beam continued. In the matching Overworld rehearsal, the Arena, Beach and Safe hub buttons landed at Meridian Bowl, the harbor and Nexus. These checks used local Studio input and physics. Hosted cross-place travel still needs a two-player run.
 
-**Required before public access**
+### First fight from the Hall spawn
+
+Two fresh level-one players spawned with 100 HP on the protected apron in a local Studio server. After both five-second spawn shields expired, arming Beams and holding a synthetic microphone signal through entry into PvP caused no damage. Going quiet and supplying a fresh signal started one beam. The defender dropped from 100 to 94 HP on the floor, held at 94 on the apron with the same beam still active, and finished at 73 after returning to the floor. The attacker remained at 100 HP and saw **27 DAMAGE**. The defender received **BEAM HIT YOU**. Both clients received the stop event and health stayed stable afterward.
+
+This used the Hall rehearsal above with an appended test harness, two Studio clients and temporary profiles. The harness positioned the avatars and supplied readiness, loudness, aim and focus. The game handled beam scheduling, server damage, replication and HUD feedback. No player entered a Test Tools session. On Sameer-PC, `build/hall-level-one-pvp-native/native-result.json` records the inputs, nine damage ticks and both clients' observations. The hosted headset test remains necessary to confirm voice capture and ordinary conversation with Beams OFF.
+
+### Required before public access
 
 All 99 scripts in published start place v27 match `5111a87`. Its save code passed simulated handoffs with both packaged places. Published Nexus Overworld v2 contains no game scripts. **Exclude start place v2 from rollback** because it removed earned gear on acquisition. Confirm which writers can still run and rehearse recovery for both places before using shared player saves. [Published revisions and test results](QUEST_WRITER_ROLLOUT_REVIEW.md#published-revisions-in-universe-10776634121)
 
