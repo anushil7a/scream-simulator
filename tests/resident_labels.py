@@ -39,10 +39,23 @@ local talkTarget
 local sent={}
 local action={FireServer=function(_,verb,id)table.insert(sent,{verb,id}) end}
 local reachable=true
-local InteractionRules={CanReachNpc=function()return reachable end}
+local reachChecks=0
+local InteractionRules={CanReachNpc=function(_,resident)
+ reachChecks+=1
+ return reachable and resident.blocked~=true
+end}
+local trainingVector={}
+local function typeof(value)
+ return getmetatable(value)==trainingVector and "Vector3" or type(value)
+end
+academy.TrainingRules={Radius=32}
 local pos=setmetatable({},{__sub=function()return {Magnitude=5}end})
 local root={Position=pos,Parent={}}
-local camera={WorldToViewportPoint=function()return {},true end}
+local projections=0
+local camera={WorldToViewportPoint=function(_,point)
+ projections+=1
+ return {},point.offscreen~=true
+end}
 local writes=0
 local function billboard(props)
  local enabled=true
@@ -82,6 +95,44 @@ bot.active=false;refreshResidentLabels(root,camera,{bot})
 check(not nameplate.Enabled and not speech.Enabled,'Inactive resident retained labels')
 bot.active=true;refreshResidentLabels(root,camera,{bot});refreshResidentLabels(root,nil,{bot})
 check(not nameplate.Enabled and not speech.Enabled,'Missing camera retained labels')
+local plazaRoot={Parent={},Position=setmetatable({},{__sub=function(_,point)return {Magnitude=point.distance}end})}
+local function resident(distance,hp,speaking,offscreen,blocked,homeDistance)
+ local plate=billboard({})
+ local bubble=billboard({FindFirstChildOfClass=function()return {Visible=speaking==true} end})
+ local candidate={
+  root={Position=setmetatable({},{__sub=function()return {Magnitude=distance}end})},
+  head={Position={offscreen=offscreen},FindFirstChild=function(_,name)return name=='Nameplate' and plate or bubble end},
+  h={Health=hp,MaxHealth=100},active=true,blocked=blocked,plate=plate,bubble=bubble,
+  FindFirstChild=bot.FindFirstChild,FindFirstChildOfClass=bot.FindFirstChildOfClass,
+ }
+ function candidate:GetAttribute(key)
+  if key=='TrainingHome' then return homeDistance and setmetatable({distance=homeDistance},trainingVector) end
+  return self.active
+ end
+ return candidate
+end
+local crowd={}
+for i=1,200 do crowd[i]=resident(40+i,100,i%2==0) end
+local trainer=resident(28,55,false,false,false,32)
+local outsideHome=resident(27,55,false,false,false,32.001)
+local speaker=resident(23.9,100,true)
+local offscreen=resident(8,100,false,true)
+local blocked=resident(9,100,false,false,true)
+local close=resident(10,100)
+local tie=resident(10,100)
+for _,candidate in {outsideHome,trainer,speaker,offscreen,blocked,close,tie} do table.insert(crowd,candidate) end
+projections,reachChecks=0,0
+check(refreshResidentLabels(plazaRoot,camera,crowd)==close,'Talk target changed for offscreen, blocked or tied resident')
+check(reachChecks==2,'Reach checks ran for an offscreen, tied or distant resident')
+check(close.plate.Enabled and trainer.plate.Enabled and speaker.bubble.Enabled
+ and not tie.plate.Enabled and not offscreen.plate.Enabled and not outsideHome.plate.Enabled,
+ 'Projection gating changed range, training, speech or tie behavior')
+for _,candidate in ipairs(crowd) do
+ if candidate==close or candidate==trainer or candidate==speaker then continue end
+ check(not candidate.plate.Enabled and not candidate.bubble.Enabled,'Ineligible resident retained stale labels')
+end
+check(projections==5,string.format('Ineligible residents still projected (%d calls, expected 5)',projections))
+print('PASS mixed 207-resident refresh: '..projections..' viewport projections and '..reachChecks..' reach checks')
 print('PASS '..checks..' actual resident label checks with mocked objects')
 '''
 talk_checks=r'''
@@ -193,6 +244,8 @@ if '--negative-controls' in sys.argv:
    'if nameplate then nameplate.Enabled=false end','Steady selection rewrote resident billboards'),
   ('nearestPlate=(nameplate~=academy.talkNameplate or h.Health<h.MaxHealth) and nameplate or nil',
    'nearestPlate=nameplate','Selection re-enabled compact Talk identity'),
+  ('if not canTalk and not canShowDamage and not canShowSpeech then continue end',
+   '','Ineligible residents still projected (207 calls, expected 5)'),
  ):
   assert selection.count(before)==1,before
   result=run(presentation,selection.replace(before,after))

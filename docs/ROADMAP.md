@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+## Project resident labels only when they can appear
+
+The resident scan checks eligibility for Talk, damage and speech before asking the camera to project a head. A wounded trainer can still qualify through its training court even at a distance. Stale labels still clear, and off-screen residents receive no Talk reach raycast.
+
+In a zero-ID Studio client, the previous and revised functions ran against the same 18 cloned residents and actual camera. Distant healthy residents needed 18 projections before and zero after. A distant wounded trainer in the viewer's training court needed one after. Mixed examples needed two or three depending on speech state. All returned the same Talk target and enabled the same boards. Ten native fixture assertions passed. A mocked 207-resident case fell to five projections, and reverting the gate restored all 207. These are per-scan counts, not whole-frame or physical-device measurements.
+
 [Tideglass Grotto](PLAYTEST_BACKLOG.md#the-sea-cut-shelter-at-tideglass) has a sea-cut arch and Keeper alcove. Native checks covered both pier routes and return travel after attunement.
 
 [Nexus fountain and civic gardens](PLAYTEST_BACKLOG.md#water-and-gardens-on-the-nexus-arrival-route) have native tablet-simulation views and three verified walking approaches.

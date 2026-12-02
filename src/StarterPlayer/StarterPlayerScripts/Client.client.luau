@@ -1369,22 +1369,27 @@ local function refreshResidentLabels(root,camera,residents)
   if speech and speech.Enabled then table.insert(enabled,speech) end
   if not r or not root or not camera or not h or h.Health<=0 or bot:GetAttribute("ResidentActive")==false then continue end
   local distance=(r.Position-root.Position).Magnitude
+  local canTalk=distance<best
+  local canShowDamage=false
+  if h.Health<h.MaxHealth and distance<damageDistance then
+   -- A fighter can take beam damage farther away than an ordinary nameplate.
+   local home=distance>=18 and bot:GetAttribute("TrainingHome")
+   if distance<18 or typeof(home)=="Vector3" and (root.Position-home).Magnitude<=academy.TrainingRules.Radius then
+    canShowDamage=true
+   end
+  end
+  local words=distance<speechDistance and speech and speech:FindFirstChildOfClass("TextLabel")
+  local canShowSpeech=words and words.Visible
+  if not canTalk and not canShowDamage and not canShowSpeech then continue end
   local _,onScreen=camera:WorldToViewportPoint(head.Position)
   if not onScreen then continue end
-  if distance<best and InteractionRules.CanReachNpc(root.Parent,bot,13) then
+  if canTalk and InteractionRules.CanReachNpc(root.Parent,bot,13) then
    nearest=bot;best=distance
    -- Compact Talk already carries this healthy resident's name.
    nearestPlate=(nameplate~=academy.talkNameplate or h.Health<h.MaxHealth) and nameplate or nil
   end
-  if h.Health<h.MaxHealth and distance<damageDistance then
-   local home=bot:GetAttribute("TrainingHome")
-   -- A fighter can take beam damage farther away than an ordinary nameplate.
-   if distance<18 or typeof(home)=="Vector3" and (root.Position-home).Magnitude<=academy.TrainingRules.Radius then
-    damagedPlate=nameplate;damageDistance=distance
-   end
-  end
-  local words=speech and speech:FindFirstChildOfClass("TextLabel")
-  if words and words.Visible and distance<speechDistance then speaker=speech;speechDistance=distance end
+  if canShowDamage then damagedPlate=nameplate;damageDistance=distance end
+  if canShowSpeech then speaker=speech;speechDistance=distance end
  end
  -- Apply each visibility change once after choosing the interaction, damage and speech winners.
  for _,board in ipairs(enabled) do
