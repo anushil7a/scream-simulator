@@ -13,6 +13,8 @@ local practiceSpawn=CFrame.lookAt(Vector3.new(practice.x,3.8,practice.z),Vector3
 local gapMiddle=(Layout.Hall.z+Layout.Hall.depth/2+Layout.Practice.z-Layout.Practice.depth/2)/2
 local World={Bots={},SafeSpawn=CFrame.lookAt(Vector3.new(entry.x,3.8,entry.z),Vector3.new(entry.x,3.8,0))}
 World.SafeSpawnLabel=hasPractice and "the training landing portal" or "the overworld portal"
+local rally=Layout.Rally
+World.TestArenaSpawn=CFrame.lookAt(Vector3.new(rally.x,3.8,rally.z),Vector3.new(rally.x,3.8,Layout.Desk.z))
 function World.FallRescue(position)
  if hasPractice and position.Z>=gapMiddle then return practiceSpawn,"Rescued · back on the training landing" end
 end

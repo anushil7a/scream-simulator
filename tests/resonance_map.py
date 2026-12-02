@@ -143,6 +143,18 @@ local fromHall=world.FallRescue({X=0,Z=layout.HallEntry.z})
 check(fromHall==nil,'Hall fall redirected to practice')
 check(world.SafeSpawnLabel==(travelOnly and 'the overworld portal' or 'the training landing portal'),
  'Hall return notice does not name the signed portal')
+check(world.TestArenaSpawn~=nil,'Missing Hall Arena destination')
+local rally=world.TestArenaSpawn.Position
+check(rally.X==0 and rally.Z==320 and rally.Y>=3 and rally.Y<=5,'Hall Arena did not land at the Pulse Rally')
+check(layout.Contains(layout.Hall,rally) and not layout.IsSafeApron(rally)
+ and rally.Y>=layout.Combat.minY and rally.Y<=layout.Combat.maxY,'Hall Arena landed outside playable combat')
+check(math.abs(rally.X-layout.Desk.x)>layout.Desk.width/2+3
+ or math.abs(rally.Z-layout.Desk.z)>layout.Desk.depth/2+3,'Hall Arena landed in the mixing desk')
+for _,speaker in ipairs(layout.Speakers) do
+ check(math.abs(rally.X-speaker.x)>speaker.width/2+3
+  or math.abs(rally.Z-speaker.z)>speaker.depth/2+3,'Hall Arena landed in a speaker')
+end
+check(world.TestArenaSpawn.Target.Z<rally.Z,'Hall Arena arrival did not face into the combat floor')
 local fromPractice,text=world.FallRescue({X=42,Z=layout.Practice.z})
 if travelOnly then
  check(fromPractice==nil and layout.IsSafeApron(world.SafeSpawn.Position),

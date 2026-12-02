@@ -14,6 +14,7 @@ local Layout={
  Speakers={},
  Bays={},
 }
+Layout.Rally={x=hall.x,z=Layout.Apron.startZ-24}
 local function cover(x,z,width,height,depth)
  table.insert(Layout.Speakers,{x=x,z=z,width=width,height=height,depth=depth})
 end

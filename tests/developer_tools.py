@@ -17,6 +17,9 @@ access=read('src/ServerScriptService/DeveloperAccess.luau')
 server=read('src/ServerScriptService/Bootstrap.server.luau')
 dev=server[server.index('local function dev(p,command)'):server.index('World.OnVehicleSweep=')]
 visibility=re.search(r'devAccess=(Access\.IsAuthorized\(.*?\)),savingAvailable=',server).group(1)
+if not args.baseline:
+ dispatch_start=server.index('action.OnServerEvent:Connect(')
+ dispatcher=server[dispatch_start:server.index('\nend)\n',dispatch_start)+len('\nend)\n')]
 preamble=r"""
 local Healing=require('../src/ReplicatedStorage/Shared/Healing')
 local Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
@@ -67,18 +70,26 @@ local TestFlight={Start=function(p,s,authorized,bounds,now)
 local function closeConversation()end
 local Soccer={Cancel=function()end}
 local sessions={};local busy=false;local notices=0;local healthSync=0;local entitlementWrites=0;local movement=false
+local now=0;local os={clock=function()return now end}
+local dispatch
+local action={OnServerEvent={Connect=function(_,handler)dispatch=handler end}}
+local function sendDestination(p,command)now+=.2;dispatch(p,'DevCommand',command)end
 local Commerce={Busy=function()return busy end}
 local function state()notices+=1 end
-local function parts()return nil,nil,{Health=100,MaxHealth=100}end
+local testCharacter
+local function parts()return testCharacter,nil,{Health=100,MaxHealth=100}end
 local World={SafeSpawn={},Bots={}}
 local function syncHealth()healthSync+=1 end
-local function protect()error('Unexpected teleport')end
+local protections=0
+local function protect()assert(testCharacter,'Unexpected teleport');protections+=1 end
+local endedTestBeams=0
+local function testBeamEnd(_,s)endedTestBeams+=1;s.testBeam=nil end
 local function stopQuest()error('Unexpected quest reset')end
 local function restoreBot()error('Unexpected bot reset')end
 local function xp(p,n)sessions[p].data.xp+=n end
 local Entitlements={SetStudioMovement=function(_,enabled)movement=enabled;entitlementWrites+=1 end,HasStudioMovement=function()return movement end}
 local function fresh(p,level,xpValue)
- sessions[p]={voice=Combat.New(),data=Profiles.Sanitize({schemaVersion=4,level=level,xp=xpValue or 17,sound='TinyAah',aura='Gold',coins=123,
+ sessions[p]={nextAction=0,voice=Combat.New(),data=Profiles.Sanitize({schemaVersion=4,level=level,xp=xpValue or 17,sound='TinyAah',aura='Gold',coins=123,
  amplifierOwned=true,amplifierEquipped=true,customColor='FA4FFF',useCustomColor=true,settings={volume=.4,reducedShake=true},
  achievements={FirstBeam=true},availableQuests={garden=true},quests={garden={progress=1,claimed=false}}})}
  return sessions[p]
@@ -197,11 +208,45 @@ for _,context in ipairs({
  check((s.flight~=nil)==allowed and (s.testBaseline~=nil)==allowed,'Paired Fly command: '..label)
 end
 
+game.GameId=10776634121;game.PlaceId=129633453937072;game.CreatorId=218290636
+local originalCompact=Config.CompactCity
+Config.CompactCity=false;Config.ResonanceLayout={}
+World.TestArenaSpawn={Position={X=0,Y=3.8,Z=320}}
+local destination
+testCharacter={PivotTo=function(_,target)destination=target end}
+s=fresh(pairOwner,1);sendDestination(pairOwner,'Beach')
+check(destination==nil and protections==0 and not s.testBaseline,'Hall Beach teleported or entered test mode')
+s.testBaseline=Profiles.Sanitize(s.data);s.testBeam={}
+sendDestination(pairOwner,'Beach')
+check(destination==nil and protections==0 and endedTestBeams==0 and s.testBeam,'Hall Beach interrupted an active test beam')
+s=fresh(ordinary,1);sendDestination(ordinary,'Arena')
+check(destination==nil and not s.testBaseline,'Hall Arena accepted an ordinary player')
+s=fresh(pairOwner,1);sendDestination(pairOwner,'Arena')
+check(destination==World.TestArenaSpawn and protections==1 and s.testBaseline.level==1,'Hall Arena missed its authored destination')
+sendDestination(pairOwner,'Hub')
+check(destination==World.SafeSpawn and protections==2,'Hall Hub no longer uses the protected entry')
+-- The same routing applies to the standalone Hall via Studio authorization.
+studio=true;game.GameId=0;game.PlaceId=0
+s=fresh(ordinary,1);destination=nil;sendDestination(ordinary,'Beach')
+check(destination==nil and not s.testBaseline,'Standalone Hall exposed Beach')
+sendDestination(ordinary,'Arena');check(destination==World.TestArenaSpawn,'Standalone Hall Arena missed its authored destination')
+-- Published Overworld and the older legacy path keep their established coordinates.
+studio=false;game.GameId=10776634121;game.PlaceId=115277690549844
+World.TestArenaSpawn=nil;Config.CompactCity=originalCompact;Config.ResonanceLayout=nil
+s=fresh(pairOwner,1);sendDestination(pairOwner,'Arena')
+check(destination[1]==Config.CityLayout.Teleports.Arena,'Overworld Arena stopped using its staged layout')
+sendDestination(pairOwner,'Beach');check(destination[1]==Config.CityLayout.Teleports.Beach,'Overworld Beach stopped using its staged layout')
+game.GameId=10769005350;game.PlaceId=90337242377543;game.CreatorId=11499795799;Config.CompactCity=false
+s=fresh(owner,1);sendDestination(owner,'Arena')
+check(destination[1]==0 and destination[2]==6 and destination[3]==0,'Legacy Arena coordinates changed')
+sendDestination(owner,'Beach')
+check(destination[1]==0 and destination[2]==4 and destination[3]==403,'Legacy Beach coordinates changed')
+
 print('PASS '..n..' actual developer access/command/sanitizer assertions; mocked engine, no native or real save validation')
 """
 def assemble(access_source=access,dev_source=dev):
  tool_guard='' if args.baseline else server[server.index('local function onlinePreviewTools('):server.index('local flightBounds=')]
- return preamble+config+between+profiles+helpers+access_source+setup+tool_guard+'\nAccess.PrelaunchAllTesters=false -- retained owner-only policy matrix; enabled policy covered separately\n'+dev_source+'\nlocal function visible(p)return '+visibility+' end\n'
+ return preamble+config+between+profiles+helpers+access_source+setup+tool_guard+'\nAccess.PrelaunchAllTesters=false -- retained owner-only policy matrix; enabled policy covered separately\n'+dev_source+('' if args.baseline else dispatcher)+'\nlocal function visible(p)return '+visibility+' end\n'
 def run(code,expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',encoding='utf-8',delete=False) as f:
   path=Path(f.name);f.write(code)
@@ -250,3 +295,9 @@ else:
   aliased=dev.replace('s.testBaseline=Profiles.Sanitize(s.data)','s.testBaseline=s.data')
   assert aliased!=dev
   run(assemble(dev_source=aliased)+checks,'Baseline or test data aliases original')
+  for old,expected in (
+   (' if command=="Beach" and Config.ResonanceLayout then return end\n','Hall Beach teleported or entered test mode'),
+   ('World.TestArenaSpawn or ','Hall Arena missed its authored destination'),
+  ):
+   assert old in dev
+   run(assemble(dev_source=dev.replace(old,''))+checks,expected)

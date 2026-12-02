@@ -288,15 +288,15 @@ local rally=Instance.new("Model")
 rally.Name="PulseRally"
 rally.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
 rally.Parent=arena
-local rallyZ=Layout.Apron.startZ-24
-disk(rally,"RallyRim",Vector3.new(0,.036,rallyZ),24,.06,gold)
-disk(rally,"RallyInlay",Vector3.new(0,.071,rallyZ),22.5,.06,ink)
+local rallyX,rallyZ=Layout.Rally.x,Layout.Rally.z
+disk(rally,"RallyRim",Vector3.new(rallyX,.036,rallyZ),24,.06,gold)
+disk(rally,"RallyInlay",Vector3.new(rallyX,.071,rallyZ),22.5,.06,ink)
 for i,length in ipairs({3,7,13,8,4}) do
- box(rally,"PulseBar",(i-3)*2.35,.117,rallyZ,1.05,.025,length,gold,false)
+ box(rally,"PulseBar",rallyX+(i-3)*2.35,.117,rallyZ,1.05,.025,length,gold,false)
 end
 for _,side in {-1,1} do
  local from=Vector3.new(side*8,.095,Layout.Apron.startZ-2)
- local to=Vector3.new(side*4,.095,rallyZ+13)
+ local to=Vector3.new(rallyX+side*4,.095,rallyZ+13)
  local seam=CFrame.lookAt((from+to)/2,to)
  block(rally,"LeadIn",Vector3.new(.55,.035,(to-from).Magnitude),seam,gold,false)
 end

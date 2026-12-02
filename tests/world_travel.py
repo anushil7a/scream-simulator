@@ -374,7 +374,11 @@ print("PASS "..count.." actual combat and profile preparation assertions")
 
 
 WORLD = (ROOT / 'prototypes/resonance-arena/CombatWorld.luau').read_text(encoding='utf-8')
+HALL_LAYOUT = (ROOT / 'prototypes/resonance-arena/Layout.luau').read_text(encoding='utf-8')
 HALL_WORLD_SETUP = r'''
+end
+local function hallLayout()
+''' + HALL_LAYOUT + r'''
 end
 local linked=false
 local travelModule,layoutModule={},{}
@@ -395,8 +399,7 @@ local function combatWorld()
  local function require(module)
   if module==travelModule then return gate() end
   assert(module==layoutModule)
-  return {HallEntry={x=0,z=54},PracticeEntry={x=0,z=260},
-   PracticePortal={x=0,z=250},Hall={z=0,depth=152},Practice={z=250,depth=48}}
+  return hallLayout()
  end
  local Vector3={new=function(...)return {...}end}
  local CFrame={lookAt=function(position)return position end}
@@ -413,10 +416,10 @@ game.GameId=10;game.PlaceId=30
 rejected("Standalone Hall accepted configured IDs without a travel gate")
 linked=true;settings={rehearsal=false,universe=10,source=30,destination=20}
 local ok,world=pcall(combatWorld)
-check(ok and world.SafeSpawn[3]==54,"Configured Studio Hall rejected its own runtime")
+check(ok and world.SafeSpawn[3]==hallLayout().HallEntry.z,"Configured Studio Hall rejected its own runtime")
 settings.clientTest=true;studio=false
 ok,world=pcall(combatWorld)
-check(ok and world.SafeSpawn[3]==54,"Configured Roblox-client Hall rejected its own runtime")
+check(ok and world.SafeSpawn[3]==hallLayout().HallEntry.z,"Configured Roblox-client Hall rejected its own runtime")
 studio=true
 rejected("Hall adapter bypassed its configured runtime")
 studio=false;game.PlaceId=20
