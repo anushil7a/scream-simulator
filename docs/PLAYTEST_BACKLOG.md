@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## The watchmakers’ row in Chronos
+
+Two tall workshops now have glazed doors at balcony height. The two shorter ones have attic windows, and their side elevations have framed glazing. A double-faced trade clock marks the central watchmaker. A paved walk connects the three western fronts and branches to each threshold. The sign was recognizable from both ends at player height. [Studio comparison from the approach](images/chronos-workshops-2026-12-01/workshop-row.jpg).
+
+In a local Studio playtest, a Humanoid walked the 90-stud test lane and turned to the watchmaker’s entrance. The original plateau supported all 57 floor probes. No-jump paths returned 24 waypoints in each direction. A temporary solid block caused the route check to fail and removing it restored the pass. The doors are exterior scenery. Physical-device performance and unaided navigation have not been measured.
+
 ## Following the boss Guide from fighting distance
 
 In Stormbreak, the old Guide showed the reward timer near the center, then changed to “Follow the markers” 16 studs from the center. The same player could still hit the Captain there. Boss guides now recognize the combat ring’s horizontal radius and floor-relative height. A crystal, quest or portal retains its own arrival distance. In the landscape iPhone 17 Pro Studio profile, the revised Guide showed “Find the center gap,” “Stay in the clear” and beam cooldown at fighting distance. [Combat samples before and after](images/beam-review-2026-12-01/captain-arena-guide.jpg) show different moments in the encounter.

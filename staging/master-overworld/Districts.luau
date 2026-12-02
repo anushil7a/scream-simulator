@@ -90,7 +90,7 @@ local function titanResonator(parent)
             vec(.62,.032,4.2),mutedBronze,Enum.Material.Metal,false)
     end
 end
-local function workshop(parent,x,z,height,yaw)
+local function workshop(parent,x,z,height,yaw,tradeSign)
     local o=V(x,32,z)*CF(0,math.rad(yaw),0)
     local m=group(parent,"Chronos · horologist workshop")
     block(m,"Ashlar sill",o*V(0,.6,0),vec(18,1.2,14),ink,Enum.Material.Slate,true)
@@ -105,11 +105,93 @@ local function workshop(parent,x,z,height,yaw)
         block(m,"Midnight glazing",o*V(offset,y,-6.46),vec(2.8,h,.28),ink,Enum.Material.Glass,false)
         block(m,"Transom",o*V(offset,y+.7,-6.65),vec(3,.2,.25),brass,Enum.Material.Metal,false)
     end
-    block(m,"Cantilever balcony",o*V(0,height-.8,-7),vec(9,.65,2.8),ink,Enum.Material.Metal,true)
-    for _,x2 in ipairs({-4,0,4}) do
-        block(m,"Baluster",o*V(x2,height+.1,-8.2),vec(.3,1.5,.3),brass,Enum.Material.Metal,false)
+    local glass=Color3.fromRGB(63,94,111)
+    local function upper(name,px,py,pz,sx,sy,sz,color,material,solid)
+        return block(m,name,o*V(px,py,pz),vec(sx,sy,sz),color,material,solid)
     end
-    block(m,"Rail",o*V(0,height+.85,-8.2),vec(8.4,.25,.3),brass,Enum.Material.Metal,false)
+    upper("Limestone eave course",0,height+.77,-6.085,16.12,.28,.38,pale,Enum.Material.Limestone,false)
+    if height>=12 then
+        local floor=height-4.45
+        local wide=height>=16
+        local doorWidth=wide and 4.45 or 3.65
+        local deckWidth=wide and 9 or 7.8
+        upper("Cantilever balcony",0,floor-.325,-7,deckWidth,.65,2.8,ink,Enum.Material.Metal,true)
+        upper("Bronze balcony threshold",0,floor+.055,-6.28,doorWidth+.24,.11,.62,brass,Enum.Material.Metal,false)
+        upper("Limestone balcony architrave",0,floor+2.48,-6.10,doorWidth+.68,5.02,.4,pale,Enum.Material.Limestone,false)
+        upper("Dark balcony door frame",0,floor+2.38,-6.34,doorWidth,4.76,.24,ink,Enum.Material.Metal,false)
+        for _,side in ipairs({-1,1}) do
+            upper("Glazed balcony door leaf",side*doorWidth*.235,floor+2.73,-6.49,doorWidth*.41,3.54,.12,glass,Enum.Material.Glass,false)
+            upper("Recessed door kickplate",side*doorWidth*.235,floor+.57,-6.49,doorWidth*.41,.56,.12,navy,Enum.Material.Metal,false)
+            upper("Cantilever corbel",side*(deckWidth/2-1.1),floor-.98,-6.47,.6,1.4,1.3,ink,Enum.Material.Slate,false)
+        end
+        upper("Glazed door transom",0,floor+3.48,-6.59,doorWidth,.15,.14,brass,Enum.Material.Metal,false)
+        for _,post in ipairs({-1,-.5,.5,1}) do
+            upper("Baluster",post*(deckWidth/2-.22),floor+.64,-8.2,.24,1.28,.24,brass,Enum.Material.Metal,false)
+        end
+        upper("Rail",0,floor+1.29,-8.2,deckWidth-.2,.22,.28,brass,Enum.Material.Metal,false)
+    else
+        -- The shorter shops have enough height for an attic light but no full second-storey door.
+        local width=height==10 and 3.7 or 4.6
+        local y=height-1.17
+        upper("Attic window casing",0,y,-6.18,width,2.44,.42,brass,Enum.Material.Metal,false)
+        upper("Attic window glazing",0,y,-6.45,width-.42,1.92,.16,glass,Enum.Material.Glass,false)
+        upper("Attic window mullion",0,y,-6.56,.16,1.97,.14,ink,Enum.Material.Metal,false)
+        upper("Limestone attic sill",0,y-1.18,-6.34,width+.45,.22,.75,pale,Enum.Material.Limestone,false)
+    end
+    for _,side in ipairs({-1,1}) do
+        local y=height>=16 and height-2.45 or height-2.1
+        local z=height>=16 and -.8 or 1.5
+        upper("Side light stone casing",side*8.085,y,z,.35,2.7,3.7,pale,Enum.Material.Limestone,false)
+        upper("Side light glazing",side*8.32,y,z,.17,2.18,3.18,glass,Enum.Material.Glass,false)
+        upper("Side light brass sill",side*8.25,y-1.32,z,.52,.2,3.9,brass,Enum.Material.Metal,false)
+    end
+    if tradeSign then
+        local iron=Color3.fromRGB(61,70,73)
+        local ivory=Color3.fromRGB(224,213,183)
+        local patina=Color3.fromRGB(139,111,78)
+        local signX,signY=5.9,9.7
+        upper("Clock sign wall plate",signX,11.89,-6.08,.55,2.34,.4,iron,Enum.Material.Metal,false)
+        upper("Projecting iron arm",signX,12.23,-7.71,.27,.36,3.62,iron,Enum.Material.Metal,false)
+        upper("Clock hanger",signX,11.94,-9.02,.24,.55,.27,iron,Enum.Material.Metal,false)
+        local clock=o*V(signX,signY,-9.02)*CF(0,math.rad(22),0)
+        local function disc(name,frame,thickness,diameter,color,material)
+            local wheel=block(m,name,frame,vec(thickness,diameter,diameter),color,material,false)
+            wheel.Shape=Enum.PartType.Cylinder
+        end
+        disc("Turned clock casing",clock,.47,4.25,patina,Enum.Material.Metal)
+        for _,side in ipairs({-1,1}) do
+            local faceX=side*.3
+            disc("Clock enamel dial",clock*V(side*.254,0,0),.065,3.79,ivory,Enum.Material.SmoothPlastic)
+            for index=0,11 do
+                local angle=index*math.pi/6
+                block(m,"Clock dial index",clock*V(faceX,0,0)*CF(angle,0,0)*V(0,1.56,0),
+                    vec(.045,index%3==0 and .25 or .16,.11),iron,Enum.Material.SmoothPlastic,false)
+            end
+            for index,angle in ipairs({-side*math.rad(56),side*math.rad(43)}) do
+                local length=index==1 and .9 or 1.35
+                block(m,"Clock hand",clock*V(side*.338,0,0)*CF(angle,0,0)*V(0,length/2-.13,0),
+                    vec(.06,length,index==1 and .16 or .105),ink,Enum.Material.Metal,false)
+            end
+            disc("Clock pin",clock*V(side*.393,0,0),.08,.25,patina,Enum.Material.Metal)
+        end
+    end
+end
+
+local function chronosShopWalk(parent)
+    local walk=group(parent,"Chronos · shop walk")
+    local stone=Color3.fromRGB(172,165,151)
+    local edge=Color3.fromRGB(122,119,111)
+    local threshold=Color3.fromRGB(188,177,151)
+    -- Seat the paving into the surveyed y32 ground. The original plateau remains the walk surface.
+    block(walk,"Flush shop walk",V(-500,32.018,-300),vec(6,.076,88),stone,Enum.Material.Pavement,false).CastShadow=false
+    for _,side in ipairs({-1,1}) do
+        block(walk,"Inset shop walk edge",V(-500+side*2.84,32.027,-300),vec(.22,.072,87.8),edge,Enum.Material.Slate,false).CastShadow=false
+    end
+    for _,site in ipairs({{-518,-327,-85},{-519,-298,-91},{-516,-270,-96}}) do
+        local x,z,yaw=table.unpack(site)
+        local frontage=V(x,32,z)*CF(0,math.rad(yaw),0)
+        block(walk,"Flush shop threshold",frontage*V(0,.031,-11.76),vec(4.5,.08,9.7),threshold,Enum.Material.Pavement,false).CastShadow=false
+    end
 end
 
 local function amphitheatreRetainingFace(parent)
@@ -207,7 +289,8 @@ return function(parent)
     amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
     workshop(parent,-518,-327,12,-85)
-    workshop(parent,-519,-298,17,-91)
+    workshop(parent,-519,-298,17,-91,true)
     workshop(parent,-516,-270,10,-96)
     workshop(parent,-447,-225,11,170)
+    chronosShopWalk(parent)
 end

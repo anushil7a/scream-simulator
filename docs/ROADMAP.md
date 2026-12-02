@@ -1,5 +1,7 @@
 # Scream Simulator development roadmap
 
+The [Chronos workshop row](PLAYTEST_BACKLOG.md#the-watchmakers-row-in-chronos) connects three shopfronts to a single paved walk. Local Studio traversal reached the clockmaker’s threshold.
+
 ## Microphone recovery during a spar
 
 The [touch retry shortcut](PLAYTEST_BACKLOG.md#recovering-from-a-failed-local-microphone-check) opens Settings at the existing retry control. The extra microphone panel previously covered part of a Rookie attack warning. The next device check is a real denied-permission and recovery cycle on touch hardware.
