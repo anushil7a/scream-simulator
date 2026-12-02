@@ -1269,6 +1269,40 @@ function academy.typhonEscape(model,warning,markers,now,position)
   end
  end
 end
+function academy.sirenGapBearing(markers,position,camera)
+ if not camera then return end
+ local forward=camera.CFrame.LookVector
+ forward=Vector3.new(forward.X,0,forward.Z)
+ if forward.Magnitude<.15 then return end
+ for _,lane in ipairs(markers) do
+  if lane.Name~="Hazard" or not lane:IsA("Part") or lane.Shape.Name~="Block"
+   or lane.CFrame.UpVector.Y<.999 or lane.Size.Z<=lane.Size.X*2
+   or not lane:FindFirstChild("TwinSirensTop") then return end
+ end
+ local a,b=markers[1],markers[2]
+ local separation=a.CFrame:PointToObjectSpace(b.Position)
+ if math.abs(a.CFrame.RightVector:Dot(b.CFrame.RightVector))<.999
+  or math.abs(separation.Z)>.1 or math.abs(separation.Y)>.1
+  or math.abs(a.Size.X-b.Size.X)>.1 or math.abs(a.Size.Z-b.Size.Z)>.1
+  or math.abs(separation.X)<=(a.Size.X+b.Size.X)/2 then return end
+ for index,lane in ipairs(markers) do
+  local localPoint=lane.CFrame:PointToObjectSpace(position)
+  if math.abs(localPoint.X)<=lane.Size.X/2 and math.abs(localPoint.Z)<lane.Size.Z/2-1 then
+   -- The gap runs parallel to both lanes. Axial distance from their midpoint is irrelevant.
+   local other=markers[3-index]
+   local side=math.sign(lane.CFrame:PointToObjectSpace(other.Position).X)
+   local normal=lane.CFrame.RightVector*side
+   forward=forward.Unit
+   local across=normal:Dot(forward:Cross(Vector3.yAxis))
+   local along=normal:Dot(forward)
+   if math.abs(across)>.85 then return across>0 and "Gap right" or "Gap left" end
+   if math.abs(along)>.85 then return along>0 and "Gap ahead" or "Gap behind" end
+   if math.abs(across)>.45 and math.abs(along)>.45 then
+    return (along>0 and "Gap ahead-" or "Gap back-")..(across>0 and "right" or "left")
+   end
+  end
+ end
+end
 function academy.committedBossHint(model,now,position)
  local warning=model:FindFirstChild("DodgeWarning")
  if not warning then return nil end
@@ -1282,6 +1316,11 @@ function academy.committedBossHint(model,now,position)
  local hint=warning:GetAttribute("BossAttackHint")
  if type(hint)~="string" or hint=="" then return nil end
  local cue=academy.BossRules.DodgeHint(hint,children,position)
+ if position and cue==hint and count==2 and model.Name=="leviathan" and now<deadline
+  and model:GetAttribute("BossState")=="Windup" and model:GetAttribute("BossAttackStyle")=="TwinSirens"
+  and academy.BossRules.WarningTargets(p.Character,"leviathan",serial) then
+  return academy.sirenGapBearing(children,position,workspace.CurrentCamera) or hint
+ end
  if position and cue==hint and count==2 and model.Name=="typhon"
   and model:GetAttribute("BossAttackStyle")=="TremorCross"
   and academy.BossRules.WarningTargets(p.Character,"typhon",serial) then
@@ -2212,6 +2251,11 @@ function academy.bossGuideArrival(id,minimumLevel,serverNow,voiceCooldown,shield
    local root=character:FindFirstChild("HumanoidRootPart")
    local hint=root and not academy.trainingMovement and academy.committedBossHint(boss,serverNow,root.Position)
    if hint=="Stay in the clear" then return hint,"Stay\nclear","Stay clear" end
+   if hint and string.sub(hint,1,4)=="Gap " then
+    local depth,side=string.match(hint,"^Gap (%a+)%-(%a+)$")
+    local tight=depth and ((depth=="ahead" and "Ahead" or "Back").."\n"..side) or "Gap\n"..string.sub(hint,5)
+    return hint,tight,hint
+   end
    if hint and string.sub(hint,1,5)=="Move " then return hint,("Move\n"..string.sub(hint,6)),hint end
    if hint then return hint,"Move\nclear","Move clear" end
    return "Incoming attack","Attack"

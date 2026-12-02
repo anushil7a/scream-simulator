@@ -268,6 +268,18 @@ markers={{Name='Hazard',IsA=function(_,class)return class=='Part' end,
 check("Whispering Metronome · Lv 10\nLeave the sweep lane")
 academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
 assert(academy.compactObjective.Text=="Move clear\nClear guide","Compact guide hid how to react")
+-- Feed the bearing from the encounter classifier through both actual compact guide layouts.
+local committedHint=academy.committedBossHint
+for _,bearing in ipairs({"left","right","ahead","behind","ahead-left","ahead-right","back-left","back-right"}) do
+ academy.committedBossHint=function()return "Gap "..bearing end
+ academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
+ assert(academy.compactObjective.Text=="Gap "..bearing.."\nClear guide","Compact guide lost the gap bearing")
+ academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
+ local depth,side=string.match(bearing,"^(%a+)%-(%a+)$")
+ local expected=depth and ((depth=="ahead" and "Ahead" or "Back").."\n"..side) or "Gap\n"..bearing
+ assert(academy.compactObjective.Text=="CLEAR\n"..expected,"Tight guide lost the gap bearing")
+end
+academy.committedBossHint=committedHint
 root.Position={X=7,Y=0,Z=0}
 check("Whispering Metronome · Lv 10\nStay in the clear")
 academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)

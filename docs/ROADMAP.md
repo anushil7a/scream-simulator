@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Reading the Captain’s Twin Sirens while firing
+
+When a player stood in one of the Captain’s two marked lanes, the ordinary phone camera compressed the gap into a thin band behind the avatar. The boss card, zone status and tracked guide now give the gap’s direction relative to the camera. In the same committed strike the cue changed from “Gap left” to “Stay in the clear,” then to “Gap back-right” after the player crossed into the opposite lane and turned the camera. [Before and after](images/stormbreak-2026-12-02/gap-bearing.jpg) · [Playtest conditions](PLAYTEST_BACKLOG.md#finding-the-captains-gap-while-aiming)
+
 ## Seeing the level-30 beam while aiming at a boss
 
 With Aurelia under the reticle on the iPhone landscape profile, the avatar hid almost the entire level-30 beam. The two streams now spread earlier and stay apart through the middle of the shot. Their tips are visible on both sides of the player while the boss stays in view. From the side, both streams meet at the impact point. Beam Collection now explains the visual unlock every ten levels and the audio effect of equipping a sound. [Matched phone views](images/beam-unlocks-2026-12-02/centered-phone-before-after.jpg) · [Test conditions and limits](reviews/BEAM_MILESTONES_2026_11_16.md#level-20-and-30-on-phone-and-xbox-profiles)

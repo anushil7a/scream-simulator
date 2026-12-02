@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding the Captain’s gap while aiming
+
+At level 70, the harbor approach put Seagull Siren Captain under the ordinary phone reticle. Fifteen server beam updates took him from 1,100 to 918 HP. When the player stood in a Twin Sirens lane, the strike took 47 HP. The near-horizontal view squeezed the marked strips into a thin band near the avatar’s feet. Both warning labels said “Find the center gap.” An independent reviewer could read the words but could not identify the safe side from that frame. A replay at the same approach showed that walking about five studs toward the gap preserved all 328 HP.
+
+The warning now locates the gap relative to the player’s camera, using the perpendicular between the committed lanes. The direction can change as the camera turns. Inside the gap the cue becomes “Stay in the clear.” At a lane end, in the margin just past its edge, or with incomplete geometry the HUD retains the general warning. The player chooses a walkable route toward the indicated side.
+
+On the final local Overworld (`6abb90ac4d9d`), the player crossed through the gap during a single Twin Sirens warning. The initial lane showed “Gap left.” After the crossing and a camera turn, the opposite lane showed “Gap back-right.” The measured horizontal direction at that point had equal rightward and backward components. The zone label and tracked guide both fitted on the 666 × 374 landscape phone profile. Standing in the second lane cost 47 HP. The warning expired and the guide returned to “Keep aiming.” [Matched approach and diagonal views](images/stormbreak-2026-12-02/gap-bearing.jpg)
+
+In a separate final phone encounter the player stopped in the gap, kept all 328 HP at impact, and reduced the Captain from 1,100 to 1,000 HP. On the 1919 × 1079 Xbox One profile, the back-right bearing fitted in the guide and zone status with gamepad mode active. The independent reviewer could read the direction even when the aim card was out of view. The smallest abbreviated guide layouts also have automated text-selection coverage. Unaided reaction on a physical phone and controller remains a playtest gate. [Safe gap on phone](images/stormbreak-2026-12-02/phone-safe-gap.jpg) · [Xbox diagonal](images/stormbreak-2026-12-02/xbox-diagonal.jpg)
+
+A separate Cutlass Broadside test covered the melee attack. Standing within the marked strip cost 59 HP and triggered knockback. Walking back about six studs cleared the strip and preserved all 328 HP. Those trials used a synthetic beam aimed at the Captain’s core. The Twin Sirens approach used the normal reticle. Both ran in local Studio with synthetic voice input and scripted character movement. [Standing and retreating during Broadside](images/stormbreak-2026-12-02/broadside.jpg)
+
 ## Aurelia’s entrance, galleries and beam sightlines
 
 The local Overworld rehearsal with source prefix `3c450b43c4cf` has a nine-stone east arch and five perimeter galleries. The desktop and iPhone 7 landscape emulator comparisons use matching cameras for the original and rebuilt arena. All twelve spring stones intersect their capitals in the final Studio model. The 32 solid finish parts, 35 seat tiers and four original cover blocks retain their physical properties. Some tier undersides are still visible from the west passage. [Desktop comparison](images/aurelia-coliseum-2026-12-02/comparison-desktop.jpg) · [Emulated phone comparison](images/aurelia-coliseum-2026-12-02/comparison-phone.jpg)

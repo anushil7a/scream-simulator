@@ -247,6 +247,70 @@ do
  assert(casts==before,"Metronome direction ran a spatial query")
  print("PASS Metronome short escape cue, actual and rotated width axis, fallback, outside-safe, and no spatial queries")
 end
+do
+ sourceBossId="leviathan";boss.Name=sourceBossId;targetSerial=7
+ attributes.BossAttackStyle="TwinSirens";attributes.BossAttackImpactSerial=nil
+ metadata.BossMarkerCount=2;metadata.BossAttackHint="Find the center gap"
+ local generic=metadata.BossAttackHint
+ local yaw=.54
+ local right=v(math.cos(yaw),0,-math.sin(yaw))
+ local axial=v(math.sin(yaw),0,math.cos(yaw))
+ local center=v(12,.5,-27)
+ local function lane(offset)
+  local part=bar(false)
+  part.Size={X=4,Z=64};part.Position=center+right*offset
+  part.CFrame.RightVector=right;part.CFrame.UpVector=Vector3.yAxis
+  function part.CFrame:PointToObjectSpace(point)
+   local d=point-part.Position
+   return v(d:Dot(right),d.Y,d:Dot(axial))
+  end
+  function part:FindFirstChild(name)return name=="TwinSirensTop" and {} end
+  return part
+ end
+ local left,rightLane=lane(-6),lane(6)
+ markers={left,rightLane}
+ local function at(expected,offset,depth,why,now)
+  local point=center+right*offset+axial*depth
+  cue(expected,now or 10,point.X,point.Z,why)
+ end
+ local before=casts
+ workspace.CurrentCamera={CFrame={LookVector=(-axial+v(0,-.7,0)).Unit}}
+ at("Gap left",6,25,"Aim along long lane pointed toward midpoint")
+ markers={rightLane,left}
+ at("Gap left",6,-25,"Reordered lanes reversed bearing")
+ at("Gap right",-6,-25,"Moving to opposite lane did not reverse bearing")
+ workspace.CurrentCamera.CFrame.LookVector=right
+ at("Gap ahead",-6,23,"Rotated camera lost forward bearing")
+ at("Gap behind",6,23,"Rotated camera lost rear bearing")
+ for _,case in ipairs({
+  {45,"Gap ahead-right"},{135,"Gap ahead-left"},{225,"Gap back-left"},{315,"Gap back-right"},
+  {1,"Gap right"},{31,"Gap right"},{33,"Gap ahead-right"},{57,"Gap ahead-right"},{59,"Gap ahead"},{89,"Gap ahead"}
+ }) do
+  local angle=math.rad(case[1])
+  workspace.CurrentCamera.CFrame.LookVector=(-axial*math.cos(angle)+right*math.sin(angle)+v(0,.55,0)).Unit
+  markers={left,rightLane}
+  at(case[2],-6,23,"Oblique camera lost a gap axis at "..case[1])
+  markers={rightLane,left}
+  at(case[2],-6,-25,"Oblique bearing changed with marker order or axial position")
+ end
+ workspace.CurrentCamera.CFrame.LookVector=v(.01,1,0).Unit
+ at(generic,6,23,"Nearly vertical view claimed a bearing")
+ workspace.CurrentCamera.CFrame.LookVector=-axial
+ at(generic,6,31.5,"Lane end claimed a perpendicular bearing")
+ at(generic,8.5,0,"Warning margin claimed an in-lane bearing")
+ at("Stay in the clear",0,10,"Clear gap advertised movement")
+ at(generic,6,0,"Late tell advertised a bearing",13.1)
+ targetSerial=0;at(generic,6,0,"Untargeted captain cue got a bearing");targetSerial=7
+ left.Position+=axial
+ at(generic,6,0,"Misaligned lane centers got a bearing");left.Position-=axial
+ left.CFrame.RightVector=axial
+ at(generic,6,0,"Crossing lanes got a bearing");left.CFrame.RightVector=right
+ attributes.BossAttackStyle="CutlassBroadside";at(generic,6,0,"Other attack received siren bearing")
+ attributes.BossAttackStyle="TwinSirens";markers={rightLane}
+ at(nil,6,0,"Partial pair supplied guidance")
+ assert(casts==before,"Siren bearing queried the world")
+ print("PASS Captain bearings from yawed lane transforms and rotated camera")
+end
 """
 
 pre_gate = client.index(' if academy.aimedBossWarning and aimVisible')
@@ -281,6 +345,10 @@ for fragment, replacement, expected in [
     ("forward:Dot(cached.forward)>.985", "true", "Rotation retained stale screen direction"),
     ("local axis=marker.CFrame.RightVector", "local axis=v(1,0,0)", "Rotated warning did not use its actual width axis"),
     ("if longitudinal-lateral>.25 then", "if false then", "Rotated camera did not show the longitudinal escape"),
+    ("local normal=lane.CFrame.RightVector*side", "local normal=((a.Position+b.Position)*.5-position).Unit", "Aim along long lane pointed toward midpoint"),
+    ("local other=markers[3-index]", "local other=markers[1]", "Reordered lanes reversed bearing"),
+    ("math.abs(localPoint.Z)<lane.Size.Z/2-1", "math.abs(localPoint.Z)<=lane.Size.Z/2", "Lane end claimed"),
+    ('(along>0 and "Gap ahead-" or "Gap back-")','"Gap ahead-"',"Oblique camera lost a gap axis at 225"),
 ]:
     assert source.count(fragment) == 1
     control = run(source.replace(fragment, replacement))

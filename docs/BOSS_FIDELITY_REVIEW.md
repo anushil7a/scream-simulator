@@ -8,6 +8,8 @@ The Blender export changes the two tails and adds two seams. The other six actor
 
 A moving field view also showed a connected split garment. An older encounter fixture produced 16 synthetic beam updates without changing either health value. That run did not establish impact behavior with the final coat.
 
+A later playtest used the harbor approach and the ordinary phone follow camera. At level 70, 15 server beam updates took the Captain from 1,100 to 918 HP. Standing in Twin Sirens cost the player 47 HP. The old fixture's miss remains unexplained. [Harbor combat and escape checks](PLAYTEST_BACKLOG.md#finding-the-captains-gap-while-aiming)
+
 ## Aurelia’s armored boots
 
 In the original field view both ivory greaves ended in plain black rectangular boots. Two Blender studies kept the sole footprint, heel height and ankle overlap. The faceted toe study took 326 local parts for Aurelia, versus 292 before. A sloping gold cap, bronze nose and dark midfoot support on each foot took 300 parts. Independent review preferred the simpler construction at the captured sizes. The gold toe stays visible during a stride and at arena distance, though the sole remains rectangular. [Matched native front, stride and field views](images/beam-review-2026-12-01/aurelia-sabatons.jpg). The foreground actor is the compared rig in these staged poses.
