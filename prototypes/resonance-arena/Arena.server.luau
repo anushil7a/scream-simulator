@@ -145,6 +145,7 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  prompt.HoldDuration=.25
  prompt.MaxActivationDistance=10
  prompt.RequiresLineOfSight=false
+ if crossPlace and apron then prompt:AddTag("HallTravelPortal") end
  prompt.Parent=anchor
  if crossPlace then
   crossPlace.Bind(prompt)

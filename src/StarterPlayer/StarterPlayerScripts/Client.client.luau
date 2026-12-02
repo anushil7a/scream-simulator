@@ -259,6 +259,7 @@ local subtitle=label(modal,"Train for XP. Unlock a new beam style every ten leve
 local renderedMenuKey,renderedTab
 local renderRevision=0
 local function closeMenu()
+ if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end
  academy.focusMicRetry=nil
  modal.Visible=false
  academy.menuNoticeRequested=nil
@@ -1823,6 +1824,7 @@ function academy.worldTravelButton(makeButton)
   remote:FireServer()
  end)
  academy.surface(control,gold)
+ return control
 end
 ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)
 -- Guidance is session-local and can only be selected by an explicit button.
@@ -2562,6 +2564,7 @@ render=function()
   end,color)
  end
  clearShop()
+ if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end
  mapDot=nil
  narrow=academy.sidebarMenu==true or gui.AbsoluteSize.X-24<620
  if academy.gamepad and modal.Visible and not GuiService.MenuIsOpen then
@@ -2651,7 +2654,17 @@ render=function()
   title.Text="RESONANCE HALL";subtitle.Text="Combat & travel"
   local combat="Fight past the safe apron once your spawn shield ends."
   if Config.ResonanceTravel then
-   academy.worldTravelButton(button)
+   local travel=academy.worldTravelButton(button)
+   if travel then
+    local tab=tabs.Quests
+    tab.NextSelectionDown=travel
+    travel.NextSelectionUp=tab
+    academy.clearHallTravelFocus=function()
+     tab.NextSelectionDown=nil
+     travel.NextSelectionUp=nil
+     academy.clearHallTravelFocus=nil
+    end
+   end
    local route="Use the cyan overworld portal or travel button. Wait 10 seconds after combat, then stand still for 5 seconds."
    local mode=Config.ResonanceTravelLinked and "Enter the overworld." or "This preview stays in the Hall."
    info(combat.."\n\nOVERWORLD\n"..route.." "..mode,100)
@@ -3198,6 +3211,42 @@ local function refreshQuestObjects()
  local objects=world and world:FindFirstChild("QuestObjects")
  if not objects then return end
  for _,object in objects:GetChildren() do refreshQuestObject(object) end
+end
+do
+ local tags=game:GetService("CollectionService")
+ local tag=Config.ResonanceLayout and "HallTravelPortal" or "CityTravelPortal"
+ local radii={}
+ local function restore(prompt)
+  local radius=radii[prompt]
+  if radius then
+   radii[prompt]=nil
+   if prompt.MaxActivationDistance==0 then prompt.MaxActivationDistance=radius end
+  end
+ end
+ local function update(prompt)
+  if modal.Visible or devPanel.Visible or conversationPanel.Visible then
+   if prompt.MaxActivationDistance>0 and not radii[prompt] then
+    -- Suppress native input locally without taking ownership of prompt.Enabled.
+    radii[prompt]=prompt.MaxActivationDistance
+    prompt:InputHoldEnd()
+    prompt.MaxActivationDistance=0
+   end
+  else
+   restore(prompt)
+  end
+ end
+ local function refresh()
+  for _,prompt in tags:GetTagged(tag) do update(prompt) end
+ end
+ connectClient(tags:GetInstanceAddedSignal(tag),update)
+ connectClient(tags:GetInstanceRemovedSignal(tag),restore)
+ for _,panelRoot in {modal,devPanel,conversationPanel} do
+  connectClient(panelRoot:GetPropertyChangedSignal("Visible"),refresh)
+ end
+ ownClient(function()
+  for prompt in radii do restore(prompt) end
+ end)
+ refresh()
 end
 function academy.layoutCityTravelPrompt(prompt,viewport)
  local landscapeOffset=prompt:GetAttribute("LandscapeUIOffset")
@@ -4364,9 +4413,11 @@ connectClient(UIS.JumpRequest,function()
  if h and h.FloorMaterial==Enum.Material.Air and data.movementPass and not data.inWarZone and not blocked() then action:FireServer("ExtraJump") end
 end)
 
-connectClient(remotes.ChildAdded,function(child)
+function academy.travelRemoteChanged(child)
  if child.Name=="PortalTravelRequest" and modal.Visible and render and (selected=="Map" or selected=="Quests") then
   renderedMenuKey=nil
   render()
  end
-end)
+end
+connectClient(remotes.ChildAdded,academy.travelRemoteChanged)
+connectClient(remotes.ChildRemoved,academy.travelRemoteChanged)

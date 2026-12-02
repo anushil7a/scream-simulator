@@ -17,7 +17,9 @@ def build(c, hall=False):
  rules=c[rules_start:c.index(' elseif selected=="Quests" then',rules_start)]
  travel_start=c.index('function academy.worldTravelButton(')
  travel_button=c[travel_start:c.index('ownClient(',travel_start)]
- return SETUP+mode+TRAVEL_SETUP+travel_button+TRAVEL_CHECKS+helpers+'\n'+map_availability+'\n'+register+'\nlocal function layout(width,shortLandscape,height) local viewport={Y=height or 650};local tabY=height and 44 or 88;local menuHeight=viewport.Y-16;local layoutChanged=true;modal.Size=UDim2.fromOffset(width,menuHeight)\n'+layout+'\nend\nlocal function select(name) selected=name\n'+selection+'\nend\n'+(HALL_CHECKS if hall else CHECKS)+AUDIO_SETUP+city_audio+AUDIO_CHECKS+(RULES_SETUP+rules+RULES_CHECKS if hall else "")
+ focus_state=c[c.index('local renderedMenuKey,renderedTab'):c.index('button(modal,"Close","X"')]
+ redraw_cleanup=c[c.index(' end,color)\n end\n',c.index('render=function()'))+len(' end,color)\n end\n'):c.index(' mapDot=nil',c.index('render=function()'))]
+ return SETUP+mode+TRAVEL_SETUP+travel_button+TRAVEL_CHECKS+helpers+'\n'+map_availability+'\n'+register+'\nlocal function layout(width,shortLandscape,height) local viewport={Y=height or 650};local tabY=height and 44 or 88;local menuHeight=viewport.Y-16;local layoutChanged=true;modal.Size=UDim2.fromOffset(width,menuHeight)\n'+layout+'\nend\nlocal function select(name) selected=name\n'+selection+'\nend\n'+(HALL_CHECKS if hall else CHECKS)+AUDIO_SETUP+city_audio+AUDIO_CHECKS+(RULES_SETUP+focus_state+travel_button+RULES_RENDER+redraw_cleanup+rules+RULES_CHECKS if hall else "")
 SETUP=r'''
 local made={};local Instance={new=function(class)local o={ClassName=class,PaddingLeft={Scale=0,Offset=0},PaddingRight={Scale=0,Offset=0}};table.insert(made,o);return o end}
 local UDim={new=function(s,o)return {Scale=s,Offset=o}end}
@@ -196,14 +198,22 @@ print("PASS world-specific City Audio control")
 RULES_SETUP=r'''
 local title,subtitle={},{}
 local cards={}
-local buttonCount=0
-function academy.worldTravelButton(makeButton) check(type(makeButton)=="function","Missing input handler");buttonCount+=1 end
+local function clearShop()end
+local live
+local function button(_,name,_,_,_,callback)
+ live={Name=name,callback=callback}
+ return live
+end
+function academy.surface()end
 local function info(text)table.insert(cards,text)end
+'''
+RULES_RENDER=r'''
 local function renderRules()
- buttonCount=0;table.clear(cards)
+ live=nil;table.clear(cards)
 '''
 RULES_CHECKS=r'''
 end
+remote.Parent=remotes
 for _,rehearsal in ipairs({false,true})do
  Config.ResonanceTravel=rehearsal
  renderRules()
@@ -211,7 +221,7 @@ for _,rehearsal in ipairs({false,true})do
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
  check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
  check(portal:find("cyan",1,true),"Hall Rules lost portal guidance")
- check(buttonCount==(rehearsal and 1 or 0),"Hall travel button in wrong mode")
+ check((live~=nil)==rehearsal,"Hall travel button in wrong mode")
  check(portal:find(rehearsal and "OVERWORLD" or "TRAINING LANDING",1,true),"Hall Rules misnamed the destination")
  check((portal:find("stays in the Hall",1,true)~=nil)==rehearsal,"Hall Rules describe the wrong travel mode")
  check((portal:find("return portal",1,true)~=nil)==not rehearsal,"Hall Rules give the wrong route back")
@@ -222,7 +232,21 @@ renderRules()
 local _,linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
 check(linked and linked:find("Enter the overworld",1,true) and not linked:find("stays in the Hall",1,true),
  "Linked Hall Rules still advertise a same-place preview")
-print("PASS Hall combat and portal rules in all three playable modes")
+local tab=tabs.Quests
+check(live and tab.NextSelectionDown==live and live.NextSelectionUp==tab,"Rules direction misses travel")
+local previous=live
+renderRules()
+check(live~=previous and not previous.NextSelectionUp and tab.NextSelectionDown==live,"Redraw retained old travel link")
+previous=live
+closeMenu()
+check(not tab.NextSelectionDown and not previous.NextSelectionUp,"Close retained travel link")
+modal.Visible=true
+renderRules()
+remote=nil
+previous=live
+renderRules()
+check(not live and not tab.NextSelectionDown and not previous.NextSelectionUp,"Unavailable remote retained travel link")
+print("PASS Hall rules, down/up directions, redraw, close, and missing remote")
 '''
 def run(c, hall=False):
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:p=Path(f.name)
@@ -260,7 +284,11 @@ if __name__=='__main__':
   rules_mutations=[
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
    ('or "This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
-   ('   academy.worldTravelButton(button)\n   local route=', '   local route=', 'Hall travel button in wrong mode'),
+   ('local travel=academy.worldTravelButton(button)', 'local travel=nil', 'Hall travel button in wrong mode'),
+   ('tab.NextSelectionDown=travel','tab.NextSelectionDown=nil','Rules direction misses travel'),
+   ('travel.NextSelectionUp=tab','travel.NextSelectionUp=nil','Rules direction misses travel'),
+   ('if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end\n mapDot=nil','mapDot=nil','Redraw retained old travel link'),
+   ('local function closeMenu()\n if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end', 'local function closeMenu()', 'Close retained travel link'),
   ]
   for old,new,message in rules_mutations:
    assert old in source,old

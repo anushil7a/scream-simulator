@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Gamepad travel from both worlds
+
+On the original Hall rehearsal, pressing Down once from Rules selected the whole scrolling panel. A jumped the avatar there. At the cyan arch, holding X while the game menu was visible also began a world transfer. [Original and corrected Rules focus](images/controller-travel-2026-12-02/first-down.jpg).
+
+In the corrected zero-ID pair (`fae3fe09054b`), Studio's Xbox emulator generated Gamepad1 input. From a fresh Hall spawn, Y opened Gear. Two Right presses and A opened Rules. One Down selected Travel to Overworld, Up returned to Rules, and Down followed by A closed the menu and started the five-second channel. The avatar stayed grounded. At the physical portal, opening Rules during an X hold cancelled the hold. Closing Rules while X remained held produced no transfer. A fresh X hold succeeded; another attempt cancelled when the avatar walked about four studs. [Physical prompt with Rules open and closed](images/controller-travel-2026-12-02/portal-prompt.jpg).
+
+From the Nexus spawn, the avatar approached the reciprocal portal using the sticks. Holding X for 390 ms with Gear open produced no request. Closing Gear and holding X again showed the channel and then the same-place rehearsal result five seconds later. These tests verify local input, UI focus and server channel behavior. Cross-server arrival, real headsets, and physical Xbox and PlayStation controls still need private-client tests.
+
 ## Walking past the Nexus and Academy planters
 
 The matched east-plaza camera showed one grass sphere beneath a plaza tree and two smooth spheres in the rectangular bed behind it. The final zero-ID Overworld rehearsal (`c5e768db64a9`) replaces fourteen spheres with ten plants, each with four visual unions. The four shades and unequal foliage masses are visible from the approach, with the taller buildings and fountain still visible in the distance. Fine dotted seams can be seen close to some facets. [Before and after at player height](images/nexus-planters-2026-12-02/plaza-desktop.jpg), [phone profile](images/nexus-planters-2026-12-02/plaza-phone.jpg) and [detail](images/nexus-planters-2026-12-02/shrub-detail.jpg).

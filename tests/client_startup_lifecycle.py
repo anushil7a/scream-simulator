@@ -40,7 +40,7 @@ local methods={}
 local mt={__index=function(t,k)
  if methods[k] then return methods[k] end
  if k=="Parent" or k=="dead" then return nil end
- if k=='Destroying' or k=='ChildAdded' or k=='AncestryChanged' or k=='Activated' or k=='InputBegan' or k=='InputChanged' or k=='InputEnded' or k=='OnClientEvent' or k=='CharacterAdded' or k=='CharacterRemoving' or k=='PlayerRemoving' or k=='Heartbeat' or k=='RenderStepped' or k=='GamepadDisconnected' or k=='JumpRequest' or k=='WindowFocusReleased' or k=='WindowFocused' or k=='MenuOpened' or k=='MenuClosed' then local s=signal(t.Name..'.'..k);rawset(t,k,s);return s end
+ if k=='Destroying' or k=='ChildAdded' or k=='ChildRemoved' or k=='AncestryChanged' or k=='Activated' or k=='InputBegan' or k=='InputChanged' or k=='InputEnded' or k=='OnClientEvent' or k=='CharacterAdded' or k=='CharacterRemoving' or k=='PlayerRemoving' or k=='Heartbeat' or k=='RenderStepped' or k=='GamepadDisconnected' or k=='JumpRequest' or k=='WindowFocusReleased' or k=='WindowFocused' or k=='MenuOpened' or k=='MenuClosed' then local s=signal(t.Name..'.'..k);rawset(t,k,s);return s end
  for _,o in ipairs(objects)do if rawget(o,"Parent")==t and rawget(o,"Name")==k then return o end end
  return nil
 end}
@@ -68,6 +68,9 @@ workspace.CurrentCamera=object('Camera',workspace);workspace.CurrentCamera.Viewp
 function workspace:GetServerTimeNow()return 100 end
 local services={};function game:GetService(n)assert(services[n],'Missing service '..n);return services[n] end
 for _,n in ipairs({'Players','ReplicatedStorage','UserInputService','RunService','TweenService','Debris','TextService','GuiService','HttpService','CollectionService','ProximityPromptService'})do services[n]=object(n,game)end
+function services.CollectionService:GetTagged(_)return {} end
+function services.CollectionService:GetInstanceAddedSignal(tag)return self:GetPropertyChangedSignal('added:'..tag)end
+function services.CollectionService:GetInstanceRemovedSignal(tag)return self:GetPropertyChangedSignal('removed:'..tag)end
 services.ProximityPromptService.PromptShown=signal('PromptShown')
 local player=object('Player',services.Players);services.Players.LocalPlayer=player
 player.CameraMode='original';player.CameraMinZoomDistance=.5;player.CameraMaxZoomDistance=12

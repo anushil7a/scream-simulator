@@ -2,9 +2,10 @@
 import subprocess
 import tempfile
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copytree
 
 from atlas import apply as apply_atlas
+from build import prepare_overworld
 
 STAGE = Path(__file__).resolve().parent
 SHARED = STAGE.parents[1] / "src/ReplicatedStorage/Shared"
@@ -324,7 +325,9 @@ if __name__ == "__main__":
         client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
         path.write_text(CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
-        build = (STAGE / "build.py").read_text(encoding="utf-8")
+        copytree(STAGE.parents[1] / "src", work / "src")
+        prepare_overworld(work, local_review=True)
+        build = (work / "src/ServerScriptService/Bootstrap.server.luau").read_text(encoding="utf-8")
         hook = build.split("require(script.Parent.Expedition)(stage, function(player, day)\n", 1)[1].split("\nend, function(player, message)", 1)[0]
         server = DAILY_SERVER.replace("__CALLBACK__", hook)
         path.write_text(server, encoding="utf-8")

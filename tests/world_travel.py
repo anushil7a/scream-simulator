@@ -618,6 +618,73 @@ def run(source, expected=None, setup=SETUP, checks=CHECKS):
         print(result.stdout.strip())
 
 
+# Use the real client subscriptions; these doubles exercise event ordering, not stock input.
+start = client.index('do\n local tags=game:GetService("CollectionService")\n local tag=')
+prompt_guard = client[start:client.index('function academy.layoutCityTravelPrompt', start)]
+hall_source = (ROOT / 'prototypes/resonance-arena/Arena.server.luau').read_text()
+assert 'if crossPlace and apron then prompt:AddTag("HallTravelPortal") end' in hall_source
+PROMPT_SETUP = r'''
+local function exercise(hall)
+ local Config={ResonanceLayout=hall and {} or nil}
+ local expected=hall and "HallTravelPortal" or "CityTravelPortal"
+ local tagged={}
+ local add,remove={emit=function()end},{emit=function()end}
+ local tags={}
+ function tags:GetTagged(tag) assert(tag==expected,"Wrong world portal");return tagged end
+ function tags:GetInstanceAddedSignal(tag) assert(tag==expected,"Wrong world portal");return add end
+ function tags:GetInstanceRemovedSignal(tag) assert(tag==expected,"Wrong world portal");return remove end
+ local game={GetService=function(_,service) assert(service=="CollectionService");return tags end}
+ local function panel() return {Visible=false,GetPropertyChangedSignal=function(self,name)
+  assert(name=="Visible");return self
+ end} end
+ local function prompt(radius,enabled)
+  return {Enabled=enabled,MaxActivationDistance=radius,holds=0,InputHoldEnd=function(self)self.holds+=1 end}
+ end
+ local function connectClient(signal,callback) signal.emit=callback end
+ local cleanup
+ local function ownClient(callback) cleanup=callback end
+ local modal,conversationPanel,devPanel=panel(),panel(),panel()
+ local first=prompt(10,true)
+ tagged[1]=first
+'''
+PROMPT_CHECKS = r'''
+ assert(first.MaxActivationDistance==10 and first.holds==0,"Closed menu changed portal")
+ modal.Visible=true;modal.emit()
+ assert(first.MaxActivationDistance==0 and first.holds==1,"Open menu left physical portal active")
+ local streamed=prompt(8,false)
+ table.insert(tagged,streamed);add.emit(streamed)
+ assert(streamed.MaxActivationDistance==0 and not streamed.Enabled,"Streamed portal escaped open panel")
+ conversationPanel.Visible=true;conversationPanel.emit()
+ modal.Visible=false;modal.emit()
+ assert(first.MaxActivationDistance==0 and first.holds==1,"Overlapping panels released the portal")
+ first.Enabled=false
+ remove.emit(streamed);table.remove(tagged)
+ assert(streamed.MaxActivationDistance==8 and not streamed.Enabled,"Stream-out lost radius or external lock")
+ conversationPanel.Visible=false;conversationPanel.emit()
+ assert(first.MaxActivationDistance==10 and not first.Enabled,"Close overwrote independent prompt lock")
+ devPanel.Visible=true;devPanel.emit()
+ first.MaxActivationDistance=4
+ devPanel.Visible=false;devPanel.emit()
+ assert(first.MaxActivationDistance==4,"Close overwrote another radius")
+ devPanel.Visible=true;devPanel.emit()
+ cleanup()
+ assert(first.MaxActivationDistance==4 and not first.Enabled,"HUD cleanup stranded the portal")
+end
+exercise(false);exercise(true)
+print("PASS reciprocal portal panel input ownership, overlap, stream and cleanup")
+'''
+run(prompt_guard, setup=PROMPT_SETUP, checks=PROMPT_CHECKS)
+if '--negative-controls' in sys.argv:
+    for old,new,message in (
+        ('prompt:InputHoldEnd()', '', 'Open menu left physical portal active'),
+        (' or conversationPanel.Visible', '', 'Overlapping panels released the portal'),
+        ('if prompt.MaxActivationDistance==0 then', 'if true then', 'Close overwrote another radius'),
+        ('connectClient(tags:GetInstanceAddedSignal(tag),update)', '', 'Streamed portal escaped open panel'),
+    ):
+        assert old in prompt_guard
+        run(prompt_guard.replace(old,new), message, setup=PROMPT_SETUP, checks=PROMPT_CHECKS)
+
+
 server = (ROOT / 'src/ServerScriptService/Bootstrap.server.luau').read_text(encoding='utf-8')
 join_start = server.index(' stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())\n state(p,loadMessage or')
 join_end = server.index('\nend\nlocal function joinTracked', join_start)

@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Controller travel from the PvP Hall
+
+From the Rules tab, one D-pad Down now selects **Travel to Overworld**. Up returns to Rules. At the physical portal, opening a game panel hides its stock X prompt and cancels a hold already in progress. Closing the panel restores the prompt for a fresh hold. The Rules button still starts the usual five-second travel check. [Matched focus views](images/controller-travel-2026-12-02/first-down.jpg) and [portal prompt visibility](images/controller-travel-2026-12-02/portal-prompt.jpg).
+
 ## Planting the Nexus plaza and Academy approaches
 
 The first walk from Nexus now passes low groups of four foliage crowns in six round plaza beds and four square Academy planters. They use the supplied KayKit bush, with different heights and rotations around the route. [Desktop comparison](images/nexus-planters-2026-12-02/plaza-desktop.jpg) and [phone-profile comparison](images/nexus-planters-2026-12-02/plaza-phone.jpg).

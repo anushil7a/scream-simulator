@@ -133,7 +133,10 @@ assert handler.count(guard)==1
 run_server(handler.replace(guard,''),'Claimed marker told player to accept an exhausted quest')
 
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
-refresh=client[client.index('local function refreshQuestObject('):client.index('local function saveStatus()')]
+start=client.index('local function refreshQuestObject(')
+end=client.index('\nend\n',client.index('local function refreshQuestObjects()',start))+len('\nend\n')
+refresh=(client[start:end]+client[client.index('function academy.layoutCityTravelPrompt(',end):
+                                client.index('local function saveStatus()',end)])
 client_setup=r'''
 local shown,added
 local academy={};local gui={AbsoluteSize={X=800,Y=450}}
