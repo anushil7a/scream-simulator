@@ -2,6 +2,10 @@
 
 ## The watchmakers’ row in Chronos
 
+From the workshop walk, the old tower roof rose at its outside edges and dipped beneath the lightning rod. Its blue metal slopes now meet above the clock dial and span the cornice. A ridge cap and bronze socket support the finial at its original height. In Studio, downward rays hit the revised roof at 35.38 studs near the ridge, 32.63 halfway down and 29.95 near the eave, relative to the tower base. The original roof failed the same slope check.
+
+The escapement below the dial has six bronze spokes, an open brass rim and a balance weight. From the matched Studio camera the spaces between spokes remain visible as the wheel turns. The local wheel advanced 21.58 degrees over a 1.2-second sample. The face uses 16 additional static UI instances and reuses the existing tween. Physical-device frame time remains unmeasured. [Clock tower before and after in Studio](images/chronos-workshops-2026-12-01/clock-tower.jpg).
+
 Two tall workshops now have glazed doors at balcony height. The two shorter ones have attic windows, and their side elevations have framed glazing. A double-faced trade clock marks the central watchmaker. A paved walk connects the three western fronts and branches to each threshold. The sign was recognizable from both ends at player height. [Studio comparison from the approach](images/chronos-workshops-2026-12-01/workshop-row.jpg).
 
 In a local Studio playtest, a Humanoid walked the 90-stud test lane and turned to the watchmaker’s entrance. The original plateau supported all 57 floor probes. No-jump paths returned 24 waypoints in each direction. A temporary solid block caused the route check to fail and removing it restored the pass. The doors are exterior scenery. Physical-device performance and unaided navigation have not been measured.

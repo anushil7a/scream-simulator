@@ -62,22 +62,44 @@ local function chronos(m,o)
 	local access=piece(m,"Escapement window",V(6.6,7,.35),o*CF(0,11,-5.85),basalt,metal,false)
 	local face=Instance.new("SurfaceGui"); face.Name="Clockwork"; face.Face=Enum.NormalId.Front
 	face.CanvasSize=Vector2.new(160,160); face.LightInfluence=.75; face.Parent=access
-	local wheel=Instance.new("Frame"); wheel.Name="EscapementWheel"; wheel.Size=UDim2.fromScale(.74,.74)
+	local wheel=Instance.new("Frame"); wheel.Name="EscapementWheel"; wheel.Size=UDim2.fromScale(.76,.76)
 	wheel.Position=UDim2.fromScale(.5,.5); wheel.AnchorPoint=Vector2.new(.5,.5); wheel.BackgroundTransparency=1
 	wheel.Parent=face
-	for tooth=0,5 do
-		local bar=Instance.new("Frame"); bar.AnchorPoint=Vector2.new(.5,.5); bar.Position=UDim2.fromScale(.5,.5)
-		bar.Size=UDim2.fromScale(1,.16); bar.BackgroundColor3=bronze; bar.BorderSizePixel=0
-		bar.Rotation=30*tooth; bar.Parent=wheel
+	local rimGold=Color3.fromRGB(217,166,83)
+	local spokeBronze=Color3.fromRGB(164,112,64)
+	local function wheelPiece(name,x,y,w,h,color,z)
+		local f=Instance.new("Frame"); f.Name=name; f.AnchorPoint=Vector2.new(.5,.5)
+		f.Position=UDim2.fromScale(x,y); f.Size=UDim2.fromScale(w,h)
+		f.BackgroundColor3=color; f.BorderSizePixel=0; f.ZIndex=z; f.Parent=wheel
+		return f
 	end
-	local hub=Instance.new("Frame"); hub.Size=UDim2.fromScale(.64,.64); hub.AnchorPoint=Vector2.new(.5,.5)
-	hub.Position=UDim2.fromScale(.5,.5); hub.BackgroundColor3=bronze; hub.BorderSizePixel=0; hub.Parent=wheel
-	local cut=Instance.new("UICorner"); cut.CornerRadius=UDim.new(.5,0); cut.Parent=hub
+	local function circular(frame)
+		local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(.5,0); corner.Parent=frame
+	end
+	for spoke=0,2 do
+		local arm=wheelPiece("Spoke",.5,.5,.78,.068,spokeBronze,1)
+		arm.Rotation=60*spoke
+	end
+	local rim=wheelPiece("Open rim",.5,.5,.78,.78,rimGold,2)
+	rim.BackgroundTransparency=1; circular(rim)
+	local stroke=Instance.new("UIStroke"); stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+	stroke.Color=rimGold; stroke.Thickness=8; stroke.Parent=rim
+	for tooth=0,11 do
+		local angle=tooth*pi/6
+		local lug=wheelPiece("Rim tooth",.5+.444*cos(angle),.5+.444*sin(angle),.10,.073,rimGold,2)
+		lug.Rotation=30*tooth+10
+	end
+	circular(wheelPiece("Bearing",.5,.5,.24,.24,bronze,3))
+	circular(wheelPiece("Axle pin",.5,.5,.108,.108,pale,4))
+	circular(wheelPiece("Balance weight",.282,.5,.117,.117,rimGold,3))
 	game:GetService("CollectionService"):AddTag(wheel,"MasterOverworldClockWheel")
 	for _,side in {-1,1} do
-		piece(m,"Folded roof",V(8.6,6,8.6),o*CF(side*4.25,32.5,0)*A(0,side*pi/2,0),blue,metal,true,"Wedge")
+		-- The wedge's high end faces the centerline, above the full depth of the cornice.
+		piece(m,"Blue metal roof",V(14,6,8.4),o*CF(side*4.18,32.5,0)*A(0,-side*pi/2,0),blue,metal,true,"Wedge")
 	end
-	rod(m,"Lightning finial",o,V(0,31,0),V(0,41,0),.6,bronze,metal)
+	piece(m,"Folded ridge cap",V(.84,.50,14.2),o*CF(0,35.42,0),Color3.fromRGB(58,87,120),metal,false)
+	piece(m,"Finial socket",V(.58,1.02,1.02),o*CF(0,35.87,0)*A(0,0,pi/2),bronze,metal,false,"Disc")
+	rod(m,"Lightning finial",o,V(0,36.03,0),V(0,41,0),.44,bronze,metal)
 end
 
 local function crystal(m,o,h,color)
