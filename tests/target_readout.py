@@ -404,8 +404,9 @@ do
  check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,true)=='Typhon\\nINCOMING ATTACK · 518/565','Immobile player was told to move clear')
  check(aimedTyphon(boss,10)=='Typhon\\nINCOMING ATTACK · DODGE · 518/565','Ready dodge lost its fallback cue')
  aimLayoutFixture.setInset({Width=260,Height=58})
- check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,false,true)=='Typhon\\nINCOMING ATTACK · MOVE CLEAR',
-  'Shortest actual aim layout carried the health fraction')
+ local shortText,shortReplaces=aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,false,true)
+ check(shortText=='Typhon · 518/565'..string.char(10)..'INCOMING ATTACK · MOVE CLEAR' and shortReplaces,
+  'Shortest actual aim layout crowded its escape instruction or lost HP')
  aimLayoutFixture.setInset(nil)
  check(aimedTyphon(boss,10,true,nil,nil,0,nil,nil,3.0)=='Typhon\\nBOSS ATTACK IN PROGRESS · 518/565','Cooling bystander received personal guidance')
  table.insert(children,marker)
@@ -529,8 +530,44 @@ do
  local second,otherCore=plate(true)
  local disabled,disabledCore=plate(false)
  local update=academy.updateAimedBossPlate or function()end
+ local boss={GetAttribute=function(_,key)
+  return ({BossState="Idle",BossHealth=208,BossMaxHealth=265})[key]
+ end}
+ local status,compactReplaces=aimedTyphon(boss,10,false,nil,nil,0,false,"BEYOND CURRENT RANGE",nil,nil,nil,true,phone)
+ check(status=="Typhon"..string.char(10).."BEYOND CURRENT RANGE · 208/265" and compactReplaces,
+  "Phone range card lost its HP or left a second readout")
+ update(compactReplaces and core or nil,phone,true)
+ check(not first.Enabled,"Phone range card retained the overlapping world plate")
+ update(nil,phone,true)
+ check(first.Enabled,"Phone range card failed to release the world plate")
+ local desktop,desktopReplaces=aimedTyphon(boss,10,false,nil,nil,0,false,"BEYOND CURRENT RANGE",nil,nil,nil,false,{X=1280,Y=720})
+ check(desktop=="Typhon"..string.char(10).."BEYOND CURRENT RANGE" and not desktopReplaces,
+  "Phone status behavior changed the desktop range card")
+ for _,consider in ipairs({
+  {10,true,"YOUR SPAWN SHIELD","STEP INTO RING TO FIGHT"},
+  {10,false,"YOUR SPAWN SHIELD","YOUR SPAWN SHIELD"},
+  {10,false,nil,"STEP FORWARD OR BACK"},
+ }) do
+  local level,outside,blocked,action=table.unpack(consider,1,4)
+  local text,_,replaces=bossTargetInfo("Whispering Metronome · LV 10",10,level,208,265,"Windup",
+   outside,"BEYOND CURRENT RANGE",blocked,nil,"Step forward or back",nil,nil,false,true)
+  check(text=="Whispering Metronome · LV 10"..string.char(10)..action.." · 208/265" and replaces,
+   "Phone HP changed the critical instruction priority")
+ end
+ local locked,_,lockedReplaces=bossTargetInfo("Whispering Metronome · LV 10",10,4,208,265,"Windup",
+  true,"BEYOND CURRENT RANGE","YOUR SPAWN SHIELD",nil,"Step forward or back",nil,nil,false,true)
+ check(locked=="Whispering Metronome · LV 10"..string.char(10).."REQUIRES LV 10" and lockedReplaces,
+  "Phone changed the level-locked card or restored its duplicate identity")
+ local _,_,withoutHP=bossTargetInfo("Typhon",40,40,208,nil,"Idle",false,"BEYOND CURRENT RANGE",nil,nil,nil,nil,nil,false,true)
+ check(not withoutHP,"Phone hid the world plate without replacement HP")
  update(core,phone,true)
  check(not first.Enabled and second.Enabled,'Compact aim left two copies of the boss readout')
+ academy.layoutAimCard(phone,true,false,true)
+ check(aimInfo.TextScaled,"Compact boss card cannot fit its identity, status and HP")
+ academy.layoutAimCard(phone,true,false,false)
+ check(not aimInfo.TextScaled,"Resident card kept compact boss text fitting")
+ academy.layoutAimCard({X=1280,Y=720},false,false,true)
+ check(not aimInfo.TextScaled,"Desktop boss card adopted compact phone fitting")
  update(otherCore,phone,true)
  check(first.Enabled and not second.Enabled,'Changing aim left the previous boss plate hidden')
  update(nil,phone,true)
@@ -592,7 +629,7 @@ assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimText=text or "";',aimed_start)
 aimed='''
-local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting,touchLayout)
+local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting,touchLayout,aimViewport)
  bossModel.Name="typhon"
  local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
  local labelText,reqLevel="Typhon",40
@@ -602,11 +639,11 @@ local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micRea
  local function beamBlocked()return false end
  local voiceActive
  local voiceCooldown=cooldown or 1
- local viewport={X=455,Y=218}
+ local viewport=aimViewport or {X=455,Y=218}
  local touch,topDamageLane=touchLayout==true,true
  cd=cd or 0
 ''' + source[aimed_start:aimed_end] + '''
- return text
+ return text,replacesPlate
 end
 '''
 motion_line=next(line for line in source.splitlines() if 'academy.trainingMovement=' in line)
@@ -633,8 +670,8 @@ if '--negative-controls' in sys.argv:
          '  or phase=="Windup" and not movement and beamStatus\n  or phase=="Windup" and ("INCOMING ATTACK"',
          'Beam range hid the fallback attack warning'),
         ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
-        (',academy.trainingMovement,dodgeCue,tightWarning)', ',nil,dodgeCue,tightWarning)', 'Aimed boss did not receive the movement restriction'),
-        ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout carried the health fraction'),
+        (',academy.trainingMovement,dodgeCue,tightWarning,', ',nil,dodgeCue,tightWarning,', 'Aimed boss did not receive the movement restriction'),
+        ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout crowded its escape instruction or lost HP'),
         ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local hint=',
          'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local hint=',
          'Cooling dodge was still suggested by the boss card'),
@@ -677,16 +714,20 @@ if '--negative-controls' in sys.argv:
         ('local visibleWarning=not locked and not outsideRing and not blocked and phase=="Windup" and hint',
          'local visibleWarning=hint',
          'A higher priority boss status was eligible for a live cue patch'),
-        ('locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix)',
-         'hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix',
+        ('locked or (hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix))',
+         'hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)',
          'Level-lock card did not replace duplicate overhead boss identity'),
         ('local trainerRail=trainerCard and academy.trainerAimRail','local trainerRail=nil',
          'Tablet trainer aim did not use its reserved rail'),
-        ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Compact aim left two copies of the boss readout'),
-        ('hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix', 'true', 'Cover cue suppressed the only boss HP display'),
-        ('if previous then previous.Enabled=true end', '', 'Changing aim left the previous boss plate hidden'),
+        ('board.Enabled=false;academy.hiddenBossPlate=board', '', 'Phone range card retained the overlapping world plate'),
+        ('hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)', 'true', 'Cover cue suppressed the only boss HP display'),
+        ('if compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then', 'if false then',
+         'Shortest actual aim layout crowded its escape instruction or lost HP'),
+        ('local scaleBoss=bossCard==true and academy.compactBossReadout(viewport,touch)', 'local scaleBoss=false',
+         'Compact boss card cannot fit its identity, status and HP'),
+        ('if previous then previous.Enabled=true end', '', 'Phone range card failed to release the world plate'),
         ('board:IsA("BillboardGui") and board.Enabled', 'board:IsA("BillboardGui")', 'Clearing aim enabled a plate already disabled'),
-        ('core and touch and viewport.X<900 and viewport.X>viewport.Y', 'core', 'Suppressed a boss plate outside compact touch'),
+        ('core and academy.compactBossReadout(viewport,touch)', 'core', 'Suppressed a boss plate outside compact touch'),
         (' if cooling then return "BEAM COOLDOWN" end\n', '', 'Cooldown lost priority'),
         ('active and control.attack.acknowledged and "KEEP AIMING" or ', '', 'Active beam invites a second strike'),
         ('or "STARTING BEAM"', 'or "STRIKE NOW"', 'Starting beam invites a second strike'),

@@ -194,6 +194,7 @@ local recapReflows={}
 local academy={
  damageReadout={phase='recap'},
  beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
+ compactBossReadout=function()return false end,
  updateAimedBossPlate=function(core)lastPlateCore=core end,trainerAimClear=function()return true end,
  bossAt=function(hit)return hit,true end,
  bossInsideRing=function()return true end,bossDisplayPhase=function()return 'Idle' end,

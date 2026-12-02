@@ -819,15 +819,21 @@ aimInfo.TextStrokeColor3=dark;aimInfo.TextStrokeTransparency=.12
 do
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=aimInfo
  local stroke=Instance.new("UIStroke");stroke.Name="AimEdge";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=gold;stroke.Transparency=1;stroke.Thickness=1;stroke.Parent=aimInfo
+ local fit=Instance.new("UITextSizeConstraint");fit.Name="CompactBossTextSize";fit.MaxTextSize=14;fit.Parent=aimInfo
 end
 function academy.shortAimInset(viewport,touch,topDamageLane)
  local inset=not Config.ObjectDestruction and topDamageLane and touch and viewport.X>=448 and viewport.X<540 and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  return inset and inset.Width>=260 and inset.Height>=58 and inset
 end
+function academy.compactBossReadout(viewport,touch)
+ return touch==true and viewport.X<900 and viewport.X>viewport.Y
+end
 function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard)
  academy.actionAimDirty=false
  academy.bossAimOnRail=false
+ local scaleBoss=bossCard==true and academy.compactBossReadout(viewport,touch)
+ if aimInfo.TextScaled~=scaleBoss then aimInfo.TextScaled=scaleBoss end
  local trainerRail=trainerCard and academy.trainerAimRail
  if trainerRail then
   if aimInfo.Parent~=gui then aimInfo.Parent=gui end
@@ -893,7 +899,7 @@ function academy.trainerAimClear()
  return right<=notice.x or notice.x+notice.width<=x or bottom<=notice.y or notice.y+notice.height<=y
 end
 function academy.updateAimedBossPlate(core,viewport,touch)
- local board=core and touch and viewport.X<900 and viewport.X>viewport.Y and core:FindFirstChild("BossNameplate")
+ local board=core and academy.compactBossReadout(viewport,touch) and core:FindFirstChild("BossNameplate")
  local previous=academy.hiddenBossPlate
  if board==previous then return end
  if previous then previous.Enabled=true end
@@ -1236,7 +1242,7 @@ function academy.refreshVisibleBossCue()
  aimInfo.Text=card.label.."\n"..string.upper(cue)..card.hpSuffix
  card.hint=cue
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning)
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning,compactBoss)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
  local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
@@ -1256,8 +1262,12 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
    or openingStatus=="BEAM UNAVAILABLE" and "CHECK BEAMS"
    or openingStatus=="BEAMS OFF" and "TURN ON BEAMS" or openingStatus)..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
+ if compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then
+  -- Keep the narrow warning line dedicated to the escape instruction.
+  if tightWarning then labelText..=hpSuffix else status..=hpSuffix end
+ end
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
-  locked or (hpSuffix~="" and string.sub(status,-#hpSuffix)==hpSuffix),visibleWarning and hpSuffix
+  locked or (hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)),visibleWarning and hpSuffix
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
  academy.releaseActionFocus(input,controls.Sprint)
@@ -4127,7 +4137,7 @@ connectClient(Run.RenderStepped,function(dt)
      or academy.committedBossHint(bossModel,serverNow,bossRoot.Position)) or nil
     local text,available,replacesPlate,warningHP=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     hint,academy.trainingMovement,dodgeCue,tightWarning)
+     hint,academy.trainingMovement,dodgeCue,tightWarning,academy.compactBossReadout(viewport,touch))
     aimText=text or "";aimColor=available and gold or (data.level<reqLevel and muted or white)
     bossCard=text~=nil
     if warningHP then
