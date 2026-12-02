@@ -1,0 +1,66 @@
+{
+  "players": [
+    {
+      "receiptCount": 1,
+      "after": {
+        "level": 30,
+        "xp": 50,
+        "coins": 17
+      },
+      "id": -2,
+      "rewards": [
+        {
+          "share": 0.5056603773584906,
+          "xp": 50,
+          "coins": 17
+        }
+      ],
+      "receipt": "Whispering Metronome defeated · +50 XP · +17 coins · Regional survey completed",
+      "before": {
+        "level": 30,
+        "xp": 0,
+        "coins": 0
+      },
+      "damage": 134,
+      "survey": true,
+      "ready": true,
+      "promptShown": true,
+      "localSurvey": true,
+      "cooldown": 1796185246.6460745,
+      "hits": 24
+    },
+    {
+      "receiptCount": 1,
+      "after": {
+        "level": 30,
+        "xp": 49,
+        "coins": 17
+      },
+      "id": -1,
+      "rewards": [
+        {
+          "share": 0.49433962264150944,
+          "xp": 49,
+          "coins": 17
+        }
+      ],
+      "receipt": "Whispering Metronome defeated · +49 XP · +17 coins · Regional survey completed",
+      "before": {
+        "level": 30,
+        "xp": 0,
+        "coins": 0
+      },
+      "damage": 131,
+      "survey": true,
+      "ready": true,
+      "promptShown": true,
+      "localSurvey": true,
+      "cooldown": 1796185246.6460752,
+      "hits": 24
+    }
+  ],
+  "ok": true,
+  "bossHealth": 0,
+  "hitCount": 48,
+  "base": "8df787d2383597d9e5f308092ef5bee55282750a"
+}

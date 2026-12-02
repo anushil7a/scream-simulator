@@ -8,6 +8,7 @@
 
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -22,7 +23,7 @@ TEST_ARGS = "MeridianDiagonalReentryQA"
 
 def replace_once(source, anchor, replacement):
     if source.count(anchor) != 1:
-        raise RuntimeError(f"Meridian fixture hook changed: {anchor}")
+        raise RuntimeError(f"Multiplayer fixture hook changed: {anchor}")
     return source.replace(anchor, replacement)
 
 
@@ -57,10 +58,11 @@ local function cast(p,request)""")
     client.write_text(client.read_text(encoding="utf-8") + "\n" + (HERE / "Crossing.client.luau").read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def main():
+def build_fixture(output, test_args, inject_sources):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    OUTPUT.parent.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="meridian-qa-", dir=OUTPUT.parent) as folder:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Rojo on Windows may reject long asset paths inside a nested worktree.
+    with tempfile.TemporaryDirectory(prefix="beam-qa-") as folder:
         work = Path(folder)
         archive = work / "source.tar"
         subprocess.run(
@@ -70,12 +72,15 @@ def main():
         snapshot = work / "snapshot"
         with tarfile.open(archive) as bundle:
             bundle.extractall(snapshot, filter="data")
-        inject(snapshot, commit)
+        inject_sources(snapshot, commit)
         subprocess.run([sys.executable, "staging/master-overworld/build.py"], cwd=snapshot, check=True)
-        (snapshot / "build" / "MasterOverworld-Studio.rbxl").replace(OUTPUT)
-    print(f"{OUTPUT} ({commit})")
-    print(f'game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "{TEST_ARGS}")')
+        with tempfile.TemporaryDirectory(dir=output.parent) as delivery:
+            candidate = Path(delivery) / output.name
+            shutil.copyfile(snapshot / "build" / "MasterOverworld-Studio.rbxl", candidate)
+            candidate.replace(output)
+    print(f"{output} ({commit})")
+    print(f'game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "{test_args}")')
 
 
 if __name__ == "__main__":
-    main()
+    build_fixture(OUTPUT, TEST_ARGS, inject)
