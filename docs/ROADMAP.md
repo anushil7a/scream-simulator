@@ -2,7 +2,7 @@
 
 ## Preparing the two places for publication
 
-The [current private candidate](RELEASE_HANDOFF.md#current-private-test-candidate) corrects a runtime check that stopped the shoreline and mountain generator in the private Overworld. Confirm the cove and ranges on a hosted arrival. The next visual review is the approach from the Garden ramp to the coastal road: the hedge ends abruptly, and the lighthouse is hard to pick out across the open ground. [Studio route and packaged terrain evidence](PLAYTEST_BACKLOG.md#stormbreak-terrain-in-the-private-overworld)
+The Garden ramp now has a marked walk around the volleyball court to Stormbreak Coast. The next player check is to start at the ramp and find the harbor without directions. On hosted arrival, also check that the cove and all three mountain ranges stream in. [Route and camera evidence](PLAYTEST_BACKLOG.md#from-the-garden-ramp-to-stormbreak-coast) · [Current private candidate](RELEASE_HANDOFF.md#current-private-test-candidate)
 
 From the Overworld Map tab, one D-pad Down now reaches Travel to PvP Arena. Up returns to Map. Studio also confirmed the reciprocal Hall control and the Nexus City arrival greeting. The [current place files](RELEASE_HANDOFF.md#current-private-test-candidate) are ready for a hosted private round trip once the separate QA destinations are approved.
 

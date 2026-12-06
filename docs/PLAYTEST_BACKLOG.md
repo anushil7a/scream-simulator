@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## From the Garden ramp to Stormbreak Coast
+
+At the bottom of the Garden ramp the player faced the volleyball court. The harbor road was reachable, but the ground gave no indication of which side to take. A pale limestone walk now follows the dry shoulder around the court. A sign at the ramp marks the branch and a second sign points left when the walk reaches the coastal road. The lighthouse comes into view after the turn. [Original ramp view](images/stormbreak-route-2026-12-05/before-ramp-exit.jpg) · [Same camera after the change](images/stormbreak-route-2026-12-05/after-ramp-exit.jpg)
+
+The first sign placement put the wording behind the HUD and let the avatar walk through the boards. In the final zero-ID Studio place, four walking approaches stopped 0.61–0.67 studs short of the boards’ center planes. None of the 277 sampled steps intersected the avatar’s head with a board. The route probe checked 315 pavement samples over seven segments, the court boundary, road join and both arrows. Reversing the first arrow failed the probe. Restoring it passed. [Desktop branch decision](images/stormbreak-route-2026-12-05/after-desktop-branch.jpg) · [Landscape phone emulator at the road](images/stormbreak-route-2026-12-05/after-phone-road.jpg)
+
+In Studio a stock-speed avatar reached 13 checkpoints from the Garden ramp to the harbor approach without jumping, with 28.04 seconds of measured walking. The extended volleyball play area contained zero new colliders. Independent visual review found both arrows readable near their decisions with the ordinary HUD visible. The lettering is small at a distance on the compact desktop profile. Unassisted navigation by a new player, physical phone performance and hosted streaming remain open.
+
 ## Stormbreak terrain in the private Overworld
 
 The previous private Overworld wrote the ocean, then stopped at a Studio-only assertion inside the cove generator. The three subsequent ridge ranges never ran. The zero-ID Studio build passed that assertion, which hid the defect in local play. The server bootstrap already restricts the runtime, universe and place before starting map generation.
