@@ -4,16 +4,18 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`ac3802c1b192`](https://github.com/anushil7a/scream-simulator/commit/ac3802c1b192d144c7196cdfa83c6f52e45f0a90). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ac3802c1b192.zip`. SHA-256 is `f0f913aeae1d3797d4cb0f9d563e65bffcebeeef15cf6bd9877140a72eb4af42`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`ded45a9f4513`](https://github.com/anushil7a/scream-simulator/commit/ded45a9f4513a05951aa7caeb8e5fa22da3d1fa0). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ded45a9f4513.zip`. SHA-256 is `c7323a349fee69c340f4d87e786cec4c27ed4b3a31d6ee853fcef00922a33483`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
 | Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `77dbd7c7d2a714b85f849f3d7ff1443778d418fb61e51aaa996018685c7b2c8b` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `ad761a24799fddb2590b5b5c69398b59015ccac2b586417e0fabf76b4458da53` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `243e7e3267cdb352ba9740fda46f85051b52fa2d17f7254745e4846cb0d866d1` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-562600500a33/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-7157a08e3cea/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
 
-In the Xbox controller emulator, pressing Down once from Map selected Travel to PvP Arena. Up returned to Map. A completed the local channel with zero jumps. Rules in the Hall passed the reciprocal check. The paired greeting now names Nexus City. The full local run passed 29 pure/synthetic suites, 175 mocked suites, 99 production compilations and builds. Offline checks verified both place manifests and 38 owner/ordinary permission cases in the serialized private files. Real microphone, physical controller and phone play, hosted portal arrival, persistence and commerce still require separate testing. [Before/after focus and reproduction](PLAYTEST_BACKLOG.md#overworld-return-travel-from-the-map-tab)
+The earlier private Overworld stopped after writing the ocean. The current private file generated Stormbreak Cove and all three mountain ranges in a replay of its serialized terrain code using simulated Roblox services. The rebuilt Studio file passed four shoreline profiles, ten raised terrain samples and eleven path segments. Verify terrain streaming on arrival in the separate hosted QA experience. [Terrain comparison and test limits](PLAYTEST_BACKLOG.md#stormbreak-terrain-in-the-private-overworld)
+
+In the previous build's Xbox controller emulator check, pressing Down once from Map selected Travel to PvP Arena. Up returned to Map. A completed the local channel with zero jumps. Rules in the Hall passed the reciprocal check. The paired greeting now names Nexus City. The full local run passed 29 pure/synthetic suites, 175 mocked suites, 99 production compilations and builds. Offline checks verified both place manifests and 38 owner/ordinary permission cases in the serialized private files. Real microphone, physical controller and phone play, hosted portal arrival, persistence and commerce still require separate testing. [Before/after focus and reproduction](PLAYTEST_BACKLOG.md#overworld-return-travel-from-the-map-tab)
 
 ## December 2 private test candidate
 

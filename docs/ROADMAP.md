@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The [current private candidate](RELEASE_HANDOFF.md#current-private-test-candidate) corrects a runtime check that stopped the shoreline and mountain generator in the private Overworld. Confirm the cove and ranges on a hosted arrival. The next visual review is the approach from the Garden ramp to the coastal road: the hedge ends abruptly, and the lighthouse is hard to pick out across the open ground. [Studio route and packaged terrain evidence](PLAYTEST_BACKLOG.md#stormbreak-terrain-in-the-private-overworld)
+
 From the Overworld Map tab, one D-pad Down now reaches Travel to PvP Arena. Up returns to Map. Studio also confirmed the reciprocal Hall control and the Nexus City arrival greeting. The [current place files](RELEASE_HANDOFF.md#current-private-test-candidate) are ready for a hosted private round trip once the separate QA destinations are approved.
 
 The two-place rollback rehearsal identified a one-way trip if the new Hall sends a player to the archived empty Overworld. The [operator package](RELEASE_HANDOFF.md#december-2-private-test-candidate) now carries the child-first order and rollback instructions inside the ZIP. The next rollback check needs a hosted transfer and rejoin on isolated storage. [Revision combinations and rollback order](QUEST_WRITER_ROLLOUT_REVIEW.md#first-two-place-rollout-and-rollback)
