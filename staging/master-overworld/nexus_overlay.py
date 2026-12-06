@@ -29,7 +29,7 @@ end)
 
 def apply(server: Path, client: Path):
     copyfile(Path(__file__).with_name("CivicTrees.rbxm"), server / "CivicTrees.rbxm")
-    for name in ("CivicShrubs.rbxm", "CivicPlanting.luau"):
+    for name in ("CivicShrubs.rbxm", "CivicPlanting.luau", "CoastalPalmCrown.rbxm"):
         copyfile(Path(__file__).with_name(name), server / name)
     geometry = server / "Map10FinishGeometry.luau"
     # Keep the city subtitle below the larger direction panel and both posts on the existing bases.

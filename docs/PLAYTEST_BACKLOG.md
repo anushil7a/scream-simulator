@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Coastal palms on the harbor road
+
+At the coastal turn, three trees looked like bare posts with small green dots suspended above them. Hiding their 18 leaf parts in Studio removed the dots. The western group used the same geometry. Across all six trees, native measurements put each old leaf's long-axis diameter at 0.43–0.59 studs, although its authored length was 8.86–12.31 studs.
+
+The six crowns now use two layers from the supplied Kenney palm, rotated and scaled to meet the top of each leaning trunk. This replaces 36 leaf parts with 12. Six walking segments, 24 trunk rays, the six trunk and planter transforms, and the clear road beam lane matched the original in a disposable Studio playtest. Removing a whole crown or one of its two leaf layers failed the native check. Restoring each passed. Five sightlines to the lighthouse lantern cleared the new crowns. The lighthouse and road sign stayed visible in the reviewed desktop and landscape phone-emulator views. Physical-device frame time and hosted streaming remain unmeasured. [Before](images/coastal-palms-2026-12-05/before-palm-turn.jpg) · [After at the same camera](images/coastal-palms-2026-12-05/after-palm-turn.jpg) · [Landscape phone emulator](images/coastal-palms-2026-12-05/after-palm-iphone-road.jpg)
+
 ## From the Garden ramp to Stormbreak Coast
 
 At the bottom of the Garden ramp the player faced the volleyball court. The harbor road was reachable, but the ground gave no indication of which side to take. A pale limestone walk now follows the dry shoulder around the court. A sign at the ramp marks the branch and a second sign points left when the walk reaches the coastal road. The lighthouse comes into view after the turn. [Original ramp view](images/stormbreak-route-2026-12-05/before-ramp-exit.jpg) · [Same camera after the change](images/stormbreak-route-2026-12-05/after-ramp-exit.jpg)
@@ -130,7 +136,7 @@ The warning cleared the nearest measured control by 25.6 logical pixels on iPhon
 
 Six plaza planters now use broadleaf trees and the east overlook has three spreading pines from the supplied KayKit pack. The ground shrubs in the plaza still share the planting beds. A close Studio view showed the three overlook trunks meeting the soil. Their measured footholds agreed with the bed surface within 0.001 stud. The nine models use 18 visual unions and nine solid trunk colliders. [Matched plaza and overlook views](images/nexus-trees-2026-12-02/plaza-and-overlook.jpg)
 
-Eight palms now have divided leaves and ringed bark. Native checks compared the original trunks’ sizes, transforms, materials and collision flags against the authored layout. The direct child bark sleeve stays aligned with the physical trunk. Both the foliage and the sleeve allow beam queries to pass. Six existing coastal palms retain their previous artwork. [Matched desktop and phone-profile palm views](images/nexus-trees-2026-12-02/date-palms.jpg)
+Eight palms now have divided leaves and ringed bark. Native checks compared the original trunks’ sizes, transforms, materials and collision flags against the authored layout. The direct child bark sleeve stays aligned with the physical trunk. Both the foliage and the sleeve allow beam queries to pass. The six separate palms on the coastal road received their own [crown update](#coastal-palms-on-the-harbor-road) on December 5. [Matched desktop and phone-profile palm views](images/nexus-trees-2026-12-02/date-palms.jpg)
 
 Eight no-jump walks on the four adjacent routes took 0.80–1.95 seconds. The 36 floor samples and 16 sightline probes matched the previous map. A constrained physics probe hit the two trunk types at 3.57 and 3.44 studs of travel. Disabling just the respective collider let the probe travel 6.86 and 6.88 studs. Removing a crown and turning a palm bark sleeve sideways each failed the native regression. Restoring the fixtures passed all nine tree, eight palm and 36 trunk-ray checks.
 

@@ -512,10 +512,51 @@ local function renewPalmCrowns(parent)
     end
 end
 
+local function renewCoastalPalms(parent)
+    local template=script.Parent:FindFirstChild("CoastalPalmCrown")
+    local finishing=parent.Parent:FindFirstChild("Map10Finishing")
+    local landmarks=finishing and finishing:FindFirstChild("Landmark")
+    if not (landmarks and template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart",true)) then
+        return
+    end
+
+    for index=0,5 do
+        local name="LandmarkCoastPalm"..index
+        local trunk=landmarks:FindFirstChild(name.."Trunk")
+        if not (trunk and trunk:IsA("BasePart")) then continue end
+        local blades={}
+        for blade=0,5 do
+            local old=landmarks:FindFirstChild(name.."Canopy"..blade)
+            if old and old:IsA("BasePart") and not old.CanCollide and not old.CanQuery then
+                table.insert(blades,old)
+            end
+        end
+        if #blades~=6 then continue end
+
+        local crown=template:Clone()
+        crown.Name=name.." feathered crown"
+        crown.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+        for _,part in crown:GetDescendants() do
+            if part:IsA("BasePart") then
+                part.Anchored=true
+                part.CanCollide,part.CanQuery,part.CanTouch=false,false,false
+            end
+        end
+        -- The template spans 12 studs and its pivot meets the collar at the trunk top.
+        local variation=1+(index%3-1)*.07
+        local top=trunk.CFrame*V(0,trunk.Size.Y/2,0)
+        crown:ScaleTo(trunk.Size.Y*variation/12)
+        crown:PivotTo(top*CF(0,index*1.07,0))
+        crown.Parent=parent
+        for _,old in blades do old:Destroy() end
+    end
+end
+
 return function(parent)
     nexusPlazaTrees(parent)
     nexusCivicTerraces(parent)
     renewPalmCrowns(parent)
+    renewCoastalPalms(parent)
     stormbreakApproach(parent)
     titanResonator(parent)
     amphitheatreRetainingFace(parent)

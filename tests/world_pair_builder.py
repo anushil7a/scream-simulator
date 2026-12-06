@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import build_world_pair as builder
 
+CIVIC_ASSETS = ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau", "CoastalPalmCrown.rbxm")
+
 
 def expect_error(callback, message):
     try:
@@ -135,7 +137,7 @@ with tempfile.TemporaryDirectory() as directory:
         for module in ("Profiles.luau", "Commerce.luau"):
             assert (server / module).read_bytes() == (ROOT / "src/ServerScriptService" / module).read_bytes()
         if role == "Hall":
-            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+            for asset in CIVIC_ASSETS:
                 assert not (server / asset).exists(), f"Overworld planting leaked into the PvP place: {asset}"
             config = (work / "src/ReplicatedStorage/Shared/Config.luau").read_text()
             assert "Config.ProfileQuestCatalog=Config.Quests\nConfig.Quests={}" in config
@@ -150,7 +152,7 @@ with tempfile.TemporaryDirectory() as directory:
             assert len(staged_tiles) == 9 and all("color=Color3.fromRGB(100,148,171)" in tile for tile in staged_tiles)
             assert staged_tiles == [line.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
                                     for line in original_tiles], "Only the far-water color should change"
-            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+            for asset in CIVIC_ASSETS:
                 assert (server / asset).read_bytes() == (builder.STAGE / asset).read_bytes(), asset
             assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
             assert "local coins" not in bootstrap

@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The six palms east and west of the harbor road now use crowns from the supplied Kenney Nature Kit. The lighthouse remains visible from the turn. Local checks preserved the original tree cover and walking clearance. [Matched views and measurements](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
+
 The Garden ramp now has a marked walk around the volleyball court to Stormbreak Coast. The next player check is to start at the ramp and find the harbor without directions. On hosted arrival, also check that the cove and all three mountain ranges stream in. [Route and camera evidence](PLAYTEST_BACKLOG.md#from-the-garden-ramp-to-stormbreak-coast) · [Current private candidate](RELEASE_HANDOFF.md#current-private-test-candidate)
 
 From the Overworld Map tab, one D-pad Down now reaches Travel to PvP Arena. Up returns to Map. Studio also confirmed the reciprocal Hall control and the Nexus City arrival greeting. The [current place files](RELEASE_HANDOFF.md#current-private-test-candidate) are ready for a hosted private round trip once the separate QA destinations are approved.

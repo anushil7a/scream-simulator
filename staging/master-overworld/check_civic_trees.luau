@@ -138,4 +138,61 @@ for index=0,3 do
 	checkShrub(north:FindFirstChild("NorthCourtShrub"..index.."A"),north["NorthCourtSoil"..index],false)
 	assert(not north:FindFirstChild("NorthCourtShrub"..index.."B"),"Duplicate legacy court shrub survived")
 end
-return {plaza = plaza, overlook = overlook, trunkHits = trunkHits, palms = palms, shrubs = plaza+4}
+local coastGeometry = {}
+for _, row in require(game:GetService("ServerScriptService").Map10FinishGeometry) do
+	if row[1]:match("^LandmarkCoastPalm") then coastGeometry[row[1]] = row end
+end
+
+local function checkOriginalPart(part)
+	local _, position, size, color, rotation, material, shape, solid = table.unpack(assert(coastGeometry[part.Name]))
+	local expected = CFrame.new(position) * CFrame.Angles(0, math.rad(rotation.Y), 0)
+		* CFrame.Angles(math.rad(rotation.X), 0, math.rad(rotation.Z))
+	assert(part.CFrame:FuzzyEq(expected, .001) and part.Size:FuzzyEq(size, .001)
+		and part.Shape == Enum.PartType[shape] and part.Material == Enum.Material[material]
+		and part.Transparency == 0 and part.Color == color
+		and part.Anchored and part.CanCollide == (solid == true) and part.CanQuery == (solid == true)
+		and not part.CanTouch, part.Name .. " original geometry or contact changed")
+end
+
+local coastalPalms, coastalCrownParts = 0, 0
+for index=0,5 do
+	local name = "LandmarkCoastPalm" .. index
+	local trunk = assert(landmarks:FindFirstChild(name .. "Trunk"))
+	checkOriginalPart(trunk)
+	checkOriginalPart(assert(landmarks:FindFirstChild(name .. "Base")))
+	for blade=0,5 do
+		assert(not landmarks:FindFirstChild(name .. "Canopy" .. blade), "Legacy spherical leaf survived " .. name)
+	end
+	local crown = assert(stage:FindFirstChild(name .. " feathered crown"), "Missing visible coastal crown")
+	local origin = trunk.CFrame:PointToWorldSpace(V(0,trunk.Size.Y/2,0))
+	local span = trunk.Size.Y
+	local bounds, extent = crown:GetBoundingBox()
+	local center = bounds:PointToObjectSpace(origin)
+	local width = math.max(extent.X,extent.Z)
+	assert(crown:IsA("Model") and crown.ModelStreamingMode == Enum.ModelStreamingMode.Atomic
+		and (crown:GetPivot().Position-origin).Magnitude < .05, "Coastal palm crown is detached")
+	assert(width > span*.78 and width < span*1.35 and extent.Y > span*.1,
+		"Coastal leaf has lost its spread or vertical profile")
+	assert(math.abs(center.X) <= extent.X/2 and math.abs(center.Z) <= extent.Z/2
+		and math.abs(center.Y) <= extent.Y/2+.15, "No crown art meets the trunk top")
+	local parts = 0
+	for _, part in crown:GetDescendants() do
+		if not part:IsA("BasePart") then continue end
+		assert((part:IsA("UnionOperation") or part:IsA("MeshPart")) and part.Anchored and part.Transparency == 0
+			and not part.CanCollide and not part.CanQuery and not part.CanTouch,
+			"Coastal foliage must render and stay clear of play")
+		parts += 1
+	end
+	assert(parts == 2 and crown:FindFirstChild("Foliage1") and crown:FindFirstChild("Foliage2"),
+		"Coastal crown must have its two baked leaf layers")
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = {trunk,crown}
+	local hit = workspace:Raycast(trunk.Position - V(6,0,0), V(12,0,0), params)
+	assert(hit and hit.Instance == trunk, "Coastal trunk no longer blocks a cross-tree ray")
+	assert(not workspace:Raycast(origin-V(span,0,0)+V(0,span*.1,0), V(span*2,0,0), params),
+		"Coastal leaf art stops an otherwise clear beam")
+	coastalPalms += 1
+	coastalCrownParts += parts
+end
+return {plaza = plaza, overlook = overlook, trunkHits = trunkHits, palms = palms, shrubs = plaza+4,
+	coastalPalms = coastalPalms, coastalCrownParts = coastalCrownParts}

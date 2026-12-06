@@ -71,4 +71,5 @@ if __name__ == '__main__':
     if args.vertices:
         args.vertices.write_text(data)
     bake = Path(__file__).with_name('bake_civic_shrub.luau').read_text()
-    args.output.write_text('local sourceJson=[=[' + data + ']=]\n' + bake)
+    palette = 'local colors={Color3.fromRGB(70,112,62),Color3.fromRGB(93,133,71),Color3.fromRGB(112,149,79),Color3.fromRGB(85,121,66)}\n'
+    args.output.write_text('local templateName="CivicShrubs"\n' + palette + 'local sourceJson=[=[' + data + ']=]\n' + bake)
