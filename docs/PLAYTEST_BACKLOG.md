@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Lightning along the beam
+
+The original gold beam at level 60 had angular lines several studs outside the shaft. In a matched Studio side view, a bend 13 studs along a 26-stud beam stayed 6.38 studs from the axis at three sampled times. The revised bend measured 1.32, 1.96 and 1.92 studs. A second bend farther along moved by a different amount. The zigzags now change shape as the shot continues. Short branches split away and rejoin the shaft. [Side and firing views](images/beam-lightning-2026-12-05/level-60-comparison.jpg) · [24-frame Studio clip](images/beam-lightning-2026-12-05/level-60-lightning.mp4)
+
+Studio isolation traced the wide white loops to three curved ribbons in the FireBeam texture set. The two core ribbons keep their original opacity. The secondary textures now contribute 12% of their authored opacity, and the slash curves scale to fit the shot. On a wall hit 0.30 studs from the emitter, the slash attachments sat 3.34 studs from the shaft before the close-wall correction and 0.087 studs after it. [Isolated layers](images/beam-lightning-2026-12-05/final-L60-import-isolation.jpg) · [Close-wall comparison](images/beam-lightning-2026-12-05/wall-comparison.jpg)
+
+The new main strands run from levels 40–99. Level 60 keeps its two uneven crests and level 100 keeps its braided core. Branches use the existing effects slots from level 40 through 100. The focused checks cover tint, contact feedback, short hits, effect reuse and the reduced-effects and distance settings. The Studio renders used a local Hall, synthetic casts and fixed camera positions. The final build restored the sampled widths, curves, attachment positions and strand endpoints when the shot extended from the wall back to 26 studs. The motion clip shows that build firing in Studio. Human recognition in combat, real multiplayer latency and physical-device performance still need a playtest. [Original standard tiers](images/beam-lightning-2026-12-05/baseline-standard-tiers.jpg) · [Original reduced tiers](images/beam-lightning-2026-12-05/baseline-reduced-tiers.jpg)
+
 ## The Beams button on a portrait phone
 
 With Beams off and no microphone input in the 374 × 666 Studio phone profile, the old HUD showed two OFF labels and an empty waveform between the thumbstick and Jump. The Beams button now says **BEAMS: OFF · Voice chat unchanged** above the specific microphone or protection hint. It stays in place while the empty 152 × 84 panel disappears. On the 260 × 44 button, the two lines measured 213 × 26 pixels. [Before at Nexus spawn](images/portrait-beam-2026-12-05/overworld-baseline-portrait-idle.jpg) · [After at the same approach](images/portrait-beam-2026-12-05/overworld-candidate-portrait-idle.jpg)

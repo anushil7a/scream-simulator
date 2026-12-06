@@ -114,7 +114,8 @@ for _,e in ipairs(cases)do
     'Fork lost thickness taper at the endpoints')
   else
   local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
-  local radial=rr
+  local midTier=s.tier>=4 and s.tier<=7
+  local radial=midTier and rr*.60 or rr
   local depth=travel*40
   if s.tier>=9 then
    local lead,tail=math.min(40*.18,7*.72),math.min(40*.10,7*.46)
@@ -135,7 +136,8 @@ for _,e in ipairs(cases)do
   local endPoint=r.parts[6].CFrame.Target
   check(near(endPoint.X,math.cos(angle)*radial) and near(endPoint.Y,math.sin(angle)*radial),'Actual collar ignores authored silhouette')
   check(near(endPoint.Z,depth+sweep*sweepByTier[s.tier]),'Side-view collar sweep missing')
-  check(near(r.parts[6].Size.Y,.16+s.tier*.012),'Readable collar thickness missing')
+  check(near(r.parts[6].Size.Y,midTier and .1 or .16+s.tier*.012),'Readable collar thickness missing')
+  if midTier then check(r.parts[6].Material==Enum.Material.SmoothPlastic and r.parts[6].Transparency>=.6,'Mid-tier collar regained glare') end
   if level>=80 then
    for i=16,5+s.rings*10 do check(near(r.parts[i].Size.Y,.1) and near(r.parts[i].Size.Z,.1),'Supporting collar thickness changed')end
   end
@@ -170,23 +172,68 @@ for _,e in ipairs(cases)do
    check((r.parts[34].CFrame.Target-before).Magnitude>.15,'Galactic rails did not revolve')
    Visuals.Animate(r,r.born+age,Vector3.zero,false)
   elseif s.strands>0 then
+   local first=5+s.rings*10+1
+   local solar=s.tier==6
+   local snapshots={}
    for strand=1,s.strands do
+    local previous=Vector3.zero
+    local steps={}
+    local crestPoint
     for i=1,12 do
-     local t=i/12
-     local phase=strand*math.pi*2/s.strands+t*s.turns+age*.35
-     local taper=if s.tier==5 then t^.7 elseif s.tier==6 then math.sin(t*math.pi)^.5
-      elseif s.tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
-     local shoulder=i%2==0 and .95 or .48
-     local distance=radius*shoulder*taper*radialByTier[s.tier]
-     if s.tier>=9 then
-      local depth=40*t
-      local envelope=math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .94 or 1.10),(40-depth)*.55)
-      distance=math.min(radius*taper*radialByTier[s.tier],envelope)*shoulder
-     end
-     local part=r.parts[5+s.rings*10+(strand-1)*12+i];local endpoint=part.CFrame.Target
-     check(near(endpoint.X,math.cos(phase)*distance) and near(endpoint.Y,math.sin(phase)*distance) and near(endpoint.Z,40*t),'Actual ribbon ignores authored silhouette')
+     local part=r.parts[first+(strand-1)*12+i-1]
+     local point=part.CFrame.Target
+     local start=part.CFrame.Position*2-point
+     local radial=vec(point.X,point.Y,0)
+     local depth=40*i/12
+     check(near(point.Z,depth) and (previous-start).Magnitude<.00001,'Lightning disconnected along the shaft')
+     check(radial.Magnitude<=math.min(7*(solar and .47 or .43),depth*.22,(40-depth)*.35)+.00001,
+      'Lightning escaped its shaft envelope')
+     check(near(part.Color.R,tint.R*.84) and near(part.Color.G,tint.G*.84) and near(part.Color.B,tint.B*.84)
+      and part.Transparency<.3,'Lightning lost its darker equipped tint')
+     steps[i]=vec(point.X-previous.X,point.Y-previous.Y,0)
+     if i==6 then crestPoint=part end
+     previous=point
     end
+    local turns=0
+    for i=4,10 do
+     if steps[i]:Dot(steps[i-1])<0 then turns+=1 end
+    end
+    check(turns>=3,'Lightning lost its sharp reversing bends')
+    check(crestPoint.Size.Y>(solar and .24 or .22) and r.parts[first+strand*12-1].Size.Y<crestPoint.Size.Y*.6,
+     'Lightning lost weight or endpoint taper')
+    snapshots[strand]=crestPoint.CFrame.Target
    end
+   if solar then
+    local a,b=snapshots[1],snapshots[2]
+    local ar,br=vec(a.X,a.Y,0),vec(b.X,b.Y,0)
+    check(ar:Dot(br)<0 and (ar+br).Magnitude>.50 and (ar-br).Magnitude>1.2,
+     'Solar flare bands lost their asymmetric separation')
+   end
+   Visuals.Animate(r,r.born+age+.23,Vector3.zero,false)
+   for strand=1,s.strands do
+    local before=snapshots[strand]
+    local point=r.parts[first+(strand-1)*12+5].CFrame.Target
+    check(math.abs(vec(point.X,point.Y,0).Magnitude-vec(before.X,before.Y,0).Magnitude)>.015,
+     'Lightning merely rotates instead of changing shape')
+   end
+   if solar then
+    -- A complete bend cycle matches the angular corners again. The two slower
+    -- flare crests should still shift the radial silhouette independently.
+    Visuals.Animate(r,r.born+age,Vector3.zero,false)
+    local crestBefore={r.parts[first+3].CFrame.Target,r.parts[first+15].CFrame.Target}
+    Visuals.Animate(r,r.born+age+2*math.pi/4.6,Vector3.zero,false)
+    local shifts={}
+    for strand=1,2 do
+     local before=crestBefore[strand]
+     local point=r.parts[first+(strand-1)*12+3].CFrame.Target
+     shifts[strand]=vec(point.X,point.Y,0).Magnitude-vec(before.X,before.Y,0).Magnitude
+    end
+    check(math.abs(shifts[1])>.1 and math.abs(shifts[1]-shifts[2])>.12,
+     'Solar crests did not travel independently of the angular bends')
+    Visuals.Animate(r,r.born+age,Vector3.zero,false,nil,false,true)
+    check(#r.parts==5,'Crowded observer retained dedicated solar flare geometry')
+   end
+   Visuals.Animate(r,r.born+age,Vector3.zero,false)
   end
   if e[5]=='sonic' then
    local previousZ=r.parts[6].CFrame.Target.Z
@@ -274,7 +321,7 @@ def main():
   plain=visual.replace(fade,'').replace('color,.26+.74*fade)','color,.26+travel*.32)')
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
-  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores'),(style,visual.replace('i%2==0 and .95 or .48','.65'),'Actual ribbon ignores'),(style,visual.replace('t*spec.turns','t*1.5'),'Actual ribbon ignores')]
+  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
             (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
             (style,visual.replace('collarRadius/math.sqrt(2)','collarRadius'),'Quiet crest escaped its existing radius')]
@@ -293,19 +340,25 @@ def main():
             (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=math.sin(t*math.pi)'),'Fork shoulders disappeared into the firing axis'),
             (style,visual.replace('math.min(1,t*6,(1-t)*6)','math.min(1,t*6)'),'Fork strands failed to converge at impact'),
             (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
-  cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),
-             'Actual ribbon ignores'),
-            (style,visual.replace('if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end', ''),
-             'Actual ribbon ignores'),
-            (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),
-             'Actual collar ignores')]
+  cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),'Actual collar ignores'),
+            (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),'Actual collar ignores')]
   cases += [(style,visual.replace('if tier==10 then\n    -- Use the same filament allocation','if false then\n    -- Use the same filament allocation'),
              'Galactic finale did not draw two continuous 18-segment rails'),
             (style,visual.replace('local hand=rail==1 and 1 or -1','local hand=1'),
              'Galactic rails do not counter-wind'),
             (style,visual.replace('math.min(.42,width*.060,length*.068)','math.min(.18,width*.060,length*.068)'),
              'Galactic midshaft lost its visible rail weight')]
+  cases += [(style,visual.replace('if midTier then r*=.60 end',''),'Actual collar ignores'),
+            (style,visual.replace('local support=midTier or high and ring>1','local support=high and ring>1'),'Readable collar thickness missing'),
+            (style,visual.replace('local bend=(i%2==0 and 1 or -1)*math.sin(t*9-age*4.6+phaseOffset)','local bend=0'),
+             'Lightning lost its sharp reversing bends'),
+            (style,visual.replace('t*9-age*4.6+phaseOffset','t*9-2.76+phaseOffset'),
+             'Lightning merely rotates instead of changing shape'),
+            (style,visual.replace('t*math.pi*2-age*2.5+phaseOffset','t*math.pi*2-1.5+phaseOffset'),
+             'Solar crests did not travel independently of the angular bends'),
+            (style,visual.replace('(.35+.65*edge)','1'),'Lightning lost weight or endpoint taper'),
+            (style,visual.replace('color:Lerp(black,.16)','color:Lerp(white,.35)'),'Lightning lost its darker equipped tint')]
   for st,vs,message in cases:
-   assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,r.stdout+r.stderr
+   assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,(message,r.stdout+r.stderr)
   print('PASS',len(cases),'targeted silhouette controls')
 if __name__=='__main__':main()

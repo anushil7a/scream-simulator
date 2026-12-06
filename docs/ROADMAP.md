@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The lightning along mid- and high-level Beams now bends and rejoins the shaft. In the local Hall, a level-60 bolt stayed closer to the beam and nearby cover shortened its decorative ribbons. [Studio motion and wall comparison](PLAYTEST_BACKLOG.md#lightning-along-the-beam)
+
 On narrow touch screens in portrait, a single Beams button now carries the idle OFF state and mic setup hint when there is no usable input. The empty waveform no longer covers the space between the thumbstick and Jump. [Studio comparison and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)
 
 The Overworld route keeps distance and compass bearing together on the tested compact HUD. Quest briefs, pass descriptions and Settings help take fewer words while preserving reward, purchase and voice conditions. [Before and after in Studio](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)

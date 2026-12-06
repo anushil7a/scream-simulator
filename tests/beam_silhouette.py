@@ -27,7 +27,10 @@ for _,level in ipairs({1,40,100})do
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
   local spec=StyleSource.Detail(level,false,0)
   check(r.parts[1].Material==Enum.Material.SmoothPlastic and r.parts[2].Material==Enum.Material.SmoothPlastic and r.parts[4].Material==Enum.Material.SmoothPlastic and r.parts[5].Material==Enum.Material.SmoothPlastic,'Wide regular body still emissive')
-  check(r.parts[3].Material==Enum.Material.Neon and r.parts[6].Material==Enum.Material.Neon,'Fine energy detail not emissive')
+  local mid=spec.tier>=4 and spec.tier<=7
+  local fineDetail=mid and 6+spec.rings*10 or 6
+  check(r.parts[3].Material==Enum.Material.Neon and r.parts[fineDetail].Material==Enum.Material.Neon,'Fine energy detail not emissive')
+  if mid then check(r.parts[6].Material==Enum.Material.SmoothPlastic,'Mid-tier support ring overpowered the lightning') end
   if level>=80 then
    for i=6,5+spec.rings*10 do
     check(r.parts[i].Material==(i<=15 and Enum.Material.Neon or Enum.Material.SmoothPlastic),'High-tier collar hierarchy changed')
@@ -44,6 +47,7 @@ for _,level in ipairs({1,40,100})do
   check(near(r.parts[4].CFrame.Position.Z,40-depth*.5) and near(r.parts[4].CFrame.Target.Z,40),'Lens exceeds endpoint')
   check(r.parts[5].Shape==Enum.PartType.Cylinder and near(r.parts[5].Size.X,1.5) and same(r.parts[5].Color,tint),'Emitter obscures origin')
   local travel=(age*(.6+spec.tier*.025)+1/spec.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(spec.tier>=1 and 1.25 or 1)
+  if mid then rr*=.60 end
   local angleA=age*spec.motif.drift+.6;local angleB=.72*math.pi/5+angleA
   local function collarPoint(angle)
    local radius=rr
