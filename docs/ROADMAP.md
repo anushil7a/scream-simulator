@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Players approaching the Nexus shops can identify gear and beam color at the Atelier and passes and boosts across the plaza. Both signs cleared the stats panel at the tested compact desktop and landscape phone-emulator viewpoints. [Matched storefront views and checks](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)
+
 HUD clicks now have independent sound and visual feedback. Nexus Radio directs players to the Chronos crystal. The once-per-day payout is available for isolated QA; an older profile writer still erases its claim date on rollback. [Receiver behavior, test results and rollout gate](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
 
 The Hall now explains how to cross into PvP and where to find the Overworld. The portal names its destination on the arch and its touch action clears the Beams control in the small-phone rehearsal. [Hall arrival evidence](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)

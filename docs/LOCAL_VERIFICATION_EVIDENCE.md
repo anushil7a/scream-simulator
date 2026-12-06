@@ -4,6 +4,8 @@
 
 The JSON starts as RUNNING, then records each exact command, start/end time, elapsed duration, exit code and status. Normal completion distinguishes PASSED, FAILED, INTERRUPTED, ERROR and INPUTS_CHANGED. A killed process may leave RUNNING; that is incomplete, not success. Changed selected inputs or finalization failure after otherwise-passing tests make the reporting invocation fail. Original command failures remain failures even if finalization also fails.
 
+The report now fingerprints the Master Overworld stage scripts, Python build overlays and Roblox model files, including the Nexus generator and civic planting assets. Earlier reports omitted that staging directory.
+
 Before/after snapshots do not detect a transient change that was restored between snapshots. The SHA256 maps cover the declared source/test/tool/project scope, excluding hidden files, transient tmp files, vault, generated build output and evidence JSON. This is path selection, not secret detection or redaction. Read the scope field: this is not a complete operating-system, dependency, toolchain or transitive-input fingerprint. The log combines child stdout/stderr, including quiet compiler output, and is hash-bound. The log is unredacted, so review it before sharing. It is local build output, not an automatically shared artifact.
 
 Git HEAD is recorded as baseCommit with a dirty-state boolean, never as testedCommit. Merely committing after a run does not prove file correspondence. Before describing a commit as matching the run, compare the included content fingerprints against the final files and inspect any changes outside scope.

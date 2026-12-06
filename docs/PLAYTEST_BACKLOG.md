@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding the two Nexus shops
+
+From the plaza spine, players could reach both counters, but the compact desktop stats card covered the start of both shop names. Looking from the radio, its sign also competed with the Atelier sign. The Atelier now has a raised shop name and a separate **Gear & Beam Color** sign above the yellow calibration bench. Across the plaza, **Color House** sells passes and timed boosts. It has a plum facade, folded awning and six enamel color samples behind the counter. Its sign becomes readable as the player approaches from the radio. [Atelier before](images/nexus-stores-2026-12-05/before-atelier-street.jpg) · [Atelier after](images/nexus-stores-2026-12-05/final-atelier-street.jpg) · [Pass shop before](images/nexus-stores-2026-12-05/before-colour-street.jpg)
+
+The Studio probe reproduced HUD overlap at both former sign positions. It also reproduced the first redesign’s pulse emblem crossing the Atelier subtitle from two camera positions. Moving the emblem to the right doorjamb cleared both views. The signs and subtitles were visible from the street in the iPhone 17 Pro landscape emulator. [Atelier phone view](images/nexus-stores-2026-12-05/final-phone-atelier-street.jpg) · [Pass shop phone view](images/nexus-stores-2026-12-05/color-house-final-phone-street.jpg)
+
+On the landscape phone emulator, the Beams control covered the end of the original counter action. **Browse passes** fits beside it. The sign and prompt both say **Color House**. Tapping the stock prompt opened Pass Shop with a zero-coin wallet. The Studio probe checks both strings, the action and the destination tab. [Shop after tapping](images/nexus-stores-2026-12-05/color-house-final-menu.jpg) [Original counter prompt](images/nexus-stores-2026-12-05/final-phone-colour-native-prompt.jpg) · [Revised counter prompt](images/nexus-stores-2026-12-05/color-house-final-native-prompt.jpg)
+
+The two approaches retained their original collision geometry and nine-stud interaction range. The routes from spawn to the Atelier and pass counter measured 86.7 and 68.3 studs respectively and required no jump. The release verification report now fingerprints Master Overworld source, generators and Roblox models. A regression changes one file of each type during a run and checks that the report rejects the result.
+
 ## HUD clicks and the Nexus receiver
 
 A shared HUD button now gives a quiet click and a short gold ring at its center. The ring belongs to the HUD, so closing or rebuilding the menu does not erase it before the next frame. A press acknowledges the control; the existing state or server response tells players whether an action succeeded. Gameplay SFX OFF silences clicks, and reduced effects or Roblox reduced motion suppress the ring. Clicks are quieter while the microphone detects voice and silent during mic calibration.

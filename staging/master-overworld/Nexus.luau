@@ -92,8 +92,62 @@ local function atelierFixtures(part)
 	end
 end
 
+local function colourFixtures(part)
+	local backing = rgb(46,45,65)
+	part("Spectrum sample frame",v(13.5,4.25,.42),v(0,6.36,7.45),backing,mat.Metal)
+	part("Spectrum sample sill",v(13.5,.28,1.3),v(0,4.47,7.1),ivory,mat.Limestone)
+	for i,color in ipairs({rgb(226,171,91),rgb(214,117,127),rgb(159,120,197),rgb(111,147,209),
+		rgb(98,179,182),rgb(135,183,140)}) do
+		local x=(i-3.5)*1.92
+		part("Spectrum enamel sample",v(1.57,2.75,.24),v(x,6.38,7.10),color,mat.SmoothPlastic,
+			false,CFrame.Angles(0,0,math.rad(-8)))
+	end
+end
+
+local storefronts = {
+	BeamAtelier = {
+		service="GEAR & BEAM COLOR",action="Browse gear & color",
+		front=rgb(34,55,60),sign=rgb(27,41,49),signText=rgb(255,237,196),
+		window=rgb(46,84,100),frame=rgb(171,122,75),stone=rgb(202,189,160),
+	},
+	ColourHouse = {
+		service="PASSES & TIMED BOOSTS",action="Browse passes",
+		front=rgb(68,54,76),sign=rgb(57,43,65),signText=rgb(250,225,204),
+		window=rgb(87,75,113),frame=rgb(167,131,162),stone=rgb(218,197,183),
+	},
+}
+
+local function storefront(part, name, title, theme)
+	local fascia = part("SignRail",v(24,2.18,.40),v(0,14.80,-4.28),theme.sign,mat.Metal)
+	inscription(fascia,title).TextColor3=theme.signText
+	local service = part("Service valance",v(17.0,1.17,.35),v(0,12.81,-4.26),theme.front,mat.Metal)
+	inscription(service,theme.service).TextColor3=theme.signText
+	part("Gilded canopy edge",v(30.5,.22,.34),v(0,10.39,-9.26),theme.frame,mat.Metal)
+	for _,side in {-1,1} do
+		local x=side*11.9
+		part("Recessed portal cheek",v(1.55,7.4,.52),v(x,4.84,-8.14),theme.front,mat.Metal)
+		part("Portal jamb fillet",v(.20,7.45,.17),v(x-side*.62,4.84,-8.45),theme.frame,mat.Metal)
+		part("Portal plinth trim",v(1.8,.33,1.1),v(x,1.16,-8.16),theme.stone,mat.Limestone)
+	end
+	if name=="BeamAtelier" then
+		-- The pulse emblem sits on the right jamb below the title sightline.
+		part("Atelier pulse mount",v(1.45,1.38,.24),v(11.96,6.78,-8.45),theme.sign,mat.Metal)
+		for i,height in ipairs({.30,.63,.92,.63,.30}) do
+			part("Atelier pulse crest",v(.12,height,.09),v(11.96+(i-3)*.22,6.31+height/2,-8.61),theme.frame,mat.Metal)
+		end
+	else
+		-- Folded enamel awning wings deepen the edges and leave the central threshold open.
+		for _,side in {-1,1} do
+			part("Folded enamel awning wing",v(7.7,.85,4.1),v(side*10.6,9.64,-10.22),
+				side<0 and rgb(149,103,146) or rgb(97,125,160),mat.SmoothPlastic,false,nil,"WedgePart")
+			part("Awning fold end cap",v(7.62,.17,.18),v(side*10.6,9.26,-12.25),theme.frame,mat.Metal)
+		end
+	end
+end
+
 local function arcade(root, name, title, tab, x, z, floors, accent)
 	local _, part = lot(root, name, x, z)
+	local theme=storefronts[name]
 	-- Each storefront opens directly onto its own paved walk from the spawn spine.
 	local thresholdZ = z-12
 	local avenueEdgeZ = -247
@@ -117,28 +171,33 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = name.."Terminal"
 	prompt.ObjectText = title
-	prompt.ActionText = "Browse"
+	prompt.ActionText = theme and theme.action or "Browse"
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("NexusTab", tab)
 	prompt.Parent = desk
-	if tab == "Style" then atelierFixtures(part) end
-	part("Canopy",v(31,1,19),v(0,10,.3),ink,mat.Metal,true)
-	local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
-	inscription(fascia,title)
+	if name == "BeamAtelier" then atelierFixtures(part) end
+	if name == "ColourHouse" then colourFixtures(part) end
+	part("Canopy",v(31,1,19),v(0,10,.3),theme and theme.front or ink,mat.Metal,true)
+	if theme then
+		storefront(part,name,title,theme)
+	else
+		local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
+		inscription(fascia,title)
+	end
 	for floor = 1,floors do
 		local y = 10.5 + (floor-1)*6
 		local setback = floor == floors and 2 or 0
 		local width = 26-setback*2
-		part("WindowReveal",v(width,5.5,12-setback),v(0,y+2.75,2+setback/2),glass,mat.SmoothPlastic,true)
+		part("WindowReveal",v(width,5.5,12-setback),v(0,y+2.75,2+setback/2),theme and theme.window or glass,mat.SmoothPlastic,true)
 		for _, side in {-1,1} do
-			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),ivory,mat.Concrete)
+			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),theme and theme.stone or ivory,mat.Concrete)
 		end
 		for _, column in {-1,0,1} do
 			part("Mullion",v(.28,5.5,.32),v(column*6,y+2.75,-4+setback-.16),ink,mat.Metal)
 		end
 		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),ivory,mat.Concrete,true)
-		part("BalconyLip",v(width+2.5,.6,.42),v(0,y+6.3,-5.9+setback),accent,mat.Metal)
+		part("BalconyLip",v(width+2.5,.6,.42),v(0,y+6.3,-5.9+setback),theme and theme.frame or accent,mat.Metal)
 	end
 	local roofY=10.5+floors*6
 	part("Crown",v(14,2.5,9),v(1,roofY+1.25,2.5),ink,mat.Metal,true)
@@ -146,7 +205,7 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 		part("AcousticFin",v(.7,3+i,8),v(-3+2*i,roofY+2.5+(3+i)/2,2.5),accent,mat.Metal,false,
 			CFrame.Angles(0,0,math.rad(-9)))
 	end
-	part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon)
+	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon) end
 end
 
 local function fountainCrown(root)
@@ -367,7 +426,7 @@ return function(parent)
 	fountainCrown(root)
 	fountainWater(root,parent.Parent)
 	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
-	arcade(root,"ColourHouse","COLOUR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
+	arcade(root,"ColourHouse","COLOR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
 	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))
 	rankings(root)
 	return root

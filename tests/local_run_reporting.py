@@ -16,6 +16,24 @@ with tempfile.TemporaryDirectory(prefix="local-report-") as directory:
  (root/"prototypes/other.luau").write_text("excluded")
  check(list(snapshot(root))==["prototypes/resonance-arena/Arena.luau","src/A.luau"],"Hall source omitted or unrelated prototype fingerprinted")
  def read(r):return json.loads(r.path.read_text())
+ stage=root/"staging/master-overworld"
+ stage.mkdir(parents=True)
+ inputs=[stage/name for name in ("Nexus.luau","build.py","CivicTrees.rbxm")]
+ for source in inputs:source.write_bytes(b"baseline")
+ (stage/"review.jpg").write_bytes(b"excluded")
+ (root/"staging/draft.luau").write_text("excluded")
+ run=Report(root,"build/overworld.json",["synthetic"])
+ try:
+  with run.session():
+   for source in inputs:source.write_bytes(b"updated")
+ except RuntimeError as e:
+  check("INPUTS_CHANGED" in str(e),"Wrong status after Overworld changed")
+ else:raise AssertionError("Changed Overworld accepted as verified")
+ evidence=read(run)
+ changed={k for k,v in evidence["inputsBefore"].items() if evidence["inputsAfter"].get(k)!=v}
+ check(changed=={p.relative_to(root).as_posix() for p in inputs},"Missing changed map script, overlay or model")
+ check("staging/draft.luau" not in evidence["inputsBefore"] and "staging/master-overworld/review.jpg" not in evidence["inputsBefore"],"Unrelated staging files included")
+
  r=Report(root,"build/pass.json",["synthetic"])
  check(read(r)["status"]=="RUNNING","Initial report falsely passed")
  with r.session():
