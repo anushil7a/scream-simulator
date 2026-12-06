@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Two local Hall clients exchanged level-60 beam hits. On a landscape tablet, the opponent label now moves above the fight, keeping their face visible during the shot. Next, repeat the duel with two voice-eligible players on separate devices and check the moving lightning at distance. [Native duel results and limits](PLAYTEST_BACKLOG.md#level-60-arena-duel)
+
 The lightning along mid- and high-level Beams now bends and rejoins the shaft. In the local Hall, a level-60 bolt stayed closer to the beam and nearby cover shortened its decorative ribbons. [Studio motion and wall comparison](PLAYTEST_BACKLOG.md#lightning-along-the-beam)
 
 On narrow touch screens in portrait, a single Beams button now carries the idle OFF state and mic setup hint when there is no usable input. The empty waveform no longer covers the space between the thumbstick and Jump. [Studio comparison and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)

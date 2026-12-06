@@ -960,7 +960,7 @@ function academy.bossCardHitsProfile(viewport,x,y,width,height)
  local top=viewport.Y*p.Y.Scale+p.Y.Offset
  return x<left+s.X.Offset and x+width>left and y<top+s.Y.Offset and y+height>top
 end
-function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard)
+function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard,pvpCard)
  academy.actionAimDirty=false
  academy.bossAimOnRail=false
  local left,top=viewport.X*.5-155,viewport.Y*.5-56
@@ -998,8 +998,14 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
  end
  local cardHeight=40
  aimInfo.Size=UDim2.fromOffset(310,cardHeight);aimInfo.TextSize=14
- local area=not topDamageLane and touch and viewport.X>=540 and viewport.X<900 and viewport.X>viewport.Y
+ local tabletPvp=pvpCard and viewport.X>=900
+ local area=not topDamageLane and touch and viewport.X>=540 and (viewport.X<900 or tabletPvp) and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+ if tabletPvp and area then
+  local origin,size=aimGui.AbsolutePosition,aimGui.AbsoluteSize
+  if area.Min.X<origin.X or area.Max.X>origin.X+size.X
+   or area.Min.Y<origin.Y or area.Max.Y>origin.Y+size.Y then area=nil end
+ end
  if area and area.Width>=318 and area.Height>=48 then
   local origin=aimGui.AbsolutePosition
   if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
@@ -4223,7 +4229,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  academy.staminaFill.Size=UDim2.fromScale(math.clamp(charge/Config.SprintDuration,0,1),1)
  if aimVisible and (layoutChanged or academy.actionAimDirty) and aimInfo.Text~="" then
-  academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
+  academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard,academy.pvpAimCard)
  end
  if not aimVisible or not (aimInfo.Parent and aimInfo.Parent.Enabled) then
   aimInfo.Visible=false;academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane);academy.updateAimedBossPlate()
@@ -4289,7 +4295,7 @@ connectClient(Run.RenderStepped,function(dt)
  academy.trainerAimNotice=trainerNotice
  if academy.trainerAimCard and aimVisible and aimInfo.Text~="" then
   if (trainerRail and trainerRail.x)~=(previousTrainerRail and previousTrainerRail.x) then
-   academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
+   academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard,academy.pvpAimCard)
   end
   local trainerShown=aimInfo.Parent and aimInfo.Parent.Enabled and academy.trainerAimClear()
   if aimInfo.Visible~=(trainerShown==true) then aimInfo.Visible=trainerShown==true end
@@ -4338,7 +4344,7 @@ connectClient(Run.RenderStepped,function(dt)
  elapsed+=dt;if elapsed<.15 then return end;elapsed=0
  local hadBossRail=academy.bossAimOnRail==true and aimInfo.Visible
  local aimText,aimColor=""
- local aimedBossCore,bossCard,aimedWarning,trainerCard
+ local aimedBossCore,bossCard,aimedWarning,trainerCard,pvpCard
  if aimVisible then
   local voiceCooling=(voiceCooldown or 0)>0
   local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
@@ -4353,6 +4359,7 @@ connectClient(Run.RenderStepped,function(dt)
    local targetRoot=object:FindFirstChild("HumanoidRootPart");local humanoid=object:FindFirstChildOfClass("Humanoid")
    if root and targetRoot and humanoid then
     local inPvp,targetInPvp=Config.InArena(root.Position),Config.InArena(targetRoot.Position)
+    pvpCard=inPvp and targetInPvp
     local localShielded=protectionRemaining>0
     local canFight=inPvp and targetInPvp and not localShielded and not academy.trainingMovement
     local far,currentFar,origin,offCenter=beamTargetRange(root,targetRoot,hit.Position,beamStats,true)
@@ -4443,7 +4450,8 @@ connectClient(Run.RenderStepped,function(dt)
  local hasAimCard=aimVisible and aimInfo.Text~=""
  academy.bossAimCard=hasAimCard and bossCard==true
  academy.trainerAimCard=hasAimCard and trainerCard==true
- if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)
+ academy.pvpAimCard=hasAimCard and pvpCard==true
+ if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard,academy.pvpAimCard)
  else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end
  local aimShown=hasAimCard and aimInfo.Parent and aimInfo.Parent.Enabled
  aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())

@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Level 60 arena duel
+
+Two local Studio clients fired and received level-60 Beams in the Hall. The first cast hit head-on, taking the defender from 284 to 178 HP. After the five-second cooldown, a cast from the side took them to 68 HP. Damage stopped when each cast ended. Both clients received the beam updates and stop messages. The shooter received 20 hit confirmations across the two casts, and the defender received four incoming-hit cues. The production client and server ran with synthetic microphone power, scripted aim and temporary profiles. An earlier flank shot missed without a recorded direction. It hit on the instrumented replay.
+
+At the 1179 x 819 landscape tablet setting, the shooter's opponent card covered the head in both positions. On the flank, the head projected to x=577-600, y=394-415 inside the card at x=435-745, y=383-423. The damage readout above the card remained visible. In the rebuilt Hall, the 310 x 40 opponent card moved into the top bar at x=516, y=9. It cleared both projected heads and the damage readout. The repeat casts took the defender from 284 to 183 to 73 HP, with no damage after release. Both cooldowns were within 0.02 seconds of five seconds. The bright impact still crosses the torso at close range. The Studio windows clipped the right and bottom of the tablet view. Physical touch controls, two human voices, internet latency and on-device frame time still need a hosted playtest. [Shooter before](images/arena-duel-2026-12-05/shooter-before.png) · [Shooter after](images/arena-duel-2026-12-05/shooter-after.png) · [Defender during the hit](images/arena-duel-2026-12-05/defender.png)
+
+The beam renderer now leaves visible pooled strokes mounted throughout the cast. The instrumented production renderer went from 1,410 redundant Workspace parent assignments to zero over 30 level-60 updates, and from 2,310 to zero at level 100. Distant or reduced effects can hide the parts, and a later cast can show them again. The counts measure setter calls. Frame time on a physical device remains unmeasured.
+
 ## Lightning along the beam
 
 The original gold beam at level 60 had angular lines several studs outside the shaft. In a matched Studio side view, a bend 13 studs along a 26-stud beam stayed 6.38 studs from the axis at three sampled times. The revised bend measured 1.32, 1.96 and 1.92 studs. A second bend farther along moved by a different amount. The zigzags now change shape as the shot continues. Short branches split away and rejoin the shaft. [Side and firing views](images/beam-lightning-2026-12-05/level-60-comparison.jpg) · [24-frame Studio clip](images/beam-lightning-2026-12-05/level-60-lightning.mp4)
