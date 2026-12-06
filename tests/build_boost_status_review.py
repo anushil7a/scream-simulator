@@ -24,6 +24,7 @@ local Http=game:GetService("HttpService")
 local Before=require(game.ReplicatedStorage.BeforeShop);local After=require(game.ReplicatedStorage.AfterShop)
 local Catalog=require(game.ReplicatedStorage.Shared.ShopCatalog);local Config=require(game.ReplicatedStorage.Shared.Config)
 local clientDestroyed=false;local screen,control,content,hidden,watchdog
+local platformReducedMotion=true;local gameplayAudio={enabled=false}
 for _,item in ipairs(Catalog.Items)do assert(item.id==0,"Fixture requires unchanged unconfigured catalog")end
 assert(Config.MovementPassId==0,"Fixture requires unchanged MovementPassId")
 local function cleanup()

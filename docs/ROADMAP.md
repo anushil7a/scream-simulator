@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+HUD clicks now have independent sound and visual feedback. Nexus Radio directs players to the Chronos crystal. The once-per-day payout is available for isolated QA; an older profile writer still erases its claim date on rollback. [Receiver behavior, test results and rollout gate](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
+
 The Hall now explains how to cross into PvP and where to find the Overworld. The portal names its destination on the arch and its touch action clears the Beams control in the small-phone rehearsal. [Hall arrival evidence](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
 
 The six palms east and west of the harbor road now use crowns from the supplied Kenney Nature Kit. The lighthouse remains visible from the turn. Local checks preserved the original tree cover and walking clearance. [Matched views and measurements](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)

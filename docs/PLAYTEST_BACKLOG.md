@@ -1,5 +1,29 @@
 # Owner playtest batches — November 11, 2026
 
+## HUD clicks and the Nexus receiver
+
+A shared HUD button now gives a quiet click and a short gold ring at its center. The ring belongs to the HUD, so closing or rebuilding the menu does not erase it before the next frame. A press acknowledges the control; the existing state or server response tells players whether an action succeeded. Gameplay SFX OFF silences clicks, and reduced effects or Roblox reduced motion suppress the ring. Clicks are quieter while the microphone detects voice and silent during mic calibration.
+
+The physical Nexus receiver behaves differently across builds:
+
+| Build | What a player can do |
+| --- | --- |
+| Studio rehearsal | Hold to collect 10 session-local coins. The prompt changes to **Collected today** and names midnight UTC. Leaving discards temporary progress. |
+| Separate QA universe | Claim up to 10 coins once per UTC day. Wallet and claim date share one fenced save. The update credits the current session and requests an autosave. An unavailable save, active test session or full wallet leaves the claim available. |
+| Private release candidate | Use **Nexus Radio** to find the CHRONOS dial west of the receiver. Both new place writers preserve a claim date if one exists. Daily payouts stay disabled here while older writers can erase that date. |
+
+In Studio, a 120 ms hold at the local receiver paid zero; a 650 ms hold paid 10 and a second full hold left the wallet at 10. Desktop clicks opened the menu, selected Settings and closed it. The 18-pixel ring remained centered at the former Close button for ten sampled frames after the menu disappeared. With Gameplay SFX OFF the same action still showed the ring and registered zero sound events. With reduced effects ON the click played once and the ring stayed hidden. [Frame before Close](images/reward-feedback-2026-12-05/before-close.png) · [First frame with the menu closed](images/reward-feedback-2026-12-05/after-close.png)
+
+In a disposable Studio Overworld, we wired the receiver as the private build does, with its daily payout callback absent. The place kept its zero IDs and temporary profiles. Holding **Listen** showed the Chronos directions and left the balance at zero. A stock avatar walked the 36 studs west to the CHRONOS dial without jumping. Holding the dial selected **Chronos District crystal** and displayed **156 studs NW**. This tested the route one player sees. A pair of players still needs to try meeting there without coaching. [Radio directions](images/reward-feedback-2026-12-05/radio-directions.jpg) · [Guide after tuning the dial](images/reward-feedback-2026-12-05/chronos-guide.jpg)
+
+In a fresh zero-ID session with Gameplay SFX OFF, the local receiver still displayed **+10 local coins** and the wallet showed 10. The client reported SFX OFF immediately before and after the claim. [Muted claim receipt](images/reward-feedback-2026-12-05/muted-claim.jpg)
+
+The isolated daily simulation covered a second claim, a backward clock across rejoin, midnight rollover, a full or nearly full wallet, failed saves and lost responses, and a visit through the Hall. Repeating the test with the extracted start-v27 profile code retained the coin balance but erased the date. Production activation requires a compatible rollback floor in both places, control of older serving writers, and a hosted QA claim, rejoin and round trip on separate storage.
+
+The full clean-source run passed 29 pure/synthetic suites and 177 mocked-service suites, compiled 99 production scripts and built the review places. Both real place IDs and an invented isolated pair passed offline packaging checks. A separate in-memory exercise of the private place files and archived start v27 passed 48 cross-place handoffs for the existing quest, gear and wallet fields. Physical phone/controller input, speaker balance, real microphone use and hosted persistence remain open.
+
+The existing creator review supplied two playtest ideas. Oddblock checks whether an action reads with sound muted. MomentumCash asks what two friends can do together on joining. We used the first to test the menu and the second to give the radio one named crystal where players can meet. The currency grant and exact click treatment are project decisions. The vault records sampled playback of 15 clips, and covers part of each original date window. [Oddblock mute check](https://www.tiktok.com/@oddblockstudios/video/7709927459428273421) · [MomentumCash friend check](https://www.tiktok.com/@momentumcash/video/7710537626792512799) · [Two-person playtest](AUTOMATIC_VOICE_PLAYTEST.md#can-two-new-players-find-each-other)
+
 ## Finding the Overworld portal from a fresh Hall spawn
 
 The previous direct-join welcome told players to wait for their shield, but waiting on the apron still leaves PvP off. Studio confirmed the player was safe on either side of shield expiry at spawn. Walking over the blue line enabled the arena and walking back disabled it. Direct joins now name both the boundary and shield timing. Returning players also get the portal's location behind spawn. An 80-character candidate still hid its last word behind a scroll cue. In the shorter direct-join fixture the two lines occupied 215 by 28 logical pixels; the scroll hint stayed off. [Direct-join notice](images/hall-arrival-2026-12-05/direct-join.jpg)

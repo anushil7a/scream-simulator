@@ -45,7 +45,7 @@ local mt={__index=function(t,k)
  return nil
 end}
 local function object(name,parent)
- local o=setmetatable({Name=name,Parent=parent,Visible=true,ZIndex=1,attrs={},AbsoluteSize={X=640,Y=360},AbsolutePosition={X=0,Y=0}},mt);table.insert(objects,o);return o
+ local o=setmetatable({Name=name,Parent=parent,Visible=true,Active=true,Interactable=true,ZIndex=1,attrs={},AbsoluteSize={X=640,Y=360},AbsolutePosition={X=0,Y=0}},mt);table.insert(objects,o);return o
 end
 function methods:IsDescendantOf(root)local n=self;while n do if n==root then return true end;n=n.Parent end;return false end
 function methods:GetChildren()local a={};for _,o in ipairs(objects)do if o.Parent==self then table.insert(a,o)end end;return a end

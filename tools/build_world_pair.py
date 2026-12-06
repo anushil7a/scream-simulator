@@ -123,6 +123,14 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     if isolated:
         rewrite(server / "Profiles.luau", 'RunService:IsStudio() and "ScreamSimulator_Studio_v2" or "ScreamSimulator_v1"',
                 f'"{QA_STORE}"')
+        if not hall:
+            bootstrap = server / "Bootstrap.server.luau"
+            shutil.copy2(STAGE / "DailySignalQA.luau", server)
+            rewrite(bootstrap, "require(script.Parent.Expedition)(stage, nil, function(player, message) state(player, message) end)", """local claimDailySignal=require(script.Parent.DailySignalQA)(sessions, function() return closing end, state)
+require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)""")
+            rewrite(bootstrap, " -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.",
+                    """ p:SetAttribute("StagedDailySignalDay",data.dailySignalDay)
+ -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.""")
         # The same authorization gates ledger access, prompts, and receipt grants.
         rewrite(server / "Commerce.luau", "allowed=function(player) return not shutdownDeadline and canPurchase(player) end",
                 "allowed=function() return false end")

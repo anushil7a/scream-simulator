@@ -23,12 +23,17 @@ VIEW = r'''
   function s:Fire()for _,c in ipairs(self.listeners)do if c.Connected then c.fn()end end end;return s
  end
  f.nodes={};f.cards={};f.actions={}
- local function node(class)local p={ClassName=class,Activated=signal()};table.insert(f.nodes,p);return p end
+ local function node(class)
+  local p={ClassName=class,Activated=signal()}
+  if class=="TextButton" then p.Active=true;p.Interactable=true;p.Visible=true end
+  table.insert(f.nodes,p);return p
+ end
  local Instance={new=node}
 '''
 
 UI = r'''
  local clientDestroyed=false;local dark=Color3.fromRGB(8,14,28);local white=Color3.new(1,1,1);local panel=Color3.fromRGB(18,28,46)
+ local platformReducedMotion=true;local gameplayAudio={enabled=false}
  local content=node('Frame')
 CLIENT_HELPERS
 CLIENT_CARD

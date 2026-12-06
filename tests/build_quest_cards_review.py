@@ -7,6 +7,7 @@ s=(out/'StudioUIPreview.luau').read_text(encoding='utf-8')
 assert s.count('\nlocal report={}')==1
 s=s.split('\nlocal report={}')[0]
 s+=r"""
+;(function()
 local Http=game:GetService("HttpService")
 local checks=0;local function check(ok,message)assert(ok,message);checks+=1 end
 local results={}
@@ -61,6 +62,7 @@ workspace:SetAttribute("QuestCardsReviewResult",Http:JSONEncode(report))
 print("QUEST_CARDS_RESULT",Http:JSONEncode(report))
 gui.Size=UDim2.fromOffset(1280,720);fixtureTouch=false;data.availableQuests={};data.quests={};selected="Quests";modal.Visible=true
 Run.RenderStepped:Wait();render()
+end)()
 """
 (out/'QuestCardsReview.client.luau').write_text(s,encoding='utf-8')
 subprocess.run(['luau-compile',str(out/'QuestCardsReview.client.luau')],stdout=subprocess.DEVNULL,check=True)

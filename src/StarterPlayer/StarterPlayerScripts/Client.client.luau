@@ -170,9 +170,66 @@ end
 local function label(parent,text,size,pos,fontSize,color)
  local l=Instance.new("TextLabel");l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=text;l.TextSize=fontSize or 15;l.Font=Enum.Font.GothamMedium;l.TextColor3=color or white;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextWrapped=true;l.Parent=parent;return l
 end
+local buttonFeedback={}
+function buttonFeedback.show(button)
+ if platformReducedMotion or data.settings.reducedShake then return end
+ local center=button.AbsolutePosition+button.AbsoluteSize/2-gui.AbsolutePosition
+ local bounds=gui.AbsoluteSize
+ if center.X<0 or center.Y<0 or center.X>bounds.X or center.Y>bounds.Y then return end
+ if not buttonFeedback.ring then
+  -- Keep the activation mark outside cards that redraw in their callback.
+  local ring=Instance.new("Frame")
+  ring.Name="ButtonActivationRing"
+  ring.AnchorPoint=Vector2.new(.5,.5)
+  ring.Size=UDim2.fromOffset(18,18)
+  ring.BackgroundTransparency=1
+  ring.Active=false;ring.Interactable=false;ring.Selectable=false
+  ring.ZIndex=100
+  local corner=Instance.new("UICorner")
+  corner.CornerRadius=UDim.new(.5,0)
+  corner.Parent=ring
+  local accent=Instance.new("UIStroke")
+  accent.Name="ButtonActivationAccent"
+  accent.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+  accent.Color=gold
+  accent.Thickness=2
+  accent.Parent=ring
+  ring.Parent=gui
+  buttonFeedback.ring=ring
+  buttonFeedback.accent=accent
+ end
+ if buttonFeedback.fade then buttonFeedback.fade:Cancel() end
+ buttonFeedback.ring.Position=UDim2.fromOffset(center.X,center.Y)
+ buttonFeedback.accent.Transparency=.15
+ buttonFeedback.fade=Tween:Create(buttonFeedback.accent,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Transparency=1})
+ buttonFeedback.fade:Play()
+end
+function buttonFeedback.play(name)
+ if not (gameplayAudio.enabled and not mic.phase and name~="GameplayAudio") then return end
+ local sound=buttonFeedback.sound
+ if not sound then
+  sound=Instance.new("Sound")
+  sound.Name="ButtonClick"
+  sound.SoundId="rbxasset://sounds/volume_slider.ogg"
+  sound.PlaybackSpeed=1.55
+  sound.Parent=gui
+  buttonFeedback.sound=sound
+ end
+ sound:Stop()
+ sound.Volume=mic.ready and mic.power>.12 and .016 or .045
+ sound:Play()
+end
 local function button(parent,name,text,size,pos,callback,color)
  local b=Instance.new("TextButton");b.Name=name;b.Size=size;b.Position=pos;b.BackgroundColor3=color or panel;b.TextColor3=white;b.Text=text;b.TextSize=14;b.Font=Enum.Font.GothamBold;b.AutoButtonColor=true;b.BorderSizePixel=0;b.Parent=parent
- local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,8);c.Parent=b;b.Activated:Connect(function(...) if not clientDestroyed then callback(...) end end);return b
+ local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,8);c.Parent=b
+ local function activate(...)
+  if clientDestroyed or not b.Visible or not b.Active or not b.Interactable then return end
+  pcall(buttonFeedback.show,b)
+  pcall(buttonFeedback.play,name)
+  callback(...)
+ end
+ b.Activated:Connect(activate)
+ return b
 end
 -- Presentation only: no subscriptions, assets, input handlers or independent lifetime.
 local academy={}
@@ -2968,7 +3025,7 @@ render=function()
   cueButton=button(cueCard,"GameplayAudio",cueLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext();cueButton.Text=cueLabel()
   end)
-  info("Controls short cues, including beam launches and boss warning sounds, when available. Session only.",72)
+  info("Controls button clicks, beam launch cues and boss warning sounds. Session only.",72)
   info("Manage live voice with Roblox's microphone and listener controls.",54)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
