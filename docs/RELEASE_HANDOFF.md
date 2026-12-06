@@ -4,14 +4,16 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`4d40afbf6a19`](https://github.com/anushil7a/scream-simulator/commit/4d40afbf6a198dc108520d7336b45071e5826107). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-4d40afbf6a19.zip`. SHA-256 is `4c25736ad51c0509b683ed9c4ad1f2c5ed76c13be6c39f2d96594d912b366b74`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`04c570de50c8`](https://github.com/anushil7a/scream-simulator/commit/04c570de50c873c430b8b6039e75cca52d6f54fc). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-04c570de50c8.zip`. SHA-256 is `1ffbdecd56bbb1a7569b52dc9b9c399ee5523bf2b6cecafda7db323d101905f8`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `7433737ecc62325529ddeb8a6b365c07129c870ef49bb0273341ea79d5463292` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `48ff0257b75a46feb3a0a5a405c0c8d063796569f7853cf2d5a10563dc988bec` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `623e4a26912bb349c4227a6a9a2cd25bd58bb8873220327ba651aa2722a483d9` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `955ced6b326ac680582fe4818ae8c72d3789a59d90cbfd7e811420cdf1e3a4e1` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-5c490db1105b/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-5b445ad90030/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+Two local Studio clients confirmed level-60 beam damage, release and cooldown. In the landscape tablet rehearsal the opponent label cleared the target while the hit number stayed visible. [Duel screenshots and measurements](PLAYTEST_BACKLOG.md#level-60-arena-duel)
 
 Gold lightning bends towards the shaft, with short branches that reconnect and shrink against cover. The 749 × 381 phone emulator kept both ends of the sampled level-60 shot in frame. All 333 local checks and build commands passed. [Studio recording and comparisons](PLAYTEST_BACKLOG.md#lightning-along-the-beam) · [Phone firing view](images/beam-lightning-2026-12-05/phone-firing-view.jpg)
 
