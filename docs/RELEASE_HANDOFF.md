@@ -4,14 +4,16 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`367104d6c657`](https://github.com/anushil7a/scream-simulator/commit/367104d6c6570e1ed945dbe6143ac9febc257af3). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-367104d6c657.zip`. SHA-256 is `80810aed91d753eebb04492c0c9ba528d6381a6167773d67ed85bdcc15c91cb0`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`ef967c802a5b`](https://github.com/anushil7a/scream-simulator/commit/ef967c802a5ba144e1c661f77fba13166ae0278d). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ef967c802a5b.zip`. SHA-256 is `fcbff384adba698ce70ebf691fab1c5c9ff2ffd1e382515f6ecbcbcb604a1167`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `824bc2ddc438efc210bf1b266383e002ab552d1fa7241e605ccc5a09b3cdcf48` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `2d930108efb18e00a5ba242690a3f69b52204d488f7310fd8fdb6d003b912ce3` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `896910a63d8d0697cbd661e07511bb1f52fc8cc44c7d269982248e659f9e1d78` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `f09065f612a6105ab8f9ba4491169cae0bd296e4951b76c711e9d335478ab8fe` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-c420430a3bc0/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-08727eb1e791/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+On a narrow portrait phone with Beams off, the button explains voice-chat status and where to resolve microphone issues. The live meter returns when input is ready. [Studio captures and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)
 
 The compact guide now keeps the compass bearing beside its distance. Quests, pass descriptions and voice help use shorter text. [Readability checks and native screenshots](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)
 
