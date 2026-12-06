@@ -111,7 +111,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  return tracked.Visible,academy.guidePanel.Visible,academy.trainingGuideButton.Visible,academy.guideText.Text
 end
 local track,route,guide,text=visibility(false,true)
-check(route and not track and not guide and text=='Training courtyard\nFollow the markers · 42 studs N','Selected route does not replace idle progress')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Selected route does not replace idle progress')
 track,route,guide=visibility(true,true)
 check(track and not route and not guide,'Selected route covered an active quest timer')
 track,route,guide=visibility(false,false)
@@ -119,11 +119,11 @@ check(track and not route and guide,'Clearing a route did not restore the idle G
 track,route,guide=visibility(false,true,true)
 check(not track and not route and not guide,'Selected route remained over a modal')
 track,route,guide,text=visibility(false,true,false,true)
-check(route and not track and not guide and text=='Training courtyard\nFollow the markers · 42 studs N','Selected route hidden on landscape phone')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Selected route hidden on landscape phone')
 track,route,guide=visibility(true,true,false,true)
 check(track and not route and not guide,'Landscape phone route covered active quest status')
 track,route,guide,text=visibility(false,true,false,true,{X=529,Y=242})
-check(route and not track and not guide and text=='Training courtyard\nFollow the markers · 42 studs N','Short touch route disappeared after Guide')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Short touch route disappeared after Guide')
 track,route,guide=visibility(true,true,false,true,{X=529,Y=242})
 check(track and not route and not guide,'Short touch route covered an active quest timer')
 local training={kind='place',id='training'}
@@ -138,7 +138,7 @@ check(arrival=='Sparring pad\nFighters 1/3','An unobserved fighter was reported 
 _,_,_,arrival=visibility(false,true,false,true,{X=666,Y=316},training,'Arrived',false,true,1)
 check(arrival=='Hit the fighter to spar\nFighters 1/3','A returned fighter did not restore the action')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Follow the markers')
-check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Unconfirmed fighter cut short the training route')
+check(arrival=='Training courtyard\nFollow markers · 42 studs N','Unconfirmed fighter cut short the training route')
 _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},training,'Follow the markers',false,true,0,nil,nil,nil,true)
 check(arrival=='Training courtyard\nHit the fighter to spar','Regular guide kept directions for a reachable fighter')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Finding a route',false,true,0,{ready=true},nil,nil,true)
@@ -157,7 +157,7 @@ check(portalArrival=='Hold X/Square at the portal','Controller portal guide omit
 _,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived',nil,nil,nil,nil,nil,'keyboard')
 check(portalArrival=='Hold F at the portal','Preferred keyboard received the touch instruction')
 _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Follow the markers')
-check(portalArrival=='PvP Arena Portal\nFollow the markers · 42 studs N','Portal cue replaced active directions')
+check(portalArrival=='PvP Arena Portal\nFollow markers · 42 studs N','Portal cue replaced active directions')
 local mar={kind='mar',id='gardens'}
 _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},mar,'Arrived')
 check(arrival=='Training courtyard\nLook for Mar Soler','Garden fallback fails to identify the quest giver')
@@ -170,7 +170,7 @@ for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collec
  _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
  check(arrival=='Training courtyard\nArrived · 42 studs N','Inactive '..id..' guide incorrectly prompted a quest action')
  _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Follow the markers')
- check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Interaction guidance replaced '..id..' directions before arrival')
+ check(arrival=='Training courtyard\nFollow markers · 42 studs N','Interaction guidance replaced '..id..' directions before arrival')
 end
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},

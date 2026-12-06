@@ -79,7 +79,7 @@ for _,automatic in ipairs({false,true})do
    for i,c in ipairs(cards)do if c.labels[1] and string.find(c.labels[1].Text,'VOICE SAFETY',1,true) then check(not safety,'Duplicate safety card');safety=c;found=i end end
    check(safety~=nil,'VoiceSafety card missing');check(found==2,'Voice safety not directly after attack help')
    local text=safety.labels[1].Text
-   for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats and hate speech','may restrict voice or your account','Roblox records voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
+   for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats or hate speech','may restrict voice or your account','Roblox may record voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
    check(not string.find(text,'automatically banned',1,true) and not string.find(text,'we record',1,true),'Safety notice invents enforcement or recording')
    check(safety.height>=measured[text]+24,'Safety card fails measured height growth')
    check(safety.labels[1].Size.Y.Scale==1 and safety.labels[1].Size.Y.Offset==-20,'Safety label no longer fills dynamic card')

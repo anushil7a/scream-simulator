@@ -388,7 +388,7 @@ health,state=0,"Defeated"
 data.level=9
 check("Requires Lv 10")
 mode,compact,distance="Follow the markers",true,42
-check("Follow the markers · 42 studs")
+check("Follow markers · 42 studs")
 mode,distance="Arrived",nil
 local formerTraining={kind="place",id="training"}
 academy.trainingGuideTarget={label="Rookie Training"}

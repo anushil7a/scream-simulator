@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The Overworld route keeps distance and compass bearing together on the tested compact HUD. Quest briefs, pass descriptions and Settings help take fewer words while preserving reward, purchase and voice conditions. [Before and after in Studio](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)
+
 Players approaching the Nexus shops can identify gear and beam color at the Atelier and passes and boosts across the plaza. Both signs cleared the stats panel at the tested compact desktop and landscape phone-emulator viewpoints. [Matched storefront views and checks](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)
 
 HUD clicks now have independent sound and visual feedback. Nexus Radio directs players to the Chronos crystal. The once-per-day payout is available for isolated QA; an older profile writer still erases its claim date on rollback. [Receiver behavior, test results and rollout gate](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)

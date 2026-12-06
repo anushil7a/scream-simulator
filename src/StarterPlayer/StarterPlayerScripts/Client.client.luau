@@ -2747,12 +2747,12 @@ render=function()
   end
   academy.guideMenu()
   local padLocation=Config.CompactCity and "north of Academy spawn" or "in the west courtyard"
-  info("COURTYARD TRAINING · "..(data.training or "Rookie").." recommended\nThree sparring pads "..padLocation..". Hit a fighter to start. Move out of red strikes or dodge. No PvP on the pads; training fighters can knock you out.")
+  info("COURTYARD TRAINING · "..(data.training or "Rookie").." recommended\nThree pads "..padLocation..". Hit a fighter to start. Dodge red strikes. Fighters can KO you. PvP is off on the pads.")
   for _,spec in ipairs(Config.Progression.Challenges) do
    local rewardText=data.level>=Config.MaxLevel and "MAX LEVEL · no XP awarded" or ("+"..Config.Progression.ChallengeXP(data.level).." XP on completion")
    info(spec.name.." · "..((data.combatChallenges or {})[spec.id] or 0).."/"..spec.goal.."\n"..rewardText.." · renews automatically",68)
   end
-  info("Training: contribute at least 10% damage. You must be no more than 20 levels above the fighter's reward band (Rookie 1-24, Brawler 25-59, Elite 60-100). Each qualifying KO or assist counts once. Environment cover is static. PvP XP is shared by damage; weak and repeated opponents pay less.")
+  info("For training credit, deal 10%+ damage. Stay no more than 20 levels above the fighter’s band.\nRookie 1–24 · Brawler 25–59 · Elite 60–100\nEach KO or assist counts once. PvP XP follows damage. Weak or repeat opponents pay less.")
   if data.activeQuest and not (current and current.retired==true) and (not reward or current~=reward) then
    local c=card(96)
    label(c,"CURRENT: "..(current and current.name or data.activeQuest),UDim2.new(1,-28,0,38),UDim2.fromOffset(14,6),14,gold)
@@ -2905,12 +2905,12 @@ render=function()
   for _,item in ipairs(Config.Gear.Items) do
    if item~=starter and item~=nextUpgrade then gearCard(item,false) end
   end
-  info("Movement pass: repeated jumps (24-stud height limit) and consecutive rolls only in safe areas. Arena cooldowns always apply."..(Config.MovementPassId==0 and " Purchase setup is not available yet." or ""),70)
+  info("Freerunner: chain jumps and rolls in safe areas. Jump limit: 24 studs. Arena cooldowns still apply."..(Config.MovementPassId==0 and " Purchase unavailable." or ""),70)
   local base=card(76)
   label(base,"YELLOW BASE",UDim2.new(1,-158,0,48),UDim2.fromOffset(15,10),17,Config.Auras.Gold)
   button(base,"BaseColor",data.aura=="Gold" and not data.useCustomColor and "EQUIPPED" or "USE YELLOW",UDim2.fromOffset(126,44),UDim2.new(1,-140,0,16),function() action:FireServer("SetAura","Gold") end)
   if data.aura~="Gold" and not data.useCustomColor then
-   info("Your saved "..data.aura.." color is still equipped. Choosing yellow replaces this legacy selection; the old free palette is no longer selectable.")
+   info("Your saved "..data.aura.." is equipped. Switching to yellow replaces it. The old palette is closed.")
   end
  elseif selected=="Map" then
   title.Text="CITY & COAST"
@@ -2952,7 +2952,7 @@ render=function()
   info(CityMap.activityHelp,86)
   if Config.CompactCity~=false then
   if not routeOnTop then academy.guideMenu() end
-  info("OPTIONAL DESTINATIONS · A guide does not accept quests, start fights or teleport you. Boss entry requires the listed minimum level.",90)
+  info("OPTIONAL DESTINATIONS · Guides mark routes. They don’t teleport you. Start quests and fights in person. Boss entry requires the listed level.",90)
   for _,boss in ipairs(academy.BossCatalog.Entries) do
    local c=card(narrow and 112 or 72)
    label(c,boss.name.." · MIN LEVEL "..boss.level,UDim2.new(1,narrow and -28 or -160,0,48),UDim2.fromOffset(14,6),14,gold)
@@ -2966,7 +2966,7 @@ render=function()
   end
   end
  else
-  title.Text="SETTINGS & CONTROLS";subtitle.Text="Keep the action comfortable and easy to read."
+  title.Text="SETTINGS & CONTROLS";subtitle.Text="Controls, voice & audio"
   if academy.damageReadout.available then
    local recapCard=card(74);local recapToggle
    local function recapLabel() return "COMBAT STATS: "..(academy.damageReadout.enabled and "ON" or "OFF") end
@@ -2981,11 +2981,11 @@ render=function()
   local attackHelp
   if sustainedControl then
    local toggleBinding=gamepad and "RB/R1" or touch and "Tap BEAMS" or "E / BEAMS"
-   attackHelp=string.format("Beams start OFF. BEAMS ON: normal speech can fire attacks. Aim, then speak; %.0fs max, %.0fs cooldown.\n%s toggles attacks. OFF lets you talk; voice chat is unchanged. Go quiet before each beam.",sustainedRules.MaxDuration,sustainedRules.Cooldown,toggleBinding)
+   attackHelp=string.format("Beams start OFF. BEAMS ON: normal speech can fire attacks. Aim and speak (%.0fs max, %.0fs cooldown).\n%s to toggle. OFF: voice chat is unchanged. Go quiet before each beam.",sustainedRules.MaxDuration,sustainedRules.Cooldown,toggleBinding)
   elseif gamepad then attackHelp="Hold RB/R1, speak into your mic, then release to fire through the center reticle."
   else attackHelp=touch and "Hold BEAM, speak into your mic, then release to fire toward the center of your view." or "Hold E / BEAM, speak into your mic, then release to fire toward your aim." end
-  info(attackHelp,touch and 130 or 100)
-  info("VOICE SAFETY\nAvoid profanity. Roblox's profanity rules depend on the game's rating and settings; harassment, threats and hate speech are not allowed. Rule violations may restrict voice or your account.\nRoblox records voice for moderation. The beam mechanic reads volume, not words. Stopping attacks does not mute voice. Use Roblox's mic control to mute, or Report Abuse for violations.",100)
+  info(attackHelp)
+  info("VOICE SAFETY\nAvoid profanity. Rules vary by rating and settings. No harassment, threats or hate speech. Violations may restrict voice or your account.\nRoblox may record voice for moderation. Beams read volume, not words. Stopping attacks does not mute voice. Mute yourself or others in Roblox. Use Report Abuse for violations.",100)
   local hallPortal=Config.ResonanceTravel and "overworld portal" or "training portal"
   local hallReturn=Config.ResonanceLayout and not Config.ResonanceTravel and "\nTraining Landing: use Return to arena." or ""
   if gamepad then
@@ -3019,14 +3019,13 @@ render=function()
   audioButton=button(audioCard,"AttackAudio",audioLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    attackAudio:SetLevel(attackAudio.level=="NORMAL" and "LOW" or attackAudio.level=="LOW" and "OFF" or "NORMAL");audioButton.Text=audioLabel()
   end)
-  info("NORMAL is louder than LOW. OFF mutes style sounds. The starter beam has no style sound. Gameplay SFX controls its launch cue. Session only.",narrow and 100 or 68)
+  info("OFF mutes style sounds. The starter beam has no style sound. Gameplay SFX controls its launch cue. Session only.",64)
   local cueCard=card(58);local cueButton
   local function cueLabel()return "GAMEPLAY SFX: "..(not gameplayAudio.enabled and "OFF" or "LOW") end
   cueButton=button(cueCard,"GameplayAudio",cueLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext();cueButton.Text=cueLabel()
   end)
-  info("Controls button clicks, beam launch cues and boss warning sounds. Session only.",72)
-  info("Manage live voice with Roblox's microphone and listener controls.",54)
+  info("Button clicks, beam launches and boss warnings. Session only.",72)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
  -- Restore stable actions. A Quest claim or switch can change meaning on redraw.
@@ -4121,6 +4120,7 @@ connectClient(Run.RenderStepped,function(dt)
     distance=nil
    end
    if compact and status=="Route unavailable" then status="No route" end
+   if status=="Follow the markers" and distance then status="Follow markers" end
    local suffix=distance and (" · "..math.floor(distance).." studs"..(bearing and (" "..bearing) or "")) or ""
    local text=heading..status..suffix
    if academy.guideText.Text~=text then academy.guideText.Text=text end

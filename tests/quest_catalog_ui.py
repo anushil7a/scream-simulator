@@ -109,7 +109,7 @@ for _,isNarrow in ipairs({false,true})do
  check(not text:find('Destroy 5',1,true) and not text:find('Help defeat 2',1,true),'Retired challenge displayed')
  local _,count=text:gsub('XP on completion','')
  check(count==1 and text:find('2/3',1,true),'Active training challenge missing or duplicated')
- check(text:find(Config.CompactCity and 'Environment cover is static.' or 'Breaking objects is not a quest.',1,true)~=nil,'Quest help still implies destruction task')
+ check(text:find('deal 10%+ damage',1,true) and text:find('Each KO or assist counts once',1,true) and not text:find('Break objects',1,true),'Training credit or non-destruction guidance changed')
  check(text:find('no more than 20 levels above',1,true)~=nil,'Training help invents lower-level exclusion')
  check(not buttons.nick,'Hidden city quest exposed before discovery')
  local garden=table.concat(buttons.garden.card.labels,' | ')
