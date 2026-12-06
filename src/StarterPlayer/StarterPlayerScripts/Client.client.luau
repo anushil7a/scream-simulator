@@ -259,7 +259,7 @@ local subtitle=label(modal,"Train for XP. Unlock a new beam style every ten leve
 local renderedMenuKey,renderedTab
 local renderRevision=0
 local function closeMenu()
- if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end
+ if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end
  academy.focusMicRetry=nil
  modal.Visible=false
  academy.menuNoticeRequested=nil
@@ -1815,7 +1815,7 @@ function academy.menuContentWidth()
  return width+content.Size.X.Offset
 end
 local function info(text,height) local width=math.max(1,academy.menuContentWidth()-36);local fit=TextService:GetTextSize(text,15,Enum.Font.GothamMedium,Vector2.new(width,10000)).Y+24;local c=card(math.max(height or 70,fit));label(c,text,UDim2.new(1,-28,1,-20),UDim2.fromOffset(14,10),15);return c end
-function academy.worldTravelButton(makeButton)
+function academy.worldTravelButton(makeButton,tab)
  local remote=remotes:FindFirstChild("PortalTravelRequest")
  if not remote then return end
  local destination=Config.ResonanceLayout and "OVERWORLD" or "PVP ARENA"
@@ -1826,7 +1826,13 @@ function academy.worldTravelButton(makeButton)
   remote:FireServer()
  end)
  academy.surface(control,gold)
- return control
+ tab.NextSelectionDown=control
+ control.NextSelectionUp=tab
+ academy.clearWorldTravelFocus=function()
+  tab.NextSelectionDown=nil
+  control.NextSelectionUp=nil
+  academy.clearWorldTravelFocus=nil
+ end
 end
 ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)
 -- Guidance is session-local and can only be selected by an explicit button.
@@ -2566,7 +2572,7 @@ render=function()
   end,color)
  end
  clearShop()
- if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end
+ if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end
  mapDot=nil
  narrow=academy.sidebarMenu==true or gui.AbsoluteSize.X-24<620
  if academy.gamepad and modal.Visible and not GuiService.MenuIsOpen then
@@ -2656,17 +2662,7 @@ render=function()
   title.Text="RESONANCE HALL";subtitle.Text="Combat & travel"
   local combat="Fight past the safe apron once your spawn shield ends."
   if Config.ResonanceTravel then
-   local travel=academy.worldTravelButton(button)
-   if travel then
-    local tab=tabs.Quests
-    tab.NextSelectionDown=travel
-    travel.NextSelectionUp=tab
-    academy.clearHallTravelFocus=function()
-     tab.NextSelectionDown=nil
-     travel.NextSelectionUp=nil
-     academy.clearHallTravelFocus=nil
-    end
-   end
+   academy.worldTravelButton(button,tabs.Quests)
    local route="Use the cyan overworld portal or travel button. Wait 10 seconds after combat, then stand still for 5 seconds."
    local mode=Config.ResonanceTravelLinked and "Enter the overworld." or "This preview stays in the Hall."
    info(combat.."\n\nOVERWORLD\n"..route.." "..mode,100)
@@ -2862,7 +2858,7 @@ render=function()
  elseif selected=="Map" then
   title.Text="CITY & COAST"
   subtitle.Text="Red: PvP • Pale café path: safe."
-  academy.worldTravelButton(button)
+  academy.worldTravelButton(button,tabs.Map)
   local routeOnTop=Config.CompactCity~=false and academy.sidebarMenu and academy.guideTarget~=nil
   if routeOnTop then academy.guideMenu(true) end
   for _,id in ipairs({"training","hall_portal"}) do

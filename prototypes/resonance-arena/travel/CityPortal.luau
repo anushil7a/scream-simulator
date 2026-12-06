@@ -1,6 +1,6 @@
 -- Place the Hall entrance beside the existing Academy spawn.
 local travel=require(script.Parent.TravelGate)
-local function bind(world,spawnPosition)
+local function bind(world,spawnPosition,arrivalMessage)
  local ray=RaycastParams.new()
  ray.FilterType=Enum.RaycastFilterType.Include
  ray.FilterDescendantsInstances={world}
@@ -82,7 +82,7 @@ local function bind(world,spawnPosition)
  workspace:SetAttribute("PvPHallPortalPosition",portal.Position)
  local arrival=Vector3.new(spawnPosition.X,groundPosition.Y+3.8,spawnPosition.Z)
  travel.BindArrival(CFrame.lookAt(arrival,arrival-Vector3.zAxis),
-  "Academy arrival. Find the training courts to the north.")
+  arrivalMessage or "Academy arrival. Find the training courts to the north.")
  return groundPosition
 end
 return bind

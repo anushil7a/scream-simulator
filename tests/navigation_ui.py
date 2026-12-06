@@ -111,6 +111,7 @@ travel_button=s[s.index('function academy.worldTravelButton('):s.index('ownClien
 map_toggle=s[s.index('local function toggleTab('):s.index('local function toggle()',s.index('local function toggleTab('))]
 map_setup=r'''
 local Config={CompactCity=true}
+local tabs={Map={}}
 local remotes={FindFirstChild=function(_,name)assert(name=="PortalTravelRequest");return nil end}
 local title,subtitle,data={},{},{activeQuest='arena_assist'}
 local academy={sidebarMenu=true,guideSelection={kind='mar',id='gardens'},guideTarget={label="Mar's work area"}}

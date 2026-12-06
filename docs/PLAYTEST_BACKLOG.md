@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Overworld return travel from the Map tab
+
+On a fresh level-one spawn in the previous zero-ID Overworld, the first D-pad Down from Map selected the scrolling panel. A jumped the avatar without starting travel. Two Down presses were needed to reach the travel button, and Up from the button selected Quests. [Original focus](images/nexus-map-travel-2026-12-05/baseline-first-down.jpg)
+
+In the corrected Overworld rehearsal (`562600500a33`), the greeting named Nexus City and pointed north to the training courts. Studio's Xbox controller emulator opened Map with Y, four Right presses and A. One Down selected **Travel to PvP Arena**, Up returned to **Map**, and Down then A closed the menu and started the five-second channel. The avatar registered zero jumps and received the same-place rehearsal result. In the matching Hall file, the same sequence from Rules selected Travel to Overworld, returned to Rules and completed the local channel with zero jumps. The player used the ordinary menu. This session exercised emulated Gamepad1 input and local travel, with physical controllers and hosted arrival still to test. [Corrected focus](images/nexus-map-travel-2026-12-05/final-first-down.jpg)
+
 ## Gamepad travel from both worlds
 
 On the original Hall rehearsal, pressing Down once from Rules selected the whole scrolling panel. A jumped the avatar there. At the cyan arch, holding X while the game menu was visible also began a world transfer. [Original and corrected Rules focus](images/controller-travel-2026-12-02/first-down.jpg).

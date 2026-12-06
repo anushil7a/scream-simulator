@@ -109,7 +109,8 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
             sys.path.pop(0)
         shutil.copy2(ARENA / "travel/CityPortal.luau", server / "CityPortal.luau")
         rewrite(server / "Bootstrap.server.luau", "World.Build()", 'World.Build()\n'
-                'require(script.Parent.CityPortal)(workspace.ScreamSimulatorWorld,World.SafeSpawn.Position)')
+                'require(script.Parent.CityPortal)(workspace.ScreamSimulatorWorld,World.SafeSpawn.Position,'
+                '"Nexus City arrival. Find the training courts to the north.")')
 
     shutil.copy2(ARENA / "travel/TravelGate.luau", server / "TravelGate.luau")
     (server / "TravelSettings.luau").write_text(

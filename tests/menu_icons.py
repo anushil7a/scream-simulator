@@ -15,11 +15,14 @@ def build(c, hall=False):
  city_audio=c[city_audio_start:c.index('  local audioCard=',city_audio_start)]
  rules_start=c.index(' elseif selected=="Quests" and Config.ResonanceLayout then\n')+len(' elseif selected=="Quests" and Config.ResonanceLayout then\n')
  rules=c[rules_start:c.index(' elseif selected=="Quests" then',rules_start)]
+ map_start=c.index(' elseif selected=="Map" then\n')+len(' elseif selected=="Map" then\n')
+ map_travel=c[map_start:c.index('  local routeOnTop=',map_start)]
  travel_start=c.index('function academy.worldTravelButton(')
  travel_button=c[travel_start:c.index('ownClient(',travel_start)]
  focus_state=c[c.index('local renderedMenuKey,renderedTab'):c.index('button(modal,"Close","X"')]
  redraw_cleanup=c[c.index(' end,color)\n end\n',c.index('render=function()'))+len(' end,color)\n end\n'):c.index(' mapDot=nil',c.index('render=function()'))]
- return SETUP+mode+TRAVEL_SETUP+travel_button+TRAVEL_CHECKS+helpers+'\n'+map_availability+'\n'+register+'\nlocal function layout(width,shortLandscape,height) local viewport={Y=height or 650};local tabY=height and 44 or 88;local menuHeight=viewport.Y-16;local layoutChanged=true;modal.Size=UDim2.fromOffset(width,menuHeight)\n'+layout+'\nend\nlocal function select(name) selected=name\n'+selection+'\nend\n'+(HALL_CHECKS if hall else CHECKS)+AUDIO_SETUP+city_audio+AUDIO_CHECKS+(RULES_SETUP+focus_state+travel_button+RULES_RENDER+redraw_cleanup+rules+RULES_CHECKS if hall else "")
+ focus_checks=RULES_RENDER+redraw_cleanup+rules+RULES_CHECKS if hall else MAP_RENDER+redraw_cleanup+map_travel+MAP_CHECKS
+ return SETUP+mode+TRAVEL_SETUP+travel_button+TRAVEL_CHECKS+helpers+'\n'+map_availability+'\n'+register+'\nlocal function layout(width,shortLandscape,height) local viewport={Y=height or 650};local tabY=height and 44 or 88;local menuHeight=viewport.Y-16;local layoutChanged=true;modal.Size=UDim2.fromOffset(width,menuHeight)\n'+layout+'\nend\nlocal function select(name) selected=name\n'+selection+'\nend\n'+(HALL_CHECKS if hall else CHECKS)+AUDIO_SETUP+city_audio+AUDIO_CHECKS+RULES_SETUP+focus_state+travel_button+focus_checks
 SETUP=r'''
 local made={};local Instance={new=function(class)local o={ClassName=class,PaddingLeft={Scale=0,Offset=0},PaddingRight={Scale=0,Offset=0}};table.insert(made,o);return o end}
 local UDim={new=function(s,o)return {Scale=s,Offset=o}end}
@@ -48,10 +51,11 @@ local function card() return {} end
 function academy.surface(control) lastButton=control end
 '''
 TRAVEL_CHECKS=r'''
-academy.worldTravelButton(button)
+local travelTab={}
+academy.worldTravelButton(button,travelTab)
 check(lastButton==nil,"Ungated travel button appeared")
 remote={Parent=remotes,FireServer=function(_,...) check(select("#",...)==0,"Client sent a travel destination");remoteCalls+=1 end}
-academy.worldTravelButton(button)
+academy.worldTravelButton(button,travelTab)
 check(lastButton and lastButton.Text==(Config.ResonanceLayout and "TRAVEL TO OVERWORLD" or "TRAVEL TO PVP ARENA"),"Travel button names wrong world")
 check(lastButton.Size.Y.Offset>=44,"Travel tap target too short")
 lastButton.callback()
@@ -59,6 +63,7 @@ check(remoteCalls==1 and closeCalls==1,"Button did not request travel and close 
 remote.Parent=nil
 lastButton.callback()
 check(remoteCalls==1 and closeCalls==1,"Detached button requested travel")
+academy.clearWorldTravelFocus()
 '''
 CHECKS=r'''
 local names={'Style','Screams','Quests','Shop','Map','Settings'}
@@ -248,6 +253,43 @@ renderRules()
 check(not live and not tab.NextSelectionDown and not previous.NextSelectionUp,"Unavailable remote retained travel link")
 print("PASS Hall rules, down/up directions, redraw, close, and missing remote")
 '''
+MAP_RENDER=r'''
+local function renderMap()
+ live=nil
+'''
+MAP_CHECKS=r'''
+end
+local tab=tabs.Map
+local portal=remote
+remote=nil
+renderMap()
+check(not live and not tab.NextSelectionDown,"Map without travel changed controller navigation")
+remote=portal
+remote.Parent=remotes
+tab.NextSelectionLeft=tabs.Shop
+tab.NextSelectionRight=tabs.Settings
+for _,view in ipairs({{720,false,550},{380,false,650},{485,true,162},{440,true,200}}) do
+ layout(table.unpack(view))
+ for _,candidate in tabs do
+  check(candidate.Position.Y.Offset<=tab.Position.Y.Offset,"Map Down would bypass a lower tab")
+ end
+ local previous=live
+ renderMap()
+ check(live and tab.NextSelectionDown==live and live.NextSelectionUp==tab,"Map direction misses travel")
+ check(tab.NextSelectionLeft==tabs.Shop and tab.NextSelectionRight==tabs.Settings,"Map travel changed adjacent navigation")
+ check(not previous or not previous.NextSelectionUp,"Map redraw retained old travel link")
+end
+local previous=live
+closeMenu()
+check(not tab.NextSelectionDown and not previous.NextSelectionUp,"Map close retained travel link")
+modal.Visible=true
+renderMap()
+remote=nil
+previous=live
+renderMap()
+check(not live and not tab.NextSelectionDown and not previous.NextSelectionUp,"Map remote removal retained travel link")
+print("PASS mocked Map focus wiring across layouts, redraw, close, and missing remote")
+'''
 def run(c, hall=False):
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:p=Path(f.name)
  try:
@@ -284,14 +326,23 @@ if __name__=='__main__':
   rules_mutations=[
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
    ('or "This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
-   ('local travel=academy.worldTravelButton(button)', 'local travel=nil', 'Hall travel button in wrong mode'),
-   ('tab.NextSelectionDown=travel','tab.NextSelectionDown=nil','Rules direction misses travel'),
-   ('travel.NextSelectionUp=tab','travel.NextSelectionUp=nil','Rules direction misses travel'),
-   ('if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end\n mapDot=nil','mapDot=nil','Redraw retained old travel link'),
-   ('local function closeMenu()\n if academy.clearHallTravelFocus then academy.clearHallTravelFocus() end', 'local function closeMenu()', 'Close retained travel link'),
+   ('academy.worldTravelButton(button,tabs.Quests)', 'do end', 'Hall travel button in wrong mode'),
+   ('tab.NextSelectionDown=control','tab.NextSelectionDown=nil','Rules direction misses travel'),
+   ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Rules direction misses travel'),
+   ('if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end\n mapDot=nil','mapDot=nil','Redraw retained old travel link'),
+   ('local function closeMenu()\n if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end', 'local function closeMenu()', 'Close retained travel link'),
   ]
   for old,new,message in rules_mutations:
    assert old in source,old
    out=run(source.replace(old,new,1),hall=True)
    assert out.returncode and message in out.stderr,out.stderr
-  print(f'PASS {len(cases)+2+len(rules_mutations)} menu icon negative controls')
+  map_mutations=[
+   ('academy.worldTravelButton(button,tabs.Map)','academy.worldTravelButton(button,tabs.Shop)','Map direction misses travel'),
+   ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Map direction misses travel'),
+   ('if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end\n mapDot=nil','mapDot=nil','Map redraw retained old travel link'),
+  ]
+  for old,new,message in map_mutations:
+   assert old in source,old
+   out=run(source.replace(old,new,1))
+   assert out.returncode and message in out.stderr,out.stderr
+  print(f'PASS {len(cases)+2+len(rules_mutations)+len(map_mutations)} menu icon negative controls')

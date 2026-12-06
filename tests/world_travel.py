@@ -3,12 +3,14 @@ from pathlib import Path
 from unittest.mock import patch
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 import sys
 
 import build_sustained_review
 import build_world_travel
+from build_world_pair import prepare_world
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = (ROOT / 'prototypes/resonance-arena/travel/TravelGate.luau').read_text(encoding='utf-8-sig')
@@ -469,8 +471,10 @@ local Instance={new=function(class)
  function node:AddTag(tag)self.tags[tag]=true end
  table.insert(nodes,node);return node
 end}
-local prompt,landing
-local travel={Bind=function(p)prompt=p end,BindArrival=function(frame)landing=frame end}
+local prompt,landing,arrivalMessage
+local travel={Bind=function(p)prompt=p end,BindArrival=function(frame,message)
+ landing=frame;arrivalMessage=message
+end}
 local script={Parent={TravelGate={}}}
 local function require(_)return travel end
 local bind=(function()
@@ -479,6 +483,8 @@ PORTAL_CHECKS = r'''
 end)()
 local spawn=Vector3.new(-300,36,-260)
 bind(world,spawn)
+assert(arrivalMessage=="Academy arrival. Find the training courts to the north.",
+ "Standalone City lost its Academy arrival direction")
 local labels={};local direction
 for _,node in ipairs(nodes) do
  if node.Name=="ArenaDirection" then direction=node end
@@ -517,6 +523,17 @@ for _,node in ipairs(nodes) do
  assert(node.Name~="ArenaDirection","Fallback City gained a floating sign")
 end
 print("PASS Gateway ground probe, nonphysical parts, prompt, landing and destination sign")
+'''
+
+NEXUS_ARRIVAL_CHECKS = r'''
+end)()
+local World={SafeSpawn={Position=Vector3.new(-300,36,-260)}}
+workspace.ScreamSimulatorWorld=world
+local function require(_)return bind end
+STAGED_PORTAL_CALL
+assert(arrivalMessage=="Nexus City arrival. Find the training courts to the north.",
+ "Paired Overworld arrival does not name Nexus City: "..tostring(arrivalMessage))
+print("PASS staged Overworld arrival copy passed to the mocked travel gate")
 '''
 
 client = (ROOT / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
@@ -763,6 +780,19 @@ for original, mutation, reason in (
     run(GATE.replace(original, mutation), expected=reason)
 run(GATE + HALL_WORLD_SETUP + WORLD, checks=HALL_WORLD_CHECKS)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+# Exercise the generated bootstrap call and portal adapter without starting the engine.
+with tempfile.TemporaryDirectory(prefix='nexus-arrival-source-') as directory:
+    work = Path(directory)
+    shutil.copytree(ROOT / 'src', work / 'src')
+    prepare_world(work, 'NexusArrivalRegression', 0, 0, 0, hall=False)
+    staged_server = work / 'src/ServerScriptService'
+    staged_entry = (staged_server / 'Bootstrap.server.luau').read_text(encoding='utf-8')
+    staged_portal = (staged_server / 'CityPortal.luau').read_text(encoding='utf-8')
+    staged_call, = [line for line in staged_entry.splitlines() if 'require(script.Parent.CityPortal)' in line]
+    run(staged_portal, setup=PORTAL_SETUP, checks=NEXUS_ARRIVAL_CHECKS.replace('STAGED_PORTAL_CALL', staged_call))
+    if '--negative-controls' in sys.argv:
+        run(staged_portal, expected='Paired Overworld arrival does not name Nexus City: Academy arrival.',
+            setup=PORTAL_SETUP, checks=NEXUS_ARRIVAL_CHECKS.replace('STAGED_PORTAL_CALL', 'bind(world,World.SafeSpawn.Position)'))
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
 run(guide_cards, setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
 private_ids = (
