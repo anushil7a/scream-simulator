@@ -4,14 +4,16 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`8dee0aab7a12`](https://github.com/anushil7a/scream-simulator/commit/8dee0aab7a12b4a477f0723b49b33f35a7b99e06). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-8dee0aab7a12.zip`. SHA-256 is `4458487eeda773c57ddad5ee2fc9f58734e799ecf3d8c01d075637386f1d8d36`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`0ef867660d76`](https://github.com/anushil7a/scream-simulator/commit/0ef867660d768655412e008f7ab2c8e3c2460d93). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-0ef867660d76.zip`. SHA-256 is `7b6eadabe705cd6e8448f6458466972e0b18e77a920d19a44820f9c05522461e`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `77dbd7c7d2a714b85f849f3d7ff1443778d418fb61e51aaa996018685c7b2c8b` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `cd1d10333012af80632e215815c9bbb667b19f624ee205613813ecc607af61d5` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `b6b5a6ebe7e29b13e79d9390acee459500b7d0468f15de90f6bea87cd6a18cef` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `c94a15b38eae0aea86c9c0da01709611404b88dc3570b49ecd5c844a53a85635` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-82e31eb93d2e/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-f168f070e526/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The Hall spawn explains the blue PvP boundary and the route back to the Overworld. On the iPhone 7 Studio emulator, the two-line greeting fit and the portal hold action cleared the Beams control. [Hall screenshots and test conditions](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
 
 The Overworld has six restored palm crowns along the harbor road. Both desktop and landscape phone-emulator views showed the foliage and a clear sightline to the lighthouse. [Coastal palm comparison](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
 
