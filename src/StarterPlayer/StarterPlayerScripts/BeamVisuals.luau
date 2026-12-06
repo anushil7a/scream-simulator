@@ -474,7 +474,8 @@ local function draw(rig,shape,size,cf,color,alpha,material,kind)
  -- A pooled slot may previously have been a non-emissive shell or a Neon detail.
  part.Material=material or Enum.Material.Neon
  -- Apply native visibility once, after the beam and contact geometry are drawn.
- part.Shape=shape;part.Size=size;part.CFrame=cf;part.Color=color;part.Transparency=alpha;part.Parent=workspace
+ part.Shape=shape;part.Size=size;part.CFrame=cf;part.Color=color;part.Transparency=alpha
+ if part.Parent~=workspace then part.Parent=workspace end
 end
 local function line(rig,a,b,thickness,color,alpha,material,kind)
  local delta=b-a;local length=delta.Magnitude;if length<.001 then return end

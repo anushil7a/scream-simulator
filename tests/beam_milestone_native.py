@@ -27,9 +27,15 @@ function Colors:Lerp(color,alpha)
  return lerpTint(self,color,alpha)
 end
 local objects={}
+local beamMounts=0
 local methods={}
 local mt={__index=function(self,k)if k=='Parent' then return rawget(self,'_parent')end;return methods[k]end,
- __newindex=function(self,k,v)if k=='Parent' then rawset(self,'_parent',v)else rawset(self,k,v)end end}
+ __newindex=function(self,k,v)
+  if k=='Parent' then
+   if self.Name=='VoiceEnergy' and v==workspace then beamMounts+=1 end
+   rawset(self,'_parent',v)
+  else rawset(self,k,v) end
+ end}
 function methods:IsA(c)return self.ClassName==c or c=='BasePart' and (self.ClassName=='Part' or self.ClassName=='MeshPart')end
 function methods:GetChildren()local out={};for _,v in ipairs(objects)do if not v.dead and v.Parent==self then table.insert(out,v)end end;return out end
 function methods:GetDescendants()local out={};for _,v in ipairs(self:GetChildren())do table.insert(out,v);for _,sub in ipairs(v:GetDescendants())do table.insert(out,sub)end end;return out end
@@ -503,6 +509,31 @@ for _,root in ipairs(spareRoots) do check(root.dead,'Clear left an idle imported
 check(Visuals.Budget()==0,'Template reuse changed procedural cleanup')
 check(warmTintLerps<=10,'Full beam and contact repeat tint calculations: '..warmTintLerps)
 print('Warm level-100 beam and contact tint blends: '..warmTintLerps)
+for _,level in ipairs({60,100}) do
+ local rig=Visuals.Create()
+ Visuals.Update(rig,Vector3.zero,Vector3.zAxis,40,7,base,level,false)
+ local function tick(age,viewer) Visuals.Animate(rig,rig.born+age,viewer,false,true) end
+ tick(.5,Vector3.zero)
+ local count=#rig.parts
+ local initial=beamMounts
+ for i=1,30 do tick(.5+i/30,Vector3.zero) end
+ check(beamMounts==initial,'Steady beam animations reparented visible geometry')
+ local first=rig.parts[1]
+ first.Parent=nil
+ tick(1.6,Vector3.zero)
+ check(first.Parent==workspace and beamMounts==initial+1,'Detached beam segment did not remount exactly once')
+ check(Visuals.Contact(rig,vec(0,0,20),rig.born+1.65,1),'Field contact rejected')
+ tick(1.65,Vector3.zero)
+ local contactCount=#rig.contact.parts
+ check(contactCount==16 and beamMounts==initial+1+contactCount,'Hit strokes did not mount exactly once')
+ tick(1.7,Vector3.zero)
+ check(beamMounts==initial+1+contactCount,'Steady hit strokes were reparented')
+ tick(2,vec(0,0,181))
+ check(#rig.parts==0 and #rig.contact.parts==0 and first.Parent==nil,'Distance cull left geometry attached')
+ tick(2.1,Vector3.zero)
+ check(#rig.parts==count and beamMounts==initial+1+contactCount+count,'Pooled beam did not fully remount')
+ Visuals.Destroy(rig);Visuals.Clear()
+end
 print('PASS '..checks..' native-builder/manager milestone checks; Instance doubles, NOT native Studio')
 '''
 def run(source):
@@ -518,6 +549,7 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
  ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
  ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),
  ('width*.22,length*.08','width*2.2,length*.8','Imported slash escaped the lightning envelope'),
