@@ -4,14 +4,16 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`ef967c802a5b`](https://github.com/anushil7a/scream-simulator/commit/ef967c802a5ba144e1c661f77fba13166ae0278d). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ef967c802a5b.zip`. SHA-256 is `fcbff384adba698ce70ebf691fab1c5c9ff2ffd1e382515f6ecbcbcb604a1167`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`4d40afbf6a19`](https://github.com/anushil7a/scream-simulator/commit/4d40afbf6a198dc108520d7336b45071e5826107). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-4d40afbf6a19.zip`. SHA-256 is `4c25736ad51c0509b683ed9c4ad1f2c5ed76c13be6c39f2d96594d912b366b74`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `896910a63d8d0697cbd661e07511bb1f52fc8cc44c7d269982248e659f9e1d78` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `f09065f612a6105ab8f9ba4491169cae0bd296e4951b76c711e9d335478ab8fe` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `7433737ecc62325529ddeb8a6b365c07129c870ef49bb0273341ea79d5463292` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `48ff0257b75a46feb3a0a5a405c0c8d063796569f7853cf2d5a10563dc988bec` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-08727eb1e791/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-5c490db1105b/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+Gold lightning bends towards the shaft, with short branches that reconnect and shrink against cover. The 749 × 381 phone emulator kept both ends of the sampled level-60 shot in frame. All 333 local checks and build commands passed. [Studio recording and comparisons](PLAYTEST_BACKLOG.md#lightning-along-the-beam) · [Phone firing view](images/beam-lightning-2026-12-05/phone-firing-view.jpg)
 
 On a narrow portrait phone with Beams off, the button explains voice-chat status and where to resolve microphone issues. The live meter returns when input is ready. [Studio captures and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)
 
