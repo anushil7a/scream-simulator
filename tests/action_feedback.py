@@ -110,6 +110,7 @@ UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse
 function UIS:GetPropertyChangedSignal(name)assert(name=="PreferredInput");return name end
 do
 local function connectClient(_,handler)inputChanged=handler end
+function academy.layoutTravelPrompts(viewport) assert(viewport==gui.AbsoluteSize) end
 local selected="Settings"
 '''+client[input_start:input_end]+'end\n'
 render_hint = client.split(' -- The optional gear hint', 1)[1]

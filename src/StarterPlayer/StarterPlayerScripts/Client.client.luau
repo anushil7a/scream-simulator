@@ -3247,11 +3247,26 @@ do
  refresh()
 end
 function academy.layoutCityTravelPrompt(prompt,viewport)
- local landscapeOffset=prompt:GetAttribute("LandscapeUIOffset")
- if typeof(landscapeOffset)~="Vector2" or viewport.X<=0 or viewport.Y<=0 then return end
- -- In portrait, lifting the portal places it behind the Academy Guide.
- local offset=viewport.Y>viewport.X and Vector2.zero or landscapeOffset
+ if viewport.X<=0 or viewport.Y<=0 then return end
+ local offset=prompt:GetAttribute("LandscapeUIOffset")
+ local touchOffset=prompt:GetAttribute("TouchLandscapeUIOffset")
+ if typeof(touchOffset)=="Vector2" then
+  -- Match the compact landscape HUD rail, using the player's current input.
+  local compactTouch=viewport.X>=448 and viewport.X>viewport.Y and viewport.Y<540
+    and UIS.PreferredInput==Enum.PreferredInput.Touch
+  offset=compactTouch and touchOffset or Vector2.zero
+ elseif typeof(offset)~="Vector2" then return
+ elseif viewport.Y>viewport.X then
+  -- In portrait, lifting the City portal places it behind the Academy Guide.
+  offset=Vector2.zero
+ end
  if prompt.UIOffset~=offset then prompt.UIOffset=offset end
+end
+function academy.layoutTravelPrompts(viewport)
+ local tag=Config.ResonanceLayout and "HallTravelPortal" or "CityTravelPortal"
+ for _,prompt in game:GetService("CollectionService"):GetTagged(tag) do
+  academy.layoutCityTravelPrompt(prompt,viewport)
+ end
 end
 -- Reapply this player's collection state if a marker loads after its state packet.
 connectClient(game:GetService("ProximityPromptService").PromptShown,function(prompt)
@@ -3743,11 +3758,7 @@ connectClient(Run.RenderStepped,function(dt)
  ShopUI.Tick()
  refreshHealth()
  local viewport=gui.AbsoluteSize
- if viewport~=lastViewport then
-  for _,prompt in game:GetService("CollectionService"):GetTagged("CityTravelPortal") do
-   academy.layoutCityTravelPrompt(prompt,viewport)
-  end
- end
+ if viewport~=lastViewport then academy.layoutTravelPrompts(viewport) end
  local touch=UIS.TouchEnabled
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
  academy.updateControllerFocus()
@@ -4401,6 +4412,7 @@ connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalDistance"),acade
 academy.refreshHallPortal()
 connectClient(UIS:GetPropertyChangedSignal("PreferredInput"),function()
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
+ if Config.ResonanceLayout then academy.layoutTravelPrompts(gui.AbsoluteSize) end
  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)
  if modal.Visible and selected=="Settings" then render() end
 end)

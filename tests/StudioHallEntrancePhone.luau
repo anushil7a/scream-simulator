@@ -12,13 +12,49 @@ assert(face.Face == Enum.NormalId.Back)
 local hud = players.LocalPlayer.PlayerGui
 local previousType, previousFrame, previousFov = cam.CameraType, cam.CFrame, cam.FieldOfView
 
+local function testLabel(part, surface, label, panels)
+    assert(surface.Enabled and label.Visible and label.TextFits and label.TextBounds.Magnitude > 0, label.Text)
+    local side = surface.Face == Enum.NormalId.Back and 1 or -1
+    local canvas = surface.SizingMode == Enum.SurfaceGuiSizingMode.FixedSize and surface.CanvasSize
+        or Vector2.new(part.Size.X, part.Size.Y) * surface.PixelsPerStud
+    local position = Vector2.new(label.Position.X.Scale, label.Position.Y.Scale)
+        + Vector2.new(label.Position.X.Offset, label.Position.Y.Offset) / canvas
+    local labelSize = Vector2.new(label.Size.X.Scale, label.Size.Y.Scale)
+        + Vector2.new(label.Size.X.Offset, label.Size.Y.Offset) / canvas
+    local center = position + labelSize * (Vector2.new(.5, .5) - label.AnchorPoint)
+    local half = label.TextBounds / canvas / 2
+    local low, high = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
+    for _, x in {-1,1} do
+        for _, y in {-1,1} do
+            local uv = center + half * Vector2.new(x,y)
+            local corner = part.CFrame:PointToWorldSpace(
+                Vector3.new(side*(uv.X-.5)*part.Size.X,(.5-uv.Y)*part.Size.Y,side*part.Size.Z/2))
+            local point, visible = cam:WorldToScreenPoint(corner)
+            assert(visible, label.Text .. " is off screen")
+            local at = Vector2.new(point.X, point.Y)
+            low, high = low:Min(at), high:Max(at)
+        end
+    end
+    for _, panel in panels do
+        local corner = panel.AbsolutePosition
+        local far = corner + panel.AbsoluteSize
+        assert(high.X <= corner.X or low.X >= far.X or high.Y <= corner.Y or low.Y >= far.Y,
+            label.Text .. " obscured by " .. panel.Name)
+    end
+    return {left=low.X, top=low.Y, right=high.X, bottom=high.Y}
+end
+
 local ok, result = pcall(function()
-    -- Recreate the centered third-person spawn view used by the paired screenshots.
+    -- Match the centered third-person spawn view and rotate around the same player position.
     local spawn = hall.ProtectedHallSpawn.Position
+    local function orbit(yaw)
+        cam.CFrame = CFrame.new(spawn + Vector3.new(0,8.44,0)) * CFrame.Angles(0,yaw,0)
+            * CFrame.new(0,0,12.07) * CFrame.Angles(math.rad(-15.026),0,0)
+        run.RenderStepped:Wait()
+    end
     cam.CameraType = Enum.CameraType.Scriptable
     cam.FieldOfView = 70
-    cam.CFrame = CFrame.new(spawn.X, spawn.Y + 8.44, spawn.Z + 12.07) * CFrame.Angles(math.rad(-15.026), 0, 0)
-    run.RenderStepped:Wait()
+    orbit(0)
     local panels = {}
     for _, name in {"CompactHUD", "ZoneStatus", "PassesToggle"} do
         local panel = assert(hud:FindFirstChild(name, true), name)
@@ -28,31 +64,32 @@ local ok, result = pcall(function()
     local labels = 0
     for _, label in face:GetChildren() do
         if not label:IsA("TextLabel") then continue end
-        assert(label.TextFits and label.TextBounds.Magnitude > 0)
-        local canvas = Vector2.new(plate.Size.X, plate.Size.Y) * face.PixelsPerStud
-        local center = Vector2.new(label.Position.X.Scale + label.Size.X.Scale/2, label.Position.Y.Scale + label.Size.Y.Scale/2)
-        local half = label.TextBounds / canvas / 2
-        local low, high = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
-        for _, x in {-1,1} do
-            for _, y in {-1,1} do
-                local uv = center + half * Vector2.new(x,y)
-                local corner = plate.CFrame:PointToWorldSpace(Vector3.new((uv.X-.5)*plate.Size.X,(.5-uv.Y)*plate.Size.Y,plate.Size.Z/2))
-                local point, visible = cam:WorldToScreenPoint(corner)
-                assert(visible, "Entrance warning is off screen")
-                local at = Vector2.new(point.X, point.Y)
-                low, high = low:Min(at), high:Max(at)
-            end
-        end
-        for _, panel in panels do
-            local corner = panel.AbsolutePosition
-            local far = corner + panel.AbsoluteSize
-            assert(high.X <= corner.X or low.X >= far.X or high.Y <= corner.Y or low.Y >= far.Y,
-                label.Text .. " obscured by " .. panel.Name)
-        end
+        testLabel(plate, face, label, panels)
         labels += 1
     end
     assert(labels == 2)
-    return labels
+
+    local evidence = {entranceLabels=labels}
+    local prompt = assert(hall.TrainingPortalPromptAnchor:FindFirstChildOfClass("ProximityPrompt"))
+    local paired = require(game:GetService("ReplicatedStorage").Shared.Config).ResonanceTravel == true
+    assert(prompt:HasTag("HallTravelPortal") == paired, "Hall portal tag does not match the place configuration")
+    if not paired then return evidence end
+    orbit(math.pi)
+    for _, name in {"TrainingPortalHeader","TrainingPortalSign"} do
+        local portal = hall:FindFirstChild(name)
+        local surface = portal and portal:FindFirstChildOfClass("SurfaceGui")
+        if not surface then continue end
+        for _, label in surface:GetChildren() do
+            if label:IsA("TextLabel") and label.Text:upper():match("%f[%a]OVERWORLD%f[%A]") then
+                assert(surface.Face == Enum.NormalId.Front, "Return destination must face the spawn")
+                evidence.portalDestination = label.Text
+                evidence.portalSign = portal.Name
+                evidence.portalBounds = testLabel(portal, surface, label, panels)
+                return evidence
+            end
+        end
+    end
+    error("Paired Hall portal must identify Overworld")
 end)
 cam.CFrame, cam.FieldOfView, cam.CameraType = previousFrame, previousFov, previousType
 assert(ok, tostring(result))

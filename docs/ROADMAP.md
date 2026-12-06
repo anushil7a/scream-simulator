@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The Hall now explains how to cross into PvP and where to find the Overworld. The portal names its destination on the arch and its touch action clears the Beams control in the small-phone rehearsal. [Hall arrival evidence](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
+
 The six palms east and west of the harbor road now use crowns from the supplied Kenney Nature Kit. The lighthouse remains visible from the turn. Local checks preserved the original tree cover and walking clearance. [Matched views and measurements](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
 
 The Garden ramp now has a marked walk around the volleyball court to Stormbreak Coast. The next player check is to start at the ramp and find the harbor without directions. On hosted arrival, also check that the cove and all three mountain ranges stream in. [Route and camera evidence](PLAYTEST_BACKLOG.md#from-the-garden-ramp-to-stormbreak-coast) · [Current private candidate](RELEASE_HANDOFF.md#current-private-test-candidate)

@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding the Overworld portal from a fresh Hall spawn
+
+The previous direct-join welcome told players to wait for their shield, but waiting on the apron still leaves PvP off. Studio confirmed the player was safe on either side of shield expiry at spawn. Walking over the blue line enabled the arena and walking back disabled it. Direct joins now name both the boundary and shield timing. Returning players also get the portal's location behind spawn. An 80-character candidate still hid its last word behind a scroll cue. In the shorter direct-join fixture the two lines occupied 215 by 28 logical pixels; the scroll hint stayed off. [Direct-join notice](images/hall-arrival-2026-12-05/direct-join.jpg)
+
+On the iPhone 7 landscape profile, a half turn at spawn revealed the arch but cropped its destination name above the viewport. The upper board now identifies Nexus City from the floor. The arch header reads **OVERWORLD PORTAL** from up close. Both are on existing geometry. In the full Studio device window the Beams button also hid the end of the native portal action. The Hall prompt now shifts on compact landscape touch layouts and returns to the default position in portrait or when players switch to a controller or mouse. The shift applies only to the paired Hall gate.
+
+The native sign check passed both forward-facing entrance labels and the Overworld destination after a half turn. Returning the sign to its old layout failed the destination check. The iPhone 7 landscape device window showed the full action, and a 650 ms emulated touch hold completed the same-place rehearsal. The iPhone 13 Pro Max landscape profile also showed the full action. In iPhone 7 portrait the action remained readable at its normal position, although HUD buttons covered part of the physical arch lettering. These were Studio device profiles. Hosted transfer and physical-device validation remain open. [Original view after the turn](images/hall-arrival-2026-12-05/before-phone-rear-turn.jpg) · [Destination on the arch](images/hall-arrival-2026-12-05/after-phone-rear-turn.jpg) · [Original touch action](images/hall-arrival-2026-12-05/before-phone-native-prompt-approach.jpg) · [Corrected touch action](images/hall-arrival-2026-12-05/after-phone-native-prompt-approach.jpg)
+
 ## Coastal palms on the harbor road
 
 At the coastal turn, three trees looked like bare posts with small green dots suspended above them. Hiding their 18 leaf parts in Studio removed the dots. The western group used the same geometry. Across all six trees, native measurements put each old leaf's long-axis diameter at 0.43–0.59 studs, although its authored length was 8.86–12.31 studs.
