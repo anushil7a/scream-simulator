@@ -1,10 +1,10 @@
 # Scream Simulator release handoff
 
-Updated December 2, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
 ## December 2 private test candidate
 
-**Prepared locally for owner review. Public launch is blocked.** Game source is [`6636da32dc6d5f267556a242f86b08ca4ebfa1cd`](https://github.com/anushil7a/scream-simulator/commit/6636da32dc6d5f267556a242f86b08ca4ebfa1cd). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-6636da32dc6d.zip` (SHA-256 `b878d9e15d27250c74ca0fcadafd52dc5c39f035e21384146d306ec08c5382e5`). The ZIP includes both files below, their manifest, verification summary and owner instructions.
+**Prepared locally for owner review. Public launch is blocked.** Game source is [`6636da32dc6d5f267556a242f86b08ca4ebfa1cd`](https://github.com/anushil7a/scream-simulator/commit/6636da32dc6d5f267556a242f86b08ca4ebfa1cd). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-6636da32dc6d-handoff2.zip` (SHA-256 `1ba354422fea0bc1b189de910400d20f5a2a8c020048788d65d8dc5c4ea7dc76`). Its READ-ME-FIRST lists the Overworld-first deployment order and how to keep a return route open during rollback. Both places, the manifest and the verification summary are byte-identical to the previous package.
 
 | Private candidate file | Destination in universe 10776634121 | SHA-256 |
 | --- | --- | --- |
