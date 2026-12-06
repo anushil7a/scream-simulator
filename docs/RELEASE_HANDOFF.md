@@ -4,14 +4,16 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`0ef867660d76`](https://github.com/anushil7a/scream-simulator/commit/0ef867660d768655412e008f7ab2c8e3c2460d93). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-0ef867660d76.zip`. SHA-256 is `7b6eadabe705cd6e8448f6458466972e0b18e77a920d19a44820f9c05522461e`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`6968aa935022`](https://github.com/anushil7a/scream-simulator/commit/6968aa93502276bfbb4d83736977cd670307a1a9). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-6968aa935022.zip`. SHA-256 is `3fea10fa9d3d360d3754e460255fb973b1e6d165a264244ff4a0d9defc0c9cb9`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `b6b5a6ebe7e29b13e79d9390acee459500b7d0468f15de90f6bea87cd6a18cef` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `c94a15b38eae0aea86c9c0da01709611404b88dc3570b49ecd5c844a53a85635` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `debce301336b3ec0b6b0eb9756056b40d32ac87ee792e8a97894a195ed8710a6` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `a526dc2641e839ed63bcfcc3d5b2297ac321fe8d54e050b64e15d4607ffaedfd` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-f168f070e526/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-c1a8551ff4d9/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+This pair adds quiet HUD clicks, a gold press indicator and a Nexus Radio clue to the Chronos crystal. The private receiver offers directions. The separate QA build can pay once per UTC day on isolated storage. The archived v27 writer drops that date while retaining the wallet balance. Before enabling daily currency in the original experience, verify compatible writers across both places and rollback versions. [Claim checks, Studio screenshots and remaining gates](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
 
 The Hall spawn explains the blue PvP boundary and the route back to the Overworld. On the iPhone 7 Studio emulator, the two-line greeting fit and the portal hold action cleared the Beams control. [Hall screenshots and test conditions](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
 
@@ -21,7 +23,7 @@ The marked Garden route to Stormbreak passed 13 no-jump checkpoints in Studio. [
 
 The earlier private Overworld stopped after writing the ocean. The current private file generated Stormbreak Cove and all three mountain ranges in a replay of its serialized terrain code using simulated Roblox services. The rebuilt Studio file passed four shoreline profiles, ten raised terrain samples and eleven path segments. Verify terrain streaming on arrival in the separate hosted QA experience. [Terrain comparison and test limits](PLAYTEST_BACKLOG.md#stormbreak-terrain-in-the-private-overworld)
 
-In the previous build's Xbox controller emulator check, pressing Down once from Map selected Travel to PvP Arena. Up returned to Map. A completed the local channel with zero jumps. Rules in the Hall passed the reciprocal check. The paired greeting now names Nexus City. The full local run passed 29 pure/synthetic suites, 175 mocked suites, 99 production compilations and builds. Offline checks verified both place manifests and 38 owner/ordinary permission cases in the serialized private files. Real microphone, physical controller and phone play, hosted portal arrival, persistence and commerce still require separate testing. [Before/after focus and reproduction](PLAYTEST_BACKLOG.md#overworld-return-travel-from-the-map-tab)
+In the previous build's Xbox controller emulator check, pressing Down once from Map selected Travel to PvP Arena. Up returned to Map. A completed the local channel with zero jumps. Rules in the Hall passed the reciprocal check. The paired greeting now names Nexus City. The full local run passed 29 pure/synthetic suites, 177 mocked suites, 99 production compilations and builds. Offline checks verified both place manifests and 38 owner/ordinary permission cases in the serialized private files. Real microphone, physical controller and phone play, hosted portal arrival, persistence and commerce still require separate testing. [Before/after focus and reproduction](PLAYTEST_BACKLOG.md#overworld-return-travel-from-the-map-tab)
 
 ## December 2 private test candidate
 
