@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+On narrow touch screens in portrait, a single Beams button now carries the idle OFF state and mic setup hint when there is no usable input. The empty waveform no longer covers the space between the thumbstick and Jump. [Studio comparison and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)
+
 The Overworld route keeps distance and compass bearing together on the tested compact HUD. Quest briefs, pass descriptions and Settings help take fewer words while preserving reward, purchase and voice conditions. [Before and after in Studio](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)
 
 Players approaching the Nexus shops can identify gear and beam color at the Atelier and passes and boosts across the plaza. Both signs cleared the stats panel at the tested compact desktop and landscape phone-emulator viewpoints. [Matched storefront views and checks](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)

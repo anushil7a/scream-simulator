@@ -3933,7 +3933,11 @@ connectClient(Run.RenderStepped,function(dt)
  end
  local dockVoice=sustainedControl and academy.VoiceReactor.CompactLandscape(viewport.X,viewport.Y,touch,academy.gamepad)
  local retryOnTouchToggle=localVoiceRetry and touch and not academy.gamepad and sustainedControl and not sustainedControl.armed
- local showVoiceMeter=viewport.Y>=315 and not dockVoice and not retryOnTouchToggle and not (not touch and viewport.X>=820 and talkTarget~=nil)
+ local portraitIdleVoice=sustainedControl and not sustainedControl.armed and not academy.gamepad
+  and not voiceActive and voiceCooldown<=0 and academy.VoiceReactor.CompactPortrait(viewport.X,viewport.Y,touch)
+ local portraitVoiceFolded=portraitIdleVoice and (inputMuted or eligibilityHint or not mic.ready or data.micReady~=true)
+ local showVoiceMeter=viewport.Y>=315 and not dockVoice and not retryOnTouchToggle and not portraitVoiceFolded
+  and not (not touch and viewport.X>=820 and talkTarget~=nil)
   and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)
  local compactVoice=not showVoiceMeter
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
@@ -3973,7 +3977,8 @@ connectClient(Run.RenderStepped,function(dt)
  end
  meterText.Text=academy.VoiceReactor.Status(
   string.format("%s %d%%\n%s",captureSource and "BEAM POWER" or "LIVE MIC",math.floor(power*100),captureHint),
-  localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint,
+  localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint
+   or portraitIdleVoice and not portraitVoiceFolded and string.format("LIVE MIC %d%%\nVoice chat unchanged",math.floor(power*100)),
   sustainedControl and not sustainedControl.armed,viewport.X,viewport.Y,touch)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y
  if layoutChanged then
@@ -4136,6 +4141,7 @@ connectClient(Run.RenderStepped,function(dt)
   -- Keep the next voice action on the toggle when the meter has no lane.
   local status
   local wideDock=dockVoice and viewport.X>=540 and viewport.Y>=300
+  local roomForAccessHint=wideDock or portraitVoiceFolded
   if compactVoice or protectionRemaining>0 or inputMuted or eligibilityHint or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
    status=captureHint
    if inputMuted then
@@ -4144,16 +4150,17 @@ connectClient(Run.RenderStepped,function(dt)
     status=retryOnTouchToggle and (academy.narrowTouchActions and "Mic settings" or "Open mic settings") or wideDock and "No mic access · Retry in Settings"
      or academy.narrowTouchActions and "Retry voice" or eligibilityHint
    elseif localVoiceStalled then
-    status=wideDock and "Voice check stuck · Wait or rejoin" or "Voice check stuck"
+    status=roomForAccessHint and "Voice check stuck · Wait or rejoin" or "Voice check stuck"
    elseif eligibilityHint then
-    status=data.voiceStatus=="denied" and (wideDock and "Voice required · Roblox settings" or "Check voice settings")
-     or data.voiceStatus=="unavailable" and (wideDock and "Voice delayed · Auto-retrying" or "Voice check delayed") or "Checking voice"
+    status=data.voiceStatus=="denied" and (roomForAccessHint and "Voice required · Roblox settings" or "Check voice settings")
+     or data.voiceStatus=="unavailable" and (roomForAccessHint and "Voice delayed · Auto-retrying" or "Voice check delayed") or "Checking voice"
    elseif wideDock and status=="Tap to turn on" then
     status="Tap to turn on · Voice chat unchanged"
    end
   end
   castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
-  local inlineTitle=castVoiceTitle(academy,castButton,viewport,touch,academy.gamepad,sustainedControl.armed)
+  local inlineTitle=portraitVoiceFolded and "BEAMS: OFF · Voice chat unchanged"
+   or castVoiceTitle(academy,castButton,viewport,touch,academy.gamepad,sustainedControl.armed)
   local showMark=not inlineTitle and not academy.stackedTouchActions and not academy.narrowTouchActions
   if academy.castVoiceMark and academy.castVoiceMark.Visible~=showMark then academy.castVoiceMark.Visible=showMark end
   castCaption=screamToggleLabel(sustainedControl.armed,touch,testFlying and "Turn Fly off" or status,academy.gamepad,academy.narrowTouchActions,inlineTitle)
