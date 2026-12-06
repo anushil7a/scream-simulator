@@ -4,16 +4,18 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`6968aa935022`](https://github.com/anushil7a/scream-simulator/commit/6968aa93502276bfbb4d83736977cd670307a1a9). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-6968aa935022.zip`. SHA-256 is `3fea10fa9d3d360d3754e460255fb973b1e6d165a264244ff4a0d9defc0c9cb9`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`7216ef9d688c`](https://github.com/anushil7a/scream-simulator/commit/7216ef9d688caf829a7b836f005f3252dfd649b8). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-7216ef9d688c.zip`. SHA-256 is `7f82fb2a958a2e44fb810b0dc3921e562f29e20247144a2d07f53ef218cfb34f`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
 | Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `debce301336b3ec0b6b0eb9756056b40d32ac87ee792e8a97894a195ed8710a6` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `a526dc2641e839ed63bcfcc3d5b2297ac321fe8d54e050b64e15d4607ffaedfd` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `791c50e3f001cb619f797790ec337d002c3c6f867198ebacab5dbac025052c81` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-c1a8551ff4d9/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-4905b607c43a/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
 
-This pair adds quiet HUD clicks, a gold press indicator and a Nexus Radio clue to the Chronos crystal. The private receiver offers directions. The separate QA build can pay once per UTC day on isolated storage. The archived v27 writer drops that date while retaining the wallet balance. Before enabling daily currency in the original experience, verify compatible writers across both places and rollback versions. [Claim checks, Studio screenshots and remaining gates](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
+The Beam Atelier and Color House now have distinct signs, counters and interaction prompts. Both opened their menus in Studio. [Nexus shop playtest](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)
+
+The pair also includes quiet HUD clicks, a gold press indicator and a Nexus Radio clue to the Chronos crystal. The private receiver offers directions. The separate QA build can pay once per UTC day on isolated storage. The archived v27 writer drops that date while retaining the wallet balance. Before enabling daily currency in the original experience, verify compatible writers across both places and rollback versions. [Claim checks, Studio screenshots and remaining gates](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
 
 The Hall spawn explains the blue PvP boundary and the route back to the Overworld. On the iPhone 7 Studio emulator, the two-line greeting fit and the portal hold action cleared the Beams control. [Hall screenshots and test conditions](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
 
