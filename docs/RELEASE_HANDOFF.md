@@ -4,14 +4,16 @@ Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`7216ef9d688c`](https://github.com/anushil7a/scream-simulator/commit/7216ef9d688caf829a7b836f005f3252dfd649b8). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-7216ef9d688c.zip`. SHA-256 is `7f82fb2a958a2e44fb810b0dc3921e562f29e20247144a2d07f53ef218cfb34f`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 5 candidate uses game commit [`367104d6c657`](https://github.com/anushil7a/scream-simulator/commit/367104d6c6570e1ed945dbe6143ac9febc257af3). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-367104d6c657.zip`. SHA-256 is `80810aed91d753eebb04492c0c9ba528d6381a6167773d67ed85bdcc15c91cb0`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `debce301336b3ec0b6b0eb9756056b40d32ac87ee792e8a97894a195ed8710a6` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `791c50e3f001cb619f797790ec337d002c3c6f867198ebacab5dbac025052c81` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `824bc2ddc438efc210bf1b266383e002ab552d1fa7241e605ccc5a09b3cdcf48` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `2d930108efb18e00a5ba242690a3f69b52204d488f7310fd8fdb6d003b912ce3` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-4905b607c43a/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-c420430a3bc0/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The compact guide now keeps the compass bearing beside its distance. Quests, pass descriptions and voice help use shorter text. [Readability checks and native screenshots](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)
 
 The Beam Atelier and Color House now have distinct signs, counters and interaction prompts. Both opened their menus in Studio. [Nexus shop playtest](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)
 
