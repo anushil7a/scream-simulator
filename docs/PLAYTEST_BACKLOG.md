@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Stormbreak terrain in the private Overworld
+
+The previous private Overworld wrote the ocean, then stopped at a Studio-only assertion inside the cove generator. The three subsequent ridge ranges never ran. The zero-ID Studio build passed that assertion, which hid the defect in local play. The server bootstrap already restricts the runtime, universe and place before starting map generation.
+
+A Lune replay deserialized the old and new place files and ran their terrain code with their configured identities and a recording terrain API. The old private file failed after one ocean fill and zero cove or ridge writes. The corrected private file and both Studio files each produced one cove and 86 ridge chunks (30 west, 29 north, 27 east), with the same sampled occupancy total. The build regression covers private, isolated-QA and local targets, plus rejected runtime and place identities.
+
+In the rebuilt zero-ID Studio place, 11 no-jump route legs connected Nexus to the lookout. The avatar walked through the harbor gate and down and back up the cove, ending each walk within one stud of its target. Four shoreline profiles, four open-water controls and ten raised terrain samples across all three ranges matched the previous Studio file. Independent review of matched player-height cameras found the same harbor structures and shoreline. A hosted private arrival still needs to confirm terrain streaming on a real client. [Stormbreak Cove in the corrected Studio build](images/stormbreak-2026-12-05/cove.jpg)
+
 ## Overworld return travel from the Map tab
 
 On a fresh level-one spawn in the previous zero-ID Overworld, the first D-pad Down from Map selected the scrolling panel. A jumped the avatar without starting travel. Two Down presses were needed to reach the travel button, and Up from the button selected Quests. [Original focus](images/nexus-map-travel-2026-12-05/baseline-first-down.jpg)

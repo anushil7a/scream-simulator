@@ -30,8 +30,6 @@ local function topMaterial(x,z)
 end
 
 return function(terrain)
-	assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0,
-		"Stormbreak cove requires a local zero-ID Studio place")
 	local solidMaterial, solidOccupancy, liquidOccupancy = {}, {}, {}
 	for x=1,(maxX-minX)/cell do
 		solidMaterial[x], solidOccupancy[x], liquidOccupancy[x] = {}, {}, {}
