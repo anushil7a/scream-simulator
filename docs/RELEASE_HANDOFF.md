@@ -4,14 +4,16 @@ Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`321c0ec429eb`](https://github.com/anushil7a/scream-simulator/commit/321c0ec429ebdb736aab5d52c3d2dd5758829060). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-321c0ec429eb.zip`. SHA-256 is `972d8cb8a1647c75a9fe7841836f408bcce2089914c81cdb2c62347035dad3d2`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`37f1e3dc5ba9`](https://github.com/anushil7a/scream-simulator/commit/37f1e3dc5ba9e177f5842bf0fb42a0b93a0b05c0). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-37f1e3dc5ba9.zip`. SHA-256 is `578a500886485a75ed1ad126d52b03be40062b81d4f2deee83aaac0374d83e07`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
 | Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `6809b5e136dffb6d8f4e20919c81c7a75c5a61b895201e7a8eaeb56cb1e03cb0` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `922562920b18219e2f763f0ebb9789f87be270ebb77878939d157f21611871a6` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `0525470810d09a4da2a0350e31f098e420c9f8b14913a538cf1620566d5a58ce` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-74c0a97d4d8f/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-78418f22551c/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The Nexus arrival directory points to training and the PvP arena beside the redesigned fountain. [Studio comparisons and route checks](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
 
 Players can configure the HUD in Settings. [Menu controls and interaction audio](PLAYTEST_BACKLOG.md#hud-controls-and-interaction-sounds)
 

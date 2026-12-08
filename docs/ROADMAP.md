@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Nexus City has a new fountain landmark and a two-way directory that clears the tablet minimap. [Studio views, route checks and part counts](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
+
 Players can hide the quest tracker, routine safe-zone label and Overworld minimap for the current visit. Menu navigation shares a click across input methods, and earned rewards have separate audio feedback. [HUD controls and interaction sounds](PLAYTEST_BACKLOG.md#hud-controls-and-interaction-sounds)
 
 The phone target card now leaves room for Roblox's health bar after a player takes a hit. Studio touch checks covered three landscape sizes down to 515 × 291. [Boss health on phones](PLAYTEST_BACKLOG.md#keeping-boss-health-clear-of-the-roblox-health-bar)

@@ -1,5 +1,21 @@
 # Owner playtest batches — November 11, 2026
 
+## Nexus fountain court and arrival signs
+
+In the original 1179 × 819 Studio tablet view, the expanded minimap covered the last 36 pixels of the Rookie Training sign. The PvP arrow also crossed the fountain silhouette. The two arrows now share posts beside the fountain, with the Nexus City name below them. At the same spawn camera the full Rookie board clears the map by 10.47 logical pixels. The narrow phone view uses its existing collapsed map. Resident speech and Talk prompts can still briefly cover the sculpture there. [Original tablet](images/nexus-court-2026-12-08/tablet-before.jpg) · [Revised tablet](images/nexus-court-2026-12-08/arrival-tablet.jpg) · [Phone](images/nexus-court-2026-12-08/arrival-phone.jpg)
+
+Limestone paving and continuous coping surround the fountain. Four bronze arms frame a pale, pointed crystal below the pavilion ridge. Six upper shop floors use wider window bays. The colored samples, service signs, balconies, portal apron and shop entrances retain their functions. During review, a tall cyan slab hid part of the pavilion, and two proposed paving discs proved buried under the existing mosaic. Both ideas were removed. [Eastern plaza approach](images/nexus-court-2026-12-08/east-matched.jpg) · [Shop approach](images/nexus-court-2026-12-08/retail-matched.jpg)
+
+| Loaded Overworld geometry in the local Studio server | Before | After |
+| --- | ---: | ---: |
+| BaseParts | 4,393 | 4,348 |
+| Shadow-casting parts | 2,879 | 2,849 |
+| Collidable parts | 1,065 | 1,065 |
+| Queryable parts | 1,047 | 1,047 |
+| Touch-enabled parts | 7 | 7 |
+
+All six no-jump paths succeeded from the arrival area to the two fountain approaches, Rookie Training, the Hall entrance, Color House and Beam Atelier. A local avatar followed the east route in 3.66 seconds at its usual walking speed. Pressing E at Color House opened the Pass Shop and played one click. The native probe verified the fountain collider, water extents, four sculpture facets, shop prompts and thresholds, grounded posts and sign clearance. Its old-position control reproduced the blocked training sign. Both place pairs were built locally. All 104 Hall scripts matched the previous build. Four of the 114 Overworld scripts changed in each pair. Device frame rate, console readability and hosted travel were outside this Studio check. The aggregate ran 333 commands on unchanged inputs, including 29 pure/synthetic suites, 177 mocked-service suites, 99 production compiles and the requested builds. The paired native run used the original unconditional sign check. After review the probe also supported the standalone art place, which has no Hall portal. Its revised standalone run passed in Studio. Studio requested sign-in on the paired rerun. The game binary stayed identical, and Luau controls verified that a missing gateway, missing sign or displaced sign failed the revised paired branch.
+
 ## HUD controls and interaction sounds
 
 In Menu > Settings, Quest Tracker and Safe Status can be switched off separately. The Overworld also offers a Minimap switch. These choices last for the current visit. The full Map and Quests tabs remain available. PvP and combat warnings still appear with Safe Status off. Activating the selected tab a second time closes it; selecting another tab switches directly to it.
