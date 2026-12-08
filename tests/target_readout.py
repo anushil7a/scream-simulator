@@ -445,6 +445,134 @@ check(not narrowReady and not narrowHealth and narrowText=='Eclipse Conductor\\n
  'Tight fallback carried the health fraction or hid the warning')
 do
  local aim=aimLayoutFixture
+ local viewport={X=1179,Y=761}
+ local topbar={Width=1016,Height=58,Min={X=136,Y=-58},Max={X=1152,Y=0}}
+ aim.overlay.AbsoluteSize={X=1179,Y=819}
+ aim.setInset(topbar)
+ tabletDamageContext(true,true,true,viewport,true,{Position="arena"})
+ academy.layoutAimCard(viewport,true,false,false,false,true)
+ local cardRight=aim.card.Position.X.Offset+aim.card.Size.X.Offset
+ local unit=academy.layoutDamageBadge(viewport,true,false)
+ local damageCenter=aim.damage.Position.X.Offset
+ check(unit=="DAMAGE" and aim.damage.Position.Y.Scale==0 and aim.damage.Position.Y.Offset==16
+  and aim.damage.TextSize==16 and damageCenter-116>=cardRight+8 and damageCenter+116<=topbar.Max.X-8,
+  'Tablet PvP damage did not clear opponent and target card')
+ academy.layoutAimCard(viewport,true,false,false,false,false)
+ academy.layoutDamageBadge(viewport,true,false)
+ check(aim.damage.Position.X.Offset==damageCenter,'Losing the PvP target moved a running damage badge')
+ tabletDamageContext(true,false,true,viewport,true,{Position="arena"})
+ academy.layoutDamageBadge(viewport,true,false)
+ check(aim.damage.Position.Y.Scale==.5,'Damage rail leaked into non-PvP feedback')
+ tabletDamageContext(true,true,true,viewport,true,{Position="arena"})
+ aim.setInset({Width=710,Height=58,Min={X=164,Y=-58},Max={X=874,Y=0}})
+ academy.layoutDamageBadge(viewport,true,false)
+ check(aim.damage.Position.Y.Scale==.5,'Narrow inset could not fit a tablet damage total beside target')
+ aim.setInset(topbar)
+ academy.layoutDamageBadge(viewport,true,true)
+ check(aim.damage.Position.Y.Scale==0 and aim.damage.Position.Y.Offset==10,'Tablet PvP displaced the short top damage lane')
+ academy.layoutDamageBadge(viewport,false,false)
+ check(aim.damage.Position.Y.Scale==.5,'Tablet PvP rail leaked onto desktop')
+ local small={X=959,Y=541}
+ local smallInset={Width=775,Height=58,Min={X=100,Y=-58},Max={X=875,Y=0}}
+ aim.setInset(smallInset)
+ aim.overlay.AbsoluteSize={X=959,Y=599}
+ academy.layoutAimCard(small,true,false,false,false,true)
+ academy.layoutDamageBadge(small,true,false)
+ local smallerCenter=aim.damage.Position.X.Offset
+ check(aim.damage.TextSize==14 and smallerCenter-94>=aim.card.Position.X.Offset+310+8
+  and smallerCenter+94<=smallInset.Max.X-8,'Tighter tablet rail could not fit damage beside target')
+ for _,state in {{true,true,"apron"},{true,false,"arena"},{false,true,"arena"},{true,true,false}} do
+  tabletDamageContext(state[1],true,true,small,state[2],state[3] and {Position=state[3]})
+  academy.layoutDamageBadge(small,true,false)
+  check(aim.damage.Position.Y.Scale==.5,'Tablet damage rail survived outside the active Hall floor')
+ end
+ local minimum={X=900,Y=541}
+ aim.overlay.AbsoluteSize={X=900,Y=599}
+ tabletDamageContext(true,true,true,minimum,true,{Position="arena"})
+ for _,width in {736,718,717} do
+  local left,right=164,164+width
+  aim.setInset({Width=width,Height=58,Min={X=left,Y=-58},Max={X=right,Y=0}})
+  academy.layoutAimCard(minimum,true,false,false,false,true)
+  local unit=academy.layoutDamageBadge(minimum,true,false)
+  local actual=aim.damage.Position
+  if width>=718 then
+   check(unit=="DAMAGE" and aim.damage.TextSize==14 and actual.Y.Scale==0
+    and actual.X.Offset-94>=aim.card.Position.X.Offset+310+8 and actual.X.Offset+94<=right-8,
+    '900-wide tablet lost the supported 188px damage rail')
+  else
+   check(actual.Y.Scale==.5,'Tablet damage rail accepted less than its 188px reserve')
+  end
+ end
+ -- With CoreGui absent, the inset can describe the entire screen.
+ local full={Width=1179,Height=819,Min={X=0,Y=0},Max={X=1179,Y=819}}
+ aim.overlay.AbsolutePosition={X=0,Y=0}
+ aim.overlay.AbsoluteSize={X=1179,Y=819}
+ aim.setInset(full)
+ tabletDamageContext(true,true,true,viewport,true,{Position="arena"})
+ academy.layoutAimCard(viewport,true,false,false,false,true)
+ local fullCard=aim.card.Position
+ check(aim.card.Parent==aim.overlay and fullCard.Y.Offset==9 and fullCard.X.Offset==434.5,
+  'Full-height inset vertically centered the PvP card over the opponent')
+ academy.layoutDamageBadge(viewport,true,false)
+ local badge=aim.damage.Position
+ check(badge.Y.Offset==58 and badge.X.Offset==589.5 and aim.damage.TextSize==16,
+  'Full-height inset failed to stack damage below the upper opponent card')
+ local projectedHead={X=580,Y=388}
+ check(fullCard.Y.Offset+40<projectedHead.Y and badge.Y.Offset+26<projectedHead.Y,
+  'Full-height inset still overlaps the opponent head')
+ check(badge.X.Offset+116<1051 and badge.X.Offset-116>256,
+  'Upper tablet damage covers Test Tools or the profile and menu region')
+ for _,height in {87,88} do
+  aim.setInset({Width=1179,Height=height,Min={X=0,Y=0},Max={X=1179,Y=height}})
+  academy.layoutDamageBadge(viewport,true,false)
+  check(aim.damage.Position.Y.Offset==(height==88 and 58 or 16),
+   'Tablet damage stacked before the second row fit')
+ end
+ aim.setInset({Width=1179,Height=719,Min={X=0,Y=100},Max={X=1179,Y=819}})
+ academy.layoutAimCard(viewport,true,false,false,false,true)
+ academy.layoutDamageBadge(viewport,true,false)
+ check(aim.card.Parent~=aim.overlay and aim.damage.Position.Y.Scale==.5,
+  'Unrelated inset below the top was treated as the tablet rail')
+ local short={X=900,Y=500}
+ aim.overlay.AbsoluteSize=short
+ local noCore={Width=900,Height=500,Min={X=0,Y=0},Max={X=900,Y=500}}
+ aim.setInset(noCore)
+ Config.ResonanceLayout={}
+ tabletDamageContext(true,true,true,short,true,{Position="arena"})
+ local function refreshStatus()
+  academy.layoutZone(short,true,aim.saveNotice,academy.shortTabletStatusRail(short,true))
+ end
+ refreshStatus()
+ academy.layoutAimCard(short,true,false,false,false,true)
+ academy.layoutDamageBadge(short,true,false)
+ local save=aim.saveNotice.Position
+ local combat=aim.damage.Position
+ check(save.X.Scale==0 and save.X.Offset==16 and save.Y.Offset>=158+8,
+  'Save warning still covers stacked tablet combat feedback')
+ for _,testTools in {false,true} do
+  local notice=aim.noticeLayout.Get(900,500,true,nil,testTools,false,{X=14,Y=64},{X=242,Y=94},0,256,academy.statusBadgeArea)
+  check(notice.available and (notice.x>=combat.X.Offset+116 or notice.x+notice.width<=combat.X.Offset-116
+   or notice.y>=combat.Y.Offset+26 or notice.y+notice.height<=combat.Y.Offset),
+   'Queued notice still covers stacked tablet combat feedback')
+ end
+ aim.setInset({Width=736,Height=58,Min={X=164,Y=0},Max={X=900,Y=58}})
+ refreshStatus()
+ check(aim.saveNotice.Position.X.Scale==.5 and aim.saveNotice.Position.Y.Offset==40 and academy.statusBadgeArea==nil,
+  'Ordinary short tablet lost its save warning placement')
+ aim.setInset(noCore)
+ refreshStatus()
+ check(aim.saveNotice.Position.X.Offset==16,'Returning to the stacked tablet layout did not release the center')
+ Config.ResonanceLayout=nil
+ refreshStatus()
+ check(aim.saveNotice.Position.X.Scale==.5 and academy.statusBadgeArea==nil,
+  'Stacked Hall layout moved the Overworld save warning')
+ aim.overlay.AbsolutePosition={X=0,Y=-58}
+ academy.pvpDamageOnTablet=nil
+ aim.overlay.AbsoluteSize=nil
+ aim.setInset(nil)
+end
+do
+ local aim=aimLayoutFixture
  local phone={X=666,Y=316}
  aim.setInset({Width=502,Height=58,Min={X=164,Y=-58},Max={X=666,Y=0}})
  academy.layoutAimCard(phone,true)
@@ -709,7 +837,14 @@ motion='''
 local function sampleTrainingMovement(rolling,knocked,platformStand)
  local humanoid={PlatformStand=platformStand}
 '''+motion_line+'\nend\n'
-readout=source[start:end]+layout+aimed+motion
+damage_gate_start=source.index(' academy.pvpDamageOnTablet=showDamage')
+damage_gate=source[damage_gate_start:source.index('\n if showDamage then',damage_gate_start)]
+damage_context="""
+local function tabletDamageContext(showDamage,hall,touch,viewport,alive,root)
+ local Config={ResonanceLayout=hall}
+ local arenaActive=root and root.Position=="arena"
+"""+damage_gate+"\nend\n"
+readout=source[start:end]+layout+aimed+motion+damage_context
 run(readout)
 if '--negative-controls' in sys.argv:
     for old,new,expected in [
@@ -761,7 +896,29 @@ if '--negative-controls' in sys.argv:
         ('academy.BossRules.DodgeHint(hint,children,position)','hint','Aim card ignored the clear warning position'),
         ('not academy.BossRules.WarningTimeOpen(deadline,now)', 'deadline<=now', 'Live windup lost its aimed cue before impact'),
         ('or #children~=count', '', 'Incomplete warning supplied a direction'),
-        ('not topDamageLane and ', '', 'Target card stole the short viewport damage lane'),
+        ('local area=not topDamageLane and touch','local area=touch', 'Target card stole the short viewport damage lane'),
+        ('and not topDamageLane and academy.pvpDamageOnTablet','and not topDamageLane and academy.pvpDamageOnTablet and academy.pvpAimCard',
+         'Tablet PvP damage did not clear opponent and target card'),
+        ('showDamage and Config.ResonanceLayout and touch','showDamage and touch',
+         'Damage rail leaked into non-PvP feedback'),
+        ('and viewport.X>viewport.Y and alive and arenaActive','and viewport.X>viewport.Y',
+         'Tablet damage rail survived outside the active Hall floor'),
+        ('damageSpace>=188 and 188','damageSpace>=210 and 188','900-wide tablet lost the supported 188px damage rail'),
+        ('damageSpace>=188 and 188','damageSpace>=187 and 188','Tablet damage rail accepted less than its 188px reserve'),
+        ('tabletPvp and math.min(58,area.Height) or area.Height','area.Height',
+         'Full-height inset vertically centered the PvP card over the opponent'),
+        ('local tabletStacked=tablet and tablet.Height>=88','local tabletStacked=false',
+         'Full-height inset failed to stack damage below the upper opponent card'),
+        ('local tabletStacked=tablet and tablet.Height>=88','local tabletStacked=tablet and tablet.Height>=87',
+         'Tablet damage stacked before the second row fit'),
+        ('and (area.Height<=58 or area.Min.Y<=origin.Y+58)','',
+         'Unrelated inset below the top was treated as the tablet rail'),
+        ('local saveOnLeft=tabletSave or shortTabletStatusRail','local saveOnLeft=tabletSave',
+         'Save warning still covers stacked tablet combat feedback'),
+        ('academy.statusBadgeArea=(saveOnLeft or','academy.statusBadgeArea=(tabletSave or',
+         'Queued notice still covers stacked tablet combat feedback'),
+        ('tablet.Max.X-8-tabletWidth*.5-origin.X','(tablet.Min.X+tablet.Max.X)*.5-origin.X',
+         'Tablet PvP damage did not clear opponent and target card'),
         ('local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)', 'local shortArea=nil', 'Short touch card covers the action buttons'),
         ('if inset and inset.Width>=318 and inset.Height>=58\n','if false\n',
          'Compact desktop boss card overlapped CompactHUD'),
@@ -773,7 +930,7 @@ if '--negative-controls' in sys.argv:
         ('and inset.Min.X+4>=origin.X and inset.Min.Y+4>=origin.Y',
          'and inset.Min.X+4>=origin.X',
          'Invalid inset origin placed the boss card off screen'),
-        ('area.Width>=318', 'area.Width>=317', 'Target card exceeded top-bar width'),
+        ('if area and area.Width>=318 and area.Height>=48 then', 'if area and area.Width>=317 and area.Height>=48 then', 'Target card exceeded top-bar width'),
         ('if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then','if false then',
          'Wide boss target card did not clear CompactHUD by eight pixels'),
         ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
@@ -846,5 +1003,5 @@ if '--negative-controls' in sys.argv:
         ('and not beamStatus and not blocked','and not blocked','Out-of-range boss looked attackable'),
         ('and not blocked and not movement','and not blocked','Boss idle cue invited a beam mid-dodge'),
     ]:
-        assert readout.count(old)==1
+        assert readout.count(old)==1, old
         run(readout.replace(old,new),expected)

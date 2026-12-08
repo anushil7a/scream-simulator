@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## Reading damage in a tablet duel
+
+At nine studs, the old 45 DAMAGE badge covered the top of the opponent's overhead name. At 24 studs from the flank, the overhead name and health strip cleared the badge, although the bright impact crossed the torso. [Original nine-stud view](images/tablet-duel-2026-12-08/before-nine-studs.jpg)
+
+Two Studio clients repeated the fight with level-60 gold beams at 1179 × 819. In a normal 58-pixel top bar, the opponent card sat at (516, 9) and the damage badge at (1004, 16). Both cleared the fighters' overhead names and health. Across three scripted holds, health stopped changing on release and the observed cooldown was 4.98–5.00 seconds. The side-on health strip still competes with the brightest part of the effect. This run preceded the short-tablet save-warning adjustment. [Three views from the replay](images/tablet-duel-2026-12-08/large-tablet-duel.jpg)
+
+When Studio returns a full-height top-bar inset, the opponent card stays in the first 58 pixels and the damage badge stacks below it. At 900 × 500 the original stacked layout let both a save warning and a queued notice overlap those labels. The Hall now uses the side of the screen for these messages. A change in the inset triggers a layout update even when the viewport stays the same size. The running damage total stays put when the shooter loses aim on the arena floor. The ordinary side-by-side layout needs 718 pixels of inset width. The phone and Overworld damage lanes keep their previous placement.
+
+In the final 900 × 500 Studio camera, one shot used the native top-bar inset. Two shots substituted the full viewport for that single inset query while Studio rendered the real game UI. In the latter shots the opponent card and damage occupied y=9–49 and y=58–84. The visible save warning sat at (16, 248) and the queued voice guidance at (572, 144), both with fitting text. The three holds took the defender from 284 HP to 174, 175 and 175 in separate rounds. Health stayed there after release and the observed cooldown was five seconds. Both clients used local temporary profiles and scripted mic power and aim. The warning was exercised in the fixture. [Ordinary inset](images/tablet-duel-2026-12-08/short-tablet-native.jpg) / [Stacked inset with both notices](images/tablet-duel-2026-12-08/short-tablet-stacked.jpg)
+
+The isolated source passed all 333 verification commands, including 99 production script compilations. The packaged Hall and Overworld differed from their preceding private builds only in the client HUD script. Physical tablet reach, real microphone input, hosted latency and sustained frame rate still need playtesting.
+
 ## Level 60 arena duel
 
 Two local Studio clients fired and received level-60 Beams in the Hall. The first cast hit head-on, taking the defender from 284 to 178 HP. After the five-second cooldown, a cast from the side took them to 68 HP. Damage stopped when each cast ended. Both clients received the beam updates and stop messages. The shooter received 20 hit confirmations across the two casts, and the defender received four incoming-hit cues. The production client and server ran with synthetic microphone power, scripted aim and temporary profiles. An earlier flank shot missed without a recorded direction. It hit on the instrumented replay.

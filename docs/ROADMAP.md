@@ -2,7 +2,7 @@
 
 ## Preparing the two places for publication
 
-Two local Hall clients exchanged level-60 beam hits. On a landscape tablet, the opponent label now moves above the fight, keeping their face visible during the shot. Next, repeat the duel with two voice-eligible players on separate devices and check the moving lightning at distance. [Native duel results and limits](PLAYTEST_BACKLOG.md#level-60-arena-duel)
+Tablet Hall duels keep opponent names and health visible during a hit. Two local clients checked the ordinary top bar, and the short tablet layout now reserves space for save warnings and queued notices. Next, check the same duel with human voices and physical touch controls. [Tablet screenshots and test conditions](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)
 
 The lightning along mid- and high-level Beams now bends and rejoins the shaft. In the local Hall, a level-60 bolt stayed closer to the beam and nearby cover shortened its decorative ribbons. [Studio motion and wall comparison](PLAYTEST_BACKLOG.md#lightning-along-the-beam)
 

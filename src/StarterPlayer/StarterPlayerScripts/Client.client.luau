@@ -523,11 +523,12 @@ function academy.refreshZone()
  end
  return enabled
 end
-function academy.layoutZone(viewport,touch,saveNotice)
+function academy.layoutZone(viewport,touch,saveNotice,shortTabletStatusRail)
  -- On roomy desktops, leave the upper center clear for world-space boss nameplates.
  local leftRail=not touch and viewport.X>=820 and viewport.Y>=360
  -- A tall touch layout has space below Guide and above the native movement controls.
  local tabletSave=touch and viewport.X>=820 and viewport.Y>=540
+ local saveOnLeft=tabletSave or shortTabletStatusRail
  local touchLandscape=touch and viewport.X>=448 and viewport.X>viewport.Y and viewport.Y<540
  if touchLandscape then
   -- The full navigation hitboxes end at y48 and CompactHUD begins at y64.
@@ -540,10 +541,10 @@ function academy.layoutZone(viewport,touch,saveNotice)
   zone.Size=UDim2.fromOffset(240,24);zone.TextSize=13
   zone.Position=leftRail and UDim2.fromOffset(16,188) or UDim2.new(.5,-120,0,12)
  end
- saveNotice.Position=tabletSave and UDim2.fromOffset(16,284)
+ saveNotice.Position=saveOnLeft and UDim2.fromOffset(16,tabletSave and 284 or 170)
   or leftRail and UDim2.fromOffset(16,216) or UDim2.new(.5,-125,0,40)
- local badgeTop=tabletSave and saveNotice.Position.Y.Offset or zone.Position.Y.Offset
- academy.statusBadgeArea=(tabletSave or not touch and viewport.X>=820) and {
+ local badgeTop=saveOnLeft and saveNotice.Position.Y.Offset or zone.Position.Y.Offset
+ academy.statusBadgeArea=(saveOnLeft or not touch and viewport.X>=820) and {
   x=viewport.X*saveNotice.Position.X.Scale+saveNotice.Position.X.Offset,
   y=badgeTop,width=saveNotice.Size.X.Offset,
   height=saveNotice.Position.Y.Offset+saveNotice.Size.Y.Offset-badgeTop,
@@ -923,13 +924,35 @@ end
 function academy.compactBossReadout(viewport,touch)
  return touch==true and viewport.X<900 and viewport.X>viewport.Y
 end
+function academy.tabletPvpTopbar()
+ local area=GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+ local origin,size=aimGui.AbsolutePosition,aimGui.AbsoluteSize
+ if area and area.Width>=318 and area.Height>=48
+  and area.Min.X>=origin.X and area.Max.X<=origin.X+size.X
+  and area.Min.Y>=origin.Y and area.Max.Y<=origin.Y+size.Y
+  and (area.Height<=58 or area.Min.Y<=origin.Y+58) then return area end
+end
+function academy.shortTabletStatusRail(viewport,touch)
+ local area=Config.ResonanceLayout and touch and viewport.X>=900 and viewport.X>viewport.Y and viewport.Y<540
+  and aimGui.AbsoluteSize.Y>=300 and academy.tabletPvpTopbar()
+ return area and area.Height>=88 or false
+end
 function academy.layoutDamageBadge(viewport,touch,topDamageLane)
  local shortArea=academy.desktopBossAimInset or academy.shortAimInset(viewport,touch,topDamageLane)
  local topbar=not shortArea and touch and viewport.X<540 and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  local useTopbar=topbar and topbar.Width>=148 and topbar.Height>=34
- local lane=shortArea and "short" or useTopbar and "inset" or topDamageLane and "top" or "center"
- local area=shortArea or (useTopbar and topbar or nil)
+ local tablet=not shortArea and not useTopbar and not topDamageLane and academy.pvpDamageOnTablet
+  and touch and viewport.X>=900 and viewport.X>viewport.Y and academy.tabletPvpTopbar()
+ -- Reserve the centered 310px opponent card plus an 8px gap and edge padding.
+ local damageSpace=tablet and tablet.Width*.5-155-16 or 0
+ -- Without the Roblox topbar the inset can be the whole screen. Stack
+ -- below the opponent card in the upper center, away from side launchers.
+ local tabletStacked=tablet and tablet.Height>=88
+ local tabletWidth=(tabletStacked or damageSpace>=232) and 232 or damageSpace>=188 and 188 or nil
+ local lane=shortArea and "short" or useTopbar and "inset" or tabletStacked and "tabletStack"
+  or tabletWidth and "tablet" or topDamageLane and "top" or "center"
+ local area=shortArea or (useTopbar and topbar or tabletWidth and tablet or nil)
  local origin=area and aimGui.AbsolutePosition
  if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then
   academy.damageLane,academy.damageInset,academy.damageOrigin=lane,area,origin
@@ -942,6 +965,12 @@ function academy.layoutDamageBadge(viewport,touch,topDamageLane)
    hitText.Position=UDim2.fromOffset((topbar.Min.X+topbar.Max.X)*.5-origin.X,(topbar.Min.Y+topbar.Max.Y-26)*.5-origin.Y)
    -- Allow for wide five-digit totals, the DODGED suffix, and padding.
    hitText.TextSize=topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12
+  elseif tabletStacked then
+   hitText.Position=UDim2.fromOffset((tablet.Min.X+tablet.Max.X)*.5-origin.X,tablet.Min.Y+58-origin.Y)
+   hitText.TextSize=16
+  elseif tabletWidth then
+   hitText.Position=UDim2.fromOffset(tablet.Max.X-8-tabletWidth*.5-origin.X,tablet.Min.Y+(math.min(58,tablet.Height)-26)*.5-origin.Y)
+   hitText.TextSize=tabletWidth>=232 and 16 or 14
   else
    hitText.Position=topDamageLane and UDim2.new(.5,0,0,10) or UDim2.new(.5,0,.5,-82)
    hitText.TextSize=16
@@ -1000,16 +1029,12 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
  aimInfo.Size=UDim2.fromOffset(310,cardHeight);aimInfo.TextSize=14
  local tabletPvp=pvpCard and viewport.X>=900
  local area=not topDamageLane and touch and viewport.X>=540 and (viewport.X<900 or tabletPvp) and viewport.X>viewport.Y
-  and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
- if tabletPvp and area then
-  local origin,size=aimGui.AbsolutePosition,aimGui.AbsoluteSize
-  if area.Min.X<origin.X or area.Max.X>origin.X+size.X
-   or area.Min.Y<origin.Y or area.Max.Y>origin.Y+size.Y then area=nil end
- end
+  and (if tabletPvp then academy.tabletPvpTopbar() else GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets))
  if area and area.Width>=318 and area.Height>=48 then
   local origin=aimGui.AbsolutePosition
   if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
-  aimInfo.Position=UDim2.fromOffset((area.Min.X+area.Max.X)*.5-155-origin.X,(area.Min.Y+area.Max.Y)*.5-20-origin.Y)
+  local stripHeight=tabletPvp and math.min(58,area.Height) or area.Height
+  aimInfo.Position=UDim2.fromOffset((area.Min.X+area.Max.X)*.5-155-origin.X,area.Min.Y+stripHeight*.5-20-origin.Y)
  else
   if aimInfo.Parent~=gui then aimInfo.Parent=gui end
   -- At 640px, a notice below the status badges ends at y476 and the card starts at y484.
@@ -3825,11 +3850,14 @@ connectClient(Run.RenderStepped,function(dt)
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
  academy.updateControllerFocus()
  local trainingTop=academy.trainingTopObjective(viewport,touch)
+ local shortTabletStatusRail=academy.shortTabletStatusRail(viewport,touch)
  local layoutChanged=viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
   or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
+  or academy.shortTabletStatusLayout~=shortTabletStatusRail
  if layoutChanged then
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
   academy.trainingTopLayout=trainingTop
+  academy.shortTabletStatusLayout=shortTabletStatusRail
  end
  if layoutChanged then conversationView.layout(viewport) end
  refreshConversation()
@@ -3894,6 +3922,10 @@ connectClient(Run.RenderStepped,function(dt)
  local topDamageLane=academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300
  local showDamage=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible~=showDamage then hitText.Visible=showDamage end
+ -- The Hall floor owns this lane. Losing aim or knocking out an opponent
+ -- must not move the total while the caster remains in the ring.
+ academy.pvpDamageOnTablet=showDamage and Config.ResonanceLayout and touch and viewport.X>=900
+  and viewport.X>viewport.Y and alive and arenaActive
  if showDamage then
   local unit=academy.layoutDamageBadge(viewport,touch,topDamageLane)
   if confirmed then
@@ -3988,7 +4020,7 @@ connectClient(Run.RenderStepped,function(dt)
   sustainedControl and not sustainedControl.armed,viewport.X,viewport.Y,touch)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y
  if layoutChanged then
- academy.layoutZone(viewport,touch,saveNotice)
+ academy.layoutZone(viewport,touch,saveNotice,shortTabletStatusRail)
  local short=viewport.Y<550
  menuScale.Scale=1
  local width=math.min(720,viewport.X-24)

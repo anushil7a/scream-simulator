@@ -222,6 +222,8 @@ start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
 compact_render=s[start:s.index('\n local guideUsesTracker=false',start)]
 start=s.index(' local trainingTop=academy.trainingTopObjective(viewport,touch)')
 layout_key=s[start:s.index(' if layoutChanged then conversationView.layout(viewport) end',start)]
+start=s.index('function academy.tabletPvpTopbar()')
+tablet_status_layout=s[start:s.index('function academy.layoutDamageBadge(',start)]
 code+=r'''
 do
 local top,shop,questsToggle={},{},{}
@@ -236,7 +238,7 @@ local function beamBlocked()return false end
 local function voiceEligibilityHint()return nil,false end
 local quests={sprint={id='sprint',goal=3},garden={id='garden',goal=3},beach={id='beach',goal=6},delivery={id='delivery',goal=1}}
 local Config={CompactCity=true,GetQuest=function(id)return quests[id] end}
-local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
+local Enum={PreferredInput={Touch='touch',Gamepad='pad'},ScreenInsets={TopbarSafeInsets='topbar'}}
 local UIS={PreferredInput='touch'}
 Config.VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local measuredDistance=10
@@ -244,7 +246,10 @@ local fighterRoot={Position=setmetatable({},{__sub=function()return {Magnitude=m
 local root={}
 local p={Character={FindFirstChild=function()return root end}}
 local function previewAttackOrigin()return {} end
-local GuiService={MenuIsOpen=false};local modal,devPanel,conversationPanel={},{},{}
+local tabletInset
+local aimGui={AbsolutePosition={X=0,Y=0},AbsoluteSize={X=900,Y=500}}
+local GuiService={MenuIsOpen=false,GetInsetArea=function()return tabletInset end}
+local modal,devPanel,conversationPanel={},{},{}
 local gold={}
 local showQuest=true
 local tracked={Text='Only draw this once state arrives'}
@@ -258,7 +263,7 @@ local status='Follow the markers'
 local guideClears=0
 academy.guidePanel={Visible=true}
 academy.guide={GetStatus=function()return status end,Clear=function()guideClears+=1 end}
-''' + clear_guide + player_quest + compact_ui + r'''
+''' + clear_guide + player_quest + compact_ui + '\n' + tablet_status_layout + r'''
 local function refresh(gameplayVisible)
 ''' + compact_render + r'''
  if academy.compactObjective.Visible then academy.refreshCompactObjective(false,voiceCooldown,nil,protectionRemaining>0) end
@@ -572,8 +577,8 @@ academy.touchActionRail=nil
 local galaxy={X=685,Y=280}
 local lastViewport,lastTouch,lastDevAccess
 local refreshes=0
-local function galaxyFrame()
- local viewport,touch=galaxy,true
+local function layoutFrame(viewport)
+ local touch=true
 ''' + layout_key + r'''
  if layoutChanged then
   refreshes+=1
@@ -582,21 +587,35 @@ local function galaxyFrame()
  refresh(true)
 end
 academy.guideSelection=nil;academy.guideTarget=nil
-galaxyFrame()
+layoutFrame(galaxy)
 check(refreshes==1 and not b.Visible,'Galaxy guide cache did not initialize')
 academy.guideSelection={kind='place',id='training'}
-galaxyFrame()
+layoutFrame(galaxy)
 check(refreshes==1 and not b.Visible,'An unresolved selection invalidated the Galaxy layout')
 academy.guideTarget={label='Rookie Training'}
-galaxyFrame()
+layoutFrame(galaxy)
 check(refreshes==2,'Galaxy layout did not invalidate for resolved training guide')
 check(b.Visible,'Galaxy training guide did not leave the avatar lane')
-for _=1,100 do galaxyFrame() end
+for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==2,'Steady Galaxy guide relaid out the HUD')
-b.Activated();galaxyFrame()
+b.Activated();layoutFrame(galaxy)
 check(refreshes==3 and not b.Visible,'Galaxy layout did not invalidate after clearing training guide')
-for _=1,100 do galaxyFrame() end
+for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==3,'Steady Galaxy idle relaid out the HUD')
+
+-- Same-sized Hall viewports can change inset without a resize.
+Config.ResonanceLayout={}
+local tablet={X=900,Y=500}
+local fullInset={Width=900,Height=500,Min={X=0,Y=0},Max={X=900,Y=500}}
+layoutFrame(tablet)
+check(refreshes==4 and not academy.shortTabletStatusLayout,'Short Hall layout did not initialize')
+tabletInset=fullInset;layoutFrame(tablet)
+check(refreshes==5 and academy.shortTabletStatusLayout,'Stacked Hall inset did not invalidate the layout')
+for _=1,100 do layoutFrame(tablet) end
+check(refreshes==5,'Steady Hall inset relaid out the HUD')
+tabletInset=nil;layoutFrame(tablet)
+check(refreshes==6 and not academy.shortTabletStatusLayout,'Returning from the stacked Hall inset did not invalidate the layout')
+Config.ResonanceLayout=nil
 
 academy.guideSelection={kind='place',id='training'}
 academy.guideTarget={label='Rookie Training'}
@@ -791,6 +810,8 @@ cases = [
      'Galaxy training guide did not leave the avatar lane'),
     (' or academy.trainingTopLayout~=trainingTop','',
      'Galaxy layout did not invalidate for resolved training guide'),
+    ('or academy.shortTabletStatusLayout~=shortTabletStatusRail','',
+     'Stacked Hall inset did not invalidate the layout'),
     ('viewport.Y<315 and not data.activeQuest','viewport.Y<315',
      'Galaxy training handoff displaced a timed quest'),
     ('if academy.touchActionRail and w<448 and width>=196 and y+height<=h-95 then', 'if false then', 'Packed landscape Guide activation lost status and Clear'),
