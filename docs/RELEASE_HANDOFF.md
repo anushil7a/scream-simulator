@@ -4,14 +4,16 @@ Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`ae64dd2d3a56`](https://github.com/anushil7a/scream-simulator/commit/ae64dd2d3a56cb32f1b48c14cb1300f7a8d7d554). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ae64dd2d3a56.zip`. SHA-256 is `270c2dbc29116b1f3e2ad5628eb85300895059143d95b9f40d3a6c5132f70108`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`253d358fe9ff`](https://github.com/anushil7a/scream-simulator/commit/253d358fe9ff2870600e4bd8504775e7bc096d27). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-253d358fe9ff.zip`. SHA-256 is `186a995ef043c305adbd6862ad5ddcfb2fb41a94a2f4eae526eafb0c163423ac`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `361740006a2ae99870c06a00ec4f4317e49107fed1fd42b141d02d9856ba9a64` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `785692024257ef3c149cea370715c6189a6547fd14c5fcac5110d9c42807a60a` |
 | Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `55a5788392eabfb3dc4eecafd3bcb0a0e66162eb3250516fe170b16e97b49c4f` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-e64f17136626/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-3312e1d57269/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The east spectator gallery has a folded roof and bronze edge visible from the arena floor. In Studio all 57 gameplay collision and query parts matched the previous Hall. [Gallery comparison](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
 
 In the landscape tablet Hall, the top bar has room for the opponent card and damage total. When Studio gives the game a full-height inset, the labels stack above the fight. Short tablet layouts reserve separate space for save warnings and queued notices. [Tablet duel captures](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)
 

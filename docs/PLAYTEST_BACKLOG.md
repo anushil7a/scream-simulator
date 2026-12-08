@@ -8,6 +8,8 @@ The two-player tablet duel captures first exposed the flat backdrop. For this co
 
 The local Hall went from 534 to 546 parts. All 57 collidable and queryable parts matched in transform, dimensions and collision flags. The fourteen new canopy pieces are anchored and do not intercept movement, touch or ray queries. Nine native ray checks matched, including the mixing desk, rally floor, central flanks, east wall and the air through the canopy. The Overworld package retained the same 114 scripts. Physical tablet frame time and hosted streaming still need measurement. [Native geometry measurements](images/hall-gallery-2026-12-08/geometry.json)
 
+Two local Studio clients then fought at the east speaker cabinet. The first fixture held the defender behind cover; a server-issued movement command did not move the client-owned character. In the repeat, movement on the owning client carried the defender 17.07 studs around the cabinet. The attacker saw BEAM HIT COVER and then 10 DAMAGE while the overhead name and health bar were visible. The held beam took the defender from 284 to 230 HP, which stayed at 230 after release. Cooldown was 4.98 seconds. The canopy edge and braces stayed in frame. Its peak extended just above the screen at the first hit. This used scripted movement, aim and microphone power in a zero-ID Hall. [The two moments in Studio](images/hall-gallery-2026-12-08/duel-at-cover.jpg)
+
 ## Reading damage in a tablet duel
 
 At nine studs, the old 45 DAMAGE badge covered the top of the opponent's overhead name. At 24 studs from the flank, the overhead name and health strip cleared the badge, although the bright impact crossed the torso. [Original nine-stud view](images/tablet-duel-2026-12-08/before-nine-studs.jpg)

@@ -2,7 +2,7 @@
 
 ## Preparing the two places for publication
 
-The east gallery now has a braced, bronze-edged roof with an off-center peak visible from the fighting floor. Studio comparisons cover spawn, the east lane and a view across the Hall. Next, check how the landmark and rear speaker cabinets read while two players circle cover. [Matched gallery views](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
+The east gallery now has a braced, bronze-edged roof with an off-center peak visible from the fighting floor. Studio comparisons cover spawn, the east lane and a view across the Hall. A second Studio client moved around a speaker cabinet under the canopy. Server damage began after the defender cleared cover. Physical play still needs to establish whether players use the stand to orient themselves. [Matched gallery views](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
 
 Tablet Hall duels keep opponent names and health visible during a hit. Two local clients checked the ordinary top bar, and the short tablet layout now reserves space for save warnings and queued notices. Next, check the same duel with human voices and physical touch controls. [Tablet screenshots and test conditions](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)
 
