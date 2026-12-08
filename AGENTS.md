@@ -17,5 +17,7 @@ Use the [Adaptive Swarm V3](docs/SWARM.md) workflow for authorized tasks. The cu
 
 # Development tool routing
 
+On Sameer-PC, the primary project knowledge base is the registered Obsidian vault at `%USERPROFILE%\Downloads\Roblox`. Open `Scream Simulator Home.md` or run `python .vault-ai/vault_index.py query "your topic" --limit 5` from that folder. Refresh with `python .vault-ai/vault_index.py update` after changes. Follow relevant links and backlinks, then verify the source notes and current game behavior. Save new project research in this vault. The older checkout contains the original import.
+
 Check `TOOL_REGISTRY.md` before adding a dependency. Astra leads and reviews changes to tools or permissions. Sol uses Rojo, the existing Luau checks and trusted offline Lune fixtures. Terra uses Studio, Blender, FFmpeg and OpenCV for visual and audio evidence. Luna uses the vault index and ripgrep for targeted retrieval. Keep current model assignments. See `docs/TOOL_INSTALLATION.md` for the pinned Windows installation and negative control. Keep experimental binaries outside the game tree. Review downloaded scripts, models, licenses and dependency pins before executing or importing them. Keep private host inventories, keys, captures and player data out of Git.
 

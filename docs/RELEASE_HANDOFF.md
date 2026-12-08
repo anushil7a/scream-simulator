@@ -1,19 +1,19 @@
 # Scream Simulator release handoff
 
-Updated December 5, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
 ## Current private test candidate
 
-The December 5 candidate uses game commit [`04c570de50c8`](https://github.com/anushil7a/scream-simulator/commit/04c570de50c873c430b8b6039e75cca52d6f54fc). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-04c570de50c8.zip`. SHA-256 is `1ffbdecd56bbb1a7569b52dc9b9c399ee5523bf2b6cecafda7db323d101905f8`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`ae64dd2d3a56`](https://github.com/anushil7a/scream-simulator/commit/ae64dd2d3a56cb32f1b48c14cb1300f7a8d7d554). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ae64dd2d3a56.zip`. SHA-256 is `270c2dbc29116b1f3e2ad5628eb85300895059143d95b9f40d3a6c5132f70108`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `623e4a26912bb349c4227a6a9a2cd25bd58bb8873220327ba651aa2722a483d9` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `955ced6b326ac680582fe4818ae8c72d3789a59d90cbfd7e811420cdf1e3a4e1` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `361740006a2ae99870c06a00ec4f4317e49107fed1fd42b141d02d9856ba9a64` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `55a5788392eabfb3dc4eecafd3bcb0a0e66162eb3250516fe170b16e97b49c4f` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-5b445ad90030/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-e64f17136626/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
 
-Two local Studio clients confirmed level-60 beam damage, release and cooldown. In the landscape tablet rehearsal the opponent label cleared the target while the hit number stayed visible. [Duel screenshots and measurements](PLAYTEST_BACKLOG.md#level-60-arena-duel)
+In the landscape tablet Hall, the top bar has room for the opponent card and damage total. When Studio gives the game a full-height inset, the labels stack above the fight. Short tablet layouts reserve separate space for save warnings and queued notices. [Tablet duel captures](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)
 
 Gold lightning bends towards the shaft, with short branches that reconnect and shrink against cover. The 749 × 381 phone emulator kept both ends of the sampled level-60 shot in frame. All 333 local checks and build commands passed. [Studio recording and comparisons](PLAYTEST_BACKLOG.md#lightning-along-the-beam) · [Phone firing view](images/beam-lightning-2026-12-05/phone-firing-view.jpg)
 
