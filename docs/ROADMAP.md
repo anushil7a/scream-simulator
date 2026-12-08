@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The two level-60 lightning strands keep their gold silhouette while letting more of an opponent show through at contact. Compare them from behind the shooter and across the lane, then check the same shot on a physical phone. [Level-60 Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
+
 The east gallery now has a braced, bronze-edged roof with an off-center peak visible from the fighting floor. Studio comparisons cover spawn, the east lane and a view across the Hall. A second Studio client moved around a speaker cabinet under the canopy. Server damage began after the defender cleared cover. Physical play still needs to establish whether players use the stand to orient themselves. [Matched gallery views](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
 
 Tablet Hall duels keep opponent names and health visible during a hit. Two local clients checked the ordinary top bar, and the short tablet layout now reserves space for save warnings and queued notices. Next, check the same duel with human voices and physical touch controls. [Tablet screenshots and test conditions](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)

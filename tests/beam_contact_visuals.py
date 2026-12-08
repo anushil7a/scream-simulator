@@ -64,6 +64,8 @@ local function unchanged(a,b,highSpec,lensAlpha,motif)
     check(b[i].Material==Enum.Material.SmoothPlastic and b[i].Size.Y==.1 and b[i].Size.Z==.1 and b[i].Transparency>=.6,'Mid-tier collar regained bright outer envelope')
    elseif arc and (key=='Color' or key=='Transparency' or key=='Size' or key=='CFrame') then
     check(b[i].Size.Y>0 and b[i].Size.Y<=.37 and b[i].Size.Y==b[i].Size.Z and b[i].Transparency==.10,'Lightning exceeded stroke budget')
+   elseif arc and motif.tier==6 and key=='Material' then
+    check(p.Material==Enum.Material.Neon and b[i].Material==Enum.Material.SmoothPlastic,'Solar strand material changed outside its intended transition')
    elseif bolt and (key=='CFrame' or key=='Size') then
     check(near(b[i].Size.Y,.08+motif.tier*.006) and near(b[i].Size.Z,b[i].Size.Y),'Branch thickness changed')
    elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and key=='Size' and not support then

@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Seeing a defender through the solar beam
+
+In the east speaker lane, the level-60 beam cast a yellow halo across the defending player's upper body. A local Studio fixture held the camera, avatar, beam geometry and animation age fixed. Turning off the contact marker or particles left the halo. The largest change came from switching the two lightning strands from Neon to SmoothPlastic. The white core and hit flash remain bright. The two moving gold crests remain visible from the side. [Same cameras, original and revised strands](images/solar-beam-2026-12-08/matched-contact.jpg)
+
+In the firing view, 272 of 408 sampled torso pixels turned pale and brighter at confirmed contact with the original strands, compared with 167 with the revised material. Before contact the counts were 259 and 173. In the side view the contact counts were 47 and 32 of 291. The mask used foreground pixels in the projected torso region, excluding the head. A pixel counted when all RGB channels reached 190 and weighted luminance rose at least 30 above its beam-off value. These counts describe these two camera positions. Independent blind review favored the two matte strands and still saw the white core crossing the chest. Physical phone visibility and player recognition in motion remain open. In a separate Studio client the rebuilt renderer produced 24 matte solar segments and eight Neon tip spokes. [Sample counts and native material readings](images/solar-beam-2026-12-08/measurements.json)
+
+Two Studio clients then repeated the east-lane duel from the rebuilt local Hall. The defender moved 17.34 studs around the speaker. The cabinet blocked the initial beam. Once exposed, the defender went from 284 to 229 HP and stayed at 229 after release. Cooldown measured 4.98 seconds. The shooter's hit frame showed 11 DAMAGE, the opponent name and the overhead health strip. The reviewer saw a more distinct gold edge in this frame, but the speaker, smoke and white impact still hid part of the body. The two duels used scripted movement, aim and microphone levels. Their hit frames fall at slightly different phases. Use the fixed-camera comparison above for the pixel measurements. [Hit frames from the two duels](images/solar-beam-2026-12-08/moving-duel.jpg)
+
+The isolated build passed all 333 local verification commands, including 99 production compilations. In both private place files only BeamVisuals changed among the 104 Hall and 114 Overworld script containers. The 24 simulated profile acquisitions/releases and 16 reciprocal handoffs passed. Hosted travel and physical-device frame time remain separate checks.
+
 ## The east gallery from the fighting floor
 
 At player height, the east stand looked much like the west one. From the middle of the Hall the roof read as a horizontal strip, and in the east lane most of the visible canopy was a dark slab. The new roof rises toward an off-center fold. A narrow bronze edge marks its two pitches against the sky. Three braced supports sit over the original piers and are visible from below.

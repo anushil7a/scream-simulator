@@ -25,6 +25,36 @@ check(StyleSource.Tier('bad')==0 and StyleSource.Tier(0/0)==0 and StyleSource.Ti
 local radialByTier={[0]=.72,1.04,1.36,1.13,.83,1.28,1.42,1.23,1.06,1.52,1.68}
 local driftByTier={[0]=.2,.35,.8,.32,.2,.44,.6,.3,.38,.5,.55}
 local sweepByTier={[0]=0,.75,.48,1.20,.40,.90,1.10,.62,.52,1.25,1.40}
+local function strandMaterials(r,first,last,solar,high,tint)
+ local material=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon
+ for i=first,last do
+  local part=r.parts[i]
+  check(part.Material==material,solar and 'Solar strand is emissive' or 'Neighboring strand lost Neon')
+  check(near(part.Color.R,tint.R*.84) and near(part.Color.G,tint.G*.84) and near(part.Color.B,tint.B*.84)
+   and part.Transparency==.10,'Lightning lost its darker equipped tint')
+ end
+ local branchMaterial=high and Enum.Material.SmoothPlastic or Enum.Material.Neon
+ for i=last+1,#r.parts do
+  check(r.parts[i].Material==branchMaterial,'Branch material changed outside the solar strands')
+ end
+end
+do
+ local r=Visuals.Create()
+ local tint=Color3.fromRGB(55,123,230)
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,60,false)
+ Visuals.Animate(r,r.born+.35,Vector3.zero,false)
+ local pooled=r.parts[16]
+ check(pooled.Material==Enum.Material.SmoothPlastic,'Solar strand is emissive')
+ Visuals.Animate(r,r.born+.48,Vector3.zero,true)
+ check(#r.parts==4 and pooled.Parent==nil,'Reduced effects retained a solar strand')
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,59,false)
+ Visuals.Animate(r,r.born+.62,Vector3.zero,false)
+ check(r.parts[16]==pooled and pooled.Material==Enum.Material.Neon,'Pooled solar strand retained its material')
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,69,false)
+ Visuals.Animate(r,r.born+.91,Vector3.zero,false)
+ check(r.parts[16]==pooled and pooled.Material==Enum.Material.SmoothPlastic,'Reused solar strand retained Neon')
+ Visuals.Destroy(r)
+end
 local previous
 for _,e in ipairs(cases)do
  local level=e[1];local s=StyleSource.Detail(level,false,0)
@@ -174,6 +204,8 @@ for _,e in ipairs(cases)do
   elseif s.strands>0 then
    local first=5+s.rings*10+1
    local solar=s.tier==6
+   local last=first+s.strands*12-1
+   strandMaterials(r,first,last,solar,s.tier>=8,tint)
    local snapshots={}
    for strand=1,s.strands do
     local previous=Vector3.zero
@@ -188,8 +220,6 @@ for _,e in ipairs(cases)do
      check(near(point.Z,depth) and (previous-start).Magnitude<.00001,'Lightning disconnected along the shaft')
      check(radial.Magnitude<=math.min(7*(solar and .47 or .43),depth*.22,(40-depth)*.35)+.00001,
       'Lightning escaped its shaft envelope')
-     check(near(part.Color.R,tint.R*.84) and near(part.Color.G,tint.G*.84) and near(part.Color.B,tint.B*.84)
-      and part.Transparency<.3,'Lightning lost its darker equipped tint')
      steps[i]=vec(point.X-previous.X,point.Y-previous.Y,0)
      if i==6 then crestPoint=part end
      previous=point
@@ -210,6 +240,7 @@ for _,e in ipairs(cases)do
      'Solar flare bands lost their asymmetric separation')
    end
    Visuals.Animate(r,r.born+age+.23,Vector3.zero,false)
+   strandMaterials(r,first,last,solar,s.tier>=8,tint)
    for strand=1,s.strands do
     local before=snapshots[strand]
     local point=r.parts[first+(strand-1)*12+5].CFrame.Target
@@ -350,6 +381,17 @@ def main():
              'Galactic midshaft lost its visible rail weight')]
   cases += [(style,visual.replace('if midTier then r*=.60 end',''),'Actual collar ignores'),
             (style,visual.replace('local support=midTier or high and ring>1','local support=high and ring>1'),'Readable collar thickness missing'),
+            (style,visual.replace('local strandMaterial=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon',
+                                  'local strandMaterial=Enum.Material.Neon'),'Solar strand is emissive'),
+            (style,visual.replace('local strandMaterial=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon',
+                                  'local strandMaterial=(solar or tier==7) and Enum.Material.SmoothPlastic or Enum.Material.Neon'),
+             'Neighboring strand lost Neon'),
+            (style,visual.replace('part.Material=material or Enum.Material.Neon',
+                                  'if part.Material~=Enum.Material.SmoothPlastic or material~=Enum.Material.Neon then part.Material=material or Enum.Material.Neon end'),
+             'Pooled solar strand retained its material'),
+            (style,visual.replace('local material=high and Enum.Material.SmoothPlastic or nil',
+                                  'local material=(high or tier==6) and Enum.Material.SmoothPlastic or nil'),
+             'Branch material changed outside the solar strands'),
             (style,visual.replace('local bend=(i%2==0 and 1 or -1)*math.sin(t*9-age*4.6+phaseOffset)','local bend=0'),
              'Lightning lost its sharp reversing bends'),
             (style,visual.replace('t*9-age*4.6+phaseOffset','t*9-2.76+phaseOffset'),

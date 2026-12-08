@@ -1,0 +1,63 @@
+{
+  "studioFixture": "zero-ID Hall, fixed cameras and ages",
+  "cutoffs": {
+    "foregroundMaxChannelDifferenceAtLeast": 28,
+    "eachRgbChannelAtLeast": 190,
+    "weightedLumaIncreaseAtLeast": 30
+  },
+  "torso": {
+    "firing": {
+      "sampleSize": 408,
+      "paleAndBrighter": {
+        "pre-contact": {
+          "full": 259,
+          "both-matte": 173,
+          "restored-full": 259
+        },
+        "confirmed": {
+          "full": 272,
+          "both-matte": 167,
+          "restored-full": 271
+        }
+      }
+    },
+    "oblique": {
+      "sampleSize": 291,
+      "paleAndBrighter": {
+        "pre-contact": {
+          "full": 49,
+          "both-matte": 28,
+          "restored-full": 50
+        },
+        "confirmed": {
+          "full": 47,
+          "both-matte": 32,
+          "restored-full": 47
+        }
+      }
+    }
+  },
+  "rebuiltHallSha256": "8022e7b460255f2386fe3fc0629b55b72ccf078940a691a60902b75dfb3e8a2a",
+  "runtimeRig": {
+    "level": 60,
+    "width": 5.787878787878788,
+    "length": 44.75,
+    "parts": 47,
+    "groups": {
+      "core": {
+        "SmoothPlastic": 4,
+        "Neon": 1
+      },
+      "solar": {
+        "SmoothPlastic": 24
+      },
+      "spokes": {
+        "Neon": 8
+      },
+      "collar": {
+        "SmoothPlastic": 10
+      }
+    },
+    "contact": 16
+  }
+}

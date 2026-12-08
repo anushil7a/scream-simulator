@@ -744,6 +744,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     -- along their length, instead of revolving as a rigid ribbon.
     local solar=tier==6
     local strandColor=color:Lerp(black,.16)
+    local strandMaterial=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon
     local thickness=math.min(solar and .37 or .27,width*(solar and .063 or .048),length*.068)
     for strand=1,spec.strands do
      local previous=origin
@@ -761,7 +762,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       reach*=span*(.68+.24*bend)*(solar and (.58+.42*crest) or 1)
       local point=origin+dir*depth+offset(phase,reach)
       local weight=thickness*span*(.35+.65*edge)
-      line(rig,previous,point,weight,strandColor,.10,Enum.Material.Neon)
+      line(rig,previous,point,weight,strandColor,.10,strandMaterial)
       previous=point
      end
     end
