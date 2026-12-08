@@ -4,14 +4,16 @@ Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`23b682fcf189`](https://github.com/anushil7a/scream-simulator/commit/23b682fcf1894f90e5cbc34bf802f25b2c689523). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-23b682fcf189.zip`. SHA-256 is `d196688d8900f05e7bf6cfcfb9b58793713dfde3b25b4c3d4354853013bfab02`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`84456ad16ab7`](https://github.com/anushil7a/scream-simulator/commit/84456ad16ab7da8a0769eb8d7ec90e6055236012). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-84456ad16ab7.zip`. SHA-256 is `c76f3467073c6b5ec4b7d3345cc261fe3269709ad428e2edc9bb3886471fd114`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `6df034c4adeeead87e5507ba0e201d6f9b80799deda8f5bfb13cee350546a45f` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `9f0062b344395e7b428f860381d644393c88f38d5f4f060b000fd3e18e861403` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `b22ac7b9c6f2bfb59e15a614a57e129310bfee3510da48c3a653ba4d42f85e67` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `40cd5def547e616b0ee1b7eaf55a01d0b822370d6cbc5cadb7e0786fc89f20c7` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-820175b86f56/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-030c8a67fd7b/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+A defender can read the direction of an incoming PvP beam beside their health. [Phone playtest](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)
 
 The two level-60 gold lightning strands have less glare in front of a defender. [Matched Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
 
