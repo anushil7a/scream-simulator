@@ -4,14 +4,16 @@ Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`ee3261e4d61e`](https://github.com/anushil7a/scream-simulator/commit/ee3261e4d61e64c9b8558953c2228f624f41cef3). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ee3261e4d61e.zip`. SHA-256 is `fd6814811f99497bbab441a52505e8dc3d643ff9b82fd900c1248aab27f0ed7b`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`321c0ec429eb`](https://github.com/anushil7a/scream-simulator/commit/321c0ec429ebdb736aab5d52c3d2dd5758829060). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-321c0ec429eb.zip`. SHA-256 is `972d8cb8a1647c75a9fe7841836f408bcce2089914c81cdb2c62347035dad3d2`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `4a0f5c851756ff04158a2ac6d7e32bfa8c91b5705cc4784ad0b133f2b452afbf` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `b00895dedf80663089430fa7cbb113d61ddc23ec71500a165bff1914fa1c67ee` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `6809b5e136dffb6d8f4e20919c81c7a75c5a61b895201e7a8eaeb56cb1e03cb0` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `922562920b18219e2f763f0ebb9789f87be270ebb77878939d157f21611871a6` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-399b89d21678/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-74c0a97d4d8f/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+Players can configure the HUD in Settings. [Menu controls and interaction audio](PLAYTEST_BACKLOG.md#hud-controls-and-interaction-sounds)
 
 Seven bosses have distinct spatial warnings and impacts. [Audio sources and checks](BOSS_AUDIO_REVIEW.md) The target health card clears the Roblox health bar on landscape phones, and Metronome holds its kick anticipation while waiting for matching recovery data. [Phone comparison](PLAYTEST_BACKLOG.md#keeping-boss-health-clear-of-the-roblox-health-bar) and [Chronos rig check](PLAYTEST_BACKLOG.md#from-boss-windup-to-impact)
 

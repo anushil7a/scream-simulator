@@ -10,6 +10,8 @@ Before this change, real pointer input already played a click, but pressing B or
 
 In Overworld Settings, all three HUD switches were turned off and restored. The actual quest tracker, Safe/PvP badge and minimap disappeared and returned. The full Map and Quests tabs opened while the HUD panels were hidden. [Settings in Studio](images/menu-controls-2026-12-08/hud-settings.jpg)
 
+In the Hall at 666 x 374 touch emulation, hiding Safe Status removed the apron label. Crossing onto the PvP floor still showed the danger warning. The Hall has no minimap setting. In a local Overworld fight, Metronome's three warning ticks and impact played through the updated mixer. After fixture-assisted damage finished the fight, the normal boss service awarded 100 XP and 35 coins and the production client played one receipt chime. Physical controllers, phone speakers, hosted audio permissions and listening alongside a real microphone remain separate checks.
+
 ## From boss windup to impact
 
 In a local Studio rehearsal the level-10 player took 23 damage from Whispering Metronome's kick. To check the animation itself, a separate fixture drove the 326-part Metronome rig with the windup, recovery and impact attributes in a controlled order. Both builds used the same camera and full motion. When recovery arrived ahead of its timestamp, the original kicking boot dropped from -12 degrees to neutral for two samples before swinging to +32 degrees at confirmed contact. The updated boot held -12 degrees through both samples and still reached +32 degrees. In an independent canceled cast, the kicking boot in each build relaxed to neutral without striking. [Six matched frames](images/metronome-recovery-2026-12-08/kick-handoff.jpg)
