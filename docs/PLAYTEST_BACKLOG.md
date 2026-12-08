@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## The Chronos workshops from the lower shore
+
+A player can step off the western Chronos plateau onto the lower shore 32 studs below. From there, the dark plinths of three workshops extended 3.90 to 6.16 studs past the cliff. The new limestone terrace supports all three along the water side. Its stepped footing meets the lower shelf, two shallow masonry piers break up the face, and the coping meets the upper plateau at the original elevation. The fourth, inland workshop keeps its existing foundation.
+
+From the same lower-shelf camera, the dark gap under each plinth is gone. Independent visual review found the base and coping readable, though the long wall is still quite plain. In the rebuilt local Studio place, all 12 sampled sill corners had support. Floor and obstruction checks covered 57 positions above and 63 below. Walk-only paths succeeded in both directions on each route. A test avatar also descended around the south end and walked roughly 100 studs along the shore and back. [Matched Studio views of the foundations](images/chronos-waterfront-2026-12-08/terrace.jpg)
+
+The isolated build passed 333 verification commands, including 99 production compilations. All 104 Hall scripts matched the previous private build. In the Overworld only the district builder and the eight far-water rows in the layout changed. This run used desktop Studio. Physical device appearance and frame time remain unmeasured.
+
+On the 1920 by 819 local Studio client, hiding two far-water tiles removed a dark diagonal offshore and restoring them brought it back. Thinning the eight outer tiles from five studs to 0.1 while holding their top at Y = -101.5 preserved the tint and transparency. The line in a 44 by 22 pixel patch fell from 86 dark pixels to two isolated specks in the rebuilt place. Each counted pixel was more than 20 red-channel values darker than its row median in the surrounding water. The nearby animated water uses the original Terrain. [Magnified far-water detail](images/chronos-waterfront-2026-12-08/far-water.jpg)
+
+The separate triangular opening at the foot of the distant western ridge is still visible from one end of the street. Three rays through it struck native Terrain rock on both client and server. With the same camera position and field of view, focusing on the ridge drew a continuous rock surface. Returning focus to the workshops brought the opening back, even after requesting the ridge to stream. A reversible trial raised 96 dry terrain columns by up to 10.5 studs, but the ordinary view still showed the opening. The original voxel channels were restored and the candidate keeps the original ridge. [Camera-focus comparison](images/chronos-waterfront-2026-12-08/ridge-focus.jpg)
+
 ## Locating an incoming beam on a phone
 
 In the east speaker lane, a defender facing away from an attacker saw the same BEAM HIT YOU message as when facing them. Part of the beam entered from the lower right, but the shooter was behind the camera. The rebuilt Hall uses the existing hit label next to health to show HIT: LEFT, HIT: RIGHT or HIT: REAR for a confirmed hit from that direction. A frontal or very close hit keeps its original label. The server sends a horizontal bearing sampled at the hit without the shooter's identity, distance or position. The defender's camera can turn while the short-lived label is visible. Mixed hit and dodge feedback has priority.

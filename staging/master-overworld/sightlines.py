@@ -31,14 +31,24 @@ def lower_stormbreak_facets(path):
 
 
 def tint_distant_sea(path):
-    # Terrain water ends before the persistent horizon tiles. Give the exposed tiles
-    # the blue of the distant water seen from the high shrine and coastal paths.
+    # Deep horizon tiles extend the Terrain ocean beyond its edge. Tall translucent
+    # side faces draw dark lines at their joins when seen from a low coastal view.
+    def thin_horizon(match):
+        x, y, z, width, height, depth = match.groups()
+        center = float(y) + float(height) / 2 - 0.05
+        return f"position=Vector3.new({x},{center:g},{z}),size=Vector3.new({width},0.1,{depth})"
+
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     original = "color=Color3.fromRGB(39,162,181)"
+    geometry = r"position=Vector3\.new\(([^,]+),([^,]+),([^)]+)\),size=Vector3\.new\(([^,]+),([^,]+),([^)]+)\)"
     for index, line in enumerate(lines):
         if line.startswith(('{id="Sea",', '{id="SeaHorizon')):
             if original not in line:
                 raise ValueError("Overworld sea tile palette changed")
+            if line.startswith('{id="SeaHorizon'):
+                line, count = re.subn(geometry, thin_horizon, line)
+                if count != 1:
+                    raise ValueError("Overworld horizon tile geometry changed")
             lines[index] = line.replace(original, "color=Color3.fromRGB(100,148,171)", 1)
     path.write_text("".join(lines), encoding="utf-8")
 

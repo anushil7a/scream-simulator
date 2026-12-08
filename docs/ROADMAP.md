@@ -4,7 +4,7 @@
 
 Players hit by a PvP beam from the side or rear now get a direction beside their health. Two Studio clients verified that the label follows a camera turn while the same hit cue is visible. A physical phone playtest should check whether players can use it to locate the shooter. [Receiving-player phone test](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)
 
-The next Overworld visual check is the coast behind the rightmost Chronos workshop. A triangular patch of sky or water shows at the base of the slope in the [earlier frontage view](images/chronos-workshops-2026-12-01/workshop-row.jpg). Walk the paved frontage at player height in the current build to distinguish a broken join from an intentional opening before changing the terrain.
+The three western Chronos workshops now share a stepped retaining terrace that meets the lower shore. The far-water tiles keep their original color and surface height while clearing a dark offshore seam. A distant ridge still shows a triangular opening at ordinary camera focus despite solid collision. Check its appearance on target hardware before redesigning that mountain. [Coastline comparison and native checks](PLAYTEST_BACKLOG.md#the-chronos-workshops-from-the-lower-shore)
 
 The two level-60 lightning strands keep their gold silhouette while letting more of an opponent show through at contact. Compare them from behind the shooter and across the lane, then check the same shot on a physical phone. [Level-60 Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
 

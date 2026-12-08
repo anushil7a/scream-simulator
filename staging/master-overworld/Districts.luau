@@ -296,6 +296,34 @@ local function chronosShopWalk(parent)
     end
 end
 
+local function chronosRetainingTerrace(parent)
+    local terrace=group(parent,"Chronos · retaining terrace")
+    local inner,north,south=-520,-338,-259
+    local function course(name,west,bottom,top,tint,material)
+        local width,height=inner-west,top-bottom
+        local x,y=(inner+west)/2,(bottom+top)/2
+        block(terrace,name,V(x,y,(north+south)/2),vec(width,height,south-north),tint,material,true)
+        for _,side in {-1,1} do
+            local endZ=side==1 and north or south
+            -- Continue each course around a splayed return into the original cliff.
+            local pose=CFrame.fromMatrix(vec(x,y,endZ-side*4.5),Vector3.yAxis*side,-Vector3.xAxis,Vector3.zAxis*side)
+            block(terrace,name.." return",pose,vec(height,width,9),tint,material,true,true)
+        end
+    end
+    local mat=Enum.Material
+    course("Coastal footing",-528.7,-.18,3.2,Color3.fromRGB(125,119,108),mat.Slate)
+    course("Dressed retaining wall",-527,3.16,30.25,Color3.fromRGB(151,140,123),mat.Limestone)
+    course("Workshop coping",-527.45,30.21,32,Color3.fromRGB(178,165,143),mat.Limestone)
+    for _,z in {-312.5,-284} do
+        for bay=0,4 do
+            -- Shallow alternating ashlar blocks mark the shared structural bays.
+            local width=bay%2==0 and 2.7 or 2.15
+            block(terrace,"Rusticated pier block",V(-527,5.85+bay*5.4,z),vec(.72,5.32,width),
+                Color3.fromRGB(161,151,134),mat.Limestone,true)
+        end
+    end
+end
+
 local function amphitheatreRetainingFace(parent)
     local world=parent.Parent
     local plateau=assert(world:FindFirstChild("AmphitheatrePlateau0"))
@@ -565,5 +593,6 @@ return function(parent)
     workshop(parent,-519,-298,17,-91,true)
     workshop(parent,-516,-270,10,-96)
     workshop(parent,-447,-225,11,170)
+    chronosRetainingTerrace(parent)
     chronosShopWalk(parent)
 end

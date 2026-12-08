@@ -150,8 +150,14 @@ with tempfile.TemporaryDirectory() as directory:
             original_tiles = [line for line in original_layout.splitlines() if line.startswith(sea)]
             staged_tiles = [line for line in staged_layout.splitlines() if line.startswith(sea)]
             assert len(staged_tiles) == 9 and all("color=Color3.fromRGB(100,148,171)" in tile for tile in staged_tiles)
-            assert staged_tiles == [line.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
-                                    for line in original_tiles], "Only the far-water color should change"
+            for original_tile, staged_tile in zip(original_tiles, staged_tiles, strict=True):
+                expected = original_tile.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
+                if original_tile.startswith('{id="SeaHorizon'):
+                    # Preserve the top at -101.5 and the entire X/Z footprint of each tile.
+                    position, size = expected.split(",size=Vector3.new(", 1)
+                    assert ",-104," in position and ",5," in size
+                    expected = position.replace(",-104,", ",-101.55,") + ",size=Vector3.new(" + size.replace(",5,", ",0.1,", 1)
+                assert staged_tile == expected, "Unexpected distant-water surface or collision change"
             for asset in CIVIC_ASSETS:
                 assert (server / asset).read_bytes() == (builder.STAGE / asset).read_bytes(), asset
             assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
