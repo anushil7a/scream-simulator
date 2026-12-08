@@ -252,10 +252,48 @@ for _,side in {-1,1} do
   box(gallery,"GalleryTier",side*(edgeX+48-width/2),height/2,z,width,height,300-i*10,
    i==1 and slate or shell,false)
  end
- box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
- box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+ local canopyDepth=264
+ if side<0 then
+  box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
+  box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+ else
+  -- The outer ledger retains the pier tie; the exposed pitches form the soffit.
+  box(gallery,"AcousticLedger",edgeX+41,49,z,8,4,canopyDepth,shell,false)
+ end
+ local northZ,foldZ,southZ=z-132,z+48,z+132
+ local northY,foldY,southY=58,78,54
+ local function roofHeight(pierZ)
+  if pierZ<foldZ then return northY+(foldY-northY)*(pierZ-northZ)/(foldZ-northZ) end
+  return foldY+(southY-foldY)*(pierZ-foldZ)/(southZ-foldZ)
+ end
  for _,offset in {-128,0,128} do
-  box(gallery,"GalleryPier",side*(edgeX+41),39.5,z+offset,5,15,7,trim,false)
+  local pierZ=z+offset
+  box(gallery,"GalleryPier",side*(edgeX+41),39.5,pierZ,5,15,7,trim,false)
+  if side>0 then
+   local top=roofHeight(pierZ)-1.1
+   local foot=Vector3.new(edgeX+41,47,pierZ)
+   local head=Vector3.new(foot.X,top,pierZ)
+   local eave=Vector3.new(edgeX+4,top,pierZ)
+   box(gallery,"AcousticStanchion",foot.X,(foot.Y+top)/2,pierZ,4,top-foot.Y,4,trim,false)
+   stageBar(gallery,"AcousticRib",eave,head,2.3,4,trim)
+   stageBar(gallery,"AcousticRib",eave+Vector3.new(8,0,0),foot+Vector3.new(0,3,0),2.3,3,shell)
+  end
+ end
+ if side>0 then
+  local north=Vector3.new(edgeX+22,northY,northZ)
+  local fold=Vector3.new(north.X,foldY,foldZ)
+  local south=Vector3.new(north.X,southY,southZ)
+  local bronze=Color3.fromRGB(169,133,95)
+  local function roofSpan(name,from,to,width,thickness,color)
+   local pose=CFrame.lookAt((from+to)/2,to)
+   return block(gallery,name,Vector3.new(width,thickness,(to-from).Magnitude+1),pose,color,false)
+  end
+  -- The southern pitch is shorter and steeper so the fold reads from the fighting floor.
+  roofSpan("AcousticPanel",north,fold,40,1.8,slate)
+  roofSpan("AcousticPanel",fold,south,40,1.8,deck)
+  local edge=Vector3.new(-20,-.4,0)
+  roofSpan("AcousticFascia",north+edge,fold+edge,1.25,2.6,bronze)
+  roofSpan("AcousticFascia",fold+edge,south+edge,1.25,2.6,bronze)
  end
 end
 

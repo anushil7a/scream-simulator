@@ -1,0 +1,60 @@
+{
+  "scope": "Local Studio Hall comparison, zero place and universe IDs. One client for static architecture views.",
+  "localPairSourcePrefixes": {
+    "baseline": "e64f17136626",
+    "candidate": "3312e1d57269"
+  },
+  "counts": {
+    "baseline": {
+      "parts": 534,
+      "anchored": 534,
+      "solid": 57,
+      "query": 57,
+      "touch": 0,
+      "galleryParts": {
+        "acoustic": 0,
+        "east": 8,
+        "west": 8
+      }
+    },
+    "candidate": {
+      "parts": 546,
+      "anchored": 546,
+      "solid": 57,
+      "query": 57,
+      "touch": 0,
+      "galleryParts": {
+        "acoustic": 14,
+        "east": 20,
+        "west": 8
+      }
+    }
+  },
+  "identicalGameplayPartSignatures": true,
+  "matchingRayResults": {
+    "rallyBeam": "clear",
+    "centerlineCover": {
+      "name": "Workspace.ScreamSimulatorWorld.Hall.MixingDesk",
+      "position": "0, 3.5, -4"
+    },
+    "spawnFloor": {
+      "name": "Workspace.ScreamSimulatorWorld.Hall.ArenaFloor",
+      "position": "0, 0, 353"
+    },
+    "eastWalkFloor": {
+      "name": "Workspace.ScreamSimulatorWorld.Hall.ArenaFloor",
+      "position": "357, 0, -79"
+    },
+    "rallyFloor": {
+      "name": "Workspace.ScreamSimulatorWorld.Hall.ArenaFloor",
+      "position": "-10, 0, 320"
+    },
+    "westFlank": "clear",
+    "eastWall": {
+      "name": "Workspace.ScreamSimulatorWorld.Hall.SideWall",
+      "position": "393, 3.5, -79"
+    },
+    "eastSkyBeyondWall": "clear",
+    "eastFlank": "clear"
+  }
+}

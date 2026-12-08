@@ -27,6 +27,57 @@ for _,item in ipairs(world:GetDescendants()) do
 end
 local layout=require(game.ReplicatedStorage.Shared.ResonanceLayout)
 assert(parts<=560 and solid<=65,"The draft exceeded its simple geometry budget")
+local west,east=world.Hall.WestGallery,world.Hall.EastGallery
+assert(#west:GetChildren()==8 and west:FindFirstChild("GalleryCap"),"WestGallery changed with the east acoustic shell")
+assert(not east:FindFirstChild("GalleryCap"),"EastGallery retained a slab below the folded shell")
+local panels,ribs,stanchions={},0,{}
+local ledger=east.AcousticLedger
+local function aboveGallery(part)
+ return part.Position.X>layout.Hall.width/2 and part.Position.X<layout.Hall.width/2+48
+  and math.abs(part.Position.Z-ledger.Position.Z)+part.Size.Z/2<=ledger.Size.Z/2
+end
+local function panelEnd(part,side)
+ -- The pitched sheets overlap by one stud at the fold.
+ return part.Position+part.CFrame.LookVector*side*(part.Size.Z-1)/2
+end
+for _,part in ipairs(east:GetChildren()) do
+ if part.Name=="AcousticPanel" then
+  table.insert(panels,part)
+  assert(part.Position.X-part.Size.X/2>layout.Hall.width/2
+   and part.Position.X+part.Size.X/2<layout.Hall.width/2+48,"Shell pitch escaped the gallery")
+  assert(panelEnd(part,-1).Z>-layout.Hall.depth/2+100
+   and panelEnd(part,1).Z<layout.Apron.startZ,"Shell encroached on stage or portal")
+ elseif part.Name=="AcousticRib" then
+  ribs+=1
+  assert(aboveGallery(part) and part.Position.Y>ledger.Position.Y,"Folded rib escaped the gallery")
+ elseif part.Name=="AcousticStanchion" then
+  table.insert(stanchions,part)
+  local aligned=false
+  for _,pier in ipairs(east:GetChildren()) do
+   if pier.Name=="GalleryPier" and math.abs(pier.Position.X-part.Position.X)<.01
+    and math.abs(pier.Position.Z-part.Position.Z)<.01 then
+    aligned=math.abs(pier.Position.Y+pier.Size.Y/2-(part.Position.Y-part.Size.Y/2))<.01
+   end
+  end
+  assert(aligned,"A canopy stanchion lost its original pier")
+ end
+end
+assert(#panels==2 and ribs==6 and #stanchions==3 and #east:GetChildren()==20,"Acoustic shell exceeded its compact structure")
+table.sort(panels,function(a,b)return a.Position.Z<b.Position.Z end)
+assert((panelEnd(panels[1],1)-panelEnd(panels[2],-1)).Magnitude<.01,"Acoustic shell opened at the fold")
+assert(panels[1].CFrame.LookVector.Y>.10 and panels[2].CFrame.LookVector.Y<-.24
+ and panels[1].Size.Z>2*panels[2].Size.Z,"East roof lost its asymmetric skyline")
+for _,stanchion in ipairs(stanchions) do
+ local point=stanchion.Position
+ local onNorthPitch=point.Z<=panelEnd(panels[1],1).Z
+ local panel=panels[onNorthPitch and 1 or 2]
+ local along=panel.CFrame.LookVector
+ local surface=panel.Position.Y+(point.Z-panel.Position.Z)*along.Y/along.Z
+ local top=point.Y+stanchion.Size.Y/2
+ assert(point.Z>=panelEnd(panel,-1).Z and point.Z<=panelEnd(panel,1).Z
+  and math.abs(point.X-panel.Position.X)<panel.Size.X/2
+  and surface-top>=0 and surface-top<=1.5,"Acoustic roof detached from a pier and rib")
+end
 assert(world.Hall.ArenaFloor.Size==Vector3.new(layout.Hall.width,3,layout.Hall.depth))
 assert(world.Hall.ProtectedHallSpawn and layout.IsSafeApron(world.Hall.ProtectedHallSpawn.Position))
 local apron=world.Hall.TrainingPortalDeck

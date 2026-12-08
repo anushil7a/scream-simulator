@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## The east gallery from the fighting floor
+
+At player height, the east stand looked much like the west one. From the middle of the Hall the roof read as a horizontal strip, and in the east lane most of the visible canopy was a dark slab. The new roof rises toward an off-center fold. A narrow bronze edge marks its two pitches against the sky. Three braced supports sit over the original piers and are visible from below.
+
+The two-player tablet duel captures first exposed the flat backdrop. For this comparison, a single local Studio client used the same 1179 × 819 iPad landscape viewport, camera transforms and 70-degree field of view before and after. All 20 pieces of the east gallery were present in the candidate. Independent review found the peak visible across the floor and the triangular braces legible up close. The stage still leads the spawn view. The underside remains plain, and these views do not establish how well players orient themselves in a moving duel. [View across the floor](images/hall-gallery-2026-12-08/across-the-floor.jpg) / [View from the east lane](images/hall-gallery-2026-12-08/from-the-east-lane.jpg)
+
+The local Hall went from 534 to 546 parts. All 57 collidable and queryable parts matched in transform, dimensions and collision flags. The fourteen new canopy pieces are anchored and do not intercept movement, touch or ray queries. Nine native ray checks matched, including the mixing desk, rally floor, central flanks, east wall and the air through the canopy. The Overworld package retained the same 114 scripts. Physical tablet frame time and hosted streaming still need measurement. [Native geometry measurements](images/hall-gallery-2026-12-08/geometry.json)
+
 ## Reading damage in a tablet duel
 
 At nine studs, the old 45 DAMAGE badge covered the top of the opponent's overhead name. At 24 studs from the flank, the overhead name and health strip cleared the badge, although the bright impact crossed the torso. [Original nine-stud view](images/tablet-duel-2026-12-08/before-nine-studs.jpg)
