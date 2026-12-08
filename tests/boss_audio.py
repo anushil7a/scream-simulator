@@ -5,15 +5,59 @@ R=Path(__file__).resolve().parents[1]
 tree=ast.parse((R/'tests/gameplay_audio.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='setup' for t in n.targets))
 setup=setup.replace('GameplayAudioConfig','BossAudioConfig').replace('settings.Asset=function(kind)return settings.Cues[kind] and "rbxassetid://123" end','')
+setup=setup.replace('local nodes={}', 'local nodes={};local invalidProbe=false')
+setup=setup.replace('class=class,plays=0', 'class=class,IsLoaded=false,plays=0')
+setup=setup.replace('nil;fn() end', 'nil;fn(assets[1]) end')
+setup=setup.replace(' callback(assets[1],failAll and "Failure" or "Success")', '''
+ local probe=assets[1]
+ if not (#assets==1 and type(probe)=='table' and probe.class=='Sound' and probe.Name=='BossCuePreload'
+  and (probe.Parent==soundService or (probe.Parent and probe.Parent.Parent==workspace)) and probe.Volume==0 and not probe.PlayOnRemove and probe.plays==0) then invalidProbe=true;return end
+ probe.IsLoaded=not failAll
+ if callback then callback(probe.SoundId,failAll and "Failure" or "Success") end''')
 source=(R/'src/StarterPlayer/StarterPlayerScripts/BossAudio.luau').read_text()
 checks=r'''
 end)()
 local n=0;local function check(v,m)assert(v,m);n+=1 end
+local expected={metronome={9114125864,9114126496},aurelia={1840525342,9119072660},golem={9125869504,9118617342},
+ typhon={9125514674,9113343286},ignis={9114446852,9117985933},leviathan={9113467357,9119742466},
+ conductor={9116394545,9114630316}}
+for id,pair in pairs(expected)do
+ for i,stage in ipairs({'tell','impact'})do
+  for variant=1,2 do
+   local key=settings.Key(id,stage,variant)
+   check(key and settings.Asset(key)=='rbxassetid://'..pair[i],'Missing or incorrect themed boss asset: '..id..' '..stage)
+  end
+ end
+end
 local unique={};for k in pairs(settings.Cues)do unique[settings.Asset(k)]=true end
 local count=0;for _ in pairs(unique)do count+=1 end
 local a=Audio.new();check(not a:Play('metronome_tell_1',0,42),'Cold playback allocated')
-loadJobs();check(attempts==count,'Preload not deduplicated')
-for i,key in ipairs({'metronome_tell_1','golem_tell_1','ignis_tell_1','leviathan_tell_1'})do check(a:Play(key,1,42),'Theme not playable after success')end
+loadJobs();check(not invalidProbe,'Boss preload did not use a silent Sound instance')
+check(attempts==count,'Preload not deduplicated')
+check(a:Play('metronome_tell_1',.25,42),'Sound instance preload did not unlock the cue')
+local lease=a.entries[1].handle
+check(lease.sound.plays==1,'Cached metronome failed to play its first tick')
+check(not a:Play('metronome_tell_2',.5,123) and lease.anchor.Position==42 and #a.entries==1,
+ 'Busy asset accepted a second lease or moved')
+a:Clear()
+check(lease.sound.Parent==lease.anchor and lease.sound.Volume==0 and not lease.sound.playing,'Release failed to keep a silent loaded emitter')
+check(a:Play('metronome_tell_2',.75,123) and a.entries[1].handle.sound==lease.sound and lease.anchor.Position==123
+ and lease.sound.TimePosition==0 and lease.sound.PlaybackSpeed==settings.Speed('metronome_tell_2'),'New lease did not reuse/reset loaded emitter')
+a:Clear()
+local function probes()
+ local total=0
+ for _,node in ipairs(nodes)do
+  if node.Name=='BossCuePreload' then
+   total+=1;check(node.destroys==1 and not node.Parent,'Pooled preload Sound leaked')
+  end
+ end
+ return total
+end
+
+for i,key in ipairs({'metronome_tell_1','golem_tell_1','ignis_tell_1','leviathan_tell_1'})do
+ check(a:Play(key,1,42),'Theme not playable after success')
+ check(a.entries[i].handle.sound.playing,'Ready theme did not start immediately: '..key)
+end
 check(not a:Play('conductor_tell_1',1,42),'Global concurrency cap escaped')
 local gain=0;for _,e in ipairs(a.entries)do gain+=e.handle.sound.Volume end
 check(gain<=settings.TotalVolume+.000001,'Aggregate budget escaped')
@@ -25,16 +69,71 @@ a:SetEnabled(true);a:SetContext(false,true);check(not a:Play('conductor_tell_1',
 a:SetContext(false,false);check(a:Play('conductor_impact_2',3,42),'Impact2 unavailable')
 local h=a.entries[1].handle;check(not h.sound.Looped and h.sound.PlaybackSpeed==settings.Cues.conductor_impact_2.Speed,'Pattern pitch/one-shot changed')
 check(not h.anchor.CanCollide and not h.anchor.CanTouch and not h.anchor.CanQuery,'Audio altered geometry')
-a:Step(5,.1);check(#a.entries==0 and h.anchor.destroys==1,'Lifetime leaked')
+a:Step(5,.1);check(#a.entries==0 and h.anchor.destroys==0 and not h.sound.playing and h.sound.Volume==0,'Lifetime leaked')
 a:SetContext(false,false)
 for _,key in ipairs({'metronome_impact_1','golem_impact_1','ignis_impact_1','leviathan_impact_1'})do check(a:Play(key,6,42),'Impact fill failed')end
 check(a:Play('conductor_tell_1',6,42) and #a.entries==4,'Warning did not replace decorative impact')
-a:Destroy();a:Destroy();check(not a:Play('metronome_tell_1',8,42),'Destroyed adapter revived')
+a:Destroy();a:Destroy();check(not a:Play('metronome_tell_1',8,42) and lease.anchor.destroys==1,'Destroyed adapter revived or leaked an anchor')
+check(probes()==count,'Preload allocated more than one Sound per asset')
 failAll=true;local failed=Audio.new();local before=attempts;loadJobs();check(attempts-before==count*3,'Failed preload unbounded')
 check(not failed:Play('metronome_tell_1',9,42) and #failed.entries==0,'Missing asset made emitter')
 failed:Destroy();failAll=false
+check(probes()==count*2,'Retry allocated extra preload Sounds or failed cleanup')
 local gone=Audio.new();before=attempts;gone:Destroy();loadJobs();check(attempts==before,'Queued work after teardown')
 local muted=Audio.new();muted:SetEnabled(false);loadJobs();check(not muted:Play('metronome_tell_1',10,42),'Late load unmuted');muted:Destroy()
+local interrupted=Audio.new()
+duringLoad=function(probe)interrupted:Destroy();check(probe.destroys==1 and not probe.Parent,'Teardown leaked an in-flight probe')end
+before=attempts;loadJobs();check(attempts==before+1,'Teardown retried an interrupted preload')
+
+local rhythm=Audio.new();loadJobs()
+check(rhythm:Play('metronome_tell_1',20,42),'Metronome tell not admitted')
+local tick=rhythm.entries[1].handle.sound
+local function walk(start,finish)
+ for _,age in ipairs({.08,.16,.24,.32,.34,.42,.50,.58,.66,.68,.76,.84,.92,1})do
+  if age>start and age<=finish then rhythm:Step(20+age,.04) end
+ end
+end
+walk(0,.32);check(tick.plays==1 and tick.stops==1,'First tick did not stop before the next beat')
+walk(.32,.66);check(tick.plays==2,'Second tick missed its .34-second beat')
+walk(.66,1);check(tick.plays==3 and tick.stops==3 and #rhythm.entries==1,'Third tick missed .68 or the sequence created extra emitters')
+rhythm:CancelTell('metronome');check(#rhythm.entries==0,'Confirmed release did not cancel old ticks')
+check(rhythm:Play('metronome_impact_1',21.5,42),'Single confirmed tock not admitted')
+local tock=rhythm.entries[1].handle.sound;rhythm:Step(21.84,.04);rhythm:Step(22.18,.04)
+check(tock.plays==1 and tock.PlaybackSpeed<tick.PlaybackSpeed,'Confirmed impact added ticks or was not lower pitched')
+rhythm:Clear()
+rhythm:Play('metronome_tell_1',25,42);local stalled=rhythm.entries[1].handle.sound
+local stalledPlays=stalled.plays
+rhythm:Step(25.7,.7);rhythm:Step(25.75,.05)
+check(stalled.plays==stalledPlays,'A stalled tell caught up missed beats')
+rhythm:CancelTell('metronome');rhythm:Step(25.8,.05);check(stalled.plays==stalledPlays and #rhythm.entries==0,'Canceled tell replayed a beat')
+rhythm:Play('metronome_tell_2',27,42);local disabled=rhythm.entries[1].handle.sound
+local disabledPlays=disabled.plays
+rhythm:SetEnabled(false);rhythm:Step(27.34,.04);rhythm:SetEnabled(true);rhythm:Step(27.68,.04)
+check(disabled.plays==disabledPlays and #rhythm.entries==0,'Disabled tell resumed its previous beat schedule')
+
+rhythm:Play('golem_tell_1',28,42);local slow=rhythm.entries[1].handle.sound;rhythm:Clear()
+slow.IsLoaded=false
+check(not rhythm:Play('golem_tell_1',29,42),'Unloaded sound was queued for late playback')
+local oldPlays=slow.plays
+slow.IsLoaded=true;rhythm:Step(29.2,.2);check(slow.plays==oldPlays,'Expired emitter played after loading')
+rhythm:Play('metronome_tell_1',31,42);rhythm:Play('golem_tell_1',31,42)
+local duckTick=rhythm.entries[1].handle.sound
+local duckPlays=duckTick.plays
+rhythm:Step(31.16,.16);rhythm:Step(31.24,.08);rhythm:Step(31.32,.08)
+rhythm:SetContext(true,false);rhythm:Step(31.34,.02)
+check(duckTick.plays==duckPlays+1 and duckTick.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,
+ 'Repeated tick began before the other cue was ducked')
+rhythm:Destroy()
+
+local custom=settings.Cues.metronome_tell_2
+custom.AssetId='4444'
+local authored=Audio.new();loadJobs()
+check(authored:Play('metronome_tell_2',40,42),'Original owner override failed')
+local original=authored.entries[1].handle.sound
+for _,age in ipairs({.08,.16,.24,.32,.34,.42,.50,.58,.66,.68})do authored:Step(40+age,.04) end
+check(original.SoundId=='rbxassetid://4444' and original.PlaybackSpeed==1.06 and original.plays==1,
+ 'Original override changed pitch or added generated ticks')
+authored:Destroy();custom.AssetId=''
 print('PASS '..n..' actual boss adapter bounded-loading/mix checks')
 '''
 def run(text, expected=None):
@@ -48,6 +147,27 @@ def run(text, expected=None):
    subprocess.run(['luau',str(p)],cwd=R,check=True)
  finally:p.unlink()
 run(setup+source+checks)
+if '--negative-controls' in sys.argv:
+ for old,new,expected in (
+  ('PreloadAsync({sound}', 'PreloadAsync({asset}', 'Boss preload did not use a silent Sound instance'),
+  ('math.min(2,math.floor', 'math.min(1,math.floor', 'Third tick missed .68'),
+  (' and (not handle.lastAge or age-handle.lastAge<=.12)', '', 'A stalled tell caught up missed beats'),
+  ('local sound=emitter.sound\n  if emitter.anchor', 'local sound=Instance.new("Sound")\n  if emitter.anchor', 'Cached metronome failed to play its first tick'),
+  (' and not emitter.busy', '', 'Busy asset accepted a second lease or moved'),
+  (' and emitter.sound.IsLoaded', '', 'Unloaded sound was queued for late playback'),
+  ('#self.entries>=Settings.Limit', '#self.entries>Settings.Limit', 'Warning did not replace decorative impact'),
+ ):
+  assert old in source,old
+  run(setup+source.replace(old,new,1)+checks,expected)
+ config=(R/'src/ReplicatedStorage/Shared/BossAudioConfig.luau').read_text()
+ require='local original=require("../src/ReplicatedStorage/Shared/BossAudioConfig")'
+ for old,new,expected in (
+  ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),
+  (' and not original(cue)', '', 'Original override changed pitch or added generated ticks'),
+ ):
+  assert old in config and require in setup,old
+  mutated=setup.replace(require,'local original=(function()\n'+config.replace(old,new,1)+'\nend)()')
+  run(mutated+source+checks,expected)
 events_require="local Events=require('../src/StarterPlayer/StarterPlayerScripts/BossAudioEvents')"
 event_checks=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end

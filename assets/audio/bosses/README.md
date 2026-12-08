@@ -14,8 +14,8 @@ not establish safe playback loudness or good game mixing. Runtime warning priori
 concurrency caps, spatial attenuation, cleanup and actual-device listening remain
 integration responsibilities. No Roblox asset IDs assigned and no uploads performed.
 These WAVs are local source files. Use owner-approved uploads and verified
-experience permissions before enabling custom playback. The Aurelia and Typhon
-files have no runtime cue entries or IDs yet.
+experience permissions before enabling custom playback. All seven bosses have
+separate Creator Store warning and impact defaults in BossAudioConfig.
 
 Rebuild: python tools/make_boss_audio.py
 Verify deterministic bytes and audits: python tools/make_boss_audio.py --check
