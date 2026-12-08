@@ -178,7 +178,8 @@ if '--negative-controls' in sys.argv:
  check_map(toggle=map_toggle.replace('and academy.guideTarget then resetScroll=true','and false then resetScroll=true'),failure='Short Map reopened at the old scroll with an active route')
 
 # Render the actual HUD block with a selected guide and staged routing/level state.
-render=s[s.index(' local guideUsesTracker=false'):s.index('\n tracked.Visible=')]
+visibility_guard=s[s.index(' local guideVisible='):s.index(' academy.compactObjective.Visible=academy.shortObjective and')]
+render=visibility_guard+s[s.index(' local guideUsesTracker=false'):s.index('\n tracked.Visible=')]
 arrival=r'''
 local n=0
 local UDim2={fromOffset=function(...)return {...} end}

@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## HUD controls and interaction sounds
+
+In Menu > Settings, Quest Tracker and Safe Status can be switched off separately. The Overworld also offers a Minimap switch. These choices last for the current visit. The full Map and Quests tabs remain available. PvP and combat warnings still appear with Safe Status off. Activating the selected tab a second time closes it; selecting another tab switches directly to it.
+
+Gameplay SFX controls the short menu click and the lower-pitched reward confirmation. Buttons, keyboard/controller menu shortcuts and the Nexus kiosks share the click. The confirmation follows a server-confirmed quest, training, boss or gear receipt. A button press alone never plays it. Gameplay SFX OFF and microphone calibration silence both cues. They remain available to players without a microphone.
+
+Before this change, real pointer input already played a click, but pressing B or using the Color House prompt opened the menu silently. A second tap on the active Quests tab also left the menu open. In the rebuilt local Studio pair, a tap opened Quests in the Overworld or Rules in the Hall and a second tap closed it. Each action registered one click. The desktop B and M shortcuts and Color House prompt also played one click apiece. Gameplay SFX OFF silenced them while the menus continued to open.
+
+In Overworld Settings, all three HUD switches were turned off and restored. The actual quest tracker, Safe/PvP badge and minimap disappeared and returned. The full Map and Quests tabs opened while the HUD panels were hidden. [Settings in Studio](images/menu-controls-2026-12-08/hud-settings.jpg)
+
 ## From boss windup to impact
 
 In a local Studio rehearsal the level-10 player took 23 damage from Whispering Metronome's kick. To check the animation itself, a separate fixture drove the 326-part Metronome rig with the windup, recovery and impact attributes in a controlled order. Both builds used the same camera and full motion. When recovery arrived ahead of its timestamp, the original kicking boot dropped from -12 degrees to neutral for two samples before swinging to +32 degrees at confirmed contact. The updated boot held -12 degrees through both samples and still reached +32 degrees. In an independent canceled cast, the kicking boot in each build relaxed to neutral without striking. [Six matched frames](images/metronome-recovery-2026-12-08/kick-handoff.jpg)

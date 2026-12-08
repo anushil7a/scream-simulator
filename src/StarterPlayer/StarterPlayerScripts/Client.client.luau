@@ -109,7 +109,7 @@ local function cueContext()
  if gameplayAudio.bossEnabled~=enabled then gameplayAudio.bossEnabled=enabled;p:SetAttribute("BossAudioEnabled",enabled) end
  if gameplayAudio.bossVoice~=voice then gameplayAudio.bossVoice=voice;p:SetAttribute("BossAudioVoiceActive",voice) end
  if gameplayAudio.bossSuppressed~=suppressed then gameplayAudio.bossSuppressed=suppressed;p:SetAttribute("BossAudioSuppressed",suppressed) end
- gameplayAudio:SetContext(mic.ready and mic.power>.12,mic.phase~=nil or not mic.ready)
+ gameplayAudio:SetContext(mic.ready and mic.power>.12,mic.phase~=nil,not mic.ready)
 end
 local function playGameplayCue(kind,position)
  cueContext()
@@ -205,19 +205,7 @@ function buttonFeedback.show(button)
  buttonFeedback.fade:Play()
 end
 function buttonFeedback.play(name)
- if not (gameplayAudio.enabled and not mic.phase and name~="GameplayAudio") then return end
- local sound=buttonFeedback.sound
- if not sound then
-  sound=Instance.new("Sound")
-  sound.Name="ButtonClick"
-  sound.SoundId="rbxasset://sounds/volume_slider.ogg"
-  sound.PlaybackSpeed=1.55
-  sound.Parent=gui
-  buttonFeedback.sound=sound
- end
- sound:Stop()
- sound.Volume=mic.ready and mic.power>.12 and .016 or .045
- sound:Play()
+ if name~="GameplayAudio" then pcall(playGameplayCue,"MenuClick") end
 end
 local function button(parent,name,text,size,pos,callback,color)
  local b=Instance.new("TextButton");b.Name=name;b.Size=size;b.Position=pos;b.BackgroundColor3=color or panel;b.TextColor3=white;b.Text=text;b.TextSize=14;b.Font=Enum.Font.GothamBold;b.AutoButtonColor=true;b.BorderSizePixel=0;b.Parent=parent
@@ -225,7 +213,7 @@ local function button(parent,name,text,size,pos,callback,color)
  local function activate(...)
   if clientDestroyed or not b.Visible or not b.Active or not b.Interactable then return end
   pcall(buttonFeedback.show,b)
-  pcall(buttonFeedback.play,name)
+  buttonFeedback.play(name)
   callback(...)
  end
  b.Activated:Connect(activate)
@@ -511,6 +499,7 @@ function academy.refreshZone()
   elseif not Config.ResonanceTravel and layout.Contains(layout.Practice,position) then value="TRAINING LANDING • SAFE"
   elseif hallApron then value=Config.ResonanceTravel and "OVERWORLD PORTAL • SAFE" or "TRAINING PORTAL • SAFE" end
  end
+ academy.zoneWarning=not not (enabled or bossHint or trainingHint or pvpAhead)
  if zone.Text~=value then
   zone.Text=value
   local warning=trainingHint and value=="MOVE OR DODGE"
@@ -2263,7 +2252,7 @@ academy.trainingGuideButton.Visible=false
 academy.compactObjective=button(top,"CompactObjective","",UDim2.fromOffset(104,44),UDim2.fromOffset(62,0),function()
  if not academy.shortObjective or not academy.compactObjective.Visible
   or GuiService.MenuIsOpen or modal.Visible or devPanel.Visible or conversationPanel.Visible then return end
- if data.activeQuest and not academy.compactMarGuide() then toggleTab("Quests",true,data.activeQuest)
+ if data.activeQuest and not academy.hideQuestHUD and not academy.compactMarGuide() then toggleTab("Quests",true,data.activeQuest)
  elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)
  elseif academy.canGuideTraining() then academy.selectGuide("place","training",academy.compactObjective) end
 end)
@@ -2466,7 +2455,7 @@ end
 function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
  local selection=academy.guideSelection
  local quest=Config.GetQuest(data.activeQuest)
- if quest and not academy.compactMarGuide() then
+ if quest and not academy.hideQuestHUD and not academy.compactMarGuide() then
   local saved=data.quests[quest.id]
   local timer=data.questTime or 0
   local progress=string.format("%d/%d%s",saved and saved.progress or 0,quest.goal,timer>0 and string.format(" · %ds",timer) or "")
@@ -2514,7 +2503,7 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
    ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
-  elseif academy.guideSelection and (not data.activeQuest or academy.compactMarGuide()) then
+  elseif academy.guideSelection and (not data.activeQuest or academy.hideQuestHUD or academy.compactMarGuide()) then
    local routeStatus=({["FOLLOW GUIDE"]="En route",["NO ROUTE"]="No route",["ARRIVED"]="Arrived"})[headline]
    local count=detail:match("^%d+/%d+")
    if headline=="AIM & SPEAK" and count then
@@ -3108,7 +3097,22 @@ render=function()
   cueButton=button(cueCard,"GameplayAudio",cueLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext();cueButton.Text=cueLabel()
   end)
-  info("Button clicks, beam launches and boss warnings. Session only.",72)
+  info("Button clicks, reward chimes, beam launches and boss warnings. Session only.",72)
+  local hudOptions={{"hideQuestHUD","QUEST TRACKER"},{"hideSafeStatus","SAFE STATUS"}}
+  if not academy.hideMap then table.insert(hudOptions,{"hideHUDMap","MINIMAP"}) end
+  for _,option in ipairs(hudOptions) do
+   local key,caption=option[1],option[2]
+   local c=card(60)
+   local function hudLabel() return caption..": "..(academy[key] and "OFF" or "ON") end
+   local control
+   control=button(c,key,hudLabel(),UDim2.new(1,-24,0,44),UDim2.fromOffset(12,8),function()
+    if clientDestroyed or not modal.Visible or selected~="Settings" or GuiService.MenuIsOpen then return end
+    academy[key]=not academy[key]
+    control.Text=hudLabel()
+   end)
+  end
+  info(Config.ResonanceLayout and "HUD controls last for this visit. PvP and combat warnings still appear."
+   or "HUD controls last for this visit. PvP and combat warnings still appear. Open the full map from Menu.",72)
   local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
  -- Restore stable actions. A Quest claim or switch can change meaning on redraw.
@@ -3145,7 +3149,7 @@ for i,name in ipairs(academy.menuTabs) do
  local tabText=name=="Style" and "GEAR" or name=="Screams" and "BEAMS" or name=="Quests" and Config.ResonanceLayout and "RULES" or name=="Shop" and "STORE" or name:upper()
  tabs[name]=button(modal,name,tabText,UDim2.fromOffset(126,34),UDim2.fromOffset(20+(i-1)*134,88),function()
   if clientDestroyed or not modal.Visible then return end
-  if selected~=name then toggleTab(name) end
+  toggleTab(name)
  end)
  local icon,padding=academy.tabIcon(tabs[name],name);academy.tabIcons[name]={icon=icon,padding=padding}
 end
@@ -3454,7 +3458,10 @@ local lastMilestone=nil
 local starterGear={}
 connectClient(remotes.State.OnClientEvent,function(nextData)
  observeVoiceEligibility(nextData)
- cueContext();gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,os.clock())
+ cueContext()
+ local cueTime=os.clock()
+ local levelCuePlayed=gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,cueTime)
+ pcall(gameplayAudio.ObserveReceipt,gameplayAudio,nextData.messageKey,nextData.message,cueTime,levelCuePlayed)
  data=nextData
  if data.shop then data.shop.receivedAt=os.clock() end
  academy.pulseFrame.Visible=data.pulseFramePass==true
@@ -3533,7 +3540,7 @@ connectClient(UIS.InputBegan,function(input,processed)
  local inputType=input.UserInputType
  if inputType and string.match(inputType.Name,"^Gamepad%d+$") then
   if not windowFocused then return end
-  if k==Enum.KeyCode.ButtonY then toggle()
+  if k==Enum.KeyCode.ButtonY then buttonFeedback.play();toggle()
   elseif k==Enum.KeyCode.ButtonR1 then
    if sustainedControl then
     toggleVoice(input)
@@ -3542,9 +3549,9 @@ connectClient(UIS.InputBegan,function(input,processed)
   elseif k==Enum.KeyCode.ButtonL2 then requestTalk()
   elseif k==Enum.KeyCode.ButtonL3 then setSprint(true,inputType)
   elseif k==Enum.KeyCode.ButtonB then
-   if modal.Visible then closeMenu()
-   elseif conversationPanel and conversationPanel.Visible then closeConversation()
-   elseif devPanel.Visible then devPanel.Visible=false
+   if modal.Visible then buttonFeedback.play();closeMenu()
+   elseif conversationPanel and conversationPanel.Visible then buttonFeedback.play();closeConversation()
+   elseif devPanel.Visible then buttonFeedback.play();devPanel.Visible=false
    else
     local selection=GuiService.SelectedObject
     if selection and selection:IsDescendantOf(gui) then GuiService.SelectedObject=nil end
@@ -3552,8 +3559,9 @@ connectClient(UIS.InputBegan,function(input,processed)
   end
   return
  end
- if k==Enum.KeyCode.E then if sustainedControl then toggleVoice() else beginCapture("keyboard") end elseif k==Enum.KeyCode.Q then dodge() elseif k==Enum.KeyCode.B then toggle()
- elseif k==Enum.KeyCode.M then toggleTab("Map")
+ if k==Enum.KeyCode.E then if sustainedControl then toggleVoice() else beginCapture("keyboard") end elseif k==Enum.KeyCode.Q then dodge()
+ elseif k==Enum.KeyCode.B then buttonFeedback.play();toggle()
+ elseif k==Enum.KeyCode.M and not academy.hideMap then buttonFeedback.play();toggleTab("Map")
  elseif k==Enum.KeyCode.LeftShift then setSprint(true,k)
  elseif k==Enum.KeyCode.T then requestTalk() end
 end)
@@ -3907,11 +3915,12 @@ connectClient(Run.RenderStepped,function(dt)
  local shortTabletStatusRail=academy.shortTabletStatusRail(viewport,touch)
  local layoutChanged=viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
   or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
-  or academy.shortTabletStatusLayout~=shortTabletStatusRail
+  or academy.shortTabletStatusLayout~=shortTabletStatusRail or academy.hiddenMiniMapLayout~=(academy.hideHUDMap==true)
  if layoutChanged then
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
   academy.trainingTopLayout=trainingTop
   academy.shortTabletStatusLayout=shortTabletStatusRail
+  academy.hiddenMiniMapLayout=academy.hideHUDMap==true
  end
  if layoutChanged then conversationView.layout(viewport) end
  refreshConversation()
@@ -4130,7 +4139,7 @@ connectClient(Run.RenderStepped,function(dt)
  -- Keep desktop controls compact; smaller displays retain readable button text.
  local stackedActions=academy.layoutActions(viewport,touch,shortLandscape)
  local splitTalkLane=stackedActions and viewport.Y<205
- local miniLayout=academy.hideMap and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
+ local miniLayout=(academy.hideMap or academy.hideHUDMap) and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
  local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)
  local compactTestWidth=touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)
  local testWidth=(splitTalkLane or toolsBesideMap) and 44 or compactTestWidth or stackedActions and 84 or viewport.X<432 and 86 or 112
@@ -4189,7 +4198,10 @@ connectClient(Run.RenderStepped,function(dt)
  local combatQuest=data.activeQuest=="arena" or data.activeQuest=="dodge" or data.activeQuest=="crowd" or data.activeQuest=="practice_beams" or data.activeQuest=="arena_assist"
  local showQuest=not data.inWarZone or combatQuest or (data.questTime or 0)>0
  academy.trainingMovement=(knocked or humanoid and humanoid.PlatformStand) and "KNOCKDOWN" or rolling and "FINISH DODGE" or nil
+ local guideVisible=academy.guideTarget~=nil and (not academy.hideQuestHUD
+  or academy.guideSelection~=nil and academy.guideSelection.kind~="quest")
  academy.compactObjective.Visible=academy.shortObjective and gameplayVisible
+  and (not academy.hideQuestHUD or guideVisible)
   and (showQuest or not data.activeQuest and academy.guideTarget and academy.guideTarget.minimumLevel and academy.guide:GetStatus()=="Arrived")
   and not devPanel.Visible and (tracked.Text~="" or academy.guideTarget~=nil)
  local guideUsesTracker=false
@@ -4201,7 +4213,7 @@ connectClient(Run.RenderStepped,function(dt)
    w,h=tracked.Size.X.Offset,tracked.Size.Y.Offset
    guideUsesTracker=true
   end
-  academy.guidePanel.Visible=not academy.shortObjective and x~=nil and gameplayVisible and not devPanel.Visible and academy.guideTarget~=nil
+  academy.guidePanel.Visible=not academy.shortObjective and x~=nil and gameplayVisible and not devPanel.Visible and guideVisible
   if academy.guidePanel.Visible then
    academy.guidePanel.Position=UDim2.fromOffset(x,y);academy.guidePanel.Size=UDim2.fromOffset(w,h)
    local status,distance,bearing=academy.guide:GetStatus()
@@ -4235,9 +4247,9 @@ connectClient(Run.RenderStepped,function(dt)
    if academy.guideText.Text~=text then academy.guideText.Text=text end
   end
  end
- tracked.Visible=not academy.shortObjective and gameplayVisible and tracked.Text~="" and showQuest and not Config.ResonanceLayout
+ tracked.Visible=not academy.hideQuestHUD and not academy.shortObjective and gameplayVisible and tracked.Text~="" and showQuest and not Config.ResonanceLayout
   and not (guideUsesTracker and academy.guidePanel.Visible)
- zone.Visible=gameplayVisible
+ zone.Visible=gameplayVisible and (not academy.hideSafeStatus or academy.zoneWarning)
  academy.trainingGuideButton.Visible=tracked.Visible and not devPanel.Visible and academy.canGuideTraining()
  local now=workspace:GetServerTimeNow();local protected=math.max(0,(p:GetAttribute("ProtectionEnds") or 0)-now)
  local castCaption
@@ -4367,7 +4379,7 @@ connectClient(Run.RenderStepped,function(dt)
   if academy.onLaunchFeedback then academy.onLaunchFeedback() end
  end
  -- Pause queue time while covered, too small, interacting, or overflow remains unseen.
- local noticeMap=not academy.hideMap and CityMap.MiniLayout(viewport,touch,data.devAccess==true) or nil
+ local noticeMap=not academy.hideMap and not academy.hideHUDMap and CityMap.MiniLayout(viewport,touch,data.devAccess==true) or nil
  local noticeLayout=NoticeLayout.Get(viewport.X,viewport.Y,touch,noticeMap,data.devAccess==true,talkTarget~=nil,
   hud.Visible and hud.AbsolutePosition-gui.AbsolutePosition,hud.AbsoluteSize,
   math.max(tracked.Visible and tracked.AbsolutePosition.Y+tracked.AbsoluteSize.Y or 0,
@@ -4564,7 +4576,7 @@ connectClient(Run.RenderStepped,function(dt)
  local aimEdge=aimInfo:FindFirstChild("AimEdge")
  if aimEdge then aimEdge.Transparency=aimShown and .35 or 1 end
  if mapDot then CityMap.update(mapDot,root) end
- local miniVisible=miniMapAvailable and gameplayVisible and windowFocused and not modal.Visible and not (conversationPanel and conversationPanel.Visible) and not academy.testLauncherBlocked
+ local miniVisible=miniMapAvailable and not academy.hideHUDMap and gameplayVisible and windowFocused and not modal.Visible and not (conversationPanel and conversationPanel.Visible) and not academy.testLauncherBlocked
  if miniMapButton then miniMapButton.Visible=miniVisible end
  academy.refreshTestLauncher()
  CityMap.MiniUpdate(miniMapView,root,os.clock(),miniVisible and miniMapHolder.Visible)

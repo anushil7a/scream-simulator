@@ -272,14 +272,14 @@ client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text
 a=client.index('local function cueContext()');b=client.index('local function playGameplayCue(',a)
 run(r'''
 local attrs={};local writes=0;local p={SetAttribute=function(_,k,v)attrs[k]=v;writes+=1 end}
-local oldSuppressed;local gameplayAudio={enabled=true,SetContext=function(_,voice,suppressed)oldSuppressed=suppressed end}
+local calibrating,micUnavailable;local gameplayAudio={enabled=true,SetContext=function(_,voice,suppressed,unavailable)calibrating=suppressed;micUnavailable=unavailable end}
 local mic={ready=false,power=0}
 ''' +client[a:b]+r'''
 cueContext();assert(writes==3 and attrs.BossAudioEnabled and attrs.BossAudioVoiceActive and attrs.BossAudioSuppressed==false,'No-mic listener missing quiet cues')
-assert(oldSuppressed==true,'Original four-cue not-ready policy changed')
+assert(not calibrating and micUnavailable==true,'No-mic state must reach the mixer separately from calibration')
 cueContext();assert(writes==3,'Unchanged frame rewrote attributes')
-mic.phase='quiet';cueContext();assert(attrs.BossAudioSuppressed and writes==4,'Calibration not silent')
-mic.phase=nil;mic.ready=true;cueContext();assert(not attrs.BossAudioVoiceActive and not attrs.BossAudioSuppressed,'Ready quiet mix stale')
+mic.phase='quiet';cueContext();assert(attrs.BossAudioSuppressed and writes==4 and calibrating,'Calibration not silent')
+mic.phase=nil;mic.ready=true;cueContext();assert(not attrs.BossAudioVoiceActive and not attrs.BossAudioSuppressed and not calibrating and not micUnavailable,'Ready quiet mix stale')
 gameplayAudio.enabled=false;cueContext();assert(attrs.BossAudioEnabled==false,'Gameplay mute not forwarded')
 print('PASS actual boss preference no-mic/calibration/mute/change-only attribute checks')
 ''')

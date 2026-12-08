@@ -19,7 +19,7 @@ local notices={};local urgentNotices={};local receiver;local data;local p={SetAt
 local function notify(message,urgent)table.insert(notices,message);table.insert(urgentNotices,urgent==true)end
 -- Account eligibility lifecycle is exercised by voice_eligibility.py; this fixture isolates notifications.
 local function observeVoiceEligibility()end
-local function cueContext()end;local gameplayAudio={ObserveLevel=function()end}
+local function cueContext()end;local gameplayAudio={ObserveLevel=function()end,ObserveReceipt=function()end}
 local remotes={State={OnClientEvent={}}}
 local function connectClient(_,fn)receiver=fn end
 local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),MaxLevel=100,MicroSpeakerPrice=200,Quests={{id='garden',goal=3}},GetQuest=function(id)

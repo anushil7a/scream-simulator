@@ -22,7 +22,7 @@ HOOK = """connectClient(game:GetService("ProximityPromptService").PromptTriggere
  local tab=prompt:GetAttribute("NexusTab")
  if tab~="Shop" and tab~="Style" and tab~="Quests" then return end
  local nexus=stage and stage:FindFirstChild("NexusCity")
- if nexus and prompt:IsDescendantOf(nexus) then toggleTab(tab,true) end
+ if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end
 end)
 """
 

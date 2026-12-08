@@ -66,7 +66,8 @@ check(meter.Position.x==14 and meter.Position.y==164 and meter.Position.x+meter.
 meterLayout(750,323,true)
 check(meter.Position.x==-115 and meter.Position.y==-96 and meter.Size.y==84 and meter.RecentAmplitude.Visible,
  'Full meter did not restore after resize')
-local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput,earlyReach)
+local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput,earlyReach,hideQuestHUD)
+ academy.hideQuestHUD=hideQuestHUD
  local Config={ResonanceLayout=preview and {} or nil}
  local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
  local UIS={PreferredInput=preferredInput or (touch and 'touch' or 'keyboard')}
@@ -198,11 +199,16 @@ _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',
 check(arrival=='Fighter recovering\nFighters 1/3','Voice availability overrode fighter recovery')
 track,route,guide=visibility(false,false,false,true,{X=666,Y=316},nil,nil,true)
 check(not track and not guide,'Arena preview displayed the city training tracker')
+track,route,guide=visibility(true,true,false,true,nil,{kind='quest',id='sprint'},nil,nil,nil,nil,nil,nil,nil,nil,true)
+check(not track and not route and not guide,'Hidden quest HUD still displays progress or its route card')
+track,route,guide=visibility(true,false)
+check(track and not route and not guide,'Quest HUD did not restore')
 print('PASS '..checks..' navigation layout checks; no native rendering claim')
 '''
 start=s.index(' local guideUsesTracker=false')
+visibility_guard=s[s.index(' local guideVisible='):s.index(' academy.compactObjective.Visible=academy.shortObjective and')]
 stop=s.index(' local now=workspace:GetServerTimeNow();local protected=',start)
-code=code.replace('__SHARED_RAIL__',s[start:stop])
+code=code.replace('__SHARED_RAIL__',visibility_guard+s[start:stop])
 start=s.index('function academy.trainingArrival(')
 arrival_source=s[start:s.index('function academy.compactObjectiveText(',start)]
 code=code.replace('__ARRIVAL__',arrival_source)
@@ -219,7 +225,7 @@ reach_start=s.index('function academy.trainingCourtReadiness(')
 reach_source=s[reach_start:s.index('function academy.trainingArrival(',reach_start)]
 compact_ui=compact_ui.replace(reach_source,'')
 start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
-compact_render=s[start:s.index('\n local guideUsesTracker=false',start)]
+compact_render=visibility_guard+s[start:s.index('\n local guideUsesTracker=false',start)]
 start=s.index(' local trainingTop=academy.trainingTopObjective(viewport,touch)')
 layout_key=s[start:s.index(' if layoutChanged then conversationView.layout(viewport) end',start)]
 start=s.index('function academy.tabletPvpTopbar()')
@@ -797,8 +803,8 @@ cases = [
      'Tight delivery drop-off hid the timer or retained the pickup cue'),
     ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
     ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
-    ('if quest and not academy.compactMarGuide() then', 'if quest then', 'Active PvP quest hid the selected solo route'),
-    ('if data.activeQuest and not academy.compactMarGuide() then', 'if data.activeQuest then',
+    ('if quest and not academy.hideQuestHUD and not academy.compactMarGuide() then', 'if quest then', 'Active PvP quest hid the selected solo route'),
+    ('if data.activeQuest and not academy.hideQuestHUD and not academy.compactMarGuide() then', 'if data.activeQuest then',
      'Clearing the solo route opened, changed, or hid the active PvP quest'),
     ('and (data.questTime or 0)<=0', '', 'Solo route hid an active quest timer'),
     ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),

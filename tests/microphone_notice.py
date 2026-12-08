@@ -49,7 +49,7 @@ local gameplayAudio={enabled=true,SetEnabled=function(self,v)self.enabled=v end}
 
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={damageReadout={available=false},tabIcons={},tabIcon=function()return {},{} end}
-local title,subtitle={},{};local tabs={};local ShopUI={Clear=function()end};local mapDot
+local GuiService={MenuIsOpen=false};local title,subtitle={},{};local tabs={};local ShopUI={Clear=function()end};local mapDot
 local selected='Settings';local renderedMenuKey,renderedTab;local renderRevision=0;local narrow;local render
 local function toggleTab(name)selected=name;render()end -- Modal navigation is covered by shop_modal_lifecycle.py.
 local function menuKey()return selected..':'..gui.AbsoluteSize.X..':'..tostring(sustainedControl)..':'..tostring(UIS.TouchEnabled)end
@@ -91,6 +91,12 @@ for _,automatic in ipairs({false,true})do
    local old=#cards;render();flush();check(#cards==old,'Unchanged menu duplicated safety notice')
    content.CanvasPosition={X=0,Y=220};renderedMenuKey=nil;render();flush();check(content.CanvasPosition.Y==220,'Same-tab rebuild lost scroll')
    selected='Map';render();flush();selected='Settings';render();flush();check(content.CanvasPosition.Y==0,'New tab retained stale scroll')
+   for _,id in ipairs({'hideQuestHUD','hideSafeStatus','hideHUDMap'})do
+    local control=buttons[id]
+    check(control and control.Text:match('ON$'),'HUD preference missing or defaults off: '..id)
+    control.call();check(academy[id] and control.Text:match('OFF$'),'HUD preference did not toggle off: '..id)
+    control.call();check(not academy[id] and control.Text:match('ON$'),'HUD preference did not restore: '..id)
+   end
    local before=mic.count or 0;buttons.RetryVoiceAccess.call();check(mic.count==before+1 and modal.Visible,'Access retry callback changed')
   end
  end

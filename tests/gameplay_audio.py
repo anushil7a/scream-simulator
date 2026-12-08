@@ -54,7 +54,9 @@ check(nodes[1].Volume==settings.GroupVolume and nodes[2].MidGain<0,"Voice-friend
 check(settings.Cues.Launch and settings.Fallbacks.Launch and not settings.Cues.Launch.Spatial,
  "Beam ignition bypassed the shared gameplay mixer")
 check(not mixer:Play("Hit",0) and #nodes==2,"Cold cue allocated before preload")
-loadJobs();check(attempts==5,"Configured cues not preloaded once")
+local cueCount=0
+for _ in pairs(settings.Cues) do cueCount+=1 end
+loadJobs();check(attempts==cueCount,"Configured cues not preloaded once")
 check(mixer:Play("Hit",0),"Nonspatial hit did not play")
 local hit=nodes[3]
 check(hit.Parent==soundService and hit.SoundGroup==nodes[1],"Hit used a world emitter")
@@ -77,7 +79,7 @@ mixer:Destroy();mixer:Destroy()
 check(nodes[1].destroys==1,"Group cleanup was missing or repeated")
 check(not mixer:Play("Hit",10),"Queued call revived adapter")
 failAll=true;local failed=Audio.new();local before=attempts;local previousWaits=waits
-loadJobs();check(attempts-before==15 and waits-previousWaits==10,"Failed preload retries were not bounded")
+loadJobs();check(attempts-before==cueCount*3 and waits-previousWaits==cueCount*2,"Failed preload retries were not bounded")
 check(not failed:Play("Hit",10) and #failed.entries==0,"Failed asset allocated a sound")
 failed:Destroy();failAll=false
 local cancelled=Audio.new();before=attempts;cancelled:Destroy();loadJobs()
@@ -117,6 +119,18 @@ check(launch.stops==1 and layered.stops==1 and not ignition:Play("Launch",51),"C
 ignition:SetContext(false,false);ignition:SetEnabled(false)
 check(not ignition:Play("Launch",52),"Muted ignition played")
 ignition:Destroy()
+local interaction=Audio.new()
+interaction:SetContext(true,false,true)
+check(interaction:Play("MenuClick",60),"Packaged menu cue did not play without a mic")
+local click=nodes[#nodes]
+check(click.SoundId==settings.Fallbacks.MenuClick.Asset and click.SoundGroup and click.Parent==soundService
+ and click.PlaybackSpeed==1.55 and click.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.75,"Menu cue escaped the quiet local mix")
+check(interaction:ObserveReceipt("bossReceipt","Boss reward",60.02),"Confirmed receipt did not play")
+local receipt=nodes[#nodes]
+check(receipt.PlaybackSpeed==.88 and receipt.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,"Receipt was indistinct or escaped the shared mix")
+interaction:SetEnabled(false)
+check(click.stops==1 and receipt.stops==1,"Gameplay mute left an interaction cue playing")
+interaction:Destroy()
 print("PASS "..checks.." actual gameplay audio adapter checks with mocked instances")
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.gameplay_audio_',dir=root/'tests',delete=False) as f:
@@ -128,11 +142,22 @@ finally:
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 hit=client[client.index(' if kind=="SustainedHit" then'):client.index(' if kind=="SustainedBeamEnd" then')]
 assert ' '.join(hit.split()).startswith('if kind=="SustainedHit" then if hitFeedback:Accept(id,aura,os.clock()) then playGameplayCue("Hit");beamScreenFeedback:Hit(os.clock(),screenFeedbackAllowed())')
-assert 'gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,os.clock())' in client
+assert 'local levelCuePlayed=gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,cueTime)' in client
+assert 'pcall(gameplayAudio.ObserveReceipt,gameplayAudio,nextData.messageKey,nextData.message,cueTime,levelCuePlayed)' in client
 assert 'playGameplayCue("Dodge",pos)' in client and 'playGameplayCue("Break",pos)' in client
 assert 'gameplayAudio:Clear()' in client and 'gameplayAudio:Destroy()' in client
 assert 'gameplayAudioSettings.Range' in client
 assert client.index('gameplayAudio:Step(os.clock(),dt)')<client.index('elapsed+=dt;if elapsed<.15')
 launch=client[client.index(' function academy.onLaunchFeedback()'):client.index(' function academy.stepCombatFeedback(')]
 assert 'if windowFocused and not beamBlocked() then playGameplayCue("Launch") end' in launch and 'BeamLaunchCue' not in client
-print('PASS 7 client hookup source-contract checks; not native event execution')
+keyboard = client[client.index('connectClient(UIS.InputBegan,function(input,processed)'):client.index('connectClient(UIS.InputEnded,function(input)')]
+assert keyboard.index('if processed or GuiService.MenuIsOpen or UIS:GetFocusedTextBox() then return end') < keyboard.index('buttonFeedback.play()')
+assert 'ButtonY then buttonFeedback.play();toggle()' in keyboard
+assert 'if modal.Visible then buttonFeedback.play();closeMenu()' in keyboard
+assert 'KeyCode.B then buttonFeedback.play();toggle()' in keyboard
+assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play();toggleTab("Map")' in keyboard
+overlay=(root/'staging/master-overworld/nexus_overlay.py').read_text(encoding='utf-8')
+assert 'if actor~=p or modal.Visible or GuiService.MenuIsOpen or not render then return end' in overlay
+assert 'if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end' in overlay
+assert 'ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,' in client
+print('PASS 16 client hookup source-contract checks; not native event execution')

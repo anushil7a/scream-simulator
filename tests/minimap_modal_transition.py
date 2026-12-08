@@ -55,6 +55,11 @@ for _,size in ipairs({'320x568','390x844','844x390','2042x912'})do
   end
  end
 end
+academy.hideHUDMap=true;windowFocused=true;frame()
+check(not miniMapButton.Visible and not miniMapView.dot.Visible,'Opted-out minimap still rendered')
+toggleTab('Map');check(modal.Visible and selected=='Map','Minimap preference disabled full Map')
+closeMenu();frame();check(not miniMapButton.Visible,'Closing full Map reset minimap preference')
+academy.hideHUDMap=false;frame();check(miniMapButton.Visible and miniMapView.dot.Visible,'Minimap preference did not restore preview')
 local cityNoticeLayout={available=true,width=100}
 local viewport,touch,data={},false,{devAccess=false}
 CityMap.MiniLayout=function()return cityNoticeLayout end
@@ -63,7 +68,9 @@ local function noticeMapLayout()
  return noticeMap
 end
 check(noticeMapLayout()==cityNoticeLayout,'City notice lost the map reservation')
-academy.hideMap=true;modal.Visible=false;selected='Shop'
+academy.hideHUDMap=true
+check(noticeMapLayout()==nil,'Hidden minimap still reserved notice space')
+academy.hideHUDMap=false;academy.hideMap=true;modal.Visible=false;selected='Shop'
 check(noticeMapLayout()==nil,'Hall notice reserved absent map space')
 toggleTab('Map')
 check(not modal.Visible and selected=='Shop','Hall Map shortcut opened its menu')
