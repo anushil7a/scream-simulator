@@ -24,6 +24,8 @@ Each unique ID now keeps its own loaded Sound on a local, invisible spatial anch
 
 In the rebuilt Studio Overworld, two actual Metronome kicks each played three taps and one impact on the retained Sounds. The interrupted kick played its first two taps and no impact. Gameplay SFX OFF produced no starts. Forcing the derived voice-active flag changed the tell's Sound.Volume from 0.08 to 0.02 under the same 0.5 group. A real Ignis cast started both loaded Sounds. The engine meter first registered the fire burst about 0.215 seconds into playback. These observations use Studio's playback events and meter. Listening with a real microphone, speakers or headphones in the hosted experience remains open.
 
+The first warning playback began 50 ms after Metronome entered windup, 49 ms for Ignis, and 33 ms for the Captain. Metronome's three tap starts were spaced 350 ms and 333 ms apart. The server confirmed hits of 23, 35 and 47 HP respectively. In five separate synthetic encounters, the production listener received staged boss attributes for Aurelia, Golem, Typhon, the Captain and Conductor. Each warning and impact started on a loaded Sound and produced nonzero engine-meter output. The three combat trials used actual local boss logic with a staged player.
+
 The mixer allows four concurrent cues within 70 studs. Gameplay SFX OFF and calibration silence them. Speaking or an unknown microphone state reduces their combined gain to one quarter. Check the clock rhythm, warning lead time and speech clarity with headphones and a physical phone in the intended private experience.
 
 ## Earlier implementation history
