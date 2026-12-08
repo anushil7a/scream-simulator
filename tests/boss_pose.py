@@ -794,6 +794,74 @@ local other={id='aurelia',source={Parent=true},center=v(3,0,0),home=v(100,0,0),s
 ctl:Step(v(0,0,0),{candidate(3),other})
 check(ctl.current and ctl.current.id=='aurelia','defeated boss suppressed a nearby living rig')
 ctl:Destroy();ctl:Animate(12,.03,false);check(steps==101,'destroyed animator updated')
+
+-- Drive the real rig consumer with individually arriving phase, epoch and impact attributes.
+do
+ local cast={style='ResonanceKick',serial=9,startAt=100,attackAt=101.5,impactAt=97,impactSerial=9,recovery=.6}
+ local function rig()
+  local target=CFrame.identity
+  local m=model(target.Position)
+  local toe=Instance.new('Part');toe.Name='Boot';toe.CFrame=CFrame.new(-2.8,1.2,0);toe.Parent=m
+  local base=toe.CFrame
+  local motion=Motion.new(m,'metronome',target.Position,2.8)
+  return function(state,now,stateAt,reduced)
+   motion:Step(target,state,now,1/30,reduced,stateAt,cast)
+   return toe.CFrame*base:Inverse()
+  end
+ end
+ local boot=rig()
+ local ready=boot('Windup',101.49,100)
+ check(same(boot('Recovery',101.53,100),ready),'Split Recovery and StateAt snapped the held pose to idle')
+ check(boot('Recovery',101.54,100).u.Z<0,'Previous impact timestamp replayed a kick')
+ cast.impactAt=101.5;cast.impactSerial=8
+ check(boot('Recovery',101.55,100).u.Z<0,'Previous impact serial replayed a kick')
+ cast.impactSerial=9
+ local contact=boot('Recovery',101.56,100)
+ check(contact.u.Z>0 and same(boot('Recovery',101.56,101.5),contact),'Matching impact timestamp waited for Recovery epoch')
+ check(same(boot('Recovery',101.57,101.5,true),CFrame.identity),'Split Recovery bypassed reduced motion')
+ check(same(boot('Recovery',102.11,101.5),CFrame.identity),'An expired confirmation replayed a kick')
+
+ cast.impactAt=97
+ boot=rig()
+ local early=boot('Windup',100.27,100)
+ check(same(boot('Recovery',100.30,100),early),'Early split cancel did not preserve the observed tell')
+ local partial=boot('Recovery',100.52,100)
+ check(partial.u.Z<0 and partial.u.Z>early.u.Z,'Pending Recovery did not start bounded relaxation')
+ check(same(boot('Recovery',100.71,100),CFrame.identity),'Pending Recovery prolonged a canceled kick')
+ check(same(boot('Recovery',101.5,100),CFrame.identity),'Early canceled kick resurrected at the attack deadline')
+ check(same(boot('Recovery',101.56,100.30),CFrame.identity),'Late arrival of an early cancel epoch restored the pose')
+
+ boot=rig()
+ boot('Windup',101.49,100)
+ check(same(boot('Recovery',101.5,101.5),ready),'Late cancel changed established relaxation')
+ local relaxing=boot('Recovery',101.53,101.5)
+ cast.impactAt=101.62
+ local future=boot('Recovery',101.56,101.5)
+ check(future.u.Z<0 and future.u.Z>relaxing.u.Z,'Future impact interrupted normal relaxation')
+ cast.impactAt=97
+ check(same(boot('Recovery',101.83,101.5),CFrame.identity),'Late canceled kick did not settle on time')
+
+ boot=rig()
+ check(same(boot('Recovery',101.53,100),CFrame.identity),'Fresh rig invented an unobserved windup')
+ check(same(boot('Recovery',102.30,100),CFrame.identity),'Streamed-in rig replayed an expired tell')
+ boot=rig()
+ cast.impactAt=101.5
+ check(boot('Recovery',101.56,101.5).u.Z>0,'First observed Recovery lost a current matching impact')
+
+ cast.impactAt=97
+ boot=rig()
+ boot('Windup',101.49,100)
+ check(boot('Windup',101.53,101.5).u.Z<0,'Reverse replication dropped the old Windup pose')
+ cast.impactAt=101.5
+ check(boot('Windup',101.56,101.5).u.Z>0,'Matching impact waited for the Recovery state in reverse delivery')
+ boot('Recovery',102.12,101.5)
+ check(same(boot('Windup',104.52,104.5),CFrame.identity),'Next Windup borrowed stale previous-cast pose')
+ cast.startAt=104.5;cast.attackAt=106;cast.serial=10;cast.impactSerial=10
+ boot('Windup',105.99,104.5)
+ check(boot('Recovery',106.03,104.5).u.Z<0,'Repeated cast reused the previous attack timestamp')
+ cast.impactAt=106
+ check(boot('Recovery',106.06,104.5).u.Z>0,'Repeated cast rejected its own confirmation')
+end
 print('PASS '..checks..' actual motion/controller assertions; numeric CFrame doubles, not native Studio')
 '''
 client=(R/'src/StarterPlayer/StarterPlayerScripts/BossVisuals.client.luau').read_text()
@@ -943,6 +1011,19 @@ run(c=controller.replace(' or finished==true',''),expected='fully faded rig held
 run(c=controller.replace(' and canBuild(chosen.source) end',' end'),expected='pending build survived defeat')
 run(m=motion.replace('math.max(0,step)*lift','step*lift'),expected='walking foot sank')
 run(m=motion.replace('attack.serial==attack.impactSerial','true'),expected='stale impact replayed')
+run(m=motion.replace('local pending=pendingEpoch and recovery','local pending=nil'),
+    expected='Split Recovery and StateAt snapped the held pose to idle')
+run(m=motion.replace('and (pendingEpoch or math.abs(attack.impactAt-stateAt)<.15)',
+                     'and math.abs(attack.impactAt-stateAt)<.15'),expected='Matching impact timestamp waited for Recovery epoch')
+run(m=motion.replace(' and (not timed or attack.impactAt>=attack.attackAt-.05)',''),
+    expected='Split Recovery and StateAt snapped the held pose to idle')
+run(m=motion.replace('recovery.observedAt+.08','recovery.observedAt+1.5'),
+    expected='Pending Recovery did not start bounded relaxation')
+run(m=motion.replace('elseif self.windupStart==startAt and stateAt>startAt','elseif false and stateAt>startAt'),
+    expected='Reverse replication dropped the old Windup pose')
+run(m=motion.replace('self.windupAt or startAt or now','self.windupAt or now'),
+    expected='Fresh rig invented an unobserved windup')
+run(m=motion.replace(' and attack.impactAt<=now',''),expected='Future impact interrupted normal relaxation')
 run(c=controller.replace('(candidate.home or candidate.center)','candidate.center'),expected='LOD follows moving core')
 
 run(d=data.replace('["name"]="ClockworkWaist"','["name"]="MissingWaist"'),expected='Missing one-part waist joint for metronome')

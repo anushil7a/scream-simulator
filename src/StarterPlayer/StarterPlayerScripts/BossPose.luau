@@ -110,7 +110,7 @@ end
 local function finite(x)
  return type(x)=="number" and x==x and math.abs(x)<math.huge
 end
-local function attackTimes(state,now,stateAt,attack)
+local function attackTimes(state,now,stateAt,attack,recovery)
  local age=finite(stateAt) and math.max(0,now-stateAt) or 1
  if state=="Windup" then
   local progress=ease(age/.65)
@@ -124,8 +124,11 @@ local function attackTimes(state,now,stateAt,attack)
  if state=="Recovery" then
   local duration=attack and attack.recovery or .6
   if not finite(duration) or duration<=0 then duration=.6 end
+  local timed=attack and finite(attack.startAt) and finite(attack.attackAt) and attack.attackAt>attack.startAt
+  local pendingEpoch=timed and stateAt==attack.startAt
   local impact=attack and finite(attack.serial) and attack.serial>0 and attack.serial==attack.impactSerial
-   and finite(attack.impactAt) and finite(stateAt) and math.abs(attack.impactAt-stateAt)<.15
+   and finite(attack.impactAt) and attack.impactAt<=now and (not timed or attack.impactAt>=attack.attackAt-.05)
+   and finite(stateAt) and (pendingEpoch or math.abs(attack.impactAt-stateAt)<.15)
   if impact then
    -- Match confirmed impact serial. A canceled cast relaxes instead of striking.
    local elapsed=math.max(0,now-attack.impactAt)
@@ -135,8 +138,14 @@ local function attackTimes(state,now,stateAt,attack)
    return age,(1-follow)*settle,follow*settle
   end
   local prepared=1
-  if attack and finite(attack.startAt) and finite(attack.attackAt) and finite(stateAt) and attack.attackAt>attack.startAt then
-   prepared=ease((stateAt-attack.startAt)/(.72*(attack.attackAt-attack.startAt)))
+  if timed and finite(stateAt) then
+   -- When Recovery arrives alone, hold the pose observed at the transition
+   -- briefly, then relax from that pose even if the new epoch never arrives.
+   local pending=pendingEpoch and recovery
+   local preparedAt=pending and recovery.preparedAt or stateAt
+   local releaseAt=pending and recovery.observedAt+.08 or stateAt
+   age=math.max(0,now-releaseAt)
+   prepared=ease((preparedAt-attack.startAt)/(.72*(attack.attackAt-attack.startAt)))
   end
   return age,prepared*(1-ease(age/math.min(duration,.32))),0
  end
@@ -254,7 +263,27 @@ function Motion.new(model,id,center,scale,bulkMove)
   local alpha=state=="Moving" and (1-math.exp(-math.clamp(dt,0,.1)*16)) or 1
   self.frame=self.frame:Lerp(target,alpha)
   local quiet=reduced
-  local age,tell,hit=attackTimes(state,now,stateAt,attack)
+  local poseState=state
+  local startAt=attack and attack.startAt
+  if state=="Windup" and finite(startAt) and finite(stateAt) then
+   if stateAt==startAt then self.windupStart,self.windupAt=startAt,now
+   elseif self.windupStart==startAt and stateAt>startAt and finite(attack.attackAt)
+    and stateAt<=attack.attackAt+.25 then
+    -- StateAt can describe recovery before BossState changes. Only reuse a
+    -- windup observed for this same cast; contact still needs confirmation.
+    poseState="Recovery"
+   end
+  end
+  if poseState=="Recovery" then
+   if not self.recovery or self.recovery.startAt~=startAt then
+    local preparedAt=self.windupStart==startAt and self.windupAt or startAt or now
+    self.recovery={startAt=startAt,observedAt=now,preparedAt=preparedAt}
+   end
+  else
+   self.recovery=nil
+  end
+  if state~="Windup" then self.windupStart,self.windupAt=nil,nil end
+  local age,tell,hit=attackTimes(poseState,now,stateAt,attack,self.recovery)
   local action=choose(self.id,actor,attack and attack.style)
   local body=quiet and CFrame.identity or sample(self.id,actor,"body",now,state,age,tell,hit,self.scale,action)
   local parts,frames=self.parts,self.frames

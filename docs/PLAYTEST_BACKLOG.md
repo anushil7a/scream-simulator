@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## From boss windup to impact
+
+In a local Studio rehearsal the level-10 player took 23 damage from Whispering Metronome's kick. To check the animation itself, a separate fixture drove the 326-part Metronome rig with the windup, recovery and impact attributes in a controlled order. Both builds used the same camera and full motion. When recovery arrived ahead of its timestamp, the original kicking boot dropped from -12 degrees to neutral for two samples before swinging to +32 degrees at confirmed contact. The updated boot held -12 degrees through both samples and still reached +32 degrees. In an independent canceled cast, the kicking boot in each build relaxed to neutral without striking. [Six matched frames](images/metronome-recovery-2026-12-08/kick-handoff.jpg)
+
+The animation holds an observed windup for up to 80 milliseconds while waiting for the matching recovery data, then relaxes if the impact remains unconfirmed. Tests exercise both arrival orders, early cancellation, the next cast, a freshly streamed rig and reduced motion. The fixture deliberately separated the updates. Hosted packet timing and physical-device recognition remain unmeasured.
+
 ## The Chronos workshops from the lower shore
 
 A player can step off the western Chronos plateau onto the lower shore 32 studs below. From there, the dark plinths of three workshops extended 3.90 to 6.16 studs past the cliff. The new limestone terrace supports all three along the water side. Its stepped footing meets the lower shelf, two shallow masonry piers break up the face, and the coping meets the upper plateau at the original elevation. The fourth, inland workshop keeps its existing foundation.
