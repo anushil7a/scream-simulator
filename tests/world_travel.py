@@ -449,6 +449,11 @@ local Enum=setmetatable({},{__index=function()return enum end})
 local RaycastParams={new=function()return {} end}
 local world={}
 local marquee={Position=Vector3.new(-291.05,39,-277),Size=Vector3.new(.8,14.4,.8)}
+local mountOffset
+function marquee:GetAttribute(key)
+ assert(key=="ArenaDirectionOffset")
+ return mountOffset
+end
 function world:FindFirstChild(name,recursive)
  if name=="NorthAcademyMarqueePostL" then
   assert(recursive,"Academy wayfinding post is nested in the City map")
@@ -516,6 +521,17 @@ assert(math.abs(direction.Position.X+direction.Size.X/2-marquee.Position.X)<.01
  and math.abs(direction.Position.Y-marquee.Position.Y)+direction.Size.Y/2<=marquee.Size.Y/2+.6
  and math.abs(direction.Position.Z-marquee.Position.Z-.45)<.01
  and direction.CFrame.Target.Z>direction.Position.Z,"Academy direction is detached or faces away")
+table.clear(nodes)
+marquee.Position=Vector3.new(-286.4,37.75,-284.16)
+mountOffset=Vector3.new(3.6,5.25,.315)
+bind(world,spawn)
+local stacked
+for _,node in ipairs(nodes) do
+ if node.Name=="ArenaDirection" then stacked=node end
+end
+assert(stacked and math.abs(stacked.Position.X+282.8)<.01 and stacked.Position.Y==43
+ and math.abs(stacked.Position.Z+283.845)<.01 and stacked.CFrame.Target.Z>stacked.Position.Z,
+ "Upper PvP blade is detached from the staged training directory")
 table.clear(nodes)
 marquee=nil
 bind(world,Vector3.new(-300,36,-260))

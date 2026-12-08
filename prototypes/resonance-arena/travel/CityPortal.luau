@@ -60,11 +60,11 @@ local function bind(world,spawnPosition,arrivalMessage)
  local hallFace=face(sign,"HallSign")
  label(hallFace,"RESONANCE HALL",.08,.5,Color3.fromRGB(247,245,222))
  label(hallFace,"PVP ARENA",.62,.29,gold)
- -- The close plaque is often behind compact HUD controls. Join the Academy
- -- boards on their lower row where players can still see both directions.
+ -- Use the plaza directory mounting point when supplied by the staged map.
  local marquee=world:FindFirstChild("NorthAcademyMarqueePostL",true)
  if marquee then
-  local offset=marquee.Position-groundPosition+Vector3.new(-4.45,5.6,.45)
+  local mount=marquee:GetAttribute("ArenaDirectionOffset") or Vector3.new(-4.45,5.6,.45)
+  local offset=marquee.Position-groundPosition+mount
   local direction=piece("ArenaDirection",Vector3.new(8.9,1.65,.2),offset,ink,Enum.Material.SmoothPlastic)
   direction.CFrame=CFrame.lookAt(direction.Position,direction.Position+Vector3.zAxis)
   label(face(direction,"ArenaWayfinding"),"PVP ARENA →",.08,.84,gold)

@@ -193,11 +193,9 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 		for _, side in {-1,1} do
 			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),theme and theme.stone or ivory,mat.Concrete)
 		end
-		for _, column in {-1,0,1} do
-			part("Mullion",v(.28,5.5,.32),v(column*6,y+2.75,-4+setback-.16),ink,mat.Metal)
-		end
-		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),ivory,mat.Concrete,true)
-		part("BalconyLip",v(width+2.5,.6,.42),v(0,y+6.3,-5.9+setback),theme and theme.frame or accent,mat.Metal)
+		part("Center mullion",v(.55,5.5,.32),v(0,y+2.75,-4+setback-.16),ink,mat.Metal)
+		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),
+			theme and theme.stone or ivory,mat.Concrete,true)
 	end
 	local roofY=10.5+floors*6
 	part("Crown",v(14,2.5,9),v(1,roofY+1.25,2.5),ink,mat.Metal,true)
@@ -208,18 +206,32 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon) end
 end
 
-local function fountainCrown(root)
-	local _, part = lot(root,"AcademyResonator",-300,-300)
-	local bronze = rgb(183,128,78)
+local function fountainCrown(root, world)
+	local basin = world:FindFirstChild("FountainBasin")
+	if not (basin and basin:IsA("Part") and basin.Shape==Enum.PartType.Cylinder) then return end
+	local bronze = rgb(158,102,63)
+	local teal = rgb(55,113,113)
+	local _, part = lot(root,"AcademyResonator",basin.Position.X,basin.Position.Z)
+	-- The existing mosaic already covers the court up to the edge of the basin.
+	local rim = part("Limestone coping",v(.16,basin.Size.Y,basin.Size.Z),
+		v(0,basin.Position.Y+basin.Size.X/2-32+.025,0),ivory,mat.Limestone,false,CFrame.Angles(0,0,math.pi/2))
+	rim.Shape = Enum.PartType.Cylinder
+	rim.CastShadow = false
 	local diagonal = CFrame.Angles(0,math.rad(45),0)
-	part("BronzeYoke",v(4.6,.72,4.6),v(0,9.4,0),bronze,mat.SmoothPlastic,false,diagonal)
-	-- Four rising arms read as a low cradle from both plaza axes.
-	local rise = CFrame.Angles(0,0,math.rad(-45))
+	part("Bronze socket",v(4.9,1.25,4.9),v(0,9.65,0),bronze,mat.Metal,false,diagonal)
+	-- Open gaps frame the crystal on both main approaches.
+	local rise = CFrame.Angles(0,0,math.rad(-33))
 	for quarter = 0,3 do
-		local turn = CFrame.Angles(0,math.rad(45 + quarter*90),0)
-		part("BronzeArm",v(1.25,5.42,2.1),turn*v(3.47,11.13,0),bronze,mat.SmoothPlastic,false,turn*rise)
-		part("IvoryRib",v(.24,3.1,1.22),turn*v(3.15,11.78,0),ivory,mat.Marble,false,turn*rise)
-		part("TealTip",v(1.05,.42,1.58),turn*v(5.5,13.16,0),rgb(49,106,106),mat.Metal,false,turn*rise)
+		local turn = CFrame.Angles(0,math.rad(45+quarter*90),0)
+		part("Resonator arm",v(1.28,7.1,1.65),turn*v(3.95,12.2,0),bronze,mat.Metal,false,turn*rise)
+		part("Enamel arm tip",v(1.34,1.48,1.73),turn*v(5.58,14.71,0),teal,mat.SmoothPlastic,false,turn*rise)
+	end
+	local crystal = rgb(155,196,205)
+	part("Resonator crystal",v(3.6,4.8,3.6),v(0,12.6,0),crystal,mat.SmoothPlastic,false,diagonal)
+	-- Each corner wedge places its upper inner corner at the same point.
+	for quarter = 0,3 do
+		local turn = diagonal*CFrame.Angles(0,quarter*math.pi/2,0)
+		part("Crystal facet",v(1.8,3,1.8),turn*v(-.9,16.5,.9),crystal,mat.SmoothPlastic,false,turn,"CornerWedgePart")
 	end
 end
 
@@ -423,7 +435,7 @@ return function(parent)
 	root.Name = "NexusCity"
 	root.Parent = parent
 	rookieCourt(root,parent.Parent)
-	fountainCrown(root)
+	fountainCrown(root,parent.Parent)
 	fountainWater(root,parent.Parent)
 	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
 	arcade(root,"ColourHouse","COLOR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
