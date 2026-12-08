@@ -403,8 +403,12 @@ do
  check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,0,'LAND FIRST')=='Typhon\\nINCOMING ATTACK · MOVE CLEAR · 518/565','Airborne dodge was still suggested by the boss card')
  check(aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,true)=='Typhon\\nINCOMING ATTACK · 518/565','Immobile player was told to move clear')
  check(aimedTyphon(boss,10)=='Typhon\\nINCOMING ATTACK · DODGE · 518/565','Ready dodge lost its fallback cue')
- aimLayoutFixture.setInset({Width=260,Height=58})
+ aimLayoutFixture.setInset({Width=260,Height=58,Min={X=195,Y=-58},Max={X=455,Y=0}})
  local shortText,shortReplaces=aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,false,true)
+ check(shortText=='Typhon 518/565'..string.char(10)..'MOVE CLEAR' and shortReplaces,
+  'Short native label lost its upper HP or actionable instruction')
+ aimLayoutFixture.setInset({Width=455,Height=276,Min={X=0,Y=-58},Max={X=455,Y=218}})
+ shortText,shortReplaces=aimedTyphon(boss,10,false,nil,nil,0,nil,nil,3.0,nil,false,true)
  check(shortText=='Typhon · 518/565'..string.char(10)..'INCOMING ATTACK · MOVE CLEAR' and shortReplaces,
   'Shortest actual aim layout crowded its escape instruction or lost HP')
  aimLayoutFixture.setInset(nil)
@@ -432,6 +436,26 @@ check(not patchable(80,"Windup") and not patchable(95,"Windup","YOUR SPAWN SHIEL
  and not patchable(95,"UntargetedWindup") and not patchable(95,"Windup",nil,true),
  "A higher priority boss status was eligible for a live cue patch")
 local _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false)
+do
+ local nl=string.char(10)
+ local recovery,_,show=bossTargetInfo('Whispering Metronome · LV 10',10,10,264,265,'Recovery',false,
+  nil,nil,'BEAM UNAVAILABLE',nil,nil,nil,false,true,'Metronome')
+ check(recovery=='Metronome 264/265'..nl..'CHECK BEAMS' and show,'Short recovery lost HP or its beam instruction')
+ local captain,_,_,suffix,name=bossTargetInfo('Seagull Siren Captain · LV 70',70,70,1100,1100,'Windup',false,
+  nil,nil,nil,'Find the center gap',nil,nil,true,true,'Captain')
+ check(captain=='Captain 1100/1100'..nl..'FIND CENTER GAP' and suffix=='' and name=='Captain 1100/1100',
+  'Short Captain tell lost its gap instruction or upper HP')
+ local conductor=bossTargetInfo('Eclipse Conductor · LV 95',95,95,1570,1570,'Windup',false,
+  nil,nil,nil,'Step off the circles',nil,nil,true,true,'Conductor')
+ check(conductor=='Conductor 1570/1570'..nl..'LEAVE THE CIRCLES','Short Conductor card lost its full health or movement instruction')
+ local model={}
+ academy.aimedBossWarning={model=model,serial=17,label=name,hpSuffix=suffix,short=true}
+ academy.zoneBoss=model;academy.zoneBossSerial=17;academy.zoneBossCue='Step forward or back'
+ academy.refreshVisibleBossCue()
+ check(aimLayoutFixture.card.Text=='Captain 1100/1100'..nl..'FORWARD OR BACK',
+  'Live short boss cue moved HP back underneath Core health')
+ academy.aimedBossWarning=nil;academy.zoneBoss=nil;academy.zoneBossSerial=nil;academy.zoneBossCue=nil
+end
 check(showsHealth,'Focused boss health did not replace the overhead HP')
 _,_,showsHealth=bossTargetInfo('Typhon',40,40,550,565,'Idle',false,'BEHIND COVER')
 check(not showsHealth,'Cover cue suppressed the only boss HP display')
@@ -568,7 +592,7 @@ do
   'Stacked Hall layout moved the Overworld save warning')
  aim.overlay.AbsolutePosition={X=0,Y=-58}
  academy.pvpDamageOnTablet=nil
- aim.overlay.AbsoluteSize=nil
+ aim.overlay.AbsoluteSize={X=666,Y=374}
  aim.setInset(nil)
 end
 do
@@ -578,6 +602,51 @@ do
  academy.layoutAimCard(phone,true)
  check(aim.card.Parent==aim.overlay and aim.card.Position[1]==260 and aim.card.Position[2]==9,
    'Phone target card stayed over combat HUD')
+ aim.overlay.AbsoluteSize={X=666,Y=374}
+ aim.setInset({Width=503,Height=58,Min={X=163,Y=-58},Max={X=666,Y=0}})
+ academy.layoutAimCard(phone,true,false,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==310 and aim.card.Size[2]==40
+  and aim.card.Position[1]>=167 and aim.card.Position[1]+aim.card.Size[1]<=517,
+  'Compact boss HP overlaps the native health strip')
+ academy.gamepad=true
+ academy.layoutAimCard(phone,true,false,true)
+ check(aim.card.Position[1]==259.5 and aim.card.Size[1]==310,'Phone health reserve leaked into controller layout')
+ academy.gamepad=false
+ aim.setInset({Width=336,Height=58,Min={X=164,Y=-58},Max={X=500,Y=0}})
+ academy.layoutAimCard(phone,true,false,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==310 and aim.card.Position[1]==177,
+  'Already shortened inset lost boss width to a duplicate health reserve')
+ aim.overlay.AbsoluteSize={X=567,Y=318}
+ local smallPhone={X=567,Y=260}
+ aim.setInset({Width=403,Height=58,Min={X=164,Y=-58},Max={X=567,Y=0}})
+ local fullReadout=bossTargetInfo('Aurelia, Dame of the Deadly Anthem · LV 20',20,20,539,540,
+  'Recovery',false,nil,nil,'BEAM UNAVAILABLE',nil,nil,nil,false,true)
+ aim.card.Text=fullReadout
+ academy.layoutAimCard(smallPhone,true,false,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==247 and aim.card.Size[2]==40
+  and aim.card.Position[1]==168 and aim.card.Position[2]==9 and aim.card.TextScaled,
+  'Compact native phone lost the full-height boss-readout lane')
+ check(aim.card.Text=='Aurelia, Dame of the Deadly Anthem · LV 20'..string.char(10)..'OPENING · BEAM UNAVAILABLE · 539/540',
+  'Compact boss-readout lane truncated its longest identity and status')
+ aim.setInset({Width=255,Height=58,Min={X=164,Y=-58},Max={X=419,Y=0}})
+ academy.layoutAimCard(smallPhone,true,false,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==247 and aim.card.Position[1]==168,
+  'Pre-shortened compact inset dropped a usable boss-readout lane')
+ aim.setInset({Width=567,Height=318,Min={X=0,Y=-58},Max={X=567,Y=260}})
+ academy.layoutAimCard(smallPhone,true,false,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==310 and aim.card.Position[1]==128.5 and aim.card.Position[2]==9,
+  'Full-height inset treated hidden CoreGui controls as a health strip')
+ aim.setInset({Width=567,Height=208,Min={X=0,Y=52},Max={X=567,Y=260}})
+ academy.layoutAimCard(smallPhone,true,false,true)
+ check(aim.card.Parent==aim.hud and aim.card.Size[1]==310,'Late inset moved the boss card into a mid-screen rail')
+ aim.overlay.AbsoluteSize={X=540,Y=374}
+ aim.setInset({Width=376,Height=58,Min={X=164,Y=-58},Max={X=540,Y=0}})
+ academy.layoutAimCard({X=540,Y=316},true,false,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]>=212 and aim.card.Size[2]==40
+  and aim.card.TextScaled and aim.card.Position[1]>=168 and aim.card.Position[1]+aim.card.Size[1]<=392,
+  'Narrow boss card lost its readable two-line safe-area slot')
+ aim.overlay.AbsoluteSize={X=666,Y=374}
+ aim.setInset({Width=502,Height=58,Min={X=164,Y=-58},Max={X=666,Y=0}})
  academy.layoutAimCard({X=666,Y=220},true,true)
  check(aim.card.Parent==aim.hud,'Target card stole the short viewport damage lane')
  academy.layoutAimCard({X=539,Y=316},true)
@@ -681,6 +750,28 @@ do
  check(aim.card.Parent==aim.overlay and aim.card.Size[1]==283 and aim.card.Size[2]==30
    and aim.card.Position[1]==168 and aim.card.Position[2]==4 and aim.card.TextSize==12,
    'Short touch card covers the action buttons')
+ aim.overlay.AbsoluteSize={X=515,Y=291}
+ aim.setInset({Width=351,Height=58,Min={X=164,Y=-58},Max={X=515,Y=0}})
+ local shortPhone={X=515,Y=233}
+ academy.layoutAimCard(shortPhone,true,true,true)
+ academy.layoutDamageBadge(shortPhone,true,true)
+ check(aim.card.Parent==aim.overlay and aim.card.Size[1]==195 and aim.card.Size[2]==30
+   and aim.card.Position[1]==168 and aim.card.Position[2]==4 and not aim.card.TextScaled and aim.card.TextSize==12,
+   'Short boss card overlaps Core health or lost readable fixed-height type')
+ check(aim.damage.Position.Y.Offset==36 and aim.damage.Size.Y.Offset==18,
+   'Short boss card displaced the confirmed-damage row')
+ aim.overlay.AbsoluteSize={X=455,Y=276}
+ aim.setInset({Width=291,Height=58,Min={X=164,Y=-58},Max={X=455,Y=0}})
+ academy.layoutAimCard({X=455,Y=218},true,true,true)
+ check(aim.card.Size[1]==135 and aim.card.Size[2]==30 and aim.card.TextSize==11 and aim.card.TextWrapped==false,
+   'Narrowest phone boss type wrapped or shrank unpredictably')
+ aim.overlay.AbsoluteSize={X=448,Y=275}
+ aim.setInset({Width=260,Height=58,Min={X=188,Y=-58},Max={X=448,Y=0}})
+ academy.layoutAimCard({X=448,Y=217},true,true,true)
+ check(aim.card.Size[1]==104 and aim.card.Position[1]==192 and aim.card.TextSize==10 and not aim.card.TextScaled,
+   'Minimum native short inset lost its fixed two-line boss rail')
+ aim.overlay.AbsoluteSize={X=455,Y=276}
+ aim.setInset({Width=291,Height=58,Min={X=164,Y=-58},Max={X=455,Y=0}})
  check(academy.shortAimInset({X=455,Y=218},true,true)~=nil,'Short touch damage lane did not reserve its own slot')
  Config.ObjectDestruction=true
  academy.layoutAimCard({X=455,Y=218},true,true)
@@ -798,7 +889,7 @@ local function ownClient()end
 local Config={Progression=Progression}
 local gui={AbsolutePosition={X=0,Y=0}}
 local hud={Position={X={Scale=0,Offset=14},Y={Scale=1,Offset=-108}}}
-local aimGui={AbsolutePosition={X=0,Y=-58}}
+local aimGui={AbsolutePosition={X=0,Y=-58},AbsoluteSize={X=455,Y=276}}
 local aimInfo={Parent=gui}
 local hitText={}
 local UDim2={fromOffset=function(x,y)return {x,y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end,
@@ -865,9 +956,8 @@ if '--negative-controls' in sys.argv:
         ('movement and "" or dodgeCue or " · DODGE"', '" · DODGE"', 'Rolling hid the backup incoming warning or suggested another dodge'),
         (',academy.trainingMovement,dodgeCue,tightWarning,', ',nil,dodgeCue,tightWarning,', 'Aimed boss did not receive the movement restriction'),
         ('(tightWarning and "" or hpSuffix)', 'hpSuffix', 'Shortest actual aim layout crowded its escape instruction or lost HP'),
-        ('and academy.shortAimInset(viewport,touch,topDamageLane)\n    local hint=',
-         'and academy.shortAimInset(viewport,touch,topDamageLane)~=nil\n    local hint=',
-         'Cooling dodge was still suggested by the boss card'),
+        ('local shortName=academy.shortBossTopbarWidth(shortInset) and',
+         'local shortName=false and', 'Short native label lost its upper HP or actionable instruction'),
         ('cd>0 or dodgeStatus~=nil', 'dodgeStatus~=nil', 'Cooling dodge was still suggested by the boss card'),
         ('cd>0 or dodgeStatus~=nil', 'cd>0', 'Airborne dodge was still suggested by the boss card'),
         ('dodgeWaiting and "" or (cd>0', '(cd>0', 'Immobile player was told to move clear'),
@@ -905,7 +995,7 @@ if '--negative-controls' in sys.argv:
          'Tablet damage rail survived outside the active Hall floor'),
         ('damageSpace>=188 and 188','damageSpace>=210 and 188','900-wide tablet lost the supported 188px damage rail'),
         ('damageSpace>=188 and 188','damageSpace>=187 and 188','Tablet damage rail accepted less than its 188px reserve'),
-        ('tabletPvp and math.min(58,area.Height) or area.Height','area.Height',
+        ('(tabletPvp or phoneBoss) and math.min(58,area.Height) or area.Height','phoneBoss and math.min(58,area.Height) or area.Height',
          'Full-height inset vertically centered the PvP card over the opponent'),
         ('local tabletStacked=tablet and tablet.Height>=88','local tabletStacked=false',
          'Full-height inset failed to stack damage below the upper opponent card'),
@@ -930,7 +1020,19 @@ if '--negative-controls' in sys.argv:
         ('and inset.Min.X+4>=origin.X and inset.Min.Y+4>=origin.Y',
          'and inset.Min.X+4>=origin.X',
          'Invalid inset origin placed the boss card off screen'),
-        ('if area and area.Width>=318 and area.Height>=48 then', 'if area and area.Width>=317 and area.Height>=48 then', 'Target card exceeded top-bar width'),
+        ('local minInsetWidth=phoneBoss and 208 or 318', 'local minInsetWidth=phoneBoss and 208 or 317', 'Target card exceeded top-bar width'),
+        ('if phoneBoss and not fullHeight then right=academy.phoneBossTopbarRight(area) end', '', 'Compact boss HP overlaps the native health strip'),
+        ('return math.min(area.Max.X,aimGui.AbsolutePosition.X+aimGui.AbsoluteSize.X-148)', 'return area.Max.X-148', 'Already shortened inset lost boss width to a duplicate health reserve'),
+        ('local minInsetWidth=phoneBoss and 208 or 318', 'local minInsetWidth=318', 'Pre-shortened compact inset dropped a usable boss-readout lane'),
+        ('local fullHeight=phoneBoss and area.Height>72', 'local fullHeight=false', 'Full-height inset treated hidden CoreGui controls as a health strip'),
+        ('local phoneBoss=scaleBoss and not academy.gamepad', 'local phoneBoss=scaleBoss', 'Phone health reserve leaked into controller layout'),
+        ('local shortBossWidth=scaleBoss and academy.shortBossTopbarWidth(shortArea)', 'local shortBossWidth=nil',
+         'Short boss card overlaps Core health or lost readable fixed-height type'),
+        ('if aimInfo.TextWrapped~=(not shortBossWidth) then aimInfo.TextWrapped=not shortBossWidth end', 'aimInfo.TextWrapped=true',
+         'Narrowest phone boss type wrapped or shrank unpredictably'),
+        ('labelText..=" "..hp', 'status..=hpSuffix', 'Short native label lost its upper HP or actionable instruction'),
+        ('if card.short then instruction=academy.shortBossInstruction(instruction) end', '',
+         'Live short boss cue moved HP back underneath Core health'),
         ('if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then','if false then',
          'Wide boss target card did not clear CompactHUD by eight pixels'),
         ('viewport.X>=1000 and viewport.Y>=640','viewport.X>=1000 and viewport.Y>=600',
@@ -948,8 +1050,8 @@ if '--negative-controls' in sys.argv:
         ('hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)', 'true', 'Cover cue suppressed the only boss HP display'),
         ('if compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then', 'if false then',
          'Shortest actual aim layout crowded its escape instruction or lost HP'),
-        ('local scaleBoss=bossCard==true and academy.compactBossReadout(viewport,touch)', 'local scaleBoss=false',
-         'Compact boss card cannot fit its identity, status and HP'),
+        ('if aimInfo.TextScaled~=scaleText then aimInfo.TextScaled=scaleText end', '',
+         'Compact native phone lost the full-height boss-readout lane'),
         ('if previous then previous.Enabled=true end', '', 'Phone range card failed to release the world plate'),
         ('board:IsA("BillboardGui") and board.Enabled', 'board:IsA("BillboardGui")', 'Clearing aim enabled a plate already disabled'),
         ('core and academy.compactBossReadout(viewport,touch)', 'core', 'Suppressed a boss plate outside compact touch'),

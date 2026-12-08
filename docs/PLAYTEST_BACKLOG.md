@@ -6,6 +6,12 @@ In a local Studio rehearsal the level-10 player took 23 damage from Whispering M
 
 The animation holds an observed windup for up to 80 milliseconds while waiting for the matching recovery data, then relaxes if the impact remains unconfirmed. Tests exercise both arrival orders, early cancellation, the next cast, a freshly streamed rig and reduced motion. The fixture deliberately separated the updates. Hosted packet timing and physical-device recognition remain unmeasured.
 
+## Keeping boss health clear of the Roblox health bar
+
+Taking a Metronome kick dropped the player from 121 to 98 HP. When Roblox showed its health bar, it covered the last digits of the aimed boss's 264/265 HP. The phone HUD now fits the target card between the two top-bar controls. On short screens it puts the boss name and health on the first line and the action on the second. A separate badge still shows damage.
+
+In Studio touch emulation, the full HP value remained legible during and after the kick at 666 × 374 and 567 × 318. At 515 × 291, the 195 × 30 card held both lines at 12 px and cleared the health bar by 12 px. Captain and Conductor's longest checked labels also fit that card in a native text fixture. Physical-phone readability remains open. [Before and after the kick](images/metronome-recovery-2026-12-08/phone-boss-hp.jpg)
+
 ## The Chronos workshops from the lower shore
 
 A player can step off the western Chronos plateau onto the lower shore 32 studs below. From there, the dark plinths of three workshops extended 3.90 to 6.16 studs past the cliff. The new limestone terrace supports all three along the water side. Its stepped footing meets the lower shelf, two shallow masonry piers break up the face, and the coping meets the upper plateau at the original elevation. The fourth, inland workshop keeps its existing foundation.

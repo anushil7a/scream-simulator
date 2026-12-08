@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+The phone target card now leaves room for Roblox's health bar after a player takes a hit. Studio touch checks covered three landscape sizes down to 515 × 291. [Boss health on phones](PLAYTEST_BACKLOG.md#keeping-boss-health-clear-of-the-roblox-health-bar)
+
 Metronome holds its kick windup when the recovery state arrives before its timestamp. A native rig replay covered confirmed and canceled casts. The remaining network check is to capture an actual hosted encounter under latency. [Windup and impact frames](PLAYTEST_BACKLOG.md#from-boss-windup-to-impact)
 
 Players hit by a PvP beam from the side or rear now get a direction beside their health. Two Studio clients verified that the label follows a camera turn while the same hit cue is visible. A physical phone playtest should check whether players can use it to locate the shooter. [Receiving-player phone test](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)

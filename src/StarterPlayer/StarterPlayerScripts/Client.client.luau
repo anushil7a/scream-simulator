@@ -924,6 +924,14 @@ end
 function academy.compactBossReadout(viewport,touch)
  return touch==true and viewport.X<900 and viewport.X>viewport.Y
 end
+function academy.phoneBossTopbarRight(area)
+ -- CoreGui's health strip can overlay TopbarSafeInsets while it animates.
+ return math.min(area.Max.X,aimGui.AbsolutePosition.X+aimGui.AbsoluteSize.X-148)
+end
+function academy.shortBossTopbarWidth(area)
+ if academy.gamepad or not area or area.Height>72 then return nil end
+ return math.min(310,academy.phoneBossTopbarRight(area)-area.Min.X-8)
+end
 function academy.tabletPvpTopbar()
  local area=GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
  local origin,size=aimGui.AbsolutePosition,aimGui.AbsoluteSize
@@ -1005,7 +1013,11 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
  end
  academy.setDesktopBossAimInset(desktopInset,viewport,touch,topDamageLane)
  local scaleBoss=bossCard==true and academy.compactBossReadout(viewport,touch)
- if aimInfo.TextScaled~=scaleBoss then aimInfo.TextScaled=scaleBoss end
+ local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
+ local shortBossWidth=scaleBoss and academy.shortBossTopbarWidth(shortArea)
+ local scaleText=scaleBoss and not shortBossWidth
+ if aimInfo.TextScaled~=scaleText then aimInfo.TextScaled=scaleText end
+ if aimInfo.TextWrapped~=(not shortBossWidth) then aimInfo.TextWrapped=not shortBossWidth end
  local trainerRail=trainerCard and academy.trainerAimRail
  if trainerRail then
   if aimInfo.Parent~=gui then aimInfo.Parent=gui end
@@ -1014,48 +1026,58 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
   aimInfo.Position=UDim2.fromOffset(trainerRail.x,trainerRail.y)
   return
  end
- local shortArea=academy.shortAimInset(viewport,touch,topDamageLane)
  shortArea=desktopInset or shortArea
  if shortArea then
   local origin=aimGui.AbsolutePosition
-  local width=math.min(310,shortArea.Width-8)
+  local width=shortBossWidth or math.min(310,shortArea.Width-8)
   aimInfo.Size=UDim2.fromOffset(width,30)
-  aimInfo.TextSize=12
+  aimInfo.TextSize=if not shortBossWidth or width>=172 then 12 elseif width>=125 then 11 else 10
   if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
-  aimInfo.Position=UDim2.fromOffset((shortArea.Min.X+shortArea.Max.X)*.5-width*.5-origin.X,shortArea.Min.Y+4-origin.Y)
+  local left=shortBossWidth and shortArea.Min.X+4 or (shortArea.Min.X+shortArea.Max.X-width)*.5
+  aimInfo.Position=UDim2.fromOffset(left-origin.X,shortArea.Min.Y+4-origin.Y)
   return
  end
  local cardHeight=40
- aimInfo.Size=UDim2.fromOffset(310,cardHeight);aimInfo.TextSize=14
+ aimInfo.TextSize=14
+ local phoneBoss=scaleBoss and not academy.gamepad
  local tabletPvp=pvpCard and viewport.X>=900
  local area=not topDamageLane and touch and viewport.X>=540 and (viewport.X<900 or tabletPvp) and viewport.X>viewport.Y
   and (if tabletPvp then academy.tabletPvpTopbar() else GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets))
- if area and area.Width>=318 and area.Height>=48 then
+ local minInsetWidth=phoneBoss and 208 or 318
+ if area and area.Width>=minInsetWidth and area.Height>=48 then
   local origin=aimGui.AbsolutePosition
-  if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
-  local stripHeight=tabletPvp and math.min(58,area.Height) or area.Height
-  aimInfo.Position=UDim2.fromOffset((area.Min.X+area.Max.X)*.5-155-origin.X,area.Min.Y+stripHeight*.5-20-origin.Y)
- else
-  if aimInfo.Parent~=gui then aimInfo.Parent=gui end
-  -- At 640px, a notice below the status badges ends at y476 and the card starts at y484.
-  if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then
-   local anchor=hud.Position
-   aimInfo.Position=UDim2.new(anchor.X.Scale,anchor.X.Offset,anchor.Y.Scale,anchor.Y.Offset-cardHeight-8)
-   academy.bossAimOnRail=true
+  local fullHeight=phoneBoss and area.Height>72
+  local right=area.Max.X
+  if phoneBoss and not fullHeight then right=academy.phoneBossTopbarRight(area) end
+  local width=phoneBoss and math.min(310,right-area.Min.X-8) or 310
+  if width>=200 and (not fullHeight or area.Min.Y<=origin.Y+58) then
+   if aimInfo.Parent~=aimGui then aimInfo.Parent=aimGui end
+   local stripHeight=(tabletPvp or phoneBoss) and math.min(58,area.Height) or area.Height
+   aimInfo.Size=UDim2.fromOffset(width,cardHeight)
+   aimInfo.Position=UDim2.fromOffset((area.Min.X+right-width)*.5-origin.X,area.Min.Y+stripHeight*.5-20-origin.Y)
    return
   end
-  local actions=touch and academy.shiftedActions
-  if actions and left+310>actions.x and left<actions.x+actions.width and top+40>actions.y and top<actions.y+actions.height then
-   local above=actions.y-48
-   -- Short tablets still need the status badges and an unobstructed Cast target.
-   if above<74 and not Config.ObjectDestruction then
-    aimInfo.Size=UDim2.fromOffset(310,30);aimInfo.TextSize=12
-    above=actions.y-34
-   end
-   aimInfo.Position=UDim2.new(.5,-155,0,above)
-  else
-   aimInfo.Position=UDim2.new(.5,-155,.5,-56)
+ end
+ aimInfo.Size=UDim2.fromOffset(310,cardHeight)
+ if aimInfo.Parent~=gui then aimInfo.Parent=gui end
+ -- At 640px, a notice below the status badges ends at y476 and the card starts at y484.
+ if bossCard and not touch and viewport.X>=1000 and viewport.Y>=640 then
+  local anchor=hud.Position
+  aimInfo.Position=UDim2.new(anchor.X.Scale,anchor.X.Offset,anchor.Y.Scale,anchor.Y.Offset-cardHeight-8)
+  academy.bossAimOnRail=true
+  return
+ end
+ local actions=touch and academy.shiftedActions
+ if actions and left+310>actions.x and left<actions.x+actions.width and top+40>actions.y and top<actions.y+actions.height then
+  local above=actions.y-48
+  -- Short tablets still need the status badges and an unobstructed Cast target.
+  if above<74 and not Config.ObjectDestruction then
+   aimInfo.Size=UDim2.fromOffset(310,30);aimInfo.TextSize=12
+   above=actions.y-34
   end
+  aimInfo.Position=UDim2.new(.5,-155,0,above)
+ else
+  aimInfo.Position=UDim2.new(.5,-155,.5,-56)
  end
 end
 function academy.trainerAimClear()
@@ -1451,17 +1473,39 @@ function academy.liveBossZoneCue(boss,character,position,now)
  if not (math.abs(delta.Y)<=height and delta.X^2+delta.Z^2<=range^2) then return nil end
  return academy.committedBossHint(boss,now,position)
 end
+academy.shortBossNames={metronome="Metronome",aurelia="Aurelia",golem="Golem",typhon="Typhon",
+ ignis="Ignis",leviathan="Captain",conductor="Conductor"}
+do
+ local shortInstructions={
+  ["BEAM UNAVAILABLE"]="CHECK BEAMS",["STEP INTO RING TO FIGHT"]="ENTER THE RING",
+  ["BEYOND CURRENT RANGE"]="BEYOND LIVE RANGE",["TURN OFF TEST FLIGHT"]="TURN OFF FLIGHT",
+  ["STEP FORWARD OR BACK"]="FORWARD OR BACK",["STEP LEFT OR RIGHT"]="LEFT OR RIGHT",
+  ["BOSS ATTACK IN PROGRESS"]="BOSS ATTACK",["INCOMING ATTACK · MOVE CLEAR"]="MOVE CLEAR",
+  ["INCOMING ATTACK · DODGE"]="DODGE NOW",["LEAVE THE SWEEP LANE"]="LEAVE SWEEP LANE",
+  ["AVOID THE KICK ZONE"]="LEAVE KICK ZONE",["NO CLEAR STEP · DODGE"]="DODGE · NO STEP",
+  ["FIND THE CENTER GAP"]="FIND CENTER GAP",["STEP OFF THE CIRCLES"]="LEAVE THE CIRCLES",
+  ["STEP BACK OR ASIDE"]="BACK OR ASIDE",["STEP BETWEEN LANES"]="USE THE GAPS",
+  ["STAY IN THE CLEAR"]="STAY CLEAR",["YOUR SPAWN SHIELD"]="SPAWN SHIELD",
+ }
+ function academy.shortBossInstruction(status)
+  status=string.gsub(status,"^OPENING · ","")
+  return shortInstructions[status] or status
+ end
+end
 function academy.refreshVisibleBossCue()
  local card=academy.aimedBossWarning
  local cue=academy.zoneBossCue
  if not card or not cue or card.model~=academy.zoneBoss or card.serial~=academy.zoneBossSerial or card.hint==cue then return end
- aimInfo.Text=card.label.."\n"..string.upper(cue)..card.hpSuffix
+ local instruction=string.upper(cue)
+ if card.short then instruction=academy.shortBossInstruction(instruction) end
+ aimInfo.Text=card.label.."\n"..instruction..card.hpSuffix
  card.hint=cue
 end
-local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning,compactBoss)
+local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHealth,phase,outsideRing,beamStatus,blocked,openingStatus,hint,movement,dodgeCue,tightWarning,compactBoss,shortName)
  if type(health)~="number" or health<=0 or phase=="Defeated" then return nil,false end
  local locked=type(requiredLevel)=="number" and (playerLevel or 1)<requiredLevel
- local hpSuffix=type(maxHealth)=="number" and maxHealth>0 and string.format(" · %d/%d",math.ceil(health),math.ceil(maxHealth)) or ""
+ local hp=type(maxHealth)=="number" and maxHealth>0 and string.format("%d/%d",math.ceil(health),math.ceil(maxHealth))
+ local hpSuffix=hp and " · "..hp or ""
  local visibleWarning=not locked and not outsideRing and not blocked and phase=="Windup" and hint
  local status=locked and ("REQUIRES LV "..requiredLevel)
   or outsideRing and "STEP INTO RING TO FIGHT"
@@ -1478,12 +1522,20 @@ local function bossTargetInfo(labelText,requiredLevel,playerLevel,health,maxHeal
    or openingStatus=="BEAM UNAVAILABLE" and "CHECK BEAMS"
    or openingStatus=="BEAMS OFF" and "TURN ON BEAMS" or openingStatus)..hpSuffix)
   or ("BOSS · HIT TO FIGHT"..hpSuffix)
- if compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then
+ if shortName then
+  labelText=shortName
+  if not locked and hpSuffix~="" then
+   if string.sub(status,-#hpSuffix)==hpSuffix then status=string.sub(status,1,-#hpSuffix-1) end
+   labelText..=" "..hp
+  end
+  status=academy.shortBossInstruction(status)
+ elseif compactBoss and not locked and hpSuffix~="" and string.sub(status,-#hpSuffix)~=hpSuffix then
   -- Keep the narrow warning line dedicated to the escape instruction.
   if tightWarning then labelText..=hpSuffix else status..=hpSuffix end
  end
  return string.format("%s\n%s",labelText,status),not locked and not outsideRing and not beamStatus and not blocked and not movement,
-  locked or (hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)),visibleWarning and hpSuffix
+  locked or (hpSuffix~="" and (compactBoss or string.sub(status,-#hpSuffix)==hpSuffix)),
+  visibleWarning and (shortName and "" or hpSuffix),labelText
 end
 local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(144,32),UDim2.fromOffset(116,52),function(input)
  academy.releaseActionFocus(input,controls.Sprint)
@@ -4476,16 +4528,18 @@ connectClient(Run.RenderStepped,function(dt)
      openingStatus=academy.bossOpeningStatus(cooling,sustainedControl,unavailable,now,voiceActive)
     end
     local dodgeCue=dodgeWaiting and "" or (cd>0 or dodgeStatus~=nil) and " · MOVE CLEAR" or " · DODGE"
-    local tightWarning=phase=="Windup" and academy.shortAimInset(viewport,touch,topDamageLane)
+    local shortInset=academy.shortAimInset(viewport,touch,topDamageLane)
+    local tightWarning=phase=="Windup" and shortInset
+    local shortName=academy.shortBossTopbarWidth(shortInset) and (academy.shortBossNames[bossModel.Name] or bossModel.Name)
     local hint=phase=="Windup" and (academy.zoneBoss==bossModel and academy.zoneBossCue
      or academy.committedBossHint(bossModel,serverNow,bossRoot.Position)) or nil
-    local text,available,replacesPlate,warningHP=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
+    local text,available,replacesPlate,warningHP,warningLabel=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
      bossModel:GetAttribute("BossMaxHealth"),phase,outsideRing,beamStatus,blocked,openingStatus,
-     hint,academy.trainingMovement,dodgeCue,tightWarning,academy.compactBossReadout(viewport,touch))
+     hint,academy.trainingMovement,dodgeCue,tightWarning,academy.compactBossReadout(viewport,touch),shortName)
     aimText=text or "";aimColor=available and gold or (data.level<reqLevel and muted or white)
     bossCard=text~=nil
     if warningHP then
-     aimedWarning={model=bossModel,serial=bossModel:GetAttribute("BossAttackSerial"),hint=hint,label=labelText,hpSuffix=warningHP}
+     aimedWarning={model=bossModel,serial=bossModel:GetAttribute("BossAttackSerial"),hint=hint,label=warningLabel,hpSuffix=warningHP,short=shortName~=nil}
     end
     if replacesPlate then aimedBossCore=bossCore end
    end

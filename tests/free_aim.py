@@ -204,6 +204,7 @@ sample_start = source.index('\n', sample_start)
 sample_end = source.index('\n local miniVisible=',sample_start)
 sample = source[sample_start:sample_end]
 sample_setup = """
+local Config={ObjectDestruction=false}
 local original={Text='',TextColor3='gold',Visible=false,BackgroundTransparency=1}
 local writes={Text=0,TextColor3=0}
 local aimEdge={Transparency=1}
