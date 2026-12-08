@@ -4,14 +4,16 @@ Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`253d358fe9ff`](https://github.com/anushil7a/scream-simulator/commit/253d358fe9ff2870600e4bd8504775e7bc096d27). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-253d358fe9ff.zip`. SHA-256 is `186a995ef043c305adbd6862ad5ddcfb2fb41a94a2f4eae526eafb0c163423ac`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`23b682fcf189`](https://github.com/anushil7a/scream-simulator/commit/23b682fcf1894f90e5cbc34bf802f25b2c689523). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-23b682fcf189.zip`. SHA-256 is `d196688d8900f05e7bf6cfcfb9b58793713dfde3b25b4c3d4354853013bfab02`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `785692024257ef3c149cea370715c6189a6547fd14c5fcac5110d9c42807a60a` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `55a5788392eabfb3dc4eecafd3bcb0a0e66162eb3250516fe170b16e97b49c4f` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `6df034c4adeeead87e5507ba0e201d6f9b80799deda8f5bfb13cee350546a45f` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `9f0062b344395e7b428f860381d644393c88f38d5f4f060b000fd3e18e861403` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-3312e1d57269/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-820175b86f56/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The two level-60 gold lightning strands have less glare in front of a defender. [Matched Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
 
 The east spectator gallery has a folded roof and bronze edge visible from the arena floor. In Studio all 57 gameplay collision and query parts matched the previous Hall. [Gallery comparison](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
 
