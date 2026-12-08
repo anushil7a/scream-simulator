@@ -4,14 +4,16 @@ Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`84456ad16ab7`](https://github.com/anushil7a/scream-simulator/commit/84456ad16ab7da8a0769eb8d7ec90e6055236012). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-84456ad16ab7.zip`. SHA-256 is `c76f3467073c6b5ec4b7d3345cc261fe3269709ad428e2edc9bb3886471fd114`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 8 candidate uses game commit [`c04721ac9b3c`](https://github.com/anushil7a/scream-simulator/commit/c04721ac9b3ca837028a848c45d056dae9edfc7b). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-c04721ac9b3c.zip`. SHA-256 is `783f3b596377e10cd3b18ccd27f9f54277c8cdb91761c66f33f1c9cb60029cea`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
 | Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `b22ac7b9c6f2bfb59e15a614a57e129310bfee3510da48c3a653ba4d42f85e67` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `40cd5def547e616b0ee1b7eaf55a01d0b822370d6cbc5cadb7e0786fc89f20c7` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `833899baa3a68500066cb99d0288dcc2f3a26fdb6780fa08635f82dc545aaaf5` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-030c8a67fd7b/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-5b2d77c74c56/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The Chronos coastal workshops stand on a stepped limestone terrace above the lower shore. [Studio waterfront comparison](PLAYTEST_BACKLOG.md#the-chronos-workshops-from-the-lower-shore)
 
 A defender can read the direction of an incoming PvP beam beside their health. [Phone playtest](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)
 
