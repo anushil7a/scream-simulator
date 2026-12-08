@@ -1,0 +1,266 @@
+{
+  "environment": "Two local Roblox Studio clients; scripted movement, microphone power, aim and camera. Temporary profiles.",
+  "candidateHallSha256": "FA2107F2847631207421A29770F20C10853230E1D14725BCD8F2EE0B0BB8847F",
+  "baseline": {
+    "rounds": [
+      {
+        "round": 1,
+        "hpBefore": 284,
+        "hpAtStop": 219,
+        "hpAfterQuiet": 219,
+        "cooldownObserved": 4.984,
+        "displacement": 17.334
+      },
+      {
+        "round": 2,
+        "hpBefore": 284,
+        "hpAtStop": 228,
+        "hpAfterQuiet": 228,
+        "cooldownObserved": 5.0,
+        "displacement": 17.334
+      }
+    ],
+    "secondRoundCamera": [
+      {
+        "seconds": -0.291,
+        "attackerOnScreen": false,
+        "reportedHits": 2,
+        "incoming": null,
+        "health": 284,
+        "textFits": true
+      },
+      {
+        "seconds": 1.109,
+        "attackerOnScreen": false,
+        "reportedHits": 2,
+        "incoming": null,
+        "health": 284,
+        "textFits": true
+      },
+      {
+        "seconds": 1.825,
+        "attackerOnScreen": false,
+        "reportedHits": 2,
+        "incoming": null,
+        "health": 284,
+        "textFits": true
+      },
+      {
+        "seconds": 2.242,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": "BEAM HIT YOU",
+        "health": 262,
+        "textFits": true,
+        "textBounds": [
+          87,
+          13
+        ]
+      },
+      {
+        "seconds": 2.709,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": "BEAM HIT YOU",
+        "health": 239,
+        "textFits": true,
+        "textBounds": [
+          87,
+          13
+        ]
+      },
+      {
+        "seconds": 3.242,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": "BEAM HIT YOU",
+        "health": 228,
+        "textFits": true,
+        "textBounds": [
+          87,
+          13
+        ]
+      },
+      {
+        "seconds": 3.675,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": null,
+        "health": 228,
+        "textFits": true
+      },
+      {
+        "seconds": 4.493,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": null,
+        "health": 228,
+        "textFits": true
+      },
+      {
+        "seconds": 5.109,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": null,
+        "health": 228,
+        "textFits": true
+      }
+    ]
+  },
+  "candidate": {
+    "rounds": [
+      {
+        "round": 1,
+        "hpBefore": 284,
+        "hpAtStop": 218,
+        "hpAfterQuiet": 218,
+        "cooldownObserved": 4.985,
+        "displacement": 17.334
+      },
+      {
+        "round": 2,
+        "hpBefore": 284,
+        "hpAtStop": 217,
+        "hpAfterQuiet": 217,
+        "cooldownObserved": 4.984,
+        "displacement": 17.201
+      }
+    ],
+    "secondRoundCamera": [
+      {
+        "seconds": -0.288,
+        "attackerOnScreen": false,
+        "reportedHits": 2,
+        "incoming": null,
+        "health": 284,
+        "textFits": true
+      },
+      {
+        "seconds": 1.112,
+        "attackerOnScreen": false,
+        "reportedHits": 2,
+        "incoming": null,
+        "health": 284,
+        "textFits": true
+      },
+      {
+        "seconds": 1.829,
+        "attackerOnScreen": false,
+        "reportedHits": 2,
+        "incoming": null,
+        "health": 284,
+        "textFits": true
+      },
+      {
+        "seconds": 2.246,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": "HIT: REAR",
+        "health": 262,
+        "textFits": true,
+        "textBounds": [
+          58,
+          13
+        ]
+      },
+      {
+        "seconds": 2.462,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": "HIT: REAR",
+        "health": 251,
+        "textFits": true,
+        "textBounds": [
+          58,
+          13
+        ]
+      },
+      {
+        "seconds": 2.513,
+        "attackerOnScreen": false,
+        "reportedHits": 3,
+        "incoming": "HIT: RIGHT",
+        "health": 251,
+        "textFits": true,
+        "textBounds": [
+          62,
+          13
+        ]
+      },
+      {
+        "seconds": 2.596,
+        "attackerOnScreen": true,
+        "reportedHits": 3,
+        "incoming": "HIT: RIGHT",
+        "health": 239,
+        "textFits": true,
+        "textBounds": [
+          62,
+          13
+        ]
+      },
+      {
+        "seconds": 2.729,
+        "attackerOnScreen": true,
+        "reportedHits": 3,
+        "incoming": "BEAM HIT YOU",
+        "health": 239,
+        "textFits": true,
+        "textBounds": [
+          87,
+          13
+        ]
+      },
+      {
+        "seconds": 3.245,
+        "attackerOnScreen": true,
+        "reportedHits": 4,
+        "incoming": "BEAM HIT YOU",
+        "health": 217,
+        "textFits": true,
+        "textBounds": [
+          87,
+          13
+        ]
+      },
+      {
+        "seconds": 3.679,
+        "attackerOnScreen": true,
+        "reportedHits": 4,
+        "incoming": "BEAM HIT YOU",
+        "health": 217,
+        "textFits": true,
+        "textBounds": [
+          87,
+          13
+        ]
+      },
+      {
+        "seconds": 4.496,
+        "attackerOnScreen": true,
+        "reportedHits": 4,
+        "incoming": null,
+        "health": 217,
+        "textFits": true
+      },
+      {
+        "seconds": 5.112,
+        "attackerOnScreen": true,
+        "reportedHits": 4,
+        "incoming": null,
+        "health": 217,
+        "textFits": true
+      }
+    ],
+    "view": [
+      666,
+      374
+    ],
+    "usableGui": [
+      666,
+      316
+    ],
+    "touchEnabled": true,
+    "preferredInput": "Touch"
+  }
+}

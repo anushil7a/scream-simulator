@@ -2,6 +2,8 @@
 
 ## Preparing the two places for publication
 
+Players hit by a PvP beam from the side or rear now get a direction beside their health. Two Studio clients verified that the label follows a camera turn while the same hit cue is visible. A physical phone playtest should check whether players can use it to locate the shooter. [Receiving-player phone test](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)
+
 The two level-60 lightning strands keep their gold silhouette while letting more of an opponent show through at contact. Compare them from behind the shooter and across the lane, then check the same shot on a physical phone. [Level-60 Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
 
 The east gallery now has a braced, bronze-edged roof with an off-center peak visible from the fighting floor. Studio comparisons cover spawn, the east lane and a view across the Hall. A second Studio client moved around a speaker cabinet under the canopy. Server damage began after the defender cleared cover. Physical play still needs to establish whether players use the stand to orient themselves. [Matched gallery views](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)

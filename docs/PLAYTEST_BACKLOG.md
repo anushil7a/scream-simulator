@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## Locating an incoming beam on a phone
+
+In the east speaker lane, a defender facing away from an attacker saw the same BEAM HIT YOU message as when facing them. Part of the beam entered from the lower right, but the shooter was behind the camera. The rebuilt Hall uses the existing hit label next to health to show HIT: LEFT, HIT: RIGHT or HIT: REAR for a confirmed hit from that direction. A frontal or very close hit keeps its original label. The server sends a horizontal bearing sampled at the hit without the shooter's identity, distance or position. The defender's camera can turn while the short-lived label is visible. Mixed hit and dodge feedback has priority.
+
+Two local Studio clients repeated the fight. On the iPhone 7 landscape emulator both reported touch input, a 666 by 374 viewport and 666 by 316 usable GUI. During one camera turn, the cue read HIT: REAR at 2.25 seconds, HIT: RIGHT at 2.51 and BEAM HIT YOU at 2.73. The defender received no additional hit cue between those three samples. Their text measured 58, 62 and 87 pixels wide in a 116-pixel label. The side label can remain appropriate when the shooter first enters the edge of the screen. The front and rear-turn rounds ended at 218 and 217 HP from 284, with no further damage after release. The recent-hit label cleared by the 4.50-second sample during the turn round. Independent visual review found all three labels readable beside health. [Phone frames](images/defender-bearing-2026-12-08/phone-turn.jpg) / [Timed observations](images/defender-bearing-2026-12-08/native-checks.json)
+
+A separate touch-emulator run used a 567 by 318 viewport and 567 by 260 usable GUI. The compact health card showed HIT: LEFT at 44 by 11 pixels inside a 94 by 18 label. The adjacent HP value fit, and the notice shortcut and controls cleared both labels. The defender went from 284 to 230 HP, stayed there after release, and the cooldown measured 5.00 seconds. [Compact left-side hit](images/defender-bearing-2026-12-08/compact-left.png)
+
+The isolated build passed all 333 verification commands, including 99 production compilations. In both private place files only the client and server bootstrap changed, and both embedded changes matched the tested source edits. Twenty-four simulated profile acquisitions/releases and sixteen reciprocal handoffs passed.
+
+The local test drove movement, aim and microphone power by script. Player recognition during physical touch or controller play and behavior under hosted latency remain open.
+
 ## Seeing a defender through the solar beam
 
 In the east speaker lane, the level-60 beam cast a yellow halo across the defending player's upper body. A local Studio fixture held the camera, avatar, beam geometry and animation age fixed. Turning off the contact marker or particles left the halo. The largest change came from switching the two lightning strands from Neon to SmoothPlastic. The white core and hit flash remain bright. The two moving gold crests remain visible from the side. [Same cameras, original and revised strands](images/solar-beam-2026-12-08/matched-contact.jpg)

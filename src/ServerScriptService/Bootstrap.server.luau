@@ -579,6 +579,14 @@ local function destructionHint(intent,result)
  end
  return nil
 end
+local function defenderBearing(position,source)
+ if typeof(position)~="Vector3" or typeof(source)~="Vector3" then return nil end
+ local x,z=source.X-position.X,source.Z-position.Z
+ local distance=math.sqrt(x*x+z*z)
+ -- Very near sources can be on the opposite side of a third-person camera.
+ if not VoiceCombat.IsFinite(distance) or distance<=6 then return nil end
+ return Vector3.new(x/distance,0,z/distance)
+end
 local function stepSustained(p,s,now)
  local intent=s.sustained.intent
  local context=sustainedContext(p,s,now)
@@ -656,7 +664,7 @@ local function stepSustained(p,s,now)
     if h.Health<previous and now>=(ts.nextBeamCueAt or 0) then
      -- Refresh the 1.4-second defender cue at most once per second across all beams.
      ts.nextBeamCueAt=now+1
-     effect:FireClient(target.player,"SustainedDamageTaken",h)
+     effect:FireClient(target.player,"SustainedDamageTaken",h,defenderBearing(position,beam and beam.origin))
     end
    end
   elseif target.boss then
@@ -777,9 +785,9 @@ local function cast(p,request)
       eject(target,th,p.DisplayName);knockoutMessage="Player knockout"
      else
       th.Health-=sound.damage
-      if now>=(ts.nextBeamCueAt or 0) then
+      if sound.damage>0 and now>=(ts.nextBeamCueAt or 0) then
        ts.nextBeamCueAt=now+1
-       effect:FireClient(target,"SustainedDamageTaken",th)
+       effect:FireClient(target,"SustainedDamageTaken",th,defenderBearing(tr.Position,origin))
       end
       state(target)
      end

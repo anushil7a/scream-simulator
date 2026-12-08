@@ -3513,7 +3513,7 @@ connectClient(UIS.InputEnded,function(input)
  if input.KeyCode==Enum.KeyCode.ButtonL3 and academy.sprintSource and academy.sprintSource==input.UserInputType then setSprint(false) end
  if input.KeyCode==Enum.KeyCode.LeftShift and academy.sprintSource==Enum.KeyCode.LeftShift then setSprint(false) end
 end)
-connectClient(p.CharacterRemoving,function() academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.attackCueUntil=nil;academy.incomingHit.Visible=false;hitFeedback:DiscardThrough(sustainedControl and sustainedControl.sequence or hitFeedback.sequence);setSprint(false);if sustainedControl then sustainedControl:SetArmed(false) end;cancelCapture();if closeConversation then closeConversation() end end)
+connectClient(p.CharacterRemoving,function() academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil;academy.attackCueUntil=nil;academy.incomingHit.Visible=false;hitFeedback:DiscardThrough(sustainedControl and sustainedControl.sequence or hitFeedback.sequence);setSprint(false);if sustainedControl then sustainedControl:SetArmed(false) end;cancelCapture();if closeConversation then closeConversation() end end)
 connectClient(UIS.WindowFocused,function() windowFocused=true end)
 local function suspendGameplay()
  if sustainedControl then sustainedControl:SetArmed(false) end
@@ -3666,6 +3666,8 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
     else
      academy.defenderHitUntil=expires
      academy.defenderHitText=kind=="BossHit" and "BOSS HIT YOU" or kind=="TrainingHit" and "TRAINER HIT" or nil
+     academy.defenderHitBearing=kind=="SustainedDamageTaken" and typeof(id)=="Vector3" and id.Y==0
+      and math.abs(id.X*id.X+id.Z*id.Z-1)<.01 and id or nil
     end
    end
   end
@@ -3940,7 +3942,7 @@ connectClient(Run.RenderStepped,function(dt)
    if hitText.Text~=academy.attackCueText then hitText.Text=academy.attackCueText end
   end
  end
- if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end
+ if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil end
  do
   local now=os.clock()
   local hit=now<(academy.defenderHitUntil or 0)
@@ -3963,6 +3965,18 @@ connectClient(Run.RenderStepped,function(dt)
    local text=hit and dodged and "HIT + DODGE"
     or hit and (academy.defenderHitText or "BEAM HIT YOU")
     or dodged and (academy.defenderDodgeText or "BEAM DODGED") or "BODY BLOCK"
+   local bearing=hit and not dodged and academy.defenderHitBearing
+   if bearing then
+    local camera=workspace.CurrentCamera
+    local look=camera and camera.CFrame.LookVector
+    local horizontal=look and math.sqrt(look.X*look.X+look.Z*look.Z) or 0
+    if horizontal>.01 then
+     local forward=(look.X*bearing.X+look.Z*bearing.Z)/horizontal
+     local side=(look.X*bearing.Z-look.Z*bearing.X)/horizontal
+     if forward<-.72 then text="HIT: REAR"
+     elseif forward<.57 and math.abs(side)>.6 then text=side<0 and "HIT: LEFT" or "HIT: RIGHT" end
+    end
+   end
    if academy.incomingHit.Text~=text then
     academy.incomingHit.Text=text
     academy.incomingHit.TextColor3=hit and Color3.fromRGB(255,157,146) or dodged and Color3.fromRGB(147,236,192) or Color3.fromRGB(168,221,255)

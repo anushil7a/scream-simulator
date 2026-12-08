@@ -9,6 +9,7 @@ server=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 wire=server[server.index('local damageSummary=remote('):server.index('local sessions={}',server.index('local damageSummary=remote('))]
 evade=server[server.index('local function confirmBeamDodge('):server.index('local function combatChallenge(')]
 legacy=server[server.index('local function cast('):server.index('local function finishDodge(')]
+bearing=server[server.index('local function defenderBearing('):server.index('local function stepSustained(')]
 # None of the summary entry points reads client arguments or publishes health/state attributes.
 assert 'damageSummary.OnServerEvent' not in server
 assert 'damageSummary:FireAllClients' not in server
@@ -85,7 +86,9 @@ local os={clock=function()return oldTime end}
 local Config={HealQuietSeconds=12,ObjectDestruction=true,GetSound=function()return {id=1,level=1} end,Gear={Multiplier=function()return 1 end},InArena=function()return true end,PlayerKOXP=function() return 1 end}
 local vector={X=1,Y=0,Z=0,Magnitude=1,Unit=1}
 setmetatable(vector,{__sub=function(a,b)return a end})
-local function typeof(v) return v==vector and "Vector3" or type(v) end
+local origin={X=-7,Y=9,Z=0}
+local function typeof(v) return type(v)=='table' and v.X~=nil and "Vector3" or type(v) end
+local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local VoiceCombat={IsFinite=function()return true end,Cancel=function()end,Release=function()return true end,Stats=function()return {range=30,width=3,damage=40,power=1} end,Cooldown=4}
 local defended={Parent=true}
 local h={Health=5,MaxHealth=100}
@@ -94,14 +97,14 @@ s.data={level=100,sound=1};s.voice={nextCast=55};s.botRewards={}
 local sessions={[owner]=s,[defended]=defense}
 function owner:SetAttribute()end
 local function parts(p)return {},{Position=vector},p==defended and h or nil end
-local function attackOrigin()return vector end
+local function attackOrigin()return origin end
 local function canCapture()return true end
 local function beamColor()end
 local object={health=100}
 local function beamObstruction()return object and {Instance=object,Distance=12}end
 local defenderCues={}
-local effect={FireAllClients=function()end,FireClient=function(_,player,kind,humanoid)
- table.insert(defenderCues,{player,kind,humanoid})
+local effect={FireAllClients=function()end,FireClient=function(_,player,kind,humanoid,...)
+ table.insert(defenderCues,{player,kind,humanoid,payload=table.pack(...)})
 end}
 local Soccer={Hit=function()end};local BeachVolley={Hit=function()end}
 local Destruction={Damage=function(o,_,d)o.health-=d;return {health=o.health,model={GetAttribute=function()return "fixture"end}}end}
@@ -148,9 +151,17 @@ oldTime+=5;defense.dodgingUntil=0
 cast(owner,{aim=vector,power=1,sequence=3})
 check(h.Health==60 and #defenderCues==2 and defenderCues[2][1]==defended and defenderCues[2][2]=='SustainedDamageTaken' and defenderCues[2][3]==h,
  "Nonlethal legacy hit did not send a private current-avatar cue")
+local payload=defenderCues[2].payload
+check(payload.n==1 and payload[1] and payload[1].X==-1 and payload[1].Y==0 and payload[1].Z==0,
+ "Legacy hit did not send only the sampled horizontal bearing")
 oldTime+=.5
 cast(owner,{aim=vector,power=1,sequence=4})
 check(h.Health==20 and #defenderCues==2,"Legacy defender cue was not throttled independently of damage")
+oldTime+=5
+h.Health=100;origin=vector
+cast(owner,{aim=vector,power=1,sequence=5})
+check(h.Health==60 and #defenderCues==3 and defenderCues[3].payload.n==1 and defenderCues[3].payload[1]==nil,
+ "Near legacy hit did not keep a directionless cue")
 oldTime+=5
 object=nil
 Players.GetPlayers=function()return {owner}end
@@ -169,7 +180,7 @@ cast(owner,{aim=vector,power=1,sequence=7})
 check(attackMessage=="fixture hit · 60 durability left","Boss confirm replaced an explicit prop result")
 print("PASS "..n.." actual private damage summary/legacy cast assertions")
 '''
-code=setup+wire+timecases+legacy_setup+evade+legacy+legacy_checks
+code=setup+wire+timecases+legacy_setup+evade+bearing+legacy+legacy_checks
 def run(payload, expected=None):
     with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
         f.write(payload)
@@ -187,11 +198,12 @@ def run(payload, expected=None):
 
 run(code)
 if '--negative-controls' in sys.argv:
-    cue='effect:FireClient(target,"SustainedDamageTaken",th)'
+    cue='effect:FireClient(target,"SustainedDamageTaken",th,defenderBearing(tr.Position,origin))'
     assert code.count(cue)==1
     for replaced in ('','effect:FireClient(p,"SustainedDamageTaken",th)'):
         run(code.replace(cue,replaced),'Nonlethal legacy hit did not send a private current-avatar cue')
-    throttle='if now>=(ts.nextBeamCueAt or 0) then'
+    run(code.replace('defenderBearing(tr.Position,origin)','nil'),'Legacy hit did not send only the sampled horizontal bearing')
+    throttle='if sound.damage>0 and now>=(ts.nextBeamCueAt or 0) then'
     assert code.count(throttle)==1
     run(code.replace(throttle,'if true then'),'Legacy defender cue was not throttled independently of damage')
     boss_confirm='elseif bossDamage>0 and not castMessage then castMessage=string.format("Boss hit · %g damage",bossDamage)'
