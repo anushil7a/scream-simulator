@@ -84,7 +84,8 @@ function Mix:Step(now,dt,voiceActive,calibrating)
  if voiceActive then budget=math.min(budget,self.settings.LowVolume) end
  local audible=0
  for _,entry in pairs(self.entries) do
-  entry.audible=(not entry.distance or entry.distance<=self.settings.Range) and (not self.canMix or self.canMix(entry.sound,entry.stopped~=nil))
+  entry.audible=(not entry.distance or entry.distance<=self.settings.Range)
+   and (not self.canMix or self.canMix(entry.sound,entry.stopped~=nil,math.max(0,now-entry.started)))
   if entry.audible then audible+=1 end
  end
  local gain=calibrating and 0 or budget/math.max(1,audible)*self.duck
@@ -96,7 +97,7 @@ function Mix:Step(now,dt,voiceActive,calibrating)
    local release=math.clamp((now-entry.stopped)/self.settings.FadeOut,0,1)
    envelope*=1-release
   end
-  self.update(entry.sound,entry.position,(entry.audible and gain or 0)*envelope*(entry.isLocal and self.settings.LocalMultiplier or 1),pitch,entry.stopped~=nil)
+  self.update(entry.sound,entry.position,(entry.audible and gain or 0)*envelope*(entry.isLocal and self.settings.LocalMultiplier or 1),pitch,entry.stopped~=nil,age)
  end
 end
 function Mix:Destroy()

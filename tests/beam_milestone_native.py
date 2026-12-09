@@ -534,6 +534,30 @@ for _,level in ipairs({60,100}) do
  check(#rig.parts==count and beamMounts==initial+1+contactCount+count,'Pooled beam did not fully remount')
  Visuals.Destroy(rig);Visuals.Clear()
 end
+do
+ local rig=Visuals.Create()
+ local tint=Color3.fromRGB(40,160,220)
+ for tier=1,10 do
+  for _,length in ipairs({1,9,40}) do
+   Visuals.Update(rig,Vector3.zero,Vector3.zAxis,length,5,tint,tier*10,false)
+   for _,quiet in ipairs({false,true}) do
+    Visuals.Animate(rig,rig.born+.6,Vector3.zero,quiet,true,false,false,false,nil,true)
+    for _,slot in ipairs({1,2,quiet and 4 or 5}) do
+     local part=rig.parts[slot]
+     check(part.Parent==workspace and part.LocalTransparencyModifier==0 and part.Color==tint
+      and part.Material==(quiet and Enum.Material.SmoothPlastic or Enum.Material.Neon)
+      and part.Transparency>=.38 and part.Transparency<.7,'Native renderer hides or recolors a caster contour')
+    end
+    if quiet then check(#rig.parts==4 and (not rig.vfx or rig.vfx.root.Parent==nil),'Native quiet caster kept template or optional geometry') end
+    if tier==10 and not quiet then
+     for _,entry in ipairs(rig.vfx.beams) do check(entry.inst.Enabled==entry.isCore,'Caster finale kept overlapping native ribbons') end
+     for _,entry in ipairs(rig.vfx.emitters) do check(not entry.inst.Enabled,'Caster finale kept native haze') end
+    end
+   end
+  end
+ end
+ Visuals.Destroy(rig);Visuals.Clear()
+end
 print('PASS '..checks..' native-builder/manager milestone checks; Instance doubles, NOT native Studio')
 '''
 def run(source):
@@ -549,6 +573,8 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('suppressSecondary or (casterProfile and tier==10)','suppressSecondary','Caster finale kept overlapping native ribbons'),
+ ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=1\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
  ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
  ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
  ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),

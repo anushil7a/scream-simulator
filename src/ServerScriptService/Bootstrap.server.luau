@@ -122,7 +122,7 @@ local function testBeamEnd(p,s,now,ended)
   end
   s.voice.nextCast=math.max(s.voice.nextCast or 0,ready)
   s.nextCast=math.max(s.nextCast or 0,ready)
-  effect:FireAllClients("TestBeamEnd",nil,p.UserId)
+  effect:FireAllClients("TestBeamEnd",nil,p.UserId,s.testBeamSequence)
   return true
  end
  return false
@@ -1092,7 +1092,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0)
    ok,reason=testBeam.Start(p,s,authorized,localFixture,now,arg,Config.Gear.Multiplier(s.data))
    if ok then s.lastTravelCombatAt=now end
-   state(p,ok and "Silent beam test · isolated test damage · no saved rewards" or reason)
+   state(p,ok and "Beam test · isolated test damage · no saved rewards" or reason)
   end
   return
  end
@@ -1500,7 +1500,7 @@ task.spawn(function()
      for _,viewer in ipairs(Players:GetPlayers()) do
       local _,root=parts(viewer)
       if root and (root.Position-preview.origin).Magnitude<=180 then
-       effect:FireClient(viewer,"TestBeam",preview.origin,p.UserId,beamColor(p,s),preview.direction,length,preview.width,nil,preview.level)
+       effect:FireClient(viewer,"TestBeam",preview.origin,p.UserId,beamColor(p,s),preview.direction,length,preview.width,nil,preview.level,s.testBeamSequence)
       end
      end
     end

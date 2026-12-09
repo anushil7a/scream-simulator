@@ -558,13 +558,59 @@ function Visuals.IsCrowded(entries,viewer)
  end
  return false
 end
+-- Three strokes across the shaft, seen from behind the caster. Each pair of
+-- points describes one stroke in beam-local (right, up, fraction of length).
+-- The starter keeps its single straight pulse.
+local casterContours={
+ -- Echo: open upper arch. Harmonics: three staggered diagonal wavefronts.
+ {{-.95,-.12,.23},{-.60,.70,.30}, {-.60,.70,.30},{.60,.70,.42}, {.60,.70,.42},{.95,-.12,.49}},
+ {{-.85,-.55,.20},{-.28,.53,.29}, {-.28,-.55,.35},{.28,.53,.44}, {.28,-.55,.50},{.85,.53,.59}},
+ -- Quake fork and an asymmetric storm bolt.
+ {{-.92,.60,.53},{-.50,.08,.33}, {-.50,.08,.33},{.50,.08,.33}, {.50,.08,.33},{.92,.60,.53}},
+ {{-.90,.62,.22},{.42,.22,.34}, {.42,.22,.34},{-.48,-.24,.46}, {-.48,-.24,.46},{.90,-.65,.62}},
+ -- Three nova rays split at the shoulder. Sunburst cuts a wide crescent.
+ {{0,0,.30},{0,.95,.58}, {0,0,.30},{-.85,-.50,.58}, {0,0,.30},{.85,-.50,.58}},
+ {{.55,.85,.22},{-.62,.50,.34}, {-.62,.50,.34},{-.88,-.40,.48}, {-.88,-.40,.48},{.55,-.76,.63}},
+ -- A triangular prism, an open lower halo, a sharp crown and a three-arm spiral.
+ {{0,.92,.27},{-.86,-.55,.43}, {-.86,-.55,.43},{.86,-.55,.56}, {.86,-.55,.56},{0,.92,.66}},
+ {{-.85,.52,.23},{-.62,-.67,.34}, {-.62,-.67,.34},{.62,-.67,.47}, {.62,-.67,.47},{.85,.52,.60}},
+ {{-.97,-.36,.23},{-.43,.84,.37}, {-.43,.84,.37},{.16,-.22,.49}, {.16,-.22,.49},{.93,.75,.63}},
+ {{-.82,-.40,.22},{-.18,.94,.54}, {-.02,.92,.24},{.90,-.34,.56}, {.82,-.48,.26},{-.70,-.62,.58}},
+}
+local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,fork,spread)
+ local points=casterContours[tier]
+ local reach=math.min(length*.12,width*(quiet and .40 or .54+tier*.048))
+ local roll=quiet and 0 or .13*math.sin(age*(.75+tier*.10))
+ local c,s=math.cos(roll),math.sin(roll)
+ local across=(right*c+up*s)*reach
+ local vertical=(up*c-right*s)*reach
+ local stroke=math.min(length*.015,width*(quiet and .027 or (.021+.014*spread)*(1-tier*.018)))
+ local alpha=quiet and .44 or .38+.19*(1-spread)+.006*tier
+ local material=quiet and Enum.Material.SmoothPlastic or Enum.Material.Neon
+ local function point(p)
+  -- A ripple runs along the filament; shared junctions still meet under motion.
+  local ripple=quiet and 0 or .09*(math.sin(14*p[3]-age*4)-math.sin(14*p[3]))
+  return origin+dir*(length*p[3])+across*(p[1]+ripple*p[2])+vertical*(p[2]-ripple*p[1])
+ end
+ local function segment(i)
+  line(rig,point(points[i]),point(points[i+1]),stroke,color,alpha,material)
+ end
+ segment(1);segment(3)
+ line(rig,origin,origin+dir*length,radius*(fork and .047 or .13),color,fork and .84 or .36)
+ if not quiet then
+  local diameter=math.min(radius*1.25,width*.65)
+  local depth=math.min(length,radius*.22,diameter*.18)
+  line(rig,origin+dir*(length-depth),origin+dir*length,diameter,color,rig.contactPosition and .86 or .58,Enum.Material.SmoothPlastic)
+ end
+ segment(5)
+end
 local function nearRenderedSegment(rig,point,radius)
  local offset=point-rig.origin
  local along=math.clamp(offset:Dot(rig.direction),0,rig.length)
  local separation=offset-rig.direction*along
  return separation:Dot(separation)<=radius*radius
 end
-function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,suppressSecondary,guardCamera,avatar)
+function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,suppressSecondary,guardCamera,avatar,ownCast)
  if not rig.origin then return end
  local distance=(viewer-rig.origin).Magnitude
  -- Protect the camera and the local silhouette when an incoming beam crosses either.
@@ -603,7 +649,15 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local quietCollar=quiet and high and distance<=Style.FarDistance
   local crowdedCollar=isRoblox and detailed and high and suppressSecondary
   local launchCollar=quietCollar or crowdedCollar
-  if launchCollar then
+  local casterProfile=ownCast and tier>0 and distance<=Style.FarDistance and length>=1
+  local spread=1
+  if casterProfile and not quiet then
+   local sightline=origin+dir*(length*.5)-viewer
+   local alignment=sightline.Magnitude>.001 and dir:Dot(sightline.Unit) or 0
+   local projectedLength=length*math.sqrt(math.max(0,1-alignment*alignment))
+   spread=math.clamp(projectedLength/(width*3),0,1)
+  end
+  if launchCollar and not casterProfile then
    -- Reuse the hidden shell slot for a short, still cue at the caster.
    local collarRadius=width*(.24+tier*.012)*Style.WidthScale(rig.level,true)*.72
    local offset=math.min(length*.2,.7)
@@ -617,7 +671,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,origin+dir*offset,origin+dir*(offset+span),collarRadius,color,.42,Enum.Material.SmoothPlastic)
    end
   end
-  if quiet then
+  if casterProfile then
+   casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,fork,spread)
+  elseif quiet then
    -- A matte shaft and thin lit spine leave floor warnings readable.
    if not launchCollar then
     line(rig,origin,finish,radius*.72,color,.83,Enum.Material.SmoothPlastic)
@@ -648,7 +704,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,finish-dir*math.min(length,.12),finish,radius*.8,color,.55)
    end
   end
-  if not quiet and distance<=Style.FarDistance then
+  if not casterProfile and not quiet and distance<=Style.FarDistance then
    -- Thin axial ignition streak, never a launch sphere.
    line(rig,origin,origin+dir*math.min(length,1.5),radius*.12,color,.18,Enum.Material.SmoothPlastic)
   end
@@ -718,6 +774,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     helixFirst=rig.used+1
     local segments=spec.strands*12/2
     local thickness=math.min(.42,width*.060,length*.068)
+    local railAlpha=.14
+    if casterProfile then
+     thickness*=.56+.17*spread
+     railAlpha=.40+.16*(1-spread)
+    end
     if rig.helixTint~=color then
      rig.helixTint=color
      rig.helixTintWarm=color:Lerp(white,.22)
@@ -734,7 +795,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       local reach=math.min(radius*.85,crownRadius(depth))*math.sin(t*math.pi)^.36
       local point=origin+dir*depth+offset(phase,reach)
       local taper=.48+.52*math.sin((i-.5)*math.pi/segments)
-      line(rig,previous,point,thickness*taper,tint,.14,Enum.Material.Neon)
+      line(rig,previous,point,thickness*taper,tint,railAlpha,Enum.Material.Neon)
       previous=point
      end
     end
@@ -774,12 +835,27 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     -- The bend moves continuously; adjacent segments share one elbow.
     local bolts=spec.sparks/2
     for bolt=1,bolts do
-     local drift=age*5.2+bolt*2.4
-     local head=length*(.38+.57*bolt/bolts+.018*math.sin(drift))
+     local drift,head,angle
      local span=math.min(length*.13,width*.92)
+     if tier==5 then
+      -- Three rays share one shoulder and open together before the target.
+      drift=age*4
+      head=length*(.84+.025*math.sin(drift))
+      span=math.min(length*.18,width*1.15)
+      angle=bolt*2*math.pi/bolts+.16*math.sin(drift)
+     elseif tier==7 then
+      -- Two opposed pairs pass down the beam as a wave; each stays inside its lane.
+      local pair=math.floor((bolt-1)/2)
+      drift=age*3.6+pair*math.pi
+      head=length*(.40+pair*.35+.075*math.sin(drift))
+      angle=(bolt-1)*math.pi+pair*math.pi*.5+.3*math.sin(drift)
+     else
+      drift=age*5.2+bolt*2.4
+      head=length*(.38+.57*bolt/bolts+.018*math.sin(drift))
+      angle=bolt*2.4+.38*math.sin(drift)
+     end
      local base=math.min(width*.16,length*.04)
      local bend=math.min(width*(.28+.10*math.sin(drift+.8)),length*.09)
-     local angle=bolt*2.4+.38*math.sin(drift)
      local foot=origin+dir*(head-span)+offset(angle,base)
      local elbow=origin+dir*(head-span*(.54+.16*math.cos(drift)))+offset(angle+.35*math.sin(drift*1.3),bend)
      local tip=origin+dir*head+offset(angle+.18,base*.65)
@@ -831,13 +907,17 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     -- The imported starter column would fill the fork's open channel.
     if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end
    else
-    syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary)
+    -- The two authored finale rails carry the winding motion. A narrow core
+    -- leaves the floor readable without a second stack of luminous ribbons.
+    syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10))
    end
    local hasVfx=not quiet and not fork and rig.vfx~=nil
    local detailTint=rig.used>5 and color:Lerp(accent,.35)
    for i=1,rig.used do
     local p=rig.parts[i]
-    if i==1 then
+    if casterProfile and (i==1 or i==2 or i==(quiet and 4 or 5)) then
+     p.LocalTransparencyModifier=0
+    elseif i==1 then
      p.LocalTransparencyModifier=launchCollar and 0 or 1
     elseif i==2 and hasVfx then
      p.LocalTransparencyModifier=1

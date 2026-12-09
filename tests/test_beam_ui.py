@@ -1,4 +1,4 @@
-"""Actual guarded Client UI and silent effect branch, mocked services/layout only."""
+"""Actual guarded Client UI and audition branch, mocked services/layout only."""
 from pathlib import Path
 import subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
@@ -20,11 +20,15 @@ local function loadClientDependency()return Module end;local function clientChec
 local data={settings={},devAccess=true,testBeamAvailable=true,testBeamActive=false,testBeamPower=0,testBeamCooldown=0}
 local windowFocused=true;local modal={Visible=false};local conversationPanel={Visible=false}
 local GuiService={MenuIsOpen=false,MenuOpened='menu'}
-local UIS={WindowFocusReleased='blur',GetFocusedTextBox=function()return nil end}
+local mouse={X=95,Y=95};local centerAim=false
+local function usesCenterAim()return centerAim end
+local UIS={GetMouseLocation=function()return mouse end,WindowFocusReleased='blur',GetFocusedTextBox=function()return nil end}
 local flight=false;local p={CharacterRemoving='respawn',GetAttribute=function()return flight end}
-local devPanel={Visible=true,GetPropertyChangedSignal=function()return 'visible'end}
-local aimGui={};local Enum={TextXAlignment={Center=1}}
-local workspace={CurrentCamera={ViewportSize={X=800,Y=600},ViewportPointToRay=function(_,x,y)check(x==400 and y==300,'Test beam did not use viewport center');return {Origin=23,Direction=1}end}}
+local devPanel={Visible=true,AbsolutePosition={X=0,Y=0},AbsoluteSize={X=196,Y=230},GetPropertyChangedSignal=function()return 'visible'end}
+local aimGui={AbsolutePosition={X=0,Y=-36}};local Enum={TextXAlignment={Center=1}}
+local view=setmetatable({X=800,Y=600},{__div=function(v,d)return {X=v.X/d,Y=v.Y/d}end})
+local rayX,rayY
+local workspace={CurrentCamera={ViewportSize=view,ViewportPointToRay=function(_,x,y)rayX,rayY=x,y;return {Origin=23,Direction=1}end}}
 local testContent={};local gold={};local muted={};local connections={};local cleanups={};local controls={};local sent={}
 local action={FireServer=function(_,verb,arg)table.insert(sent,{verb,arg})end}
 local Run={Heartbeat='tick'}
@@ -34,7 +38,11 @@ local function label(_,text,size,pos)local b={Text=text,Size=size,Position=pos};
 local function connectClient(signal,fn)connections[signal]=fn end
 local function ownClient(fn)table.insert(cleanups,fn)end
 local function cancelCapture()end
-local function aimRay()error("Normal mic/cursor aim must not be used for Test Beam")end
+local nearbyTarget
+local function aimRay(pixel)
+ local ray=workspace.CurrentCamera:ViewportPointToRay(pixel.X,pixel.Y)
+ return ray,nil,nil,nearbyTarget or ray.Origin+ray.Direction*1000
+end
 '''
 capability=s[s.index('function academy.testToolsAllowed()'):s.index('\ndevPanel=frame',s.index('function academy.testToolsAllowed()'))]
 setup+=capability+'\n'
@@ -42,6 +50,11 @@ checks=r'''
 local function last()return sent[#sent]end
 connections.tick()
 check(controls.TestBeam.Text=='TEST BEAM','Action label')
+data.level=79;connections.tick()
+local testSoundLabel
+for _,item in ipairs(controls)do if item.Name=='TestBeamPower' then testSoundLabel=item end end
+check(testSoundLabel and testSoundLabel.Text=='TEST SOUND · LEVEL 70 · 50%','Tester did not identify temporary audio tier')
+data.level=1
 local crosshair;for _,v in ipairs(controls)do if v.Name=='TestBeamCrosshair' then crosshair=v end end
 check(crosshair and crosshair.Visible,'Test center crosshair missing')
 for _,name in ipairs({'BeamZero','BeamLess','BeamMore','BeamFull','TestBeam'})do
@@ -50,9 +63,18 @@ for _,name in ipairs({'BeamZero','BeamLess','BeamMore','BeamFull','TestBeam'})do
 end
 controls.BeamZero.call();controls.TestBeam.call();check(#sent==0,'Zero fired from UI')
 controls.BeamFull.call();controls.BeamLess.call();controls.TestBeam.call();check(last()[1]=='TestBeamBegin' and last()[2].power==90 and last()[2].aim==1023,'UI power/aim mapping')
+check(rayX==400 and rayY==300,'Panel click aimed at its own UI')
+mouse={X=650,Y=180};nearbyTarget=42;now+=.14;connections.tick()
+check(last()[2].aim==42,"Test cursor failed to converge on the nearby live-aim target")
+check(rayX==650 and rayY==180 and crosshair.Position.X==636,'Free mouse failed to steer the next pulse and reticle')
+mouse={X=95,Y=249};now+=.14;connections.tick()
+check(rayX==650 and rayY==180,'Panel hover redirected beam into UI')
+centerAim=true;now+=.14;connections.tick()
+check(rayX==400 and rayY==300,'Hybrid input switch did not restore center aiming')
+centerAim=false;nearbyTarget=nil
 connections.tick();check(controls.TestBeam.Text=='STOP TEST BEAM','Stop affordance missing')
 data.testBeamActive=true;data.testBeamPower=90;connections.tick()
-local actual=false;for _,v in ipairs(controls)do if v.Text=='Active: 90% · silent / visual only' then actual=true end end
+local actual=false;for _,v in ipairs(controls)do if v.Text=='Active: 90% · preview' then actual=true end end
 check(actual,'Acknowledged power missing')
 controls.TestBeam.call();check(last()[1]=='TestBeamStop','Click did not stop')
 for _,signal in ipairs({'visible','blur','menu','respawn'})do
@@ -63,23 +85,23 @@ end
 devPanel.Visible=true;controls.TestBeam.call();flight=true;connections.tick();check(last()[1]=='TestBeamStop','Flight and beam overlap');check(not crosshair.Visible,'Crosshair shown during flight');flight=false
 controls.TestBeam.call();cleanups[1]();check(last()[1]=='TestBeamStop','Retirement did not stop')
 workspace.CurrentCamera=nil;data.testBeamActive=false;local before=#sent;controls.TestBeam.call();check(#sent==before,'Absent camera fired')
-workspace.CurrentCamera={ViewportSize={X=320,Y=240},ViewportPointToRay=function(_,x,y)check(x==160 and y==120,'Resized viewport center mismatch');return {Origin=10,Direction=2}end}
+workspace.CurrentCamera={ViewportSize=setmetatable({X=320,Y=240},getmetatable(view)),ViewportPointToRay=function(_,x,y)check(x==160 and y==120,'Resized viewport center mismatch');return {Origin=10,Direction=2}end}
 UIS.TouchEnabled=true;controls.TestBeam.call();check(last()[1]=='TestBeamBegin' and last()[2].aim==2010,'Touch aim differs from desktop center');controls.TestBeam.call()
 -- New damaging mode is only described when the server explicitly advertises it.
 local function shown(text)for _,v in ipairs(controls)do if v.Text==text then return true end end;return false end
 data.testBeamDamageAvailable=true;data.testBeamActive=false;connections.tick()
-check(shown('Silent · bosses and test PvP') and shown('Enter the boss ring at its level.'),'Local boss requirement missing')
+check(shown('Hits bosses and test players') and shown('Enter the boss ring at its level.'),'Local boss requirement missing')
 localFlightTools=false;capability=true;connections.tick()
-check(shown('Silent · damages other testers in PvP') and shown('Both players need a test session.'),'Online mode claims boss damage or lacks isolation instructions')
+check(shown('Hits other testers in PvP') and shown('Both players need a test session.'),'Online mode claims boss damage or lacks isolation instructions')
 localFlightTools=true;capability=nil
 controls.TestBeam.call();data.testBeamActive=true;data.testBeamPower=90;connections.tick()
-check(shown('Active: 90% · silent test damage'),'Real server active power lost in damage mode')
+check(shown('Active: 90% · test damage'),'Real server active power lost in damage mode')
 controls.TestBeam.call();data.testBeamActive=false
 for _,invalid in ipairs({false,1,'true'})do
  data.testBeamDamageAvailable=invalid;connections.tick()
- check(shown('Silent visual preview · no damage'),'Nonboolean damage capability advertised damaging beam')
+ check(shown('Preview · no damage'),'Nonboolean damage capability advertised damaging beam')
 end
-data.testBeamDamageAvailable=nil;connections.tick();check(shown('Silent visual preview · no damage'),'Legacy/missing State falsely advertises damage')
+data.testBeamDamageAvailable=nil;connections.tick();check(shown('Preview · no damage'),'Legacy/missing State falsely advertises damage')
 -- Online UI starts rejected and never infers a scope from client game IDs.
 localFlightTools=false;capability=nil;academy.refreshTesterTools()
 check(not controls.TestBeam.Visible and academyLayout==false,'Online controls appeared without server capability')
@@ -97,23 +119,34 @@ data.devAccess=true;data.testBeamAvailable=true;capability=nil
 localFlightTools=true;capability=false;academy.refreshTesterTools();check(not controls.TestBeam.Visible,'Local startup fallback overrode explicit server denial')
 capability='true';academy.refreshTesterTools();check(not controls.TestBeam.Visible,'Local fallback accepted malformed replicated capability')
 capability=nil;academy.refreshTesterTools();check(controls.TestBeam.Visible,'Guarded local startup fallback lost')
--- Separate effect path has no attackAudio/playGameplayCue globals at all.
+-- The audition uses the same beam mixer, with a separate key and only for the caster.
 local removed,updated;local sustainedBeams={Remove=function(_,key)removed=key end,Update=function(_,key)updated=key end}
+local pulses,stops,audioRemoved={},{},{}
+local attackAudio={
+ Pulse=function(_,key,_,_,isLocal,tier,distance,sequence)table.insert(pulses,{key,isLocal,tier,distance,sequence})end,
+ Stop=function(_,key,_,sequence)table.insert(stops,{key,sequence})end,
+ Remove=function(_,key)table.insert(audioRemoved,key)end,
+}
 local pos={};local position={};setmetatable(position,{__sub=function()return {Magnitude=1}end})
 p.Character={FindFirstChild=function()return {Position=position}end}
-local Players={GetPlayerByUserId=function(_,id)return id==7 end}
+p.UserId=7
+local Players={GetPlayerByUserId=function(_,id)return id==7 or id==9 end}
 local function typeof()return 'Color3'end
-local function effect(kind,id,length)
- local aura={};local direction={};local beamWidth=4;local attackLevel=10
+local function effect(kind,id,length,attackLevel,audioSequence)
+ local aura=kind=='TestBeamEnd' and audioSequence or {};local direction={};local beamWidth=4
 __EFFECT_FRAGMENT__
 end
-localFlightTools=false;capability=nil;effect('TestBeam',7,20);check(updated==nil,'Test FX without server capability')
-capability=true;effect('TestBeam',7,20);check(updated=='test:7','Authorized online FX not rendered');updated=nil;capability=nil
-localFlightTools=true;effect('TestBeam',7,20);check(updated=='test:7','Test visuals missing/disturb normal beam key')
-effect('TestBeamEnd',7);check(removed=='test:7','End did not clear test beam')
+localFlightTools=false;capability=nil;effect('TestBeam',7,20,1,4);check(updated==nil and #pulses==0,'Test FX without server capability')
+capability=true;effect('TestBeam',7,20,1,4);check(updated=='test:7','Authorized online FX not rendered');updated=nil;capability=nil
+check(#pulses==1 and pulses[1][1]=='test:7' and pulses[1][2] and pulses[1][3]==1 and pulses[1][4]==1 and pulses[1][5]==4,
+ 'Authorized audition did not receive local starter tier and sequence')
+localFlightTools=true;effect('TestBeam',7,20,59,5);check(updated=='test:7','Test visuals missing/disturb normal beam key')
+check(#pulses==2 and pulses[2][3]==50 and pulses[2][5]==5,'Audition did not use the temporary level tier')
+effect('TestBeam',9,20,100,6);check(updated=='test:9' and #pulses==2,'A bystander test cast was audible')
+effect('TestBeamEnd',7,nil,nil,5);check(removed=='test:7' and stops[1][1]=='test:7' and stops[1][2]==5,'End did not clear matching test beam audio')
 updated=nil;effect('TestBeam',8,20);check(updated==nil and removed=='test:8','Unknown attacker admitted')
-effect('TestBeam',7,0);check(removed=='test:7','Zero length not cleared')
-print('PASS '..checks..' actual Test Beam UI/silent-effect checks; mocked services and layout')
+effect('TestBeam',7,0,100,6);check(removed=='test:7' and audioRemoved[1]=='test:7' and #pulses==2,'Zero length not cleared')
+print('PASS '..checks..' actual Test Beam UI/audition checks; mocked services and layout')
 '''.replace('__EFFECT_FRAGMENT__',fx)
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
  path=Path(f.name);f.write(setup+ui+checks)

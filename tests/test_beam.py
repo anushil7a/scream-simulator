@@ -49,11 +49,14 @@ local b,ended=Beam.Step(p,s,true,true,0)
 check(b and not ended and b.length==30 and b.width==4 and b.power==100,'Actual L1 100% geometry changed')
 check(b.origin==head.Position and b.direction.Z==-1,'Server origin/validated direction not used')
 local active=s.testBeam
+check(s.testBeamSequence==1,'First audition did not get a server sequence')
 check(not Beam.Start(p,s,true,true,.01,req(100),1)and s.testBeam==active,'Duplicate Begin replaced/reset run')
+check(s.testBeamSequence==1,'Duplicate Begin refreshed audition sequence')
 check(Beam.Stop(s,.1)and s.testBeam==nil and s.testBeamReadyAt==5.1,'Stop did not preserve cooldown')
 check(not Beam.Stop(s,100)and s.testBeamReadyAt==5.1,'Repeated stop amplified cooldown')
 check(not Beam.Start(p,s,true,true,5,req(100),1),'Cooldown bypass')
 check(Beam.Start(p,s,true,true,5.1,req(100),1),'Cooldown never recovered')
+check(s.testBeamSequence==2,'Second audition reused the first sequence')
 Beam.Stop(s,5.1)
 for _,mode in ipairs({'auth','studio','game','place','fixture','flag','truthy'})do
  p,s=fresh();studio=mode~='studio';game.GameId=mode=='game'and 1 or 0;game.PlaceId=mode=='place'and 1 or 0;flag=mode~='flag'
@@ -177,7 +180,7 @@ s.sprintRequested=true;dispatch(p,'Sprint',false);check(s.sprintRequested==false
 local held=s.testBeam;dispatch(p,'SustainedBegin',{sequence=1,power=1,aim=V.new(0,0,-10)})
 check(s.testBeam==held,'Preview input entered normal voice path')
 dispatch(p,'TestBeamStop',{});check(s.testBeam==held,'Malformed Stop ended preview')
-dispatch(p,'TestBeamStop',nil);check(not s.testBeam and #events==1 and events[1][1]=='TestBeamEnd','Saturated Stop did not clear once via silent event')
+dispatch(p,'TestBeamStop',nil);check(not s.testBeam and #events==1 and events[1][1]=='TestBeamEnd' and events[1][4]==s.testBeamSequence,'Saturated Stop did not send the matching end sequence once')
 local ready=s.testBeamReadyAt;local stateCount=#states
 for i=1,100 do dispatch(p,'TestBeamStop',nil)end
 check(#events==1 and #states==stateCount and s.testBeamReadyAt==ready,'Repeated Stop amplified output/cooldown')

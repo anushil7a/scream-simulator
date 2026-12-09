@@ -665,10 +665,10 @@ local function usesCenterAim()
  local input=UIS.PreferredInput
  return input==Enum.PreferredInput.Touch or input==Enum.PreferredInput.Gamepad
 end
-local function aimRay()
+local function aimRay(viewportPixel)
  local camera=workspace.CurrentCamera
  if not camera or camera.ViewportSize.X<2 or camera.ViewportSize.Y<2 then return nil end
- local location=usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation()
+ local location=viewportPixel or (usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation())
  local ray=camera:ViewportPointToRay(location.X,location.Y)
  local params=RaycastParams.new();params.FilterDescendantsInstances={p.Character};params.FilterType=Enum.RaycastFilterType.Exclude;params.RespectCanCollide=true
  local hit=workspace:Raycast(ray.Origin,ray.Direction*1000,params)
@@ -1801,8 +1801,22 @@ do
  testContent.XP.Modal=true
  do
   local TestBeamTools=loadClientDependency(script.Parent,"TestBeamTools");if not clientCheckpoint() then return end
-  -- ScreamAim has ScreenInsets.None: its center matches ViewportPointToRay,
-  -- independent of the cursor sitting over a Test Tools button or the top inset.
+  -- Use the last world cursor position while the tester operates the panel.
+  -- Touch and gamepad aim through the camera center.
+  local lastWorldPixel
+  local function testAimPixel(camera)
+   local center=camera.ViewportSize/2
+   if usesCenterAim() then lastWorldPixel=nil;return center end
+   local mouse=UIS:GetMouseLocation()
+   local corner,size=devPanel.AbsolutePosition,devPanel.AbsoluteSize
+   -- AbsolutePosition shares the Roblox GUI inset; mouse and camera share the full viewport.
+   local left,top=corner.X-aimGui.AbsolutePosition.X,corner.Y-aimGui.AbsolutePosition.Y
+   if mouse.X<left or mouse.X>=left+size.X or mouse.Y<top or mouse.Y>=top+size.Y then
+    lastWorldPixel=mouse
+   end
+   if lastWorldPixel and lastWorldPixel.X>=0 and lastWorldPixel.Y>=0 and lastWorldPixel.X<camera.ViewportSize.X and lastWorldPixel.Y<camera.ViewportSize.Y then return lastWorldPixel end
+   return center
+  end
   local testAim=label(aimGui,"+",UDim2.fromOffset(28,28),UDim2.new(.5,-14,.5,-14),26,gold)
   testAim.Name="TestBeamCrosshair";testAim.TextXAlignment=Enum.TextXAlignment.Center;testAim.Visible=false
   local testAimHint=label(aimGui,"TEST AIM",UDim2.fromOffset(100,20),UDim2.new(.5,-50,.5,18),11,gold)
@@ -1817,17 +1831,17 @@ do
    aim=function()
     local camera=workspace.CurrentCamera
     if not camera or camera.ViewportSize.X<2 or camera.ViewportSize.Y<2 then return nil end
-    local ray=camera:ViewportPointToRay(camera.ViewportSize.X/2,camera.ViewportSize.Y/2)
-    -- No microphone or UI-position raycast. The server excludes the
-    -- character and clips this far-point intent against authoritative cover.
-    return ray.Origin+ray.Direction*1000
+    -- Use the same world point as live aiming so a nearby target lines up
+    -- with the cursor when the camera is offset from the avatar's head.
+    local _,_,_,point=aimRay(testAimPixel(camera))
+    return point
    end,
    send=function(verb,payload) action:FireServer(verb,payload) end,
   })
   local previewControls={}
-  local powerLabel=label(testContent,"BEAM TEST · Power 50%",UDim2.new(1,-4,0,22),UDim2.fromOffset(0,0),12,gold)
+  local powerLabel=label(testContent,"TEST SOUND · LEVEL 1 · 50%",UDim2.new(1,-4,0,22),UDim2.fromOffset(0,0),12,gold)
   powerLabel.Name="TestBeamPower";powerLabel.Visible=false;table.insert(previewControls,powerLabel)
-  local explanation=label(testContent,"Silent visual preview · no damage",UDim2.new(1,-4,0,20),UDim2.fromOffset(0,22),10,muted)
+  local explanation=label(testContent,"Preview · no damage",UDim2.new(1,-4,0,20),UDim2.fromOffset(0,22),10,muted)
   explanation.Visible=false;table.insert(previewControls,explanation)
   for i,item in ipairs({{"BeamZero","0%",0},{"BeamLess","-10%",-10},{"BeamMore","+10%",10},{"BeamFull","100%",100}}) do
    local b=button(testContent,item[1],item[2],UDim2.new(.25,-4,0,44),UDim2.new((i-1)*.25,0,0,44),function()
@@ -1837,7 +1851,7 @@ do
   end
   local fire=button(testContent,"TestBeam","TEST BEAM",UDim2.new(1,-4,0,44),UDim2.fromOffset(0,92),function() if not academy.testToolsAllowed() then return end;cancelCapture();testBeam:Toggle() end)
   fire.Selectable=true;fire.Visible=false;table.insert(previewControls,fire)
-  local status=label(testContent,"Aim at +, then click Test Beam.",UDim2.new(1,-4,0,22),UDim2.fromOffset(0,138),10,muted)
+  local status=label(testContent,"Click Test Beam, then move the mouse.",UDim2.new(1,-4,0,22),UDim2.fromOffset(0,138),10,muted)
   status.Name="TestBeamStatus";status.Visible=false;table.insert(previewControls,status)
   function academy.refreshTesterTools()
    local allowed=academy.testToolsAllowed()
@@ -1852,18 +1866,23 @@ do
    testBeam:Tick()
    testAim.Visible=testBeamAllowed() and (data.testBeamAvailable==true or testBeam.running)
    testAimHint.Visible=testAim.Visible
+   if testAim.Visible and workspace.CurrentCamera then
+    local pixel=testAimPixel(workspace.CurrentCamera)
+    testAim.Position=UDim2.fromOffset(pixel.X-14,pixel.Y-14)
+    testAimHint.Position=UDim2.fromOffset(pixel.X-50,pixel.Y+18)
+   else lastWorldPixel=nil end
    local damaging=data.testBeamDamageAvailable==true
-   local description=damaging and (localFlightTools and "Silent · bosses and test PvP" or "Silent · damages other testers in PvP") or "Silent visual preview · no damage"
+   local description=damaging and (localFlightTools and "Hits bosses and test players" or "Hits other testers in PvP") or "Preview · no damage"
    if explanation.Text~=description then explanation.Text=description end
-   powerLabel.Text=string.format("BEAM TEST · Power %d%%",testBeam.power)
+   powerLabel.Text=string.format("TEST SOUND · LEVEL %d · %d%%",math.max(1,math.floor((data.level or 1)/10)*10),testBeam.power)
    fire.Text=testBeam.running and "STOP TEST BEAM" or "TEST BEAM"
-   status.Text=data.testBeamActive==true and string.format(damaging and "Active: %d%% · silent test damage" or "Active: %d%% · silent / visual only",data.testBeamPower or 0)
+   status.Text=data.testBeamActive==true and string.format(damaging and "Active: %d%% · test damage" or "Active: %d%% · preview",data.testBeamPower or 0)
     or (data.testBeamCooldown or 0)>0 and string.format("Cooldown: %.1fs",data.testBeamCooldown)
     or p:GetAttribute("TestFlight")==true and "Turn Fly off to test the beam."
     or data.testBeamAvailable~=true and "Authorized test session required."
     or testBeam.power==0 and "0% · no beam. Increase power to test."
     or damaging and (localFlightTools and "Enter the boss ring at its level." or "Both players need a test session.")
-    or "Aim at +, then click Test Beam."
+    or (usesCenterAim() and "Aim with the crosshair." or "Click Test Beam, then move the mouse.")
   end)
   connectClient(devPanel:GetPropertyChangedSignal("Visible"),function() if not devPanel.Visible then testBeam:Stop() end end)
   connectClient(UIS.WindowFocusReleased,function() testBeam:Stop() end)
@@ -2746,7 +2765,7 @@ render=function()
   for _,style in ipairs(Config.Sounds) do
    if style.level>data.level and (not nextStyle or style.level<nextStyle.level) then nextStyle=style end
    if sustainedRules and style.id==data.sound then
-    noStyleSoundEquipped=not attackAudioSettings.AssetForLevel(style.level)
+    noStyleSoundEquipped=not attackAudioSettings.FallbackForLevel(style.level)
    end
   end
   local milestone=card(noStyleSoundEquipped and 86 or 70)
@@ -2778,7 +2797,7 @@ render=function()
   for _,s in ipairs(Config.Sounds) do
    local c=card(sustainedRules and (narrow and 108 or 64) or (narrow and 150 or 76))
    if data.signalDeckPass==true then ShopUI.SignalDeckSkin(c) end
-   local noStyleSound=sustainedRules and not attackAudioSettings.AssetForLevel(s.level)
+   local noStyleSound=sustainedRules and not attackAudioSettings.FallbackForLevel(s.level)
    label(c,s.name.."  /  LEVEL "..s.level..(noStyleSound and "\nNO STYLE SOUND" or ""),UDim2.new(1,narrow and -28 or -156,0,(narrow or sustainedRules) and 44 or 26),UDim2.fromOffset(14,8),17,gold)
    if not sustainedRules then
    label(c,s.description,UDim2.new(1,narrow and -28 or -158,0,narrow and 40 or 25),UDim2.fromOffset(14,narrow and 54 or 36),13)
@@ -3693,18 +3712,30 @@ if sustainedControl then
 
 end
 connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence)
- -- The test packet deliberately returns before all attack/gameplay audio paths.
  if kind=="TestBeamEnd" then
-  if sustainedBeams then sustainedBeams:Remove("test:"..tostring(id)) end
+  local key="test:"..tostring(id)
+  if sustainedBeams then sustainedBeams:Remove(key) end
+  if id==p.UserId then attackAudio:Stop(key,os.clock(),aura) end
   return
  end
  if kind=="TestBeam" then
   if not academy.testToolsAllowed() or not sustainedBeams then return end
   local key="test:"..tostring(id)
   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-  if not Players:GetPlayerByUserId(id) or not root or (root.Position-pos).Magnitude>180 or length<.05 then sustainedBeams:Remove(key);return end
+  local distance=root and (root.Position-pos).Magnitude
+  local now=os.clock()
+  if not Players:GetPlayerByUserId(id) or not distance or distance>180 or length<.05 then
+   sustainedBeams:Remove(key)
+   if id==p.UserId then attackAudio:Remove(key,now) end
+   return
+  end
   local color=typeof(aura)=="Color3" and aura or Config.Auras[aura] or Config.Auras.Gold
-  sustainedBeams:Update(key,os.clock(),pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
+  sustainedBeams:Update(key,now,pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
+  if id==p.UserId and type(attackLevel)=="number" and type(audioSequence)=="number" then
+   -- Audition the temporary level locally without changing the equipped sound.
+   local tier=math.max(1,math.floor(attackLevel/10)*10)
+   attackAudio:Pulse(key,now,pos,true,tier,distance,audioSequence)
+  end
   return
  end
  if kind=="SustainedDamageTaken" or kind=="BossHit" or kind=="TrainingHit" or kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" or kind=="BeamBodyBlocked" then
@@ -4361,7 +4392,7 @@ connectClient(Run.RenderStepped,function(dt)
     local ownTestKey="test:"..p.UserId
     for id,entry in pairs(sustainedBeams.entries) do
      local incoming=type(id)=="number" and id~=p.UserId
-     BeamVisuals.Animate(entry.visual,now,viewer,data.settings.reducedShake,(contactAllowed and entry.visual.contactSequence==attack.sequence)==true,platformReducedMotion,crowded and id~=p.UserId and id~=ownTestKey,incoming,avatar)
+     BeamVisuals.Animate(entry.visual,now,viewer,data.settings.reducedShake,(contactAllowed and entry.visual.contactSequence==attack.sequence)==true,platformReducedMotion,crowded and id~=p.UserId and id~=ownTestKey,incoming,avatar,id==p.UserId or id==ownTestKey)
     end
    end
   end

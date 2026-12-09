@@ -298,6 +298,70 @@ for _,e in ipairs(cases)do
   Visuals.Destroy(r)
  end
 end
+-- Compare each shooter's three strokes along the aim axis, independent of
+-- width, color and distance. The same open shape must survive reduced mode.
+do
+ local r=Visuals.Create()
+ local prior={}
+ for tier=1,10 do
+  local profiles={}
+  for _,quiet in ipairs({false,true}) do
+   local width=4+3*(tier*10-1)/99
+   local length=30+.25*(tier*10-1)
+   Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,width,color,tier*10,quiet)
+   local function sample(age)
+    Visuals.Animate(r,r.born+age,Vector3.zero,quiet,true,false,false,false,nil,true)
+    local silhouette={}
+    local extent=0
+    for _,slot in ipairs({1,2,quiet and 4 or 5}) do
+     local p=r.parts[slot]
+     check(p.Material==(quiet and Enum.Material.SmoothPlastic or Enum.Material.Neon) and p.Color==color
+      and p.Transparency>=.38 and p.Transparency<.7 and p.Size.Y<=width*.035,
+      'Caster filament lost its tint, translucency or slender profile')
+     local tip=p.CFrame.Target
+     for _,v in ipairs({p.CFrame.Position*2-tip,tip}) do
+      check(v.Z>length*.16 and v.Z<length*.75,'Caster stroke covers the muzzle or endpoint')
+      local xy=vec(v.X,v.Y,0)
+      extent=math.max(extent,xy.Magnitude)
+      table.insert(silhouette,xy)
+     end
+    end
+    check(extent>width*.32 and extent<=width*(quiet and .50 or 1.14),'Caster marks collapse into the spine or overfill its shoulders')
+    for i,xy in ipairs(silhouette) do silhouette[i]=xy/extent end
+    return silhouette
+   end
+   profiles[quiet]=sample(0)
+   local later=sample(.9)
+   if quiet then check(#r.parts==4,'Quiet caster exceeded its existing part budget') end
+   for i,v in ipairs(later) do
+    local change=(profiles[quiet][i]-v).Magnitude
+    if quiet then check(change<.00001,'Reduced caster contour moves') end
+   end
+  end
+  for i,v in ipairs(profiles[true]) do
+   check((v-profiles[false][i]).Magnitude<.00001,'Reduced caster loses the regular profile')
+  end
+  local function viewStroke(viewer)
+   Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,5,color,tier*10,false)
+   Visuals.Animate(r,r.born+.4,viewer,false,true,false,false,false,nil,true)
+   return r.parts[1].Size.Y,r.parts[1].Transparency
+  end
+  local alignedWidth,alignedAlpha=viewStroke(vec(0,0,-10))
+  local sideWidth,sideAlpha=viewStroke(vec(20,0,20))
+  check(alignedWidth<sideWidth*.75 and alignedAlpha>sideAlpha+.15,'Foreshortened caster filament stayed heavy')
+  if tier==10 then
+   local rail=r.parts[34]
+   check(rail.Size.Y<.28 and rail.Transparency>=.4,'Caster finale rail still washes out the endpoint')
+  end
+  for _,other in ipairs(prior) do
+   local separation=0
+   for i,v in ipairs(profiles[true]) do separation=math.max(separation,(other[i]-v).Magnitude) end
+   check(separation>.53,'Two caster contours share the same firing-view silhouette')
+  end
+  table.insert(prior,profiles[true])
+ end
+ Visuals.Destroy(r)
+end
 -- Sample full-detail muzzle wraps and 30 distinct ages on both short and long casts.
 for _,level in ipairs({90,100}) do
  for _,length in ipairs({4,22,40,72}) do
@@ -353,6 +417,9 @@ def main():
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
   cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
+  cases += [(style,visual.replace('local points=casterContours[tier]','local points=casterContours[1]'),'Two caster contours share the same firing-view silhouette'),
+            (style,visual.replace('projectedLength/(width*3)','1'),'Foreshortened caster filament stayed heavy'),
+            (style,visual.replace('local roll=quiet and 0 or .13','local roll=.13'),'Reduced caster contour moves')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
             (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
             (style,visual.replace('collarRadius/math.sqrt(2)','collarRadius'),'Quiet crest escaped its existing radius')]

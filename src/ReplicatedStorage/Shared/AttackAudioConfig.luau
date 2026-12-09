@@ -18,32 +18,37 @@ local Settings = {
  Timeout = .5,
  FadeIn = .12,
  FadeOut = .16,
+ OwnerLoadGrace = .22,
  MaxLifetime = 4.5, -- independent cleanup if an end packet is lost
- StarterFallback = {
-  Name = "se_battle_90",
-  SourceFile = "vault/Audio/SFX/SciFi_Magic_Abilities/se_battle_90.ogg",
-  AssetId = "",
-  MinLevel = 1,
-  MaxLevel = 9,
-  Duration = 3.154,
- },
+}
+-- The shared stock sample supplies a loud body after its impact transient.
+local fallbackAsset="rbxasset://sounds/impact_explosion_03.mp3"
+local function cue(startSpeed,endSpeed,sweepTime,flangeRate,pulseRate,pulseDepth)
+ return {Asset=fallbackAsset,StartSpeed=startSpeed,EndSpeed=endSpeed,SweepTime=sweepTime,
+  FlangeRate=flangeRate,PulseRate=pulseRate,PulseDepth=pulseDepth}
+end
+local fallbackByLevel = {
+ [1] = cue(1.65, 1.30, .14, 1.1, 2, .11),
+ [10] = cue(1.72, .96, .27, 3, 4, .36),
+ [20] = cue(1.10, 1.42, .34, 6, 6, .24),
+ [30] = cue(1.50, 1.15, .65, .65, 2.8, .28),
+ [40] = cue(.82, 1.19, .46, 8, 8, .18),
+ [50] = cue(1.30, .81, .29, 2, 3.4, .26),
+ [60] = cue(.69, 1.16, .71, 10, 6.8, .34),
+ [70] = cue(.78, .94, .42, 4.2, 5.4, .40),
+ [80] = cue(.94, .56, .89, .52, 1.8, .25),
+ [90] = cue(.59, .87, .34, 6.7, 7.4, .43),
+ [100] = cue(.46, .62, 1.15, .28, 2.4, .29),
 }
 function Settings.AssetForLevel(level)
  if type(level)~="number" or level%1~=0 then return nil end
  local id=Settings.AssetsByLevel[level]
  if id~=nil then return "rbxassetid://"..id end
- local fb=Settings.StarterFallback
- if fb and level>=fb.MinLevel and level<=fb.MaxLevel and type(fb.AssetId)=="string" and fb.AssetId:match("^%d+$") then
-  return "rbxassetid://"..fb.AssetId
- end
  return nil
 end
 function Settings.FallbackForLevel(level)
  if type(level)~="number" or level%1~=0 then return nil end
- local asset=Settings.AssetForLevel(level)
- if asset~=nil then return asset end
- local fb=Settings.StarterFallback
- if fb and level>=fb.MinLevel and level<=fb.MaxLevel then return fb.Name end
- return nil
+ if level>=1 and level<=9 then return fallbackByLevel[1] end
+ return fallbackByLevel[level]
 end
 return Settings

@@ -153,6 +153,27 @@ for _,level in ipairs({40,50,60,70,80,90,100}) do
  local samples={}
  for step=0,12 do
   Visuals.Animate(r,r.born+step/30,Vector3.zero,false)
+  if level==50 then
+   local rays={}
+   for ray=0,2 do
+    local elbow=r.parts[first+ray*2].CFrame.Target
+    local tip=r.parts[first+ray*2+1].CFrame.Target
+    rays[ray+1]=vec(elbow.X,elbow.Y,0).Unit
+    check(tip.Z>30*.8 and tip.Z<30*.9 and near(tip.Z,r.parts[first+1].CFrame.Target.Z),
+     'Supernova rays must meet at one depth before the endpoint')
+   end
+   check((rays[1]+rays[2]+rays[3]).Magnitude<.001,'Supernova rays lost their three-way radial spread')
+  elseif level==70 then
+   local centers={}
+   for pair=0,1 do
+    local left=r.parts[first+pair*4].CFrame.Target
+    local right=r.parts[first+pair*4+2].CFrame.Target
+    check(near(left.Z,right.Z) and near(left.X,-right.X) and near(left.Y,-right.Y),
+     'Prism pulse lost its opposing pair')
+    centers[pair+1]=left.Z
+   end
+   check(centers[2]-centers[1]>30*.15,'Prism pulse pairs merged in flight')
+  end
   for slot=first,first+spec.sparks-1,2 do
    local a,b=r.parts[slot],r.parts[slot+1]
    local foot=a.CFrame.Position*2-a.CFrame.Target
@@ -303,7 +324,9 @@ def main():
     run(source, baseline)
     if args.negative_controls:
         cases = [
-            ('local drift=age*5.2+bolt*2.4', 'local drift=bolt*2.4', 'Lightning just rotates or slides a fixed branch'),
+            ('drift=age*5.2+bolt*2.4', 'drift=bolt*2.4', 'Lightning just rotates or slides a fixed branch'),
+            ('bolt*2*math.pi/bolts', 'bolt*math.pi/bolts', 'Supernova rays lost their three-way radial spread'),
+            ('(bolt-1)*math.pi+pair*math.pi*.5', '(bolt-1)*math.pi*.5+pair*math.pi*.5', 'Prism pulse lost its opposing pair'),
             ('width*(.28+.10*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
             ('line(rig,elbow,tip,weight,color,alpha,material)', 'line(rig,foot,tip,weight,color,alpha,material)', 'Branch legs lost their common moving elbow'),
             ('detailed and 1.35 or 1.65', 'detailed and 1.36 or 1.65', 'Original beam property changed'),
@@ -316,7 +339,7 @@ def main():
             ('local coreLimit,contactLimit=24*5,16', 'local coreLimit,contactLimit=24*5,0', 'Contact complexity changed'),
             ('detail=Style.MaxParts-coreLimit-contactLimit', 'detail=Style.MaxParts-coreLimit', 'Contact pressure starved beam core'),
             ('partKind[part]=nil;inUse[kind]-=1', 'partKind[part]=nil', 'Contact complexity changed'),
-            ('rig.contactPosition and .86 or .58', 'rig.contactPosition and .58 or .58', 'Confirmed hit did not fade the endpoint lens'),
+            ('suppressSecondary and .95 or rig.contactPosition and .86 or .58', 'suppressSecondary and .95 or .58', 'Confirmed hit did not fade the endpoint lens'),
             ('for _,part in ipairs(rig.contact.parts) do release(part) end', 'for _,part in ipairs(rig.contact.parts) do end', 'Contact complexity changed'),
             ('local from=center+radial*inner;local to=center+radial*extent', 'local from=center;local to=center+radial*extent', 'Contact stroke lost open center'),
             ('local to=center+radial*extent', 'local to=center-radial*extent', 'Contact stroke not radial/outward'),

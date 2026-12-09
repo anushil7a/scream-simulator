@@ -12,8 +12,10 @@ end
 local actual=0;for _ in pairs(Settings.AssetsByLevel) do actual+=1 end
 assert(count==10 and actual==10,"Missing or unexpected audio tier")
 assert(Settings.AssetForLevel(1)==nil and Settings.AssetForLevel(15)==nil and Settings.AssetForLevel(nil)==nil,"Unassigned tier played an unrelated sound")
-assert(Settings.StarterFallback.Name=="se_battle_90","Wrong starter fallback name")
-assert(Settings.FallbackForLevel(1)=="se_battle_90" and Settings.FallbackForLevel(9)=="se_battle_90","Wrong starter fallback for level 1-9")
-assert(Settings.FallbackForLevel(10)=="rbxassetid://112589551277234","FallbackForLevel(10) did not return level 10 asset")
+assert(Settings.FallbackForLevel(1)==Settings.FallbackForLevel(9),"Starter fallback does not cover levels 1-9")
+for level in pairs(expected) do
+ local preset=Settings.FallbackForLevel(level)
+ assert(preset and preset.Asset:match("^rbxasset://sounds/"),"Missing client-bundled fallback for level "..level)
+end
 assert(Settings.FallbackForLevel(15)==nil,"FallbackForLevel(15) should be nil")
-print("PASS 12 exact owner audio mapping and unassigned-tier checks")
+print("PASS owner audio mapping, starter range and 11 playable fallback tiers")

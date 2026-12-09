@@ -1,6 +1,6 @@
 # Owner-selected attack audio
 
-The owner supplied these Roblox audio IDs on November 9, 2026 for the corresponding equipped scream tiers. `Shared/AttackAudioConfig.AssetsByLevel` is the runtime mapping. Level 1 stays voice-only because no starter effect was supplied.
+The owner supplied these Roblox audio IDs on November 9, 2026 for the corresponding equipped scream tiers. `Shared/AttackAudioConfig.AssetsByLevel` is the runtime mapping. Level 1 uses a shaped cue built from a Roblox client sound. The other ten tiers have their own client-bundled cues when the selected recording is slow to load or unavailable.
 
 | Scream unlock level | Roblox audio asset ID | Loaded duration |
 | --- | --- | --- |
@@ -19,11 +19,11 @@ All ten returned `Success` and `IsLoaded=true` in a silent local Studio check (p
 
 ## Playback and selectable beam mix
 
-The server latches the equipped scream style when it accepts an attack and sends that style with beam updates. Each listener resolves the attacker's tier, independently of their own level. One sound plays once per active attacker at its original pitch (`PlaybackSpeed=1`, `Looped=false`); updates move its emitter without restarting the recording. Short clips finish naturally. Longer clips fade when the attack ends, with a 0.16-second cosmetic tail. Combat remains capped at four seconds with a five-second cooldown after attack end.
+The server latches the equipped scream style when it accepts an attack and sends that style with beam updates. Each listener resolves the attacker's tier independently of their own level. If the owner's recording is still unavailable after 0.22 seconds, the emitter switches to the bundled cue for that cast. The owner's recording keeps its original pitch and plays as a one-shot. Bundled cues share the body of Roblox's client-bundled impact sound, using pitch sweeps, flange and rhythmic modulation tuned by tier. The bundled cue sustains while the beam is active. Pulse updates move its emitter without restarting it. Playing cues fade when the attack ends, with a 0.16-second tail. The authorized Test Beam button uses the temporary level for a local audition.
 
 Up to four active/fading sounds share a combined Sound.Volume budget: NORMAL (default) is 0.40 and LOW retains the original 0.24, multiplied by a dedicated 0.65 SoundGroup. The nominal non-speaking aggregate ceilings before EQ/spatial attenuation are 0.26 and 0.156. This is not a measured sound-pressure level or perceived-loudness guarantee. Local attacks retain a further 0.7 multiplier. When the existing voice-active flag is true at a mix update, NORMAL is capped back to the LOW budget before existing ducking toward 0.4, preserving the previous voice-active ceiling rather than making local speech-triggered effects stronger. EQ still reduces low/mid/high bands by 3/3/4 dB. Calibration applies zero at the next mix update. No player voice gain, recording or transport changes are introduced.
 
-Fade-in is 0.12 seconds; missing beam updates expire after 0.5 seconds; an independent 4.5-second lifetime protects cleanup if end messages are lost. Spatial range is 70 studs. Settings has a session-only BEAM SFX NORMAL/LOW/OFF cycle, separate from CITY AUDIO, gameplay cues and Roblox voice controls. OFF stops and destroys current emitters immediately; re-enabling waits for a fresh valid beam pulse. The original scheduled mix update (roughly every 0.15 seconds, given the current frame loop) remains, so mode gain/ducking/calibration are not instantaneous and cannot guarantee feedback prevention. Level 1 still has no assigned beam effect. See [level-control review](../../docs/BEAM_AUDIO_LEVELS_REVIEW.md).
+Fade-in lasts 0.12 seconds. Missing beam updates expire after 0.5 seconds, and a 4.5-second lifetime bounds cleanup if an end message is lost. Spatial range is 70 studs. Settings has a session-only BEAM STYLE SFX NORMAL/LOW/OFF cycle, separate from CITY AUDIO, gameplay cues and Roblox voice controls. OFF stops and destroys current emitters immediately. Re-enabling waits for a valid beam pulse. The client advances the mixer each render frame. [Level-control review](../../docs/BEAM_AUDIO_LEVELS_REVIEW.md) · [Cadence review](../../docs/AUDIO_CADENCE_REVIEW.md)
 
 ## Remaining checks
 
