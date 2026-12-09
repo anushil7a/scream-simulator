@@ -19,6 +19,108 @@ local function group(parent,name)
     m.Name,m.ModelStreamingMode,m.Parent=name,Enum.ModelStreamingMode.Atomic,parent
     return m
 end
+local function stormbreakApproach(parent)
+    local model=group(parent,"Stormbreak Coast approach")
+    local mat=Enum.Material
+    local stone=Color3.fromRGB(196,185,159)
+    local edging=Color3.fromRGB(112,125,116)
+    local teal=Color3.fromRGB(48,83,81)
+    local cedar=Color3.fromRGB(115,88,68)
+    local ivory=Color3.fromRGB(247,231,192)
+    local spine={
+        vec(80,0,250),vec(80,0,263),vec(98,0,276),vec(120,0,288),
+        vec(132,0,303),vec(132,0,366),vec(136,0,380),vec(146,0,402),
+    }
+
+    -- Each flat triangle is a pair of right wedges, meeting along a vertical face.
+    local function triangle(name,color,a,b,c)
+        local ab,ac,bc=b-a,c-a,c-b
+        if ab.Magnitude>bc.Magnitude and ab.Magnitude>ac.Magnitude then a,c=c,a
+        elseif ac.Magnitude>bc.Magnitude then a,b=b,a end
+        ab,ac,bc=b-a,c-a,c-b
+        local back=bc.Unit
+        local right=ac:Cross(ab).Unit
+        local up=bc:Cross(right).Unit
+        local height=math.abs(ab:Dot(up))
+        block(model,name,CFrame.fromMatrix((a+b)/2,right,up,back),
+            vec(.064,height,math.abs(ab:Dot(back))),color,mat.Limestone,false,true)
+        block(model,name,CFrame.fromMatrix((a+c)/2,-right,up,-back),
+            vec(.064,height,math.abs(ac:Dot(back))),color,mat.Limestone,false,true)
+    end
+
+    local function paving(name,color,halfWidth,y)
+        local left,right={},{}
+        for i,point in ipairs(spine) do
+            local previous=(point-spine[math.max(1,i-1)])
+            local following=(spine[math.min(#spine,i+1)]-point)
+            if i==1 then previous=following end
+            if i==#spine then following=previous end
+            local side=vec(previous.Z,0,-previous.X).Unit
+            local nextSide=vec(following.Z,0,-following.X).Unit
+            local bisector=(side+nextSide).Unit
+            local offset=bisector*(halfWidth/side:Dot(bisector))
+            if i==#spine then
+                -- Finish at the north edge of CoastalWalk between its existing paving joints.
+                offset-=following*(offset.Z/following.Z)
+            end
+            local center=point+vec(0,y,0)
+            left[i],right[i]=center+offset,center-offset
+        end
+        for i=1,#spine-1 do
+            triangle(name,color,left[i],right[i],right[i+1])
+            triangle(name,color,left[i],right[i+1],left[i+1])
+        end
+    end
+    paving("Limestone edge",edging,8.7,.076)
+    paving("Limestone walk",stone,7.9,.118)
+
+    local function wayfinder(name,x,y,z,arrowTilt)
+        local postHeight=y+.25
+        for _,side in {-1,1} do
+            block(model,"Cedar sign post",V(x+side*4.1,postHeight/2,z+.14),
+                vec(.44,postHeight,.5),cedar,mat.Wood,true)
+        end
+        local face=block(model,name,V(x,y,z),vec(11.7,2.34,.28),teal,mat.Wood,true)
+        local gui=Instance.new("SurfaceGui")
+        gui.Name="Stormbreak direction"
+        gui.Face=Enum.NormalId.Front
+        gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+        gui.CanvasSize=Vector2.new(350,70)
+        gui.LightInfluence=.15
+        gui.Parent=face
+        local label=Instance.new("TextLabel")
+        label.Name="Destination"
+        label.BackgroundTransparency=1
+        label.Position=UDim2.fromOffset(66,6)
+        label.Size=UDim2.fromOffset(278,58)
+        label.Font=Enum.Font.GothamBold
+        label.Text="STORMBREAK COAST"
+        label.TextColor3=ivory
+        label.TextScaled=true
+        label.Parent=gui
+        local arrow=Instance.new("Frame")
+        arrow.Name="Arrow"
+        arrow.BackgroundTransparency=1
+        arrow.Position=UDim2.fromOffset(12,14)
+        arrow.Size=UDim2.fromOffset(42,42)
+        arrow.Rotation=arrowTilt
+        arrow.Parent=gui
+        for _,stroke in {{21,21,32,0},{14,15,18,-45},{14,27,18,45}} do
+            local line=Instance.new("Frame")
+            line.AnchorPoint=Vector2.new(.5,.5)
+            line.Position=UDim2.fromOffset(stroke[1],stroke[2])
+            line.Size=UDim2.fromOffset(stroke[3],5)
+            line.BackgroundColor3=ivory
+            line.BorderSizePixel=0
+            line.Rotation=stroke[4]
+            line.Parent=arrow
+        end
+    end
+    -- The boards face down-route players. Their left arrow points toward world +X.
+    wayfinder("Garden landing wayfinder",68,5.9,271,45)
+    wayfinder("Coast road wayfinder",128,5.9,399,0)
+end
+
 local function gallery(parent,deg)
     local origin=V(-440,0,350)*CF(0,math.rad(deg),0)
     local model=group(parent,"Titan Stadium · raked gallery")
@@ -191,6 +293,34 @@ local function chronosShopWalk(parent)
         local x,z,yaw=table.unpack(site)
         local frontage=V(x,32,z)*CF(0,math.rad(yaw),0)
         block(walk,"Flush shop threshold",frontage*V(0,.031,-11.76),vec(4.5,.08,9.7),threshold,Enum.Material.Pavement,false).CastShadow=false
+    end
+end
+
+local function chronosRetainingTerrace(parent)
+    local terrace=group(parent,"Chronos · retaining terrace")
+    local inner,north,south=-520,-338,-259
+    local function course(name,west,bottom,top,tint,material)
+        local width,height=inner-west,top-bottom
+        local x,y=(inner+west)/2,(bottom+top)/2
+        block(terrace,name,V(x,y,(north+south)/2),vec(width,height,south-north),tint,material,true)
+        for _,side in {-1,1} do
+            local endZ=side==1 and north or south
+            -- Continue each course around a splayed return into the original cliff.
+            local pose=CFrame.fromMatrix(vec(x,y,endZ-side*4.5),Vector3.yAxis*side,-Vector3.xAxis,Vector3.zAxis*side)
+            block(terrace,name.." return",pose,vec(height,width,9),tint,material,true,true)
+        end
+    end
+    local mat=Enum.Material
+    course("Coastal footing",-528.7,-.18,3.2,Color3.fromRGB(125,119,108),mat.Slate)
+    course("Dressed retaining wall",-527,3.16,30.25,Color3.fromRGB(151,140,123),mat.Limestone)
+    course("Workshop coping",-527.45,30.21,32,Color3.fromRGB(178,165,143),mat.Limestone)
+    for _,z in {-312.5,-284} do
+        for bay=0,4 do
+            -- Shallow alternating ashlar blocks mark the shared structural bays.
+            local width=bay%2==0 and 2.7 or 2.15
+            block(terrace,"Rusticated pier block",V(-527,5.85+bay*5.4,z),vec(.72,5.32,width),
+                Color3.fromRGB(161,151,134),mat.Limestone,true)
+        end
     end
 end
 
@@ -410,10 +540,52 @@ local function renewPalmCrowns(parent)
     end
 end
 
+local function renewCoastalPalms(parent)
+    local template=script.Parent:FindFirstChild("CoastalPalmCrown")
+    local finishing=parent.Parent:FindFirstChild("Map10Finishing")
+    local landmarks=finishing and finishing:FindFirstChild("Landmark")
+    if not (landmarks and template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart",true)) then
+        return
+    end
+
+    for index=0,5 do
+        local name="LandmarkCoastPalm"..index
+        local trunk=landmarks:FindFirstChild(name.."Trunk")
+        if not (trunk and trunk:IsA("BasePart")) then continue end
+        local blades={}
+        for blade=0,5 do
+            local old=landmarks:FindFirstChild(name.."Canopy"..blade)
+            if old and old:IsA("BasePart") and not old.CanCollide and not old.CanQuery then
+                table.insert(blades,old)
+            end
+        end
+        if #blades~=6 then continue end
+
+        local crown=template:Clone()
+        crown.Name=name.." feathered crown"
+        crown.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+        for _,part in crown:GetDescendants() do
+            if part:IsA("BasePart") then
+                part.Anchored=true
+                part.CanCollide,part.CanQuery,part.CanTouch=false,false,false
+            end
+        end
+        -- The template spans 12 studs and its pivot meets the collar at the trunk top.
+        local variation=1+(index%3-1)*.07
+        local top=trunk.CFrame*V(0,trunk.Size.Y/2,0)
+        crown:ScaleTo(trunk.Size.Y*variation/12)
+        crown:PivotTo(top*CF(0,index*1.07,0))
+        crown.Parent=parent
+        for _,old in blades do old:Destroy() end
+    end
+end
+
 return function(parent)
     nexusPlazaTrees(parent)
     nexusCivicTerraces(parent)
     renewPalmCrowns(parent)
+    renewCoastalPalms(parent)
+    stormbreakApproach(parent)
     titanResonator(parent)
     amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
@@ -421,5 +593,6 @@ return function(parent)
     workshop(parent,-519,-298,17,-91,true)
     workshop(parent,-516,-270,10,-96)
     workshop(parent,-447,-225,11,170)
+    chronosRetainingTerrace(parent)
     chronosShopWalk(parent)
 end

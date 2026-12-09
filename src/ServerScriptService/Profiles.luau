@@ -56,6 +56,8 @@ function Profiles.Sanitize(raw)
         for _,id in ipairs({"FoundNick","NickChampion","FirstBeam"}) do if raw.achievements[id]==true then data.achievements[id]=true end end
     end
     data.coins=wholeNumber(raw.coins,0,0,1000000000)
+    local day=raw.dailySignalDay
+    if type(day)=="number" and day>=0 and day<=100000 and day%1==0 then data.dailySignalDay=day end
     data.level,data.xp=Config.Progression.Normalize(raw.level,raw.xp)
     Config.Gear.Sanitize(data,raw)
     if type(raw.combatChallenges)=="table" then

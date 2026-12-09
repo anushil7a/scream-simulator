@@ -579,6 +579,14 @@ local function destructionHint(intent,result)
  end
  return nil
 end
+local function defenderBearing(position,source)
+ if typeof(position)~="Vector3" or typeof(source)~="Vector3" then return nil end
+ local x,z=source.X-position.X,source.Z-position.Z
+ local distance=math.sqrt(x*x+z*z)
+ -- Very near sources can be on the opposite side of a third-person camera.
+ if not VoiceCombat.IsFinite(distance) or distance<=6 then return nil end
+ return Vector3.new(x/distance,0,z/distance)
+end
 local function stepSustained(p,s,now)
  local intent=s.sustained.intent
  local context=sustainedContext(p,s,now)
@@ -656,7 +664,7 @@ local function stepSustained(p,s,now)
     if h.Health<previous and now>=(ts.nextBeamCueAt or 0) then
      -- Refresh the 1.4-second defender cue at most once per second across all beams.
      ts.nextBeamCueAt=now+1
-     effect:FireClient(target.player,"SustainedDamageTaken",h)
+     effect:FireClient(target.player,"SustainedDamageTaken",h,defenderBearing(position,beam and beam.origin))
     end
    end
   elseif target.boss then
@@ -777,9 +785,9 @@ local function cast(p,request)
       eject(target,th,p.DisplayName);knockoutMessage="Player knockout"
      else
       th.Health-=sound.damage
-      if now>=(ts.nextBeamCueAt or 0) then
+      if sound.damage>0 and now>=(ts.nextBeamCueAt or 0) then
        ts.nextBeamCueAt=now+1
-       effect:FireClient(target,"SustainedDamageTaken",th)
+       effect:FireClient(target,"SustainedDamageTaken",th,defenderBearing(tr.Position,origin))
       end
       state(target)
      end
@@ -1292,8 +1300,8 @@ local function joined(p)
  s.characterAddedConnection=p.CharacterAdded:Connect(spawn);if p.Character then task.spawn(spawn,p.Character) end
  stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())
  state(p,loadMessage or (Config.ResonanceLayout
-  and ("Fight after spawn shield ends. The cyan "
-   ..(Config.ResonanceTravel and "overworld" or "training").." portal is on the safe apron.")
+  and ("PvP past blue line once shield ends.\n"
+   ..(Config.ResonanceTravel and "Overworld" or "Training").." portal behind spawn.")
   or "Welcome · train for XP, unlock beam styles, and explore the coast"),nil,false,
   (localFixture or not loadMessage) and "welcome" or nil)
 end

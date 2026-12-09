@@ -1,13 +1,11 @@
--- prepare_civic_shrub.py prepends the normalized owner-supplied OBJ.
--- Bake only in disposable Studio; export ServerStorage.CivicShrubs locally.
+-- Offline foliage bake. The preparation script supplies triangle groups and a palette.
 assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
 local groups=game:GetService("HttpService"):JSONDecode(sourceJson)
 local storage=game:GetService("ServerStorage")
-assert(not storage:FindFirstChild("CivicShrubs"),"Shrub template already exists")
+assert(not storage:FindFirstChild(templateName),"Foliage template already exists")
 local geometry=game:GetService("GeometryService")
 local template=Instance.new("Model")
-template.Name="CivicShrubs"
-local colors={Color3.fromRGB(70,112,62),Color3.fromRGB(93,133,71),Color3.fromRGB(112,149,79),Color3.fromRGB(85,121,66)}
+template.Name=templateName
 local function unite(parts)
 	if #parts==1 then return parts[1] end
 	local rest=table.clone(parts)
@@ -49,7 +47,7 @@ for i,group in groups do
 	foliage.Color=colors[i];foliage.Material=Enum.Material.SmoothPlastic
 	foliage.Parent=template
 end
-assert(#template:GetChildren()==4)
+assert(#template:GetChildren()==#colors)
 template.WorldPivot=CFrame.identity
 template.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
 template.Parent=storage

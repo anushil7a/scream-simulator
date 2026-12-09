@@ -5,7 +5,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-source = source[source.index('local function stepSustained('):source.index('local function cast(')]
+source = source[source.index('local function defenderBearing('):source.index('local function cast(')]
 setup = '''
 local Healing=require('../src/ReplicatedStorage/Shared/Healing')
 local Config={HealQuietSeconds=Healing.QuietSeconds}

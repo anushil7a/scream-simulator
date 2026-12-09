@@ -44,6 +44,7 @@ def assemble(c):
 local ShopUI=m.shop;local selected='Shop';local render;local closeMenu;local clientDestroyed=false;local clientConnections={};local button=ui.button
 local modal={Visible=false};local gui={AbsoluteSize={X=720,Y=720},Destroy=function()f.destroyed=true end}
 local GuiService={}
+local buttonFeedback={play=function()end}
 local textFocus;local UIS={PreferredInput={Name="KeyboardAndMouse"},InputBegan={},GetFocusedTextBox=function()return textFocus end}
 local content={Size={X={Offset=-40}},CanvasPosition={X=0,Y=40},AbsoluteCanvasSize={Y=600},AbsoluteWindowSize={Y=200},GetChildren=function()return {}end}
 
@@ -271,6 +272,8 @@ for _,result in ipairs({'error','success'})do
  f.tab('Shop');check(#f.stats().views==4,'Deferred callback broke unchanged reopen')
  for _,name in ipairs({'Screams','Quests','Style','Map','Settings','Shop'})do
   f.activateTab(name);check(f.selected()==name and f.modal.Visible,'Visible tab switch failed: '..name)
+  f.activateTab(name);check(f.selected()==name and not f.modal.Visible,'Visible selected tab did not close: '..name)
+  f.toggle();check(f.selected()==name and f.modal.Visible,'Menu did not reopen the selected tab: '..name)
  end
  check(#f.stats().views==4,'Visible Shop switch missing views')
  f.closeX();f.destroy();f.modal.Visible=true;f.activateTab('Style')
@@ -281,8 +284,8 @@ check(fresh.modal.Visible and fresh.selected()=='Style' and #fresh.priceJobs()==
 fresh.activateTab('Shop')
 check(fresh.modal.Visible and fresh.sent==1 and #fresh.priceJobs()==4,'Moving to Shop missed its refresh')
 fresh.activateTab('Shop')
-check(fresh.modal.Visible and fresh.sent==1,'Tapping selected Shop closed or refreshed it')
-fresh.toggle();fresh.toggle()
+check(not fresh.modal.Visible and fresh.sent==1 and #fresh.stats().views==0,'Tapping selected Shop failed to close and clear views')
+fresh.toggle()
 check(fresh.modal.Visible and fresh.selected()=='Shop' and fresh.sent==2,'Reopening did not respect the last tab')
 check(fresh.redrawFocus('gamepad'),'Redrawing a focused card jumped to a different tab')
 check(not fresh.redrawFocus('other tab'),'Redraw stole intentional focus on another tab')
@@ -356,11 +359,11 @@ else:
  assert client.index('local function closeMenu()')<client.index('button(modal,"Close","X"'), 'Close registered before helper initialization'
  run(client)
  if a.negative_controls:
-  callback_guard='if clientDestroyed or not modal.Visible then return end\n  if selected~=name then toggleTab(name) end'
-  mutants=[(callback_guard, 'if selected~=name then toggleTab(name) end', 'Hidden tab callback rebuilt subscriptions or changed selection: Screams'),(callback_guard, 'if not modal.Visible then return end; if selected~=name then toggleTab(name) end', 'Destroyed tab callback rebuilt subscriptions'),('elseif k==Enum.KeyCode.B then toggle()','elseif k==Enum.KeyCode.B then do end','Close wiring retained views: keyB'),(next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')),next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')).replace('closeMenu()','modal.Visible=false'),'Close wiring retained views: closeX'),('if modal.Visible then closeMenu()\n elseif academy.starterGearReady','if modal.Visible then modal.Visible=false\n elseif academy.starterGearReady','Close wiring retained views: toggle'),('if not opening then closeMenu();return end','if not opening then modal.Visible=false;return end','Close wiring retained views: sameTab'),('cancelCapture();closeMenu();if devPanel','cancelCapture();modal.Visible=false;if devPanel','Close wiring retained views: closeConversation'),('renderedMenuKey=nil;renderRevision+=1','renderRevision+=1','Unchanged key reopen lost subscriptions'),('renderedMenuKey=nil;renderRevision+=1','renderedMenuKey=nil','Pending scroll survived close'),('ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)','ownClient(function() modal.Visible=false;renderedMenuKey=nil end)','Pending scroll survived close: destroy'),
+  callback_guard='if clientDestroyed or not modal.Visible then return end\n  toggleTab(name)'
+  mutants=[(callback_guard, 'toggleTab(name)', 'Hidden tab callback rebuilt subscriptions or changed selection: Shop'),(callback_guard, 'if not modal.Visible then return end; toggleTab(name)', 'Destroyed tab callback rebuilt subscriptions'),('elseif k==Enum.KeyCode.B then buttonFeedback.play();toggle()','elseif k==Enum.KeyCode.B then do end','Close wiring retained views: keyB'),(next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')),next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')).replace('closeMenu()','modal.Visible=false'),'Close wiring retained views: closeX'),('if modal.Visible then closeMenu()\n elseif academy.starterGearReady','if modal.Visible then modal.Visible=false\n elseif academy.starterGearReady','Close wiring retained views: toggle'),('if not opening then closeMenu();return end','if not opening then modal.Visible=false;return end','Close wiring retained views: sameTab'),('cancelCapture();closeMenu();if devPanel','cancelCapture();modal.Visible=false;if devPanel','Close wiring retained views: closeConversation'),('renderedMenuKey=nil;renderRevision+=1','renderRevision+=1','Unchanged key reopen lost subscriptions'),('renderedMenuKey=nil;renderRevision+=1','renderedMenuKey=nil','Pending scroll survived close'),('ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)','ownClient(function() modal.Visible=false;renderedMenuKey=nil end)','Pending scroll survived close: destroy'),
    ('local selected="Style";local render','local selected="Shop";local render','Fresh menu did not open earned gear first'),
-   ('if selected~=name then toggleTab(name) end','if selected~=name then selected=name;render() end','Moving to Shop missed its refresh'),
-   ('if selected~=name then toggleTab(name) end','toggleTab(name)','Tapping selected Shop closed or refreshed it'),
+   (callback_guard, 'if clientDestroyed or not modal.Visible then return end; selected=name;render()', 'Visible selected tab did not close: Screams'),
+   (callback_guard, 'if clientDestroyed or not modal.Visible then return end; if selected~=name then toggleTab(name) end','Visible selected tab did not close: Screams'),
    ('   GuiService.SelectedObject=tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),

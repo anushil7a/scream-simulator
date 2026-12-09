@@ -66,7 +66,8 @@ check(meter.Position.x==14 and meter.Position.y==164 and meter.Position.x+meter.
 meterLayout(750,323,true)
 check(meter.Position.x==-115 and meter.Position.y==-96 and meter.Size.y==84 and meter.RecentAmplitude.Visible,
  'Full meter did not restore after resize')
-local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput,earlyReach)
+local function visibility(active,selected,paused,touch,view,selection,routeStatus,preview,fighterReady,progress,voice,marPosition,preferredInput,earlyReach,hideQuestHUD)
+ academy.hideQuestHUD=hideQuestHUD
  local Config={ResonanceLayout=preview and {} or nil}
  local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
  local UIS={PreferredInput=preferredInput or (touch and 'touch' or 'keyboard')}
@@ -111,7 +112,7 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  return tracked.Visible,academy.guidePanel.Visible,academy.trainingGuideButton.Visible,academy.guideText.Text
 end
 local track,route,guide,text=visibility(false,true)
-check(route and not track and not guide and text=='Training courtyard\nFollow the markers · 42 studs N','Selected route does not replace idle progress')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Selected route does not replace idle progress')
 track,route,guide=visibility(true,true)
 check(track and not route and not guide,'Selected route covered an active quest timer')
 track,route,guide=visibility(false,false)
@@ -119,11 +120,11 @@ check(track and not route and guide,'Clearing a route did not restore the idle G
 track,route,guide=visibility(false,true,true)
 check(not track and not route and not guide,'Selected route remained over a modal')
 track,route,guide,text=visibility(false,true,false,true)
-check(route and not track and not guide and text=='Training courtyard\nFollow the markers · 42 studs N','Selected route hidden on landscape phone')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Selected route hidden on landscape phone')
 track,route,guide=visibility(true,true,false,true)
 check(track and not route and not guide,'Landscape phone route covered active quest status')
 track,route,guide,text=visibility(false,true,false,true,{X=529,Y=242})
-check(route and not track and not guide and text=='Training courtyard\nFollow the markers · 42 studs N','Short touch route disappeared after Guide')
+check(route and not track and not guide and text=='Training courtyard\nFollow markers · 42 studs N','Short touch route disappeared after Guide')
 track,route,guide=visibility(true,true,false,true,{X=529,Y=242})
 check(track and not route and not guide,'Short touch route covered an active quest timer')
 local training={kind='place',id='training'}
@@ -138,7 +139,7 @@ check(arrival=='Sparring pad\nFighters 1/3','An unobserved fighter was reported 
 _,_,_,arrival=visibility(false,true,false,true,{X=666,Y=316},training,'Arrived',false,true,1)
 check(arrival=='Hit the fighter to spar\nFighters 1/3','A returned fighter did not restore the action')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Follow the markers')
-check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Unconfirmed fighter cut short the training route')
+check(arrival=='Training courtyard\nFollow markers · 42 studs N','Unconfirmed fighter cut short the training route')
 _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},training,'Follow the markers',false,true,0,nil,nil,nil,true)
 check(arrival=='Training courtyard\nHit the fighter to spar','Regular guide kept directions for a reachable fighter')
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Finding a route',false,true,0,{ready=true},nil,nil,true)
@@ -157,7 +158,7 @@ check(portalArrival=='Hold X/Square at the portal','Controller portal guide omit
 _,_,_,portalArrival=visibility(false,true,false,true,{X=667,Y=375},portal,'Arrived',nil,nil,nil,nil,nil,'keyboard')
 check(portalArrival=='Hold F at the portal','Preferred keyboard received the touch instruction')
 _,_,_,portalArrival=visibility(false,true,false,false,{X=1280,Y=720},portal,'Follow the markers')
-check(portalArrival=='PvP Arena Portal\nFollow the markers · 42 studs N','Portal cue replaced active directions')
+check(portalArrival=='PvP Arena Portal\nFollow markers · 42 studs N','Portal cue replaced active directions')
 local mar={kind='mar',id='gardens'}
 _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},mar,'Arrived')
 check(arrival=='Training courtyard\nLook for Mar Soler','Garden fallback fails to identify the quest giver')
@@ -170,7 +171,7 @@ for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collec
  _,_,_,arrival=visibility(false,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Arrived')
  check(arrival=='Training courtyard\nArrived · 42 studs N','Inactive '..id..' guide incorrectly prompted a quest action')
  _,_,_,arrival=visibility(id,true,false,false,{X=1280,Y=720},{kind='quest',id=id},'Follow the markers')
- check(arrival=='Training courtyard\nFollow the markers · 42 studs N','Interaction guidance replaced '..id..' directions before arrival')
+ check(arrival=='Training courtyard\nFollow markers · 42 studs N','Interaction guidance replaced '..id..' directions before arrival')
 end
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},
@@ -198,11 +199,16 @@ _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',
 check(arrival=='Fighter recovering\nFighters 1/3','Voice availability overrode fighter recovery')
 track,route,guide=visibility(false,false,false,true,{X=666,Y=316},nil,nil,true)
 check(not track and not guide,'Arena preview displayed the city training tracker')
+track,route,guide=visibility(true,true,false,true,nil,{kind='quest',id='sprint'},nil,nil,nil,nil,nil,nil,nil,nil,true)
+check(not track and not route and not guide,'Hidden quest HUD still displays progress or its route card')
+track,route,guide=visibility(true,false)
+check(track and not route and not guide,'Quest HUD did not restore')
 print('PASS '..checks..' navigation layout checks; no native rendering claim')
 '''
 start=s.index(' local guideUsesTracker=false')
+visibility_guard=s[s.index(' local guideVisible='):s.index(' academy.compactObjective.Visible=academy.shortObjective and')]
 stop=s.index(' local now=workspace:GetServerTimeNow();local protected=',start)
-code=code.replace('__SHARED_RAIL__',s[start:stop])
+code=code.replace('__SHARED_RAIL__',visibility_guard+s[start:stop])
 start=s.index('function academy.trainingArrival(')
 arrival_source=s[start:s.index('function academy.compactObjectiveText(',start)]
 code=code.replace('__ARRIVAL__',arrival_source)
@@ -219,9 +225,11 @@ reach_start=s.index('function academy.trainingCourtReadiness(')
 reach_source=s[reach_start:s.index('function academy.trainingArrival(',reach_start)]
 compact_ui=compact_ui.replace(reach_source,'')
 start=s.index(' academy.compactObjective.Visible=academy.shortObjective and')
-compact_render=s[start:s.index('\n local guideUsesTracker=false',start)]
+compact_render=visibility_guard+s[start:s.index('\n local guideUsesTracker=false',start)]
 start=s.index(' local trainingTop=academy.trainingTopObjective(viewport,touch)')
 layout_key=s[start:s.index(' if layoutChanged then conversationView.layout(viewport) end',start)]
+start=s.index('function academy.tabletPvpTopbar()')
+tablet_status_layout=s[start:s.index('function academy.layoutDamageBadge(',start)]
 code+=r'''
 do
 local top,shop,questsToggle={},{},{}
@@ -236,7 +244,7 @@ local function beamBlocked()return false end
 local function voiceEligibilityHint()return nil,false end
 local quests={sprint={id='sprint',goal=3},garden={id='garden',goal=3},beach={id='beach',goal=6},delivery={id='delivery',goal=1}}
 local Config={CompactCity=true,GetQuest=function(id)return quests[id] end}
-local Enum={PreferredInput={Touch='touch',Gamepad='pad'}}
+local Enum={PreferredInput={Touch='touch',Gamepad='pad'},ScreenInsets={TopbarSafeInsets='topbar'}}
 local UIS={PreferredInput='touch'}
 Config.VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local measuredDistance=10
@@ -244,7 +252,10 @@ local fighterRoot={Position=setmetatable({},{__sub=function()return {Magnitude=m
 local root={}
 local p={Character={FindFirstChild=function()return root end}}
 local function previewAttackOrigin()return {} end
-local GuiService={MenuIsOpen=false};local modal,devPanel,conversationPanel={},{},{}
+local tabletInset
+local aimGui={AbsolutePosition={X=0,Y=0},AbsoluteSize={X=900,Y=500}}
+local GuiService={MenuIsOpen=false,GetInsetArea=function()return tabletInset end}
+local modal,devPanel,conversationPanel={},{},{}
 local gold={}
 local showQuest=true
 local tracked={Text='Only draw this once state arrives'}
@@ -258,7 +269,7 @@ local status='Follow the markers'
 local guideClears=0
 academy.guidePanel={Visible=true}
 academy.guide={GetStatus=function()return status end,Clear=function()guideClears+=1 end}
-''' + clear_guide + player_quest + compact_ui + r'''
+''' + clear_guide + player_quest + compact_ui + '\n' + tablet_status_layout + r'''
 local function refresh(gameplayVisible)
 ''' + compact_render + r'''
  if academy.compactObjective.Visible then academy.refreshCompactObjective(false,voiceCooldown,nil,protectionRemaining>0) end
@@ -572,8 +583,8 @@ academy.touchActionRail=nil
 local galaxy={X=685,Y=280}
 local lastViewport,lastTouch,lastDevAccess
 local refreshes=0
-local function galaxyFrame()
- local viewport,touch=galaxy,true
+local function layoutFrame(viewport)
+ local touch=true
 ''' + layout_key + r'''
  if layoutChanged then
   refreshes+=1
@@ -582,21 +593,35 @@ local function galaxyFrame()
  refresh(true)
 end
 academy.guideSelection=nil;academy.guideTarget=nil
-galaxyFrame()
+layoutFrame(galaxy)
 check(refreshes==1 and not b.Visible,'Galaxy guide cache did not initialize')
 academy.guideSelection={kind='place',id='training'}
-galaxyFrame()
+layoutFrame(galaxy)
 check(refreshes==1 and not b.Visible,'An unresolved selection invalidated the Galaxy layout')
 academy.guideTarget={label='Rookie Training'}
-galaxyFrame()
+layoutFrame(galaxy)
 check(refreshes==2,'Galaxy layout did not invalidate for resolved training guide')
 check(b.Visible,'Galaxy training guide did not leave the avatar lane')
-for _=1,100 do galaxyFrame() end
+for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==2,'Steady Galaxy guide relaid out the HUD')
-b.Activated();galaxyFrame()
+b.Activated();layoutFrame(galaxy)
 check(refreshes==3 and not b.Visible,'Galaxy layout did not invalidate after clearing training guide')
-for _=1,100 do galaxyFrame() end
+for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==3,'Steady Galaxy idle relaid out the HUD')
+
+-- Same-sized Hall viewports can change inset without a resize.
+Config.ResonanceLayout={}
+local tablet={X=900,Y=500}
+local fullInset={Width=900,Height=500,Min={X=0,Y=0},Max={X=900,Y=500}}
+layoutFrame(tablet)
+check(refreshes==4 and not academy.shortTabletStatusLayout,'Short Hall layout did not initialize')
+tabletInset=fullInset;layoutFrame(tablet)
+check(refreshes==5 and academy.shortTabletStatusLayout,'Stacked Hall inset did not invalidate the layout')
+for _=1,100 do layoutFrame(tablet) end
+check(refreshes==5,'Steady Hall inset relaid out the HUD')
+tabletInset=nil;layoutFrame(tablet)
+check(refreshes==6 and not academy.shortTabletStatusLayout,'Returning from the stacked Hall inset did not invalidate the layout')
+Config.ResonanceLayout=nil
 
 academy.guideSelection={kind='place',id='training'}
 academy.guideTarget={label='Rookie Training'}
@@ -778,8 +803,8 @@ cases = [
      'Tight delivery drop-off hid the timer or retained the pickup cue'),
     ('return "Look for Mar Soler","Find Mar"', 'return "Arrived","Arrived"', 'Garden fallback fails to identify the quest giver'),
     ('selection.kind~="quest" or selection.id~=data.activeQuest', 'selection.kind~="quest"', 'Inactive garden guide incorrectly prompted a quest action'),
-    ('if quest and not academy.compactMarGuide() then', 'if quest then', 'Active PvP quest hid the selected solo route'),
-    ('if data.activeQuest and not academy.compactMarGuide() then', 'if data.activeQuest then',
+    ('if quest and not academy.hideQuestHUD and not academy.compactMarGuide() then', 'if quest then', 'Active PvP quest hid the selected solo route'),
+    ('if data.activeQuest and not academy.hideQuestHUD and not academy.compactMarGuide() then', 'if data.activeQuest then',
      'Clearing the solo route opened, changed, or hid the active PvP quest'),
     ('and (data.questTime or 0)<=0', '', 'Solo route hid an active quest timer'),
     ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),
@@ -791,6 +816,8 @@ cases = [
      'Galaxy training guide did not leave the avatar lane'),
     (' or academy.trainingTopLayout~=trainingTop','',
      'Galaxy layout did not invalidate for resolved training guide'),
+    ('or academy.shortTabletStatusLayout~=shortTabletStatusRail','',
+     'Stacked Hall inset did not invalidate the layout'),
     ('viewport.Y<315 and not data.activeQuest','viewport.Y<315',
      'Galaxy training handoff displaced a timed quest'),
     ('if academy.touchActionRail and w<448 and width>=196 and y+height<=h-95 then', 'if false then', 'Packed landscape Guide activation lost status and Clear'),

@@ -1,0 +1,227 @@
+-- Server-side read-only probe for a disposable Master Overworld place.
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+local world=assert(workspace:FindFirstChild("ScreamSimulatorWorld"))
+local nexus=assert(world.MasterOverworld:FindFirstChild("NexusCity"))
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances={world}
+params.RespectCanCollide=true
+
+-- Matched compact desktop capture in build/nexus-storefront-native. Coordinates
+-- use its 813 x 429 screenshot and vertical 70-degree camera field of view.
+local function frontPoint(frame,size,x,y)
+	return frame:PointToWorldSpace(Vector3.new(size.X*x,size.Y*y,-size.Z/2))
+end
+
+local function underStats(camera,frame,size)
+	local scale=429/(2*math.tan(math.rad(70)/2))
+	-- Sample the title glyph band, excluding the blank margins of the backing.
+	for _,x in {-.30,-.20,-.10,0,.10,.20,.30} do
+		for _,y in {-.24,0,.24} do
+			local point=camera:PointToObjectSpace(frontPoint(frame,size,x,y))
+			assert(point.Z<0,"Storefront title behind matched camera")
+			local screenX=813/2-point.X*scale/point.Z
+			local screenY=429/2+point.Y*scale/point.Z
+			if screenX>20 and screenX<368 and screenY>175 and screenY<311 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function intersectsSegment(frame,size,origin,target)
+	local start=frame:PointToObjectSpace(origin)
+	local direction=frame:VectorToObjectSpace(target-origin)
+	local entry,exit=0,.999
+	for _,axis in {"X","Y","Z"} do
+		local half=size[axis]/2
+		if math.abs(direction[axis])<1e-6 then
+			if math.abs(start[axis])>half then return false end
+		else
+			local first=(-half-start[axis])/direction[axis]
+			local last=(half-start[axis])/direction[axis]
+			entry=math.max(entry,math.min(first,last))
+			exit=math.min(exit,math.max(first,last))
+			if entry>exit then return false end
+		end
+	end
+	return true
+end
+
+local function crestBlocksService(eye,board,boxes)
+	-- Rendered trim can occlude SurfaceGui text even while CanQuery is false.
+	for _,box in boxes do
+		for column=-7,7 do
+			for _,y in {-.24,0,.24} do
+				local target=frontPoint(board.CFrame,board.Size,column*.04,y)
+				if intersectsSegment(box.CFrame,box.Size,eye,target) then return true end
+			end
+		end
+	end
+	return false
+end
+
+for _,spec in ipairs({
+	{"BeamAtelier",-233,-215,"Style","GEAR & BEAM COLOR","Browse gear & color","Gold reference beam",1},
+	{"ColourHouse",-315,-193,"Shop","PASSES & TIMED BOOSTS","Browse passes","Spectrum enamel sample",6},
+}) do
+	local name,x,z,tab,service,action,display,count=table.unpack(spec)
+	local shop=assert(nexus:FindFirstChild(name))
+	local desk=assert(shop:FindFirstChild("CounterTop"))
+	local prompt=assert(desk:FindFirstChild(name.."Terminal"))
+	assert(prompt:IsA("ProximityPrompt") and prompt.ActionText==action and prompt:GetAttribute("NexusTab")==tab)
+	assert(prompt.Enabled and prompt.MaxActivationDistance==9 and prompt.HoldDuration==0 and not prompt.RequiresLineOfSight)
+	assert((desk.Position-Vector3.new(x,36,z+4.6)).Magnitude<.01)
+	local title=shop.SignRail:FindFirstChildOfClass("SurfaceGui")
+	local expectedTitle=name=="BeamAtelier" and "BEAM ATELIER" or "COLOR HOUSE"
+	assert(prompt.ObjectText==expectedTitle and title:FindFirstChildOfClass("TextLabel").Text==expectedTitle,
+		name.." sign and counter must identify the same shop")
+	local subtitle=shop["Service valance"]:FindFirstChildOfClass("SurfaceGui")
+	assert(title.Face==Enum.NormalId.Front and not title.AlwaysOnTop and not subtitle.AlwaysOnTop)
+	assert(subtitle:FindFirstChildOfClass("TextLabel").Text==service)
+	assert(shop.SignRail.Size.X>=24 and shop.SignRail.CFrame.LookVector.Z<-.99)
+	local street=Vector3.new(x,37.5,name=="BeamAtelier" and -247 or -229)
+	local camera=CFrame.lookAt(street,Vector3.new(x,39.3,z-9.55))
+	assert(not underStats(camera,shop.SignRail.CFrame,shop.SignRail.Size),name.." title intersects matched street stats")
+	assert(underStats(camera,CFrame.new(x,41.3,z-9.55),Vector3.new(21,2.2,.5)),
+		name.." former title must reproduce matched street HUD occlusion")
+	if name=="BeamAtelier" then
+		local crest={}
+		for _,part in shop:GetChildren() do
+			if part.Name=="Atelier pulse crest" or part.Name=="Atelier pulse mount" then
+				assert(not part.CanQuery)
+				table.insert(crest,part)
+			end
+		end
+		assert(#crest==6,"Physical pulse display missing")
+		local formerCrest={}
+		for index,height in {.56,.94,1.45,.94,.56} do
+			table.insert(formerCrest,{
+				CFrame=CFrame.new(x+(index-3)*1.64,32+10.49+height/2,z-8.78),
+				Size=Vector3.new(.65,height,.49),
+			})
+		end
+		for _,eye in {street,Vector3.new(-245,37.5,-245)} do
+			local serviceBoard=shop["Service valance"]
+			assert(not crestBlocksService(eye,serviceBoard,crest),"Atelier pulse display occludes service lettering")
+			assert(crestBlocksService(eye,serviceBoard,formerCrest),"Former crest must reproduce service occlusion")
+		end
+	end
+
+	local displays=0
+	for _,part in ipairs(shop:GetChildren()) do
+		if part.Name==display then
+			displays+=1
+			assert(part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery)
+		end
+	end
+	assert(displays==count,"Meaningful display fixture missing")
+	for _,h in {33,35,37.1,38.5} do
+		local from=Vector3.new(x,h,z-12)
+		assert(not workspace:Raycast(from,Vector3.new(0,0,14.6),params),"Storefront center walk is obstructed")
+	end
+	for _,point in {{-16,32},{-11,32.3},{-2,32.6}} do
+		local hit=workspace:Raycast(Vector3.new(x,38,z+point[1]),Vector3.new(0,-8,0),params)
+		assert(hit and math.abs(hit.Position.Y-point[2])<.11,"Storefront approach or floor moved")
+	end
+end
+for name, floors in {BeamAtelier=3,ColourHouse=2,QuestExchange=1} do
+	local mullions, slabs = 0, 0
+	for _,part in nexus[name]:GetChildren() do
+		if part.Name=="Center mullion" then
+			mullions+=1
+			assert(not part.CanCollide and not part.CanQuery and not part.CanTouch)
+		elseif part.Name=="Balcony" then
+			slabs+=1
+			assert(part.CanCollide and part.Size.Y==.5)
+		end
+		assert(part.Name~="BalconyLip" and part.Name~="Mullion")
+	end
+	assert(mullions==floors and slabs==floors)
+end
+print("PASS both storefront services, prompt contracts, merchandise, approach clearances and matched sign sightlines")
+local finish=world.Map10Finishing.North
+for _,part in finish:GetChildren() do
+	assert(not part.Name:match("^NorthFountainRim"),"Superseded segmented basin trim")
+	assert(not part.Name:match("^NorthMosaicDiamond"),"Superseded fountain paving chips")
+	assert(not part.Name:match("^NorthFountainPavingSpoke"),"Superseded paving spokes")
+	assert(part.Name~="NorthFountainCrown","Superseded fountain crown")
+end
+
+local sculpture=assert(nexus:FindFirstChild("AcademyResonator"))
+local spokes=0
+for _,part in sculpture:GetChildren() do
+	assert(part:IsA("BasePart") and part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery)
+	if part.Name=="Resonator arm" then spokes+=1 end
+end
+assert(spokes==4)
+local crystal=assert(sculpture:FindFirstChild("Resonator crystal"))
+local facets=0
+local coveredQuadrants={}
+for _,part in sculpture:GetChildren() do
+	if part.Name=="Crystal facet" then
+		facets+=1
+		assert(part:IsA("CornerWedgePart"))
+		local tip=part.CFrame*Vector3.new(part.Size.X/2,part.Size.Y/2,-part.Size.Z/2)
+		assert((tip-Vector3.new(crystal.Position.X,50,crystal.Position.Z)).Magnitude<.001)
+		assert(math.abs(part.Position.Y-part.Size.Y/2-(crystal.Position.Y+crystal.Size.Y/2))<.001)
+		assert(part.Size.X*2==crystal.Size.X and part.Size.Z*2==crystal.Size.Z)
+		local localCenter=crystal.CFrame:PointToObjectSpace(part.Position)
+		assert(math.abs(math.abs(localCenter.X)-crystal.Size.X/4)<.001)
+		assert(math.abs(math.abs(localCenter.Z)-crystal.Size.Z/4)<.001)
+		assert(math.abs(part.CFrame.RightVector:Dot(crystal.CFrame.RightVector))>.999
+			or math.abs(part.CFrame.RightVector:Dot(crystal.CFrame.ZVector))>.999)
+		local quadrant=(localCenter.X>0 and 2 or 0)+(localCenter.Z>0 and 1 or 0)
+		assert(not coveredQuadrants[quadrant],"Crystal facet footprints must not overlap")
+		coveredQuadrants[quadrant]=true
+	end
+end
+assert(facets==4,"Four crystal facets must meet at the point")
+local basin=world.FountainBasin
+local coping=sculpture["Limestone coping"]
+assert(coping.Shape==Enum.PartType.Cylinder and not coping.CastShadow and coping.Size.Y==basin.Size.Y)
+assert(coping.Position.X==basin.Position.X and coping.Position.Z==basin.Position.Z)
+local mosaic=world.Map10Finishing.Landmark.LandmarkMosaicField
+assert(mosaic.Position.X==basin.Position.X and mosaic.Position.Z==basin.Position.Z and mosaic.Size.Y>basin.Size.Y)
+assert(not nexus:FindFirstChild("Medallion border",true) and not nexus:FindFirstChild("Medallion paving",true),
+	"Extra discs would sit underneath the existing mosaic")
+assert(basin.CanCollide and basin.Position==Vector3.new(-300,33,-300) and basin.Size==Vector3.new(2,38,38))
+assert(not world.FountainWater.CanCollide and world.FountainWater.Size==Vector3.new(.2,32,32))
+print("PASS resonator silhouette, decor collision flags and fountain basin and water extents")
+
+-- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
+local spawnEye=Vector3.new(-299.8766,40.5376,-247.9584)
+local camera=CFrame.lookAt(spawnEye,spawnEye+Vector3.new(0,-.258819,-.965926))
+local function rightEdge(frame,size)
+	local right=-math.huge
+	for _,x in {-1,1} do
+		for _,y in {-1,1} do
+			for _,z in {-1,1} do
+				local point=camera:PointToObjectSpace(frame*Vector3.new(x*size.X/2,y*size.Y/2,z*size.Z/2))
+				assert(point.Z<0)
+				right=math.max(right,1179/2+point.X*819/(-2*point.Z*math.tan(math.rad(35))))
+			end
+		end
+	end
+	return right
+end
+local rookie=finish.NorthRookieDirection
+local city=finish.NorthAcademyMarquee
+assert(rightEdge(rookie.CFrame,rookie.Size)<=1005-6,"Training direction no longer clears the expanded map")
+local previous=CFrame.new(-285.2,40.72,-277)*rookie.CFrame.Rotation
+assert(rightEdge(previous,rookie.Size)>1005,"Old board should reproduce the covered direction")
+-- The standalone art stage has the same directory but no linked Hall.
+if game:GetService("ServerScriptService"):FindFirstChild("CityPortal") then
+	local portal=assert(world:FindFirstChild("HallGateway"))
+	local arena=assert(portal:FindFirstChild("ArenaDirection"))
+	assert(math.abs(arena.Position.X-rookie.Position.X)<.02 and math.abs(arena.Position.Z-rookie.Position.Z)<.2)
+	assert(arena.Position.Y-arena.Size.Y/2>rookie.Position.Y+rookie.Size.Y/2)
+end
+assert(rookie.Position.Y-rookie.Size.Y/2>city.Position.Y+city.Size.Y/2)
+for _,post in {finish.NorthAcademyMarqueePostL,finish.NorthAcademyMarqueePostR} do
+	local foot=post.Position-Vector3.yAxis*post.Size.Y/2
+	local hit=workspace:Raycast(foot+Vector3.yAxis*2+Vector3.zAxis,Vector3.yAxis*-4,params)
+	assert(post.CanCollide and hit and hit.Instance.Name:match("^AcademyPlateau") and math.abs(hit.Position.Y-foot.Y)<.3)
+end
+print("PASS tablet directory map clearance, old occlusion control, grounded posts and stacked directions")

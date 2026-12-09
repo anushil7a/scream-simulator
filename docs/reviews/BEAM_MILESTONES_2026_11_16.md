@@ -24,6 +24,14 @@ In the 750 × 381 Studio landscape profile, two local client/server encounters t
 
 Both camera angles retained all projected rail endpoints in 30/30 sampled ages. A renderer-only Studio test changed the same rig between Violet, Mint and Gold; both rails matched the authored blends to within one 8-bit channel step. The mocked warm full-detail frame measured 9 color blends against the existing ceiling of 10. No device frame-time, entitlement purchase, multiplayer or physical-phone claim follows from these checks. Test whether players recognize the capstone while moving their own camera.
 
+### Gold beams in motion on the phone emulator, December 8
+
+Could a reviewer tell the two highest tiers apart after the lightning update? In a 666 × 374 local Studio renderer fixture, A and B used the production gold tint and their normal widths. The emitter swept across the same target with the firing and oblique cameras. The first rehearsal loaded the test scenery at the origin and a wall hid most of the shot. The recorded comparison uses corrected fixture positions and a visible target plate. The renderer, style and combat-stat sources match the game candidate.
+
+Before seeing the level mapping, the reviewer identified A as the broader beam with round wrapping strands and B as the beam with angular gold bends. A was level 100 and B was level 90. The oblique view exposed the bends more clearly. In the firing view both cores were bright and much of the target face disappeared in the endpoint glow. The nearby environment and target perimeter still gave the reviewer a reference. Confidence in recognizing the two during play was limited.
+
+Each of the four native recordings contains 56 or 57 frames. The comparison pairs the nearest captured samples at 15 fps, within 37 ms of the requested age. This was a scripted renderer test. Have players identify the two tiers during a moving duel on a phone, with HUD and combat effects present, before changing the capstone. [Watch both angles together](../images/beam-tiers-2026-12-08/gold-beams-in-motion.webm) / [Compare still frames](../images/beam-tiers-2026-12-08/comparison.jpg)
+
 ### Quiet-stop timing follow-up
 
 Five fresh zero-ID Studio client/server sessions repeated the original level-100 Golem encounter on the phone profile at commit `39c8c996`. The local fixture timestamped synthetic silence, the actual outbound Stop, receipt in the production handler, authoritative end reason, and client observation on the same server-time clock. Each fight recorded 11 beam updates, a confirmed hit and an explicit server end reason of `stop`. Elapsed milliseconds from setting synthetic power to zero were:

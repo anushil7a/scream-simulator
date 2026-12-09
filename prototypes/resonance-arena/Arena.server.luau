@@ -59,14 +59,19 @@ local function stageBar(parent,name,from,to,height,depth,color)
  return block(parent,name,Vector3.new(span.Magnitude+height/2,height,depth),pose,color,false)
 end
 
-local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
- local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
+local function signFace(plate,face)
  local gui=Instance.new("SurfaceGui")
  gui.Face=face or Enum.NormalId.Front
  gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
  gui.PixelsPerStud=40
  gui.LightInfluence=0
  gui.Parent=plate
+ return gui
+end
+
+local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
+ local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
+ local gui=signFace(plate,face)
  local header=Instance.new("TextLabel")
  header.Size=UDim2.fromScale(.94,.58)
  header.Position=UDim2.fromScale(.03,.05)
@@ -104,6 +109,7 @@ end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
  local x,y,z=position.X,position.Y,position.Z
+ local overworldGate=apron and crossPlace
  if apron then
   box(parent,name.."Deck",apron.x,y+.035,apron.z,apron.width,.06,apron.depth,slate,false)
   local stripe=.32
@@ -121,7 +127,7 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
   box(parent,name.."VerticalLight",x+side*7,y+6,z-1.55,.45,12,.16,blue,false,neon)
   box(parent,name.."ApproachRail",x+side*4,y+.08,z-9,.3,.06,12,blue,false)
  end
- box(parent,name.."Header",x,y+14,z,18.3,2,3,ink,true)
+ local header=box(parent,name.."Header",x,y+14,z,18.3,2,3,ink,true)
  box(parent,name.."Light",x,y+13.25,z-1.56,15,.24,.18,blue,false,neon)
  box(parent,name.."Threshold",x,y+.09,z-1,14,.1,1.1,blue,false,neon)
  -- The Hall return camera can sit behind this arch. Leave its opening clear.
@@ -132,10 +138,21 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  local waveY=apron and 14 or 6.5
  local waveZ=apron and -1.62 or .48
  local waveScale=apron and .15 or 1
+ -- The upper board names the city from the floor. From spawn, the arch itself is in view.
+ local farTitle,detail=title,body
+ if overworldGate then
+  farTitle,detail=body,title.." PORTAL"
+  waveY,waveZ=15.38,-1.92
+ end
  for i,height in ipairs({1.1,2.4,4.4,7.1,4.4,2.4,1.1}) do
   box(parent,name.."Wave",x+(i-4)*1.12,y+waveY,z+waveZ,.32,height*waveScale,.14,blue,false,neon)
  end
- sign(parent,name.."Sign",x,y+17.6,z-1.55,29,5.8,title,body,blue)
+ local _,subtitle=sign(parent,name.."Sign",x,y+17.6,z-1.55,29,5.8,farTitle,detail,blue)
+ if overworldGate then
+  subtitle.Position=UDim2.fromScale(.11,.155)
+  subtitle.Size=UDim2.fromScale(.78,.69)
+  subtitle.Parent=signFace(header,Enum.NormalId.Front)
+ end
  local anchor=box(parent,name.."PromptAnchor",x,y+3.2,z-3,1,1,1,ink,false)
  anchor.Transparency=1
  local prompt=Instance.new("ProximityPrompt")
@@ -145,7 +162,10 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  prompt.HoldDuration=.25
  prompt.MaxActivationDistance=10
  prompt.RequiresLineOfSight=false
- if crossPlace and apron then prompt:AddTag("HallTravelPortal") end
+ if crossPlace and apron then
+  prompt:SetAttribute("TouchLandscapeUIOffset",Vector2.new(32,60))
+  prompt:AddTag("HallTravelPortal")
+ end
  prompt.Parent=anchor
  if crossPlace then
   crossPlace.Bind(prompt)
@@ -232,10 +252,48 @@ for _,side in {-1,1} do
   box(gallery,"GalleryTier",side*(edgeX+48-width/2),height/2,z,width,height,300-i*10,
    i==1 and slate or shell,false)
  end
- box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
- box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+ local canopyDepth=264
+ if side<0 then
+  box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
+  box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+ else
+  -- The outer ledger retains the pier tie; the exposed pitches form the soffit.
+  box(gallery,"AcousticLedger",edgeX+41,49,z,8,4,canopyDepth,shell,false)
+ end
+ local northZ,foldZ,southZ=z-132,z+48,z+132
+ local northY,foldY,southY=58,78,54
+ local function roofHeight(pierZ)
+  if pierZ<foldZ then return northY+(foldY-northY)*(pierZ-northZ)/(foldZ-northZ) end
+  return foldY+(southY-foldY)*(pierZ-foldZ)/(southZ-foldZ)
+ end
  for _,offset in {-128,0,128} do
-  box(gallery,"GalleryPier",side*(edgeX+41),39.5,z+offset,5,15,7,trim,false)
+  local pierZ=z+offset
+  box(gallery,"GalleryPier",side*(edgeX+41),39.5,pierZ,5,15,7,trim,false)
+  if side>0 then
+   local top=roofHeight(pierZ)-1.1
+   local foot=Vector3.new(edgeX+41,47,pierZ)
+   local head=Vector3.new(foot.X,top,pierZ)
+   local eave=Vector3.new(edgeX+4,top,pierZ)
+   box(gallery,"AcousticStanchion",foot.X,(foot.Y+top)/2,pierZ,4,top-foot.Y,4,trim,false)
+   stageBar(gallery,"AcousticRib",eave,head,2.3,4,trim)
+   stageBar(gallery,"AcousticRib",eave+Vector3.new(8,0,0),foot+Vector3.new(0,3,0),2.3,3,shell)
+  end
+ end
+ if side>0 then
+  local north=Vector3.new(edgeX+22,northY,northZ)
+  local fold=Vector3.new(north.X,foldY,foldZ)
+  local south=Vector3.new(north.X,southY,southZ)
+  local bronze=Color3.fromRGB(169,133,95)
+  local function roofSpan(name,from,to,width,thickness,color)
+   local pose=CFrame.lookAt((from+to)/2,to)
+   return block(gallery,name,Vector3.new(width,thickness,(to-from).Magnitude+1),pose,color,false)
+  end
+  -- The southern pitch is shorter and steeper so the fold reads from the fighting floor.
+  roofSpan("AcousticPanel",north,fold,40,1.8,slate)
+  roofSpan("AcousticPanel",fold,south,40,1.8,deck)
+  local edge=Vector3.new(-20,-.4,0)
+  roofSpan("AcousticFascia",north+edge,fold+edge,1.25,2.6,bronze)
+  roofSpan("AcousticFascia",fold+edge,south+edge,1.25,2.6,bronze)
  end
 end
 
@@ -362,13 +420,13 @@ spawn.Parent=arena
 
 local arrival=Layout.PracticeEntry
 portal(arena,"TrainingPortal",Vector3.new(Layout.HallPortal.x,0,Layout.HallPortal.z),trainingDestination,
- crossPlace and "NEXUS ARRIVAL" or "RETURN TO PRACTICE",crossPlace and "Travel to overworld" or "Return to training",
+ crossPlace and "NEXUS CITY" or "RETURN TO PRACTICE",crossPlace and "Travel to overworld" or "Return to training",
  CFrame.lookAt(Vector3.new(arrival.x,3.5,arrival.z),Vector3.new(Layout.PracticePortal.x,3.5,Layout.PracticePortal.z)),Layout.ApronFootprint())
 if crossPlace then
  world.Parent=workspace
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "Cross the blue line for PvP. Cyan portal to Overworld.")
+  "PvP beyond the blue line. Overworld portal behind spawn.")
  return
 end
 

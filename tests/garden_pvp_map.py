@@ -120,15 +120,20 @@ academy.NavigationGuide={new=function(_,classifier,allowsLights)
  return {HasPvPAhead=function()return ahead==true end}
 end}
 '''
-POST2=r'''
+visibility=next(line for line in client.splitlines() if line.startswith(' zone.Visible=gameplayVisible'))
+POST2="local function zoneShown(gameplayVisible)\n"+visibility+"\n return zone.Visible\nend\n"+r'''
+academy.hideSafeStatus=true
 academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Current local garden cue missing')
+check(zoneShown(true) and not zoneShown(false),'PvP should remain visible whenever gameplay is visible')
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Boss hint must not obscure active PvP')
 root.Position=Vector3.new(0,20,110);academy.refreshZone()
 check(zone.Text==bossHint and zone.TextColor3==gold,'Boss hint did not use existing safe status lane')
+check(zoneShown(true),'Safe status preference removed boss warning')
 bossHint=nil
 attributes.TrainingStrikeAt=11;attributes.TrainingStrikeCenter=Vector3.new(0,17,110)
 academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Targeted strike did not reach the status lane')
 check(academy.trainingWarning==true,'Training arrival did not receive the targeted strike')
+check(zoneShown(true),'Safe status preference removed training warning')
 check(zone.Font==Enum.Font.GothamBold and zone.TextColor3==white,'Training warning lost steady bold light text')
 local danger=zone.BackgroundColor3
 check(type(danger)=='table' and danger[1]==85 and danger[2]==31 and danger[3]==38
@@ -152,6 +157,9 @@ now=11.1;academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Training cue di
 attributes.TrainingStrikeAt=nil;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Cleared training strike retained grace')
 check(normalZoneStyle() and zone.TextColor3==white,'Warning styling leaked into ordinary status')
+check(not zoneShown(true),'Safe status preference did not hide the ordinary badge')
+academy.hideSafeStatus=false;check(zoneShown(true),'Ordinary status did not restore on toggle')
+academy.hideSafeStatus=true
 attributes.TrainingStrikeAt=11
 now=11.25;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Expired training cue retained')
 attributes.TrainingStrikeAt=math.huge;academy.refreshZone()
@@ -178,6 +186,7 @@ data.activeQuest='delivery';academy.guideSelection={kind='quest',id='delivery'}
 check(classified(terrace),'Non-Beach route failed to classify a verified PvP terrace')
 ahead=true;academy.refreshZone()
 check(zone.Text=='SAFE • PvP AHEAD' and zone.TextColor3==gold,'Approach did not distinguish safe now from upcoming PvP')
+check(zoneShown(true),'Safe status preference removed advance PvP warning')
 data.activeQuest=nil
 for _,selection in ipairs({{kind='place',id='coast'},{kind='boss',id='metronome'}}) do
  academy.guideSelection=selection

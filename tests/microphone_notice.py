@@ -49,7 +49,7 @@ local gameplayAudio={enabled=true,SetEnabled=function(self,v)self.enabled=v end}
 
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={damageReadout={available=false},tabIcons={},tabIcon=function()return {},{} end}
-local title,subtitle={},{};local tabs={};local ShopUI={Clear=function()end};local mapDot
+local GuiService={MenuIsOpen=false};local title,subtitle={},{};local tabs={};local ShopUI={Clear=function()end};local mapDot
 local selected='Settings';local renderedMenuKey,renderedTab;local renderRevision=0;local narrow;local render
 local function toggleTab(name)selected=name;render()end -- Modal navigation is covered by shop_modal_lifecycle.py.
 local function menuKey()return selected..':'..gui.AbsoluteSize.X..':'..tostring(sustainedControl)..':'..tostring(UIS.TouchEnabled)end
@@ -79,7 +79,7 @@ for _,automatic in ipairs({false,true})do
    for i,c in ipairs(cards)do if c.labels[1] and string.find(c.labels[1].Text,'VOICE SAFETY',1,true) then check(not safety,'Duplicate safety card');safety=c;found=i end end
    check(safety~=nil,'VoiceSafety card missing');check(found==2,'Voice safety not directly after attack help')
    local text=safety.labels[1].Text
-   for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats and hate speech','may restrict voice or your account','Roblox records voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
+   for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats or hate speech','may restrict voice or your account','Roblox may record voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
    check(not string.find(text,'automatically banned',1,true) and not string.find(text,'we record',1,true),'Safety notice invents enforcement or recording')
    check(safety.height>=measured[text]+24,'Safety card fails measured height growth')
    check(safety.labels[1].Size.Y.Scale==1 and safety.labels[1].Size.Y.Offset==-20,'Safety label no longer fills dynamic card')
@@ -91,6 +91,12 @@ for _,automatic in ipairs({false,true})do
    local old=#cards;render();flush();check(#cards==old,'Unchanged menu duplicated safety notice')
    content.CanvasPosition={X=0,Y=220};renderedMenuKey=nil;render();flush();check(content.CanvasPosition.Y==220,'Same-tab rebuild lost scroll')
    selected='Map';render();flush();selected='Settings';render();flush();check(content.CanvasPosition.Y==0,'New tab retained stale scroll')
+   for _,id in ipairs({'hideQuestHUD','hideSafeStatus','hideHUDMap'})do
+    local control=buttons[id]
+    check(control and control.Text:match('ON$'),'HUD preference missing or defaults off: '..id)
+    control.call();check(academy[id] and control.Text:match('OFF$'),'HUD preference did not toggle off: '..id)
+    control.call();check(not academy[id] and control.Text:match('ON$'),'HUD preference did not restore: '..id)
+   end
    local before=mic.count or 0;buttons.RetryVoiceAccess.call();check(mic.count==before+1 and modal.Visible,'Access retry callback changed')
   end
  end

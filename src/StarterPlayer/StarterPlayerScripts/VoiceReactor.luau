@@ -86,6 +86,7 @@ function Reactor.new(parent)
  end
  local heights=table.create(#bars,2)
  local lastPower,lastReduced,lastEnabled=0,false,false
+ local samplesToClear=0
  function self:Step(power,dt,reduced,enabled)
   power=Reactor.Power(power)
   reduced=not not reduced;enabled=not not enabled
@@ -94,7 +95,13 @@ function Reactor.new(parent)
   self.elapsed+=math.clamp(type(dt)=="number" and dt==dt and dt or 0,0,.2)
   local sampled=self.elapsed>=.04
   if sampled then
-   self.elapsed=0;table.remove(self.history,1);table.insert(self.history,power)
+   self.elapsed=0
+   -- Keep advancing until the last nonzero sample has left the display.
+   sampled=power>0 or samplesToClear>0
+   if sampled then
+    table.remove(self.history,1);table.insert(self.history,power)
+    samplesToClear=power>0 and #bars or samplesToClear-1
+   end
   end
   -- Normal motion changes on history samples. Reduced motion follows current input.
   local geometryChanged=reduced~=lastReduced or (reduced and powerChanged or not reduced and sampled)

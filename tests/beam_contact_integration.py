@@ -32,6 +32,9 @@ local hitFeedback=Hits.new()
 local attrs={};local idleRoot=vec(12,0,0);local root={Position=idleRoot};local h={Health=100,PlatformStand=false}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return h end}
 local p={UserId=7,Character=character,GetAttribute=function(_,key)return attrs[key]end}
+p.CharacterRemoving={}
+local function setSprint()end
+local function cancelCapture()end
 local academy={beamViewerPosition=function()return root.Position end}
 local sustainedBeams=__MANAGER_INIT__
 workspace.GetServerTimeNow=function()return clock end
@@ -243,6 +246,50 @@ clock+=.75;send('SustainedEvaded',nil,evadeId);send('SustainedNoHit',nil,evadeId
 check(not hitText.Visible,'Old dodge resurfaced after damage')
 make()
 h.Health=94
+do
+ local bearing=vec(0,0,1)
+ local camera=workspace.CurrentCamera.CFrame
+ camera.LookVector=vec(0,0,-1)
+ send('SustainedDamageTaken',{},bearing);hud()
+ check(not academy.incomingHit.Visible,'Foreign humanoid injected a threat bearing')
+ beam(8);hud()
+ check(not academy.incomingHit.Visible,'Visual beam packet inferred confirmed threat')
+ send('SustainedDamageTaken',h,bearing);hud()
+ check(academy.incomingHit.Text=='HIT: REAR','Confirmed rear hit lost its bearing')
+ camera.LookVector=vec(1,0,0);hud()
+ check(academy.incomingHit.Text=='HIT: RIGHT','Camera turn did not resolve right bearing')
+ camera.LookVector=vec(-1,0,0);hud()
+ check(academy.incomingHit.Text=='HIT: LEFT','Camera turn did not resolve left bearing')
+ camera.LookVector=vec(0,0,1);hud()
+ check(academy.incomingHit.Text=='BEAM HIT YOU','Front hit changed the ordinary hit label')
+ camera.LookVector=vec(0,1,0);hud()
+ check(academy.incomingHit.Text=='BEAM HIT YOU','Vertical view picked an arbitrary bearing')
+ camera.LookVector=vec(0,0,-1)
+ platformReducedMotion=true;data.settings.reducedShake=true;hud()
+ check(academy.incomingHit.Text=='HIT: REAR','Reduced effects hid static threat feedback')
+ platformReducedMotion=false;data.settings.reducedShake=false
+ windowFocused=false;hud();check(not academy.incomingHit.Visible,'Inactive window exposed a threat bearing')
+ windowFocused=true
+ send('BeamDodged',h);hud();check(academy.incomingHit.Text=='HIT + DODGE','Bearing replaced the mixed cue')
+ clock+=1.41;hud();check(not academy.incomingHit.Visible,'Threat bearing extended hit lifetime')
+ for _,invalid in ipairs({vec(0,0,0),vec(0,1,1),vec(0,0,2),vec(0,0,0/0),'not a vector'}) do
+  send('SustainedDamageTaken',h,bearing);send('SustainedDamageTaken',h,invalid);hud()
+  check(academy.incomingHit.Text=='BEAM HIT YOU','Invalid threat bearing was displayed or carried over')
+ end
+ send('SustainedDamageTaken',h,bearing);send('SustainedDamageTaken',h);hud()
+ check(academy.incomingHit.Text=='BEAM HIT YOU','Legacy cue retained a sampled threat bearing')
+ send('SustainedDamageTaken',h,bearing);send('BossHit',h);hud()
+ check(academy.incomingHit.Text=='BOSS HIT YOU','Bearing replaced the boss cue')
+ send('SustainedDamageTaken',h,bearing);send('TrainingHit',h);hud()
+ check(academy.incomingHit.Text=='TRAINER HIT','Bearing replaced the trainer cue')
+ send('SustainedDamageTaken',h,bearing);protectionRemaining=1;hud();protectionRemaining=0;hud()
+ check(not academy.incomingHit.Visible and academy.defenderHitBearing==nil,'Spawn protection retained a threat bearing')
+ send('SustainedDamageTaken',h,bearing);callbacks[p.CharacterRemoving]();hud()
+ check(not academy.incomingHit.Visible and academy.defenderHitBearing==nil,'Removing the defender carried a previous-life threat bearing')
+ sustainedControl:SetArmed(true)
+ sustainedBeams:Remove(8)
+ clock+=2;hud()
+end
 send('SustainedDamageTaken',h);hud()
 clock+=.125;send('BeamDodged',h);hud()
 clock+=.625;h.Health=88;hud() -- A second real hit can be inside the server's red-cue throttle.
@@ -602,9 +649,10 @@ def build(client, visual):
     shared_inset = client[client.index('function academy.shortAimInset('):client.index('function academy.layoutAimCard(')]
     init = next(line.strip().split('=', 1)[1] for line in client.splitlines()
                 if 'sustainedBeams=sustainedBeams.new(' in line)
+    teardown = next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,function() academy.defenderHitUntil='))
     setup = SETUP.replace('__MANAGER_INIT__', init.replace('sustainedBeams.new', 'Beams.new')
                           .replace('createOwnedBeam', 'BeamVisuals.Create'))
-    return support.fixture(visual, setup + hud_creation + shared_inset + helpers + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    return support.fixture(visual, setup + hud_creation + shared_inset + helpers + teardown + '\n' + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
 
 
 def run(client, visual, expected=None):
@@ -634,6 +682,7 @@ def main():
     if args.negative_controls:
         helpers, event, render, hud = fragments(client)
         damage_layout = client[client.index('function academy.layoutDamageBadge('):client.index('function academy.setDesktopBossAimInset(')]
+        teardown = next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,function() academy.defenderHitUntil='))
         cases = [
             (damage_layout, '(topbar.Min.X+topbar.Max.X)*.5-origin.X', '(topbar.Min.X+topbar.Max.X)*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
             (damage_layout, 'topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
@@ -659,7 +708,7 @@ def main():
             (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Cover hid confirmed damage'),
             (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),
-            (event, 'if kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" then','if false then', 'A recent evade concealed damage'),
+            (event, 'if kind=="BeamDodged" or kind=="TrainingDodged" or kind=="BossDodged" then','if false then', 'Bearing replaced the mixed cue'),
             (damage_layout, 'if lane~=academy.damageLane or area~=academy.damageInset or origin~=academy.damageOrigin then','if true then','Steady mixed cover feedback repeated writes'),
             (hud, 'if confirmed~=academy.badgeTotal or suffix~=academy.badgeSuffix or unit~=academy.badgeUnit then','if true then','Steady mixed cover feedback repeated writes'),
             (damage_layout, 'or area~=academy.damageInset', '', 'Shifted inset left the badge in its old position'),
@@ -672,21 +721,27 @@ def main():
             (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=false and windowFocused', 'Open menu concealed confirmed damage'),
             (hud, 'local showCloseHit=hit and windowFocused', 'local showCloseHit=(hit or dodged or covered) and windowFocused', 'Menu called an evade, cover, or unrelated hit damage'),
             (hud, 'alive and not GuiService.MenuIsOpen', 'alive', 'Hit cue escaped into the Roblox system menu'),
-            (hud, 'hit and dodged and "HIT + DODGE"\n    or ', '', 'A recent evade concealed damage'),
+            (hud, 'hit and dodged and "HIT + DODGE"\n    or ', '', 'Bearing replaced the mixed cue'),
             (hud, 'hit and dodged and "HIT + DODGE"', 'hit and not academy.defenderHitText and dodged and "HIT + DODGE"',
              'Boss hit hid a later beam dodge'),
-            (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Landed boss hit did not appear'),
-            (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Landed training strike did not appear'),
+            (event, 'kind=="BossHit" and "BOSS HIT YOU" or ', '', 'Bearing replaced the boss cue'),
+            (event, 'kind=="TrainingHit" and "TRAINER HIT" or nil', 'nil', 'Bearing replaced the trainer cue'),
             (event, 'kind~="BeamDodged" and "STRIKE DODGED" or nil', 'nil', 'Confirmed trainer dodge did not appear'),
             (event, 'or kind=="BossDodged" or kind=="BeamBodyBlocked"', 'or kind=="BeamBodyBlocked"', 'Confirmed boss dodge did not appear'),
             (event, 'hitUntil and hitUntil>now and hitUntil or expires','expires','A dodge-only tail outlived the mixed damage window'),
             (event, ' or kind=="BeamBodyBlocked" then', ' then', 'Body cover was not shown'),
             (event, 'if now>=math.max(academy.defenderHitUntil or 0,academy.defenderDodgeUntil or 0) then', 'if true then', 'Body cover outlived a higher-priority hit'),
-            (hud, 'academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end', 'academy.defenderDodgeUntil=nil end', 'Body cover replayed after protection'),
-            (hud, 'local hit=now<(academy.defenderHitUntil or 0)', 'local hit=academy.defenderHitUntil~=nil', 'A dodge-only tail outlived the mixed damage window'),
-            (event, 'character:FindFirstChildOfClass("Humanoid")==pos', 'true', 'Foreign Humanoid showed defender cue'),
+            (hud, 'academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil end', 'academy.defenderDodgeUntil=nil;academy.defenderHitBearing=nil end', 'Body cover replayed after protection'),
+            (hud, 'local hit=now<(academy.defenderHitUntil or 0)', 'local hit=academy.defenderHitUntil~=nil', 'Threat bearing extended hit lifetime'),
+            (event, 'character:FindFirstChildOfClass("Humanoid")==pos', 'true', 'Foreign humanoid injected a threat bearing'),
             (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),
-            (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil end', '', 'Defender cue replayed after protection'),
+            (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil end', '', 'Spawn protection retained a threat bearing'),
+            (event, 'and id.Y==0', '', 'Invalid threat bearing was displayed or carried over'),
+            (event, 'kind=="SustainedDamageTaken" and typeof(id)=="Vector3"', 'false and typeof(id)=="Vector3"', 'Confirmed rear hit lost its bearing'),
+            (hud, 'local side=(look.X*bearing.Z-look.Z*bearing.X)/horizontal', 'local side=1', 'Camera turn did not resolve left bearing'),
+            (hud, 'forward<.57 and math.abs(side)>.6', 'true', 'Front hit changed the ordinary hit label'),
+            (hud, 'local bearing=hit and not dodged and academy.defenderHitBearing', 'local bearing=hit and academy.defenderHitBearing', 'Bearing replaced the mixed cue'),
+            (teardown, 'academy.defenderHitBearing=nil;', '', 'Removing the defender carried a previous-life threat bearing'),
             (hud, 'aimGui.AbsoluteSize.Y<300', 'false', 'Short combat cue overlapped the Beams control'),
             (damage_layout, 'shortArea.Min.Y+36-origin.Y', 'shortArea.Min.Y+4-origin.Y', 'Short touch damage cue overlapped the target lane'),
             (hud, 'academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300', 'aimGui.AbsoluteSize.Y<300', 'Combat cue covered the compact objective row'),

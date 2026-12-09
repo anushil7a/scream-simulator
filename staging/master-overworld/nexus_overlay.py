@@ -22,35 +22,51 @@ HOOK = """connectClient(game:GetService("ProximityPromptService").PromptTriggere
  local tab=prompt:GetAttribute("NexusTab")
  if tab~="Shop" and tab~="Style" and tab~="Quests" then return end
  local nexus=stage and stage:FindFirstChild("NexusCity")
- if nexus and prompt:IsDescendantOf(nexus) then toggleTab(tab,true) end
+ if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end
 end)
 """
 
 
 def apply(server: Path, client: Path):
     copyfile(Path(__file__).with_name("CivicTrees.rbxm"), server / "CivicTrees.rbxm")
-    for name in ("CivicShrubs.rbxm", "CivicPlanting.luau"):
+    for name in ("CivicShrubs.rbxm", "CivicPlanting.luau", "CoastalPalmCrown.rbxm"):
         copyfile(Path(__file__).with_name(name), server / name)
     geometry = server / "Map10FinishGeometry.luau"
-    # Keep the city subtitle below the larger direction panel and both posts on the existing bases.
+    # The new coping and existing landmark mosaic already cover this trim.
+    def old_fountain_trim(line):
+        row = line.lstrip()
+        return row.startswith(('{"NorthFountainRim', '{"NorthMosaicDiamond',
+                               '{"NorthFountainPavingSpoke', '{"NorthFountainCrown",'))
+
+    rows = geometry.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in rows if not old_fountain_trim(line)]
+    if len(rows) - len(kept) != 29:
+        raise ValueError("Expected 29 original decorative fountain pieces")
+    geometry.write_text("".join(kept), encoding="utf-8")
+    # Keep the city subtitle below the larger direction panel and the posts grounded outside the fountain basin.
     replace_once(
         geometry,
         '{"NorthAcademyMarquee",Vector3.new(-286,44.68,-277),Vector3.new(10.6,1.42,0.3),Color3.fromRGB(34,57,60),Vector3.new(0,180,0),"Metal","Block"},',
-        '{"NorthAcademyMarquee",Vector3.new(-285.2,38.85,-277),Vector3.new(8,1.05,0.3),Color3.fromRGB(34,57,60),Vector3.new(0,180,0),"Metal","Block"},',
+        '{"NorthAcademyMarquee",Vector3.new(-282.8,38.85,-283.8),Vector3.new(8,1.05,0.3),Color3.fromRGB(34,57,60),Vector3.new(0,180,0),"Metal","Block"},',
     )
     replace_once(
         geometry,
         '{"NorthRookieDirection",Vector3.new(-286,46.7,-277),Vector3.new(12.8,2.06,0.34),Color3.fromRGB(35,91,94),Vector3.new(0,180,0),"Metal","Block"},',
-        '{"NorthRookieDirection",Vector3.new(-285.2,40.72,-277),Vector3.new(13.2,2.3,0.34),Color3.fromRGB(27,62,65),Vector3.new(0,180,0),"SmoothPlastic","Block"},',
+        '{"NorthRookieDirection",Vector3.new(-282.8,40.72,-283.8),Vector3.new(13.2,2.3,0.34),Color3.fromRGB(27,62,65),Vector3.new(0,180,0),"SmoothPlastic","Block"},',
     )
     # The boards face +Z after the 180-degree turn, so recess their posts toward -Z.
-    for side, old_x, new_x in (("L", -291.05, -288.8), ("R", -280.95, -281.6)):
+    for side, old_x, new_x in (("L", -291.05, -286.4), ("R", -280.95, -279.2)):
         replace_once(
             geometry,
             f'{{"NorthAcademyMarqueePost{side}",Vector3.new({old_x},39,-277),Vector3.new(0.8,14.4,0.8),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
-            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},36.4,-277.36),Vector3.new(0.6,9.2,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
+            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},37.75,-284.16),Vector3.new(0.6,11.9,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
         )
     finish = server / "Map10Finish.luau"
+    mount_anchor = "  if names[id] then mark(p,names[id],nil,encounters[encounterSignIds[id]])"
+    replace_once(finish, mount_anchor,
+                 '  if id=="NorthAcademyMarqueePostL" then p:SetAttribute("ArenaDirectionOffset",Vector3.new(3.6,5.25,.315)) end\n' + mount_anchor)
+    replace_once(finish, '{"AcademyPlateau","Sandstone",Color3.fromRGB(200,174,132)}',
+                 '{"AcademyPlateau","Limestone",Color3.fromRGB(187,181,161)}')
     replace_once(finish, 'local Finish={}', 'local Finish={}\nlocal plantShrub=require(script.Parent.CivicPlanting)')
     replace_once(finish, '  local p=Instance.new(shape=="Wedge"',
                  '  if plantShrub(id,district,pos,size) then continue end\n  local p=Instance.new(shape=="Wedge"')

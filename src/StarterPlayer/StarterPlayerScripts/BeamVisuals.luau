@@ -125,7 +125,7 @@ local function buildFireBeamVfx(template)
  local midAnchor=makeAnchorPart("MidAnchor");midAnchor.Parent=root
  local startAtt=Instance.new("Attachment");startAtt.Name="StartAtt";startAtt.Parent=startAnchor
  local endAtt=Instance.new("Attachment");endAtt.Name="EndAtt";endAtt.Parent=endAnchor
- local vfx={styleId="firebeam",root=root,startAnchor=startAnchor,endAnchor=endAnchor,midAnchor=midAnchor,beams={},emitters={},meshes={},attOffsets={}}
+ local vfx={styleId="firebeam",root=root,startAnchor=startAnchor,endAnchor=endAnchor,midAnchor=midAnchor,beams={},emitters={},meshes={},attOffsets={},slashes={}}
  local outerMesh=clone:FindFirstChild("Beam")
  local innerMesh=outerMesh and outerMesh:FindFirstChild("Beam")
  local rotXtoNegZ=CFrame.Angles(0,math.pi/2,0)
@@ -197,6 +197,7 @@ local function buildFireBeamVfx(template)
       table.insert(vfx.attOffsets,{att=aR,midFrac=frac+.08,side=.48*sign,ySide=-.32*sign})
       b.Attachment0=aL;b.Attachment1=aR;b.Parent=midAnchor
       trackBeam(vfx,b,false,.35)
+      table.insert(vfx.slashes,vfx.beams[#vfx.beams])
      end
     end
    end
@@ -211,6 +212,17 @@ local function buildFireBeamVfx(template)
   innerMesh.Color=styleColor(Style.Styles.firebeam.primary,white)
   innerMesh.Parent=root
   table.insert(vfx.meshes,{inst=innerMesh,role="sheath",baseTrans=.42})
+ end
+ -- Keep the texture in the core. Stacked secondary ribbons otherwise wash out the gold arcs.
+ for _,entry in ipairs(vfx.beams) do
+  if not entry.isCore then
+   local points=entry.inst.Transparency.Keypoints
+   local faded=table.create(#points)
+   for i,kp in ipairs(points) do
+    faded[i]=NumberSequenceKeypoint.new(kp.Time,1-(1-kp.Value)*.12,kp.Envelope*.12)
+   end
+   entry.inst.Transparency=NumberSequence.new(faded)
+  end
  end
  local strat=clone:FindFirstChild("strat")
  if strat then
@@ -288,6 +300,14 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
  if vfx.origin==origin and vfx.direction==dir and vfx.length==length and vfx.width==width and vfx.far==far then
   return
  end
+ if vfx.slashes and (vfx.length~=length or vfx.width~=width) then
+  local reach=math.min(width*.22,length*.08)
+  for _,slash in ipairs(vfx.slashes) do
+   local scale=math.min(1,reach/math.max(.001,math.abs(slash.baseCurve0),math.abs(slash.baseCurve1)))
+   slash.inst.CurveSize0=slash.baseCurve0*scale
+   slash.inst.CurveSize1=slash.baseCurve1*scale
+  end
+ end
  vfx.origin=origin;vfx.direction=dir;vfx.length=length;vfx.width=width
  local styleId=vfx.styleId
  local up=math.abs(dir.Y)>.98 and Vector3.zAxis or Vector3.yAxis
@@ -303,11 +323,12 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
    vfx.midAnchor.CFrame=CFrame.lookAt(mid,finish,up)
   end
  end
+ local offsetWidth=math.min(width,length*.5)
  for _,off in ipairs(vfx.attOffsets) do
   if off.midFrac then
-   off.att.Position=Vector3.new((off.midFrac-.5)*length,width*(off.ySide or 0),width*(off.side or 0))
+   off.att.Position=Vector3.new((off.midFrac-.5)*length,offsetWidth*(off.ySide or 0),offsetWidth*(off.side or 0))
   else
-   off.att.Position=Vector3.new(width*(off.side or 0),0,0)
+   off.att.Position=Vector3.new(offsetWidth*(off.side or 0),0,0)
   end
  end
  for _,m in ipairs(vfx.meshes) do
@@ -362,19 +383,24 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  local bucket=wScale
  local rescale=vfx.lastBucket~=bucket
  if rescale then vfx.lastBucket=bucket end
+ -- A point-blank wall hit shortens the secondary textures along with their anchors.
+ local secondaryFit=styleId=="firebeam" and math.min(1,length/(2*width)) or 1
+ local fitChanged=vfx.secondaryFit~=secondaryFit
+ vfx.secondaryFit=secondaryFit
  local visibilityChanged=vfx.showSecondary~=showSecondary
  local motionChanged=vfx.far~=far
  local starterGlow=styleId=="starter" and showSecondary
  local glowChanged=styleId=="starter" and vfx.starterGlow~=starterGlow
  if glowChanged then vfx.starterGlow=starterGlow end
- if visibilityChanged or motionChanged or rescale or glowChanged then
+ if visibilityChanged or motionChanged or rescale or glowChanged or fitChanged then
   for _,entry in ipairs(vfx.beams) do
    local b=entry.inst
    if visibilityChanged then b.Enabled=showSecondary or entry.isCore end
    if motionChanged then b.TextureSpeed=far and 0 or entry.baseTextureSpeed end
    if glowChanged then b.LightEmission=starterGlow and .2 or entry.baseLightEmission end
-   if rescale then
+   if rescale or fitChanged then
     local factor=entry.isCore and wScale or (styleId=="hollow_purple" and entry.baseCurve0~=0 and wScale*.58 or wScale)
+    if not entry.isCore then factor*=secondaryFit end
     b.Width0=entry.baseW0*factor
     b.Width1=entry.baseW1*factor
    end
@@ -448,7 +474,8 @@ local function draw(rig,shape,size,cf,color,alpha,material,kind)
  -- A pooled slot may previously have been a non-emissive shell or a Neon detail.
  part.Material=material or Enum.Material.Neon
  -- Apply native visibility once, after the beam and contact geometry are drawn.
- part.Shape=shape;part.Size=size;part.CFrame=cf;part.Color=color;part.Transparency=alpha;part.Parent=workspace
+ part.Shape=shape;part.Size=size;part.CFrame=cf;part.Color=color;part.Transparency=alpha
+ if part.Parent~=workspace then part.Parent=workspace end
 end
 local function line(rig,a,b,thickness,color,alpha,material,kind)
  local delta=b-a;local length=delta.Magnitude;if length<.001 then return end
@@ -630,6 +657,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   if detailed and not suppressSecondary then
    local function offset(angle,r) return (right*math.cos(angle)+up*math.sin(angle))*r end
    local crown=tier>=9
+   local midTier=tier>=4 and tier<=7
    local function crownRadius(depth)
     -- High-tier detail emerges from the shaft as it gains distance from the camera.
     -- Limit the widest span near the caster and reconverge near the target.
@@ -652,7 +680,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     end
     return offset(angle,r)+dir*(sweep*motif.sweep)
    end
-   local supportColor=high and spec.rings>1 and color:Lerp(black,.2) or color
+   local supportColor=(midTier or high and spec.rings>1) and color:Lerp(black,.2) or color
    if spec.collar=="sonic" then
     sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
     semanticCollarEnd=rig.used
@@ -670,8 +698,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     end
     local center=origin+dir*depth
     local r=radius*(.85+.2*math.sin(travel*math.pi))*(tier>=1 and 1.25 or 1)
+    if midTier then r*=.60 end
     local phase=age*spec.motif.drift+ring*.6
-    local support=high and ring>1
+    local support=midTier or high and ring>1
     local ringColor=support and supportColor or color
     local ringWidth=support and .1 or .16+tier*.012
     local ringAlpha=support and .6+travel*.25 or .26+travel*.32
@@ -683,6 +712,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      line(rig,center+collarOffset((i-1)*math.pi/5+phase,r,depth),center+collarOffset((i-.28)*math.pi/5+phase,r,depth),ringWidth,ringColor,ringAlpha,ringMaterial)
     end
    end
+   if midTier then semanticCollarEnd=rig.used end
    if tier==10 then
     -- Use the same filament allocation for two fuller, oppositely wound rails.
     helixFirst=rig.used+1
@@ -709,31 +739,62 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      end
     end
     helixLast=rig.used
-   else
-    local strandColor=spec.strands>0 and color:Lerp(white,.35)
+   elseif spec.strands>0 then
+    -- Alternating corners bend with a traveling phase. The arcs change shape
+    -- along their length, instead of revolving as a rigid ribbon.
+    local solar=tier==6
+    local strandColor=color:Lerp(black,.16)
+    local strandMaterial=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon
+    local thickness=math.min(solar and .37 or .27,width*(solar and .063 or .048),length*.068)
     for strand=1,spec.strands do
      local previous=origin
+     local phaseOffset=solar and (strand-1)*2.42 or strand*math.pi*2/spec.strands
+     local span=solar and strand==2 and .72 or 1
      for i=1,12 do
       local t=i/12
-      -- Angular, continuous electric filaments from VFX-02, not rotating beads.
-      -- Low-amplitude drift keeps crisp bends without random/strobing flashes.
-      local phase=strand*math.pi*2/spec.strands+t*spec.turns+age*.35
-      local taper=if tier==5 then t^.7 elseif tier==6 then math.sin(t*math.pi)^.5
-       elseif tier>=9 then (1-t)^.65 else math.sin(t*math.pi)
-      local shoulder=i%2==0 and .95 or .48
       local depth=length*t
-      local radial=radius*shoulder*taper*spec.motif.radial
-      if crown then radial=math.min(radius*taper*spec.motif.radial,crownRadius(depth))*shoulder end
-      local point=origin+dir*depth+offset(phase,radial)
-      line(rig,previous,point,.075+tier*.012,strandColor,.22,Enum.Material.Neon);previous=point
+      local bend=(i%2==0 and 1 or -1)*math.sin(t*9-age*4.6+phaseOffset)
+      local phase=phaseOffset+t*(solar and 3.95 or spec.turns)+bend*.36
+      local crest=solar and (.5+.5*math.cos(t*math.pi*2-age*2.5+phaseOffset)) or 1
+      local edge=math.sin(t*math.pi)
+      local taper=if tier==5 then t^.7*edge^.32 elseif tier==9 then (1-t)^.62 else edge^.56
+      local reach=math.min(depth*.22,(length-depth)*.35,width*(solar and .47 or .43),radius*.90*taper)
+      reach*=span*(.68+.24*bend)*(solar and (.58+.42*crest) or 1)
+      local point=origin+dir*depth+offset(phase,reach)
+      local weight=thickness*span*(.35+.65*edge)
+      line(rig,previous,point,weight,strandColor,.10,strandMaterial)
+      previous=point
      end
     end
+    -- Keep the gold/equipped hue on the arcs against the pale imported core.
+    semanticCollarEnd=rig.used
    end
-   for i=1,spec.sparks do
-    local phase=i*math.pi*2/spec.sparks+age*(i%2==0 and .6 or -.6)
-    -- Endpoint corona stays inside the authoritative beam width.
-    local back=math.min(length*.15,radius*.8)
-    line(rig,finish+offset(phase,radius*.25),finish-dir*back+offset(phase,width*.42),.08+tier*.006,color,high and .55 or .3,high and Enum.Material.SmoothPlastic or nil)
+   if tier>=4 then
+    -- Reuse each pair of tip spokes for a short discharge that rejoins the shaft.
+    -- The bend moves continuously; adjacent segments share one elbow.
+    local bolts=spec.sparks/2
+    for bolt=1,bolts do
+     local drift=age*5.2+bolt*2.4
+     local head=length*(.38+.57*bolt/bolts+.018*math.sin(drift))
+     local span=math.min(length*.13,width*.92)
+     local base=math.min(width*.16,length*.04)
+     local bend=math.min(width*(.28+.10*math.sin(drift+.8)),length*.09)
+     local angle=bolt*2.4+.38*math.sin(drift)
+     local foot=origin+dir*(head-span)+offset(angle,base)
+     local elbow=origin+dir*(head-span*(.54+.16*math.cos(drift)))+offset(angle+.35*math.sin(drift*1.3),bend)
+     local tip=origin+dir*head+offset(angle+.18,base*.65)
+     local weight=.08+tier*.006
+     local alpha=high and .55 or .3
+     local material=high and Enum.Material.SmoothPlastic or nil
+     line(rig,foot,elbow,weight,color,alpha,material)
+     line(rig,elbow,tip,weight,color,alpha,material)
+    end
+   else
+    for i=1,spec.sparks do
+     local phase=i*math.pi*2/spec.sparks+age*(i%2==0 and .6 or -.6)
+     local back=math.min(length*.15,radius*.8)
+     line(rig,finish+offset(phase,radius*.25),finish-dir*back+offset(phase,width*.42),.08+tier*.006,color,.3)
+    end
    end
   end
   local contactShadow

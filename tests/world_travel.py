@@ -3,12 +3,14 @@ from pathlib import Path
 from unittest.mock import patch
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 import sys
 
 import build_sustained_review
 import build_world_travel
+from build_world_pair import prepare_world
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = (ROOT / 'prototypes/resonance-arena/travel/TravelGate.luau').read_text(encoding='utf-8-sig')
@@ -447,6 +449,11 @@ local Enum=setmetatable({},{__index=function()return enum end})
 local RaycastParams={new=function()return {} end}
 local world={}
 local marquee={Position=Vector3.new(-291.05,39,-277),Size=Vector3.new(.8,14.4,.8)}
+local mountOffset
+function marquee:GetAttribute(key)
+ assert(key=="ArenaDirectionOffset")
+ return mountOffset
+end
 function world:FindFirstChild(name,recursive)
  if name=="NorthAcademyMarqueePostL" then
   assert(recursive,"Academy wayfinding post is nested in the City map")
@@ -469,8 +476,10 @@ local Instance={new=function(class)
  function node:AddTag(tag)self.tags[tag]=true end
  table.insert(nodes,node);return node
 end}
-local prompt,landing
-local travel={Bind=function(p)prompt=p end,BindArrival=function(frame)landing=frame end}
+local prompt,landing,arrivalMessage
+local travel={Bind=function(p)prompt=p end,BindArrival=function(frame,message)
+ landing=frame;arrivalMessage=message
+end}
 local script={Parent={TravelGate={}}}
 local function require(_)return travel end
 local bind=(function()
@@ -479,6 +488,8 @@ PORTAL_CHECKS = r'''
 end)()
 local spawn=Vector3.new(-300,36,-260)
 bind(world,spawn)
+assert(arrivalMessage=="Academy arrival. Find the training courts to the north.",
+ "Standalone City lost its Academy arrival direction")
 local labels={};local direction
 for _,node in ipairs(nodes) do
  if node.Name=="ArenaDirection" then direction=node end
@@ -511,6 +522,17 @@ assert(math.abs(direction.Position.X+direction.Size.X/2-marquee.Position.X)<.01
  and math.abs(direction.Position.Z-marquee.Position.Z-.45)<.01
  and direction.CFrame.Target.Z>direction.Position.Z,"Academy direction is detached or faces away")
 table.clear(nodes)
+marquee.Position=Vector3.new(-286.4,37.75,-284.16)
+mountOffset=Vector3.new(3.6,5.25,.315)
+bind(world,spawn)
+local stacked
+for _,node in ipairs(nodes) do
+ if node.Name=="ArenaDirection" then stacked=node end
+end
+assert(stacked and math.abs(stacked.Position.X+282.8)<.01 and stacked.Position.Y==43
+ and math.abs(stacked.Position.Z+283.845)<.01 and stacked.CFrame.Target.Z>stacked.Position.Z,
+ "Upper PvP blade is detached from the staged training directory")
+table.clear(nodes)
 marquee=nil
 bind(world,Vector3.new(-300,36,-260))
 for _,node in ipairs(nodes) do
@@ -519,30 +541,77 @@ end
 print("PASS Gateway ground probe, nonphysical parts, prompt, landing and destination sign")
 '''
 
+NEXUS_ARRIVAL_CHECKS = r'''
+end)()
+local World={SafeSpawn={Position=Vector3.new(-300,36,-260)}}
+workspace.ScreamSimulatorWorld=world
+local function require(_)return bind end
+STAGED_PORTAL_CALL
+assert(arrivalMessage=="Nexus City arrival. Find the training courts to the north.",
+ "Paired Overworld arrival does not name Nexus City: "..tostring(arrivalMessage))
+print("PASS staged Overworld arrival copy passed to the mocked travel gate")
+'''
+
 client = (ROOT / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
 start = client.index('function academy.layoutCityTravelPrompt(')
 layout = client[start:client.index('-- Reapply this player', start)]
 assert 'academy.layoutCityTravelPrompt(prompt,gui.AbsoluteSize)' in client
-assert 'GetTagged("CityTravelPortal") do\n   academy.layoutCityTravelPrompt(prompt,viewport)' in client
+assert 'if viewport~=lastViewport then academy.layoutTravelPrompts(viewport) end' in client
+assert 'if Config.ResonanceLayout then academy.layoutTravelPrompts(gui.AbsoluteSize) end' in client
 LAYOUT_SETUP = r'''
-local academy={}
+local academy,Config,tagged={},{},{}
+local UIS={PreferredInput="Touch"}
+local Enum={PreferredInput={Touch="Touch"}}
 local Vector2={zero={X=0,Y=0,kind="Vector2"}}
 local function typeof(value)return type(value)=="table" and value.kind or type(value)end
+local game={GetService=function(_,name)
+ assert(name=="CollectionService")
+ return {GetTagged=function(_,tag) return assert(tagged[tag],"Wrong portal tag") end}
+end}
 '''
 LAYOUT_CHECKS = r'''
 local landscape={X=801,Y=355}
 local portrait={X=391,Y=700}
 local empty={X=0,Y=0}
 local offset={X=0,Y=72,kind="Vector2"}
-local prompt={offset=offset,UIOffset=offset,GetAttribute=function(self)return self.offset end}
+local function promptFor(attribute,value)
+ return {attributes={[attribute]=value},UIOffset=value,
+  GetAttribute=function(self,key)return self.attributes[key] end}
+end
+local prompt=promptFor("LandscapeUIOffset",offset)
 local apply=academy.layoutCityTravelPrompt
 apply(prompt,portrait);assert(prompt.UIOffset==Vector2.zero,"Portrait did not restore the default prompt offset")
 apply(prompt,empty);assert(prompt.UIOffset==Vector2.zero,"Invalid viewport changed the prompt offset")
 apply(prompt,landscape);assert(prompt.UIOffset==offset,"Landscape did not restore the HUD clearance offset")
 apply(prompt,portrait);assert(prompt.UIOffset==Vector2.zero,"Rotating back to portrait kept the landscape offset")
-prompt.offset=nil;prompt.UIOffset=offset
+prompt.attributes.LandscapeUIOffset=nil;prompt.UIOffset=offset
 apply(prompt,portrait);assert(prompt.UIOffset==offset,"Unmarked prompt changed")
-print("PASS 5 mocked City prompt orientation checks")
+local hallOffset={X=32,Y=60,kind="Vector2"}
+local hall=promptFor("TouchLandscapeUIOffset",hallOffset)
+local phone={X=666,Y=374}
+hall.UIOffset=Vector2.zero
+apply(hall,phone);assert(hall.UIOffset==hallOffset,"Hall phone touch offset missing")
+apply(hall,empty);assert(hall.UIOffset==hallOffset,"Invalid viewport changed the Hall prompt")
+Config.ResonanceLayout={}
+tagged.HallTravelPortal={hall}
+local refresh=academy.layoutTravelPrompts
+refresh({X=1024,Y=620});assert(hall.UIOffset==Vector2.zero,"Tall Hall viewport kept phone offset")
+refresh({X=932,Y=430});assert(hall.UIOffset==hallOffset,"430px landscape Hall lost the compact HUD offset")
+refresh({X=932,Y=540});assert(hall.UIOffset==Vector2.zero,"Tablet HUD breakpoint kept phone offset")
+refresh(phone);assert(hall.UIOffset==hallOffset,"Resized Hall did not restore touch offset")
+refresh(portrait);assert(hall.UIOffset==Vector2.zero,"Portrait Hall kept the landscape offset")
+refresh(phone);assert(hall.UIOffset==hallOffset,"Landscape Hall did not restore the offset")
+for _,preferred in {"Gamepad","KeyboardAndMouse"} do
+ UIS.PreferredInput=preferred
+ refresh(phone);assert(hall.UIOffset==Vector2.zero,"Hybrid preferred "..preferred.." kept Hall touch offset")
+end
+UIS.PreferredInput="Touch"
+refresh(phone);assert(hall.UIOffset==hallOffset,"Hybrid touch did not recover Hall prompt offset")
+Config.ResonanceLayout=nil
+tagged.CityTravelPortal={promptFor("LandscapeUIOffset",offset)}
+UIS.PreferredInput="Gamepad"
+refresh(phone);assert(tagged.CityTravelPortal[1].UIOffset==offset,"City gamepad layout changed")
+print("PASS City and Hall prompt orientation, tagged updates and hybrid input checks")
 '''
 
 guide_start = client.index('function academy.resolveGuide(')
@@ -625,7 +694,28 @@ def run(source, expected=None, setup=SETUP, checks=CHECKS):
 start = client.index('do\n local tags=game:GetService("CollectionService")\n local tag=')
 prompt_guard = client[start:client.index('function academy.layoutCityTravelPrompt', start)]
 hall_source = (ROOT / 'prototypes/resonance-arena/Arena.server.luau').read_text()
-assert 'if crossPlace and apron then prompt:AddTag("HallTravelPortal") end' in hall_source
+hall_prompt_start = hall_source.index(' if crossPlace and apron then')
+hall_prompt = hall_source[hall_prompt_start:hall_source.index('\n prompt.Parent=anchor', hall_prompt_start)]
+HALL_PROMPT_SETUP = r'''
+local Vector2={new=function(x,y)return {X=x,Y=y}end}
+local function promptFor(crossPlace,apron)
+ local prompt={attrs={},tags={}}
+ function prompt:SetAttribute(key,value) self.attrs[key]=value end
+ function prompt:AddTag(tag) self.tags[tag]=true end
+'''
+HALL_PROMPT_CHECKS = r'''
+ return prompt
+end
+for _,mode in {{true,true},{true,false},{false,true}} do
+ local paired=mode[1] and mode[2]
+ local prompt=promptFor(table.unpack(mode))
+ local offset=prompt.attrs.TouchLandscapeUIOffset
+ assert((prompt.tags.HallTravelPortal==true)==paired,"Standalone portal got paired Hall tag")
+ assert((offset~=nil)==paired,"Standalone portal got Hall phone offset")
+ if offset then assert(offset.X==32 and offset.Y==60,"Hall phone offset has wrong direction") end
+end
+'''
+run(hall_prompt, setup=HALL_PROMPT_SETUP, checks=HALL_PROMPT_CHECKS)
 PROMPT_SETUP = r'''
 local function exercise(hall)
  local Config={ResonanceLayout=hall and {} or nil}
@@ -710,20 +800,19 @@ end
 local city=join(false,nil)
 assert(city.key=="welcome" and city.message:find("explore the coast",1,true),"City welcome changed")
 Config.ResonanceLayout={}
-local hall=join(false,nil)
-assert(hall.key=="welcome" and hall.message:find("spawn shield",1,true)
- and hall.message:find("cyan training portal",1,true) and hall.message:find("safe apron",1,true)
- and not hall.message:find("explore the coast",1,true),
- "Hall got the City welcome or missing play instructions")
-assert(utf8.len(hall.message)<=84,"Hall welcome exceeded its compact copy budget")
+local function checkHallWelcome(welcome,destination)
+ assert(welcome.key=="welcome" and not welcome.message:find("explore the coast",1,true),
+  "Hall got the City welcome")
+ assert(welcome.message:find("PvP past blue line",1,true),"Hall welcome lost the PvP boundary")
+ assert(welcome.message:find("once shield ends.\n",1,true),"Hall welcome lost the spawn shield timing")
+ assert(welcome.message:find(destination.." portal behind spawn",1,true),"Hall welcome lost its rear destination")
+ assert(utf8.len(welcome.message)<=68,"Hall welcome exceeded its compact copy budget")
+end
+checkHallWelcome(join(false,nil),"Training")
 Config.ResonanceTravel=true
 for _,linked in {false,true} do
  Config.ResonanceTravelLinked=linked
- local paired=join(false,nil)
- assert(paired.key=="welcome" and paired.message:find("cyan overworld portal",1,true)
-  and paired.message:find("safe apron",1,true) and paired.message:find("spawn shield",1,true),
-  "Paired Hall welcome does not name its overworld portal")
- assert(utf8.len(paired.message)<=84,"Hall welcome exceeded its compact copy budget")
+ checkHallWelcome(join(false,nil),"Overworld")
 end
 local recovery=join(false,"Progress may be missing")
 assert(recovery.message=="Progress may be missing" and recovery.key==nil,"Hall welcome masked profile recovery")
@@ -744,8 +833,8 @@ local crossPlace = {BindArrival=function(destination,message) peerMessage=messag
 '''
 PEER_CHECKS = r'''
 assert(utf8.len("Arrival rehearsal. "..peerMessage)<=80,"Hall peer arrival exceeded its compact copy budget")
-assert(peerMessage:find("blue line for PvP",1,true) and peerMessage:find("Cyan portal to Overworld",1,true),
- "Hall peer arrival lost the crossing cue or Overworld exit")
+assert(peerMessage:find("PvP beyond the blue line",1,true),"Hall peer arrival lost the PvP boundary")
+assert(peerMessage:find("Overworld portal behind spawn",1,true),"Hall peer arrival lost its rear destination")
 print("PASS compact Hall peer arrival and both actionable directions")
 '''
 run(peer_arrival, setup=PEER_SETUP, checks=PEER_CHECKS)
@@ -763,6 +852,19 @@ for original, mutation, reason in (
     run(GATE.replace(original, mutation), expected=reason)
 run(GATE + HALL_WORLD_SETUP + WORLD, checks=HALL_WORLD_CHECKS)
 run(PORTAL, setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+# Exercise the generated bootstrap call and portal adapter without starting the engine.
+with tempfile.TemporaryDirectory(prefix='nexus-arrival-source-') as directory:
+    work = Path(directory)
+    shutil.copytree(ROOT / 'src', work / 'src')
+    prepare_world(work, 'NexusArrivalRegression', 0, 0, 0, hall=False)
+    staged_server = work / 'src/ServerScriptService'
+    staged_entry = (staged_server / 'Bootstrap.server.luau').read_text(encoding='utf-8')
+    staged_portal = (staged_server / 'CityPortal.luau').read_text(encoding='utf-8')
+    staged_call, = [line for line in staged_entry.splitlines() if 'require(script.Parent.CityPortal)' in line]
+    run(staged_portal, setup=PORTAL_SETUP, checks=NEXUS_ARRIVAL_CHECKS.replace('STAGED_PORTAL_CALL', staged_call))
+    if '--negative-controls' in sys.argv:
+        run(staged_portal, expected='Paired Overworld arrival does not name Nexus City: Academy arrival.',
+            setup=PORTAL_SETUP, checks=NEXUS_ARRIVAL_CHECKS.replace('STAGED_PORTAL_CALL', 'bind(world,World.SafeSpawn.Position)'))
 run(layout, setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
 run(guide_cards, setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
 private_ids = (
@@ -952,14 +1054,22 @@ if '--negative-controls' in sys.argv:
         'Stale portal Clear removed a newer guide', setup=GUIDE_SETUP, checks=GUIDE_CHECKS)
     run(welcome.replace('Config.ResonanceLayout','false'),
         'Hall got the City welcome', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(welcome.replace('(Config.ResonanceTravel and "overworld" or "training")', '"training"'),
-        'Paired Hall welcome does not name its overworld portal', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('(Config.ResonanceTravel and "Overworld" or "Training")', '"Training"'),
+        'Hall welcome lost its rear destination', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),
         'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(welcome.replace('Fight after spawn shield ends.', 'Fight on the floor after your spawn shield ends.'),
+    run(welcome.replace('PvP past blue line', 'PvP nearby'),
+        'Hall welcome lost the PvP boundary', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('once shield ends', 'at any time'),
+        'Hall welcome lost the spawn shield timing', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(welcome.replace('portal behind spawn.', 'portal behind spawn. Hold to travel.'),
         'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(peer_arrival.replace('Cross the blue line for PvP. Cyan portal to Overworld.',
-                             'Safe arrival. The blue line marks the arena. The overworld portal is behind you.'),
+    run(peer_arrival.replace('PvP beyond the blue line', 'PvP nearby'),
+        'Hall peer arrival lost the PvP boundary', setup=PEER_SETUP, checks=PEER_CHECKS)
+    run(peer_arrival.replace('Overworld portal behind spawn', 'Overworld portal nearby'),
+        'Hall peer arrival lost its rear destination', setup=PEER_SETUP, checks=PEER_CHECKS)
+    run(peer_arrival.replace('Overworld portal behind spawn.',
+                             'Overworld portal behind spawn. Hold to travel when ready.'),
         'Hall peer arrival exceeded its compact copy budget', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(GATE.replace('if rehearsal then prompt.ActionText="Preview portal" end', ''),
         'Rehearsal advertised a real transfer')
@@ -997,11 +1107,15 @@ if '--negative-controls' in sys.argv:
         'Gateway changed the original prompt', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('spawnPosition+Vector3.new(14,0,0)', 'spawnPosition+Vector3.new(8,0,0)'),
         'Fresh City spawn is already in portal activation range', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(hall_prompt.replace('Vector2.new(32,60)', 'Vector2.new(-32,60)'),
+        'Hall phone offset has wrong direction', setup=HALL_PROMPT_SETUP, checks=HALL_PROMPT_CHECKS)
+    run(layout.replace('UIS.PreferredInput==Enum.PreferredInput.Touch', 'true'),
+        'Hybrid preferred Gamepad kept Hall touch offset', setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
     run(PORTAL.replace('prompt.UIOffset=Vector2.new(0,72)', 'prompt.UIOffset=Vector2.new(0,0)'),
         'City portal prompt lost its HUD clearance offset', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('prompt:AddTag("CityTravelPortal")', ''),
         'City prompt lost its orientation metadata', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
-    run(layout.replace('viewport.Y>viewport.X and Vector2.zero or landscapeOffset', 'landscapeOffset'),
+    run(layout.replace('elseif viewport.Y>viewport.X then', 'elseif false then'),
         'Portrait did not restore the default prompt offset', setup=LAYOUT_SETUP, checks=LAYOUT_CHECKS)
     run(PORTAL.replace('label(face(direction,"ArenaWayfinding"),"PVP ARENA →"', 'label(face(direction,"ArenaWayfinding"),"PVP ARENA"'),
         'Academy approach lacks an arena direction', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)

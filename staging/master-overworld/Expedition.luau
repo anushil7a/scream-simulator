@@ -169,7 +169,7 @@ local function tidekeeper(parent)
     return keeper
 end
 
-return function(parent,claimDaily,notify)
+return function(parent,claimDaily,notify,persistentDaily)
     local discoveries = {}
     Players.PlayerRemoving:Connect(function(player) discoveries[player]=nil end)
     local folder = Instance.new("Folder")
@@ -201,16 +201,22 @@ return function(parent,claimDaily,notify)
     receiverPiece("Antenna mast",-1.17,4.16,.65,.21,4.45,.21,brass)
     receiverPiece("Mast brace",-.80,2.82,.65,.12,1.85,.12,brass,-.43)
     local sign=receiverPiece("Daily signal nameplate",.62,4.96,.65,4.5,1.05,.18,ink)
-    placard(sign,"DAILY SIGNAL")
-    placard(sign,"DAILY SIGNAL",Enum.NormalId.Back)
+    local title=claimDaily and "DAILY SIGNAL" or "NEXUS RADIO"
+    placard(sign,title)
+    placard(sign,title,Enum.NormalId.Back)
     receiverPiece("Aerial boom",-1.17,6.27,.65,3.65,.14,.14,brass,.15)
     for i=0,3 do
         receiverPiece("Aerial element",-2.64+i*.93,6.05+i*.14,.65,.13,.13,2.6-i*.44,ink)
     end
-    daily:SetAttribute("DailySignal",true)
     if claimDaily then
-        prompt(daily,"Receive daily signal","10 coins · local session",function(player)
+        daily:SetAttribute("DailySignal",true)
+        daily:SetAttribute("PersistentDailySignal",persistentDaily)
+        prompt(daily,"Receive daily signal",persistentDaily and "Up to 10 coins · QA reward" or "10 coins · local session",function(player)
             claimDaily(player,math.floor(workspace:GetServerTimeNow()/86400))
+        end)
+    else
+        prompt(daily,"Listen","Nexus Radio",function(player)
+            notify(player,"Hold CHRONOS at the dials to the west.\nMeet at the crystal and attune it.")
         end)
     end
     local keeper=tidekeeper(folder)

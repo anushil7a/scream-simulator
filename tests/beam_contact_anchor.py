@@ -6,6 +6,7 @@ source=(R/P).read_text(encoding='utf8')
 try:baseline=subprocess.check_output(['git','show','5622daa54424e639e7d3f671b2e453ff377b2cb6:'+P],cwd=R,text=True,encoding='utf8',stderr=subprocess.PIPE)
 except subprocess.CalledProcessError as exc:raise SystemExit('Required local 5622daa54424e639e7d3f671b2e453ff377b2cb6 baseline unavailable; no fetch attempted.') from exc
 def step(s):return s[s.index('local function stepSustained('):s.index('local function cast(')]
+def bearing(s):return s[s.index('local function defenderBearing('):s.index('local function stepSustained(')]
 
 PRE=r'''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
@@ -19,6 +20,7 @@ end
 '''
 ENV=r'''
 local calls,contacts,defenderCues,flashModels={},{},{},{}
+local Vector3={new=vector}
 local function recordDamage()end
 local VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local Config={HealQuietSeconds=12,PlayerKOXP=function(level)return level*2 end}
@@ -40,9 +42,12 @@ local queuedHits={{id='player',damage=3,firstHit=true}}
 local p={UserId=1,GetAttribute=function(_,key)log('attribute',key);return 7 end}
 local s={sustained={intent={level=10,damageTotal=7,audioStyleId='TinyAah'}},data={level=10},botRewards={},nextHeal=1}
 local ended=nil
+local beam
+local Soccer={Hit=function()end};local BeachVolley=Soccer
+local Players={GetPlayers=function()return {}end}
 local function sustainedContext()log('context');return {position=vector(0,0,0)}end
 local function resolveSustained()end
-local sustained={Step=function()log('step');return queuedHits,ended,queuedDetails,nil end}
+local sustained={Step=function()log('step');return queuedHits,ended,queuedDetails,beam end}
 local function sustainedEnd(_,value,now)log('end',value or false,now)end
 local function recordCredit(credit,_,actual,maximum,now)credit.amount=(credit.amount or 0)+actual;log('credit',actual,maximum,now)end
 local function awardCombatKO(credit,_,level,maximum,xp,now,player,training)log('award',credit.amount or 0,level,maximum,xp,now,player and player.UserId or 0,training and training.level or 0)end
@@ -62,7 +67,7 @@ local Destruction={Damage=function(o,level,damage)
 end}
 local effect={FireClient=function(_,who,kind,position,...)
  if kind=='SustainedDamageTaken' then
-  table.insert(defenderCues,{who=who,humanoid=position,health=h.Health})
+  table.insert(defenderCues,{who=who,humanoid=position,health=h.Health,payload=table.pack(...)})
   return
  end
  if kind=='SustainedHit'then
@@ -96,6 +101,12 @@ elseif case=='object'then queuedHits={{id='object',damage=4,firstHit=true}}
 elseif case=='object-rejected'then object.locked=true;queuedHits={{id='object',damage=4,firstHit=true}}
 elseif case=='fractional'then s.sustained.intent.damageTotal=.2;queuedHits={{id='player',damage=.25,firstHit=true}}
 elseif case=='ended'then ended={reason='duration'}end
+if case=='bearing' or case=='near-bearing' or case=='invalid-bearing' or case=='miss-bearing' then
+ beam={origin=vector(13,40,26),dodged={}}
+ if case=='near-bearing'then beam.origin=vector(1,40,16) end
+ if case=='invalid-bearing'then beam.origin=vector(1/0,40,26) end
+ if case=='miss-bearing'then queuedHits={} end
+end
 '''
 FINISH=r'''
 stepSustained(p,s,10)
@@ -119,8 +130,8 @@ end
 '''
 CASES=r'''
 local nilCue={['missing-root']=true,['bad-root']=true,['wrong-class']=true,['detached-root']=true,['bad-character']=true,['bad-position']=true,['nan-position']=true,['infinite-position']=true,['invalid-first']=true,object=true}
-local absent={miss=true,['no-hurt']=true,['object-rejected']=true}
-for _,case in ipairs({'player','fatal-player','bot','fatal-bot','resident','multi','reversed','zero-first','no-hurt','miss','missing-root','bad-root','wrong-class','detached-root','bad-character','bad-position','nan-position','infinite-position','invalid-first','object','object-rejected','fractional','ended','repeat','reentry','other-attacker'})do
+local absent={miss=true,['miss-bearing']=true,['no-hurt']=true,['object-rejected']=true}
+for _,case in ipairs({'player','fatal-player','bot','fatal-bot','resident','multi','reversed','zero-first','no-hurt','miss','missing-root','bad-root','wrong-class','detached-root','bad-character','bad-position','nan-position','infinite-position','invalid-first','object','object-rejected','fractional','ended','repeat','reentry','other-attacker','bearing','near-bearing','invalid-bearing','miss-bearing'})do
  local a,old,oldCues=oldStep(case);local b,new,cues,victim,h,flashModels,botModel=newStep(case)
  local shouldCue=case~='fatal-player' and case~='bot' and case~='fatal-bot' and case~='resident' and not absent[case]
   and case~='object' and case~='zero-first'
@@ -130,6 +141,8 @@ for _,case in ipairs({'player','fatal-player','bot','fatal-bot','resident','mult
   local cue=cues[1]
   check(cue.who==victim and cue.humanoid==h,'Defender cue sent to wrong player or life: '..case)
   check(cue.health==(case=='fractional' and 99.75 or 97),'Defender cue sent before actual health loss: '..case)
+  check(cue.payload.n==1,'Defender cue exposed extra payload')
+  check(serial(cue.payload[1])==serial(case=='bearing' and vector(.6,0,.8) or nil),'Defender cue did not send only the valid sampled bearing: '..case)
  end
  if case=='reentry' then check(cues[2].who==victim and cues[2].humanoid==h and cues[2].health==94,'Returning damage did not refresh the private cue after health loss') end
  check(serial(a)==serial(b),'Damage/state/call order differs: '..case)
@@ -145,11 +158,11 @@ for _,case in ipairs({'player','fatal-player','bot','fatal-bot','resident','mult
  if hasBotContact then check(flashModels[1]==botModel,'Hit flash lost its exact trainer: '..case)
  else for _,model in ipairs(flashModels) do check(model==false,'Non-NPC hit identified a bystander: '..case) end end
 end
-print('PASS '..checks..' actual server anchor/damage differential assertions;26 cases, no native collision proof')
+print('PASS '..checks..' actual server anchor/damage differential assertions;30 cases, no native collision proof')
 '''
 
 def run(s):
- code=PRE+'\nlocal function oldStep(case)\n'+ENV+step(baseline)+FINISH+'\nlocal function newStep(case)\n'+ENV+step(s)+FINISH+CASES
+ code=PRE+'\nlocal function oldStep(case)\n'+ENV+step(baseline)+FINISH+'\nlocal function newStep(case)\n'+ENV+bearing(s)+step(s)+FINISH+CASES
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:f.write(code);p=Path(f.name)
  try:r=subprocess.run(['luau',str(p)],cwd=R,text=True,capture_output=True,timeout=20)
  finally:p.unlink()
@@ -177,7 +190,7 @@ if __name__=='__main__':
     if h.Health<previous and now>=(ts.nextBeamCueAt or 0) then
      -- Refresh the 1.4-second defender cue at most once per second across all beams.
      ts.nextBeamCueAt=now+1
-     effect:FireClient(target.player,"SustainedDamageTaken",h)
+     effect:FireClient(target.player,"SustainedDamageTaken",h,defenderBearing(position,beam and beam.origin))
     end
    end''','   else h.Health-=hit.damage end',1)
  a='  if target.player then';b='\n  end\n end\n if dealt>0 then'
@@ -190,7 +203,11 @@ if __name__=='__main__':
   mutations.extend([
    ('h.Health<previous and now>=(ts.nextBeamCueAt or 0)','hit.firstHit and h.Health<previous','Incorrect defender cue count: reentry'),
    ('h.Health<previous and now>=(ts.nextBeamCueAt or 0)','h.Health<previous','Incorrect defender cue count: repeat'),
-   ('FireClient(target.player,"SustainedDamageTaken",h)','FireClient(p,"SustainedDamageTaken",h)','Defender cue sent to wrong player or life'),
+   ('FireClient(target.player,"SustainedDamageTaken",h,','FireClient(p,"SustainedDamageTaken",h,','Defender cue sent to wrong player or life'),
+   ('defenderBearing(position,beam and beam.origin)','nil','Defender cue did not send only the valid sampled bearing'),
+   ('not VoiceCombat.IsFinite(distance) or distance<=6','not VoiceCombat.IsFinite(distance)','Defender cue did not send only the valid sampled bearing: near-bearing'),
+   ('not VoiceCombat.IsFinite(distance) or distance<=6','distance<=6','Defender cue did not send only the valid sampled bearing: invalid-bearing'),
+   ('h,defenderBearing(position,beam and beam.origin))','h,defenderBearing(position,beam and beam.origin),p.UserId)','Defender cue exposed extra payload'),
    ('   else\n    local previous=h.Health\n    h.Health-=hit.damage','   else\n    local previous=h.Health', 'Incorrect defender cue count'),
   ])
   for old,new,reason in mutations:

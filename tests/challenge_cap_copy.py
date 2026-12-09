@@ -8,7 +8,8 @@ CLIENT='src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 SERVER='src/ServerScriptService/Bootstrap.server.luau'
 def build(client,server):
     a=client.index('  for _,spec in ipairs(Config.Progression.Challenges) do')
-    card=client[a:client.index('\n  info("Training:',a)]
+    loop_end='\n  end\n'
+    card=client[a:client.index(loop_end,a)+len(loop_end)]
     a=server.index('local function xp(')
     xp=server[a:server.index('\nlocal function ',a+1)]
     a=server.index('local function combatChallenge(')

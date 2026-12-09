@@ -2,7 +2,45 @@
 
 ## Preparing the two places for publication
 
-The two-place rollback rehearsal identified a one-way trip if the new Hall sends a player to the archived empty Overworld. Bring up the playable child first. The next rollback check needs a hosted transfer and rejoin on isolated storage. [Revision combinations and rollback order](QUEST_WRITER_ROLLOUT_REVIEW.md#first-two-place-rollout-and-rollback)
+Nexus City has a new fountain landmark and a two-way directory that clears the tablet minimap. [Studio views, route checks and part counts](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
+
+Players can hide the quest tracker, routine safe-zone label and Overworld minimap for the current visit. Menu navigation shares a click across input methods, and earned rewards have separate audio feedback. [HUD controls and interaction sounds](PLAYTEST_BACKLOG.md#hud-controls-and-interaction-sounds)
+
+The phone target card now leaves room for Roblox's health bar after a player takes a hit. Studio touch checks covered three landscape sizes down to 515 × 291. [Boss health on phones](PLAYTEST_BACKLOG.md#keeping-boss-health-clear-of-the-roblox-health-bar)
+
+Metronome holds its kick windup when the recovery state arrives before its timestamp. A native rig replay covered confirmed and canceled casts. The remaining network check is to capture an actual hosted encounter under latency. [Windup and impact frames](PLAYTEST_BACKLOG.md#from-boss-windup-to-impact)
+
+Players hit by a PvP beam from the side or rear now get a direction beside their health. Two Studio clients verified that the label follows a camera turn while the same hit cue is visible. A physical phone playtest should check whether players can use it to locate the shooter. [Receiving-player phone test](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)
+
+The three western Chronos workshops now share a stepped retaining terrace that meets the lower shore. The far-water tiles keep their original color and surface height while clearing a dark offshore seam. A distant ridge still shows a triangular opening at ordinary camera focus despite solid collision. Check its appearance on target hardware before redesigning that mountain. [Coastline comparison and native checks](PLAYTEST_BACKLOG.md#the-chronos-workshops-from-the-lower-shore)
+
+The two level-60 lightning strands keep their gold silhouette while letting more of an opponent show through at contact. Compare them from behind the shooter and across the lane, then check the same shot on a physical phone. [Level-60 Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
+
+The east gallery now has a braced, bronze-edged roof with an off-center peak visible from the fighting floor. Studio comparisons cover spawn, the east lane and a view across the Hall. A second Studio client moved around a speaker cabinet under the canopy. Server damage began after the defender cleared cover. Physical play still needs to establish whether players use the stand to orient themselves. [Matched gallery views](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
+
+Tablet Hall duels keep opponent names and health visible during a hit. Two local clients checked the ordinary top bar, and the short tablet layout now reserves space for save warnings and queued notices. Next, check the same duel with human voices and physical touch controls. [Tablet screenshots and test conditions](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)
+
+A blind comparison in the phone emulator distinguished the round level-100 wrapping strands from the angular level-90 lightning. The distinction was subtler from behind the beam. Check recognition in a moving duel on a physical phone. [Moving gold beams and review](reviews/BEAM_MILESTONES_2026_11_16.md#gold-beams-in-motion-on-the-phone-emulator-december-8)
+
+The lightning along mid- and high-level Beams now bends and rejoins the shaft. In the local Hall, a level-60 bolt stayed closer to the beam and nearby cover shortened its decorative ribbons. [Studio motion and wall comparison](PLAYTEST_BACKLOG.md#lightning-along-the-beam)
+
+On narrow touch screens in portrait, a single Beams button now carries the idle OFF state and mic setup hint when there is no usable input. The empty waveform no longer covers the space between the thumbstick and Jump. [Studio comparison and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)
+
+The Overworld route keeps distance and compass bearing together on the tested compact HUD. Quest briefs, pass descriptions and Settings help take fewer words while preserving reward, purchase and voice conditions. [Before and after in Studio](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)
+
+Players approaching the Nexus shops can identify gear and beam color at the Atelier and passes and boosts across the plaza. Both signs cleared the stats panel at the tested compact desktop and landscape phone-emulator viewpoints. [Matched storefront views and checks](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)
+
+HUD clicks now have independent sound and visual feedback. Nexus Radio directs players to the Chronos crystal. The once-per-day payout is available for isolated QA; an older profile writer still erases its claim date on rollback. [Receiver behavior, test results and rollout gate](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
+
+The Hall now explains how to cross into PvP and where to find the Overworld. The portal names its destination on the arch and its touch action clears the Beams control in the small-phone rehearsal. [Hall arrival evidence](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
+
+The six palms east and west of the harbor road now use crowns from the supplied Kenney Nature Kit. The lighthouse remains visible from the turn. Local checks preserved the original tree cover and walking clearance. [Matched views and measurements](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
+
+The Garden ramp now has a marked walk around the volleyball court to Stormbreak Coast. The next player check is to start at the ramp and find the harbor without directions. On hosted arrival, also check that the cove and all three mountain ranges stream in. [Route and camera evidence](PLAYTEST_BACKLOG.md#from-the-garden-ramp-to-stormbreak-coast) · [Current private candidate](RELEASE_HANDOFF.md#current-private-test-candidate)
+
+From the Overworld Map tab, one D-pad Down now reaches Travel to PvP Arena. Up returns to Map. Studio also confirmed the reciprocal Hall control and the Nexus City arrival greeting. The [current place files](RELEASE_HANDOFF.md#current-private-test-candidate) are ready for a hosted private round trip once the separate QA destinations are approved.
+
+The two-place rollback rehearsal identified a one-way trip if the new Hall sends a player to the archived empty Overworld. The [operator package](RELEASE_HANDOFF.md#december-2-private-test-candidate) now carries the child-first order and rollback instructions inside the ZIP. The next rollback check needs a hosted transfer and rejoin on isolated storage. [Revision combinations and rollback order](QUEST_WRITER_ROLLOUT_REVIEW.md#first-two-place-rollout-and-rollback)
 
 Two new level-one players completed a first fight in a local Studio server. The defender took 27 damage on the PvP floor and none on the safe apron during the same beam. The next voice check needs two admitted players with headsets in the isolated experience. [First-fight test and limits](RELEASE_HANDOFF.md#first-fight-from-the-hall-spawn)
 

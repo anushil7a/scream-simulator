@@ -25,7 +25,7 @@ local function hierarchy(rig,spec,tint,age)
     check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and p.Transparency==.14,
      'Galactic rail hierarchy changed')
    else
-    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,.35)) and p.Transparency==.22,'High-tier lightning hierarchy changed')
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(black,.16)) and p.Transparency==.10,'High-tier lightning hierarchy changed')
    end
   elseif i>ribbonEnd then
    check(p.Material==Enum.Material.SmoothPlastic and equal(p.Color,tint) and p.Transparency==.55,'High-tier corona competed with contact')
@@ -128,10 +128,10 @@ def main():
         cases = [
             ('local high=tier>=8', 'local high=tier>=7', 'Original beam property changed'),
             ('local high=tier>=8', 'local high=tier>=9', 'High-tier collar material hierarchy lost'),
-            ('local support=high and ring>1', 'local support=false', 'High-tier collar material hierarchy lost'),
-            ('support and .1 or .16+tier*.012', 'support and .2 or .16+tier*.012', 'High-tier collar thickness hierarchy lost'),
-            ('support and .6+travel*.25', 'support and .3+travel*.25', 'High-tier support alpha changed'),
-            ('local strandColor=spec.strands>0 and color:Lerp(white,.35)', 'local strandColor=spec.strands>0 and color:Lerp(white,.8)', 'Original beam property changed'),
+            ('local support=midTier or high and ring>1', 'local support=midTier', 'High-tier collar material hierarchy lost'),
+            ('support and .1 or .16+tier*.012', 'support and .2 or .16+tier*.012', 'Mid-tier collar regained bright outer envelope'),
+            ('support and .6+travel*.25', 'support and .3+travel*.25', 'Mid-tier collar regained bright outer envelope'),
+            ('local strandColor=color:Lerp(black,.16)', 'local strandColor=color:Lerp(white,.8)', 'High-tier lightning hierarchy changed'),
             ('high and .55 or .3', 'high and .3 or .3', 'High-tier corona competed with contact'),
             ('radius*(detailed and .10 or .28)', 'radius*(detailed and .11 or .28)', 'Original beam property changed'),
             ('rig.contactPosition-contactDir*.7', 'rig.contactPosition-contactDir*.6', 'Contact stroke left target front plane'),

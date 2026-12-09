@@ -48,14 +48,17 @@ old,new=ast.literal_eval(call.args[1]),ast.literal_eval(call.args[2])
 check(original.count(old)==1,'Onboarding callback hook no longer matches exact production')
 function=next(node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='replace_once')
 ns={};exec(compile(ast.Module(body=[function],type_ignores=[]),'<exact-replace>','exec'),ns)
-try:ns['replace_once'](old.replace('not clientDestroyed','true'),old,new)
+try:ns['replace_once'](old.replace('Connect(activate)','Connect(callback)'),old,new)
 except AssertionError:check(True,'Changed callback rejected')
 else:raise AssertionError('Guard change silently accepted')
+factory=original.split('local function button(parent,name,text,size,pos,callback,color)',1)[1]
+activation=factory[factory.index(' local function activate('):factory.index(old)]
 code="""local clientDestroyed=false;local fixtureCallbacks={};local registered;local calls=0;local sum=0
-local name='Test';local b={Activated={Connect=function(_,fn)registered=fn end}}
+local buttonFeedback={show=function() end,play=function() end}
+local name='Test';local b={Active=true,Visible=true,Interactable=true,Activated={Connect=function(_,fn)registered=fn end}}
 local callback=function(a,b)calls+=1;sum+=a+b end
 local function build()
-"""+new+"""
+"""+activation+new+"""
 end
 build();assert(registered==fixtureCallbacks.Test.callback,'Fixture bypasses registered guard')
 registered(2,3);fixtureCallbacks.Test.callback(4,5);assert(calls==2 and sum==14,'Live forwarding changed')

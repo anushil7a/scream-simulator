@@ -3,39 +3,67 @@ local Content=game:GetService("ContentProvider")
 local Settings=require(game:GetService("ReplicatedStorage").Shared.BossAudioConfig)
 local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
 local Audio={}
+local function finite(n)return type(n)=="number" and n==n and math.abs(n)<math.huge end
 function Audio.new()
- local destroyed=false;local ready={}
+ local destroyed=false;local emitters={}
  local group=Instance.new("SoundGroup");group.Name="QuietBossAttacks";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-2;eq.HighGain=-3;eq.Parent=group
- local function create(kind,position)
-  local asset=Settings.Asset(kind)
-  if not asset or not ready[kind] then return nil end
-  local parent=SoundService;local anchor
-  if Settings.Cues[kind].Spatial then
-   anchor=Instance.new("Part");anchor.Name="LocalBossAudio"
-   anchor.Anchored=true;anchor.CanCollide=false;anchor.CanQuery=false;anchor.CanTouch=false
-   anchor.CastShadow=false;anchor.Transparency=1;anchor.Size=Vector3.one;anchor.Position=position;anchor.Parent=workspace
-   parent=anchor
-  end
-  local sound=Instance.new("Sound");sound.Name="Boss"..kind;sound.SoundId=asset
-  sound.Looped=false;sound.Volume=0;sound.PlaybackSpeed=Settings.Speed(kind);sound.PlayOnRemove=false
-  sound.RollOffMode=Enum.RollOffMode.InverseTapered
-  sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
-  sound.SoundGroup=group;sound.Parent=parent
-  return {anchor=anchor,sound=sound,kind=kind}
+ local function available(kind)
+  local emitter=emitters[Settings.Asset(kind)]
+  if emitter and not emitter.busy and emitter.sound.IsLoaded then return emitter end
  end
- local mix=Mix.new(Settings,create,function(handle,volume)
-  handle.sound.Volume=volume
-  if not handle.started and volume>0 then
-   handle.started=true;handle.sound:Play()
+ local function create(kind,position)
+  local emitter=available(kind)
+  if not emitter then return nil end
+  emitter.busy=true
+  local sound=emitter.sound
+  if emitter.anchor then emitter.anchor.Position=position end
+  sound.Name="Boss"..kind;sound.PlaybackSpeed=Settings.Speed(kind)
+  sound.TimePosition=0
+  return {emitter=emitter,anchor=emitter.anchor,sound=sound,kind=kind,interval=Settings.BeatInterval(kind),beat=-1}
+ end
+ local function release(handle)
+  local sound=handle.sound
+  sound.Volume=0;sound:Stop();sound.TimePosition=0
+  sound.Name="BossCuePreload"
+  handle.emitter.busy=false
+ end
+ local function dispose(emitter)
+  emitter.sound:Destroy()
+  if emitter.anchor then emitter.anchor:Destroy() end
+ end
+ local function playCue(handle,age)
+  local sound=handle.sound
+  local volume=sound.Volume
+  if handle.interval then
+   if handle.beatEnds and age>=handle.beatEnds then sound:Stop();handle.beatEnds=nil end
+   local beat=math.min(2,math.floor((age+.000001)/handle.interval))
+   local timely=age-beat*handle.interval<=.08 and (not handle.lastAge or age-handle.lastAge<=.12)
+   handle.lastAge=age
+   if beat>handle.beat and (not timely or sound.IsLoaded) then
+    handle.beat=beat
+    if timely and volume>0 then
+     if handle.beatEnds then sound:Stop() end
+     sound.TimePosition=0;sound:Play();handle.beatEnds=age+.18
+    end
+   end
+  elseif not handle.started and volume>0 and age<=.08 and sound.IsLoaded then
+   handle.started=true;sound:Play()
   end
- end,
-  function(handle)handle.sound:Stop();if handle.anchor then handle.anchor:Destroy() else handle.sound:Destroy() end end)
+ end
+ local mix=Mix.new(Settings,create,function(handle,volume)handle.sound.Volume=volume end,
+  release)
+ local baseStep=mix.Step
+ function mix:Step(now,dt)
+  baseStep(self,now,dt)
+  if self.destroyed or not finite(now) or not finite(dt) then return end
+  for _,entry in ipairs(self.entries)do playCue(entry.handle,now-entry.started) end
+ end
  local basePlay=mix.Play
  function mix:Play(kind,now,position)
   local cue=Settings.Cues[kind]
-  if not self.destroyed and self.enabled and not self.suppressed and ready[kind] and cue and position
-   and type(now)=="number" and now==now and math.abs(now)<math.huge
+  if not self.destroyed and self.enabled and not self.suppressed and cue and position and available(kind)
+   and finite(now)
    and (not self.lastPlayed[kind] or now-self.lastPlayed[kind]>=cue.Cooldown)
    and kind:find("_tell_",1,true) and #self.entries>=Settings.Limit then
    -- Preserve warning intelligibility: replace one decorative impact, never another tell.
@@ -55,24 +83,42 @@ function Audio.new()
  local destroy=mix.Destroy
  function mix:Destroy()
   if self.destroyed then return end
-  destroyed=true;destroy(self);group:Destroy()
+  destroyed=true
+  destroy(self)
+  for _,emitter in pairs(emitters) do dispose(emitter) end
+  table.clear(emitters);group:Destroy()
  end
- -- Preload once per configured cue with bounded retries. No short-lived emitter
- -- is allocated until cached; slow/failed loads never stall gameplay or play late.
+ -- One preloaded voice per asset. If two cues need it simultaneously, keep
+ -- the active lease and drop the new cue. Never queue a missed cue for later.
  local assets={}
- for kind in pairs(Settings.Cues)do
+ for kind,cue in pairs(Settings.Cues)do
   local asset=Settings.Asset(kind)
-  if asset then assets[asset]=assets[asset] or {};table.insert(assets[asset],kind) end
+  if asset then assets[asset]=cue end
  end
- for asset,kinds in pairs(assets)do task.spawn(function()
+ for asset,cue in pairs(assets)do task.spawn(function()
+  if destroyed then return end
+  local parent=SoundService;local anchor
+  if cue.Spatial then
+   anchor=Instance.new("Part");anchor.Name="LocalBossAudio"
+   anchor.Anchored=true;anchor.CanCollide=false;anchor.CanQuery=false;anchor.CanTouch=false
+   anchor.CastShadow=false;anchor.Transparency=1;anchor.Size=Vector3.one;anchor.Parent=workspace
+   parent=anchor
+  end
+  local sound=Instance.new("Sound");sound.Name="BossCuePreload";sound.SoundId=asset
+  sound.Looped=false;sound.Volume=0;sound.PlayOnRemove=false
+  sound.RollOffMode=Enum.RollOffMode.InverseTapered
+  sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
+  sound.SoundGroup=group;sound.Parent=parent
+  local emitter={sound=sound,anchor=anchor,busy=true}
+  emitters[asset]=emitter
   for attempt=1,3 do
    if destroyed then return end
-   local loaded=false
-   pcall(function() Content:PreloadAsync({asset},function(_,status)if status==Enum.AssetFetchStatus.Success then loaded=true end end)end)
+   if not sound.IsLoaded then pcall(function() Content:PreloadAsync({sound}) end) end
    if destroyed then return end
-   if loaded then for _,kind in ipairs(kinds)do ready[kind]=true end;return end
+   if sound.IsLoaded then emitter.busy=false;return end
    if attempt<3 then task.wait(attempt)end
   end
+  emitters[asset]=nil;dispose(emitter)
  end)end
  return mix
 end

@@ -27,9 +27,15 @@ function Colors:Lerp(color,alpha)
  return lerpTint(self,color,alpha)
 end
 local objects={}
+local beamMounts=0
 local methods={}
 local mt={__index=function(self,k)if k=='Parent' then return rawget(self,'_parent')end;return methods[k]end,
- __newindex=function(self,k,v)if k=='Parent' then rawset(self,'_parent',v)else rawset(self,k,v)end end}
+ __newindex=function(self,k,v)
+  if k=='Parent' then
+   if self.Name=='VoiceEnergy' and v==workspace then beamMounts+=1 end
+   rawset(self,'_parent',v)
+  else rawset(self,k,v) end
+ end}
 function methods:IsA(c)return self.ClassName==c or c=='BasePart' and (self.ClassName=='Part' or self.ClassName=='MeshPart')end
 function methods:GetChildren()local out={};for _,v in ipairs(objects)do if not v.dead and v.Parent==self then table.insert(out,v)end end;return out end
 function methods:GetDescendants()local out={};for _,v in ipairs(self:GetChildren())do table.insert(out,v);for _,sub in ipairs(v:GetDescendants())do table.insert(out,sub)end end;return out end
@@ -59,6 +65,7 @@ local templates=make('Folder','VfxTemplates',workspace)
 local function beam(parent,width,name)
  local b=make('Beam',name or 'Filament',parent)
  b.Width0=width;b.Width1=width*.6;b.CurveSize0=0;b.CurveSize1=0;b.LightEmission=.2;b.TextureSpeed=2
+ b.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.1,.06),NumberSequenceKeypoint.new(1,.7,.1)})
  b.Color=authored
  return b
 end
@@ -81,6 +88,7 @@ local retainedSlash='rbxassetid://132896267631926'
 for index,slashWidth in ipairs({10,3,20,5,5,20}) do
  local slash=beam(fireLeft,slashWidth,'Beam Slash 1')
  slash.Attachment0=fireLeft;slash.Attachment1=fireRight
+ slash.CurveSize0=15;slash.CurveSize1=-23
  slash.Texture=(index==2 or index==4 or index==5) and retainedSlash or unavailableSlash
 end
 for i=1,4 do emitter(f) end
@@ -122,6 +130,8 @@ for _,width in ipairs({1,7})do
        if offset.att==slash.Attachment0 then matched=near(offset.midFrac,expected) end
       end
       check(matched and not entry.isCore,'Healthy FireBeam slash lost its original slot or role')
+      local reach=math.min(width*.22,40*.08)
+      check(near(slash.CurveSize0,reach*15/23) and near(slash.CurveSize1,-reach),'Imported slash escaped the lightning envelope')
      end
     end
     for _,descendant in ipairs(v.root:GetDescendants()) do
@@ -134,6 +144,13 @@ for _,width in ipairs({1,7})do
     end
     check(retained==3 and #fireLeft:GetChildren()==6 and sourceFailed==3,
      'FireBeam slash exclusion altered healthy siblings or the source template')
+    for _,entry in ipairs(v.beams) do
+     local k=entry.inst.Transparency.Keypoints
+     local opacity=entry.isCore and 1 or .12
+     check(#k==2 and near(k[1].Value,1-.9*opacity) and near(k[2].Value,1-.3*opacity)
+      and near(k[1].Envelope,.06*opacity) and near(k[2].Envelope,.1*opacity),
+      'Fire ribbon washed out lightning or lost its authored gradient')
+    end
    end
    local widest=0;for _,entry in ipairs(v.beams)do widest=math.max(widest,entry.inst.Width0,entry.inst.Width1)end
    check(near(widest,width*.6*StyleSource.WidthScale(level,false)),'native milestone width lost')
@@ -398,6 +415,28 @@ for _,entry in ipairs(r.vfx.emitters) do
  check(entry.baseRate==18 and entry.inst.Rate==15,'Initial aggregate particle rate cap missing')
 end
 manager:Destroy();Visuals.Clear();check(Visuals.Budget()==0,'cleanup')
+local clipped=Visuals.Create()
+local fullWidths={}
+for _,len in ipairs({40,.1,3.5,40}) do
+ Visuals.Update(clipped,Vector3.zero,Vector3.zAxis,len,5,color,60,false)
+ Visuals.Animate(clipped,clipped.born+.5,Vector3.zero,false)
+ for i,entry in ipairs(clipped.vfx.beams) do
+  if not fullWidths[i] then fullWidths[i]=entry.inst.Width0 end
+  local scale=entry.isCore and 1 or math.min(1,len/10)
+  check(near(entry.inst.Width0,fullWidths[i]*scale),'Clipped wall hit retained an oversized decorative ribbon')
+ end
+ for _,off in ipairs(clipped.vfx.attOffsets) do
+  local pos=off.att.Position
+  local sideways=off.midFrac and math.sqrt(pos.Y^2+pos.Z^2) or math.abs(pos.X)
+  check(sideways<=math.min(5,len*.5)*.58,'Imported lightning anchor stayed away from a clipped shaft')
+ end
+ for _,entry in ipairs(clipped.vfx.slashes) do
+  local cap=math.min(5*.22,len*.08)
+  check(near(entry.inst.CurveSize0,cap*15/23) and near(entry.inst.CurveSize1,-cap),
+   'Clipping or extending the shaft left a stale ribbon curve')
+ end
+end
+Visuals.Destroy(clipped);Visuals.Clear()
 local spareRoots={}
 for _,level in ipairs({10,50,100}) do
  local first=Visuals.Create()
@@ -470,6 +509,31 @@ for _,root in ipairs(spareRoots) do check(root.dead,'Clear left an idle imported
 check(Visuals.Budget()==0,'Template reuse changed procedural cleanup')
 check(warmTintLerps<=10,'Full beam and contact repeat tint calculations: '..warmTintLerps)
 print('Warm level-100 beam and contact tint blends: '..warmTintLerps)
+for _,level in ipairs({60,100}) do
+ local rig=Visuals.Create()
+ Visuals.Update(rig,Vector3.zero,Vector3.zAxis,40,7,base,level,false)
+ local function tick(age,viewer) Visuals.Animate(rig,rig.born+age,viewer,false,true) end
+ tick(.5,Vector3.zero)
+ local count=#rig.parts
+ local initial=beamMounts
+ for i=1,30 do tick(.5+i/30,Vector3.zero) end
+ check(beamMounts==initial,'Steady beam animations reparented visible geometry')
+ local first=rig.parts[1]
+ first.Parent=nil
+ tick(1.6,Vector3.zero)
+ check(first.Parent==workspace and beamMounts==initial+1,'Detached beam segment did not remount exactly once')
+ check(Visuals.Contact(rig,vec(0,0,20),rig.born+1.65,1),'Field contact rejected')
+ tick(1.65,Vector3.zero)
+ local contactCount=#rig.contact.parts
+ check(contactCount==16 and beamMounts==initial+1+contactCount,'Hit strokes did not mount exactly once')
+ tick(1.7,Vector3.zero)
+ check(beamMounts==initial+1+contactCount,'Steady hit strokes were reparented')
+ tick(2,vec(0,0,181))
+ check(#rig.parts==0 and #rig.contact.parts==0 and first.Parent==nil,'Distance cull left geometry attached')
+ tick(2.1,Vector3.zero)
+ check(#rig.parts==count and beamMounts==initial+1+contactCount+count,'Pooled beam did not fully remount')
+ Visuals.Destroy(rig);Visuals.Clear()
+end
 print('PASS '..checks..' native-builder/manager milestone checks; Instance doubles, NOT native Studio')
 '''
 def run(source):
@@ -485,6 +549,12 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
+ ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
+ ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),
+ ('width*.22,length*.08','width*2.2,length*.8','Imported slash escaped the lightning envelope'),
+ ('1-(1-kp.Value)*.12','kp.Value','Fire ribbon washed out lightning or lost its authored gradient'),
+ ('vfx.length~=length or vfx.width~=width','vfx.width~=width','Clipping or extending the shaft left a stale ribbon curve'),
  ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
  ('if rig.helixTint~=color then','if true then','Unchanged equipped color repeated helix tint calculations'),
  ('if rig.helixTint~=color then','if not rig.helixTint then','Changed equipped color did not rebuild both helix tints'),

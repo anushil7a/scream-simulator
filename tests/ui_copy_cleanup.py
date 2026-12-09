@@ -95,8 +95,8 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
  end
  check(rows[#rows]=='MICROPHONE\nMicrophone ready','Microphone status repeats instructions')
  check((string.find(rows[1],'Beams start OFF.',1,true)~=nil)==automatic,'Wrong default OFF mode copy')
- check(string.find(rows[2],'Stopping attacks does not mute voice.',1,true) and string.find(rows[2],"Use Roblox's mic control to mute",1,true),'Voice safety weakened')
- check(string.find(rows[2],'Roblox records voice for moderation.',1,true),'Moderation notice removed')
+ check(string.find(rows[2],'Stopping attacks does not mute voice.',1,true) and string.find(rows[2],"Mute yourself or others in Roblox",1,true),'Voice safety weakened')
+ check(string.find(rows[2],'Roblox may record voice for moderation.',1,true),'Moderation notice removed')
  if automatic then
   check(string.find(rows[1],'normal speech can fire attacks',1,true) and string.find(rows[1],'Go quiet before each beam.',1,true),'Automatic safety instructions removed')
   check(string.find(rows[1],'voice chat is unchanged',1,true),'OFF voice distinction removed')

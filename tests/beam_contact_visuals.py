@@ -46,6 +46,11 @@ local function unchanged(a,b,highSpec,lensAlpha,motif)
   local support=highSpec and i>15 and i<=collarEnd
   local ribbon=highSpec and i>collarEnd and i<=ribbonEnd
   local spark=highSpec and i>ribbonEnd
+  local ringEnd=motif and 5+motif.rings*10 or 0
+  local strandEnd=motif and ringEnd+motif.strands*12 or 0
+  local subduedRing=motif and motif.tier>=4 and motif.tier<=7 and i>5 and i<=ringEnd
+  local arc=motif and motif.tier>=4 and motif.tier<=9 and i>ringEnd and i<=strandEnd
+  local bolt=motif and motif.tier>=4 and i>strandEnd and i<=strandEnd+motif.sparks
   for _,key in ipairs({'Name','Anchored','CanCollide','CanTouch','CanQuery','CastShadow','Material','TopSurface','BottomSurface','Shape','Size','CFrame','Color','Transparency','Parent'})do
    local styled=highSpec and i<=2 and key=='Transparency' or (support or ribbon or spark) and (key=='Material' or key=='Transparency') or (support or ribbon) and key=='Color'
    if lensAlpha and i==4 and key=='Transparency' then
@@ -55,6 +60,14 @@ local function unchanged(a,b,highSpec,lensAlpha,motif)
     check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(p.Size.X,diameter*.18)),'Unexpected endpoint lens size')
    elseif lensAlpha and i==4 and key=='CFrame' then
     check(equal(p.CFrame.Target,b[i].CFrame.Target) and near(b[i].CFrame.Position.Z,b[i].CFrame.Target.Z-b[i].Size.X*.5),'Endpoint lens was moved off the beam')
+   elseif subduedRing and (key=='Color' or key=='Transparency' or key=='Material' or key=='Size' or key=='CFrame') then
+    check(b[i].Material==Enum.Material.SmoothPlastic and b[i].Size.Y==.1 and b[i].Size.Z==.1 and b[i].Transparency>=.6,'Mid-tier collar regained bright outer envelope')
+   elseif arc and (key=='Color' or key=='Transparency' or key=='Size' or key=='CFrame') then
+    check(b[i].Size.Y>0 and b[i].Size.Y<=.37 and b[i].Size.Y==b[i].Size.Z and b[i].Transparency==.10,'Lightning exceeded stroke budget')
+   elseif arc and motif.tier==6 and key=='Material' then
+    check(p.Material==Enum.Material.Neon and b[i].Material==Enum.Material.SmoothPlastic,'Solar strand material changed outside its intended transition')
+   elseif bolt and (key=='CFrame' or key=='Size') then
+    check(near(b[i].Size.Y,.08+motif.tier*.006) and near(b[i].Size.Z,b[i].Size.Y),'Branch thickness changed')
    elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and key=='Size' and not support then
     if ribbon and highSpec.tier==10 then
      check(b[i].Size.Y==b[i].Size.Z and b[i].Size.Y>=.19 and b[i].Size.Y<=.42,'Galactic rail outside its thickness budget')
@@ -115,14 +128,52 @@ for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99
     for i,part in ipairs(r.parts)do reference[i]=table.clone(part) end
    end
    unchanged(reference,r.parts,highSpec,regular and not fork and .58,motif);check(#r.contact.parts==0,'Endpoint alone produced contact')
+   local decor={}
+   for i=6,#r.parts do decor[i]=table.clone(r.parts[i]) end
    check(Visuals.Contact(r,vec(2,1,24),time,level),'Valid contact rejected')
    Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and not fork and .86,motif)
+   for i=6,#r.parts do
+    for _,key in ipairs({'CFrame','Size','Color','Transparency','Material'}) do
+     check(equal(decor[i][key],r.parts[i][key]),'Contact displaced or recolored the beam decoration')
+    end
+   end
    check(#r.contact.parts==(mode[2]>180 and 0 or (mode[1] or mode[2]>110) and 8 or 16),'Contact complexity changed')
    Baseline.Destroy(old);Visuals.Destroy(r)
   end
  end
 end
 Baseline.Clear();Visuals.Clear()
+-- A discharge must change its bend over time. Rotation of a rigid spoke cannot
+-- change the elbow's depth and distance to the shaft in beam-local space.
+for _,level in ipairs({40,50,60,70,80,90,100}) do
+ local spec=StyleSource.Detail(level,false,0)
+ local first=6+spec.rings*10+spec.strands*12
+ local r=create(level)
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,30,5,color,level,false)
+ local samples={}
+ for step=0,12 do
+  Visuals.Animate(r,r.born+step/30,Vector3.zero,false)
+  for slot=first,first+spec.sparks-1,2 do
+   local a,b=r.parts[slot],r.parts[slot+1]
+   local foot=a.CFrame.Position*2-a.CFrame.Target
+   local joint=a.CFrame.Target
+   local tip=b.CFrame.Target
+   local radius=math.sqrt(joint.X^2+joint.Y^2)
+   check((b.CFrame.Position*2-tip-joint).Magnitude<.00001 and foot.Z<joint.Z and joint.Z<tip.Z,'Branch legs lost their common moving elbow')
+   check(radius<=5*.38+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
+    and tip.Z<=30 and foot.Z>=0,'Branch escaped its near-shaft envelope')
+   local sample=samples[slot]
+   if not sample then sample={radius,radius,joint.Z-foot.Z,joint.Z-foot.Z};samples[slot]=sample end
+   sample[1]=math.min(sample[1],radius);sample[2]=math.max(sample[2],radius)
+   sample[3]=math.min(sample[3],joint.Z-foot.Z);sample[4]=math.max(sample[4],joint.Z-foot.Z)
+  end
+ end
+ for _,s in pairs(samples) do
+  check(s[2]-s[1]>.12 and s[4]-s[3]>.12,'Lightning just rotates or slides a fixed branch')
+ end
+ Visuals.Destroy(r)
+end
+Visuals.Clear()
 local uninitialized=Visuals.Create();check(not Visuals.Contact(uninitialized,Vector3.zero,clock),'Uninitialized contact accepted');Visuals.Destroy(uninitialized)
 local r=create();local anchor=vec(2,1,24)
 for _,bad in ipairs({'bad',{},vec(0/0,0,0),vec(0,math.huge,0),vec(0,0,-math.huge),vec(math.huge,0,0),vec(0,0/0,0),vec(0,0,0/0),vec(181,0,0)})do
@@ -252,6 +303,9 @@ def main():
     run(source, baseline)
     if args.negative_controls:
         cases = [
+            ('local drift=age*5.2+bolt*2.4', 'local drift=bolt*2.4', 'Lightning just rotates or slides a fixed branch'),
+            ('width*(.28+.10*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
+            ('line(rig,elbow,tip,weight,color,alpha,material)', 'line(rig,foot,tip,weight,color,alpha,material)', 'Branch legs lost their common moving elbow'),
             ('detailed and 1.35 or 1.65', 'detailed and 1.36 or 1.65', 'Original beam property changed'),
             ('now<(rig.nextContact or -math.huge)', 'false', 'Rate limit accepted'),
             ('now>=rig.contactBorn+.28', 'now>rig.contactBorn+.28', 'Contact TTL boundary'),

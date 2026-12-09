@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import build_world_pair as builder
 
+CIVIC_ASSETS = ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau", "CoastalPalmCrown.rbxm")
+
 
 def expect_error(callback, message):
     try:
@@ -22,6 +24,79 @@ def expect_error(callback, message):
     else:
         raise AssertionError(f"Expected rejection: {message}")
 
+
+def check_overworld_terrain(server, fixture, *args):
+    bootstrap = (server / "Bootstrap.server.luau").read_text(encoding="utf-8")
+    launch = "task.spawn(require(script.Parent.Ridgelines))"
+    assert launch in bootstrap
+    guard = "\n".join(bootstrap.splitlines()[:2])
+    cove = (server / "StormbreakCove.luau").read_text(encoding="utf-8")
+    ridges = (server / "Ridgelines.luau").read_text(encoding="utf-8")
+    fixture.write_text("""
+local mode,universe,place=...
+local studio=mode=="local" or mode=="wrong-studio"
+local game={
+    GameId=tonumber(universe),
+    PlaceId=tonumber(place),
+    GetService=function(_,name)
+        assert(name=="RunService")
+        return {IsStudio=function() return studio end}
+    end,
+}
+local tag={Air="Air",Water="Water",Rock="Rock",Slate="Slate",
+    Limestone="Limestone",Basalt="Basalt",Sand="Sand",Sandstone="Sandstone"}
+local Enum={Material=tag}
+local Color3={fromRGB=function(...) return {...} end}
+local vector={}
+local function vec(x,y,z) return setmetatable({X=x,Y=y,Z=z},vector) end
+vector.__add=function(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+vector.__mul=function(a,b) return vec(a.X*b,a.Y*b,a.Z*b) end
+local Vector3={new=vec}
+local CFrame={new=vec}
+local Region3={new=function(lo,hi) return {lo=lo,hi=hi} end}
+local ocean,coves=0,0
+local ranges={}
+local terrain={}
+function terrain:FillBlock(center,size,material)
+    assert(material==tag.Water and center.Y==-10 and size.Y==12)
+    ocean+=1
+end
+function terrain:SetMaterialColor(material)
+    assert(material==tag.Sandstone)
+end
+function terrain:WriteVoxelChannels(region,resolution,channels)
+    assert(ocean==1 and not next(ranges))
+    assert(resolution==4 and region.lo.X==368 and region.hi.X==468
+        and region.lo.Y==-16 and region.hi.Y==4 and region.lo.Z==472 and region.hi.Z==512)
+    assert(#channels.SolidMaterial==25 and #channels.SolidOccupancy[1]==5
+        and #channels.LiquidOccupancy[1][1]==10)
+    coves+=1
+end
+function terrain:WriteVoxels(_,resolution,materials)
+    assert(coves==1 and resolution==4, "Ridgelines must follow the Stormbreak terrain write")
+    for _,column in materials do
+        for _,row in column do
+            for _,material in row do ranges[material]=true end
+        end
+    end
+end
+local workspace={Terrain=terrain}
+local task={spawn=function(callback) callback() end,wait=function() end}
+local script={Parent={StormbreakCove="StormbreakCove",Ridgelines="Ridgelines"}}
+local modules={}
+local function require(name) return assert(modules[name],name) end
+""" + f"modules.StormbreakCove=(function()\n{cove}\nend)()\n"
+        + f"modules.Ridgelines=(function()\n{ridges}\nend)()\n"
+        + f"local function start()\n{guard}\n{launch}\nend\n" + """
+start()
+if mode=="live" or mode=="local" then
+    assert(ocean==1 and coves==1 and ranges.Rock and ranges.Limestone and ranges.Basalt,
+        "Missing ocean, Stormbreak cove or a distant ridgeline")
+else
+    assert(ocean==0 and coves==0 and not next(ranges), "Wrong target ran Overworld terrain")
+end
+""", encoding="utf-8")
+    subprocess.run(["luau", str(fixture), "-a", *map(str, args)], check=True)
 
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
@@ -62,7 +137,7 @@ with tempfile.TemporaryDirectory() as directory:
         for module in ("Profiles.luau", "Commerce.luau"):
             assert (server / module).read_bytes() == (ROOT / "src/ServerScriptService" / module).read_bytes()
         if role == "Hall":
-            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+            for asset in CIVIC_ASSETS:
                 assert not (server / asset).exists(), f"Overworld planting leaked into the PvP place: {asset}"
             config = (work / "src/ReplicatedStorage/Shared/Config.luau").read_text()
             assert "Config.ProfileQuestCatalog=Config.Quests\nConfig.Quests={}" in config
@@ -75,12 +150,27 @@ with tempfile.TemporaryDirectory() as directory:
             original_tiles = [line for line in original_layout.splitlines() if line.startswith(sea)]
             staged_tiles = [line for line in staged_layout.splitlines() if line.startswith(sea)]
             assert len(staged_tiles) == 9 and all("color=Color3.fromRGB(100,148,171)" in tile for tile in staged_tiles)
-            assert staged_tiles == [line.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
-                                    for line in original_tiles], "Only the far-water color should change"
-            for asset in ("CivicTrees.rbxm", "CivicShrubs.rbxm", "CivicPlanting.luau"):
+            for original_tile, staged_tile in zip(original_tiles, staged_tiles, strict=True):
+                expected = original_tile.replace("Color3.fromRGB(39,162,181)", "Color3.fromRGB(100,148,171)")
+                if original_tile.startswith('{id="SeaHorizon'):
+                    # Preserve the top at -101.5 and the entire X/Z footprint of each tile.
+                    position, size = expected.split(",size=Vector3.new(", 1)
+                    assert ",-104," in position and ",5," in size
+                    expected = position.replace(",-104,", ",-101.55,") + ",size=Vector3.new(" + size.replace(",5,", ",0.1,", 1)
+                assert staged_tile == expected, "Unexpected distant-water surface or collision change"
+            for asset in CIVIC_ASSETS:
                 assert (server / asset).read_bytes() == (builder.STAGE / asset).read_bytes(), asset
             assert "require(script.Parent.CityPortal)" in bootstrap and "MasterOverworld" in bootstrap
             assert "local coins" not in bootstrap
+            check_overworld_terrain(server, root / "private-terrain.luau", "live", builder.UNIVERSE_ID, child)
+            check_overworld_terrain(server, root / "private-terrain.luau", "wrong-place", builder.UNIVERSE_ID, hall)
+            check_overworld_terrain(server, root / "private-terrain.luau", "wrong-universe", 1, child)
+            check_overworld_terrain(server, root / "private-terrain.luau", "wrong-studio", builder.UNIVERSE_ID, child)
+
+    work = root / "LocalOverworld"
+    shutil.copytree(ROOT / "src", work / "src")
+    builder.prepare_world(work, "Overworld", 0, 0, 0, hall=False)
+    check_overworld_terrain(work / "src/ServerScriptService", root / "local-terrain.luau", "local", 0, 0)
 
     def mock_tool(command, **options):
         if command[0] == "rojo":
@@ -162,6 +252,8 @@ with tempfile.TemporaryDirectory() as directory:
 
     checked = []
     def inspect_isolated(command, **options):
+        if command[0] == "luau":
+            return real_run(command, **options)
         if command[0] != "rojo":
             return
         project_path = Path(command[2])
@@ -232,6 +324,8 @@ assert(not commerce.Busy(player) and not commerce.HasTransactions() and dbCalls=
         path = root / f"{role}.luau"
         path.write_text(fixture, encoding="utf-8")
         real_run(["luau", str(path)], check=True)
+        if role == "Overworld":
+            check_overworld_terrain(server, root / "isolated-terrain.luau", "live", universe, source)
         checked.append(role)
         Path(command[-1]).write_bytes(role.encode())
 

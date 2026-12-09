@@ -111,6 +111,7 @@ travel_button=s[s.index('function academy.worldTravelButton('):s.index('ownClien
 map_toggle=s[s.index('local function toggleTab('):s.index('local function toggle()',s.index('local function toggleTab('))]
 map_setup=r'''
 local Config={CompactCity=true}
+local tabs={Map={}}
 local remotes={FindFirstChild=function(_,name)assert(name=="PortalTravelRequest");return nil end}
 local title,subtitle,data={},{},{activeQuest='arena_assist'}
 local academy={sidebarMenu=true,guideSelection={kind='mar',id='gardens'},guideTarget={label="Mar's work area"}}
@@ -177,7 +178,8 @@ if '--negative-controls' in sys.argv:
  check_map(toggle=map_toggle.replace('and academy.guideTarget then resetScroll=true','and false then resetScroll=true'),failure='Short Map reopened at the old scroll with an active route')
 
 # Render the actual HUD block with a selected guide and staged routing/level state.
-render=s[s.index(' local guideUsesTracker=false'):s.index('\n tracked.Visible=')]
+visibility_guard=s[s.index(' local guideVisible='):s.index(' academy.compactObjective.Visible=academy.shortObjective and')]
+render=visibility_guard+s[s.index(' local guideUsesTracker=false'):s.index('\n tracked.Visible=')]
 arrival=r'''
 local n=0
 local UDim2={fromOffset=function(...)return {...} end}
@@ -387,7 +389,7 @@ health,state=0,"Defeated"
 data.level=9
 check("Requires Lv 10")
 mode,compact,distance="Follow the markers",true,42
-check("Follow the markers · 42 studs")
+check("Follow markers · 42 studs")
 mode,distance="Arrived",nil
 local formerTraining={kind="place",id="training"}
 academy.trainingGuideTarget={label="Rookie Training"}

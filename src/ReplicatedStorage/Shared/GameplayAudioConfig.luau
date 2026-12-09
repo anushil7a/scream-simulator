@@ -14,6 +14,8 @@ local Config = {
   Dodge = {AssetId = "", Cooldown = .15, Lifetime = .40, Spatial = true},
   Break = {AssetId = "", Cooldown = .12, Lifetime = .55, Spatial = true},
   LevelUp = {AssetId = "", Cooldown = 1, Lifetime = .80, Spatial = false},
+  MenuClick = {Cooldown = .22, Lifetime = .22, MicOptional = true, Gain = .75},
+  Receipt = {Cooldown = .45, Lifetime = .40, MicOptional = true},
  },
  Fallbacks = {
   Launch = {Asset = "rbxasset://sounds/action_jump.mp3", Speed = 1.28},
@@ -21,6 +23,8 @@ local Config = {
   Dodge = {Asset = "rbxasset://sounds/action_get_up.mp3", Speed = 1.16},
   Break = {Asset = "rbxasset://sounds/impact_explosion_03.mp3", Speed = 0.96},
   LevelUp = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.24},
+  MenuClick = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.55},
+  Receipt = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = .88},
  },
 }
 function Config.Asset(kind)

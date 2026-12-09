@@ -21,7 +21,7 @@ local function fixture()
  function UDim2.fromOffset(x,y)return UDim2.new(0,x,0,y)end;function UDim2.fromScale(x,y)return UDim2.new(x,0,y,0)end
  local Color3={new=function(r,g,b)return {R=r,G=g,B=b}end,fromRGB=function(r,g,b)return {R=r/255,G=g/255,B=b/255}end}
  local ColorSequence={new=function(a,b)return {a,b}end}
- local Enum={Font={GothamMedium=1,GothamBold=2},TextXAlignment={Left=1,Center=2,Right=3},ApplyStrokeMode={Border=1}}
+ local Enum={Font={GothamMedium=1,GothamBold=2},TextXAlignment={Left=1,Center=2,Right=3},ApplyStrokeMode={Border=1},ScreenInsets={TopbarSafeInsets=1}}
  local Instance={new=function(class)
   local fields={ClassName=class,Active=false,Selectable=false,Interactable=true};local node={writes={}}
   setmetatable(node,{__index=fields,__newindex=function(n,k,v)fields[k]=v;n.writes[k]=(n.writes[k] or 0)+1 end})
@@ -157,6 +157,39 @@ local function relative(node,parent)
 end
 local function overlaps(a,b)
  return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
+end
+do
+ local tablet=fixture()
+ local safe={x=0,y=58,w=959,h=541}
+ local full={x=0,y=0,w=959,h=599}
+ local inset={Min={X=100,Y=4},Max={X=859,Y=54},Width=759,Height=50}
+ local host=tablet.pvpAimInset(inset,{X=full.x,Y=full.y},{X=full.w,Y=full.h})
+ local before=relative(tablet.aimActions(safe.w,safe.h,true,false),safe)
+ local projectedHead={x=467,y=286,w=25,h=21}
+ check(overlaps(before,projectedHead),'Baseline tablet target must cover the sampled opponent-head region')
+ local card=tablet.aimActions(safe.w,safe.h,true,true)
+ local after=relative(card,full)
+ check(card.Parent==host and not overlaps(after,projectedHead),'Tablet PvP targeting still covers the opponent')
+ check(after.x>=inset.Min.X+4 and after.x+after.w<=inset.Max.X-4
+  and after.y>=inset.Min.Y+4 and after.y+after.h<=inset.Max.Y-4,
+  'Tablet PvP readout escaped the measured rail')
+ check(after.w==310 and after.h==40 and card.TextSize==14 and not card.TextScaled,
+  'Tablet PvP readout lost its two-line dimensions')
+ local damage={x=full.w*.5-90,y=full.h*.5-82,w=180,h=26}
+ check(not overlaps(after,damage),'Tablet PvP readout blocks confirmed damage')
+ card=tablet.aimActions(safe.w,safe.h,true,false)
+ local restored=relative(card,safe)
+ check(card.Parent~=host and restored.x==before.x and restored.y==before.y,
+  'Non-PvP target chip stayed in the tablet rail')
+ tablet.pvpAimInset({Min={X=325,Y=4},Max={X=634,Y=54},Width=309,Height=50},{X=full.x,Y=full.y},{X=full.w,Y=full.h})
+ card=tablet.aimActions(safe.w,safe.h,true,true)
+ check(card.Parent~=host and card.Size.Y.Offset==40,'Undersized topbar stole the tablet target card')
+ tablet.pvpAimInset(inset,{X=0,Y=10},{X=full.w,Y=full.h-10})
+ card=tablet.aimActions(safe.w,safe.h,true,true)
+ check(card.Parent~=host,'Out-of-screen topbar stole the tablet target card')
+ tablet.pvpAimInset(inset,{X=full.x,Y=full.y},{X=full.w,Y=full.h})
+ card=tablet.aimActions(safe.w,safe.h,true,true,true)
+ check(card.Parent~=host,'Tablet PvP card displaced the top damage lane')
 end
 do
  local tablet=fixture()
@@ -460,7 +493,8 @@ def fixture(source, name):
   return node
  end
  local playerGui=mockNode('PlayerGui','PlayerGui',{DescendantAdded=signal(),DescendantRemoving=signal()})
- local GuiService=mockNode('GuiService','GuiService',{TouchControlsEnabled=true,GetInsetArea=function()end})
+ local insetArea
+ local GuiService=mockNode('GuiService','GuiService',{TouchControlsEnabled=true,GetInsetArea=function()return insetArea end})
  local aimInfo={Parent=gui}
  local aimGui={AbsolutePosition={X=0,Y=0}}
  gui=mockNode('ScreamUI','ScreenGui',gui)
@@ -498,9 +532,15 @@ def fixture(source, name):
  end
  function f.actionCounters()return positionWrites,finds end
 ''' + layout + '\n' + aim_layout + '''
- function f.aimActions(width,height,touch)
-  academy.layoutAimCard({X=width,Y=height},touch,false)
+ function f.aimActions(width,height,touch,pvpCard,topDamageLane)
+  academy.layoutAimCard({X=width,Y=height},touch,topDamageLane or false,false,false,pvpCard)
   return aimInfo
+ end
+ function f.pvpAimInset(area,origin,size)
+  insetArea=area
+  aimGui.AbsolutePosition=origin
+  aimGui.AbsoluteSize=size
+  return aimGui
  end
  function f.paintActions(width,height,touch,visible,changed)
   if academy.placeActions then academy.placeActions({X=width,Y=height},touch,visible,changed) end
@@ -583,6 +623,8 @@ def main():
             ('stackedActions and 84 or viewport.X<432', 'stackedActions and 112 or viewport.X<432', 'Test Tools overlaps a combat control'),
             ('and y+height>top and y<top+jumpSize.Y then', 'and false then', 'Tablet actions lost their authored row or safe Jump gap'),
             ('parent.ChildRemoved:Connect(changed)', 'parent.ChildAdded:Connect(changed)', 'Tablet actions lost their authored row or safe Jump gap'),
+            ('local tabletPvp=pvpCard and viewport.X>=900','local tabletPvp=false','Tablet PvP targeting still covers the opponent'),
+            ('(viewport.X<900 or tabletPvp)','(viewport.X<900 or viewport.X>=900)','Baseline tablet target must cover'),
             ('local actions=touch and academy.shiftedActions', 'local actions=nil', 'Shifted touch controls overlap the target readout'),
         ]
         for old, new, expected in cases:

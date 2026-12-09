@@ -20,7 +20,7 @@ cf.__mul=function(a,b)return CFrame.new(a.Position+b.Position)end
 CFrame={new=function(x,y,z)return setmetatable({Position=type(x)=="table" and x or Vector3.new(x or 0,y or 0,z or 0)},cf)end}
 CFrame.Angles=function()return CFrame.new()end
 Color3={fromRGB=function(...)return {...}end}
-Enum={Material={SmoothPlastic="matte",Neon="neon"},Font={},SurfaceGuiSizingMode={},NormalId={},PartType={},ModelStreamingMode={Atomic="atomic"}}
+Enum={Material={SmoothPlastic="matte",Neon="neon"},Font={},SurfaceGuiSizingMode={},NormalId={Front="front",Back="back"},PartType={},ModelStreamingMode={Atomic="atomic"}}
 Vector2=Vector3
 UDim2={fromScale=function()return {}end}
 local function signal()return {Connect=function(self,f)self.fire=f end}end
@@ -159,6 +159,42 @@ print("PASS five named boss opt-ins, first-hold safety, range, cleared-state and
 service.PlayerRemoving.fire(p)
 dials[6].Triggered.fire(p); assert(not p.Character.last)
 print("PASS six survey routes, range, living character, locked/repeat access, player isolation, departure and daily proximity")
+assert(dailyCount==1,"Local daily receiver is missing its claim prompt")
+
+local function checkReceiverSign(text)
+ local faces={}
+ for _,label in ipairs(instances) do
+  if label.ClassName=="TextLabel" and label.Parent.Parent.Name=="Daily signal nameplate" then
+   assert(label.Text==text,"Receiver sign does not match the available interaction")
+   faces[label.Parent.Face]=true
+  end
+ end
+ assert(faces.front and faces.back,"Receiver sign must be readable on both sides")
+end
+checkReceiverSign("DAILY SIGNAL")
+
+table.clear(prompts)
+table.clear(instances)
+table.clear(notices)
+init({},nil,function(_,message)table.insert(notices,message)end)
+checkReceiverSign("NEXUS RADIO")
+local radio,chronos
+for _,pr in ipairs(prompts) do
+ assert(pr.ActionText~="Receive daily signal","Hosted receiver advertises an unavailable claim")
+ if pr.ObjectText=="Nexus Radio" then radio=pr end
+ if pr.Parent.GuidePlaceId=="district_metronome" then chronos=pr end
+end
+assert(radio and radio.ActionText=="Listen" and not radio.Parent.DailySignal,"Hosted receiver lacks a broadcast prompt")
+assert(chronos and chronos.ObjectText=="Chronos District" and chronos.Parent.Position.X<radio.Parent.Position.X,
+ "The named Chronos dial no longer has a guide west of the receiver")
+root.Position=Vector3.new(0,0,0)
+radio.Triggered.fire(p)
+assert(#notices==0,"Hosted broadcast ignored proximity")
+root.Position=radio.Parent.Position
+radio.Triggered.fire(p)
+assert(#notices==1 and string.find(notices[1],"Hold CHRONOS") and string.find(notices[1],"Meet at the crystal"),
+ "Hosted broadcast does not explain how to find surveys")
+print("PASS local daily signage and hosted Nexus Radio survey instructions")
 """
 CLIENT_PRE = """
 local function signal()
@@ -225,6 +261,21 @@ assert(not next(scheduled),"Destroyed daily prompt retained a scheduled wakeup")
 player.attrs.StagedDailySignalDay=nil
 changed:Fire()
 assert(streamed.ActionText=="Collected today","Destroyed daily prompt subscribed to player changes")
+local persistent=prompt({DailySignal=true,PersistentDailySignal=true})
+player.attrs.StagedDailySignalDay=4
+prompts.PromptShown:Fire(persistent)
+assert(persistent.ActionText=="Collected today","QA prompt ignored the loaded claim")
+prompts.PromptHidden:Fire(persistent)
+advance(86400)
+prompts.PromptShown:Fire(persistent)
+assert(persistent.ActionText=="Receive daily signal" and persistent.ObjectText=="Up to 10 coins · QA reward",
+ "QA prompt did not restore the correct reward text after midnight while away")
+player.attrs.StagedDailySignalDay=99999
+changed:Fire()
+local _,wake=next(scheduled)
+assert(persistent.ActionText=="Collected today" and wake and wake.at-now<86400,
+ "QA prompt scheduled a multi-day refresh for a receipt ahead of the clock")
+prompts.PromptHidden:Fire(persistent)
 local dial=prompt({SurveyKey="SurveyedRegion1",SurveyDial=true,GuidePlaceId="district_metronome"})
 prompts.PromptShown:Fire(dial)
 assert(dial.ActionText=="Guide to crystal","Existing survey status lost")

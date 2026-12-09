@@ -8,7 +8,7 @@ l=(R/'src/ReplicatedStorage/Shared/CompactLayout.luau').read_text()
 r=(R/'src/ServerScriptService/CombatRules.luau').read_text().split('\n',1)[1]
 helpers=b[b.index('local function audible('):b.index('local function restoreBot(')]
 evade=b[b.index('local function confirmBeamDodge('):b.index('local function combatChallenge(')]
-step=b[b.index('local function stepSustained('):b.index('local function cast(')]
+step=b[b.index('local function defenderBearing('):b.index('local function cast(')]
 mode=b[b.index('local function sameCombatMode('):b.index('local function recordCredit(')]
 zone='\n'.join(x.replace('Layout.','Config.') for x in l.splitlines() if x.startswith('Layout.ZoneMin=') or x.startswith('Layout.ZoneMax='))
 assert zone

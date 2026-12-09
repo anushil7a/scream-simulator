@@ -1,10 +1,57 @@
 # Scream Simulator release handoff
 
-Updated December 2, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+
+## Current private test candidate
+
+The December 8 candidate uses game commit [`37f1e3dc5ba9`](https://github.com/anushil7a/scream-simulator/commit/37f1e3dc5ba9e177f5842bf0fb42a0b93a0b05c0). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-37f1e3dc5ba9.zip`. SHA-256 is `578a500886485a75ed1ad126d52b03be40062b81d4f2deee83aaac0374d83e07`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+
+| Place | File in ZIP | SHA-256 |
+| --- | --- | --- |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `6809b5e136dffb6d8f4e20919c81c7a75c5a61b895201e7a8eaeb56cb1e03cb0` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `0525470810d09a4da2a0350e31f098e420c9f8b14913a538cf1620566d5a58ce` |
+
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-78418f22551c/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The Nexus arrival directory points to training and the PvP arena beside the redesigned fountain. [Studio comparisons and route checks](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
+
+Players can configure the HUD in Settings. [Menu controls and interaction audio](PLAYTEST_BACKLOG.md#hud-controls-and-interaction-sounds)
+
+Seven bosses have distinct spatial warnings and impacts. [Audio sources and checks](BOSS_AUDIO_REVIEW.md) The target health card clears the Roblox health bar on landscape phones, and Metronome holds its kick anticipation while waiting for matching recovery data. [Phone comparison](PLAYTEST_BACKLOG.md#keeping-boss-health-clear-of-the-roblox-health-bar) and [Chronos rig check](PLAYTEST_BACKLOG.md#from-boss-windup-to-impact)
+
+The Chronos coastal workshops stand on a stepped limestone terrace above the lower shore. [Studio waterfront comparison](PLAYTEST_BACKLOG.md#the-chronos-workshops-from-the-lower-shore)
+
+A defender can read the direction of an incoming PvP beam beside their health. [Phone playtest](PLAYTEST_BACKLOG.md#locating-an-incoming-beam-on-a-phone)
+
+The two level-60 gold lightning strands have less glare in front of a defender. [Matched Studio comparison](PLAYTEST_BACKLOG.md#seeing-a-defender-through-the-solar-beam)
+
+The east spectator gallery has a folded roof and bronze edge visible from the arena floor. In Studio all 57 gameplay collision and query parts matched the previous Hall. [Gallery comparison](PLAYTEST_BACKLOG.md#the-east-gallery-from-the-fighting-floor)
+
+In the landscape tablet Hall, the top bar has room for the opponent card and damage total. When Studio gives the game a full-height inset, the labels stack above the fight. Short tablet layouts reserve separate space for save warnings and queued notices. [Tablet duel captures](PLAYTEST_BACKLOG.md#reading-damage-in-a-tablet-duel)
+
+Gold lightning bends towards the shaft, with short branches that reconnect and shrink against cover. The 749 × 381 phone emulator kept both ends of the sampled level-60 shot in frame. All 333 local checks and build commands passed. [Studio recording and comparisons](PLAYTEST_BACKLOG.md#lightning-along-the-beam) · [Phone firing view](images/beam-lightning-2026-12-05/phone-firing-view.jpg)
+
+On a narrow portrait phone with Beams off, the button explains voice-chat status and where to resolve microphone issues. The live meter returns when input is ready. [Studio captures and waveform checks](PLAYTEST_BACKLOG.md#the-beams-button-on-a-portrait-phone)
+
+The compact guide now keeps the compass bearing beside its distance. Quests, pass descriptions and voice help use shorter text. [Readability checks and native screenshots](PLAYTEST_BACKLOG.md#reading-quests-settings-and-route-directions)
+
+The Beam Atelier and Color House now have distinct signs, counters and interaction prompts. Both opened their menus in Studio. [Nexus shop playtest](PLAYTEST_BACKLOG.md#finding-the-two-nexus-shops)
+
+The pair also includes quiet HUD clicks, a gold press indicator and a Nexus Radio clue to the Chronos crystal. The private receiver offers directions. The separate QA build can pay once per UTC day on isolated storage. The archived v27 writer drops that date while retaining the wallet balance. Before enabling daily currency in the original experience, verify compatible writers across both places and rollback versions. [Claim checks, Studio screenshots and remaining gates](PLAYTEST_BACKLOG.md#hud-clicks-and-the-nexus-receiver)
+
+The Hall spawn explains the blue PvP boundary and the route back to the Overworld. On the iPhone 7 Studio emulator, the two-line greeting fit and the portal hold action cleared the Beams control. [Hall screenshots and test conditions](PLAYTEST_BACKLOG.md#finding-the-overworld-portal-from-a-fresh-hall-spawn)
+
+The Overworld has six restored palm crowns along the harbor road. Both desktop and landscape phone-emulator views showed the foliage and a clear sightline to the lighthouse. [Coastal palm comparison](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
+
+The marked Garden route to Stormbreak passed 13 no-jump checkpoints in Studio. [Route screenshots and checks](PLAYTEST_BACKLOG.md#from-the-garden-ramp-to-stormbreak-coast)
+
+The earlier private Overworld stopped after writing the ocean. The current private file generated Stormbreak Cove and all three mountain ranges in a replay of its serialized terrain code using simulated Roblox services. The rebuilt Studio file passed four shoreline profiles, ten raised terrain samples and eleven path segments. Verify terrain streaming on arrival in the separate hosted QA experience. [Terrain comparison and test limits](PLAYTEST_BACKLOG.md#stormbreak-terrain-in-the-private-overworld)
+
+In the previous build's Xbox controller emulator check, pressing Down once from Map selected Travel to PvP Arena. Up returned to Map. A completed the local channel with zero jumps. Rules in the Hall passed the reciprocal check. The paired greeting now names Nexus City. The full local run passed 29 pure/synthetic suites, 177 mocked suites, 99 production compilations and builds. Offline checks verified both place manifests and 38 owner/ordinary permission cases in the serialized private files. Real microphone, physical controller and phone play, hosted portal arrival, persistence and commerce still require separate testing. [Before/after focus and reproduction](PLAYTEST_BACKLOG.md#overworld-return-travel-from-the-map-tab)
 
 ## December 2 private test candidate
 
-**Prepared locally for owner review. Public launch is blocked.** Game source is [`6636da32dc6d5f267556a242f86b08ca4ebfa1cd`](https://github.com/anushil7a/scream-simulator/commit/6636da32dc6d5f267556a242f86b08ca4ebfa1cd). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-6636da32dc6d.zip` (SHA-256 `b878d9e15d27250c74ca0fcadafd52dc5c39f035e21384146d306ec08c5382e5`). The ZIP includes both files below, their manifest, verification summary and owner instructions.
+This earlier candidate is retained for comparison. Its game source is [`6636da32dc6d5f267556a242f86b08ca4ebfa1cd`](https://github.com/anushil7a/scream-simulator/commit/6636da32dc6d5f267556a242f86b08ca4ebfa1cd). On Sameer-PC, the paired delivery is `build/release-preflight/ScreamBeamSimulator-PrivateTest-6636da32dc6d-handoff2.zip` (SHA-256 `1ba354422fea0bc1b189de910400d20f5a2a8c020048788d65d8dc5c4ea7dc76`). Its READ-ME-FIRST lists the Overworld-first deployment order and how to keep a return route open during rollback. Both places, the manifest and the verification summary are byte-identical to the previous package.
 
 | Private candidate file | Destination in universe 10776634121 | SHA-256 |
 | --- | --- | --- |

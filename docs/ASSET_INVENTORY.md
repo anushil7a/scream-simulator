@@ -8,6 +8,16 @@ The six plaza trees use Kay Lousberg’s `Tree_1_C_Color1`. The three pines on t
 
 Blender reduced the plaza and overlook source meshes from 1,364 and 2,228 triangles to 172 and 181 respectively before the Studio bake. Each template contains one bark union, one foliage union and one trunk collider. The nine planted models use 27 parts in total. Both templates live in `staging/master-overworld/CivicTrees.rbxm`. The Overworld builder includes them in ServerScriptService. The district script plants them at varied heights and rotations. The eight feather-leaved date palms are original Roblox geometry. [Date palm reference](https://ask.ifas.ufl.edu/publication/ST439)
 
+### Stormbreak coastal palms
+
+Six palms along the coast use the two leaf layers of Kenney's `Models/OBJ format/tree_palmDetailedShort.obj` from the supplied Nature Kit 2.1. The included `License.txt` grants CC0 use. The OBJ is pinned by SHA-256 in the preparation script. Its 300 foliage triangles form a lower and upper crown. The original wood trunk in the game determines placement, scale and collision.
+
+```powershell
+python tools/prepare_coastal_palm.py "<path-to-kenney_nature-kit.zip>" "build/bake-palm.luau"
+```
+
+Execute the generated script in a disposable zero-ID Studio place and save `ServerStorage.CoastalPalmCrown` as a local model. The checked-in bake, `staging/master-overworld/CoastalPalmCrown.rbxm`, is 268,818 bytes and contains two anchored, noninteractive unions. Both Overworld builds embed all seven shared geometry records. [Studio comparison](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
+
 ### Plaza and Academy shrubs
 
 The six circular plaza planters and four rectangular Academy beds share KayKit's CC0 `Bush_1_F_Color1.obj` from the same pack. The source SHA-256 is `95e4727b92c30eff063cabc9557ffe667599d9bea3ceb7a869d1065bec3256e9`. Four differently sized crowns form a single shrub. Blender reduced the four crowns from 576 triangles to 224 while retaining each crown's bounds. The final local template weighs 222,336 bytes, compared with 541,173 for the initial bake. Both Overworld packages embed the geometry. Each of the ten planted shrubs has four anchored visual unions with collision, touch and spatial queries disabled.

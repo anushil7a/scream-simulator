@@ -4,6 +4,7 @@ import subprocess,sys,tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 helpers=s[s.index('local function combatChallenge('):s.index('local function stopQuest(')]
+bearing=s[s.index('local function defenderBearing('):s.index('local function stepSustained(')]
 a=s.index('  if target.player then',s.index('local dealt=0'))
 b=s.index('  elseif target.object then',a)
 setup="""
@@ -30,6 +31,8 @@ local function eject(_,h,name)ejections+=1;knockoutSource=name;h.Health=h.MaxHea
 wrapper="""
 local function hitPlayer(p,target,damage,now)
  local s=sessions[p];local dealt=0;local hit={damage=damage};local intent={level=s.data.level}
+ -- This fixture calls the damage branch without resolving spatial geometry.
+ local position,beam
 """
 checks="""
  end
@@ -93,7 +96,7 @@ print('PASS '..checks..' actual combat payouts and PvP damage checks (mocked ser
 """
 def run(adapter, failure=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False,encoding='utf-8') as f:
-  path=Path(f.name);f.write(setup+helpers+wrapper+adapter+checks)
+  path=Path(f.name);f.write(setup+helpers+bearing+wrapper+adapter+checks)
  try:
   result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True,encoding='utf-8')
   if failure:

@@ -31,13 +31,20 @@ local function button(parent,name,_,_,_,activate)
 end
 local began,ended,changed,disconnected,menuClosed
 local noticePages=0;local noticeView={PageDown=function()noticePages+=1;return true end}
-local keys={LeftShift='shift',V='v',ButtonY='y',ButtonB='b',ButtonR1='r1',ButtonR2='r2',ButtonL1='l1',ButtonL2='l2',ButtonL3='l3'}
+local keys={LeftShift='shift',V='v',B='B',M='M',ButtonY='y',ButtonB='b',ButtonR1='r1',ButtonR2='r2',ButtonL1='l1',ButtonL2='l2',ButtonL3='l3'}
 local Enum={KeyCode=keys};UIS.InputBegan={};UIS.InputEnded={};UIS.InputChanged={};UIS.GamepadDisconnected={}
 local function connectClient(signal,fn)
  if signal==UIS.InputBegan then began=fn elseif signal==UIS.InputChanged then changed=fn elseif signal==UIS.InputEnded then ended=fn elseif signal==GuiService.MenuClosed then menuClosed=fn else disconnected=fn end
 end
 local captureSource;local sustainedControl={armed=false,SetArmed=function(self,armed)self.armed=armed end};local actions={}
+local buttonFeedback={};local menuCues=0;local failMenuCue=false
+local function playGameplayCue(kind)
+ assert(kind=='MenuClick')
+ if failMenuCue then error('unavailable cue') end
+ menuCues+=1
+end
 local function toggle()table.insert(actions,'menu')end
+local function toggleTab(name)table.insert(actions,name)end
 local blockedBeam=false
 local function beamBlocked()return blockedBeam end
 local function voiceEligibilityHint()return nil end
@@ -51,7 +58,8 @@ local function releaseCapture(source)if captureSource==source then captureSource
 local function cancelCapture()captureSource=nil;table.insert(actions,'cancel')end
 local messages={};local action={FireServer=function(_,verb,arg)assert(verb=='Sprint');table.insert(messages,arg)end}
 '''
-dispatch=s[s.index('academy.noticeTriggerDown={}'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
+dispatch=s[s.index('function buttonFeedback.play('):s.index('local function button(')]
+dispatch+=s[s.index('academy.noticeTriggerDown={}'):s.index('connectClient(p.CharacterRemoving,',s.index('connectClient(UIS.InputBegan,'))]
 voice=s[s.index('local function toggleVoice('):s.index('local function screamToggleLabel(')]
 disconnect=s[s.index('connectClient(UIS.GamepadDisconnected,'):s.index('\ndo\n local scope')]
 focus_start=s.index('do\n local scope')
@@ -120,7 +128,7 @@ press(keys.ButtonY,primary,true)
 windowFocused=false;press(keys.ButtonY);windowFocused=true
 GuiService.MenuIsOpen=true;press(keys.ButtonY);GuiService.MenuIsOpen=false
 typing=true;press(keys.ButtonY);typing=false
-check(#actions==0,'Blocked or non-gamepad input activated an action')
+check(#actions==0 and menuCues==0,'Blocked or non-gamepad input activated an action')
 press(keys.ButtonR2,keyboard);press(keys.ButtonR2,primary,true)
 windowFocused=false;press(keys.ButtonR2);windowFocused=true
 GuiService.MenuIsOpen=true;press(keys.ButtonR2);GuiService.MenuIsOpen=false
@@ -148,6 +156,13 @@ GuiService.SelectedObject=nil
 
 press(keys.ButtonY);press(keys.ButtonR1);press(keys.ButtonL1);press(keys.ButtonL2)
 check(table.concat(actions,',')=='menu,voice,dodge,talk','Controller actions were not dispatched')
+check(menuCues==1,'Controller menu did not request a single cue')
+press(keys.B,keyboard);press(keys.M,keyboard)
+check(menuCues==3 and actions[#actions-1]=='menu' and actions[#actions]=='Map','Keyboard navigation missed its menu cues')
+academy.hideMap=true;press(keys.M,keyboard);academy.hideMap=false
+check(menuCues==3,'Unavailable map shortcut played navigation feedback')
+failMenuCue=true;press(keys.B,keyboard);failMenuCue=false
+check(menuCues==3 and actions[#actions]=='menu','Missing audio broke keyboard navigation')
 check(sustainedControl.armed,'Controller did not arm the voice double')
 disconnected(secondary);check(sustainedControl.armed,'An unrelated controller disarmed voice')
 disconnected(primary);check(not sustainedControl.armed,'Arming controller disconnect left voice armed')
@@ -330,13 +345,13 @@ result=run(dispatch)
 assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())
 for wrong,correct,failure in (
-    ('elseif devPanel.Visible then devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
+    ('elseif devPanel.Visible then buttonFeedback.play();devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
     (' or devPanel.Visible and devPanel)', ')', 'Test Tools did not contain controller focus'),
     ('-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=nil',
      '-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=scope~=devPanel and gui.restoreLauncher or nil', 'Closing a controller panel restored HUD selection and captured walking'),
     ('if selection and selection:IsDescendantOf(gui) then\n   -- A launcher', 'if selection and selection:IsDescendantOf(scope) then\n   -- A launcher', 'Closing a controller panel kept a prior automatic HUD selection'),
     ('visibleSelection(preview,active) and preview or commands.XP', 'commands.XP', 'Controller did not focus the first visible beam control'),
-    ('k==Enum.KeyCode.ButtonY then toggle()', 'k==Enum.KeyCode.ButtonY then return', 'Controller actions were not dispatched'),
+    ('k==Enum.KeyCode.ButtonY then buttonFeedback.play();toggle()', 'k==Enum.KeyCode.ButtonY then return', 'Controller actions were not dispatched'),
     ('academy.sprintSource==input.UserInputType', 'academy.sprintSource~=input.UserInputType', 'Another controller interrupted sprint'),
     ('input.KeyCode==Enum.KeyCode.LeftShift and academy.sprintSource==Enum.KeyCode.LeftShift',
      'input.KeyCode==Enum.KeyCode.LeftShift','Keyboard release canceled the on-screen sprint toggle'),

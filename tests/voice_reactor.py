@@ -5,6 +5,12 @@ R=Path(__file__).resolve().parents[1]
 module=(R/'src/StarterPlayer/StarterPlayerScripts/VoiceReactor.luau').read_text()
 setup='''
 local objects={}
+local historyRotations=0
+local builtins=table
+local table=setmetatable({remove=function(values,index)
+ historyRotations+=1
+ return builtins.remove(values,index)
+end},{__index=builtins})
 Color3={fromRGB=function(r,g,b)return {r,g,b}end}
 UDim={new=function(s,o)return {Scale=s,Offset=o}end}
 UDim2={new=function(a,b,c,d)return {X={Scale=a,Offset=b},Y={Scale=c,Offset=d}}end}
@@ -40,6 +46,7 @@ sizeWrites,colorWrites=0,0
 for _=1,60 do r:Step(0,1/60,false,false) end
 check(sizeWrites==0 and colorWrites==0,
  string.format('Silent meter wrote %d sizes and %d colors over 60 frames',sizeWrites,colorWrites))
+check(historyRotations==0,'A silent, empty waveform rotated its history '..historyRotations..' times')
 r:Step(.25,.04,false,true)
 check(sizeWrites==2 and colorWrites==28,'First sample did not change exactly the fill, one bar and the palette')
 sizeWrites,colorWrites=0,0
@@ -59,6 +66,11 @@ r:Step(.2,.04,true,true)
 for _,b in ipairs(r.bars)do check(b.Size.Y.Offset==6,'Reduced effects animates history')end
 for i=1,28 do r:Step(0,.04,false,false)end
 for _,b in ipairs(r.bars)do check(b.Size.Y.Offset==2 and b.BackgroundColor3==Reactor.Theme.Quiet,'Silence fabricated activity')end
+local drained=historyRotations
+for _=1,60 do r:Step(0,1/60,false,true) end
+check(historyRotations==drained,'Drained waveform resumed sampling silence')
+r:Step(.4,.04,false,true)
+check(r.history[28]==.4 and r.bars[28].Size.Y.Offset==10,'New input did not wake the drained waveform')
 r:Step(0/0,0/0,false,true);check(r.fill.Size.X.Scale==0,'Invalid input leaked into geometry')
 for _,v in ipairs({{320,true},{390,true},{844,true},{819,false},{820,false},{1280,false}})do
  local w,h=Reactor.Layout(v[1],v[2]);check(w<=v[1]-28 and h<=96,'Unsafe viewport size')
@@ -243,6 +255,41 @@ local _,_,_,mixedMeter=cue(0,false,false,false,0,false,{touch=true,gamepad=true,
 check(mixedMeter,'Touch-capable controller lost its existing meter')
 local _,_,_,touchPortraitMeter=cue(0,false,false,false,0,false,{touch=true,width=390,height=700})
 check(touchPortraitMeter,'Landscape rule removed the portrait meter')
+local portrait={touch=true,width=375,height=620,button={},power=.48}
+local _,_,readyCaption,readyMeter,readyText,_,readyRail=cue(0,false,false,false,0,false,portrait)
+check(readyMeter and readyCaption=='BEAMS: OFF\nTap to turn on'
+ and readyText=='LIVE MIC 48%\nVoice chat unchanged','Portrait idle duplicates toggle or loses live mic')
+portrait.power=0
+local _,_,_,idlePortraitMeter,idlePortraitText,_,idlePortraitRail=cue(0,false,false,false,0,false,portrait)
+check(idlePortraitMeter and idlePortraitRail==readyRail
+ and idlePortraitText=='LIVE MIC 0%\nVoice chat unchanged','Portrait idle loses stable mic panel at silence')
+local foldedTitle='BEAMS: OFF · Voice chat unchanged'
+for _,scenario in {
+ {state={localReady=false,localEligible=true,missingInput=true},hint='No mic · check Voice'},
+ {state={localReady=false,voiceStatus='denied'},hint='Voice required · Roblox settings'},
+ {state={localReady=false,voiceStatus='checking'},hint='Checking voice'},
+ {state={localReady=false,voiceStatus='unavailable'},hint='Voice delayed · Auto-retrying'},
+ {state={localReady=false,localCheckPending=false},hint='Open mic settings'},
+ {state={localReady=false,localCheckPending=true,localCheckStalled=true},hint='Voice check stuck · Wait or rejoin'},
+ {state={localReady=false,mutedInput=true},hint='Unmute in Roblox'},
+ {state={localReady=false,inactiveInput=true},hint='Mic inactive'},
+ {state={localReady=false,invalidSignal=true},hint='No mic signal'},
+} do
+ local state=scenario.state
+ state.touch,state.width,state.height,state.academy,state.button=true,375,620,portrait.academy,portrait.button
+ local _,_,caption,visible,_,_,rail=cue(0,false,false,false,0,false,state)
+ check(not visible and caption==foldedTitle..'\n'..scenario.hint and rail==readyRail,
+  'Instantiated portrait idle meter or lost button guidance: '..scenario.hint..' / '..tostring(caption))
+end
+local _,_,restoredCaption,restoredMeter,restoredText,_,restoredRail=cue(0,false,false,false,0,false,portrait)
+check(restoredMeter and restoredCaption==readyCaption and restoredText==idlePortraitText and restoredRail==readyRail,
+ 'Portrait mic recovery failed to restore the original live meter and toggle')
+local _,_,_,_,portraitQuiet=cue(0,true,false,false,0,true,portrait)
+local _,_,_,_,portraitCooldown=cue(4,true,false,false,0,true,portrait)
+check(portraitQuiet=='LIVE MIC 0%\nGo quiet' and portraitCooldown=='LIVE MIC 0%\nCooldown 4.0s · go quiet',
+ 'Portrait idle styling hid armed silence or cooldown cues')
+local _,_,_,_,portraitController=cue(0,false,false,false,0,false,{touch=true,width=375,height=620,gamepad=true})
+check(portraitController:find('BEAMS OFF',1,true),'Portrait touch controller cue changed')
 local _,_,_,wideTouchMeter=cue(0,false,false,false,0,false,{touch=true,width=900,height=650})
 check(wideTouchMeter,'Landscape rule removed the wide tablet meter')
 local _,_,desktop,meter=cue(0,true,false,false,0,true,{width=820,nearNpc=true})
@@ -338,7 +385,7 @@ status_code=r'''
  local captureHint
  local beamFloorReady=state.hallApron~=true
  local castButton=state.button or {}
- local meterText,power,academy={},0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
+ local meterText,power,academy={},state.power or 0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
  state.academy=academy
  academy.reactor=academy.reactor or Reactor.new({})
 ''' + s[s.index(' local dockVoice='):s.index(' meter.Visible=gameplayVisible and showVoiceMeter')] + s[start:end] + s[s.index('\n meterText.Text=',end):s.index(' local shortLandscape=',end)] + s[s.index(' local castCaption\n'):s.index(' -- Keep attack duration/cooldown distinct')] + '''
@@ -367,7 +414,9 @@ if '--negative-controls' in sys.argv:
    'self.fill.Size=UDim2.fromScale(power,1)','Silent meter wrote 60 sizes and 0 colors'),
   ('local paletteChanged=enabled~=lastEnabled','local paletteChanged=true',
    'Silent meter wrote 0 sizes and 1680 colors'),
-  ('if height~=heights[i] then','if true then','Silent meter wrote'),
+  ('if height~=heights[i] then','if true then','First sample did not change exactly the fill'),
+  ('sampled=power>0 or samplesToClear>0','sampled=true','A silent, empty waveform rotated'),
+  ('sampled=power>0 or samplesToClear>0','sampled=power>0','Silence fabricated activity'),
   ('local geometryChanged=reduced~=lastReduced or (reduced and powerChanged or not reduced and sampled)',
    'local geometryChanged=sampled','Reduced motion did not immediately use current power'),
   ('compactVoice or protectionRemaining>0 or inputMuted', 'compactVoice or inputMuted', 'Wide Beams button invites arming during spawn protection'),
@@ -382,6 +431,10 @@ if '--negative-controls' in sys.argv:
   ('and interrupted==sequence','and true','Prior timeout leaked into a later cast cooldown'),
   ('compact and "Interrupted · %.1fs" or "Beam interrupted · %.1fs"','"Beam interrupted · %.1fs"','Short timeout did not fit the compact cue'),
   ('or academy.trainingNeedsCloser() and "Move closer"','', 'Short beam cue contradicted the training guide'),
+  ('and not portraitVoiceFolded\n  and not','\n  and not','Instantiated portrait idle meter or lost button guidance: No mic'),
+  ('portraitVoiceFolded and "BEAMS: OFF · Voice chat unchanged"','portraitVoiceFolded and "BEAMS: OFF"','Instantiated portrait idle meter or lost button guidance: No mic'),
+  ('or portraitIdleVoice and','or false and','Portrait idle duplicates toggle or loses live mic'),
+  ('and string.format("LIVE MIC %d%%\\nVoice chat unchanged",math.floor(power*100))','and "Voice chat unchanged"','Portrait idle duplicates toggle or loses live mic'),
   (' and not dockVoice','', 'Phone layout lost ready instructions or live input rail'),
   ('academy.reactor:DockTrack(dockVoice and castButton or nil)','', 'Phone firing lost its mic strip or firing instructions'),
   ('UDim2.fromOffset(10,3)','UDim2.fromOffset(10,38)','Mic input rail overlaps Cast text or attack/cooldown rail'),
@@ -403,8 +456,8 @@ if '--negative-controls' in sys.argv:
   ('"No mic access · Retry in Settings"','"Retry in Settings"','Phone retry omits the cause or Settings action'),
   ('status="Tap to turn on · Voice chat unchanged"','status="Tap to turn on"','Phone OFF loses its toggle or social-voice explanation'),
   ('elseif eligibilityHint then', 'elseif false then','Denied short cue suggests arming'),
-  (r'localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint,',
-   'nil,','Pending server check offered the wrong meter guidance'),
+  (r'localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint',
+   'false','Pending server check offered the wrong meter guidance'),
   (r'compact and "VOICE DELAYED\nAuto-retrying"', r'compact and "VOICE DELAYED\nOpen Settings"',
    'Delayed server check hid the automatic retry'),
   ('if inputMuted then','if false then','Inactive input masked mute guidance'),

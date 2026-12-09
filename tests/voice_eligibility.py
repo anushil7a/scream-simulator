@@ -177,7 +177,7 @@ local alive=true;local mic={ready=true};local windowFocused=true;local GuiServic
 local sends=0;local captureSource;local canceled=0
 local function cancelCapture()captureSource=nil;canceled+=1 end
 local function cueContext()end
-local gameplayAudio={ObserveLevel=function()end}
+local gameplayAudio={ObserveLevel=function()end,ObserveReceipt=function()end}
 local function controller()return Controls.new(Gate.new(),function()sends+=1 end,function()return 20 end)end
 local sustainedControl=controller()
 """

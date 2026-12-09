@@ -10,6 +10,12 @@ Use one voice-eligible account on a physical phone in the approved private test 
 
 On the first knockout in a fresh, unboosted level-one session, look for the XP and coin receipt, Fighters 1/3 and the recovery cue. Stay still until the fighter returns, then try another cast after cooldown. Record the device, whether ordinary speech triggered a cast, the on-screen amounts and any missing cue. A second nearby listener is needed separately to confirm proximity voice while Beams are OFF.
 
+## Can two new players find each other?
+
+In an approved private test, have two players join the Hall separately with Beams OFF. Ask them to meet at the gold pulse, then find the Overworld portal. Let them describe the landmarks to each other without a developer guiding them. In Nexus, approach the radio, use the named dial and try to meet again at the same crystal. Record where either player lost the route. A local Studio teleport rehearsal ends before the hosted transfer.
+
+For the button check, have one player turn Gameplay SFX off and the other leave it on. Each opens the menu, chooses a tab and closes it. Ask what they pressed and what changed. Repeat one tap on a physical phone and one activation with a controller. Check the volume alongside ordinary conversation with Beams OFF. A press acknowledges input; purchases, rewards and travel need their own confirmed result.
+
 ## Owner-selected attack audio review
 
 All ten tier assets passed silent local Studio loading; see `tests/evidence/attack-audio-assets-2026-11-09.json`. Actual gameplay listening and City Preview asset access remain pending. Equip each tier 10 through 100 and confirm its assigned sound plays once at original pitch; level 1 is voice-only. Change equipped style between attacks and verify remote listeners hear the attacker's selection, not their own. Short clips should finish naturally; long clips fade with attack end. Compare one and four simultaneous beams near/far, with headphones and speakers. Player voice must remain intelligible; check local-mic ducking, NORMAL/LOW/OFF, end/dodge/respawn/departure and missing-update cleanup. Check that speaker playback does not falsely trigger microphone attacks. Synthetic mix/adapter tests do not establish listening balance. See `assets/audio/README.md` for the exact mapping and mix.
