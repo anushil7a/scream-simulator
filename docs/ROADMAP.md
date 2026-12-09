@@ -2,6 +2,10 @@
 
 ## Preparing the two places for publication
 
+Test Beam now auditions the temporary level and follows a desktop mouse. Live beams have distinct caster silhouettes at each ten-level milestone, including reduced-effects mode. [Firing the beam tiers](PLAYTEST_BACKLOG.md#firing-the-beam-tiers)
+
+Queued after the owner's pause: replace the Hall Rules button with Teleport and put the countdown and other popups on the left, check for Hall flicker, differentiate menu sounds, raise boss warning audibility, and review gameplay perks while honoring existing purchases and the beam color pass.
+
 Nexus City has a new fountain landmark and a two-way directory that clears the tablet minimap. [Studio views, route checks and part counts](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
 
 Players can hide the quest tracker, routine safe-zone label and Overworld minimap for the current visit. Menu navigation shares a click across input methods, and earned rewards have separate audio feedback. [HUD controls and interaction sounds](PLAYTEST_BACKLOG.md#hud-controls-and-interaction-sounds)
