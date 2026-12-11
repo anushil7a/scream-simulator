@@ -2,7 +2,7 @@
 
 ## Development setup
 
-[Workflow checks](WORKFLOW_QA.md) and [visual references](VISUAL_REFERENCES.md) are available. Hosted QA still needs a verified separate universe and two places. Development is paused pending owner direction.
+[Workflow checks](WORKFLOW_QA.md) and [visual references](VISUAL_REFERENCES.md) are available. On December 11, Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) with Hall root 115056949592469 and Nexus child 92579552592229. Both hosted places are blank. The local isolated pair passed destination, hash, storage and commerce checks. Deployment requires owner approval. Voice is enabled. Console access awaits permission. Development is paused pending owner direction.
 
 ## Preparing the two places for publication
 
