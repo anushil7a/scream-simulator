@@ -6,12 +6,12 @@ The owner activates development by assigning a task. Setup alone leaves the team
 
 | Role | Model or selection | Responsibility |
 |---|---|---|
-| Astra | gpt-6.2-astra | Lead, scope, ownership, diff review, evidence, integration, roadmap and release decision. Verify the host's lead selection before attributing a run to this model. |
+| Astra | gpt-6.3-astra | Lead, scope, ownership, diff review, evidence, integration, roadmap and release decision. Verify the host's lead selection before attributing a run to this model. |
 | Sol | gpt-6.2-sol | Implement Luau gameplay, UI, saves and synchronization; reproduce issues and write focused tests. |
 | Terra | gpt-6.1-terra | Independent visual critique of comparable captures, including assets after Studio import. |
 | Luna | gpt-6-luna | Search indexed vault, repo and official docs. Return paths, symbols, lines and brief excerpts. |
 
-Use low effort by default, medium for cross-system work, heavy visual critique and integration, and high for critical failures, data integrity, security or conflicting evidence. Select the least expensive capable model for an on-demand role. Record any substitution. Reuse findings and workers. Normally run up to two workers beside the lead; stage additional specialties sequentially and release them when finished.
+Astra leads at medium effort and escalates to high for architecture, critical failures, data integrity or security. Sol implements at low or medium. A separate Sol reviews code at medium. Terra reviews visuals at medium. Luna retrieves at low and may run deterministic fixtures. Use Sol for deeper QA. For substantial player-facing changes assign the [independent player critic](WORKFLOW_QA.md#independent-player-review). Select the least expensive capable model for an on-demand role. Record any substitution. Reuse findings and workers. Normally run up to two workers beside the lead; stage additional specialties sequentially and release them when finished.
 
 | Task | Dispatch and acceptance evidence |
 |---|---|
@@ -36,7 +36,7 @@ Pulse checks licensed audio, levels, concurrency and synchronization. Forge pres
 
 ## Project regression coverage
 
-Use player-facing **Beams**, with social voice preserved when attacks are off, four-second maximum sustain, five-second cooldown, yellow base, purchased color customization and ten-level visual progression. Test minimap visibility with Beams off, third-person camera, hold-to-sprint stamina, directional dodge, and the established removal of aim lock. Test stick movement/camera follow and right-stick beam aim. Cover all five boss identities, health bars, damage tracking, boss range and knockback, quest duplication, NPCs, progression, save ownership, multiplayer, collisions, mobile/tablet UI, console and tester/public permissions. Preserve the central grass PvP area, regional identities and accessible combat paths.
+Use player-facing **Beams**, with social voice preserved when attacks are off, four-second maximum sustain, five-second cooldown, yellow base, purchased color customization and ten-level visual progression. Test minimap visibility with Beams off, third-person camera, hold-to-sprint stamina, directional dodge, and the established removal of aim lock. Test stick movement/camera follow and right-stick beam aim. Cover all five regional bosses and both additional encounters, health bars, damage tracking, boss range and knockback, quest duplication, NPCs, progression, save ownership, multiplayer, collisions, mobile/tablet UI, console and tester/public permissions. Preserve the central grass PvP area, regional identities and accessible combat paths.
 
 ## Existing records and reports
 

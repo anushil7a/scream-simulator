@@ -1,5 +1,9 @@
 # Scream Simulator development roadmap
 
+## Development setup
+
+[Workflow checks](WORKFLOW_QA.md) and [visual references](VISUAL_REFERENCES.md) are available. Hosted QA still needs a verified separate universe and two places. Development is paused pending owner direction.
+
 ## Preparing the two places for publication
 
 Test Beam now auditions the temporary level and follows a desktop mouse. Live beams have distinct caster silhouettes at each ten-level milestone, including reduced-effects mode. [Firing the beam tiers](PLAYTEST_BACKLOG.md#firing-the-beam-tiers)
