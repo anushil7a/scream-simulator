@@ -7,7 +7,7 @@ local size = cam.ViewportSize
 assert(game:GetService("UserInputService").TouchEnabled and size.X > size.Y and size.Y < 540)
 local hall = workspace.ScreamSimulatorWorld.Hall
 local plate = hall.ApronEntrySign
-local face = plate:FindFirstChildOfClass("SurfaceGui")
+local face = plate:WaitForChild("ArrivalFace",5)
 assert(face.Face == Enum.NormalId.Back)
 local hud = players.LocalPlayer.PlayerGui
 local previousType, previousFrame, previousFov = cam.CameraType, cam.CFrame, cam.FieldOfView

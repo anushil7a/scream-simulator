@@ -69,9 +69,9 @@ local function signFace(plate,face)
  return gui
 end
 
-local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
- local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
+local function lettering(plate,title,body,accent,face)
  local gui=signFace(plate,face)
+ if face==Enum.NormalId.Back then gui.Name="ArrivalFace" end
  local header=Instance.new("TextLabel")
  header.Size=UDim2.fromScale(.94,.58)
  header.Position=UDim2.fromScale(.03,.05)
@@ -87,12 +87,45 @@ local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  sub.TextColor3=paper
  sub.Text=body
  sub.Parent=gui
- return plate,sub
+ return sub,header
+end
+
+local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
+ local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
+ return plate,lettering(plate,title,body,accent,face)
+end
+
+-- Two inward-facing chevrons frame the return lane on the cabinet backs.
+local function returnBaffle(cabinet,side)
+ local gui=signFace(cabinet,Enum.NormalId.Front)
+ gui.Name="PortalGuide"
+ gui.MaxDistance=125
+ local function strip(x,y,w,h,angle,color)
+  local bar=Instance.new("Frame")
+  bar.AnchorPoint=Vector2.new(.5,.5)
+  bar.Position=UDim2.fromScale(x,y)
+  bar.Size=UDim2.fromScale(w,h)
+  bar.Rotation=angle
+  bar.BorderSizePixel=0
+  bar.BackgroundColor3=color
+  bar.Parent=gui
+ end
+ strip(.5,.5,.89,.86,0,slate)
+ strip(.5,.5,.82,.65,0,ink)
+ for i=1,5 do
+  strip(.5-side*.24,.32+i*.06,.19,.018,0,trim)
+ end
+ for i=0,1 do
+  for _,half in {-1,1} do
+   strip(.5+side*(.04+.18*i),.5+half*.096,.21,.053,-half*side*45,i==0 and routeBlue or blue)
+  end
+ end
 end
 
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
- box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or ink,true)
+ local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or ink,true)
+ if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
  -- Outer banks use the cabinet itself as the baffle. Seat the drivers against it.
  local front=z+face*(depth/2+(outerBay and 0 or .12))
  -- The visible baffles are flush with the solid cover and never catch the player.
@@ -385,7 +418,12 @@ local signZ=edgeZ-54
 for _,x in {24,32} do
  box(rally,"SignBracket",x,11.15,signZ,.45,2.3,.6,trim,false)
 end
-sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+local rallyBoard=sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+
+local _,returnTitle=lettering(rallyBoard,trainingDestination,"AT SPAWN  →",blue,Enum.NormalId.Front)
+-- Keep the first letter clear of the left status stack on approach.
+returnTitle.Size=UDim2.fromScale(.76,.56)
+returnTitle.Position=UDim2.fromScale(.20,.05)
 
 local console=Layout.Desk
 box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
@@ -413,16 +451,22 @@ for _,side in {-1,1} do
  end
 end
 -- Keep the plate above the touch HUD and west of the center duel lane.
-local entrySignX,entrySignY,entrySignZ=-9.35,13.45,Layout.Apron.startZ-5
-local supportZ=entrySignZ-.33
+-- Set the sign farther down the lane to keep the spawn HUD clear while
+-- opening a sightline to the portal title from the rally. Posts stay fixed.
+local entrySignX,entrySignY,entrySignZ=-12.6,14.55,Layout.Apron.startZ-11
+local supportZ=Layout.Apron.startZ-5.33
 for _,side in {-1,1} do
  local postX=-12+side*7
  box(arena,"ApronSignPost",postX,4.05,supportZ,.42,8.1,.42,trim,true)
- stageBar(arena,"ApronSignSupport",Vector3.new(postX,7.96,supportZ),
-  Vector3.new(entrySignX+side*4.65,entrySignY-1.42,supportZ),.42,.42,trim)
+ local foot=Vector3.new(postX,7.96,supportZ)
+ local seat=Vector3.new(entrySignX+side*2.75,entrySignY-1.7,entrySignZ)
+ block(arena,"ApronSignSupport",Vector3.new(.42,.42,(seat-foot).Magnitude+.18),
+  CFrame.lookAt((foot+seat)/2,seat),trim,false)
 end
-sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,10.6,3.5,
+local apronBoard=sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,11.4,4.1,
  "RESONANCE HALL","CROSS LINE FOR PvP",blue,Enum.NormalId.Back)
+
+lettering(apronBoard,"SPAWN","SAFE INSIDE CYAN LINE",blue,Enum.NormalId.Front)
 
 local entry=Layout.HallEntry
 disk(arena,"SpawnMark",Vector3.new(entry.x,.075,entry.z),11,.06,slate)

@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Returning through the rally lane
+
+Hall e9bf51e6ff11 hid part of the Nexus City name behind a blank entrance board when viewed from (-6, 8, 311). Moving the plate farther along the lane kept the solid posts and opened the view. Desktop captures on de5317682be9 confirmed the revised brace clears the subtitle. The two cabinet backs point inward and both plates now carry return instructions. The Hall kept 530 physical parts including 57 solid parts. SurfaceGui count rose from 14 to 18. No frame-rate measurement.
+
+In paired e0cbea4ca9ec the iPhone 7 and iPhone 17 Pro Studio profiles passed the entrance probe and displayed the compact “Voice chat unchanged” label with missing input. StudioHallReturn checked 189 rays to the title centerline against the board on the small profile. Substituting the original board geometry failed at (-6, 8, 297). This checks neither every camera nor the full lettering. Side graphics can sit behind the phone HUD. The test-only tools button can mask part of the Rally subtitle. Verify actual navigation and voice with players in private QA.
+
 ## Missing mic on first spawn · December 12
 
 Hall 93a42f848859 showed “TALK FREELY” on the standalone meter while the button reported no Roblox microphone. In e9bf51e6ff11 the meter showed “NO MIC INPUT” and “Check Roblox Voice”. Studio measured 105 × 24 pixels in the 280 × 40 label. All five input messages fit a cloned label at widths 120, 210 and 280. Muted, denied, stalled and retry guidance retain priority. The social message returns when both local input and server readiness recover.

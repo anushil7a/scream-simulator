@@ -729,7 +729,7 @@ local function castVoiceTitle(academy,button,viewport,touch,gamepad,armed)
  if not reactor or not button or not button.Visible or not button.Parent or not button.Parent.Visible
   or not reactor.CompactLandscape(viewport.X,viewport.Y,touch,gamepad) then return nil end
  local size,font=button.TextSize,button.Font
- local on,off="BEAMS ON · Speech can fire · OFF to talk","BEAMS: OFF · Talk freely"
+ local on,off="BEAMS ON · Speech can fire · OFF to talk","BEAMS: OFF · Voice chat unchanged"
  local fit=academy.castVoiceFit
  if not fit or fit.size~=size or fit.font~=font then
   local bounds=Vector2.new(1000,1000)
