@@ -1,5 +1,19 @@
 # Owner playtest batches — November 11, 2026
 
+## Resonance Hall routes
+
+Studio reproduced a 2.86-stud gap from the blue crossing to the perimeter. The four crossings now meet both lanes edge to edge. The entry legs reach the turn. Blue paint grew from 0.28 to 2 studs and gold from 0.5 to 1.25. No new parts or collision changes.
+
+| Camera | Original | Rehearsal e6a96b36fc3e |
+|---|---|---|
+| join | [Before](images/hall-lines-2026-12-12/joinBefore.jpg) | [After](images/hall-lines-2026-12-12/joinAfter.jpg) |
+| line | [Before](images/hall-lines-2026-12-12/lineBefore.jpg) | [After](images/hall-lines-2026-12-12/lineAfter.jpg) |
+| move | [Before](images/hall-lines-2026-12-12/moveBefore.jpg) | [After](images/hall-lines-2026-12-12/moveAfter.jpg) |
+
+Standalone Studio passed eight walks, eight rail jumps and four route legs at 560 parts and 65 solids. Both Hall builds passed the junction, surface and speaker checks. The travel, Resonance map, portal and pair builder suites passed with controls.
+
+Independent visual review confirmed the joined crossing and visible blue line at both low angles. Glare varied. The distant gold track still looks dotted and dark cover can blend into the wall. Stills cannot establish flicker-free motion. The server test failed on the original gap and rejected deliberate gaps, overlaps and lifted paint in the rebuilt Hall.
+
 ## Resonance Hall seating
 
 In 3fd1680497cf the three nested gallery tiers shared the outer face, and the stage rear wall overlapped its foundation by one stud. The floor view showed uninterrupted gray bands. Pair 53354d6252f1 stacks the tiers, separates the stage joins, and adds gold and cyan seat rows on four static surfaces with four noncolliding aisle slopes. Hall parts 530 → 534, solids unchanged at 57. Standalone draft 560 parts, 65 solids. The four SurfaceGuis add 56 Frames and 56 UIGradients. No FPS claim.

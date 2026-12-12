@@ -217,19 +217,24 @@ local hall=Layout.Hall
 box(arena,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
 local edgeX,edgeZ=hall.width/2,hall.depth/2
 local routeTurn=Layout.HallEntry.z
+local stripeWidth,innerLane=2,18
+local outerLane=edgeX-30
+local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
- local outerLane=edgeX-30
  box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
  box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-2,ink,true)
- box(arena,"SideTrack",side*(edgeX-15),.035,0,.5,.06,hall.depth-30,gold,false)
- box(arena,"TrainingLane",side*outerLane,.035,0,.28,.06,routeTurn*2,routeBlue,false)
- box(arena,"TrainingTurn",side*(outerLane+Layout.Apron.halfWidth)/2,.035,routeTurn,
-  outerLane-Layout.Apron.halfWidth,.06,.28,routeBlue,false)
- -- Two direct routes bypass the central desk. The south split meets the
- -- blue threshold without forcing a fight through the protected entry.
+ box(arena,"SideTrack",side*(edgeX-15),.035,0,1.25,.06,hall.depth-30,gold,false)
+ -- Let each stripe end at its neighbor's edge to avoid coplanar paint.
+ box(arena,"TrainingLane",side*outerLane,.035,stripeWidth/4,stripeWidth,.06,routeTurn*2+stripeWidth/2,routeBlue,false)
+ box(arena,"TrainingTurn",side*(turnEnd+Layout.Apron.halfWidth)/2,.035,routeTurn,
+  turnEnd-Layout.Apron.halfWidth,.06,stripeWidth,routeBlue,false)
  for _,z in {-176,176} do
-  box(arena,"CenterLane",side*18,.035,z,.28,.06,330,routeBlue,false)
-  box(arena,"BayCrossing",side*190,.035,z,344,.06,.28,routeBlue,false)
+  -- Retain the desk opening and stage setback. Join the south leg to the entry.
+  local startZ,endZ=-341,-11
+  if z>0 then startZ,endZ=11,routeTurn-stripeWidth/2 end
+  box(arena,"CenterLane",side*innerLane,.035,(startZ+endZ)/2,stripeWidth,.06,endZ-startZ,routeBlue,false)
+  box(arena,"BayCrossing",side*(innerLane+outerLane)/2,.035,z,
+   outerLane-innerLane-stripeWidth,.06,stripeWidth,routeBlue,false)
  end
  for _,z in {-250,0,250} do
   box(arena,"WallLight",side*(edgeX-2.06),12,z,.11,.35,112,trim,false)

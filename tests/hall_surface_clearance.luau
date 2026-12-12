@@ -1,6 +1,38 @@
 -- Run in the server DataModel of a local Hall playtest.
 assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0)
 local arena = assert(workspace:FindFirstChild("Hall", true))
+-- Check the painted junctions independently of unobstructed walking routes.
+local function mark(name, side, half)
+    for _, p in arena:GetChildren() do
+        if p.Name == name and p.Position.X * side > 0 and (not half or p.Position.Z * half > 0) then
+            assert(not p.CanCollide and not p.CanTouch and not p.CanQuery)
+            local floor = arena.ArenaFloor
+            local height = p.Position.Y + p.Size.Y/2 - floor.Position.Y - floor.Size.Y/2
+            assert(math.abs(height - .065) < .001, name .. " paint height " .. height)
+            return p
+        end
+    end
+    error("Missing " .. name)
+end
+local function join(a,b)
+    local gap = (a.Position-b.Position):Abs() - (a.Size+b.Size)/2
+    assert(math.abs(math.max(gap.X,gap.Z)) < .001 and math.min(gap.X,gap.Z) <= -1,
+        a.Name .. "/" .. b.Name .. " gap or overlap " .. tostring(gap))
+end
+for _, side in {-1,1} do
+    local outer = mark("TrainingLane",side)
+    local turn = mark("TrainingTurn",side)
+    for _, half in {-1,1} do
+        local cross = mark("BayCrossing",side,half)
+        local center = mark("CenterLane",side,half)
+        join(cross,outer)
+        join(cross,center)
+        if half > 0 then join(center,turn) end
+        assert(math.min(center.Size.X,cross.Size.Z,outer.Size.X,turn.Size.Z) >= 1.5)
+    end
+    join(turn,outer)
+    assert(mark("SideTrack",side).Size.X >= 1)
+end
 local stage = arena.ConcertStage
 local gallery = arena.WestGallery
 local checks, failures = 0, {}

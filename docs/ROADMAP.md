@@ -36,6 +36,10 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Resonance Hall routes · December 12
+
+[Studio route comparison](PLAYTEST_BACKLOG.md#resonance-hall-routes) covers the four bay crossings and entry turns in rehearsal e6a96b36fc3e. Check the distant gold track and speaker silhouette while strafing on a physical phone.
+
 ## Resonance Hall seating · December 12
 
 [Studio seating review](PLAYTEST_BACKLOG.md#resonance-hall-seating) supersedes the earlier gallery counts. The standalone draft is at its 560-part limit. Reuse existing parts for future details. Recheck moving-camera shimmer on physical devices, particularly the thin lines across the floor.
