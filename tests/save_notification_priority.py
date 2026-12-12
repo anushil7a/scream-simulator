@@ -240,6 +240,10 @@ do
  check(#packets==16 and packets[16].testBeamCooldown==3,'Tool cooldown was suppressed')
  now+=1;periodic();check(#packets==17 and packets[17].testBeamCooldown==2,'Tool cooldown stopped updating')
  now+=2;periodic();periodic();check(#packets==18 and packets[18].testBeamCooldown==0,'Tool cooldown expiry was suppressed')
+ s.testBeam={level=11,power=50,effectivePower=.56};periodic()
+ check(packets[19].testBeamLevel==11 and packets[19].testBeamEffectivePower==.56,'Server omitted accepted test stats')
+ s.testBeam=nil;periodic()
+ check(not packets[20].testBeamLevel and not packets[20].testBeamEffectivePower,'Stopped test retained stats')
 end
 do
  local packet

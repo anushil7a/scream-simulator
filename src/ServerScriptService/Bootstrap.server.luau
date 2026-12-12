@@ -162,6 +162,7 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  micReady=s.micReady,
  conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
  testBeamAvailable=s.testBeamAvailable==true,testBeamDamageAvailable=s.testBeamAvailable==true,
+ testBeamLevel=s.testBeam and s.testBeam.level,testBeamEffectivePower=s.testBeam and s.testBeam.effectivePower,
  testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil}
  if changedOnly and StateSnapshot.Equal(packet,s.lastStatePacket) then return end
  local snapshot=StateSnapshot.Copy(packet)

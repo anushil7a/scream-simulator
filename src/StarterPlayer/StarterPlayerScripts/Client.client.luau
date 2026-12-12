@@ -1833,6 +1833,7 @@ do
   local lastWorldPixel,anchor,settled,aimCamera,aimSize
   local anchorAt,settledAt=0,0
   local function clearTestAim()
+   academy.testAimPoint=nil
    lastWorldPixel,anchor,settled,aimCamera,aimSize=nil,nil,nil,nil,nil
   end
   local function testAimPixel(camera)
@@ -1923,6 +1924,7 @@ do
    testAimHint.Visible=testAim.Visible
    if testAim.Visible and workspace.CurrentCamera then
     local pixel=testAimPixel(workspace.CurrentCamera)
+    academy.testAimPoint=pixel
     testAim.Position=UDim2.fromOffset(pixel.X-14,pixel.Y-14)
     testAimHint.Position=UDim2.fromOffset(pixel.X-50,pixel.Y+18)
    else clearTestAim() end
@@ -2347,6 +2349,10 @@ function academy.compactMarGuide()
 end
 function academy.beamPreviewStats(power,active)
  local combat=Config.VoiceCombat
+ -- TestBeam.Step already applied the cast's gear when computing effectivePower.
+ if not active and data.testBeamActive and data.testBeamLevel and data.testBeamEffectivePower then
+  return combat.Stats(data.testBeamLevel,data.testBeamEffectivePower,false)
+ end
  if active then
   -- Level and gear are fixed on the server for each accepted cast.
   local profile=p:GetAttribute("SustainedRangeProfile")
@@ -4579,7 +4585,7 @@ connectClient(Run.RenderStepped,function(dt)
   local interrupted=voiceCooling and not voiceActive and academy.VoiceReactor.IsInterrupted(
    p:GetAttribute("SustainedInterruptedSequence"),p:GetAttribute("SustainedSequence"))
   local beamStats=academy.beamPreviewStats(power,voiceActive)
-  local ray,hit,trainer,aimPoint,bossHit=aimRay();local object=trainer or hit and hit.Instance
+  local ray,hit,trainer,aimPoint,bossHit=aimRay(data.testBeamActive and academy.testAimPoint or nil);local object=trainer or hit and hit.Instance
   while object and object~=workspace and not object:GetAttribute("RequiredLevel")
    and not (object:IsA("Model") and (Players:GetPlayerFromCharacter(object) or object:GetAttribute("NpcId"))) do object=object.Parent end
   local targetPlayer=object and object~=workspace and object:IsA("Model") and Players:GetPlayerFromCharacter(object)
@@ -4652,7 +4658,9 @@ connectClient(Run.RenderStepped,function(dt)
      phase="UntargetedWindup"
     end
     local openingStatus
-    if phase=="Recovery" or sustainedControl and (phase=="Idle" or phase=="Moving") then
+    if data.testBeamActive and not voiceActive then
+     openingStatus=sustainedRules and (data.testBeamEffectivePower or 0)<sustainedRules.MinimumPower and "LOW POWER" or "TEST BEAM"
+    elseif phase=="Recovery" or sustainedControl and (phase=="Idle" or phase=="Moving") then
      local now=os.clock()
      local cooling=(voiceCooldown or 0)>0 or not sustainedControl and now<nextCast
      local unavailable=inputMuted or not windowFocused or beamBlocked() or data.micReady~=true

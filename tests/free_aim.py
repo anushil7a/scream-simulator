@@ -13,7 +13,7 @@ target_visibility = next(line.strip().split('=',1)[1] for line in source.splitli
 aim_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimVisible='))
 card_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local hasAimCard='))
 shown_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimShown='))
-assert 'local ray,hit,trainer,aimPoint,bossHit=aimRay();local object=trainer or hit and hit.Instance' in source
+assert 'local ray,hit,trainer,aimPoint,bossHit=aimRay(data.testBeamActive and academy.testAimPoint or nil);local object=trainer or hit and hit.Instance' in source
 assert 'academy.bossAt(bossHit,bossRoot,aimPoint,beamStats,data.level)' in source
 assert re.search(r'local function releaseCapture\(source\).*?local _,_,_,point=aimRay\(\).*?aim=point', source, re.S)
 assert 'local _,_,_,point=aimRay()\n   return point' in source, 'Voice cast no longer uses the same aim point as the HUD'
@@ -249,7 +249,10 @@ local noticeNow,devPanel=1,{Visible=false}
 local viewport,touch,topDamageLane={X=750,Y=381},true,false
 local hitText={Visible=false}
 local cd=0
-local function aimRay()
+local sampledPixel,opening
+local sustainedRules={MinimumPower=.08}
+local function aimRay(pixel)
+ sampledPixel=pixel
  if not focus.active then return end
  if focus.boss then return {},nil,nil,{},boss end
  return {},nil,body,{}
@@ -257,7 +260,7 @@ end
 local function beamTargetRange()end
 local function targetCovered()return false end
 local function residentTargetInfo()return focus.word,focus.ready end
-local function bossTargetInfo()return focus.word,focus.ready,focus.replaces end
+local function bossTargetInfo(...) opening=select(10,...);return focus.word,focus.ready,focus.replaces end
 """ + damage_placement + "\nlocal function step(aimVisible)\n"
 sample_checks = """
 end
@@ -284,6 +287,12 @@ assert(original.Visible and original.Text==focus.word and lastBossLayout==true,
 assert(#recapReflows==1 and recapReflows[1].boss and recapReflows[1].dt==0 and recapReflows[1].available,
  'Fight recap did not move in the same frame as boss aim')
 assert(lastPlateCore==nil,'Nonreplacement boss card hid the world plate')
+academy.testAimPoint={X=44,Y=55};data.testBeamActive=true;data.testBeamEffectivePower=.5;step(true)
+assert(sampledPixel==academy.testAimPoint and opening=="TEST BEAM","Active test ignored the panel aim or prompted for voice")
+data.testBeamEffectivePower=.07;step(true)
+assert(opening=="LOW POWER","Below-gate test displayed a damaging cast")
+data.testBeamActive=false;step(true)
+assert(sampledPixel==nil and opening==nil,"Stopped test displaced normal aim")
 focus.replaces=true;step(true)
 assert(lastPlateCore~=nil,'Replacement boss card did not hide the world plate')
 focus.boss=false;focus.word='Rookie';step(true)

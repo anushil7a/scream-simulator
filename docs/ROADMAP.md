@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Test Beam targeting · December 12
+
+In Studio on simulated iPhone 7, Test Tools → +10 levels → Test Beam at 50% took Metronome from 265 to 213 HP in both local builds. Scripted placement 18 studs from center and a fixed camera. [Before](images/portal-2026-12-12/BossBefore.jpg) f782756d29a2 reported beyond current range. [After](images/portal-2026-12-12/BossAfter.jpg) bb49546ec01c showed TEST BEAM at 232 HP. The HUD uses the test crosshair and accepted cast stats. Mid-cast power adjustments follow the normal State cadence. The 52 HP loss was observed server-side. No physical phone, live microphone or network latency validation.
+
+Next check the open panel obscuring a close boss on short landscape screens and the third-person view of the beam itself.
+
 ### Test Beam cooldown · December 12
 
 Pair f90bbcdd150d held a 0.2s cooldown 0.3s after the synchronized deadline. In f782756d29a2 the simulated iPhone 7 Test Beam panel displayed 50 distinct steps from 5.0 to 0.1 with no late sample. A scripted early tap stayed blocked and the next tap after expiry started a second cast. The server still enforces both voice and test cooldowns. Test Beam excludes trainers. Use actual voice for the first spar. The local Metronome lost health while the HUD claimed it was beyond current range.
