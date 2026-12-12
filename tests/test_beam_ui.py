@@ -1,9 +1,10 @@
 """Actual guarded Client UI and audition branch, mocked services/layout only."""
 from pathlib import Path
-import subprocess, tempfile
+import subprocess, sys, tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 a=s.index(' do\n  local TestBeamTools=')
+live=s[s.index('local reticle=label('):s.index('local hitFeedback=loadClientDependency')]
 ui=s[a:s.index('\nend\nlocal testButton=',a)]
 a=s.index(' if kind=="TestBeamEnd" then')
 fx=s[a:s.index(' if kind=="SustainedHit" then',a)]
@@ -29,12 +30,12 @@ local aimGui={AbsolutePosition={X=0,Y=-36}};local Enum={TextXAlignment={Center=1
 local view=setmetatable({X=800,Y=600},{__div=function(v,d)return {X=v.X/d,Y=v.Y/d}end})
 local rayX,rayY
 local workspace={CurrentCamera={ViewportSize=view,ViewportPointToRay=function(_,x,y)rayX,rayY=x,y;return {Origin=23,Direction=1}end}}
-local testContent={};local gold={};local muted={};local connections={};local cleanups={};local controls={};local sent={}
+local dark={};local white={};local testContent={};local gold={};local muted={};local connections={};local cleanups={};local controls={};local sent={}
 local action={FireServer=function(_,verb,arg)table.insert(sent,{verb,arg})end}
 local Run={Heartbeat='tick'}
 local UDim2={fromOffset=function(x,y)return {X=x,Y=y}end,new=function(xs,x,ys,y)return {X=196*xs+x,Y=y}end}
 local function button(_,name,text,size,pos,callback)local b={Text=text,Size=size,Position=pos,call=callback};controls[name]=b;return b end
-local function label(_,text,size,pos)local b={Text=text,Size=size,Position=pos};table.insert(controls,b);return b end
+local function label(parent,text,size,pos,fontSize,color)local b={TextColor3=color,Text=text,Size=size,Position=pos};table.insert(controls,b);return b end
 local function connectClient(signal,fn)connections[signal]=fn end
 local function ownClient(fn)table.insert(cleanups,fn)end
 local function cancelCapture()end
@@ -57,6 +58,13 @@ check(testSoundLabel and testSoundLabel.Text=='TEST SOUND · LEVEL 70 · 50%','T
 data.level=1
 local crosshair;for _,v in ipairs(controls)do if v.Name=='TestBeamCrosshair' then crosshair=v end end
 check(crosshair and crosshair.Visible,'Test center crosshair missing')
+local hint
+for _,v in controls do if v.Name=='TestBeamAimHint' then hint=v end end
+check(reticle.TextColor3==white and crosshair.TextColor3==gold,'Reticle palette changed')
+local function outlined(v)
+ return v and v.TextStrokeColor3==dark and v.TextStrokeTransparency==0
+end
+check(outlined(reticle) and outlined(crosshair) and outlined(hint),'Aim contrast lost against bright beams')
 for _,name in ipairs({'BeamZero','BeamLess','BeamMore','BeamFull','TestBeam'})do
  local b=controls[name];check(b.Selectable and b.Size.X>=44 and b.Size.Y>=44,'Not touch/keyboard accessible: '..name)
  check(b.Position.X+b.Size.X<=196 and b.Position.Y+b.Size.Y<=164,'Clipped narrow UI: '..name)
@@ -148,7 +156,24 @@ updated=nil;effect('TestBeam',8,20);check(updated==nil and removed=='test:8','Un
 effect('TestBeam',7,0,100,6);check(removed=='test:7' and audioRemoved[1]=='test:7' and #pulses==2,'Zero length not cleared')
 print('PASS '..checks..' actual Test Beam UI/audition checks; mocked services and layout')
 '''.replace('__EFFECT_FRAGMENT__',fx)
-with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
- path=Path(f.name);f.write(setup+ui+checks)
-try:subprocess.run(['luau',str(path)],cwd=root,check=True)
-finally:path.unlink()
+def run(fragment, removed=None):
+    with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
+        path=Path(f.name)
+        f.write(setup+fragment+checks)
+    try:
+        result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
+        if removed:
+            assert result.returncode and 'Aim contrast lost against bright beams' in result.stderr, result.stderr
+            print('PASS contrast control:',removed)
+        else:
+            assert result.returncode == 0, result.stderr
+            print(result.stdout.strip())
+    finally:
+        path.unlink()
+
+run(live+ui)
+if '--negative-controls' in sys.argv:
+    for target in ('reticle','testAim','testAimHint'):
+        stroke=target+'.TextStrokeTransparency=0'
+        assert (live+ui).count(stroke)==1
+        run((live+ui).replace(stroke,target+'.TextStrokeTransparency=1'),target)

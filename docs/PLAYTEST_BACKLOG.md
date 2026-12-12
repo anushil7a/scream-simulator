@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## Reticle contrast · December 12
+
+The gold plus and TEST AIM label washed out when the level-100 beam crossed them in Hall rehearsal 54e45503e482. Local pair c874577e4516 adds dark text outlines to those two labels and the centered gameplay crosshair. Studio mouse input opened Test Tools, scrolled to Level 100, set 100% power and clicked Test Beam in both Halls. The test marker held the same position and its stroke transparency changed from 1 to 0. Terra found the marker and hint clearer against the yellow core in sampled frames. The burst still crowds the marker. Check live voice casts and centered phone/controller aim separately. The test panel uses a temporary level.
+
 ## Firing the beam tiers
 
 In the previous Studio Hall, the Test Beam button deliberately produced a silent cast and always fired through the viewport center. Several tiers also shared a nearly identical shaft in reduced-effects mode. To compare tiers in the local Hall, open Test Tools, enter a temporary test session, set the power once, and use the same camera and target for each level. Click Test Beam to begin a cast. Move the mouse to steer. The panel keeps the last world aim point while the cursor passes over its controls. Touch and controller use the centered crosshair.

@@ -353,7 +353,7 @@ if '--negative-controls' in sys.argv:
         'Aimed trainer did not request its tablet rail', sample_setup, sample_checks)
     run(sample.replace('if replacesPlate then aimedBossCore=bossCore end',''),
         'Replacement boss card did not hide the world plate', sample_setup, sample_checks)
-    layout_call=(' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard)\n'
+    layout_call=(' if hasAimCard then academy.layoutAimCard(viewport,touch,topDamageLane,academy.bossAimCard,academy.trainerAimCard,academy.pvpAimCard)\n'
                  ' else academy.setDesktopBossAimInset(nil,viewport,touch,topDamageLane) end')
     show_call=' aimInfo.Visible=aimShown==true and (not academy.trainerAimCard or academy.trainerAimClear())'
     assert sample.count(layout_call)==1
