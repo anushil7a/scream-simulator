@@ -65,8 +65,41 @@ local function add(prompt)
   arc(frame,a+.06,a+tau/4-.06,.895,.024,blue,blue)
   arc(hub,a,a+1.24,.82,.072,i%2==0 and gold or cyan,blue)
  end
+ -- A translucent well gives the spiral contrast against both sky and stone.
+ local violet=Color3.fromRGB(147,93,255)
+ local ice=Color3.fromRGB(174,255,255)
+ local well=piece("Well",center*CFrame.Angles(0,math.pi/2,0),.012,1.72,1.72,navy)
+ well.Shape=Enum.PartType.Cylinder
+ well.Transparency=hall and .32 or .22
+ local function spiral(angle,outer,inner,width,color)
+  local function point(t,r)
+   local node=Instance.new("Attachment")
+   node.CFrame=CFrame.Angles(0,0,t)*CFrame.new(0,-radius*r,0)
+   node.Parent=hub
+   return node
+  end
+  local trail=Instance.new("Beam")
+  trail.Name="Vortex"
+  trail.Attachment0=point(angle,outer)
+  trail.Attachment1=point(angle+2.45,inner)
+  trail.CurveSize0=radius*outer*.83
+  trail.CurveSize1=radius*inner*1.65
+  trail.Width0=radius*.006
+  trail.Width1=radius*width
+  trail.Color=ColorSequence.new(blue,color)
+  trail.Transparency=NumberSequence.new(.52,.06)
+  trail.LightEmission=.42;trail.LightInfluence=0
+  trail.FaceCamera=true;trail.Segments=16
+  trail.Parent=hub
+ end
+ for i=0,2 do
+  local angle=i*tau/3
+  spiral(angle,.77,.29,.128,hall and cyan or violet)
+  spiral(angle+.23,.71,.25,.034,ice)
+  arc(hub,angle,angle+1.99,.21,.046,ice,blue)
+ end
  model.Parent=anchor
- gates[prompt]={model=model,hub=hub,center=center}
+ gates[prompt]={model=model,hub=hub,center=center,radius=radius}
 end
 
 local connections={}
@@ -81,12 +114,22 @@ table.insert(connections,run.Heartbeat:Connect(function(dt)
  if elapsed<1/30 then return end
  elapsed=0
  local camera=workspace.CurrentCamera
- if not camera or gui.ReducedMotionEnabled or player:GetAttribute("BossReducedEffects")==true then return end
+ if not camera then return end
+ local motion=not gui.ReducedMotionEnabled and player:GetAttribute("BossReducedEffects")~=true
  for _,gate in gates do
   local distance=(camera.CFrame.Position-gate.center.Position).Magnitude
+  -- Clear the lens when backing into a portal, including in reduced motion.
+  local hidden=distance<gate.radius*(gate.hidden and 1.45 or 1.25)
+  if hidden~=gate.hidden then
+   gate.hidden=hidden
+   for _,node in gate.model:GetDescendants() do
+    if node:IsA("Beam") then node.Enabled=not hidden
+    elseif node:IsA("BasePart") then node.LocalTransparencyModifier=hidden and 1 or 0 end
+   end
+  end
   if distance>160 then gate.awake=false elseif distance<135 then gate.awake=true end
   local _,visible=camera:WorldToViewportPoint(gate.center.Position)
-  if gate.awake and visible then
+  if motion and gate.awake and visible and not hidden then
    gate.hub.CFrame=gate.center*CFrame.Angles(0,0,-os.clock()*.92)
   end
  end

@@ -8,6 +8,10 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Travel vortex · December 12
+
+Local pair 3c29f86d5773 adds a cyan spiral in [the Hall](images/portal-2026-12-12/HallVortex.jpg) and violet in [Nexus](images/portal-2026-12-12/CityVortex.jpg). Backing into the first version obscured the camera. Both Studio clients now hide the effect near the lens and restore the same iris on retreat. StudioTravelIris checked 21 arcs, inert geometry and three reload cycles per client. Desktop captures used scripted angles. Hosted transfers, physical devices and frame cost remain unverified.
+
 ### Test Tools on short landscape screens · December 12
 
 [Original 7](images/portal-2026-12-12/BossAfter.jpg) and [revised 7](images/portal-2026-12-12/Phone7.jpg). In Studio pair 7e9b829dddc2 the panel began 45 pixels right of center instead of 19 pixels left. [Intermediate 13](images/portal-2026-12-12/InsetBefore.jpg) showed a second crosshair 47 pixels left of aim. [Revised 13](images/portal-2026-12-12/Phone13.jpg) centers the single marker within half a pixel. Closing the panel restored the live reticle and queued notice. The ray remains in camera coordinates.
