@@ -85,7 +85,8 @@ function Mix:Step(now,dt,voiceActive,calibrating)
  local audible=0
  for _,entry in pairs(self.entries) do
   entry.audible=(not entry.distance or entry.distance<=self.settings.Range)
-   and (not self.canMix or self.canMix(entry.sound,entry.stopped~=nil,math.max(0,now-entry.started)))
+   and (not self.canMix or self.canMix(entry.sound,entry.stopped~=nil,math.max(0,now-entry.started),
+    entry.lastPulse,now-entry.lastPulse))
   if entry.audible then audible+=1 end
  end
  local gain=calibrating and 0 or budget/math.max(1,audible)*self.duck

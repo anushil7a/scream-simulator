@@ -14,6 +14,9 @@ local settings=require("../src/ReplicatedStorage/Shared/AttackAudioConfig")
 local nodes={}
 local Instance={new=function(class)
  local node={class=class,plays=0,stops=0,IsLoaded=class=="Sound",IsPlaying=false}
+ if class=="Sound" then
+  node.Ended={Once=function(_,handler)node.finish=handler end}
+ end
  function node:Play()self.plays+=1;self.IsPlaying=true end
  function node:Stop()self.stops+=1;self.IsPlaying=false end
  function node:Destroy()self.destroyed=true;self.Parent=nil end
@@ -266,6 +269,81 @@ mixer:Step(150+settings.OwnerLoadGrace+.01,.2,false)
 mixer:Stop(90,150+settings.OwnerLoadGrace+.02,6);canceledFallback.IsLoaded=true
 mixer:Step(150+settings.OwnerLoadGrace+.04,.03,false)
 check(canceledFallback.plays==0,"Fallback played after cancellation during load")
+mixer:Clear()
+-- A real Ended event and a fresh pulse are both required to sustain a short recording.
+local function shortCast(t)
+ mixer:Clear()
+ mixer:Pulse(12,t,10,true,10,10,8)
+ mixer:Step(t+.12,.12,false)
+ local h=mixer.entries[12].sound
+ local s=h.sound
+ check(s.plays==1 and s.SoundId==settings.AssetForLevel(10),"Opening clip missing")
+ s.IsPlaying=false
+ if s.finish then s.finish() end
+ mixer:Step(t+.3,.18,false)
+ check(s.plays==1 and s.SoundId==settings.AssetForLevel(10),"Sustain started without a fresh pulse")
+ return s,h
+end
+local short,held=shortCast(160)
+mixer:Pulse(12,160.34,12,true,10,10,8)
+mixer:Step(160.35,.05,false)
+check(short.SoundId==held.fallback.Asset and short.plays==1,"Short beam never handed off to sustain")
+short.IsLoaded=false
+mixer:Step(160.37,.02,false)
+check(short.Volume==0 and short.plays==1,"Unloaded sustain was queued")
+short.IsLoaded=true
+mixer:Step(160.39,.02,false,true)
+check(short.plays==1 and short.Volume==0,"Calibration started sustain")
+mixer:Step(160.41,.02,true)
+check(short.plays==2 and short.Looped and short.Volume>0 and short.Volume<=settings.LowVolume*settings.LocalMultiplier,
+ "Held beam did not sustain inside voice budget")
+for i=1,4 do
+ mixer:Pulse(12,160.41+i*.09,12,true,10,10,8)
+ mixer:Step(160.41+i*.09,.09,false)
+end
+check(short.plays==2 and short.SoundId==held.fallback.Asset and mixer.count==1,"Sustain replayed or layered a clip")
+mixer:SetLevel("OFF")
+check(held.anchor.destroyed and not short.IsPlaying,"OFF retained sustain")
+mixer:SetLevel("NORMAL")
+local stopped=shortCast(170)
+mixer:Pulse(12,170.34,12,true,10,10,8)
+mixer:Stop(12,170.35,8)
+mixer:Step(170.36,.06,false)
+check(stopped.SoundId==settings.AssetForLevel(10) and stopped.plays==1,"Stopped cast switched to sustain")
+local clipped=shortCast(180)
+mixer:Pulse(12,180.34,12,true,10,10,8)
+mixer:Step(180.35,.05,false)
+clipEmitter(12,180.36)
+check(not mixer:Pulse(12,180.4,10,true,10,10,8),"Sustain load lost recording retirement")
+-- A lost end packet must not allow a newly loaded or unmuted tail to start on a stale pulse.
+for i,mode in ipairs({"load","calibration"}) do
+ local t=180+i*10
+ local s,h=shortCast(t)
+ mixer:Pulse(12,t+.34,12,true,10,10,8)
+ mixer:Step(t+.35,.05,false)
+ s.IsLoaded=mode=="calibration"
+ mixer:Step(t+.4,.05,false,true)
+ s.IsLoaded=true
+ mixer:Step(t+.77,.25,false)
+ mixer:Step(t+.79,.02,false)
+ check(s.plays==1 and s.Volume==0,"Stale pulse started sustain after "..mode)
+ mixer:Step(t+1.1,.25,false)
+ check(h.anchor.destroyed and not mixer:Pulse(12,t+1.11,12,true,10,10,8),"Stale sustain replayed after timeout")
+end
+-- Keep pulses fresh while the bundled sample loads across the cutoff.
+local late=shortCast(210)
+mixer:Pulse(12,210.34,12,true,10,10,8)
+mixer:Step(210.35,.05,false)
+late.IsLoaded=false
+for i=4,37 do
+ mixer:Pulse(12,210+i*.1,12,true,10,10,8)
+ mixer:Step(210+i*.1,.1,false)
+end
+late.IsLoaded=true
+mixer:Step(213.73,.03,false)
+mixer:Step(213.75,.02,false)
+mixer:Step(213.78,.03,false)
+check(late.plays==1 and late.Volume==0,"Sustain started at or after cutoff")
 mixer:Destroy();check(nodes[1].destroyed,"Teardown leaked SoundGroup")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
@@ -310,8 +388,11 @@ if '--negative-controls' in sys.argv:
         ('sound.Looped=true', 'sound.Looped=false', 'Bundled sound did not build a held, processed energy cue'),
         ('pitch=cue.StartSpeed+(cue.EndSpeed-cue.StartSpeed)*progress', 'pitch=cue.StartSpeed',
          'Fallback pulse restarted, exceeded mix or did not shape sustained playback'),
+        (' or pulseAge>sustainPulseWindow', '', 'Stale pulse started sustain after load'),
+        ('age>=sustainCutoff or pulseAge', 'age>sustainCutoff or pulseAge', 'Sustain started at or after cutoff'),
+        ('return handle.everStarted end', 'return handle.started end', 'Sustain load lost recording retirement'),
     ):
         assert source.count(old) == 1, old
         result = run(mix, audio_source=source.replace(old, new))
         assert result.returncode and diagnostic in result.stderr, result.stderr
-    print('PASS 3 fallback selection, held playback and sweep negative controls')
+    print('PASS 6 fallback, sustain timing and recording retirement negative controls')
