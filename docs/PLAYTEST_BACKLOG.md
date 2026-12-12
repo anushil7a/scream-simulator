@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## West promenade strolls
+
+In 57795ea4b4c1 the three local residents shared one nearby destination exactly at spawn. Sam stood against the avatar and triggered TALK. In 27dab6048aa3 all 15 Studio paths from the three homes to the new stops and between stops succeeded without jumps. The nearest waypoint was 19.7 studs from spawn. Across 1,218 sampled positions over about 45 seconds all stops were visited and the minimum distance to the arrival lane was 21.2 studs. Residents can still share destinations.
+
+Desktop Studio showed clear arrival after the change. Map travel and holding F near the gateway each completed the local channel. The Map tab and action linked both ways and scripted focus succeeded. Studio reported no gamepad and classified simulated ButtonY as keyboard input. Real console and hosted travel remain unverified. Review flagged partial minimap occlusion of the Hall sign and training directions obscured near the gateway.
+
 ## Combat lock and teleport
 
 In Hall 73fbe030b40b the button repeated the full ten-second rule after a test beam. In 57795ea4b4c1 the server reported 7 through 1 seconds and invited another request. Only a fresh click started the five-second stationary channel. The local rehearsal stayed in the Hall. Active attacks still show the quiet-time rule.
