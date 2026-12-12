@@ -36,6 +36,10 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Hall cover visibility · December 12
+
+[Speaker comparisons](PLAYTEST_BACKLOG.md#hall-cover-visibility) in pair 1a4ef96ddd0f show improved side and rear separation. Verify mouse steering during a live shot around cover next. Check remaining floor glare during device testing.
+
 ## Resonance Hall routes · December 12
 
 [Studio route comparison](PLAYTEST_BACKLOG.md#resonance-hall-routes) covers the four bay crossings and entry turns in rehearsal e6a96b36fc3e. Check the distant gold track and speaker silhouette while strafing on a physical phone.

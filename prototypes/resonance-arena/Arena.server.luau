@@ -122,14 +122,15 @@ local function returnBaffle(cabinet,side)
  end
 end
 
+local cabinetBlue=Color3.fromRGB(74,96,124)
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
- local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or ink,true)
+ local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true)
  if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
  -- Outer banks use the cabinet itself as the baffle. Seat the drivers against it.
  local front=z+face*(depth/2+(outerBay and 0 or .12))
  -- The visible baffles are flush with the solid cover and never catch the player.
- if not outerBay then box(parent,"Baffle",x,height/2,front-face*.06,width-2,height-1.1,.12,slate,false) end
+ if not outerBay then box(parent,"Baffle",x,height/2,front-face*.06,width-2,height-1.1,.12,ink,false) end
  for _,y in ipairs({height*.31,height*.69}) do
   local cone=block(parent,"SpeakerCone",Vector3.new(.16,height*.33,height*.33),
    CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),trim,false)
@@ -138,7 +139,8 @@ local function speaker(parent,x,z,face,spec,outerBay)
    CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
   center.Shape=Enum.PartType.Cylinder
  end
- box(parent,"SpeakerHeader",x,height-.65,front+face*.08,width-5,.26,.16,gold,false,neon)
+ -- Trace the silhouette from every approach, above the return arrows.
+ box(parent,"SpeakerHeader",x,height-.4,z,width+.16,.36,depth+.4,gold,false)
 end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
@@ -223,7 +225,7 @@ local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
  box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
  box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-2,ink,true)
- box(arena,"SideTrack",side*(edgeX-15),.035,0,1.25,.06,hall.depth-30,gold,false)
+ box(arena,"SideTrack",side*(edgeX-15),.035,0,2.25,.06,hall.depth-30,gold,false)
  -- Let each stripe end at its neighbor's edge to avoid coplanar paint.
  box(arena,"TrainingLane",side*outerLane,.035,stripeWidth/4,stripeWidth,.06,routeTurn*2+stripeWidth/2,routeBlue,false)
  box(arena,"TrainingTurn",side*(turnEnd+Layout.Apron.halfWidth)/2,.035,routeTurn,

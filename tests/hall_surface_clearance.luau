@@ -31,7 +31,7 @@ for _, side in {-1,1} do
         assert(math.min(center.Size.X,cross.Size.Z,outer.Size.X,turn.Size.Z) >= 1.5)
     end
     join(turn,outer)
-    assert(mark("SideTrack",side).Size.X >= 1)
+    assert(mark("SideTrack",side).Size.X >= 2)
 end
 local stage = arena.ConcertStage
 local gallery = arena.WestGallery
@@ -113,7 +113,24 @@ for _, part in arena:GetDescendants() do
     local cone = part.Name == "SpeakerCone"
     if not cone and part.Name ~= "SpeakerHeader" then continue end
     local gap = math.huge
-    local thickness = cone and part.Size.X or part.Size.Z
+    if not cone then
+        assert(not part.CanQuery and not part.CanTouch and not part.CanCollide)
+        local seated = false
+        for _, body in part.Parent:GetChildren() do
+            if body.Name ~= "SpeakerCover" then continue end
+            local d = part.Position - body.Position
+            if math.abs(d.X) > .001 or math.abs(d.Z) > .001 then continue end
+            local lip = (part.Size - body.Size)/2
+            local setback = body.Size.Y/2 - d.Y
+            assert(lip.X >= .05 and lip.X <= .12 and lip.Z >= .16 and lip.Z <= .22)
+            assert(setback > part.Size.Y/2 and setback + part.Size.Y/2 < body.Size.Y*.07)
+            seated = true
+        end
+        assert(seated, "Missing wraparound trim " .. part:GetFullName())
+        mounted += 1
+        continue
+    end
+    local thickness = part.Size.X
     for _, body in part.Parent:GetChildren() do
         if (body.Name == "SpeakerCover" or body.Name == "Baffle") and body.Position.X == part.Position.X then
             local distance = math.abs(body.Position.Z - part.Position.Z)

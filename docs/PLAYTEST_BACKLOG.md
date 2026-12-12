@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall cover visibility
+
+On the west lane, the unlit cabinet side blended into the perimeter wall. Blue casings on the inner and approach speakers and a matte gold band on all 46 cabinets make the edges visible from behind. The perimeter track is now 2.25 studs wide. Visual and code review passed. Glare still washes out a short section from one angle.
+
+| Studio camera | d0515fa | Pair 1a4ef96ddd0f |
+|---|---|---|
+| profile | [Before](images/hall-cover-2026-12-12/profileOld.jpg) | [After](images/hall-cover-2026-12-12/profileNew.jpg) |
+| back | [Before](images/hall-cover-2026-12-12/backOld.jpg) | [After](images/hall-cover-2026-12-12/backNew.jpg) |
+| drivers | [Before](images/hall-cover-2026-12-12/driversOld.jpg) | [After](images/hall-cover-2026-12-12/driversNew.jpg) |
+
+[Return arrows](images/hall-cover-2026-12-12/portal.jpg) remained visible. All 189 portal title samples passed. Both Hall builds passed surface and mount checks. Reverting the track width or lowering the trim failed the updated checks. Standalone retained 560 parts and 65 solids and passed eight walks, eight rail jumps and four route legs. Travel, map, portal and pair builder checks passed with controls. No physical device or multiplayer result.
+
 ## Resonance Hall routes
 
 Studio reproduced a 2.86-stud gap from the blue crossing to the perimeter. The four crossings now meet both lanes edge to edge. The entry legs reach the turn. Blue paint grew from 0.28 to 2 studs and gold from 0.5 to 1.25. No new parts or collision changes.
