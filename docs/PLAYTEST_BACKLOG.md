@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Sweeping a beam past cover · December 12
+
+In local Hall a85b77553a96, a synthetic level 50 cast shortened from 48 to 8 studs in two-stud steps. Freezing particle time immediately afterward showed sparks beyond both ends. No individual step exceeded the three-stud tolerance. Hall 93a42f848859 cleared both clusters on the same sweep. The client tracks the longest column since the last clear and resets it on suppression and reuse. A long hold can cause an extra clear after the original particles have expired.
+
+Studio captures cover one angle and a scripted length change. The Luau doubles check jitter, consecutive contractions and pooled reuse. Next test fast aim changes across real cover from a second player's view at low graphics.
+
 ## Beam spacing and held audio · December 12
 
 Local Studio, Resonance Hall Test Beam at 100% power. Compared the starter and ten unlocks on 86ed84bd71c1 and 6f26186c3a07. The first revision tightened loops and lightning but retained a white mass at levels 80 and 90. Reducing the imported column brightness restored gold outlines. The second review still showed detached particles under levels 40 and 60. Locking the source to an anchor left its velocity and acceleration intact. In a85b77553a96 the enabled column emitters have zero acceleration and at most 0.6 studs of speed-driven travel over their lifetime. This limit excludes sprite dimensions, initial emission positions and bloom.

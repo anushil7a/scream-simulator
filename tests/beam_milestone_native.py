@@ -436,6 +436,14 @@ for _,length in ipairs({39.9,4,4})do
  Visuals.Animate(r,r.born+1.1,Vector3.zero,false)
  check((column.clearCount or 0)==before+(if length==4 then 1 else 0),'Column contraction clear mismatch')
 end
+-- Smooth aim sweeps must retire particles emitted at the longest reach.
+local prior=column.clearCount
+for frame,length in ipairs({48,46,47,46,44,43,42,40,40})do
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,7,color,50,false)
+ Visuals.Animate(r,r.born+1.1+frame/30,Vector3.zero,false)
+ local clears=if frame<5 then 0 elseif frame<8 then 1 else 2
+ check(column.clearCount==prior+clears,'Gradual shortening left stale column particles or cleared on jitter')
+end
 manager:Destroy();Visuals.Clear();check(Visuals.Budget()==0,'cleanup')
 local clipped=Visuals.Create()
 local fullWidths={}
@@ -480,6 +488,10 @@ for _,level in ipairs({10,50,100}) do
  check(overflow.dead,'Idle template cap retained a second spare of one style')
  local nextCast=Visuals.Create()
  Visuals.Update(nextCast,Vector3.zero,Vector3.zAxis,20,5,base,level,false)
+ if level==50 then
+  Visuals.Animate(nextCast,nextCast.born+.5,Vector3.zero,false,true,false)
+  check(nextCast.vfx==old and emitter.clearCount==cleared+1,'Pooled cast inherited stale column reach')
+ end
  Visuals.Animate(nextCast,nextCast.born+.6,vec(0,0,125),false,true,false)
  check(nextCast.vfx==old and old.root.Parent==workspace,'New cast rebuilt its matching template')
  local widest=0
@@ -616,6 +628,9 @@ controls=[
  ('emitter.Acceleration=Vector3.zero','emitter.Acceleration=Vector3.zAxis','Column particles drift beyond shaft'),
  ('emitter.LockedToPart=true','emitter.LockedToPart=false','Particle drift or overexposure'),
  ('then 1.35 else .65','then 10 else .65','Lost imported glare limits'),
+ ('vfx.particleReach=nil','vfx.particleReach=vfx.particleReach','Pooled cast inherited stale column reach'),
+ ('local peak=vfx.particleReach or length','local peak=vfx.length or length','Gradual shortening left stale column particles or cleared on jitter'),
+ ('elseif clipped then length else math.max(peak,length)','else math.max(peak,length)','Column contraction clear mismatch'),
  ('if clipped and em.Enabled then','if false then','Column contraction clear mismatch'),
  ('starterGlow and .2 or entry.baseLightEmission','entry.baseLightEmission','Early near-template glow washed out the tint'),
  ('       b:Destroy()\n       continue','       continue',

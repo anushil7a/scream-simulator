@@ -419,7 +419,11 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  local speedChanged=vfx.lastSpeedScale~=sScale
  if speedChanged then vfx.lastSpeedScale=sScale end
  -- Locked particles retain their old local positions when the column shrinks.
- local clipped=showSecondary and vfx.length and vfx.length-length>math.max(1,width*.5)
+ -- Compare with the longest column since the last clear. A sweep past
+ -- cover can shorten every frame by less than the jitter tolerance.
+ local peak=vfx.particleReach or length
+ local clipped=showSecondary and peak-length>math.max(1,width*.5)
+ vfx.particleReach=if not showSecondary then nil elseif clipped then length else math.max(peak,length)
  if visibilityChanged or rescale or speedChanged or clipped then
   for _,entry in ipairs(vfx.emitters) do
    local em=entry.inst
@@ -973,6 +977,7 @@ function Visuals.Destroy(rig)
   vfx.root.Parent=nil
   -- A new cast refreshes its detached geometry before it becomes visible.
   vfx.origin=nil
+  vfx.particleReach=nil
   vfx.lastBucket=nil
   spareVfx[vfx.styleId]=vfx
   rig.vfx=nil
