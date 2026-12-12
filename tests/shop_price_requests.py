@@ -57,7 +57,7 @@ if not HISTORICAL then
   check(mode=='short','Short-landscape Spectrum layout missing')
   visual.render(true,mode)
   local feature=visual.cards[1];local buy=visual.buttons[1];local boosts=visual.links[1]
-  check(buy.holder==feature and boosts.holder==feature and #visual.buttons==13,'Short hero changed offer or jump wiring')
+  check(buy.holder==feature and boosts.holder==feature and #visual.buttons==6,'Short hero changed offer or jump wiring')
   check(buy.pos.y+buy.size.y<=xy[3] and boosts.pos.y+boosts.size.y<=xy[3] and buy.size.y==44 and boosts.size.y==44,
    'Spectrum actions below short first fold')
   check(buy.pos.x+buy.size.xs*xy[4]+buy.size.x<=boosts.pos.xs*xy[4]+boosts.pos.x-6,
@@ -76,7 +76,7 @@ if visual.shop.CompactLandscape then
   local feature=visual.cards[1];local cta=visual.buttons[1]
   local scrollY=math.min(620,xy[2]-76)-(54+50+18)
   check(feature.height<=scrollY and cta.pos.y+cta.size.y<=feature.height and cta.size.y==44,'Spectrum action below first fold or shortened')
-  check(cta.holder==feature and feature.Name=='SpectrumFeature' and #visual.buttons==13,'Hierarchy or action count changed')
+  check(cta.holder==feature and feature.Name=='SpectrumFeature' and #visual.buttons==6,'Hierarchy or action count changed')
  end
  check(not visual.shop.CompactLandscape(643,388) and not visual.shop.CompactLandscape(749,315) and not visual.shop.CompactLandscape(749,431),'Breakpoint leaked')
  visual.render(false,false);check(visual.cards[1].height==260 and visual.buttons[1].pos.y==206,'Desktop hero changed')
@@ -156,41 +156,55 @@ if not HISTORICAL then
  spectrum.callback();movement.callback();check(f.sent==0,'Conflicting pass fired a client checkout request')
  local product=f.draw(2,false);check(#f.jobs==1 and not product.Interactable,'Separate product checkout was affected by pass collision')
 end
-if visual.shop.CompactLandscape and visual.buttons[3].Name=="BuyEncore" then
+if not HISTORICAL then
  local f=fixture()
  f.render(false,false)
- local order={"BuySpectrum","BuyMovement","BuyEncore","BuyAfterimage","BuyCityGlow","BuySignalDeck","BuyCityCrest","BuyPulseFrame","BuyRouteLights","BuyHarborBadge","BuySprintRibbon","BuyXP","BuyCoins"}
+ local order={"BuySpectrum","BuyMovement","BuyEncore","BuyAfterimage","BuyXP","BuyCoins"}
+ check(#f.buttons==6,'Retired pass still offered')
  for i,name in ipairs(order)do check(f.buttons[i].Name==name and f.buttons[i].holder.LayoutOrder==i*10,'Permanent passes must appear before timed boosts')end
  check(#f.links==2 and f.links[1].size.y==44 and f.links[2].size.y==44,'Missing section shortcuts or touch target')
- check(f.links[1].holder.LayoutOrder==10 and f.links[2].holder.LayoutOrder==115,'Sections are out of order')
+ check(f.links[1].holder.LayoutOrder==10 and f.links[2].holder.LayoutOrder==45,'Sections are out of order')
  f.links[1].callback();check(f.destination=='BoostsSection','First-fold shortcut did not open boost section')
  f.links[2].callback();check(f.destination=='SpectrumFeature','Passes shortcut did not return to featured pass')
+ for i=3,4 do
+  local b=f.buttons[i]
+  check(b.Text=='COMING SOON' and not b.Interactable and b.size.y>=44 and b.holder.height<=132,'Unavailable showcase state or landscape fit')
+  b.callback()
+ end
+ check(f.sent==0 and #f.jobs==4,'Unconfigured showcase attempted purchase')
  local oldShortcut=f.links[1];f.shop.Clear();oldShortcut.callback()
  check(f.destination=='SpectrumFeature','Closed shop shortcut still directs scroll')
- for i=3,11 do
-  local b=f.buttons[i]
-  check(b.Text=="COMING SOON" and not b.Interactable and b.size.y>=45,'Unconfigured pass needs a disabled state and full target')
-  b.callback()
+ for _,owner in ipairs({3,4}) do
+  f=fixture();f.render(true,false,{savingAvailable=true,encorePass=owner==3,afterimagePass=owner==4})
+  check(f.buttons[owner].Text=='OWNED' and f.buttons[7-owner].Text=='COMING SOON','Showcase ownership conflated')
  end
- check(f.sent==0 and #f.jobs==4,'Unconfigured pass attempted price lookup or purchase')
- f.render(true,false,{encorePass=true,afterimagePass=true,cityGlowPass=true,signalDeckPass=true,cityCrestPass=true,pulseFramePass=true,routeLightsPass=true,harborBadgePass=true,sprintRibbonPass=true,savingAvailable=true})
- for i=3,11 do
-  local b=f.buttons[i];check(b.Text=="OWNED" and not b.Interactable,'Owned cosmetic state was lost')
-  b.callback()
+ f=fixture();f.items[5].id=105;f.items[6].id=106
+ f.render(false,false)
+ f.finish(3,{IsForSale=true,PriceInRobux=82});f.finish(4,{IsForSale=false})
+ f.buttons[3].callback();check(f.sent==1 and f.buttons[3].Text=='R$ 82','Encore price or purchase missing')
+ f.buttons[4].callback();check(f.sent==1,'Unavailable Afterimage prompted')
+ local legacy={"CityGlow","SignalDeck","CityCrest","PulseFrame","RouteLights","HarborBadge","SprintRibbon"}
+ for _,narrow in ipairs({false,true}) do
+  for owner=0,#legacy+1 do
+   f=fixture()
+   local data={savingAvailable=true,shop={ready=true,inventory={},ends={},serverNow=100}}
+   for i,key in ipairs(legacy) do
+    f.items[i+6].id=106+i
+    data[key:sub(1,1):lower()..key:sub(2)..'Pass']=owner==i or owner>#legacy
+   end
+   f.render(narrow,false,data)
+   check(#f.buttons==6 and #f.jobs==4 and #f.stats().views==4,'Legacy offer requested a price or button')
+   local shown={}
+   for _,card in ipairs(f.cards) do shown[card.Name]=card.LayoutOrder end
+   check((shown.OwnedSection~=nil)==(owner>0),'Empty or missing owned section')
+   for i,key in ipairs(legacy) do
+    local owned=owner==i or owner>#legacy
+    local pos=shown[key..'Feature']
+    if owned then check(f.labels.OWNED,'Legacy card lacks ownership text') end
+    check((pos~=nil)==owned and (not pos or pos>shown.OwnedSection),'Incorrect legacy visibility: '..key)
+   end
+  end
  end
- check(f.sent==0,'Owned pass attempted purchase')
- f.render(true,false,{harborBadgePass=true,savingAvailable=true})
- check(f.buttons[10].Text=='OWNED' and f.buttons[11].Text=='COMING SOON','Harbor Badge ownership was conflated')
- f.render(true,false,{sprintRibbonPass=true,savingAvailable=true})
- check(f.buttons[10].Text=='COMING SOON' and f.buttons[11].Text=='OWNED','Sprint Ribbon ownership was conflated')
- f.render(true,false,{signalDeckPass=true,savingAvailable=true})
- check(f.buttons[6].Text=='OWNED' and f.buttons[7].Text=='COMING SOON','Ownership of the new passes must remain independent')
- f.render(true,false,{cityCrestPass=true,savingAvailable=true})
- check(f.buttons[6].Text=='COMING SOON' and f.buttons[7].Text=='OWNED','Ownership of the new passes must remain independent')
- f.render(false,false,{pulseFramePass=true,savingAvailable=true})
- check(f.buttons[8].Text=='OWNED' and f.buttons[9].Text=='COMING SOON','Pulse Frame and Route Lights ownership were conflated')
- f.render(false,false,{routeLightsPass=true,savingAvailable=true})
- check(f.buttons[8].Text=='COMING SOON' and f.buttons[9].Text=='OWNED','Pulse Frame entitlement did not clear independently')
  local parts={}
  local trim=f.shop.PulseFrame({},function(parent,name,size,pos)
   local part={Parent=parent,Name=name,Size=size,Position=pos};table.insert(parts,part);return part
@@ -200,34 +214,11 @@ if visual.shop.CompactLandscape and visual.buttons[3].Name=="BuyEncore" then
   check(part.Active==false and part.Interactable==false and part.Selectable==false,'Pulse trim captured beam input')
  end
  check(parts[2].Parent==trim and parts[3].Parent==trim,'Pulse rails must hide with their frame')
- f=fixture()
- for i=1,4 do f.items[i].id=0 end;f.config.MovementPassId=0;f.items[7].id=107
- f.render(false,false)
- check(#f.jobs==1 and f.jobs[1].args[2]==107 and f.jobs[1].args[3]=='pass','City Glow lookup did not use the configured pass price')
- f.finish(1,{IsForSale=true,PriceInRobux=47})
- local glow=f.buttons[5]
- check(glow.Text=='R$ 47' and glow.Interactable,'City Glow did not display its runtime price')
- glow.callback()
- check(f.sent==1,'Available City Glow did not request checkout')
- for offset,key in ipairs({'SignalDeck','CityCrest','PulseFrame','RouteLights','HarborBadge','SprintRibbon'}) do
-  f=fixture()
-  for i=1,4 do f.items[i].id=0 end
-  f.config.MovementPassId=0;f.items[7+offset].id=107+offset
-  f.render(false,false)
-  check(#f.jobs==1 and f.jobs[1].args[2]==107+offset and f.jobs[1].args[3]=='pass','New pass looked up the wrong ID or information type')
-  f.finish(1,{IsForSale=true,PriceInRobux=41+offset})
-  local pass=f.buttons[5+offset]
-  check(pass.Name=='Buy'..key and pass.Interactable and pass.Text=='R$ '..(41+offset),'New pass did not use the Roblox-returned price')
-  pass.callback();check(f.sent==1,'Available new pass did not request checkout')
- end
- f=fixture();f.items[5].id=105;f.items[6].id=106
- f.render(false,false)
- check(#f.jobs==4 and f.buttons[3].Text~="R$ 79" and f.buttons[4].Text~="R$ 99",'Checkout displayed a suggested price or exceeded request limit')
- f.finish(3,{IsForSale=true,PriceInRobux=82})
- f.finish(4,{IsForSale=false})
- check(f.buttons[3].Text=="R$ 82" and f.buttons[3].Interactable,'Encore did not use the verified Marketplace price')
- check(f.buttons[4].Text=="UNAVAILABLE" and not f.buttons[4].Interactable,'Off-sale Afterimage was interactive')
- f.buttons[3].callback();f.buttons[4].callback();check(f.sent==1,'Pass availability did not gate the purchase action')
+ f=fixture();f.render(false,false)
+ f.finish(1,{IsForSale=true,PriceInRobux=82});f.finish(2,{IsForSale=false})
+ check(f.buttons[1].Text=="R$ 82" and f.buttons[1].Interactable,'Spectrum did not use the verified Marketplace price')
+ check(f.buttons[2].Text=="UNAVAILABLE" and not f.buttons[2].Interactable,'Off-sale Freerunner was interactive')
+ f.buttons[1].callback();f.buttons[2].callback();check(f.sent==1,'Pass availability did not gate the purchase action')
 end
 print('PASS',n,'actual price-path assertions; coroutine API and GUI mocks only')
 '''
@@ -257,12 +248,13 @@ else:
   run(s.replace('short and 36 or','short and 90 or'),'Spectrum actions below short first fold')
   run(s.replace('short and -108 or','short and -90 or'),'Spectrum actions overlap in the short pane')
   run(s.replace('if revision==generation then ui.jump(target,button) end','ui.jump(target,button)'),'Closed shop shortcut still directs scroll')
-  run(s.replace('owned=data.harborBadgePass','owned=data.sprintRibbonPass'),'Harbor Badge ownership was conflated')
-  run(s.replace('owned=data.signalDeckPass','owned=data.cityCrestPass'), 'Ownership of the new passes must remain independent')
+  run(s.replace('owned=data.encorePass','owned=data.afterimagePass'),'Showcase ownership conflated')
+  run(s.replace('owned=data.harborBadgePass','owned=data.sprintRibbonPass'),'Empty or missing owned section')
+  run(s.replace('owned=data.signalDeckPass','owned=data.cityCrestPass'), 'Empty or missing owned section')
 
   run(s.replace('height>=316','height>=326'),'Supported landscape not compact')
-  run(s.replace('(#cosmeticOffers+2)*10+5','75'),'Sections are out of order')
-  run(s.replace('owned=data.pulseFramePass','owned=data.routeLightsPass'),'Pulse Frame and Route Lights ownership were conflated')
+  run(s.replace('violet,45,"PASSES','violet,75,"PASSES'),'Sections are out of order')
+  run(s.replace('owned=data.pulseFramePass','owned=data.routeLightsPass'),'Empty or missing owned section')
   run(s.replace('rail.Interactable=false','rail.Interactable=true'),'Pulse trim captured beam input')
 
   run(s.replace('local id=Catalog.OfferId(item,Config.MovementPassId)\n local configured=id~=nil',

@@ -1,9 +1,9 @@
 """Actual server reward/color helpers with synthetic time and entitlement decisions."""
 from pathlib import Path
-import subprocess,tempfile
+import subprocess,tempfile,sys
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-coins=s[s.index('local function coins('):s.index('local function syncHealth(')]
+coins=s[s.index('local function rewardAmount('):s.index('local function syncHealth(')]
 xp=s[s.index('local function xp('):s.index('local function questProgress(')]
 color=s[s.index('local function beamColor('):s.index('local function state(')]
 source='''
@@ -14,7 +14,8 @@ local p={};local sessions={[p]={data={level=1,xp=0,coins=0,aura='Gold',customCol
 local saved={ends={xp=200,coins=150}}
 local Commerce={Multiplier=function(_,kind)return Ledger.Multiplier(saved,kind,now)end}
 local Config={MaxLevel=100,XPToNext=function()return 1000 end,Sounds={}}
-local Entitlements={HasSpectrum=function()return entitlement end}
+local vip=false
+local Entitlements={HasEncore=function(player)return player==p and vip end,HasSpectrum=function()return entitlement end}
 local Color3={fromHex=function(hex)return 'color:'..hex end}
 local function syncHealth()end;local function state()end
 '''+coins+xp+color+'''
@@ -24,6 +25,18 @@ now=150;xp(p,20);coins(p,5)
 assert(sessions[p].data.xp==80 and sessions[p].data.coins==15,'Types did not expire independently')
 now=200;xp(p,20);coins(p,5)
 assert(sessions[p].data.xp==100 and sessions[p].data.coins==20,'Expired boost still paid')
+vip=true
+assert(xp(p,20)==22 and coins(p,20)==22,'VIP base bonus missing')
+for i=1,9 do assert(coins(p,1)==1,'Premature rounding') end
+assert(xp(p,1)==1 and coins(p,1)==2,'Small VIP credits lost or mixed')
+now=100
+assert(xp(p,100)==210 and coins(p,100)==210,'Timed boost multiplied VIP')
+local other={};sessions[other]={data={level=1,xp=0,coins=0}}
+assert(xp(other,100)==200 and coins(other,100)==200,'VIP leaked between players')
+vip=false
+assert(xp(p,100)==200 and coins(p,100)==200,'Revoked VIP still pays')
+vip=true;sessions[p].data.coins=999999997;sessions[p].data.level=100
+assert(coins(p,100)==3 and xp(p,100)==0,'VIP bypassed caps')
 assert(beamColor(p,sessions[p])=='Gold','Saved paid color bypassed ownership')
 entitlement=true;assert(beamColor(p,sessions[p])=='color:FA4FFF','Owned custom color missing')
 sessions[p].data.useCustomColor=false;assert(beamColor(p,sessions[p])=='Gold','Free color could not be re-equipped')
@@ -32,7 +45,20 @@ print('PASS actual boosted reward helpers, expiry boundaries and color entitleme
 '''
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 assert client.index('beamFrame+=dt')<client.index('elapsed+=dt;if elapsed<.15'), 'Beam animation was placed behind slow HUD throttle'
-with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
-    path=Path(f.name);f.write(source)
-try: subprocess.run(['luau',str(path)],cwd=root,check=True)
-finally: path.unlink()
+def run(code,expected=None):
+    with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
+        path=Path(f.name);f.write(code)
+    try:
+        r=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
+        if expected:
+            assert r.returncode and expected in r.stderr,r.stderr
+            print('PASS negative control:',expected)
+        else:
+            assert not r.returncode,r.stderr
+            print(r.stdout.strip())
+    finally: path.unlink()
+run(source)
+if '--negative-controls' in sys.argv:
+    run(source.replace('not Entitlements.HasEncore(p)','false'),'Server did not apply 2x')
+    run(source.replace('carry[kind]=points%10','carry[kind]=0'),'Small VIP credits lost or mixed')
+    run(source.replace('return reward+math.floor(points/10)','return reward+math.floor(points/10)*Commerce.Multiplier(p,kind)'),'Timed boost multiplied VIP')

@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## VIP and Hall approach
+
+VIP reuses Encore ownership. Server grants one bonus per ten base XP or coins separately. Whole awards count toward existing caps. Partial points reset when leaving a server. A 2× timed boost plus VIP gives 210 per 100. No direct PvP stat change. Title range is 42 studs in both worlds, with wall occlusion. Afterimage remains a safe-area dodge trail.
+
+December 12 local Studio with simulated ownership credited 550 then 500 XP on the same 500-point command before and after revocation. Hall clearance failed against the first single post. Moving it to x = -21.6 cleared a four-stud sweep. Return sightlines passed 189 samples. Use StudioHallReturn and StudioHallEntrancePhone in the paired build. StudioResonanceArena expects the standalone TrainingPreview.
+
+Rehearsal de8a167e829d showed the gold title on desktop, at 30.6 studs in PvP and on simulated iPhone 13. Observed five sweep offsets. Check two real clients, crowded fights, physical phone and console. Before release align the Roblox listing name, description and sale flags, verify ownership after travel, and check actual checkout separately. No live purchases here.
+
 ## Pass ownership recovery
 
 On 3eb0a6e a simulated Spectrum purchase followed by a lookup error had no scheduled recovery. The server now finishes checking other passes and waits three seconds before retrying only failed IDs once. Confirmed false revokes. Repeated errors keep the last known value or deny access if unknown. A later refresh or departure supersedes pending and in-flight results. Persistent outages may still require a later refresh or rejoin.

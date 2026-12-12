@@ -508,17 +508,17 @@ for _,side in {-1,1} do
  end
 end
 -- Keep the plate above the touch HUD and west of the center duel lane.
--- Set the sign farther down the lane to keep the spawn HUD clear while
--- opening a sightline to the portal title from the rally. Posts stay fixed.
+-- A single outboard mast leaves the full width of the spawn approach clear.
 local entrySignX,entrySignY,entrySignZ=-12.6,14.55,Layout.Apron.startZ-11
-local supportZ=Layout.Apron.startZ-5.33
-for _,side in {-1,1} do
- local postX=-12+side*7
- box(arena,"ApronSignPost",postX,4.05,supportZ,.42,8.1,.42,trim,true)
- local foot=Vector3.new(postX,7.96,supportZ)
- local seat=Vector3.new(entrySignX+side*2.75,entrySignY-1.7,entrySignZ)
- block(arena,"ApronSignSupport",Vector3.new(.42,.42,(seat-foot).Magnitude+.18),
-  CFrame.lookAt((foot+seat)/2,seat),trim,false)
+do
+ local mastX=entrySignX-9
+ local left,right=mastX-.675,entrySignX+5.7
+ local beamY=entrySignY-2.3
+ local height=beamY-.25
+ box(arena,"ApronSignPost",mastX,height/2,entrySignZ,1.35,height,1.05,slate,true)
+ box(arena,"ApronSignRail",(left+right)/2,beamY,entrySignZ,right-left,.5,.74,slate,false)
+ box(arena,"ApronSignLight",mastX,height/2,entrySignZ+.55,.21,height-1.2,.05,blue,false,neon)
+ box(arena,"ApronSignEdge",entrySignX+1,beamY,entrySignZ+.40,8.8,.10,.06,blue,false,neon)
 end
 local apronBoard=sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,11.4,4.1,
  "RESONANCE HALL","CROSS LINE FOR PvP",blue,Enum.NormalId.Back)

@@ -5,7 +5,7 @@ Catalog.Items={
  {key="XP",name="DOUBLE XP",tag="30-MINUTE BOOST",description="Earn twice the XP from combat and quests.",kind="product",id=0,boost="xp",suggestedPrice=39},
  {key="Coins",name="DOUBLE COINS",tag="30-MINUTE BOOST",description="Earn twice the coins from gameplay rewards.",kind="product",id=0,boost="coins",suggestedPrice=29},
  {key="Movement",name="FREERUNNER",tag="PERMANENT PASS",description="Extra jumps and consecutive rolls in safe areas.",kind="pass",id=0,suggestedPrice=99},
- {key="Encore",name="ENCORE",tag="PERMANENT PASS",description="See an Encore title above your name in safe areas.",kind="pass",id=0,suggestedPrice=79},
+ {key="Encore",name="VIP",tag="PERMANENT PASS",description="+10% base XP and coins. VIP title in both worlds.",kind="pass",id=0,suggestedPrice=79},
  {key="Afterimage",name="AFTERIMAGE",tag="PERMANENT PASS",description="Leave a cosmetic trail when you dodge in safe areas.",kind="pass",id=0,suggestedPrice=99},
  {key="CityGlow",name="CITY GLOW",tag="PERMANENT PASS",description="Soft gold outline in safe areas. Only you can see it.",kind="pass",id=0,suggestedPrice=59},
  {key="SignalDeck",name="SIGNAL DECK",tag="PERMANENT PASS",description="Neon instrument-panel theme for your Beam Collection.",kind="pass",id=0,suggestedPrice=69},

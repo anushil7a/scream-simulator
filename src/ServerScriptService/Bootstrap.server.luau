@@ -221,9 +221,20 @@ Commerce.Start(function(p)
  local s=sessions[p]
  return s~=nil and s.canSave and not s.testBaseline and not localFixture and not RunService:IsStudio()
 end,state)
+-- VIP adds one point per ten base points, independent of timed boosts.
+-- Keep sub-point remainders per currency in this session only.
+local function rewardAmount(p,s,kind,amount)
+ local reward=math.max(0,math.floor(amount*Commerce.Multiplier(p,kind)))
+ if amount<=0 or not Entitlements.HasEncore(p) then return reward end
+ local carry=s.vipRemainder or {}
+ s.vipRemainder=carry
+ local points=(carry[kind] or 0)+math.floor(amount)
+ carry[kind]=points%10
+ return reward+math.floor(points/10)
+end
 local function coins(p,amount)
  local s=sessions[p];if not s then return 0 end
- local reward=math.max(0,math.floor(amount*Commerce.Multiplier(p,"coins")))
+ local reward=rewardAmount(p,s,"coins",amount)
  local before=s.data.coins
  s.data.coins=math.min(1000000000,s.data.coins+reward);return s.data.coins-before
 end
@@ -234,9 +245,8 @@ local function syncHealth(p,full)
 end
 local function xp(p,amount)
  local s=sessions[p];if not s then return 0 end
- amount=amount*Commerce.Multiplier(p,"xp")
  local d=s.data;if d.level>=Config.MaxLevel then return 0 end
- local credited=math.max(0,math.floor(amount))
+ local credited=rewardAmount(p,s,"xp",amount)
  d.xp+=credited;local before=d.level
  while d.level<Config.MaxLevel and d.xp>=Config.XPToNext(d.level) do d.xp-=Config.XPToNext(d.level);d.level+=1 end
  if d.level==Config.MaxLevel then credited-=d.xp;d.xp=0 end

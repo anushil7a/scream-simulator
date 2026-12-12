@@ -184,7 +184,7 @@ function Shop.Render(data,ui,action)
   compact and UDim2.new(.48,16,0,actionY) or UDim2.fromOffset(16,actionY))
  shortcut(hero,"BrowseTimedBoosts","BOOSTS ↓",UDim2.fromOffset(short and 68 or 74,44),
   compact and UDim2.fromOffset(16,actionY) or UDim2.new(1,short and -84 or -90,0,actionY),"BoostsSection",violet)
- section("PassesSection","PERMANENT PERKS","Movement and cosmetics",accent,15)
+ section("PassesSection","PERMANENT PERKS","Safe-area movement",accent,15)
  local movement=ui.card(narrow and 202 or 170);movement.Name="MovementFeature";movement.LayoutOrder=20
  movement.BackgroundColor3=Color3.new(1,1,1)
  gradient(movement,{ColorSequenceKeypoint.new(0,Color3.fromRGB(22,44,68)),ColorSequenceKeypoint.new(1,Color3.fromRGB(16,26,44))},25)
@@ -192,41 +192,22 @@ function Shop.Render(data,ui,action)
  ui.label(movement,"FREERUNNER",UDim2.new(1,-32,0,28),UDim2.fromOffset(16,12),20,accent)
  ui.label(movement,"Chain jumps and dodges through the safe city. Standard movement rules apply in PvP areas.",UDim2.new(1,-32,0,narrow and 70 or 48),UDim2.fromOffset(16,48),14,soft)
  purchaseButton(Catalog.Get("Movement"),movement,data.movementPass,data,ui,action,UDim2.new(1,-32,0,44),UDim2.fromOffset(16,narrow and 142 or 110))
- local cosmeticOffers={
-  {key="Encore",owned=data.encorePass,tint=gold,preview="ENCORE"},
-  {key="Afterimage",owned=data.afterimagePass,tint=violet,preview="›  ›  ›"},
-  {key="CityGlow",owned=data.cityGlowPass,tint=gold,preview="GLOW"},
-  {key="SignalDeck",owned=data.signalDeckPass,tint=accent,preview="BEAMS"},
-  {key="CityCrest",owned=data.cityCrestPass,tint=gold,preview="MAP"},
-  {key="PulseFrame",owned=data.pulseFramePass,tint=violet,preview="[ PULSE ]"},
-  {key="RouteLights",owned=data.routeLightsPass,tint=accent,preview="●  ●  ●"},
-  {key="HarborBadge",owned=data.harborBadgePass,tint=accent,preview="HARBOR"},
-  {key="SprintRibbon",owned=data.sprintRibbonPass,tint=violet,preview="»  »  »"},
- }
- for index,pass in ipairs(cosmeticOffers) do
+ section("ShowcaseSection","VIP & STYLE","Permanent perks and effects",gold,25)
+ for index,pass in ipairs({
+  {key="Encore",owned=data.encorePass,tint=gold,detail=Catalog.Get("Encore").description},
+  {key="Afterimage",owned=data.afterimagePass,tint=accent,detail="Leave a mint-to-violet dodge trail in Overworld safe areas."},
+ }) do
   local item=Catalog.Get(pass.key)
-  local c=ui.card(narrow and 162 or 104);c.Name=pass.key.."Feature";c.LayoutOrder=(index+2)*10
-  c.BackgroundColor3=Color3.new(1,1,1)
-  gradient(c,{ColorSequenceKeypoint.new(0,Color3.fromRGB(28,43,75)),ColorSequenceKeypoint.new(1,Color3.fromRGB(44,27,65))},25)
+  local c=ui.card(narrow and 176 or 124);c.Name=pass.key.."Feature";c.LayoutOrder=20+index*10
   stroke(c,pass.tint)
-  local trim=ui.frame(c,"CardTrim",UDim2.fromOffset(3,76),UDim2.fromOffset(6,12),pass.tint)
-  trim.Active=false;trim.Interactable=false;trim.Selectable=false
-  local name=ui.label(c,item.name,UDim2.new(1,-32,0,26),UDim2.fromOffset(16,10),18)
-  name.Font=Enum.Font.GothamBlack
-  local plate=ui.frame(c,"PerkPreview",UDim2.fromOffset(74,22),UDim2.new(1,-90,0,12),ink)
-  plate.Visible=not narrow
-  name.Size=UDim2.new(1,narrow and -32 or -112,0,26)
-  stroke(plate,pass.tint)
-  local preview=ui.label(plate,pass.preview,UDim2.fromScale(1,1),UDim2.new(),12,pass.tint)
-  preview.TextXAlignment=Enum.TextXAlignment.Center;preview.Font=Enum.Font.GothamBold
-  ui.label(c,item.description,UDim2.new(1,narrow and -32 or -178,0,narrow and 56 or 48),UDim2.fromOffset(16,42),14,soft)
-  purchaseButton(item,c,pass.owned,data,ui,action,narrow and UDim2.new(1,-32,0,46) or UDim2.fromOffset(126,46),
-   narrow and UDim2.fromOffset(16,106) or UDim2.new(1,-142,0,44))
+  ui.label(c,item.name,UDim2.new(1,-32,0,26),UDim2.fromOffset(16,6),18,pass.tint)
+  ui.label(c,pass.detail,UDim2.new(1,-32,0,narrow and 76 or 36),UDim2.fromOffset(16,32),14,soft)
+  purchaseButton(item,c,pass.owned,data,ui,action,UDim2.new(1,-32,0,44),UDim2.fromOffset(16,narrow and 116 or 72))
  end
- section("BoostsSection","TIMED BOOSTS","30 min · Counts down offline",violet,(#cosmeticOffers+2)*10+5,"PASSES ↑","SpectrumFeature")
+ section("BoostsSection","TIMED BOOSTS","30 min · Counts down offline",violet,45,"PASSES ↑","SpectrumFeature")
  for index,key in ipairs({"XP","Coins"}) do
   local item=Catalog.Get(key);local tint=key=="XP" and violet or gold
-  local c=ui.card(narrow and 262 or 242);c.Name="Boost"..key;c.LayoutOrder=(index+2+#cosmeticOffers)*10;stroke(c,tint)
+  local c=ui.card(narrow and 262 or 242);c.Name="Boost"..key;c.LayoutOrder=(index+4)*10;stroke(c,tint)
   local badge=ui.frame(c,"Multiplier",UDim2.fromOffset(54,54),UDim2.fromOffset(16,16),tint)
   local badgeText=ui.label(badge,"2×",UDim2.fromScale(1,1),UDim2.new(),27,ink);badgeText.TextXAlignment=Enum.TextXAlignment.Center;badgeText.Font=Enum.Font.GothamBlack
   ui.label(c,item.tag,UDim2.new(1,-100,0,20),UDim2.fromOffset(84,13),12,tint)
@@ -254,7 +235,35 @@ function Shop.Render(data,ui,action)
   end
  end
  local footer=ui.info("New boosts activate automatically on confirmed delivery and stack time, not multiplier. Previously saved boosts remain usable.")
- if footer then footer.LayoutOrder=(5+#cosmeticOffers)*10 end
+ if footer then footer.LayoutOrder=70 end
+ local legacyPasses={
+  {key="CityGlow",owned=data.cityGlowPass,tint=gold},
+  {key="SignalDeck",owned=data.signalDeckPass,tint=accent},
+  {key="CityCrest",owned=data.cityCrestPass,tint=gold},
+  {key="PulseFrame",owned=data.pulseFramePass,tint=violet},
+  {key="RouteLights",owned=data.routeLightsPass,tint=accent},
+  {key="HarborBadge",owned=data.harborBadgePass,tint=accent},
+  {key="SprintRibbon",owned=data.sprintRibbonPass,tint=violet},
+ }
+ local hasCollection=false
+ for index,pass in ipairs(legacyPasses) do
+  if not pass.owned then continue end
+  if not hasCollection then
+   section("OwnedSection","YOUR COLLECTION","Previously unlocked cosmetics",gold,80)
+   hasCollection=true
+  end
+  local item=Catalog.Get(pass.key)
+  local c=ui.card(narrow and 132 or 104);c.Name=pass.key.."Feature";c.LayoutOrder=80+index*10
+  c.BackgroundColor3=Color3.new(1,1,1)
+  gradient(c,{ColorSequenceKeypoint.new(0,Color3.fromRGB(28,43,75)),ColorSequenceKeypoint.new(1,Color3.fromRGB(44,27,65))},25)
+  stroke(c,pass.tint)
+  local trim=ui.frame(c,"CardTrim",UDim2.fromOffset(3,76),UDim2.fromOffset(6,12),pass.tint)
+  trim.Active=false;trim.Interactable=false;trim.Selectable=false
+  local name=ui.label(c,item.name,UDim2.new(1,-32,0,26),UDim2.fromOffset(16,10),18)
+  name.Font=Enum.Font.GothamBlack
+  ui.label(c,"OWNED",UDim2.fromOffset(62,18),UDim2.fromOffset(16,36),12,pass.tint)
+  ui.label(c,item.description,UDim2.new(1,-32,0,narrow and 56 or 48),UDim2.fromOffset(16,55),14,soft)
+ end
  Shop.Tick()
 end
 function Shop.ColorMixer(data,ui,action)

@@ -12,6 +12,8 @@ def build(client,server):
     card=client[a:client.index(loop_end,a)+len(loop_end)]
     a=server.index('local function xp(')
     xp=server[a:server.index('\nlocal function ',a+1)]
+    if 'local function rewardAmount(' in server:
+        xp='local Entitlements={HasEncore=function()return false end}\n'+server[server.index('local function rewardAmount('):server.index('local function coins(')]+xp
     a=server.index('local function combatChallenge(')
     challenge=server[a:server.index('\nlocal function ',a+1)]
     return '''local Progression=require('../src/ReplicatedStorage/Shared/Progression')
@@ -72,7 +74,7 @@ def main():
         print('PASS pinned b402c3f actual renderer reproduces capped XP promise');return
     result=run(client,server);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
     if args.negative_controls:
-        cases=[('cap guard',client.replace('data.level>=Config.MaxLevel and "MAX LEVEL · no XP awarded"','false and "MAX LEVEL · no XP awarded"',1),server,'Capped card promises'),('early cap',client.replace('data.level>=Config.MaxLevel and "MAX LEVEL · no XP awarded"','data.level>=99 and "MAX LEVEL · no XP awarded"',1),server,'Below-cap reward copy'),('renewal',client,server.replace('local reward,name,goal=Config.Progression.Advance(s.data.combatChallenges,id,s.data.level)','local reward,name,goal=200,"Challenge",3',1),'Capped challenge did not renew'),('payout',client,server.replace('local credited=math.max(0,math.floor(amount))','local credited=0',1),'Below-cap payout changed')]
+        cases=[('cap guard',client.replace('data.level>=Config.MaxLevel and "MAX LEVEL · no XP awarded"','false and "MAX LEVEL · no XP awarded"',1),server,'Capped card promises'),('early cap',client.replace('data.level>=Config.MaxLevel and "MAX LEVEL · no XP awarded"','data.level>=99 and "MAX LEVEL · no XP awarded"',1),server,'Below-cap reward copy'),('renewal',client,server.replace('local reward,name,goal=Config.Progression.Advance(s.data.combatChallenges,id,s.data.level)','local reward,name,goal=200,"Challenge",3',1),'Capped challenge did not renew'),('payout',client,server.replace('local credited=rewardAmount(p,s,"xp",amount)','local credited=0',1),'Below-cap payout changed')]
         for name,c,s,diagnostic in cases:
             assert c!=client or s!=server,name
             result=run(c,s);assert result.returncode and diagnostic in result.stderr,name+result.stdout+result.stderr

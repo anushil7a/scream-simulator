@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 PATH='src/ServerScriptService/Bootstrap.server.luau'
 BASE='b0099a0'
 def build(s, *, include_boss):
-    helpers=s[s.index('local function coins('):s.index('local function stopQuest(')]
+    helpers=s[s.index('local function rewardAmount(' if 'local function rewardAmount(' in s else 'local function coins('):s.index('local function stopQuest(')]
     a=s.index(' elseif verb=="ClaimQuest" then')+len(' elseif verb=="ClaimQuest" then')
     claim=s[a:s.index(' elseif verb=="SetSettings"',a)]
     a=s.index('  if b.name=="Nick Booty" and not s.data.achievements.FoundNick then')
@@ -26,6 +26,7 @@ local Progression=require('../src/ReplicatedStorage/Shared/Progression')
 local Credit=require('../src/ReplicatedStorage/Shared/CombatCredit')
 local TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')
 local p={UserId=1};local victim={UserId=2,DisplayName='Opponent'};local helper={UserId=3};local sessions={};local notices={};local calls={xp=0,coins=0};local multiplier=1;local once=false
+local Entitlements={HasEncore=function()return false end}
 local Commerce={Multiplier=function(_,kind)calls[kind]+=1;if once and calls[kind]>1 then return 1 end;return multiplier end}
 local Config={HealQuietSeconds=12,PlayerKOXP=Progression.PlayerKOXP,MaxLevel=100,Sounds={},Progression=Progression,XPToNext=Progression.XPToNext,HealthForLevel=function()return 100 end}
 local q={id='test',name='Test quest',goal=1,xp=120,coins=50,event='Underdog'}

@@ -36,9 +36,13 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## VIP and the Hall entrance · December 12
+
+[Local evidence and release gates](PLAYTEST_BACKLOG.md#vip-and-hall-approach). Sell useful perks or visible effects. Keep Spectrum, Freerunner, VIP and Afterimage plus timed boosts. Existing owners keep seven personal cosmetics. Reconcile external listings before live sales.
+
 ## Ownership recovery · December 12
 
-[Simulated ownership failure](PLAYTEST_BACKLOG.md#pass-ownership-recovery) now gets one delayed retry. Rehearsal 903c0e2b4d43. Live grant and rejoin verification remains open. Next reconcile the nine cosmetic-only offers with the owner's utility-first direction while retaining prior ownership and Spectrum.
+[Simulated ownership failure](PLAYTEST_BACKLOG.md#pass-ownership-recovery) now gets one delayed retry. Rehearsal 903c0e2b4d43. Live grant and rejoin verification remains open.
 
 ## Menu feedback · December 12
 

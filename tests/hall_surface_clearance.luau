@@ -1,6 +1,17 @@
 -- Run in the server DataModel of a local Hall playtest.
 assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0)
 local arena = assert(workspace:FindFirstChild("Hall", true))
+local board=assert(arena:FindFirstChild("ApronEntrySign"))
+local mast=assert(arena:FindFirstChild("ApronSignPost"))
+local rail=assert(arena:FindFirstChild("ApronSignRail"))
+local posts=0
+for _,p in arena:GetChildren() do
+    if p.Name=="ApronSignPost" then posts+=1 end
+end
+assert(posts==1 and mast.CanCollide and mast.Position.X+mast.Size.X/2 < -arena.TrainingPortalDeck.Size.X/2,"Keep one mast outside the approach")
+assert(math.abs(mast.Position.Y-mast.Size.Y/2)<.001 and math.abs(mast.Position.Z-board.Position.Z)<.001)
+assert(math.abs(mast.Position.Y+mast.Size.Y/2-rail.Position.Y+rail.Size.Y/2)<.001 and not rail.CanQuery)
+assert(math.abs(rail.Position.Y+rail.Size.Y/2-board.Position.Y+board.Size.Y/2)<.001)
 -- Check the painted junctions independently of unobstructed walking routes.
 local function mark(name, side, half)
     for _, p in arena:GetChildren() do
@@ -19,6 +30,12 @@ local function join(a,b)
     assert(math.abs(math.max(gap.X,gap.Z)) < .001 and math.min(gap.X,gap.Z) <= -1,
         a.Name .. "/" .. b.Name .. " gap or overlap " .. tostring(gap))
 end
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances={arena}
+local lane=mark("CenterLane",-1,1)
+local hit=workspace:Blockcast(CFrame.new(lane.Position.X,3,mast.Position.Z+10),Vector3.new(4,5,2),Vector3.new(0,0,-20),params)
+assert(not hit,"West approach blocked by "..(hit and hit.Instance.Name or ""))
 for _, side in {-1,1} do
     local outer = mark("TrainingLane",side)
     local turn = mark("TrainingTurn",side)
