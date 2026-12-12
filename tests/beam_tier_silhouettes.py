@@ -490,7 +490,7 @@ def main():
              'Solar crests did not travel independently of the angular bends'),
             (style,visual.replace('(.35+.65*edge)','1'),'Lightning lost weight or endpoint taper'),
             (style,visual.replace('color:Lerp(black,.16)','color:Lerp(white,.35)'),'Lightning lost its darker equipped tint')]
-  cases += [(style,visual.replace('width*(.21+.075*math.sin(drift+.8))','width*(.60+.075*math.sin(drift+.8))'),
+  cases += [(style,visual.replace('width*(.17+.055*math.sin(drift+.8))','width*(.60+.075*math.sin(drift+.8))'),
              'Decorative filament escaped the close envelope'),
             (style,visual.replace('.32+tier*.011','.54+tier*.048'),'Caster marks collapse'),
             (style,visual.replace('width*.34,length*.21','width*.34,length*.7'),

@@ -185,7 +185,7 @@ for _,level in ipairs({40,50,60,70,80,90,100}) do
    local tip=b.CFrame.Target
    local radius=math.sqrt(joint.X^2+joint.Y^2)
    check((b.CFrame.Position*2-tip-joint).Magnitude<.00001 and foot.Z<joint.Z and joint.Z<tip.Z,'Branch legs lost their common moving elbow')
-   check(radius<=5*.285+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
+   check(radius<=5*.225+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
     and tip.Z<=30 and foot.Z>=0,'Branch escaped its near-shaft envelope')
    local sample=samples[slot]
    if not sample then sample={radius,radius,joint.Z-foot.Z,joint.Z-foot.Z};samples[slot]=sample end
@@ -331,7 +331,7 @@ def main():
             ('drift=age*5.2+bolt*2.4', 'drift=bolt*2.4', 'Lightning just rotates or slides a fixed branch'),
             ('bolt*2*math.pi/bolts', 'bolt*math.pi/bolts', 'Supernova rays lost their three-way radial spread'),
             ('(bolt-1)*math.pi+pair*math.pi*.5', '(bolt-1)*math.pi*.5+pair*math.pi*.5', 'Prism pulse lost its opposing pair'),
-            ('width*(.21+.075*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
+            ('width*(.17+.055*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
             ('line(rig,elbow,tip,weight,color,alpha,material)', 'line(rig,foot,tip,weight,color,alpha,material)', 'Branch legs lost their common moving elbow'),
             ('detailed and 1.35 or 1.65', 'detailed and 1.36 or 1.65', 'Original beam property changed'),
             ('now<(rig.nextContact or -math.huge)', 'false', 'Rate limit accepted'),

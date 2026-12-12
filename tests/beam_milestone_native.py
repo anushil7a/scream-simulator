@@ -94,6 +94,8 @@ for index,slashWidth in ipairs({10,3,20,5,5,20}) do
 end
 for i=1,4 do
  local particle=emitter(f)
+ particle.ZOffset=-7.46
+ particle.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,19,6),NumberSequenceKeypoint.new(1,0,0)})
  if i==2 then particle.Speed=NumberRange.new(-8,2) end
 end
 local hollow=make('Folder','HollowPurpleBeam',templates)
@@ -455,10 +457,21 @@ for _,len in ipairs({40,.1,3.5,40}) do
   local scale=entry.isCore and 1 or math.min(1,len/10)
   check(near(entry.inst.Width0,fullWidths[i]*scale),'Clipped wall hit retained an oversized decorative ribbon')
  end
+ for _,entry in ipairs(clipped.vfx.emitters) do
+  local em=entry.inst
+  if len==.1 then check(em.clearCount==1,'Point-blank cutoff left live smoke') end
+  check(em.Enabled==(len>=2.5),'Point-blank smoke persisted or failed to recover')
+  if em.Enabled then
+   check(em.ZOffset==0,'Camera depth separated smoke from the beam')
+   for _,kp in ipairs(em.Size.Keypoints) do
+    check(kp.Value+kp.Envelope<=5*.48+.0001,'Particle envelope exceeded shaft budget')
+   end
+  end
+ end
  for _,off in ipairs(clipped.vfx.attOffsets) do
   local pos=off.att.Position
   local sideways=off.midFrac and math.sqrt(pos.Y^2+pos.Z^2) or math.abs(pos.X)
-  check(sideways<=math.min(5,len*.5)*.58,'Imported lightning anchor stayed away from a clipped shaft')
+  check(sideways<=math.min(5,len*.5)*.29,'Imported lightning anchor stayed away from a clipped shaft')
  end
  for _,entry in ipairs(clipped.vfx.slashes) do
   local cap=math.min(5*.22,len*.08)
@@ -607,6 +620,11 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('if not particles and em.Enabled then em:Clear() end','if not particles and em.Enabled and showSecondary==false then em:Clear() end','Point-blank cutoff left live smoke'),
+ ('showSecondary and length>=math.max(1,width*.5)','showSecondary','Point-blank smoke persisted or failed to recover'),
+ ('emitter.ZOffset=0','emitter.ZOffset=-7.46','Camera depth separated smoke from the beam'),
+ ('width*.48/entry.maxSize','width*4.8/entry.maxSize','Particle envelope exceeded shaft budget'),
+ ('local offsetWidth=math.min(width,length*.5)*.48','local offsetWidth=math.min(width,length*.5)','Imported lightning anchor stayed away from a clipped shaft'),
  ('suppressSecondary or (casterProfile and tier==10)','suppressSecondary','Caster finale kept overlapping native ribbons'),
  ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=1\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
  ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),

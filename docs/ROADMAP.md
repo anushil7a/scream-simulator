@@ -8,6 +8,10 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Beam effects · December 12
+
+[Studio beam checks](PLAYTEST_BACKLOG.md#beam-spacing-in-motion) passed in the local Hall. Imported smoke and lightning now stay closer to the shaft. Next check the level-100 dark flecks against bright terrain on a phone and compare observer and caster views in private QA.
+
 ### Hall return route · December 12
 
 The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now points back to the protected spawn and the Overworld. The controller and phone still need physical checks. Next verify that a first-time tester can find the portal during combat and understand when travel is allowed.

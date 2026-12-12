@@ -71,6 +71,12 @@ local function trackEmitter(vfx,emitter,isCore,minLightEmission,maxRate)
  local rate=maxRate and math.min(emitter.Rate,maxRate) or emitter.Rate
  emitter.Rate=rate
  emitter.LockedToPart=true
+ -- Imported camera-depth offsets pull smoke away from the shaft at oblique angles.
+ emitter.ZOffset=0
+ local maxSize=.001
+ for _,kp in ipairs(emitter.Size.Keypoints) do
+  maxSize=math.max(maxSize,kp.Value+kp.Envelope)
+ end
  -- Locking follows the anchor but does not cancel the source's own motion.
  -- At the maximum column speed scale (1.5) allow 0.6 studs of drift.
  emitter.Acceleration=Vector3.zero
@@ -79,7 +85,7 @@ local function trackEmitter(vfx,emitter,isCore,minLightEmission,maxRate)
  if drift>.4 then emitter.Speed=scaleNumberRange(emitter.Speed,.4/drift) end
  table.insert(vfx.emitters,{
   inst=emitter,
-  baseSize=emitter.Size,
+  baseSize=emitter.Size,maxSize=maxSize,
   baseSpeed=emitter.Speed,
   baseRate=rate,
   isCore=isCore,
@@ -325,14 +331,14 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
  vfx.endAnchor.CFrame=CFrame.lookAt(finish,finish+dir,up)
  if vfx.midAnchor then
   if styleId=="firebeam" then
-   vfx.midAnchor.Size=Vector3.new(math.max(1,length*.9),math.max(.8,width*.55),math.max(.8,width*.55))
+   vfx.midAnchor.Size=Vector3.new(math.max(1,length*.9),math.max(.4,width*.28),math.max(.4,width*.28))
    vfx.midAnchor.CFrame=CFrame.lookAt(mid,finish,up)*CFrame.Angles(0,math.pi/2,0)
   else
-   vfx.midAnchor.Size=Vector3.new(math.max(.6,width*.4),math.max(.6,width*.4),math.max(1,length*.9))
+   vfx.midAnchor.Size=Vector3.new(math.max(.4,width*.28),math.max(.4,width*.28),math.max(1,length*.9))
    vfx.midAnchor.CFrame=CFrame.lookAt(mid,finish,up)
   end
  end
- local offsetWidth=math.min(width,length*.5)
+ local offsetWidth=math.min(width,length*.5)*.48
  for _,off in ipairs(vfx.attOffsets) do
   if off.midFrac then
    off.att.Position=Vector3.new((off.midFrac-.5)*length,offsetWidth*(off.ySide or 0),offsetWidth*(off.side or 0))
@@ -422,20 +428,24 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  -- Compare with the longest column since the last clear. A sweep past
  -- cover can shorten every frame by less than the jitter tolerance.
  local peak=vfx.particleReach or length
- local clipped=showSecondary and peak-length>math.max(1,width*.5)
- vfx.particleReach=if not showSecondary then nil elseif clipped then length else math.max(peak,length)
- if visibilityChanged or rescale or speedChanged or clipped then
+ -- Below one sprite diameter keep only the beam and its clipped ribbons.
+ local particles=showSecondary and length>=math.max(1,width*.5)
+ local particlesChanged=vfx.particles~=particles
+ vfx.particles=particles
+ local clipped=particles and peak-length>math.max(1,width*.5)
+ vfx.particleReach=if not particles then nil elseif clipped then length else math.max(peak,length)
+ if particlesChanged or rescale or speedChanged or clipped then
   for _,entry in ipairs(vfx.emitters) do
    local em=entry.inst
    if clipped and em.Enabled then em:Clear() end
-   if visibilityChanged then
-    if not showSecondary and em.Enabled then em:Clear() end
+   if particlesChanged then
+    if not particles and em.Enabled then em:Clear() end
     -- Only reviewed column emitters remain; lightning uses pooled geometry.
-    em.Enabled=showSecondary and vfx.midAnchor~=nil and em.Parent==vfx.midAnchor
+    em.Enabled=particles and vfx.midAnchor~=nil and em.Parent==vfx.midAnchor
     if vfx.showSecondary==nil then em.Rate=math.min(entry.baseRate,60/#vfx.emitters) end
    end
    if rescale then
-    em.Size=scaleNumberSequence(entry.baseSize,pScale)
+    em.Size=scaleNumberSequence(entry.baseSize,math.min(pScale,width*.48/entry.maxSize))
    end
    if speedChanged then em.Speed=scaleNumberRange(entry.baseSpeed,sScale) end
   end
@@ -841,8 +851,10 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       local reach=math.min(depth*.22,(length-depth)*.35,width*(solar and .38 or .34),radius*.90*taper)
       reach*=span*(.68+.24*bend)*(solar and (.58+.42*crest) or 1)
       local point=origin+dir*depth+offset(phase,reach)
-      local weight=thickness*span*(.35+.65*edge)
-      line(rig,previous,point,weight,strandColor,.10+.29*(.5-.5*math.cos(t*13-age*8+phaseOffset)),strandMaterial)
+      -- Carry a tapered pulse through the corners without spawning extra parts.
+      local charge=.5+.5*math.cos(t*13-age*8+phaseOffset)
+      local weight=thickness*span*(.35+.65*edge)*(.91+.09*charge)
+      line(rig,previous,point,weight,strandColor,.10+.29*(1-charge),strandMaterial)
       previous=point
      end
     end
@@ -873,8 +885,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       head=length*(.38+.57*bolt/bolts+.018*math.sin(drift))
       angle=bolt*2.4+.38*math.sin(drift)
      end
-     local base=math.min(width*.085,length*.03)
-     local bend=math.min(width*(.21+.075*math.sin(drift+.8)),length*.07)
+     local base=math.min(width*.052,length*.02)
+     local bend=math.min(width*(.17+.055*math.sin(drift+.8)),length*.06)
      local foot=origin+dir*(head-span)+offset(angle,base)
      local elbow=origin+dir*(head-span*(.54+.16*math.cos(drift)))+offset(angle+.35*math.sin(drift*1.3),bend)
      local tip=origin+dir*head+offset(angle+.18,base*.65)

@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam spacing in motion
+
+Local pair af4b8aaf1a6a against e0cbea4ca9ec. Studio Hall Test Tools fired at level 51. Matched synthetic side views at 20, 50 and 100 showed the level-50 smoke depth offset falling from 7.46 studs to zero and maximum sprite size from 7.84 to 2.88 at width six. A 90-frame scripted sweep kept all 900 anchor samples within 29% of width or 14.5% of length, whichever was smaller. Peak distance was 1.662 studs. These bounds apply to anchors, not every rendered pixel.
+
+At 40, 60, 80 and 100, changing length from 40 to 0.1 and back disabled and restored column emitters. The double-based suite also checks clearing and 64 mutations. Independent code and visual reviews cleared spacing. Some dark flecks remain near the final helix. Still needed on devices and in hosted play with voice.
+
 ## Returning through the rally lane
 
 Hall e9bf51e6ff11 hid part of the Nexus City name behind a blank entrance board when viewed from (-6, 8, 311). Moving the plate farther along the lane kept the solid posts and opened the view. Desktop captures on de5317682be9 confirmed the revised brace clears the subtitle. The two cabinet backs point inward and both plates now carry return instructions. The Hall kept 530 physical parts including 57 solid parts. SurfaceGui count rose from 14 to 18. No frame-rate measurement.
