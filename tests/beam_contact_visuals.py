@@ -38,7 +38,7 @@ local function equal(a,b)
  if a.R~=nil then return a.R==b.R and a.G==b.G and a.B==b.B end
  return (not a.Position and not b.Position or vector(a.Position,b.Position)) and (not a.Target and not b.Target or vector(a.Target,b.Target)) and vector(a.RightVector,b.RightVector) and vector(a.UpVector,b.UpVector)
 end
-local function unchanged(a,b,highSpec,lensAlpha,motif)
+local function unchanged(a,b,highSpec,lensAlpha,motif,age)
  check(#a==#b,'Original beam geometry count changed')
  for i,p in ipairs(a)do
   local collarEnd=highSpec and 5+highSpec.rings*10 or 0
@@ -60,10 +60,14 @@ local function unchanged(a,b,highSpec,lensAlpha,motif)
     check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(p.Size.X,diameter*.18)),'Unexpected endpoint lens size')
    elseif lensAlpha and i==4 and key=='CFrame' then
     check(equal(p.CFrame.Target,b[i].CFrame.Target) and near(b[i].CFrame.Position.Z,b[i].CFrame.Target.Z-b[i].Size.X*.5),'Endpoint lens was moved off the beam')
+   elseif motif and i>5 and i<=ringEnd and key=='Transparency' then
+    local travel=((age or .6)*(.6+motif.tier*.025)+math.ceil((i-5)/10)/motif.rings)%1
+    local base=(subduedRing or support) and .6+travel*.25 or .26+travel*.32
+    check(near(b[i].Transparency,1-(1-base)*math.sqrt(math.sin(travel*math.pi))),'Collar fade changed')
    elseif subduedRing and (key=='Color' or key=='Transparency' or key=='Material' or key=='Size' or key=='CFrame') then
     check(b[i].Material==Enum.Material.SmoothPlastic and b[i].Size.Y==.1 and b[i].Size.Z==.1 and b[i].Transparency>=.6,'Mid-tier collar regained bright outer envelope')
    elseif arc and (key=='Color' or key=='Transparency' or key=='Size' or key=='CFrame') then
-    check(b[i].Size.Y>0 and b[i].Size.Y<=.37 and b[i].Size.Y==b[i].Size.Z and b[i].Transparency==.10,'Lightning exceeded stroke budget')
+    check(b[i].Size.Y>0 and b[i].Size.Y<=.37 and b[i].Size.Y==b[i].Size.Z and b[i].Transparency>=.10 and b[i].Transparency<=.39,'Lightning exceeded stroke budget')
    elseif arc and motif.tier==6 and key=='Material' then
     check(p.Material==Enum.Material.Neon and b[i].Material==Enum.Material.SmoothPlastic,'Solar strand material changed outside its intended transition')
    elseif bolt and (key=='CFrame' or key=='Size') then
@@ -151,7 +155,7 @@ for _,level in ipairs({40,50,60,70,80,90,100}) do
  local r=create(level)
  Visuals.Update(r,Vector3.zero,Vector3.zAxis,30,5,color,level,false)
  local samples={}
- for step=0,12 do
+ for step=0,30 do
   Visuals.Animate(r,r.born+step/30,Vector3.zero,false)
   if level==50 then
    local rays={}
@@ -181,7 +185,7 @@ for _,level in ipairs({40,50,60,70,80,90,100}) do
    local tip=b.CFrame.Target
    local radius=math.sqrt(joint.X^2+joint.Y^2)
    check((b.CFrame.Position*2-tip-joint).Magnitude<.00001 and foot.Z<joint.Z and joint.Z<tip.Z,'Branch legs lost their common moving elbow')
-   check(radius<=5*.38+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
+   check(radius<=5*.285+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
     and tip.Z<=30 and foot.Z>=0,'Branch escaped its near-shaft envelope')
    local sample=samples[slot]
    if not sample then sample={radius,radius,joint.Z-foot.Z,joint.Z-foot.Z};samples[slot]=sample end
@@ -327,7 +331,7 @@ def main():
             ('drift=age*5.2+bolt*2.4', 'drift=bolt*2.4', 'Lightning just rotates or slides a fixed branch'),
             ('bolt*2*math.pi/bolts', 'bolt*math.pi/bolts', 'Supernova rays lost their three-way radial spread'),
             ('(bolt-1)*math.pi+pair*math.pi*.5', '(bolt-1)*math.pi*.5+pair*math.pi*.5', 'Prism pulse lost its opposing pair'),
-            ('width*(.28+.10*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
+            ('width*(.21+.075*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
             ('line(rig,elbow,tip,weight,color,alpha,material)', 'line(rig,foot,tip,weight,color,alpha,material)', 'Branch legs lost their common moving elbow'),
             ('detailed and 1.35 or 1.65', 'detailed and 1.36 or 1.65', 'Original beam property changed'),
             ('now<(rig.nextContact or -math.huge)', 'false', 'Rate limit accepted'),

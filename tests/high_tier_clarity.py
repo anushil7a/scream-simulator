@@ -18,14 +18,21 @@ local function hierarchy(rig,spec,tint,age)
    check(p.Material==(ring==1 and Enum.Material.Neon or Enum.Material.SmoothPlastic),'High-tier collar material hierarchy lost')
    check(near(p.Size.Y,ring==1 and .16+spec.tier*.012 or .1) and p.Size.Y==p.Size.Z,'High-tier collar thickness hierarchy lost')
    check(equal(p.Color,ring==1 and tint or tint:Lerp(black,.2)),'High-tier support tint changed')
-   check(near(p.Transparency,ring==1 and .26+travel*.32 or .6+travel*.25),'High-tier support alpha changed')
+   local alpha=ring==1 and .26+travel*.32 or .6+travel*.25
+   check(near(p.Transparency,1-(1-alpha)*math.sqrt(math.sin(travel*math.pi))),'High-tier support alpha changed')
   elseif i>collarEnd and i<=ribbonEnd then
    if spec.tier==10 then
+    local rail=math.ceil((i-collarEnd)/18)
+    local t=((i-collarEnd-1)%18+1)/18
+    local surge=.5+.5*math.cos(12*t-age*6+rail*math.pi)
     local coreBlend=i<=collarEnd+18 and .22 or .42
-    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and p.Transparency==.14,
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and near(p.Transparency,.14+.18*(1-surge)),
      'Galactic rail hierarchy changed')
    else
-    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(black,.16)) and p.Transparency==.10,'High-tier lightning hierarchy changed')
+    local strand=math.ceil((i-collarEnd)/12)
+    local t=((i-collarEnd-1)%12+1)/12
+    local phase=t*13-age*8+strand*2*math.pi/spec.strands
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(black,.16)) and near(p.Transparency,.245-.145*math.cos(phase)),'High-tier lightning hierarchy changed')
    end
   elseif i>ribbonEnd then
    check(p.Material==Enum.Material.SmoothPlastic and equal(p.Color,tint) and p.Transparency==.55,'High-tier corona competed with contact')
@@ -61,8 +68,8 @@ for _,level in ipairs({79,80,89,90,99,100})do
    Visuals.Update(current,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
    Baseline.Update(old,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
    local time=clock+age;Visuals.Animate(current,time,Vector3.zero,false);Baseline.Animate(old,time,Vector3.zero,false)
-   unchanged(old.parts,current.parts,level>=80 and spec or nil,.58,spec)
    if level>=80 then hierarchy(current,spec,tint,age)end
+   unchanged(old.parts,current.parts,level>=80 and spec or nil,.58,spec,age)
    check(Visuals.Contact(current,vec(2,1,24),time,7) and Baseline.Contact(old,vec(2,1,24),time,7),'Contact differential setup failed')
    for _,mode in ipairs({{false,0,false},{false,0,true},{true,0,false},{false,0,false,true},{false,111,false},{false,181,false}})do
     local viewer=vec(0,0,mode[2])
@@ -72,7 +79,7 @@ for _,level in ipairs({79,80,89,90,99,100})do
     local nearRegular=not mode[1] and not mode[3] and not mode[4] and mode[2]==0
     local highSpec=level>=80 and not mode[1] and not mode[4] and mode[2]==0 and spec or nil
     local quiet=mode[1] or mode[3] or mode[4]
-    if not quiet then unchanged(old.parts,current.parts,highSpec,nearRegular and .86,nearRegular and spec or nil) end
+    if not quiet then unchanged(old.parts,current.parts,highSpec,nearRegular and .86,nearRegular and spec or nil,age+.07) end
     if quiet or mode[2]>110 then
      unchanged(old.contact.parts,current.contact.parts)
     else
@@ -131,6 +138,8 @@ def main():
             ('local support=midTier or high and ring>1', 'local support=midTier', 'High-tier collar material hierarchy lost'),
             ('support and .1 or .16+tier*.012', 'support and .2 or .16+tier*.012', 'Mid-tier collar regained bright outer envelope'),
             ('support and .6+travel*.25', 'support and .3+travel*.25', 'Mid-tier collar regained bright outer envelope'),
+            ('railAlpha+.18*(1-surge)', 'railAlpha', 'Galactic rail hierarchy changed'),
+            ('t*13-age*8+phaseOffset', 't*13+phaseOffset', 'High-tier lightning hierarchy changed'),
             ('local strandColor=color:Lerp(black,.16)', 'local strandColor=color:Lerp(white,.8)', 'High-tier lightning hierarchy changed'),
             ('high and .55 or .3', 'high and .3 or .3', 'High-tier corona competed with contact'),
             ('radius*(detailed and .10 or .28)', 'radius*(detailed and .11 or .28)', 'Original beam property changed'),

@@ -115,10 +115,16 @@ else:
    rel=path.relative_to(root).as_posix();assert path.read_text(encoding='utf-8')==baseline(rel),'Out-of-scope production change: '+rel
   print('PASS '+str(len(paths))+' server/animation/config/audio source-equality contracts against 078dbb1')
  if args.negative_controls:
-  fixed='if kind=="Dodge" then playGameplayCue("Dodge",pos);return end'
-  assert fixed in fragment,'Missing fixed branch'
-  old=extract(baseline(name));oldline=next(line.strip() for line in old.splitlines() if 'if kind=="Dodge" then playGameplayCue' in line)
-  cases=[(fragment.replace(fixed,oldline),'Dodge allocated cosmetic Part'),(fragment.replace('playGameplayCue("Dodge",pos);',''),'Dodge cue changed'),(fragment.replace(fixed,'if kind=="Dodge" then playGameplayCue("Dodge",pos) end'),'Dodge fell through'),(fragment.replace('if not root or (root.Position-pos).Magnitude>180 then return end','if not root then return end'),'Dodge range guard changed')]
+  # Keep the actor trail intact while mutating one property at a time.
+  start=fragment.index(' if kind=="Dodge" then')
+  fixed=fragment[start:fragment.index('\n end',start)]
+  cue='playGameplayCue("Dodge",pos)'
+  assert cue in fixed and fixed.endswith('  return')
+  cases=[
+   (fragment.replace(cue,cue+';fxPart(pos,color,Vector3.new(2,3,2))'),'Dodge allocated cosmetic Part'),
+   (fragment.replace(cue,''),'Dodge cue changed'),
+   (fragment.replace(fixed,fixed.removesuffix('  return')),'Dodge fell through'),
+   (fragment.replace('if not root or (root.Position-pos).Magnitude>180 then return end','if not root then return end'),'Dodge range guard changed')]
   for mutated,error in cases:
    assert mutated!=fragment
    run(setup+mutated+tests,error)

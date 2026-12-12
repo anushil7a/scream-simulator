@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam spacing and held audio · December 12
+
+Local Studio, Resonance Hall Test Beam at 100% power. Compared the starter and ten unlocks on 86ed84bd71c1 and 6f26186c3a07. The first revision tightened loops and lightning but retained a white mass at levels 80 and 90. Reducing the imported column brightness restored gold outlines. The second review still showed detached particles under levels 40 and 60. Locking the source to an anchor left its velocity and acceleration intact. In a85b77553a96 the enabled column emitters have zero acceleration and at most 0.6 studs of speed-driven travel over their lifetime. This limit excludes sprite dimensions, initial emission positions and bloom.
+
+On a85b77553a96 a synthetic Studio client sweep exercised the real renderer at all 11 levels, caster and observer views, changing direction and lengths of 100, 5, 5, 54, 12, 2, 2 and 54 studs. Of 14,592 sampled endpoints on decorative parts from slot six onward, none passed either end by more than 0.01 studs. Maximum radial distance was 0.4997 times the full width. This measures segment centers at their ends, not lit pixels. No hitbox or color entitlement changes.
+
+The original level 10, 40, 50 and 60 clips stopped around 2.27, 3.43, 3.20 and 2.93 seconds into four-second casts. On 6f26186c3a07 all four switched to a processed sustain on the same emitter and reached at least 4.07 seconds. Other unlocks retained their original recordings. Playback state was sampled, not loudness. A short gap can still occur while waiting for a fresh pulse and loading. Verify with two players, real speech, fast aim sweeps past cover and low graphics before release.
+
 ## Starting Test Beam from the panel · December 12
 
 In local Hall c874577e4516, a Studio mouse sweep to the button moved the initial shot to the panel edge. A temporary server listener captured the actual Action event. Projected into the unchanged camera viewport, the first six aim points were (1786.2, 316.3) after holding at (1160, 328). The same input on 86ed84bd71c1 produced (1160, 328) for all six. Returning the cursor to the world in a second cast steered to (885, 280) by sample six. Viewport coordinates include the 58-pixel Studio inset.

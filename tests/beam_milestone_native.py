@@ -73,6 +73,7 @@ local function emitter(parent)
  local e=make('ParticleEmitter','Sparks',parent);e.LightEmission=.1;e.Rate=30;e.Enabled=true
  e.Color=authored
  e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,0,0)})
+ e.Acceleration=Vector3.zAxis*15;e.VelocityInheritance=1;e.Lifetime=NumberRange.new(.5,2)
  e.Speed=NumberRange.new(1,3);return e
 end
 local starter=make('Folder','StarterBeam',templates)
@@ -91,7 +92,10 @@ for index,slashWidth in ipairs({10,3,20,5,5,20}) do
  slash.CurveSize0=15;slash.CurveSize1=-23
  slash.Texture=(index==2 or index==4 or index==5) and retainedSlash or unavailableSlash
 end
-for i=1,4 do emitter(f) end
+for i=1,4 do
+ local particle=emitter(f)
+ if i==2 then particle.Speed=NumberRange.new(-8,2) end
+end
 local hollow=make('Folder','HollowPurpleBeam',templates)
 local h=make('Part','Hollow Purple',hollow)
 -- A ribbon is first to exercise the engine's unspecified sibling order.
@@ -179,10 +183,21 @@ for _,width in ipairs({1,7})do
    for _,o in ipairs(v.root:GetDescendants())do check(not o:IsA('Script'),'script cloned')end
    if level>=80 then
     check(#v.beams==5 and #v.emitters==4,'wrong hollow demo selected')
+    for _,e in ipairs(v.emitters)do
+     check(e.inst.LockedToPart and e.inst.Brightness==.75,'Particle drift or overexposure')
+    end
+    for _,b in ipairs(v.beams)do
+     check(b.inst.Brightness==(if b.inst.Name=='CoreSpine' then 1.35 else .65),'Lost imported glare limits')
+    end
     local cores={}
     for _,entry in ipairs(v.beams)do if entry.isCore then cores[entry.inst.Name]=true end end
     check(cores.CoreSpine and cores.CoreFlow and not cores.Filament and not cores.Beam1,
      'Hollow Purple chose core layers by sibling order')
+   end
+   for _,entry in ipairs(v.emitters) do
+    local em=entry.inst
+    check(em.Acceleration.Magnitude==0 and em.VelocityInheritance==0 and math.max(math.abs(entry.baseSpeed.Min),math.abs(entry.baseSpeed.Max))*em.Lifetime.Max<=.40001
+     and (not em.Enabled or math.max(math.abs(em.Speed.Min),math.abs(em.Speed.Max))*em.Lifetime.Max<=.60001),'Column particles drift beyond shaft')
    end
    local root=v.root
    local widths,sizes={},{}
@@ -414,6 +429,13 @@ check(#r.vfx.emitters==4,'Rate cap case needs four FireBeam emitters')
 for _,entry in ipairs(r.vfx.emitters) do
  check(entry.baseRate==18 and entry.inst.Rate==15,'Initial aggregate particle rate cap missing')
 end
+local column=r.vfx.emitters[1].inst
+local before=column.clearCount or 0
+for _,length in ipairs({39.9,4,4})do
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,7,color,50,false)
+ Visuals.Animate(r,r.born+1.1,Vector3.zero,false)
+ check((column.clearCount or 0)==before+(if length==4 then 1 else 0),'Column contraction clear mismatch')
+end
 manager:Destroy();Visuals.Clear();check(Visuals.Budget()==0,'cleanup')
 local clipped=Visuals.Create()
 local fullWidths={}
@@ -589,6 +611,12 @@ controls=[
   'if helixFirst or i>semanticCollarEnd then p.Color=detailTint end','Changed equipped color did not rebuild both helix tints'),
  ('if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end',
   'if not helixFirst or i<helixFirst or i>helixLast then p.Color=detailTint end','Native tint diluted the sonic wave'),
+ ('math.max(math.abs(emitter.Speed.Min),math.abs(emitter.Speed.Max))','math.abs(emitter.Speed.Max)','Column particles drift beyond shaft'),
+ ('if drift>.4 then','if false then','Column particles drift beyond shaft'),
+ ('emitter.Acceleration=Vector3.zero','emitter.Acceleration=Vector3.zAxis','Column particles drift beyond shaft'),
+ ('emitter.LockedToPart=true','emitter.LockedToPart=false','Particle drift or overexposure'),
+ ('then 1.35 else .65','then 10 else .65','Lost imported glare limits'),
+ ('if clipped and em.Enabled then','if false then','Column contraction clear mismatch'),
  ('starterGlow and .2 or entry.baseLightEmission','entry.baseLightEmission','Early near-template glow washed out the tint'),
  ('       b:Destroy()\n       continue','       continue',
   'Unavailable FireBeam slash remained in the cloned render tree'),

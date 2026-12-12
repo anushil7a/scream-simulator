@@ -51,15 +51,15 @@ for _,level in ipairs({1,40,100})do
   local angleA=age*spec.motif.drift+.6;local angleB=.72*math.pi/5+angleA
   local function collarPoint(angle)
    local radius=rr
+   local depth=5.04+travel*(40-5.04-3.22)
    if spec.tier>=9 then
-    local lead=math.min(40*.18,7*.72);local tail=math.min(40*.10,7*.46)
-    local depth=lead+travel*(40-lead-tail)
-    local maximum=math.min(depth*(spec.tier==9 and .18 or .22),7*(spec.tier==9 and .94 or 1.10),(40-depth)*.55)
+    local maximum=math.min(depth*(spec.tier==9 and .18 or .22),7*(spec.tier==9 and .46 or .50),(40-depth)*.55)
     local lobes=spec.tier==9 and (.70+.30*math.abs(math.cos(2*angle))) or (.72+.28*(.5+.5*math.cos(angle*5)))
     radius=math.min(radius*spec.motif.radial,maximum)*lobes
     local sweep=math.sin(2*angle)*math.min(depth*.35,(40-depth)*.5,radius*(spec.tier==9 and .28 or .36))
     return Vector3.new(math.cos(angle)*radius,math.sin(angle)*radius,sweep)
    end
+   radius=math.min(radius,math.min(7*(.28+.018*spec.tier),depth*.22,(40-depth)*.35)/spec.motif.radial)
    if spec.collar=='diamond' then radius/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
    elseif spec.collar=='star' then radius*=.72+.28*(.5+.5*math.cos(angle*5)) end
    local sweep=spec.collar=='diamond' and .75*math.cos(angle)*radius or 0
@@ -118,7 +118,7 @@ def main():
   cases=cases+[('radius*.13,color:Lerp(white,.35),.45','radius*.28,color:Lerp(white,.35),.45','Reduced spine changed')]
   cases += [('math.min(radius*1.25,width*.65)','radius*1.25','Termination lens has the wrong size'),('math.min(length,radius*.22,diameter*.18)','math.min(length,radius*.22)','Termination lens has the wrong size'),('rig.contactPosition and .86 or .58','rig.contactPosition and .86 or .18','Idle termination lens obscures the target')]
   for old,new,diagnostic in cases:
-   assert s.count(old)==1,old;r=run(s.replace(old,new));assert r.returncode and diagnostic in r.stderr,r.stdout+r.stderr
+   assert s.count(old)==(2 if old.startswith('math.min(') or old.startswith('rig.contactPosition') else 1),old;r=run(s.replace(old,new));assert r.returncode and diagnostic in r.stderr,r.stdout+r.stderr
   for old,new,diagnostic in [('part.Material=material or Enum.Material.Neon','part.Material=Enum.Material.Neon','Wide regular body still emissive'),('part.Material=material or Enum.Material.Neon','if material then part.Material=material end','Reused quiet/far material not reset')]:
    assert s.count(old)==1;r=run(s.replace(old,new));assert r.returncode and diagnostic in r.stderr,r.stdout+r.stderr
   print('PASS 10 targeted negative controls')

@@ -1,4 +1,4 @@
-"""Authored tier profiles + actual renderer geometry; native distinctness remains pending."""
+"""Authored tier profiles + actual renderer geometry; geometry is simulated, appearance needs Studio."""
 from pathlib import Path
 import argparse,subprocess,tempfile
 import beam_silhouette as support
@@ -31,7 +31,7 @@ local function strandMaterials(r,first,last,solar,high,tint)
   local part=r.parts[i]
   check(part.Material==material,solar and 'Solar strand is emissive' or 'Neighboring strand lost Neon')
   check(near(part.Color.R,tint.R*.84) and near(part.Color.G,tint.G*.84) and near(part.Color.B,tint.B*.84)
-   and part.Transparency==.10,'Lightning lost its darker equipped tint')
+   and part.Transparency>=.10 and part.Transparency<=.391,'Lightning lost its darker equipped tint')
  end
  local branchMaterial=high and Enum.Material.SmoothPlastic or Enum.Material.Neon
  for i=last+1,#r.parts do
@@ -89,12 +89,12 @@ for _,e in ipairs(cases)do
      previousPoint=point;waveRadius=radial
      depthStart=math.min(depthStart,start.Z,point.Z);depthEnd=math.max(depthEnd,start.Z,point.Z)
      maxSide=math.max(maxSide,math.abs(point.Y))
-     check(p.Shape==Enum.PartType.Cylinder and radial+p.Size.Y*.5<=7*.5+1,'Sonic wave exceeded its safe radial budget')
+     check(p.Shape==Enum.PartType.Cylinder and radial+p.Size.Y*.5<=7*.375,'Sonic wave exceeded its safe radial budget')
      check(p.Material==Enum.Material.Neon and math.abs(p.Color.R/p.Color.G-tint.R/tint.G)<.00001
       and p.Transparency<.75,'Sonic wave lost the equipped tint or became invisible')
     end
     check((firstPoint-previousPoint).Magnitude>waveRadius*.35,'Sonic wave closed its opening')
-    check(depthEnd-depthStart>=7 and maxSide>=2.4,'Sonic wave lacks side-view depth or silhouette height')
+    check(depthEnd-depthStart>=7 and maxSide>=1.45 and maxSide<=7*.34,'Sonic wave lacks side-view depth or silhouette height')
     local mid=middle.CFrame.Target
     local midRadius=math.sqrt(mid.X*mid.X+mid.Y*mid.Y)
     check(waveRadius<midRadius*.67 and math.sqrt(firstPoint.X^2+firstPoint.Y^2)<midRadius*.67,
@@ -123,11 +123,11 @@ for _,e in ipairs(cases)do
     check(left.Material==Enum.Material.Neon and left.Shape==Enum.PartType.Cylinder
      and near(left.Color.R,tone.R) and near(left.Color.G,tone.G) and near(left.Color.B,tone.B),
      'Fork lost its equipped tint')
-    check(radial(a).Magnitude+left.Size.Y*.5<=7*.49 and a.Z<=40,'Fork escaped the beam footprint')
+    check(radial(a).Magnitude+left.Size.Y*.5<=7*.36 and a.Z<=40,'Fork escaped the beam footprint')
     if i==1 or i==s.forkSegments-1 then
-     check(math.abs(a.X)>2 and math.abs(a.Y)<.2*math.abs(a.X),'Fork shoulders disappeared into the firing axis')
+     check(math.abs(a.X)>1.45 and math.abs(a.Y)<.2*math.abs(a.X),'Fork shoulders disappeared into the firing axis')
     elseif i>=2 and i<=s.forkSegments-2 then
-     check(math.abs(a.X)>2.65,'Fork narrowed before the contact approach')
+     check(math.abs(a.X)>1.95,'Fork narrowed before the contact approach')
     end
     if i<s.forkSegments then
      check((startOf(r.parts[6+i])-a).Magnitude<.00001,'Fork broke into detached fragments')
@@ -136,7 +136,7 @@ for _,e in ipairs(cases)do
     end
    end
    local left,right=r.parts[11],r.parts[23]
-   check((left.CFrame.Target-right.CFrame.Target).Magnitude-left.Size.Y>4.8,
+   check((left.CFrame.Target-right.CFrame.Target).Magnitude-left.Size.Y>3.1,
     'Fork lost the open midsection')
    check((startOf(r.parts[6])).Magnitude<.00001 and (startOf(r.parts[18])).Magnitude<.00001,
     'Fork begins at detached origins')
@@ -146,11 +146,11 @@ for _,e in ipairs(cases)do
   local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local midTier=s.tier>=4 and s.tier<=7
   local radial=midTier and rr*.60 or rr
-  local depth=travel*40
-  if s.tier>=9 then
-   local lead,tail=math.min(40*.18,7*.72),math.min(40*.10,7*.46)
-   depth=lead+travel*(40-lead-tail)
-   local envelope=math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .94 or 1.10),(40-depth)*.55)
+  local lead,tail=math.min(40*.18,7*.72),math.min(40*.10,7*.46)
+  local depth=lead+travel*(40-lead-tail)
+  do
+   local envelope=if s.tier>=9 then math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .46 or .50),(40-depth)*.55)
+    else math.min(7*(.28+.018*s.tier),depth*.22,(40-depth)*.35)
    radial=math.min(radial,envelope/radialByTier[s.tier])
   end
   if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif s.tier==9 then radial*=.70+.30*math.abs(math.cos(2*angle))
@@ -218,7 +218,7 @@ for _,e in ipairs(cases)do
      local radial=vec(point.X,point.Y,0)
      local depth=40*i/12
      check(near(point.Z,depth) and (previous-start).Magnitude<.00001,'Lightning disconnected along the shaft')
-     check(radial.Magnitude<=math.min(7*(solar and .47 or .43),depth*.22,(40-depth)*.35)+.00001,
+     check(radial.Magnitude<=math.min(7*(solar and .38 or .34),depth*.22,(40-depth)*.35)+.00001,
       'Lightning escaped its shaft envelope')
      steps[i]=vec(point.X-previous.X,point.Y-previous.Y,0)
      if i==6 then crestPoint=part end
@@ -326,7 +326,7 @@ do
       table.insert(silhouette,xy)
      end
     end
-    check(extent>width*.32 and extent<=width*(quiet and .50 or 1.14),'Caster marks collapse into the spine or overfill its shoulders')
+    check(extent>width*.28 and extent<=width*(quiet and .40 or .52),'Caster marks collapse into the spine or overfill its shoulders')
     for i,xy in ipairs(silhouette) do silhouette[i]=xy/extent end
     return silhouette
    end
@@ -374,7 +374,7 @@ for _,level in ipairs({90,100}) do
    for i=6,25 do
     local part=r.parts[i];local b=part.CFrame.Target;local a=part.CFrame.Position*2-b
     check(a.Z>0 and b.Z>0 and a.Z<length and b.Z<length,'High-tier collar swept behind the origin or across contact')
-    check(radial(a)<=math.min(a.Z*.27,7*1.10)+.001 and radial(b)<=math.min(b.Z*.27,7*1.10)+.001,
+    check(radial(a)<=math.min(a.Z*.27,7*.50)+.001 and radial(b)<=math.min(b.Z*.27,7*.50)+.001,
      'High-tier collar aperture clips the launch')
    end
    local strands,segments=spec.tier==10 and 2 or spec.strands,spec.tier==10 and 18 or 12
@@ -388,11 +388,34 @@ for _,level in ipairs({90,100}) do
      biggest=math.max(biggest,radial(b))
      previous=b
     end
-    check(biggest>=math.min(length*.065,2.2) and radial(previous)<.00001,'High-tier lightning lost forward expansion or contact convergence')
+    check(biggest>=math.min(length*.052,1.55) and radial(previous)<.00001,'High-tier lightning lost forward expansion or contact convergence')
    end
   end
   Visuals.Destroy(r)
  end
+end
+-- Sweep all rendered detail endpoints, including the gaps between the usual
+-- snapshot ages. The light shaft, not the imported texture's transparent
+-- padding, is the reference axis. Test both long-range and wall-clipped casts.
+for tier=0,10 do
+ local rig=Visuals.Create()
+ local width=4+3*math.max(0,tier*10-1)/99
+ for _,length in {2,12,54} do
+  Visuals.Update(rig,Vector3.zero,Vector3.zAxis,length,width,color,math.max(1,tier*10),false)
+  for step=0,16 do
+   Visuals.Animate(rig,rig.born+step*.217,Vector3.zero,false,true,false,false,false,nil,true)
+   for i,part in rig.parts do
+    if i==3 or i==4 then continue end
+    local tip=part.CFrame.Target
+    for _,point in {tip,part.CFrame.Position*2-tip} do
+     local radial=math.sqrt(point.X^2+point.Y^2)
+     check(radial<=math.min(width*.52,length*.225)+.001,'Decorative filament escaped the close envelope')
+     check(point.Z>=-.001 and point.Z<=length+.001,'Decoration crossed the contact plane')
+    end
+   end
+  end
+ end
+ Visuals.Destroy(rig)
 end
 Visuals.Clear();check(Visuals.Budget()==0,'Tier cleanup leaked')
 print('PASS '..checks..' authored tier/actual geometry assertions; mocked orientation')
@@ -419,12 +442,12 @@ def main():
   cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
   cases += [(style,visual.replace('local points=casterContours[tier]','local points=casterContours[1]'),'Two caster contours share the same firing-view silhouette'),
             (style,visual.replace('projectedLength/(width*3)','1'),'Foreshortened caster filament stayed heavy'),
-            (style,visual.replace('local roll=quiet and 0 or .13','local roll=.13'),'Reduced caster contour moves')]
+            (style,visual.replace('local roll=quiet and 0 or .19','local roll=.13'),'Reduced caster contour moves')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
             (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
             (style,visual.replace('collarRadius/math.sqrt(2)','collarRadius'),'Quiet crest escaped its existing radius')]
   cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('local ringWidth=support and .1 or .16+tier*.012','local ringWidth=support and .1 or .055+tier*.008'),'Readable collar thickness missing')]
-  cases += [(style,visual.replace('local depth=math.min(length*.20,r*1.25)','local depth=0'),'Sonic wave lacks side-view depth'),
+  cases += [(style,visual.replace('local depth=math.min(length*.20,r*2.3)','local depth=0'),'Sonic wave lacks side-view depth'),
             (style,visual.replace('local taper=1-(wave-1)*.13','local taper=1'),'Sonic harmonics lost spacing or taper'),
             (style,visual.replace('local waveColor=color:Lerp(black,.12)','local waveColor=color:Lerp(white,.65)'),'Sonic wave lost the equipped tint'),
             (style,visual.replace('local travel=(age*.70)%1','local travel=.42'),'Sonic wave did not travel'),
@@ -439,14 +462,14 @@ def main():
             (style,visual.replace('math.min(1,t*6,(1-t)*6)','math.min(1,t*6)'),'Fork strands failed to converge at impact'),
             (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
   cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),'Actual collar ignores'),
-            (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),'Actual collar ignores')]
+            (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),'Side-view collar sweep missing')]
   cases += [(style,visual.replace('if tier==10 then\n    -- Use the same filament allocation','if false then\n    -- Use the same filament allocation'),
              'Galactic finale did not draw two continuous 18-segment rails'),
             (style,visual.replace('local hand=rail==1 and 1 or -1','local hand=1'),
              'Galactic rails do not counter-wind'),
             (style,visual.replace('math.min(.42,width*.060,length*.068)','math.min(.18,width*.060,length*.068)'),
              'Galactic midshaft lost its visible rail weight')]
-  cases += [(style,visual.replace('if midTier then r*=.60 end',''),'Actual collar ignores'),
+  cases += [(style,visual.replace('if midTier then r*=.60 end','if midTier then r*=.1 end'),'Actual collar ignores'),
             (style,visual.replace('local support=midTier or high and ring>1','local support=high and ring>1'),'Readable collar thickness missing'),
             (style,visual.replace('local strandMaterial=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon',
                                   'local strandMaterial=Enum.Material.Neon'),'Solar strand is emissive'),
@@ -467,7 +490,12 @@ def main():
              'Solar crests did not travel independently of the angular bends'),
             (style,visual.replace('(.35+.65*edge)','1'),'Lightning lost weight or endpoint taper'),
             (style,visual.replace('color:Lerp(black,.16)','color:Lerp(white,.35)'),'Lightning lost its darker equipped tint')]
-  for st,vs,message in cases:
-   assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,(message,r.stdout+r.stderr)
+  cases += [(style,visual.replace('width*(.21+.075*math.sin(drift+.8))','width*(.60+.075*math.sin(drift+.8))'),
+             'Decorative filament escaped the close envelope'),
+            (style,visual.replace('.32+tier*.011','.54+tier*.048'),'Caster marks collapse'),
+            (style,visual.replace('width*.34,length*.21','width*.34,length*.7'),
+             'Decorative filament escaped the close envelope')]
+  for index,(st,vs,message) in enumerate(cases):
+   assert st!=style or vs!=visual;r=run(st,vs);assert r.returncode and message in r.stderr,(index,message,r.stdout+r.stderr)
   print('PASS',len(cases),'targeted silhouette controls')
 if __name__=='__main__':main()
