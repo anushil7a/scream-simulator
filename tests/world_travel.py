@@ -365,6 +365,33 @@ BOOTSTRAP_PREPARATION
 local function request()button.OnServerEvent.emit(player) end
 session.lastTravelCombatAt=clock
 advance(9.99);request()
+check(player.TravelStatus:find("Retry in 1s",1,true),"Final fraction still displayed a full combat lock")
+advance(.1)
+check(not player.TravelStatus:find("Request travel again",1,true),"Retry invited before request debounce expired")
+advance(.41)
+check(player.TravelStatus:find("Request travel again",1,true) and saveCalls==0 and #attempts==0,"Expiry started travel or failed to invite retry")
+local function lock()
+ session.lastTravelCombatAt=clock
+ request()
+ check(player.TravelStatus:find("Retry in 10s",1,true),"Missing combat retry countdown")
+end
+lock();advance(1.25)
+check(player.TravelStatus:find("Retry in 9s",1,true),"Countdown failed to tick")
+advance(6.3)
+check(player.TravelStatus:find("Retry in 3s",1,true),"Late callback showed stale time")
+player.TravelStatus="newer";advance(1.1)
+check(player.TravelStatus=="newer","Stale retry replaced a newer notice")
+lock();advance(.5);session.lastTravelCombatAt=clock;advance(1)
+check(player.TravelStatus:find("combat") and not player.TravelStatus:find("Retry"),"Renewed combat continued old retry countdown")
+lock();local character=player.Character;player.Character={};advance(1.1)
+check(not player.TravelStatus,"Respawn kept old countdown")
+player.Character=character
+lock();local prior=player.TravelStatus;player.Parent=nil;advance(11)
+check(player.TravelStatus==prior and saveCalls==0 and #attempts==0,"Departed player got a travel callback")
+player.Parent=players
+lock();prior=player.TravelStatus;players.PlayerRemoving.emit(player);advance(11)
+check(player.TravelStatus==prior,"Removal signal left countdown running")
+session.lastTravelCombatAt=clock;advance(9.99);request()
 check(saveCalls==0 and player.TravelStatus:find("combat"),"Recent combat escaped the 10-second lockout")
 advance(.51);session.sustained={protocol={active=true}};request()
 check(saveCalls==0 and player.TravelStatus:find("combat"),"An active beam escaped the travel gate")
@@ -852,10 +879,22 @@ run(peer_arrival, setup=PEER_SETUP, checks=PEER_CHECKS)
 run(GATE)
 start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
 end = server.index('local function arrivedFromAnotherPlace', start)
-run(GATE, checks=PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end]))
+prep = PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end])
+run(GATE, checks=prep)
+for original, mutation, reason in (
+    ('math.ceil(remaining)\n local revision', '10\n local revision', 'Final fraction still displayed a full combat lock'),
+    ('or player:GetAttribute("TravelStatus")~=revision', '', 'Stale retry replaced a newer notice'),
+    ('if seconds==1 then delay=', 'if false then delay=', 'Retry invited before request debounce expired'),
+    ('if not nextRequest[player] or player.Parent', 'if player.Parent', 'Removal signal left countdown running'),
+    ('left and latest==combatAt', 'left', 'Renewed combat continued old retry countdown'),
+    ('if player.Character~=character then', 'if false then', 'Respawn kept old countdown'),
+    ('player.Parent~=players or pending[player]', 'pending[player]', 'Departed player got a travel callback'),
+):
+    assert GATE.count(original) == 1, original
+    run(GATE.replace(original, mutation), checks=prep, expected=reason)
 for original, mutation, reason in (
     ('select("#",...)==0', 'true', 'Button accepted a caller-selected place'),
-    ('local reason=blocked(player,character)', 'local reason=nil', 'Button escaped the combat guard'),
+    ('local reason,remaining,combatAt=blocked(player,character)', 'local reason,remaining,combatAt=nil', 'Button escaped the combat guard'),
     ('tick>0 and tick~=lastTick', 'not lastTick', 'Missing or stale teleport countdown'),
     ('MOVEMENT_TOLERANCE=2.5', 'MOVEMENT_TOLERANCE=100', 'Movement did not cancel the button channel'),
     ('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or', 'Linked portal started travel for a replaced character'),
@@ -1111,7 +1150,7 @@ if '--negative-controls' in sys.argv:
     run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n      end',
                      'player:SetAttribute("TravelArrivalStatus",nil);player:SetAttribute("TravelStatus",nil)\n      end'),
         'Character removal cleared newer travel feedback')
-    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\nend', 'end'),
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n return revision', 'return revision'),
         'Portal result retained superseded arrival guidance')
     run(PORTAL.replace('part.CanQuery=false', 'part.CanQuery=true'), 'Gateway art changes collision or rays',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)

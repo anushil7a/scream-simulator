@@ -1219,9 +1219,9 @@ do
    end
    local protocol=s.sustained and s.sustained.protocol
    local remaining=10-(os.clock()-(s.lastTravelCombatAt or -math.huge))
-   if s.testBeam or s.voice.capture or (protocol and protocol.active) or remaining>0 then
-    return "Travel unavailable during combat. Wait 10 seconds after combat ends."
-   end
+   local combatNotice="Travel unavailable during combat. Wait 10 seconds after combat ends."
+   if s.testBeam or s.voice.capture or (protocol and protocol.active) then return combatNotice end
+   if remaining>0 then return combatNotice,remaining,s.lastTravelCombatAt end
    if Commerce.Busy(p) then return "Wait for your purchase to finish saving before travelling." end
   end
   travel.SetPreparation(function(p,character,requireSave,transferring)

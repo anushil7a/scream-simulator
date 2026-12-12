@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Combat lock and teleport
+
+In Hall 73fbe030b40b the button repeated the full ten-second rule after a test beam. In 57795ea4b4c1 the server reported 7 through 1 seconds and invited another request. Only a fresh click started the five-second stationary channel. The local rehearsal stayed in the Hall. Active attacks still show the quiet-time rule.
+
+Independent review caught an early invitation during the half-second request throttle. The final simulation verifies the last fraction of a second, immediate retry after the prompt, late callbacks, renewed combat, supersession, respawn and departure. Travel, notices, portal and paired builds passed. Desktop screenshots showed distinct single-line notices on the left. Physical controls, hosted transport and real saves remain untested here.
+
 ## High-tier spark contrast
 
 Local Hall af4b8aaf1a6a showed black fragments against the sky with the imported ribbons hidden. Disabling the four particle layers removed the fragments. Each inherited -5 light emission. Pair 73fbe030b40b sets their clones to 0.35 and floors ribbon emission at 0.18. A 0.55 ribbon trial washed out the helix.

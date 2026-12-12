@@ -26,8 +26,32 @@ end
 local function setTravelStatus(player,message)
  -- Carry the revision with the message so identical portal results still change the attribute.
  statusSerial+=1
- player:SetAttribute("TravelStatus",statusSerial.."|"..message)
+ local revision=statusSerial.."|"..message
+ player:SetAttribute("TravelStatus",revision)
  player:SetAttribute("TravelArrivalStatus",nil)
+ return revision
+end
+
+-- Only an explicit denied request starts feedback. Never queue a transfer.
+local function showRetry(player,character,remaining,combatAt)
+ local seconds=math.ceil(remaining)
+ local revision=setTravelStatus(player,("Recent combat. Retry in %ds"):format(seconds))
+ -- Wake just past the next whole second. Never invite a retry during debounce.
+ local delay=remaining-seconds+1+.02
+ if seconds==1 then delay=math.max(delay,nextRequest[player]-os.clock()) end
+ task.delay(delay,function()
+  if not nextRequest[player] or player.Parent~=players or pending[player] or player:GetAttribute("TravelStatus")~=revision then return end
+  if player.Character~=character then
+   player:SetAttribute("TravelStatus",nil)
+   return
+  end
+  local reason,left,latest=blocked(player,character)
+  if left and latest==combatAt then
+   showRetry(player,character,left,combatAt)
+  else
+   setTravelStatus(player,reason or "Combat lock ended. Request travel again.")
+  end
+ end)
 end
 
 local function clearPending(player,attempt)
@@ -126,7 +150,8 @@ local function requestTravel(player,prompt)
   serial+=1
   local attempt={id=serial}
   if combat then
-   local reason=blocked(player,character)
+   local reason,remaining,combatAt=blocked(player,character)
+   if remaining then showRetry(player,character,remaining,combatAt);return end
    if reason then setTravelStatus(player,reason);return end
    local origin,health=root.Position,human.Health
    local function interrupted()
