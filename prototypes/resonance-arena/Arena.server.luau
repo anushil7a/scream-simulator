@@ -224,7 +224,7 @@ for _,side in {-1,1} do
  local low=Vector3.new(side*139,20,front)
  local high=Vector3.new(side*80,98,front)
  stageBar(stage,"CanopyColumn",low,high,13,10,shell)
- stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4),high+Vector3.new(0,0,4),3,2,fascia)
+ stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4.2),high+Vector3.new(0,0,4.2),3,2,fascia)
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
@@ -255,7 +255,7 @@ for _,side in {-1,1} do
  local canopyDepth=264
  if side<0 then
   box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
-  box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+  box(gallery,"GalleryFascia",side*(edgeX+.8),49,z,2,2,281.6,fascia,false)
  else
   -- The outer ledger retains the pier tie; the exposed pitches form the soffit.
   box(gallery,"AcousticLedger",edgeX+41,49,z,8,4,canopyDepth,shell,false)
@@ -304,10 +304,11 @@ for _,bay in ipairs(Layout.Bays) do
  group.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  group.Parent=arena
  bays[bay]=group
- disk(group,"RecordOuter",Vector3.new(bay.x,.035,bay.z),67,.06,slate)
- disk(group,"RecordGroove",Vector3.new(bay.x,.067,bay.z),55,.06,trim)
- disk(group,"RecordInner",Vector3.new(bay.x,.099,bay.z),53.5,.06,slate)
- disk(group,"RecordLabel",Vector3.new(bay.x,.131,bay.z),20,.06,deck)
+ -- Keep the record stack above the crossing lane tops (y=.065).
+ disk(group,"RecordOuter",Vector3.new(bay.x,.075,bay.z),67,.06,slate)
+ disk(group,"RecordGroove",Vector3.new(bay.x,.107,bay.z),55,.06,trim)
+ disk(group,"RecordInner",Vector3.new(bay.x,.139,bay.z),53.5,.06,slate)
+ disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,deck)
 end
 for _,cover in ipairs(Layout.Speakers) do
  local nearest,distance

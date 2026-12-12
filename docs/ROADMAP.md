@@ -12,6 +12,12 @@ For each batch reproduce the problem, test the actual player entry point, compar
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Hall surface review · December 12
+
+Local Hall rehearsal 80c8deb96715 failed the Studio server probe at the west gallery fascia, stage column trim and center lanes crossing record rims. Both worlds rebuilt as 799fe1c5e18c. Run `tests/hall_surface_clearance.luau` on the Studio playtest server in the unpublished Hall. All 39 checks passed on the rebuild. Hall map, portal and world travel tests passed with negative controls.
+
+Terra compared fixed views from (-350,46,12), (88,56,-302) and (13,10,260). The trim edges looked cleaner and the blue line stopped at the rim. Tier lighting differed between captures despite unchanged seating and lighting code. Next, check motion from player height and inspect the seating at multiple distances. Still images cannot rule out other flicker.
+
 ## Teleport and notices · December 12
 
 In local rehearsal `e83f180df56a`, Studio mouse input opened Menu → Teleport → Travel to Overworld. The server sent 5 through 1 and the client displayed each in a 360×44 notice at (16,252). Standing still completed the rehearsal. Walking cancelled a second attempt. The ten-second combat lock remains. Notices prefer the left and retain compact fallbacks when controls need space. Standalone Hall keeps Rules. Independent screenshot review found no clipping, with unused menu space remaining. The Studio notice fixture passed 567 checks across 48 simulated warning cases. After Studio testing, independent review caught a narrow desktop overlap. Final rehearsal pair 80c8deb96715 built successfully with an 8 px aim-card gap at 900x640 verified by simulation and a negative control. Studio was not rerun after that correction. No hosted round trip or physical device test in this batch.
