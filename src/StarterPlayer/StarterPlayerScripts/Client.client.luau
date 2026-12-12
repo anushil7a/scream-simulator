@@ -1802,21 +1802,39 @@ do
  testContent.XP.Modal=true
  do
   local TestBeamTools=loadClientDependency(script.Parent,"TestBeamTools");if not clientCheckpoint() then return end
-  -- Use the last world cursor position while the tester operates the panel.
-  -- Touch and gamepad aim through the camera center.
-  local lastWorldPixel
+  -- Remember a deliberate pause before the mouse crosses the world to click
+  -- Test Beam. Only use it on panel entry, never to smooth a moving shot.
+  local lastWorldPixel,anchor,settled,aimCamera,aimSize
+  local anchorAt,settledAt=0,0
+  local function clearTestAim()
+   lastWorldPixel,anchor,settled,aimCamera,aimSize=nil,nil,nil,nil,nil
+  end
   local function testAimPixel(camera)
    local center=camera.ViewportSize/2
-   if usesCenterAim() then lastWorldPixel=nil;return center end
+   if usesCenterAim() then clearTestAim();return center end
+   if camera~=aimCamera or camera.ViewportSize~=aimSize then
+    clearTestAim()
+    aimCamera,aimSize=camera,camera.ViewportSize
+   end
    local mouse=UIS:GetMouseLocation()
    local corner,size=devPanel.AbsolutePosition,devPanel.AbsoluteSize
    -- AbsolutePosition shares the Roblox GUI inset; mouse and camera share the full viewport.
    local left,top=corner.X-aimGui.AbsolutePosition.X,corner.Y-aimGui.AbsolutePosition.Y
-   if mouse.X<left or mouse.X>=left+size.X or mouse.Y<top or mouse.Y>=top+size.Y then
+   local now=os.clock()
+   if mouse.X<0 or mouse.Y<0 or mouse.X>=aimSize.X or mouse.Y>=aimSize.Y then
+    clearTestAim();return center
+   elseif mouse.X<left or mouse.X>=left+size.X or mouse.Y<top or mouse.Y>=top+size.Y then
     lastWorldPixel=mouse
+    if not anchor or math.abs(mouse.X-anchor.X)>4 or math.abs(mouse.Y-anchor.Y)>4 then
+     anchor,anchorAt=mouse,now
+    elseif now-anchorAt>=.12 then
+     settled,settledAt=mouse,now
+    end
+   else
+    if settled and now-settledAt<=.6 then lastWorldPixel=settled end
+    anchor,settled=nil,nil
    end
-   if lastWorldPixel and lastWorldPixel.X>=0 and lastWorldPixel.Y>=0 and lastWorldPixel.X<camera.ViewportSize.X and lastWorldPixel.Y<camera.ViewportSize.Y then return lastWorldPixel end
-   return center
+   return lastWorldPixel or center
   end
   local testAim=label(aimGui,"+",UDim2.fromOffset(28,28),UDim2.new(.5,-14,.5,-14),26,gold)
   testAim.Name="TestBeamCrosshair";testAim.TextXAlignment=Enum.TextXAlignment.Center;testAim.Visible=false
@@ -1860,7 +1878,7 @@ do
    local allowed=academy.testToolsAllowed()
    academy.layoutTestCommands(allowed)
    for _,control in ipairs(previewControls) do if control.Visible~=allowed then control.Visible=allowed end end
-   if not allowed then testBeam:Stop();testAim.Visible=false;testAimHint.Visible=false end
+   if not allowed then clearTestAim();testBeam:Stop();testAim.Visible=false;testAimHint.Visible=false end
   end
   connectClient(remotes:GetAttributeChangedSignal("TestToolsAvailable"),academy.refreshTesterTools)
   academy.refreshTesterTools()
@@ -1873,7 +1891,7 @@ do
     local pixel=testAimPixel(workspace.CurrentCamera)
     testAim.Position=UDim2.fromOffset(pixel.X-14,pixel.Y-14)
     testAimHint.Position=UDim2.fromOffset(pixel.X-50,pixel.Y+18)
-   else lastWorldPixel=nil end
+   else clearTestAim() end
    local damaging=data.testBeamDamageAvailable==true
    local description=damaging and (localFlightTools and "Hits bosses and test players" or "Hits other testers in PvP") or "Preview · no damage"
    if explanation.Text~=description then explanation.Text=description end
@@ -1887,11 +1905,15 @@ do
     or damaging and (localFlightTools and "Enter the boss ring at its level." or "Both players need a test session.")
     or (usesCenterAim() and "Aim with the crosshair." or "Click Test Beam, then move the mouse.")
   end)
-  connectClient(devPanel:GetPropertyChangedSignal("Visible"),function() if not devPanel.Visible then testBeam:Stop() end end)
-  connectClient(UIS.WindowFocusReleased,function() testBeam:Stop() end)
-  connectClient(GuiService.MenuOpened,function() testBeam:Stop() end)
-  connectClient(p.CharacterRemoving,function() testBeam:Stop() end)
-  ownClient(function() testBeam:Stop() end)
+  local function resetPreview()
+   clearTestAim()
+   testBeam:Stop()
+  end
+  connectClient(devPanel:GetPropertyChangedSignal("Visible"),function() if not devPanel.Visible then resetPreview() end end)
+  connectClient(UIS.WindowFocusReleased,resetPreview)
+  connectClient(GuiService.MenuOpened,resetPreview)
+  connectClient(p.CharacterRemoving,resetPreview)
+  ownClient(resetPreview)
  end
 end
 local testButton=button(gui,"TestToggle","TEST TOOLS",UDim2.fromOffset(112,32),UDim2.new(1,-126,0,14),function() if not academy.canShowTestLauncher() then return end;devPanel.Visible=not devPanel.Visible;if devPanel.Visible then closeMenu() end end);testButton.Visible=false;testButton.ZIndex=11;academy.surface(testButton)

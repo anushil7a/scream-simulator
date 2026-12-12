@@ -1,12 +1,18 @@
 # Owner playtest batches — November 11, 2026
 
+## Starting Test Beam from the panel · December 12
+
+In local Hall c874577e4516, a Studio mouse sweep to the button moved the initial shot to the panel edge. A temporary server listener captured the actual Action event. Projected into the unchanged camera viewport, the first six aim points were (1786.2, 316.3) after holding at (1160, 328). The same input on 86ed84bd71c1 produced (1160, 328) for all six. Returning the cursor to the world in a second cast steered to (885, 280) by sample six. Viewport coordinates include the 58-pixel Studio inset.
+
+This remembers a screen position only. Camera movement can change the world point. Touch and controller still aim at center. No changes to live voice input, server validation or damage. The simulated UI checks cover slow crossings, revocation, focus, menu, respawn, viewport changes and steering. Hosted latency and physical controllers remain untested.
+
 ## Reticle contrast · December 12
 
 The gold plus and TEST AIM label washed out when the level-100 beam crossed them in Hall rehearsal 54e45503e482. Local pair c874577e4516 adds dark text outlines to those two labels and the centered gameplay crosshair. Studio mouse input opened Test Tools, scrolled to Level 100, set 100% power and clicked Test Beam in both Halls. The test marker held the same position and its stroke transparency changed from 1 to 0. Terra found the marker and hint clearer against the yellow core in sampled frames. The burst still crowds the marker. Check live voice casts and centered phone/controller aim separately. The test panel uses a temporary level.
 
 ## Firing the beam tiers
 
-In the previous Studio Hall, the Test Beam button deliberately produced a silent cast and always fired through the viewport center. Several tiers also shared a nearly identical shaft in reduced-effects mode. To compare tiers in the local Hall, open Test Tools, enter a temporary test session, set the power once, and use the same camera and target for each level. Click Test Beam to begin a cast. Move the mouse to steer. The panel keeps the last world aim point while the cursor passes over its controls. Touch and controller use the centered crosshair.
+In the previous Studio Hall, the Test Beam button deliberately produced a silent cast and always fired through the viewport center. Several tiers also shared a nearly identical shaft in reduced-effects mode. To compare tiers in the local Hall, open Test Tools, enter a temporary test session, set the power once, and use the same camera and target for each level. Click Test Beam to begin a cast. Move the mouse to steer. Hold the mouse steady on a target for at least 120 ms and move onto the panel within 600 ms. The marker holds that screen position while you use the controls. Otherwise it uses the last world pixel, or the center if none is available. Touch and controller use the centered crosshair.
 
 The starter keeps a narrow shaft. The first unlock introduces an arch, followed by staggered waves, a fork, a bolt, a three-way flare, a crescent, a prism, a lower halo, a crown and the final spiral. The shooter sees the tier silhouette between the muzzle and the target. Reduced effects use four static parts. The damage volume, range, four-second maximum, five-second cooldown, and yellow base stay the same as before this visual update. Existing purchased tints still apply.
 

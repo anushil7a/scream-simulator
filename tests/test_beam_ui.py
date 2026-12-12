@@ -85,6 +85,45 @@ data.testBeamActive=true;data.testBeamPower=90;connections.tick()
 local actual=false;for _,v in ipairs(controls)do if v.Text=='Active: 90% · preview' then actual=true end end
 check(actual,'Acknowledged power missing')
 controls.TestBeam.call();check(last()[1]=='TestBeamStop','Click did not stop')
+-- A mouse travels through world pixels on the way to the panel.
+data.testBeamActive=false
+local function hover(x,y,elapsed)
+ mouse={X=x,Y=y};now+=elapsed;connections.tick()
+end
+local function approach()
+ hover(620,182,.02);hover(622,183,.18)
+ hover(450,175,.04);hover(198,150,.04);hover(95,150,.04)
+end
+approach()
+check(crosshair.Position.X==608,'Panel approach lost settled aim')
+now+=1;controls.TestBeam.call()
+check(rayX==622 and rayY==183,'Button cast started at the panel edge')
+hover(90,148,.11)
+check(rayX==622 and rayY==183,'Panel pulse left the settled aim')
+hover(375,268,.11)
+check(rayX==375 and rayY==268,'Settling delayed active steering')
+controls.TestBeam.call()
+for _,reset in {'blur','menu','respawn','visible'} do
+ approach()
+ if reset=='visible' then devPanel.Visible=false end
+ connections[reset]();devPanel.Visible=true
+ controls.TestBeam.call()
+ check(rayX==400 and rayY==300,'Stale panel aim after '..reset)
+ controls.TestBeam.call()
+end
+approach()
+capability=false;academy.refreshTesterTools();capability=true;academy.refreshTesterTools()
+controls.TestBeam.call();check(rayX==400 and rayY==300,'Revocation retained a stale target')
+controls.TestBeam.call();capability=nil
+approach()
+workspace.CurrentCamera.ViewportSize=setmetatable({X=480,Y=300},getmetatable(view))
+controls.TestBeam.call();check(rayX==240 and rayY==150,'Resizing retained a stale target')
+controls.TestBeam.call();workspace.CurrentCamera.ViewportSize=view
+hover(602,178,.05);hover(602,178,.15);hover(320,170,.8);hover(95,150,.05)
+controls.TestBeam.call()
+check(rayX==320,'Old idle target captured a later panel visit')
+controls.TestBeam.call()
+connections.blur()
 for _,signal in ipairs({'visible','blur','menu','respawn'})do
  data.testBeamActive=false;devPanel.Visible=true;controls.TestBeam.call()
  if signal=='visible' then devPanel.Visible=false end
@@ -156,15 +195,15 @@ updated=nil;effect('TestBeam',8,20);check(updated==nil and removed=='test:8','Un
 effect('TestBeam',7,0,100,6);check(removed=='test:7' and audioRemoved[1]=='test:7' and #pulses==2,'Zero length not cleared')
 print('PASS '..checks..' actual Test Beam UI/audition checks; mocked services and layout')
 '''.replace('__EFFECT_FRAGMENT__',fx)
-def run(fragment, removed=None):
+def run(fragment, removed=None, expected="Aim contrast lost against bright beams"):
     with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
         path=Path(f.name)
         f.write(setup+fragment+checks)
     try:
         result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
         if removed:
-            assert result.returncode and 'Aim contrast lost against bright beams' in result.stderr, result.stderr
-            print('PASS contrast control:',removed)
+            assert result.returncode and expected in result.stderr, result.stderr
+            print('PASS control:',removed)
         else:
             assert result.returncode == 0, result.stderr
             print(result.stdout.strip())
@@ -177,3 +216,10 @@ if '--negative-controls' in sys.argv:
         stroke=target+'.TextStrokeTransparency=0'
         assert (live+ui).count(stroke)==1
         run((live+ui).replace(stroke,target+'.TextStrokeTransparency=1'),target)
+    for old,new,error in [
+        ('now-settledAt<=.6','false','Panel approach lost settled aim'),
+        ('now-settledAt<=.6','true','Old idle target captured a later panel visit'),
+        ('if not allowed then clearTestAim();','if not allowed then ','Revocation retained a stale target'),
+    ]:
+        assert ui.count(old)==1
+        run(live+ui.replace(old,new),error,error)
