@@ -70,8 +70,11 @@ local function unchanged(a,b,highSpec,lensAlpha,motif,age)
     check(b[i].Size.Y>0 and b[i].Size.Y<=.37 and b[i].Size.Y==b[i].Size.Z and b[i].Transparency>=.10 and b[i].Transparency<=.39,'Lightning exceeded stroke budget')
    elseif arc and motif.tier==6 and key=='Material' then
     check(p.Material==Enum.Material.Neon and b[i].Material==Enum.Material.SmoothPlastic,'Solar strand material changed outside its intended transition')
-   elseif bolt and (key=='CFrame' or key=='Size') then
-    check(near(b[i].Size.Y,.08+motif.tier*.006) and near(b[i].Size.Z,b[i].Size.Y),'Branch thickness changed')
+   elseif bolt and (key=='CFrame' or key=='Size' or key=='Transparency') then
+    local tip=(i-strandEnd)%2==0
+    local maximum=(.08+motif.tier*.006)*(tip and .66 or 1)
+    check(near(b[i].Transparency,(motif.tier>=8 and .55 or .3)+(tip and .1 or 0)),'Branch fade lost')
+    check(b[i].Size.Y>=maximum*.699 and b[i].Size.Y<=maximum+.0001 and near(b[i].Size.Z,b[i].Size.Y),'Branch thickness changed')
    elseif motif and i>=6 and i<=5+motif.rings*10+motif.strands*12 and key=='Size' and not support then
     if ribbon and highSpec.tier==10 then
      check(b[i].Size.Y==b[i].Size.Z and b[i].Size.Y>=.19 and b[i].Size.Y<=.42,'Galactic rail outside its thickness budget')
@@ -188,13 +191,15 @@ for _,level in ipairs({40,50,60,70,80,90,100}) do
    check(radius<=5*.225+.00001 and radius>math.sqrt(foot.X^2+foot.Y^2) and radius>math.sqrt(tip.X^2+tip.Y^2)
     and tip.Z<=30 and foot.Z>=0,'Branch escaped its near-shaft envelope')
    local sample=samples[slot]
-   if not sample then sample={radius,radius,joint.Z-foot.Z,joint.Z-foot.Z};samples[slot]=sample end
+   if not sample then sample={radius,radius,joint.Z-foot.Z,joint.Z-foot.Z,a.Size.Y,a.Size.Y};samples[slot]=sample end
    sample[1]=math.min(sample[1],radius);sample[2]=math.max(sample[2],radius)
+   sample[5]=math.min(sample[5],a.Size.Y);sample[6]=math.max(sample[6],a.Size.Y)
    sample[3]=math.min(sample[3],joint.Z-foot.Z);sample[4]=math.max(sample[4],joint.Z-foot.Z)
   end
  end
  for _,s in pairs(samples) do
   check(s[2]-s[1]>.12 and s[4]-s[3]>.12,'Lightning just rotates or slides a fixed branch')
+  check(s[6]-s[5]>.005,"Branch stroke stayed static")
  end
  Visuals.Destroy(r)
 end
@@ -328,11 +333,12 @@ def main():
     run(source, baseline)
     if args.negative_controls:
         cases = [
+            ('(.85+.15*math.sin(drift+.8))','.85','Branch stroke stayed static'),
             ('drift=age*5.2+bolt*2.4', 'drift=bolt*2.4', 'Lightning just rotates or slides a fixed branch'),
             ('bolt*2*math.pi/bolts', 'bolt*math.pi/bolts', 'Supernova rays lost their three-way radial spread'),
             ('(bolt-1)*math.pi+pair*math.pi*.5', '(bolt-1)*math.pi*.5+pair*math.pi*.5', 'Prism pulse lost its opposing pair'),
             ('width*(.17+.055*math.sin(drift+.8))', 'width*(.55+.10*math.sin(drift+.8))', 'Branch escaped its near-shaft envelope'),
-            ('line(rig,elbow,tip,weight,color,alpha,material)', 'line(rig,foot,tip,weight,color,alpha,material)', 'Branch legs lost their common moving elbow'),
+            ('line(rig,elbow,tip,weight*.66,color,alpha+.1,material)', 'line(rig,foot,tip,weight*.66,color,alpha+.1,material)', 'Branch legs lost their common moving elbow'),
             ('detailed and 1.35 or 1.65', 'detailed and 1.36 or 1.65', 'Original beam property changed'),
             ('now<(rig.nextContact or -math.huge)', 'false', 'Rate limit accepted'),
             ('now>=rig.contactBorn+.28', 'now>rig.contactBorn+.28', 'Contact TTL boundary'),

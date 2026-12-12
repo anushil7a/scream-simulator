@@ -608,7 +608,7 @@ local casterContours={
 }
 local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,fork,spread)
  local points=casterContours[tier]
- local reach=math.min(length*.12,width*(quiet and .32 or .32+tier*.011))
+ local reach=math.min(length*.10,width*(quiet and .24 or .24+tier*.003))
  local roll=quiet and 0 or .19*math.sin(age*(.75+tier*.10))
  local c,s=math.cos(roll),math.sin(roll)
  local across=(right*c+up*s)*reach
@@ -618,11 +618,13 @@ local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,co
  local material=quiet and Enum.Material.SmoothPlastic or Enum.Material.Neon
  local function point(p)
   -- A ripple runs along the filament; shared junctions still meet under motion.
-  local ripple=quiet and 0 or .12*(math.sin(14*p[3]-age*4)-math.sin(14*p[3]))
+  local ripple=quiet and 0 or .14*(math.sin(18*p[3]-age*6)-math.sin(18*p[3]))
   return origin+dir*(length*p[3])+across*(p[1]+ripple*p[2])+vertical*(p[2]-ripple*p[1])
  end
  local function segment(i)
-  line(rig,point(points[i]),point(points[i+1]),stroke,color,alpha,material)
+  -- A glint travels through the bends without flashing the entire shaft.
+  local charge=quiet and 0 or .5-.5*math.cos(age*8-points[i][3]*15)
+  line(rig,point(points[i]),point(points[i+1]),stroke*(1-.22*charge),color,alpha+.065*charge,material)
  end
  segment(1);segment(3)
  line(rig,origin,origin+dir*length,radius*(fork and .047 or .13),color,fork and .84 or .36)
@@ -746,11 +748,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    local function crownRadius(depth)
     -- High-tier detail emerges from the shaft as it gains distance from the camera.
     -- Limit the widest span near the caster and reconverge near the target.
-    return math.min(depth*(tier==9 and .18 or .22),width*(tier==9 and .46 or .50),(length-depth)*.55)
+    return math.min(depth*(tier==9 and .18 or .22),width*(tier==9 and .28 or .30),(length-depth)*.55)
    end
    local function collarOffset(angle,r,depth)
     -- Converge before the endpoint and keep short casts inside their footprint.
-    local cap=if crown then crownRadius(depth) else math.min(width*(.28+.018*tier),depth*.22,(length-depth)*.35)
+    local cap=if crown then crownRadius(depth) else math.min(width*(.22+.008*tier),depth*.22,(length-depth)*.35)
     r=math.min(r,cap/spec.motif.radial)
     if spec.collar=="diamond" then r/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
     elseif tier==9 then r*=.70+.30*math.abs(math.cos(2*angle))
@@ -850,7 +852,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       local crest=solar and (.5+.5*math.cos(t*math.pi*2-age*2.5+phaseOffset)) or 1
       local edge=math.sin(t*math.pi)
       local taper=if tier==5 then t^.7*edge^.32 elseif tier==9 then (1-t)^.62 else edge^.56
-      local reach=math.min(depth*.22,(length-depth)*.35,width*(solar and .38 or .34),radius*.90*taper)
+      local reach=math.min(depth*.22,(length-depth)*.35,width*(solar and .35 or .32),radius*.90*taper)
       reach*=span*(.68+.24*bend)*(solar and (.58+.42*crest) or 1)
       local point=origin+dir*depth+offset(phase,reach)
       -- Carry a tapered pulse through the corners without spawning extra parts.
@@ -892,11 +894,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      local foot=origin+dir*(head-span)+offset(angle,base)
      local elbow=origin+dir*(head-span*(.54+.16*math.cos(drift)))+offset(angle+.35*math.sin(drift*1.3),bend)
      local tip=origin+dir*head+offset(angle+.18,base*.65)
-     local weight=.08+tier*.006
+     local weight=(.08+tier*.006)*(.85+.15*math.sin(drift+.8))
      local alpha=high and .55 or .3
      local material=high and Enum.Material.SmoothPlastic or nil
      line(rig,foot,elbow,weight,color,alpha,material)
-     line(rig,elbow,tip,weight,color,alpha,material)
+     line(rig,elbow,tip,weight*.66,color,alpha+.1,material)
     end
    else
     for i=1,spec.sparks do

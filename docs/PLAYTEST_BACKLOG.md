@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam spacing · December 12
+
+In Studio, rotated synthetic casts across 21 poses per tier. Maximum sampled segment endpoint radius at level 100 fell from 3.5 to 2.1 studs at width 7. This measures centerlines, excluding texture padding and glow. Matched 40/80/100 captures at 0.67 s passed independent visual review. In the Overworld iPhone 13 simulator, used scripted menu scrolling and actual Test Tools button clicks. Level 100 fired twice. On the second shot VoiceEnergy parts were present for 237 Heartbeats and cleared afterward.
+
+Both rehearsal worlds built from isolated source, excluding unrelated staging edits. All 14 beam Python suites plus high_tier_clarity passed after correcting the stale tip opacity expectation. Tier geometry doubles covered both views and clipped shots with 46 negative controls. Independent code re-review passed. Still check fast aim sweeps and crowded targets with real voice and a second device.
+
 ## Nexus directory
 
 The old Hall sign in 27dab6048aa3 extended past the tablet viewport and crossed the training board on approach. In local pair a2ebf8215d5f the existing header and arrow share an 11.6-stud width on the staged directory. The fallback City keeps its gate sign. No portal anchor, collision or range changes.

@@ -35,7 +35,7 @@ local function hierarchy(rig,spec,tint,age)
     check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(black,.16)) and near(p.Transparency,.245-.145*math.cos(phase)),'High-tier lightning hierarchy changed')
    end
   elseif i>ribbonEnd then
-   check(p.Material==Enum.Material.SmoothPlastic and equal(p.Color,tint) and p.Transparency==.55,'High-tier corona competed with contact')
+   check(p.Material==Enum.Material.SmoothPlastic and equal(p.Color,tint) and near(p.Transparency,(i-ribbonEnd)%2==0 and .65 or .55),'High-tier corona competed with contact')
   end
  end
  local bright=0;for i=6,#rig.parts do if rig.parts[i].Material==Enum.Material.Neon then bright+=1 end end

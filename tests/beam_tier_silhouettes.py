@@ -149,8 +149,8 @@ for _,e in ipairs(cases)do
   local lead,tail=math.min(40*.18,7*.72),math.min(40*.10,7*.46)
   local depth=lead+travel*(40-lead-tail)
   do
-   local envelope=if s.tier>=9 then math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .46 or .50),(40-depth)*.55)
-    else math.min(7*(.28+.018*s.tier),depth*.22,(40-depth)*.35)
+   local envelope=if s.tier>=9 then math.min(depth*(s.tier==9 and .18 or .22),7*(s.tier==9 and .28 or .30),(40-depth)*.55)
+    else math.min(7*(.22+.008*s.tier),depth*.22,(40-depth)*.35)
    radial=math.min(radial,envelope/radialByTier[s.tier])
   end
   if e[5]=='diamond' then radial/=math.abs(math.cos(angle))+math.abs(math.sin(angle)) elseif s.tier==9 then radial*=.70+.30*math.abs(math.cos(2*angle))
@@ -188,7 +188,7 @@ for _,e in ipairs(cases)do
       check((rail==1 and turn>0) or (rail==2 and turn<0),'Galactic rails do not counter-wind')
      end
      if i==9 then
-      check(part.Size.Y>=.35 and radial.Magnitude>=2,'Galactic midshaft lost its visible rail weight')
+      check(part.Size.Y>=.35 and radial.Magnitude>=1.52,'Galactic midshaft lost its visible rail weight')
       local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .22 or .42)
       check(near(part.Color.R,gold.R) and near(part.Color.G,gold.G) and near(part.Color.B,gold.B),
        'Galactic rail lost the equipped tint')
@@ -218,7 +218,7 @@ for _,e in ipairs(cases)do
      local radial=vec(point.X,point.Y,0)
      local depth=40*i/12
      check(near(point.Z,depth) and (previous-start).Magnitude<.00001,'Lightning disconnected along the shaft')
-     check(radial.Magnitude<=math.min(7*(solar and .38 or .34),depth*.22,(40-depth)*.35)+.00001,
+     check(radial.Magnitude<=math.min(7*(solar and .35 or .32),depth*.22,(40-depth)*.35)+.00001,
       'Lightning escaped its shaft envelope')
      steps[i]=vec(point.X-previous.X,point.Y-previous.Y,0)
      if i==6 then crestPoint=part end
@@ -326,12 +326,15 @@ do
       table.insert(silhouette,xy)
      end
     end
-    check(extent>width*.28 and extent<=width*(quiet and .40 or .52),'Caster marks collapse into the spine or overfill its shoulders')
+    check(extent>width*.21 and extent<=width*.32,'Caster marks collapse into the spine or overfill its shoulders')
     for i,xy in ipairs(silhouette) do silhouette[i]=xy/extent end
     return silhouette
    end
    profiles[quiet]=sample(0)
+   local firstAlpha=r.parts[1].Transparency
    local later=sample(.9)
+   local alphaChange=math.abs(firstAlpha-r.parts[1].Transparency)
+   check(if quiet then alphaChange<.00001 else alphaChange>.0001,'Caster pulse ignored motion preference')
    if quiet then check(#r.parts==4,'Quiet caster exceeded its existing part budget') end
    for i,v in ipairs(later) do
     local change=(profiles[quiet][i]-v).Magnitude
@@ -402,17 +405,19 @@ for tier=0,10 do
  local width=4+3*math.max(0,tier*10-1)/99
  for _,length in {2,12,54} do
   Visuals.Update(rig,Vector3.zero,Vector3.zAxis,length,width,color,math.max(1,tier*10),false)
+  for _,own in {true,false} do
   for step=0,16 do
-   Visuals.Animate(rig,rig.born+step*.217,Vector3.zero,false,true,false,false,false,nil,true)
+   Visuals.Animate(rig,rig.born+step*.217,Vector3.zero,false,true,false,false,false,nil,own)
    for i,part in rig.parts do
     if i==3 or i==4 then continue end
     local tip=part.CFrame.Target
     for _,point in {tip,part.CFrame.Position*2-tip} do
      local radial=math.sqrt(point.X^2+point.Y^2)
-     check(radial<=math.min(width*.52,length*.225)+.001,'Decorative filament escaped the close envelope')
+     check(radial<=math.min(width*.34,length*.225)+.001,'Decorative filament escaped the close envelope '..tier..' '..i..' '..radial/width)
      check(point.Z>=-.001 and point.Z<=length+.001,'Decoration crossed the contact plane')
     end
    end
+  end
   end
  end
  Visuals.Destroy(rig)
@@ -439,14 +444,14 @@ def main():
   plain=visual.replace(fade,'').replace('color,.26+.74*fade)','color,.26+travel*.32)')
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
-  cases=[(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
+  cases=[(style,visual.replace('age*8-points[i][3]*15','-points[i][3]*15'),'Caster pulse ignored motion preference'),(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
   cases += [(style,visual.replace('local points=casterContours[tier]','local points=casterContours[1]'),'Two caster contours share the same firing-view silhouette'),
             (style,visual.replace('projectedLength/(width*3)','1'),'Foreshortened caster filament stayed heavy'),
             (style,visual.replace('local roll=quiet and 0 or .19','local roll=.13'),'Reduced caster contour moves')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
             (style,visual.replace('Enum.PartType.Block,Vector3.new(span,side,side)','Enum.PartType.Cylinder,Vector3.new(span,side,side)'),'Quiet crest escaped its existing radius'),
             (style,visual.replace('collarRadius/math.sqrt(2)','collarRadius'),'Quiet crest escaped its existing radius')]
-  cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)',''),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('local ringWidth=support and .1 or .16+tier*.012','local ringWidth=support and .1 or .055+tier*.008'),'Readable collar thickness missing')]
+  cases += [(style,visual.replace('r*=motif.radial',''),'Actual collar ignores'),(style,visual.replace('*(tier>=1 and 1.25 or 1)','*.5'),'Actual collar ignores'),(style,visual.replace('math.cos(angle)*r*.75','0'),'Side-view collar sweep missing'),(style,visual.replace('local ringWidth=support and .1 or .16+tier*.012','local ringWidth=support and .1 or .055+tier*.008'),'Readable collar thickness missing')]
   cases += [(style,visual.replace('local depth=math.min(length*.20,r*2.3)','local depth=0'),'Sonic wave lacks side-view depth'),
             (style,visual.replace('local taper=1-(wave-1)*.13','local taper=1'),'Sonic harmonics lost spacing or taper'),
             (style,visual.replace('local waveColor=color:Lerp(black,.12)','local waveColor=color:Lerp(white,.65)'),'Sonic wave lost the equipped tint'),
@@ -492,7 +497,7 @@ def main():
             (style,visual.replace('color:Lerp(black,.16)','color:Lerp(white,.35)'),'Lightning lost its darker equipped tint')]
   cases += [(style,visual.replace('width*(.17+.055*math.sin(drift+.8))','width*(.60+.075*math.sin(drift+.8))'),
              'Decorative filament escaped the close envelope'),
-            (style,visual.replace('.32+tier*.011','.54+tier*.048'),'Caster marks collapse'),
+            (style,visual.replace('.24+tier*.003','.54+tier*.048'),'Caster marks collapse'),
             (style,visual.replace('width*.34,length*.21','width*.34,length*.7'),
              'Decorative filament escaped the close envelope')]
   for index,(st,vs,message) in enumerate(cases):

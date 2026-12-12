@@ -53,13 +53,13 @@ for _,level in ipairs({1,40,100})do
    local radius=rr
    local depth=5.04+travel*(40-5.04-3.22)
    if spec.tier>=9 then
-    local maximum=math.min(depth*(spec.tier==9 and .18 or .22),7*(spec.tier==9 and .46 or .50),(40-depth)*.55)
+    local maximum=math.min(depth*(spec.tier==9 and .18 or .22),7*(spec.tier==9 and .28 or .30),(40-depth)*.55)
     local lobes=spec.tier==9 and (.70+.30*math.abs(math.cos(2*angle))) or (.72+.28*(.5+.5*math.cos(angle*5)))
     radius=math.min(radius*spec.motif.radial,maximum)*lobes
     local sweep=math.sin(2*angle)*math.min(depth*.35,(40-depth)*.5,radius*(spec.tier==9 and .28 or .36))
     return Vector3.new(math.cos(angle)*radius,math.sin(angle)*radius,sweep)
    end
-   radius=math.min(radius,math.min(7*(.28+.018*spec.tier),depth*.22,(40-depth)*.35)/spec.motif.radial)
+   radius=math.min(radius,math.min(7*(.22+.008*spec.tier),depth*.22,(40-depth)*.35)/spec.motif.radial)
    if spec.collar=='diamond' then radius/=math.abs(math.cos(angle))+math.abs(math.sin(angle))
    elseif spec.collar=='star' then radius*=.72+.28*(.5+.5*math.cos(angle*5)) end
    local sweep=spec.collar=='diamond' and .75*math.cos(angle)*radius or 0
