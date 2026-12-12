@@ -479,8 +479,22 @@ local signZ=edgeZ-54
 for _,x in {24,32} do
  box(rally,"SignBracket",x,11.15,signZ,.45,2.3,.6,trim,false)
 end
-local rallyBoard=sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+local rallyBoard,rallyHint=sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
 
+-- Paired Halls have no NPC opponents. Keep the existing sign useful between matches.
+if crossPlace then
+ local players=game:GetService("Players")
+ local function updateRally(leaving)
+  local count=0
+  for _,player in players:GetPlayers() do
+   if player~=leaving then count+=1 end
+  end
+  rallyHint.Text=count<2 and "SOLO? TRAIN IN OVERWORLD" or "MEET AT THE GOLD PULSE"
+ end
+ players.PlayerAdded:Connect(function() updateRally() end)
+ players.PlayerRemoving:Connect(updateRally)
+ updateRally()
+end
 local _,returnTitle=lettering(rallyBoard,trainingDestination,"AT SPAWN  →",blue,Enum.NormalId.Front)
 -- Keep the first letter clear of the left status stack on approach.
 returnTitle.Size=UDim2.fromScale(.76,.56)

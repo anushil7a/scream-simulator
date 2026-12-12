@@ -2019,7 +2019,8 @@ function academy.worldTravelButton(makeButton,tab)
  if not remote then return end
  local destination=Config.ResonanceLayout and "OVERWORLD" or "PVP ARENA"
  local row=card(62)
- local control=makeButton(row,"WorldTravel","TRAVEL TO "..destination,UDim2.new(1,-20,0,44),UDim2.fromOffset(10,9),function()
+ local preview=Config.ResonanceLayout and Config.ResonanceTravelLinked==false
+ local control=makeButton(row,"WorldTravel",(preview and "PREVIEW " or "TRAVEL TO ")..destination,UDim2.new(1,-20,0,44),UDim2.fromOffset(10,9),function()
   if remote.Parent~=remotes then return end
   closeMenu()
   remote:FireServer()
@@ -2862,9 +2863,9 @@ render=function()
   local combat="Fight past the safe apron once your spawn shield ends."
   if Config.ResonanceTravel then
    academy.worldTravelButton(button,tabs.Quests)
-   local route="Use the cyan overworld portal or travel button. Wait 10 seconds after combat, then stand still for 5 seconds."
-   local mode=Config.ResonanceTravelLinked and "Enter the overworld." or "This preview stays in the Hall."
-   info(combat.."\n\nOVERWORLD\n"..route.." "..mode,100)
+   local route="Use the cyan portal or button. Wait 10s after combat, then stand still for 5s."
+   local mode=Config.ResonanceTravelLinked and "" or " This preview stays in the Hall."
+   info("OVERWORLD · Follow the Rookie Training sign for solo fights."..mode.."\n"..route.."\n\n"..combat,100)
   else
    info(combat.."\n\nTRAINING LANDING\nFollow the cyan portal signs. Use the return portal to come back.",92)
   end

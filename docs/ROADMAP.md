@@ -8,6 +8,10 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Solo Hall arrival · December 12
+
+An empty Hall offered a rally point with nobody to fight. The sign now directs solo players to Overworld training and restores the rally cue for groups. The [Teleport menu](images/portal-2026-12-12/Solo.jpg) names Rookie Training and distinguishes rehearsal from linked travel. Local pair 87ff5bc34fb9 passed Studio entrance checks on simulated iPhone 13 and 7. The smaller subtitle is near the readability limit. Player count changes were simulated. Verify group arrivals and actual transfers in private QA.
+
 ### Test Tools on landscape phones
 
 Pair 89591243cccd keeps test shots accessible when a notice arrives. The iPhone 13 and 7 simulators passed the button and notice checks. Verify scrolling and small status text by touch on a physical phone during the two-player test.

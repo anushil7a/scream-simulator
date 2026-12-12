@@ -887,6 +887,32 @@ assert(peerMessage:find("Overworld portal behind spawn",1,true),"Hall peer arriv
 print("PASS compact Hall peer arrival and both actionable directions")
 '''
 run(peer_arrival, setup=PEER_SETUP, checks=PEER_CHECKS)
+rally = arena[arena.index('local rallyBoard'):arena.index('local _,returnTitle=lettering(rallyBoard')]
+RALLY_SETUP = r'''
+local crossPlace=true
+local list={}
+local function signal() return {Connect=function(self,fn)self.fire=fn end} end
+local players={GetPlayers=function()return list end,PlayerAdded=signal(),PlayerRemoving=signal()}
+local game={GetService=function(_,key)assert(key=="Players");return players end}
+local Enum={NormalId={Back=1}}
+local subtitle={}
+local function sign(_,_,_,_,_,_,_,_,body)subtitle.Text=body;return {},subtitle end
+'''
+RALLY_CHECKS = r'''
+local a,b,c={},{},{}
+local function solo()assert(subtitle.Text=="SOLO? TRAIN IN OVERWORLD","Solo player lacks training route")end
+local function group()assert(subtitle.Text=="MEET AT THE GOLD PULSE","Group lost meeting cue")end
+solo()
+list={a};players.PlayerAdded.fire(a);solo()
+list={a,b};players.PlayerAdded.fire(b);group()
+list={a,b,c};players.PlayerRemoving.fire(c);group()
+list={a,b};players.PlayerRemoving.fire(b);solo()
+list={a,c};players.PlayerAdded.fire(c);group()
+print("PASS Hall solo training and group rally transitions")
+'''
+run(rally,setup=RALLY_SETUP,checks=RALLY_CHECKS)
+run(rally,setup=RALLY_SETUP.replace('crossPlace=true','crossPlace=false'),
+    checks='assert(subtitle.Text=="MEET AT THE GOLD PULSE" and not players.PlayerAdded.fire);print("PASS standalone rally")')
 run(GATE)
 start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
 end = server.index('local function arrivedFromAnotherPlace', start)
@@ -1126,6 +1152,8 @@ if '--negative-controls' in sys.argv:
         'Hall welcome lost the spawn shield timing', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('portal behind spawn.', 'portal behind spawn. Hold to travel.'),
         'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
+    run(rally.replace('player~=leaving','true'),'Solo player lacks training route',setup=RALLY_SETUP,checks=RALLY_CHECKS)
+    run(rally.replace('count<2','count<3'),'Group lost meeting cue',setup=RALLY_SETUP,checks=RALLY_CHECKS)
     run(peer_arrival.replace('PvP beyond the cyan line', 'PvP nearby'),
         'Hall peer arrival lost the PvP boundary', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(peer_arrival.replace('Overworld portal behind spawn', 'Overworld portal nearby'),

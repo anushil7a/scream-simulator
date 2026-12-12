@@ -57,6 +57,16 @@ check(lastButton==nil,"Ungated travel button appeared")
 remote={Parent=remotes,FireServer=function(_,...) check(select("#",...)==0,"Client sent a travel destination");remoteCalls+=1 end}
 academy.worldTravelButton(button,travelTab)
 check(lastButton and lastButton.Text==(Config.ResonanceLayout and "TRAVEL TO OVERWORLD" or "TRAVEL TO PVP ARENA"),"Travel button names wrong world")
+if Config.ResonanceLayout then
+ local original=Config.ResonanceTravelLinked
+ Config.ResonanceTravelLinked=false
+ academy.worldTravelButton(button,travelTab)
+ check(lastButton.Text=="PREVIEW OVERWORLD","Hall preview promises real travel")
+ Config.ResonanceTravelLinked=true
+ academy.worldTravelButton(button,travelTab)
+ check(lastButton.Text=="TRAVEL TO OVERWORLD","Linked destination mislabeled")
+ Config.ResonanceTravelLinked=original
+end
 check(lastButton.Size.Y.Offset>=44,"Travel tap target too short")
 lastButton.callback()
 check(remoteCalls==1 and closeCalls==1,"Button did not request travel and close menu")
@@ -224,9 +234,11 @@ for _,rehearsal in ipairs({false,true})do
  Config.ResonanceTravel=rehearsal
  renderRules()
  local combat,portal=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+ if rehearsal then combat,portal=portal,combat end
  check(title.Text==(rehearsal and "TELEPORT" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
  check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
+ if rehearsal then check(portal:find("Rookie Training",1,true),"Missing solo training landmark") end
  check(portal:find("cyan",1,true),"Hall Rules lost portal guidance")
  check((live~=nil)==rehearsal,"Hall travel button in wrong mode")
  check(portal:find(rehearsal and "OVERWORLD" or "TRAINING LANDING",1,true),"Hall Rules misnamed the destination")
@@ -236,8 +248,8 @@ end
 Config.ResonanceTravel=true
 Config.ResonanceTravelLinked=true
 renderRules()
-local _,linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
-check(linked and linked:find("Enter the overworld",1,true) and not linked:find("stays in the Hall",1,true),
+local linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+check(linked and linked:find("OVERWORLD",1,true) and linked:find("Rookie Training",1,true) and not linked:find("stays in the Hall",1,true),
  "Linked Hall Rules still advertise a same-place preview")
 local tab=tabs.Quests
 check(live and tab.NextSelectionDown==live and live.NextSelectionUp==tab,"Rules direction misses travel")
@@ -328,8 +340,9 @@ if __name__=='__main__':
   assert out.returncode and 'Hall exposed City Audio' in out.stderr,out.stderr
   rules_mutations=[
    ('and (Config.ResonanceTravel and "TELEPORT" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
+   ('Rookie Training sign','marker','Missing solo training landmark'),
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
-   ('or "This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
+   ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
    ('academy.worldTravelButton(button,tabs.Quests)', 'do end', 'Hall travel button in wrong mode'),
    ('tab.NextSelectionDown=control','tab.NextSelectionDown=nil','Rules direction misses travel'),
    ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Rules direction misses travel'),
