@@ -373,6 +373,10 @@ for _,size in ipairs({{356,315,true},{384,315,true},{385,315,true},{386,315,fals
  check(test.Text==(compact and 'TEST' or 'TEST TOOLS') and test.Size.X.Offset==(compact and 56 or 86),
   'Compact touch Test launcher disagrees with the Talk layout')
 end
+for _,size in ipairs({{667,375},{749,388},{844,390}}) do
+ local _,_,_,_,test=current.actions(size[1],size[2],true,true)
+ check(test.Text=='TEST' and test.Size.X.Offset==48 and test.Size.Y.Offset==44,'Hall launcher covers Rally Point')
+end
 for _,height in ipairs({150,156,161,167,168,180,211,219,220}) do
  local root={x=0,y=0,w=491,h=height}
  local group,beam,_,_,test=current.actions(491,height,false)
@@ -545,7 +549,8 @@ def fixture(source, name):
  function f.paintActions(width,height,touch,visible,changed)
   if academy.placeActions then academy.placeActions({X=width,Y=height},touch,visible,changed) end
  end
- function f.actions(width,height,touch)
+ function f.actions(width,height,touch,hall)
+  academy.hideMap=hall;academy.noMiniMapLayout={available=false,width=0,height=0}
   local viewport={X=width,Y=height}
   local stackedActions=academy.layoutActions(viewport,touch,height<300 and width>height)
   f.paintActions(width,height,touch,true,true)
@@ -613,6 +618,7 @@ def main():
             ('UDim2.new(1,-102,0,0)', 'UDim2.new(1,-102,0,60)', 'Compact TALK has no safe target'),
             ('talkButton.Position=viewport.Y<205 and', 'talkButton.Position=splitTalkLane and', 'Compact TALK has no safe target'),
             ('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120', 'academy.stackedTouchActions and (viewport.Y<205 and 40 or 84) or noticeLayout.baseTalkWidth or 120', 'Compact TALK has no safe target'),
+            ('then compactTestWidth=48 end', 'then compactTestWidth=112 end', 'Hall launcher covers Rally Point'),
             ('touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)', 'false', 'Compact touch Test launcher disagrees with the Talk layout'),
             ('local touchStatusWidth=academy.packedTouchActions', 'local touchStatusWidth=false and academy.packedTouchActions', 'Compact landscape controls cover health and progression'),
             ('compactDesktop and math.min(218,viewport.X-296) or nil', 'nil', 'Compact desktop wallet overlaps Beams'),

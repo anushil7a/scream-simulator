@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## Rally Point on landscape phones
+
+StudioHallEntrancePhone reproduced TestToggle covering the Rally Point sign in pair a57157b50812. The 56 px trial still intersected on iPhone 7. Pair 0b61cb77812d passed both sign lines on simulated iPhone 7 and 13 with a 48 × 44 TEST button. Studio pointer clicks opened and closed the panel on both. The expanded panel can cover scenery. Check physical touch accuracy separately.
+
 ## Travel portal visuals
 
 Rehearsal a57157b50812. [Hall on simulated iPhone 13](images/portal-2026-12-12/Hall.jpg) and [Overworld desktop](images/portal-2026-12-12/City.jpg). StudioTravelIris passed in both clients with 12 arcs, inert geometry and three temporary prompt removal/re-add cycles each. Rotation moved in view and stopped with Reduced Effects. The deeper blue outer rim keeps the city gateway visible against pale ground. Hall phone entrance and 189 return sightline samples passed. Check actual cross-place travel and performance with physical devices in private QA.

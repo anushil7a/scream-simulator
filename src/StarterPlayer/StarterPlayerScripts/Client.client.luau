@@ -4229,6 +4229,8 @@ connectClient(Run.RenderStepped,function(dt)
  local miniLayout=(academy.hideMap or academy.hideHUDMap) and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
  local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)
  local compactTestWidth=touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)
+ -- Leave the Rally Point sign visible at spawn. Notices retain the larger reserved lane.
+ if touch and academy.hideMap and viewport.X>viewport.Y and viewport.Y<540 then compactTestWidth=48 end
  local testWidth=(splitTalkLane or toolsBesideMap) and 44 or compactTestWidth or stackedActions and 84 or viewport.X<432 and 86 or 112
  testButton.Size=UDim2.fromOffset(testWidth,44)
  testButton.TextSize=stackedActions and 12 or 14

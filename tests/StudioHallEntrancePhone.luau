@@ -69,7 +69,20 @@ local ok, result = pcall(function()
     end
     assert(labels == 2)
 
-    local evidence = {entranceLabels=labels}
+    local launcher = assert(hud:FindFirstChild("TestToggle", true))
+    local rally = hall.PulseRally.RallySign
+    local rallyLabels = 0
+    if launcher.Visible then
+        assert(launcher.TextFits and launcher.AbsoluteSize.X >= 44 and launcher.AbsoluteSize.Y >= 44)
+        for _, label in rally.ArrivalFace:GetChildren() do
+            if label:IsA("TextLabel") then
+                testLabel(rally, rally.ArrivalFace, label, {launcher})
+                rallyLabels += 1
+            end
+        end
+        assert(rallyLabels == 2)
+    end
+    local evidence = {entranceLabels=labels, rallyLabels=rallyLabels}
     local prompt = assert(hall.TrainingPortalPromptAnchor:FindFirstChildOfClass("ProximityPrompt"))
     local paired = require(game:GetService("ReplicatedStorage").Shared.Config).ResonanceTravel == true
     assert(prompt:HasTag("HallTravelPortal") == paired, "Hall portal tag does not match the place configuration")
