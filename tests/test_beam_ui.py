@@ -102,7 +102,16 @@ hover(90,148,.11)
 check(rayX==622 and rayY==183,'Panel pulse left the settled aim')
 hover(375,268,.11)
 check(rayX==375 and rayY==268,'Settling delayed active steering')
+-- A pause, then a quick sweep onto the panel during a shot must not rewind aim.
+data.testBeamActive=true
+hover(375,268,.14)
+hover(220,184,.04)
+hover(95,150,.08)
+check(rayX==220 and rayY==184 and crosshair.Position.X==206,'Active panel crossing rewound aim')
+hover(500,210,.12)
+check(rayX==500 and rayY==210,'Leaving panel failed to resume steering')
 controls.TestBeam.call()
+data.testBeamActive=false
 for _,reset in {'blur','menu','respawn','visible'} do
  approach()
  if reset=='visible' then devPanel.Visible=false end
@@ -217,6 +226,7 @@ if '--negative-controls' in sys.argv:
         assert (live+ui).count(stroke)==1
         run((live+ui).replace(stroke,target+'.TextStrokeTransparency=1'),target)
     for old,new,error in [
+        ('not testBeam.running and ', '', 'Active panel crossing rewound aim'),
         ('now-settledAt<=.6','false','Panel approach lost settled aim'),
         ('now-settledAt<=.6','true','Old idle target captured a later panel visit'),
         ('if not allowed then clearTestAim();','if not allowed then ','Revocation retained a stale target'),

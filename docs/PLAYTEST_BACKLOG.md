@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Test Beam steering
+
+In a local Hall, opened Test Tools and clicked Test Beam at 50% with Studio mouse automation. No right button. Paused at x660, swept toward x1450, held over the panel, then exited. On 03afda7 the crosshair rewound from 1360 to 660 and the server effect direction X settled at -0.30. Pair c89ad4b328cb held x1363 and +0.79, then resumed leftward steering. Both started with the intended settled x750. These are sampled positions, not timing requirements.
+
+With the avatar and camera staged facing the west speaker, the same button produced server effect lengths of 12.6, 21 and 12.6 studs as the cursor moved from cover to open space and back. Both worlds built. The mocked UI test failed before the change, passed 82 assertions afterward and rejected removal of the running guard. Free aim, Test Beam, test damage, portal and pair builder suites passed. Independent code review passed. This does not exercise a microphone, physical controller, live network or hosted damage.
+
 ## Hall cover visibility
 
 On the west lane, the unlit cabinet side blended into the perimeter wall. Blue casings on the inner and approach speakers and a matte gold band on all 46 cabinets make the edges visible from behind. The perimeter track is now 2.25 studs wide. Visual and code review passed. Glare still washes out a short section from one angle.

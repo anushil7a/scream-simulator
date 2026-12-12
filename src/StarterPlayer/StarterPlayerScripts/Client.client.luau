@@ -1813,6 +1813,7 @@ do
   local TestBeamTools=loadClientDependency(script.Parent,"TestBeamTools");if not clientCheckpoint() then return end
   -- Remember a deliberate pause before the mouse crosses the world to click
   -- Test Beam. Only use it on panel entry, never to smooth a moving shot.
+  local testBeam
   local lastWorldPixel,anchor,settled,aimCamera,aimSize
   local anchorAt,settledAt=0,0
   local function clearTestAim()
@@ -1840,7 +1841,7 @@ do
      settled,settledAt=mouse,now
     end
    else
-    if settled and now-settledAt<=.6 then lastWorldPixel=settled end
+    if settled and not testBeam.running and now-settledAt<=.6 then lastWorldPixel=settled end
     anchor,settled=nil,nil
    end
    return lastWorldPixel or center
@@ -1856,7 +1857,7 @@ do
     and not GuiService.MenuIsOpen and not UIS:GetFocusedTextBox() and not modal.Visible
     and not (conversationPanel and conversationPanel.Visible) and p:GetAttribute("TestFlight")~=true
   end
-  local testBeam=TestBeamTools.new({
+  testBeam=TestBeamTools.new({
    now=os.clock,state=function() return data end,allowed=testBeamAllowed,
    aim=function()
     local camera=workspace.CurrentCamera

@@ -36,6 +36,10 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Test Beam steering · December 12
+
+[Mouse sweep](PLAYTEST_BACKLOG.md#test-beam-steering) in pair c89ad4b328cb fixed a reversal at the Test Tools panel. Only the preview uses this panel memory. Check live voice steering separately. Next verify tier audio through the player controls.
+
 ## Hall cover visibility · December 12
 
 [Speaker comparisons](PLAYTEST_BACKLOG.md#hall-cover-visibility) in pair 1a4ef96ddd0f show improved side and rear separation. Verify mouse steering during a live shot around cover next. Check remaining floor glare during device testing.
