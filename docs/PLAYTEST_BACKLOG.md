@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Pass ownership recovery
+
+On 3eb0a6e a simulated Spectrum purchase followed by a lookup error had no scheduled recovery. The server now finishes checking other passes and waits three seconds before retrying only failed IDs once. Confirmed false revokes. Repeated errors keep the last known value or deny access if unknown. A later refresh or departure supersedes pending and in-flight results. Persistent outages may still require a later refresh or rejoin.
+
+The 145 coroutine checks and 15 negative controls cover stale callbacks, duplicate IDs, simultaneous failed cosmetics, revocation, departure and exhaustion. In disposable Studio with the actual module source and task scheduler but fake players and marketplace, after 3.5 seconds the active player had two calls and recovered Spectrum. The departed player had one call and no grant. Independent code review and ten local suites passed. Both worlds built. No live purchases, saves or Roblox product changes.
+
+The catalog still lists Spectrum, Freerunner and nine cosmetics. Two timed boost IDs remain zero in source. No new purchase or perk was introduced in this fix.
+
 ## Menu audio
 
 In c42e02ee7416, closing Test Tools, opening the menu and selecting Settings all played the same volume slider sample at 1.55 speed. The new routing reuses packaged audio with short envelopes and one shared 220 ms cooldown. Gameplay SFX still governs all four sounds. The switch itself stays silent.

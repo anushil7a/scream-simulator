@@ -19,6 +19,15 @@ local function fixture(spectrumId,movementId,encoreId,afterimageId,cityGlowId,th
  end}
  local game={ReplicatedStorage={Shared={Config=config,ShopCatalog=catalog}},GetService=function(_,name)return services[name]end}
  local require=function(module)return module end;local task={spawn=function(fn,player)local co=coroutine.create(fn);f.spawned=co;assert(coroutine.resume(co,player));return co end}
+ f.queue={}
+ function task.delay(seconds,fn)
+  assert(seconds>0 and seconds<=30)
+  table.insert(f.queue,fn)
+ end
+ function f.runRetry()
+  local co=coroutine.create(table.remove(f.queue,1))
+  local ok,err=coroutine.resume(co);assert(ok,err);return co
+ end
  local E=(function()
 '''
 checks=r'''
@@ -176,6 +185,49 @@ do
  f.purchase(player,11,true);f.purchase(player,22,true)
  check(f.spawned==nil and #f.calls==1,'Ambiguous checkout result started ownership refresh')
 end
+-- A failed ownership request must recover without another purchase or rejoin.
+do
+ local f=fixture(11,22,33);local p={UserId=70,Parent={}}
+ local first=f.start(p)
+ f.resume(first,false);f.resume(first,true);f.resume(first,false)
+ check(#f.queue==0,'Definitive ownership queued a retry')
+ f.purchase(p,11,true)
+ f.resume(f.spawned,'error');f.resume(f.spawned,true);f.resume(f.spawned,'error')
+ check(not f.E.HasSpectrum(p) and f.E.HasMovement(p) and not f.E.HasEncore(p),'Purchase hint changed unconfirmed passes')
+ check(#f.queue==1,'Transient purchase check had no bounded recovery')
+ local retry=f.runRetry()
+ check(#f.calls==7 and f.calls[7][2]==11,'Recovery retried a successful pass')
+ f.resume(retry,true)
+ check(f.E.HasSpectrum(p) and #f.calls==8 and f.calls[8][2]==33,'Recovery did not restore the failed pass only')
+ f.resume(retry,true)
+ check(f.E.HasEncore(p) and #f.queue==0 and coroutine.status(retry)=='dead','Cosmetic recovery failed')
+end
+do
+ local f=fixture(0,0,33,44);local p={UserId=82,Parent={}}
+ local first=f.start(p);f.resume(first,'error');f.resume(first,'error')
+ local retry=f.runRetry();f.resume(retry,true);f.resume(retry,false)
+ check(p.EncorePass==true and p.AfterimagePass==false,'Two failed cosmetics shared a callback')
+ local nextCheck=f.start(p);f.resume(nextCheck,'error');f.resume(nextCheck,'error')
+ local pending=f.runRetry();local count=#f.calls
+ f.remove(p);f.resume(pending,false)
+ check(p.EncorePass==true and #f.calls==count and coroutine.status(pending)=='dead','Departure did not fence a yielding retry')
+end
+for _,mode in {'depart','supersede','pending','exhaust','revoke'} do
+ local f=fixture(0,22);local p={UserId=81,Parent={}}
+ if mode=='revoke' then f.resume(f.start(p),true) end
+ f.resume(f.start(p),'error')
+ check(#f.queue==1,'Failed join missed retry')
+ local before=#f.calls
+ if mode=='depart' then f.remove(p) end
+ if mode=='supersede' then f.resume(f.start(p),false) end
+ local retry=f.runRetry()
+ if mode=='pending' then f.resume(f.start(p),false);f.resume(retry,true)
+ elseif mode=='exhaust' then f.resume(retry,'error')
+ elseif mode=='revoke' then check(f.E.HasMovement(p),'Failure erased last good');f.resume(retry,false)
+ else check(#f.calls==before+(mode=='supersede' and 1 or 0),'Obsolete retry queried ownership') end
+ check(not f.E.HasMovement(p),'Retry overrode newer decision or granted on failure')
+ check(#f.queue==0 and coroutine.status(retry)=='dead','Recovery looped')
+end
 print('PASS',n,'actual entitlement coroutine assertions; no live API, purchase or native replication')
 '''
 def run(source,error=None):
@@ -190,10 +242,15 @@ else:
  run(s)
  if args.negative_controls:
   guard='if not current() then return false end'
-  assert s.count(guard)==3
-  run(s.replace(guard,'-- omitted first fence',1),'Stale first response overwrote spectrum')
-  at=s.index(guard,s.index(guard)+len(guard));run(s[:at]+s[at:].replace(guard,'-- omitted second fence',1),'Stale second response overwrote movement')
-  at=s.rindex(guard);run(s[:at]+s[at:].replace(guard,'-- omitted cosmetic fence',1),'Stale Encore refresh changed cosmetics')
+  assert s.count(guard)==1
+  run(s.replace(guard,'-- omitted response fence'),'Stale first response overwrote spectrum')
+  retry_guard='if not current() then return end'
+  assert s.count(retry_guard)==2
+  run(s.replace(retry_guard,'',1),'Obsolete retry queried ownership')
+  at=s.rindex(retry_guard)
+  run(s[:at]+s[at:].replace(retry_guard,'',1),'Departure did not fence a yielding retry')
+  run(s.replace('if #failed>0 then','if false then'),'Transient purchase check had no bounded recovery')
+  run(s.replace('if ok then request.apply(result==true) end','request.apply(not ok or result==true)'),'Retry overrode newer decision or granted on failure')
   lookup='Catalog.Pass(id,Config.MovementPassId)'
   assert s.count(lookup)==1
   run(s.replace(lookup,lookup+' and '+lookup+'.key~="CityGlow"'),'Glow checkout must recheck ownership without granting it')
@@ -202,7 +259,7 @@ else:
                 'local spectrumId=Catalog.Get("Spectrum").id>0 and Catalog.Get("Spectrum").id or nil'),'Duplicate pass ID reached ownership API')
   old='refreshIdentity[player]=nil;';assert s.count(old)==1;run(s.replace(old,''),'Departed cache repopulated')
   old='if not player.Parent or departed[player] then return false end';assert s.count(old)==1;run(s.replace(old,'if departed[player] then return false end'),'Detached player began ownership work')
-  old='if success then owned[player]=result==true end';assert s.count(old)==1;run(s.replace(old,'if success and result then owned[player]=true end'),'Later legitimate revocation ignored')
+  old='owned[player]=value';assert s.count(old)==1;run(s.replace(old,'if value then owned[player]=true end'),'Later legitimate revocation ignored')
 
   old='departed[player]=true;';assert s.count(old)==1;run(s.replace(old,''),'Queued departure refresh began work')
 
