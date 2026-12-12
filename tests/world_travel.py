@@ -852,7 +852,7 @@ Config.ResonanceLayout={}
 local function checkHallWelcome(welcome,destination)
  assert(welcome.key=="welcome" and not welcome.message:find("explore the coast",1,true),
   "Hall got the City welcome")
- assert(welcome.message:find("PvP past blue line",1,true),"Hall welcome lost the PvP boundary")
+ assert(welcome.message:find("PvP past cyan line",1,true),"Hall welcome lost the PvP boundary")
  assert(welcome.message:find("once shield ends.\n",1,true),"Hall welcome lost the spawn shield timing")
  assert(welcome.message:find(destination.." portal behind spawn",1,true),"Hall welcome lost its rear destination")
  assert(utf8.len(welcome.message)<=68,"Hall welcome exceeded its compact copy budget")
@@ -882,7 +882,7 @@ local crossPlace = {BindArrival=function(destination,message) peerMessage=messag
 '''
 PEER_CHECKS = r'''
 assert(utf8.len("Arrival rehearsal. "..peerMessage)<=80,"Hall peer arrival exceeded its compact copy budget")
-assert(peerMessage:find("PvP beyond the blue line",1,true),"Hall peer arrival lost the PvP boundary")
+assert(peerMessage:find("PvP beyond the cyan line",1,true),"Hall peer arrival lost the PvP boundary")
 assert(peerMessage:find("Overworld portal behind spawn",1,true),"Hall peer arrival lost its rear destination")
 print("PASS compact Hall peer arrival and both actionable directions")
 '''
@@ -1120,13 +1120,13 @@ if '--negative-controls' in sys.argv:
         'Hall welcome lost its rear destination', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),
         'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(welcome.replace('PvP past blue line', 'PvP nearby'),
+    run(welcome.replace('PvP past cyan line', 'PvP nearby'),
         'Hall welcome lost the PvP boundary', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('once shield ends', 'at any time'),
         'Hall welcome lost the spawn shield timing', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('portal behind spawn.', 'portal behind spawn. Hold to travel.'),
         'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(peer_arrival.replace('PvP beyond the blue line', 'PvP nearby'),
+    run(peer_arrival.replace('PvP beyond the cyan line', 'PvP nearby'),
         'Hall peer arrival lost the PvP boundary', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(peer_arrival.replace('Overworld portal behind spawn', 'Overworld portal nearby'),
         'Hall peer arrival lost its rear destination', setup=PEER_SETUP, checks=PEER_CHECKS)

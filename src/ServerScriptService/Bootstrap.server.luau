@@ -1314,7 +1314,7 @@ local function joined(p)
  s.characterAddedConnection=p.CharacterAdded:Connect(spawn);if p.Character then task.spawn(spawn,p.Character) end
  stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())
  state(p,loadMessage or (Config.ResonanceLayout
-  and ("PvP past blue line once shield ends.\n"
+  and ("PvP past cyan line once shield ends.\n"
    ..(Config.ResonanceTravel and "Overworld" or "Training").." portal behind spawn.")
   or "Welcome · train for XP, unlock beam styles, and explore the coast"),nil,false,
   (localFixture or not loadMessage) and "welcome" or nil)

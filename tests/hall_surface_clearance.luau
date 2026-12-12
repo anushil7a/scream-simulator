@@ -159,4 +159,24 @@ for _, part in arena:GetDescendants() do
 end
 local layout = require(game.ReplicatedStorage.Shared.ResonanceLayout)
 assert(mounted == 3 * #layout.Speakers)
+local line=arena.SafeApronThreshold
+local front=line.Position.Z-line.Size.Z/2
+assert(math.abs(front-layout.Apron.startZ)<.001 and line.Size.Z>=.7,"Thin or displaced PvP boundary")
+assert(not line.CanCollide and not line.CanTouch and not line.CanQuery)
+local beats,edges=0,0
+for _,part in arena:GetChildren() do
+    if part.Name=="SafeApronEdge" or part.Name=="BoundaryBeat" then
+        assert(not part.CanCollide and not part.CanTouch and not part.CanQuery)
+        assert(part.Color==line.Color and part.Position.Z-part.Size.Z/2>=front+line.Size.Z-.001)
+        if part.Name=="SafeApronEdge" then
+            edges+=1
+            assert(math.abs(math.abs(part.Position.X)+part.Size.X/2-layout.Apron.halfWidth)<.001)
+        else
+            beats+=1
+            assert(layout.IsSafeApron(part.Position) and math.abs(part.Position.X)>6)
+        end
+    end
+end
+assert(edges==2 and beats==6)
+assert(layout.IsSafeApron(line.Position) and not layout.IsSafeApron(Vector3.new(0,0,front-.01)))
 return checks .. " Hall trim and inlay checks, " .. mounted .. " speaker mounts passed"

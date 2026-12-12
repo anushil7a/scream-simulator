@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall boundary visibility
+
+Pair 4c2784f8cbcc. Blue travel lanes and the cyan safe zone now have distinct directions. The 0.78-stud marking grows inward from the same combat boundary, with six inert floor marks. [Studio phone view](images/portal-2026-12-12/Cyan.jpg). The iPhone 13 simulation showed PvP ON at Z 340.73 and SAFE at 352.24 after scripted walking. Both phone profiles passed the entrance check. Return sightlines passed 189 samples. A deliberate 0.32-stud stripe failed the clearance check. Still verify unassisted navigation with real players.
+
 ## XP at the level cap
 
 On 5251fdf the simulated server accepted XP checkout and saved activation at level 100. Both requests now stop at the cap. The shop keeps saved inventory and active clocks visible. Studio pair a5edcf6a8094 switched the open XP card from Coming Soon to Max Level and back using local level commands. Coins stayed unchanged. Configured pricing and saved activation used mocks. Already started operations and pending receipts still finish. No real purchases.

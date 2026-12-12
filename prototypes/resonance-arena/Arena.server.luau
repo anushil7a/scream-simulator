@@ -148,12 +148,16 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  local overworldGate=apron and crossPlace
  if apron then
   box(parent,name.."Deck",apron.x,y+.035,apron.z,apron.width,.06,apron.depth,slate,false)
-  local stripe=.32
+  local stripe=.78
   local front=apron.z-apron.depth/2
   box(parent,"SafeApronThreshold",apron.x,y+.072,front+stripe/2,apron.width,.012,stripe,blue,false)
   for _,side in ipairs({-1,1}) do
    local edge=apron.x+side*(apron.width-stripe)/2
    box(parent,"SafeApronEdge",edge,y+.072,apron.z+stripe/2,stripe,.012,apron.depth-stripe,blue,false)
+   -- Echo the rally waveform on the safe side, clear of the spawn disc.
+   for i,length in ipairs({1.2,2.1,1.2}) do
+    box(parent,"BoundaryBeat",apron.x+side*(6.6+i*1.15),y+.072,front+stripe+.35+length/2,.62,.012,length,blue,false)
+   end
   end
  else
   box(parent,name.."Deck",x,y+.03,z-3,19,.06,22,slate,false)
@@ -521,7 +525,7 @@ do
  box(arena,"ApronSignEdge",entrySignX+1,beamY,entrySignZ+.40,8.8,.10,.06,blue,false,neon)
 end
 local apronBoard=sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,11.4,4.1,
- "RESONANCE HALL","CROSS LINE FOR PvP",blue,Enum.NormalId.Back)
+ "RESONANCE HALL","PvP PAST CYAN LINE",blue,Enum.NormalId.Back)
 
 lettering(apronBoard,"SPAWN","SAFE INSIDE CYAN LINE",blue,Enum.NormalId.Front)
 
@@ -549,7 +553,7 @@ if crossPlace then
  world.Parent=workspace
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "PvP beyond the blue line. Overworld portal behind spawn.")
+  "PvP beyond the cyan line. Overworld portal behind spawn.")
  return
 end
 
