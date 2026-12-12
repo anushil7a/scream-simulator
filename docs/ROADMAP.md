@@ -36,6 +36,10 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Beam style audio · December 12
+
+[Local tier and volume check](PLAYTEST_BACKLOG.md#beam-style-settings) covered all 11 tiers. Pair 430317439cf1 corrects the starter help. Next check boss telegraphs and menu cues. Physical listening, live voice balance and hosted permissions remain open.
+
 ## Test Beam steering · December 12
 
 [Mouse sweep](PLAYTEST_BACKLOG.md#test-beam-steering) in pair c89ad4b328cb fixed a reversal at the Test Tools panel. Only the preview uses this panel memory. Check live voice steering separately. Next verify tier audio through the player controls.

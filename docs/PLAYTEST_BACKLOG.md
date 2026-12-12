@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam style settings
+
+Hall rehearsal c89ad4b328cb, Studio desktop. Clicked Test Beam at 50% power and used +10 levels. Each supplied recording loaded, played and produced nonzero PlaybackLoudness. In tier order from 10 through 100, maximum observed TimePosition in milliseconds was 1920, 2005, 1963, 2048, 1984, 2027, 2112, 2027, 1984 and 2048. These manually stopped previews test onset and playback, not full duration. The level 1 bundled sample played despite Settings saying it had no style sound.
+
+[Corrected Settings](images/beam-style-settings-dec12.jpg) in 430317439cf1. Used scripted scrolling and Studio clicks. Starter peak Sound.Volume in thousandths was 238 on NORMAL and 142 on LOW. OFF received 19 TestBeam pulses with no new EnergyBeam sound sampled. Back on NORMAL the next cast reached 238. Gameplay SFX owns the separate launch cue. No recordings or gain settings changed.
+
+Independent code and desktop visual reviews passed. Session text wraps and mobile fit needs checking. Six suites passed including controls rejecting the old explanation and missing launch guidance. Both rehearsal worlds built. No physical speaker, live microphone or hosted permission result.
+
 ## Test Beam steering
 
 In a local Hall, opened Test Tools and clicked Test Beam at 50% with Studio mouse automation. No right button. Paused at x660, swept toward x1450, held over the panel, then exited. On 03afda7 the crosshair rewound from 1360 to 660 and the server effect direction X settled at -0.30. Pair c89ad4b328cb held x1363 and +0.79, then resumed leftward steering. Both started with the intended settled x750. These are sampled positions, not timing requirements.

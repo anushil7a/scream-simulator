@@ -3145,7 +3145,7 @@ render=function()
   audioButton=button(audioCard,"AttackAudio",audioLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
    attackAudio:SetLevel(attackAudio.level=="NORMAL" and "LOW" or attackAudio.level=="LOW" and "OFF" or "NORMAL");audioButton.Text=audioLabel()
   end)
-  info("OFF mutes style sounds. The starter beam has no style sound. Gameplay SFX controls its launch cue. Session only.",64)
+  info("OFF mutes every beam style, including the starter. Gameplay SFX controls the launch cue. Session only.",64)
   local cueCard=card(58);local cueButton
   local function cueLabel()return "GAMEPLAY SFX: "..(not gameplayAudio.enabled and "OFF" or "LOW") end
   cueButton=button(cueCard,"GameplayAudio",cueLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
