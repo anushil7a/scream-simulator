@@ -247,8 +247,8 @@ stage.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
 stage.Parent=arena
 local stageZ=-edgeZ
 box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false)
-box(stage,"StageApron",0,19,stageZ-25,284,2,50,trim,false)
-box(stage,"StageBack",0,48,stageZ-51,220,62,6,ink,false)
+box(stage,"StageApron",0,19,stageZ-24,284,2,48,trim,false)
+box(stage,"StageBack",0,48.5,stageZ-51,220,61,6,ink,false)
 box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
 box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
 box(stage,"DisplayCabinet",0,55,stageZ-43,142,53,5,slate,false)
@@ -275,6 +275,47 @@ for i=2,#wave do
   Vector3.new(to.X,to.Y,stageZ-39.4),2.7,.4,amber)
 end
 
+local function seats(tier,side,row)
+ -- One static face per riser. The gaps between blocks mark the aisles.
+ local surface=Instance.new("SurfaceGui")
+ surface.Name="Seating"
+ surface.Face=side<0 and Enum.NormalId.Right or Enum.NormalId.Left
+ surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+ surface.CanvasSize=Vector2.new(tier.Size.Z*4,28)
+ surface.LightInfluence=.65
+ surface.Active=false
+ local gaps={NumberSequenceKeypoint.new(0,0)}
+ for i=1,5 do
+  local x=i/6
+  table.insert(gaps,NumberSequenceKeypoint.new(x-.018,0))
+  table.insert(gaps,NumberSequenceKeypoint.new(x,1))
+  table.insert(gaps,NumberSequenceKeypoint.new(x+.018,0))
+ end
+ table.insert(gaps,NumberSequenceKeypoint.new(1,0))
+ local spacing=NumberSequence.new(gaps)
+ local accent=side<0 and Color3.fromRGB(219,164,81) or Color3.fromRGB(76,184,202)
+ for i=-3,3 do
+  local back=Instance.new("Frame")
+  back.Name="Bank"
+  back.BorderSizePixel=0
+  back.Position=UDim2.new(.5,i*156-68,0,2)
+  back.Size=UDim2.fromOffset(136,13)
+  back.BackgroundColor3=Color3.new(1,1,1)
+  local band=Instance.new("UIGradient")
+  band.Transparency=spacing
+  band.Color=ColorSequence.new((i+row)%3==0 and accent or Color3.fromRGB(85,108,145))
+  band.Parent=back
+  local pan=back:Clone()
+  pan.Name="SeatEdge"
+  pan.Position=back.Position+UDim2.fromOffset(0,15)
+  pan.Size=UDim2.fromOffset(136,5)
+  pan.BackgroundColor3=Color3.new(.6,.68,.75)
+  pan.Parent=surface
+  back.Parent=surface
+ end
+ surface.Parent=tier
+end
+
 for _,side in {-1,1} do
  local gallery=Instance.new("Model")
  gallery.Name=side<0 and "WestGallery" or "EastGallery"
@@ -282,9 +323,18 @@ for _,side in {-1,1} do
  gallery.Parent=arena
  local z=-116
  for i=0,2 do
-  local width,height=48-i*12,18+i*7
-  box(gallery,"GalleryTier",side*(edgeX+48-width/2),height/2,z,width,height,300-i*10,
-   i==1 and slate or shell,false)
+  -- Stack instead of nesting the slabs so the outer faces never share depth.
+  local width,height=48-i*12,i==0 and 18 or 7
+  local tier=box(gallery,"GalleryTier",side*(edgeX+48-width/2),18+i*7-height/2,z,
+   width,height,300-i*10,i==0 and shell or ink,false)
+  if i>0 then seats(tier,side,i) end
+ end
+ -- Aisles line up with the second gap either side of center (156 px at 4 px/stud).
+ for _,offset in {-58.5,58.5} do
+  local low=Vector3.new(side*(edgeX+2),15.2,z+offset)
+  local high=Vector3.new(side*(edgeX+24),29.2,z+offset)
+  block(gallery,"GalleryAisle",Vector3.new(4.5,6.2,(high-low).Magnitude),
+   CFrame.lookAt((low+high)/2,high),trim,false)
  end
  local canopyDepth=264
  if side<0 then

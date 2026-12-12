@@ -58,7 +58,7 @@ for _,item in west:GetChildren() do
   end
  end
 end
-assert(counts.GalleryCap==1 and counts.GalleryPier==3 and counts.GalleryTier==3)
+assert(counts.GalleryCap==1 and counts.GalleryPier==3 and counts.GalleryTier==3 and counts.GalleryAisle==2)
 assert(counts.EaveStrut==6 and counts.HarpChord==4 and counts.HarpString==6,"Incomplete west rig")
 assert(not east:FindFirstChild("GalleryCap"),"EastGallery retained a slab below the folded shell")
 local panels,ribs,stanchions={},0,{}
@@ -93,7 +93,7 @@ for _,part in ipairs(east:GetChildren()) do
   assert(aligned,"A canopy stanchion lost its original pier")
  end
 end
-assert(#panels==2 and ribs==6 and #stanchions==3 and #east:GetChildren()==20,"Acoustic shell exceeded its compact structure")
+assert(#panels==2 and ribs==6 and #stanchions==3 and #east:GetChildren()==22,"Acoustic shell exceeded its compact structure")
 table.sort(panels,function(a,b)return a.Position.Z<b.Position.Z end)
 assert((panelEnd(panels[1],1)-panelEnd(panels[2],-1)).Magnitude<.01,"Acoustic shell opened at the fold")
 assert(panels[1].CFrame.LookVector.Y>.10 and panels[2].CFrame.LookVector.Y<-.24

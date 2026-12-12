@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Resonance Hall seating
+
+In 3fd1680497cf the three nested gallery tiers shared the outer face, and the stage rear wall overlapped its foundation by one stud. The floor view showed uninterrupted gray bands. Pair 53354d6252f1 stacks the tiers, separates the stage joins, and adds gold and cyan seat rows on four static surfaces with four noncolliding aisle slopes. Hall parts 530 → 534, solids unchanged at 57. Standalone draft 560 parts, 65 solids. The four SurfaceGuis add 56 Frames and 56 UIGradients. No FPS claim.
+
+Studio passed gallery alignment, stage joins, 39 inlay and trim checks and 138 mounts on both variants. The standalone passed eight walks, eight jump checks and four marked route legs. A displaced aisle failed as expected. Map, travel, portal and pair builder tests passed with negative controls. Independent review approved the player-height views. The 749 × 388 phone simulation used a scripted camera. No missing seating in eight sampled frames, but brief motion flicker is still unconfirmed.
+
+[West before](images/hall-seating-2026-12-12/tierseatPlay.jpg) · [West after](images/hall-seating-2026-12-12/tierseatWestFinal.jpg) · [Both camera sweeps](images/hall-seating-2026-12-12/galleries.jpg)
+
 ## Landscape portal holds
 
 December 12 · 3fd1680497cf local rehearsal. The countdown and cancellation originally covered the native hold icon. A short tap started a hold without triggering travel. In the corrected pair, 510 ms Studio input triggered both portals on simulated iPhone 13. The server counted 5 through 1 to local completion. Moving four studs cancelled Hall travel and a fresh hold completed. Pro Max (831 × 369) kept the save badge at y40 below the travel card ending at y38. Twelve targeted suites passed including notice, travel, portal, startup and pair checks.

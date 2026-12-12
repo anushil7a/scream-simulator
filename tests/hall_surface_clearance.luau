@@ -12,6 +12,39 @@ local function check(part, clearance)
     end
 end
 
+local function stack(lower,upper)
+    local seam=upper.Position.Y-upper.Size.Y/2-(lower.Position.Y+lower.Size.Y/2)
+    assert(math.abs(seam)<.001,upper:GetFullName().." stacked seam "..seam)
+end
+stack(stage.StageFoundation,stage.StageBack)
+assert(math.abs(stage.StageApron.Position.Z-stage.StageApron.Size.Z/2
+    -stage.StageBack.Position.Z-stage.StageBack.Size.Z/2)<.001,"Stage apron intersects rear wall")
+local edge=require(game.ReplicatedStorage.Shared.ResonanceLayout).Hall.width/2
+for _,stand in {gallery,arena.EastGallery} do
+    local tiers,aisles={},0
+    for _,part in stand:GetChildren() do
+        if part.Name=="GalleryTier" then table.insert(tiers,part) end
+        if part.Name=="GalleryAisle" then
+            aisles+=1
+            assert(math.abs(math.abs(part.Position.Z+116)-58.5)+part.Size.X/2<2.5,"Aisle overlaps seat bank")
+            assert(part.Anchored and not part.CanQuery and not part.CanTouch and not part.CanCollide)
+            for _,z in {-1,1} do
+                for _,y in {-1,1} do
+                    local corner=part.CFrame:PointToWorldSpace(Vector3.new(0,y*part.Size.Y/2,z*part.Size.Z/2))
+                    assert(math.abs(corner.X)>edge,"Aisle entered the combat floor")
+                end
+            end
+        end
+    end
+    table.sort(tiers,function(a,b)return a.Position.Y<b.Position.Y end)
+    assert(#tiers==3 and aisles==2)
+    for i=2,3 do
+        stack(tiers[i-1],tiers[i])
+        local face=tiers[i].Seating
+        assert(not face.Active and not face.AlwaysOnTop and #face:GetChildren()==14)
+        assert(Vector3.FromNormalId(face.Face).X*tiers[i].Position.X<0,"Seats facing away from players")
+    end
+end
 local cap, trim = gallery.GalleryCap, gallery.GalleryFascia
 check(trim, trim.Position.X + trim.Size.X/2 - (cap.Position.X + cap.Size.X/2))
 check(trim, (cap.Size.Z - trim.Size.Z)/2 - math.abs(cap.Position.Z - trim.Position.Z))

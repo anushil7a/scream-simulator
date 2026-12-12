@@ -36,6 +36,10 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Resonance Hall seating · December 12
+
+[Studio seating review](PLAYTEST_BACKLOG.md#resonance-hall-seating) supersedes the earlier gallery counts. The standalone draft is at its 560-part limit. Reuse existing parts for future details. Recheck moving-camera shimmer on physical devices, particularly the thin lines across the floor.
+
 ## West gallery and speaker mounts · December 12
 
 The standalone Studio draft exceeded its 560-part guard at 572. The west canopy now has twin harp frames and six angled supports. Shared desk meters and simpler outer speaker cabinets bring the draft to 556 parts with 65 solids. Local pair 54e45503e482 has 530 Hall parts with 57 solids, down from 546 with 57 in 799fe1c5e18c. No FPS conclusion.
