@@ -604,6 +604,14 @@ for _,desktop in ipairs({{416,416,14,308},{567,416,165,308},{567,241,251,12},{68
  check(not Layout.Overlaps(target,noticeView.layout),'Desktop save warning covers TALK')
 end
 touch=true;notifications=Queue.new()
+for _,size in ipairs({{900,640},{1280,720},{1920,1080},{1024,768}}) do
+ local w,h=size[1],size[2]
+ local lane=Layout.Get(w,h,false,nil,true,false,Vector2.new(14,h-108),Vector2.new(242,94),180,nil,{x=16,y=188,width=250,height=56})
+ check(lane.available and lane.x<=16 and lane.y>=252 and lane.x+lane.width<=w/2-163,"Left notices conflict with HUD or aim")
+ check(Layout.Modal(w,h,false).x<=16,"Menu notice not on left")
+end
+local landscape=Layout.Get(844,390,true,nil,false,false,Vector2.new(14,64),Vector2.new(242,94))
+check(landscape.available and landscape.x>=264 and landscape.x+landscape.width<=410,"Phone notice covers aim")
 local compact=Layout.Modal(567,241,true)
 check(compact.available and compact.x==20 and compact.x+compact.width<=499 and compact.y+compact.height<=52,
  'Short modal notice overlaps Close or the tab row')
@@ -613,7 +621,8 @@ check(not title.Visible and not shop.Visible and noticeView.root.Visible,
 notifications:Remove('save');frame()
 check(title.Visible and not shop.Visible,'Short modal title did not return when the notice cleared')
 local v=make();local id={};v:Update('Short',Layout.Modal(1024,720),true,1,16,id);local before=measured
-v:Update('Short',Layout.Modal(1280,720),true,2,16,id);check(v.root.Position.X.Offset==320 and measured==before,'Same-size reposition used stale drawn bounds');v:Destroy()
+local shifted=Layout.Modal(1280,720);shifted.x+=6
+v:Update('Short',shifted,true,2,16,id);check(v.root.Position.X.Offset==shifted.x and measured==before,'Same-size reposition used stale drawn bounds');v:Destroy()
 modal.Visible=false;talkTarget=nil;viewport=Vector2.new(640,360);notifications=Queue.new()
 receiveQuests({a={progress=3,claimed=false},b={progress=2,claimed=false}});frame();check(questsToggle.Text=='QUESTS 2' and questsToggle.Visible,'Frame erased actual receiver reward count')
 notifications:Push('Ordinary notice',false);frame();check(questsToggle.Text=='QUESTS 2','Ordinary notice erased reward count')
@@ -768,6 +777,8 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'].replace('width/2-155-8-result.x','width/2-122-result.x'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
+ run(sources['NoticeLayout'].replace('if room>=88 then','if false then'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
  queue=(R/'src/StarterPlayer/StarterPlayerScripts/NotificationQueue.luau').read_text()
  dependency="require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')"
  for old,new,error in [

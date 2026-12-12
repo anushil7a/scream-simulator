@@ -308,10 +308,21 @@ advance(1)
 mode="saveHit";request.OnServerEvent.emit(player)
 check(prepareCalls==3 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"A hit during preparation escaped revalidation")
 advance(1)
+local ticks={}
+local setAttribute=player.SetAttribute
+function player:SetAttribute(key,value)
+ setAttribute(self,key,value)
+ if key=="TravelStatus" and value then
+  local tick=value:match("|Teleport in (%d+)s")
+  if tick and tick~=ticks[#ticks] then table.insert(ticks,tick) end
+ end
+end
 local started=clock
 task.delay(1,function()useCombatPortal(player);request.OnServerEvent.emit(player)end)
 mode="ready";request.OnServerEvent.emit(player);useCombatPortal(player)
 check(modeBeforeTransfer=="stopped" and prepareCalls==4 and #attempts==originalAttempts+1,"Prepared portal did not start exactly one transfer")
+check(table.concat(ticks,",")=="5,4,3,2,1","Missing or stale teleport countdown")
+check(player.TravelStatus:find("Opening the other world",1,true),"Countdown outlived dispatch")
 check(clock-started>=5-1e-9 and clock-started<=5.11,"Accepted transfer skipped its five-second channel")
 
 studio=true;game.GameId=0;game.PlaceId=0
@@ -845,6 +856,7 @@ run(GATE, checks=PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[star
 for original, mutation, reason in (
     ('select("#",...)==0', 'true', 'Button accepted a caller-selected place'),
     ('local reason=blocked(player,character)', 'local reason=nil', 'Button escaped the combat guard'),
+    ('tick>0 and tick~=lastTick', 'not lastTick', 'Missing or stale teleport countdown'),
     ('MOVEMENT_TOLERANCE=2.5', 'MOVEMENT_TOLERANCE=100', 'Movement did not cancel the button channel'),
     ('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or', 'Linked portal started travel for a replaced character'),
 ):

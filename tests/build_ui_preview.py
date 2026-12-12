@@ -20,7 +20,8 @@ local sample={level=100,xp=30,xpNext=1800,coins=1500,activeQuest="garden",health
 sample.shop={ready=true,inventory={xp=2,coins=1},ends={xp=os.time()+1800,coins=0},serverNow=os.time()}
 for _,q in ipairs(Config.Quests) do sample.availableQuests[q.id]=true;sample.quests[q.id]={progress=0} end
 local actionMock={FireServer=function(_,verb) if verb=="Sync" and receiver then receiver(sample) end end}
-local remotes={GetAttribute=function(_,name) return name=="AutomaticVoice" and true or nil end,GetAttributeChangedSignal=function()return {Connect=function()return {Disconnect=function()end}end}end,WaitForChild=function() return actionMock end,State={OnClientEvent={Connect=function(_,fn) receiver=fn;return {Disconnect=function() if receiver==fn then receiver=nil end end} end}},Effect={OnClientEvent={Connect=function() return {Disconnect=function() end} end}}}''')
+local inertSignal={Connect=function()return {Disconnect=function()end}end}
+local remotes={ChildAdded=inertSignal,ChildRemoved=inertSignal,FindFirstChild=function()return nil end,GetAttribute=function(_,name) return name=="AutomaticVoice" and true or nil end,GetAttributeChangedSignal=function()return {Connect=function()return {Disconnect=function()end}end}end,WaitForChild=function() return actionMock end,State={OnClientEvent={Connect=function(_,fn) receiver=fn;return {Disconnect=function() if receiver==fn then receiver=nil end end} end}},Effect={OnClientEvent={Connect=function() return {Disconnect=function() end} end}}}''')
 original='local gui=Instance.new("ScreenGui");ownClient(function() gui:Destroy() end);if not clientCheckpoint() then return end\ngui.Name="ScreamUI";gui.ResetOnSpawn=false;gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.Parent=playerGui'
 replacement=f'''local screen=Instance.new("ScreenGui");ownClient(function() screen:Destroy() end);if not clientCheckpoint() then return end
 screen.Name="LayoutPreview";screen.ResetOnSpawn=false;screen.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;screen.Parent=playerGui
@@ -28,6 +29,8 @@ local gui=Instance.new("Frame");ownClient(function() gui:Destroy() end);if not c
 gui.Name="ScreamUI";gui.Size=UDim2.fromOffset({width},{height});gui.Position=UDim2.fromOffset(10,10);gui.BackgroundTransparency=1;gui.Parent=screen'''
 source=replace_once(source,original,replacement).replace('workspace.CurrentCamera.ViewportSize',f'Vector2.new({width},{height})').replace('UIS.TouchEnabled','fixtureTouch')
 source=source.replace('UIS.PreferredInput','(fixtureTouch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse)')
+# ScreamUI is a bounded Frame in this fixture. Its owning ScreenGui carries Enabled.
+source=source.replace('aimInfo.Parent.Enabled','screen.Enabled').replace('gui.Enabled','screen.Enabled')
 source='local fixtureTouch=true\n'+source
 # Consumers split at the report declaration. Scope the remaining locals inside the function.
 source+='''

@@ -137,13 +137,20 @@ local function requestTravel(player,prompt)
     return blocked(player,character)
    end
    pending[player]=attempt
-   setTravelStatus(player,"Travel starts in 5 seconds. Stay still and out of combat.")
    local deadline=os.clock()+CHANNEL_SECONDS
+   local lastTick
    repeat
-    task.wait(math.min(.1,deadline-os.clock()))
+    local remaining=deadline-os.clock()
+    local tick=math.ceil(remaining)
+    if tick>0 and tick~=lastTick then
+     lastTick=tick
+     setTravelStatus(player,("Teleport in %ds · Stay still"):format(tick))
+    end
+    task.wait(math.clamp(remaining,0,.1))
     reason=interrupted()
     if reason then failed(player,attempt,reason);return end
    until os.clock()>=deadline
+   setTravelStatus(player,"Preparing travel...")
    local ok,prepared,detail=pcall(prepare,player,character,settings.persistent==true,not rehearsal)
    if ok and prepared then attempt.release=detail end
    reason=interrupted()

@@ -22,7 +22,13 @@ for _,view in ipairs({{320,315,true},{640,360,true},{390,844,true},{844,390,true
   data.devAccess=dev;modal.Visible=false;devPanel.Visible=false;conversationPanel.Visible=false;settle()
   for _,message in ipairs(warnings)do
    notifications=modules.NotificationQueue.new();notify(message,true,"save");settle()
-   check(noticeView.root.Visible,"Full warning unavailable without nearby NPC")
+   local fallback=not noticeView.root.Visible
+   if fallback then
+    check(questsToggle.Visible and questsToggle.Text=="NOTICE","No warning shortcut at "..tostring(gui.AbsoluteSize))
+    academy.menuNoticeRequested=true;toggleTab("Quests",true);settle()
+    check(modal.Visible and not overlaps(noticeView.root,modal.Close),"Notice covers close")
+   end
+   check(noticeView.root.Visible,"Full warning unavailable at "..tostring(gui.AbsoluteSize))
    check(toast.Text==message,"Full message was replaced")
    check(toast.TextFits,"Full canvas clipped text")
    if fixtureTouch then check(noticeView.scroll.AbsoluteSize.Y>=44,"Native scroll touch target below44px")end
@@ -39,7 +45,8 @@ for _,view in ipairs({{320,315,true},{640,360,true},{390,844,true},{844,390,true
    windowFocused=false;settle();remaining=notifications.active.remaining;task.wait(.3)
    check(notifications.active.remaining==remaining,"Inactive window consumed notice")
    windowFocused=true;settle()
-   table.insert(rows,{viewport=tostring(gui.AbsoluteSize),testTools=dev,text=message,overflow=noticeView.overflow,position=tostring(noticeView.root.AbsolutePosition),size=tostring(noticeView.root.AbsoluteSize),canvas=tostring(noticeView.scroll.CanvasSize),textFits=toast.TextFits})
+   table.insert(rows,{fallback=fallback,viewport=tostring(gui.AbsoluteSize),testTools=dev,text=message,overflow=noticeView.overflow,position=tostring(noticeView.root.AbsolutePosition),size=tostring(noticeView.root.AbsoluteSize),canvas=tostring(noticeView.scroll.CanvasSize),textFits=toast.TextFits})
+   if fallback then closeMenu() end
    notifications:Remove("save");settle();check(not noticeView.root.Visible,"Recovered warning retained viewport")
   end
  end
@@ -51,9 +58,9 @@ check(modal.Visible and noticeView.root.Visible,"Shop error hidden by menu")
 check(not overlaps(noticeView.root,modal.Close),"Shop error blocks Close")
 for _,tab in pairs(tabs)do check(not overlaps(noticeView.root,tab),"Shop error blocks navigation tab")end
 check(toast.TextFits,"Shop error full canvas clipped")
--- Same measured width/height, changed horizontal center must actually move.
+-- Resizing should retain the left margin.
 gui.Size=UDim2.fromOffset(1024,720);fixtureTouch=false;settle();local before=noticeView.root.AbsolutePosition.X
-gui.Size=UDim2.fromOffset(1280,720);settle();check(noticeView.root.AbsolutePosition.X>before,"Cached measurement froze native position")
+gui.Size=UDim2.fromOffset(1280,720);settle();check(noticeView.root.AbsolutePosition.X==before and before-gui.AbsolutePosition.X==14,"Modal notice left its rail")
 closeMenu();notifications=modules.NotificationQueue.new();settle()
 local Http=game:GetService("HttpService")
 for index,row in ipairs(rows)do print("NOTICE_LAYOUT_ROW "..Http:JSONEncode({index=index,row=row}))end

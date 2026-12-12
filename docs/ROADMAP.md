@@ -1,14 +1,26 @@
 # Scream Simulator development roadmap
 
+## Active development goal
+
+Deliver a release candidate for both worlds that a new player can navigate, understand and enjoy. Start in Resonance Hall, explain how to talk without firing, land and receive a beam hit, travel both ways, fight all five bosses and rejoin without losing progress. Preserve yellow base beams, ten-level visual milestones, existing entitlements and server combat checks.
+
+Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault. Prioritize confirmed data loss, exploits and broken gameplay first. Otherwise investigate Hall flicker with matched camera captures, verify mouse aiming and tier audio, improve boss and menu sound clarity, then assess perk value without removing purchases. When a check needs testers, record the blocker and continue independent local work.
+
+For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
+
 ## Development setup
 
-[Workflow checks](WORKFLOW_QA.md) and [visual references](VISUAL_REFERENCES.md) are available. On December 11, Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) with Hall root 115056949592469 and Nexus child 92579552592229. Both hosted places are blank. The local isolated pair passed destination, hash, storage and commerce checks. Deployment requires owner approval. Voice is enabled. Console access awaits permission. Development is paused pending owner direction.
+On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
+
+## Teleport and notices · December 12
+
+In local rehearsal `e83f180df56a`, Studio mouse input opened Menu → Teleport → Travel to Overworld. The server sent 5 through 1 and the client displayed each in a 360×44 notice at (16,252). Standing still completed the rehearsal. Walking cancelled a second attempt. The ten-second combat lock remains. Notices prefer the left and retain compact fallbacks when controls need space. Standalone Hall keeps Rules. Independent screenshot review found no clipping, with unused menu space remaining. The Studio notice fixture passed 567 checks across 48 simulated warning cases. After Studio testing, independent review caught a narrow desktop overlap. Final rehearsal pair 80c8deb96715 built successfully with an 8 px aim-card gap at 900x640 verified by simulation and a negative control. Studio was not rerun after that correction. No hosted round trip or physical device test in this batch.
 
 ## Preparing the two places for publication
 
 Test Beam now auditions the temporary level and follows a desktop mouse. Live beams have distinct caster silhouettes at each ten-level milestone, including reduced-effects mode. [Firing the beam tiers](PLAYTEST_BACKLOG.md#firing-the-beam-tiers)
 
-Queued after the owner's pause: replace the Hall Rules button with Teleport and put the countdown and other popups on the left, check for Hall flicker, differentiate menu sounds, raise boss warning audibility, and review gameplay perks while honoring existing purchases and the beam color pass.
+Next local task is to reproduce the reported Hall flicker during movement and identify the affected surfaces.
 
 Nexus City has a new fountain landmark and a two-way directory that clears the tablet minimap. [Studio views, route checks and part counts](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
 

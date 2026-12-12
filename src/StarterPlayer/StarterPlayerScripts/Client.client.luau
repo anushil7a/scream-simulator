@@ -2807,7 +2807,7 @@ render=function()
    if not unlocked then b.TextColor3=muted end
   end
  elseif selected=="Quests" and Config.ResonanceLayout then
-  title.Text="RESONANCE HALL";subtitle.Text="Combat & travel"
+  title.Text=Config.ResonanceTravel and "TELEPORT" or "RESONANCE HALL";subtitle.Text="Combat & travel"
   local combat="Fight past the safe apron once your spawn shield ends."
   if Config.ResonanceTravel then
    academy.worldTravelButton(button,tabs.Quests)
@@ -3165,7 +3165,7 @@ end
 academy.menuTabs={"Style","Screams","Quests","Shop","Map","Settings"}
 if academy.hideMap then table.remove(academy.menuTabs,table.find(academy.menuTabs,"Map")) end
 for i,name in ipairs(academy.menuTabs) do
- local tabText=name=="Style" and "GEAR" or name=="Screams" and "BEAMS" or name=="Quests" and Config.ResonanceLayout and "RULES" or name=="Shop" and "STORE" or name:upper()
+ local tabText=name=="Style" and "GEAR" or name=="Screams" and "BEAMS" or name=="Quests" and Config.ResonanceLayout and (Config.ResonanceTravel and "TELEPORT" or "RULES") or name=="Shop" and "STORE" or name:upper()
  tabs[name]=button(modal,name,tabText,UDim2.fromOffset(126,34),UDim2.fromOffset(20+(i-1)*134,88),function()
   if clientDestroyed or not modal.Visible then return end
   toggleTab(name)
