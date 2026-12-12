@@ -12,11 +12,17 @@ For each batch reproduce the problem, test the actual player entry point, compar
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## West gallery and speaker mounts · December 12
+
+The standalone Studio draft exceeded its 560-part guard at 572. The west canopy now has twin harp frames and six angled supports. Shared desk meters and simpler outer speaker cabinets bring the draft to 556 parts with 65 solids. Local pair 54e45503e482 has 530 Hall parts with 57 solids, down from 546 with 57 in 799fe1c5e18c. No FPS conclusion.
+
+Both local Hall variants passed 39 surface and 138 mount checks in Studio. The draft passed eight walks, eight rail jumps and four marked route legs. A displaced string probe failed as expected. Hall map, portal, travel and world pair builder checks passed. Terra reviewed samples from matching five-second camera paths at six studs high. The supports read clearly and no obvious broken trim appeared in those samples. Check distant seating under changing lighting and on device before closing the broader flicker report.
+
 ## Hall surface review · December 12
 
 Local Hall rehearsal 80c8deb96715 failed the Studio server probe at the west gallery fascia, stage column trim and center lanes crossing record rims. Both worlds rebuilt as 799fe1c5e18c. Run `tests/hall_surface_clearance.luau` on the Studio playtest server in the unpublished Hall. All 39 checks passed on the rebuild. Hall map, portal and world travel tests passed with negative controls.
 
-Terra compared fixed views from (-350,46,12), (88,56,-302) and (13,10,260). The trim edges looked cleaner and the blue line stopped at the rim. Tier lighting differed between captures despite unchanged seating and lighting code. Next, check motion from player height and inspect the seating at multiple distances. Still images cannot rule out other flicker.
+Terra compared fixed views from (-350,46,12), (88,56,-302) and (13,10,260). The trim edges looked cleaner and the blue line stopped at the rim. Tier lighting differed between captures despite unchanged seating and lighting code. Still images cannot rule out other flicker.
 
 ## Teleport and notices · December 12
 

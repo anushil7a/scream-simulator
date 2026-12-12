@@ -42,4 +42,22 @@ for _, bay in arena:GetChildren() do
 end
 assert(checks == 39, "Unexpected Hall surface coverage " .. checks)
 assert(#failures == 0, table.concat(failures, "\n"))
-return checks .. " Hall trim and inlay clearance checks passed"
+-- Each driver and header should touch its own cabinet or raised baffle.
+local mounted = 0
+for _, part in arena:GetDescendants() do
+    local cone = part.Name == "SpeakerCone"
+    if not cone and part.Name ~= "SpeakerHeader" then continue end
+    local gap = math.huge
+    local thickness = cone and part.Size.X or part.Size.Z
+    for _, body in part.Parent:GetChildren() do
+        if (body.Name == "SpeakerCover" or body.Name == "Baffle") and body.Position.X == part.Position.X then
+            local distance = math.abs(body.Position.Z - part.Position.Z)
+            gap = math.min(gap, distance - (body.Size.Z + thickness)/2)
+        end
+    end
+    assert(gap <= .001 and gap > -thickness/2, "Floating or buried " .. part:GetFullName())
+    mounted += 1
+end
+local layout = require(game.ReplicatedStorage.Shared.ResonanceLayout)
+assert(mounted == 3 * #layout.Speakers)
+return checks .. " Hall trim and inlay checks, " .. mounted .. " speaker mounts passed"

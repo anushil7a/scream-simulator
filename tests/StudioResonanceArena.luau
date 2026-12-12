@@ -28,7 +28,38 @@ end
 local layout=require(game.ReplicatedStorage.Shared.ResonanceLayout)
 assert(parts<=560 and solid<=65,"The draft exceeded its simple geometry budget")
 local west,east=world.Hall.WestGallery,world.Hall.EastGallery
-assert(#west:GetChildren()==8 and west:FindFirstChild("GalleryCap"),"WestGallery changed with the east acoustic shell")
+local function inside(part,point)
+ local localPoint=part.CFrame:PointToObjectSpace(point):Abs()
+ local half=part.Size/2
+ return localPoint.X<=half.X and localPoint.Y<=half.Y and localPoint.Z<=half.Z
+end
+local counts={}
+for _,item in west:GetChildren() do
+ counts[item.Name]=(counts[item.Name] or 0)+1
+ assert(not item.CanCollide and not item.CanQuery and not item.CanTouch)
+ if item.Name=="HarpString" then
+  local offset=Vector3.yAxis*item.Size.Y/2
+  assert(inside(west.GalleryCap,item.Position-offset),"String missed canopy")
+  local connected=false
+  for _,chord in west:GetChildren() do
+   if chord.Name=="HarpChord" and inside(chord,item.Position+offset) then connected=true end
+  end
+  assert(connected,"String missed chord")
+ end
+ if item.Name=="EaveStrut" or item.Name=="HarpChord" then
+  local start=item.Position-item.CFrame.LookVector*item.Size.Z/2
+  local finish=item.Position+item.CFrame.LookVector*item.Size.Z/2
+  assert(math.max(start.X,finish.X)<-layout.Hall.width/2,"West frame entered the arena")
+  assert(math.max(math.abs(start.Z+116),math.abs(finish.Z+116))<141,"West frame escaped the canopy")
+  if item.Name=="EaveStrut" then
+   assert(math.abs(start.Y-33)<.01 and finish.Y>=47 and finish.Y<=51,"Detached west eave")
+  else
+   assert(start.Y>=47 and start.Y<=51 and finish.Y>=76,"Detached harp frame")
+  end
+ end
+end
+assert(counts.GalleryCap==1 and counts.GalleryPier==3 and counts.GalleryTier==3)
+assert(counts.EaveStrut==6 and counts.HarpChord==4 and counts.HarpString==6,"Incomplete west rig")
 assert(not east:FindFirstChild("GalleryCap"),"EastGallery retained a slab below the folded shell")
 local panels,ribs,stanchions={},0,{}
 local ledger=east.AcousticLedger

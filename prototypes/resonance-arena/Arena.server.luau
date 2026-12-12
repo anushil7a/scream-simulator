@@ -90,21 +90,22 @@ local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  return plate,sub
 end
 
-local function speaker(parent,x,z,face,spec)
+local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
- box(parent,"SpeakerCover",x,height/2,z,width,height,depth,ink,true)
- local front=z+face*(depth/2+.06)
+ box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or ink,true)
+ -- Outer banks use the cabinet itself as the baffle. Seat the drivers against it.
+ local front=z+face*(depth/2+(outerBay and 0 or .12))
  -- The visible baffles are flush with the solid cover and never catch the player.
- box(parent,"Baffle",x,height/2,front,width-2,height-1.1,.12,slate,false)
+ if not outerBay then box(parent,"Baffle",x,height/2,front-face*.06,width-2,height-1.1,.12,slate,false) end
  for _,y in ipairs({height*.31,height*.69}) do
   local cone=block(parent,"SpeakerCone",Vector3.new(.16,height*.33,height*.33),
-   CFrame.new(x,y,front+face*.15)*CFrame.Angles(0,math.pi/2,0),trim,false)
+   CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),trim,false)
   cone.Shape=Enum.PartType.Cylinder
   local center=block(parent,"DustCap",Vector3.new(.19,height*.2,height*.2),
-   CFrame.new(x,y,front+face*.28)*CFrame.Angles(0,math.pi/2,0),ink,false)
+   CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
   center.Shape=Enum.PartType.Cylinder
  end
- box(parent,"SpeakerHeader",x,height-.65,front+face*.19,width-5,.26,.16,gold,false,neon)
+ box(parent,"SpeakerHeader",x,height-.65,front+face*.08,width-5,.26,.16,gold,false,neon)
 end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
@@ -256,6 +257,19 @@ for _,side in {-1,1} do
  if side<0 then
   box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
   box(gallery,"GalleryFascia",side*(edgeX+.8),49,z,2,2,281.6,fascia,false)
+  -- Twin gold harp frames rise from the canopy above the west supports.
+  for _,span in {-1,1} do
+   local peak=Vector3.new(-edgeX-41,76,z+span*43)
+   for _,offset in {0,128} do
+    local base=Vector3.new(peak.X,50,z+span*offset)
+    block(gallery,"HarpChord",Vector3.new(3,2.5,(peak-base).Magnitude+1),
+     CFrame.lookAt((base+peak)/2,peak),amber,false)
+   end
+   for i=1,3 do
+    local rise=(peak.Y-50)*i/4
+    box(gallery,"HarpString",peak.X,50+rise/2,z+span*(128-85*i/4),1.2,rise,1.2,fascia,false)
+   end
+  end
  else
   -- The outer ledger retains the pier tie; the exposed pitches form the soffit.
   box(gallery,"AcousticLedger",edgeX+41,49,z,8,4,canopyDepth,shell,false)
@@ -269,7 +283,15 @@ for _,side in {-1,1} do
  for _,offset in {-128,0,128} do
   local pierZ=z+offset
   box(gallery,"GalleryPier",side*(edgeX+41),39.5,pierZ,5,15,7,trim,false)
-  if side>0 then
+  if side<0 then
+   -- Fans carry the wide eave. Stay outside the wall and clear of the seats.
+   local foot=Vector3.new(-edgeX-41,33,pierZ)
+   for _,wing in {-1,1} do
+    local tip=Vector3.new(-edgeX-4,47.5,math.clamp(pierZ+wing*32,z-137,z+137))
+    block(gallery,"EaveStrut",Vector3.new(2.1,2.6,(tip-foot).Magnitude),
+     CFrame.lookAt((tip+foot)/2,tip),amber,false)
+   end
+  else
    local top=roofHeight(pierZ)-1.1
    local foot=Vector3.new(edgeX+41,47,pierZ)
    local head=Vector3.new(foot.X,top,pierZ)
@@ -316,7 +338,7 @@ for _,cover in ipairs(Layout.Speakers) do
   local d=(cover.x-bay.x)^2+(cover.z-bay.z)^2
   if not distance or d<distance then nearest,distance=bay,d end
  end
- speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover)
+ speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover,nearest.x~=0 and cover.width==16)
 end
 
 -- The two entrance cabinets carry lighting booms over the first combat bay.
@@ -368,11 +390,10 @@ sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE"
 local console=Layout.Desk
 box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
 box(arena,"ConsoleShell",0,8.15,0,29.5,1,8.5,trim,false)
-for _,side in ipairs({-1,1}) do
- for i=1,8 do
-  local h=1+(i%3)*.63
-  box(arena,"ChannelMeter",i*2.6-11.7,5.7,side*4.05,.5,h,.14,gold,false)
- end
+-- Each meter shows through both faces of the opaque desk.
+for i=1,8 do
+ local h=1+(i%3)*.63
+ box(arena,"ChannelMeter",i*2.6-11.7,5.7,0,.5,h,console.depth+.24,gold,false)
 end
 local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
  console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD",trainingDestination.." BEHIND YOU",blue,Enum.NormalId.Back)
