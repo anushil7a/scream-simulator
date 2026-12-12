@@ -4109,6 +4109,10 @@ connectClient(Run.RenderStepped,function(dt)
   and not (not touch and viewport.X>=820 and talkTarget~=nil)
   and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)
  local compactVoice=not showVoiceMeter
+ local inputStatus,inputHelp
+ if sustainedControl then
+  inputStatus,inputHelp=academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
+ end
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
  academy.reactor:DockTrack(dockVoice and castButton or nil)
  meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=aimGui.Enabled and usesCenterAim() and aimVisible
@@ -4126,7 +4130,7 @@ connectClient(Run.RenderStepped,function(dt)
    or UIS:GetFocusedTextBox()~=nil and (compactVoice and "Typing · paused" or "Typing • attack paused")
    or testFlying and "Turn Fly off"
    or compactVoice and devPanel.Visible and "Close Test Tools"
-   or academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
+   or inputStatus
    or not sustainedControl.armed and (compactVoice and (academy.gamepad and academy.narrowTouchActions and "RB/R1"
     or academy.gamepad and "Press to turn on" or touch and "Tap to turn on" or "[E] to turn on")
     or touch and "Beams OFF • tap to turn on" or "Beams OFF • E to turn on")
@@ -4147,6 +4151,7 @@ connectClient(Run.RenderStepped,function(dt)
  meterText.Text=academy.VoiceReactor.Status(
   string.format("%s %d%%\n%s",captureSource and "BEAM POWER" or "LIVE MIC",math.floor(power*100),captureHint),
   localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint
+   or sustainedControl and not sustainedControl.armed and inputHelp
    or portraitIdleVoice and not portraitVoiceFolded and string.format("LIVE MIC %d%%\nVoice chat unchanged",math.floor(power*100)),
   sustainedControl and not sustainedControl.armed,viewport.X,viewport.Y,touch)
  local shortLandscape=viewport.Y<300 and viewport.X>viewport.Y

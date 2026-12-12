@@ -25,16 +25,17 @@ function Reactor.InputStatus(mic,serverReady,compact,gamepad)
  if not mic.ready then
   local input=mic.input
   if input and input.Parent then
-   if input.Active==false then return "Mic inactive" end
-   if mic.signalUnavailable then return "No mic signal" end
+   if input.Active==false then return "Mic inactive","MIC INACTIVE\nCheck Roblox Voice" end
+   if mic.signalUnavailable then return "No mic signal","NO MIC SIGNAL\nCheck your input" end
   elseif mic.eligible then
-   if gamepad then return "Check Roblox Voice" end
-   if mic.missingInput then return compact and "No mic · check Voice" or "No Roblox mic · check Voice" end
-   return "Waiting for mic input"
+   if mic.missingInput then
+    return gamepad and "Check Roblox Voice" or compact and "No mic · check Voice" or "No Roblox mic · check Voice","NO MIC INPUT\nCheck Roblox Voice"
+   end
+   return gamepad and "Check Roblox Voice" or "Waiting for mic input","BEAMS OFF\nWaiting for mic input"
   end
  end
  if not mic.ready or serverReady~=true then
-  return compact and "Connecting mic" or "Connecting microphone…"
+  return compact and "Connecting mic" or "Connecting microphone…","BEAMS OFF\nConnecting microphone"
  end
 end
 function Reactor.IsInterrupted(interrupted,sequence)

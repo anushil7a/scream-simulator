@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Missing mic on first spawn · December 12
+
+Hall 93a42f848859 showed “TALK FREELY” on the standalone meter while the button reported no Roblox microphone. In e9bf51e6ff11 the meter showed “NO MIC INPUT” and “Check Roblox Voice”. Studio measured 105 × 24 pixels in the 280 × 40 label. All five input messages fit a cloned label at widths 120, 210 and 280. Muted, denied, stalled and retry guidance retain priority. The social message returns when both local input and server readiness recover.
+
+The HUD fixture covers simulated desktop, tablet and gamepad transitions. Next verify loss and restoration of real voice input with two eligible testers, including an actual controller and small touch device. This change only affects display text.
+
 ## Sweeping a beam past cover · December 12
 
 In local Hall a85b77553a96, a synthetic level 50 cast shortened from 48 to 8 studs in two-stud steps. Freezing particle time immediately afterward showed sparks beyond both ends. No individual step exceeded the three-stud tolerance. Hall 93a42f848859 cleared both clusters on the same sweep. The client tracks the longest column since the last clear and resets it on suppression and reuse. A long hold can cause an extra clear after the original particles have expired.

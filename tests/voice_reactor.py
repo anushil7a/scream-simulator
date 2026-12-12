@@ -177,6 +177,28 @@ check(short({localReady=false,localEligible=true,detachedInput=true,invalidSigna
 check(short({localReady=false,mutedInput=true,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nUnmute in Roblox','Inactive input masked mute guidance')
 local _,_,wideInactive=cue(0,false,false,false,0,false,{localReady=false,inactiveInput=true})
 check(wideInactive=='BEAMS: OFF\nMic inactive','Wide button hid the concrete input problem')
+for _,device in ipairs({{1280,720},{1024,768,true},{1280,720,false,true}}) do
+ local state={width=device[1],height=device[2],touch=device[3],gamepad=device[4],localReady=false,localEligible=true}
+ local function status()
+  local _,_,_,visible,label=cue(0,false,false,false,0,false,state)
+  check(visible,'Missing standalone voice guidance')
+  return label
+ end
+ state.missingInput=true
+ check(status()=='NO MIC INPUT\nCheck Roblox Voice','Missing input invited free talk')
+ state.missingInput=false
+ check(status()=='BEAMS OFF\nWaiting for mic input','Pending mic invited free talk')
+ state.inactiveInput=true
+ check(status()=='MIC INACTIVE\nCheck Roblox Voice','Inactive mic invited free talk')
+ state.inactiveInput=false;state.invalidSignal=true
+ check(status()=='NO MIC SIGNAL\nCheck your input','Invalid input invited free talk')
+ state.mutedInput=true
+ check(status()=='MIC MUTED\nUnmute in Roblox','Signal issue masked mute')
+ state.mutedInput=false;state.invalidSignal=false;state.localReady=true;state.serverReady=false
+ check(status()=='BEAMS OFF\nConnecting microphone','Server delay invited free talk')
+ state.serverReady=true
+ check(status()=='BEAMS OFF · TALK FREELY\nVoice chat is unchanged','Recovered meter kept warning')
+end
 local _,_,retryPad=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=false,gamepad=true})
 check(retryPad=='BEAMS: OFF [RB/R1]\nRetry in Settings','Controller local check failed to direct retry')
 local _,_,wideMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true})
@@ -441,10 +463,11 @@ if '--negative-controls' in sys.argv:
   ('viewport.Y>=315','viewport.Y>=314','Short cue disappears one pixel early'),
   ('viewport.Y>=315','viewport.Y>=316','Short cue leaks into full meter layout'),
   ('if not mic.ready or serverReady~=true then','if serverReady~=true then','Local mic unavailable reported ready'),
-  ('if input.Active==false then return "Mic inactive" end','', 'Inactive input was labeled as connecting'),
-  ('if mic.signalUnavailable then return "No mic signal" end','', 'Invalid signal was labeled as connecting'),
+  ('or sustainedControl and not sustainedControl.armed and inputHelp','','Missing input invited free talk'),
+  ('if input.Active==false then','if false then', 'Inactive input was labeled as connecting'),
+  ('if mic.signalUnavailable then','if false then', 'Invalid signal was labeled as connecting'),
   ('elseif mic.eligible then','elseif false then','Missing input was labeled as connecting'),
-  ('if gamepad then return "Check Roblox Voice" end', '', 'Controller missing input did not explain how to join voice'),
+  ('gamepad and "Check Roblox Voice" or "Waiting for mic input"', '"Waiting for mic input"', 'Controller missing input did not explain how to join voice'),
   ('if mic.missingInput then','if false then','Confirmed missing input lacked Roblox Voice guidance'),
   ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
   ('academy.narrowTouchActions and "Mic settings" or "Open mic settings"','"Open mic settings"',
