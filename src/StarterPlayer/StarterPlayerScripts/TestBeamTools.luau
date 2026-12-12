@@ -17,7 +17,7 @@ function Tools:Toggle()
  if self.running then self:Stop();return end
  local state=self.env.state()
  if not self.env.allowed() or state.testBeamAvailable~=true or self.power==0
-  or (state.testBeamCooldown or 0)>0 then return end
+  or (self.env.cooldown and self.env.cooldown() or state.testBeamCooldown or 0)>0 then return end
  local aim=self.env.aim(self.power/100);if not aim then return end
  self.running=true;self.started=self.env.now();self.nextPulse=self.started+.1;self.acknowledged=false
  self.env.send("TestBeamBegin",{power=self.power,aim=aim})

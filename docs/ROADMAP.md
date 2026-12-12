@@ -8,6 +8,10 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Test Beam cooldown · December 12
+
+Pair f90bbcdd150d held a 0.2s cooldown 0.3s after the synchronized deadline. In f782756d29a2 the simulated iPhone 7 Test Beam panel displayed 50 distinct steps from 5.0 to 0.1 with no late sample. A scripted early tap stayed blocked and the next tap after expiry started a second cast. The server still enforces both voice and test cooldowns. Test Beam excludes trainers. Use actual voice for the first spar. The local Metronome lost health while the HUD claimed it was beyond current range.
+
 ### Training court arrival · December 12
 
 Using Guide at Nexus and scripted movement along the local markers on simulated iPhone 7, pair 6df09ca73aef alternated between checking Beams, walking forward and finding a route at (-413.61, 36, -394.49). Training now hands off to spar guidance inside the 18-stud patrol radius with eight studs of vertical tolerance. Combat range and permissions are unchanged.

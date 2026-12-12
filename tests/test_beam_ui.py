@@ -24,12 +24,12 @@ local GuiService={MenuIsOpen=false,MenuOpened='menu'}
 local mouse={X=95,Y=95};local centerAim=false
 local function usesCenterAim()return centerAim end
 local UIS={GetMouseLocation=function()return mouse end,WindowFocusReleased='blur',GetFocusedTextBox=function()return nil end}
-local flight=false;local p={CharacterRemoving='respawn',GetAttribute=function()return flight end}
+local flight=false;local voiceReady=0;local p={CharacterRemoving='respawn',GetAttribute=function(_,name)if name=='SustainedReadyAt' then return voiceReady end return flight end}
 local devPanel={Visible=true,AbsolutePosition={X=0,Y=0},AbsoluteSize={X=196,Y=230},GetPropertyChangedSignal=function()return 'visible'end}
 local aimGui={AbsolutePosition={X=0,Y=-36}};local Enum={TextXAlignment={Center=1}}
 local view=setmetatable({X=800,Y=600},{__div=function(v,d)return {X=v.X/d,Y=v.Y/d}end})
 local rayX,rayY
-local workspace={CurrentCamera={ViewportSize=view,ViewportPointToRay=function(_,x,y)rayX,rayY=x,y;return {Origin=23,Direction=1}end}}
+local workspace={GetServerTimeNow=function()return now+1000 end,CurrentCamera={ViewportSize=view,ViewportPointToRay=function(_,x,y)rayX,rayY=x,y;return {Origin=23,Direction=1}end}}
 local dark={};local white={};local testContent={};local gold={};local muted={};local connections={};local cleanups={};local controls={};local sent={}
 local action={FireServer=function(_,verb,arg)table.insert(sent,{verb,arg})end}
 local Run={Heartbeat='tick'}
@@ -147,6 +147,25 @@ UIS.TouchEnabled=true;controls.TestBeam.call();check(last()[1]=='TestBeamBegin' 
 local function shown(text)for _,v in ipairs(controls)do if v.Text==text then return true end end;return false end
 data.testBeamDamageAvailable=true;data.testBeamActive=false;connections.tick()
 check(shown('Hits bosses and test players') and shown('Enter the boss ring at its level.'),'Local boss requirement missing')
+local beforeCooldown=#sent
+data.testBeamCooldown=5;data.testBeamReadyAt=now+1005
+voiceReady=now+1001;connections.tick()
+check(shown('Cooldown: 5.0s'),'Earlier voice deadline masked test cooldown')
+voiceReady=now+1006;connections.tick()
+check(shown('Cooldown: 6.0s'),'Earlier test deadline masked voice cooldown')
+voiceReady=0
+now+=4.8;connections.tick()
+check(shown('Cooldown: 0.2s'),'Cooldown froze between packets')
+controls.TestBeam.call();check(#sent==beforeCooldown,'Early tap fired')
+now+=.21;connections.tick()
+check(shown('Enter the boss ring at its level.'),'Expired timer stayed visible')
+controls.TestBeam.call();check(#sent==beforeCooldown+1,'Stale packet swallowed ready tap')
+controls.TestBeam.call()
+data.testBeamCooldown=0;data.testBeamReadyAt=nil
+voiceReady=now+1002;connections.tick()
+check(shown('Cooldown: 2.0s'),'Voice cooldown missing')
+local count=#sent;controls.TestBeam.call();check(#sent==count,'Voice cooldown fired')
+voiceReady=0
 localFlightTools=false;capability=true;connections.tick()
 check(shown('Hits other testers in PvP') and shown('Both players need a test session.'),'Online mode claims boss damage or lacks isolation instructions')
 localFlightTools=true;capability=nil
@@ -226,6 +245,9 @@ if '--negative-controls' in sys.argv:
         assert (live+ui).count(stroke)==1
         run((live+ui).replace(stroke,target+'.TextStrokeTransparency=1'),target)
     for old,new,error in [
+        ('deadline and deadline-now or data.testBeamCooldown','data.testBeamCooldown','Cooldown froze between packets'),
+        ('shared-now,deadline','0,deadline','Earlier test deadline masked voice cooldown'),
+        ('cooldown=remainingCooldown,','','Stale packet swallowed ready tap'),
         ('not testBeam.running and ', '', 'Active panel crossing rewound aim'),
         ('now-settledAt<=.6','false','Panel approach lost settled aim'),
         ('now-settledAt<=.6','true','Old idle target captured a later panel visit'),

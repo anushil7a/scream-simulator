@@ -1873,7 +1873,15 @@ do
     and not GuiService.MenuIsOpen and not UIS:GetFocusedTextBox() and not modal.Visible
     and not (conversationPanel and conversationPanel.Visible) and p:GetAttribute("TestFlight")~=true
   end
+  local function remainingCooldown()
+   local shared=p:GetAttribute("SustainedReadyAt") or 0
+   local deadline=data.testBeamReadyAt
+   if shared==0 and not deadline then return data.testBeamCooldown or 0 end
+   local now=workspace:GetServerTimeNow()
+   return math.max(0,shared-now,deadline and deadline-now or data.testBeamCooldown or 0)
+  end
   testBeam=TestBeamTools.new({
+   cooldown=remainingCooldown,
    now=os.clock,state=function() return data end,allowed=testBeamAllowed,
    aim=function()
     local camera=workspace.CurrentCamera
@@ -1918,13 +1926,15 @@ do
     testAim.Position=UDim2.fromOffset(pixel.X-14,pixel.Y-14)
     testAimHint.Position=UDim2.fromOffset(pixel.X-50,pixel.Y+18)
    else clearTestAim() end
+   if not devPanel.Visible then return end
    local damaging=data.testBeamDamageAvailable==true
    local description=damaging and (localFlightTools and "Hits bosses and test players" or "Hits other testers in PvP") or "Preview · no damage"
    if explanation.Text~=description then explanation.Text=description end
    powerLabel.Text=string.format("TEST SOUND · LEVEL %d · %d%%",math.max(1,math.floor((data.level or 1)/10)*10),testBeam.power)
    fire.Text=testBeam.running and "STOP TEST BEAM" or "TEST BEAM"
+   local remaining=remainingCooldown()
    status.Text=data.testBeamActive==true and string.format(damaging and "Active: %d%% · test damage" or "Active: %d%% · preview",data.testBeamPower or 0)
-    or (data.testBeamCooldown or 0)>0 and string.format("Cooldown: %.1fs",data.testBeamCooldown)
+    or remaining>0 and string.format("Cooldown: %.1fs",math.max(.1,remaining))
     or p:GetAttribute("TestFlight")==true and "Turn Fly off to test the beam."
     or data.testBeamAvailable~=true and "Authorized test session required."
     or testBeam.power==0 and "0% · no beam. Increase power to test."

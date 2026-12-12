@@ -166,6 +166,9 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  if changedOnly and StateSnapshot.Equal(packet,s.lastStatePacket) then return end
  local snapshot=StateSnapshot.Copy(packet)
  -- Timestamp only outgoing packets. Time alone does not change the boost ledger.
+ if packet.testBeamCooldown>0 then
+  packet.testBeamReadyAt=workspace:GetServerTimeNow()+math.max(0,s.testBeamReadyAt-os.clock())
+ end
  packet.shop.serverNow=os.time()
  stateRemote:FireClient(p,packet)
  s.lastStatePacket=snapshot
