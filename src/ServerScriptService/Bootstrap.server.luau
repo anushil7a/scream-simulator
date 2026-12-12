@@ -1165,8 +1165,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  elseif verb=="MicroSpeaker" then microSpeaker(p,s,true)
  elseif verb=="Megaphone" then megaphone(p,s,true)
  elseif verb=="VendorPurchase" then vendorPurchase(p,s,arg)
- elseif verb=="ShopPurchase" then Commerce.Prompt(p,arg)
- elseif verb=="ActivateBoost" then Commerce.Activate(p,arg)
+ elseif verb=="ShopPurchase" then
+  if arg=="XP" and s.data.level>=Config.MaxLevel then state(p,"Max level reached. XP boosts are unavailable.")
+  else Commerce.Prompt(p,arg) end
+ elseif verb=="ActivateBoost" then
+  if arg=="xp" and s.data.level>=Config.MaxLevel then state(p,"Max level reached. Your XP boost is still saved.")
+  else Commerce.Activate(p,arg) end
  elseif verb=="ShopRefresh" then task.spawn(Commerce.Load,p)
  elseif verb=="SetCustomColor" then
   local hex=ShopCatalog.Hex(arg)

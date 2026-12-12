@@ -6,6 +6,7 @@ s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 coins=s[s.index('local function rewardAmount('):s.index('local function syncHealth(')]
 xp=s[s.index('local function xp('):s.index('local function questProgress(')]
 color=s[s.index('local function beamColor('):s.index('local function state(')]
+dispatch=s[s.index(' elseif verb=="ShopPurchase"'):s.index(' elseif verb=="ShopRefresh"')]
 source='''
 local Ledger=require('../src/ReplicatedStorage/Shared/BoostLedger')
 local Catalog=require('../src/ReplicatedStorage/Shared/ShopCatalog')
@@ -19,6 +20,25 @@ local Entitlements={HasEncore=function(player)return player==p and vip end,HasSp
 local Color3={fromHex=function(hex)return 'color:'..hex end}
 local function syncHealth()end;local function state()end
 '''+coins+xp+color+'''
+local prompts,uses,warnings=0,0,0
+Commerce.Prompt=function()prompts+=1 end
+Commerce.Activate=function()uses+=1 end
+local function request(verb,arg)
+ local s=sessions[p]
+ local function state()warnings+=1 end
+ if false then
+'''+dispatch+'''
+ end
+end
+sessions[p].data.level=100
+request("ShopPurchase","XP");request("ActivateBoost","xp")
+assert(prompts==0 and uses==0 and warnings==2,'Server spent XP at cap')
+request("ShopPurchase","Coins");request("ActivateBoost","coins")
+assert(prompts==1 and uses==1,'Server blocked capped coins')
+sessions[p].data.level=99
+request("ShopPurchase","XP");request("ActivateBoost","xp")
+assert(prompts==2 and uses==2,'Server denied useful XP')
+sessions[p].data.level=1
 xp(p,20);coins(p,5)
 assert(sessions[p].data.xp==40 and sessions[p].data.coins==10,'Server did not apply 2x')
 now=150;xp(p,20);coins(p,5)
@@ -59,6 +79,8 @@ def run(code,expected=None):
     finally: path.unlink()
 run(source)
 if '--negative-controls' in sys.argv:
+    run(source.replace('arg=="XP" and s.data.level>=Config.MaxLevel','false'),'Server spent XP at cap')
+    run(source.replace('arg=="xp" and s.data.level>=Config.MaxLevel','false'),'Server spent XP at cap')
     run(source.replace('not Entitlements.HasEncore(p)','false'),'Server did not apply 2x')
     run(source.replace('carry[kind]=points%10','carry[kind]=0'),'Small VIP credits lost or mixed')
     run(source.replace('return reward+math.floor(points/10)','return reward+math.floor(points/10)*Commerce.Multiplier(p,kind)'),'Timed boost multiplied VIP')

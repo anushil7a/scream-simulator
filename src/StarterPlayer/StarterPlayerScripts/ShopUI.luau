@@ -96,7 +96,8 @@ end
 local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
  local id=Catalog.OfferId(item,Config.MovementPassId)
  local configured=id~=nil
- local text=owned and "OWNED" or not configured and "COMING SOON" or "CHECKING PRICE…"
+ local capped=item.key=="XP" and data.level and data.level>=Config.MaxLevel
+ local text=capped and "MAX LEVEL" or owned and "OWNED" or not configured and "COMING SOON" or "CHECKING PRICE…"
  local available=false;local revision=generation
  local b
  b=ui.button(parent,"Buy"..item.key,text,size,pos,function()
@@ -107,7 +108,7 @@ local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
  b.Interactable=false;b.Selectable=false
  -- Disabled configuration is an identity change, even if the same ID returns later.
  if not configured or prices[item.key] and prices[item.key].key~=item.kind..":"..id then prices[item.key]=nil end
- if owned or not configured then b.AutoButtonColor=false;return end
+ if capped or owned or not configured then b.AutoButtonColor=false;return end
  local function apply(info,pending)
   if revision~=generation or not b.Parent then return end
   available=info~=nil and info.IsForSale==true and data.savingAvailable==true
@@ -212,7 +213,9 @@ function Shop.Render(data,ui,action)
   local badgeText=ui.label(badge,"2×",UDim2.fromScale(1,1),UDim2.new(),27,ink);badgeText.TextXAlignment=Enum.TextXAlignment.Center;badgeText.Font=Enum.Font.GothamBlack
   ui.label(c,item.tag,UDim2.new(1,-100,0,20),UDim2.fromOffset(84,13),12,tint)
   ui.label(c,item.name,UDim2.new(1,-100,0,32),UDim2.fromOffset(84,34),narrow and 18 or 22)
-  ui.label(c,item.description.." Starts automatically on confirmed delivery.",UDim2.new(1,-32,0,narrow and 56 or 40),UDim2.fromOffset(16,80),14,soft)
+  local capped=key=="XP" and data.level and data.level>=Config.MaxLevel
+  local detail=capped and "XP stops at max level. Saved boosts stay in your inventory." or item.description.." Starts automatically on confirmed delivery."
+  ui.label(c,detail,UDim2.new(1,-32,0,narrow and 56 or 40),UDim2.fromOffset(16,80),14,soft)
   local shop=data.shop or {};local inventory=shop.inventory or {};local ends=shop.ends or {}
   -- A passive status band separates the live countdown from purchase actions.
   local band=ui.frame(c,"BoostStatus",UDim2.new(1,-32,0,40),UDim2.fromOffset(16,narrow and 148 or 128),ink)
@@ -227,10 +230,10 @@ function Shop.Render(data,ui,action)
   purchaseButton(item,c,false,data,ui,action,UDim2.new(count>0 and .5 or 1,count>0 and -22 or -32,0,44),UDim2.fromOffset(16,y))
   if count>0 then
    local revision=generation;local b
-   b=ui.button(c,"Activate"..key,"USE SAVED ("..count..")",UDim2.new(.5,-22,0,44),UDim2.new(.5,6,0,y),function()
-    if revision==generation and b and b.Parent and shop.ready then action:FireServer("ActivateBoost",item.boost) end
+   b=ui.button(c,"Activate"..key,(capped and "SAVED (" or "USE SAVED (")..count..")",UDim2.new(.5,-22,0,44),UDim2.new(.5,6,0,y),function()
+    if not capped and revision==generation and b and b.Parent and shop.ready then action:FireServer("ActivateBoost",item.boost) end
    end,ink);b.TextSize=13;b.TextColor3=tint
-   local ready=shop.ready==true
+   local ready=shop.ready==true and not capped
    b.AutoButtonColor=ready;b.Interactable=ready;b.Selectable=ready
   end
  end

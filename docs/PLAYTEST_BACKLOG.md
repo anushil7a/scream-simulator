@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## XP at the level cap
+
+On 5251fdf the simulated server accepted XP checkout and saved activation at level 100. Both requests now stop at the cap. The shop keeps saved inventory and active clocks visible. Studio pair a5edcf6a8094 switched the open XP card from Coming Soon to Max Level and back using local level commands. Coins stayed unchanged. Configured pricing and saved activation used mocks. Already started operations and pending receipts still finish. No real purchases.
+
 ## Rally Point on landscape phones
 
 StudioHallEntrancePhone reproduced TestToggle covering the Rally Point sign in pair a57157b50812. The 56 px trial still intersected on iPhone 7. Pair 0b61cb77812d passed both sign lines on simulated iPhone 7 and 13 with a 48 × 44 TEST button. Studio pointer clicks opened and closed the panel on both. The expanded panel can cover scenery. Check physical touch accuracy separately.
