@@ -1925,6 +1925,9 @@ do
    if testAim.Visible and workspace.CurrentCamera then
     local pixel=testAimPixel(workspace.CurrentCamera)
     academy.testAimPoint=pixel
+    -- The camera excludes phone cutouts. Draw on the full-screen aim layer
+    -- without changing the viewport pixel used to cast the ray.
+    if usesCenterAim() then pixel=aimGui.AbsoluteSize/2 end
     testAim.Position=UDim2.fromOffset(pixel.X-14,pixel.Y-14)
     testAimHint.Position=UDim2.fromOffset(pixel.X-50,pixel.Y+18)
    else clearTestAim() end
@@ -4160,7 +4163,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
  academy.reactor:DockTrack(dockVoice and castButton or nil)
- meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=aimGui.Enabled and usesCenterAim() and aimVisible
+ meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=aimGui.Enabled and usesCenterAim() and aimVisible and not academy.testAimPoint
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
@@ -4250,6 +4253,14 @@ connectClient(Run.RenderStepped,function(dt)
  local compactTestWidth=touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)
  -- Leave the Rally Point sign visible at spawn. Notices retain the larger reserved lane.
  if touch and academy.hideMap and viewport.X>viewport.Y and viewport.Y<540 then compactTestWidth=48 end
+ -- On tester phones stack the two launchers in one narrow column so the
+ -- command list stays clear of center aim. Leave expanded maps untouched.
+ local narrowTools=touch and data.devAccess==true and viewport.X>=600 and viewport.X<820
+  and viewport.Y>=280 and viewport.Y<392 and not miniLayout.expanded
+ if narrowTools then
+  compactTestWidth=48
+  if miniLayout.available then miniLayout.width=48 end
+ end
  local testWidth=(splitTalkLane or toolsBesideMap) and 44 or compactTestWidth or stackedActions and 84 or viewport.X<432 and 86 or 112
  testButton.Size=UDim2.fromOffset(testWidth,44)
  testButton.TextSize=stackedActions and 12 or 14
@@ -4298,7 +4309,7 @@ connectClient(Run.RenderStepped,function(dt)
   devPanel.Position=UDim2.new(1,viewport.X<432 and -226 or -244,0,testBottom+8)
   devPanel.Size=UDim2.fromOffset(panelWidth,math.min(330,belowHeight))
  else
-  local rightColWidth=miniLayout.available and math.max(miniLayout.width,viewport.X<432 and 86 or 112) or (viewport.X<432 and 86 or 112)
+  local rightColWidth=narrowTools and testWidth or math.max(miniLayout.available and miniLayout.width or 0,viewport.X<432 and 86 or 112)
   local panelTop=math.clamp(viewport.Y-bottomReserve-120,4,14)
   devPanel.Position=UDim2.fromOffset(math.max(8,viewport.X-(rightColWidth+22+panelWidth)),panelTop)
   devPanel.Size=UDim2.fromOffset(panelWidth,math.clamp(viewport.Y-bottomReserve-panelTop,73,330))
@@ -4506,6 +4517,9 @@ connectClient(Run.RenderStepped,function(dt)
  if devPanel.Visible and noticeLayout.available then
   local corner=devPanel.AbsolutePosition-gui.AbsolutePosition
   local room=math.floor(corner.X-noticeLayout.x-8)
+  if touch and academy.testAimPoint and viewport.X>viewport.Y and viewport.Y<392 then
+   room=math.min(room,math.floor(viewport.X*.5-48-noticeLayout.x))
+  end
   if NoticeLayout.Overlaps(noticeLayout,{x=corner.X,y=corner.Y,width=devPanel.AbsoluteSize.X,height=devPanel.AbsoluteSize.Y}) then
    -- Keep the NOTICE shortcut and pause the queue if even a narrow card would cover a command.
    if room>=120 then noticeLayout.width=room else noticeLayout.available=false end

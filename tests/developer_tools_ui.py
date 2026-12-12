@@ -89,25 +89,36 @@ if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('--negative-controls',action='store_true');args=parser.parse_args()
  code=setup+fragment+checks+visibility+endchecks
  run(code)
+ rail=source[source.index(" local compactTestWidth="):source.index(" testButton.Size=UDim2.fromOffset(testWidth,44)")]
  panel=source[source.index(" local testBottom="):source.index("\n end\n academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)")]
  sizing=source[source.index(" function academy.sizeTestList"):source.index("\n do\n  local testCommands=")]
  fixture=setup.split("local function render(")[0]+"""
 local viewport={X=749,Y=330};local touch=true;local testTop=66;local miniLayout={available=true,width=90}
 local devPanel={};local testTitle,testHelp={},{}
+local NoticeLayout={CompactTouchTestWidth=function()end}
 """+sizing+"""
 local function apply()
-"""+panel+"""
+"""+rail+panel+"""
 end
 apply()
 check(devPanel.Size.Y+testContent.Size.Y>=91 and testContent.Position.Y>=25 and not testHelp.Visible,"Phone test list clips every command")
-check(devPanel.Position.X>=392 and devPanel.Position.X+devPanel.Size.X<=615,"Phone test panel crowded the notice or launcher")
+check(devPanel.Position.X>=392 and devPanel.Position.X+devPanel.Size.X<=viewport.X-miniLayout.width-22,"Phone test panel crowded the notice or launcher")
 viewport={X=666,Y=316};apply()
 check(devPanel.Position.Y+devPanel.Size.Y<=121 and devPanel.Size.Y+testContent.Size.Y>=44,"Test commands cover phone actions")
+for _,w in ipairs({600,640,666,749,812}) do
+ viewport={X=w,Y=316};miniLayout={available=true,width=90,height=44,expanded=false};apply()
+ check(devPanel.Position.X>=w/2+math.min(32,w/2-288),"Test panel covers the boss at center aim")
+ check(miniLayout.width>=44 and devPanel.Position.X+devPanel.Size.X<=w-miniLayout.width-22,"Test panel hits MAP")
+ data.devAccess=false;miniLayout.width=90;apply()
+ check(miniLayout.width==90,"Ordinary player lost normal map width")
+ data.devAccess=true
+end
 viewport={X=1024,Y=768};apply()
 check(testHelp.Visible and testContent.Position.Y==76 and testContent.Size.Y==-84,"Large test panel did not restore instructions")
 """
  run(fixture)
  if args.negative_controls:
+  run(fixture.replace("if narrowTools then","if false then"),"Test panel covers the boss at center aim")
   run(fixture.replace("viewport.Y-bottomReserve-panelTop,73,330","viewport.Y-bottomReserve-panelTop,120,330"),"Test commands cover phone actions")
   run(fixture.replace("compact and -29 or -84","-84"),"Phone test list clips every command")
   run(code.replace('{"AddLevels","+10 levels"},',''),'Missing +10 test-level control')

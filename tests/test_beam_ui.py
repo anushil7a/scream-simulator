@@ -28,6 +28,7 @@ local flight=false;local voiceReady=0;local p={CharacterRemoving='respawn',GetAt
 local devPanel={Visible=true,AbsolutePosition={X=0,Y=0},AbsoluteSize={X=196,Y=230},GetPropertyChangedSignal=function()return 'visible'end}
 local aimGui={AbsolutePosition={X=0,Y=-36}};local Enum={TextXAlignment={Center=1}}
 local view=setmetatable({X=800,Y=600},{__div=function(v,d)return {X=v.X/d,Y=v.Y/d}end})
+aimGui.AbsoluteSize=setmetatable({X=894,Y=600},getmetatable(view))
 local rayX,rayY
 local workspace={GetServerTimeNow=function()return now+1000 end,CurrentCamera={ViewportSize=view,ViewportPointToRay=function(_,x,y)rayX,rayY=x,y;return {Origin=23,Direction=1}end}}
 local dark={};local white={};local testContent={};local gold={};local muted={};local connections={};local cleanups={};local controls={};local sent={}
@@ -79,6 +80,7 @@ mouse={X=95,Y=249};now+=.14;connections.tick()
 check(rayX==650 and rayY==180,'Panel hover redirected beam into UI')
 centerAim=true;now+=.14;connections.tick()
 check(rayX==400 and rayY==300,'Hybrid input switch did not restore center aiming')
+check(crosshair.Position.X==433 and hint.Position.X==397 and academy.testAimPoint.X==400,'Notched phone test aim missed the centered ray')
 centerAim=false;nearbyTarget=nil
 connections.tick();check(controls.TestBeam.Text=='STOP TEST BEAM','Stop affordance missing')
 data.testBeamActive=true;data.testBeamPower=90;connections.tick()
@@ -248,6 +250,7 @@ if '--negative-controls' in sys.argv:
         ('deadline and deadline-now or data.testBeamCooldown','data.testBeamCooldown','Cooldown froze between packets'),
         ('shared-now,deadline','0,deadline','Earlier test deadline masked voice cooldown'),
         ('cooldown=remainingCooldown,','','Stale packet swallowed ready tap'),
+        ('if usesCenterAim() then pixel=aimGui.AbsoluteSize/2 end','','Notched phone test aim missed the centered ray'),
         ('not testBeam.running and ', '', 'Active panel crossing rewound aim'),
         ('now-settledAt<=.6','false','Panel approach lost settled aim'),
         ('now-settledAt<=.6','true','Old idle target captured a later panel visit'),

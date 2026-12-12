@@ -118,8 +118,8 @@ def run(implementation, expected=None, preamble=setup, verify=checks):
 
 run(aim)
 visibility = """
-local function visibility(gameplayVisible,windowFocused,alive,root,text,overlayEnabled,hostEnabled)
- local academy={}
+local function visibility(gameplayVisible,windowFocused,alive,root,text,overlayEnabled,hostEnabled,testAim)
+ local academy={testAimPoint=testAim}
  local aimGui={Enabled=overlayEnabled~=false}
  local aimInfo={Text=text or 'Target',Parent={Enabled=hostEnabled~=false}}
  AIM_GATE
@@ -130,6 +130,8 @@ end
 UIS.PreferredInput=Enum.PreferredInput.Gamepad
 local shown,target=visibility(true,true,true,{})
 assert(shown and target,'Gamepad lost its aim UI in gameplay')
+shown,target=visibility(true,true,true,{},'Boss',true,true,{})
+assert(not shown and target,'Live reticle duplicated Test Aim')
 for _,state in ipairs({{true,true,false,{}},{true,true,true,nil},{true,false,true,{}},{false,true,true,{}}}) do
  shown,target=visibility(table.unpack(state,1,4))
  assert(not shown and not target,'Aim UI survived an unavailable avatar or gameplay view')

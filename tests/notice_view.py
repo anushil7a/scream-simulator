@@ -592,6 +592,15 @@ do
    devPanel.Visible=false;frame()
    check(noticeView.visible and noticeView.message==samples[1],"Closing tools lost the save warning")
   end
+  viewport=Vector2.new(749,330)
+  academy.testAimPoint=Vector2.new(374.5,194)
+  devPanel=rect(461,7,218,120)
+  notifications=Queue.new();notifications:Push(samples[1],true,"save")
+  local left=notifications.active.remaining
+  frame()
+  check(not noticeView.visible and academy.noticeShortcut and notifications.active.remaining==left,"Notched test panel notice covered the target")
+  devPanel.Visible=false;academy.testAimPoint=nil;frame()
+  check(noticeView.visible and noticeView.message==samples[1],"Test aim dropped queued save warning")
  end
  for _,size in ipairs({{685,280},{666,316},{750,323},{685,338},{750,381}}) do
   local w,h=table.unpack(size)
@@ -819,6 +828,7 @@ run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
  run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if touch and academy.testAimPoint and','if false and'),error='Notched test panel notice covered the target')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('width/2-155-8-result.x','width/2-122-result.x'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
