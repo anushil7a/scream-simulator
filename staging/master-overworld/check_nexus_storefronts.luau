@@ -215,6 +215,12 @@ assert(rightEdge(previous,rookie.Size)>1005,"Old board should reproduce the cove
 if game:GetService("ServerScriptService"):FindFirstChild("CityPortal") then
 	local portal=assert(world:FindFirstChild("HallGateway"))
 	local arena=assert(portal:FindFirstChild("ArenaDirection"))
+	local header=assert(portal:FindFirstChild("Destination"))
+	assert(rightEdge(header.CFrame,header.Size)<=1005-6,"Hall destination behind tablet map")
+	assert(math.abs(header.Position.X-arena.Position.X)<.01 and math.abs(header.Position.Z-arena.Position.Z)<.01)
+	assert(math.abs(header.Position.Y-header.Size.Y/2-arena.Position.Y-arena.Size.Y/2)<.01,"Hall title detached from directory")
+	local oldHall=CFrame.lookAt(Vector3.new(-287.55,40.52,-260),Vector3.new(-288.55,40.52,-259))
+	assert(rightEdge(oldHall,Vector3.new(5.3,1.55,.18))>1005,"Old Hall title should reach the tablet HUD")
 	assert(math.abs(arena.Position.X-rookie.Position.X)<.02 and math.abs(arena.Position.Z-rookie.Position.Z)<.2)
 	assert(arena.Position.Y-arena.Size.Y/2>rookie.Position.Y+rookie.Size.Y/2)
 end

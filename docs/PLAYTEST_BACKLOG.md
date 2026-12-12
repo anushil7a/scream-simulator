@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Nexus directory
+
+The old Hall sign in 27dab6048aa3 extended past the tablet viewport and crossed the training board on approach. In local pair a2ebf8215d5f the existing header and arrow share an 11.6-stud width on the staged directory. The fallback City keeps its gate sign. No portal anchor, collision or range changes.
+
+Studio projected the new title to x=785..993 on the simulated 1179 x 819 tablet with the map starting at 1005. The server storefront probe passed including the old-position control. The simulated 749 x 388 phone and desktop approach kept both directions visible. The small city footer remains difficult to read on phone and controls cover part of the gate. F completed the local rehearsal on retry after switching out of touch simulation. Physical device input and hosted travel remain open.
+
 ## West promenade strolls
 
 In 57795ea4b4c1 the three local residents shared one nearby destination exactly at spawn. Sam stood against the avatar and triggered TALK. In 27dab6048aa3 all 15 Studio paths from the three homes to the new stops and between stops succeeded without jumps. The nearest waypoint was 19.7 studs from spawn. Across 1,218 sampled positions over about 45 seconds all stops were visited and the minimum distance to the arrival lane was 21.2 studs. Residents can still share destinations.

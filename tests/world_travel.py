@@ -563,19 +563,30 @@ table.clear(nodes)
 marquee.Position=Vector3.new(-286.4,37.75,-284.16)
 mountOffset=Vector3.new(3.6,5.25,.315)
 bind(world,spawn)
-local stacked
+local stacked,header
+local stagedLabels={}
 for _,node in ipairs(nodes) do
  if node.Name=="ArenaDirection" then stacked=node end
+ if node.Name=="Destination" then header=node end
+ if node.class=="TextLabel" then stagedLabels[node.Text]=true end
 end
 assert(stacked and math.abs(stacked.Position.X+282.8)<.01 and stacked.Position.Y==43
  and math.abs(stacked.Position.Z+283.845)<.01 and stacked.CFrame.Target.Z>stacked.Position.Z,
  "Upper PvP blade is detached from the staged training directory")
+assert(header and header.Position.X==stacked.Position.X and header.Position.Z==stacked.Position.Z
+ and header.Size.X==stacked.Size.X and header.CFrame.Target.Z>header.Position.Z
+ and math.abs(header.Position.Y-header.Size.Y/2-stacked.Position.Y-stacked.Size.Y/2)<.001,
+ "Hall title obscures the approach instead of topping the directory")
+assert(stagedLabels["RESONANCE HALL"] and stagedLabels["PVP ARENA →"] and not stagedLabels["PVP ARENA"],"Staged Hall title missing or repeated arena label")
 table.clear(nodes)
 marquee=nil
 bind(world,Vector3.new(-300,36,-260))
+local fallback={}
 for _,node in ipairs(nodes) do
  assert(node.Name~="ArenaDirection","Fallback City gained a floating sign")
+ if node.class=="TextLabel" then fallback[node.Text]=true end
 end
+assert(fallback["RESONANCE HALL"] and fallback["PVP ARENA"],"Fallback City lost gateway labels")
 print("PASS Gateway ground probe, nonphysical parts, prompt, landing and destination sign")
 '''
 
@@ -1172,5 +1183,7 @@ if '--negative-controls' in sys.argv:
         'Academy approach lacks an arena direction', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('Vector3.new(-4.45,5.6,.45)', 'Vector3.new(-6,5.6,.45)'),
         'Academy direction is detached or faces away', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(PORTAL.replace('if stagedMount then headerOffset=', 'if false then headerOffset='),
+        'Hall title obscures the approach instead of topping the directory', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('floorY+.028', '.028'), 'Gateway floor art is buried in Academy paving',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)

@@ -10,7 +10,7 @@ For each batch reproduce the problem, test the actual player entry point, compar
 
 ### Nexus arrival
 
-[Resident routes](PLAYTEST_BACKLOG.md#west-promenade-strolls) now leave spawn clear. The Map button and F prompt completed local rehearsal. Next resolve the Hall sign clipping under the minimap and its sightline across the training directory. Physical gamepad and hosted transfers remain open.
+[Resident routes](PLAYTEST_BACKLOG.md#west-promenade-strolls) now leave spawn clear. The Map button and F prompt completed local rehearsal. [Hall and training directions](PLAYTEST_BACKLOG.md#nexus-directory) now share the plaza directory. Next check touch activation at the gate with compact controls. Physical gamepad and hosted transfers remain open.
 
 ### Travel after combat
 
