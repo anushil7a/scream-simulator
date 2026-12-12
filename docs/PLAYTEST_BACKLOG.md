@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Landscape test controls · December 12
+
+Overworld local rehearsal 89591243cccd. On the iPhone 13 simulator (749 × 330 usable), the Test Tools list grew from 36 to 91 pixels. The confirmation now fits to the left of Stop Test Beam. On iPhone 7 (666 × 316) the panel ends at y113 and Beams starts at y121. Pressing NOTICE opened the queued confirmation above the menu. Studio clicks with scripted list scrolling, no physical touch or real voice.
+
+Independent review caught narrow overlaps. Regression cases now cover 666 × 316 and 685 × 338 with a waiting save warning and verify recovery after closing. Both worlds rebuilt and 12 targeted suites passed. No permission or combat changes.
+
 ## Beam spacing · December 12
 
 In Studio, rotated synthetic casts across 21 poses per tier. Maximum sampled segment endpoint radius at level 100 fell from 3.5 to 2.1 studs at width 7. This measures centerlines, excluding texture padding and glow. Matched 40/80/100 captures at 0.67 s passed independent visual review. In the Overworld iPhone 13 simulator, used scripted menu scrolling and actual Test Tools button clicks. Level 100 fired twice. On the second shot VoiceEnergy parts were present for 237 Heartbeats and cleared afterward.

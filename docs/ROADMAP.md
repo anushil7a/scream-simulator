@@ -8,6 +8,10 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Test Tools on landscape phones
+
+Pair 89591243cccd keeps test shots accessible when a notice arrives. The iPhone 13 and 7 simulators passed the button and notice checks. Verify scrolling and small status text by touch on a physical phone during the two-player test.
+
 ### Beam silhouette
 
 Local pair 60d701beb99f tightens the lightning, collars and finale rails while keeping yellow and equipped tints, hit feedback and combat unchanged. Next compare moving casts from a second player on a physical phone. See PLAYTEST_BACKLOG for scope.

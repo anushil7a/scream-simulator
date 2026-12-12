@@ -1092,7 +1092,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0)
    ok,reason=testBeam.Start(p,s,authorized,localFixture,now,arg,Config.Gear.Multiplier(s.data))
    if ok then s.lastTravelCombatAt=now end
-   state(p,ok and "Beam test · isolated test damage · no saved rewards" or reason)
+   state(p,ok and "Test damage only. No saves." or reason)
   end
   return
  end

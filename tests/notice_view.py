@@ -553,6 +553,24 @@ end
 do
  local previousTalk,previousTouch=talkTarget,touch
  touch=true;data.devAccess=true
+ do
+  viewport=Vector2.new(749,330);hud=rect(14,64,242,94);zone=rect(14,48,242,15)
+  devPanel=rect(397,7,218,120);talkTarget=nil;notifications=Queue.new()
+  notifications:Push("Test damage only. No saves.",false);frame()
+  local n=noticeView.layout
+  check(noticeView.visible and n.width>=120 and n.x>=264 and n.x+n.width<=389,"Notice blocked test commands")
+  devPanel.Visible=false;frame()
+  check(noticeView.layout.width>n.width,"Test panel reserved space after closing")
+  for _,size in {{666,316,4,109},{685,338,14,121}} do
+   viewport=Vector2.new(size[1],size[2]);devPanel=rect(size[1]-352,size[3],218,size[4])
+   notifications=Queue.new();notifications:Push(samples[1],true,"save")
+   local remaining=notifications.active.remaining
+   for i=1,150 do frame() end
+   check(not noticeView.visible and academy.noticeShortcut and questsToggle.Visible and notifications.active and notifications.active.remaining==remaining,"Narrow tools lost the queued warning")
+   devPanel.Visible=false;frame()
+   check(noticeView.visible and noticeView.message==samples[1],"Closing tools lost the save warning")
+  end
+ end
  for _,size in ipairs({{685,280},{666,316},{750,323},{685,338},{750,381}}) do
   local w,h=table.unpack(size)
   viewport=Vector2.new(w,h)
@@ -777,6 +795,8 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('width/2-155-8-result.x','width/2-122-result.x'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
  run(sources['NoticeLayout'].replace('if room>=88 then','if false then'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
  queue=(R/'src/StarterPlayer/StarterPlayerScripts/NotificationQueue.luau').read_text()
@@ -800,6 +820,8 @@ if a.negative_controls:
   assert sources['NoticeView'].count(old)==1
   run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
 if a.negative_controls:
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('if status and result.available and Layout.Overlaps(result,status) then','if false then',1),
      sources['NoticeView'],error='Landscape notice covers health and progress')
  run(sources['NoticeLayout'].replace('objectiveBottom or 0','0',1),

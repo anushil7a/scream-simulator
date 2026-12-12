@@ -1768,8 +1768,17 @@ end
 devPanel=frame(gui,"TestPanel",UDim2.fromOffset(230,330),UDim2.new(1,-244,0,60));devPanel.Visible=false;devPanel.ZIndex=10;academy.surface(devPanel)
 do
  local testContent=Instance.new("ScrollingFrame");testContent.Name="Commands";testContent.BackgroundTransparency=1;testContent.BorderSizePixel=0;testContent.ScrollBarThickness=4;testContent.Position=UDim2.fromOffset(8,76);testContent.Size=UDim2.new(1,-16,1,-84);testContent.CanvasSize=UDim2.fromOffset(0,235);testContent.Parent=devPanel
- label(devPanel,"TEST SESSION",UDim2.fromOffset(210,25),UDim2.fromOffset(10,8),17,gold)
- label(devPanel,"Temporary progress. Shared combat is isolated.",UDim2.fromOffset(210,38),UDim2.fromOffset(10,35),12,muted)
+ local testTitle=label(devPanel,"TEST SESSION",UDim2.fromOffset(210,25),UDim2.fromOffset(10,8),17,gold)
+ local testHelp=label(devPanel,"Temporary progress. Shared combat is isolated.",UDim2.fromOffset(210,38),UDim2.fromOffset(10,35),12,muted)
+ function academy.sizeTestList(compact)
+  testTitle.Text=compact and "TEST · Temporary · Isolated ↓" or "TEST SESSION"
+  testTitle.TextSize=compact and 12 or 17
+  testTitle.Position=UDim2.fromOffset(10,compact and 0 or 8)
+  testTitle.Size=UDim2.new(1,-20,0,25)
+  testHelp.Visible=not compact
+  testContent.Position=UDim2.fromOffset(8,compact and 25 or 76)
+  testContent.Size=UDim2.new(1,-16,1,compact and -29 or -84)
+ end
  do
   local testCommands={{"XP","+500 XP"},{"AddLevels","+10 levels"},{"Coins","+1,000 coins"},{"MaxLevel","Level "..Config.MaxLevel},{"LevelOne","Level 1"},{"Heal","Heal"},{"Hub","Safe hub"},{"Arena","Arena"}}
   if not Config.ResonanceLayout then table.insert(testCommands,{"Beach","Beach"}) end
@@ -4243,14 +4252,18 @@ connectClient(Run.RenderStepped,function(dt)
  local testBottom=testTop+44
  local bottomReserve=(touch and 189 or 96)+14
  local belowHeight=viewport.Y-(testBottom+8)-bottomReserve
- local panelWidth=viewport.X<432 and 212 or 230
+ -- In a short side panel reserve two full 44 px commands and their gap.
+ local compactList=viewport.Y-14-bottomReserve<175
+ academy.sizeTestList(compactList)
+ local panelWidth=viewport.X<432 and 212 or compactList and 218 or 230
  if belowHeight>=240 then
   devPanel.Position=UDim2.new(1,viewport.X<432 and -226 or -244,0,testBottom+8)
   devPanel.Size=UDim2.fromOffset(panelWidth,math.min(330,belowHeight))
  else
   local rightColWidth=miniLayout.available and math.max(miniLayout.width,viewport.X<432 and 86 or 112) or (viewport.X<432 and 86 or 112)
-  devPanel.Position=UDim2.fromOffset(math.max(8,viewport.X-(rightColWidth+22+panelWidth)),14)
-  devPanel.Size=UDim2.fromOffset(panelWidth,math.min(330,math.max(120,viewport.Y-14-bottomReserve)))
+  local panelTop=math.clamp(viewport.Y-bottomReserve-120,4,14)
+  devPanel.Position=UDim2.fromOffset(math.max(8,viewport.X-(rightColWidth+22+panelWidth)),panelTop)
+  devPanel.Size=UDim2.fromOffset(panelWidth,math.clamp(viewport.Y-bottomReserve-panelTop,73,330))
  end
  end
  academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)
@@ -4447,6 +4460,14 @@ connectClient(Run.RenderStepped,function(dt)
    academy.guidePanel.Visible and academy.guidePanel.AbsolutePosition.Y+academy.guidePanel.AbsoluteSize.Y or 0)-gui.AbsolutePosition.Y,
   touch and zone.AbsolutePosition.X+zone.AbsoluteSize.X-gui.AbsolutePosition.X,academy.statusBadgeArea,
   touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil,academy.trainerAimCard)
+ if devPanel.Visible and noticeLayout.available then
+  local corner=devPanel.AbsolutePosition-gui.AbsolutePosition
+  local room=math.floor(corner.X-noticeLayout.x-8)
+  if NoticeLayout.Overlaps(noticeLayout,{x=corner.X,y=corner.Y,width=devPanel.AbsoluteSize.X,height=devPanel.AbsoluteSize.Y}) then
+   -- Keep the NOTICE shortcut and pause the queue if even a narrow card would cover a command.
+   if room>=120 then noticeLayout.width=room else noticeLayout.available=false end
+  end
+ end
  if modal.Visible then noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape) end
  local noticeVisible=(gameplayVisible or modal.Visible) and windowFocused and not GuiService.MenuIsOpen
  local noticeNow=os.clock()

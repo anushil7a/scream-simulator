@@ -89,7 +89,27 @@ if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('--negative-controls',action='store_true');args=parser.parse_args()
  code=setup+fragment+checks+visibility+endchecks
  run(code)
+ panel=source[source.index(" local testBottom="):source.index("\n end\n academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)")]
+ sizing=source[source.index(" function academy.sizeTestList"):source.index("\n do\n  local testCommands=")]
+ fixture=setup.split("local function render(")[0]+"""
+local viewport={X=749,Y=330};local touch=true;local testTop=66;local miniLayout={available=true,width=90}
+local devPanel={};local testTitle,testHelp={},{}
+"""+sizing+"""
+local function apply()
+"""+panel+"""
+end
+apply()
+check(devPanel.Size.Y+testContent.Size.Y>=91 and testContent.Position.Y>=25 and not testHelp.Visible,"Phone test list clips every command")
+check(devPanel.Position.X>=392 and devPanel.Position.X+devPanel.Size.X<=615,"Phone test panel crowded the notice or launcher")
+viewport={X=666,Y=316};apply()
+check(devPanel.Position.Y+devPanel.Size.Y<=121 and devPanel.Size.Y+testContent.Size.Y>=44,"Test commands cover phone actions")
+viewport={X=1024,Y=768};apply()
+check(testHelp.Visible and testContent.Position.Y==76 and testContent.Size.Y==-84,"Large test panel did not restore instructions")
+"""
+ run(fixture)
  if args.negative_controls:
+  run(fixture.replace("viewport.Y-bottomReserve-panelTop,73,330","viewport.Y-bottomReserve-panelTop,120,330"),"Test commands cover phone actions")
+  run(fixture.replace("compact and -29 or -84","-84"),"Phone test list clips every command")
   run(code.replace('{"AddLevels","+10 levels"},',''),'Missing +10 test-level control')
   run(code.replace('math.ceil(index/2)*47','47'),'Test control outside scroll canvas')
   run(code.replace('data.devAccess==true','data.devAccess~=nil'),'Test-tools visibility trusts nonboolean access')
