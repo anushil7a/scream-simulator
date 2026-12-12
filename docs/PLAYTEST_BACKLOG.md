@@ -1,5 +1,9 @@
 # Owner playtest batches — November 11, 2026
 
+## Travel portal visuals
+
+Rehearsal a57157b50812. [Hall on simulated iPhone 13](images/portal-2026-12-12/Hall.jpg) and [Overworld desktop](images/portal-2026-12-12/City.jpg). StudioTravelIris passed in both clients with 12 arcs, inert geometry and three temporary prompt removal/re-add cycles each. Rotation moved in view and stopped with Reduced Effects. The deeper blue outer rim keeps the city gateway visible against pale ground. Hall phone entrance and 189 return sightline samples passed. Check actual cross-place travel and performance with physical devices in private QA.
+
 ## VIP and Hall approach
 
 VIP reuses Encore ownership. Server grants one bonus per ten base XP or coins separately. Whole awards count toward existing caps. Partial points reset when leaving a server. A 2× timed boost plus VIP gives 210 per 100. No direct PvP stat change. Title range is 42 studs in both worlds, with wall occlusion. Afterimage remains a safe-area dodge trail.

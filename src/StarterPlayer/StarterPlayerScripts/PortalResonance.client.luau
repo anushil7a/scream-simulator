@@ -1,0 +1,97 @@
+-- Client-only portal trim. The tagged prompt remains the sole travel interaction.
+local tags=game:GetService("CollectionService")
+local gui=game:GetService("GuiService")
+local run=game:GetService("RunService")
+local player=game:GetService("Players").LocalPlayer
+local gates={}
+local cyan=Color3.fromRGB(49,227,240)
+local gold=Color3.fromRGB(255,183,67)
+local blue=Color3.fromRGB(79,98,245)
+local navy=Color3.fromRGB(21,30,62)
+local tau=2*math.pi
+
+local function remove(prompt)
+ local gate=gates[prompt]
+ if gate then gate.model:Destroy();gates[prompt]=nil end
+end
+
+local function add(prompt)
+ local anchor=prompt.Parent
+ if gates[prompt] or not anchor or not anchor:IsA("BasePart") then return end
+ local hall=prompt:HasTag("HallTravelPortal")
+ local radius=hall and 6.3 or 3.42
+ local center=anchor.CFrame*(hall and CFrame.new(0,3.3,2.6) or CFrame.new(0,.63,0)*CFrame.Angles(0,math.pi/2,0))
+ local model=Instance.new("Model")
+ model.Name="ResonanceIris"
+ local function piece(name,cf,w,h,d,color)
+  local part=Instance.new("Part")
+  part.Name=name;part.CFrame=cf;part.Size=Vector3.new(w,h,d)*radius
+  part.Color=color;part.Material=color==navy and Enum.Material.SmoothPlastic or Enum.Material.Neon
+  part.Anchored=true;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.CastShadow=false
+  part.Parent=model
+  return part
+ end
+ -- Four split fins leave the lettering and floor untouched.
+ for _,angle in {1,3,5,7} do
+  local cf=center*CFrame.Angles(0,0,angle*tau/8)
+  piece("Fin",cf*CFrame.new(0,radius,0),.46,.15,.12,navy)
+  piece("Inlay",cf*CFrame.new(0,radius,0),.31,.043,.13,gold)
+ end
+ local hub=piece("Pulse",center,.04,.04,.04,cyan)
+ hub.Transparency=1
+ local function arc(parent,a,b,r,width,c1,c2)
+  local beam=Instance.new("Beam")
+  local function point(t)
+   local node=Instance.new("Attachment")
+   node.CFrame=CFrame.Angles(0,0,t)*CFrame.new(0,-radius*r,0)
+   node.Parent=parent
+   return node
+  end
+  beam.Attachment0=point(a);beam.Attachment1=point(b)
+  local bend=4/3*math.tan((b-a)/4)*radius*r
+  beam.CurveSize0=bend;beam.CurveSize1=bend
+  beam.Width0=width*radius;beam.Width1=c1==c2 and beam.Width0 or beam.Width0*.08
+  beam.Color=ColorSequence.new(c1,c2);beam.Transparency=NumberSequence.new(0)
+  beam.LightEmission=hall and .65 or .05;beam.LightInfluence=0;beam.FaceCamera=true;beam.Segments=12
+  beam.Parent=parent
+ end
+ -- The pale city paving washes out additive cyan. Use an opaque blue rim there.
+ local rim=hall and cyan or Color3.fromRGB(17,78,157)
+ local frame=piece("Rim",center,.04,.04,.04,navy)
+ frame.Transparency=1
+ for i=0,3 do
+  local a=i*tau/4
+  arc(frame,a,a+tau/4,.96,.052,rim,rim)
+  arc(frame,a+.06,a+tau/4-.06,.895,.024,blue,blue)
+  arc(hub,a,a+1.24,.82,.072,i%2==0 and gold or cyan,blue)
+ end
+ model.Parent=anchor
+ gates[prompt]={model=model,hub=hub,center=center}
+end
+
+local connections={}
+for _,tag in {"HallTravelPortal","CityTravelPortal"} do
+ table.insert(connections,tags:GetInstanceAddedSignal(tag):Connect(add))
+ table.insert(connections,tags:GetInstanceRemovedSignal(tag):Connect(remove))
+ for _,prompt in tags:GetTagged(tag) do add(prompt) end
+end
+local elapsed=0
+table.insert(connections,run.Heartbeat:Connect(function(dt)
+ elapsed+=dt
+ if elapsed<1/30 then return end
+ elapsed=0
+ local camera=workspace.CurrentCamera
+ if not camera or gui.ReducedMotionEnabled or player:GetAttribute("BossReducedEffects")==true then return end
+ for _,gate in gates do
+  local distance=(camera.CFrame.Position-gate.center.Position).Magnitude
+  if distance>160 then gate.awake=false elseif distance<135 then gate.awake=true end
+  local _,visible=camera:WorldToViewportPoint(gate.center.Position)
+  if gate.awake and visible then
+   gate.hub.CFrame=gate.center*CFrame.Angles(0,0,-os.clock()*.92)
+  end
+ end
+end))
+script.Destroying:Connect(function()
+ for _,connection in connections do connection:Disconnect() end
+ for prompt in gates do remove(prompt) end
+end)
