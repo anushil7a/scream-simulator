@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Boss audio distance
+
+On 430317439cf1, staged the character by the Metronome, clicked +10 levels and fired Test Beam at 100%. The boss retaliated. The default camera was 29–36 studs from sampled warnings and impacts, well beyond the previous 8-stud attenuation start. Unknown microphone state already reduces the boss mix to a quarter.
+
+Pair c42e02ee7416 moves distance attenuation to 38 studs. Both Metronome patterns played warnings and impacts at 24–32 studs, Sound.Volume 0.020 before the group. All 14 spatial sounds loaded with inverse tapered rolloff at 38–70 and group 0.5. Six suites passed, including mutations restoring 8 studs and removing spatial routing. Independent review flagged weaker distance cues inside 38 and camera offset near the boundary. No measured speaker output or live voice test.
+
+Closing Test Tools, opening Menu and selecting Settings all played volume_slider.ogg at 1.55. Use these three controls for a before/after comparison.
+
 ## Beam style settings
 
 Hall rehearsal c89ad4b328cb, Studio desktop. Clicked Test Beam at 50% power and used +10 levels. Each supplied recording loaded, played and produced nonzero PlaybackLoudness. In tier order from 10 through 100, maximum observed TimePosition in milliseconds was 1920, 2005, 1963, 2048, 1984, 2027, 2112, 2027, 1984 and 2048. These manually stopped previews test onset and playback, not full duration. The level 1 bundled sample played despite Settings saying it had no style sound.

@@ -1,6 +1,8 @@
 -- Original sources: assets/audio/bosses. Empty original IDs require approved upload.
 -- Creator Store cues are the defaults. Uploaded original cues retain their authored rhythms.
-local Settings={GroupVolume=.5,TotalVolume=.08,VoiceDuck=.25,Limit=4,Range=70,NearDistance=8,FadeOut=.06,Cues={}}
+-- Keep warnings and impacts at the capped mix through a typical third-person fight.
+-- The largest ring radius is 38 studs. More distant listeners still fade to 70.
+local Settings={GroupVolume=.5,TotalVolume=.08,VoiceDuck=.25,Limit=4,Range=70,NearDistance=38,FadeOut=.06,Cues={}}
 Settings.Themes={
  metronome={tell=9114125864,impact=9114126496,tellSpeed=1.28,impactSpeed=.83},
  aurelia={tell=1840525342,impact=9119072660,tellSpeed=1.12,impactSpeed=1.04},

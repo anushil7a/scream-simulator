@@ -34,6 +34,16 @@ local count=0;for _ in pairs(unique)do count+=1 end
 local a=Audio.new();check(not a:Play('metronome_tell_1',0,42),'Cold playback allocated')
 loadJobs();check(not invalidProbe,'Boss preload did not use a silent Sound instance')
 check(attempts==count,'Preload not deduplicated')
+local spatial=0
+for _,sound in ipairs(nodes) do
+ if sound.class=='Sound' and sound.Name=='BossCuePreload' then
+  spatial+=1
+  check(sound.Parent.Name=='LocalBossAudio' and sound.Parent.Parent==workspace and sound.RollOffMode==Enum.RollOffMode.InverseTapered,'Boss cue lost spatial routing')
+  check(sound.RollOffMinDistance==38 and sound.RollOffMaxDistance==70,'Boss cue range misses combat ring')
+ end
+end
+check(spatial==count and settings.TotalVolume*settings.GroupVolume<=.04 and settings.VoiceDuck<=.25,
+ 'Boss emitter coverage or mix ceiling changed')
 check(a:Play('metronome_tell_1',.25,42),'Sound instance preload did not unlock the cue')
 local lease=a.entries[1].handle
 check(lease.sound.plays==1,'Cached metronome failed to play its first tick')
@@ -162,6 +172,8 @@ if '--negative-controls' in sys.argv:
  config=(R/'src/ReplicatedStorage/Shared/BossAudioConfig.luau').read_text()
  require='local original=require("../src/ReplicatedStorage/Shared/BossAudioConfig")'
  for old,new,expected in (
+  ('Spatial=true','Spatial=false','Boss cue lost spatial routing'),
+  ('NearDistance=38','NearDistance=8','Boss cue range misses combat ring'),
   ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),
   (' and not original(cue)', '', 'Original override changed pitch or added generated ticks'),
  ):
