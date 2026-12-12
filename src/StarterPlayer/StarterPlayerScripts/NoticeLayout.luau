@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim,travel)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -16,6 +16,13 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)
  elseif testLeft then right=math.min(right,testLeft-8) end
+ -- On short phones the default notice sits over the native portal hand.
+ -- Use the gap after Navigation (14 + 250), clear of MAP and Test Tools.
+ if travel and touch and not talkVisible and not statusBadges and width>height
+  and height>=280 and height<540 and right-272>=240 then
+  -- Wider phones show a separate save warning starting at y40.
+  return {x=272,y=2,width=math.min(360,right-272),height=width>=820 and 36 or 44,available=true}
+ end
  local bottom=height-(touch and 203 or 110)
  local h=math.floor(math.min(height*.35,bottom-66))
  local w=math.floor(math.min(640,right-14))

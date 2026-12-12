@@ -218,7 +218,7 @@ local function rect(x,y,w,h)return {Visible=true,AbsolutePosition=Vector2.new(x,
 academy.guidePanel=rect(16,270,290,62);local meter=rect(490,612,300,96)
 local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked=rect(16,214,290,50);local zone=rect(40,12,240,28);local saveNotice=rect(35,40,250,28)
 local residentTalkTarget={GetAttribute=function()return nil end}
-local aimInfo={Visible=false}
+local hitText={Visible=false};local aimInfo={Visible=false}
 local aimVisible=false
 TRAINER_AIM
 local trainerTalkTarget={GetAttribute=function(_,name)if name=="TrainingTier" then return "rookie" end end}
@@ -555,6 +555,28 @@ do
  touch=true;data.devAccess=true
  do
   viewport=Vector2.new(749,330);hud=rect(14,64,242,94);zone=rect(14,48,242,15)
+  for _,size in {{666,316},{749,330},{801,355}} do
+   viewport=Vector2.new(size[1],size[2]);talkTarget=nil
+   for _,hall in {false,true} do
+    academy.hideMap=hall
+    notifications=Queue.new()
+    notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+    local card=noticeView.layout
+    check(noticeView.visible and card.x>=272 and card.x+card.width<=size[1]-134 and card.y+card.height<=46,
+     "Travel card covers portal hold target")
+    notifications:Push("Travel cancelled. Stay still and safe to travel.",false,"travel");frame()
+    check(noticeView.visible and noticeView.layout.y+noticeView.layout.height<=46,"Cancellation covered retry")
+    notifications:Push("Save warning",true,"save");frame()
+    check(noticeView.visible and noticeView.message=="Save warning" and noticeView.layout.y>=66,"Travel slot displaced priority warning")
+   end
+  end
+  academy.hideMap=false
+  viewport=Vector2.new(831,369);notifications=Queue.new()
+  saveNotice=rect(290.5,40,250,28)
+  notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+  check(saveNotice.Visible and noticeView.visible and noticeView.layout.y+noticeView.layout.height<=38,"Travel obscured temporary save warning")
+  saveNotice=rect(35,40,250,28)
+  viewport=Vector2.new(749,330)
   devPanel=rect(397,7,218,120);talkTarget=nil;notifications=Queue.new()
   notifications:Push("Test damage only. No saves.",false);frame()
   local n=noticeView.layout
@@ -795,6 +817,8 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
+ run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('width/2-155-8-result.x','width/2-122-result.x'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
@@ -820,6 +844,8 @@ if a.negative_controls:
   assert sources['NoticeView'].count(old)==1
   run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
 if a.negative_controls:
+ run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
+ run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('if status and result.available and Layout.Overlaps(result,status) then','if false then',1),

@@ -4459,7 +4459,9 @@ connectClient(Run.RenderStepped,function(dt)
   math.max(tracked.Visible and tracked.AbsolutePosition.Y+tracked.AbsoluteSize.Y or 0,
    academy.guidePanel.Visible and academy.guidePanel.AbsolutePosition.Y+academy.guidePanel.AbsoluteSize.Y or 0)-gui.AbsolutePosition.Y,
   touch and zone.AbsolutePosition.X+zone.AbsoluteSize.X-gui.AbsolutePosition.X,academy.statusBadgeArea,
-  touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil,academy.trainerAimCard)
+  touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil,academy.trainerAimCard,
+  notifications.active and notifications.active.key=="travel" and not devPanel.Visible
+   and not aimInfo.Visible and not hitText.Visible)
  if devPanel.Visible and noticeLayout.available then
   local corner=devPanel.AbsolutePosition-gui.AbsolutePosition
   local room=math.floor(corner.X-noticeLayout.x-8)

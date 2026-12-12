@@ -18,7 +18,7 @@ Local pair 60d701beb99f tightens the lightning, collars and finale rails while k
 
 ### Nexus arrival
 
-[Resident routes](PLAYTEST_BACKLOG.md#west-promenade-strolls) now leave spawn clear. The Map button and F prompt completed local rehearsal. [Hall and training directions](PLAYTEST_BACKLOG.md#nexus-directory) now share the plaza directory. Next check touch activation at the gate with compact controls. Physical gamepad and hosted transfers remain open.
+[Resident routes](PLAYTEST_BACKLOG.md#west-promenade-strolls) now leave spawn clear. The Map button and F prompt completed local rehearsal. [Hall and training directions](PLAYTEST_BACKLOG.md#nexus-directory) now share the plaza directory. [Landscape portal checks](PLAYTEST_BACKLOG.md#landscape-portal-holds) passed locally in both directions. Next check touch activation at varied camera pitches on a real phone. Physical gamepad and hosted transfers remain open.
 
 ### Travel after combat
 

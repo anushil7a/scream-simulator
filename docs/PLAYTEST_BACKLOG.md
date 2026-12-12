@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Landscape portal holds
+
+December 12 · 3fd1680497cf local rehearsal. The countdown and cancellation originally covered the native hold icon. A short tap started a hold without triggering travel. In the corrected pair, 510 ms Studio input triggered both portals on simulated iPhone 13. The server counted 5 through 1 to local completion. Moving four studs cancelled Hall travel and a fresh hold completed. Pro Max (831 × 369) kept the save badge at y40 below the travel card ending at y38. Twelve targeted suites passed including notice, travel, portal, startup and pair checks.
+
+Used scripted walking and Hall camera orientation, native prompt input and temporary profiles. No service transfer, physical touch or network test. Independent review cleared the countdown and retry. At one City angle the simulated touch cursor grazed Beams and the card covered part of the directory. The hold target remained usable. Compare more approach angles before changing the world prompt offset. Unrelated notices retain their normal placement.
+
 ## Landscape test controls · December 12
 
 Overworld local rehearsal 89591243cccd. On the iPhone 13 simulator (749 × 330 usable), the Test Tools list grew from 36 to 91 pixels. The confirmation now fits to the left of Stop Test Beam. On iPhone 7 (666 × 316) the panel ends at y113 and Beams starts at y121. Pressing NOTICE opened the queued confirmation above the menu. Studio clicks with scripted list scrolling, no physical touch or real voice.
