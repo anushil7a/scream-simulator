@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Training court arrival · December 12
+
+Using Guide at Nexus and scripted movement along the local markers on simulated iPhone 7, pair 6df09ca73aef alternated between checking Beams, walking forward and finding a route at (-413.61, 36, -394.49). Training now hands off to spar guidance inside the 18-stud patrol radius with eight studs of vertical tolerance. Combat range and permissions are unchanged.
+
+In Studio pair f90bbcdd150d the walk reached the court, all 75 samples over 12.5 seconds at that position kept the Beams instruction with no trail, and walking away restored markers at 35 studs. Across three courts 1,728 sampled sightlines hit no static obstruction. Check dynamic cover, actual voice and first hit with testers. Automated catalog checks reject both 8 and 32 studs as the horizontal arrival radius.
+
 ### Overworld route visibility · December 12
 
 At Nexus spawn the phone HUD covered the first trail markers. [Before](images/portal-2026-12-12/GuideBefore.jpg) and [after](images/portal-2026-12-12/GuideAfter.jpg) on simulated iPhone 7. The guide now describes the next checked step relative to the camera and retains destination distance. The first usable dot must be at least two studs away horizontally. No new pathfinding or automatic movement.

@@ -1,6 +1,6 @@
 """Actual catalog/config/layout under synthetic vectors. No native pathfinding claim."""
 from pathlib import Path
-import ast, subprocess, tempfile
+import ast, subprocess, tempfile, sys
 ROOT=Path(__file__).resolve().parents[1]
 def read(p): return (ROOT/p).read_text()
 def strings(p):
@@ -35,13 +35,16 @@ for _,b in ipairs(BossCatalog.Entries) do
 end
 for _,place in ipairs(Nav.Places) do
  local guide=Nav.Resolve('place',place.id,data)
- check(guide and not guide.encounter,'Place guide missing or inherited encounter bounds')
+ check(guide and (place.id=='training' or not guide.encounter),'Place guide missing or inherited encounter bounds')
 end
 local function checkTraining(level,index,label)
  local home=Layout.TrainingHomes[index]
  local guide=Nav.Resolve('place','training',{level=level})
  check(guide and guide.label==label,'wrong training guide label at level '..tostring(level))
  eq(guide.position,Vector3.new(home.x,home.y+3,home.z))
+ local pad=guide.encounter
+ check(pad and pad.radius==TrainingRules.RoamRadius and pad.radius<TrainingRules.Radius
+  and pad.floor==home.y+3 and pad.height==8,'Training guide still routes inside the roaming area or extends above the court')
 end
 checkTraining(nil,1,'Rookie Training · Lv 1')
 checkTraining(1,1,'Rookie Training · Lv 1')
@@ -186,3 +189,15 @@ with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=ROOT/'tests',delete
  path=Path(f.name)
 try: subprocess.run(['luau',str(path)],cwd=ROOT,check=True)
 finally: path.unlink()
+if '--negative-controls' in sys.argv:
+ for bad in ('8','TrainingRules.Radius'):
+  changed=source.replace('radius=TrainingRules.RoamRadius,height=8','radius='+bad+',height=8')
+  assert changed!=source
+  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=ROOT/'tests',delete=False) as f:
+   f.write(changed)
+   path=Path(f.name)
+  try:
+   result=subprocess.run(['luau',str(path)],cwd=ROOT,capture_output=True,text=True)
+   assert result.returncode and 'Training guide still routes' in result.stderr,result.stderr
+   print('PASS rejected training arrival radius',bad)
+  finally: path.unlink()

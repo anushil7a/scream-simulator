@@ -34,7 +34,12 @@ function Catalog.Resolve(kind,id,data)
    local tier=TrainingRules.Recommended(data.level or 1)
    local index=table.find(TrainingRules.Tiers,tier)
    local home=Config.CityLayout.TrainingHomes[index]
-   return home and target(Vector3.new(home.x,home.y+3,home.z),tier.name.." Training · Lv "..tier.level)
+   if not home then return nil end
+   -- The fighter crosses the center as it roams. Stop routing inside its patrol
+   -- area and let the spar guide handle reach. Keep the prior vertical tolerance.
+   local pad=target(Vector3.new(home.x,home.y+3,home.z),tier.name.." Training · Lv "..tier.level)
+   pad.encounter={floor=pad.position.Y,radius=TrainingRules.RoamRadius,height=8}
+   return pad
   end
   for index,place in ipairs(Catalog.Places) do
    if place.id==id then
