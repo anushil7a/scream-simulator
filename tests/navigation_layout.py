@@ -268,7 +268,8 @@ academy.selectGuide=function(kind,id)check(kind=='place' and id=='training','Com
 local status='Follow the markers'
 local guideClears=0
 academy.guidePanel={Visible=true}
-academy.guide={GetStatus=function()return status end,Clear=function()guideClears+=1 end}
+local nextCue=nil
+academy.guide={GetStatus=function(_,show)return status,nil,nil,show and nextCue end,Clear=function()guideClears+=1 end}
 ''' + clear_guide + player_quest + compact_ui + '\n' + tablet_status_layout + r'''
 local function refresh(gameplayVisible)
 ''' + compact_render + r'''
@@ -300,6 +301,10 @@ academy.refreshCompactObjective(true)
 b.Activated();refresh(true)
 check(b.Text=='FOLLOW GUIDE\n1/3 · Clear','Compact training route missing progress or Clear')
 academy.refreshCompactObjective(true);check(b.Text=='CLEAR\nEn route\n1/3','Tight row concealed the active route clear action')
+nextCue='Ahead left'
+refresh(true);check(b.Text=='Ahead left\n1/3 · Clear','Compact route lost direction')
+academy.refreshCompactObjective(true);check(b.Text=='CLEAR\nFwd L\n1/3','Tight route lost direction')
+nextCue=nil
 academy.trainingGuideFighter={Parent={},GetAttribute=function()return true end}
 academy.guideTarget={label='Rookie Training'}
 academy.trainingGuideTarget=academy.guideTarget

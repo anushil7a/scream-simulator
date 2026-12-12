@@ -68,9 +68,21 @@ g:Step(root,0,true);check(#tasks==0,'no automatic target')
 g:SetTarget({position=Vector3.new(100,0,0),label='Boss'});g:Step(root,0,true)
 check(#tasks==1,'first computation');g:Step(root,1,true);check(#tasks==1,'single in-flight');flush()
 g:Step(root,1.2,true);check(g.dots[1].Transparency<1,'route shown');check(g.status=='Follow the markers','route status')
+local function direction()
+ local _,_,_,cue=g:GetStatus(true)
+ return cue
+end
+world.CurrentCamera={CFrame={RightVector=Vector3.new(1,0,0)}}
+check(direction()=="Go right","Missing camera-relative route cue")
+world.CurrentCamera.CFrame.RightVector=Vector3.new(0,0,1)
+check(direction()=="Go forward","Camera turn did not update cue")
+local first=g.dots[1].Position
+g.dots[1].Position=root.Position+Vector3.new(-4,0,-4)
+check(direction()=="Back left","Guide pointed at destination instead of next marker")
+g.dots[1].Position=first
 local lowestEdge=g.dots[1].Position.Y-g.dots[1].Size.Y/2
 check(lowestEdge>.3375 and g.dots[1].Position.Y<.6,'Guide dot intersects low paving or floats above the route')
-g:Step(root,1.4,false);check(g.dots[1].Transparency==1,'modal hide')
+g:Step(root,1.4,false);check(g.dots[1].Transparency==1,'modal hide');check(direction()==nil,'Hidden trail kept cue')
 wall=true;g:Step(root,1.6,true);check(g.points==nil and g.dots[1].Transparency==1,'new wall fails closed');wall=false
 g:Step(root,2,true);check(#tasks==0,'retry throttle');g:Step(root,3,true);check(#tasks==1,'retry after throttle')
 g:SetTarget({position=Vector3.new(0,0,100)});flush();check(g.points==nil,'old goal result ignored')
@@ -330,6 +342,8 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if parser.parse_args().negative_controls:
  for old,new,message in (
+  ('self.dots[i].Position-self.root.Position','self.target.position-self.root.Position','Guide pointed at destination instead of next marker'),
+  ('right.Z*d.X-right.X*d.Z','right.X*d.Z-right.Z*d.X','Camera turn did not update cue'),
   ('and now-self.pathAt<MAX_AGE-RETRY then return end','then return end',
    'Guide did not refresh before expiry while keeping the checked trail'),
   ('self:_dropPath(true);self.path=path','self:_dropPath();self.path=path',

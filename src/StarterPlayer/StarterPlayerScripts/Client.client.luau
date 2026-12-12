@@ -2538,7 +2538,7 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
  end
  local count=(data.combatChallenges or {}).fighters or 0
  if not selection then return string.upper(data.training or "Rookie").." GUIDE\n"..count.."/3 fighters" end
- local status=academy.guide:GetStatus()
+ local status,_,_,stepCue=academy.guide:GetStatus(true)
  local target=academy.guideTarget
  if status=="Arrived" and selection.kind=="boss" and target and target.minimumLevel then
   local arrival,short,compactArrival=academy.bossGuideArrival(selection.id,target.minimumLevel,serverNow,voiceCooldown,shielded,voiceActive)
@@ -2552,7 +2552,7 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
   local arrival,short=academy.questGuideArrival(selection)
   return "Clear guide\n"..arrival,short
  end
- local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or "FOLLOW GUIDE"
+ local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or stepCue or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then
   heading=academy.trainingGuideCue(status,true,voiceCooldown,shielded) or heading
   return heading.."\n"..count.."/3 · Clear"
@@ -2575,7 +2575,9 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
   elseif academy.guideSelection and (not data.activeQuest or academy.hideQuestHUD or academy.compactMarGuide()) then
-   local routeStatus=({["FOLLOW GUIDE"]="En route",["NO ROUTE"]="No route",["ARRIVED"]="Arrived"})[headline]
+   local routeStatus=({["Go forward"]="Ahead",["Ahead right"]="Fwd R",["Go right"]="Right",["Back right"]="Back R",
+    ["Go back"]="Back",["Back left"]="Back L",["Go left"]="Left",["Ahead left"]="Fwd L",
+    ["FOLLOW GUIDE"]="En route",["NO ROUTE"]="No route",["ARRIVED"]="Arrived"})[headline]
    local count=detail:match("^%d+/%d+")
    if headline=="AIM & SPEAK" and count then
     text="Clear "..count.."\nAim\nSpeak"
@@ -4310,7 +4312,7 @@ connectClient(Run.RenderStepped,function(dt)
   academy.guidePanel.Visible=not academy.shortObjective and x~=nil and gameplayVisible and not devPanel.Visible and guideVisible
   if academy.guidePanel.Visible then
    academy.guidePanel.Position=UDim2.fromOffset(x,y);academy.guidePanel.Size=UDim2.fromOffset(w,h)
-   local status,distance,bearing=academy.guide:GetStatus()
+   local status,distance,bearing,stepCue=academy.guide:GetStatus(true)
    local selection=academy.guideSelection
    local heading=compact and "" or academy.guideTarget.label.."\n"
    local trainingCue=academy.trainingGuideCue(status,false,voiceCooldown,protectionRemaining>0)
@@ -4335,7 +4337,10 @@ connectClient(Run.RenderStepped,function(dt)
     distance=nil
    end
    if compact and status=="Route unavailable" then status="No route" end
-   if status=="Follow the markers" and distance then status="Follow markers" end
+   if status=="Follow the markers" and distance then
+    status=stepCue or "Follow markers"
+    if stepCue then bearing=nil end
+   end
    local suffix=distance and (" · "..math.floor(distance).." studs"..(bearing and (" "..bearing) or "")) or ""
    local text=heading..status..suffix
    if academy.guideText.Text~=text then academy.guideText.Text=text end

@@ -82,7 +82,23 @@ function Guide:SetTarget(target,keepThrottle)
  self.target={position=target.position,label=label,arrivalDistance=arrivalDistance,encounter=target.encounter}
  self.status="Finding route"
 end
-function Guide:GetStatus()
+-- Phone HUD panels can cover the trail. Describe the next checked step
+-- in camera-relative movement directions, even when the path bends.
+local STEPS={"Go forward","Ahead right","Go right","Back right","Go back","Back left","Go left","Ahead left"}
+local function nextStep(self)
+ local camera=Workspace.CurrentCamera
+ if not camera or self.status~="Follow the markers" or not self.root or not self.root.Parent then return end
+ local right=camera.CFrame.RightVector
+ if right.X*right.X+right.Z*right.Z<.01 then return end
+ for i=1,self.visibleDots do
+  local d=self.dots[i].Position-self.root.Position
+  if d.X*d.X+d.Z*d.Z>=4 then
+   local angle=math.atan2(right.X*d.X+right.Z*d.Z,right.Z*d.X-right.X*d.Z)
+   return STEPS[(math.floor(angle/(math.pi/4)+.5)%8)+1]
+  end
+ end
+end
+function Guide:GetStatus(includeStep)
  local bearing=nil
  if self.target and self.root and self.root.Parent then
   local delta=self.target.position-self.root.Position
@@ -92,7 +108,7 @@ function Guide:GetStatus()
    bearing=BEARINGS[(math.floor(angle/(math.pi/4)+.5)%8)+1]
   end
  end
- return self.status,self.distance,bearing
+ return self.status,self.distance,bearing,includeStep and nextStep(self) or nil
 end
 -- Use the already checked floor to keep ordinary markers visible on pale authored paving.
 local function floorMarkerColor(part)

@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Overworld route visibility · December 12
+
+At Nexus spawn the phone HUD covered the first trail markers. [Before](images/portal-2026-12-12/GuideBefore.jpg) and [after](images/portal-2026-12-12/GuideAfter.jpg) on simulated iPhone 7. The guide now describes the next checked step relative to the camera and retains destination distance. The first usable dot must be at least two studs away horizontally. No new pathfinding or automatic movement.
+
+Studio pair 0340d4922620 passed Guide activation, eight camera angles with fitted text, and Clear. Visual review rejected tiny diagonal arrows. [Short labels](images/portal-2026-12-12/GuideLabels.jpg) fit cloned 52 px controls in Studio. Final pair 6df09ca73aef rebuilt with those labels. Compact layout selection used simulated tests. Still check real touch navigation, sharp turns and streaming on device.
+
 ### Solo Hall arrival · December 12
 
 An empty Hall offered a rally point with nobody to fight. The sign now directs solo players to Overworld training and restores the rally cue for groups. The [Teleport menu](images/portal-2026-12-12/Solo.jpg) names Rookie Training and distinguishes rehearsal from linked travel. Local pair 87ff5bc34fb9 passed Studio entrance checks on simulated iPhone 13 and 7. The smaller subtitle is near the readability limit. Player count changes were simulated. Verify group arrivals and actual transfers in private QA.
