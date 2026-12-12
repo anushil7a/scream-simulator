@@ -205,7 +205,9 @@ function buttonFeedback.show(button)
  buttonFeedback.fade:Play()
 end
 function buttonFeedback.play(name)
- if name~="GameplayAudio" then pcall(playGameplayCue,"MenuClick") end
+ if name~="GameplayAudio" then
+  pcall(playGameplayCue,buttonFeedback.menuCue and buttonFeedback.menuCue(name) or "MenuClick")
+ end
 end
 local function button(parent,name,text,size,pos,callback,color)
  local b=Instance.new("TextButton");b.Name=name;b.Size=size;b.Position=pos;b.BackgroundColor3=color or panel;b.TextColor3=white;b.Text=text;b.TextSize=14;b.Font=Enum.Font.GothamBold;b.AutoButtonColor=true;b.BorderSizePixel=0;b.Parent=parent
@@ -318,6 +320,20 @@ button(modal,"Close","X",UDim2.fromOffset(44,44),UDim2.new(1,-56,0,10),function(
 local content=Instance.new("ScrollingFrame");content.Name="Content";content.Size=UDim2.new(1,-40,1,-148);content.Position=UDim2.fromOffset(20,132);content.BackgroundTransparency=1;content.BorderSizePixel=0;content.ScrollBarThickness=4;content.AutomaticCanvasSize=Enum.AutomaticSize.Y;content.CanvasSize=UDim2.new();content.Parent=modal
 do local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,10);list.SortOrder=Enum.SortOrder.LayoutOrder;list.Parent=content end
 local selected="Style";local render;local tabs={};local mapDot;local devPanel;local narrow=false;local lastLayoutWidth=0
+function buttonFeedback.menuCue(name)
+ if name=="Close" then return "MenuClose" end
+ if name=="TestToggle" then return devPanel and devPanel.Visible and "MenuClose" or "MenuOpen" end
+ if not name or name=="ShopToggle" then return modal.Visible and "MenuClose" or "MenuOpen" end
+ if name=="MiniMap" then name="Map" end
+ if name=="QuestsToggle" then name="Quests" end
+ if name=="PassesToggle" then name="Shop" end
+ if name=="OpenBeamGear" then name="Style" end
+ if tabs[name] then
+  if not modal.Visible then return "MenuOpen" end
+  return selected==name and "MenuClose" or "MenuTab"
+ end
+ return "MenuClick"
+end
 academy.hideMap=Config.ResonanceLayout~=nil
 local conversationPanel,showConversation,closeConversation
 local observedMicInterruption=0
@@ -3604,8 +3620,8 @@ connectClient(UIS.InputBegan,function(input,processed)
   elseif k==Enum.KeyCode.ButtonL3 then setSprint(true,inputType)
   elseif k==Enum.KeyCode.ButtonB then
    if modal.Visible then buttonFeedback.play();closeMenu()
-   elseif conversationPanel and conversationPanel.Visible then buttonFeedback.play();closeConversation()
-   elseif devPanel.Visible then buttonFeedback.play();devPanel.Visible=false
+   elseif conversationPanel and conversationPanel.Visible then buttonFeedback.play("Close");closeConversation()
+   elseif devPanel.Visible then buttonFeedback.play("Close");devPanel.Visible=false
    else
     local selection=GuiService.SelectedObject
     if selection and selection:IsDescendantOf(gui) then GuiService.SelectedObject=nil end
@@ -3615,7 +3631,7 @@ connectClient(UIS.InputBegan,function(input,processed)
  end
  if k==Enum.KeyCode.E then if sustainedControl then toggleVoice() else beginCapture("keyboard") end elseif k==Enum.KeyCode.Q then dodge()
  elseif k==Enum.KeyCode.B then buttonFeedback.play();toggle()
- elseif k==Enum.KeyCode.M and not academy.hideMap then buttonFeedback.play();toggleTab("Map")
+ elseif k==Enum.KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map")
  elseif k==Enum.KeyCode.LeftShift then setSprint(true,k)
  elseif k==Enum.KeyCode.T then requestTalk() end
 end)

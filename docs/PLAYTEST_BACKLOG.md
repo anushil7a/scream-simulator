@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Menu audio
+
+In c42e02ee7416, closing Test Tools, opening the menu and selecting Settings all played the same volume slider sample at 1.55 speed. The new routing reuses packaged audio with short envelopes and one shared 220 ms cooldown. Gameplay SFX still governs all four sounds. The switch itself stays silent.
+
+In desktop Overworld rehearsal 04131c47530a, Studio mouse clicks triggered Test Tools open/close, main menu open, Settings tab and Beam Style SFX adjustment. The client observed loaded playing sounds for 13, 12, 13, 9 and 10 sampled frames respectively. Gameplay SFX OFF silenced close and reopen. Re-enabling restored audio. A rapid menu double click returned to closed with one opening sound.
+
+Independent code review passed. Added coverage for a tab 30 ms and 230 ms after opening. Ten Python suites, the Luau cue mixer and both local world builds passed. This proves routing and playback state. Listen on a phone and console with real voice before judging mix or timbre.
+
 ## Boss audio distance
 
 On 430317439cf1, staged the character by the Metronome, clicked +10 levels and fired Test Beam at 100%. The boss retaliated. The default camera was 29–36 studs from sampled warnings and impacts, well beyond the previous 8-stud attenuation start. Unknown microphone state already reduces the boss mix to a quarter.

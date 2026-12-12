@@ -36,6 +36,10 @@ The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now p
 
 On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
 
+## Menu feedback · December 12
+
+[Studio click comparison](PLAYTEST_BACKLOG.md#menu-audio) in 04131c47530a separates opening, closing, switching tabs and ordinary actions. Check preference and voice balance with human listeners. Next audit the utility and ownership of existing passes without spending Robux or changing live products.
+
 ## Boss audio distance · December 12
 
 [Local fight evidence](PLAYTEST_BACKLOG.md#boss-audio-distance) covers the Metronome and all 14 emitter configurations in c42e02ee7416. Confirm mix by ear with voice and other players. Next distinguish opening, closing and switching menus while preserving cooldown and mute.
