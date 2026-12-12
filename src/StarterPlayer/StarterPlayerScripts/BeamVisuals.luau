@@ -275,9 +275,11 @@ local function buildHollowPurpleVfx(template)
    beam.Attachment0=startAtt;beam.Attachment1=endAtt;beam.Parent=startAnchor
    -- The imported 10x brightness clips the overlapping textures to white.
    beam.Brightness=if source.Name=="CoreSpine" then 1.35 else .65
-   trackBeam(vfx,beam,source.Name=="CoreSpine" or source.Name=="CoreFlow")
+   trackBeam(vfx,beam,source.Name=="CoreSpine" or source.Name=="CoreFlow",.18)
   elseif source:IsA("ParticleEmitter") and #vfx.emitters<4 then
    local emitter=source:Clone();emitter:ClearAllChildren();emitter.Parent=midAnchor
+   -- The imported -5 emission turns tinted sparks black against the sky.
+   emitter.LightEmission=.35
    emitter.Brightness=.75
    trackEmitter(vfx,emitter,false,nil,12)
   end

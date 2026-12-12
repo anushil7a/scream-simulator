@@ -103,7 +103,10 @@ local h=make('Part','Hollow Purple',hollow)
 -- A ribbon is first to exercise the engine's unspecified sibling order.
 beam(h,13.6153802872);beam(h,2.2692313194,'CoreSpine');beam(h,3.4038450718)
 beam(h,6.8076901436,'CoreFlow');beam(h,6.8076901436,'Beam1')
-for i=1,4 do emitter(h)end
+for i=1,4 do emitter(h).LightEmission=-5 end
+for _,child in ipairs(h:GetChildren()) do
+ if child:IsA('Beam') then child.LightEmission=child.Name=='Beam1' and .4 or 0 end
+end
 -- A side demo and unknown script must never become live Hollow Purple children.
 beam(make('Part','Amplified',hollow),99);make('Script','Untrusted',h)
 local game={GetService=function()return {FindFirstChild=function(_,n)if n=='VfxTemplates'then return templates end end}end}
@@ -186,9 +189,11 @@ for _,width in ipairs({1,7})do
    if level>=80 then
     check(#v.beams==5 and #v.emitters==4,'wrong hollow demo selected')
     for _,e in ipairs(v.emitters)do
+     check(e.inst.LightEmission==.35,'Negative imported emission darkened high-tier sparks')
      check(e.inst.LockedToPart and e.inst.Brightness==.75,'Particle drift or overexposure')
     end
     for _,b in ipairs(v.beams)do
+     check(b.inst.LightEmission==(if b.inst.Name=='Beam1' then .4 else .18),'High-tier ribbon contrast lost')
      check(b.inst.Brightness==(if b.inst.Name=='CoreSpine' then 1.35 else .65),'Lost imported glare limits')
     end
     local cores={}
@@ -620,6 +625,8 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('emitter.LightEmission=.35','emitter.LightEmission=-5','Negative imported emission darkened high-tier sparks'),
+ ('source.Name=="CoreFlow",.18','source.Name=="CoreFlow",.55','High-tier ribbon contrast lost'),
  ('if not particles and em.Enabled then em:Clear() end','if not particles and em.Enabled and showSecondary==false then em:Clear() end','Point-blank cutoff left live smoke'),
  ('showSecondary and length>=math.max(1,width*.5)','showSecondary','Point-blank smoke persisted or failed to recover'),
  ('emitter.ZOffset=0','emitter.ZOffset=-7.46','Camera depth separated smoke from the beam'),

@@ -10,7 +10,7 @@ For each batch reproduce the problem, test the actual player entry point, compar
 
 ### Beam effects · December 12
 
-[Studio beam checks](PLAYTEST_BACKLOG.md#beam-spacing-in-motion) passed in the local Hall. Imported smoke and lightning now stay closer to the shaft. Next check the level-100 dark flecks against bright terrain on a phone and compare observer and caster views in private QA.
+[Studio beam checks](PLAYTEST_BACKLOG.md#beam-spacing-in-motion) passed in the local Hall. Imported smoke and lightning now stay closer to the shaft. The [high-tier emission fix](PLAYTEST_BACKLOG.md#high-tier-spark-contrast) cleared the dark flecks in desktop Studio. Next compare phone and observer views in private QA and verify travel lock feedback locally.
 
 ### Hall return route · December 12
 

@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## High-tier spark contrast
+
+Local Hall af4b8aaf1a6a showed black fragments against the sky with the imported ribbons hidden. Disabling the four particle layers removed the fragments. Each inherited -5 light emission. Pair 73fbe030b40b sets their clones to 0.35 and floors ribbon emission at 0.18. A 0.55 ribbon trial washed out the helix.
+
+The level-100 Test Tools shot and scripted layer comparisons passed independent visual review. Seven beam suites passed, including 8,962 simulated builder checks and 66 mutation controls. Phone, real microphone and hosted observer views remain unverified.
+
 ## Beam spacing in motion
 
 Local pair af4b8aaf1a6a against e0cbea4ca9ec. Studio Hall Test Tools fired at level 51. Matched synthetic side views at 20, 50 and 100 showed the level-50 smoke depth offset falling from 7.46 studs to zero and maximum sprite size from 7.84 to 2.88 at width six. A 90-frame scripted sweep kept all 900 anchor samples within 29% of width or 14.5% of length, whichever was smaller. Peak distance was 1.662 studs. These bounds apply to anchors, not every rendered pixel.
