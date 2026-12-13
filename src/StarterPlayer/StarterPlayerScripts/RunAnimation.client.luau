@@ -100,6 +100,28 @@ local function clearPlayer(player)
  if links then for _,connection in ipairs(links) do connection:Disconnect() end end
  watchers[player]=nil;clearRig(player)
 end
+-- A replacement may enter the model before its endpoints replicate. Keep the
+-- working joint until it detaches, then retry the current bindings at pose time.
+local function rootLink(joint,root)
+ if not joint or not joint.Parent then return nil end
+ if joint:IsA("Motor6D") then
+  if joint.Part0==root and joint.Part1 then return joint end
+ elseif joint:IsA("AnimationConstraint") then
+  local a,b=joint.Attachment0,joint.Attachment1
+  if a and a.Parent==root and b and b.Parent then return joint end
+ end
+ return nil
+end
+local function rootForPose(rig)
+ local joints,root=rig.joints,rig.root
+ local cached=rig.rootJoint
+ local joint=rootLink(cached,root)
+ if joint then return joint end
+ joint=rootLink(cached and joints[cached.Name],root) or rootLink(joints.RootJoint,root)
+  or rootLink(joints.Root,root) or rootLink(joints.RootMotor,root)
+ if joint then rig.rootJoint=joint end
+ return joint
+end
 local function watch(player)
  if destroyed or watchers[player] then return end
  local links={};watchers[player]=links
@@ -111,7 +133,7 @@ local function watch(player)
   local function collect(item)
    if item:IsA("Motor6D") or item:IsA("AnimationConstraint") then
     rig.joints[item.Name]=item
-    if item:IsA("Motor6D") and item.Part0==root or item:IsA("AnimationConstraint") and item.Attachment0 and item.Attachment0.Parent==root then rig.rootJoint=item end
+    if rootLink(item,root) then rig.rootJoint=item end
    end
   end
   for _,item in ipairs(character:GetDescendants()) do collect(item) end
@@ -134,7 +156,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
  for player,rig in pairs(rigs) do
   if not rig.character.Parent then continue end
   local function pose(name,offset,jointSpace,weight,prepend)
-   local j=rig.joints[name]
+   local j=if type(name)=="string" then rig.joints[name] else name
    if j and j.Parent then
     if not jointSpace then
      -- R6 joint bases include quarter turns. Express body motions in the
@@ -172,14 +194,14 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
    clearFacing(rig)
    rig.charge=0
    local t=math.clamp((now-started)/Config.DodgeDuration,0,1);local tuck=math.sin(t*math.pi)
-   local rootJoint=rig.rootJoint or rig.joints.RootJoint or rig.joints.Root or rig.joints.RootMotor
+   local rootJoint=rootForPose(rig)
    if rootJoint then
     local side=player:GetAttribute("DodgeSide") or 1
     local front=player:GetAttribute("DodgeForward") or 0
     local roll=CFrame.new(0,-.25*tuck,0)*CFrame.Angles((-.12-.25*front)*tuck,0,-.34*side*tuck)
     local basis=rootJoint:IsA("Motor6D") and rootJoint.C0 or rootJoint.Attachment0 and rootJoint.Attachment0.CFrame or CFrame.identity
     local offset=basis:Inverse()*roll*basis
-    pose(rootJoint.Name,offset,true)
+    pose(rootJoint,offset,true)
    end
    for _,name in ipairs({"Left Shoulder","Right Shoulder","LeftShoulder","RightShoulder"}) do pose(name,CFrame.Angles(-.65*tuck,0,0)) end
    for _,name in ipairs({"Left Hip","Right Hip","LeftHip","RightHip"}) do pose(name,CFrame.Angles(.3*tuck,0,0)) end
@@ -201,16 +223,15 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   if grounded and rig.travelSince then resetTravel(rig) end
   if yaw then
    -- A streamed joint can be discovered before its attachments arrive.
-   local joint=rig.rootJoint or rig.joints.RootJoint or rig.joints.Root or rig.joints.RootMotor
-   if joint and (joint:IsA("Motor6D") and joint.Part0==rig.root
-    or joint:IsA("AnimationConstraint") and joint.Attachment0 and joint.Attachment0.Parent==rig.root) then
+   local joint=rootForPose(rig)
+   if joint then
     local waist=rig.joints.Waist
     local ready=waist and waist.Parent and (waist:IsA("Motor6D") and waist.Part0 and waist.Part1
      or waist:IsA("AnimationConstraint") and waist.Attachment0 and waist.Attachment1)
     -- Anchored assemblies can carry conveyor velocity without moving.
     local walking=not rig.root.Anchored and (grounded or remoteStride(rig,player,speed,v.Y,now))
     local pelvis,twist,hips=strideTurn(yaw,speed,walking,ready)
-    pose(joint.Name,CFrame.Angles(0,pelvis,0))
+    pose(joint,CFrame.Angles(0,pelvis,0))
     if twist~=0 then pose("Waist",CFrame.Angles(0,twist,0),false,nil,true) end
     if hips~=0 then
      local turn=CFrame.Angles(0,hips,0)

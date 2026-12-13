@@ -87,17 +87,41 @@ game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect").OnCl
     local base = Vector3.new(0, 0, -1)
     local age
     repeat
-        game:GetService("RunService").PostSimulation:Wait()
+        run.PostSimulation:Wait()
         age = workspace:GetServerTimeNow() - start
     until age >= .20
     stopSample = {model, forward(model.Head):Dot(base), forward(model.HumanoidRootPart):Dot(base),
         age, forward(model:FindFirstChild("LowerTorso") or model.Torso):Dot(base)}
 end)
-probe.OnClientEvent:Connect(function(index, actor, rig, aim, base, ending)
+probe.OnClientEvent:Connect(function(index, actor, rig, aim, base, ending, phase)
     if type(aim) == "number" then return measureStride(index, actor, rig, aim, base) end
     local model = actor.Character
     if not model or not model:FindFirstChild("Head") or not model:FindFirstChild("HumanoidRootPart")
         or not model:FindFirstChild("Humanoid") or model.Humanoid.RigType.Name ~= rig then return end
+    -- Reproduce a late endpoint on the observer only. Keep physics connected
+    -- until the replacement has been discovered without its root reference.
+    if phase == "replace" and actor ~= game.Players.LocalPlayer and not model:GetAttribute("RootReplaced") then
+        model:SetAttribute("RootReplaced", true)
+        local root = model.HumanoidRootPart
+        for _, joint in model:GetDescendants() do
+            local motor = joint:IsA("Motor6D")
+            if (motor and joint.Part0 == root) or (joint:IsA("AnimationConstraint")
+                and joint.Attachment0 and joint.Attachment0.Parent == root) then
+                local key = motor and "Part0" or "Attachment0"
+                local replacement = joint:Clone()
+                local parent, endpoint = joint.Parent, joint[key]
+                replacement[key] = nil
+                replacement.Parent = parent
+                game:GetService("RunService").PostSimulation:Wait()
+                joint[key] = nil
+                joint:Destroy()
+                replacement[key] = endpoint
+                model:SetAttribute("ReplacementKind", replacement.ClassName)
+                break
+            end
+        end
+    end
+    if phase == "replace" and actor ~= game.Players.LocalPlayer and not model:GetAttribute("ReplacementKind") then return end
     if ending then
         if stopSample and stopSample[1] == model then probe:FireServer(index, table.unpack(stopSample, 2)) end
         return
@@ -105,7 +129,7 @@ probe.OnClientEvent:Connect(function(index, actor, rig, aim, base, ending)
     local root = model.HumanoidRootPart
     local age = 0
     probe:FireServer(index, forward(model.Head):Dot(aim), forward(model.HumanoidRootPart):Dot(base), age, forward(model:FindFirstChild("LowerTorso") or model.Torso):Dot(aim),
-        root.Anchored and math.abs(root.AssemblyLinearVelocity.X) or 0)
+        root.Anchored and math.abs(root.AssemblyLinearVelocity.X) or 0, model:GetAttribute("ReplacementKind"))
 end)
 probe:FireServer(0)
 ]==]
@@ -130,9 +154,9 @@ local function exercise()
     local probe = Instance.new("RemoteEvent")
     probe.Name = "FacingSample"
     local index, replies, ready = 0, {}, {}
-    probe.OnServerEvent:Connect(function(player, id, head, root, age, torso, speed)
+    probe.OnServerEvent:Connect(function(player, id, head, root, age, torso, speed, replacement)
         if id == 0 then ready[player] = true
-        elseif id == index and not replies[player] then replies[player] = type(head) == "table" and head or {head, root, age, torso, speed} end
+        elseif id == index and not replies[player] then replies[player] = type(head) == "table" and head or {head, root, age, torso, speed, replacement} end
     end)
     probe.Parent = game.ReplicatedStorage
     local fx = game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect")
@@ -148,7 +172,7 @@ local function exercise()
         replies = {}
         local deadline = os.clock() + 3
         repeat
-            probe:FireAllClients(index, actor, rig, direction, base, phase == "ended")
+            probe:FireAllClients(index, actor, rig, direction, base, phase == "ended", phase)
             task.wait(.08)
         until (replies[actor] and replies[viewer]) or os.clock() > deadline
         local row = {phase = rig .. " " .. phase}
@@ -156,7 +180,13 @@ local function exercise()
         for role, player in pairs({actor = actor, observer = viewer}) do
             local pair = assert(replies[player], row.phase .. " missing " .. role)
             row[role] = {math.round(pair[1]*1000), math.round(pair[2]*1000), math.round(pair[4]*1000)}
-            if phase == "SustainedBeam" or phase == "TestBeam" then
+            if phase == "replace" then
+                if player == viewer then
+                    row[role][4] = assert(pair[6], "observer missed replacement")
+                else
+                    assert(not pair[6], "actor changed")
+                end
+            elseif phase == "SustainedBeam" or phase == "TestBeam" then
                 row[role][4] = math.round(pair[5]) -- anchored horizontal speed, studs/s
                 if pair[5] < 10 then result.ok = false end
             elseif phase == "ended" then
@@ -183,6 +213,7 @@ local function exercise()
         root.AssemblyLinearVelocity = Vector3.new(16,0,0)
         task.wait(1.2)
         sample(kind.Name, "neutral", base)
+        sample(kind.Name, "replace", base)
         for seq, mode in ipairs({"SustainedBeam", "TestBeam"}) do
             local dir = Vector3.xAxis * (seq == 1 and 1 or -1)
             actor:SetAttribute("SustainedActive", seq == 1)

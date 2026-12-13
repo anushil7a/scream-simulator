@@ -69,6 +69,30 @@ end
 local function pulse(mode,yaw,id)
  effect.OnClientEvent:Fire(mode,nil,id or 7,nil,direction(yaw),30)
 end
+-- The new joint can arrive a frame before its endpoint. A cached old binding
+-- must not block it after removal, or route offsets to the unconnected copy.
+for _,kind in {'Motor6D','AnimationConstraint'} do
+ for side=0,1 do
+  local root=current.root
+  local name=kind=='Motor6D' and 'RootJoint' or 'Root'
+  local key=(kind=='Motor6D' and 'Part' or 'Attachment')..side
+  local old={Name=name,Parent=true,IsA=function(_,class)return class==kind end,
+   Part0=root,Part1={},Attachment0={Parent=root},Attachment1={Parent=true}}
+  local endpoint=old[key]
+  local replacement=table.clone(old)
+  replacement[key]=nil
+  initial.Character.DescendantAdded:Fire(old)
+  initial.Character.DescendantAdded:Fire(replacement)
+  check(rootForPose(current)==old,"Pending replacement displaced connected root")
+  old[key]=nil
+  check(not rootForPose(current),"Detached root accepted")
+  old.Parent=nil
+  replacement[key]=endpoint
+  check(rootForPose(current)==replacement,"Late root endpoint ignored")
+  replacement.Parent=nil
+  check(not rootForPose(current),"Removed root retained")
+ end
+end
 players.LocalPlayer=initial
 function initial:GetAttribute()return nil end
 local proxy={root={Position={Y=8}},humanoid={state='Running',GetState=function(self)return self.state end}}
@@ -332,6 +356,9 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
         subprocess.run(['luau',str(path)],cwd=root,check=True)
         if name=='RunAnimation.client.luau' and '--negative-controls' in sys.argv:
             for before,after,message in (
+                ('if rootLink(item,root) then','if true then','Pending replacement displaced connected root'),
+                ('if joint then return joint end','if cached then return cached end','Detached root accepted'),
+                ('joint=rootLink(cached and joints[cached.Name],root)', 'if cached then return nil end; joint=rootLink(cached and joints[cached.Name],root)', 'Late root endpoint ignored'),
                 ('player==Players.LocalPlayer or speed<3','speed<3','Local floor bypass'),
                 ('now-rig.travelSince>=.14','now-rig.travelSince>=1','Lost remote stride without floor'),
                 ('math.abs(vertical)>2','false','Vertical movement retained stride'),

@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Late avatar root joints · December 13
+
+A replacement joint arriving before its root connection left observers facing across the beam. On 7e851af the observer's horizontal head-to-beam dot ranged from −0.062 to 0.054 over four stationary casts. The caster stayed aligned. Beam and dodge poses now use the connected joint itself. Collection checks both endpoints so an incomplete replacement cannot displace a working binding. Independent review identified the second-endpoint case, reproduced by the lifecycle test and cleared on re-review.
+
+[Hall test](../tests/StudioBeamFacing.luau) passed 16 phases on two Studio clients with synthetic effects and observer-only joint replacement. R15 AnimationConstraint and R6 Motor6D stationary cast alignment reached 0.998–1.000 on the observer. A separate run delayed the opposite endpoint through the first cast and passed all 16 phases. All 19 scripted suites passed including 126 player animation assertions, 29 resident assertions and 18 mutation checks. Local 76b3006d04fc and isolated QA 3184d927e219 built and verified, no upload. Controlled swaps do not establish real streaming, hosted voice or physical controls. Next review boss anticipation and counterplay visibility from player cameras.
+
 ### Remote cast stride when the observer lacks terrain · December 13
 
 [Studio two-client fixture](../tests/StudioBeamFacing.luau), synthetic accepted effects. Removing only the observer's runway recreated forward leg swing in all four moving phases on 5742f7a. A Running-only workaround still failed on R15. Remote beam footwork now accepts stable level travel for at least 140 ms and four samples while Running or Freefall. Local control, landing, sprint and game physics are unchanged. Anchored roots skip the stride split even with residual velocity. Injecting 16 studs/s while anchored reproduced R15 pelvis alignment of 0.653–0.797 before that guard.
