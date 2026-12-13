@@ -55,7 +55,7 @@ end
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local CFrame={identity='identity'}
 local workspace={GetServerTimeNow=function()return 100 end}
-local Enum={Material={Air='Air'}}
+local Enum={Material={Air='Air'},HumanoidStateType={Running='Running',Freefall='Freefall'}}
 '''
 player_checks=r'''
 drain()
@@ -68,6 +68,35 @@ local function face(rootYaw,time)
 end
 local function pulse(mode,yaw,id)
  effect.OnClientEvent:Fire(mode,nil,id or 7,nil,direction(yaw),30)
+end
+players.LocalPlayer=initial
+function initial:GetAttribute()return nil end
+local proxy={root={Position={Y=8}},humanoid={state='Running',GetState=function(self)return self.state end}}
+local observer={GetAttribute=function(self)return self.flight end}
+local function travel(t,who,speed,vy)
+ return remoteStride(proxy,who or observer,speed or 16,vy or 0,t)
+end
+for _,state in {'Running','Freefall'} do
+ proxy.humanoid.state=state
+ resetTravel(proxy)
+ check(not travel(0) and not travel(.05) and not travel(.1),"Single apex triggered remote stride")
+ check(travel(.16),"Lost remote stride without floor")
+ check(not travel(.18,initial),"Local floor bypass")
+ check(not travel(.2) and not travel(.25) and not travel(.3) and travel(.36),"Local reset failed")
+ check(not travel(.38,nil,16,8) and not travel(.39),"Vertical movement retained stride")
+ check(not travel(.44) and not travel(.49) and travel(.55),"Level recovery failed")
+ proxy.root.Position.Y+=.5
+ check(not travel(.56),"Height change ignored")
+ check(not travel(.61) and not travel(.66) and travel(.72),"Step recovery failed")
+ check(not travel(.92),"Stale travel reused")
+ observer.flight=true
+ check(not travel(.96) and not proxy.travelSince,"Flight incorrectly grounded")
+ observer.flight=false
+ check(not travel(1,nil,0) and not proxy.travelSince,"Idle motion accepted")
+end
+for _,state in {"Jumping","Swimming","Climbing","Seated"} do
+ proxy.humanoid.state=state
+ check(not travel(2) and not proxy.travelSince,"Ineligible pose grounded")
 end
 for _,waist in {true,false} do
  for _,sign in {-1,1} do
@@ -303,6 +332,10 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
         subprocess.run(['luau',str(path)],cwd=root,check=True)
         if name=='RunAnimation.client.luau' and '--negative-controls' in sys.argv:
             for before,after,message in (
+                ('player==Players.LocalPlayer or speed<3','speed<3','Local floor bypass'),
+                ('now-rig.travelSince>=.14','now-rig.travelSince>=1','Lost remote stride without floor'),
+                ('math.abs(vertical)>2','false','Vertical movement retained stride'),
+                ('math.abs(y-rig.travelY)>.18','false','Height change ignored'),
                 ('yaw-waist,waist','yaw,waist','Stride redirected the torso'),
                 ('-side*math.rad','side*math.rad','Hip compensation missed travel'),
                 ('grounded and math.sin(yaw)','math.sin(yaw)','Stationary or airborne hip twist'),

@@ -11,7 +11,11 @@ local configModule=shared:WaitForChild("Config");if destroyed then return end
 local Config=require(configModule);if destroyed then return end
 local rigs,watchers,connections={},{},{}
 -- Mirror accepted effect pulses on each observer. Only the animated rig turns.
+local function resetTravel(rig)
+ rig.travelSince=nil;rig.travelSamples=0
+end
 local function clearFacing(rig)
+ resetTravel(rig)
  rig.beamMode=nil;rig.beamUntil=nil;rig.beamYaw=nil;rig.displayYaw=nil;rig.relativeYaw=nil
 end
 local function heading(direction)
@@ -64,6 +68,23 @@ local function strideTurn(yaw,speed,grounded,hasWaist)
  local side=grounded and math.sin(yaw)*math.clamp((speed-2)/8,0,1) or 0
  local waist=hasWaist and side*math.rad(45) or 0
  return yaw-waist,waist,-side*math.rad(hasWaist and 45 or 68)
+end
+-- The observer may lack the runway entirely. Infer only a visual stride from
+-- sustained level travel, never input permissions, sprint, or landing state.
+local function remoteStride(rig,player,speed,vertical,now)
+ if player==Players.LocalPlayer or speed<3 or math.abs(vertical)>2 or player:GetAttribute("TestFlight") then
+  resetTravel(rig);return false
+ end
+ local state=rig.humanoid:GetState()
+ if state~=Enum.HumanoidStateType.Running and state~=Enum.HumanoidStateType.Freefall then
+  resetTravel(rig);return false
+ end
+ local y=rig.root.Position.Y
+ if not rig.travelSince or now-rig.travelLast>.15 or math.abs(y-rig.travelY)>.18 then
+  rig.travelSince=now;rig.travelY=y;rig.travelSamples=0
+ end
+ rig.travelLast=now;rig.travelSamples+=1
+ return rig.travelSamples>=4 and now-rig.travelSince>=.14
 end
 local function clearRig(player)
  local rig=rigs[player]
@@ -177,6 +198,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   -- Sustained attacks hold the existing braced scream pose until cancellation,
   -- then blend back into the default Animator instead of snapping to idle.
   local yaw=facingOffset(rig,now,dt)
+  if grounded and rig.travelSince then resetTravel(rig) end
   if yaw then
    -- A streamed joint can be discovered before its attachments arrive.
    local joint=rig.rootJoint or rig.joints.RootJoint or rig.joints.Root or rig.joints.RootMotor
@@ -185,7 +207,9 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     local waist=rig.joints.Waist
     local ready=waist and waist.Parent and (waist:IsA("Motor6D") and waist.Part0 and waist.Part1
      or waist:IsA("AnimationConstraint") and waist.Attachment0 and waist.Attachment1)
-    local pelvis,twist,hips=strideTurn(yaw,speed,grounded,ready)
+    -- Anchored assemblies can carry conveyor velocity without moving.
+    local walking=not rig.root.Anchored and (grounded or remoteStride(rig,player,speed,v.Y,now))
+    local pelvis,twist,hips=strideTurn(yaw,speed,walking,ready)
     pose(joint.Name,CFrame.Angles(0,pelvis,0))
     if twist~=0 then pose("Waist",CFrame.Angles(0,twist,0),false,nil,true) end
     if hips~=0 then

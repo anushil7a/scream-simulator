@@ -17,11 +17,17 @@ local function forward(part)
 end
 local run = game:GetService("RunService")
 
-local function measureStride(index, actor, rig, sign)
+local function measureStride(index, actor, rig, sign, hideFloor)
     local model = actor.Character
     if not model or model.Humanoid.RigType.Name ~= rig then return end
     local root = model.HumanoidRootPart
     local own = actor == game.Players.LocalPlayer
+    -- Only the observer loses the runway, only on the return leg. The caster
+    -- keeps real ground contact. This simulates a missing streamed surface.
+    if not own and hideFloor then
+        local pad = workspace:FindFirstChild("StridePad" .. rig)
+        if pad then pad:Destroy() end
+    end
     local dir = Vector3.xAxis * sign
     if own then
         run:BindToRenderStep("CastMove", Enum.RenderPriority.Input.Value + 2, function()
@@ -45,11 +51,15 @@ local function measureStride(index, actor, rig, sign)
         end
     end
     local trackLeft, trackRight = excursion(), excursion()
+    local missingFloorFrames = 0
     local n, head, torso, turn, worst = 0, 0, 0, 0, 1
     local start = os.clock()
     repeat
         run.PostSimulation:Wait()
         if os.clock() - start > .25 then
+            if model.Humanoid.FloorMaterial == Enum.Material.Air then
+                missingFloorFrames += 1
+            end
             trackLeft(foot)
             trackRight(other)
             local h = -forward(model.Head).Z
@@ -62,7 +72,7 @@ local function measureStride(index, actor, rig, sign)
     until os.clock() - start > 1.25
     if own then run:UnbindFromRenderStep("CastMove") end
     local function avg(x) return math.round(1000*x/n) end
-    probe:FireServer(index, {n, math.round(sign*(root.Position.X-first)), avg(turn), avg(head), avg(torso), math.round(worst*1000), trackLeft(), trackRight()})
+    probe:FireServer(index, {n, math.round(sign*(root.Position.X-first)), avg(turn), avg(head), avg(torso), math.round(worst*1000), trackLeft(), trackRight(), missingFloorFrames})
 end
 local stopSample, pulses, currentRig = nil, 0, nil
 game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect").OnClientEvent:Connect(function(mode, _, id)
@@ -84,7 +94,7 @@ game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect").OnCl
         age, forward(model:FindFirstChild("LowerTorso") or model.Torso):Dot(base)}
 end)
 probe.OnClientEvent:Connect(function(index, actor, rig, aim, base, ending)
-    if type(aim) == "number" then return measureStride(index, actor, rig, aim) end
+    if type(aim) == "number" then return measureStride(index, actor, rig, aim, base) end
     local model = actor.Character
     if not model or not model:FindFirstChild("Head") or not model:FindFirstChild("HumanoidRootPart")
         or not model:FindFirstChild("Humanoid") or model.Humanoid.RigType.Name ~= rig then return end
@@ -92,8 +102,10 @@ probe.OnClientEvent:Connect(function(index, actor, rig, aim, base, ending)
         if stopSample and stopSample[1] == model then probe:FireServer(index, table.unpack(stopSample, 2)) end
         return
     end
+    local root = model.HumanoidRootPart
     local age = 0
-    probe:FireServer(index, forward(model.Head):Dot(aim), forward(model.HumanoidRootPart):Dot(base), age, forward(model:FindFirstChild("LowerTorso") or model.Torso):Dot(aim))
+    probe:FireServer(index, forward(model.Head):Dot(aim), forward(model.HumanoidRootPart):Dot(base), age, forward(model:FindFirstChild("LowerTorso") or model.Torso):Dot(aim),
+        root.Anchored and math.abs(root.AssemblyLinearVelocity.X) or 0)
 end)
 probe:FireServer(0)
 ]==]
@@ -118,9 +130,9 @@ local function exercise()
     local probe = Instance.new("RemoteEvent")
     probe.Name = "FacingSample"
     local index, replies, ready = 0, {}, {}
-    probe.OnServerEvent:Connect(function(player, id, head, root, age, torso)
+    probe.OnServerEvent:Connect(function(player, id, head, root, age, torso, speed)
         if id == 0 then ready[player] = true
-        elseif id == index and not replies[player] then replies[player] = type(head) == "table" and head or {head, root, age, torso} end
+        elseif id == index and not replies[player] then replies[player] = type(head) == "table" and head or {head, root, age, torso, speed} end
     end)
     probe.Parent = game.ReplicatedStorage
     local fx = game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect")
@@ -144,7 +156,10 @@ local function exercise()
         for role, player in pairs({actor = actor, observer = viewer}) do
             local pair = assert(replies[player], row.phase .. " missing " .. role)
             row[role] = {math.round(pair[1]*1000), math.round(pair[2]*1000), math.round(pair[4]*1000)}
-            if phase == "ended" then
+            if phase == "SustainedBeam" or phase == "TestBeam" then
+                row[role][4] = math.round(pair[5]) -- anchored horizontal speed, studs/s
+                if pair[5] < 10 then result.ok = false end
+            elseif phase == "ended" then
                 row[role][4] = math.round(pair[3]*1000)
                 if not (pair[3] > 0 and pair[3] < .49) then result.ok = false end
             end
@@ -165,6 +180,7 @@ local function exercise()
         local root = model:WaitForChild("HumanoidRootPart")
         root.Anchored = true
         root.CFrame = CFrame.new(start)
+        root.AssemblyLinearVelocity = Vector3.new(16,0,0)
         task.wait(1.2)
         sample(kind.Name, "neutral", base)
         for seq, mode in ipairs({"SustainedBeam", "TestBeam"}) do
@@ -186,12 +202,14 @@ local function exercise()
         end
         -- Clear runway for real Humanoid travel. Warm up the replicated gait before measuring.
         local pad = Instance.new("Part")
+        pad.Name = "StridePad" .. kind.Name
         pad.Anchored = true
         pad.Size = Vector3.new(124, 1, 24)
         pad.Position = start + Vector3.yAxis * 38
         pad.Parent = workspace
         task.wait(1)
         root.CFrame = CFrame.new(pad.Position + Vector3.yAxis * 4)
+        root.AssemblyLinearVelocity = Vector3.zero
         root.Anchored = false
         root:SetNetworkOwner(actor)
         task.wait(3)
@@ -210,7 +228,7 @@ local function exercise()
             index += 1
             replies = {}
             local deadline = os.clock() + 6
-            probe:FireAllClients(index, actor, kind.Name, sign)
+            probe:FireAllClients(index, actor, kind.Name, sign, sign == 1)
             repeat
                 fx:FireAllClients("SustainedBeam", model.Head.Position, actor.UserId, Color3.new(1,1,0), base, 18, 1, nil, 1, 1)
                 task.wait(.1)
@@ -223,6 +241,8 @@ local function exercise()
                 local m = assert(replies[player], row.phase .. " missing " .. role)
                 row[role] = m
                 if not (m[1] >= 10 and m[2] >= 10 and m[3] > 850 and m[4] > 940 and m[5] > 940) then result.ok = false end
+                -- Require direct evidence the observer exercised the missing-floor case.
+                if sign == 1 and ((player == viewer and m[9] < m[1] / 2) or (player == actor and m[9] > 0)) then result.ok = false end
                 for i = 7, 8 do
                     if not (m[i][2] > 90 and m[i][2] > m[i][1]) then result.ok = false end
                 end

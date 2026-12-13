@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Remote cast stride when the observer lacks terrain · December 13
+
+[Studio two-client fixture](../tests/StudioBeamFacing.luau), synthetic accepted effects. Removing only the observer's runway recreated forward leg swing in all four moving phases on 5742f7a. A Running-only workaround still failed on R15. Remote beam footwork now accepts stable level travel for at least 140 ms and four samples while Running or Freefall. Local control, landing, sprint and game physics are unchanged. Anchored roots skip the stride split even with residual velocity. Injecting 16 studs/s while anchored reproduced R15 pelvis alignment of 0.653–0.797 before that guard.
+
+Final run passed 14 phases on both clients with Studio's 4G preset (45/55 ms inbound/outbound delay, 20/30 ms jitter, 0.4/0.5% loss). Both saw anchored speed 16 and pelvis alignment ≥0.999 during casts. On return, observer lacked ground for 60/60 R15 and 61/61 R6 samples, actor for zero. Foot travel along movement was 2.64–2.68 and 1.47–1.49 studs respectively. Earlier 15-echo calibration measured 166 ms median per client. All six knobs restored to zero. Independent code review, 19 suites, local 00d5e3608acd and isolated 740059fe2982 hash checks passed. No upload. Deliberate surface removal exercises a streaming symptom. Actual stream-out, late attachment delivery, hosted voice and physical devices remain open. Next investigate late joint arrival and replacement.
+
 ### Lateral cast footwork · December 13
 
 Turning the whole rig redirected the running cycle down the beam. R15 now shares the turn between pelvis and waist when connected. R6 rotates the hips together about the torso center. Both apply the leg correction before the animated swing and fade it out at low speed. No movement, damage or input changes.
