@@ -58,6 +58,13 @@ local function facingOffset(rig,now,dt)
  rig.relativeYaw=(rig.displayYaw-rootYaw+math.pi)%(2*math.pi)-math.pi
  return rig.relativeYaw
 end
+-- Keep leg swing on the travel axis during a lateral cast. A sine envelope
+-- makes the split continuous at the +/-pi seam and zero for straight travel.
+local function strideTurn(yaw,speed,grounded,hasWaist)
+ local side=grounded and math.sin(yaw)*math.clamp((speed-2)/8,0,1) or 0
+ local waist=hasWaist and side*math.rad(45) or 0
+ return yaw-waist,waist,-side*math.rad(hasWaist and 45 or 68)
+end
 local function clearRig(player)
  local rig=rigs[player]
  if not rig then return end
@@ -105,14 +112,21 @@ end))
 table.insert(connections,Run.PreSimulation:Connect(function(dt)
  for player,rig in pairs(rigs) do
   if not rig.character.Parent then continue end
-  local function pose(name,offset,jointSpace,weight)
+  local function pose(name,offset,jointSpace,weight,prepend)
    local j=rig.joints[name]
    if j and j.Parent then
     if not jointSpace then
      -- R6 joint bases include quarter turns. Express body motions in the
      -- parent part's axes so forward motion stays forward on both rig types.
-     local basis=j:IsA("Motor6D") and j.C0.Rotation or j.Attachment0 and j.Attachment0.CFrame.Rotation or CFrame.identity
+     local basis=j:IsA("Motor6D") and j.C0 or j.Attachment0 and j.Attachment0.CFrame or CFrame.identity
+     -- R6 hips pivot at opposite outer edges. Turn both around the torso centre.
+     if not prepend or (name~="Left Hip" and name~="Right Hip") then basis=basis.Rotation end
      offset=basis:Inverse()*offset*basis
+    end
+    -- Apply the turn before the animated swing, retaining the reversible offset.
+    if prepend then
+     local animated=j.Transform
+     offset=animated:ToObjectSpace(offset*animated)
     end
     if weight then
      local animated=j.Transform
@@ -168,7 +182,17 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
    local joint=rig.rootJoint or rig.joints.RootJoint or rig.joints.Root or rig.joints.RootMotor
    if joint and (joint:IsA("Motor6D") and joint.Part0==rig.root
     or joint:IsA("AnimationConstraint") and joint.Attachment0 and joint.Attachment0.Parent==rig.root) then
-    pose(joint.Name,CFrame.Angles(0,yaw,0))
+    local waist=rig.joints.Waist
+    local ready=waist and waist.Parent and (waist:IsA("Motor6D") and waist.Part0 and waist.Part1
+     or waist:IsA("AnimationConstraint") and waist.Attachment0 and waist.Attachment1)
+    local pelvis,twist,hips=strideTurn(yaw,speed,grounded,ready)
+    pose(joint.Name,CFrame.Angles(0,pelvis,0))
+    if twist~=0 then pose("Waist",CFrame.Angles(0,twist,0),false,nil,true) end
+    if hips~=0 then
+     local turn=CFrame.Angles(0,hips,0)
+     pose("LeftHip",turn,false,nil,true);pose("RightHip",turn,false,nil,true)
+     pose("Left Hip",turn,false,nil,true);pose("Right Hip",turn,false,nil,true)
+    end
    end
   end
   local sustained=player:GetAttribute("SustainedActive")==true or (rig.beamMode=="TestBeam" and rig.beamUntil~=nil and now<rig.beamUntil)

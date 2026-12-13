@@ -69,6 +69,23 @@ end
 local function pulse(mode,yaw,id)
  effect.OnClientEvent:Fire(mode,nil,id or 7,nil,direction(yaw),30)
 end
+for _,waist in {true,false} do
+ for _,sign in {-1,1} do
+  local yaw=sign*math.pi/2
+  local pelvis,twist,hips=strideTurn(yaw,16,true,waist)
+  check(math.abs(pelvis+twist-yaw)<.001,"Stride redirected the torso")
+  check(math.abs(pelvis+hips)<.4,"Hip compensation missed travel")
+  check(waist or twist==0,"R6 needs no waist")
+  local _,half,partial=strideTurn(yaw,6,true,waist)
+  check(math.abs(partial-hips/2)<.001 and math.abs(half-twist/2)<.001,"Walking blend lost")
+  for _,args in {{0,true},{2,true},{25,false}} do
+   local root,w,h=strideTurn(yaw,args[1],args[2],waist)
+   check(root==yaw and w==0 and h==0,"Stationary or airborne hip twist")
+  end
+  local _,across,turn=strideTurn(sign*(math.pi-.0001),25,true,waist)
+  check(math.abs(turn)+math.abs(across)<.001,"Backwards turn snapped")
+ end
+end
 pulse("TestBeam",1,999)
 check(not face(0),"Unknown player animated local rig")
 effect.OnClientEvent:Fire("SustainedBeamEnd",nil,7)
@@ -286,6 +303,9 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
         subprocess.run(['luau',str(path)],cwd=root,check=True)
         if name=='RunAnimation.client.luau' and '--negative-controls' in sys.argv:
             for before,after,message in (
+                ('yaw-waist,waist','yaw,waist','Stride redirected the torso'),
+                ('-side*math.rad','side*math.rad','Hip compensation missed travel'),
+                ('grounded and math.sin(yaw)','math.sin(yaw)','Stationary or airborne hip twist'),
                 ('rig.displayYaw-rootYaw','rig.displayYaw-math.abs(rootYaw)','Strafe reversal redirected'),
                 ('now>=rig.beamUntil','false','Missing end retained facing'),
                 ('(rig.relativeYaw or 0)*math.exp(-22*dt)','rig.relativeYaw or 0','Turning retained released pose'),

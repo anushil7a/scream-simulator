@@ -8,13 +8,21 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Lateral cast footwork · December 13
+
+Turning the whole rig redirected the running cycle down the beam. R15 now shares the turn between pelvis and waist when connected. R6 rotates the hips together about the torso center. Both apply the leg correction before the animated swing and fade it out at low speed. No movement, damage or input changes.
+
+[Two-client Hall fixture](../tests/StudioBeamFacing.luau), Studio 0.750.0.7502041, synthetic accepted pulses, scripted Humanoid movement and a clear test platform. On 8c37db5 both clients failed all four moving phases. Across both feet, directions and clients, R15 travel-axis excursion rose from 0.37–0.95 to 2.88–3.00 studs while beam-axis excursion fell from 2.78–3.26 to 0.13–0.79. R6 travel-axis excursion rose from 0.03–0.05 to 1.50–1.57. All 14 phases passed with the correction. Mean moving head and upper torso alignment reached at least 0.993. Nineteen automated suites passed including three new mutation controls.
+
+Independent code review passed. Pose review approved [R15](images/portal-2026-12-12/StrideCandidateA.jpg) against [prior R15](images/portal-2026-12-12/StrideBeforeB.jpg) and the [R6 keyframe](images/portal-2026-12-12/StrideR6Final.jpg). Scripted front camera and different gait phases. Stills cannot prove continuous foot contact. Built and hash checked local 5abdaf2801ff and isolated fc977a578316. No upload. Next check moving casts under latency, streamed joints, live voice and physical controls.
+
 ### Cast facing during strafes · December 13
 
 The animated root now follows horizontal server beam direction on each client while the movement root remains free. The pose fades relative to locomotion after a stop or half-second pulse gap. Test Beam uses the same brace. No server, damage, input or camera changes.
 
 Nexus spawn, R15 AnimationConstraint, Studio iPhone 7 landscape, level 1 Test Beam at 50%. Scripted Humanoid movement along +X for 1.6 s then −X for 1.6 s. Mean horizontal dot product of head and beam during 0.55–1.5 and 2.15–3.1 s rose from [0.060 over 114 frames](images/portal-2026-12-12/StrafeBefore.jpg) to [0.994 over 113 frames](images/portal-2026-12-12/StrafeFinal.jpg). Movement root remained nearly perpendicular (0.068 and 0.038). Synthetic SustainedBeam remote playback at right angles measured 0.994 head alignment and 0.998 head-to-root alignment after release. Local 59f79843a30a and private QA b87eea9a3465 built and hash checked. No upload.
 
-Independent code and framing reviews passed after bounding recovery and checking delayed root attachments. The extended arm can still pass under the training card. Next verify moving footwork and late streamed joints with two players, including real voice.
+Independent code and framing reviews passed after bounding recovery and checking delayed root attachments. The extended arm can still pass under the training card. Moving follow-up above.
 
 [Studio two-client facing test](../tests/StudioBeamFacing.luau) on 9e2dab4, local Hall 59f79843a30a, Studio 0.750.0.7502041. Run in isolation with no other casts. Synthetic accepted effects, anchored actor, normal client animation. All ten phases passed on both clients. Minimum rounded horizontal alignment was 0.998 for head and lower torso, root 1.000. Explicit release sampled at 239/201 ms on R15 and 201/216 ms on R6 (actor/observer), before the 500 ms fallback. TestBeam recovered without an end event. Omitting SustainedBeamEnd failed all four stop checks. An earlier observer-only mutation failed all four observed casts. A preliminary R15 observer sample measured 0.934 during a cast, below the 0.94 threshold. This did not recur with torso instrumentation and remains worth checking in motion. Client-side sampling avoids counting server round-trip delays as animation time. Independent fixture review and 19 scripted regression suites passed. No hosted, physical-device or microphone validation.
 

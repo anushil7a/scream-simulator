@@ -15,11 +15,62 @@ local function forward(part)
     local v = part.CFrame.LookVector
     return Vector3.new(v.X, 0, v.Z).Unit
 end
-local stopSample, pulses = nil, 0
+local run = game:GetService("RunService")
+
+local function measureStride(index, actor, rig, sign)
+    local model = actor.Character
+    if not model or model.Humanoid.RigType.Name ~= rig then return end
+    local root = model.HumanoidRootPart
+    local own = actor == game.Players.LocalPlayer
+    local dir = Vector3.xAxis * sign
+    if own then
+        run:BindToRenderStep("CastMove", Enum.RenderPriority.Input.Value + 2, function()
+            model.Humanoid:Move(dir, false)
+        end)
+    end
+    local first = root.Position.X
+    local untilMoving = os.clock() + 3
+    while sign * (root.Position.X - first) < 3 and os.clock() < untilMoving do
+        run.PostSimulation:Wait()
+    end
+    local foot = model:FindFirstChild("LeftFoot") or model["Left Leg"]
+    local other = model:FindFirstChild("RightFoot") or model["Right Leg"]
+    local function excursion()
+        local low, high, left, right = math.huge, -math.huge, math.huge, -math.huge
+        return function(part)
+            if not part then return {math.round((high-low)*100), math.round((right-left)*100)} end
+            local delta = part.Position - root.Position
+            low, high = math.min(low, delta.Z), math.max(high, delta.Z)
+            left, right = math.min(left, delta.X), math.max(right, delta.X)
+        end
+    end
+    local trackLeft, trackRight = excursion(), excursion()
+    local n, head, torso, turn, worst = 0, 0, 0, 0, 1
+    local start = os.clock()
+    repeat
+        run.PostSimulation:Wait()
+        if os.clock() - start > .25 then
+            trackLeft(foot)
+            trackRight(other)
+            local h = -forward(model.Head).Z
+            head += h
+            worst = math.min(worst, h)
+            turn += forward(root):Dot(dir)
+            torso -= forward(model:FindFirstChild("UpperTorso") or model.Torso).Z
+            n += 1
+        end
+    until os.clock() - start > 1.25
+    if own then run:UnbindFromRenderStep("CastMove") end
+    local function avg(x) return math.round(1000*x/n) end
+    probe:FireServer(index, {n, math.round(sign*(root.Position.X-first)), avg(turn), avg(head), avg(torso), math.round(worst*1000), trackLeft(), trackRight()})
+end
+local stopSample, pulses, currentRig = nil, 0, nil
 game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect").OnClientEvent:Connect(function(mode, _, id)
     if mode ~= "SustainedBeam" then return end
+    local character = game.Players:GetPlayerByUserId(id).Character
+    if character ~= currentRig then currentRig, pulses = character, 0 end
     pulses += 1
-    if pulses % 11 ~= 0 then stopSample = nil; return end
+    if pulses ~= 11 then stopSample = nil; return end
     -- Capture from the eleventh (final) pulse, independent of sample request latency.
     local start = workspace:GetServerTimeNow()
     local model = game.Players:GetPlayerByUserId(id).Character
@@ -33,6 +84,7 @@ game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect").OnCl
         age, forward(model:FindFirstChild("LowerTorso") or model.Torso):Dot(base)}
 end)
 probe.OnClientEvent:Connect(function(index, actor, rig, aim, base, ending)
+    if type(aim) == "number" then return measureStride(index, actor, rig, aim) end
     local model = actor.Character
     if not model or not model:FindFirstChild("Head") or not model:FindFirstChild("HumanoidRootPart")
         or not model:FindFirstChild("Humanoid") or model.Humanoid.RigType.Name ~= rig then return end
@@ -61,14 +113,14 @@ local function finish(reason)
     if reason then result.ok = false; result.error = tostring(reason) end
     test:EndTest(game:GetService("HttpService"):JSONEncode(result))
 end
-task.delay(65, finish, "watchdog")
+task.delay(105, finish, "watchdog")
 local function exercise()
     local probe = Instance.new("RemoteEvent")
     probe.Name = "FacingSample"
     local index, replies, ready = 0, {}, {}
     probe.OnServerEvent:Connect(function(player, id, head, root, age, torso)
         if id == 0 then ready[player] = true
-        elseif id == index and not replies[player] then replies[player] = {head, root, age, torso} end
+        elseif id == index and not replies[player] then replies[player] = type(head) == "table" and head or {head, root, age, torso} end
     end)
     probe.Parent = game.ReplicatedStorage
     local fx = game.ReplicatedStorage:WaitForChild("ScreamRemotes"):WaitForChild("Effect")
@@ -132,6 +184,53 @@ local function exercise()
             task.wait(seq == 1 and .12 or 1)
             sample(kind.Name, seq == 1 and "ended" or "expired", base)
         end
+        -- Clear runway for real Humanoid travel. Warm up the replicated gait before measuring.
+        local pad = Instance.new("Part")
+        pad.Anchored = true
+        pad.Size = Vector3.new(124, 1, 24)
+        pad.Position = start + Vector3.yAxis * 38
+        pad.Parent = workspace
+        task.wait(1)
+        root.CFrame = CFrame.new(pad.Position + Vector3.yAxis * 4)
+        root.Anchored = false
+        root:SetNetworkOwner(actor)
+        task.wait(3)
+        index += 1
+        replies = {}
+        probe:FireAllClients(index, actor, kind.Name, 1)
+        local warmup = os.clock() + 6
+        repeat task.wait(.1) until (replies[actor] and replies[viewer]) or os.clock() > warmup
+        assert(replies[actor] and replies[viewer], "stride warmup failed")
+        for _, player in ipairs({actor, viewer}) do
+            local m = replies[player]
+            assert(m[2] >= 10 and m[3] > 850 and math.abs(m[4]) < 450, "uncast travel or facing changed")
+        end
+        actor:SetAttribute("SustainedActive", true)
+        for _, sign in ipairs({-1,1}) do
+            index += 1
+            replies = {}
+            local deadline = os.clock() + 6
+            probe:FireAllClients(index, actor, kind.Name, sign)
+            repeat
+                fx:FireAllClients("SustainedBeam", model.Head.Position, actor.UserId, Color3.new(1,1,0), base, 18, 1, nil, 1, 1)
+                task.wait(.1)
+            until (replies[actor] and replies[viewer]) or os.clock() > deadline
+            -- Frames, travel (studs), root/head/upper torso alignment and worst head (x1000),
+            -- then left and right foot excursion along beam and travel axes (hundredths of a stud).
+            local row = {phase = kind.Name .. " stride " .. sign}
+            table.insert(result.samples, row)
+            for role, player in pairs({actor = actor, observer = viewer}) do
+                local m = assert(replies[player], row.phase .. " missing " .. role)
+                row[role] = m
+                if not (m[1] >= 10 and m[2] >= 10 and m[3] > 850 and m[4] > 940 and m[5] > 940) then result.ok = false end
+                for i = 7, 8 do
+                    if not (m[i][2] > 90 and m[i][2] > m[i][1]) then result.ok = false end
+                end
+            end
+        end
+        actor:SetAttribute("SustainedActive", false)
+        fx:FireAllClients("SustainedBeamEnd", nil, actor.UserId, 1)
+        pad:Destroy()
     end
 end
 local ok, err = pcall(exercise)
