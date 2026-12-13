@@ -13,11 +13,11 @@ mt.__add=function(a,b)return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 local Vector3={new=v,zero=v()}
 local fm={};fm.__index=fm
 local function frame(a,b,c)return setmetatable({Position=type(a)=='table' and a or v(a,b,c)},fm)end
-fm.__mul=function(a,b)return frame(a.Position+b.Position)end
+fm.__mul=function(a,b)local f=frame(a.Position+b.Position);f.yaw=b.yaw;return f end
 fm.__add=function(a,b)return frame(a.Position+b)end
-local CFrame={new=frame,Angles=function()return frame()end}
+local CFrame={new=frame,Angles=function(_,yaw)local f=frame();f.yaw=yaw;return f end}
 local Color3={fromRGB=function(r,g,b)return {r,g,b}end}
-local Enum={Material={Neon='Neon',Slate='Slate'}}
+local Enum={Material={Neon='Neon',Slate='Slate',SmoothPlastic='SmoothPlastic'}}
 local poseWrites=0
 local Instance={new=function(kind)
  local fields={kind=kind}
@@ -56,6 +56,24 @@ for _,id in ipairs({'metronome','golem','ignis','leviathan','conductor'})do
   local folder=e.folder;e:Destroy();check(folder.destroyed and #e.pieces==0)
  end
 end
+local lane={position=v(),frame=frame(),size=v(5,.12,50)}
+lane.frame.Rotation=frame()
+lane.frame.PointToObjectSpace=function(_,point)return point end
+for _,depth in {-40,0,40} do
+ local e=Effects.Build({},'metronome',{lane},false,v(0,0,depth))
+ assert(#e.pieces==8,'Missing sweep exits')
+ for _,entry in e.pieces do
+  local pos=entry.frame.Position
+  local center=math.clamp(depth,-20.5,20.5)
+  local arm=pos.Z-center-math.sign(pos.Z-center)*3.2
+  assert(pos.X*arm*entry.frame.yaw<0,'Inward sweep chevron')
+  assert(math.abs(pos.X)+.75<2.5 and math.abs(pos.Z)+.8<25,'Sweep accent outside lane')
+  check(entry.part.Material=='SmoothPlastic' and entry.part.Color[1]==22 and not entry.part.CanQuery)
+ end
+ local writes=poseWrites;e:Step(.2);check(writes==poseWrites);e:Destroy()
+end
+check(#Effects.Build({},'metronome',{lane},false).pieces==4)
+check(#Effects.Build({},'metronome',{lane},true,v()).pieces==4)
 local broad=Effects.Build({},'leviathan',{{position=v(),size=v(24,.12,5)}},false)
 local siren=Effects.Build({},'leviathan',{{position=v(),size=v(4,.12,24)},{position=v(),size=v(4,.12,24)}},false)
 check(#broad.pieces==4 and #siren.pieces==24)
@@ -121,7 +139,9 @@ local pos=setmetatable({},{__sub=function(_,anchor)
  return {Magnitude=delta.Magnitude,X=delta.X-coreOffset.X,Y=delta.Y-coreOffset.Y,Z=delta.Z-coreOffset.Z}
 end})
 local typeof=function(value)return value==center and 'Vector3' or type(value)end
-local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact)
+local origin
+local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact,sweepOrigin)
+ origin=sweepOrigin
  built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end}
 end}
 local attrs={BossReducedEffects=false}
@@ -294,8 +314,19 @@ warningSerial=10;a.BossAttackSerial=10;a.BossAttackAt=now-.26;callback(.05)
 assert(built==14 and not attrs.BossCombatHint,'Expired late warning allocated a new accent')
 warningSerial=11;a.BossAttackSerial=11;a.BossAttackAt=now-.1;a.BossAttackImpactSerial=11
 callback(.05);check(built==14 and not attrs.BossCombatHint)
-destroy();check(cleared==14 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==14)
+model.Name='metronome';a.BossAttackStyle='PendulumSweep'
+warningSerial=12;a.BossAttackSerial=12;a.BossAttackAt=now+1
+player.Character=character();targetAttrs.BossTarget_metronome=11
+callback(.05);assert(built==15 and not origin,'Bystander received sweep exits')
+targetAttrs.BossTarget_metronome=12
+callback(.05);assert(built==16 and origin==pos,'Late assignment missed sweep exits')
+callback(.05);check(built==16)
+targetAttrs.BossTarget_metronome=nil;player.Character=character()
+callback(.05);assert(built==17 and not origin,'Replacement avatar kept sweep exits')
+targetAttrs.BossTarget_metronome=12;a.BossAttackImpactSerial=12;a.BossAttackImpactAt=now
+callback(.05);assert(built==18 and cleared==17 and not origin,'Target change swallowed confirmed impact')
+destroy();check(cleared==18 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==18)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -303,6 +334,10 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
+ ('inward chevrons',pre+module.replace('-arm*side*.69','arm*side*.69')+post),
+ ('unbounded sweep accents',pre+module.replace(',-limit,limit)',',-100,100)')+post),
+ ('lost late sweep assignment',pre2+client.replace('s.sweepTarget~=sweepTarget','false')+post2),
+ ('bystander sweep exits',pre2+client.replace('and BossRules.WarningTargets(player.Character,model.Name,serial) and player.Character','and player.Character')+post2),
  ('personal warning for a bystander',pre2+client.replace('BossRules.WarningTargets(player.Character,model.Name,serial) and ','')+post2),
  ('canceled windup with lingering folder',pre2+client.replace('or model:GetAttribute("BossState")~="Windup" ', '')+post2),
  ('expired windup with lingering folder',pre2+client.replace('or not BossRules.WarningTimeOpen(deadline,now)) then', ') then')+post2),

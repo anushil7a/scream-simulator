@@ -63,6 +63,8 @@ connection=Run.Heartbeat:Connect(function(dt)
     local serial=model:GetAttribute("BossAttackSerial")
     local warning=model:FindFirstChild("DodgeWarning")
     local s=states[model]
+    local sweepTarget=warning and model.Name=="metronome" and model:GetAttribute("BossAttackStyle")=="PendulumSweep"
+     and BossRules.WarningTargets(player.Character,model.Name,serial) and player.Character or nil
     if s and s.serial~=serial then clear(model);s=nil end
     local deadline=model:GetAttribute("BossAttackAt")
     if not s and type(serial)=="number" and warning and model:GetAttribute("BossState")=="Windup"
@@ -80,7 +82,8 @@ connection=Run.Heartbeat:Connect(function(dt)
         end
        end
        if #markers==expected then
-        s={serial=serial,markers=markers,mode="warning",effect=Effects.Build(workspace,model.Name,markers,false)};states[model]=s
+        s={serial=serial,markers=markers,mode="warning",sweepTarget=sweepTarget,
+         effect=Effects.Build(workspace,model.Name,markers,false,sweepTarget and root.Position)};states[model]=s
        end
       end
      end
@@ -97,6 +100,12 @@ connection=Run.Heartbeat:Connect(function(dt)
       if type(deadline)=="number" and math.abs(now-deadline)<=.25 and model:GetAttribute("BossState")~="Defeated" then
        s.effect:Destroy();s.effect=nil;s.mode="awaiting";s.untilAt=now+.2
       else clear(model);s=nil end
+     elseif s.mode=="warning" and s.sweepTarget~=sweepTarget then
+      -- Character and target can arrive after the marker. Keep the committed
+      -- footprint and always resolve impact or cancellation before refreshing.
+      s.effect:Destroy()
+      s.sweepTarget=sweepTarget
+      s.effect=Effects.Build(workspace,model.Name,s.markers,false,sweepTarget and root.Position)
      end
      if s then
       if (s.mode=="impact" and now-s.at>Effects.Lifetime) or (s.mode=="awaiting" and now>s.untilAt) then clear(model)
