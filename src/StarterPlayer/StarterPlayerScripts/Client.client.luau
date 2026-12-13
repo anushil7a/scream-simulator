@@ -469,6 +469,29 @@ local zone=label(gui,"SAFE • PvP OFF",UDim2.fromOffset(240,28),UDim2.new(.5,-1
 zone.BackgroundColor3=dark;zone.BackgroundTransparency=.08
 do local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=zone end
 academy.surface(zone)
+-- Keep the time cue inside the existing status pill, including narrow touch layouts.
+academy.strikeClock=frame(zone,"StrikeClock",UDim2.new(),UDim2.new(.5,0,1,-1),gold)
+academy.strikeClock.AnchorPoint=Vector2.new(.5,1)
+academy.strikeClock.Visible=false
+function academy.updateStrikeClock(boss,now)
+ local bar=academy.strikeClock
+ local remaining
+ if boss then
+  local start=boss:GetAttribute("BossAttackStartAt")
+  local deadline=boss:GetAttribute("BossAttackAt")
+  -- The zone cue already checks participant, serial, impact and footprint.
+  -- Ignore partial timing updates and never lengthen the tell for network grace.
+  if type(start)=="number" and type(deadline)=="number" and start<=now and now<deadline
+   and boss:GetAttribute("BossStateAt")==start and boss:GetAttribute("BossWindupUntil")==deadline and deadline-start<=4 then
+   remaining=(deadline-now)/(deadline-start)
+  end
+ end
+ if remaining then
+  local width=math.max(1,math.floor((zone.Size.X.Offset-20)*remaining+.5))
+  if bar.Size.X.Offset~=width then bar.Size=UDim2.fromOffset(width,2) end
+ end
+ if bar.Visible~=(remaining~=nil) then bar.Visible=remaining~=nil end
+end
 -- Immediate local zone cue only; server damage authorization remains independent.
 function academy.refreshZone()
  local character=p.Character
@@ -504,11 +527,19 @@ function academy.refreshZone()
   end
  end
  academy.trainingWarning=trainingHint
+ academy.updateStrikeClock(academy.zoneBoss,workspace:GetServerTimeNow())
+ local bossRing=false
+ if position and not enabled and not layout and Config.CompactCity and not bossHint and not trainingHint and academy.BossCatalog then
+  for _,spec in ipairs(academy.BossCatalog.Entries) do
+   if academy.bossInsideRing(position,spec) then bossRing=true;break end
+  end
+ end
  local hallShield=layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)
  local pvpAhead=not layout and not enabled and not bossHint and not trainingHint and position
   and academy.guide and academy.guide:HasPvPAhead()
  local value=arenaBossHint and ("PvP ON • "..arenaBossHint)
   or enabled and (garden and "GARDEN • PvP ON" or "ARENA • PvP ON") or bossHint or trainingHint and "MOVE OR DODGE"
+  or bossRing and (pvpAhead and "BOSS • PvP AHEAD" or "BOSS RING • PvP OFF")
   or pvpAhead and "SAFE • PvP AHEAD" or "SAFE • PvP OFF"
  if layout and position then
   if enabled then value=hallShield and "PvP • SPAWN SHIELD" or "RESONANCE HALL • PvP ON"

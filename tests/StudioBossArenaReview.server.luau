@@ -46,7 +46,10 @@ do
    local leg=c:FindFirstChild("Left Leg");footHeight+=leg and leg.Size.Y or 2
   end
   local start=Vector3.new(point.X,floor.Position.Y+footHeight+.025,point.Z)
-  assert(Config.InArena(start)==(chosen.spec.stadium==true),"Unexpected PvP zone at diagnostic start")
+  -- Only the original compact map puts Aurelia's stadium in PvP.
+  -- The Master Overworld moves that combat zone to Meridian Bowl.
+  local expectPvp=chosen.spec.stadium==true and Config.InMeridianBowl==nil
+  assert(Config.InArena(start)==expectPvp,"Unexpected PvP zone at diagnostic start")
   cancelSustained(p,s,os.clock())
   s.data=Profiles.Default();s.data.level=chosen.spec.level
   s.protectedUntil=0;s.dodgingUntil=0;s.knockedUntil=0

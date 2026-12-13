@@ -7,9 +7,10 @@ config=(R/'src/ReplicatedStorage/Shared/Config.luau').read_text()
 config='\n'.join(line for line in config.splitlines() if line.startswith(('function Config.HasGardenPvp(', 'function Config.InGardenPvp(', 'function Config.InArena(')))
 source=(R/'src/StarterPlayer/StarterPlayerScripts/CityMap.luau').read_text()
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-zone=client[client.index('function academy.refreshZone()'):client.index('\nlocal ',client.index('function academy.layoutZone('))]
+zone=client[client.index('function academy.updateStrikeClock('):client.index('\nlocal ',client.index('function academy.layoutZone('))]
 # End on the next top-level block after both exact helper bodies.
 zone=zone[:zone.index('\nend',zone.index('function academy.layoutZone('))+4]
+zone=client[client.index('function academy.bossInsideRing('):client.index('function academy.bossEncounters(')]+zone
 guide_start=client.index('academy.guide=academy.NavigationGuide.new(gui,function(ground)')
 guide=client[guide_start:client.index('\nownClient(',guide_start)]
 PRE=r'''
@@ -93,9 +94,9 @@ for x=-320,320,5 do for z=-180,190,5 do
   check(painted==Config.InGardenPvp(Vector3.new(x,20,z)),'Projected PvP fill diverged from canonical server function')
  end
 end end
-local zoneValues={Text=''};local zoneWrites=0
+local zoneValues={Text='',Size=UDim2.fromOffset(240,24)};local zoneWrites=0
 local zoneShade={Enabled=true}
-local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
+local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules,strikeClock={Size=UDim2.fromOffset(0,0),Visible=false}};local root={Position=Vector3.new(0,20,0)}
 function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
 local function normalZoneStyle()
  return zone.Font==Enum.Font.GothamMedium and zone.BackgroundColor3==dark
@@ -122,6 +123,27 @@ end}
 '''
 visibility=next(line for line in client.splitlines() if line.startswith(' zone.Visible=gameplayVisible'))
 POST2="local function zoneShown(gameplayVisible)\n"+visibility+"\n return zone.Visible\nend\n"+r'''
+do
+ local clock=academy.strikeClock
+ local stamp={BossAttackStartAt=10,BossStateAt=10,BossAttackAt=12,BossWindupUntil=12}
+ local model={GetAttribute=function(_,key)return stamp[key]end}
+ academy.updateStrikeClock(model,10.5)
+ check(clock.Visible and clock.Size.X.Offset==165,'Wrong windup time on late arrival')
+ academy.updateStrikeClock(model,11.5)
+ check(clock.Visible and clock.Size.X.Offset==55,'Timer did not shrink')
+ academy.updateStrikeClock(model,12)
+ check(not clock.Visible,'Timer extended through impact grace')
+ stamp.BossWindupUntil=14
+ academy.updateStrikeClock(model,11)
+ check(not clock.Visible,'Mixed timing displayed')
+ stamp.BossWindupUntil=12;stamp.BossStateAt=9
+ academy.updateStrikeClock(model,11)
+ check(not clock.Visible,'Stale state accepted')
+ stamp.BossStateAt=10
+ academy.updateStrikeClock(model,11)
+ academy.refreshZone()
+ check(not clock.Visible,'Lost target kept clock')
+end
 academy.hideSafeStatus=true
 academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Current local garden cue missing')
 check(zoneShown(true) and not zoneShown(false),'PvP should remain visible whenever gameplay is visible')
@@ -166,6 +188,19 @@ attributes.TrainingStrikeAt=math.huge;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Invalid training deadline retained the cue')
 attributes.TrainingStrikeAt=nil
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Cafe path HUD unsafe')
+academy.BossCatalog={Entries={{x=0,y=20,z=110,radius=10,engageHeight=12}}}
+academy.refreshZone()
+check(zone.Text=='BOSS RING • PvP OFF','Boss ring promised safety')
+root.Position=Vector3.new(10,32,110);academy.refreshZone()
+check(zone.Text=='BOSS RING • PvP OFF','Ring boundary lost')
+bossHint='Clear both lines';academy.refreshZone()
+check(zone.Text==bossHint and academy.zoneWarning,'Boss label displaced attack')
+bossHint=nil
+root.Position=Vector3.new(10.1,20,110);academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Boss ring leaked beyond radius')
+root.Position=Vector3.new(0,32.1,110);academy.refreshZone()
+check(zone.Text=='SAFE • PvP OFF','Boss ring leaked above arena')
+academy.BossCatalog=nil
 root.Position=Vector3.new(0,35,0);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','HUD ignores height band')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,(Layout.ZoneMin.Y+Layout.ZoneMax.Y)/2,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Existing stadium cue mislabeled')
@@ -187,6 +222,10 @@ check(classified(terrace),'Non-Beach route failed to classify a verified PvP ter
 ahead=true;academy.refreshZone()
 check(zone.Text=='SAFE • PvP AHEAD' and zone.TextColor3==gold,'Approach did not distinguish safe now from upcoming PvP')
 check(zoneShown(true),'Safe status preference removed advance PvP warning')
+academy.BossCatalog={Entries={{x=51,y=19.8,z=113,radius=10,engageHeight=12}}}
+academy.refreshZone()
+check(zone.Text=='BOSS • PvP AHEAD' and academy.zoneWarning,'Boss ring concealed upcoming PvP')
+academy.BossCatalog=nil
 data.activeQuest=nil
 for _,selection in ipairs({{kind='place',id='coast'},{kind='boss',id='metronome'}}) do
  academy.guideSelection=selection
@@ -302,6 +341,10 @@ if __name__=='__main__':
  assert 'Arena District: %d%% PvP' not in client
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();run(source)
  if a.negative_controls:
+  run(source,'Boss ring promised safety',hud=zone.replace('bossRing=true','bossRing=false'))
+  run(source,'Boss ring concealed upcoming PvP',hud=zone.replace('pvpAhead and "BOSS • PvP AHEAD"', 'false'))
+  run(source,'Wrong windup time on late arrival',hud=zone.replace('(deadline-now)/(deadline-start)','1'))
+  run(source,'Mixed timing displayed',hud=zone.replace('boss:GetAttribute("BossWindupUntil")==deadline','true'))
   run(source.replace('local spanX=roundPad and part.size.Y or part.size.X','local spanX=part.size.X'),'Sparring circle projection lost its diameter')
   run(source.replace('if roundPad then','if false then'),'Sparring map still shows a square')
   run(source.replace('finish.X.Scale-start.X.Scale,finish.Y.Scale-start.Y.Scale','1,1',1),True)
