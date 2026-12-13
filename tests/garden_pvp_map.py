@@ -94,9 +94,9 @@ for x=-320,320,5 do for z=-180,190,5 do
   check(painted==Config.InGardenPvp(Vector3.new(x,20,z)),'Projected PvP fill diverged from canonical server function')
  end
 end end
-local zoneValues={Text='',Size=UDim2.fromOffset(240,24)};local zoneWrites=0
+local zoneValues={Text='',TextBounds={X=112},Size=UDim2.fromOffset(240,24)};local zoneWrites=0
 local zoneShade={Enabled=true}
-local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules,strikeClock={Size=UDim2.fromOffset(0,0),Visible=false}};local root={Position=Vector3.new(0,20,0)}
+local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules,strikeClockRight={Visible=false},strikeClock={Size=UDim2.fromOffset(0,0),Visible=false}};local root={Position=Vector3.new(0,20,0)}
 function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
 local function normalZoneStyle()
  return zone.Font==Enum.Font.GothamMedium and zone.BackgroundColor3==dark
@@ -128,11 +128,21 @@ do
  local stamp={BossAttackStartAt=10,BossStateAt=10,BossAttackAt=12,BossWindupUntil=12}
  local model={GetAttribute=function(_,key)return stamp[key]end}
  academy.updateStrikeClock(model,10.5)
- check(clock.Visible and clock.Size.X.Offset==165,'Wrong windup time on late arrival')
+ check(clock.Visible and clock.Size.X.Offset==36,'Wrong windup time on late arrival')
  academy.updateStrikeClock(model,11.5)
- check(clock.Visible and clock.Size.X.Offset==55,'Timer did not shrink')
+ check(clock.Visible and clock.Size.X.Offset==12,'Timer did not shrink')
+ local right=academy.strikeClockRight
+ check(right.Visible and right.Size.X.Offset==12,'Right timer did not mirror left')
+ zone.TextBounds.X=190
+ academy.updateStrikeClock(model,10)
+ check(clock.Size.X.Offset==9 and right.Size.X.Offset==9,'Countdown crossed text gutter')
+ zone.TextBounds.X=230
+ academy.updateStrikeClock(model,10)
+ check(not clock.Visible and not right.Visible,'Countdown covered long label')
+ zone.TextBounds.X=112
+ academy.updateStrikeClock(model,11)
  academy.updateStrikeClock(model,12)
- check(not clock.Visible,'Timer extended through impact grace')
+ check(not clock.Visible and not right.Visible,'Timer extended through impact grace')
  stamp.BossWindupUntil=14
  academy.updateStrikeClock(model,11)
  check(not clock.Visible,'Mixed timing displayed')
@@ -141,6 +151,13 @@ do
  check(not clock.Visible,'Stale state accepted')
  stamp.BossStateAt=10
  academy.updateStrikeClock(model,11)
+ local oldNow=now
+ now=11;academy.zoneBoss=model
+ academy.layoutZone({X=260,Y=540},true,{})
+ check(not clock.Visible and not right.Visible,'Resize left wide timer across narrow text')
+ academy.layoutZone({X=1280,Y=720},false,{Size=UDim2.fromOffset(250,28)})
+ check(clock.Visible and right.Visible,'Resize failed to restore timer')
+ now=oldNow
  academy.refreshZone()
  check(not clock.Visible,'Lost target kept clock')
 end
@@ -344,6 +361,8 @@ if __name__=='__main__':
   run(source,'Boss ring promised safety',hud=zone.replace('bossRing=true','bossRing=false'))
   run(source,'Boss ring concealed upcoming PvP',hud=zone.replace('pvpAhead and "BOSS • PvP AHEAD"', 'false'))
   run(source,'Wrong windup time on late arrival',hud=zone.replace('(deadline-now)/(deadline-start)','1'))
+  run(source,'Resize left wide timer',hud=zone.replace('if priorWidth and','if false and'))
+  run(source,'Countdown crossed text gutter',hud=zone.replace('zone.TextBounds.X','112'))
   run(source,'Mixed timing displayed',hud=zone.replace('boss:GetAttribute("BossWindupUntil")==deadline','true'))
   run(source.replace('local spanX=roundPad and part.size.Y or part.size.X','local spanX=part.size.X'),'Sparring circle projection lost its diameter')
   run(source.replace('if roundPad then','if false then'),'Sparring map still shows a square')

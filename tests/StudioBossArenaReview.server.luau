@@ -154,8 +154,11 @@ do
       task.wait(.12)
       s.micReady=true
       sample+=1;payload.sample=sample
-      sustained.Pulse(s.sustained,os.clock(),payload,sustainedContext(p,s,os.clock()))
-     until os.clock()>=strike.at-.12 or not s.sustained.protocol.active
+      local accepted,why=sustained.Pulse(s.sustained,os.clock(),payload,sustainedContext(p,s,os.clock()))
+      assert(accepted,"Beam interrupted during warning: "..tostring(why))
+     until os.clock()>=strike.at-.22 or not s.sustained.protocol.active
+     assert(begin<=strike.at-chosen.spec.windup*.75 and os.clock()<strike.at,
+      "Beam missed the warning window")
      assert(sample>=3 and chosen.health<chosen.spec.health-1,"Beam did not damage the boss during the warning")
      cancelSustained(p,s,os.clock())
      s.micReady=false

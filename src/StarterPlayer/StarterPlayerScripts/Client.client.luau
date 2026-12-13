@@ -470,11 +470,14 @@ zone.BackgroundColor3=dark;zone.BackgroundTransparency=.08
 do local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=zone end
 academy.surface(zone)
 -- Keep the time cue inside the existing status pill, including narrow touch layouts.
-academy.strikeClock=frame(zone,"StrikeClock",UDim2.new(),UDim2.new(.5,0,1,-1),gold)
-academy.strikeClock.AnchorPoint=Vector2.new(.5,1)
+academy.strikeClock=frame(zone,"StrikeClock",UDim2.new(),UDim2.new(0,10,.5,0),gold)
+academy.strikeClock.AnchorPoint=Vector2.new(0,.5)
 academy.strikeClock.Visible=false
+academy.strikeClockRight=frame(zone,"StrikeClockRight",UDim2.new(),UDim2.new(1,-10,.5,0),gold)
+academy.strikeClockRight.AnchorPoint=Vector2.new(1,.5)
+academy.strikeClockRight.Visible=false
 function academy.updateStrikeClock(boss,now)
- local bar=academy.strikeClock
+ local bar,right=academy.strikeClock,academy.strikeClockRight
  local remaining
  if boss then
   local start=boss:GetAttribute("BossAttackStartAt")
@@ -486,11 +489,21 @@ function academy.updateStrikeClock(boss,now)
    remaining=(deadline-now)/(deadline-start)
   end
  end
+ local show=false
  if remaining then
-  local width=math.max(1,math.floor((zone.Size.X.Offset-20)*remaining+.5))
-  if bar.Size.X.Offset~=width then bar.Size=UDim2.fromOffset(width,2) end
+  -- Short phone rows have no vertical space below the text. Reserve the
+  -- rounded ends and six pixels of clearance on either side of the cue.
+  local room=math.floor((zone.Size.X.Offset-zone.TextBounds.X)/2)-16
+  if room>0 then
+   show=true
+   local width=math.max(1,math.floor(room*remaining+.5))
+   if bar.Size.X.Offset~=width then
+    bar.Size=UDim2.fromOffset(width,3)
+    right.Size=bar.Size
+   end
+  end
  end
- if bar.Visible~=(remaining~=nil) then bar.Visible=remaining~=nil end
+ if bar.Visible~=show then bar.Visible=show;right.Visible=show end
 end
 -- Immediate local zone cue only; server damage authorization remains independent.
 function academy.refreshZone()
@@ -527,7 +540,6 @@ function academy.refreshZone()
   end
  end
  academy.trainingWarning=trainingHint
- academy.updateStrikeClock(academy.zoneBoss,workspace:GetServerTimeNow())
  local bossRing=false
  if position and not enabled and not layout and Config.CompactCity and not bossHint and not trainingHint and academy.BossCatalog then
   for _,spec in ipairs(academy.BossCatalog.Entries) do
@@ -557,9 +569,11 @@ function academy.refreshZone()
   local shade=zone:FindFirstChild("AcademyDepth")
   if shade then shade.Enabled=not warning end
  end
+ academy.updateStrikeClock(academy.zoneBoss,workspace:GetServerTimeNow())
  return enabled
 end
 function academy.layoutZone(viewport,touch,saveNotice,shortTabletStatusRail)
+ local priorWidth=academy.zoneBoss and zone.Size.X.Offset
  -- On roomy desktops, leave the upper center clear for world-space boss nameplates.
  local leftRail=not touch and viewport.X>=820 and viewport.Y>=360
  -- A tall touch layout has space below Guide and above the native movement controls.
@@ -576,6 +590,9 @@ function academy.layoutZone(viewport,touch,saveNotice,shortTabletStatusRail)
  else
   zone.Size=UDim2.fromOffset(240,24);zone.TextSize=13
   zone.Position=leftRail and UDim2.fromOffset(16,188) or UDim2.new(.5,-120,0,12)
+ end
+ if priorWidth and priorWidth~=zone.Size.X.Offset then
+  academy.updateStrikeClock(academy.zoneBoss,workspace:GetServerTimeNow())
  end
  saveNotice.Position=saveOnLeft and UDim2.fromOffset(16,tabletSave and 284 or 170)
   or leftRail and UDim2.fromOffset(16,216) or UDim2.new(.5,-125,0,40)

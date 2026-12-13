@@ -8,6 +8,14 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Readable timers during beam overlap · December 13
+
+The [phone timer](images/portal-2026-12-12/GolemBeamClock.jpg) touched the letters on the 15 px status row. [Two shrinking bars](images/portal-2026-12-12/GolemBeamFlanks.jpg) now leave the text clear and recalculate on a width change. If a label consumes the available space, the instruction takes priority. In Studio iPhone 7 landscape simulation, Golem's warning fit all 108 measured frames with at least 7.5 px clearance, matching bars and both hidden after impact. Independent visual review approved. Two local clients passed the handoff again (26/0 damage each round).
+
+The old beam-overlap diagnostic could report success after just 0.30 s of effects during a two-second warning. The local boss review build now supplies synthetic client readiness and checks accepted server pulses through the warning window, stopping within the final 220 ms. Without the client fixture the stricter check caught the interrupted sequence. The server injects the cast directly. The OFF indicator in the captures reflects the inactive local input controller. No microphone, input or hosted replication claim.
+
+19 current regression suites passed. A stale test copy in the disposable build tree lacked the timer helper. The current garden test also passed against that tree (15,335 assertions plus negative controls). Local pair 23cd5f281211 and isolated QA pair 697046c00df4 rebuilt and hash checked. No upload.
+
 ### Boss ring warnings and strike timing · December 13
 
 Golem hit a player for 26 HP and the HUD returned to SAFE. Non-PvP boss rings now identify the encounter between attacks. The existing directional warning gains a shrinking bar tied to the committed server deadline. Combat rules are unchanged. Review caught a masked navigation warning, so overlapping approaches now read BOSS • PvP AHEAD. Independent visual review accepted the phone captures, with the bar close to the lower trim. [Idle before](images/portal-2026-12-12/GolemIdleBefore.jpg) / [after](images/portal-2026-12-12/GolemIdleAfter.jpg) and [strike before](images/portal-2026-12-12/golemBefore.jpg) / [after](images/portal-2026-12-12/golemAfter.jpg) precede the approach wording fix.
