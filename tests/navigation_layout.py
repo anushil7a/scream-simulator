@@ -595,8 +595,13 @@ do
  check(guideWidth==290,'Shoulder spacing squeezed guide directions')
  academy.guideTarget=route
  data.activeQuest='arena'
- local _,_,questWidth=academy.layoutObjectiveNav({X=667,Y=317},true,false)
- check(questWidth==290,'Shoulder spacing squeezed quest deadlines')
+ for _,view in ipairs({{X=640,Y=320},{X=667,Y=375},{X=844,Y=390},{X=932,Y=430}}) do
+  local left,_,width=academy.layoutObjectiveNav(view,true,false)
+  check(width-12>=243,'Phone clipped the dash start prompt')
+  check(left+width<=view.X/2-42,'Active quest crowded the avatar')
+ end
+ local _,_,wide=academy.layoutObjectiveNav({X=1024,Y=768},true,false)
+ check(wide==290,'Tablet quest lost its wider tracker')
  data.activeQuest=saved
 end
 academy.touchActionRail=232
@@ -627,6 +632,12 @@ check(cachedWidth==184,'Idle phone did not reserve shoulder space')
 academy.guideTarget={label='Resonance Hall'}
 layoutFrame(phone)
 check(cachedWidth==290,'Cached training width squeezed route')
+data.activeQuest='sprint'
+layoutFrame(phone)
+check(cachedWidth==262,'Active quest kept the cached route width')
+data.activeQuest=nil
+layoutFrame(phone)
+check(cachedWidth==290,'Route failed to reclaim the quest lane')
 academy.guideTarget=nil
 layoutFrame(phone)
 check(cachedWidth==184,'Cached route width covered shoulder')
@@ -852,6 +863,9 @@ cases = [
     ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
     ('compact or routeFallback or academy.trainingTopObjective(viewport,touch)','compact or routeFallback',
      'Galaxy training guide did not leave the avatar lane'),
+    ('math.min(width,262)','290','Active quest crowded the avatar'),
+    ('math.min(width,262)','240','Phone clipped the dash start prompt'),
+    ('phoneTracker and data.activeQuest and h<540','phoneTracker and data.activeQuest','Tablet quest lost its wider tracker'),
     ('h<540 and 184 or width','width','Training card crowding lane or Guide'),
     ('h<540 and 184 or width','170','Training card crowding lane or Guide'),
     ('h<540 and 184 or width','184','Tablet lost its wider tracker'),

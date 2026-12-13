@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Active quest sightlines · December 13
+
+On landscape touch screens at least 640 wide and under 540 high, the left quest card now caps at 262 px. The [garden card before](images/portal-2026-12-12/GardenBefore.jpg) reached the avatar's arm. [After](images/portal-2026-12-12/GardenAfter.jpg), the [243 px starting instruction](images/portal-2026-12-12/QuestStart.jpg) and [running timer](images/portal-2026-12-12/QuestAfter.jpg) both fit. In Studio at 667×375 with simulated quest state, the timer ran from 25 to 12 seconds and expiry restored the 184 px training card. All 21 sampled start, completion and delivery strings fit a cloned native label. No physical phone or full quest traversal tested.
+
+Navigation passed 420 assertions and 94 negative controls. Map10 passed 1,147 contract checks. The legacy guidance test failed when invoked directly on Map10, then passed with all 11 archived suites through the prescribed historical runner. Independent visual and code reviews approved. Private QA pair 4eaeae515710 verified locally, unpublished.
+
 ### Clearer phone sightlines · December 13
 
 The idle training card on short landscape touch screens (at least 640 wide, under 540 tall, left rail) now caps at 184 px. On the Studio iPhone 7 landscape profile this cleared 49 px of the [crossing sweep](images/portal-2026-12-12/SlimCross.jpg) compared with [before](images/portal-2026-12-12/MetroFinalAcross.jpg). [Lengthwise view](images/portal-2026-12-12/SlimLong.jpg). The 78 × 44 Guide button retained 21, 17 and 26 px of text clearance for Rookie, Brawler and Elite. Studio mouse input on Guide expanded the route to 290 px and Clear restored 184. Active quest width was checked in simulation. Independent code and visual reviews passed.

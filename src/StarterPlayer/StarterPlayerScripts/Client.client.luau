@@ -2679,8 +2679,11 @@ end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
  local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
- -- Keep the idle training card left of the shoulder view on landscape phones.
- if touch and w>=640 and w>h and not centerTracker and not data.activeQuest and not academy.guideTarget and Config.CompactCity then
+ -- Keep the shoulder lane clear without wrapping the longest quest step (243 px + padding).
+ local phoneTracker=touch and w>=640 and w>h and not centerTracker and Config.CompactCity
+ if phoneTracker and data.activeQuest and h<540 then
+  width=math.min(width,262)
+ elseif phoneTracker and not data.activeQuest and not academy.guideTarget then
   -- In short views 184 keeps 94 px for the two training lines after padding and Guide.
   width=math.min(width,math.floor(w/2)-x-84,h<540 and 184 or width)
  end
