@@ -2631,6 +2631,10 @@ end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
  local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
+ -- Keep the idle training card left of the shoulder view on landscape phones.
+ if touch and w>=640 and w>h and not centerTracker and not data.activeQuest and not academy.guideTarget and Config.CompactCity then
+  width=math.min(width,math.floor(w/2)-x-84)
+ end
  if academy.touchActionRail and not centerTracker and y<h-99 and y+height>h-195 then
   width=math.min(width,academy.touchActionRail-x)
  end
@@ -4017,11 +4021,13 @@ connectClient(Run.RenderStepped,function(dt)
  academy.updateControllerFocus()
  local trainingTop=academy.trainingTopObjective(viewport,touch)
  local shortTabletStatusRail=academy.shortTabletStatusRail(viewport,touch)
+ local routeWidth=touch and viewport.X>=640 and viewport.X>viewport.Y and not trainingTop and academy.guideTarget~=nil
  local layoutChanged=viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
-  or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
+  or academy.routeWidthLayout~=routeWidth or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
   or academy.shortTabletStatusLayout~=shortTabletStatusRail or academy.hiddenMiniMapLayout~=(academy.hideHUDMap==true)
  if layoutChanged then
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
+  academy.routeWidthLayout=routeWidth
   academy.trainingTopLayout=trainingTop
   academy.shortTabletStatusLayout=shortTabletStatusRail
   academy.hiddenMiniMapLayout=academy.hideHUDMap==true
@@ -4059,8 +4065,8 @@ connectClient(Run.RenderStepped,function(dt)
    data.micReady==true,voiceActive,p:GetAttribute("SustainedSequence"),voiceCooldown>0,beamFloorReady)
  end
  academy.stepControllerShoulder(dt,humanoid,workspace.CurrentCamera,
-  academy.gamepad and sustainedControl and sustainedControl.armed and alive and windowFocused
-  and data.micReady==true and beamFloorReady and not beamBlocked())
+  usesCenterAim() and alive and windowFocused and (academy.testAimPoint~=nil
+   or sustainedControl and sustainedControl.armed and data.micReady==true and beamFloorReady and not beamBlocked()))
  if captureSource and beamBlocked() then cancelCapture() end
  if captureSource and mic.captureStarted and os.clock()-mic.captureStarted>Config.VoiceCombat.CaptureExpiry then
   cancelCapture();notify("Capture expired. Hold attack again and use a fresh live voice input.",true,"capture")

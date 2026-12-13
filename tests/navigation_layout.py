@@ -577,6 +577,20 @@ for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=510,Y=228},{X=820,Y=168}}) 
  academy.layoutObjectiveNav(view,false,false);refresh(true)
  check(not b.Visible,'Desktop objective escaped the fitted layout band')
 end
+do
+ local saved,route=data.activeQuest,academy.guideTarget
+ data.activeQuest=nil;academy.guideTarget=nil
+ local x,_,w=academy.layoutObjectiveNav({X=667,Y=317},true,false)
+ check(x+w<=249 and w>=218,'Training card covers shoulder view')
+ academy.guideTarget={}
+ local _,_,guideWidth=academy.layoutObjectiveNav({X=667,Y=317},true,false)
+ check(guideWidth==290,'Shoulder spacing squeezed guide directions')
+ academy.guideTarget=route
+ data.activeQuest='arena'
+ local _,_,questWidth=academy.layoutObjectiveNav({X=667,Y=317},true,false)
+ check(questWidth==290,'Shoulder spacing squeezed quest deadlines')
+ data.activeQuest=saved
+end
 academy.touchActionRail=232
 local trackerX,trackerY,trackerWidth,_,shared=academy.layoutObjectiveNav({X=390,Y=305},true,false,false,160)
 check(trackerX+trackerWidth<=232 and trackerY==160,'Landscape tracker overlaps combat')
@@ -588,16 +602,27 @@ academy.touchActionRail=nil
 local galaxy={X=685,Y=280}
 local lastViewport,lastTouch,lastDevAccess
 local refreshes=0
+local cachedWidth
 local function layoutFrame(viewport)
  local touch=true
 ''' + layout_key + r'''
  if layoutChanged then
   refreshes+=1
-  academy.layoutObjectiveNav(viewport,touch,false)
+  cachedWidth=select(3,academy.layoutObjectiveNav(viewport,touch,false))
  end
  refresh(true)
 end
 academy.guideSelection=nil;academy.guideTarget=nil
+local phone={X=667,Y=317}
+layoutFrame(phone)
+check(cachedWidth==233,'Idle phone did not reserve shoulder space')
+academy.guideTarget={label='Resonance Hall'}
+layoutFrame(phone)
+check(cachedWidth==290,'Cached training width squeezed route')
+academy.guideTarget=nil
+layoutFrame(phone)
+check(cachedWidth==233,'Cached route width covered shoulder')
+refreshes=0
 layoutFrame(galaxy)
 check(refreshes==1 and not b.Visible,'Galaxy guide cache did not initialize')
 academy.guideSelection={kind='place',id='training'}
@@ -819,6 +844,7 @@ cases = [
     ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
     ('compact or routeFallback or academy.trainingTopObjective(viewport,touch)','compact or routeFallback',
      'Galaxy training guide did not leave the avatar lane'),
+    (' or academy.routeWidthLayout~=routeWidth','','Cached training width squeezed route'),
     (' or academy.trainingTopLayout~=trainingTop','',
      'Galaxy layout did not invalidate for resolved training guide'),
     ('or academy.shortTabletStatusLayout~=shortTabletStatusRail','',

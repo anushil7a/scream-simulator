@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Touch beam framing · December 13
+
+Studio iPhone 7 landscape, Nexus spawn, level 1 Test Beam at 50% with the stock camera. [Before](images/portal-2026-12-12/TouchBefore.jpg) the reticle landed on the avatar’s head. [After](images/portal-2026-12-12/TouchFinal.jpg) the beam clears the head and the training card clears the arm. Closing Test Tools restored a zero camera offset. Touch now uses the existing collision-checked controller shoulder offset while ready to aim. Mouse input stays free.
+
+Independent visual review approved the paired views from 3c29f86d5773 and 8f649f9d8e07. Following code review, selected routes keep the full tracker width, including on selection and clearing without a resize. Layout doubles reproduced the stale cache and verified 233 → 290 → 233 pixels at 667×317. Rebuilt local 398052ac9d0b and private QA 09c102ca7f83 with this exemption and verified all four hashes. No upload. Check live voice, movement during camera transitions, route text and handheld performance on physical devices next.
+
 ### Travel vortex · December 12
 
 Local pair 3c29f86d5773 adds a cyan spiral in [the Hall](images/portal-2026-12-12/HallVortex.jpg) and violet in [Nexus](images/portal-2026-12-12/CityVortex.jpg). Backing into the first version obscured the camera. Both Studio clients now hide the effect near the lens and restore the same iris on retreat. StudioTravelIris checked 21 arcs, inert geometry and three reload cycles per client. Desktop captures used scripted angles. Hosted transfers, physical devices and frame cost remain unverified.

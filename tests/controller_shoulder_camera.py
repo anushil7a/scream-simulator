@@ -147,6 +147,8 @@ print("PASS controller shoulder offset, basis, smoothing, zero idle writes, owne
 GATES = r"""
 local dt,humanoid,workspace=1/60,{}, {CurrentCamera={}}
 local academy={gamepad=true}
+local touch=false
+local function usesCenterAim()return touch or academy.gamepad end
 local data={micReady=true}
 local sustainedControl={armed=true}
 local alive,windowFocused,beamFloorReady,blocked=true,true,true,false
@@ -172,7 +174,24 @@ for _,state in {
  state(false);step();assert(not result,"Unavailable controller gameplay activated shoulder aim")
  state(true)
 end
-print("PASS ready silent gameplay and seven integration gates")
+academy.gamepad=false
+touch=true
+step();assert(result,"Touch reticle still obscured by avatar")
+sustainedControl.armed=false
+step();assert(not result,"Disarmed social camera moved")
+blocked=true
+data.micReady=false
+academy.testAimPoint={}
+step();assert(result,"Authorized silent test reticle lost shoulder view")
+windowFocused=false
+step();assert(not result,"Unfocused test view shifted")
+windowFocused=true;alive=false
+step();assert(not result,"Dead test view shifted")
+alive=true;touch=false
+step();assert(not result,"Mouse test view shifted")
+touch=true;academy.testAimPoint=nil
+step();assert(not result,"Closed test view shifted")
+print("PASS touch, gamepad, silent test and mouse camera gates")
 """
 
 
@@ -207,6 +226,10 @@ def main():
         ):
             assert controller.count(before) == 1, before
             result = run(SETUP + controller.replace(before, after) + CHECKS)
+            assert result.returncode and message in result.stderr, result.stderr
+            print("PASS negative control:", message)
+        for change, message in (("academy.gamepad", "Touch reticle"), ("true", "Unavailable controller gameplay")):
+            result = run(gates.replace("usesCenterAim() and alive", change + " and alive"))
             assert result.returncode and message in result.stderr, result.stderr
             print("PASS negative control:", message)
         result = run(gates.replace(" and not beamBlocked()", ""))
