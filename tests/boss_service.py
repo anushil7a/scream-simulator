@@ -18,6 +18,8 @@ V.__mul=function(a,b)return Vector3.new(a.X*b,a.Y*b,a.Z*b)end
 V.__div=function(a,b)return Vector3.new(a.X/b,a.Y/b,a.Z/b)end
 Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end}
 Vector2={new=function(x,y)return {X=x,Y=y}end}
+ColorSequence={new=function(t)return t end}
+ColorSequenceKeypoint={new=function(t,color)return {Time=t,Value=color}end}
 Color3={fromRGB=function(...)return {...}end};UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
 UDim={new=function(scale,offset)return {Scale=scale,Offset=offset}end}
 local CF={};CF.__mul=function(a,b)return setmetatable({Position=a.Position,LocalOffset=b and b.Position,Rotation=b and b.Rotation},CF) end
@@ -269,10 +271,10 @@ for index,mode in ipairs({"outside","protected","knocked","uncached character","
   and share.xp==math.floor(b.spec.xp*amount/b.spec.health),"earned share changed while inactive: "..mode) end
 end
 Rules.Reset(b,b.spec,0);b.readyAt=0;service.nextStep=0
-local insetWarningStyles={AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
 local function checkTopWarning(boss)
  local strike=boss.strike
- local legacy=strike.style=="FaultLine" or strike.style=="PendulumSweep"
+ local legacy=strike.style=="PendulumSweep"
  local alpha=strike.kind=="Melee" and .27 or .45
  local inset=insetWarningStyles[strike.style]==true
  local count=0
@@ -313,7 +315,7 @@ local function checkTopWarning(boss)
     check(fill.Name=="Fill" and fill.ClassName=="Frame" and fill.Size[1]==1 and fill.Size[2]==1
      and fill.BorderSizePixel==0 and fill.BackgroundColor3==marker.Color and fill.BackgroundTransparency==alpha,
      label.." lost its original warning color or alpha")
-    local corners,outlines=0,0
+    local corners,outlines,seams=0,0,0
     for _,detail in ipairs(created) do
      if detail.Parent~=fill then continue end
      if detail.ClassName=="UIStroke" then
@@ -321,13 +323,23 @@ local function checkTopWarning(boss)
       check(detail.ApplyStrokeMode==Enum.ApplyStrokeMode.Border and detail.BorderStrokePosition==Enum.BorderStrokePosition.Inner
        and detail.LineJoinMode==Enum.LineJoinMode.Miter and detail.Thickness==5,
        label.." outline must stay inside its hazard footprint")
-      check(detail.Color[1]==42 and detail.Color[2]==31 and detail.Color[3]==34,label.." lost the dark outline")
+      if strike.style=="FaultLine" then
+       check(detail.Color[1]==255 and detail.Color[2]==228 and detail.Color[3]==145,"Fault Line lost its inner rim")
+      else
+       check(detail.Color[1]==42 and detail.Color[2]==31 and detail.Color[3]==34,label.." lost the dark outline")
+      end
+     elseif detail.ClassName=="UIGradient" then
+      seams+=1
+      local keys=detail.Color
+      check(detail.Rotation==90 and #keys==7 and keys[4].Time==.5 and keys[4].Value[2]==255
+       and keys[3].Value[2]==80 and keys[5].Value[2]==80,"Fault Line seam must follow each lane")
      else
       corners+=1
       check(detail.ClassName=="UICorner" and detail.CornerRadius.Scale==.5 and detail.CornerRadius.Offset==0,
        label.." fill must be a true circle")
      end
     end
+    check(seams==(strike.style=="FaultLine" and 1 or 0),"Fault Line gradient count changed")
     check(corners==(disk and 1 or 0),label.." wrong fill shape")
     check(outlines==(inset and 1 or 0),label.." wrong inset outline count")
     if inset then
@@ -879,6 +891,9 @@ if '--negative-controls' in sys.argv:
          'ResonanceKick bar changed warning contrast'),
         ('surface.AlwaysOnTop=false','surface.AlwaysOnTop=true',
          'PendulumSweep bar fill is not confined to the depth-tested top'),
+        ('seam.Rotation=90','seam.Rotation=0','Fault Line seam must follow each lane'),
+        ('seam.Parent=fill','seam.Parent=nil','Fault Line gradient count changed'),
+        ('255,228,145','44,25,52','Fault Line lost its inner rim'),
         ('FaultLine="Clear both lines",','FaultLine="Step into a gap",',
          'Wrong escape instruction for the committed pattern'),
         ('TremorCross="Clear both lines",','TremorCross="Step into a gap",',

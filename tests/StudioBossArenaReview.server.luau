@@ -14,7 +14,7 @@ do
   local overlap=mode=="beam-overlap"
   local beamMode=mode=="beam" or mode=="beam-low"
   local bellGap=id=="conductor" and (mode=="gap" or mode=="gap-alt")
-  local gapMode=bellGap or mode=="gap" and (id=="leviathan" or id=="ignis")
+  local gapMode=bellGap or mode=="gap" and (id=="leviathan" or id=="ignis" or id=="golem")
   local ranged=mode=="ranged" or gapMode or pointBlank or overlap
   assert(mode=="melee" or ranged or mode=="dodge" or beamMode,"Unrecognized local diagnostic mode")
   local ps=Players:GetPlayers()
@@ -169,10 +169,21 @@ do
      local markers=chosen.warning:GetChildren()
      local initial=r.Position-chosen.center
      assert(patterns.Hits(strike,initial.X,initial.Z),"Gap scenario did not begin inside the damage area")
+     local function insideLane()
+      for _,lane in markers do
+       local d=lane.CFrame:PointToObjectSpace(r.Position)
+       if math.abs(d.X)<=lane.Size.X/2 and math.abs(d.Z)<=lane.Size.Z/2 then return true end
+      end
+      return false
+     end
      local target
      if bellGap then
       assert(strike.style=="BellCascade" and #markers==6,"Expected six committed bell circles")
       target=chosen.center+Vector3.new(strike.x,0,strike.z)
+     elseif id=="golem" then
+      assert(strike.style=="FaultLine" and #markers==2,"Expected two committed fault lines")
+      assert(insideLane(),"Player did not start inside a visible fault line")
+      target=r.Position+Vector3.new(8,0,0)
      elseif id=="ignis" then
       assert(strike.style=="OrganFlames" and #markers==3,"Expected three committed organ lanes")
       local angle=strike.shapes[2].angle
@@ -187,8 +198,10 @@ do
      target=Vector3.new(target.X,r.Position.Y,target.Z)
      h:MoveTo(target)
      repeat task.wait(.025) until (r.Position-target).Magnitude<1.5 or os.clock()>strike.at-.18
+     assert(chosen.strike==strike and os.clock()<strike.at,"Movement check missed the committed warning")
      local safe=r.Position-chosen.center
      assert(s.dodgingUntil==0 and not patterns.Hits(strike,safe.X,safe.Z),"Ordinary movement failed to reach the safe gap before impact")
+     if id=="golem" then assert(not insideLane(),"Player still inside visible lane") end
      print("BOSSQA_GAP",id,Vector3.new(safe.X-initial.X,0,safe.Z-initial.Z).Magnitude)
     elseif mode=="dodge" then s.dodgingUntil=strike.at+.18 end -- immunity negative control, not physical Q
     while os.clock()<strike.at-.075 do task.wait(.025) end
@@ -199,7 +212,9 @@ do
     local after=r.Position;local offset=Vector3.new(after.X-before.X,0,after.Z-before.Z).Magnitude
     local damage=health-h.Health
     print("BOSSQA_RESULT",id,mode,strike.style,strike.kind,"damage",damage,"shove",offset,"HP",h.Health,"ground",tostring(h.FloorMaterial))
-    if gapMode then assert(damage==0 and s.dodgingUntil==0,"Safe gap inflicted damage")
+    if gapMode then
+     assert(bosses:Valid(chosen,p,os.clock()),"Player left the encounter")
+     assert(damage==0 and s.dodgingUntil==0,"Safe gap inflicted damage")
     elseif mode=="dodge" then assert(damage==0 and offset<.25,"Dodge immunity regression")
     elseif mode=="melee" then assert(damage==chosen.spec.meleeDamage and offset>=strike.push-.3,"Expected balanced grounded melee displacement")
     else assert(damage==chosen.spec.damage and offset<.25,"Expected balanced ranged hit without shove") end
