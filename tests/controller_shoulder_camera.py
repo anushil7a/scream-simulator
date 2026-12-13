@@ -30,6 +30,18 @@ local Enum={CameraType={Custom="Custom",Scriptable="Scriptable"},RaycastFilterTy
 local RaycastParams={new=function()return {}end}
 local obstruction,casts,expectedCharacter=nil,0,nil
 local workspace={}
+Enum.RenderPriority={Camera={Value=200}}
+local game={GetService=function()return {GenerateGUID=function()return "qa" end}end}
+local Run={}
+local beforeCamera,binding
+function Run:BindToRenderStep(key,priority,callback)
+ assert(not binding and priority==199,"Shoulder correction must precede the camera exactly once")
+ binding,beforeCamera=key,callback
+end
+function Run:UnbindFromRenderStep(key)
+ assert(binding==key,"Wrong camera binding released")
+ binding,beforeCamera=nil,nil
+end
 function workspace:Spherecast(origin,radius,direction,filter)
  casts+=1
  assert(filter.FilterType=="Exclude" and filter.FilterDescendantsInstances[1]==expectedCharacter,
@@ -62,6 +74,7 @@ CHECKS = r"""
 local step=academy.stepControllerShoulder or function() end
 local h=humanoid()
 local camera={CameraType="Custom",CameraSubject=h,CFrame={RightVector=v(1,0,0),UpVector=v(0,1,0),Position=v(0,3,7)}}
+workspace.CurrentCamera=camera
 local function frames(enabled)
  for _=1,100 do step(1/60,h,camera,enabled) end
 end
@@ -76,6 +89,9 @@ frames(true)
 assert(writes==settled,"Steady shoulder aim writes CameraOffset")
 for _,yaw in {math.pi/2,math.pi,-math.pi/2} do
  h.RootPart.CFrame=frame(yaw)
+ if beforeCamera then beforeCamera() end
+ assert((h.RootPart.CFrame:VectorToWorldSpace(h.CameraOffset)-v(2.3,.2,0)).Magnitude<.0001,
+  "Camera sampled stale torso offset before render")
  step(1/60,h,camera,true)
  assert((h.RootPart.CFrame:VectorToWorldSpace(h.CameraOffset)-v(2.3,.2,0)).Magnitude<.0001,
   "Shoulder aim follows torso instead of screen-right")
@@ -106,7 +122,7 @@ frames(true)
 step(1/60,h,camera,false)
 assert(h.CameraOffset.Magnitude>0 and h.CameraOffset.Magnitude<2.3,"Disarming does not exit smoothly")
 frames(false)
-assert(h.CameraOffset==Vector3.zero,"Disarming left an offset")
+assert(not binding and h.CameraOffset==Vector3.zero,"Disarming left an offset or callback")
 local off,idleCasts=writes,casts
 frames(false)
 assert(writes==off and casts==idleCasts,"Idle shoulder aim writes or queries geometry")
@@ -123,6 +139,7 @@ frames(true)
 h.CameraOffset=v(.7,.9,0)
 camera.CFrame={RightVector=v(0,0,1),UpVector=v(0,1,0),Position=v(0,3,7)}
 off=writes
+beforeCamera()
 frames(true)
 assert(h.CameraOffset==v(.7,.9,0) and writes==off,"Shoulder aim overwrote a foreign offset")
 h.CameraOffset=Vector3.zero
@@ -141,7 +158,7 @@ h=humanoid();camera.CameraSubject=h
 frames(true)
 assert(h.CameraOffset.Magnitude>2 and old.CameraOffset==Vector3.zero,"Respawn reused the old humanoid")
 callbacks.cleanup()
-assert(h.CameraOffset==Vector3.zero,"Client cleanup retained the owned offset")
+assert(not binding and h.CameraOffset==Vector3.zero,"Client cleanup retained the owned offset")
 print("PASS controller shoulder offset, basis, smoothing, zero idle writes, ownership and cleanup")
 """
 GATES = r"""
@@ -216,8 +233,10 @@ def main():
     print(result.stdout, end="")
     if "--negative-controls" in sys.argv:
         for before, after, message in (
-            ("root.CFrame:VectorToObjectSpace(worldOffset)", "worldOffset", "Shoulder aim follows torso"),
-            ("or camera.CameraType~=Enum.CameraType.Custom", "", "Scripted camera retained"),
+            ("root.CFrame:VectorToObjectSpace(worldOffset)", "worldOffset", "Camera sampled stale torso"),
+            ("if root then applyOffset(root) end", "", "Camera sampled stale torso"),
+            ("Enum.RenderPriority.Camera.Value-1","Enum.RenderPriority.Camera.Value+1","Shoulder correction must precede"),
+            ("or camera.CameraType~=Enum.CameraType.Custom or camera.CameraSubject", "or camera.CameraSubject", "Scripted camera retained"),
             ("if owned and humanoid.CameraOffset~=lastOffset then", "if false then", "overwrote a foreign offset"),
             ("if (offset-lastOffset).Magnitude>.0001 then", "if true then", "Steady shoulder aim writes"),
             ("return hit and math.max(0,hit.Distance-lead-.05) or reach", "return reach", "new head-side wall"),

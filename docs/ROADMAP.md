@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Shoulder stability during turns · December 13
+
+StudioShoulderTurn in Nexus, simulated iPhone 7, Test Tools open. Two forced 180° turns exposed a one-frame 20.297° camera jump and 4.466 studs of lateral error on 398052ac9d0b. Re-expressing the last cleared offset in the current torso frame before Roblox samples it reduced the same probe to 0° and under 0.001 studs on 8c29429a0322. Two scripted 65-frame strafe runs per build measured peak lateral errors of 0.253 and 0.249 studs before, 0.0017 and 0.0020 after. Normal camera rotation while moving remains.
+
+With a temporary wall 1.55 studs to the side, 20 turns held lateral focus between 0.978 and 1.023 studs. Removing the wall restored the 2.309-stud offset magnitude. During a [moving block test](images/portal-2026-12-12/TurnMoving.jpg) all 36 Test Beam endpoints were within 1.5 studs of the block center (max reticle error 4.67 viewport pixels). This measured geometry, not PvP damage. Independent code and framing reviews passed. Next inspect avatar facing during sustained strafes, physical touch and gamepad response, and a second player's view. Private QA 1d758ccc9875 built locally, no upload.
+
 ### Touch beam framing · December 13
 
 Studio iPhone 7 landscape, Nexus spawn, level 1 Test Beam at 50% with the stock camera. [Before](images/portal-2026-12-12/TouchBefore.jpg) the reticle landed on the avatar’s head. [After](images/portal-2026-12-12/TouchFinal.jpg) the beam clears the head and the training card clears the arm. Closing Test Tools restored a zero camera offset. Touch now uses the existing collision-checked controller shoulder offset while ready to aim. Mouse input stays free.

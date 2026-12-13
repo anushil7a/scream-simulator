@@ -3919,9 +3919,28 @@ modal.Close.Modal=true;conversationPanel.Close.Modal=true
 -- Controller shoulder aim owns only its Humanoid.CameraOffset writes.
 do
  local owned,lastOffset,denied,clearanceFilter
+ local binding,worldOffset
+ local function applyOffset(root)
+  local offset=root.CFrame:VectorToObjectSpace(worldOffset)
+  if (offset-lastOffset).Magnitude>.0001 then
+   owned.CameraOffset=offset
+   lastOffset=owned.CameraOffset
+  end
+ end
+ -- Physics can turn the root between RenderStepped and the next stock camera sample.
+ -- Preserve the last collision-checked world offset through that change of basis.
+ local function beforeCamera()
+  local camera=workspace.CurrentCamera
+  if not owned or not worldOffset or not camera or camera.CameraSubject~=owned
+   or camera.CameraType~=Enum.CameraType.Custom or owned.CameraOffset~=lastOffset then return end
+  local root=owned.RootPart
+  if root then applyOffset(root) end
+ end
  local blend=0
  local function release()
   if owned then
+   Run:UnbindFromRenderStep(binding)
+   worldOffset=nil
    if lastOffset~=Vector3.zero and owned.CameraOffset==lastOffset then owned.CameraOffset=Vector3.zero end
    clearanceFilter.FilterDescendantsInstances={}
   end
@@ -3950,6 +3969,8 @@ do
   end
   if not owned then
    if not enabled or denied==humanoid or humanoid.CameraOffset~=Vector3.zero then return end
+   binding=binding or "BeamShoulder_"..game:GetService("HttpService"):GenerateGUID(false)
+   Run:BindToRenderStep(binding,Enum.RenderPriority.Camera.Value-1,beforeCamera)
    owned,lastOffset=humanoid,Vector3.zero
    if not clearanceFilter then
     clearanceFilter=RaycastParams.new()
@@ -3974,12 +3995,8 @@ do
   blend+=(target-blend)*(1-math.exp(-14*dt))
   if math.abs(target-blend)<.001 then blend=target end
   if not enabled and blend==0 then release();return end
-  local worldOffset=requested*blend
-  local offset=root.CFrame:VectorToObjectSpace(worldOffset)
-  if (offset-lastOffset).Magnitude>.0001 then
-   humanoid.CameraOffset=offset
-   lastOffset=humanoid.CameraOffset
-  end
+  worldOffset=requested*blend
+  applyOffset(root)
  end
 end
 function academy.stepDamageReadout(now,dt,available)
