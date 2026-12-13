@@ -10,6 +10,54 @@ local shared=replicated:WaitForChild("Shared");if destroyed then return end
 local configModule=shared:WaitForChild("Config");if destroyed then return end
 local Config=require(configModule);if destroyed then return end
 local rigs,watchers,connections={},{},{}
+-- Mirror accepted effect pulses on each observer. Only the animated rig turns.
+local function clearFacing(rig)
+ rig.beamMode=nil;rig.beamUntil=nil;rig.beamYaw=nil;rig.displayYaw=nil;rig.relativeYaw=nil
+end
+local function heading(direction)
+ if direction.X^2+direction.Z^2<.0001 then return nil end
+ return math.atan2(-direction.X,-direction.Z)
+end
+local function beamEvent(kind,_position,id,_color,direction,length)
+ if kind~="SustainedBeam" and kind~="TestBeam" and kind~="SustainedBeamEnd" and kind~="TestBeamEnd" then return end
+ local player=Players:GetPlayerByUserId(id)
+ local rig=player and rigs[player]
+ if not rig or player.Character~=rig.character then return end
+ if kind=="SustainedBeamEnd" or kind=="TestBeamEnd" then
+  if rig.beamMode and kind==rig.beamMode.."End" then rig.beamUntil=nil end
+  return
+ end
+ if length<.05 then rig.beamUntil=nil;return end
+ rig.beamMode=kind
+ rig.beamUntil=workspace:GetServerTimeNow()+.5
+ rig.beamYaw=heading(direction) or rig.beamYaw
+end
+task.spawn(function()
+ local remotes=replicated:WaitForChild("ScreamRemotes",30)
+ if destroyed or not remotes then return end
+ local effect=remotes:WaitForChild("Effect",30)
+ if destroyed or not effect then return end
+ table.insert(connections,effect.OnClientEvent:Connect(beamEvent))
+end)
+local function facingOffset(rig,now,dt)
+ if not rig.beamYaw then return end
+ if not rig.beamUntil or now>=rig.beamUntil then
+  -- Recover relative to locomotion so turning cannot keep the cast pose alive.
+  local remaining=(rig.relativeYaw or 0)*math.exp(-22*dt)
+  if math.abs(remaining)<.005 then clearFacing(rig);return end
+  rig.relativeYaw=remaining
+  rig.displayYaw=nil
+  return remaining
+ end
+ local rootYaw=heading(rig.root.CFrame.LookVector)
+ if not rootYaw then clearFacing(rig);return end
+ local from=rig.displayYaw or rootYaw
+ -- Take the short arc across +/-pi, even when locomotion reverses under a cast.
+ local delta=(rig.beamYaw-from+math.pi)%(2*math.pi)-math.pi
+ rig.displayYaw=from+delta*(1-math.exp(-22*dt))
+ rig.relativeYaw=(rig.displayYaw-rootYaw+math.pi)%(2*math.pi)-math.pi
+ return rig.relativeYaw
+end
 local function clearRig(player)
  local rig=rigs[player]
  if not rig then return end
@@ -78,6 +126,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   if rig.airborne and grounded then rig.landing=now end
   rig.airborne=not grounded
   if not rig.root.Parent or not rig.humanoid.Parent or rig.humanoid.Health<=0 or rig.humanoid.Sit or rig.humanoid.SeatPart or rig.humanoid.PlatformStand or now<(player:GetAttribute("KnockdownEnds") or 0) then
+   clearFacing(rig)
    rig.charge=0;rig.blend=0;rig.airborne=false;rig.landing=0;rig.wasSustained=false;rig.sustainedStart=0;rig.sustainedEnd=0
    rig.character:SetAttribute("RollAnimationProgress",-1)
    rig.character:SetAttribute("DodgeAnimationProgress",-1)
@@ -85,6 +134,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
    continue
   end
   if now<ends and started>0 then
+   clearFacing(rig)
    rig.charge=0
    local t=math.clamp((now-started)/Config.DodgeDuration,0,1);local tuck=math.sin(t*math.pi)
    local rootJoint=rig.rootJoint or rig.joints.RootJoint or rig.joints.Root or rig.joints.RootMotor
@@ -112,7 +162,16 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   -- Both attack modes use accepted server state; movement input never fires attacks.
   -- Sustained attacks hold the existing braced scream pose until cancellation,
   -- then blend back into the default Animator instead of snapping to idle.
-  local sustained=player:GetAttribute("SustainedActive")==true
+  local yaw=facingOffset(rig,now,dt)
+  if yaw then
+   -- A streamed joint can be discovered before its attachments arrive.
+   local joint=rig.rootJoint or rig.joints.RootJoint or rig.joints.Root or rig.joints.RootMotor
+   if joint and (joint:IsA("Motor6D") and joint.Part0==rig.root
+    or joint:IsA("AnimationConstraint") and joint.Attachment0 and joint.Attachment0.Parent==rig.root) then
+    pose(joint.Name,CFrame.Angles(0,yaw,0))
+   end
+  end
+  local sustained=player:GetAttribute("SustainedActive")==true or (rig.beamMode=="TestBeam" and rig.beamUntil~=nil and now<rig.beamUntil)
   if sustained and not rig.wasSustained then rig.sustainedStart=now elseif not sustained and rig.wasSustained then rig.sustainedEnd=now end
   rig.wasSustained=sustained
   local charging=(player:GetAttribute("CaptureStarted") or 0)>0 or sustained

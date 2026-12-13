@@ -43,7 +43,9 @@ local collection={added=event(),removed=event(),models={}}
 function collection:GetInstanceAddedSignal()return self.added end
 function collection:GetInstanceRemovedSignal()return self.removed end
 function collection:GetTagged()return self.models end
-local shared={WaitForChild=function(_,name)return name end}
+local effect={OnClientEvent=event()}
+local shared={WaitForChild=function(_,name)return name=="Effect" and effect or name end}
+function players:GetPlayerByUserId(id)if id==7 then return initial end end
 local services={Players=players,RunService=run,CollectionService=collection,ReplicatedStorage={WaitForChild=function()return shared end}}
 local game={GetService=function(_,name)return services[name] end}
 local require=function(name)
@@ -59,6 +61,34 @@ player_checks=r'''
 drain()
 check(rigs[initial]~=nil and initial.Character.DescendantAdded:Count()==1,'Initial rig not watched')
 local current=rigs[initial]
+local function direction(yaw)return {X=-math.sin(yaw),Z=-math.cos(yaw)}end
+local function face(rootYaw,time)
+ current.root.CFrame={LookVector=direction(rootYaw)}
+ return facingOffset(current,time or 100,1/60)
+end
+local function pulse(mode,yaw,id)
+ effect.OnClientEvent:Fire(mode,nil,id or 7,nil,direction(yaw),30)
+end
+pulse("TestBeam",1,999)
+check(not face(0),"Unknown player animated local rig")
+effect.OnClientEvent:Fire("SustainedBeamEnd",nil,7)
+for _,mode in {"TestBeam","SustainedBeam"} do
+ pulse(mode,-math.pi+.02)
+ check(math.abs(face(math.pi-.02))<.03,"Heading crossed the long arc")
+ pulse(mode,0)
+ for i=1,24 do face(math.pi/2)end
+ check(math.abs(face(-math.pi/2)-math.pi/2)<.01,"Strafe reversal redirected the cast")
+ effect.OnClientEvent:Fire(mode=="TestBeam" and "SustainedBeamEnd" or "TestBeamEnd",nil,7)
+ check(current.beamUntil==100.5,"Unrelated end canceled pose")
+ effect.OnClientEvent:Fire(mode.."End",nil,7)
+ check(not current.beamUntil,"Matching end ignored")
+ for i=1,24 do face(i*.35)end
+ check(not current.beamYaw and not current.relativeYaw,"Turning retained released pose")
+end
+pulse("SustainedBeam",1)
+face(0)
+for i=1,24 do face(0,100.51)end
+check(not current.beamYaw,"Missing end retained facing")
 local attrs={}
 function initial.Character:SetAttribute(name,value)attrs[name]=value end
 local knocked=0
@@ -72,8 +102,10 @@ for _,condition in ipairs({'PlatformStand','Sit','seatPart','dead','knocked','mi
  elseif condition=='dead' then current.humanoid.Health=0
  elseif condition=='knocked' then knocked=101
  else current.humanoid[condition]=true end
+ pulse("SustainedBeam",1)
  current.charge=1;current.blend=1;current.airborne=true;current.landing=99
  run.PreAnimation:Fire();run.PreSimulation:Fire(.016)
+ check(not current.beamYaw,"Interrupted pose survived "..condition)
  check(current.charge==0 and current.blend==0,'Combat/locomotion pose survived '..condition)
  check(attrs.RollAnimationProgress==-1 and attrs.SprintAnimationBlend==0,'Stale visual indicators survived '..condition)
  check(not current.airborne and current.landing==0,'Stale landing survived '..condition)
@@ -95,6 +127,7 @@ check(rigs[live].character==live.Character and old.DescendantAdded:Count()==0,'R
 local delayed=player();players.PlayerAdded:Fire(delayed)
 script.Destroying:Fire();drain()
 check(next(rigs)==nil and next(watchers)==nil,'Script teardown retained rigs/watchers')
+check(effect.OnClientEvent:Count()==0,'Effect subscriber survived teardown')
 check(run.PreAnimation:Count()==0 and run.PreSimulation:Count()==0,'Script teardown retained frame hooks')
 check(players.PlayerAdded:Count()==0 and players.PlayerRemoving:Count()==0,'Script teardown retained player hooks')
 check(live.CharacterAdded:Count()==0 and live.Character.DescendantAdded:Count()==0,'Script teardown retained character hooks')
@@ -251,6 +284,18 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
         file.write(setup+source+checks+f'\nprint("PASS "..checks.." {name} mocked lifecycle checks")\n')
     try:
         subprocess.run(['luau',str(path)],cwd=root,check=True)
+        if name=='RunAnimation.client.luau' and '--negative-controls' in sys.argv:
+            for before,after,message in (
+                ('rig.displayYaw-rootYaw','rig.displayYaw-math.abs(rootYaw)','Strafe reversal redirected'),
+                ('now>=rig.beamUntil','false','Missing end retained facing'),
+                ('(rig.relativeYaw or 0)*math.exp(-22*dt)','rig.relativeYaw or 0','Turning retained released pose'),
+                ('if rig.beamMode and kind==rig.beamMode.."End" then','if rig.beamMode then','Unrelated end canceled'),
+            ):
+                assert source.count(before)==1
+                path.write_text(setup+source.replace(before,after)+checks,encoding='utf8')
+                result=subprocess.run(['luau',str(path)],capture_output=True,text=True)
+                assert result.returncode and message in result.stderr,result.stderr
+                print('PASS negative control:',message)
         if name=='Residents.client.luau' and '--negative-controls' in sys.argv:
             for before, after, message in (
                 ('if workRequested then', 'if model:GetAttribute("Working") then',

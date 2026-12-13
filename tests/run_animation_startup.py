@@ -6,8 +6,8 @@ tree=ast.parse((R/'tests/animation_lifecycle.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='setup' for t in n.targets))
 extra=r'''
 local pauseAt=PAUSE;local waits=0;local imports=0
-services.ReplicatedStorage.WaitForChild=function(_,name)waits+=1;if pauseAt=='Shared' then coroutine.yield()end;return shared end
-shared.WaitForChild=function(_,name)waits+=1;if pauseAt=='Config' then coroutine.yield()end;return 'config' end
+services.ReplicatedStorage.WaitForChild=function(_,name)waits+=1;if name=='Shared' and pauseAt=='Shared' then coroutine.yield()end;return shared end
+shared.WaitForChild=function(_,name)if name=='Effect' then return effect end;waits+=1;if name=='Config' and pauseAt=='Config' then coroutine.yield()end;return 'config' end
 require=function(name)assert(name=='config');imports+=1;if pauseAt=='require' then coroutine.yield()end;return {}end
 local co=coroutine.create(function()
 '''

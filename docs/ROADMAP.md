@@ -8,6 +8,14 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Cast facing during strafes · December 13
+
+The animated root now follows horizontal server beam direction on each client while the movement root remains free. The pose fades relative to locomotion after a stop or half-second pulse gap. Test Beam uses the same brace. No server, damage, input or camera changes.
+
+Nexus spawn, R15 AnimationConstraint, Studio iPhone 7 landscape, level 1 Test Beam at 50%. Scripted Humanoid movement along +X for 1.6 s then −X for 1.6 s. Mean horizontal dot product of head and beam during 0.55–1.5 and 2.15–3.1 s rose from [0.060 over 114 frames](images/portal-2026-12-12/StrafeBefore.jpg) to [0.994 over 113 frames](images/portal-2026-12-12/StrafeFinal.jpg). Movement root remained nearly perpendicular (0.068 and 0.038). Synthetic SustainedBeam remote playback at right angles measured 0.994 head alignment and 0.998 head-to-root alignment after release. Local 59f79843a30a and private QA b87eea9a3465 built and hash checked. No upload.
+
+Independent code and framing reviews passed after bounding recovery and checking delayed root attachments. The extended arm can still pass under the training card. Next verify footwork and release on R6 and a second observer, including streamed joints and real voice. No physical phone or multiplayer claims.
+
 ### Shoulder stability during turns · December 13
 
 StudioShoulderTurn in Nexus, simulated iPhone 7, Test Tools open. Two forced 180° turns exposed a one-frame 20.297° camera jump and 4.466 studs of lateral error on 398052ac9d0b. Re-expressing the last cleared offset in the current torso frame before Roblox samples it reduced the same probe to 0° and under 0.001 studs on 8c29429a0322. Two scripted 65-frame strafe runs per build measured peak lateral errors of 0.253 and 0.249 studs before, 0.0017 and 0.0020 after. Normal camera rotation while moving remains.
