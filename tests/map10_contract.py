@@ -6,6 +6,19 @@ def check(v,m):
  global checks
  assert v,m;checks+=1
 check('MapId="Map10"' in layout,'active identity');check('require(script.Parent.Map10Geometry)' not in layout,'inline harness compatibility')
+# The arrival lane runs east from spawn to the Hall. Residents should stroll
+# on the west promenade and have alternatives beyond the 18-stud repeat guard.
+spawn_x,_,spawn_z=map(float,re.search(r'Layout\.Spawn=V\(([^)]+)\)',layout)[1].split(','))
+walk=re.search(r'Layout\.Walk=\{([^}]+)\}',layout)[1]
+plaza=[]
+for point in re.findall(r'V\(([^)]+)\)',walk):
+ x,y,z=map(float,point.split(','))
+ if math.hypot(x-spawn_x,z-spawn_z)<100:
+  nearest_x=max(spawn_x,min(x,spawn_x+14))
+  check(math.hypot(x-nearest_x,z-spawn_z)>=15,'Resident stroll enters the arrival lane')
+  if x<spawn_x and abs(z-spawn_z)<=12:
+   plaza.append((x,z))
+check(len(plaza)>=3 and all(math.dist(a,b)>18 for i,a in enumerate(plaza) for b in plaza[:i]),'Missing distinct plaza stops')
 ids=lambda s:set(re.findall(r'id="([^"]+)",action=',s))
 check(ids(layout)==ids(old),'quest IDs preserved')
 check(len(parts)<1000,'static budget');check(len({p['id'] for p in parts})==len(parts),'unique geometry IDs')

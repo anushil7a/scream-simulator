@@ -22,6 +22,7 @@ extra='''
 local VoiceEligibility=require('../src/ServerScriptService/VoiceEligibility')
 local StateSnapshot=require('../src/ServerScriptService/StateSnapshot')
 local Queue=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')
+local workspace={GetServerTimeNow=function()return now+1000 end}
 local sessions={[p]=s};p.Parent=true;p.UserId=7
 function p:GetAttribute()return 10 end;function p:SetAttribute()end
 s.data.level=10;s.data.xp=0;s.voice={nextCast=0};s.canSave=true;s.nextDodge=0;s.protectedUntil=0
@@ -235,9 +236,14 @@ do
  s.voice.nextCast=now+4;s.nextDodge=now+4;s.protectedUntil=now+4
  periodic();check(#packets==15,'Attribute-backed cooldowns forced an idle State packet')
  s.testBeamReadyAt=now+3;periodic()
+ check(packets[16].testBeamReadyAt==now+1003,'Test timer lacks synchronized deadline')
  check(#packets==16 and packets[16].testBeamCooldown==3,'Tool cooldown was suppressed')
  now+=1;periodic();check(#packets==17 and packets[17].testBeamCooldown==2,'Tool cooldown stopped updating')
  now+=2;periodic();periodic();check(#packets==18 and packets[18].testBeamCooldown==0,'Tool cooldown expiry was suppressed')
+ s.testBeam={level=11,power=50,effectivePower=.56};periodic()
+ check(packets[19].testBeamLevel==11 and packets[19].testBeamEffectivePower==.56,'Server omitted accepted test stats')
+ s.testBeam=nil;periodic()
+ check(not packets[20].testBeamLevel and not packets[20].testBeamEffectivePower,'Stopped test retained stats')
 end
 do
  local packet

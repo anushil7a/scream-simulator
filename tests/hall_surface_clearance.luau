@@ -1,0 +1,182 @@
+-- Run in the server DataModel of a local Hall playtest.
+assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0)
+local arena = assert(workspace:FindFirstChild("Hall", true))
+local board=assert(arena:FindFirstChild("ApronEntrySign"))
+local mast=assert(arena:FindFirstChild("ApronSignPost"))
+local rail=assert(arena:FindFirstChild("ApronSignRail"))
+local posts=0
+for _,p in arena:GetChildren() do
+    if p.Name=="ApronSignPost" then posts+=1 end
+end
+assert(posts==1 and mast.CanCollide and mast.Position.X+mast.Size.X/2 < -arena.TrainingPortalDeck.Size.X/2,"Keep one mast outside the approach")
+assert(math.abs(mast.Position.Y-mast.Size.Y/2)<.001 and math.abs(mast.Position.Z-board.Position.Z)<.001)
+assert(math.abs(mast.Position.Y+mast.Size.Y/2-rail.Position.Y+rail.Size.Y/2)<.001 and not rail.CanQuery)
+assert(math.abs(rail.Position.Y+rail.Size.Y/2-board.Position.Y+board.Size.Y/2)<.001)
+-- Check the painted junctions independently of unobstructed walking routes.
+local function mark(name, side, half)
+    for _, p in arena:GetChildren() do
+        if p.Name == name and p.Position.X * side > 0 and (not half or p.Position.Z * half > 0) then
+            assert(not p.CanCollide and not p.CanTouch and not p.CanQuery)
+            local floor = arena.ArenaFloor
+            local height = p.Position.Y + p.Size.Y/2 - floor.Position.Y - floor.Size.Y/2
+            assert(math.abs(height - .065) < .001, name .. " paint height " .. height)
+            return p
+        end
+    end
+    error("Missing " .. name)
+end
+local function join(a,b)
+    local gap = (a.Position-b.Position):Abs() - (a.Size+b.Size)/2
+    assert(math.abs(math.max(gap.X,gap.Z)) < .001 and math.min(gap.X,gap.Z) <= -1,
+        a.Name .. "/" .. b.Name .. " gap or overlap " .. tostring(gap))
+end
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances={arena}
+local lane=mark("CenterLane",-1,1)
+local hit=workspace:Blockcast(CFrame.new(lane.Position.X,3,mast.Position.Z+10),Vector3.new(4,5,2),Vector3.new(0,0,-20),params)
+assert(not hit,"West approach blocked by "..(hit and hit.Instance.Name or ""))
+for _, side in {-1,1} do
+    local outer = mark("TrainingLane",side)
+    local turn = mark("TrainingTurn",side)
+    for _, half in {-1,1} do
+        local cross = mark("BayCrossing",side,half)
+        local center = mark("CenterLane",side,half)
+        join(cross,outer)
+        join(cross,center)
+        if half > 0 then join(center,turn) end
+        assert(math.min(center.Size.X,cross.Size.Z,outer.Size.X,turn.Size.Z) >= 1.5)
+    end
+    join(turn,outer)
+    assert(mark("SideTrack",side).Size.X >= 2)
+end
+local stage = arena.ConcertStage
+local gallery = arena.WestGallery
+local checks, failures = 0, {}
+local function check(part, clearance)
+    checks += 1
+    assert(not part.CanCollide and not part.CanQuery and not part.CanTouch)
+    if clearance < 0.02 then
+        table.insert(failures, part:GetFullName() .. " gap=" .. tostring(clearance))
+    end
+end
+
+local function stack(lower,upper)
+    local seam=upper.Position.Y-upper.Size.Y/2-(lower.Position.Y+lower.Size.Y/2)
+    assert(math.abs(seam)<.001,upper:GetFullName().." stacked seam "..seam)
+end
+stack(stage.StageFoundation,stage.StageBack)
+assert(math.abs(stage.StageApron.Position.Z-stage.StageApron.Size.Z/2
+    -stage.StageBack.Position.Z-stage.StageBack.Size.Z/2)<.001,"Stage apron intersects rear wall")
+local edge=require(game.ReplicatedStorage.Shared.ResonanceLayout).Hall.width/2
+for _,stand in {gallery,arena.EastGallery} do
+    local tiers,aisles={},0
+    for _,part in stand:GetChildren() do
+        if part.Name=="GalleryTier" then table.insert(tiers,part) end
+        if part.Name=="GalleryAisle" then
+            aisles+=1
+            assert(math.abs(math.abs(part.Position.Z+116)-58.5)+part.Size.X/2<2.5,"Aisle overlaps seat bank")
+            assert(part.Anchored and not part.CanQuery and not part.CanTouch and not part.CanCollide)
+            for _,z in {-1,1} do
+                for _,y in {-1,1} do
+                    local corner=part.CFrame:PointToWorldSpace(Vector3.new(0,y*part.Size.Y/2,z*part.Size.Z/2))
+                    assert(math.abs(corner.X)>edge,"Aisle entered the combat floor")
+                end
+            end
+        end
+    end
+    table.sort(tiers,function(a,b)return a.Position.Y<b.Position.Y end)
+    assert(#tiers==3 and aisles==2)
+    for i=2,3 do
+        stack(tiers[i-1],tiers[i])
+        local face=tiers[i].Seating
+        assert(not face.Active and not face.AlwaysOnTop and #face:GetChildren()==14)
+        assert(Vector3.FromNormalId(face.Face).X*tiers[i].Position.X<0,"Seats facing away from players")
+    end
+end
+local cap, trim = gallery.GalleryCap, gallery.GalleryFascia
+check(trim, trim.Position.X + trim.Size.X/2 - (cap.Position.X + cap.Size.X/2))
+check(trim, (cap.Size.Z - trim.Size.Z)/2 - math.abs(cap.Position.Z - trim.Position.Z))
+for _, part in stage:GetChildren() do
+    if part.Name ~= "ColumnFascia" then continue end
+    for _, column in stage:GetChildren() do
+        if column.Name == "CanopyColumn" and column.Position.X == part.Position.X then
+            check(part, part.Position.Z + part.Size.Z/2 - (column.Position.Z + column.Size.Z/2))
+        end
+    end
+end
+local function top(disk)
+    return disk.Position.Y + disk.Size.X/2
+end
+for _, bay in arena:GetChildren() do
+    local rim = bay:FindFirstChild("RecordOuter")
+    if not rim then continue end
+    check(bay.RecordGroove, top(bay.RecordGroove) - top(rim))
+    check(bay.RecordInner, top(bay.RecordInner) - top(bay.RecordGroove))
+    check(bay.RecordLabel, top(bay.RecordLabel) - top(bay.RecordInner))
+    for _, lane in arena:GetChildren() do
+        if lane.Name ~= "CenterLane" then continue end
+        local delta = lane.Position - rim.Position
+        if math.abs(delta.X) < rim.Size.Z/2 and math.abs(delta.Z) < (lane.Size.Z + rim.Size.Z)/2 then
+            check(rim, top(rim) - (lane.Position.Y + lane.Size.Y/2))
+        end
+    end
+end
+assert(checks == 39, "Unexpected Hall surface coverage " .. checks)
+assert(#failures == 0, table.concat(failures, "\n"))
+-- Each driver and header should touch its own cabinet or raised baffle.
+local mounted = 0
+for _, part in arena:GetDescendants() do
+    local cone = part.Name == "SpeakerCone"
+    if not cone and part.Name ~= "SpeakerHeader" then continue end
+    local gap = math.huge
+    if not cone then
+        assert(not part.CanQuery and not part.CanTouch and not part.CanCollide)
+        local seated = false
+        for _, body in part.Parent:GetChildren() do
+            if body.Name ~= "SpeakerCover" then continue end
+            local d = part.Position - body.Position
+            if math.abs(d.X) > .001 or math.abs(d.Z) > .001 then continue end
+            local lip = (part.Size - body.Size)/2
+            local setback = body.Size.Y/2 - d.Y
+            assert(lip.X >= .05 and lip.X <= .12 and lip.Z >= .16 and lip.Z <= .22)
+            assert(setback > part.Size.Y/2 and setback + part.Size.Y/2 < body.Size.Y*.07)
+            seated = true
+        end
+        assert(seated, "Missing wraparound trim " .. part:GetFullName())
+        mounted += 1
+        continue
+    end
+    local thickness = part.Size.X
+    for _, body in part.Parent:GetChildren() do
+        if (body.Name == "SpeakerCover" or body.Name == "Baffle") and body.Position.X == part.Position.X then
+            local distance = math.abs(body.Position.Z - part.Position.Z)
+            gap = math.min(gap, distance - (body.Size.Z + thickness)/2)
+        end
+    end
+    assert(gap <= .001 and gap > -thickness/2, "Floating or buried " .. part:GetFullName())
+    mounted += 1
+end
+local layout = require(game.ReplicatedStorage.Shared.ResonanceLayout)
+assert(mounted == 3 * #layout.Speakers)
+local line=arena.SafeApronThreshold
+local front=line.Position.Z-line.Size.Z/2
+assert(math.abs(front-layout.Apron.startZ)<.001 and line.Size.Z>=.7,"Thin or displaced PvP boundary")
+assert(not line.CanCollide and not line.CanTouch and not line.CanQuery)
+local beats,edges=0,0
+for _,part in arena:GetChildren() do
+    if part.Name=="SafeApronEdge" or part.Name=="BoundaryBeat" then
+        assert(not part.CanCollide and not part.CanTouch and not part.CanQuery)
+        assert(part.Color==line.Color and part.Position.Z-part.Size.Z/2>=front+line.Size.Z-.001)
+        if part.Name=="SafeApronEdge" then
+            edges+=1
+            assert(math.abs(math.abs(part.Position.X)+part.Size.X/2-layout.Apron.halfWidth)<.001)
+        else
+            beats+=1
+            assert(layout.IsSafeApron(part.Position) and math.abs(part.Position.X)>6)
+        end
+    end
+end
+assert(edges==2 and beats==6)
+assert(layout.IsSafeApron(line.Position) and not layout.IsSafeApron(Vector3.new(0,0,front-.01)))
+return checks .. " Hall trim and inlay checks, " .. mounted .. " speaker mounts passed"

@@ -51,11 +51,11 @@ assert(marquee.Position.X+marquee.Size.X/2<=-4,"Entry sign obstructs the center 
 local eye=entry+Vector3.yAxis*2
 assert(prompt.Parent.Position.Z>entry.Z and marquee.Position.Z<entry.Z and not cast(eye,marquee.Position-eye),
  "Mixing desk marquee is obstructed from the arrival apron")
-local marqueeGui=marquee:FindFirstChildOfClass("SurfaceGui")
+local marqueeGui=marquee:FindFirstChild("ArrivalFace")
 assert(marqueeGui and marqueeGui.Face==Enum.NormalId.Back,"Mixing desk marquee faces away from arriving players")
 local directionLines={}
 for _,label in ipairs(marqueeGui:GetChildren()) do directionLines[label.Text]=true end
-assert(directionLines["RESONANCE HALL"] and directionLines["CROSS LINE FOR PvP"] and prompt.ObjectText=="TRAINING LANDING",
+assert(directionLines["RESONANCE HALL"] and directionLines["PvP PAST CYAN LINE"] and prompt.ObjectText=="TRAINING LANDING",
  "Arrival directions do not match the local training portal")
 assert(not world.Hall:FindFirstChild("TrainingPortalField"), "Hall return camera still looks through a portal pane")
 local headerWaves=0

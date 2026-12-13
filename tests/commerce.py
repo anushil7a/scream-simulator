@@ -31,8 +31,8 @@ local function fixture(seed)
   return result
  end}
  local services={MarketplaceService=market,Players={GetPlayerByUserId=function()return f.live end,PlayerRemoving={Connect=function(_,fn)f.removing=fn end}},RunService={IsStudio=function()return f.studio end},HttpService={GenerateGUID=function()f.guid+=1;return 'operation-'..f.guid end},DataStoreService={GetDataStore=function()return db end}}
- local Config={MovementPassId=0};f.config=Config;local Entitlements={HasSpectrum=function()return false end,HasMovement=function()return false end,
-  HasEncore=function()return f.encore==true end,HasAfterimage=function()return f.afterimage==true end,HasCityGlow=function()return f.cityglow==true end,
+ local Config={MovementPassId=0};f.config=Config;local Entitlements={HasSpectrum=function()return f.Spectrum==true end,HasMovement=function()return f.Movement==true end,
+  HasEncore=function()return f.Encore==true end,HasAfterimage=function()return f.Afterimage==true end,HasCityGlow=function()return f.cityglow==true end,
   HasSignalDeck=function()return f.signalDeck==true end,HasCityCrest=function()return f.cityCrest==true end,
   HasPulseFrame=function()return f.pulseFrame==true end,HasRouteLights=function()return f.routeLights==true end,
   HasHarborBadge=function()return f.harborBadge==true end,HasSprintRibbon=function()return f.sprintRibbon==true end}
@@ -120,7 +120,7 @@ f.load();f.commerce.Prompt(f.player,'XP');check(f.prompts==0 and f.urgent==true,
 f=fixture({inventory={xp=1000000}});f.load();f.commerce.Prompt(f.player,'XP')
 check(f.prompts==1,'Legacy inventory capacity blocked automatic purchase')
 f.commerce.Prompt(f.player,'Spectrum');check(f.prompts==1 and f.urgent==true,'Unconfigured pass prompted')
-for _,entry in ipairs({{'Encore','encore',103,79},{'Afterimage','afterimage',104,99},{'CityGlow','cityglow',105,59},{'SignalDeck','signalDeck',106,69},{'CityCrest','cityCrest',107,49},{'PulseFrame','pulseFrame',108,49},{'RouteLights','routeLights',109,39},{'HarborBadge','harborBadge',110,49},{'SprintRibbon','sprintRibbon',111,69}})do
+for _,entry in ipairs({{'CityGlow','cityglow',105,59},{'SignalDeck','signalDeck',106,69},{'CityCrest','cityCrest',107,49},{'PulseFrame','pulseFrame',108,49},{'RouteLights','routeLights',109,39},{'HarborBadge','harborBadge',110,49},{'SprintRibbon','sprintRibbon',111,69}})do
  local key,field,id,price=table.unpack(entry)
  local item=Catalog.Get(key)
  f=fixture()
@@ -129,11 +129,23 @@ for _,entry in ipairs({{'Encore','encore',103,79},{'Afterimage','afterimage',104
  check(f.prompts==0 and f.urgent==true,'Unconfigured cosmetic prompted')
  item.id=id
  f.commerce.Prompt(f.player,key)
- check(f.prompts==1 and f.passId==id and f.calls==0,'Configured cosmetic used wrong route')
+ check(f.prompts==0 and f.calls==0,'Retired pass reached checkout')
  f.clock+=4;f[field]=true
  f.commerce.Prompt(f.player,key)
- check(f.prompts==1,'Confirmed cosmetic ownership prompted duplicate purchase')
+ check(f.prompts==0,'Confirmed cosmetic ownership prompted duplicate purchase')
  check(f.deliver('cosmetic',id)=='pending' and f.calls==0,'Cosmetic passed through boost receipt ledger')
+ item.id=0
+end
+
+for key,id in pairs({Spectrum=921,Movement=922,Encore=923,Afterimage=924}) do
+ local f=fixture()
+ local item=Catalog.Get(key)
+ if key=='Movement' then f.config.MovementPassId=id else item.id=id end
+ f.commerce.Prompt(f.player,key)
+ check(f.prompts==1 and f.passId==id,'Active pass prompt failed')
+ f.clock+=4;f[key]=true
+ f.commerce.Prompt(f.player,key)
+ check(f.prompts==1,'Owned active pass prompted twice')
  item.id=0
 end
 
@@ -180,12 +192,6 @@ if __name__=='__main__':
   run(code.replace('local id=Catalog.OfferId(item,Config.MovementPassId)',
                    'local id=item.key=="Movement" and Config.MovementPassId or item.id; if id<=0 then id=nil end'),
       'Ambiguous game pass reached Roblox checkout')
-  run(code.replace('or item.key=="Encore" and Entitlements.HasEncore(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="Afterimage" and Entitlements.HasAfterimage(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="CityGlow" and Entitlements.HasCityGlow(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="SignalDeck" and Entitlements.HasSignalDeck(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="CityCrest" and Entitlements.HasCityCrest(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="PulseFrame" and Entitlements.HasPulseFrame(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="RouteLights" and Entitlements.HasRouteLights(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="HarborBadge" and Entitlements.HasHarborBadge(player)',''),'Confirmed cosmetic ownership prompted duplicate purchase')
-  run(code.replace('or item.key=="SprintRibbon" and Entitlements.HasSprintRibbon(player) then return end','then return end'),'Confirmed cosmetic ownership prompted duplicate purchase')
+  for key in ('Movement','Spectrum','Encore','Afterimage'):
+   run(code.replace('Entitlements.Has'+key+'(player)','false'),'Owned active pass prompted twice')
+  run(code.replace('if item.kind=="pass" and key~="Spectrum" and key~="Movement" and key~="Encore" and key~="Afterimage" then','if false then'),'Retired pass reached checkout')

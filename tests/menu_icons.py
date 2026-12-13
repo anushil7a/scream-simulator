@@ -3,13 +3,13 @@ from pathlib import Path
 import subprocess,tempfile,sys
 R=Path(__file__).resolve().parents[1]
 source=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-def build(c, hall=False):
+def build(c, hall=False, hall_travel=True):
  helpers=c[c.index('local academy={}'):c.index('local top=frame(')]
  a=c.index('academy.menuTabs=')
  register=c[a:c.index('local conversationNPC',a)]
  a=c.index(' local columns=', c.index(' local tabY='));layout=c[a:c.index(' -- Keep desktop controls compact',a)]
  selection=next(x for x in c.splitlines() if 'for name,b in pairs(tabs) do b.BackgroundColor3=' in x)
- mode='\nConfig.ResonanceLayout={}\n' if hall else '\n'
+ mode=f'\nConfig.ResonanceLayout={{}};Config.ResonanceTravel={str(hall_travel).lower()}\n' if hall else '\n'
  map_availability=next(line for line in c.splitlines() if line.startswith('academy.hideMap='))
  city_audio_start=c.index('\n  end\n',c.index('"RetryVoiceAccess"'))+len('\n  end\n')
  city_audio=c[city_audio_start:c.index('  local audioCard=',city_audio_start)]
@@ -57,6 +57,16 @@ check(lastButton==nil,"Ungated travel button appeared")
 remote={Parent=remotes,FireServer=function(_,...) check(select("#",...)==0,"Client sent a travel destination");remoteCalls+=1 end}
 academy.worldTravelButton(button,travelTab)
 check(lastButton and lastButton.Text==(Config.ResonanceLayout and "TRAVEL TO OVERWORLD" or "TRAVEL TO PVP ARENA"),"Travel button names wrong world")
+if Config.ResonanceLayout then
+ local original=Config.ResonanceTravelLinked
+ Config.ResonanceTravelLinked=false
+ academy.worldTravelButton(button,travelTab)
+ check(lastButton.Text=="PREVIEW OVERWORLD","Hall preview promises real travel")
+ Config.ResonanceTravelLinked=true
+ academy.worldTravelButton(button,travelTab)
+ check(lastButton.Text=="TRAVEL TO OVERWORLD","Linked destination mislabeled")
+ Config.ResonanceTravelLinked=original
+end
 check(lastButton.Size.Y.Offset>=44,"Travel tap target too short")
 lastButton.callback()
 check(remoteCalls==1 and closeCalls==1,"Button did not request travel and close menu")
@@ -168,7 +178,8 @@ print('PASS '..n..' actual icon/registration/layout assertions; synthetic text m
 '''
 HALL_CHECKS=r'''
 check(not tabs.Map and #academy.menuTabs==5,'Hall registered a Map tab')
-check(tabs.Quests.Text=="RULES" and tabs.Style and tabs.Screams and tabs.Shop and tabs.Settings,'Hall lost its other menu tabs')
+check(tabs.Quests.Text==(Config.ResonanceTravel and "TELEPORT" or "RULES"),"Hall tab label did not match travel availability")
+check(tabs.Style and tabs.Screams and tabs.Shop and tabs.Settings,"Hall lost its other menu tabs")
 layout(543,true,241)
 check(tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset
  and tabs.Settings.Position.X.Offset+tabs.Settings.Size.X.Offset<=543-20.0+1e-6,'Hall desktop tabs did not reflow into five columns')
@@ -223,8 +234,11 @@ for _,rehearsal in ipairs({false,true})do
  Config.ResonanceTravel=rehearsal
  renderRules()
  local combat,portal=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+ if rehearsal then combat,portal=portal,combat end
+ check(title.Text==(rehearsal and "TELEPORT" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
  check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
+ if rehearsal then check(portal:find("Rookie Training",1,true),"Missing solo training landmark") end
  check(portal:find("cyan",1,true),"Hall Rules lost portal guidance")
  check((live~=nil)==rehearsal,"Hall travel button in wrong mode")
  check(portal:find(rehearsal and "OVERWORLD" or "TRAINING LANDING",1,true),"Hall Rules misnamed the destination")
@@ -234,8 +248,8 @@ end
 Config.ResonanceTravel=true
 Config.ResonanceTravelLinked=true
 renderRules()
-local _,linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
-check(linked and linked:find("Enter the overworld",1,true) and not linked:find("stays in the Hall",1,true),
+local linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+check(linked and linked:find("OVERWORLD",1,true) and linked:find("Rookie Training",1,true) and not linked:find("stays in the Hall",1,true),
  "Linked Hall Rules still advertise a same-place preview")
 local tab=tabs.Quests
 check(live and tab.NextSelectionDown==live and live.NextSelectionUp==tab,"Rules direction misses travel")
@@ -290,15 +304,16 @@ renderMap()
 check(not live and not tab.NextSelectionDown and not previous.NextSelectionUp,"Map remote removal retained travel link")
 print("PASS mocked Map focus wiring across layouts, redraw, close, and missing remote")
 '''
-def run(c, hall=False):
+def run(c, hall=False, hall_travel=True):
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:p=Path(f.name)
  try:
-  p.write_text(build(c,hall),encoding='utf-8')
+  p.write_text(build(c,hall,hall_travel),encoding='utf-8')
   return subprocess.run(['luau',str(p)],text=True,capture_output=True,timeout=15)
  finally:p.unlink()
 if __name__=='__main__':
  out=run(source);print(out.stdout,end='');assert out.returncode==0,out.stderr
- out=run(source,hall=True);print(out.stdout,end='');assert out.returncode==0,out.stderr
+ for hall_travel in (False,True):
+  out=run(source,hall=True,hall_travel=hall_travel);print(out.stdout,end='');assert out.returncode==0,out.stderr
 
  if '--negative-controls' in sys.argv:
   cases=[('shape("EmitterInk",2,5,6,11,ink,-18,2)','shape("EmitterInk",1,5,6,11,ink,-18,2)','Rotated glyph outside slot'),('icon.Visible=fits','icon.Visible=false','Incorrect fit fallback'),('padding.PaddingRight=UDim.new(0,fits and (width-total)/2 or 0)','padding.PaddingRight=UDim.new(0,0)','Icon/text group outside padded bounds'),('name=="Screams" and "BEAMS"','name=="Screams" and "WRONG"','Tab label changed'),('academy.tabIcon(tabs[name],name)','academy.tabIcon(tabs[name],"Shop")','Duplicate semantic silhouette'),('icon.Interactable=false','icon.Interactable=true','Icon intercepts input'),(' local fits=width>=total+16',' local fits=width>=total+16;Instance.new("Frame")','Layout allocated new icons'),('shortLandscape and width>=500','shortLandscape and width>=620','Wrong compact tab row count'),('local sidebar=shortLandscape and','local sidebar=false and shortLandscape and','Short menu leaves no gear viewport'),('local contentLeft=tabLeft+columns*(tabWidth+tabGap)+4','local contentLeft=tabLeft+columns*(tabWidth+tabGap)','Short menu leaves no gear viewport')]
@@ -324,8 +339,10 @@ if __name__=='__main__':
   out=run(source.replace(audio_guard,audio_guard.replace('not Config.ResonanceLayout','true')),hall=True)
   assert out.returncode and 'Hall exposed City Audio' in out.stderr,out.stderr
   rules_mutations=[
+   ('and (Config.ResonanceTravel and "TELEPORT" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
+   ('Rookie Training sign','marker','Missing solo training landmark'),
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
-   ('or "This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
+   ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
    ('academy.worldTravelButton(button,tabs.Quests)', 'do end', 'Hall travel button in wrong mode'),
    ('tab.NextSelectionDown=control','tab.NextSelectionDown=nil','Rules direction misses travel'),
    ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Rules direction misses travel'),

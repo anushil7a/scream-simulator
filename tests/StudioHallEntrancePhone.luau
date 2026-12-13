@@ -7,7 +7,7 @@ local size = cam.ViewportSize
 assert(game:GetService("UserInputService").TouchEnabled and size.X > size.Y and size.Y < 540)
 local hall = workspace.ScreamSimulatorWorld.Hall
 local plate = hall.ApronEntrySign
-local face = plate:FindFirstChildOfClass("SurfaceGui")
+local face = plate:WaitForChild("ArrivalFace",5)
 assert(face.Face == Enum.NormalId.Back)
 local hud = players.LocalPlayer.PlayerGui
 local previousType, previousFrame, previousFov = cam.CameraType, cam.CFrame, cam.FieldOfView
@@ -69,7 +69,20 @@ local ok, result = pcall(function()
     end
     assert(labels == 2)
 
-    local evidence = {entranceLabels=labels}
+    local launcher = assert(hud:FindFirstChild("TestToggle", true))
+    local rally = hall.PulseRally.RallySign
+    local rallyLabels = 0
+    if launcher.Visible then
+        assert(launcher.TextFits and launcher.AbsoluteSize.X >= 44 and launcher.AbsoluteSize.Y >= 44)
+        for _, label in rally.ArrivalFace:GetChildren() do
+            if label:IsA("TextLabel") then
+                testLabel(rally, rally.ArrivalFace, label, {launcher})
+                rallyLabels += 1
+            end
+        end
+        assert(rallyLabels == 2)
+    end
+    local evidence = {entranceLabels=labels, rallyLabels=rallyLabels}
     local prompt = assert(hall.TrainingPortalPromptAnchor:FindFirstChildOfClass("ProximityPrompt"))
     local paired = require(game:GetService("ReplicatedStorage").Shared.Config).ResonanceTravel == true
     assert(prompt:HasTag("HallTravelPortal") == paired, "Hall portal tag does not match the place configuration")

@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim,travel)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -16,6 +16,13 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)
  elseif testLeft then right=math.min(right,testLeft-8) end
+ -- On short phones the default notice sits over the native portal hand.
+ -- Use the gap after Navigation (14 + 250), clear of MAP and Test Tools.
+ if travel and touch and not talkVisible and not statusBadges and width>height
+  and height>=280 and height<540 and right-272>=240 then
+  -- Wider phones show a separate save warning starting at y40.
+  return {x=272,y=2,width=math.min(360,right-272),height=width>=820 and 36 or 44,available=true}
+ end
  local bottom=height-(touch and 203 or 110)
  local h=math.floor(math.min(height*.35,bottom-66))
  local w=math.floor(math.min(640,right-14))
@@ -42,7 +49,7 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   local centerClearance=114+8
   local leftTop=math.ceil(math.max(statusBadges.y+statusBadges.height,objectiveBottom or 0)+8)
   local leftHeight=math.floor(math.min(height*.35,bottom-leftTop,height*.6-leftTop))
-  if leftHeight>=88 then
+  if leftHeight>=44 then
    result.x=statusBadges.x;result.y=leftTop
    result.width=math.floor(math.min(statusBadges.width,width/2-centerClearance-result.x))
    result.height=leftHeight
@@ -67,6 +74,22 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
    if rightWidth>left then result.x=beside end
    result.width=math.min(result.width,math.max(left,rightWidth))
    result.available=result.width>=120
+  end
+ end
+ -- Prefer the left rail below objectives. Keep the existing compact fallback
+ -- when there is no room above movement controls or beside the target plate.
+ if touch and not statusBadges and width>height and result.available then
+  -- Fit between the status card and the aim point on landscape phones.
+  local leftWidth=math.floor(width/2-result.x-12)
+  if leftWidth>=120 then result.width=math.min(result.width,leftWidth) end
+ end
+ if not touch and width>=820 then
+  local top=math.ceil(math.max(58,objectiveBottom or 0,status and status.y<bottom and status.y+status.height or 0,
+   statusBadges and statusBadges.y+statusBadges.height or 0)+8)
+  local room=math.floor(math.min(height*.35,bottom-top))
+  if room>=88 then
+   result.x=16;result.y=top;result.width=math.min(360,math.floor(width/2-155-8-result.x))
+   result.height=room;result.available=true
   end
  end
  if not touch and talkVisible then
@@ -130,8 +153,8 @@ function Layout.Modal(width,height,shortLandscape)
   local w=menuWidth-70
   return {x=(width-menuWidth)/2+8,y=8,width=math.max(0,w),height=44,available=w>=120 and height>=128}
  end
- local w=math.min(640,width-28)
- return {x=(width-w)/2,y=8,width=math.max(0,w),height=48,available=w>=120 and height>=128}
+ local w=math.min(460,width-28)
+ return {x=14,y=8,width=math.max(0,w),height=48,available=w>=120 and height>=128}
 end
 function Layout.Overlaps(a,b)
  return a.x<b.x+b.width and b.x<a.x+a.width and a.y<b.y+b.height and b.y<a.y+a.height

@@ -12,7 +12,7 @@ local Catalog=require('../src/ReplicatedStorage/Shared/ShopCatalog')
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local clock=0;local os={clock=function()return clock end,time=function()return 100 end}
 local timers={};local priceViews={};local Shop={};local generation=0
-local cosmeticOffers={{key='Encore'},{key='Afterimage'},{key='CityGlow'}}
+local Config={MaxLevel=100}
 local UDim2={new=function(sx,ox,sy,oy)return {sx=sx,ox=ox,sy=sy,oy=oy}end,fromOffset=function(x,y)return {x=x,y=y}end,fromScale=function(x,y)return {sx=x,sy=y}end}
 local Enum={TextXAlignment={Center=1},Font={GothamBlack=1,GothamBold=2}}
 local Color3={fromRGB=function(r,g,b)return {R=r/255,G=g/255,B=b/255}end}
@@ -69,10 +69,11 @@ def full_code(module):
  tree=ast.parse((root/'tests/shop_price_requests.py').read_text())
  literals={n.targets[0].id:ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and isinstance(n.value,ast.Constant) and isinstance(n.value.value,str)}
  head=literals['setup'].replace('button=function(_,_,text,_,_,callback)','button=function(_,name,text,_,_,callback)').replace('local b={Text=text,Parent=true,callback=callback}','local b={Name=name,Text=text,Parent=true,callback=callback}')
+ head=head.replace('local Config={MovementPassId=104}', 'local Config={MovementPassId=104,MaxLevel=100}')
  head=head.replace('local action={FireServer=function()f.sent+=1 end}', 'f.actions={};local action={FireServer=function(_,verb,kind)f.sent+=1;table.insert(f.actions,{verb,kind})end}')
  tail=literals['endsetup'].replace('return f\nend',r'''
-function f.saved(ready,narrow)
- ui.narrow=narrow;f.buttons={};m.shop.Render({savingAvailable=true,shop={ready=ready,inventory={xp=3,coins=1},ends={},serverNow=100}},ui,action)
+function f.saved(ready,narrow,level)
+ ui.narrow=narrow;f.buttons={};m.shop.Render({level=level,savingAvailable=true,shop={ready=ready,inventory={xp=3,coins=1},ends={},serverNow=100}},ui,action)
  local result={};for _,b in ipairs(f.buttons)do result[b.Name]=b end;return result
 end
 return f
@@ -91,6 +92,18 @@ for _,narrow in ipairs({false,true})do
    buttons=f.saved(false,narrow);buttons['Activate'..kind].callback();check(f.sent==2,'Unavailable current saved boost callback sent')
   end
  end
+ local capped=fixture()
+ local prev=capped.saved(true,narrow,99)
+ local buttons=capped.saved(true,narrow,100)
+ prev.ActivateXP.callback();buttons.ActivateXP.callback();buttons.BuyXP.callback()
+ check(capped.sent==0 and not buttons.ActivateXP.Interactable and not buttons.ActivateXP.Selectable,'Max level consumed saved XP')
+ check(buttons.BuyXP.Text=='MAX LEVEL' and not buttons.BuyXP.Interactable,'Max level offered XP')
+ buttons.ActivateCoins.callback()
+ check(capped.sent==1 and capped.actions[1][2]=='coins','Max level blocked coins')
+ local fresh=fixture();local max=fresh.saved(true,narrow,100)
+ check(#fresh.jobs==3,'Max level requested XP price')
+ local below=fresh.saved(true,narrow,99)
+ check(#fresh.jobs==4 and below.ActivateXP.Interactable,'XP stayed blocked below cap')
 end
 print('PASS',n,'full Shop.Render/Clear saved callback assertions; mocked UI/API')
 '''
@@ -110,5 +123,7 @@ if __name__=='__main__':
   run(code.replace('and shop.ready then','and true then'),'Unavailable ledger submitted legacy activation')
   run(code.replace('or "Not active"','or "ACTIVE"'),'Active/inactive timer incorrect')
 
+  run(full_code(source.replace('if not capped and revision','if revision')),'Max level consumed saved XP')
+  run(full_code(source.replace('if capped or owned or not configured','if owned or not configured')),'Max level offered XP')
   for old,new,error in [('revision==generation and b and b.Parent and shop.ready','b and b.Parent and shop.ready','Stale saved callback sent after clear: XP'),('revision==generation and b and b.Parent and shop.ready','revision==generation and shop.ready','Stale saved callback sent after detach: XP')]:
    assert source.count(old)==1;run(full_code(source.replace(old,new)),error)

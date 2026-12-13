@@ -122,7 +122,7 @@ local function testBeamEnd(p,s,now,ended)
   end
   s.voice.nextCast=math.max(s.voice.nextCast or 0,ready)
   s.nextCast=math.max(s.nextCast or 0,ready)
-  effect:FireAllClients("TestBeamEnd",nil,p.UserId)
+  effect:FireAllClients("TestBeamEnd",nil,p.UserId,s.testBeamSequence)
   return true
  end
  return false
@@ -162,10 +162,14 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  micReady=s.micReady,
  conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
  testBeamAvailable=s.testBeamAvailable==true,testBeamDamageAvailable=s.testBeamAvailable==true,
+ testBeamLevel=s.testBeam and s.testBeam.level,testBeamEffectivePower=s.testBeam and s.testBeam.effectivePower,
  testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil}
  if changedOnly and StateSnapshot.Equal(packet,s.lastStatePacket) then return end
  local snapshot=StateSnapshot.Copy(packet)
  -- Timestamp only outgoing packets. Time alone does not change the boost ledger.
+ if packet.testBeamCooldown>0 then
+  packet.testBeamReadyAt=workspace:GetServerTimeNow()+math.max(0,s.testBeamReadyAt-os.clock())
+ end
  packet.shop.serverNow=os.time()
  stateRemote:FireClient(p,packet)
  s.lastStatePacket=snapshot
@@ -221,9 +225,20 @@ Commerce.Start(function(p)
  local s=sessions[p]
  return s~=nil and s.canSave and not s.testBaseline and not localFixture and not RunService:IsStudio()
 end,state)
+-- VIP adds one point per ten base points, independent of timed boosts.
+-- Keep sub-point remainders per currency in this session only.
+local function rewardAmount(p,s,kind,amount)
+ local reward=math.max(0,math.floor(amount*Commerce.Multiplier(p,kind)))
+ if amount<=0 or not Entitlements.HasEncore(p) then return reward end
+ local carry=s.vipRemainder or {}
+ s.vipRemainder=carry
+ local points=(carry[kind] or 0)+math.floor(amount)
+ carry[kind]=points%10
+ return reward+math.floor(points/10)
+end
 local function coins(p,amount)
  local s=sessions[p];if not s then return 0 end
- local reward=math.max(0,math.floor(amount*Commerce.Multiplier(p,"coins")))
+ local reward=rewardAmount(p,s,"coins",amount)
  local before=s.data.coins
  s.data.coins=math.min(1000000000,s.data.coins+reward);return s.data.coins-before
 end
@@ -234,9 +249,8 @@ local function syncHealth(p,full)
 end
 local function xp(p,amount)
  local s=sessions[p];if not s then return 0 end
- amount=amount*Commerce.Multiplier(p,"xp")
  local d=s.data;if d.level>=Config.MaxLevel then return 0 end
- local credited=math.max(0,math.floor(amount))
+ local credited=rewardAmount(p,s,"xp",amount)
  d.xp+=credited;local before=d.level
  while d.level<Config.MaxLevel and d.xp>=Config.XPToNext(d.level) do d.xp-=Config.XPToNext(d.level);d.level+=1 end
  if d.level==Config.MaxLevel then credited-=d.xp;d.xp=0 end
@@ -1092,7 +1106,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0)
    ok,reason=testBeam.Start(p,s,authorized,localFixture,now,arg,Config.Gear.Multiplier(s.data))
    if ok then s.lastTravelCombatAt=now end
-   state(p,ok and "Silent beam test · isolated test damage · no saved rewards" or reason)
+   state(p,ok and "Test damage only. No saves." or reason)
   end
   return
  end
@@ -1155,8 +1169,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  elseif verb=="MicroSpeaker" then microSpeaker(p,s,true)
  elseif verb=="Megaphone" then megaphone(p,s,true)
  elseif verb=="VendorPurchase" then vendorPurchase(p,s,arg)
- elseif verb=="ShopPurchase" then Commerce.Prompt(p,arg)
- elseif verb=="ActivateBoost" then Commerce.Activate(p,arg)
+ elseif verb=="ShopPurchase" then
+  if arg=="XP" and s.data.level>=Config.MaxLevel then state(p,"Max level reached. XP boosts are unavailable.")
+  else Commerce.Prompt(p,arg) end
+ elseif verb=="ActivateBoost" then
+  if arg=="xp" and s.data.level>=Config.MaxLevel then state(p,"Max level reached. Your XP boost is still saved.")
+  else Commerce.Activate(p,arg) end
  elseif verb=="ShopRefresh" then task.spawn(Commerce.Load,p)
  elseif verb=="SetCustomColor" then
   local hex=ShopCatalog.Hex(arg)
@@ -1219,9 +1237,9 @@ do
    end
    local protocol=s.sustained and s.sustained.protocol
    local remaining=10-(os.clock()-(s.lastTravelCombatAt or -math.huge))
-   if s.testBeam or s.voice.capture or (protocol and protocol.active) or remaining>0 then
-    return "Travel unavailable during combat. Wait 10 seconds after combat ends."
-   end
+   local combatNotice="Travel unavailable during combat. Wait 10 seconds after combat ends."
+   if s.testBeam or s.voice.capture or (protocol and protocol.active) then return combatNotice end
+   if remaining>0 then return combatNotice,remaining,s.lastTravelCombatAt end
    if Commerce.Busy(p) then return "Wait for your purchase to finish saving before travelling." end
   end
   travel.SetPreparation(function(p,character,requireSave,transferring)
@@ -1300,7 +1318,7 @@ local function joined(p)
  s.characterAddedConnection=p.CharacterAdded:Connect(spawn);if p.Character then task.spawn(spawn,p.Character) end
  stepVoiceEligibility(p,s,os.clock());dispatchVoiceEligibility(os.clock())
  state(p,loadMessage or (Config.ResonanceLayout
-  and ("PvP past blue line once shield ends.\n"
+  and ("PvP past cyan line once shield ends.\n"
    ..(Config.ResonanceTravel and "Overworld" or "Training").." portal behind spawn.")
   or "Welcome · train for XP, unlock beam styles, and explore the coast"),nil,false,
   (localFixture or not loadMessage) and "welcome" or nil)
@@ -1500,7 +1518,7 @@ task.spawn(function()
      for _,viewer in ipairs(Players:GetPlayers()) do
       local _,root=parts(viewer)
       if root and (root.Position-preview.origin).Magnitude<=180 then
-       effect:FireClient(viewer,"TestBeam",preview.origin,p.UserId,beamColor(p,s),preview.direction,length,preview.width,nil,preview.level)
+       effect:FireClient(viewer,"TestBeam",preview.origin,p.UserId,beamColor(p,s),preview.direction,length,preview.width,nil,preview.level,s.testBeamSequence)
       end
      end
     end

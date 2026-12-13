@@ -34,12 +34,11 @@ for _,width in ipairs({288,328,358,592,672})do
  check(not string.find(text,'Train at the',1,true),'Repeated training direction')
  check(string.find(text,'CURRENT BEAM',1,true),'Stats removed')
  local top=table.remove(cards,1)
- check(top.height==(automatic and 86 or 70) and #top.children==(automatic and 4 or 3),'Next unlock must share the first card with Gear')
+ check(top.height==70 and #top.children==3,'Next unlock must share the first card with Gear')
  check(top.children[1].text==(level==100 and (automatic and 'BEAM SOUNDS' or 'BEAM STYLES') or (automatic and 'NEXT SOUND' or 'NEXT STYLE')),'Milestone heading was wrong')
  check(top.children[2].text==(level==100 and 'All unlocked' or 'Cap · Lv 100'),'Next unlock or cap was wrong')
  if automatic then
-  check(top.children[4].text=='NOW · NO STYLE SOUND','Missing starter sound status')
-  check(string.find(cards[1].children[1].text,'NO STYLE SOUND',1,true)~=nil,'Starter card did not disclose missing sound')
+  check(string.find(cards[1].children[1].text,'NO STYLE SOUND',1,true)==nil,'Playable starter sound was mislabeled')
   check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)==nil,'Configured sound was mislabeled')
  end
  check(top.children[3].text=='VIEW GEAR' and top.children[3].size[2]==(narrow and 92 or 112) and top.children[3].size[4]==44,'Gear shortcut was removed')
@@ -66,7 +65,7 @@ for _,width in ipairs({288,328,358,592,672})do
 end
 draw({level=100,sound='cap'},true,{})
 check(cards[1].height==70 and #cards[1].children==3,'Configured equipped sound retained no-style-sound milestone')
-check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)~=nil,'Unequipped starter lost its no-style-sound label')
+check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)==nil,'Unequipped starter sound was mislabeled')
 local Enum={PreferredInput={Gamepad='gamepad',Touch='touch',KeyboardAndMouse='keyboard'}}
 local function settings(preferredInput,touchSupported,sustainedControl,hall,travel,linked)
  messages={};local sustainedRules={MaxDuration=4,Cooldown=5};local mic={status='Microphone ready'}
@@ -130,10 +129,10 @@ if '--negative-controls' in sys.argv:
  for old,new,message in [
    ('local milestone=card(noStyleSoundEquipped and 86 or 70)','local milestone=card(140)','Next unlock must share the first card with Gear'),
    ('function() toggleTab("Style") end)','function() toggleTab("Map") end)','Gear shortcut did not open Gear'),
-   ('label(milestone,"NOW · NO STYLE SOUND",','label(milestone,"",','Missing starter sound status'),
+   ('not attackAudioSettings.FallbackForLevel(style.level)','not attackAudioSettings.AssetForLevel(style.level)','Next unlock must share the first card with Gear'),
    ('gamepad and "RB/R1" or touch and "Tap BEAMS"', 'touch and "Tap BEAMS"', 'Controller beam key missing'),
    ('local touch=UIS.PreferredInput==Enum.PreferredInput.Touch', 'local touch=UIS.TouchEnabled', 'Keyboard help wrong on hybrid device'),
-   ('sustainedRules and not attackAudioSettings.AssetForLevel(s.level)','sustainedRules','Configured sound was mislabeled'),
+   ('sustainedRules and not attackAudioSettings.FallbackForLevel(s.level)','sustainedRules and not attackAudioSettings.AssetForLevel(s.level)','Playable starter sound was mislabeled'),
  ]:
   assert old in source
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)

@@ -69,9 +69,9 @@ local function signFace(plate,face)
  return gui
 end
 
-local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
- local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
+local function lettering(plate,title,body,accent,face)
  local gui=signFace(plate,face)
+ if face==Enum.NormalId.Back then gui.Name="ArrivalFace" end
  local header=Instance.new("TextLabel")
  header.Size=UDim2.fromScale(.94,.58)
  header.Position=UDim2.fromScale(.03,.05)
@@ -87,24 +87,60 @@ local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  sub.TextColor3=paper
  sub.Text=body
  sub.Parent=gui
- return plate,sub
+ return sub,header
 end
 
-local function speaker(parent,x,z,face,spec)
+local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
+ local plate=box(parent,name,x,y,z,w,h,.45,ink,false)
+ return plate,lettering(plate,title,body,accent,face)
+end
+
+-- Two inward-facing chevrons frame the return lane on the cabinet backs.
+local function returnBaffle(cabinet,side)
+ local gui=signFace(cabinet,Enum.NormalId.Front)
+ gui.Name="PortalGuide"
+ gui.MaxDistance=125
+ local function strip(x,y,w,h,angle,color)
+  local bar=Instance.new("Frame")
+  bar.AnchorPoint=Vector2.new(.5,.5)
+  bar.Position=UDim2.fromScale(x,y)
+  bar.Size=UDim2.fromScale(w,h)
+  bar.Rotation=angle
+  bar.BorderSizePixel=0
+  bar.BackgroundColor3=color
+  bar.Parent=gui
+ end
+ strip(.5,.5,.89,.86,0,slate)
+ strip(.5,.5,.82,.65,0,ink)
+ for i=1,5 do
+  strip(.5-side*.24,.32+i*.06,.19,.018,0,trim)
+ end
+ for i=0,1 do
+  for _,half in {-1,1} do
+   strip(.5+side*(.04+.18*i),.5+half*.096,.21,.053,-half*side*45,i==0 and routeBlue or blue)
+  end
+ end
+end
+
+local cabinetBlue=Color3.fromRGB(74,96,124)
+local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
- box(parent,"SpeakerCover",x,height/2,z,width,height,depth,ink,true)
- local front=z+face*(depth/2+.06)
+ local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true)
+ if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
+ -- Outer banks use the cabinet itself as the baffle. Seat the drivers against it.
+ local front=z+face*(depth/2+(outerBay and 0 or .12))
  -- The visible baffles are flush with the solid cover and never catch the player.
- box(parent,"Baffle",x,height/2,front,width-2,height-1.1,.12,slate,false)
+ if not outerBay then box(parent,"Baffle",x,height/2,front-face*.06,width-2,height-1.1,.12,ink,false) end
  for _,y in ipairs({height*.31,height*.69}) do
   local cone=block(parent,"SpeakerCone",Vector3.new(.16,height*.33,height*.33),
-   CFrame.new(x,y,front+face*.15)*CFrame.Angles(0,math.pi/2,0),trim,false)
+   CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),trim,false)
   cone.Shape=Enum.PartType.Cylinder
   local center=block(parent,"DustCap",Vector3.new(.19,height*.2,height*.2),
-   CFrame.new(x,y,front+face*.28)*CFrame.Angles(0,math.pi/2,0),ink,false)
+   CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
   center.Shape=Enum.PartType.Cylinder
  end
- box(parent,"SpeakerHeader",x,height-.65,front+face*.19,width-5,.26,.16,gold,false,neon)
+ -- Trace the silhouette from every approach, above the return arrows.
+ box(parent,"SpeakerHeader",x,height-.4,z,width+.16,.36,depth+.4,gold,false)
 end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
@@ -112,12 +148,16 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  local overworldGate=apron and crossPlace
  if apron then
   box(parent,name.."Deck",apron.x,y+.035,apron.z,apron.width,.06,apron.depth,slate,false)
-  local stripe=.32
+  local stripe=.78
   local front=apron.z-apron.depth/2
   box(parent,"SafeApronThreshold",apron.x,y+.072,front+stripe/2,apron.width,.012,stripe,blue,false)
   for _,side in ipairs({-1,1}) do
    local edge=apron.x+side*(apron.width-stripe)/2
    box(parent,"SafeApronEdge",edge,y+.072,apron.z+stripe/2,stripe,.012,apron.depth-stripe,blue,false)
+   -- Echo the rally waveform on the safe side, clear of the spawn disc.
+   for i,length in ipairs({1.2,2.1,1.2}) do
+    box(parent,"BoundaryBeat",apron.x+side*(6.6+i*1.15),y+.072,front+stripe+.35+length/2,.62,.012,length,blue,false)
+   end
   end
  else
   box(parent,name.."Deck",x,y+.03,z-3,19,.06,22,slate,false)
@@ -183,19 +223,24 @@ local hall=Layout.Hall
 box(arena,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
 local edgeX,edgeZ=hall.width/2,hall.depth/2
 local routeTurn=Layout.HallEntry.z
+local stripeWidth,innerLane=2,18
+local outerLane=edgeX-30
+local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
- local outerLane=edgeX-30
  box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
  box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-2,ink,true)
- box(arena,"SideTrack",side*(edgeX-15),.035,0,.5,.06,hall.depth-30,gold,false)
- box(arena,"TrainingLane",side*outerLane,.035,0,.28,.06,routeTurn*2,routeBlue,false)
- box(arena,"TrainingTurn",side*(outerLane+Layout.Apron.halfWidth)/2,.035,routeTurn,
-  outerLane-Layout.Apron.halfWidth,.06,.28,routeBlue,false)
- -- Two direct routes bypass the central desk. The south split meets the
- -- blue threshold without forcing a fight through the protected entry.
+ box(arena,"SideTrack",side*(edgeX-15),.035,0,2.25,.06,hall.depth-30,gold,false)
+ -- Let each stripe end at its neighbor's edge to avoid coplanar paint.
+ box(arena,"TrainingLane",side*outerLane,.035,stripeWidth/4,stripeWidth,.06,routeTurn*2+stripeWidth/2,routeBlue,false)
+ box(arena,"TrainingTurn",side*(turnEnd+Layout.Apron.halfWidth)/2,.035,routeTurn,
+  turnEnd-Layout.Apron.halfWidth,.06,stripeWidth,routeBlue,false)
  for _,z in {-176,176} do
-  box(arena,"CenterLane",side*18,.035,z,.28,.06,330,routeBlue,false)
-  box(arena,"BayCrossing",side*190,.035,z,344,.06,.28,routeBlue,false)
+  -- Retain the desk opening and stage setback. Join the south leg to the entry.
+  local startZ,endZ=-341,-11
+  if z>0 then startZ,endZ=11,routeTurn-stripeWidth/2 end
+  box(arena,"CenterLane",side*innerLane,.035,(startZ+endZ)/2,stripeWidth,.06,endZ-startZ,routeBlue,false)
+  box(arena,"BayCrossing",side*(innerLane+outerLane)/2,.035,z,
+   outerLane-innerLane-stripeWidth,.06,stripeWidth,routeBlue,false)
  end
  for _,z in {-250,0,250} do
   box(arena,"WallLight",side*(edgeX-2.06),12,z,.11,.35,112,trim,false)
@@ -213,8 +258,8 @@ stage.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
 stage.Parent=arena
 local stageZ=-edgeZ
 box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false)
-box(stage,"StageApron",0,19,stageZ-25,284,2,50,trim,false)
-box(stage,"StageBack",0,48,stageZ-51,220,62,6,ink,false)
+box(stage,"StageApron",0,19,stageZ-24,284,2,48,trim,false)
+box(stage,"StageBack",0,48.5,stageZ-51,220,61,6,ink,false)
 box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
 box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
 box(stage,"DisplayCabinet",0,55,stageZ-43,142,53,5,slate,false)
@@ -224,7 +269,7 @@ for _,side in {-1,1} do
  local low=Vector3.new(side*139,20,front)
  local high=Vector3.new(side*80,98,front)
  stageBar(stage,"CanopyColumn",low,high,13,10,shell)
- stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4),high+Vector3.new(0,0,4),3,2,fascia)
+ stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4.2),high+Vector3.new(0,0,4.2),3,2,fascia)
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
@@ -241,6 +286,47 @@ for i=2,#wave do
   Vector3.new(to.X,to.Y,stageZ-39.4),2.7,.4,amber)
 end
 
+local function seats(tier,side,row)
+ -- One static face per riser. The gaps between blocks mark the aisles.
+ local surface=Instance.new("SurfaceGui")
+ surface.Name="Seating"
+ surface.Face=side<0 and Enum.NormalId.Right or Enum.NormalId.Left
+ surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+ surface.CanvasSize=Vector2.new(tier.Size.Z*4,28)
+ surface.LightInfluence=.65
+ surface.Active=false
+ local gaps={NumberSequenceKeypoint.new(0,0)}
+ for i=1,5 do
+  local x=i/6
+  table.insert(gaps,NumberSequenceKeypoint.new(x-.018,0))
+  table.insert(gaps,NumberSequenceKeypoint.new(x,1))
+  table.insert(gaps,NumberSequenceKeypoint.new(x+.018,0))
+ end
+ table.insert(gaps,NumberSequenceKeypoint.new(1,0))
+ local spacing=NumberSequence.new(gaps)
+ local accent=side<0 and Color3.fromRGB(219,164,81) or Color3.fromRGB(76,184,202)
+ for i=-3,3 do
+  local back=Instance.new("Frame")
+  back.Name="Bank"
+  back.BorderSizePixel=0
+  back.Position=UDim2.new(.5,i*156-68,0,2)
+  back.Size=UDim2.fromOffset(136,13)
+  back.BackgroundColor3=Color3.new(1,1,1)
+  local band=Instance.new("UIGradient")
+  band.Transparency=spacing
+  band.Color=ColorSequence.new((i+row)%3==0 and accent or Color3.fromRGB(85,108,145))
+  band.Parent=back
+  local pan=back:Clone()
+  pan.Name="SeatEdge"
+  pan.Position=back.Position+UDim2.fromOffset(0,15)
+  pan.Size=UDim2.fromOffset(136,5)
+  pan.BackgroundColor3=Color3.new(.6,.68,.75)
+  pan.Parent=surface
+  back.Parent=surface
+ end
+ surface.Parent=tier
+end
+
 for _,side in {-1,1} do
  local gallery=Instance.new("Model")
  gallery.Name=side<0 and "WestGallery" or "EastGallery"
@@ -248,14 +334,36 @@ for _,side in {-1,1} do
  gallery.Parent=arena
  local z=-116
  for i=0,2 do
-  local width,height=48-i*12,18+i*7
-  box(gallery,"GalleryTier",side*(edgeX+48-width/2),height/2,z,width,height,300-i*10,
-   i==1 and slate or shell,false)
+  -- Stack instead of nesting the slabs so the outer faces never share depth.
+  local width,height=48-i*12,i==0 and 18 or 7
+  local tier=box(gallery,"GalleryTier",side*(edgeX+48-width/2),18+i*7-height/2,z,
+   width,height,300-i*10,i==0 and shell or ink,false)
+  if i>0 then seats(tier,side,i) end
+ end
+ -- Aisles line up with the second gap either side of center (156 px at 4 px/stud).
+ for _,offset in {-58.5,58.5} do
+  local low=Vector3.new(side*(edgeX+2),15.2,z+offset)
+  local high=Vector3.new(side*(edgeX+24),29.2,z+offset)
+  block(gallery,"GalleryAisle",Vector3.new(4.5,6.2,(high-low).Magnitude),
+   CFrame.lookAt((low+high)/2,high),trim,false)
  end
  local canopyDepth=264
  if side<0 then
   box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
-  box(gallery,"GalleryFascia",side*(edgeX+1),49,z,2,2,282,fascia,false)
+  box(gallery,"GalleryFascia",side*(edgeX+.8),49,z,2,2,281.6,fascia,false)
+  -- Twin gold harp frames rise from the canopy above the west supports.
+  for _,span in {-1,1} do
+   local peak=Vector3.new(-edgeX-41,76,z+span*43)
+   for _,offset in {0,128} do
+    local base=Vector3.new(peak.X,50,z+span*offset)
+    block(gallery,"HarpChord",Vector3.new(3,2.5,(peak-base).Magnitude+1),
+     CFrame.lookAt((base+peak)/2,peak),amber,false)
+   end
+   for i=1,3 do
+    local rise=(peak.Y-50)*i/4
+    box(gallery,"HarpString",peak.X,50+rise/2,z+span*(128-85*i/4),1.2,rise,1.2,fascia,false)
+   end
+  end
  else
   -- The outer ledger retains the pier tie; the exposed pitches form the soffit.
   box(gallery,"AcousticLedger",edgeX+41,49,z,8,4,canopyDepth,shell,false)
@@ -269,7 +377,15 @@ for _,side in {-1,1} do
  for _,offset in {-128,0,128} do
   local pierZ=z+offset
   box(gallery,"GalleryPier",side*(edgeX+41),39.5,pierZ,5,15,7,trim,false)
-  if side>0 then
+  if side<0 then
+   -- Fans carry the wide eave. Stay outside the wall and clear of the seats.
+   local foot=Vector3.new(-edgeX-41,33,pierZ)
+   for _,wing in {-1,1} do
+    local tip=Vector3.new(-edgeX-4,47.5,math.clamp(pierZ+wing*32,z-137,z+137))
+    block(gallery,"EaveStrut",Vector3.new(2.1,2.6,(tip-foot).Magnitude),
+     CFrame.lookAt((tip+foot)/2,tip),amber,false)
+   end
+  else
    local top=roofHeight(pierZ)-1.1
    local foot=Vector3.new(edgeX+41,47,pierZ)
    local head=Vector3.new(foot.X,top,pierZ)
@@ -304,10 +420,11 @@ for _,bay in ipairs(Layout.Bays) do
  group.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  group.Parent=arena
  bays[bay]=group
- disk(group,"RecordOuter",Vector3.new(bay.x,.035,bay.z),67,.06,slate)
- disk(group,"RecordGroove",Vector3.new(bay.x,.067,bay.z),55,.06,trim)
- disk(group,"RecordInner",Vector3.new(bay.x,.099,bay.z),53.5,.06,slate)
- disk(group,"RecordLabel",Vector3.new(bay.x,.131,bay.z),20,.06,deck)
+ -- Keep the record stack above the crossing lane tops (y=.065).
+ disk(group,"RecordOuter",Vector3.new(bay.x,.075,bay.z),67,.06,slate)
+ disk(group,"RecordGroove",Vector3.new(bay.x,.107,bay.z),55,.06,trim)
+ disk(group,"RecordInner",Vector3.new(bay.x,.139,bay.z),53.5,.06,slate)
+ disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,deck)
 end
 for _,cover in ipairs(Layout.Speakers) do
  local nearest,distance
@@ -315,7 +432,7 @@ for _,cover in ipairs(Layout.Speakers) do
   local d=(cover.x-bay.x)^2+(cover.z-bay.z)^2
   if not distance or d<distance then nearest,distance=bay,d end
  end
- speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover)
+ speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover,nearest.x~=0 and cover.width==16)
 end
 
 -- The two entrance cabinets carry lighting booms over the first combat bay.
@@ -362,16 +479,34 @@ local signZ=edgeZ-54
 for _,x in {24,32} do
  box(rally,"SignBracket",x,11.15,signZ,.45,2.3,.6,trim,false)
 end
-sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+local rallyBoard,rallyHint=sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+
+-- Paired Halls have no NPC opponents. Keep the existing sign useful between matches.
+if crossPlace then
+ local players=game:GetService("Players")
+ local function updateRally(leaving)
+  local count=0
+  for _,player in players:GetPlayers() do
+   if player~=leaving then count+=1 end
+  end
+  rallyHint.Text=count<2 and "SOLO? TRAIN IN OVERWORLD" or "MEET AT THE GOLD PULSE"
+ end
+ players.PlayerAdded:Connect(function() updateRally() end)
+ players.PlayerRemoving:Connect(updateRally)
+ updateRally()
+end
+local _,returnTitle=lettering(rallyBoard,trainingDestination,"AT SPAWN  →",blue,Enum.NormalId.Front)
+-- Keep the first letter clear of the left status stack on approach.
+returnTitle.Size=UDim2.fromScale(.76,.56)
+returnTitle.Position=UDim2.fromScale(.20,.05)
 
 local console=Layout.Desk
 box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
 box(arena,"ConsoleShell",0,8.15,0,29.5,1,8.5,trim,false)
-for _,side in ipairs({-1,1}) do
- for i=1,8 do
-  local h=1+(i%3)*.63
-  box(arena,"ChannelMeter",i*2.6-11.7,5.7,side*4.05,.5,h,.14,gold,false)
- end
+-- Each meter shows through both faces of the opaque desk.
+for i=1,8 do
+ local h=1+(i%3)*.63
+ box(arena,"ChannelMeter",i*2.6-11.7,5.7,0,.5,h,console.depth+.24,gold,false)
 end
 local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
  console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD",trainingDestination.." BEHIND YOU",blue,Enum.NormalId.Back)
@@ -391,16 +526,22 @@ for _,side in {-1,1} do
  end
 end
 -- Keep the plate above the touch HUD and west of the center duel lane.
-local entrySignX,entrySignY,entrySignZ=-9.35,13.45,Layout.Apron.startZ-5
-local supportZ=entrySignZ-.33
-for _,side in {-1,1} do
- local postX=-12+side*7
- box(arena,"ApronSignPost",postX,4.05,supportZ,.42,8.1,.42,trim,true)
- stageBar(arena,"ApronSignSupport",Vector3.new(postX,7.96,supportZ),
-  Vector3.new(entrySignX+side*4.65,entrySignY-1.42,supportZ),.42,.42,trim)
+-- A single outboard mast leaves the full width of the spawn approach clear.
+local entrySignX,entrySignY,entrySignZ=-12.6,14.55,Layout.Apron.startZ-11
+do
+ local mastX=entrySignX-9
+ local left,right=mastX-.675,entrySignX+5.7
+ local beamY=entrySignY-2.3
+ local height=beamY-.25
+ box(arena,"ApronSignPost",mastX,height/2,entrySignZ,1.35,height,1.05,slate,true)
+ box(arena,"ApronSignRail",(left+right)/2,beamY,entrySignZ,right-left,.5,.74,slate,false)
+ box(arena,"ApronSignLight",mastX,height/2,entrySignZ+.55,.21,height-1.2,.05,blue,false,neon)
+ box(arena,"ApronSignEdge",entrySignX+1,beamY,entrySignZ+.40,8.8,.10,.06,blue,false,neon)
 end
-sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,10.6,3.5,
- "RESONANCE HALL","CROSS LINE FOR PvP",blue,Enum.NormalId.Back)
+local apronBoard=sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,11.4,4.1,
+ "RESONANCE HALL","PvP PAST CYAN LINE",blue,Enum.NormalId.Back)
+
+lettering(apronBoard,"SPAWN","SAFE INSIDE CYAN LINE",blue,Enum.NormalId.Front)
 
 local entry=Layout.HallEntry
 disk(arena,"SpawnMark",Vector3.new(entry.x,.075,entry.z),11,.06,slate)
@@ -426,7 +567,7 @@ if crossPlace then
  world.Parent=workspace
  local point=Vector3.new(entry.x,3.8,entry.z)
  crossPlace.BindArrival(CFrame.lookAt(point,point-Vector3.zAxis),
-  "PvP beyond the blue line. Overworld portal behind spawn.")
+  "PvP beyond the cyan line. Overworld portal behind spawn.")
  return
 end
 

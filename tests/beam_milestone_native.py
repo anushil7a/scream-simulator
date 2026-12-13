@@ -73,6 +73,7 @@ local function emitter(parent)
  local e=make('ParticleEmitter','Sparks',parent);e.LightEmission=.1;e.Rate=30;e.Enabled=true
  e.Color=authored
  e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,0,0)})
+ e.Acceleration=Vector3.zAxis*15;e.VelocityInheritance=1;e.Lifetime=NumberRange.new(.5,2)
  e.Speed=NumberRange.new(1,3);return e
 end
 local starter=make('Folder','StarterBeam',templates)
@@ -91,13 +92,21 @@ for index,slashWidth in ipairs({10,3,20,5,5,20}) do
  slash.CurveSize0=15;slash.CurveSize1=-23
  slash.Texture=(index==2 or index==4 or index==5) and retainedSlash or unavailableSlash
 end
-for i=1,4 do emitter(f) end
+for i=1,4 do
+ local particle=emitter(f)
+ particle.ZOffset=-7.46
+ particle.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,19,6),NumberSequenceKeypoint.new(1,0,0)})
+ if i==2 then particle.Speed=NumberRange.new(-8,2) end
+end
 local hollow=make('Folder','HollowPurpleBeam',templates)
 local h=make('Part','Hollow Purple',hollow)
 -- A ribbon is first to exercise the engine's unspecified sibling order.
 beam(h,13.6153802872);beam(h,2.2692313194,'CoreSpine');beam(h,3.4038450718)
 beam(h,6.8076901436,'CoreFlow');beam(h,6.8076901436,'Beam1')
-for i=1,4 do emitter(h)end
+for i=1,4 do emitter(h).LightEmission=-5 end
+for _,child in ipairs(h:GetChildren()) do
+ if child:IsA('Beam') then child.LightEmission=child.Name=='Beam1' and .4 or 0 end
+end
 -- A side demo and unknown script must never become live Hollow Purple children.
 beam(make('Part','Amplified',hollow),99);make('Script','Untrusted',h)
 local game={GetService=function()return {FindFirstChild=function(_,n)if n=='VfxTemplates'then return templates end end}end}
@@ -179,10 +188,23 @@ for _,width in ipairs({1,7})do
    for _,o in ipairs(v.root:GetDescendants())do check(not o:IsA('Script'),'script cloned')end
    if level>=80 then
     check(#v.beams==5 and #v.emitters==4,'wrong hollow demo selected')
+    for _,e in ipairs(v.emitters)do
+     check(e.inst.LightEmission==.35,'Negative imported emission darkened high-tier sparks')
+     check(e.inst.LockedToPart and e.inst.Brightness==.75,'Particle drift or overexposure')
+    end
+    for _,b in ipairs(v.beams)do
+     check(b.inst.LightEmission==(if b.inst.Name=='Beam1' then .4 else .18),'High-tier ribbon contrast lost')
+     check(b.inst.Brightness==(if b.inst.Name=='CoreSpine' then 1.35 else .65),'Lost imported glare limits')
+    end
     local cores={}
     for _,entry in ipairs(v.beams)do if entry.isCore then cores[entry.inst.Name]=true end end
     check(cores.CoreSpine and cores.CoreFlow and not cores.Filament and not cores.Beam1,
      'Hollow Purple chose core layers by sibling order')
+   end
+   for _,entry in ipairs(v.emitters) do
+    local em=entry.inst
+    check(em.Acceleration.Magnitude==0 and em.VelocityInheritance==0 and math.max(math.abs(entry.baseSpeed.Min),math.abs(entry.baseSpeed.Max))*em.Lifetime.Max<=.40001
+     and (not em.Enabled or math.max(math.abs(em.Speed.Min),math.abs(em.Speed.Max))*em.Lifetime.Max<=.60001),'Column particles drift beyond shaft')
    end
    local root=v.root
    local widths,sizes={},{}
@@ -414,6 +436,21 @@ check(#r.vfx.emitters==4,'Rate cap case needs four FireBeam emitters')
 for _,entry in ipairs(r.vfx.emitters) do
  check(entry.baseRate==18 and entry.inst.Rate==15,'Initial aggregate particle rate cap missing')
 end
+local column=r.vfx.emitters[1].inst
+local before=column.clearCount or 0
+for _,length in ipairs({39.9,4,4})do
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,7,color,50,false)
+ Visuals.Animate(r,r.born+1.1,Vector3.zero,false)
+ check((column.clearCount or 0)==before+(if length==4 then 1 else 0),'Column contraction clear mismatch')
+end
+-- Smooth aim sweeps must retire particles emitted at the longest reach.
+local prior=column.clearCount
+for frame,length in ipairs({48,46,47,46,44,43,42,40,40})do
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,7,color,50,false)
+ Visuals.Animate(r,r.born+1.1+frame/30,Vector3.zero,false)
+ local clears=if frame<5 then 0 elseif frame<8 then 1 else 2
+ check(column.clearCount==prior+clears,'Gradual shortening left stale column particles or cleared on jitter')
+end
 manager:Destroy();Visuals.Clear();check(Visuals.Budget()==0,'cleanup')
 local clipped=Visuals.Create()
 local fullWidths={}
@@ -425,10 +462,21 @@ for _,len in ipairs({40,.1,3.5,40}) do
   local scale=entry.isCore and 1 or math.min(1,len/10)
   check(near(entry.inst.Width0,fullWidths[i]*scale),'Clipped wall hit retained an oversized decorative ribbon')
  end
+ for _,entry in ipairs(clipped.vfx.emitters) do
+  local em=entry.inst
+  if len==.1 then check(em.clearCount==1,'Point-blank cutoff left live smoke') end
+  check(em.Enabled==(len>=2.5),'Point-blank smoke persisted or failed to recover')
+  if em.Enabled then
+   check(em.ZOffset==0,'Camera depth separated smoke from the beam')
+   for _,kp in ipairs(em.Size.Keypoints) do
+    check(kp.Value+kp.Envelope<=5*.48+.0001,'Particle envelope exceeded shaft budget')
+   end
+  end
+ end
  for _,off in ipairs(clipped.vfx.attOffsets) do
   local pos=off.att.Position
   local sideways=off.midFrac and math.sqrt(pos.Y^2+pos.Z^2) or math.abs(pos.X)
-  check(sideways<=math.min(5,len*.5)*.58,'Imported lightning anchor stayed away from a clipped shaft')
+  check(sideways<=math.min(5,len*.5)*.29,'Imported lightning anchor stayed away from a clipped shaft')
  end
  for _,entry in ipairs(clipped.vfx.slashes) do
   local cap=math.min(5*.22,len*.08)
@@ -458,6 +506,10 @@ for _,level in ipairs({10,50,100}) do
  check(overflow.dead,'Idle template cap retained a second spare of one style')
  local nextCast=Visuals.Create()
  Visuals.Update(nextCast,Vector3.zero,Vector3.zAxis,20,5,base,level,false)
+ if level==50 then
+  Visuals.Animate(nextCast,nextCast.born+.5,Vector3.zero,false,true,false)
+  check(nextCast.vfx==old and emitter.clearCount==cleared+1,'Pooled cast inherited stale column reach')
+ end
  Visuals.Animate(nextCast,nextCast.born+.6,vec(0,0,125),false,true,false)
  check(nextCast.vfx==old and old.root.Parent==workspace,'New cast rebuilt its matching template')
  local widest=0
@@ -534,6 +586,30 @@ for _,level in ipairs({60,100}) do
  check(#rig.parts==count and beamMounts==initial+1+contactCount+count,'Pooled beam did not fully remount')
  Visuals.Destroy(rig);Visuals.Clear()
 end
+do
+ local rig=Visuals.Create()
+ local tint=Color3.fromRGB(40,160,220)
+ for tier=1,10 do
+  for _,length in ipairs({1,9,40}) do
+   Visuals.Update(rig,Vector3.zero,Vector3.zAxis,length,5,tint,tier*10,false)
+   for _,quiet in ipairs({false,true}) do
+    Visuals.Animate(rig,rig.born+.6,Vector3.zero,quiet,true,false,false,false,nil,true)
+    for _,slot in ipairs({1,2,quiet and 4 or 5}) do
+     local part=rig.parts[slot]
+     check(part.Parent==workspace and part.LocalTransparencyModifier==0 and part.Color==tint
+      and part.Material==(quiet and Enum.Material.SmoothPlastic or Enum.Material.Neon)
+      and part.Transparency>=.38 and part.Transparency<.7,'Native renderer hides or recolors a caster contour')
+    end
+    if quiet then check(#rig.parts==4 and (not rig.vfx or rig.vfx.root.Parent==nil),'Native quiet caster kept template or optional geometry') end
+    if tier==10 and not quiet then
+     for _,entry in ipairs(rig.vfx.beams) do check(entry.inst.Enabled==entry.isCore,'Caster finale kept overlapping native ribbons') end
+     for _,entry in ipairs(rig.vfx.emitters) do check(not entry.inst.Enabled,'Caster finale kept native haze') end
+    end
+   end
+  end
+ end
+ Visuals.Destroy(rig);Visuals.Clear()
+end
 print('PASS '..checks..' native-builder/manager milestone checks; Instance doubles, NOT native Studio')
 '''
 def run(source):
@@ -549,6 +625,15 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('emitter.LightEmission=.35','emitter.LightEmission=-5','Negative imported emission darkened high-tier sparks'),
+ ('source.Name=="CoreFlow",.18','source.Name=="CoreFlow",.55','High-tier ribbon contrast lost'),
+ ('if not particles and em.Enabled then em:Clear() end','if not particles and em.Enabled and showSecondary==false then em:Clear() end','Point-blank cutoff left live smoke'),
+ ('showSecondary and length>=math.max(1,width*.5)','showSecondary','Point-blank smoke persisted or failed to recover'),
+ ('emitter.ZOffset=0','emitter.ZOffset=-7.46','Camera depth separated smoke from the beam'),
+ ('width*.48/entry.maxSize','width*4.8/entry.maxSize','Particle envelope exceeded shaft budget'),
+ ('local offsetWidth=math.min(width,length*.5)*.48','local offsetWidth=math.min(width,length*.5)','Imported lightning anchor stayed away from a clipped shaft'),
+ ('suppressSecondary or (casterProfile and tier==10)','suppressSecondary','Caster finale kept overlapping native ribbons'),
+ ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=1\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
  ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
  ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
  ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),
@@ -563,6 +648,15 @@ controls=[
   'if helixFirst or i>semanticCollarEnd then p.Color=detailTint end','Changed equipped color did not rebuild both helix tints'),
  ('if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end',
   'if not helixFirst or i<helixFirst or i>helixLast then p.Color=detailTint end','Native tint diluted the sonic wave'),
+ ('math.max(math.abs(emitter.Speed.Min),math.abs(emitter.Speed.Max))','math.abs(emitter.Speed.Max)','Column particles drift beyond shaft'),
+ ('if drift>.4 then','if false then','Column particles drift beyond shaft'),
+ ('emitter.Acceleration=Vector3.zero','emitter.Acceleration=Vector3.zAxis','Column particles drift beyond shaft'),
+ ('emitter.LockedToPart=true','emitter.LockedToPart=false','Particle drift or overexposure'),
+ ('then 1.35 else .65','then 10 else .65','Lost imported glare limits'),
+ ('vfx.particleReach=nil','vfx.particleReach=vfx.particleReach','Pooled cast inherited stale column reach'),
+ ('local peak=vfx.particleReach or length','local peak=vfx.length or length','Gradual shortening left stale column particles or cleared on jitter'),
+ ('elseif clipped then length else math.max(peak,length)','else math.max(peak,length)','Column contraction clear mismatch'),
+ ('if clipped and em.Enabled then','if false then','Column contraction clear mismatch'),
  ('starterGlow and .2 or entry.baseLightEmission','entry.baseLightEmission','Early near-template glow washed out the tint'),
  ('       b:Destroy()\n       continue','       continue',
   'Unavailable FireBeam slash remained in the cloned render tree'),

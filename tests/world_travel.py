@@ -308,10 +308,21 @@ advance(1)
 mode="saveHit";request.OnServerEvent.emit(player)
 check(prepareCalls==3 and #attempts==originalAttempts and player.TravelStatus:find("cancelled"),"A hit during preparation escaped revalidation")
 advance(1)
+local ticks={}
+local setAttribute=player.SetAttribute
+function player:SetAttribute(key,value)
+ setAttribute(self,key,value)
+ if key=="TravelStatus" and value then
+  local tick=value:match("|Teleport in (%d+)s")
+  if tick and tick~=ticks[#ticks] then table.insert(ticks,tick) end
+ end
+end
 local started=clock
 task.delay(1,function()useCombatPortal(player);request.OnServerEvent.emit(player)end)
 mode="ready";request.OnServerEvent.emit(player);useCombatPortal(player)
 check(modeBeforeTransfer=="stopped" and prepareCalls==4 and #attempts==originalAttempts+1,"Prepared portal did not start exactly one transfer")
+check(table.concat(ticks,",")=="5,4,3,2,1","Missing or stale teleport countdown")
+check(player.TravelStatus:find("Opening the other world",1,true),"Countdown outlived dispatch")
 check(clock-started>=5-1e-9 and clock-started<=5.11,"Accepted transfer skipped its five-second channel")
 
 studio=true;game.GameId=0;game.PlaceId=0
@@ -354,6 +365,33 @@ BOOTSTRAP_PREPARATION
 local function request()button.OnServerEvent.emit(player) end
 session.lastTravelCombatAt=clock
 advance(9.99);request()
+check(player.TravelStatus:find("Retry in 1s",1,true),"Final fraction still displayed a full combat lock")
+advance(.1)
+check(not player.TravelStatus:find("Request travel again",1,true),"Retry invited before request debounce expired")
+advance(.41)
+check(player.TravelStatus:find("Request travel again",1,true) and saveCalls==0 and #attempts==0,"Expiry started travel or failed to invite retry")
+local function lock()
+ session.lastTravelCombatAt=clock
+ request()
+ check(player.TravelStatus:find("Retry in 10s",1,true),"Missing combat retry countdown")
+end
+lock();advance(1.25)
+check(player.TravelStatus:find("Retry in 9s",1,true),"Countdown failed to tick")
+advance(6.3)
+check(player.TravelStatus:find("Retry in 3s",1,true),"Late callback showed stale time")
+player.TravelStatus="newer";advance(1.1)
+check(player.TravelStatus=="newer","Stale retry replaced a newer notice")
+lock();advance(.5);session.lastTravelCombatAt=clock;advance(1)
+check(player.TravelStatus:find("combat") and not player.TravelStatus:find("Retry"),"Renewed combat continued old retry countdown")
+lock();local character=player.Character;player.Character={};advance(1.1)
+check(not player.TravelStatus,"Respawn kept old countdown")
+player.Character=character
+lock();local prior=player.TravelStatus;player.Parent=nil;advance(11)
+check(player.TravelStatus==prior and saveCalls==0 and #attempts==0,"Departed player got a travel callback")
+player.Parent=players
+lock();prior=player.TravelStatus;players.PlayerRemoving.emit(player);advance(11)
+check(player.TravelStatus==prior,"Removal signal left countdown running")
+session.lastTravelCombatAt=clock;advance(9.99);request()
 check(saveCalls==0 and player.TravelStatus:find("combat"),"Recent combat escaped the 10-second lockout")
 advance(.51);session.sustained={protocol={active=true}};request()
 check(saveCalls==0 and player.TravelStatus:find("combat"),"An active beam escaped the travel gate")
@@ -525,19 +563,30 @@ table.clear(nodes)
 marquee.Position=Vector3.new(-286.4,37.75,-284.16)
 mountOffset=Vector3.new(3.6,5.25,.315)
 bind(world,spawn)
-local stacked
+local stacked,header
+local stagedLabels={}
 for _,node in ipairs(nodes) do
  if node.Name=="ArenaDirection" then stacked=node end
+ if node.Name=="Destination" then header=node end
+ if node.class=="TextLabel" then stagedLabels[node.Text]=true end
 end
 assert(stacked and math.abs(stacked.Position.X+282.8)<.01 and stacked.Position.Y==43
  and math.abs(stacked.Position.Z+283.845)<.01 and stacked.CFrame.Target.Z>stacked.Position.Z,
  "Upper PvP blade is detached from the staged training directory")
+assert(header and header.Position.X==stacked.Position.X and header.Position.Z==stacked.Position.Z
+ and header.Size.X==stacked.Size.X and header.CFrame.Target.Z>header.Position.Z
+ and math.abs(header.Position.Y-header.Size.Y/2-stacked.Position.Y-stacked.Size.Y/2)<.001,
+ "Hall title obscures the approach instead of topping the directory")
+assert(stagedLabels["RESONANCE HALL"] and stagedLabels["PVP ARENA →"] and not stagedLabels["PVP ARENA"],"Staged Hall title missing or repeated arena label")
 table.clear(nodes)
 marquee=nil
 bind(world,Vector3.new(-300,36,-260))
+local fallback={}
 for _,node in ipairs(nodes) do
  assert(node.Name~="ArenaDirection","Fallback City gained a floating sign")
+ if node.class=="TextLabel" then fallback[node.Text]=true end
 end
+assert(fallback["RESONANCE HALL"] and fallback["PVP ARENA"],"Fallback City lost gateway labels")
 print("PASS Gateway ground probe, nonphysical parts, prompt, landing and destination sign")
 '''
 
@@ -803,7 +852,7 @@ Config.ResonanceLayout={}
 local function checkHallWelcome(welcome,destination)
  assert(welcome.key=="welcome" and not welcome.message:find("explore the coast",1,true),
   "Hall got the City welcome")
- assert(welcome.message:find("PvP past blue line",1,true),"Hall welcome lost the PvP boundary")
+ assert(welcome.message:find("PvP past cyan line",1,true),"Hall welcome lost the PvP boundary")
  assert(welcome.message:find("once shield ends.\n",1,true),"Hall welcome lost the spawn shield timing")
  assert(welcome.message:find(destination.." portal behind spawn",1,true),"Hall welcome lost its rear destination")
  assert(utf8.len(welcome.message)<=68,"Hall welcome exceeded its compact copy budget")
@@ -833,18 +882,57 @@ local crossPlace = {BindArrival=function(destination,message) peerMessage=messag
 '''
 PEER_CHECKS = r'''
 assert(utf8.len("Arrival rehearsal. "..peerMessage)<=80,"Hall peer arrival exceeded its compact copy budget")
-assert(peerMessage:find("PvP beyond the blue line",1,true),"Hall peer arrival lost the PvP boundary")
+assert(peerMessage:find("PvP beyond the cyan line",1,true),"Hall peer arrival lost the PvP boundary")
 assert(peerMessage:find("Overworld portal behind spawn",1,true),"Hall peer arrival lost its rear destination")
 print("PASS compact Hall peer arrival and both actionable directions")
 '''
 run(peer_arrival, setup=PEER_SETUP, checks=PEER_CHECKS)
+rally = arena[arena.index('local rallyBoard'):arena.index('local _,returnTitle=lettering(rallyBoard')]
+RALLY_SETUP = r'''
+local crossPlace=true
+local list={}
+local function signal() return {Connect=function(self,fn)self.fire=fn end} end
+local players={GetPlayers=function()return list end,PlayerAdded=signal(),PlayerRemoving=signal()}
+local game={GetService=function(_,key)assert(key=="Players");return players end}
+local Enum={NormalId={Back=1}}
+local subtitle={}
+local function sign(_,_,_,_,_,_,_,_,body)subtitle.Text=body;return {},subtitle end
+'''
+RALLY_CHECKS = r'''
+local a,b,c={},{},{}
+local function solo()assert(subtitle.Text=="SOLO? TRAIN IN OVERWORLD","Solo player lacks training route")end
+local function group()assert(subtitle.Text=="MEET AT THE GOLD PULSE","Group lost meeting cue")end
+solo()
+list={a};players.PlayerAdded.fire(a);solo()
+list={a,b};players.PlayerAdded.fire(b);group()
+list={a,b,c};players.PlayerRemoving.fire(c);group()
+list={a,b};players.PlayerRemoving.fire(b);solo()
+list={a,c};players.PlayerAdded.fire(c);group()
+print("PASS Hall solo training and group rally transitions")
+'''
+run(rally,setup=RALLY_SETUP,checks=RALLY_CHECKS)
+run(rally,setup=RALLY_SETUP.replace('crossPlace=true','crossPlace=false'),
+    checks='assert(subtitle.Text=="MEET AT THE GOLD PULSE" and not players.PlayerAdded.fire);print("PASS standalone rally")')
 run(GATE)
 start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
 end = server.index('local function arrivedFromAnotherPlace', start)
-run(GATE, checks=PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end]))
+prep = PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end])
+run(GATE, checks=prep)
+for original, mutation, reason in (
+    ('math.ceil(remaining)\n local revision', '10\n local revision', 'Final fraction still displayed a full combat lock'),
+    ('or player:GetAttribute("TravelStatus")~=revision', '', 'Stale retry replaced a newer notice'),
+    ('if seconds==1 then delay=', 'if false then delay=', 'Retry invited before request debounce expired'),
+    ('if not nextRequest[player] or player.Parent', 'if player.Parent', 'Removal signal left countdown running'),
+    ('left and latest==combatAt', 'left', 'Renewed combat continued old retry countdown'),
+    ('if player.Character~=character then', 'if false then', 'Respawn kept old countdown'),
+    ('player.Parent~=players or pending[player]', 'pending[player]', 'Departed player got a travel callback'),
+):
+    assert GATE.count(original) == 1, original
+    run(GATE.replace(original, mutation), checks=prep, expected=reason)
 for original, mutation, reason in (
     ('select("#",...)==0', 'true', 'Button accepted a caller-selected place'),
-    ('local reason=blocked(player,character)', 'local reason=nil', 'Button escaped the combat guard'),
+    ('local reason,remaining,combatAt=blocked(player,character)', 'local reason,remaining,combatAt=nil', 'Button escaped the combat guard'),
+    ('tick>0 and tick~=lastTick', 'not lastTick', 'Missing or stale teleport countdown'),
     ('MOVEMENT_TOLERANCE=2.5', 'MOVEMENT_TOLERANCE=100', 'Movement did not cancel the button channel'),
     ('   reason=interrupted()\n   if reason or', '   reason=nil\n   if reason or', 'Linked portal started travel for a replaced character'),
 ):
@@ -1058,13 +1146,15 @@ if '--negative-controls' in sys.argv:
         'Hall welcome lost its rear destination', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('loadMessage or (','('),
         'Hall welcome masked profile recovery', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(welcome.replace('PvP past blue line', 'PvP nearby'),
+    run(welcome.replace('PvP past cyan line', 'PvP nearby'),
         'Hall welcome lost the PvP boundary', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('once shield ends', 'at any time'),
         'Hall welcome lost the spawn shield timing', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(welcome.replace('portal behind spawn.', 'portal behind spawn. Hold to travel.'),
         'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
-    run(peer_arrival.replace('PvP beyond the blue line', 'PvP nearby'),
+    run(rally.replace('player~=leaving','true'),'Solo player lacks training route',setup=RALLY_SETUP,checks=RALLY_CHECKS)
+    run(rally.replace('count<2','count<3'),'Group lost meeting cue',setup=RALLY_SETUP,checks=RALLY_CHECKS)
+    run(peer_arrival.replace('PvP beyond the cyan line', 'PvP nearby'),
         'Hall peer arrival lost the PvP boundary', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(peer_arrival.replace('Overworld portal behind spawn', 'Overworld portal nearby'),
         'Hall peer arrival lost its rear destination', setup=PEER_SETUP, checks=PEER_CHECKS)
@@ -1099,7 +1189,7 @@ if '--negative-controls' in sys.argv:
     run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n      end',
                      'player:SetAttribute("TravelArrivalStatus",nil);player:SetAttribute("TravelStatus",nil)\n      end'),
         'Character removal cleared newer travel feedback')
-    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\nend', 'end'),
+    run(GATE.replace('player:SetAttribute("TravelArrivalStatus",nil)\n return revision', 'return revision'),
         'Portal result retained superseded arrival guidance')
     run(PORTAL.replace('part.CanQuery=false', 'part.CanQuery=true'), 'Gateway art changes collision or rays',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
@@ -1121,5 +1211,7 @@ if '--negative-controls' in sys.argv:
         'Academy approach lacks an arena direction', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('Vector3.new(-4.45,5.6,.45)', 'Vector3.new(-6,5.6,.45)'),
         'Academy direction is detached or faces away', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
+    run(PORTAL.replace('if stagedMount then headerOffset=', 'if false then headerOffset='),
+        'Hall title obscures the approach instead of topping the directory', setup=PORTAL_SETUP, checks=PORTAL_CHECKS)
     run(PORTAL.replace('floorY+.028', '.028'), 'Gateway floor art is buried in Academy paving',
         setup=PORTAL_SETUP, checks=PORTAL_CHECKS)

@@ -14,6 +14,9 @@ local settings=require("../src/ReplicatedStorage/Shared/AttackAudioConfig")
 local nodes={}
 local Instance={new=function(class)
  local node={class=class,plays=0,stops=0,IsLoaded=class=="Sound",IsPlaying=false}
+ if class=="Sound" then
+  node.Ended={Once=function(_,handler)node.finish=handler end}
+ end
  function node:Play()self.plays+=1;self.IsPlaying=true end
  function node:Stop()self.stops+=1;self.IsPlaying=false end
  function node:Destroy()self.destroyed=true;self.Parent=nil end
@@ -32,6 +35,7 @@ end}
 local script={Parent={WaitForChild=function()return "mix" end}}
 local require=function(name)return name=="settings" and settings or RealMix end
 local Enum={RollOffMode={InverseTapered="tapered"}}
+local NumberRange={new=function(min,max)return {Min=min,Max=max}end}
 local Vector3={one={}}
 local Audio=(function()
 '''
@@ -41,7 +45,12 @@ local checks=0;local function check(ok,message)assert(ok,message);checks+=1 end
 local mixer=Audio.new()
 check(#nodes==2 and nodes[1].class=="SoundGroup" and nodes[2].Parent==nodes[1],"Effects escaped their group")
 check(nodes[1].Volume==settings.GroupVolume and nodes[2].MidGain<0 and nodes[2].HighGain<0,"Voice-space mix missing")
-check(not mixer:Pulse(1,0,10,true,1) and #nodes==2,"Starter played an unassigned sound")
+local starter=mixer:Pulse(90,0,10,true,1)
+mixer:Step(.12,.12,false)
+local starterSound=mixer.entries[90] and mixer.entries[90].sound.sound
+check(starter and starterSound.plays==1 and starterSound.Volume>0 and starterSound.SoundId:find("^rbxasset://sounds/"),
+ "Starter tier has no audible bundled effect")
+mixer:Clear();for _=1,3 do table.remove(nodes) end
 check(mixer:Pulse(1,0,10,true,10),"Configured tier not allocated")
 local anchor,sound=nodes[3],nodes[4]
 check(anchor.CanQuery==false and anchor.CanTouch==false and anchor.CanCollide==false,"Audio changed combat geometry")
@@ -125,7 +134,7 @@ for id=21,24 do check(mixer:Pulse(id,5,20,false,10,20),"Base slot not admitted")
 check(not mixer:Pulse(25,5,10,false,20,10) and mixer.count==4,"All-nearby cap changed")
 for id=21,24 do check(mixer:Pulse(id,5.05,id+60,false,10,id+60),"Distant existing handle lost") end
 local evicted=mixer.entries[24].sound.anchor
-check(not mixer:Pulse(25,5.06,20,false,1,20) and not evicted.destroyed and mixer.count==4,"Unassigned starter evicted a live handle")
+check(not mixer:Pulse(25,5.06,20,false,15,20) and not evicted.destroyed and mixer.count==4,"Unassigned tier evicted a live handle")
 check(mixer:Pulse(25,5.07,20,false,20,20) and mixer.count==4 and evicted.destroyed and not mixer.entries[24],"Nearby clip did not reclaim the farthest slot")
 mixer:Step(5.13,.13,false)
 check(mixer.entries[25].sound.sound.plays==1,"Reclaimed slot did not play")
@@ -134,7 +143,7 @@ check(mixer.count==0,"Distant entries escaped normal timeout cleanup")
 -- A later local cast must still receive its own audio when all four slots are nearby.
 for id=31,34 do check(mixer:Pulse(id,6,id-21,false,10,id-21),"Nearby slot missing") end
 local displaced=mixer.entries[34].sound
-check(not mixer:Pulse(7,6.02,1,true,1,1) and not displaced.anchor.destroyed,"Unassigned local clip displaced an audible remote")
+check(not mixer:Pulse(7,6.02,1,true,15,1) and not displaced.anchor.destroyed,"Unassigned local clip displaced an audible remote")
 check(mixer:Pulse(7,6.03,1,true,100,1),"Four nearby remote beams starved the local clip")
 check(mixer.count==settings.Limit and not mixer.entries[34] and displaced.anchor.destroyed,"Local priority did not replace only the farthest remote")
 mixer:Step(6.16,.13,true)
@@ -214,6 +223,127 @@ for i,mode in ipairs({"clip","timeout"}) do
  check(mixer:Pulse(9,t+1.7,10,false,20,10,30),"Never-played emitter could not resume after "..mode)
  mixer:Clear()
 end
+local signatures={}
+for _,tier in ipairs({1,10,20,30,40,50,60,70,80,90,100}) do
+ local scheduled=30+tier
+ local deadline=scheduled+settings.OwnerLoadGrace
+ check(mixer:Pulse(90,scheduled,10,true,tier,10,5),"Missing fallback allocation at tier "..tier)
+ local handle=mixer.entries[90].sound
+ local sound=handle.sound
+ local cue=settings.FallbackForLevel(tier)
+ if tier~=1 then
+  sound.IsLoaded=false
+  mixer:Step(deadline-.02,.05,false)
+  check(sound.plays==0 and sound.SoundId==settings.AssetForLevel(tier),"Owner asset never got its load window")
+  mixer:Step(deadline+.02,.04,false)
+  check(sound.SoundId==cue.Asset and sound.plays==0 and sound.Volume==0,"Cold tier did not select or wait for fallback")
+  sound.IsLoaded=true
+ end
+ local start=deadline+.04
+ mixer:Step(start,.02,false)
+ check(sound.SoundId==cue.Asset and sound.plays==1 and sound.Volume>0 and sound.PlaybackSpeed==cue.StartSpeed,"Fallback onset was missing or wrong")
+ local filter=nodes[#nodes]
+ check(sound.Looped and sound.PlaybackRegionsEnabled and sound.LoopRegion.Min<sound.LoopRegion.Max
+  and filter.class=="FlangeSoundEffect" and filter.Parent==sound and filter.Rate==cue.FlangeRate,
+  "Bundled sound did not build a held, processed energy cue")
+ local signature=table.concat({cue.StartSpeed,cue.EndSpeed,cue.SweepTime,cue.FlangeRate,cue.PulseRate,cue.PulseDepth},":")
+ check(not signatures[signature],"Fallback reused another tier's cue and contour")
+ signatures[signature]=true
+ mixer:Pulse(90,start+.25,10,true,tier,10,5);mixer:Step(start+.25,.25,false)
+ check(sound.plays==1 and sound.PlaybackSpeed~=cue.StartSpeed and sound.Volume<=settings.TotalVolume*settings.LocalMultiplier,
+  "Fallback pulse restarted, exceeded mix or did not shape sustained playback")
+ mixer:SetLevel("LOW");mixer:Step(start+.26,.01,false)
+ check(sound.Volume>0 and sound.Volume<=settings.LowVolume*settings.LocalMultiplier,"LOW did not cap fallback")
+ mixer:Step(start+.27,.01,true)
+ check(sound.Volume>0 and sound.Volume<=settings.LowVolume*settings.LocalMultiplier*mixer.duck,"Voice did not duck fallback")
+ mixer:Step(start+.28,.01,true,true)
+ check(sound.Volume==0 and sound.plays==1,"Calibration did not silence fallback")
+ mixer:SetLevel("OFF")
+ check(handle.anchor.destroyed and sound.stops==1 and not mixer:Pulse(91,start+.29,10,true,tier),"OFF left fallback alive")
+ mixer:SetLevel("NORMAL")
+end
+check(mixer:Pulse(90,150,10,true,10,10,6),"Cancellation fixture did not start")
+local canceledFallback=mixer.entries[90].sound.sound
+canceledFallback.IsLoaded=false
+mixer:Step(150+settings.OwnerLoadGrace+.01,.2,false)
+mixer:Stop(90,150+settings.OwnerLoadGrace+.02,6);canceledFallback.IsLoaded=true
+mixer:Step(150+settings.OwnerLoadGrace+.04,.03,false)
+check(canceledFallback.plays==0,"Fallback played after cancellation during load")
+mixer:Clear()
+-- A real Ended event and a fresh pulse are both required to sustain a short recording.
+local function shortCast(t)
+ mixer:Clear()
+ mixer:Pulse(12,t,10,true,10,10,8)
+ mixer:Step(t+.12,.12,false)
+ local h=mixer.entries[12].sound
+ local s=h.sound
+ check(s.plays==1 and s.SoundId==settings.AssetForLevel(10),"Opening clip missing")
+ s.IsPlaying=false
+ if s.finish then s.finish() end
+ mixer:Step(t+.3,.18,false)
+ check(s.plays==1 and s.SoundId==settings.AssetForLevel(10),"Sustain started without a fresh pulse")
+ return s,h
+end
+local short,held=shortCast(160)
+mixer:Pulse(12,160.34,12,true,10,10,8)
+mixer:Step(160.35,.05,false)
+check(short.SoundId==held.fallback.Asset and short.plays==1,"Short beam never handed off to sustain")
+short.IsLoaded=false
+mixer:Step(160.37,.02,false)
+check(short.Volume==0 and short.plays==1,"Unloaded sustain was queued")
+short.IsLoaded=true
+mixer:Step(160.39,.02,false,true)
+check(short.plays==1 and short.Volume==0,"Calibration started sustain")
+mixer:Step(160.41,.02,true)
+check(short.plays==2 and short.Looped and short.Volume>0 and short.Volume<=settings.LowVolume*settings.LocalMultiplier,
+ "Held beam did not sustain inside voice budget")
+for i=1,4 do
+ mixer:Pulse(12,160.41+i*.09,12,true,10,10,8)
+ mixer:Step(160.41+i*.09,.09,false)
+end
+check(short.plays==2 and short.SoundId==held.fallback.Asset and mixer.count==1,"Sustain replayed or layered a clip")
+mixer:SetLevel("OFF")
+check(held.anchor.destroyed and not short.IsPlaying,"OFF retained sustain")
+mixer:SetLevel("NORMAL")
+local stopped=shortCast(170)
+mixer:Pulse(12,170.34,12,true,10,10,8)
+mixer:Stop(12,170.35,8)
+mixer:Step(170.36,.06,false)
+check(stopped.SoundId==settings.AssetForLevel(10) and stopped.plays==1,"Stopped cast switched to sustain")
+local clipped=shortCast(180)
+mixer:Pulse(12,180.34,12,true,10,10,8)
+mixer:Step(180.35,.05,false)
+clipEmitter(12,180.36)
+check(not mixer:Pulse(12,180.4,10,true,10,10,8),"Sustain load lost recording retirement")
+-- A lost end packet must not allow a newly loaded or unmuted tail to start on a stale pulse.
+for i,mode in ipairs({"load","calibration"}) do
+ local t=180+i*10
+ local s,h=shortCast(t)
+ mixer:Pulse(12,t+.34,12,true,10,10,8)
+ mixer:Step(t+.35,.05,false)
+ s.IsLoaded=mode=="calibration"
+ mixer:Step(t+.4,.05,false,true)
+ s.IsLoaded=true
+ mixer:Step(t+.77,.25,false)
+ mixer:Step(t+.79,.02,false)
+ check(s.plays==1 and s.Volume==0,"Stale pulse started sustain after "..mode)
+ mixer:Step(t+1.1,.25,false)
+ check(h.anchor.destroyed and not mixer:Pulse(12,t+1.11,12,true,10,10,8),"Stale sustain replayed after timeout")
+end
+-- Keep pulses fresh while the bundled sample loads across the cutoff.
+local late=shortCast(210)
+mixer:Pulse(12,210.34,12,true,10,10,8)
+mixer:Step(210.35,.05,false)
+late.IsLoaded=false
+for i=4,37 do
+ mixer:Pulse(12,210+i*.1,12,true,10,10,8)
+ mixer:Step(210+i*.1,.1,false)
+end
+late.IsLoaded=true
+mixer:Step(213.73,.03,false)
+mixer:Step(213.75,.02,false)
+mixer:Step(213.78,.03,false)
+check(late.plays==1 and late.Volume==0,"Sustain started at or after cutoff")
 mixer:Destroy();check(nodes[1].destroyed,"Teardown leaked SoundGroup")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
@@ -223,12 +353,12 @@ client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read
 clip_branch = client[client.index(' if kind=="SustainedBeam" then'):client.index(' local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end')]
 clip_call = clip_branch.split("sustainedBeams:Remove(id);")[1].split(";return")[0]
 
-def run(mixer_source, clip=clip_call):
+def run(mixer_source, clip=clip_call, audio_source=source):
     clip = clip.replace("attackAudio:", "mixer:").replace("os.clock()", "now")
     fixture = checks.replace('__CLIP_CALL__', clip)
     with tempfile.NamedTemporaryFile(mode='w', suffix='.luau', prefix='.attack_audio_', dir=root/'tests', delete=False) as f:
         path = Path(f.name)
-        f.write(setup.replace('__MIX__', mixer_source) + source + fixture)
+        f.write(setup.replace('__MIX__', mixer_source) + audio_source + fixture)
     try:
         return subprocess.run(['luau', str(path)], cwd=root, capture_output=True, text=True)
     finally:
@@ -244,8 +374,8 @@ if '--negative-controls' in sys.argv:
         ('if retired.sequence==sequence and now<retired.expires then return false end', '', 'Evicted live sequence restarted from the beginning'),
         ('retired.sequence==sequence and now<retired.expires', 'now<retired.expires', 'Next sequence was blocked by the evicted sequence'),
         ('  if distance and distance>self.settings.Range then return false end' , '', 'Distant first pulse allocated audio'),
-        ('(not entry.distance or entry.distance<=self.settings.Range) and ', '', 'Distant clip was not silently advanced'),
-        (' or not self.canCreate(tier)', '', 'Unassigned starter evicted a live handle'),
+        ('(not entry.distance or entry.distance<=self.settings.Range)\n   and ', '', 'Distant clip was not silently advanced'),
+        (' or not self.canCreate(tier)', '', 'Unassigned tier evicted a live handle'),
         ('isLocal and -math.huge or self.settings.Range', 'self.settings.Range', 'Four nearby remote beams starved the local clip'),
         ('not other.isLocal and otherDistance>farthest', 'otherDistance>farthest', 'Remote arrival evicted a range-muted local cast'),
     ):
@@ -253,3 +383,16 @@ if '--negative-controls' in sys.argv:
         result = run(mix.replace(old, new))
         assert result.returncode and diagnostic in result.stderr, result.stderr
     print('PASS 9 audio range, priority, emitter loss and sequence negative controls')
+    for old, new, diagnostic in (
+        ('sound.SoundId=handle.fallback.Asset', '', 'Cold tier did not select or wait for fallback'),
+        ('sound.Looped=true', 'sound.Looped=false', 'Bundled sound did not build a held, processed energy cue'),
+        ('pitch=cue.StartSpeed+(cue.EndSpeed-cue.StartSpeed)*progress', 'pitch=cue.StartSpeed',
+         'Fallback pulse restarted, exceeded mix or did not shape sustained playback'),
+        (' or pulseAge>sustainPulseWindow', '', 'Stale pulse started sustain after load'),
+        ('age>=sustainCutoff or pulseAge', 'age>sustainCutoff or pulseAge', 'Sustain started at or after cutoff'),
+        ('return handle.everStarted end', 'return handle.started end', 'Sustain load lost recording retirement'),
+    ):
+        assert source.count(old) == 1, old
+        result = run(mix, audio_source=source.replace(old, new))
+        assert result.returncode and diagnostic in result.stderr, result.stderr
+    print('PASS 6 fallback, sustain timing and recording retirement negative controls')

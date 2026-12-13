@@ -476,6 +476,7 @@ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
   check(visual.level==level and visual.width==7 and visual.length==40,'Packet lost attacker level or changed gameplay dimensions')
   check(#visual.parts==5+spec.rings*(spec.waveSegments or 10)+2*(spec.forkSegments or 0)+spec.strands*12+spec.sparks,
    'Packet milestone recipe lost')
+  if level>=10 and attacker==7 then check(visual.parts[1].Material==Enum.Material.Neon and visual.parts[1].Size.Y<.26,'Own sustained cast lost its tier contour') end
  end
 end
 rig,id=make()
@@ -541,6 +542,7 @@ check(#sustainedBeams.entries[8].visual.parts==5 and #sustainedBeams.entries[9].
 send('TestBeam',Vector3.zero,7,color,Vector3.zAxis,40,7,nil,100)
 frame(1/30)
 check(#sustainedBeams.entries['test:7'].visual.parts>5,'Crowded mode removed local tool detail')
+check(sustainedBeams.entries['test:7'].visual.parts[1].Material==Enum.Material.Neon and sustainedBeams.entries['test:7'].visual.parts[1].Size.Y<.26,'Own Test Beam lost its tier contour')
 send('TestBeamEnd',nil,7);send('SustainedBeamEnd',nil,9);frame(1/30)
 check(#sustainedBeams.entries[8].visual.parts>5,'Secondary geometry did not restore after overlap')
 clock+=.29;beam();frame(1/30)
@@ -751,8 +753,10 @@ def main():
             (render, 'and p:GetAttribute("SustainedActive")==true', '', 'Current-state frame gate retained contact: inactive'),
             (render, 'and p:GetAttribute("SustainedSequence")==attack.sequence', '', 'Current-state frame gate retained contact: mismatch'),
             (render, 'entry.visual.contactSequence==attack.sequence', 'true', 'Current-state frame gate retained contact: contact owner mismatch'),
-            (render, ',incoming,avatar)', ',false,avatar)', 'Incoming close beam kept full detail or lost base yellow'),
-            (render, ',incoming,avatar)', ',incoming,nil)', 'Off-axis beam crossing the local avatar kept full detail'),
+            (render, ',incoming,avatar,', ',false,avatar,', 'Incoming close beam kept full detail or lost base yellow'),
+            (render, ',incoming,avatar,', ',incoming,nil,', 'Off-axis beam crossing the local avatar kept full detail'),
+            (render, ',id==p.UserId or id==ownTestKey)', ',id==ownTestKey)', 'Own sustained cast lost its tier contour'),
+            (render, ',id==p.UserId or id==ownTestKey)', ',id==p.UserId)', 'Own Test Beam lost its tier contour'),
             (render, 'local avatar=alive and root', 'local avatar=root', 'Off-axis avatar guard followed a defeated character'),
             (render, 'local incoming=type(id)=="number" and id~=p.UserId', 'local incoming=type(id)=="number"', 'Current accepted hit missing contact'),
             (render, 'local incoming=type(id)=="number" and id~=p.UserId', 'local incoming=id~=p.UserId or id=="test:"..p.UserId', 'Camera guard reduced the test beam'),

@@ -218,7 +218,7 @@ local function rect(x,y,w,h)return {Visible=true,AbsolutePosition=Vector2.new(x,
 academy.guidePanel=rect(16,270,290,62);local meter=rect(490,612,300,96)
 local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked=rect(16,214,290,50);local zone=rect(40,12,240,28);local saveNotice=rect(35,40,250,28)
 local residentTalkTarget={GetAttribute=function()return nil end}
-local aimInfo={Visible=false}
+local hitText={Visible=false};local aimInfo={Visible=false}
 local aimVisible=false
 TRAINER_AIM
 local trainerTalkTarget={GetAttribute=function(_,name)if name=="TrainingTier" then return "rookie" end end}
@@ -553,6 +553,55 @@ end
 do
  local previousTalk,previousTouch=talkTarget,touch
  touch=true;data.devAccess=true
+ do
+  viewport=Vector2.new(749,330);hud=rect(14,64,242,94);zone=rect(14,48,242,15)
+  for _,size in {{666,316},{749,330},{801,355}} do
+   viewport=Vector2.new(size[1],size[2]);talkTarget=nil
+   for _,hall in {false,true} do
+    academy.hideMap=hall
+    notifications=Queue.new()
+    notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+    local card=noticeView.layout
+    check(noticeView.visible and card.x>=272 and card.x+card.width<=size[1]-134 and card.y+card.height<=46,
+     "Travel card covers portal hold target")
+    notifications:Push("Travel cancelled. Stay still and safe to travel.",false,"travel");frame()
+    check(noticeView.visible and noticeView.layout.y+noticeView.layout.height<=46,"Cancellation covered retry")
+    notifications:Push("Save warning",true,"save");frame()
+    check(noticeView.visible and noticeView.message=="Save warning" and noticeView.layout.y>=66,"Travel slot displaced priority warning")
+   end
+  end
+  academy.hideMap=false
+  viewport=Vector2.new(831,369);notifications=Queue.new()
+  saveNotice=rect(290.5,40,250,28)
+  notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+  check(saveNotice.Visible and noticeView.visible and noticeView.layout.y+noticeView.layout.height<=38,"Travel obscured temporary save warning")
+  saveNotice=rect(35,40,250,28)
+  viewport=Vector2.new(749,330)
+  devPanel=rect(397,7,218,120);talkTarget=nil;notifications=Queue.new()
+  notifications:Push("Test damage only. No saves.",false);frame()
+  local n=noticeView.layout
+  check(noticeView.visible and n.width>=120 and n.x>=264 and n.x+n.width<=389,"Notice blocked test commands")
+  devPanel.Visible=false;frame()
+  check(noticeView.layout.width>n.width,"Test panel reserved space after closing")
+  for _,size in {{666,316,4,109},{685,338,14,121}} do
+   viewport=Vector2.new(size[1],size[2]);devPanel=rect(size[1]-352,size[3],218,size[4])
+   notifications=Queue.new();notifications:Push(samples[1],true,"save")
+   local remaining=notifications.active.remaining
+   for i=1,150 do frame() end
+   check(not noticeView.visible and academy.noticeShortcut and questsToggle.Visible and notifications.active and notifications.active.remaining==remaining,"Narrow tools lost the queued warning")
+   devPanel.Visible=false;frame()
+   check(noticeView.visible and noticeView.message==samples[1],"Closing tools lost the save warning")
+  end
+  viewport=Vector2.new(749,330)
+  academy.testAimPoint=Vector2.new(374.5,194)
+  devPanel=rect(461,7,218,120)
+  notifications=Queue.new();notifications:Push(samples[1],true,"save")
+  local left=notifications.active.remaining
+  frame()
+  check(not noticeView.visible and academy.noticeShortcut and notifications.active.remaining==left,"Notched test panel notice covered the target")
+  devPanel.Visible=false;academy.testAimPoint=nil;frame()
+  check(noticeView.visible and noticeView.message==samples[1],"Test aim dropped queued save warning")
+ end
  for _,size in ipairs({{685,280},{666,316},{750,323},{685,338},{750,381}}) do
   local w,h=table.unpack(size)
   viewport=Vector2.new(w,h)
@@ -604,6 +653,14 @@ for _,desktop in ipairs({{416,416,14,308},{567,416,165,308},{567,241,251,12},{68
  check(not Layout.Overlaps(target,noticeView.layout),'Desktop save warning covers TALK')
 end
 touch=true;notifications=Queue.new()
+for _,size in ipairs({{900,640},{1280,720},{1920,1080},{1024,768}}) do
+ local w,h=size[1],size[2]
+ local lane=Layout.Get(w,h,false,nil,true,false,Vector2.new(14,h-108),Vector2.new(242,94),180,nil,{x=16,y=188,width=250,height=56})
+ check(lane.available and lane.x<=16 and lane.y>=252 and lane.x+lane.width<=w/2-163,"Left notices conflict with HUD or aim")
+ check(Layout.Modal(w,h,false).x<=16,"Menu notice not on left")
+end
+local landscape=Layout.Get(844,390,true,nil,false,false,Vector2.new(14,64),Vector2.new(242,94))
+check(landscape.available and landscape.x>=264 and landscape.x+landscape.width<=410,"Phone notice covers aim")
 local compact=Layout.Modal(567,241,true)
 check(compact.available and compact.x==20 and compact.x+compact.width<=499 and compact.y+compact.height<=52,
  'Short modal notice overlaps Close or the tab row')
@@ -613,7 +670,8 @@ check(not title.Visible and not shop.Visible and noticeView.root.Visible,
 notifications:Remove('save');frame()
 check(title.Visible and not shop.Visible,'Short modal title did not return when the notice cleared')
 local v=make();local id={};v:Update('Short',Layout.Modal(1024,720),true,1,16,id);local before=measured
-v:Update('Short',Layout.Modal(1280,720),true,2,16,id);check(v.root.Position.X.Offset==320 and measured==before,'Same-size reposition used stale drawn bounds');v:Destroy()
+local shifted=Layout.Modal(1280,720);shifted.x+=6
+v:Update('Short',shifted,true,2,16,id);check(v.root.Position.X.Offset==shifted.x and measured==before,'Same-size reposition used stale drawn bounds');v:Destroy()
 modal.Visible=false;talkTarget=nil;viewport=Vector2.new(640,360);notifications=Queue.new()
 receiveQuests({a={progress=3,claimed=false},b={progress=2,claimed=false}});frame();check(questsToggle.Text=='QUESTS 2' and questsToggle.Visible,'Frame erased actual receiver reward count')
 notifications:Push('Ordinary notice',false);frame();check(questsToggle.Text=='QUESTS 2','Ordinary notice erased reward count')
@@ -768,6 +826,13 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
+ run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if touch and academy.testAimPoint and','if false and'),error='Notched test panel notice covered the target')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
+ run(sources['NoticeLayout'].replace('width/2-155-8-result.x','width/2-122-result.x'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
+ run(sources['NoticeLayout'].replace('if room>=88 then','if false then'),sources['NoticeView'],error='Left notices conflict with HUD or aim')
  queue=(R/'src/StarterPlayer/StarterPlayerScripts/NotificationQueue.luau').read_text()
  dependency="require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue')"
  for old,new,error in [
@@ -789,6 +854,10 @@ if a.negative_controls:
   assert sources['NoticeView'].count(old)==1
   run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
 if a.negative_controls:
+ run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
+ run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('if status and result.available and Layout.Overlaps(result,status) then','if false then',1),
      sources['NoticeView'],error='Landscape notice covers health and progress')
  run(sources['NoticeLayout'].replace('objectiveBottom or 0','0',1),

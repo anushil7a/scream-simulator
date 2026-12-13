@@ -9,6 +9,9 @@ CLIENT = ROOT / "src/StarterPlayer/StarterPlayerScripts/Client.client.luau"
 source = CLIENT.read_text(encoding="utf-8")
 factory = source[source.index("local buttonFeedback={}"):source.index("-- Presentation only: no subscriptions,")]
 
+start = source.index("function buttonFeedback.menuCue(")
+factory += source[start:source.index("\nend", start)+4] + "\n"
+
 setup = r'''
 local clientDestroyed, platformReducedMotion = false, false
 local data={settings={reducedShake=false}}
@@ -24,9 +27,12 @@ local UDim={new=function(...)return {...}end}
 local UDim2={fromOffset=Vector2.new}
 local Enum={Font={GothamBold=1},ApplyStrokeMode={Border=1},EasingStyle={Quad=1},EasingDirection={Out=1}}
 local counts={Sound=0,UIStroke=0,play=0,cancel=0}
+local modal,devPanel,selected={Visible=false},{Visible=false},"Style"
+local tabs={Style=true,Shop=true,Map=true,Settings=true}
+local expectedCue="MenuClick"
 local failPlayback
 local function playGameplayCue(kind)
- assert(kind=="MenuClick","button used a non-navigation cue")
+ assert(kind==expectedCue,"wrong navigation cue")
  if failPlayback then error("unavailable sound") end
  counts.play+=1
 end
@@ -113,6 +119,23 @@ first.Activated.fire({},1)
 clientDestroyed=true
 other.Activated.fire({},1)
 assert(calls==before and counts.play==6,"disabled or retired button processed an activation")
+failPlayback=false
+local function navigation(name,expected)
+ expectedCue=expected
+ local previous=counts.play
+ buttonFeedback.play(name)
+ assert(counts.play==previous+1,"navigation cue missing or incorrect")
+end
+navigation("ShopToggle","MenuOpen")
+navigation("TestToggle","MenuOpen")
+devPanel.Visible=true
+navigation("TestToggle","MenuClose")
+modal.Visible=true
+navigation(nil,"MenuClose")
+navigation("Style","MenuClose")
+navigation("Settings","MenuTab")
+navigation("MiniMap","MenuTab")
+navigation("Close","MenuClose")
 print("PASS shared HUD activation, bounded cue and accent, comfort settings and teardown guard")
 '''
 
@@ -138,7 +161,8 @@ run(factory)
 if args.negative_controls:
     for original, mutant, failure in (
         ('name~="GameplayAudio"', "true", "sound setting itself played a click"),
-        ('pcall(playGameplayCue,"MenuClick")', 'playGameplayCue("MenuClick")', "unavailable sound"),
+        ('pcall(playGameplayCue,buttonFeedback.menuCue and buttonFeedback.menuCue(name) or "MenuClick")', 'playGameplayCue("MenuClick")', "unavailable sound"),
+        ('selected==name and "MenuClose" or "MenuTab"', '"MenuClose"', "navigation cue missing or incorrect"),
         ("platformReducedMotion or data.settings.reducedShake", "false", "platform reduced motion"),
         ("-gui.AbsolutePosition", "", "ring did not use the target center"),
         ("pcall(buttonFeedback.show,b)", "buttonFeedback.show(b)", "no tween"),

@@ -1,4 +1,4 @@
--- Silent test beam. The caller supplies only isolated server-resolved target IDs.
+-- Microphone-free test beam. The caller supplies only isolated server-resolved target IDs.
 -- Level/gear/origin come from the server; the only client choices are bounded power and aim.
 local TestBeam={MaxDuration=4,Cooldown=5,InputTimeout=.5,MinPulseInterval=.1}
 local RunService=game:GetService("RunService")
@@ -52,6 +52,7 @@ function TestBeam.new(Combat,directionFor,Attack)
   if not Attack.Begin(protocol,now,1,Combat.Stats(level,1,false).maxDps,math.max(power,Attack.MinimumPower),true) then
    return false,"Invalid test beam damage budget."
   end
+  s.testBeamSequence=(s.testBeamSequence or 0)+1
   s.testBeam={character=ctx.character,root=ctx.root,humanoid=ctx.humanoid,level=level,protocol=protocol,
    gearMultiplier=gearMultiplier,power=arg.power,effectivePower=power,aim=arg.aim,started=now,lastPulse=now,clock=now,lastVisual=-math.huge}
   return true

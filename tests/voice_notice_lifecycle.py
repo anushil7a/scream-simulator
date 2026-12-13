@@ -177,7 +177,7 @@ end
 check(screamToggleLabel(true,true,'Firing · 2.0s',false,false,header())==
  'BEAMS ON · Speech can fire · OFF to talk\\nFiring · 2.0s','Inline ON masked the independent firing line')
 toggleVoice()
-check(not sustainedControl.armed and header()=='BEAMS: OFF · Talk freely'
+check(not sustainedControl.armed and header()=='BEAMS: OFF · Voice chat unchanged'
  and notifications.active.key=='questReceipt' and #notifications.pending==0,'Inline OFF lost state or queued an overlay')
 for _,layout in ipairs({'narrow','intermediate','portrait','gamepad','hidden','disabled','desktop'}) do
  notifications=Queue.new()
@@ -223,6 +223,7 @@ def run(source,failure=None):
  finally:path.unlink()
 run(payload)
 if '--negative-controls' in sys.argv:
+ run(payload.replace('"BEAMS: OFF · Voice chat unchanged"','"BEAMS: OFF · Talk freely"'),'Inline OFF lost state or queued an overlay')
  run(payload.replace(' or inputName=="MouseButton1" and UIS.TouchEnabled',''),
   'Hybrid mouse click did not open Settings without arming')
  run(payload.replace('inputName=="MouseButton1" and UIS.TouchEnabled','inputName=="MouseButton1"'),

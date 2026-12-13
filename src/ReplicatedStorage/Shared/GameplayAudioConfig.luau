@@ -14,7 +14,10 @@ local Config = {
   Dodge = {AssetId = "", Cooldown = .15, Lifetime = .40, Spatial = true},
   Break = {AssetId = "", Cooldown = .12, Lifetime = .55, Spatial = true},
   LevelUp = {AssetId = "", Cooldown = 1, Lifetime = .80, Spatial = false},
-  MenuClick = {Cooldown = .22, Lifetime = .22, MicOptional = true, Gain = .75},
+  MenuClick = {Cooldown = .22, Lifetime = .16, MicOptional = true, Gain = .75},
+  MenuOpen = {Cooldown = .22, CooldownKey = "MenuClick", Lifetime = .21, MicOptional = true, Gain = .32},
+  MenuClose = {Cooldown = .22, CooldownKey = "MenuClick", Lifetime = .19, MicOptional = true, Gain = .85},
+  MenuTab = {Cooldown = .22, CooldownKey = "MenuClick", Lifetime = .14, MicOptional = true, Gain = .95},
   Receipt = {Cooldown = .45, Lifetime = .40, MicOptional = true},
  },
  Fallbacks = {
@@ -23,7 +26,10 @@ local Config = {
   Dodge = {Asset = "rbxasset://sounds/action_get_up.mp3", Speed = 1.16},
   Break = {Asset = "rbxasset://sounds/impact_explosion_03.mp3", Speed = 0.96},
   LevelUp = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.24},
-  MenuClick = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.55},
+  MenuClick = {Asset = "rbxasset://sounds/action_footsteps_plastic.mp3", Speed = 1.85},
+  MenuOpen = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.12},
+  MenuClose = {Asset = "rbxasset://sounds/action_jump_land.mp3", Speed = 1.45},
+  MenuTab = {Asset = "rbxasset://sounds/action_jump.mp3", Speed = 1.95},
   Receipt = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = .88},
  },
 }

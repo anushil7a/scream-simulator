@@ -24,26 +24,34 @@ function Entitlements.Refresh(player)
  -- Each request supersedes older yielding work without permanently latching ownership.
  local identity={};refreshIdentity[player]=identity
  local function current() return player.Parent~=nil and refreshIdentity[player]==identity end
- local spectrumId=Catalog.OfferId(Catalog.Get("Spectrum"),Config.MovementPassId)
- if spectrumId then
-  local success,result=pcall(Marketplace.UserOwnsGamePassAsync,Marketplace,player.UserId,spectrumId)
-  if not current() then return false end
-  if success then spectrum[player]=result==true end
- else spectrum[player]=false end
- local id=Catalog.OfferId(Catalog.Get("Movement"),Config.MovementPassId)
- if not id then owned[player]=false
- else
+ local failed={}
+ local function checkPass(id,apply)
+  if not id then apply(false);return true end
   local success,result=pcall(Marketplace.UserOwnsGamePassAsync,Marketplace,player.UserId,id)
   if not current() then return false end
-  if success then owned[player]=result==true end
+  if success then apply(result==true)
+  else table.insert(failed,{id=id,apply=apply}) end
+  return true
  end
+ local spectrumId=Catalog.OfferId(Catalog.Get("Spectrum"),Config.MovementPassId)
+ if not checkPass(spectrumId,function(value) spectrum[player]=value end) then return false end
+ local id=Catalog.OfferId(Catalog.Get("Movement"),Config.MovementPassId)
+ if not checkPass(id,function(value) owned[player]=value end) then return false end
  for _,key in ipairs(cosmeticPasses) do
   local passId=Catalog.OfferId(Catalog.Get(key),Config.MovementPassId)
-  if passId then
-   local success,result=pcall(Marketplace.UserOwnsGamePassAsync,Marketplace,player.UserId,passId)
-   if not current() then return false end
-   if success then player:SetAttribute(key.."Pass",result==true) end
-  else player:SetAttribute(key.."Pass",false) end
+  if not checkPass(passId,function(value) player:SetAttribute(key.."Pass",value) end) then return false end
+ end
+ -- Finish the first sweep before retrying only failed requests. A newer
+ -- refresh or departure invalidates the whole batch, including a yielding call.
+ if #failed>0 then
+  task.delay(3,function()
+   for _,request in ipairs(failed) do
+    if not current() then return end
+    local ok,result=pcall(Marketplace.UserOwnsGamePassAsync,Marketplace,player.UserId,request.id)
+    if not current() then return end
+    if ok then request.apply(result==true) end
+   end
+  end)
  end
  return owned[player]==true
 end

@@ -78,6 +78,11 @@ function Commerce.Prompt(player,key)
  if not live(player) then return end
  local item=Catalog.Get(key)
  if not item or Run:IsStudio() or not allowed(player) then changed(player,"Purchases are unavailable in this session.",nil,true);return end
+ -- Keep retired IDs resolvable for existing owners, never for new prompts.
+ if item.kind=="pass" and key~="Spectrum" and key~="Movement" and key~="Encore" and key~="Afterimage" then
+  changed(player,"This pass is no longer sold in the shop.",nil,true)
+  return
+ end
  local id=Catalog.OfferId(item,Config.MovementPassId)
  if not id then changed(player,"This unlock is coming soon.",nil,true);return end
  if os.clock()<(promptAt[player] or 0) then return end
@@ -92,14 +97,7 @@ function Commerce.Prompt(player,key)
  if item.key=="Spectrum" and Entitlements.HasSpectrum(player)
   or item.key=="Movement" and Entitlements.HasMovement(player)
   or item.key=="Encore" and Entitlements.HasEncore(player)
-  or item.key=="Afterimage" and Entitlements.HasAfterimage(player)
-  or item.key=="CityGlow" and Entitlements.HasCityGlow(player)
-  or item.key=="SignalDeck" and Entitlements.HasSignalDeck(player)
-  or item.key=="CityCrest" and Entitlements.HasCityCrest(player)
-  or item.key=="PulseFrame" and Entitlements.HasPulseFrame(player)
-  or item.key=="RouteLights" and Entitlements.HasRouteLights(player)
-  or item.key=="HarborBadge" and Entitlements.HasHarborBadge(player)
-  or item.key=="SprintRibbon" and Entitlements.HasSprintRibbon(player) then return end
+  or item.key=="Afterimage" and Entitlements.HasAfterimage(player) then return end
  local ok=pcall(function()
   if item.kind=="pass" then Marketplace:PromptGamePassPurchase(player,id)
   else Marketplace:PromptProductPurchase(player,id) end

@@ -223,7 +223,7 @@ local academy={
  compactObjective={},
  guideTarget={label="Whispering Metronome · Lv 10",minimumLevel=10},
  guideSelection={kind="boss",id="metronome"},
- guide={GetStatus=function()return mode,distance,distance==8 and 'NW' or nil end},
+ guide={GetStatus=function(_,show) return mode,distance,(distance==8 or stepCue) and 'NW' or nil,show and stepCue or nil end},
 }
 local function render()
 '''
@@ -390,6 +390,9 @@ data.level=9
 check("Requires Lv 10")
 mode,compact,distance="Follow the markers",true,42
 check("Follow markers · 42 studs")
+stepCue="Ahead left"
+check("Ahead left · 42 studs")
+stepCue=nil
 mode,distance="Arrived",nil
 local formerTraining={kind="place",id="training"}
 academy.trainingGuideTarget={label="Rookie Training"}

@@ -1,17 +1,19 @@
 # Scream Simulator release handoff
 
-Updated December 8, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
+Updated December 9, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
 ## Current private test candidate
 
-The December 8 candidate uses game commit [`37f1e3dc5ba9`](https://github.com/anushil7a/scream-simulator/commit/37f1e3dc5ba9e177f5842bf0fb42a0b93a0b05c0). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-37f1e3dc5ba9.zip`. SHA-256 is `578a500886485a75ed1ad126d52b03be40062b81d4f2deee83aaac0374d83e07`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
+The December 9 candidate uses game commit [`ea5a39510277`](https://github.com/anushil7a/scream-simulator/commit/ea5a395102778127850b030f6251aaa04cbac9e6). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ea5a39510277.zip`. SHA-256 is `03f9dcdf73dd54b55580a8a53f0a3ad365241b2a767e93f5988f8ee458226410`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 
 | Place | File in ZIP | SHA-256 |
 | --- | --- | --- |
-| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `6809b5e136dffb6d8f4e20919c81c7a75c5a61b895201e7a8eaeb56cb1e03cb0` |
-| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `0525470810d09a4da2a0350e31f098e420c9f8b14913a538cf1620566d5a58ce` |
+| Start, 129633453937072 | ResonanceHall-PrivateRelease.rbxl | `0112819a61e564b3ceb60ec0b45fac6acb9d81092a3eceeb2f2d3f3371aaba75` |
+| Child, 115277690549844 | MasterOverworld-PrivateRelease.rbxl | `bf0edace3368273b60a97af44d7110dd3165e54e6e63c406c0a032b3216ef202` |
 
-The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-78418f22551c/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+The zero-ID files for **Studio Play** are in `build/world-pair/local-rehearsal-5a2a30c1ca38/`. The ZIP contains the private-client files for universe 10776634121 and uses its shared progress store. Use the [separate QA build](#build-for-an-isolated-two-player-test) for hosted save tests.
+
+The beam tiers have distinct firing silhouettes and audio feedback. [Playtest and limitations](PLAYTEST_BACKLOG.md#firing-the-beam-tiers)
 
 The Nexus arrival directory points to training and the PvP arena beside the redesigned fountain. [Studio comparisons and route checks](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
 

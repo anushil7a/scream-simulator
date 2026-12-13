@@ -124,12 +124,29 @@ interaction:SetContext(true,false,true)
 check(interaction:Play("MenuClick",60),"Packaged menu cue did not play without a mic")
 local click=nodes[#nodes]
 check(click.SoundId==settings.Fallbacks.MenuClick.Asset and click.SoundGroup and click.Parent==soundService
- and click.PlaybackSpeed==1.55 and click.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.75,"Menu cue escaped the quiet local mix")
+ and click.PlaybackSpeed==1.85 and click.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.75,"Menu cue escaped the quiet local mix")
 check(interaction:ObserveReceipt("bossReceipt","Boss reward",60.02),"Confirmed receipt did not play")
 local receipt=nodes[#nodes]
 check(receipt.PlaybackSpeed==.88 and receipt.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,"Receipt was indistinct or escaped the shared mix")
 interaction:SetEnabled(false)
 check(click.stops==1 and receipt.stops==1,"Gameplay mute left an interaction cue playing")
+interaction:SetEnabled(true)
+local assets={[click.SoundId]=true}
+for i,kind in ipairs({"MenuOpen","MenuClose","MenuTab"}) do
+ local now=61+i
+ check(interaction:Play(kind,now),"Missing navigation sound "..kind)
+ local sound=nodes[#nodes]
+ check(not assets[sound.SoundId] and sound.volumeAtPlay>0 and sound.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck,"Navigation sound repeated or exceeded voice budget")
+ assets[sound.SoundId]=true
+ check(not interaction:Play("MenuClick",now+.03),"Shared navigation cooldown bypassed")
+ interaction:Step(now+.25,.25)
+ check(sound.stops==1,"Navigation tail outlived cooldown")
+end
+check(interaction:Play("MenuOpen",65),"Opening cue unavailable")
+check(not interaction:Play("MenuTab",65.03),"Rapid tab bypassed opening cooldown")
+check(interaction:Play("MenuTab",65.23),"Tab did not recover after opening cooldown")
+interaction:SetEnabled(false)
+check(not interaction:Play("MenuClose",66),"Mute allowed closing cue")
 interaction:Destroy()
 print("PASS "..checks.." actual gameplay audio adapter checks with mocked instances")
 '''
@@ -155,7 +172,7 @@ assert keyboard.index('if processed or GuiService.MenuIsOpen or UIS:GetFocusedTe
 assert 'ButtonY then buttonFeedback.play();toggle()' in keyboard
 assert 'if modal.Visible then buttonFeedback.play();closeMenu()' in keyboard
 assert 'KeyCode.B then buttonFeedback.play();toggle()' in keyboard
-assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play();toggleTab("Map")' in keyboard
+assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map")' in keyboard
 overlay=(root/'staging/master-overworld/nexus_overlay.py').read_text(encoding='utf-8')
 assert 'if actor~=p or modal.Visible or GuiService.MenuIsOpen or not render then return end' in overlay
 assert 'if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end' in overlay

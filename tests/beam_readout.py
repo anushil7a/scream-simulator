@@ -146,6 +146,13 @@ Adapter.Step(casting,.2,context,function(_,_,stats)actualRange=stats.range;retur
 check(actualRange and actualRange<22 and Combat.Stats(data.level,.5,false,false,data.gearMultiplier).range>22,'Target must lie between the old and new ranges')
 check(near(previewRange(.5,true),actualRange),'Active HUD promised range outside the server cast after a level change')
 check(near(previewRange(.5,false),Combat.Stats(10,.5,false,false,1.12).range),'Idle HUD held on to the completed cast')
+data.testBeamActive=true;data.testBeamLevel=11;data.testBeamEffectivePower=.5
+local testRange=Combat.Stats(11,.5,false).range
+check(near(previewRange(0,false),testRange),'Test beam readout used idle microphone range')
+data.testBeamEffectivePower=.8
+check(near(previewRange(0,false),Combat.Stats(11,.8,false).range),'Test beam readout ignored power update')
+data.testBeamActive=false
+check(near(previewRange(0,false),Combat.Stats(data.level,0,false,false,data.gearMultiplier).range),'Ended test leaked into normal preview')
 p.attrs.SustainedSequence=16
 check(near(previewRange(.5,true),21),'A different sequence reused stale cast data')
 p.attrs.SustainedRangeProfile='16|10|1.12'
@@ -195,5 +202,6 @@ if __name__=='__main__':
   run(code.replace('ended.reason=="timeout" and ended.sequence or nil','nil'),'Actual timeout did not replicate its sequence')
   run(code.replace('ended.reason=="timeout" and ended.sequence or nil','ended.sequence'),'Normal quiet release showed an interruption')
   run(code.replace('academy.beamPreviewStats(power,voiceActive)','Combat.Stats(data.level,power,false,false,data.gearMultiplier)'),'Active HUD promised range outside the server cast after a level change')
+  run(code.replace('combat.Stats(data.testBeamLevel,data.testBeamEffectivePower,false)','combat.Stats(data.level,power,false)'),'Test beam readout used idle microphone range')
   run(code.replace('tonumber(sequence)==p:GetAttribute("SustainedSequence")','true'),'A different sequence reused stale cast data')
   run(code.replace('p:SetAttribute("SustainedRangeProfile",nil)',''),'Ended cast left its range profile replicated')

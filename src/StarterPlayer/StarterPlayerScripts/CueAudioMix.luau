@@ -34,12 +34,13 @@ function Mix:Play(kind,now,position)
  if self.destroyed or not self.enabled or self.suppressed or not finite(now) then return false end
  local cue=self.settings.Cues[kind]
  if not cue or (self.micUnavailable and not cue.MicOptional) or not self.settings.Asset(kind) or (cue.Spatial and not position) then return false end
- local last=self.lastPlayed[kind]
+ local cooldownKey=cue.CooldownKey or kind
+ local last=self.lastPlayed[cooldownKey]
  if last and now-last<cue.Cooldown then return false end
  if #self.entries>=self.settings.Limit then return false end
  local handle=self.create(kind,position)
  if not handle then return false end
- self.lastPlayed[kind]=now
+ self.lastPlayed[cooldownKey]=now
  table.insert(self.entries,{handle=handle,cue=cue,started=now,expires=now+cue.Lifetime})
  -- Rebudget older voices before the new handle starts. The original WAVs
  -- have baked onset fades; a frame-driven fade would erase short transients.

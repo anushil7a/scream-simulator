@@ -1,5 +1,199 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall boundary visibility
+
+Pair 4c2784f8cbcc. Blue travel lanes and the cyan safe zone now have distinct directions. The 0.78-stud marking grows inward from the same combat boundary, with six inert floor marks. [Studio phone view](images/portal-2026-12-12/Cyan.jpg). The iPhone 13 simulation showed PvP ON at Z 340.73 and SAFE at 352.24 after scripted walking. Both phone profiles passed the entrance check. Return sightlines passed 189 samples. A deliberate 0.32-stud stripe failed the clearance check. Still verify unassisted navigation with real players.
+
+## XP at the level cap
+
+On 5251fdf the simulated server accepted XP checkout and saved activation at level 100. Both requests now stop at the cap. The shop keeps saved inventory and active clocks visible. Studio pair a5edcf6a8094 switched the open XP card from Coming Soon to Max Level and back using local level commands. Coins stayed unchanged. Configured pricing and saved activation used mocks. Already started operations and pending receipts still finish. No real purchases.
+
+## Rally Point on landscape phones
+
+StudioHallEntrancePhone reproduced TestToggle covering the Rally Point sign in pair a57157b50812. The 56 px trial still intersected on iPhone 7. Pair 0b61cb77812d passed both sign lines on simulated iPhone 7 and 13 with a 48 × 44 TEST button. Studio pointer clicks opened and closed the panel on both. The expanded panel can cover scenery. Check physical touch accuracy separately.
+
+## Travel portal visuals
+
+Rehearsal a57157b50812. [Hall on simulated iPhone 13](images/portal-2026-12-12/Hall.jpg) and [Overworld desktop](images/portal-2026-12-12/City.jpg). StudioTravelIris passed in both clients with 12 arcs, inert geometry and three temporary prompt removal/re-add cycles each. Rotation moved in view and stopped with Reduced Effects. The deeper blue outer rim keeps the city gateway visible against pale ground. Hall phone entrance and 189 return sightline samples passed. Check actual cross-place travel and performance with physical devices in private QA.
+
+## VIP and Hall approach
+
+VIP reuses Encore ownership. Server grants one bonus per ten base XP or coins separately. Whole awards count toward existing caps. Partial points reset when leaving a server. A 2× timed boost plus VIP gives 210 per 100. No direct PvP stat change. Title range is 42 studs in both worlds, with wall occlusion. Afterimage remains a safe-area dodge trail.
+
+December 12 local Studio with simulated ownership credited 550 then 500 XP on the same 500-point command before and after revocation. Hall clearance failed against the first single post. Moving it to x = -21.6 cleared a four-stud sweep. Return sightlines passed 189 samples. Use StudioHallReturn and StudioHallEntrancePhone in the paired build. StudioResonanceArena expects the standalone TrainingPreview.
+
+Rehearsal de8a167e829d showed the gold title on desktop, at 30.6 studs in PvP and on simulated iPhone 13. Observed five sweep offsets. Check two real clients, crowded fights, physical phone and console. Before release align the Roblox listing name, description and sale flags, verify ownership after travel, and check actual checkout separately. No live purchases here.
+
+## Pass ownership recovery
+
+On 3eb0a6e a simulated Spectrum purchase followed by a lookup error had no scheduled recovery. The server now finishes checking other passes and waits three seconds before retrying only failed IDs once. Confirmed false revokes. Repeated errors keep the last known value or deny access if unknown. A later refresh or departure supersedes pending and in-flight results. Persistent outages may still require a later refresh or rejoin.
+
+The 145 coroutine checks and 15 negative controls cover stale callbacks, duplicate IDs, simultaneous failed cosmetics, revocation, departure and exhaustion. In disposable Studio with the actual module source and task scheduler but fake players and marketplace, after 3.5 seconds the active player had two calls and recovered Spectrum. The departed player had one call and no grant. Independent code review and ten local suites passed. Both worlds built. No live purchases, saves or Roblox product changes.
+
+The catalog still lists Spectrum, Freerunner and nine cosmetics. Two timed boost IDs remain zero in source. No new purchase or perk was introduced in this fix.
+
+## Menu audio
+
+In c42e02ee7416, closing Test Tools, opening the menu and selecting Settings all played the same volume slider sample at 1.55 speed. The new routing reuses packaged audio with short envelopes and one shared 220 ms cooldown. Gameplay SFX still governs all four sounds. The switch itself stays silent.
+
+In desktop Overworld rehearsal 04131c47530a, Studio mouse clicks triggered Test Tools open/close, main menu open, Settings tab and Beam Style SFX adjustment. The client observed loaded playing sounds for 13, 12, 13, 9 and 10 sampled frames respectively. Gameplay SFX OFF silenced close and reopen. Re-enabling restored audio. A rapid menu double click returned to closed with one opening sound.
+
+Independent code review passed. Added coverage for a tab 30 ms and 230 ms after opening. Ten Python suites, the Luau cue mixer and both local world builds passed. This proves routing and playback state. Listen on a phone and console with real voice before judging mix or timbre.
+
+## Boss audio distance
+
+On 430317439cf1, staged the character by the Metronome, clicked +10 levels and fired Test Beam at 100%. The boss retaliated. The default camera was 29–36 studs from sampled warnings and impacts, well beyond the previous 8-stud attenuation start. Unknown microphone state already reduces the boss mix to a quarter.
+
+Pair c42e02ee7416 moves distance attenuation to 38 studs. Both Metronome patterns played warnings and impacts at 24–32 studs, Sound.Volume 0.020 before the group. All 14 spatial sounds loaded with inverse tapered rolloff at 38–70 and group 0.5. Six suites passed, including mutations restoring 8 studs and removing spatial routing. Independent review flagged weaker distance cues inside 38 and camera offset near the boundary. No measured speaker output or live voice test.
+
+Closing Test Tools, opening Menu and selecting Settings all played volume_slider.ogg at 1.55. Use these three controls for a before/after comparison.
+
+## Beam style settings
+
+Hall rehearsal c89ad4b328cb, Studio desktop. Clicked Test Beam at 50% power and used +10 levels. Each supplied recording loaded, played and produced nonzero PlaybackLoudness. In tier order from 10 through 100, maximum observed TimePosition in milliseconds was 1920, 2005, 1963, 2048, 1984, 2027, 2112, 2027, 1984 and 2048. These manually stopped previews test onset and playback, not full duration. The level 1 bundled sample played despite Settings saying it had no style sound.
+
+[Corrected Settings](images/beam-style-settings-dec12.jpg) in 430317439cf1. Used scripted scrolling and Studio clicks. Starter peak Sound.Volume in thousandths was 238 on NORMAL and 142 on LOW. OFF received 19 TestBeam pulses with no new EnergyBeam sound sampled. Back on NORMAL the next cast reached 238. Gameplay SFX owns the separate launch cue. No recordings or gain settings changed.
+
+Independent code and desktop visual reviews passed. Session text wraps and mobile fit needs checking. Six suites passed including controls rejecting the old explanation and missing launch guidance. Both rehearsal worlds built. No physical speaker, live microphone or hosted permission result.
+
+## Test Beam steering
+
+In a local Hall, opened Test Tools and clicked Test Beam at 50% with Studio mouse automation. No right button. Paused at x660, swept toward x1450, held over the panel, then exited. On 03afda7 the crosshair rewound from 1360 to 660 and the server effect direction X settled at -0.30. Pair c89ad4b328cb held x1363 and +0.79, then resumed leftward steering. Both started with the intended settled x750. These are sampled positions, not timing requirements.
+
+With the avatar and camera staged facing the west speaker, the same button produced server effect lengths of 12.6, 21 and 12.6 studs as the cursor moved from cover to open space and back. Both worlds built. The mocked UI test failed before the change, passed 82 assertions afterward and rejected removal of the running guard. Free aim, Test Beam, test damage, portal and pair builder suites passed. Independent code review passed. This does not exercise a microphone, physical controller, live network or hosted damage.
+
+## Hall cover visibility
+
+On the west lane, the unlit cabinet side blended into the perimeter wall. Blue casings on the inner and approach speakers and a matte gold band on all 46 cabinets make the edges visible from behind. The perimeter track is now 2.25 studs wide. Visual and code review passed. Glare still washes out a short section from one angle.
+
+| Studio camera | d0515fa | Pair 1a4ef96ddd0f |
+|---|---|---|
+| profile | [Before](images/hall-cover-2026-12-12/profileOld.jpg) | [After](images/hall-cover-2026-12-12/profileNew.jpg) |
+| back | [Before](images/hall-cover-2026-12-12/backOld.jpg) | [After](images/hall-cover-2026-12-12/backNew.jpg) |
+| drivers | [Before](images/hall-cover-2026-12-12/driversOld.jpg) | [After](images/hall-cover-2026-12-12/driversNew.jpg) |
+
+[Return arrows](images/hall-cover-2026-12-12/portal.jpg) remained visible. All 189 portal title samples passed. Both Hall builds passed surface and mount checks. Reverting the track width or lowering the trim failed the updated checks. Standalone retained 560 parts and 65 solids and passed eight walks, eight rail jumps and four route legs. Travel, map, portal and pair builder checks passed with controls. No physical device or multiplayer result.
+
+## Resonance Hall routes
+
+Studio reproduced a 2.86-stud gap from the blue crossing to the perimeter. The four crossings now meet both lanes edge to edge. The entry legs reach the turn. Blue paint grew from 0.28 to 2 studs and gold from 0.5 to 1.25. No new parts or collision changes.
+
+| Camera | Original | Rehearsal e6a96b36fc3e |
+|---|---|---|
+| join | [Before](images/hall-lines-2026-12-12/joinBefore.jpg) | [After](images/hall-lines-2026-12-12/joinAfter.jpg) |
+| line | [Before](images/hall-lines-2026-12-12/lineBefore.jpg) | [After](images/hall-lines-2026-12-12/lineAfter.jpg) |
+| move | [Before](images/hall-lines-2026-12-12/moveBefore.jpg) | [After](images/hall-lines-2026-12-12/moveAfter.jpg) |
+
+Standalone Studio passed eight walks, eight rail jumps and four route legs at 560 parts and 65 solids. Both Hall builds passed the junction, surface and speaker checks. The travel, Resonance map, portal and pair builder suites passed with controls.
+
+Independent visual review confirmed the joined crossing and visible blue line at both low angles. Glare varied. The distant gold track still looks dotted and dark cover can blend into the wall. Stills cannot establish flicker-free motion. The server test failed on the original gap and rejected deliberate gaps, overlaps and lifted paint in the rebuilt Hall.
+
+## Resonance Hall seating
+
+In 3fd1680497cf the three nested gallery tiers shared the outer face, and the stage rear wall overlapped its foundation by one stud. The floor view showed uninterrupted gray bands. Pair 53354d6252f1 stacks the tiers, separates the stage joins, and adds gold and cyan seat rows on four static surfaces with four noncolliding aisle slopes. Hall parts 530 → 534, solids unchanged at 57. Standalone draft 560 parts, 65 solids. The four SurfaceGuis add 56 Frames and 56 UIGradients. No FPS claim.
+
+Studio passed gallery alignment, stage joins, 39 inlay and trim checks and 138 mounts on both variants. The standalone passed eight walks, eight jump checks and four marked route legs. A displaced aisle failed as expected. Map, travel, portal and pair builder tests passed with negative controls. Independent review approved the player-height views. The 749 × 388 phone simulation used a scripted camera. No missing seating in eight sampled frames, but brief motion flicker is still unconfirmed.
+
+[West before](images/hall-seating-2026-12-12/tierseatPlay.jpg) · [West after](images/hall-seating-2026-12-12/tierseatWestFinal.jpg) · [Both camera sweeps](images/hall-seating-2026-12-12/galleries.jpg)
+
+## Landscape portal holds
+
+December 12 · 3fd1680497cf local rehearsal. The countdown and cancellation originally covered the native hold icon. A short tap started a hold without triggering travel. In the corrected pair, 510 ms Studio input triggered both portals on simulated iPhone 13. The server counted 5 through 1 to local completion. Moving four studs cancelled Hall travel and a fresh hold completed. Pro Max (831 × 369) kept the save badge at y40 below the travel card ending at y38. Twelve targeted suites passed including notice, travel, portal, startup and pair checks.
+
+Used scripted walking and Hall camera orientation, native prompt input and temporary profiles. No service transfer, physical touch or network test. Independent review cleared the countdown and retry. At one City angle the simulated touch cursor grazed Beams and the card covered part of the directory. The hold target remained usable. Compare more approach angles before changing the world prompt offset. Unrelated notices retain their normal placement.
+
+## Landscape test controls · December 12
+
+Overworld local rehearsal 89591243cccd. On the iPhone 13 simulator (749 × 330 usable), the Test Tools list grew from 36 to 91 pixels. The confirmation now fits to the left of Stop Test Beam. On iPhone 7 (666 × 316) the panel ends at y113 and Beams starts at y121. Pressing NOTICE opened the queued confirmation above the menu. Studio clicks with scripted list scrolling, no physical touch or real voice.
+
+Independent review caught narrow overlaps. Regression cases now cover 666 × 316 and 685 × 338 with a waiting save warning and verify recovery after closing. Both worlds rebuilt and 12 targeted suites passed. No permission or combat changes.
+
+## Beam spacing · December 12
+
+In Studio, rotated synthetic casts across 21 poses per tier. Maximum sampled segment endpoint radius at level 100 fell from 3.5 to 2.1 studs at width 7. This measures centerlines, excluding texture padding and glow. Matched 40/80/100 captures at 0.67 s passed independent visual review. In the Overworld iPhone 13 simulator, used scripted menu scrolling and actual Test Tools button clicks. Level 100 fired twice. On the second shot VoiceEnergy parts were present for 237 Heartbeats and cleared afterward.
+
+Both rehearsal worlds built from isolated source, excluding unrelated staging edits. All 14 beam Python suites plus high_tier_clarity passed after correcting the stale tip opacity expectation. Tier geometry doubles covered both views and clipped shots with 46 negative controls. Independent code re-review passed. Still check fast aim sweeps and crowded targets with real voice and a second device.
+
+## Nexus directory
+
+The old Hall sign in 27dab6048aa3 extended past the tablet viewport and crossed the training board on approach. In local pair a2ebf8215d5f the existing header and arrow share an 11.6-stud width on the staged directory. The fallback City keeps its gate sign. No portal anchor, collision or range changes.
+
+Studio projected the new title to x=785..993 on the simulated 1179 x 819 tablet with the map starting at 1005. The server storefront probe passed including the old-position control. The simulated 749 x 388 phone and desktop approach kept both directions visible. The small city footer remains difficult to read on phone and controls cover part of the gate. F completed the local rehearsal on retry after switching out of touch simulation. Physical device input and hosted travel remain open.
+
+## West promenade strolls
+
+In 57795ea4b4c1 the three local residents shared one nearby destination exactly at spawn. Sam stood against the avatar and triggered TALK. In 27dab6048aa3 all 15 Studio paths from the three homes to the new stops and between stops succeeded without jumps. The nearest waypoint was 19.7 studs from spawn. Across 1,218 sampled positions over about 45 seconds all stops were visited and the minimum distance to the arrival lane was 21.2 studs. Residents can still share destinations.
+
+Desktop Studio showed clear arrival after the change. Map travel and holding F near the gateway each completed the local channel. The Map tab and action linked both ways and scripted focus succeeded. Studio reported no gamepad and classified simulated ButtonY as keyboard input. Real console and hosted travel remain unverified. Review flagged partial minimap occlusion of the Hall sign and training directions obscured near the gateway.
+
+## Combat lock and teleport
+
+In Hall 73fbe030b40b the button repeated the full ten-second rule after a test beam. In 57795ea4b4c1 the server reported 7 through 1 seconds and invited another request. Only a fresh click started the five-second stationary channel. The local rehearsal stayed in the Hall. Active attacks still show the quiet-time rule.
+
+Independent review caught an early invitation during the half-second request throttle. The final simulation verifies the last fraction of a second, immediate retry after the prompt, late callbacks, renewed combat, supersession, respawn and departure. Travel, notices, portal and paired builds passed. Desktop screenshots showed distinct single-line notices on the left. Physical controls, hosted transport and real saves remain untested here.
+
+## High-tier spark contrast
+
+Local Hall af4b8aaf1a6a showed black fragments against the sky with the imported ribbons hidden. Disabling the four particle layers removed the fragments. Each inherited -5 light emission. Pair 73fbe030b40b sets their clones to 0.35 and floors ribbon emission at 0.18. A 0.55 ribbon trial washed out the helix.
+
+The level-100 Test Tools shot and scripted layer comparisons passed independent visual review. Seven beam suites passed, including 8,962 simulated builder checks and 66 mutation controls. Phone, real microphone and hosted observer views remain unverified.
+
+## Beam spacing in motion
+
+Local pair af4b8aaf1a6a against e0cbea4ca9ec. Studio Hall Test Tools fired at level 51. Matched synthetic side views at 20, 50 and 100 showed the level-50 smoke depth offset falling from 7.46 studs to zero and maximum sprite size from 7.84 to 2.88 at width six. A 90-frame scripted sweep kept all 900 anchor samples within 29% of width or 14.5% of length, whichever was smaller. Peak distance was 1.662 studs. These bounds apply to anchors, not every rendered pixel.
+
+At 40, 60, 80 and 100, changing length from 40 to 0.1 and back disabled and restored column emitters. The double-based suite also checks clearing and 64 mutations. Independent code and visual reviews cleared spacing. Some dark flecks remain near the final helix. Still needed on devices and in hosted play with voice.
+
+## Returning through the rally lane
+
+Hall e9bf51e6ff11 hid part of the Nexus City name behind a blank entrance board when viewed from (-6, 8, 311). Moving the plate farther along the lane kept the solid posts and opened the view. Desktop captures on de5317682be9 confirmed the revised brace clears the subtitle. The two cabinet backs point inward and both plates now carry return instructions. The Hall kept 530 physical parts including 57 solid parts. SurfaceGui count rose from 14 to 18. No frame-rate measurement.
+
+In paired e0cbea4ca9ec the iPhone 7 and iPhone 17 Pro Studio profiles passed the entrance probe and displayed the compact “Voice chat unchanged” label with missing input. StudioHallReturn checked 189 rays to the title centerline against the board on the small profile. Substituting the original board geometry failed at (-6, 8, 297). This checks neither every camera nor the full lettering. Side graphics can sit behind the phone HUD. The test-only tools button can mask part of the Rally subtitle. Verify actual navigation and voice with players in private QA.
+
+## Missing mic on first spawn · December 12
+
+Hall 93a42f848859 showed “TALK FREELY” on the standalone meter while the button reported no Roblox microphone. In e9bf51e6ff11 the meter showed “NO MIC INPUT” and “Check Roblox Voice”. Studio measured 105 × 24 pixels in the 280 × 40 label. All five input messages fit a cloned label at widths 120, 210 and 280. Muted, denied, stalled and retry guidance retain priority. The social message returns when both local input and server readiness recover.
+
+The HUD fixture covers simulated desktop, tablet and gamepad transitions. Next verify loss and restoration of real voice input with two eligible testers, including an actual controller and small touch device. This change only affects display text.
+
+## Sweeping a beam past cover · December 12
+
+In local Hall a85b77553a96, a synthetic level 50 cast shortened from 48 to 8 studs in two-stud steps. Freezing particle time immediately afterward showed sparks beyond both ends. No individual step exceeded the three-stud tolerance. Hall 93a42f848859 cleared both clusters on the same sweep. The client tracks the longest column since the last clear and resets it on suppression and reuse. A long hold can cause an extra clear after the original particles have expired.
+
+Studio captures cover one angle and a scripted length change. The Luau doubles check jitter, consecutive contractions and pooled reuse. Next test fast aim changes across real cover from a second player's view at low graphics.
+
+## Beam spacing and held audio · December 12
+
+Local Studio, Resonance Hall Test Beam at 100% power. Compared the starter and ten unlocks on 86ed84bd71c1 and 6f26186c3a07. The first revision tightened loops and lightning but retained a white mass at levels 80 and 90. Reducing the imported column brightness restored gold outlines. The second review still showed detached particles under levels 40 and 60. Locking the source to an anchor left its velocity and acceleration intact. In a85b77553a96 the enabled column emitters have zero acceleration and at most 0.6 studs of speed-driven travel over their lifetime. This limit excludes sprite dimensions, initial emission positions and bloom.
+
+On a85b77553a96 a synthetic Studio client sweep exercised the real renderer at all 11 levels, caster and observer views, changing direction and lengths of 100, 5, 5, 54, 12, 2, 2 and 54 studs. Of 14,592 sampled endpoints on decorative parts from slot six onward, none passed either end by more than 0.01 studs. Maximum radial distance was 0.4997 times the full width. This measures segment centers at their ends, not lit pixels. No hitbox or color entitlement changes.
+
+The original level 10, 40, 50 and 60 clips stopped around 2.27, 3.43, 3.20 and 2.93 seconds into four-second casts. On 6f26186c3a07 all four switched to a processed sustain on the same emitter and reached at least 4.07 seconds. Other unlocks retained their original recordings. Playback state was sampled, not loudness. A short gap can still occur while waiting for a fresh pulse and loading. Verify with two players, real speech, fast aim sweeps past cover and low graphics before release.
+
+## Starting Test Beam from the panel · December 12
+
+In local Hall c874577e4516, a Studio mouse sweep to the button moved the initial shot to the panel edge. A temporary server listener captured the actual Action event. Projected into the unchanged camera viewport, the first six aim points were (1786.2, 316.3) after holding at (1160, 328). The same input on 86ed84bd71c1 produced (1160, 328) for all six. Returning the cursor to the world in a second cast steered to (885, 280) by sample six. Viewport coordinates include the 58-pixel Studio inset.
+
+This remembers a screen position only. Camera movement can change the world point. Touch and controller still aim at center. No changes to live voice input, server validation or damage. The simulated UI checks cover slow crossings, revocation, focus, menu, respawn, viewport changes and steering. Hosted latency and physical controllers remain untested.
+
+## Reticle contrast · December 12
+
+The gold plus and TEST AIM label washed out when the level-100 beam crossed them in Hall rehearsal 54e45503e482. Local pair c874577e4516 adds dark text outlines to those two labels and the centered gameplay crosshair. Studio mouse input opened Test Tools, scrolled to Level 100, set 100% power and clicked Test Beam in both Halls. The test marker held the same position and its stroke transparency changed from 1 to 0. Terra found the marker and hint clearer against the yellow core in sampled frames. The burst still crowds the marker. Check live voice casts and centered phone/controller aim separately. The test panel uses a temporary level.
+
+## Firing the beam tiers
+
+In the previous Studio Hall, the Test Beam button deliberately produced a silent cast and always fired through the viewport center. Several tiers also shared a nearly identical shaft in reduced-effects mode. To compare tiers in the local Hall, open Test Tools, enter a temporary test session, set the power once, and use the same camera and target for each level. Click Test Beam to begin a cast. Move the mouse to steer. Hold the mouse steady on a target for at least 120 ms and move onto the panel within 600 ms. The marker holds that screen position while you use the controls. Otherwise it uses the last world pixel, or the center if none is available. Touch and controller use the centered crosshair.
+
+The starter keeps a narrow shaft. The first unlock introduces an arch, followed by staggered waves, a fork, a bolt, a three-way flare, a crescent, a prism, a lower halo, a crown and the final spiral. The shooter sees the tier silhouette between the muzzle and the target. Reduced effects use four static parts. The damage volume, range, four-second maximum, five-second cooldown, and yellow base stay the same as before this visual update. Existing purchased tints still apply.
+
+During a real voice attack the equipped style chooses the recording. Test Beam auditions the temporary level shown on the panel. Level 1 uses a sustained energy sound. A later unlock uses its supplied recording if loaded within 0.22 seconds, otherwise it uses a tier-specific pulse, pitch sweep and modulation of a Roblox-bundled sample. Each cast uses one audio voice. In local Studio the original button produced no beam audio. After the change, the starter sound advanced, wrapped while firing and was removed after the cast. The level-100 preview loaded the supplied recording and its playback clock advanced. These observations verify playback state. Physical speaker output, timbre preference, real microphone balance, hosted asset permissions and fast multiplayer readability need a listening or device playtest.
+
+The input regression drives the actual Test Beam panel callback and confirms the outgoing aim point and reticle on the next pulse, panel hover, nearby targets and hybrid input. Negative controls force center aim, ignore the nearby target or omit the panel inset. Each fails its corresponding check. Renderer checks compare all 45 pairs of unlocked contours, and mixer checks cover mute, voice ducking, cache pressure, missed packets and cleanup.
+
+An independent reviewer fired the level-10, 50 and 100 unlocks in the Hall at the same power, camera position and aim point. The first pass looked like rigid rods at 10 and 50, and the final tier washed out the target. After thinning the moving strands and reducing the shooter's level-100 particle layers, the reviewer could distinguish the spokes and core at that angle. The endpoint still partly covers the reticle. [Matched Studio captures](images/beam-cast-2026-12-09/studio-comparison.jpg)
+
+The final local verification ran 333 commands on unchanged inputs, including 29 pure or synthetic suites, 177 mocked-service suites, 99 production compiles and the requested builds. The zero-ID and private place pairs each contained the same eight changed scripts relative to the previous pair. Studio play used the zero-ID Hall. A local test does not verify hosted playback or multiplayer mix.
+
 ## Nexus fountain court and arrival signs
 
 In the original 1179 × 819 Studio tablet view, the expanded minimap covered the last 36 pixels of the Rookie Training sign. The PvP arrow also crossed the fountain silhouette. The two arrows now share posts beside the fountain, with the Nexus City name below them. At the same spawn camera the full Rookie board clears the map by 10.47 logical pixels. The narrow phone view uses its existing collapsed map. Resident speech and Talk prompts can still briefly cover the sculpture there. [Original tablet](images/nexus-court-2026-12-08/tablet-before.jpg) · [Revised tablet](images/nexus-court-2026-12-08/arrival-tablet.jpg) · [Phone](images/nexus-court-2026-12-08/arrival-phone.jpg)

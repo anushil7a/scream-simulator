@@ -1,6 +1,132 @@
 # Scream Simulator development roadmap
 
+## Active development goal
+
+Deliver a release candidate for both worlds that a new player can navigate, understand and enjoy. Start in Resonance Hall, explain how to talk without firing, land and receive a beam hit, travel both ways, fight all five bosses and rejoin without losing progress. Preserve yellow base beams, ten-level visual milestones, existing entitlements and server combat checks.
+
+Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault. Prioritize confirmed data loss, exploits and broken gameplay first. Otherwise investigate Hall flicker with matched camera captures, verify mouse aiming and tier audio, improve boss and menu sound clarity, then assess perk value without removing purchases. When a check needs testers, record the blocker and continue independent local work.
+
+For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
+
+### Travel vortex · December 12
+
+Local pair 3c29f86d5773 adds a cyan spiral in [the Hall](images/portal-2026-12-12/HallVortex.jpg) and violet in [Nexus](images/portal-2026-12-12/CityVortex.jpg). Backing into the first version obscured the camera. Both Studio clients now hide the effect near the lens and restore the same iris on retreat. StudioTravelIris checked 21 arcs, inert geometry and three reload cycles per client. Desktop captures used scripted angles. Hosted transfers, physical devices and frame cost remain unverified.
+
+### Test Tools on short landscape screens · December 12
+
+[Original 7](images/portal-2026-12-12/BossAfter.jpg) and [revised 7](images/portal-2026-12-12/Phone7.jpg). In Studio pair 7e9b829dddc2 the panel began 45 pixels right of center instead of 19 pixels left. [Intermediate 13](images/portal-2026-12-12/InsetBefore.jpg) showed a second crosshair 47 pixels left of aim. [Revised 13](images/portal-2026-12-12/Phone13.jpg) centers the single marker within half a pixel. Closing the panel restored the live reticle and queued notice. The ray remains in camera coordinates.
+
+Scripted clicks on both profiles selected +10 levels and Test Beam at 50%. Metronome went from 265 to 213 HP on each. MAP opened on the 7. The smallest tested 600-pixel layout has 12 pixels of horizontal clearance in simulation. Physical device input remains open. Independent review approved HUD clearance. Next investigate the head obscuring beam effects from behind the player using a matched side view.
+
+### Test Beam targeting · December 12
+
+In Studio on simulated iPhone 7, Test Tools → +10 levels → Test Beam at 50% took Metronome from 265 to 213 HP in both local builds. Scripted placement 18 studs from center and a fixed camera. [Before](images/portal-2026-12-12/BossBefore.jpg) f782756d29a2 reported beyond current range. [After](images/portal-2026-12-12/BossAfter.jpg) bb49546ec01c showed TEST BEAM at 232 HP. The HUD uses the test crosshair and accepted cast stats. Mid-cast power adjustments follow the normal State cadence. The 52 HP loss was observed server-side. No physical phone, live microphone or network latency validation.
+
+### Test Beam cooldown · December 12
+
+Pair f90bbcdd150d held a 0.2s cooldown 0.3s after the synchronized deadline. In f782756d29a2 the simulated iPhone 7 Test Beam panel displayed 50 distinct steps from 5.0 to 0.1 with no late sample. A scripted early tap stayed blocked and the next tap after expiry started a second cast. The server still enforces both voice and test cooldowns. Test Beam excludes trainers. Use actual voice for the first spar. The local Metronome lost health while the HUD claimed it was beyond current range.
+
+### Training court arrival · December 12
+
+Using Guide at Nexus and scripted movement along the local markers on simulated iPhone 7, pair 6df09ca73aef alternated between checking Beams, walking forward and finding a route at (-413.61, 36, -394.49). Training now hands off to spar guidance inside the 18-stud patrol radius with eight studs of vertical tolerance. Combat range and permissions are unchanged.
+
+In Studio pair f90bbcdd150d the walk reached the court, all 75 samples over 12.5 seconds at that position kept the Beams instruction with no trail, and walking away restored markers at 35 studs. Across three courts 1,728 sampled sightlines hit no static obstruction. Check dynamic cover, actual voice and first hit with testers. Automated catalog checks reject both 8 and 32 studs as the horizontal arrival radius.
+
+### Overworld route visibility · December 12
+
+At Nexus spawn the phone HUD covered the first trail markers. [Before](images/portal-2026-12-12/GuideBefore.jpg) and [after](images/portal-2026-12-12/GuideAfter.jpg) on simulated iPhone 7. The guide now describes the next checked step relative to the camera and retains destination distance. The first usable dot must be at least two studs away horizontally. No new pathfinding or automatic movement.
+
+Studio pair 0340d4922620 passed Guide activation, eight camera angles with fitted text, and Clear. Visual review rejected tiny diagonal arrows. [Short labels](images/portal-2026-12-12/GuideLabels.jpg) fit cloned 52 px controls in Studio. Final pair 6df09ca73aef rebuilt with those labels. Compact layout selection used simulated tests. Still check real touch navigation, sharp turns and streaming on device.
+
+### Solo Hall arrival · December 12
+
+An empty Hall offered a rally point with nobody to fight. The sign now directs solo players to Overworld training and restores the rally cue for groups. The [Teleport menu](images/portal-2026-12-12/Solo.jpg) names Rookie Training and distinguishes rehearsal from linked travel. Local pair 87ff5bc34fb9 passed Studio entrance checks on simulated iPhone 13 and 7. The smaller subtitle is near the readability limit. Player count changes were simulated. Verify group arrivals and actual transfers in private QA.
+
+### Test Tools on landscape phones
+
+Pair 89591243cccd keeps test shots accessible when a notice arrives. The iPhone 13 and 7 simulators passed the button and notice checks. Verify scrolling and small status text by touch on a physical phone during the two-player test.
+
+### Beam silhouette
+
+Local pair 60d701beb99f tightens the lightning, collars and finale rails while keeping yellow and equipped tints, hit feedback and combat unchanged. Next compare moving casts from a second player on a physical phone. See PLAYTEST_BACKLOG for scope.
+
+### Nexus arrival
+
+[Resident routes](PLAYTEST_BACKLOG.md#west-promenade-strolls) now leave spawn clear. The Map button and F prompt completed local rehearsal. [Hall and training directions](PLAYTEST_BACKLOG.md#nexus-directory) now share the plaza directory. [Landscape portal checks](PLAYTEST_BACKLOG.md#landscape-portal-holds) passed locally in both directions. Next check touch activation at varied camera pitches on a real phone. Physical gamepad and hosted transfers remain open.
+
+### Travel after combat
+
+[Local retry checks](PLAYTEST_BACKLOG.md#combat-lock-and-teleport) passed on desktop. Travel remains manual. Next verify the Overworld return button and physical portal with a controller, then check both hosted transfers with two testers.
+
+### Beam effects · December 12
+
+[Studio beam checks](PLAYTEST_BACKLOG.md#beam-spacing-in-motion) passed in the local Hall. Imported smoke and lightning now stay closer to the shaft. The [high-tier emission fix](PLAYTEST_BACKLOG.md#high-tier-spark-contrast) cleared the dark flecks in desktop Studio. Next compare phone and observer views in private QA.
+
+### Hall return route · December 12
+
+The [rally approach](PLAYTEST_BACKLOG.md#returning-through-the-rally-lane) now points back to the protected spawn and the Overworld. The controller and phone still need physical checks. Next verify that a first-time tester can find the portal during combat and understand when travel is allowed.
+
+## Development setup
+
+On December 12 Creator Hub confirmed [private QA](https://create.roblox.com/dashboard/creations/experiences/10784958849/places) Hall root 115056949592469 version 7 and Nexus child 92579552592229 version 3. Voice and console enabled. These builds predate the countdown. Purchases disabled in QA.
+
+## VIP and the Hall entrance · December 12
+
+[Local evidence and release gates](PLAYTEST_BACKLOG.md#vip-and-hall-approach). Sell useful perks or visible effects. Keep Spectrum, Freerunner, VIP and Afterimage plus timed boosts. Existing owners keep seven personal cosmetics. Reconcile external listings before live sales.
+
+## Ownership recovery · December 12
+
+[Simulated ownership failure](PLAYTEST_BACKLOG.md#pass-ownership-recovery) now gets one delayed retry. Rehearsal 903c0e2b4d43. Live grant and rejoin verification remains open.
+
+## Menu feedback · December 12
+
+[Studio click comparison](PLAYTEST_BACKLOG.md#menu-audio) in 04131c47530a separates opening, closing, switching tabs and ordinary actions. Check preference and voice balance with human listeners. Next audit the utility and ownership of existing passes without spending Robux or changing live products.
+
+## Boss audio distance · December 12
+
+[Local fight evidence](PLAYTEST_BACKLOG.md#boss-audio-distance) covers the Metronome and all 14 emitter configurations in c42e02ee7416. Confirm mix by ear with voice and other players. Next distinguish opening, closing and switching menus while preserving cooldown and mute.
+
+## Beam style audio · December 12
+
+[Local tier and volume check](PLAYTEST_BACKLOG.md#beam-style-settings) covered all 11 tiers. Pair 430317439cf1 corrects the starter help. Next check boss telegraphs and menu cues. Physical listening, live voice balance and hosted permissions remain open.
+
+## Test Beam steering · December 12
+
+[Mouse sweep](PLAYTEST_BACKLOG.md#test-beam-steering) in pair c89ad4b328cb fixed a reversal at the Test Tools panel. Only the preview uses this panel memory. Check live voice steering separately. Next verify tier audio through the player controls.
+
+## Hall cover visibility · December 12
+
+[Speaker comparisons](PLAYTEST_BACKLOG.md#hall-cover-visibility) in pair 1a4ef96ddd0f show improved side and rear separation. Verify mouse steering during a live shot around cover next. Check remaining floor glare during device testing.
+
+## Resonance Hall routes · December 12
+
+[Studio route comparison](PLAYTEST_BACKLOG.md#resonance-hall-routes) covers the four bay crossings and entry turns in rehearsal e6a96b36fc3e. Check the distant gold track and speaker silhouette while strafing on a physical phone.
+
+## Resonance Hall seating · December 12
+
+[Studio seating review](PLAYTEST_BACKLOG.md#resonance-hall-seating) supersedes the earlier gallery counts. The standalone draft is at its 560-part limit. Reuse existing parts for future details. Recheck moving-camera shimmer on physical devices, particularly the thin lines across the floor.
+
+## West gallery and speaker mounts · December 12
+
+The standalone Studio draft exceeded its 560-part guard at 572. The west canopy now has twin harp frames and six angled supports. Shared desk meters and simpler outer speaker cabinets bring the draft to 556 parts with 65 solids. Local pair 54e45503e482 has 530 Hall parts with 57 solids, down from 546 with 57 in 799fe1c5e18c. No FPS conclusion.
+
+Both local Hall variants passed 39 surface and 138 mount checks in Studio. The draft passed eight walks, eight rail jumps and four marked route legs. A displaced string probe failed as expected. Hall map, portal, travel and world pair builder checks passed. Terra reviewed samples from matching five-second camera paths at six studs high. The supports read clearly and no obvious broken trim appeared in those samples. Check distant seating under changing lighting and on device before closing the broader flicker report.
+
+## Hall surface review · December 12
+
+Local Hall rehearsal 80c8deb96715 failed the Studio server probe at the west gallery fascia, stage column trim and center lanes crossing record rims. Both worlds rebuilt as 799fe1c5e18c. Run `tests/hall_surface_clearance.luau` on the Studio playtest server in the unpublished Hall. All 39 checks passed on the rebuild. Hall map, portal and world travel tests passed with negative controls.
+
+Terra compared fixed views from (-350,46,12), (88,56,-302) and (13,10,260). The trim edges looked cleaner and the blue line stopped at the rim. Tier lighting differed between captures despite unchanged seating and lighting code. Still images cannot rule out other flicker.
+
+## Teleport and notices · December 12
+
+In local rehearsal `e83f180df56a`, Studio mouse input opened Menu → Teleport → Travel to Overworld. The server sent 5 through 1 and the client displayed each in a 360×44 notice at (16,252). Standing still completed the rehearsal. Walking cancelled a second attempt. The ten-second combat lock remains. Notices prefer the left and retain compact fallbacks when controls need space. Standalone Hall keeps Rules. Independent screenshot review found no clipping, with unused menu space remaining. The Studio notice fixture passed 567 checks across 48 simulated warning cases. After Studio testing, independent review caught a narrow desktop overlap. Final rehearsal pair 80c8deb96715 built successfully with an 8 px aim-card gap at 900x640 verified by simulation and a negative control. Studio was not rerun after that correction. No hosted round trip or physical device test in this batch.
+
 ## Preparing the two places for publication
+
+Test Beam now auditions the temporary level and follows a desktop mouse. Live beams have distinct caster silhouettes at each ten-level milestone, including reduced-effects mode. [Firing the beam tiers](PLAYTEST_BACKLOG.md#firing-the-beam-tiers)
+
+Next local task is to reproduce the reported Hall flicker during movement and identify the affected surfaces.
 
 Nexus City has a new fountain landmark and a two-way directory that clears the tablet minimap. [Studio views, route checks and part counts](PLAYTEST_BACKLOG.md#nexus-fountain-court-and-arrival-signs)
 

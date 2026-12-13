@@ -68,3 +68,7 @@ Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identif
 Lune met the 1,000-star preference. Nine Roblox repositories and BlenderKit fell below it. Their inclusion records the owner's comparison request. No below-threshold tool was newly installed. The official Creator Docs remain useful for direct reference. See the upstream audit for repository-specific caveats and licensing conditions.
 
 Sol owns deterministic implementation checks, Terra checks visuals and presentation, Luna retrieves targeted evidence, and Astra leads and reviews. Keep test fixtures outside the Rojo deployment tree. Use a disposable Studio session for replication, streaming, collisions, gamepad navigation and rendering. A desktop, CLI or simulation check cannot establish phone performance, real microphone behavior, live save integrity or actual purchases.
+
+## Local review utilities
+
+[Workflow QA](docs/WORKFLOW_QA.md) uses Python 3.13 with existing OpenCV, NumPy and Pillow for comparison, timing, HUD bounds and local ZIP inspection. Forge and Guardian use Lune 0.11.2 for offline script detection. Fixture checks passed on December 11. Terra’s Studio review probe compiled and awaits a disposable client run. Keep local catalogs and captures under ignored build/workflow.

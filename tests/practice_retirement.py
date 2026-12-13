@@ -12,10 +12,10 @@ def build(mutation=None,baseline=False):
   return c,p,b
  code=f.build(mutation=change);code=code[:-len(f.CHECKS)]
  server=f.read('src/ServerScriptService/Bootstrap.server.luau')
- helpers=server[server.index('local function coins('):server.index('local function questProgress(')]
+ helpers=server[server.index('local function rewardAmount('):server.index('local function questProgress(')]
  old="local function coins(p,amount)sessions[p].data.coins+=amount;return amount end\nlocal function xp(p,amount)earned+=amount;if reenter then local f=reenter;reenter=nil;f()end;return amount end"
  assert old in code
- code=code.replace(old,"local function parts()return nil,nil,nil end\nlocal VoiceCombat=Combat\n"+helpers)
+ code=code.replace(old,"local function parts()return nil,nil,nil end\nlocal Entitlements={HasEncore=function()return false end}\nlocal VoiceCombat=Combat\n"+helpers)
  return code+CHECKS
 CHECKS=r'''
 local n=0;local function check(ok,m)assert(ok,m);n+=1 end
@@ -75,7 +75,7 @@ if __name__=='__main__':
  else:
   assert result.returncode==0,out;print(out.strip())
  if args.negative_controls:
-  for index,old,new,message in [(0,'retired=true','retired=false','Retirement tombstone changed'),(2,'if q and q.retired==true then return end','','Retired accept changed active task'),(2,' or q.retired==true','','Retired progress/event accepted'),(2,'v.claimed=true;if q.id=="nick"','if q.id=="nick"','Retired reward paid incorrectly/repeatedly'),(1,'local old=raw.quests[q.id]','local old=q.id~="practice_beams" and raw.quests[q.id]','Retired counter/claim lost'),(1,'if raw.availableQuests[q.id]==true','if q.id~="practice_beams" and raw.availableQuests[q.id]==true','Retired discovery lost'),(1,'"FoundNick","NickChampion","FirstBeam"','"FoundNick","NickChampion"','Historical/unrelated state lost')]:
+  for index,old,new,message in [(0,'retired=true','retired=false','Retirement tombstone changed'),(2,'if q and q.retired==true then return end','','Retired accept changed active task'),(2,' or q.retired==true','','Retired progress/event accepted'),(2,'v.claimed=true\n   if q.id=="nick"','if q.id=="nick"','Retired reward paid incorrectly/repeatedly'),(1,'local old=raw.quests[q.id]','local old=q.id~="practice_beams" and raw.quests[q.id]','Retired counter/claim lost'),(1,'if raw.availableQuests[q.id]==true','if q.id~="practice_beams" and raw.availableQuests[q.id]==true','Retired discovery lost'),(1,'"FoundNick","NickChampion","FirstBeam"','"FoundNick","NickChampion"','Historical/unrelated state lost')]:
    def mutation(c,p,b):
     values=[c,p,b];assert old in values[index],old;values[index]=values[index].replace(old,new,1);return tuple(values)
    result=f.run(build(mutation));out=result.stdout+result.stderr

@@ -1,11 +1,12 @@
--- Cosmetic pass visuals are local and restricted to the City safe areas.
+-- VIP titles travel across worlds. Other effects stay in Overworld safe areas.
 local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local GuiService=game:GetService("GuiService")
 local Storage=game:GetService("ReplicatedStorage")
 local shared=Storage:WaitForChild("Shared")
 local Config=require(shared:WaitForChild("Config"))
-if not Config.CompactCity or Config.ResonanceLayout then return end
+local city=Config.CompactCity and not Config.ResonanceLayout
+if not city and not Config.ResonanceLayout then return end
 local Catalog=require(shared:WaitForChild("ShopCatalog"))
 local localFixture=RunService:IsStudio() and game.PlaceId==0 and game.GameId==0 and workspace:GetAttribute("LocalSustainedPrototype")==true
 if not localFixture and Catalog.Get("Encore").id<=0 and Catalog.Get("Afterimage").id<=0 and Catalog.Get("CityGlow").id<=0 and Catalog.Get("HarborBadge").id<=0 and Catalog.Get("SprintRibbon").id<=0 then return end
@@ -19,11 +20,16 @@ local violet=Color3.fromRGB(179,151,255)
 local mint=Color3.fromRGB(125,242,255)
 local amber=Color3.fromRGB(255,191,111)
 
-local function safeRoot(player)
+local function livingRoot(player)
  local character=player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
- if root and humanoid and humanoid.Health>0 and not Config.InArena(root.Position) then return root end
+ if root and humanoid and humanoid.Health>0 then return root end
+end
+
+local function safeRoot(player)
+ local root=city and livingRoot(player)
+ if root and not Config.InArena(root.Position) then return root end
 end
 
 local function clearTitle(player)
@@ -52,21 +58,45 @@ local function makeTrail(root,name,startColor,endColor,lifetime)
  return {trail=trail,top=top,bottom=bottom,root=root}
 end
 
+local ink=Color3.fromRGB(26,17,46)
+local sheen=ColorSequence.new({
+ ColorSequenceKeypoint.new(0,Color3.fromRGB(255,166,42)),
+ ColorSequenceKeypoint.new(.34,amber),
+ ColorSequenceKeypoint.new(.5,Color3.fromRGB(255,255,228)),
+ ColorSequenceKeypoint.new(.66,amber),
+ ColorSequenceKeypoint.new(1,Color3.fromRGB(255,166,42)),
+})
+local function outline(node,width)
+ local edge=Instance.new("UIStroke")
+ edge.Color=ink;edge.Thickness=width;edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;edge.Parent=node
+end
+
 local function addTitle(player,head)
  local plate=Instance.new("BillboardGui")
- plate.Name="EncorePassTitle";plate.Adornee=head;plate.Size=UDim2.fromOffset(96,21)
- plate.StudsOffsetWorldSpace=Vector3.new(0,2.2,0);plate.MaxDistance=42;plate.AlwaysOnTop=false
+ plate.Name="EncorePassTitle";plate.Adornee=head;plate.Size=UDim2.fromOffset(104,34)
+ plate.StudsOffsetWorldSpace=Vector3.new(0,1.8,0);plate.MaxDistance=42;plate.AlwaysOnTop=false
  local label=Instance.new("TextLabel")
- label.Name="Title";label.Size=UDim2.fromScale(1,1);label.BackgroundColor3=Color3.fromRGB(17,20,45)
- label.BackgroundTransparency=.15;label.Text="ENCORE";label.TextColor3=violet
- label.TextSize=11;label.Font=Enum.Font.GothamBold;label.Parent=plate
- local corners=Instance.new("UICorner");corners.CornerRadius=UDim.new(0,7);corners.Parent=label
- local edge=Instance.new("UIStroke");edge.Color=violet;edge.Transparency=.56;edge.Parent=label
+ label.Name="Title";label.Size=UDim2.fromOffset(56,24);label.Position=UDim2.fromOffset(24,5)
+ label.BackgroundColor3=Color3.fromRGB(255,255,255);label.BorderSizePixel=0
+ label.Text="VIP";label.TextColor3=ink;label.TextSize=18;label.Font=Enum.Font.GothamBlack;label.Parent=plate
+ local corners=Instance.new("UICorner");corners.CornerRadius=UDim.new(0,6);corners.Parent=label
+ outline(label,2)
+ local shine=Instance.new("UIGradient")
+ shine.Name="GoldSweep";shine.Color=sheen;shine.Rotation=24;shine.Parent=label
+ for _,side in {-1,1} do
+  for i,height in {12,20,8} do
+   local bar=Instance.new("Frame")
+   bar.Name="Beat";bar.Size=UDim2.fromOffset(4,height)
+   bar.Position=UDim2.fromOffset(50+side*(27+i*6),17-height/2)
+   bar.BackgroundColor3=i==2 and amber or Color3.fromRGB(255,237,144)
+   bar.BorderSizePixel=0;bar.Parent=plate;outline(bar,1)
+  end
+ end
  plate.Parent=gui;titles[player]=plate
 end
 
 local effectConnection=effect.OnClientEvent:Connect(function(kind,origin,userId)
- if kind~="Dodge" or typeof(origin)~="Vector3" or type(userId)~="number" or Config.InArena(origin) then return end
+ if not city or kind~="Dodge" or typeof(origin)~="Vector3" or type(userId)~="number" or Config.InArena(origin) then return end
  if GuiService.ReducedMotionEnabled then return end
  local player=Players:GetPlayerByUserId(userId)
  if not player or player:GetAttribute("AfterimagePass")~=true then return end
@@ -111,28 +141,37 @@ local function updatePersonalExtras(viewer)
  if ribbonRoot and not sprintRibbon then sprintRibbon=makeTrail(ribbonRoot,"SprintRibbon",amber,mint,.24) end
 end
 
-local nextTitleUpdate=0
+local nextTitleUpdate,nextShine=0,0
 local heartbeat=RunService.Heartbeat:Connect(function()
  local now=os.clock()
- local viewer=safeRoot(localPlayer)
+ local titleViewer=livingRoot(localPlayer)
+ local viewer=city and titleViewer and not Config.InArena(titleViewer.Position) and titleViewer
  updateGlow(viewer);updatePersonalExtras(viewer)
  for player,record in pairs(trails) do
   if not viewer or GuiService.ReducedMotionEnabled or safeRoot(player)~=record.root or player:GetAttribute("AfterimagePass")~=true or now>=record.endAt then clearTrail(player)
   elseif now>=record.stopAt then record.trail.Enabled=false end
  end
- if not viewer then
+ if not titleViewer then
   for player in pairs(titles) do clearTitle(player) end
   return
  end
  for player,plate in pairs(titles) do
-  local root=player:GetAttribute("EncorePass")==true and safeRoot(player)
+  local root=player:GetAttribute("EncorePass")==true and livingRoot(player)
   if not root or player.Character:FindFirstChild("Head")~=plate.Adornee then clearTitle(player) end
+ end
+ -- One shared sweep with a long rest. No per-player loops or tweens.
+ if now>=nextShine and next(titles) then
+  local phase=now%4
+  local moving=not GuiService.ReducedMotionEnabled and phase<1
+  local offset=Vector2.new(moving and (phase*2-1) or (GuiService.ReducedMotionEnabled and 0 or 1),0)
+  for _,plate in pairs(titles) do plate.Title.GoldSweep.Offset=offset end
+  nextShine=now+(moving and 1/30 or .1)
  end
  if now<nextTitleUpdate then return end
  nextTitleUpdate=now+.15
  for _,player in ipairs(Players:GetPlayers()) do
-  local root=player:GetAttribute("EncorePass")==true and safeRoot(player)
-  local head=root and (root.Position-viewer.Position).Magnitude<=42 and player.Character:FindFirstChild("Head")
+  local root=player:GetAttribute("EncorePass")==true and livingRoot(player)
+  local head=root and (root.Position-titleViewer.Position).Magnitude<=42 and player.Character:FindFirstChild("Head")
   if not head then clearTitle(player)
   elseif not titles[player] or titles[player].Adornee~=head then clearTitle(player);addTitle(player,head) end
  end

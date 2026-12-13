@@ -345,7 +345,7 @@ result=run(dispatch)
 assert result.returncode==0,result.stdout+result.stderr
 print(result.stdout.strip())
 for wrong,correct,failure in (
-    ('elseif devPanel.Visible then buttonFeedback.play();devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
+    ('elseif devPanel.Visible then buttonFeedback.play("Close");devPanel.Visible=false', 'elseif devPanel.Visible then return', 'Controller Back left Test Tools open'),
     (' or devPanel.Visible and devPanel)', ')', 'Test Tools did not contain controller focus'),
     ('-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=nil',
      '-- A launcher left selected keeps the left stick in GUI navigation.\n   GuiService.SelectedObject=scope~=devPanel and gui.restoreLauncher or nil', 'Closing a controller panel restored HUD selection and captured walking'),

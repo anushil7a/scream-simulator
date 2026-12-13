@@ -17,11 +17,15 @@ V.__sub=function(a,b)return setmetatable({Magnitude=math.abs(a.X-b.X)},V)end
 local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end}
 local function typeof(v)return getmetatable(v)==V and 'Vector3' or type(v)end
 local function n(...)return {...}end
+local Vector2={new=n};local ColorSequenceKeypoint={new=n}
 local Color3={fromRGB=n};local ColorSequence={new=n};local NumberSequence={new=n};local NumberSequenceKeypoint={new=n}
-local UDim2={fromOffset=n,fromScale=n};local UDim={new=n};local Enum={Font={GothamBold='bold'},HighlightDepthMode={Occluded='occluded'}}
+local UDim2={fromOffset=n,fromScale=n};local UDim={new=n};local Enum={ApplyStrokeMode={Border=1},Font={GothamBlack=1,GothamBold='bold'},HighlightDepthMode={Occluded='occluded'}}
 local nodes={}
 local Instance={new=function(kind)
- local obj={ClassName=kind,Enabled=true}
+ local obj=setmetatable({ClassName=kind,Enabled=true},{__newindex=function(self,k,v)
+  if k=='Parent' and v and self.Name then v[self.Name]=self end
+  rawset(self,k,v)
+ end})
  function obj:Destroy()self.destroyed=true;self.Parent=nil end
  table.insert(nodes,obj);return obj
 end}
@@ -62,8 +66,22 @@ local function check(v,message)assert(v,message);count+=1 end
 local function step(seconds)elapsed+=seconds;run.Heartbeat:Fire()end
 local function dodge(x,id)effect.OnClientEvent:Fire('Dodge',Vector3.new(x,0,0),id or 1)end
 step(1);dodge(-12);check(not alive('EncorePassTitle') and not alive('AfterimagePassTrail'),'Unowned cosmetics enabled')
-settings.EncorePass=true;settings.AfterimagePass=true;step(1)
+settings.EncorePass=true;settings.AfterimagePass=true
+local distant={Position=Vector3.new(-80,0,0)}
+viewer.Character={FindFirstChild=function()return distant end,FindFirstChildOfClass=function()return health end}
+step(1);dodge(-12)
+check(not alive('EncorePassTitle') and not alive('AfterimagePassTrail'),'Distant observer saw effects')
+distant.Position=Vector3.new(-20,0,0);step(1);dodge(-12)
+check(alive('EncorePassTitle') and alive('EncorePassTitle').Adornee==head and alive('AfterimagePassTrail') and alive('AfterimagePassTrail').Parent==root,'Nearby observer missed owner effects')
+settings.EncorePass=false;settings.AfterimagePass=false;step(.01)
+check(not alive('EncorePassTitle') and not alive('AfterimagePassTrail'),'Observer retained revoked effects')
+viewer.Character=character;settings.EncorePass=true;settings.AfterimagePass=true;step(1)
 local plate=alive('EncorePassTitle');check(plate and plate.Adornee==head and not plate.AlwaysOnTop,'Title missing or visible through cover')
+check(alive('Title').Text=='VIP','Former Encore owners lack VIP title')
+step(.25);check(math.abs(plate.Title.GoldSweep.Offset[1]+.48)<.001,'VIP sweep missing')
+guiService.ReducedMotionEnabled=true;step(.1)
+check(plate.Title.GoldSweep.Offset[1]==0,'VIP sweep ignored reduced motion')
+guiService.ReducedMotionEnabled=false
 dodge(-12,2);check(not alive('AfterimagePassTrail'),'Non-owner move got a trail')
 dodge(2);check(not alive('AfterimagePassTrail'),'PvP origin got a trail')
 guiService.ReducedMotionEnabled=true;dodge(-12)
@@ -72,8 +90,8 @@ guiService.ReducedMotionEnabled=false
 dodge(-12);local trail=alive('AfterimagePassTrail');check(trail and trail.Parent==root,'Owned safe dodge missed trail')
 step(.30);check(trail.Parent and not trail.Enabled,'Trail kept emitting after the move')
 step(.20);check(not alive('AfterimagePassTrail') and not alive('AfterimageBottom'),'Trail or attachments leaked after expiry')
-dodge(-12);root.Position=Vector3.new(1,0,0);step(.01)
-check(not alive('AfterimagePassTrail') and not alive('EncorePassTitle'),'Cosmetic remained into combat')
+dodge(-12);root.Position=Vector3.new(1,0,0);step(.2)
+check(not alive('AfterimagePassTrail') and alive('EncorePassTitle'),'Combat should keep only the VIP title')
 root.Position=Vector3.new(-12,0,0);step(1);dodge(-12);settings.AfterimagePass=false;step(.01)
 check(not alive('AfterimagePassTrail'),'Lost entitlement retained trail')
 health.Health=0;step(.01);check(not alive('EncorePassTitle'),'Dead player kept title')
@@ -83,7 +101,7 @@ settings.CityGlowPass=true;step(.01)
 local glow=alive('CityGlowPassOutline')
 check(glow and glow.Adornee==character and glow.DepthMode=='occluded' and glow.FillTransparency==1,'Owned glow is missing or fills/shows through walls')
 step(.01);check(alive('CityGlowPassOutline')==glow,'Glow duplicated while standing still')
-root.Position=Vector3.new(1,0,0);step(.01)
+root.Position=Vector3.new(1,0,0);step(.2)
 check(not alive('CityGlowPassOutline'),'Glow remained inside PvP')
 root.Position=Vector3.new(-12,0,0);step(.01)
 check(alive('CityGlowPassOutline')~=nil,'Glow did not return in safety')
@@ -105,7 +123,7 @@ check(alive('SprintRibbonPassTrail')==ribbon and alive('HarborBadgePassIcon')==b
 guiService.ReducedMotionEnabled=true;step(.01)
 check(not alive('SprintRibbonPassTrail') and not alive('SprintRibbonBottom') and alive('HarborBadgePassIcon')==badge,'Reduced motion did not clean up only the ribbon')
 guiService.ReducedMotionEnabled=false;step(.01)
-root.Position=Vector3.new(1,0,0);step(.01)
+root.Position=Vector3.new(1,0,0);step(.2)
 check(not alive('SprintRibbonPassTrail') and not alive('HarborBadgePassIcon'),'Personal cosmetics entered PvP')
 root.Position=Vector3.new(-12,0,0);step(.01)
 check(alive('SprintRibbonPassTrail') and alive('HarborBadgePassIcon'),'Owned cosmetics did not return in safety')
@@ -144,6 +162,22 @@ def run(code, expected=None):
         print(result.stdout.strip())
 
 run(setup + source + checks)
+hall=setup.replace('CompactCity=true','CompactCity=false,ResonanceLayout={}')
+hall_checks=r'''
+end
+settings.EncorePass=true;settings.AfterimagePass=true;settings.CityGlowPass=true
+run.Heartbeat:Fire()
+assert(alive('EncorePassTitle') and not alive('CityGlowPassOutline'),'Hall spawn VIP isolation')
+effect.OnClientEvent:Fire('Dodge',root.Position,1)
+assert(not alive('AfterimagePassTrail'),'Hall gained city trails')
+root.Position=Vector3.new(2,0,0);elapsed+=1;run.Heartbeat:Fire()
+assert(alive('EncorePassTitle') and not alive('EncorePassTitle').AlwaysOnTop,'Hall PvP title missing')
+print('PASS Hall VIP and city effect isolation')
+'''
+run(hall+source+hall_checks)
+if '--negative-controls' in sys.argv:
+    run(hall+source.replace('local titleViewer=livingRoot','local titleViewer=city and livingRoot')+hall_checks,'Hall spawn VIP isolation')
+    run(setup+source.replace('and livingRoot(player)\n  local head','and safeRoot(player)\n  local head')+checks,'Combat should keep only the VIP title')
 for key, object_name in (('HarborBadge', 'HarborBadgePassIcon'), ('SprintRibbon', 'SprintRibbonPassTrail')):
     single_pass = setup.replace('local Catalog={Get=function()return {id=1}end}',
                                 f"local Catalog={{Get=function(key) return {{id=key=='{key}' and 1 or 0}} end}}")
@@ -158,6 +192,10 @@ print('PASS independently configured {key}')
     run(single_pass + source + configured_check)
 if '--negative-controls' in sys.argv:
     for old, new, expected in (
+        ('not GuiService.ReducedMotionEnabled and phase<1','phase<1','VIP sweep ignored reduced motion'),
+        ('Magnitude<=42','Magnitude<=100','Distant observer saw effects'),
+        ('Magnitude>55','Magnitude>100','Distant observer saw effects'),
+        ('Players:GetPlayers()', '{localPlayer}', 'Nearby observer missed owner effects'),
         ('localPlayer:GetAttribute("HarborBadgePass")==true', 'true', 'Other player ownership created personal cosmetics'),
         ('localPlayer:GetAttribute("SprintRibbonPass")==true', 'true', 'Sprint Ribbon remained after entitlement cleared'),
         ('localPlayer:GetAttribute("Sprinting")==true', 'true', 'Owned ribbon emitted without a sprint'),
