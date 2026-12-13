@@ -581,7 +581,15 @@ do
  local saved,route=data.activeQuest,academy.guideTarget
  data.activeQuest=nil;academy.guideTarget=nil
  local x,_,w=academy.layoutObjectiveNav({X=667,Y=317},true,false)
- check(x+w<=249 and w>=218,'Training card covers shoulder view')
+ check(x+w<=200 and w-12-78>=77+16,'Training card crowding lane or Guide')
+ for _,view in ipairs({{X=640,Y=320},{X=750,Y=375},{X=844,Y=390},{X=932,Y=430}}) do
+  local left,_,width=academy.layoutObjectiveNav(view,true,false)
+  check(left+width<=200 and width==184,'Idle landscape training width')
+ end
+ local _,_,tabletWidth=academy.layoutObjectiveNav({X=1024,Y=768},true,false)
+ check(tabletWidth==290,'Tablet lost its wider tracker')
+ local _,_,desktopWidth=academy.layoutObjectiveNav({X=750,Y=375},false,false)
+ check(desktopWidth==290,'Desktop lost its wider tracker')
  academy.guideTarget={}
  local _,_,guideWidth=academy.layoutObjectiveNav({X=667,Y=317},true,false)
  check(guideWidth==290,'Shoulder spacing squeezed guide directions')
@@ -615,13 +623,13 @@ end
 academy.guideSelection=nil;academy.guideTarget=nil
 local phone={X=667,Y=317}
 layoutFrame(phone)
-check(cachedWidth==233,'Idle phone did not reserve shoulder space')
+check(cachedWidth==184,'Idle phone did not reserve shoulder space')
 academy.guideTarget={label='Resonance Hall'}
 layoutFrame(phone)
 check(cachedWidth==290,'Cached training width squeezed route')
 academy.guideTarget=nil
 layoutFrame(phone)
-check(cachedWidth==233,'Cached route width covered shoulder')
+check(cachedWidth==184,'Cached route width covered shoulder')
 refreshes=0
 layoutFrame(galaxy)
 check(refreshes==1 and not b.Visible,'Galaxy guide cache did not initialize')
@@ -844,6 +852,9 @@ cases = [
     ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
     ('compact or routeFallback or academy.trainingTopObjective(viewport,touch)','compact or routeFallback',
      'Galaxy training guide did not leave the avatar lane'),
+    ('h<540 and 184 or width','width','Training card crowding lane or Guide'),
+    ('h<540 and 184 or width','170','Training card crowding lane or Guide'),
+    ('h<540 and 184 or width','184','Tablet lost its wider tracker'),
     (' or academy.routeWidthLayout~=routeWidth','','Cached training width squeezed route'),
     (' or academy.trainingTopLayout~=trainingTop','',
      'Galaxy layout did not invalidate for resolved training guide'),

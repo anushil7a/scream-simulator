@@ -8,6 +8,12 @@ Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
 
+### Clearer phone sightlines · December 13
+
+The idle training card on short landscape touch screens (at least 640 wide, under 540 tall, left rail) now caps at 184 px. On the Studio iPhone 7 landscape profile this cleared 49 px of the [crossing sweep](images/portal-2026-12-12/SlimCross.jpg) compared with [before](images/portal-2026-12-12/MetroFinalAcross.jpg). [Lengthwise view](images/portal-2026-12-12/SlimLong.jpg). The 78 × 44 Guide button retained 21, 17 and 26 px of text clearance for Rookie, Brawler and Elite. Studio mouse input on Guide expanded the route to 290 px and Clear restored 184. Active quest width was checked in simulation. Independent code and visual reviews passed.
+
+14 targeted suites passed after repairing a stale minimap mutation. Navigation layout covered 410 assertions and 91 negative controls. Mic navigation covered 90 checks and eight controls including the hide-map preference. Rehearsal fc68b7407618 and isolated QA 6b7decfe15a3 hash checked. No upload or physical touch validation.
+
 ### Metronome sweep exits · December 13
 
 Small cyan accents on cyan gave little direction. Two dark chevron pairs now bracket the targeted player at warning creation and stay fixed across the short axis of the lane. Eight static local parts replace four, still within the 24-part cap. No server or damage change. Matched Studio iPhone 7 landscape views of [lengthwise before](images/portal-2026-12-12/MetroBefore.jpg) / [after](images/portal-2026-12-12/MetroFinalLong.jpg) and [crosswise before](images/portal-2026-12-12/MetroAcrossBefore.jpg) / [after](images/portal-2026-12-12/MetroFinalAcross.jpg). Independent visual review approved normal angles. [Below the warning](images/portal-2026-12-12/MetroLow.jpg) the arrows disappear and the dark border crosses the view. Both text cues stay visible. Synthetic beam input bypassed local activation.

@@ -2681,7 +2681,8 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
  -- Keep the idle training card left of the shoulder view on landscape phones.
  if touch and w>=640 and w>h and not centerTracker and not data.activeQuest and not academy.guideTarget and Config.CompactCity then
-  width=math.min(width,math.floor(w/2)-x-84)
+  -- In short views 184 keeps 94 px for the two training lines after padding and Guide.
+  width=math.min(width,math.floor(w/2)-x-84,h<540 and 184 or width)
  end
  if academy.touchActionRail and not centerTracker and y<h-99 and y+height>h-195 then
   width=math.min(width,academy.touchActionRail-x)
