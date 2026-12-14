@@ -183,6 +183,18 @@ for tower_index in range(3):
    for field in ('position','size','rotation'):
     check(field+'=Vector3.new('+','.join(map(str,cone[field]))+')' in entry,name+' runtime and preview '+field+' differ')
    check('shape="Cylinder"' in entry and 'collidable=false' in entry,name+' runtime flags differ')
+# Market prompts must not share a resident's position or force a PvP approach.
+city=(R/'src/ServerScriptService/CompactCity.luau').read_text()
+pickup=tuple(map(float,re.search(r'Layout.CafePickup=V\(([^)]+)\)',layout)[1].split(',')))
+market=[pickup]
+for role in ('Vendor','CafeWorker'):
+ m=re.search(r'role="'+role+r'".*?stations=\{station\(([^,]+),([^,]+),([^,]+),',city)
+ market.append(tuple(map(float,m.groups())))
+market.append(tuple(map(float,re.search(r'\[902\]=\{x=([^,]+),y=([^,]+),z=([^,]+),',layout).groups())))
+for i,(x,y,z) in enumerate(market):
+ check(all(math.hypot(x-u,z-v)>=14 for u,_,v in market[:i]),'Overlapping coffee and resident interaction points')
+ check(95+7<=z<=125-7 and y==(18 if i==0 else 16),'Market approach leaves protected GardenSpine')
+check('action="Pickup",position=Layout.CafePickup' in layout,'Guide and pickup must share the same point')
 world=(R/'src/ServerScriptService/World.luau').read_text();check('(training.y or 0)+3.2' in world,'trainer grounding');check('nil,nil,spot.y' in world,'seed elevation');check('SupportingNPCs.AtHome' in world,'support placement adapter')
 nav=(R/'src/ReplicatedStorage/Shared/NavigationCatalog.luau').read_text();check('local floor=boss.y or 0' in nav and 'Vector3.new(boss.x,floor+3,boss.z)' in nav and '(landmark.y or 0)+3' in nav,'elevated guides')
 check('home=Layout.BossHomes' in (R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text(),'boss bindings')
