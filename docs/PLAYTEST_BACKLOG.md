@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Nexus fountain court - December 16, 2026
+
+Local rehearsal 05608bdb6943, rollback 03b90f9. Two planted benches frame the arrival view. Teal drums, limestone lips and eight equalizer motifs replace the plain fountain detailing. The first bench layout clipped a three-stud lane. The next exposed coplanar rim faces and a tree that looked ungrounded. Moved the gardens outward, raised the rim 0.06 studs above the original bowl and bedded the trunks 0.36 studs into the planters. Independent code and visual re-review approved.
+
+The local build passed 29 pure or synthetic suites, 177 mocked suites, 100 production compiles and all requested builds. Local Studio Overworld passed check_nexus_storefronts, check_civic_trees and check_rookie_court. A scripted Humanoid walked six separate lanes within 1.5 studs of each target. Client and server each computed six no-jump paths from spawn. Moving the bench into the lane, lowering the rim and lifting an inlay each failed the check as intended. Restoring them passed.
+
+At the fixed camera (-300,40,-248) facing (-300,37,-300), hiding four shrub clusters in trial B removed 21,544 triangles. Hiding the final leaf fans in C removed 284. In C the scene measured 198,138 triangles / 311 draws, 184,390 / 310 with all 80 new parts hidden, then 198,146 / 311 restored. Eight of the 80 collide. Automatic graphics varied between runs. These are viewport samples, not frame-time or device benchmarks.
+
+Desktop and simulated iPhone 13 landscape were inspected. Follow up on the right HUD covering the portal at spawn on the phone. Physical touch, console, multiplayer and hosted travel remain unchecked.
+
 ## Level 30 Quake beam - December 16, 2026
 
 Local rehearsal ba5eb3b95286. The owner rejected the top beam in the comparison clip. At 02332aa two opposed rails framed empty space, especially end-on. Level 30 through 39 now uses two unequal twisting arcs and three scrolling streaks from the existing starter asset. The thin first trial lost weight against level 20 and all seven ribbons together blurred the arc detail. Version C uses Beam11, Beam91 and Beam112. No change to color access, contact, damage or range. Detailed shots still use 29 pooled parts and now also use the starter template. No frame-rate claim.

@@ -205,11 +205,94 @@ assert(coping.Shape==Enum.PartType.Cylinder and not coping.CastShadow and coping
 assert(coping.Position.X==basin.Position.X and coping.Position.Z==basin.Position.Z)
 local mosaic=world.Map10Finishing.Landmark.LandmarkMosaicField
 assert(mosaic.Position.X==basin.Position.X and mosaic.Position.Z==basin.Position.Z and mosaic.Size.Y>basin.Size.Y)
+local fieldY=mosaic.Position.Y+mosaic.Size.X/2
+local inlays=0
+for _,p in sculpture:GetChildren() do
+	if p.Name=="Wave inlay" then
+		inlays+=1
+		local radius=(p.Position-mosaic.Position).Magnitude
+		assert(math.abs(p.Position.Y-p.Size.Y/2-fieldY)<.01 and radius-p.Size.Z/2>basin.Size.Y/2
+			and radius+p.Size.Z/2<mosaic.Size.Y/2,"Inlay outside fountain paving")
+	end
+end
+assert(inlays==24,"Missing equalizer inlays")
+local crown=sculpture["Bowl crown"]
+local bowl=world.FountainBowl
+local water=world.Map10Finishing.North.NorthFountainUpperWater
+local top=crown.Position.Y+crown.Size.X/2
+assert(top>bowl.Position.Y+bowl.Size.X/2+.04 and top<water.Position.Y+water.Size.X/2-.04
+	and top-crown.Size.X<bowl.Position.Y+bowl.Size.X/2,"Bowl rim must clear the bowl and leave the water visible")
+local foot=sculpture["Pool footing"]
+assert(math.abs(foot.Position.Y-foot.Size.X/2-fieldY)<.03 and foot.Size.Y>basin.Size.Y,"Detached fountain footing")
 assert(not nexus:FindFirstChild("Medallion border",true) and not nexus:FindFirstChild("Medallion paving",true),
 	"Extra discs would sit underneath the existing mosaic")
 assert(basin.CanCollide and basin.Position==Vector3.new(-300,33,-300) and basin.Size==Vector3.new(2,38,38))
 assert(not world.FountainWater.CanCollide and world.FountainWater.Size==Vector3.new(.2,32,32))
 print("PASS resonator silhouette, decor collision flags and fountain basin and water extents")
+
+-- The two listening gardens sit outside the mosaic and leave the training and arrival lanes open.
+local V=Vector3.new
+local stage=world.MasterOverworld
+local fixed={}
+for _,p in world:GetDescendants() do
+	if p:IsA("BasePart") and p.Anchored and p.CanCollide and math.abs(p.Position.X+300)<120
+		and math.abs(p.Position.Z+300)<100 and p.Position.Y>=32 then table.insert(fixed,p) end
+end
+local lanes=RaycastParams.new()
+lanes.FilterType=Enum.RaycastFilterType.Include
+lanes.FilterDescendantsInstances=fixed
+lanes.RespectCanCollide=true
+local starts=OverlapParams.new()
+starts.FilterType=Enum.RaycastFilterType.Include
+starts.FilterDescendantsInstances=fixed
+starts.RespectCanCollide=true
+local plateau=world.AcademyPlateau0
+local ground=RaycastParams.new()
+ground.FilterType=Enum.RaycastFilterType.Include
+ground.FilterDescendantsInstances={plateau}
+for _,side in {"West","East"} do
+	local garden=assert(stage:FindFirstChild(side.." listening garden"),side.." garden missing")
+	local bed=assert(garden:FindFirstChild("Jade bed"))
+	local soil=assert(garden:FindFirstChild("Underplanting"))
+	local tree=assert(garden:FindFirstChild("Shade tree"))
+	assert(tree:FindFirstChild("Pine trunk base").CanCollide and tree:FindFirstChild("Crown"))
+	local sink=soil.Position.Y+soil.Size.Y/2-tree:GetPivot().Y
+	assert(sink>.25 and sink<.5,"Tree root not bedded")
+	local leaves=0
+	for _,item in garden:GetChildren() do
+		if item.Name=="Sword leaf" then
+			leaves+=1
+			local root=soil.CFrame:PointToObjectSpace(item.CFrame*V(0,-item.Size.Y/2,item.Size.Z/2))
+			assert(root.Y<soil.Size.Y/2 and root.Y>-.2 and math.abs(root.X)+item.Size.Z<soil.Size.X/2
+				and math.abs(root.Z)+item.Size.Z<soil.Size.Z/2 and not item.CanCollide,"Leaf outside bed")
+		end
+	end
+	assert(leaves==14,"Garden underplanting incomplete")
+	for _,foot in {bed,garden["Seat plinth"]} do
+		assert(foot.CanCollide and foot.CanQuery)
+		for _,x in {-1,1} do for _,z in {-1,1} do
+			local corner=foot.CFrame*V(x*foot.Size.X/2,-foot.Size.Y/2,z*foot.Size.Z/2)
+			local hit=workspace:Raycast(corner+V(0,1,0),V(0,-2,0),ground)
+			assert(hit and (corner-hit.Position).Magnitude<.02,"Garden not grounded")
+			assert((corner-V(-300,32,-300)).Magnitude>35,"Garden overlaps mosaic")
+		end end
+	end
+	local seat=garden["Cedar bench"]
+	assert(seat.CanCollide and math.abs(seat.Position.Y-seat.Size.Y/2-32-garden["Seat plinth"].Size.Y)<.01,"Seat unsupported")
+	assert(not workspace:Blockcast(seat.CFrame*CFrame.new(0,2,side=="West" and 8 or -8),V(3,3,1),
+		seat.CFrame.ZVector*(side=="West" and -6 or 6),lanes),"Seat approach blocked")
+end
+for _,line in {
+	{-365,-260,-278,-260}, {-300,-260,-359,-294},
+	{-337,-290,-337,-352}, {-263,-290,-263,-352}, {-334,-300,-375,-300}, {-266,-300,-225,-300},
+} do
+	local a,b=V(line[1],35,line[2]),V(line[3],35,line[4])
+	local size=V(3,4,3)
+	assert(#workspace:GetPartBoundsInBox(CFrame.new(a),size,starts)==0,"Nexus lane start blocked")
+	local hit=workspace:Blockcast(CFrame.new(a),size,b-a,lanes)
+	assert(not hit,"Nexus lane blocked by "..tostring(hit and hit.Instance))
+end
+print("PASS listening gardens, planted roots, seats, foundations and six lanes")
 
 -- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
 local spawnEye=Vector3.new(-299.8766,40.5376,-247.9584)

@@ -448,6 +448,37 @@ local function nexusPlazaTrees(parent)
     end
 end
 
+-- Leave the central axis and the angled Rookie walk open.
+local function listeningGarden(parent,side,x,z,height,yaw)
+    local model=group(parent,side.." listening garden")
+    local mat=Enum.Material
+    local jade=Color3.fromRGB(47,103,104)
+    local limestone=Color3.fromRGB(223,214,186)
+    local origin=V(x,32,z)
+    local inward=side=="West" and 1 or -1
+    block(model,"Jade bed",origin*V(0,.78,0),vec(10,1.56,17),jade,mat.Slate,true)
+    block(model,"Coping",origin*V(0,1.65,0),vec(10.3,.2,17.3),limestone,mat.Limestone,false)
+    block(model,"Underplanting",origin*V(0,1.78,0),vec(9,.12,16),Color3.fromRGB(93,116,70),mat.Grass,false)
+    plantTree(model,"Plaza","Shade tree",origin*V(-inward,1.48,0)*CF(0,yaw,0),height)
+    -- Small fans of leaves keep the silhouette without four more full shrub unions.
+    for _,sign in {-1,1} do
+        local root=origin*V(inward*.85,1.65,sign*4.65)*CF(0,yaw+sign,0)
+        for i=0,6 do
+            local outer=i<4
+            local tilt=outer and .46 or 1.04
+            local length=(sign==inward and 2.75 or 2.35)-.15*(i%3)
+            local color=outer and Color3.fromRGB(52,117,83) or Color3.fromRGB(136,169,71)
+            local frame=root*CF(0,outer and i*math.pi/2 or i*2*math.pi/3+.6,0)*CF(tilt,0,0)*V(0,.26,-length/2)
+            block(model,"Sword leaf",frame,vec(outer and .92 or .66,.52,length),color,mat.SmoothPlastic,false,true)
+        end
+    end
+    local seat=origin*V(inward*6.45,0,0)*CF(0,math.pi/2,0)
+    block(model,"Seat plinth",seat*V(0,.64,0),vec(9,1.28,2),jade,mat.Slate,true)
+    block(model,"Cedar bench",seat*V(0,1.50,0),vec(10,.44,2.5),Color3.fromRGB(152,90,48),mat.Wood,true)
+    for _,endSign in {-1,1} do
+        block(model,"Bronze strap",seat*V(endSign*4,.78,0),vec(.28,.96,2.06),brass,mat.Metal,false)
+    end
+end
 -- Dress only the two open pockets beside the original northern pavilion.
 local function nexusCivicTerraces(parent)
     local model=group(parent,"Nexus · civic garden terraces")
@@ -626,6 +657,8 @@ end
 
 return function(parent)
     nexusPlazaTrees(parent)
+    listeningGarden(parent,"West",-350,-317,20.8,-.62)
+    listeningGarden(parent,"East",-248,-313,18.5,2.25)
     nexusCivicTerraces(parent)
     renewPalmCrowns(parent)
     renewCoastalPalms(parent)

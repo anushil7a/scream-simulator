@@ -230,11 +230,48 @@ end
 
 local function fountainCrown(root, world)
 	local basin = world:FindFirstChild("FountainBasin")
-	if not (basin and basin:IsA("Part") and basin.Shape==Enum.PartType.Cylinder) then return end
+	local pedestal = world:FindFirstChild("FountainPedestal")
+	local bowl = world:FindFirstChild("FountainBowl")
+	if not (basin and basin:IsA("Part") and basin.Shape==Enum.PartType.Cylinder and pedestal and bowl) then return end
 	local bronze = rgb(158,102,63)
 	local teal = rgb(55,113,113)
 	local _, part = lot(root,"AcademyResonator",basin.Position.X,basin.Position.Z)
-	-- The existing mosaic already covers the court up to the edge of the basin.
+	-- Fit a small equalizer into each existing ray, leaving the approach clear.
+	local finish = world:FindFirstChild("Map10Finishing")
+	local landmark = finish and finish:FindFirstChild("Landmark")
+	for index = 0,14,2 do
+		local ray = landmark and landmark:FindFirstChild("LandmarkMosaicRay"..index)
+		if not ray then continue end
+		local major = index%4==0
+		ray.Color = major and teal or bronze
+		ray.Material = mat.SmoothPlastic
+		ray.Size = v(.92,.07,major and 7.6 or 4.8)
+		for _,side in {-1,1} do
+			for column = 1,major and 2 or 1 do
+				local length = major and (column==1 and 4.8 or 2.25) or 2.3
+				local bar = part("Wave inlay",v(.72,.07,length),v(0,0,0),
+					column==1 and bronze or teal,mat.SmoothPlastic,false)
+				bar.CFrame = ray.CFrame*CFrame.new(side*column*1.4,0,0)
+				bar.CastShadow = false
+			end
+		end
+	end
+	local function band(name,y,depth,diameter,tint,material)
+		local p = part(name,v(depth,diameter,diameter),v(0,y,0),tint,material,false,CFrame.Angles(0,0,math.pi/2))
+		p.Shape = Enum.PartType.Cylinder
+	end
+	-- Recessed teal drums, limestone lips and bronze seams carry the kiosk palette.
+	basin.Color = teal
+	pedestal.Color = ink
+	bowl.Color = teal
+	band("Pool footing",.51,.50,38.7,ink,mat.Slate)
+	band("Pool piping",1.58,.16,38.28,bronze,mat.Metal)
+	band("Pool lip",1.82,.32,38.58,ivory,mat.Limestone)
+	band("Pedestal foot",2.57,.82,8.8,teal,mat.SmoothPlastic)
+	band("Pedestal trim",3.06,.18,7.9,bronze,mat.Metal)
+	band("Bowl skirt",6.92,.35,14.6,ink,mat.Slate)
+	band("Bowl piping",7.14,.24,18.16,bronze,mat.Metal)
+	band("Bowl crown",8.90,.32,18.36,ivory,mat.Limestone)
 	local rim = part("Limestone coping",v(.16,basin.Size.Y,basin.Size.Z),
 		v(0,basin.Position.Y+basin.Size.X/2-32+.025,0),ivory,mat.Limestone,false,CFrame.Angles(0,0,math.pi/2))
 	rim.Shape = Enum.PartType.Cylinder
@@ -248,12 +285,12 @@ local function fountainCrown(root, world)
 		part("Resonator arm",v(1.28,7.1,1.65),turn*v(3.95,12.2,0),bronze,mat.Metal,false,turn*rise)
 		part("Enamel arm tip",v(1.34,1.48,1.73),turn*v(5.58,14.71,0),teal,mat.SmoothPlastic,false,turn*rise)
 	end
-	local crystal = rgb(155,196,205)
+	local crystal = rgb(77,190,195)
 	part("Resonator crystal",v(3.6,4.8,3.6),v(0,12.6,0),crystal,mat.SmoothPlastic,false,diagonal)
 	-- Each corner wedge places its upper inner corner at the same point.
 	for quarter = 0,3 do
 		local turn = diagonal*CFrame.Angles(0,quarter*math.pi/2,0)
-		part("Crystal facet",v(1.8,3,1.8),turn*v(-.9,16.5,.9),crystal,mat.SmoothPlastic,false,turn,"CornerWedgePart")
+		part("Crystal facet",v(1.8,3,1.8),turn*v(-.9,16.5,.9),quarter%2==0 and mint or crystal,mat.SmoothPlastic,false,turn,"CornerWedgePart")
 	end
 end
 
