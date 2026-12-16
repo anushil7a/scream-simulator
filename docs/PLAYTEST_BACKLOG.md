@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Daylight Beam progression - December 16, 2026
+
+Local rehearsal 9337e94470eb. Under the landscape phone HUD the old launch markers could disappear behind the controls. In crowds, level 80 now has two staggered crests, 90 a moving lance and 100 crossed strokes. Each remote shot still uses five pooled parts and a progressively wider spine. At full detail the high-tier ribbons have less haze. Gameplay and entitlement rules are unchanged. Roll back to e76aa31 for the original effect.
+
+Terra found the first revision too long and rigid, then accepted shorter accents after checking desktop, phone simulation and sampled Studio footage. Sol caught the missing launch mark below one stud. Half-stud shots reproduced it on all three tiers. The corrected renderer passed independent re-review, 1,440 accent and 270 short-marker samples plus 105 comfort, proximity and recovery sequences in local Studio. These used synthetic casts. Test Tools also fired level 100 at full power and cleared the rig after the shot.
+
+Four fixed sky-view samples with three scripted shots, subtracting an empty view, gave 1,188 to 552 triangles and 14 to 14 draw calls in crowded mode. Forced full detail stayed at 21,048–21,096 triangles and rose from 105 to 107 draw calls. These are scene counts, not frame rates. The final build passed 29 synthetic suites, 177 mocked suites, 100 compiles and builds. The renderer fixture passed 9,497 assertions and 78 mutation checks.
+
+Next high priority for audio and VFX. Investigate first-use sound loading before changing the timing. One level 100 shot used the stock fallback at sampling time. A repeat played the configured asset about 249 ms after sound creation. Verify cold starts against sustained tails. Recheck glare against light ground, HUD overlap and end-on visibility with three players, real speech and physical mobile and console hardware.
+
 ## Beam details at fixed aim - December 16, 2026
 
 Local rehearsal a3075ce77907. The three fire slashes had fixed anchors and zero texture speed at levels 40 through 79. They now travel in staggered pairs of anchors. With three nearby beams, the high-tier band on other players' shots slides along the shaft. Reduced motion keeps it still. No additional parts or changes to damage.

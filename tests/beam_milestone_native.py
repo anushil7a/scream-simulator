@@ -208,6 +208,9 @@ for _,width in ipairs({1,7})do
      check(e.inst.LockedToPart and e.inst.Brightness==.75,'Particle drift or overexposure')
     end
     for _,b in ipairs(v.beams)do
+     local opacity=b.isCore and .45 or .28
+     local k=b.inst.Transparency.Keypoints
+     check(near(k[1].Value,1-.9*opacity) and near(k[2].Envelope,.1*opacity),'High-tier mist washed out the arcs or faded the core')
      check(b.inst.LightEmission==(if b.inst.Name=='Beam1' then .4 else .18),'High-tier ribbon contrast lost')
      check(b.inst.Brightness==(if b.inst.Name=='CoreSpine' then 1.35 else .65),'Lost imported glare limits')
     end
@@ -236,24 +239,44 @@ for _,width in ipairs({1,7})do
    end
    local first=r.parts[1]
    if level>=80 then
-    local expectedSpan=if level<90 then .45 elseif level<100 then .7 else 1.15
-    local expectedRadius=width*(.24+spec.tier*.012)*StyleSource.WidthScale(level,true)*.72
-    local diamond=level>=90 and level<100
-    check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
-      and near(first.Size.X,expectedSpan) and near(first.Size.Y,expectedRadius/(diamond and math.sqrt(2) or 1))
-      and first.Shape==(diamond and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,
-     'Crowded high-tier launch collar missing, oversized or emissive')
-    local size,pose=first.Size,first.CFrame.Position
-    Visuals.Animate(r,r.born+.65,Vector3.zero,false,true,false,true)
-    -- The CFrame double does not compose the diamond's transform.
-    if not diamond then check(math.abs(first.CFrame.Position.Z-pose.Z)>.001,'Crowded band stuck') end
-    check(near(first.Size.Y,size.Y),'Crowded collar pulses')
+    local eye=vec(12,0,0)
+    local function inspect(time)
+     Visuals.Animate(r,r.born+time,eye,false,true,false,true)
+     check(#r.parts==5 and r.parts[3].CFrame.Target.Z==40,'Lost crowded core')
+     local tips={}
+     for _,i in {1,2,4,5} do
+      local p=r.parts[i]
+      check(p.LocalTransparencyModifier==0 and p.Material==Enum.Material.SmoothPlastic
+       and p.Shape==Enum.PartType.Block and p.Color==color and p.Transparency<.5,
+       'Crowd accents hidden, emissive or untinted')
+      local tip=p.CFrame.Target
+      for _,point in {tip,p.CFrame.Position*2-tip} do
+       check(point.Z>=0 and point.Z<=40 and vec(point.X,point.Y,0).Magnitude+p.Size.Y*.5<=width*.36,
+        'Crowd accent escaped beam')
+      end
+      tips[i]=tip
+     end
+     check(math.abs(tips[1].Y)>width*.17 and tips[1].Y*tips[4].Y<0,'Crowd accent hidden by shaft')
+     if level==80 then
+      check(tips[1].Z<17 and tips[4].Z>23,'Twin crests merged')
+     elseif level==90 then
+      check(near(tips[1].Z,tips[4].Z) and (tips[2]-tips[5]).Magnitude<.001,'Lance failed to converge')
+     else
+      check(tips[1].Y*tips[2].Y<0 and tips[4].Y*tips[5].Y<0,'Finale lost crossing')
+     end
+     return tips[1]
+    end
+    local thickness=({[80]=.054,[90]=.08904,[100]=.13266})[level]
+    check(near(r.parts[3].Size.Y,width*thickness),'Crowd progression lost spine widths')
+    local before=inspect(.1)
+    check((before-inspect(.4)).Magnitude>.02,'Crowd accents frozen')
    else
     check(first.LocalTransparencyModifier==1,'Crowded starter or mid-tier shell became visible')
-   end
-   for i=level>=80 and 2 or 1,5 do
-    check(near(r.parts[i].Size.X,sizes[i].X) and near(r.parts[i].Size.Y,sizes[i].Y)
-     and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
+    for i=1,5 do
+     check(near(r.parts[i].Size.X,sizes[i].X) and near(r.parts[i].Size.Y,sizes[i].Y)
+      and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
+    end
+    check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    end
    for _,entry in ipairs(v.emitters)do check(not entry.inst.Enabled,'Crowded mode kept particles')end
    if level<40 and width==7 then
@@ -261,7 +284,6 @@ for _,width in ipairs({1,7})do
      check(entry.inst.LightEmission==entry.baseLightEmission,'Crowded starter retained altered glow')
     end
    end
-   check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    check(#r.parts>5 and r.parts[4].Transparency==.58 and r.parts[1].LocalTransparencyModifier==1,
     'Crowded mode did not restore after overlap')
@@ -312,6 +334,27 @@ for _,width in ipairs({1,7})do
   end
  end
  manager:Clear()
+end
+-- A wall can shorten an already visible shot during a crowded fight.
+do
+ local r=Visuals.Create()
+ for _,level in {80,90,100} do
+  for _,len in {40,.5,.01,.99,1} do
+   Visuals.Update(r,Vector3.zero,Vector3.zAxis,len,7,color,level,false)
+   Visuals.Animate(r,r.born+.2,vec(12,0,0),false,true,false,true)
+   local mark=r.parts[1]
+   if len<1 then
+    check(#r.parts==5 and mark.LocalTransparencyModifier==0 and mark.Color==color and mark.Size.X<=len
+     and mark.Shape==(level==90 and Enum.PartType.Block or Enum.PartType.Cylinder)
+     and r.parts[3].LocalTransparencyModifier==.25,'Short crowded shot lost its collar')
+   else
+    check(#r.parts==5 and mark.Shape==Enum.PartType.Block and r.parts[2].LocalTransparencyModifier==0,
+     'Crowd accents did not restore as the shot extended')
+   end
+  end
+ end
+ Visuals.Destroy(r)
+ Visuals.Clear()
 end
 -- A fresh fork needs no native root. An existing starter root is parked and reused at lower LOD.
 for _,width in ipairs({1,7})do
@@ -401,7 +444,7 @@ Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
 local visibleParts=#r.parts+#r.contact.parts
 local warmTintLerps=tintLerps
 check(writes==visibleParts,'Procedural transparency was written more than once per part')
-check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.25
+check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.58
  and r.contact.parts[1].LocalTransparencyModifier==0,'Beam transparency did not settle to its native values')
 for _,reset in ipairs(restore) do reset() end
 local tint=Color3.fromRGB(32,235,88)
@@ -650,10 +693,17 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('fadeRibbons(vfx,.28,.45)','fadeRibbons(vfx,1,1)','High-tier mist washed out the arcs or faded the core'),
  ('travel*math.sin(age*5-off.phase)','0','Fire slash frozen at fixed aim'),
  ('length*.065,width*.85','length*.95,width*8.5','Fire slash separated or overshot'),
- ('if crowdedCollar then','if false then','Crowded band stuck'),
- ('if crowdedCollar then','if launchCollar then','Reduced motion moved the band'),
+ ('1.35+(tier-8)*.33','1.35','Crowd progression lost spine widths'),
+ ('then .58 else .25','then .25 else .25','Beam transparency did not settle to its native values'),
+ ('quietCollar or (crowdedHigh and length<1)','quietCollar','Short crowded shot lost its collar'),
+ ('local phase=age*4.6','local phase=0','Crowd accents frozen'),
+ ('width*(.215+(tier-8)*.018)','width*.8','Crowd accent escaped beam'),
+ ('side*.13+.045*wave','side*.01+.06*wave','Twin crests merged'),
+ ('(.716+.072*wave)','(.716+.072*wave+.01*side)','Lance failed to converge'),
+ ('-edge*.85','+edge*.85','Finale lost crossing'),
  ('emitter.LightEmission=.35','emitter.LightEmission=-5','Negative imported emission darkened high-tier sparks'),
  ('source.Name=="CoreFlow",.18','source.Name=="CoreFlow",.55','High-tier ribbon contrast lost'),
  ('if not particles and em.Enabled then em:Clear() end','if not particles and em.Enabled and showSecondary==false then em:Clear() end','Point-blank cutoff left live smoke'),
@@ -662,12 +712,12 @@ controls=[
  ('width*.48/entry.maxSize','width*4.8/entry.maxSize','Particle envelope exceeded shaft budget'),
  ('local offsetWidth=math.min(width,length*.5)*.48','local offsetWidth=math.min(width,length*.5)','Imported lightning anchor stayed away from a clipped shaft'),
  ('suppressSecondary or (casterProfile and tier==10)','suppressSecondary','Caster finale kept overlapping native ribbons'),
- ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=1\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
+ ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=casterProfile and 1 or 0\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
  ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
  ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
  ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),
  ('width*.22,length*.08','width*2.2,length*.8','Imported slash escaped the lightning envelope'),
- ('1-(1-kp.Value)*.12','kp.Value','Fire ribbon washed out lightning or lost its authored gradient'),
+ ('1-(1-kp.Value)*opacity','kp.Value','Fire ribbon washed out lightning or lost its authored gradient'),
  ('vfx.length~=length or vfx.width~=width','vfx.width~=width','Clipping or extending the shaft left a stale ribbon curve'),
  ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
  ('if rig.helixTint~=color then','if true then','Unchanged equipped color repeated helix tint calculations'),
@@ -703,11 +753,9 @@ controls=[
  ('for _,vfx in pairs(spareVfx) do vfx.root:Destroy() end','for _,vfx in pairs(spareVfx) do end','Clear left an idle imported root'),
  ('source.Name=="CoreSpine" or source.Name=="CoreFlow"','#vfx.beams<2','Hollow Purple chose core layers by sibling order'),
  ('elseif i==2 and hasVfx then','elseif partKind[p]=="detail" or (i==2 and hasVfx) then','native hides milestone decoration'),
- ('p.LocalTransparencyModifier=launchCollar and 0 or 1','p.LocalTransparencyModifier=1','Crowded high-tier launch collar missing, oversized or emissive'),
- ('local launchCollar=quietCollar or crowdedCollar','local launchCollar=quietCollar',
-  'Crowded high-tier launch collar missing, oversized or emissive'),
- ('local crowdedCollar=isRoblox and detailed and high and suppressSecondary','local crowdedCollar=isRoblox and detailed and suppressSecondary',
-  'Crowded starter or mid-tier shell became visible'),
+ ('p.LocalTransparencyModifier=launchCollar and 0 or 1','p.LocalTransparencyModifier=1','Quiet high-tier launch collar missing'),
+ ('if crowdedSignature or casterProfile','if false or casterProfile','Crowd accents hidden, emissive or untinted'),
+ ('detailed and high and suppressSecondary','detailed and suppressSecondary','Crowded starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet','Quiet starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet and high',
   'Past the detail distance, a quiet beam must not render the collar'),
