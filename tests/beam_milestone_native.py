@@ -77,7 +77,7 @@ local function emitter(parent)
  e.Speed=NumberRange.new(1,3);return e
 end
 local starter=make('Folder','StarterBeam',templates)
-local p=make('Part','Part',starter);beam(p,1.5);beam(p,.7)
+local p=make('Part','Part',starter);beam(p,1.5,'Beam11');beam(p,.7,'Beam6');beam(p,1.5,'Beam112');beam(p,1.5,'Beam91')
 local a=make('Attachment','Attachment',p);emitter(a)
 local e=make('Part','Part1',starter);emitter(make('Attachment','Attachment',e))
 local fire=make('Folder','FireBeam',templates)
@@ -119,7 +119,7 @@ local function near(a,b)return math.abs(a-b)<.00001 end
 local manager=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy)
 for _,width in ipairs({1,7})do
  local prior=0
- for _,level in ipairs({1,10,20,40,50,60,70,80,90,100})do
+ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
   -- Same actual manager update contract used for local and remote SustainedBeam.
   for _,id in ipairs({11,22})do
    manager:Update(id,0,Vector3.zero,Vector3.zAxis,40,width,color,level,false)
@@ -356,7 +356,7 @@ do
  Visuals.Destroy(r)
  Visuals.Clear()
 end
--- A fresh fork needs no native root. An existing starter root is parked and reused at lower LOD.
+-- Keep the tapered energy core on the two close arcs through tier and detail changes.
 for _,width in ipairs({1,7})do
  local r=Visuals.Create()
  local function update(level) Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,width,color,level,false) end
@@ -364,16 +364,21 @@ for _,width in ipairs({1,7})do
   Visuals.Animate(r,r.born+.6,viewer or Vector3.zero,quiet,true,false,crowded,guard)
  end
  update(30);animate()
- check(r.vfx==nil and #r.parts==29,'Fork started a covering native column')
- check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
-  and r.parts[3].Color==color and r.parts[3].LocalTransparencyModifier==0,'Fork channel retained a broad or whitened shaft')
+ check(r.vfx and r.vfx.root.Parent==workspace and #r.parts==29,'Fork lost the moving core')
+ local function checkRibbons(quake)
+  for _,entry in ipairs(r.vfx.beams) do
+   local beam=entry.inst
+   check(beam.Enabled==(not quake or beam.Name~='Beam6') and beam.TextureSpeed~=0,'Wrong moving ribbons for fork')
+  end
+ end
+ checkRibbons(true)
  local lead=r.parts[11]
  local t=lead.CFrame.Target;local size=lead.Size;local tint=lead.Color
- update(20);animate()
+ update(20);animate();checkRibbons(false)
  local v=r.vfx
  check(v and v.root.Parent==workspace,'Regular lower tier did not restore native column')
- update(30);animate()
- check(v.root.Parent==nil and r.vfx==v and #r.parts==29,'Fork did not detach cached native column')
+ update(30);animate();checkRibbons(true)
+ check(v.root.Parent==workspace and r.vfx==v and #r.parts==29,'Fork replaced its cached starter core')
  local actual=r.parts[11]
  check(near(t.X,actual.CFrame.Target.X) and near(t.Y,actual.CFrame.Target.Y)
   and near(size.Y,actual.Size.Y) and near(tint.R,actual.Color.R) and near(tint.G,actual.Color.G)
@@ -387,7 +392,7 @@ for _,width in ipairs({1,7})do
  animate(vec(0,width*.66,12),false,false,true)
  check(v.root.Parent==nil and #r.parts==4 and r.proximityQuiet,'Close camera retained fork streams')
  animate()
- check(v.root.Parent==nil and #r.parts==29,'Fork did not restore after quiet mode')
+ check(v.root.Parent==workspace and #r.parts==29,'Fork did not restore after quiet mode')
  Visuals.Destroy(r)
 end
 local writes=0
@@ -763,10 +768,10 @@ controls=[
  ('local quiet=reduced or rig.reduced or contactReduced','local quiet=reduced or rig.reduced','quiet native retained dynamic parts'),
  ('b.TextureSpeed=far and 0 or entry.baseTextureSpeed','b.TextureSpeed=entry.baseTextureSpeed','distance template motion'),
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),
- ('local hasVfx=not quiet and not fork and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
- ('if quiet or fork then','if quiet then','Fork started a covering native column'),
+ ('local hasVfx=not quiet and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
+ ('if quiet then\n    if rig.vfx','if quiet or fork then\n    if rig.vfx','native milestone width lost'),
  ('styleId=="starter" then .22','styleId=="starter" then 1','Starter ribbon retained a square cut'),
- ('p.Color=fork and color or color:Lerp(white,.15)','p.Color=color:Lerp(white,.15)','Fork channel retained a broad or whitened shaft'),
+ ('Beam11=true,Beam91=true','Beam11=true,Beam91=false','Wrong moving ribbons for fork'),
  ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode hid a core or kept a secondary template'),
  ('local crowded=not far and suppressSecondary','local crowded=false','Crowded native texture retained the broad firing width'),
  ('local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58','local endAlpha=.58','Crowded mode retained the opaque endpoint lens'),

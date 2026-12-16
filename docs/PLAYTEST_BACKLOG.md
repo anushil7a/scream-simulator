@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Level 30 Quake beam - December 16, 2026
+
+Local rehearsal ba5eb3b95286. The owner rejected the top beam in the comparison clip. At 02332aa two opposed rails framed empty space, especially end-on. Level 30 through 39 now uses two unequal twisting arcs and three scrolling streaks from the existing starter asset. The thin first trial lost weight against level 20 and all seven ribbons together blurred the arc detail. Version C uses Beam11, Beam91 and Beam112. No change to color access, contact, damage or range. Detailed shots still use 29 pooled parts and now also use the starter template. No frame-rate claim.
+
+In each local Studio world, 3,050 scripted frames checked style transitions, distance along the shaft and moving textures, including 43,920 individual arc endpoints. Both worlds fired the level 30 effect at player level 31 using Test Tools. The visual reviewer approved the side, aiming and player captures, including iPhone 13 emulation. Level 20 can look broader, and the small-screen end-on view still compresses detail. Check physical devices, real speech and multiplayer visibility separately.
+
+Independent code review passed. The aggregate passed 29 pure or synthetic suites, 177 mocked suites, 100 compiles and builds. Focused checks passed 247,094 geometry assertions with 49 negative controls, 10,393 template checks with 78 controls and 123,660 contact assertions. The projection regression now rejects a hollow outline instead of requiring open space down the center. Rollback point 02332aa. Next environment review starts with the open paving around the Nexus fountain.
+
 ## Fixed-aim wave and prepared Beam sounds - December 16, 2026
 
 Local rehearsal 994b8181df47, compared with f94142e. The rings and arcs already moved. The shooter's three accent strokes flexed sideways but stayed at fixed distances down the shaft. The glint now moves their bends, the level 30 fork narrows in a traveling pulse, and the level 100 strokes start inside the core. The starter, damage, range and part budget are unchanged.

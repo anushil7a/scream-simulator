@@ -376,6 +376,8 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far,age)
   end
  end
 end
+-- The split uses the starter's tapered streaks and crooked filament without the broad haze.
+local quakeRibbons={Beam11=true,Beam91=true,Beam112=true}
 local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppressSecondary,age)
  local styleId=spec.id
  local vfx=rig.vfx
@@ -423,7 +425,9 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  local secondaryFit=styleId=="firebeam" and math.min(1,length/(2*width)) or 1
  local fitChanged=vfx.secondaryFit~=secondaryFit
  vfx.secondaryFit=secondaryFit
- local visibilityChanged=vfx.showSecondary~=showSecondary
+ local quake=showSecondary and styleId=="starter" and Style.Tier(rig.level)==3
+ local visibilityChanged=vfx.showSecondary~=showSecondary or vfx.quake~=quake
+ vfx.quake=quake
  local motionChanged=vfx.far~=far
  local starterGlow=styleId=="starter" and showSecondary
  local glowChanged=styleId=="starter" and vfx.starterGlow~=starterGlow
@@ -431,7 +435,7 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  if visibilityChanged or motionChanged or rescale or glowChanged or fitChanged then
   for _,entry in ipairs(vfx.beams) do
    local b=entry.inst
-   if visibilityChanged then b.Enabled=showSecondary or entry.isCore end
+   if visibilityChanged then b.Enabled=if quake then quakeRibbons[b.Name]==true else showSecondary or entry.isCore end
    if motionChanged then b.TextureSpeed=far and 0 or entry.baseTextureSpeed end
    if glowChanged then b.LightEmission=starterGlow and .2 or entry.baseLightEmission end
    if rescale or fitChanged then
@@ -564,36 +568,26 @@ local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color
   end
  end
 end
-local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec,viewer)
- local thickness=math.min(.18+width*.08,length*.055)
- local reach=math.min(width*.36-thickness*.5,length*.19)*launchScale
- -- Rotate the split out of an edge-on view without snapping at the firing axis.
- local sight=viewer-origin
- local x,y=sight:Dot(right),sight:Dot(up)
- -- A head-on view has no preferred split. Ease into the nearest equivalent
- -- orientation as the camera leaves the axis (the rails are interchangeable).
- local roll=rig.forkRoll or 0
- local weight=math.clamp((x*x+y*y-.01)/2,0,1)
- local delta=(math.atan2(-x,y)-roll+math.pi/2)%math.pi-math.pi/2
- rig.forkRoll=roll+weight*delta
- local tilt=rig.forkRoll+.12+.06*math.sin(age*2.2)
- local split=right*math.cos(tilt)+up*math.sin(tilt)
- local tone=color:Lerp(white,.12)
+local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
+ -- A fast, broken twist wraps the core. Stagger the two peaks so they
+ -- sweep past each other instead of tracing the edges of a hollow tube.
+ local reach=math.min(width*.295,length*.17)*launchScale
+ local thickness=math.min(width*.078,length*.048)
  for stream=1,2 do
-  local side=stream==1 and 1 or -1
+  local lead=stream==1
+  local tint=lead and color:Lerp(white,.15) or color
   local previous=origin
   for i=1,spec.forkSegments do
    local t=i/spec.forkSegments
-   -- Open beside the muzzle, then keep the two shoulders apart until contact.
-   local shoulder=math.min(1,t*6,(1-t)*6)
-   local envelope=shoulder*(2-shoulder)
-   -- Send a pinch down both rails without widening the fork or closing it.
-   local pinch=math.max(0,-math.cos(t*math.pi*2-age*5.4))^4
-   local drift=.96+.04*math.sin(t*math.pi*4-age*5.4)-.18*pinch*math.sin(t*math.pi)^4
-   local point=origin+dir*(length*t)+split*(side*reach*envelope*drift)
-   local taper=.47+.53*math.sin((i-.5)*math.pi/spec.forkSegments)
-   local crest=.5+.5*math.cos(t*10-age*9)
-   line(rig,previous,point,thickness*taper*(.74+.26*crest),tone,.12+(1-taper)*.26+.23*(1-crest))
+   local crest=.5+.5*math.cos(t*10-age*9+(lead and 0 or 2.1))
+   local bend=(i%2==0 and 1 or -1)*math.sin(t*8-age*5+stream)
+   local phase=t*11.2-age*3.6+(lead and 0 or 2.7)+bend*.46
+   local envelope=math.sin(t*math.pi)^.6
+   local radial=reach*envelope*(.35+.48*crest+.17*bend)
+   local point=origin+dir*(length*t)+(right*math.cos(phase)+up*math.sin(phase))*radial
+   local taper=.24+.76*math.sin((i-.5)*math.pi/spec.forkSegments)
+   local weight=thickness*(lead and 1 or .62)*taper*(.52+.48*crest)
+   line(rig,previous,point,weight,tint,.14+.32*(1-crest))
    previous=point
   end
  end
@@ -637,7 +631,7 @@ local casterContours={
  {{-.97,-.36,.23},{-.43,.84,.37}, {-.43,.84,.37},{.16,-.22,.49}, {.16,-.22,.49},{.88,.70,.63}},
  {{-.12,-.06,.30},{-.18,.94,.49}, {0,.13,.37},{.90,-.34,.56}, {.12,-.07,.44},{-.70,-.62,.63}},
 }
-local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,fork,spread)
+local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,spread)
  local points=casterContours[tier]
  local reach=math.min(length*.10,width*(quiet and .24 or .24+tier*.003))
  local roll=quiet and 0 or .19*math.sin(age*(.75+tier*.10))
@@ -659,7 +653,7 @@ local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,co
   line(rig,start,point(points[i+1]),stroke*(1-.22*charge),color,alpha+.065*charge,material)
  end
  segment(1);segment(3)
- line(rig,origin,origin+dir*length,radius*(fork and .10 or .13),color,fork and .45 or .36)
+ line(rig,origin,origin+dir*length,radius*.13,color,.36)
  if not quiet then
   local diameter=math.min(radius*.32,width*.17,length*.06)
   local depth=math.min(length*.12,diameter*3)
@@ -775,7 +769,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    end
   end
   if casterProfile then
-   casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,fork,spread)
+   casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,spread)
   elseif crowdedSignature then
    crowdedBeam(rig,tier,origin,dir,right,up,length,width,color,age,viewer)
   elseif quiet then
@@ -786,13 +780,6 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    line(rig,origin,finish,radius*.42,color,.48,Enum.Material.SmoothPlastic)
    line(rig,origin,finish,radius*.13,color:Lerp(white,.35),.45)
    line(rig,finish-dir*math.min(length,.12),finish,radius*.34,color,.78,Enum.Material.SmoothPlastic)
-  elseif fork then
-   -- Reuse the five core slots. Only the fine tinted alignment tracer is visible along the split.
-   line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
-   line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
-   line(rig,origin,finish,radius*.10,color,.45)
-   local depth=math.min(length,radius*.17)
-   line(rig,finish-dir*depth,finish,math.min(radius*.6,width*.4),color,.76,Enum.Material.SmoothPlastic)
   else
    if not launchCollar then
     line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(black,.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
@@ -848,7 +835,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
     semanticCollarEnd=rig.used
    elseif fork then
-    sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec,viewer)
+    sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
     semanticCollarEnd=rig.used
    end
    for ring=1,spec.waveSegments and 0 or spec.rings do
@@ -1023,15 +1010,13 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   if isRoblox then
    local styleSpec=Style.StyleForLevel(rig.level)
    local accent=color:Lerp(white,.32)
-   if quiet or fork then
-    -- The imported starter column would fill the fork's open channel.
+   if quiet then
     if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end
    else
-    -- The two authored finale rails carry the winding motion. A narrow core
-    -- leaves the floor readable without a second stack of luminous ribbons.
+    -- Keep the moving core beneath the finale without washing out its rails.
     syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10),age)
    end
-   local hasVfx=not quiet and not fork and rig.vfx~=nil
+   local hasVfx=not quiet and rig.vfx~=nil
    local detailTint=rig.used>5 and color:Lerp(accent,.35)
    for i=1,rig.used do
     local p=rig.parts[i]
@@ -1048,8 +1033,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35
     elseif i==3 then
-     p.Color=fork and color or color:Lerp(white,.15)
-     p.LocalTransparencyModifier=if fork then 0 elseif not hasVfx then .1 elseif high and detailed and not casterProfile and not launchCollar then .58 else .25
+     p.Color=color:Lerp(white,.15)
+     p.LocalTransparencyModifier=if not hasVfx then .1 elseif high and detailed and not casterProfile and not launchCollar then .58 else .25
     elseif i==4 then
      p.Color=accent;p.LocalTransparencyModifier=.2
     elseif i==5 then
