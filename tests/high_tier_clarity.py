@@ -25,8 +25,8 @@ local function hierarchy(rig,spec,tint,age)
     local rail=math.ceil((i-collarEnd)/18)
     local t=((i-collarEnd-1)%18+1)/18
     local surge=.5+.5*math.cos(12*t-age*6+rail*math.pi)
-    local coreBlend=i<=collarEnd+18 and .22 or .42
-    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and near(p.Transparency,.14+.18*(1-surge)),
+    local coreBlend=i<=collarEnd+18 and .08 or .24
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and near(p.Transparency,.22+.18*(1-surge)),
      'Galactic rail hierarchy changed')
    else
     local strand=math.ceil((i-collarEnd)/12)

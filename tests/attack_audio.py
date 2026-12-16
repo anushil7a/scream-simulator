@@ -324,8 +324,8 @@ for i,mode in ipairs({"load","calibration"}) do
  s.IsLoaded=mode=="calibration"
  mixer:Step(t+.4,.05,false,true)
  s.IsLoaded=true
- mixer:Step(t+.77,.25,false)
- mixer:Step(t+.79,.02,false)
+ mixer:Step(t+.57,.17,false)
+ mixer:Step(t+.59,.02,false)
  check(s.plays==1 and s.Volume==0,"Stale pulse started sustain after "..mode)
  mixer:Step(t+1.1,.25,false)
  check(h.anchor.destroyed and not mixer:Pulse(12,t+1.11,12,true,10,10,8),"Stale sustain replayed after timeout")
@@ -344,6 +344,29 @@ mixer:Step(213.73,.03,false)
 mixer:Step(213.75,.02,false)
 mixer:Step(213.78,.03,false)
 check(late.plays==1 and late.Volume==0,"Sustain started at or after cutoff")
+-- A pending opener must also have a fresh pulse before it can become audible.
+for index,mode in ipairs({"starter", "recording", "fallback", "calibration"}) do
+ local t=220+index*2
+ local tier=mode=="starter" and 1 or 40
+ mixer:Clear()
+ check(mixer:Pulse(12,t,10,true,tier,10,9),"Opening fixture did not allocate")
+ local h=mixer.entries[12].sound
+ local s=h.sound
+ s.IsLoaded=mode=="calibration"
+ if mode=="fallback" then
+  mixer:Step(t+.23,.23,false)
+  check(s.SoundId==h.fallback.Asset and s.plays==0,"Opening fixture did not select fallback")
+ else
+  mixer:Step(t+.12,.12,false,mode=="calibration")
+ end
+ s.IsLoaded=true
+ mixer:Step(t+.35,.12,false)
+ check(s.plays==0 and s.Volume==0,"Stale pulse started opening after "..mode)
+ check(mixer:Pulse(12,t+.40,12,true,tier,10,9),"Fresh opening pulse rejected")
+ mixer:Step(t+.41,.06,false)
+ local asset=(mode=="starter" or mode=="fallback") and h.fallback.Asset or settings.AssetForLevel(tier)
+ check(s.plays==1 and s.SoundId==asset and s.Volume>0,"Fresh pulse lost opening tier after "..mode)
+end
 mixer:Destroy();check(nodes[1].destroyed,"Teardown leaked SoundGroup")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
@@ -388,11 +411,12 @@ if '--negative-controls' in sys.argv:
         ('sound.Looped=true', 'sound.Looped=false', 'Bundled sound did not build a held, processed energy cue'),
         ('pitch=cue.StartSpeed+(cue.EndSpeed-cue.StartSpeed)*progress', 'pitch=cue.StartSpeed',
          'Fallback pulse restarted, exceeded mix or did not shape sustained playback'),
+        ('  if pulseAge>openingPulseWindow then return false end\n', '', 'Stale pulse started opening after starter'),
         (' or pulseAge>sustainPulseWindow', '', 'Stale pulse started sustain after load'),
         ('age>=sustainCutoff or pulseAge', 'age>sustainCutoff or pulseAge', 'Sustain started at or after cutoff'),
         ('return handle.everStarted end', 'return handle.started end', 'Sustain load lost recording retirement'),
     ):
         assert source.count(old) == 1, old
         result = run(mix, audio_source=source.replace(old, new))
-        assert result.returncode and diagnostic in result.stderr, result.stderr
-    print('PASS 6 fallback, sustain timing and recording retirement negative controls')
+        assert result.returncode and diagnostic in result.stderr, (diagnostic, result.stderr)
+    print('PASS 7 fallback, startup timing and recording retirement negative controls')

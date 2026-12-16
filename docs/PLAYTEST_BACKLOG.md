@@ -1,5 +1,12 @@
 # Owner playtest batches — November 11, 2026
 
+## Sustained Beam motion and audio timing - December 16, 2026
+
+Local rehearsal 3c8544bb0a8d. The starter ribbons taper, level 30 carries moving highlights on two separated rails, and higher tiers bend, braid and rotate around the shot. Yellow remains the default. No new parts or changes to hit detection. The opening sound waits for a fresh pulse if the last update is over 300 ms old. Already playing audio keeps its existing behavior.
+
+Studio Hall checks with synthetic inputs passed. The level 30 split previously snapped 90 degrees at 0.099 to 0.101 studs off axis. The same move measured 0.009 degrees after correction. All 44 combinations of 11 levels, caster or observer, and regular or reduced motion passed a fixed-aim comparison at 0.35 and 0.59 seconds. Test Tools at level 100 and full power showed movement, a loaded playing sound and cooldown. The loaded starter stayed silent at 350 ms without a fresh pulse and started after the next one.
+
+The local suite passed 29 pure or synthetic suites, 177 mocked suites, 100 production compiles and builds. Focused checks included 50 tier controls and 16 audio controls. Independent review found no blocking issue in code or sampled footage. Level 30 still has a geometric outline and 80 and 90 can look similar. Compare these on a phone and in multiplayer with live speech. Camera easing near the axis can vary with frame rate. The local preview clip shows scripted observer views without audio.
 ## West beach shade - December 16, 2026
 
 Local pair 5737ec1d02db keeps the preceding Hall binary and adds two shade sails, four benches and four palms west of the volleyball court. The shade group has 58 anchored parts, 26 solid. Studio passed 315 approach samples, all 18 support bases and seven scripted walking legs. No palm fronds intersected the sails. Raising a mast and moving one into the through route each failed the probe as intended. The restored build passed. Code and visual reviews passed, along with the full local verification and build. Profile the new scenery on a phone before release.

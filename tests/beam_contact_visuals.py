@@ -56,8 +56,8 @@ local function unchanged(a,b,highSpec,lensAlpha,motif,age)
    if lensAlpha and i==4 and key=='Transparency' then
     check(b[i].Transparency==lensAlpha,lensAlpha==.86 and 'Confirmed hit did not fade the endpoint lens' or 'Idle termination lens obscures the target')
    elseif lensAlpha and i==4 and key=='Size' then
-    local diameter=math.min(p.Size.Y,7*.65)
-    check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(p.Size.X,diameter*.18)),'Unexpected endpoint lens size')
+    local diameter=math.min(b[3].Size.Y/.10*.32,7*.17,40*.06)
+    check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(40*.12,diameter*3)),'Unexpected endpoint lens size')
    elseif lensAlpha and i==4 and key=='CFrame' then
     check(equal(p.CFrame.Target,b[i].CFrame.Target) and near(b[i].CFrame.Position.Z,b[i].CFrame.Target.Z-b[i].Size.X*.5),'Endpoint lens was moved off the beam')
    elseif motif and i>5 and i<=ringEnd and key=='Transparency' then

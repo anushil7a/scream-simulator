@@ -4,6 +4,7 @@ local Mix=require(script.Parent:WaitForChild("BeamAudioMix"))
 local Audio={}
 local sustainCutoff=3.75 -- skip short tails in the last quarter second of a four-second cast
 local sustainPulseWindow=.2 -- allow two 100 ms pulse intervals while waiting to start
+local openingPulseWindow=.3 -- allow jitter around the 200 ms automatic cast updates
 function Audio.new()
  local group=Instance.new("SoundGroup");group.Name="QuietAttackEffects";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-3;eq.HighGain=-4;eq.Parent=group
@@ -72,6 +73,7 @@ function Audio.new()
    handle.sustainAt=nil
    return false
   end
+  if pulseAge>openingPulseWindow then return false end
   if not handle.usingFallback then
    if not handle.sustaining and sound.IsLoaded then return true end
    if not handle.sustaining and age<Settings.OwnerLoadGrace then return false end

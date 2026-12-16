@@ -23,7 +23,7 @@ local helixTintLerps=0
 local lerpTint=Colors.Lerp
 function Colors:Lerp(color,alpha)
  tintLerps+=1
- if alpha==.22 or alpha==.42 then helixTintLerps+=1 end
+ if alpha==.08 or alpha==.24 then helixTintLerps+=1 end
  return lerpTint(self,color,alpha)
 end
 local objects={}
@@ -171,6 +171,12 @@ for _,width in ipairs({1,7})do
     if i>5 then check(part.LocalTransparencyModifier==0,'native hides milestone decoration')end
    end
    if level<40 then
+    for _,entry in ipairs(v.beams) do
+     local beam=entry.inst
+     local k=beam.Transparency.Keypoints
+     check(k[1].Value==1 and k[#k].Value==1 and k[2].Value<.5 and beam.Width1<beam.Width0*.3,
+      'Starter ribbon retained a square cut')
+    end
     for _,entry in ipairs(v.beams) do check(entry.inst.LightEmission==.2,'Early near-template glow washed out the tint') end
    end
    if spec.waveSegments then
@@ -388,7 +394,7 @@ local light=tint:Lerp(Color3.fromRGB(245,252,255),.32)
 local baseLight=base:Lerp(Color3.fromRGB(245,252,255),.32)
 local function sameColor(a,b)return near(a.R,b.R) and near(a.G,b.G) and near(a.B,b.B) end
 local pale=Color3.fromRGB(245,252,255)
-local railWarm,railBright=tint:Lerp(pale,.22),tint:Lerp(pale,.42)
+local railWarm,railBright=tint:Lerp(pale,.08),tint:Lerp(pale,.24)
 local priorWarm=r.parts[26].Color
 helixTintLerps=0
 Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,100,false)
@@ -688,7 +694,8 @@ controls=[
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),
  ('local hasVfx=not quiet and not fork and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
  ('if quiet or fork then','if quiet then','Fork started a covering native column'),
- ('p.Color=fork and color or color:Lerp(white,.55)','p.Color=color:Lerp(white,.55)','Fork channel retained a broad or whitened shaft'),
+ ('styleId=="starter" then .22','styleId=="starter" then 1','Starter ribbon retained a square cut'),
+ ('p.Color=fork and color or color:Lerp(white,.15)','p.Color=color:Lerp(white,.15)','Fork channel retained a broad or whitened shaft'),
  ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode hid a core or kept a secondary template'),
  ('local crowded=not far and suppressSecondary','local crowded=false','Crowded native texture retained the broad firing width'),
  ('local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58','local endAlpha=.58','Crowded mode retained the opaque endpoint lens'),

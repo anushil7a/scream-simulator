@@ -114,6 +114,11 @@ local function buildStarterVfx(template)
    if ch:IsA("Beam") then
     beamIdx+=1
     ch.Attachment0=startAtt;ch.Attachment1=endAtt;ch.Parent=startAnchor
+    -- Fade the cut edges of the seven overlapping starter ribbons.
+    ch.Transparency=NumberSequence.new({
+     NumberSequenceKeypoint.new(0,1), NumberSequenceKeypoint.new(.09,.25),
+     NumberSequenceKeypoint.new(.68,.36), NumberSequenceKeypoint.new(1,1),
+    })
     trackBeam(vfx,ch,beamIdx<=2,.7)
    end
   end
@@ -420,7 +425,8 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
     local factor=entry.isCore and wScale or (styleId=="hollow_purple" and entry.baseCurve0~=0 and wScale*.58 or wScale)
     if not entry.isCore then factor*=secondaryFit end
     b.Width0=entry.baseW0*factor
-    b.Width1=entry.baseW1*factor
+    local taper=if styleId=="starter" then .22 elseif styleId=="firebeam" and entry.isCore then .48 else 1
+    b.Width1=entry.baseW1*factor*taper
    end
   end
  end
@@ -545,10 +551,19 @@ local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color
   end
  end
 end
-local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
+local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec,viewer)
  local thickness=math.min(.18+width*.08,length*.055)
  local reach=math.min(width*.36-thickness*.5,length*.19)*launchScale
- local tilt=.12+.06*math.sin(age*2.2)
+ -- Rotate the split out of an edge-on view without snapping at the firing axis.
+ local sight=viewer-origin
+ local x,y=sight:Dot(right),sight:Dot(up)
+ -- A head-on view has no preferred split. Ease into the nearest equivalent
+ -- orientation as the camera leaves the axis (the rails are interchangeable).
+ local roll=rig.forkRoll or 0
+ local weight=math.clamp((x*x+y*y-.01)/2,0,1)
+ local delta=(math.atan2(-x,y)-roll+math.pi/2)%math.pi-math.pi/2
+ rig.forkRoll=roll+weight*delta
+ local tilt=rig.forkRoll+.12+.06*math.sin(age*2.2)
  local split=right*math.cos(tilt)+up*math.sin(tilt)
  local tone=color:Lerp(white,.12)
  for stream=1,2 do
@@ -562,7 +577,8 @@ local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,co
    local drift=.96+.04*math.sin(t*math.pi*4-age*5.4)
    local point=origin+dir*(length*t)+split*(side*reach*envelope*drift)
    local taper=.47+.53*math.sin((i-.5)*math.pi/spec.forkSegments)
-   line(rig,previous,point,thickness*taper,tone,.12+(1-taper)*.26)
+   local crest=.5+.5*math.cos(t*10-age*9)
+   line(rig,previous,point,thickness*taper*(.74+.26*crest),tone,.12+(1-taper)*.26+.23*(1-crest))
    previous=point
   end
  end
@@ -627,10 +643,10 @@ local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,co
   line(rig,point(points[i]),point(points[i+1]),stroke*(1-.22*charge),color,alpha+.065*charge,material)
  end
  segment(1);segment(3)
- line(rig,origin,origin+dir*length,radius*(fork and .047 or .13),color,fork and .84 or .36)
+ line(rig,origin,origin+dir*length,radius*(fork and .10 or .13),color,fork and .45 or .36)
  if not quiet then
-  local diameter=math.min(radius*1.25,width*.65)
-  local depth=math.min(length,radius*.22,diameter*.18)
+  local diameter=math.min(radius*.32,width*.17,length*.06)
+  local depth=math.min(length*.12,diameter*3)
   line(rig,origin+dir*(length-depth),origin+dir*length,diameter,color,rig.contactPosition and .86 or .58,Enum.Material.SmoothPlastic)
  end
  segment(5)
@@ -716,7 +732,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    -- Reuse the five core slots. Only the fine tinted alignment tracer is visible along the split.
    line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
    line(rig,origin,finish,radius*.12,color,1,Enum.Material.SmoothPlastic)
-   line(rig,origin,finish,radius*.047,color,.84)
+   line(rig,origin,finish,radius*.10,color,.45)
    local depth=math.min(length,radius*.17)
    line(rig,finish-dir*depth,finish,math.min(radius*.6,width*.4),color,.76,Enum.Material.SmoothPlastic)
   else
@@ -726,9 +742,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    line(rig,origin,finish,radius*.85,color,detailed and (high and .7 or .18) or .12,detailed and Enum.Material.SmoothPlastic or nil)
    line(rig,origin,finish,radius*(detailed and .10 or .28),detailed and color:Lerp(white,.72) or white,.08)
    if detailed then
-    -- Keep the endpoint close to the spine so large beams don't hide the defender.
-    local diameter=math.min(radius*1.25,width*.65)
-    local depth=math.min(length,radius*.22,diameter*.18)
+    -- A short axial glint replaces the end-on disk. It stops at the hit plane.
+    local diameter=math.min(radius*.32,width*.17,length*.06)
+    local depth=math.min(length*.12,diameter*3)
     local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58
     line(rig,finish-dir*depth,finish,diameter,color,endAlpha,Enum.Material.SmoothPlastic)
    else
@@ -774,7 +790,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
     semanticCollarEnd=rig.used
    elseif fork then
-    sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
+    sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec,viewer)
     semanticCollarEnd=rig.used
    end
    for ring=1,spec.waveSegments and 0 or spec.rings do
@@ -806,15 +822,15 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     helixFirst=rig.used+1
     local segments=spec.strands*12/2
     local thickness=math.min(.42,width*.060,length*.068)
-    local railAlpha=.14
+    local railAlpha=.22
     if casterProfile then
      thickness*=.56+.17*spread
      railAlpha=.40+.16*(1-spread)
     end
     if rig.helixTint~=color then
      rig.helixTint=color
-     rig.helixTintWarm=color:Lerp(white,.22)
-     rig.helixTintBright=color:Lerp(white,.42)
+     rig.helixTintWarm=color:Lerp(white,.08)
+     rig.helixTintBright=color:Lerp(white,.24)
     end
     for rail=1,2 do
      local hand=rail==1 and 1 or -1
@@ -823,7 +839,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      for i=1,segments do
       local t=i/segments
       local depth=length*t
-      local phase=(rail-1)*math.pi+hand*(t*math.pi*2.8-age*.72)
+      local phase=(rail-1)*math.pi+hand*(t*math.pi*2.8-age*1.55)
       local surge=.5+.5*math.cos(12*t-age*6+rail*math.pi)
       local reach=math.min(radius*.85,crownRadius(depth))*math.sin(t*math.pi)^.48*(.74+.22*surge)
       local point=origin+dir*depth+offset(phase,reach)
@@ -839,7 +855,15 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local solar=tier==6
     local strandColor=color:Lerp(black,.16)
     local strandMaterial=solar and Enum.Material.SmoothPlastic or Enum.Material.Neon
-    local thickness=math.min(solar and .37 or .27,width*(solar and .063 or .048),length*.068)
+    local thickness=math.min(solar and .37 or tier==9 and .36 or .27,width*(solar and .063 or tier==9 and .058 or .048),length*.068)
+    -- A crossing braid, a double crest, then a wider launch that winds to a point.
+    local turns=solar and 3.95 or spec.turns
+    local rotation=age*1.4
+    if solar then rotation=1.35-age*1.1
+    elseif tier==7 then turns+=3.8;rotation=-age*1.2
+    elseif tier==8 then rotation=age*1.65
+    elseif tier==9 then turns+=4.5;rotation=age*1.6 end
+    local waist=tier==8 and .5+.09*math.sin(age*3.4) or 0
     for strand=1,spec.strands do
      local previous=origin
      local phaseOffset=solar and (strand-1)*2.42 or strand*math.pi*2/spec.strands
@@ -848,11 +872,14 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
       local t=i/12
       local depth=length*t
       local bend=(i%2==0 and 1 or -1)*math.sin(t*9-age*4.6+phaseOffset)
-      local phase=phaseOffset+t*(solar and 3.95 or spec.turns)+bend*.36
+      local phase=phaseOffset+rotation+t*turns+bend*(solar and .36 or .55)
       local crest=solar and (.5+.5*math.cos(t*math.pi*2-age*2.5+phaseOffset)) or 1
       local edge=math.sin(t*math.pi)
       local taper=if tier==5 then t^.7*edge^.32 elseif tier==9 then (1-t)^.62 else edge^.56
       local reach=math.min(depth*.22,(length-depth)*.35,width*(solar and .35 or .32),radius*.90*taper)
+      if tier==5 then reach*=.28+.72*t
+      elseif tier==8 then reach*=.28+.72*math.min(1,math.abs(t-waist)*5)
+      elseif tier==9 then reach*=1-math.max(0,t-.42)*1.6 end
       reach*=span*(.68+.24*bend)*(solar and (.58+.42*crest) or 1)
       local point=origin+dir*depth+offset(phase,reach)
       -- Carry a tapered pulse through the corners without spawning extra parts.
@@ -963,7 +990,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     elseif i==2 then
      p.Color=color;p.LocalTransparencyModifier=.35
     elseif i==3 then
-     p.Color=fork and color or color:Lerp(white,.55)
+     p.Color=fork and color or color:Lerp(white,.15)
      p.LocalTransparencyModifier=fork and 0 or hasVfx and .25 or .1
     elseif i==4 then
      p.Color=accent;p.LocalTransparencyModifier=.2

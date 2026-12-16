@@ -111,7 +111,7 @@ for _,e in ipairs(cases)do
   elseif e[5]=='fork' then
    check(s.forkSegments==12 and s.rings==0 and s.sparks==0,'Fork lost its 24-stream recipe')
    check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
-    and r.parts[3].Transparency>=.82 and r.parts[3].Size.Y<.20,'Fork channel contains an opaque central shaft')
+    and r.parts[3].Transparency>=.4 and r.parts[3].Transparency<.6 and r.parts[3].Size.Y<.39 and r.parts[3].Size.Y>.3,'Fork channel contains an opaque central shaft')
    local function radial(point)return vec(point.X,point.Y,0) end
    local function startOf(part)return part.CFrame.Position*2-part.CFrame.Target end
    local tone=tint:Lerp(Color3.fromRGB(245,252,255),.12)
@@ -189,7 +189,7 @@ for _,e in ipairs(cases)do
      end
      if i==9 then
       check(part.Size.Y>=.35 and radial.Magnitude>=1.52,'Galactic midshaft lost its visible rail weight')
-      local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .22 or .42)
+      local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .08 or .24)
       check(near(part.Color.R,gold.R) and near(part.Color.G,gold.G) and near(part.Color.B,gold.B),
        'Galactic rail lost the equipped tint')
      end
@@ -275,6 +275,19 @@ for _,e in ipairs(cases)do
    Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
    local after=r.parts[11].CFrame.Target
    check((after-before).Magnitude>.03 and (after-before).Magnitude<.6,'Fork lost subtle beam motion')
+   local function splitAt(offset)
+    Visuals.Animate(r,r.born+age,vec(offset,0,-10),false)
+    return (r.parts[11].CFrame.Target-r.parts[23].CFrame.Target).Unit
+   end
+   local a,b=splitAt(.099),splitAt(.101)
+   check(math.abs(a:Dot(b))>.999,'Fork snapped near firing axis')
+   for _,elevation in {0,1,-1} do
+    local view=vec(14,14*elevation,0)
+    Visuals.Animate(r,r.born+math.pi/2.2,view+vec(0,0,20),false)
+    local span=r.parts[11].CFrame.Target-r.parts[23].CFrame.Target
+    local across=span-view.Unit*span:Dot(view.Unit)
+    check(across.Magnitude>3.1,'Side view merged the two fork rails')
+   end
    local shoulders={}
    for _,launchAge in ipairs({0,.04,.12}) do
     Visuals.Animate(r,r.born+launchAge,Vector3.zero,false)
@@ -422,6 +435,23 @@ for tier=0,10 do
  end
  Visuals.Destroy(rig)
 end
+-- Fixed aim and camera isolate sustained motion from a moving target or launch.
+for _,e in expected do
+ local r=Visuals.Create()
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,color,e[1],false)
+ for _,quiet in {false,true} do
+  Visuals.Animate(r,r.born+.35,Vector3.zero,quiet)
+  local forkWidth=e[1]==30 and not quiet and r.parts[11].Size.Y
+  local first={}
+  for i,p in r.parts do first[i]=p.CFrame.Position end
+  Visuals.Animate(r,r.born+.59,Vector3.zero,quiet)
+  local shift=0
+  for i=quiet and 1 or 6,#r.parts do shift=math.max(shift,(r.parts[i].CFrame.Position-first[i]).Magnitude) end
+  if forkWidth then check(math.abs(r.parts[11].Size.Y-forkWidth)>.05,'Fork has no traveling crest') end
+  check(if quiet then shift<.00001 else shift>.05,'Sustained motion preference failed at level '..e[1])
+ end
+ Visuals.Destroy(r)
+end
 Visuals.Clear();check(Visuals.Budget()==0,'Tier cleanup leaked')
 print('PASS '..checks..' authored tier/actual geometry assertions; mocked orientation')
 '''
@@ -445,7 +475,11 @@ def main():
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
   cases=[(style,visual.replace('age*8-points[i][3]*15','-points[i][3]*15'),'Caster pulse ignored motion preference'),(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
+  cases.append((style,visual.replace('math.clamp((x*x+y*y-.01)/2,0,1)','if x*x+y*y>.01 then 1 else 0'),'Fork snapped near firing axis'))
+  cases.append((style,visual.replace('t*10-age*9','t*10-5.4'),'Fork has no traveling crest'))
+  cases.append((style,visual.replace('local age=now-rig.born;local tier=spec.tier','local age=rig.level==1 and .6 or now-rig.born;local tier=spec.tier'),'Sustained motion preference failed at level 1'))
   cases += [(style,visual.replace('local points=casterContours[tier]','local points=casterContours[1]'),'Two caster contours share the same firing-view silhouette'),
+            (style,visual.replace('math.atan2(-x,y)','0'),'Side view merged the two fork rails'),
             (style,visual.replace('projectedLength/(width*3)','1'),'Foreshortened caster filament stayed heavy'),
             (style,visual.replace('local roll=quiet and 0 or .19','local roll=.13'),'Reduced caster contour moves')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
