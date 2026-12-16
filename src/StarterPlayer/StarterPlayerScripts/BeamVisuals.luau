@@ -587,7 +587,9 @@ local function sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,co
    -- Open beside the muzzle, then keep the two shoulders apart until contact.
    local shoulder=math.min(1,t*6,(1-t)*6)
    local envelope=shoulder*(2-shoulder)
-   local drift=.96+.04*math.sin(t*math.pi*4-age*5.4)
+   -- Send a pinch down both rails without widening the fork or closing it.
+   local pinch=math.max(0,-math.cos(t*math.pi*2-age*5.4))^4
+   local drift=.96+.04*math.sin(t*math.pi*4-age*5.4)-.18*pinch*math.sin(t*math.pi)^4
    local point=origin+dir*(length*t)+split*(side*reach*envelope*drift)
    local taper=.47+.53*math.sin((i-.5)*math.pi/spec.forkSegments)
    local crest=.5+.5*math.cos(t*10-age*9)
@@ -633,7 +635,7 @@ local casterContours={
  {{0,.92,.27},{-.86,-.55,.43}, {-.86,-.55,.43},{.86,-.55,.56}, {.86,-.55,.56},{0,.92,.66}},
  {{-.85,.52,.23},{-.62,-.67,.34}, {-.62,-.67,.34},{.62,-.67,.47}, {.62,-.67,.47},{.85,.52,.60}},
  {{-.97,-.36,.23},{-.43,.84,.37}, {-.43,.84,.37},{.16,-.22,.49}, {.16,-.22,.49},{.88,.70,.63}},
- {{-.82,-.40,.22},{-.18,.94,.54}, {-.02,.92,.24},{.90,-.34,.56}, {.82,-.48,.26},{-.70,-.62,.58}},
+ {{-.12,-.06,.30},{-.18,.94,.49}, {0,.13,.37},{.90,-.34,.56}, {.12,-.07,.44},{-.70,-.62,.63}},
 }
 local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,fork,spread)
  local points=casterContours[tier]
@@ -648,12 +650,13 @@ local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,co
  local function point(p)
   -- A ripple runs along the filament; shared junctions still meet under motion.
   local ripple=quiet and 0 or .14*(math.sin(18*p[3]-age*6)-math.sin(18*p[3]))
-  return origin+dir*(length*p[3])+across*(p[1]+ripple*p[2])+vertical*(p[2]-ripple*p[1])
+  -- Move each bend with the glint, leaving the muzzle and contact plane fixed.
+  local wave=quiet and 0 or .5-.5*math.cos(age*8-p[3]*15)
+  return origin+dir*(length*(p[3]+.07*wave))+across*(p[1]+ripple*p[2])+vertical*(p[2]-ripple*p[1]),wave
  end
  local function segment(i)
-  -- A glint travels through the bends without flashing the entire shaft.
-  local charge=quiet and 0 or .5-.5*math.cos(age*8-points[i][3]*15)
-  line(rig,point(points[i]),point(points[i+1]),stroke*(1-.22*charge),color,alpha+.065*charge,material)
+  local start,charge=point(points[i])
+  line(rig,start,point(points[i+1]),stroke*(1-.22*charge),color,alpha+.065*charge,material)
  end
  segment(1);segment(3)
  line(rig,origin,origin+dir*length,radius*(fork and .10 or .13),color,fork and .45 or .36)

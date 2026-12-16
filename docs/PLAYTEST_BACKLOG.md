@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Fixed-aim wave and prepared Beam sounds - December 16, 2026
+
+Local rehearsal 994b8181df47, compared with f94142e. The rings and arcs already moved. The shooter's three accent strokes flexed sideways but stayed at fixed distances down the shaft. The glint now moves their bends, the level 30 fork narrows in a traveling pulse, and the level 100 strokes start inside the core. The starter, damage, range and part budget are unchanged.
+
+In each local Studio world, scripted levels 10 through 100 gave 3,660 endpoint samples per motion setting. At 50 studs the regular stroke swept 3.495 to 3.500 studs instead of under 0.00003. Reduced motion stayed at zero. Terra flagged the rigid fork and loose strokes, then passed sampled frames of the revised motion. Bright particles can still obscure fine detail. The comparison clip used scripted shots at 30, 50 and 100, a camera at (28,704,-5) facing (0,700,-20), 55 degree FOV and 2032 by 1104 capture.
+
+Before preparation one level 100 shot started its recording at 233 ms and the repeat switched to stock at 249 ms. Five cold Sound loads took 333 to 482 ms. With the same ID retained, fresh instances reported loaded immediately. The client keeps at most two silent cues for the equipped Beam and an authorized test tier. OFF releases them. In the final pair, two full-power Test Tools clicks per world played the selected recording by the first 16 to 17 ms observation after sound creation. Studio reported nonzero playback levels. Equipping level 20 alongside test level 100 loaded both without playing them.
+
+Independent code review passed. The final aggregate passed 29 synthetic and 177 mocked suites, 100 compiles and builds. Focused runs passed 245,096 silhouette assertions and 53 negative controls, 285 audio checks and 20 controls, and 92 Test Beam UI checks and 11 controls. Still check live voice onset, hosted permissions, glare and physical device readability. Immediate casts after switching can still use the fallback.
+
 ## Daylight Beam progression - December 16, 2026
 
 Local rehearsal 9337e94470eb. Under the landscape phone HUD the old launch markers could disappear behind the controls. In crowds, level 80 now has two staggered crests, 90 a moving lance and 100 crossed strokes. Each remote shot still uses five pooled parts and a progressively wider spine. At full detail the high-tier ribbons have less haze. Gameplay and entitlement rules are unchanged. Roll back to e76aa31 for the original effect.

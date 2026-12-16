@@ -275,6 +275,13 @@ for _,e in ipairs(cases)do
    Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
    local after=r.parts[11].CFrame.Target
    check((after-before).Magnitude>.03 and (after-before).Magnitude<.6,'Fork lost subtle beam motion')
+   local narrow,wide=math.huge,0
+   for frame=7,42 do
+    Visuals.Animate(r,r.born+frame/30,Vector3.zero,false)
+    local span=(r.parts[11].CFrame.Target-r.parts[23].CFrame.Target).Magnitude
+    narrow=math.min(narrow,span);wide=math.max(wide,span)
+   end
+   check(wide-narrow>.65 and narrow>3.1,'Fork pulse froze or closed its channel')
    local function splitAt(offset)
     Visuals.Animate(r,r.born+age,vec(offset,0,-10),false)
     return (r.parts[11].CFrame.Target-r.parts[23].CFrame.Target).Unit
@@ -322,6 +329,7 @@ do
    local width=4+3*(tier*10-1)/99
    local length=30+.25*(tier*10-1)
    Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,width,color,tier*10,quiet)
+   local depthMin,depthMax={},{}
    local function sample(age)
     Visuals.Animate(r,r.born+age,Vector3.zero,quiet,true,false,false,false,nil,true)
     local silhouette={}
@@ -332,8 +340,15 @@ do
       and p.Transparency>=.38 and p.Transparency<.7 and p.Size.Y<=width*.035,
       'Caster filament lost its tint, translucency or slender profile')
      local tip=p.CFrame.Target
+     if tier==10 then
+      local root=p.CFrame.Position*2-tip
+      check(vec(root.X,root.Y,0).Magnitude<width*.05,'Finale filament detached from shaft')
+     end
      for _,v in ipairs({p.CFrame.Position*2-tip,tip}) do
       check(v.Z>length*.16 and v.Z<length*.75,'Caster stroke covers the muzzle or endpoint')
+      local k=#silhouette+1
+      depthMin[k]=math.min(depthMin[k] or v.Z,v.Z)
+      depthMax[k]=math.max(depthMax[k] or v.Z,v.Z)
       local xy=vec(v.X,v.Y,0)
       extent=math.max(extent,xy.Magnitude)
       table.insert(silhouette,xy)
@@ -348,6 +363,11 @@ do
    local later=sample(.9)
    local alphaChange=math.abs(firstAlpha-r.parts[1].Transparency)
    check(if quiet then alphaChange<.00001 else alphaChange>.0001,'Caster pulse ignored motion preference')
+   for frame=1,24 do sample(frame/30) end
+   for k,lo in ipairs(depthMin) do
+    local travel=(depthMax[k]-lo)/length
+    check(if quiet then travel<.00001 else travel>.06 and travel<.08,'Caster wave travel ignored fixed aim or reduced motion')
+   end
    if quiet then check(#r.parts==4,'Quiet caster exceeded its existing part budget') end
    for i,v in ipairs(later) do
     local change=(profiles[quiet][i]-v).Magnitude
@@ -474,12 +494,15 @@ def main():
   plain=visual.replace(fade,'').replace('color,.26+.74*fade)','color,.26+travel*.32)')
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
-  cases=[(style,visual.replace('age*8-points[i][3]*15','-points[i][3]*15'),'Caster pulse ignored motion preference'),(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
+  cases=[(style,visual.replace('age*8-p[3]*15','-p[3]*15'),'Caster pulse ignored motion preference'),(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
   cases.append((style,visual.replace('math.clamp((x*x+y*y-.01)/2,0,1)','if x*x+y*y>.01 then 1 else 0'),'Fork snapped near firing axis'))
   cases.append((style,visual.replace('t*10-age*9','t*10-5.4'),'Fork has no traveling crest'))
   cases.append((style,visual.replace('local age=now-rig.born;local tier=spec.tier','local age=rig.level==1 and .6 or now-rig.born;local tier=spec.tier'),'Sustained motion preference failed at level 1'))
   cases += [(style,visual.replace('local points=casterContours[tier]','local points=casterContours[1]'),'Two caster contours share the same firing-view silhouette'),
+            (style,visual.replace('.18*pinch','0*pinch'),'Fork pulse froze or closed its channel'),
+            (style,visual.replace('-.12,-.06,.30','-.82,-.40,.30'),'Finale filament detached from shaft'),
             (style,visual.replace('math.atan2(-x,y)','0'),'Side view merged the two fork rails'),
+            (style,visual.replace('p[3]+.07*wave','p[3]'),'Caster wave travel ignored fixed aim or reduced motion'),
             (style,visual.replace('projectedLength/(width*3)','1'),'Foreshortened caster filament stayed heavy'),
             (style,visual.replace('local roll=quiet and 0 or .19','local roll=.13'),'Reduced caster contour moves')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
