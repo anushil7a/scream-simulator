@@ -85,8 +85,41 @@ function Audio.new()
   if handle.sustaining then handle.sustainAt=handle.sustainAt or age end
   return true
  end,Settings.FallbackForLevel,function(handle) return handle.everStarted end)
+ local prepared={}
+ local equippedAsset,previewAsset
+ local function retain(asset)
+  if not asset or prepared[asset] then return end
+  -- Keep the loaded content referenced between casts without starting playback.
+  local sound=Instance.new("Sound");sound.Name="PreparedBeamCue";sound.Volume=0;sound.SoundId=asset
+  sound.Parent=SoundService;prepared[asset]=sound
+ end
+ local function refreshPrepared(enabled)
+  local equipped=enabled and equippedAsset
+  local preview=enabled and previewAsset
+  for asset,sound in pairs(prepared) do
+   if asset~=equipped and asset~=preview then
+    sound:Destroy();prepared[asset]=nil
+   end
+  end
+  retain(equipped);retain(preview)
+ end
+ function mix:PrepareLocal(equippedTier,previewTier)
+  if self.destroyed then return end
+  local equipped=Settings.AssetForLevel(equippedTier)
+  local preview=Settings.AssetForLevel(previewTier)
+  if equipped==equippedAsset and preview==previewAsset then return end
+  equippedAsset,previewAsset=equipped,preview
+  refreshPrepared(self.enabled)
+ end
+ local setLevel=mix.SetLevel
+ function mix:SetLevel(level)
+  local wasEnabled=self.enabled
+  if not setLevel(self,level) then return false end
+  if wasEnabled~=self.enabled then refreshPrepared(self.enabled) end
+  return true
+ end
  local destroy=mix.Destroy
- function mix:Destroy() destroy(self);group:Destroy() end
+ function mix:Destroy() destroy(self);refreshPrepared(false);group:Destroy() end
  return mix
 end
 return Audio

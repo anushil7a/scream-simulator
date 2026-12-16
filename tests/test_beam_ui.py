@@ -14,6 +14,8 @@ local Module=require('../src/StarterPlayer/StarterPlayerScripts/TestBeamTools')
 local now=1;local os={clock=function()return now end}
 local localFlightTools=true;local capability
 local remotes={GetAttribute=function()return capability end,GetAttributeChangedSignal=function()return 'capability'end}
+local Config={GetSound=function()return {level=1}end}
+local attackAudio={PrepareLocal=function()end}
 local academy={}
 function academy.layoutTestCommands(v)academyLayout=v;academy.testerToolsVisible=v end
 local script={Parent={}};local clientDestroyed=false

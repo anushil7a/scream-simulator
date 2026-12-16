@@ -367,7 +367,71 @@ for index,mode in ipairs({"starter", "recording", "fallback", "calibration"}) do
  local asset=(mode=="starter" or mode=="fallback") and h.fallback.Asset or settings.AssetForLevel(tier)
  check(s.plays==1 and s.SoundId==asset and s.Volume>0,"Fresh pulse lost opening tier after "..mode)
 end
-mixer:Destroy();check(nodes[1].destroyed,"Teardown leaked SoundGroup")
+local function preparedCount()
+ local count=0
+ for _,node in ipairs(nodes) do
+  if node.class=="Sound" and node.Parent==soundService then
+   check(node.plays==0 and node.Volume==0 and not node.IsPlaying,"Prepared recording made sound")
+   count+=1
+  end
+ end
+ return count
+end
+do
+ local attackAudio=mixer
+ local data={sound="Equipped",level=99,devAccess=false,testBeamAvailable=true}
+ local capability=true
+ local remotes={GetAttribute=function()return capability end}
+ local Config={GetSound=function(id)return id=="Equipped" and {level=20} or {level=1} end}
+ local academy={layoutTestCommands=function()end}
+ local localFlightTools=false
+ local previewControls={}
+ local function clearTestAim()end
+ local testBeam={Stop=function()end}
+ local testAim,testAimHint={},{}
+ __PREPARE_CLIENT__
+ academy.refreshTesterTools()
+ local equipped=nodes[#nodes]
+ check(preparedCount()==1 and equipped.Parent==soundService and equipped.SoundId==settings.AssetForLevel(20),
+  "An unauthorized preview displaced or added to the equipped recording")
+ data.devAccess=true
+ academy.refreshTesterTools()
+ local preview=nodes[#nodes]
+ check(preparedCount()==2 and preview.SoundId==settings.AssetForLevel(90),"Preview did not prepare the temporary cast level")
+ local count=#nodes
+ academy.refreshTesterTools()
+ check(#nodes==count,"Unchanged State replaced prepared recordings")
+ data.level=29
+ academy.refreshTesterTools()
+ check(preparedCount()==1 and preview.destroyed and equipped.Parent==soundService,"Shared audio ID was retained twice")
+ data.level=100
+ academy.refreshTesterTools()
+ preview=nodes[#nodes]
+ capability=false
+ academy.refreshTesterTools()
+ check(preparedCount()==1 and preview.destroyed,"Capability revocation kept preview audio")
+ capability=true;data.testBeamAvailable=false
+ academy.refreshTesterTools()
+ check(preparedCount()==1,"Unavailable Test Beam prepared audio")
+ data.testBeamAvailable=true
+ academy.refreshTesterTools()
+ preview=nodes[#nodes]
+ mixer:SetLevel("LOW")
+ check(preparedCount()==2 and nodes[#nodes]==preview,"LOW replaced a prepared recording")
+ mixer:SetLevel("OFF")
+ check(preparedCount()==0 and preview.destroyed and equipped.destroyed,"OFF kept prepared audio")
+ data.sound="Starter"
+ academy.refreshTesterTools()
+ check(preparedCount()==0,"State prepared audio while OFF")
+ mixer:SetEnabled(true)
+ check(preparedCount()==1 and nodes[#nodes].SoundId==settings.AssetForLevel(100),"Turning sound back on did not restore current preview")
+ mixer:Clear()
+ check(mixer:Pulse(2,300,10,false,70),"Remote test cast failed")
+ check(preparedCount()==1,"Remote cast prepared a recording")
+end
+mixer:Destroy();check(nodes[1].destroyed and preparedCount()==0,"Teardown leaked SoundGroup or prepared audio")
+mixer:PrepareLocal(50,60)
+check(preparedCount()==0,"Destroyed adapter prepared audio")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
 '''
@@ -375,10 +439,12 @@ mix = (root/'src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau').read_tex
 client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 clip_branch = client[client.index(' if kind=="SustainedBeam" then'):client.index(' local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end')]
 clip_call = clip_branch.split("sustainedBeams:Remove(id);")[1].split(";return")[0]
+capability = client[client.index('function academy.testToolsAllowed()'):client.index('\ndevPanel=frame')]
+refresh_preview = client[client.index('  function academy.refreshTesterTools()'):client.index('  connectClient(remotes:GetAttributeChangedSignal("TestToolsAvailable")')]
 
-def run(mixer_source, clip=clip_call, audio_source=source):
+def run(mixer_source, clip=clip_call, audio_source=source, prepare_client=capability + refresh_preview):
     clip = clip.replace("attackAudio:", "mixer:").replace("os.clock()", "now")
-    fixture = checks.replace('__CLIP_CALL__', clip)
+    fixture = checks.replace('__CLIP_CALL__', clip).replace('__PREPARE_CLIENT__', prepare_client)
     with tempfile.NamedTemporaryFile(mode='w', suffix='.luau', prefix='.attack_audio_', dir=root/'tests', delete=False) as f:
         path = Path(f.name)
         f.write(setup.replace('__MIX__', mixer_source) + audio_source + fixture)
@@ -420,3 +486,15 @@ if '--negative-controls' in sys.argv:
         result = run(mix, audio_source=source.replace(old, new))
         assert result.returncode and diagnostic in result.stderr, (diagnostic, result.stderr)
     print('PASS 7 fallback, startup timing and recording retirement negative controls')
+    for old, new, diagnostic in (
+        ('not asset or prepared[asset]', 'not asset', 'Preview did not prepare the temporary cast level'),
+        ('local equipped=enabled and equippedAsset', 'local equipped=equippedAsset', 'OFF kept prepared audio'),
+        ('refreshPrepared(self.enabled) end', 'refreshPrepared(false) end', 'Turning sound back on did not restore current preview'),
+    ):
+        assert source.count(old) == 1, old
+        result = run(mix, audio_source=source.replace(old, new))
+        assert result.returncode and diagnostic in result.stderr, (diagnostic, result.stderr)
+    without_auth = refresh_preview.replace('allowed and data.testBeamAvailable==true and ', '')
+    result = run(mix, prepare_client=capability + without_auth)
+    assert result.returncode and 'An unauthorized preview displaced or added to the equipped recording' in result.stderr, result.stderr
+    print('PASS 4 prepared recording and preview authorization negative controls')

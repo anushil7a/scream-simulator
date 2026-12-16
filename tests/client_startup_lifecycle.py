@@ -100,6 +100,7 @@ local function resource(name)
  function o:Clear()end
  function o:Remove()end
  function o:Cancel()end
+ if name=='AttackAudio' then function o:PrepareLocal()end end
  function o:Pulse()end
  if name~='NotificationQueue' and name~='HitFeedback' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
 end

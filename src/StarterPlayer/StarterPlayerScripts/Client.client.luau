@@ -1829,6 +1829,9 @@ function academy.testToolsAllowed()
  if capability==nil then return localFlightTools end
  return capability==true and data.testBeamAvailable==true
 end
+function academy.testBeamAudioTier(level)
+ return math.max(1,math.floor(level/10)*10)
+end
 devPanel=frame(gui,"TestPanel",UDim2.fromOffset(230,330),UDim2.new(1,-244,0,60));devPanel.Visible=false;devPanel.ZIndex=10;academy.surface(devPanel)
 do
  local testContent=Instance.new("ScrollingFrame");testContent.Name="Commands";testContent.BackgroundTransparency=1;testContent.BorderSizePixel=0;testContent.ScrollBarThickness=4;testContent.Position=UDim2.fromOffset(8,76);testContent.Size=UDim2.new(1,-16,1,-84);testContent.CanvasSize=UDim2.fromOffset(0,235);testContent.Parent=devPanel
@@ -1959,6 +1962,9 @@ do
   status.Name="TestBeamStatus";status.Visible=false;table.insert(previewControls,status)
   function academy.refreshTesterTools()
    local allowed=academy.testToolsAllowed()
+   local style=Config.GetSound(data.sound)
+   local previewTier=allowed and data.testBeamAvailable==true and academy.testBeamAudioTier(data.level or 1)
+   attackAudio:PrepareLocal(style and style.level,previewTier)
    academy.layoutTestCommands(allowed)
    for _,control in ipairs(previewControls) do if control.Visible~=allowed then control.Visible=allowed end end
    if not allowed then clearTestAim();testBeam:Stop();testAim.Visible=false;testAimHint.Visible=false end
@@ -1983,7 +1989,7 @@ do
    local damaging=data.testBeamDamageAvailable==true
    local description=damaging and (localFlightTools and "Hits bosses and test players" or "Hits other testers in PvP") or "Preview · no damage"
    if explanation.Text~=description then explanation.Text=description end
-   powerLabel.Text=string.format("TEST SOUND · LEVEL %d · %d%%",math.max(1,math.floor((data.level or 1)/10)*10),testBeam.power)
+   powerLabel.Text=string.format("TEST SOUND · LEVEL %d · %d%%",academy.testBeamAudioTier(data.level or 1),testBeam.power)
    fire.Text=testBeam.running and "STOP TEST BEAM" or "TEST BEAM"
    local remaining=remainingCooldown()
    status.Text=data.testBeamActive==true and string.format(damaging and "Active: %d%% · test damage" or "Active: %d%% · preview",data.testBeamPower or 0)
@@ -3862,7 +3868,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   sustainedBeams:Update(key,now,pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
   if id==p.UserId and type(attackLevel)=="number" and type(audioSequence)=="number" then
    -- Audition the temporary level locally without changing the equipped sound.
-   local tier=math.max(1,math.floor(attackLevel/10)*10)
+   local tier=academy.testBeamAudioTier(attackLevel)
    attackAudio:Pulse(key,now,pos,true,tier,distance,audioSequence)
   end
   return
