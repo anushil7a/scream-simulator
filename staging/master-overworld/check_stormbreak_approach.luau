@@ -127,4 +127,27 @@ end
 for x=142,150 do
     assert(paved(x,joinZ-.02) and not paved(x,joinZ+.02), "Paving must finish at the shore road edge")
 end
+local shade=assert(stage:FindFirstChild("Breakwater shade"))
+ground.FilterDescendantsInstances={approach,shade}
+local bases,sails,fronds=0,0,0
+for _,part in shade:GetDescendants() do
+    if not part:IsA("BasePart") then continue end
+    assert(part.Anchored and not part.CanTouch and part.CanCollide==part.CanQuery)
+    if part.Name=="Date palm" or part.Name=="Bench foot" or part.Name=="Sail mast" then
+        local base=part.Position-V(0,part.Size.Y/2,0)
+        local hit=workspace:Raycast(base+V(0,.2,0),V(0,-.4,0),ground)
+        assert(part.CanCollide and hit and not hit.Instance:IsDescendantOf(shade) and math.abs(hit.Position.Y-base.Y)<.01)
+        bases+=1
+    elseif part.Name=="Shade sail" then
+        assert(not part.CanQuery and part.Position.Y>10)
+        sails+=1
+    elseif part.Parent.Name=="Beach fronds" then
+        assert(not part.CanQuery)
+        fronds+=1
+    end
+end
+assert(bases==18 and sails==12 and fronds==8)
+for _,leg in {{V(25,3,275),V(0,0,128)},{V(-116,3,377),V(151,0,0)}} do
+    assert(not workspace:Blockcast(CFrame.new(leg[1]),V(8,5,8),leg[2],solids),"Beach through route blocked")
+end
 return {continuousFloorSamples=floorSamples, clearVolley=true, coastalRoadJoin=true, physicalSigns=signs}

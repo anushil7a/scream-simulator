@@ -33,7 +33,9 @@ local function stormbreakApproach(parent)
     }
 
     -- Each flat triangle is a pair of right wedges, meeting along a vertical face.
-    local function triangle(name,color,a,b,c)
+    local function triangle(name,color,a,b,c,sail)
+        local target,thickness,material=model,.064,mat.Limestone
+        if sail then target,thickness,material=sail,.32,mat.SmoothPlastic end
         local ab,ac,bc=b-a,c-a,c-b
         if ab.Magnitude>bc.Magnitude and ab.Magnitude>ac.Magnitude then a,c=c,a
         elseif ac.Magnitude>bc.Magnitude then a,b=b,a end
@@ -42,10 +44,10 @@ local function stormbreakApproach(parent)
         local right=ac:Cross(ab).Unit
         local up=bc:Cross(right).Unit
         local height=math.abs(ab:Dot(up))
-        block(model,name,CFrame.fromMatrix((a+b)/2,right,up,back),
-            vec(.064,height,math.abs(ab:Dot(back))),color,mat.Limestone,false,true)
-        block(model,name,CFrame.fromMatrix((a+c)/2,-right,up,-back),
-            vec(.064,height,math.abs(ac:Dot(back))),color,mat.Limestone,false,true)
+        block(target,name,CFrame.fromMatrix((a+b)/2,right,up,back),
+            vec(thickness,height,math.abs(ab:Dot(back))),color,material,false,true)
+        block(target,name,CFrame.fromMatrix((a+c)/2,-right,up,-back),
+            vec(thickness,height,math.abs(ac:Dot(back))),color,material,false,true)
     end
 
     local function paving(name,color,halfWidth,y)
@@ -119,6 +121,48 @@ local function stormbreakApproach(parent)
     -- The boards face down-route players. Their left arrow points toward world +X.
     wayfinder("Garden landing wayfinder",68,5.9,271,45)
     wayfinder("Coast road wayfinder",128,5.9,399,0)
+
+    -- Shade the open sand west of the court. Leave a through route to the promenade.
+    local shade=group(parent,"Breakwater shade")
+    local coral=Color3.fromRGB(213,92,54)
+    local lagoon=Color3.fromRGB(25,150,157)
+    local function canopy(x,z,yaw,tint)
+        local origin=V(x,0,z)*CF(0,math.rad(yaw),0)
+        local tips={}
+        for i,p in {vec(-17,12,-8),vec(15,21,-12),vec(5,14,14)} do
+            local post=origin*V(p.X,p.Y/2,p.Z)
+            block(shade,"Sail mast",post,vec(.88,p.Y,.88),cedar,mat.Wood,true)
+            block(shade,"Mast cap",origin*V(p),vec(1.04,1.2,1.04),teal,mat.Metal,false)
+            tips[i]=origin*(p-vec(0,.6,0))
+        end
+        local low=(tips[1]+tips[2]+tips[3])/3-vec(0,3,0)
+        for i,a in tips do
+            local b=tips[i%3+1]
+            triangle("Shade sail",i==1 and ivory or tint,a,b,low,shade)
+            block(shade,"Sail hem",CFrame.lookAt((a+b)/2,b),vec(.39,.39,(b-a).Magnitude),ivory,mat.Fabric,false)
+        end
+        for _,side in {-1,1} do
+            local seat=origin*V(side*4,0,-2)*CF(0,side*-.28,0)
+            block(shade,"Bench back",seat*V(0,2.32,1.05)*CF(.14,0,0),vec(6,1.7,.26),tint,mat.Wood,true)
+            block(shade,"Bench slats",seat*V(0,1.3,0),vec(6,.4,2.4),cedar,mat.WoodPlanks,true)
+            for _,dx in {-2.25,2.25} do
+                block(shade,"Bench foot",seat*V(dx,.55,0),vec(.55,1.1,2.15),teal,mat.Metal,true)
+            end
+        end
+    end
+    canopy(-59,348,20,lagoon)
+    canopy(-20,317,-149,coral)
+    local crown=parent:FindFirstChild("LandmarkCoastPalm0 feathered crown")
+    if crown then
+        for i,pos in {vec(-88,24,337),vec(-84,17,347),vec(-39,21,307),vec(11,19,313)} do
+            local trunk=block(shade,"Date palm",V(pos.X,pos.Y/2,pos.Z),vec(1.5,pos.Y,1.5),cedar,mat.Wood,true)
+            local leaves=crown:Clone()
+            leaves.Name="Beach fronds"
+            leaves:ScaleTo(pos.Y/12)
+            leaves:PivotTo(trunk.CFrame*V(0,pos.Y/2,0)*CF(0,i*1.26,0))
+            leaves.Parent=shade
+        end
+    end
 end
 
 local function gallery(parent,deg)
