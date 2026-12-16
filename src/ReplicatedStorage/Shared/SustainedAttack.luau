@@ -67,10 +67,20 @@ local function validId(id)
  return (type(id)=="string" and #id>0 and #id<=128)
   or (finite(id) and id%1==0 and id>=0)
 end
+-- A server step can straddle the four-second cap. Settle only the remaining
+-- contact time, with a fresh geometry check and no catch-up after a stall.
+local function tickWindow(a,now)
+ local ends=a.started+Attack.MaxDuration
+ local untilTime=math.min(now,ends)
+ if untilTime-a.lastTick+EPS>=Attack.TickInterval then return untilTime,false end
+ if now+EPS>=ends and now-a.lastTick<=Attack.MaxStep+EPS and a.targetCount>0 then
+  return untilTime,true
+ end
+end
 function Attack.NeedsTargets(s,now)
  local a=s.active
  return a~=nil and finite(now) and now>=s.time and now+EPS<a.lastPulse+Attack.InputTimeout
-  and math.min(now,a.started+Attack.MaxDuration)-a.lastTick+EPS>=Attack.TickInterval
+  and tickWindow(a,now)~=nil
 end
 function Attack.Step(s,now,allowed,targets)
  if not observe(s,now) then return {},nil,"clock" end
@@ -82,11 +92,11 @@ function Attack.Step(s,now,allowed,targets)
   local reason=a.started+Attack.MaxDuration<=a.lastPulse+Attack.InputTimeout and "duration" or "timeout"
   return {},finish(s,now,reason)
  end
- local untilTime=math.min(now,a.started+Attack.MaxDuration)
- local elapsed=untilTime-a.lastTick
+ local untilTime,partial=tickWindow(a,now)
  local hits={}
- if elapsed+EPS>=Attack.TickInterval then
-  local dt=math.min(elapsed,Attack.MaxStep)
+ if untilTime then
+  local previous=a.lastTick
+  local dt=math.min(untilTime-previous,Attack.MaxStep)
   a.lastTick=untilTime
   local damageBudget=Attack.ContactDps(a.maxDps,a.power)*dt
   local seen={};local visited=0
@@ -95,10 +105,12 @@ function Attack.Step(s,now,allowed,targets)
    if not validId(id) or seen[id] then continue end
    seen[id]=true
    local target=a.targets[id]
+   if partial and (not target or target.lastContact~=previous) then continue end
    if not target then
     if a.targetCount>=Attack.MaxTargets then continue end
     target={accumulated=0,applied=0};a.targets[id]=target;a.targetCount+=1
    end
+   target.lastContact=untilTime
    target.accumulated=math.min(a.maxDps*Attack.MaxDuration,
     target.accumulated+damageBudget)
    local whole=math.floor(target.accumulated+EPS)

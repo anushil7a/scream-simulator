@@ -38,6 +38,23 @@ task.spawn(function()
   check(bot.health==Config.BotMaxHealth-6 and s.data.coins==coins+2,"Second tick did not apply bounded damage or repeated reward")
   stepSustained(p,s,now+.81)
   check(not s.sustained.protocol.active and bot.health==Config.BotMaxHealth-6,"Stale input still dealt damage")
+  -- Recheck the real resolver with off-grid server steps and synthetic pulses.
+  -- Leave one HP so this fixture does not trigger a delayed NPC respawn.
+  bot.health=61
+  local start=now+6
+  check(sustained.Begin(s.sustained,start,{sequence=2,power=1,aim=aim},sustainedContext(p,s,start)),"Second cast rejected")
+  local sample=0
+  for i=1,36 do
+   local elapsed=i*.112
+   while sample<31 and (sample+1)*.125<=elapsed do
+    sample+=1
+    local at=start+sample*.125
+    assert(sustained.Pulse(s.sustained,at,{sequence=2,sample=sample,power=1,aim=aim},sustainedContext(p,s,at)))
+   end
+   stepSustained(p,s,start+elapsed)
+  end
+  check(bot.health==1,"Full Beam dealt "..(61-bot.health).." instead of 60")
+  check(not s.sustained.protocol.active and math.abs(s.sustained.protocol.nextStart-start-9)<1e-6,"Final cooldown moved")
  end,debug.traceback)
  wall:Destroy()
  World.Bots=oldBots

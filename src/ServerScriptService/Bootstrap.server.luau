@@ -487,6 +487,14 @@ local function applyTestBeam(p,s,now,hits,details)
   recordDamage(p,s,now,total)
  end
 end
+local function stepTestBeam(p,s,now)
+ local preview,ended,hits,details=testBeam.Step(p,s,Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture,now,function(ctx,direction,stats,at)
+  return resolveTestBeam(p,s,ctx,direction,stats,at)
+ end)
+ applyTestBeam(p,s,now,hits,details)
+ if ended then testBeamEnd(p,s,now,true);state(p) end
+ return preview,details
+end
 local function sustainedContext(p,s,now)
  if not canCapture(p,s,now) then return nil end
  local c,r=parts(p)
@@ -1048,7 +1056,9 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  local s=sessions[p];if not s or type(verb)~="string" then return end
  if s.portalTransfer and verb~="Sync" then return end
  if verb=="TestBeamStop" and arg==nil then
-  if testBeamEnd(p,s,os.clock()) then state(p) end
+  local now=os.clock()
+  if s.testBeam and now>=s.testBeam.started+TestBeamRules.MaxDuration then stepTestBeam(p,s,now)
+  elseif testBeamEnd(p,s,now) then state(p) end
   return
  end
  if verb=="FlightStop" then if s.flight then TestFlight.Stop(p,s) end;return end
@@ -1069,7 +1079,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if verb=="SustainedStop" and s.sustained then
   local active=s.sustained.protocol.active
   -- Stop can expire state before validating; only the current sequence bypasses quota.
-  if active and arg==active.sequence then sustainedEnd(p,sustained.Stop(s.sustained,now,arg),now);return end
+  if active and arg==active.sequence then
+   -- A packet may reach the cap before the server loop. Resolve the old aim once.
+   if now>=active.started+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration then stepSustained(p,s,now)
+   else sustainedEnd(p,sustained.Stop(s.sustained,now,arg),now) end
+   return
+  end
  elseif verb=="CancelCast" and not s.sustained and arg==nil then
   if s.voice.capture then VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0) end
   return
@@ -1087,6 +1102,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if verb=="TestBeamBegin" or verb=="TestBeamPulse" then
   local authorized=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
   if verb=="TestBeamPulse" then
+   if s.testBeam and now>=s.testBeam.started+TestBeamRules.MaxDuration then stepTestBeam(p,s,now);return end
    local _,ended=testBeam.Pulse(p,s,authorized,localFixture,now,arg)
    if ended then testBeamEnd(p,s,now,true);state(p) end
   else
@@ -1113,6 +1129,8 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if s.sustained then
   if verb=="BeginCast" or verb=="Cast" or verb=="CancelCast" then return end
   if verb=="SustainedBegin" then
+   local active=s.sustained.protocol.active
+   if active and now>=active.started+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration then stepSustained(p,s,now) end
    local context=sustainedContext(p,s,now)
    -- Reject new Hall casts off the floor through the normal sequence fence.
    if context and Config.ResonanceLayout and not Config.InArena(context.position) then context=nil end
@@ -1130,9 +1148,13 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    end
    return
   elseif verb=="SustainedPulse" then
+   local active=s.sustained.protocol.active
+   if active and type(arg)=="table" and arg.sequence==active.sequence and now>=active.started+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration then
+    stepSustained(p,s,now);return
+   end
    local _,_,ended=sustained.Pulse(s.sustained,now,arg,sustainedContext(p,s,now))
    sustainedEnd(p,ended,now);return
-  elseif verb=="SustainedStop" then sustainedEnd(p,sustained.Stop(s.sustained,now,arg),now);return end
+  elseif verb=="SustainedStop" then return end -- Matching stops already ran above the quota.
  end
  if verb=="BeginCast" then
   p:SetAttribute("CaptureStarted",0)
@@ -1504,11 +1526,7 @@ task.spawn(function()
     TestFlight.Step(p,s,toolAuthorized(p),flightBounds,now,.1)
    end
    if s.testBeam then
-    local preview,ended,hits,details=testBeam.Step(p,s,Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture,now,function(ctx,direction,stats,at)
-     return resolveTestBeam(p,s,ctx,direction,stats,at)
-    end)
-    applyTestBeam(p,s,now,hits,details)
-    if ended then testBeamEnd(p,s,now,true);state(p) end
+    local preview,details=stepTestBeam(p,s,now)
     if preview then
      local length=details and details.length
      if not length then
