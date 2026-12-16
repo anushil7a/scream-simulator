@@ -1,6 +1,16 @@
 -- Run on the server of a disposable Master Overworld Studio place.
 assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0)
 local world = workspace:WaitForChild("ScreamSimulatorWorld")
+local sign=assert(world:FindFirstChild("EastShrineMarquee",true))
+assert(sign.CFrame.LookVector.X>.99 and not sign.CanCollide and not sign.CanQuery)
+for _,side in {-1,1} do
+	local cap=assert(world:FindFirstChild("EastPortalCapital"..side,true))
+	local offset=cap.CFrame:PointToObjectSpace(sign.Position)
+	local face=cap.Size.Z/2
+	assert(math.abs(offset.X)<(sign.Size.X+cap.Size.X)/2 and math.abs(offset.Y)+sign.Size.Y/2<=cap.Size.Y/2
+		and offset.Z-sign.Size.Z/2<face and offset.Z+sign.Size.Z/2>face,
+		"Shrine sign lost its mounting or faces into the capital")
+end
 local region = world.MasterOverworld["Inferno Caldera"]
 local entrance = world.ShrineAscent
 local ground = RaycastParams.new()

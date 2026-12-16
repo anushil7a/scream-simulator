@@ -93,7 +93,8 @@ def add(box, disk, line):
         z=382
         for dz in [-1.3,0,1.3]:
             box(f'CoastBenchSlat{i}_{dz}',[x,2,z+dz],[15,.55,1.05],endgrain,material='Wood')
-        box(f'CoastBenchBack{i}',[x,4,z+2.1],[15,2,.6],timber,material='Wood')
+        # Seat the back into the rear slat, preserving its top and rear silhouette.
+        box(f'CoastBenchBack{i}',[x,3.62,z+2.06],[15,2.76,.68],timber,material='Wood')
         for side in [-1,1]:box(f'CoastBenchFoot{i}_{side}',[x+side*5.5,.9,z],[1.3,1.8,4],iron)
     for i,(x,z) in enumerate([(218,380),(402,380),(214,245),(412,245),(173,462),(344,462)]):
         disk(f'CoastPlanter{i}',x,1.2,z,4.5,2.4,cream)

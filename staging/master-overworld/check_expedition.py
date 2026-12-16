@@ -62,6 +62,13 @@ init({},function(_,day)assert(day==51,"Daily claim did not use the synchronized 
  function(_,message)table.insert(notices,message)end)
 local p,root,h=avatar()
 local other,root2=avatar()
+local header,console
+for _,part in ipairs(instances) do
+ if part.Name=="Station header" then header=part end
+ if part.Name=="Enamel console" then console=part end
+end
+assert(math.abs(header.Position.Y-header.Size.Y/2-console.Position.Y-console.Size.Y/2)<.01,
+ "Transit header must sit on its console")
 local shards,dials={},{}
 local keeperPrompt
 for _,pr in ipairs(prompts)do

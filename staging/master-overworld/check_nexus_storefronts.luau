@@ -7,6 +7,27 @@ params.FilterType=Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances={world}
 params.RespectCanCollide=true
 
+local exchange = assert(nexus:FindFirstChild("QuestExchange"))
+local sheets=0
+for _,p in exchange:GetChildren() do
+	if p.Name=="Dispatch sheet" then
+		assert(not p.CanCollide and not p.CanQuery and p.Anchored)
+		sheets+=1
+	end
+end
+assert(exchange:FindFirstChild("Dispatch frame") and sheets==5,"Quest board incomplete")
+local rail = exchange.SignRail
+local light = exchange.EaveLight
+assert(rail.Position.Z+rail.Size.Z/2 >= exchange.Canopy.Position.Z-exchange.Canopy.Size.Z/2,
+	"Quest sign floats in front of the roof")
+assert(light.Position.Y+light.Size.Y/2 >= rail.Position.Y-rail.Size.Y/2,
+	"Quest light strip is detached")
+local desk=exchange.CounterTop
+local terminal=assert(desk:FindFirstChildOfClass("ProximityPrompt"))
+assert(terminal:GetAttribute("NexusTab")=="Quests" and terminal.Enabled)
+local start=desk.Position+Vector3.new(0,0,-15)
+assert(workspace:Blockcast(CFrame.new(start),Vector3.new(3,3,2),Vector3.new(0,0,10),params)==nil,
+	"Quest counter approach obstructed")
 -- Matched compact desktop capture in build/nexus-storefront-native. Coordinates
 -- use its 813 x 429 screenshot and vertical 70-degree camera field of view.
 local function frontPoint(frame,size,x,y)

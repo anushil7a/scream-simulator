@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Meridian Bowl and Overworld grounding - December 16, 2026
+
+Local pair 9fa05088055a. Four galleries frame the grass and the split approaches connect to north and south. All 46 solid parts retained their transforms and collision settings. Stormbreak gained court lines and a connected net. Nexus, Chronos and the shrine gained fitted supports and trim. The Studio proximity scan went from five isolated candidates to zero among 805 large, visible, queryable anchored parts. This filter misses small parts and cannot prove mesh contact.
+
+All five area probes passed in zero-ID Studio. Four scripted approaches crossed from safe to PvP within 1.36 studs of their targets. Missing seating, missing or shortened tape, a displaced eave, overlapping trim, a missing dispatch sheet and a duplicated sideline each tripped a check. A native quest prompt opened Quests. Two volley crossings reached Rally 2 in a separate module instance with scripted hits. The old volley fixture uses obsolete coordinates. Live multiplayer volleyball remains unverified.
+
+One matched Studio view increased from 225,491 triangles and 347 draw calls to 227,911 and 349. The bowl went from 122 to 288 parts. The local build passed with 29 pure or synthetic suites, 177 mocked suites and 100 production compiles. Independent code and visual reviews cleared the changes. Inspect the angled pavement joins and profile the galleries on hardware. Landscape phone screenshots used Studio emulation only.
+
 ## Sustained Beam motion and audio timing - December 16, 2026
 
 Local rehearsal 3c8544bb0a8d. The starter ribbons taper, level 30 carries moving highlights on two separated rails, and higher tiers bend, braid and rotate around the shot. Yellow remains the default. No new parts or changes to hit detection. The opening sound waits for a fresh pulse if the last update is over 300 ms old. Already playing audio keeps its existing behavior.

@@ -59,7 +59,7 @@ local function chronos(m,o)
 	end
 	for _,y in {4,16,29} do piece(m,"Cornice",V(15.6,1,13),o*CF(0,y,0),bronze,metal,true) end
 	dial(m,o*CF(0,23,-5.85))
-	local access=piece(m,"Escapement window",V(6.6,7,.35),o*CF(0,11,-5.85),basalt,metal,false)
+	local access=piece(m,"Escapement window",V(6.6,7,.58),o*CF(0,11,-5.72),basalt,metal,false)
 	local face=Instance.new("SurfaceGui"); face.Name="Clockwork"; face.Face=Enum.NormalId.Front
 	face.CanvasSize=Vector2.new(160,160); face.LightInfluence=.75; face.Parent=access
 	local wheel=Instance.new("Frame"); wheel.Name="EscapementWheel"; wheel.Size=UDim2.fromScale(.76,.76)

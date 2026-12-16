@@ -145,6 +145,27 @@ local function storefront(part, name, title, theme)
 	end
 end
 
+local function exchangeFixtures(part)
+	-- A physical job board behind the existing counter, clear of the prompt.
+	part("Dispatch frame",v(15.6,4.1,.4),v(0,6.32,8.05),copper,mat.Metal)
+	part("Notice felt",v(15.12,3.68,.14),v(0,6.32,7.8),ink,mat.Fabric)
+	for i,angle in {-6,4,-2,6,-4} do
+		local x=(i-3)*2.83
+		local sheet=part("Dispatch sheet",v(2.18,2.68,.08),v(x,6.33,7.7),ivory,mat.SmoothPlastic,false,CFrame.Angles(0,0,math.rad(angle)))
+		local function printLine(y,width,height,color)
+			local line=part("Dispatch ink",v(width,height,.05),v(0,0,0),color,mat.SmoothPlastic)
+			line.CFrame=sheet.CFrame*CFrame.new(0,y,-.05)
+		end
+		printLine(.63,1.55,.82,({glass,copper,cedar,glass,copper})[i])
+		printLine(-.35,1.57,.13,ink)
+		printLine(-.76,1.12,.13,ink)
+	end
+	for _,side in {-1,1} do
+		part("Counter stile",v(.45,3.22,.22),v(side*7.45,2.2,3.08),ink,mat.Metal)
+		part("Sign binding",v(.42,2.25,.6),v(side*10.38,9.3,-9.4),copper,mat.Metal)
+	end
+end
+
 local function arcade(root, name, title, tab, x, z, floors, accent)
 	local _, part = lot(root, name, x, z)
 	local theme=storefronts[name]
@@ -177,12 +198,13 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	prompt:SetAttribute("NexusTab", tab)
 	prompt.Parent = desk
 	if name == "BeamAtelier" then atelierFixtures(part) end
+	if name == "QuestExchange" then exchangeFixtures(part) end
 	if name == "ColourHouse" then colourFixtures(part) end
 	part("Canopy",v(31,1,19),v(0,10,.3),theme and theme.front or ink,mat.Metal,true)
 	if theme then
 		storefront(part,name,title,theme)
 	else
-		local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
+		local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.4),ink,mat.Metal)
 		inscription(fascia,title)
 	end
 	for floor = 1,floors do
@@ -203,7 +225,7 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 		part("AcousticFin",v(.7,3+i,8),v(-3+2*i,roofY+2.5+(3+i)/2,2.5),accent,mat.Metal,false,
 			CFrame.Angles(0,0,math.rad(-9)))
 	end
-	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon) end
+	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.14,-9.35),mint,mat.Neon) end
 end
 
 local function fountainCrown(root, world)

@@ -10,6 +10,32 @@ local road = assert(world:FindFirstChild("CoastalWalk"))
 local volley = assert(world:FindFirstChild("BeachVolleySand"))
 local V = Vector3.new
 
+-- Court markings match the server's in-bounds rectangle and net-height rule.
+local bounds=require(game.ReplicatedStorage.Shared.CompactLayout).Volley
+local tape=assert(world:FindFirstChild("VolleyTape"),"Missing net tension tape")
+local net=world.VolleyNet
+local top=tape.Position.Y+tape.Size.Y/2
+assert(math.abs(top-net.Position.Y-net.Size.Y/2)<.001 and math.abs(top+1.2-bounds.minimumCrossingHeight)<.001,
+    "Net tape conflicts with scoring height")
+local poles,edges=0,0
+local marked={X={},Z={}}
+for _,p in world:GetChildren() do
+    if p.Name=="VolleyPost" then
+        poles+=1
+        assert(math.abs(p.Position.X-tape.Position.X)<tape.Size.X/2+p.Size.X/2,"Gap to volleyball post")
+    elseif p.Name=="VolleyBoundary" then
+        local axis=p.Size.X>p.Size.Z and "Z" or "X"
+        assert(not marked[axis][p.Position[axis]],"Duplicated scoring line")
+        marked[axis][p.Position[axis]]=true
+        edges+=1
+        assert(p.Position[axis]==bounds.min[axis] or p.Position[axis]==bounds.max[axis],"Court line outside scoring boundary")
+        assert(math.abs(p.Position.Y-volley.Position.Y-volley.Size.Y/2)<.01,"Court line detached")
+    end
+    if p:IsA("BasePart") and p.Name:match("^Volley") and p.Name~="VolleyPost" then
+        assert(not p.CanTouch and not p.CanQuery and not p.CanCollide,"Volley art obstructs play")
+    end
+end
+assert(poles==2 and edges==4,"Incomplete court")
 local solids = RaycastParams.new()
 solids.RespectCanCollide = true
 solids.FilterType = Enum.RaycastFilterType.Include

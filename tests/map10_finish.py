@@ -124,6 +124,23 @@ def assert_south_guard(parts):
 
 
 finish_by_id = {p['id']: p for p in doc['parts']}
+def assert_bench_contact(back, slat):
+    for axis in range(3):
+        inset = (back['size'][axis] + slat['size'][axis])/2 - abs(back['position'][axis] - slat['position'][axis])
+        assert inset > .01, f"{back['id']} detached from rear slat"
+
+for i in range(4):
+    back = finish_by_id[f'CoastBenchBack{i}']
+    slat = finish_by_id[f'CoastBenchSlat{i}_1.3']
+    assert_bench_contact(back, slat)
+    if '--negative-controls' in sys.argv:
+        x, _, z = back['position']
+        try:
+            assert_bench_contact({**back, 'position': [x, 4, z], 'size': [15, 2, .6]}, slat)
+        except AssertionError as exc:
+            assert 'detached' in str(exc)
+        else:
+            raise AssertionError('Floating bench back accepted')
 assert_south_guard(finish_by_id)
 if '--negative-controls' in sys.argv:
     body = finish_by_id['EastBridge1Side-1Stringer']

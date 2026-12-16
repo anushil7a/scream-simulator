@@ -111,6 +111,32 @@ local function prompt(p,action,text,object)
  pr.KeyboardKeyCode=Enum.KeyCode.F;pr.MaxActivationDistance=10;pr.HoldDuration=action=="Garden" and 1.5 or .25;pr.RequiresLineOfSight=false;pr.Parent=p
  return pr
 end
+local function volleyCourt(parent,v)
+ local sea=Color3.fromRGB(26,77,86)
+ local tape=Color3.fromRGB(208,102,45)
+ local center=(v.netMinX+v.netMaxX)/2
+ local width=v.netMaxX-v.netMinX
+ local function trim(name,x,y,z,w,h,d,color)
+  part(parent,name,V(w,h,d),V(x,y,z),color,false).CastShadow=false
+ end
+ local net=part(parent,"VolleyNet",V(width,4,.2),V(center,6,v.netZ),sea,false)
+ net.Transparency=.91;net.CastShadow=false
+ for _,x in {v.netMinX-1,v.netMaxX+1} do
+  part(parent,"VolleyPost",V(.5,9,.5),V(x,4.5,v.netZ),sea,true)
+ end
+ -- Bind to both posts while leaving the playable top exactly eight studs high.
+ trim("VolleyTape",center,7.87,v.netZ,width+2,.26,.25,tape)
+ trim("VolleyCord",center,4.07,v.netZ,width+2,.14,.23,sea)
+ for i=1,3 do trim("VolleyCord",center,4+i,v.netZ,width,.06,.08,sea) end
+ for i=0,20 do trim("VolleyMesh",v.netMinX+width*i/20,6,v.netZ,.075,3.86,.09,sea) end
+ -- The paint follows ball scoring bounds. Players may step farther out to serve.
+ for _,x in {v.min.X,v.max.X} do
+  trim("VolleyBoundary",x,.16,(v.min.Z+v.max.Z)/2,.38,.08,v.max.Z-v.min.Z,sea)
+ end
+ for _,z in {v.min.Z,v.max.Z} do
+  trim("VolleyBoundary",(v.min.X+v.max.X)/2,.16,z,v.max.X-v.min.X-.38,.08,.38,sea)
+ end
+end
 function City.Build(parent,withMap10Finish)
  local ocean
  for _,spec in ipairs(Layout.PartSpecs) do
@@ -166,9 +192,7 @@ function City.Build(parent,withMap10Finish)
   local p=part(quests,stop.id,V(1,1.6,1),stop.position,Color3.fromRGB(226,181,83),false)
   p:SetAttribute("DeliveryStop",stop.id);prompt(p,"Dropoff","Deliver coffee",stop.name)
  end
- local v=Layout.Volley
- local net=part(parent,"VolleyNet",V(v.netMaxX-v.netMinX,4,.2),V((v.netMinX+v.netMaxX)/2,6,v.netZ),Color3.fromRGB(235,235,220),false);net.Transparency=.6
- for _,x in ipairs({v.netMinX-1,v.netMaxX+1}) do part(parent,"VolleyPost",V(.5,9,.5),V(x,4.5,v.netZ),Color3.fromRGB(235,235,220),true) end
+ volleyCourt(parent,Layout.Volley)
  local g=Layout.Soccer.practiceGoal
  for _,spec in ipairs({{name="NickPracticeGoalLeft",size=V(.35,7,.35),position=V(g.X-8,3.5,g.Z-1)},{name="NickPracticeGoalRight",size=V(.35,7,.35),position=V(g.X+8,3.5,g.Z-1)},{name="NickPracticeGoalCrossbar",size=V(16,.35,.35),position=V(g.X,7,g.Z-1)}}) do
   part(parent,spec.name,spec.size,spec.position,Color3.fromRGB(235,235,220),false).CastShadow=false
