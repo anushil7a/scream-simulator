@@ -643,10 +643,10 @@ layoutFrame(phone)
 check(cachedWidth==184,'Cached route width covered shoulder')
 refreshes=0
 layoutFrame(galaxy)
-check(refreshes==1 and not b.Visible,'Galaxy guide cache did not initialize')
+check(refreshes==1 and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy idle guide did not leave the action lane')
 academy.guideSelection={kind='place',id='training'}
 layoutFrame(galaxy)
-check(refreshes==1 and not b.Visible,'An unresolved selection invalidated the Galaxy layout')
+check(refreshes==1 and b.Visible,'An unresolved selection invalidated the Galaxy layout')
 academy.guideTarget={label='Rookie Training'}
 layoutFrame(galaxy)
 check(refreshes==2,'Galaxy layout did not invalidate for resolved training guide')
@@ -654,7 +654,7 @@ check(b.Visible,'Galaxy training guide did not leave the avatar lane')
 for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==2,'Steady Galaxy guide relaid out the HUD')
 b.Activated();layoutFrame(galaxy)
-check(refreshes==3 and not b.Visible,'Galaxy layout did not invalidate after clearing training guide')
+check(refreshes==3 and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy layout did not restore idle training after clearing')
 for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==3,'Steady Galaxy idle relaid out the HUD')
 
@@ -704,7 +704,7 @@ academy.layoutObjectiveNav({X=685,Y=315},true,false);refresh(true)
 check(not b.Visible,'Galaxy training handoff leaked to the ordinary left tracker')
 academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
 b.Activated();academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
-check(not academy.guideSelection and not b.Visible,'Galaxy Clear left the route raised after clearing')
+check(not academy.guideSelection and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy Clear left the route raised after clearing')
 Config.ResonanceLayout={};academy.layoutObjectiveNav({X=509,Y=162},true,true);refresh(true)
 check(not b.Visible,'PvP place exposed the Academy objective')
 academy.layoutObjectiveNav({X=491,Y=150},false,false);refresh(true)
@@ -966,7 +966,8 @@ cases = [
     ('timer>0 and string.format(" · %ds",timer)', 'false and string.format(" · %ds",timer)', 'Compact guide covered the active quest timer'),
     ('compact and 45 or narrowNav and 54 or 78','compact and 56 or narrowNav and 54 or 78','Narrow navigation overlaps the action stack'),
     ('if not academy.shortObjective or not academy.compactObjective.Visible', 'if not academy.shortObjective', 'A hidden compact objective accepted a click'),
-    ('compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch))', 'compact=city and (stacked or shortTouch or (routeFallback and not shortDesktop) or academy.trainingTopObjective(viewport,touch))', 'Short desktop loses the first Rookie Guide'),
+    (' or idlePhone)', ')', 'Galaxy idle guide did not leave the action lane'),
+    ('compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch) or idlePhone)', 'compact=city and (stacked or shortTouch or (routeFallback and not shortDesktop) or academy.trainingTopObjective(viewport,touch) or idlePhone)', 'Short desktop loses the first Rookie Guide'),
     ('and not academy.guideLayout(viewport,touch,y)', 'and false', 'Guide vanished at the tracker transition'),
     ('and not keepQuestTracker', '', 'Route fallback hid a fitted active desktop quest step'),
     ('elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)',

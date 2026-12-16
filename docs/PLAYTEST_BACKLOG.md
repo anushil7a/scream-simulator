@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Phone arrival and action buttons - December 16, 2026
+
+Local pair 7c40a0936c6e. Rollback 7c923f8. At Nexus spawn the iPhone 13 action panel covered the spiral. The first fix still covered 24 of 37 projected points inside the portal on a Galaxy A16. The phone layout now uses a 212 × 96 group beside the measured Jump button, with 44 px targets. Short phones use the compact idle Rookie Guide above the health card. A timed quest or another route can still need the bottom tracker and restore the higher controls. No change to the physical portal, travel checks or voice transport.
+
+In local Studio the panel covered zero of the 37 points at idle spawn on simulated iPhone 7, 13, 17 Pro, Galaxy A16 and S25 Ultra. Jump still crosses the lower rim and the iPhone 7 crops part of the portal. The tablet camera crops its center. Also checked iPad 10th gen, Xbox and desktop framing, plus Hall on A16 and iPhone 13. On A16 the injected guide click showed a bearing and Clear, then returned to Rookie Guide. A path-based Dodge click landed 47 px left. Correcting the simulated horizontal inset activated Dodge with cooldown, Sprint and Beams. Activation alone does not verify sprint duration or mic firing. All 24 synthetic title and status pairs fit the cloned Hall button at default text settings.
+
+Independent code and visual reviews approved after adding invalid Jump and input-switch checks. Passed 29 pure or synthetic suites, 177 mocked suites, 100 production compiles and requested builds. Physical touch, controller hardware, actual voice and multiplayer still need testing. Next review the long, dark Hall approach and the Notice button partially obscuring the PvP sign on the A16.
+
 ## Nexus fountain court - December 16, 2026
 
 Local rehearsal 05608bdb6943, rollback 03b90f9. Two planted benches frame the arrival view. Teal drums, limestone lips and eight equalizer motifs replace the plain fountain detailing. The first bench layout clipped a three-stud lane. The next exposed coplanar rim faces and a tree that looked ungrounded. Moved the gardens outward, raised the rim 0.06 studs above the original bowl and bedded the trunks 0.36 studs into the planters. Independent code and visual re-review approved.

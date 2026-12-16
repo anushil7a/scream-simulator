@@ -198,6 +198,13 @@ for _,layout in ipairs({'narrow','intermediate','portrait','gamepad','hidden','d
 end
 gui.Enabled=true;UIS.TouchEnabled=true
 check(header()=='BEAMS ON · Speech can fire · OFF to talk','Returning to a suitable phone did not restore the title')
+academy.phoneActionDock=true
+cast.AbsoluteSize.X=212;cast.TextSize=12
+check(header()=='BEAMS ON · Talk can fire · Tap OFF','Docked action lost the speech warning')
+sustainedControl:SetArmed(false)
+check(header()=='BEAMS OFF · Voice unchanged','Docked action lost the social voice state')
+sustainedControl:SetArmed(true)
+academy.phoneActionDock=false;cast.TextSize=13
 cast.AbsoluteSize.X=310
 check(header()=='BEAMS ON · Speech can fire · OFF to talk','Wide button dropped the explicit Beams label')
 cast.AbsoluteSize.Y=36
@@ -232,6 +239,7 @@ if '--negative-controls' in sys.argv:
  run(payload.replace('windowFocused and mic.missingInput then','windowFocused and mic.missingInput and not beamBlocked() then'),'Missing input omitted device guidance')
  run(payload.replace('notifications:Remove("micMissing")',''),'Recovered input left stale advice or removed save')
  run(payload.replace('if not inline then','if true then'),'Fitting phone toggle retained stale voice guidance')
+ run(payload.replace('on,off="BEAMS ON · Talk can fire · Tap OFF"','on,off="BEAMS ON"'),'Docked action lost the speech warning')
  run(payload.replace('button.AbsoluteSize.X>=fit.width','true'),'Missing routine fallback for narrow')
  run(payload.replace('math.max(onBounds.X,offBounds.X)+16','math.max(onBounds.X,offBounds.X)-16'),'Missing routine fallback for intermediate')
  run(payload.replace('Spawn protection blocked that toggle. Turn Beams on when the countdown is gone.', 'Wait for gameplay.'),'Shielded toggle omitted the reason or armed early')

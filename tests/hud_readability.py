@@ -277,7 +277,7 @@ do
  actionsAt(inset,730,610,true,moved)
 end
 for _,sample in ipairs({{959,541,789,331,120,685,346,521},{1339,740,1169,530,120,1065,545,901},
- {750,381,655,291,70,476,186,476}}) do
+ {750,381,655,291,70,476,186,435}}) do
  local w,h,jx,jy,jumpSize,baseX,baseY,shiftedX=table.unpack(sample)
  local canvas={x=0,y=0,w=w,h=h};local stock={x=jx,y=jy,w=jumpSize,h=jumpSize}
  local mobile=fixture()
@@ -287,8 +287,55 @@ for _,sample in ipairs({{959,541,789,331,120,685,346,521},{1339,740,1169,530,120
  mobile.addJump(stock)
  mobile.paintActions(w,h,true,true,false)
  local after=relative(group,canvas)
- check(after.x==shiftedX and after.y==baseY and not overlaps(after,stock),
+ check(after.x==shiftedX and after.y==(w==750 and h-108 or baseY) and not overlaps(after,stock),
   'Measured Android tablet or narrow phone Jump placement regressed')
+end
+for _,size in ipairs({{667,317},{749,330},{844,390},{899,449}}) do
+ local w,h=table.unpack(size)
+ local phone=fixture()
+ local rect={x=0,y=0,w=w,h=h}
+ local stock={x=w-95,y=h-90,w=70,h=70}
+ local group,cast,dodge,sprint=phone.actions(w,h,true)
+ local _,_,jump=phone.addJump(stock)
+ phone.paintActions(w,h,true,true,false)
+ local cluster=relative(group,rect)
+ check(cluster.x>=w/2+12 and cluster.y==h-108 and cluster.x+cluster.w==stock.x-8,
+  'Phone actions cover the arrival view or miss the Jump lane')
+ for _,button in ipairs({cast,dodge,sprint}) do
+  local item=relative(button,cluster)
+  check(item.w>=44 and item.h==44 and item.x+item.w<=stock.x-8 and item.y+item.h<=h-12,
+   'Phone target clipped or crossed Jump')
+ end
+ phone.preferred(true)
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195 and relative(group,rect).w==260,'Gamepad retained phone controls')
+ phone.preferred(false)
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-108,'Touch did not restore dock')
+ phone.change(jump,'AbsolutePosition',{X=stock.x,Y=h+2})
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195,'Offscreen Jump retained phone actions')
+ phone.change(jump,'AbsolutePosition',{X=stock.x,Y=stock.y})
+ phone.paintActions(w,h,true,true,false)
+ phone.change(jump,'Visible',false)
+ phone.paintActions(w,h,true,true,false)
+ local back=relative(group,rect)
+ check(back.w==260 and back.y==h-195,'Hidden Jump retained phone layout')
+ phone.change(jump,'Visible',true)
+ phone.change(jump,'AbsolutePosition',{X=math.floor(w/2),Y=stock.y})
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195,'Unexpected Jump location moved actions into movement')
+end
+do
+ local phone=fixture()
+ local rect={x=0,y=0,w=685,h=280}
+ phone.addJump({x=590,y=190,w=70,h=70})
+ for _,state in ipairs({true,false,true}) do
+  phone.shortGuide(state)
+  local group=phone.actions(685,280,true)
+  local cluster=relative(group,rect)
+  check(cluster.y==(state and 172 or 85),'Short phone actions cover tracker or portal')
+ end
 end
 for _,sample in ipairs({{330,120,87,40,14},{300,90,71,30,12}}) do
  local h,jumpY,expectedTop,expectedHeight,textSize=table.unpack(sample)
@@ -457,6 +504,8 @@ def fixture(source, name):
         status_layout = " if f.actions then f.actions(width,viewport.Y,touch) end\n" + short + '\n' + sizing + layout_call
     actions = ''
     if 'function academy.layoutActions(' in source:
+        input_start = source.index(' academy.gamepad=UIS.PreferredInput',source.index('connectClient(UIS:GetPropertyChangedSignal("PreferredInput")'))
+        input_change = source[input_start:source.index(' if Config.ResonanceLayout then academy.layoutTravelPrompts',input_start)]
         start = source.index('function academy.layoutActions(')
         layout = source[start:source.index('\nlocal nextResidentUi', start)]
         aim_start=source.index('function academy.shortAimInset(')
@@ -534,6 +583,12 @@ def fixture(source, name):
  function f.removeJump(node)
   playerGui.DescendantRemoving:Fire(node);f.reparent(node,nil)
  end
+ function f.preferred(gamepad)
+  local UIS={PreferredInput=gamepad}
+  local Enum={PreferredInput={Gamepad=true}}
+''' + input_change + '''
+ end
+ function f.shortGuide(active)academy.shortObjective=active end
  function f.actionCounters()return positionWrites,finds end
 ''' + layout + '\n' + aim_layout + '''
  function f.aimActions(width,height,touch,pvpCard,topDamageLane)
@@ -627,6 +682,11 @@ def main():
             ('else testTop=math.clamp(viewport.Y-148,0,14) end', 'else testTop=14 end', 'Compact desktop Test Tools overlaps Beams'),
             ('local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)', 'local toolsBesideMap=false', 'Compact desktop Test Tools overlaps Beams'),
             ('stackedActions and 84 or viewport.X<432', 'stackedActions and 112 or viewport.X<432', 'Test Tools overlaps a combat control'),
+            ('and top+jumpSize.Y<=viewport.Y+1', '', 'Offscreen Jump retained phone actions'),
+            ('and bottomFree and viewport.Y<450', 'and viewport.Y<450', 'Short phone actions cover tracker or portal'),
+            (' academy.stockJumpDirty=true\n if Config.ResonanceLayout', ' if Config.ResonanceLayout', 'Gamepad retained phone controls'),
+            ('and dockX>=viewport.X*.5+12 then', 'and true then', 'Unexpected Jump location moved actions into movement'),
+            ('local dockX=math.floor(left-phoneWidth-8)', 'local dockX=math.floor(left-phoneWidth)', 'Measured Android tablet or narrow phone Jump placement regressed'),
             ('and y+height>top and y<top+jumpSize.Y then', 'and false then', 'Tablet actions lost their authored row or safe Jump gap'),
             ('parent.ChildRemoved:Connect(changed)', 'parent.ChildAdded:Connect(changed)', 'Tablet actions lost their authored row or safe Jump gap'),
             ('local tabletPvp=pvpCard and viewport.X>=900','local tabletPvp=false','Tablet PvP targeting still covers the opponent'),

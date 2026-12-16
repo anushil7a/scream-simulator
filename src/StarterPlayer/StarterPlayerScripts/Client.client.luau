@@ -794,12 +794,13 @@ local function castVoiceTitle(academy,button,viewport,touch,gamepad,armed)
   or not reactor.CompactLandscape(viewport.X,viewport.Y,touch,gamepad) then return nil end
  local size,font=button.TextSize,button.Font
  local on,off="BEAMS ON · Speech can fire · OFF to talk","BEAMS: OFF · Voice chat unchanged"
+ if academy.phoneActionDock then on,off="BEAMS ON · Talk can fire · Tap OFF","BEAMS OFF · Voice unchanged" end
  local fit=academy.castVoiceFit
- if not fit or fit.size~=size or fit.font~=font then
+ if not fit or fit.size~=size or fit.font~=font or fit.title~=on then
   local bounds=Vector2.new(1000,1000)
   local onBounds=TextService:GetTextSize(on,size,font,bounds)
   local offBounds=TextService:GetTextSize(off,size,font,bounds)
-  fit={size=size,font=font,width=math.max(onBounds.X,offBounds.X)+16,
+  fit={size=size,font=font,title=on,width=math.max(onBounds.X,offBounds.X)+16,
    height=math.max(onBounds.Y,offBounds.Y)*2+16}
   academy.castVoiceFit=fit
  end
@@ -1605,17 +1606,18 @@ do
  fill.Active=false;fill.Interactable=false;fill.Selectable=false
  academy.staminaFill=fill
 end
-function academy.layoutActions(viewport,touch,shortLandscape)
+function academy.layoutActions(viewport,touch,shortLandscape,phoneWidth)
+ academy.phoneActionDock=phoneWidth~=nil
  local compact=touch and shortLandscape and viewport.X>=448 and viewport.Y>=150
  -- Short safe areas need a column beside Jump; an extra row above it gets clipped.
  local stacked=compact and viewport.Y<239
  local landscapeRow=touch and viewport.X>=320 and viewport.X>viewport.Y and viewport.Y>=239
  local packed=landscapeRow and viewport.X<540
- local width=stacked and math.min(140,viewport.X-346) or compact and math.min(196,viewport.X-264)
+ local width=phoneWidth or stacked and math.min(140,viewport.X-346) or compact and math.min(196,viewport.X-264)
   or packed and math.clamp(viewport.X-254,96,196) or 260
  local narrow=packed and width<176
  local height=touch and 44 or 32
- local dodgeWidth=stacked and width or packed and math.min(84,math.floor((width-8)/2)) or compact and 84 or 108
+ local dodgeWidth=stacked and width or packed and math.min(84,math.floor((width-8)/2)) or (compact or phoneWidth) and 84 or 108
  local sprintWidth=stacked and width or width-dodgeWidth-8
  academy.actionBasePosition=stacked and UDim2.new(1,-width-106,0,6)
   or UDim2.new(1,-width-14,1,touch and -195 or -102)
@@ -1638,13 +1640,14 @@ function academy.placeActions(viewport,touch,visible,layoutChanged)
  if layoutChanged then academy.stockJumpDirty=true end
  if not visible or not academy.stockJumpDirty then return end
  academy.stockJumpDirty=false
+ if academy.phoneActionDock then academy.layoutActions(viewport,touch,viewport.Y<300 and viewport.X>viewport.Y) end
  local position=academy.actionBasePosition
  local shifted
  local jump=academy.stockJump
  local frame=jump and jump.Parent
  local screen=frame and frame.Parent
  if screen and screen.Parent==playerGui and frame.Name=="TouchControlFrame" and screen.Name=="TouchGui"
-  and touch and viewport.X>=820 and viewport.Y>=300 and GuiService.TouchControlsEnabled
+  and touch and viewport.Y>=280 and GuiService.TouchControlsEnabled
   and jump.Visible and frame.Visible and screen.Enabled then
   local origin=gui.AbsolutePosition
   local left,top=jump.AbsolutePosition.X-origin.X,jump.AbsolutePosition.Y-origin.Y
@@ -1653,7 +1656,17 @@ function academy.placeActions(viewport,touch,visible,layoutChanged)
   local x,y=viewport.X*position.X.Scale+position.X.Offset,viewport.Y*position.Y.Scale+position.Y.Offset
   local beside=math.floor(left-width-8)
   -- Keep the bottom action row and leave the stock left movement region free.
-  if jumpSize.X>0 and jumpSize.Y>0 and beside>=math.ceil(viewport.X*.4)+8
+  local phoneWidth=212
+  local dockX=math.floor(left-phoneWidth-8)
+  local bottomFree=viewport.Y>=315 or academy.shortObjective or academy.hideMap
+  if not academy.gamepad and viewport.X>=660 and viewport.X<900 and bottomFree and viewport.Y<450
+   and jumpSize.X>0 and jumpSize.Y>0 and left+jumpSize.X<=viewport.X+1 and top>=viewport.Y-108 and top+jumpSize.Y<=viewport.Y+1
+   and dockX>=viewport.X*.5+12 then
+   -- Leave the arrival sightline clear and the stock Jump button untouched.
+   academy.layoutActions(viewport,touch,false,phoneWidth)
+   position=UDim2.fromOffset(dockX,viewport.Y-108)
+   shifted={x=dockX,y=viewport.Y-108,width=phoneWidth,height=height}
+  elseif viewport.X>=820 and viewport.Y>=300 and jumpSize.X>0 and jumpSize.Y>0 and beside>=math.ceil(viewport.X*.4)+8
    and x+width>left-8 and x<left+jumpSize.X and y+height>top and y<top+jumpSize.Y then
    position=UDim2.new(position.X.Scale,beside-viewport.X*position.X.Scale,position.Y.Scale,position.Y.Offset)
    shifted={x=beside,y=y,width=width,height=height}
@@ -2715,7 +2728,8 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local routeFallback=city and not compact and topFits and not canShare and not keepQuestTracker
   and not academy.guideLayout(viewport,touch,y)
  -- On short landscape phones, the borrowed guide card covers the trainer and player.
- compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch))
+ local idlePhone=centerTracker and w>=660 and w<900 and h>=280 and h<315 and not data.activeQuest and not academy.guideTarget
+ compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch) or idlePhone)
  academy.shortObjective=compact
  academy.routeRailFallback=routeFallback
  local narrowNav=stacked or tight or compact
@@ -4477,11 +4491,11 @@ connectClient(Run.RenderStepped,function(dt)
    elseif eligibilityHint then
     status=data.voiceStatus=="denied" and (roomForAccessHint and "Voice required · Roblox settings" or "Check voice settings")
      or data.voiceStatus=="unavailable" and (roomForAccessHint and "Voice delayed · Auto-retrying" or "Voice check delayed") or "Checking voice"
-   elseif wideDock and status=="Tap to turn on" then
+   elseif wideDock and not academy.phoneActionDock and status=="Tap to turn on" then
     status="Tap to turn on · Voice chat unchanged"
    end
   end
-  castButton.TextSize=(academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
+  castButton.TextSize=(academy.phoneActionDock or academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
   local inlineTitle=portraitVoiceFolded and "BEAMS: OFF · Voice chat unchanged"
    or castVoiceTitle(academy,castButton,viewport,touch,academy.gamepad,sustainedControl.armed)
   local showMark=not inlineTitle and not academy.stackedTouchActions and not academy.narrowTouchActions
@@ -4821,6 +4835,7 @@ connectClient(workspace:GetAttributeChangedSignal("PvPHallPortalDistance"),acade
 academy.refreshHallPortal()
 connectClient(UIS:GetPropertyChangedSignal("PreferredInput"),function()
  academy.gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
+ academy.stockJumpDirty=true
  if Config.ResonanceLayout then academy.layoutTravelPrompts(gui.AbsoluteSize) end
  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)
  if modal.Visible and selected=="Settings" then render() end
