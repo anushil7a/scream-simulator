@@ -18,6 +18,8 @@ local Config = {
   MenuOpen = {Cooldown = .22, CooldownKey = "MenuClick", Lifetime = .21, MicOptional = true, Gain = .32},
   MenuClose = {Cooldown = .22, CooldownKey = "MenuClick", Lifetime = .19, MicOptional = true, Gain = .85},
   MenuTab = {Cooldown = .22, CooldownKey = "MenuClick", Lifetime = .14, MicOptional = true, Gain = .95},
+  HallEnter = {Cooldown = 1.25, Lifetime = .38, MicOptional = true, Gain = .85},
+  HallSafe = {Cooldown = 1.25, CooldownKey = "HallEnter", Lifetime = .45, MicOptional = true, Gain = .48},
   Receipt = {Cooldown = .45, Lifetime = .40, MicOptional = true},
  },
  Fallbacks = {
@@ -30,6 +32,8 @@ local Config = {
   MenuOpen = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.12},
   MenuClose = {Asset = "rbxasset://sounds/action_jump_land.mp3", Speed = 1.45},
   MenuTab = {Asset = "rbxasset://sounds/action_jump.mp3", Speed = 1.95},
+  HallEnter = {Asset = "rbxasset://sounds/action_jump_land.mp3", Speed = .72},
+  HallSafe = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.48},
   Receipt = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = .88},
  },
 }

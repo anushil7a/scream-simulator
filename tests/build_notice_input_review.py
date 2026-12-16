@@ -18,7 +18,8 @@ s=s.replace('game:GetService("MarketplaceService")','({GetProductInfoAsync=funct
 tail='\nmic.ready=true;mic.power=0;windowFocused=true;micSetupOpen=false\nmodal.Visible=false;devPanel.Visible=false;conversationPanel.Visible=false\nsample.devAccess=reviewTestTools;data.devAccess=reviewTestTools\n-- One bounded initialization wait only. No scrolling, selection, repeated refresh or input overrides.\nfor _=1,3 do Run.RenderStepped:Wait() end\ntask.wait(.2)\nnotifications=modules.NotificationQueue.new();notify(reviewWarning,true,"save")\nprint("NOTICE_INPUT_READY manual only; synthetic "..reviewWidth.."x"..reviewHeight.." touch="..tostring(reviewTouch).." testTools="..tostring(reviewTestTools).." warningChars="..#reviewWarning)\n'
 source=config+s+tail
 assert 'IsStudio() and game.PlaceId==0' in source
-assert 'local remotes={GetAttribute=' in source and 'local remotes=RS:WaitForChild("ScreamRemotes")' not in source
+assert 'local remotes={ChildAdded=inertSignal,ChildRemoved=inertSignal,' in source
+assert 'WaitForChild=function() return actionMock end' in source and '"ScreamRemotes"' not in source
 assert 'DataStoreService' not in source and 'modules.Microphone.new()' not in source
 assert 'SelectedObject=' not in tail and 'CanvasPosition=' not in tail and 'InputBegan' not in tail
 view=(R/'src/StarterPlayer/StarterPlayerScripts/NoticeView.luau').read_text().replace('require(script.Parent.NoticeLayout)','modules.NoticeLayout')

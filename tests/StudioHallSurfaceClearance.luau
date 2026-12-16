@@ -159,6 +159,22 @@ for _, part in arena:GetDescendants() do
 end
 local layout = require(game.ReplicatedStorage.Shared.ResonanceLayout)
 assert(mounted == 3 * #layout.Speakers)
+-- Regression: the old mast blocked retreat from just past the line to west cover.
+local approach=Vector3.new(0,3,layout.Apron.startZ-9)
+local pocket=Vector3.new(-28,3,layout.Hall.depth/2-47)
+assert(not workspace:Blockcast(CFrame.new(approach),Vector3.new(4,5,4),pocket-approach,params),"West cover route obstructed")
+local vinyl=arena.ArenaFloor.VinylInlays
+assert(not vinyl.Active and not vinyl.AlwaysOnTop and #vinyl:GetChildren()==2*#layout.Bays)
+local towers=0
+for _,p in stage:GetChildren() do
+    if p.Name~="SoundTower" then continue end
+    towers+=1
+    local radius=Vector2.new(p.Size.X,p.Size.Z).Magnitude/2
+    assert(math.abs(p.Position.X)-radius>layout.Hall.width/2 or math.abs(p.Position.Z)-radius>layout.Hall.depth/2)
+    assert(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch and p.Position.Y-p.Size.Y/2<=-50)
+    assert(not p.Marquee.Active and not p.Marquee.AlwaysOnTop)
+end
+assert(towers>0,"Missing venue skyline")
 local line=arena.SafeApronThreshold
 local front=line.Position.Z-line.Size.Z/2
 assert(math.abs(front-layout.Apron.startZ)<.001 and line.Size.Z>=.7,"Thin or displaced PvP boundary")

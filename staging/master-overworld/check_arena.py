@@ -157,6 +157,7 @@ local character={FindFirstChild=function() return root end,GetAttribute=function
 local p={Character=character,GetAttribute=function() return nil end}
 local academy={TrainingRules={WarningTimeOpen=function() return false end}}
 local workspace={GetServerTimeNow=function() return 0 end}
+function academy.updateStrikeClock(boss) assert(boss==nil, "Unexpected boss in zone-only check") end
 function academy.refreshZone()""" + hud + """
 end
 for _,sample in ipairs({{inside,'ARENA • PvP ON'},{garden,'GARDEN • PvP ON'},

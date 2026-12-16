@@ -570,7 +570,7 @@ function academy.refreshZone()
   if shade then shade.Enabled=not warning end
  end
  academy.updateStrikeClock(academy.zoneBoss,workspace:GetServerTimeNow())
- return enabled
+ return enabled,hallApron
 end
 function academy.layoutZone(viewport,touch,saveNotice,shortTabletStatusRail)
  local priorWidth=academy.zoneBoss and zone.Size.X.Offset
@@ -4123,7 +4123,7 @@ connectClient(Run.RenderStepped,function(dt)
  local character=p.Character
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  local alive=humanoid~=nil and humanoid.Health>0
- local arenaActive=academy.refreshZone()
+ local arenaActive,hallApron=academy.refreshZone()
  local beamFloorReady=not Config.ResonanceLayout or arenaActive
  if sustainedControl then
   if data.voiceStatus=="denied" or data.voiceStatus=="unavailable" then voiceAccessInterrupted=true end
@@ -4661,6 +4661,9 @@ connectClient(Run.RenderStepped,function(dt)
  beamScreenFeedback:Step(os.clock(),screenFeedbackAllowed(),data.settings.reducedShake or platformReducedMotion)
  if academy.stepCombatFeedback then academy.stepCombatFeedback(serverNow,alive,arenaActive,character) end
  cueContext();gameplayAudio:Step(os.clock(),dt)
+ if Config.ResonanceLayout then
+  gameplayAudio:ObserveHall(alive and windowFocused and character or nil,arenaActive,hallApron,os.clock())
+ end
  -- Audio consumes frame dt; keep ducking/calibration/fades outside the slow HUD gate.
  attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
  if academy.aimedBossWarning and aimVisible and aimInfo.Visible and protectionRemaining<=0 and not p:GetAttribute("TestFlight")

@@ -10,16 +10,20 @@ end
 local Layout=require(game:GetService("ReplicatedStorage").Shared.ResonanceLayout)
 local PortalTravel=not crossPlace and require(script.Parent.PortalTravel)
 local Lighting=game:GetService("Lighting")
-Lighting.ClockTime=16.6
+Lighting.ClockTime=18.35
 Lighting.Brightness=2.1
-Lighting.Ambient=Color3.fromRGB(113,119,141)
-Lighting.OutdoorAmbient=Color3.fromRGB(143,153,173)
+Lighting.Ambient=Color3.fromRGB(147,148,190)
+Lighting.OutdoorAmbient=Color3.fromRGB(175,177,213)
+Lighting.FogColor=Color3.fromRGB(96,107,181)
+Lighting.FogStart=120
+Lighting.FogEnd=2500
+Lighting.ColorShift_Top=Color3.fromRGB(25,14,37)
 
 local world=Instance.new("Folder")
 world.Name="ResonanceArena"
 local ink=Color3.fromRGB(26,34,47)
 local slate=Color3.fromRGB(48,62,79)
-local deck=Color3.fromRGB(89,101,117)
+local deck=Color3.fromRGB(66,83,116)
 local trim=Color3.fromRGB(114,128,150)
 local gold=Color3.fromRGB(255,203,99)
 local blue=Color3.fromRGB(81,221,214)
@@ -122,18 +126,17 @@ local function returnBaffle(cabinet,side)
  end
 end
 
-local cabinetBlue=Color3.fromRGB(74,96,124)
+local cabinetBlue=Color3.fromRGB(43,50,86)
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
  local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true)
  if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
- -- Outer banks use the cabinet itself as the baffle. Seat the drivers against it.
- local front=z+face*(depth/2+(outerBay and 0 or .12))
- -- The visible baffles are flush with the solid cover and never catch the player.
- if not outerBay then box(parent,"Baffle",x,height/2,front-face*.06,width-2,height-1.1,.12,ink,false) end
+ -- Both styles use the solid cabinet as the baffle.
+ local front=z+face*depth/2
+ local accent=x<0 and Color3.fromRGB(98,54,147) or Color3.fromRGB(34,123,157)
  for _,y in ipairs({height*.31,height*.69}) do
   local cone=block(parent,"SpeakerCone",Vector3.new(.16,height*.33,height*.33),
-   CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),trim,false)
+   CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),accent,false,neon)
   cone.Shape=Enum.PartType.Cylinder
   local center=block(parent,"DustCap",Vector3.new(.19,height*.2,height*.2),
    CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
@@ -242,9 +245,7 @@ for _,side in ipairs({-1,1}) do
   box(arena,"BayCrossing",side*(innerLane+outerLane)/2,.035,z,
    outerLane-innerLane-stripeWidth,.06,stripeWidth,routeBlue,false)
  end
- for _,z in {-250,0,250} do
-  box(arena,"WallLight",side*(edgeX-2.06),12,z,.11,.35,112,trim,false)
- end
+ box(arena,"WallLight",side*(edgeX-2.06),12,0,.11,.35,hall.depth-8,side<0 and gold or blue,false,neon)
 end
 
 -- The stage and gallery scenery begin behind the existing perimeter walls.
@@ -278,12 +279,74 @@ for _,side in {-1,1} do
   box(stage,"LineArrayGrille",side*(97-i*.8),60-i*6,stageZ-13.8+i*.6,14,3.6,.4,trim,false)
  end
 end
+-- The arena is an open-air venue. Backlit tower faces use fixed-size, static
+-- panels so the distant windows need no extra collision or per-frame updates.
+local function panel(part,face,w,h)
+ local gui=Instance.new("SurfaceGui")
+ gui.Name="Marquee"
+ gui.Face=face
+ gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+ gui.CanvasSize=Vector2.new(w,h)
+ gui.LightInfluence=0
+ gui.Active=false
+ gui.Parent=part
+ return function(x,y,width,height,color)
+  local frame=Instance.new("Frame")
+  frame.BorderSizePixel=0
+  frame.BackgroundColor3=color
+  frame.Position=UDim2.fromScale(x,y)
+  frame.Size=UDim2.fromScale(width,height)
+  frame.Parent=gui
+ end
+end
+local violet=Color3.fromRGB(168,131,248)
+local ice=Color3.fromRGB(79,195,237)
+local function tower(x,z,y,width,accent,style)
+ local body=block(stage,"SoundTower",Vector3.new(width,y+90,width*.75),
+  CFrame.lookAt(Vector3.new(x,y/2-45,z),Vector3.new(0,y/2-45,0)),Color3.fromRGB(40,48,83),false)
+ local light=panel(body,Enum.NormalId.Front,128,256)
+ local dim=Color3.fromRGB(68,78,127)
+ if style=="spire" then
+  block(stage,"TowerCrown",Vector3.new(width*.57,32,width*.47),body.CFrame*CFrame.new(0,body.Size.Y/2+16,0),slate,false)
+  for i=0,4 do
+   light(.12+.16*i,.03,.055,.84-math.abs(i-2)*.16,i==2 and accent or dim)
+  end
+ elseif style=="terrace" then
+  for i=0,4 do light(.04,.045+i*.15,.92,.043,i==0 and accent or dim) end
+ else
+  light(.06,.022,.88,.02,accent)
+  light(.1,.048,.042,.79,accent)
+  for row=1,5 do
+   light(.22,.015+row*.115,row%3==0 and .36 or .63,.035,row%3==1 and accent or dim)
+  end
+ end
+end
+for _,side in {-1,1} do
+ local accent=side<0 and violet or ice
+ tower(side*112,-548,side<0 and 149 or 170,66,accent)
+ tower(side*181,-494,side<0 and 114 or 92,56,amber,"terrace")
+ tower(side*256,-579,side<0 and 211 or 173,80,accent,"spire")
+ tower(side*419,-549,side<0 and 127 or 144,99,accent,"terrace")
+ tower(side*533,-331,116,86,amber)
+ tower(side*605,-118,167,87,accent)
+ tower(side*565,134,116,95,amber,"terrace")
+ tower(side*542,332,174,73,accent)
+ tower(side*291,521,142,91,accent,"terrace")
+end
+local equalizer=panel(stage.StageBack,Enum.NormalId.Back,512,160)
+for side=-1,1,2 do
+ for i=1,6 do
+  local height=({.33,.51,.73,.64,.29,.46})[i]
+  local offset=.335+(i-1)*.026
+  equalizer(.49+side*offset,.51-height/2,.018,height,i%2==0 and ice or violet)
+ end
+end
 local wave={Vector2.new(-52,55),Vector2.new(-26,63),Vector2.new(-16,47),
  Vector2.new(-2,72),Vector2.new(11,39),Vector2.new(23,62),Vector2.new(36,55),Vector2.new(52,55)}
 for i=2,#wave do
  local from,to=wave[i-1],wave[i]
  stageBar(stage,"WaveDisplay",Vector3.new(from.X,from.Y,stageZ-39.4),
-  Vector3.new(to.X,to.Y,stageZ-39.4),2.7,.4,amber)
+  Vector3.new(to.X,to.Y,stageZ-39.4),3.5,.4,gold).Material=neon
 end
 
 local function seats(tier,side,row)
@@ -413,6 +476,31 @@ for _,side in {-1,1} do
  end
 end
 
+-- Keep grooves under the raised routes, outside the cabinets and clear of the rally mark.
+local score=Instance.new("SurfaceGui")
+score.Name="VinylInlays"
+score.Face=Enum.NormalId.Top
+score.Active=false
+score.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+score.CanvasSize=Vector2.new(hall.width,hall.depth)
+score.LightInfluence=.45
+score.Parent=arena.ArenaFloor
+for _,bay in ipairs(Layout.Bays) do
+ for i,radius in {73,82} do
+  local ring=Instance.new("Frame")
+  ring.AnchorPoint=Vector2.new(.5,.5)
+  ring.BackgroundTransparency=1
+  ring.Position=UDim2.fromScale(.5+bay.x/hall.width,.5+bay.z/hall.depth)
+  ring.Size=UDim2.fromOffset(radius*2,radius*2)
+  Instance.new("UICorner",ring).CornerRadius=UDim.new(.5,0)
+  local groove=Instance.new("UIStroke")
+  groove.Thickness=i==1 and 2 or 1
+  groove.Color=bay.x<0 and violet or bay.x>0 and ice or amber
+  groove.Transparency=i==1 and .56 or .75
+  groove.Parent=ring
+  ring.Parent=score
+ end
+end
 local bays={}
 for _,bay in ipairs(Layout.Bays) do
  local group=Instance.new("Model")
@@ -421,10 +509,10 @@ for _,bay in ipairs(Layout.Bays) do
  group.Parent=arena
  bays[bay]=group
  -- Keep the record stack above the crossing lane tops (y=.065).
- disk(group,"RecordOuter",Vector3.new(bay.x,.075,bay.z),67,.06,slate)
- disk(group,"RecordGroove",Vector3.new(bay.x,.107,bay.z),55,.06,trim)
+ disk(group,"RecordOuter",Vector3.new(bay.x,.075,bay.z),67,.06,ink)
+ disk(group,"RecordGroove",Vector3.new(bay.x,.107,bay.z),55,.06,bay.x<0 and violet or ice)
  disk(group,"RecordInner",Vector3.new(bay.x,.139,bay.z),53.5,.06,slate)
- disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,deck)
+ disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,bay.x==0 and amber or deck)
 end
 for _,cover in ipairs(Layout.Speakers) do
  local nearest,distance
@@ -529,7 +617,8 @@ end
 -- A single outboard mast leaves the full width of the spawn approach clear.
 local entrySignX,entrySignY,entrySignZ=-12.6,14.55,Layout.Apron.startZ-11
 do
- local mastX=entrySignX-9
+ -- Clear the walking line from the apron to the west speaker pocket.
+ local mastX=-32
  local left,right=mastX-.675,entrySignX+5.7
  local beamY=entrySignY-2.3
  local height=beamY-.25

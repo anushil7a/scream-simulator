@@ -19,6 +19,28 @@ for x = 438, 462, 2 do
 	end
 end
 
+local plateaus = {world.VolcanoPlateau0, world.VolcanoPlateau1, world.VolcanoPlateau2}
+for i = 0, 10 do
+	local shard = world.Map10Finishing.East["EastRimShard" .. i]
+	assert(shard.Anchored and not shard.CanCollide and not shard.CanTouch and not shard.CanQuery,
+		shard.Name .. " became gameplay geometry")
+	for _, x in {-1, 1} do
+		for _, z in {-1, 1} do
+			local corner = shard.CFrame * (shard.Size * Vector3.new(x, -1, z) / 2)
+			local seated = false
+			for _, slab in plateaus do
+				local p = slab.CFrame:PointToObjectSpace(corner)
+				local half = slab.Size / 2
+				if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
+					seated = true
+					break
+				end
+			end
+			assert(seated, shard.Name .. " floats above the caldera")
+		end
+	end
+end
+
 local summit = assert(region:FindFirstChild("Caldera summit"), "Missing summit")
 local vent = assert(summit:FindFirstChild("Summit vent"), "Missing throat")
 assert(not region:FindFirstChild("Caldera core") and not region:FindFirstChild("Crater flank"), "Old summit collision remains")

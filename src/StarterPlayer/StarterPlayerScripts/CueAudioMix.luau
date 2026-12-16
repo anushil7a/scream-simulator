@@ -47,6 +47,13 @@ function Mix:Play(kind,now,position)
  self:Step(now,0)
  return true
 end
+function Mix:ObserveHall(character,combat,apron,now)
+ local previous=self.hallState
+ local state=character and (combat and "HallEnter" or apron and "HallSafe" or nil)
+ local crossed=character==self.hallCharacter and previous~=nil and state~=nil and previous~=state
+ self.hallCharacter=character;self.hallState=state
+ return crossed and self:Play(state,now)
+end
 function Mix:ObserveReceipt(key,message,now,levelCuePlayed)
  if not receiptKeys[key] or type(message)~="string" or message=="" or not finite(now) then return false end
  local receipt=self.receipts[key]

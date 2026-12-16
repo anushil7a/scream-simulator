@@ -16,6 +16,7 @@ local Mix=require('../src/StarterPlayer/StarterPlayerScripts/BeamAudioMix')
 local settings=require('../src/ReplicatedStorage/Shared/AttackAudioConfig')
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.0000001 end
+local Config={} -- Outside Resonance Hall.
 local academy={} -- No boss warning card in the audio-only fixture.
 local p={SetAttribute=function()end}
 local function make()

@@ -1,5 +1,12 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall, caldera and Beam timing - December 16, 2026
+
+Local rehearsal c9b8f105671c. In Studio a four-second continuous hit sampled every 112 ms dealt 57 instead of 60. The final partial step now requires recent, uninterrupted target contact and a fresh hit check. The server uses the prior aim when a packet reaches the cap first. The Studio fixture passed 55 checks with synthetic input. The mocked handler rejected stale stops and replay mutations.
+
+The dusk stage, speaker lighting and vinyl grooves distinguish the nine bays. A post at X -21.6 blocked west cover. Moving it to -32 cleared all eight walking legs, eight rail jumps and four marked route legs in the local draft (560 parts, 64 solid). Restoring the old position failed the new blockcast. In the paired Hall, run tests/StudioHallSurfaceClearance.luau on the server. All 39 trim checks, 138 mounts and the west approach passed. The client passed 189 return sightlines. Scripted walking played a low entry hit and a higher return bell. Studio reported both loaded and playing, with no repeat on a jump or combat respawn. Verify audibility with speech on hardware.
+
+The eastern caldera rim now buries all 44 base corners across 11 tilted rocks. The server probe also passed 130 ramp and 12 landing rays. Independent screenshot and code reviews passed. Local verification with --build passed 29 pure/synthetic suites, 177 mocked suites and 100 production compiles. Real voice, multiplayer, phone, console, profiling, travel and persistent saves remain separate gates.
 ## Hall boundary visibility
 
 Pair 4c2784f8cbcc. Blue travel lanes and the cyan safe zone now have distinct directions. The 0.78-stud marking grows inward from the same combat boundary, with six inert floor marks. [Studio phone view](images/portal-2026-12-12/Cyan.jpg). The iPhone 13 simulation showed PvP ON at Z 340.73 and SAFE at 352.24 after scripted walking. Both phone profiles passed the entrance check. Return sightlines passed 189 samples. A deliberate 0.32-stud stripe failed the clearance check. Still verify unassisted navigation with real players.

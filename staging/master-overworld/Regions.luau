@@ -219,6 +219,23 @@ local function calderaSummit(region,peak)
 	summit.Parent=region
 end
 
+local function groundCalderaRim(world)
+	local plateau=world.VolcanoPlateau0
+	local surface=plateau.Position.Y+plateau.Size.Y/2
+	local east=world.Map10Finishing.East
+	for i=0,10 do
+		local shard=east["EastRimShard"..i]
+		local cf,size=shard.CFrame,shard.Size
+		-- Extend the tilted base below the plateau without moving the crown or its mineral seams.
+		local rise=(math.abs(cf.RightVector.Y)*size.X+math.abs(cf.LookVector.Y)*size.Z)/2
+		local extension=(cf.Position.Y+rise-surface+.25)/cf.UpVector.Y-size.Y/2
+		if extension>0 then
+			shard.Size=size+V(0,extension,0)
+			shard.CFrame=cf*CF(0,-extension/2,0)
+		end
+	end
+end
+
 local function caldera(m,o)
 	local rock=Color3.fromRGB(68,53,57)
 	calderaSummit(m,o*CF(-40,0,-35))
@@ -557,6 +574,7 @@ local sites={
 }
 
 return function(parent)
+	groundCalderaRim(parent.Parent)
 	shrineViaduct(parent)
 	for _,boss in ipairs(Catalog.Entries) do
 		local site=sites[boss.id]
