@@ -211,8 +211,8 @@ local function buildFireBeamVfx(template)
       local frac=math.clamp(.22+(slashIdx%3)*.26,.15,.85)
       local sign=slashIdx%2==0 and 1 or -1
       aL.Parent=midAnchor;aR.Parent=midAnchor
-      table.insert(vfx.attOffsets,{att=aL,midFrac=frac-.08,side=-.48*sign,ySide=.32*sign})
-      table.insert(vfx.attOffsets,{att=aR,midFrac=frac+.08,side=.48*sign,ySide=-.32*sign})
+      table.insert(vfx.attOffsets,{att=aL,midFrac=frac-.08,phase=slashIdx*2.4,side=-.48*sign,ySide=.32*sign})
+      table.insert(vfx.attOffsets,{att=aR,midFrac=frac+.08,phase=slashIdx*2.4,side=.48*sign,ySide=-.32*sign})
       b.Attachment0=aL;b.Attachment1=aR;b.Parent=midAnchor
       trackBeam(vfx,b,false,.35)
       table.insert(vfx.slashes,vfx.beams[#vfx.beams])
@@ -318,7 +318,18 @@ local function applyTemplateTint(vfx,tint)
   entry.inst.Color=accent
  end
 end
-local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
+local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far,age)
+ local offsetWidth=math.min(width,length*.5)*.48
+ -- Zero-speed fire slashes slide in pairs even while the aim is held still.
+ if vfx.slashes and vfx.showSecondary then
+  local travel=math.min(length*.065,width*.85)
+  for _,off in ipairs(vfx.attOffsets) do
+   if off.midFrac then
+    local x=(off.midFrac-.5)*length+travel*math.sin(age*5-off.phase)
+    off.att.Position=Vector3.new(x,offsetWidth*off.ySide,offsetWidth*off.side)
+   end
+  end
+ end
  if vfx.origin==origin and vfx.direction==dir and vfx.length==length and vfx.width==width and vfx.far==far then
   return
  end
@@ -345,11 +356,8 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
    vfx.midAnchor.CFrame=CFrame.lookAt(mid,finish,up)
   end
  end
- local offsetWidth=math.min(width,length*.5)*.48
  for _,off in ipairs(vfx.attOffsets) do
-  if off.midFrac then
-   off.att.Position=Vector3.new((off.midFrac-.5)*length,offsetWidth*(off.ySide or 0),offsetWidth*(off.side or 0))
-  else
+  if not off.midFrac then
    off.att.Position=Vector3.new(offsetWidth*(off.side or 0),0,0)
   end
  end
@@ -363,7 +371,7 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
   end
  end
 end
-local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppressSecondary)
+local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppressSecondary,age)
  local styleId=spec.id
  local vfx=rig.vfx
  if vfx and vfx.styleId~=styleId then destroyVfx(rig);vfx=nil end
@@ -459,7 +467,7 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
   end
  end
  vfx.showSecondary=showSecondary
- syncVfxGeometry(vfx,origin,finish,dir,length,width,far)
+ syncVfxGeometry(vfx,origin,finish,dir,length,width,far,age)
  vfx.far=far
  -- A reused root becomes visible only after its new pose and style are ready.
  if vfx.root.Parent~=workspace then vfx.root.Parent=workspace end
@@ -705,10 +713,13 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    spread=math.clamp(projectedLength/(width*3),0,1)
   end
   if launchCollar and not casterProfile then
-   -- Reuse the hidden shell slot for a short, still cue at the caster.
+   -- Slide the existing band along crowded shots. Comfort mode stays still.
    local collarRadius=width*(.24+tier*.012)*Style.WidthScale(rig.level,true)*.72
    local offset=math.min(length*.2,.7)
    local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
+   if crowdedCollar then
+    offset+=math.min(length-offset-span,length*.12,width*.55)*(.5-.5*math.cos(age*5))
+   end
    if tier==9 then
     -- Roll the square around the beam; its corners fit the round collar's radius.
     local side=collarRadius/math.sqrt(2)
@@ -971,7 +982,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    else
     -- The two authored finale rails carry the winding motion. A narrow core
     -- leaves the floor readable without a second stack of luminous ribbons.
-    syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10))
+    syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10),age)
    end
    local hasVfx=not quiet and not fork and rig.vfx~=nil
    local detailTint=rig.used>5 and color:Lerp(accent,.35)

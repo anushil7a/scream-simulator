@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam details at fixed aim - December 16, 2026
+
+Local rehearsal a3075ce77907. The three fire slashes had fixed anchors and zero texture speed at levels 40 through 79. They now travel in staggered pairs of anchors. With three nearby beams, the high-tier band on other players' shots slides along the shaft. Reduced motion keeps it still. No additional parts or changes to damage.
+
+In Studio, Test Tools at level 41 and 50% power produced a 28-stud beam. Each slash swept 13% of its length over 89 sampled frames and again over 88 frames. With three scripted shots at width 6, the 80, 90 and 100 bands moved 3.299 studs over two seconds, previously zero. Reduced motion stayed at zero. A separate Studio check kept 5,208 anchor and 651 band samples inside the shot across seven lengths from 0.05 to 55 studs. These are geometry checks, not texture or hardware guarantees.
+
+All 9,130 fixture assertions, 71 negative controls, 29 synthetic suites, 177 mocked suites, 100 compiles and builds passed. Code review cleared the change. Visual review confirmed motion in paired frames. Daylight can flatten distinctions among simplified high tiers and obscure level 70 details. Check on hardware with multiple players and live voice.
+
 ## Meridian Bowl and Overworld grounding - December 16, 2026
 
 Local pair 9fa05088055a. Four galleries frame the grass and the split approaches connect to north and south. All 46 solid parts retained their transforms and collision settings. Stormbreak gained court lines and a connected net. Nexus, Chronos and the shrine gained fitted supports and trim. The Studio proximity scan went from five isolated candidates to zero among 805 large, visible, queryable anchored parts. This filter misses small parts and cannot prove mesh contact.

@@ -147,6 +147,15 @@ for _,width in ipairs({1,7})do
      check(not descendant:IsA('Beam') or descendant.Texture~=unavailableSlash,
       'Unavailable FireBeam slash remained in the cloned render tree')
     end
+    local initial={}
+    for i,e in v.slashes do initial[i]=e.inst.Attachment0.Position end
+    Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
+    for i,e in v.slashes do
+     local a,b=e.inst.Attachment0.Position,e.inst.Attachment1.Position
+     check(math.abs(initial[i].X-a.X)>.001,'Fire slash frozen at fixed aim')
+     check(near(b.X-a.X,40*.16) and math.max(math.abs(a.X),math.abs(b.X))<20,'Fire slash separated or overshot')
+    end
+    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
     local sourceFailed=0
     for _,sourceSlash in ipairs(fireLeft:GetChildren()) do
      if sourceSlash.Texture==unavailableSlash then sourceFailed+=1 end
@@ -234,8 +243,10 @@ for _,width in ipairs({1,7})do
       and near(first.Size.X,expectedSpan) and near(first.Size.Y,expectedRadius/(diamond and math.sqrt(2) or 1))
       and first.Shape==(diamond and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,
      'Crowded high-tier launch collar missing, oversized or emissive')
-    local size=first.Size
+    local size,pose=first.Size,first.CFrame.Position
     Visuals.Animate(r,r.born+.65,Vector3.zero,false,true,false,true)
+    -- The CFrame double does not compose the diamond's transform.
+    if not diamond then check(math.abs(first.CFrame.Position.Z-pose.Z)>.001,'Crowded band stuck') end
     check(near(first.Size.Y,size.Y),'Crowded collar pulses')
    else
     check(first.LocalTransparencyModifier==1,'Crowded starter or mid-tier shell became visible')
@@ -264,6 +275,11 @@ for _,width in ipairs({1,7})do
     if mode[3]==0 then
      check(root.Parent==nil and r.parts[2].LocalTransparencyModifier<1,'Quiet comfort retained template glare or hid the shaft')
      local first=r.parts[1]
+     if level>=80 and first.Shape==Enum.PartType.Cylinder then
+      local z=first.CFrame.Position.Z
+      Visuals.Animate(r,r.born+.93,Vector3.zero,mode[1],true,mode[2],true)
+      check(near(first.CFrame.Position.Z,z),'Reduced motion moved the band')
+     end
      if level>=80 then
       check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
        and near(first.Size.X,if level<90 then .45 elseif level<100 then .7 else 1.15)
@@ -486,6 +502,9 @@ for _,len in ipairs({40,.1,3.5,40}) do
  end
  for _,entry in ipairs(clipped.vfx.slashes) do
   local cap=math.min(5*.22,len*.08)
+  for _,a in {entry.inst.Attachment0,entry.inst.Attachment1} do
+   check(math.abs(a.Position.X)<=len*.5,'Fire slash past wall')
+  end
   check(near(entry.inst.CurveSize0,cap*15/23) and near(entry.inst.CurveSize1,-cap),
    'Clipping or extending the shaft left a stale ribbon curve')
  end
@@ -631,6 +650,10 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('travel*math.sin(age*5-off.phase)','0','Fire slash frozen at fixed aim'),
+ ('length*.065,width*.85','length*.95,width*8.5','Fire slash separated or overshot'),
+ ('if crowdedCollar then','if false then','Crowded band stuck'),
+ ('if crowdedCollar then','if launchCollar then','Reduced motion moved the band'),
  ('emitter.LightEmission=.35','emitter.LightEmission=-5','Negative imported emission darkened high-tier sparks'),
  ('source.Name=="CoreFlow",.18','source.Name=="CoreFlow",.55','High-tier ribbon contrast lost'),
  ('if not particles and em.Enabled then em:Clear() end','if not particles and em.Enabled and showSecondary==false then em:Clear() end','Point-blank cutoff left live smoke'),

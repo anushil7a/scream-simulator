@@ -5,7 +5,7 @@ import beam_silhouette as support
 R=Path(__file__).resolve().parents[1]
 source=(R/'src/StarterPlayer/StarterPlayerScripts/BeamVisuals.luau').read_text()
 # Secondary effects stay suppressed for crowded casts and the shooter's final tier.
-assert 'syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10))' in source
+assert 'syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10),age)' in source
 support.CHECKS=''
 def run(s):
     body=support.fixture(s)
