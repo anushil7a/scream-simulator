@@ -266,6 +266,18 @@ local starts=OverlapParams.new()
 starts.FilterType=Enum.RaycastFilterType.Include
 starts.FilterDescendantsInstances=fixed
 starts.RespectCanCollide=true
+local function checkFans(garden,soil)
+	local leaves=0
+	for _,item in garden:GetChildren() do
+		if item.Name=="Sword leaf" then
+			leaves+=1
+			local root=soil.CFrame:PointToObjectSpace(item.CFrame*V(0,-item.Size.Y/2,item.Size.Z/2))
+			assert(root.Y<soil.Size.Y/2 and root.Y>-.2 and math.abs(root.X)+item.Size.Z<soil.Size.X/2
+				and math.abs(root.Z)+item.Size.Z<soil.Size.Z/2 and not item.CanCollide,"Leaf outside bed")
+		end
+	end
+	assert(leaves==14,"Garden underplanting incomplete")
+end
 local plateau=world.AcademyPlateau0
 local ground=RaycastParams.new()
 ground.FilterType=Enum.RaycastFilterType.Include
@@ -282,16 +294,7 @@ for _,side in {"West","East","West promenade","Center promenade","East promenade
 	assert(tree:FindFirstChild("Pine trunk base").CanCollide and tree:FindFirstChild("Crown"))
 	local sink=soil.Position.Y+soil.Size.Y/2-tree:GetPivot().Y
 	assert(sink>.25 and sink<.5,"Tree root not bedded")
-	local leaves=0
-	for _,item in garden:GetChildren() do
-		if item.Name=="Sword leaf" then
-			leaves+=1
-			local root=soil.CFrame:PointToObjectSpace(item.CFrame*V(0,-item.Size.Y/2,item.Size.Z/2))
-			assert(root.Y<soil.Size.Y/2 and root.Y>-.2 and math.abs(root.X)+item.Size.Z<soil.Size.X/2
-				and math.abs(root.Z)+item.Size.Z<soil.Size.Z/2 and not item.CanCollide,"Leaf outside bed")
-		end
-	end
-	assert(leaves==14,"Garden underplanting incomplete")
+	checkFans(garden,soil)
 	for _,foot in {bed,garden["Seat plinth"]} do
 		assert(foot.CanCollide and foot.CanQuery)
 		for _,x in {-1,1} do for _,z in {-1,1} do
@@ -331,7 +334,8 @@ for _,side in {-1,1} do
 	for _,z in {-91,-86,-81} do
 		for offset=0,88 do
 			local x=-341+side*offset
-			floorAt(x,32*math.clamp((86-offset)/66,0,1),z)
+			local run=side==1 and 56 or 66
+			floorAt(x,32*math.clamp((20+run-offset)/run,0,1),z)
 			assert(not layout.InGardenPvpXZ(x,z),"Promenade entered PvP")
 		end
 	end
@@ -380,6 +384,47 @@ for _,piece in terrace:GetChildren() do
 end
 assert(flows==3)
 print("PASS terrace grade, promenade paving, groves and foam")
+
+-- Ground-level roads share the exact rectangles used by both maps.
+local walk=stage["Anthem walk"]
+assert(#layout.CourtWalks==6)
+for _,road in layout.CourtWalks do
+	local p=walk[road.name]
+	assert(table.find(layout.MapRoads,road) and p.Anchored and not p.CanCollide and not p.CanQuery
+		and (p.Position-V(road.x,.05,road.z)).Magnitude<.01
+		and (p.Size-V(road.width,.1,road.depth)).Magnitude<.01,"Court map drift: "..road.name)
+	-- Sweep along the long dimension, including the whole turning pocket.
+	local alongX=road.width>road.depth
+	local delta=alongX and V(road.width-.4,0,0) or V(0,0,road.depth-.4)
+	local size=alongX and V(.2,9,road.depth-.4) or V(road.width-.4,9,.2)
+	for _,dir in {-1,1} do
+		local hit=workspace:Blockcast(CFrame.new(road.x,5,road.z)-delta*(dir/2),size,delta*dir,params)
+		assert(not hit,road.name.." blocked by "..tostring(hit and hit.Instance))
+	end
+	for _,dx in {-.47,0,.47} do for _,dz in {-.47,0,.47} do
+		local x,z=road.x+dx*road.width,road.z+dz*road.depth
+		floorAt(x,0,z)
+		assert(not layout.InGardenPvpXZ(x,z),"Court entered PvP")
+	end end
+end
+local beds=0
+local overlap=OverlapParams.new()
+overlap.RespectCanCollide=true
+for _,g in stage:GetChildren() do
+	if g.Name~="Anthem grove" then continue end
+	beds+=1
+	local bed=g.Bed
+	overlap.FilterDescendantsInstances={g}
+	for _,p in workspace:GetPartBoundsInBox(bed.CFrame,bed.Size-V(.05,.05,.05),overlap) do
+		assert(not p:IsDescendantOf(world),"Bed overlaps "..p.Name)
+	end
+	assert(math.abs(bed.Position.Y-bed.Size.Y/2)<.01,"Floating bed")
+	local depth=g.Soil.Position.Y+g.Soil.Size.Y/2-g["Court pine"]:GetPivot().Y
+	assert(depth>0 and depth<.2,"Floating court planting")
+	checkFans(g,g.Soil)
+end
+assert(beds==6 and stage["Harbor bandstand"].Stage.CanCollide)
+print("PASS six mapped court lanes, 54 grade points and six planted beds")
 
 -- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
 local spawnEye=Vector3.new(-299.8766,40.5376,-247.9584)

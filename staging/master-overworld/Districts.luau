@@ -286,7 +286,7 @@ local function anthemColosseum(parent)
         block(model,"Plinth band",cover.CFrame*V(0,1.55,0),vec(12.25,.42,12.25),gold,mat.Metal,false)
         block(model,"Plinth capital",cover.CFrame*V(0,2.6,0),vec(12.7,.87,12.7),pale,mat.Limestone,false)
     end
-    block(model,"North approach",center*V(0,.05,-131),vec(26,.1,82),pale,mat.Limestone,false)
+    block(model,"North approach",center*V(0,.05,-127.5),vec(26,.1,75),pale,mat.Limestone,false)
     block(model,"West approach",center*V(-134,.05,0),vec(88,.1,26),pale,mat.Limestone,false)
     -- Narrow the paving through the diagonal arch, then rejoin the full coastal boulevard.
     local road=world.CoastArena
@@ -295,7 +295,7 @@ local function anthemColosseum(parent)
     block(model,"Coastal aisle",center*V(-100,.05,73.5),vec(12,.1,121),pale,mat.Limestone,false)
     for _,sign in {-1,1} do
         block(model,"Coast border",center*V(-100+sign*5.4,.1,73.5),vec(.9,.08,121),teal,mat.Concrete,false)
-        block(model,"North border",center*V(sign*12,.1,-131),vec(1,.08,82),teal,mat.Concrete,false)
+        block(model,"North border",center*V(sign*12,.1,-127.5),vec(1,.08,75),teal,mat.Concrete,false)
         block(model,"West border",center*V(-134,.1,sign*12),vec(88,.08,1),teal,mat.Concrete,false)
     end
 end
@@ -552,6 +552,17 @@ local function nexusPlazaTrees(parent)
     end
 end
 
+local function swordFan(model,root,reach)
+    for i=0,6 do
+        local outer=i<4
+        local tilt=outer and .46 or 1.04
+        local length=reach-.15*(i%3)
+        local color=outer and Color3.fromRGB(52,117,83) or Color3.fromRGB(136,169,71)
+        local frame=root*CF(0,outer and i*math.pi/2 or i*2*math.pi/3+.6,0)*CF(tilt,0,0)*V(0,.26,-length/2)
+        block(model,"Sword leaf",frame,vec(outer and .92 or .66,.52,length),color,Enum.Material.SmoothPlastic,false,true)
+    end
+end
+
 -- Leave the central axis and the angled Rookie walk open.
 local function listeningGarden(parent,side,x,z,height,yaw)
     local model=group(parent,side.." listening garden")
@@ -567,14 +578,7 @@ local function listeningGarden(parent,side,x,z,height,yaw)
     -- Small fans of leaves keep the silhouette without four more full shrub unions.
     for _,sign in {-1,1} do
         local root=origin*V(inward*.85,1.65,sign*4.65)*CF(0,yaw+sign,0)
-        for i=0,6 do
-            local outer=i<4
-            local tilt=outer and .46 or 1.04
-            local length=(sign==inward and 2.75 or 2.35)-.15*(i%3)
-            local color=outer and Color3.fromRGB(52,117,83) or Color3.fromRGB(136,169,71)
-            local frame=root*CF(0,outer and i*math.pi/2 or i*2*math.pi/3+.6,0)*CF(tilt,0,0)*V(0,.26,-length/2)
-            block(model,"Sword leaf",frame,vec(outer and .92 or .66,.52,length),color,mat.SmoothPlastic,false,true)
-        end
+        swordFan(model,root,sign==inward and 2.75 or 2.35)
     end
     local seat=origin*V(inward*6.45,0,0)*CF(0,math.pi/2,0)
     block(model,"Seat plinth",seat*V(0,.64,0),vec(9,1.28,2),jade,mat.Slate,true)
@@ -604,14 +608,19 @@ local function tideGallery(parent)
     piece("Eave seam",0,49.2,0,.65,1.65,25.4,ink,mat.Metal,false)
     piece("Watch rail",0,33.35,13,40,2.7,2,jade,mat.Slate,true)
     piece("Watch cap",0,34.83,13,40,.26,2.4,gold,mat.Metal,false)
-    local angle=math.atan(32/66)
-    local span=math.sqrt(66^2+32^2)
     for _,s in {-1,1} do
-        block(model,"Concourse slope",center*V(s*53,16,0)*CF(0,-s*math.pi/2,0),
-            vec(28,32,66),stone,mat.Limestone,true,true)
+        -- Stop short of the garden wall so the east foot has room for a full turn.
+        local run=s==1 and 56 or 66
+        local mid=s*(20+run/2)
+        local angle=math.atan(32/run)
+        local span=math.sqrt(run^2+32^2)
+        block(model,"Concourse slope",center*V(mid,16,0)*CF(0,-s*math.pi/2,0),
+            vec(28,32,run),stone,mat.Limestone,true,true)
         local function slope(name,dy,z,length,height,depth,color,material,solid)
-            block(model,name,center*V(s*53,16+dy,z)*CF(0,0,-s*angle),
-                vec(length,height,depth),color,material,solid)
+            -- Cut the lower end of the rail back from the flat turning lane.
+            local inset=z==13 and 1 or 0
+            block(model,name,center*V(mid,16+dy,z)*CF(0,0,-s*angle)*V(-s*inset,0,0),
+                vec(length-2*inset,height,depth),color,material,solid)
         end
         slope("Slope runner",.05,0,span-.16,.08,12,paving,mat.Pavement,false)
         for _,z in {-1,1} do
@@ -625,8 +634,8 @@ local function tideGallery(parent)
         slope("Parapet cap",2.78,13,span-.8,.26,2.3,gold,mat.Metal,false)
         slope("Front stringcourse",-2.1,14.16,span-6,1.1,.45,jade,mat.Slate,false)
         for i=0,3 do
-            local x=20+i*17
-            local y=32-(x-20)*32/66
+            local x=20+i*(s==1 and 14 or 17)
+            local y=32-(x-20)*32/run
             piece("Ramp pier",s*x,(y+3)/2,13.8,2.5,y+3,2.8,ink,mat.Slate,true)
             piece("Copper saddle",s*x,y+3.18,13.8,2.8,.36,3.1,gold,mat.Metal,false)
         end
@@ -694,6 +703,122 @@ local function tideGallery(parent)
         spray.Squash=NumberSequence.new(-1.6)
         spray.Transparency=NumberSequence.new(.22,.55)
         spray.Parent=lip
+    end
+end
+
+local function anthemWalk(parent)
+    local model=group(parent,"Anthem walk")
+    local mat=Enum.Material
+    local jade=Color3.fromRGB(43,96,99)
+    local gilt=Color3.fromRGB(220,159,74)
+    local ivory=Color3.fromRGB(228,216,182)
+    local wine=Color3.fromRGB(138,49,68)
+    local layout=require(game.ReplicatedStorage.Shared.CompactLayout)
+    for _,road in layout.CourtWalks do
+        block(model,road.name,V(road.x,.05,road.z),vec(road.width,.1,road.depth),pale,mat.Limestone,false)
+    end
+    -- Leave the border open at each junction and move the sign onto the verge.
+    for _,id in {"WestGardenGardensSign","WestGardenGardensPost0","WestGardenGardensPost1"} do
+        parent.Parent[id].Position+=vec(0,0,12)
+    end
+    for _,edge in {{-489,-441,-58},{-427,-265,-58},{-475,-343,-46},{-317,-251,-46}} do
+        local a,b,z=table.unpack(edge)
+        block(model,"Jade curb",V((a+b)/2,.14,z),vec(b-a,.08,1),jade,mat.Concrete,false)
+    end
+    for _,x in {-488,-476} do
+        block(model,"Shore curb",V(x,.14,8.5),vec(1,.08,107),jade,mat.Concrete,false)
+    end
+    for _,x in {-434,-330,-258,-482} do
+        local tile=V(x,.14,-52)*CF(0,math.pi/4,0)
+        block(model,"Crossing tile",tile,vec(8,.08,8),jade,mat.Slate,false)
+        for j=-1,1 do
+            block(model,"Meter key",V(x+j*1.5,.21,-52),vec(.86,.06,j==0 and 6 or 3),gilt,mat.Metal,false)
+        end
+    end
+
+    -- Read the fork from either direction without placing a post in the walking lane.
+    local world=parent.Parent
+    local post=V(-491,0,-61)
+    block(model,"Signal mast",post*V(0,7.5,0),vec(1.6,15,1.6),ink,mat.Metal,true)
+    block(model,"Signal cap",post*V(0,15.3,0),vec(2.1,.6,2.1),gilt,mat.Metal,false)
+    for _,turn in {{0,"NEXUS  →"},{-math.pi/2,"←  WEST GATE"}} do
+        local frame=post*CF(0,turn[1],0)*V(8.8,12.25,0)
+        local sign=block(model,"Direction",frame,vec(16,4,.65),jade,mat.Metal,true)
+        block(model,"Hanger",frame*V(0,2.24,0),vec(17,.48,.8),gilt,mat.Metal,false)
+        local gui=world.WestGardenGardensSign.LandmarkSign:Clone()
+        gui.Face=turn[1]==0 and Enum.NormalId.Back or Enum.NormalId.Front
+        gui.LandmarkTitle.Text=turn[2]
+        gui.Parent=sign
+    end
+
+    local bridge=world.WestGardenDescent
+    bridge.Color,bridge.Material=pale,mat.Limestone
+    for _,s in {-1,1} do
+        world["WestGardenRail"..s].Color=jade
+        world["WestGardenRailCap"..s].Color=gilt
+        block(model,"Bridge stringer",bridge.CFrame*V(s*12.35,-1.28,0),vec(1.2,.56,145),ink,mat.Metal,false)
+    end
+    for i=0,2 do
+        local pier=world["WestGardenPier"..i]
+        pier.Color,pier.Material=jade,mat.Slate
+        local h=pier.Size.Y
+        block(model,"Bridge shoe",pier.CFrame*V(0,1-h/2,0),vec(18.4,2,4.4),ink,mat.Slate,false)
+        block(model,"Pier band",pier.CFrame*V(0,h/2-2.3,0),vec(18.4,.6,4.4),gilt,mat.Metal,false)
+    end
+
+    -- Frame the two ramp mouths, keeping both gate sightlines open.
+    for i,bed in {{-391,-65,20,0},{-292,-65,16,0},{-453,-81,21,.6},
+        {-478,-89,18,0},{-463,12,24,1.2},{-274,-35,15,0}} do
+        local x,z,h,yaw=table.unpack(bed)
+        local frame=V(x,0,z)*CF(0,yaw,0)
+        local island=group(parent,"Anthem grove")
+        block(island,"Bed",frame*V(0,.68,0),vec(21,1.36,10),jade,mat.Slate,true)
+        block(island,"Coping",frame*V(0,1.5,0),vec(21.3,.28,10.3),ivory,mat.Limestone,false)
+        block(island,"Soil",frame*V(0,1.71,0),vec(20,.14,9),Color3.fromRGB(97,132,73),mat.Grass,false)
+        local side=i%2==0 and -1 or 1
+        plantTree(island,side==1 and "Overlook" or "Plaza","Court pine",frame*V(side*4,1.67,0)*CF(0,i*1.8,0),h)
+        swordFan(island,frame*V(-side*6,1.58,0)*CF(0,i*.7,0),3.6)
+        swordFan(island,frame*V(-side*1.7,1.58,0)*CF(0,i,0),2.95)
+    end
+
+    -- A small open bandstand under a striped, pitched awning at the coastal fork.
+    local band=group(parent,"Harbor bandstand")
+    local origin=V(-451,0,-19)*CF(0,.24,0)
+    local function piece(name,x,y,z,w,h,d,color,material,solid)
+        return block(band,name,origin*V(x,y,z),vec(w,h,d),color,material,solid)
+    end
+    block(band,"Forecourt",V(-454,.05,-34),vec(28,.1,22),pale,mat.Limestone,false)
+    for _,x in {-467,-441} do
+        block(band,"Stage border",V(x,.14,-35),vec(1,.08,20),jade,mat.Concrete,false)
+    end
+    piece("Dais",0,.47,0,26,.94,20,jade,mat.Slate,true)
+    piece("Stage",0,1.02,0,26.5,.16,20.5,ivory,mat.Limestone,true)
+    piece("Step",0,.26,-11.5,19,.52,3,ivory,mat.Limestone,true)
+    for _,s in {-1,1} do
+        for _,z in {-8,8} do
+            piece("Socket",s*11,2.1,z,2.6,2,2.6,jade,mat.Slate,true)
+            piece("Mast",s*11,9.05,z,1.3,11.9,1.3,ink,mat.Metal,true)
+            piece("Ferrule",s*11,14.65,z,1.85,.7,1.85,gilt,mat.Metal,false)
+        end
+        piece("Rafter",s*11,15.55,0,2,1.1,23,ink,mat.Metal,true)
+        piece("Bench",s*8.6,1.92,0,2,1.64,9.5,jade,mat.Slate,true)
+        piece("Bench slats",s*8.6,2.94,0,2.6,.4,10,brass,mat.Wood,true)
+        local slope=origin*V(s*7,17.45,0)*CF(0,0,-s*.34)
+        for i=-2,2 do
+            block(band,"Canvas",slope*V(0,0,i*4.8),vec(14.86,.54,4.8),i%2==0 and wine or ivory,mat.Fabric,true)
+        end
+        piece("Fascia",s*14,14.79,0,.55,.84,24.3,gilt,mat.Metal,false)
+    end
+    piece("Ridge",0,20,0,.86,.9,25,gilt,mat.Metal,false)
+    piece("Organ case",0,4,8,20.7,5.8,2.6,ink,mat.Slate,true)
+    piece("Key bed",0,4.2,6,15,.8,1.6,ivory,mat.Limestone,true)
+    for _,key in {-6,-4,-1,1,3,6} do
+        piece("Sharp",key,4.72,6.25,.54,.24,1,ink,mat.Slate,false)
+    end
+    for i=-5,5 do
+        local h=10-math.abs(i)*1.28
+        piece("Organ pipe",i*1.58,6.9+h/2,8,1.26,h,1.6,gilt,mat.Metal,true)
+        piece("Pipe mouth",i*1.58,6+h,7.16,.86,.55,.1,ink,mat.Metal,false)
     end
 end
 
@@ -928,6 +1053,7 @@ return function(parent)
     renewCoastalPalms(parent)
     stormbreakApproach(parent)
     anthemColosseum(parent)
+    anthemWalk(parent)
     titanResonator(parent)
     amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end

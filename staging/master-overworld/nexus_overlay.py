@@ -33,9 +33,10 @@ def apply(server: Path, client: Path):
         copyfile(Path(__file__).with_name(name), server / name)
     # Draw the minimap from the same rectangles as the promenade paving.
     replace_once(server.parent / "ReplicatedStorage/Shared/CompactLayout.luau", "return Layout", """Layout.NexusWalks={}
-local function path(name,x0,z0,x1,z1)
+Layout.CourtWalks={}
+local function path(name,x0,z0,x1,z1,court)
  local road={name=name,x=(x0+x1)/2,z=(z0+z1)/2,width=x1-x0,depth=z1-z0}
- table.insert(Layout.NexusWalks,road)
+ table.insert(court and Layout.CourtWalks or Layout.NexusWalks,road)
  table.insert(Layout.MapRoads,road)
 end
 path("Record walk",-469,-167,-142,-155)
@@ -48,7 +49,15 @@ path("Beach landing",-509,-113,-497,-102)
 path("Garden turn",-154,-177,-142,-167)
 path("Garden gallery",-154,-189,-82,-177)
 path("Garden landing",-98,-177,-82,-170)
-table.insert(Layout.MapRoads,{name="Cascade terrace",x=-341,z=-86,width=172,depth=28})
+path("Anthem walk",-489,-59,-251,-45,true)
+path("East turn",-265,-92,-251,-59,true)
+path("West turn",-441,-92,-427,-59,true)
+path("Sea walk",-489,-45,-475,62,true)
+path("Shore landing",-508,62,-475,76,true)
+path("West gate turn",-508,76,-494,107,true)
+table.insert(Layout.MapRoads,{name="Cascade terrace",x=-346,z=-86,width=162,depth=28})
+table.insert(Layout.MapRoads,{name="North gate",x=-330,z=-7.5,width=26,depth=75})
+table.insert(Layout.MapRoads,{name="West gate",x=-464,z=120,width=88,depth=26})
 table.insert(Layout.MapRoads,{name="Garden descent",x=-90,z=-120,width=36,depth=100})
 return Layout""")
     geometry = server / "Map10FinishGeometry.luau"

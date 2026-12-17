@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## Anthem walk · Nexus to the west gate - December 17, 2026
+
+Local pair 0464a3cb9ebf, rollback aa9266e. From the waterfall take the jade-edged walk under the West Gate sign, turn left along the bridge and continue around its foot. The return sign points to the two Nexus ramps. The east foot now has 15 studs beside the garden wall. A walk at X −257 formerly stopped at Z −71.4 against the parapet. At the west fork, a striped bandstand with brass organ pipes and benches marks the turn. It is scenery. No new interaction or music.
+
+A had a planter touching the stage and a confusing fork. B added signs but one tree blocked the view and a rail projected into the turn. C cleared both. In Studio, 21 scripted walking legs including both slopes, the north entry and both west gate directions passed without jumps. D kept the routes and replaced six shrubs with the listening garden's leaf fans. Independent code and visual reviews passed after recheck. D also passed the east climb, west descent, gate and stage walks. Server checks covered six roads both ways, 54 grade samples, planting and 534 slope samples. Moving pavement, blocking a turn, overlapping a bed, lifting a bed or detaching a leaf each failed the intended check. Colosseum, civic trees, rookie court, Meridian entry and Titan gallery probes passed.
+
+Desktop and Galaxy A06 simulation matched 27 roads on the running minimap and a constructed full map. On the Galaxy profile looking from (−386,11,−41) toward (−474,10,−10), temporarily removing all six groves reduced triangles/draws from 143822/218 to 107474/209 in C and 108906/215 to 88290/209 in D. Restoring them restored the counts. Compare the within-session differences because the background varied. No hardware FPS claim.
+
+Full build passed 29 pure/synthetic and 177 mocked suites, 100 production compiles and local builds. Current minimap passed 17 negative controls. Running compact_city_map.py directly used the wrong boss catalog. Its intended preserved_compact.py runner passed all 11 historical suites against archived sources. Local evidence in build/AnthemWalk-0464a3cb9ebf.
+
+Next test whether first-time players can follow the small Nexus sign on a phone, distinguish the decorative pavilion from a shop, and reach the beach. The waterline view looking north from (−526,8,87) shows a long empty brown strip beside the ramp. Prioritize its shoreline while keeping the walk open. Physical devices, hosted travel, real voice and multiplayer remain open.
+
 ## HUD · Boss names near the top edge - December 17, 2026
 
 Overworld, local pair 4ce274a1d079, rollback 1b73547. At camera (-342,21,72) facing (-329,6,109), Aurelia's 66px display had just 21px above its bottom anchor. Only the gold strip showed. On the iPad profile facing (-324,6,109) the first line was cut. The local plate now drops just enough to clear the top by 4px, up to half the projected gap to the boss core. The original position returns as the camera levels out. Native walls still obscure the plate. When the boss is partly out of frame, the cap lets the label leave the screen. Side edges and every animated crest position remain unchecked.
