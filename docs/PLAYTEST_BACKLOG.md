@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Resonance Hall concert approach - December 17, 2026
+
+Local pair 4e8cbb30ad3b, rollback 3fcdb30. Seven illuminated pipes rise from the stage roof. Six existing cabinets carry meter strips. Pairs of floor marks lead toward the first record. A four-color axis probe in Studio showed that the top face runs toward -Z across the canvas and +X down it. The previous grooves followed the wrong axes. A top view now shows all nine pairs centered and the violet, amber and ice bands running along their intended lanes. No gameplay route, beam query, solid footprint or Overworld binary changed.
+
+Trial A covered speaker cones at some angles. Removing the central overlay on driver faces fixed it. Terra flagged the flat hanging speakers in B. C restores dark cabinets and three separated grilles. Independent screenshot and code re-reviews passed. Compare at default desktop spawn, the rally camera (0,7,332) facing (0,6,200) and the stage camera (0,12,-210) facing (0,43,-380). Automatic desktop graphics at spawn measured 30,917 triangles / 118 draws before, 30,907 / 140 in B and 30,865 / 133 in C. Combining trim in the gradients saved seven draws against B. The extra 15 over baseline and the 160-stud meter cutoff still need a physical phone check. These are viewport samples, not FPS measurements.
+
+Local Studio passed 39 trim/inlay checks, 138 mounts, 189 return sightlines and the landscape A16 (NOTICE visible) and iPhone 13 (shortcut hidden) entrance probes. Reversing the canvas axes, shifting a pipe off the roof, covering a driver and moving a marking into the lane each failed the expected check. Restoring passed. The standalone draft had 559 parts and 64 solids. Eight walking legs, eight rail jumps and four marked route legs passed. The scripted training walk took 2.63 seconds. Local verification with --build passed 29 pure/synthetic suites, 177 mocked suites, 100 production compiles and the requested builds. Next check the return approach in motion and the stage against live crossing Beams. Real hardware, voice and hosted sessions remain open.
+
 ## Hall warning at phone spawn - December 17, 2026
 
 Local pair ee69225a1f84, rollback aaaae3f. In Studio's landscape Galaxy A16 simulator, tap Beams with no mic and immediately run StudioHallEntrancePhone on the client. Require shortcut=NOTICE for this case. At Y 14.55 the check failed because QuestsToggle covered "PvP PAST CYAN LINE". Raising the board to 16.85 keeps the same mast footprint and part count. The rebuilt Hall passed both the hidden and NOTICE cases. On the simulated iPhone 13 the warning used a separate toast and the shortcut stayed hidden.

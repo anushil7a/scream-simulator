@@ -127,10 +127,51 @@ local function returnBaffle(cabinet,side)
 end
 
 local cabinetBlue=Color3.fromRGB(43,50,86)
+-- Fixed-size backlit panels add no collision or per-frame updates.
+local function panel(part,face,w,h)
+ local gui=Instance.new("SurfaceGui")
+ gui.Name="Marquee"
+ gui.Face=face
+ gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+ gui.CanvasSize=Vector2.new(w,h)
+ gui.LightInfluence=0
+ gui.Active=false
+ gui.Parent=part
+ return function(x,y,width,height,color)
+  local frame=Instance.new("Frame")
+  frame.BorderSizePixel=0
+  frame.BackgroundColor3=color
+  frame.Position=UDim2.fromScale(x,y)
+  frame.Size=UDim2.fromScale(width,height)
+  frame.Parent=gui
+  return frame
+ end
+end
+
+local violet=Color3.fromRGB(168,131,248)
+local ice=Color3.fromRGB(79,195,237)
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
  local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true)
  if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
+ -- Meter strips flank the drivers on the approach. Leave the reverse arrows clear.
+ if z>100 and math.abs(x)<60 then
+  local meter=panel(cabinet,Enum.NormalId.Back,256,192)
+  cabinet.Marquee.MaxDistance=160
+  local tint=x<0 and violet or ice
+  -- A full panel in front of the cones can hide them at oblique angles.
+  if face<0 then meter(.045,.09,.91,.86,ink) end
+  for _,side in {-1,1} do
+   for i=0,6 do
+    meter(.44+side*.31,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint)
+   end
+  end
+  if face<0 then
+   for i,h in { .22,.44,.65,.38,.14 } do
+    meter(.305+i*.056,.53-h/2,.042,h,trim)
+   end
+  end
+ end
  -- Both styles use the solid cabinet as the baffle.
  local front=z+face*depth/2
  local accent=x<0 and Color3.fromRGB(98,54,147) or Color3.fromRGB(34,123,157)
@@ -262,7 +303,27 @@ box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false)
 box(stage,"StageApron",0,19,stageZ-24,284,2,48,trim,false)
 box(stage,"StageBack",0,48.5,stageZ-51,220,61,6,ink,false)
 box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
-box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
+local brow=box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
+local browLight=panel(brow,Enum.NormalId.Back,512,16)
+Instance.new("UIGradient",browLight(0,0,1,1,paper)).Color=ColorSequence.new(violet,ice)
+-- Consolidating the speaker stacks leaves room for seven pipes above the canopy.
+for i,h in {24,43,72,96,64,46,19} do
+ local x=(i-4)*19
+ local pipe=box(stage,"Resonator",x,101+h/2,stageZ-29,16,h,14,ink,false)
+ local light=panel(pipe,Enum.NormalId.Back,64,256)
+ local tint=violet:Lerp(ice,(i-1)/6)
+ local wash=Instance.new("UIGradient",light(.08,0,.84,1,paper))
+ wash.Rotation=90
+ -- Bake the cap and reveal into the wash to avoid a second draw per pipe.
+ wash.Color=ColorSequence.new({
+  ColorSequenceKeypoint.new(0,i==4 and gold or paper),
+  ColorSequenceKeypoint.new(1.8/h,paper),
+  ColorSequenceKeypoint.new(2/h,ink),
+  ColorSequenceKeypoint.new(4/h,ink),
+  ColorSequenceKeypoint.new(4.2/h,tint),
+  ColorSequenceKeypoint.new(1,slate),
+ })
+end
 box(stage,"DisplayCabinet",0,55,stageZ-43,142,53,5,slate,false)
 box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,ink,false)
 for _,side in {-1,1} do
@@ -270,37 +331,18 @@ for _,side in {-1,1} do
  local low=Vector3.new(side*139,20,front)
  local high=Vector3.new(side*80,98,front)
  stageBar(stage,"CanopyColumn",low,high,13,10,shell)
- stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4.2),high+Vector3.new(0,0,4.2),3,2,fascia)
+ local bevel=stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4.2),high+Vector3.new(0,0,4.2),3,2,fascia)
+ local strip=panel(bevel,Enum.NormalId.Back,256,8)
+ strip(.02,0,.96,1,side<0 and violet or ice)
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
- for i=0,3 do
-  box(stage,"LineArrayCabinet",side*(97-i*.8),60-i*6,stageZ-18+i*.6,17,5.5,8,ink,false)
-  box(stage,"LineArrayGrille",side*(97-i*.8),60-i*6,stageZ-13.8+i*.6,14,3.6,.4,trim,false)
+ box(stage,"LineArrayCabinet",side*97,51,stageZ-18,17,24,8,ink,false)
+ for i=-1,1 do
+  box(stage,"LineArrayGrille",side*97,51+i*7,stageZ-13.8,14,4,.4,trim,false)
  end
 end
--- The arena is an open-air venue. Backlit tower faces use fixed-size, static
--- panels so the distant windows need no extra collision or per-frame updates.
-local function panel(part,face,w,h)
- local gui=Instance.new("SurfaceGui")
- gui.Name="Marquee"
- gui.Face=face
- gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
- gui.CanvasSize=Vector2.new(w,h)
- gui.LightInfluence=0
- gui.Active=false
- gui.Parent=part
- return function(x,y,width,height,color)
-  local frame=Instance.new("Frame")
-  frame.BorderSizePixel=0
-  frame.BackgroundColor3=color
-  frame.Position=UDim2.fromScale(x,y)
-  frame.Size=UDim2.fromScale(width,height)
-  frame.Parent=gui
- end
-end
-local violet=Color3.fromRGB(168,131,248)
-local ice=Color3.fromRGB(79,195,237)
+
 local function tower(x,z,y,width,accent,style)
  local body=block(stage,"SoundTower",Vector3.new(width,y+90,width*.75),
   CFrame.lookAt(Vector3.new(x,y/2-45,z),Vector3.new(0,y/2-45,0)),Color3.fromRGB(40,48,83),false)
@@ -482,7 +524,8 @@ score.Name="VinylInlays"
 score.Face=Enum.NormalId.Top
 score.Active=false
 score.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
-score.CanvasSize=Vector2.new(hall.width,hall.depth)
+-- Roblox Top runs toward -Z across the canvas and +X down it.
+score.CanvasSize=Vector2.new(hall.depth,hall.width)
 score.LightInfluence=.45
 score.Parent=arena.ArenaFloor
 for _,bay in ipairs(Layout.Bays) do
@@ -490,7 +533,7 @@ for _,bay in ipairs(Layout.Bays) do
   local ring=Instance.new("Frame")
   ring.AnchorPoint=Vector2.new(.5,.5)
   ring.BackgroundTransparency=1
-  ring.Position=UDim2.fromScale(.5+bay.x/hall.width,.5+bay.z/hall.depth)
+  ring.Position=UDim2.fromOffset(hall.depth/2-bay.z,hall.width/2+bay.x)
   ring.Size=UDim2.fromOffset(radius*2,radius*2)
   Instance.new("UICorner",ring).CornerRadius=UDim.new(.5,0)
   local groove=Instance.new("UIStroke")
@@ -499,6 +542,19 @@ for _,bay in ipairs(Layout.Bays) do
   groove.Transparency=i==1 and .56 or .75
   groove.Parent=ring
   ring.Parent=score
+ end
+end
+-- Paired fader ticks lead from the rally point to the first record.
+for _,side in {-1,1} do
+ for i,length in {4,8,12,7,3} do
+  local tick=Instance.new("Frame")
+  tick.Name="FaderTick"
+  tick.AnchorPoint=Vector2.new(.5,.5)
+  tick.Position=UDim2.fromOffset(hall.depth/2-(291-i*5),hall.width/2+side*(21+length/2))
+  tick.Size=UDim2.fromOffset(2,length)
+  tick.BorderSizePixel=0
+  tick.BackgroundColor3=side<0 and violet or ice
+  tick.Parent=score
  end
 end
 local bays={}

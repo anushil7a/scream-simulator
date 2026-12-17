@@ -164,7 +164,45 @@ local approach=Vector3.new(0,3,layout.Apron.startZ-9)
 local pocket=Vector3.new(-28,3,layout.Hall.depth/2-47)
 assert(not workspace:Blockcast(CFrame.new(approach),Vector3.new(4,5,4),pocket-approach,params),"West cover route obstructed")
 local vinyl=arena.ArenaFloor.VinylInlays
-assert(not vinyl.Active and not vinyl.AlwaysOnTop and #vinyl:GetChildren()==2*#layout.Bays)
+assert(not vinyl.Active and not vinyl.AlwaysOnTop and vinyl.Face==Enum.NormalId.Top)
+local floor=arena.ArenaFloor
+assert(vinyl.CanvasSize==Vector2.new(floor.Size.Z,floor.Size.X),"Top canvas axes reversed")
+local rings,ticks={},0
+for _,marking in vinyl:GetChildren() do
+    local x=marking.Position.Y.Offset-floor.Size.X/2
+    local z=floor.Size.Z/2-marking.Position.X.Offset
+    if marking.Name=="FaderTick" then
+        assert(math.abs(x)-marking.Size.Y.Offset/2>19 and z>260 and z<289,"Fader crosses route or groove")
+        ticks+=1
+    else
+        local key=x..","..z
+        rings[key]=(rings[key] or 0)+1
+    end
+end
+assert(ticks==10 and #vinyl:GetChildren()==2*#layout.Bays+ticks)
+for _,bay in layout.Bays do
+    assert(rings[bay.x..","..bay.z]==2,"Grooves off record center")
+end
+local pipes,meters=0,0
+for _,part in arena:GetDescendants() do
+    if part.Name=="Resonator" then
+        stack(stage.Canopy,part)
+        local offset=(part.Position-stage.Canopy.Position):Abs()+part.Size/2
+        assert(offset.X<=stage.Canopy.Size.X/2 and offset.Z<=stage.Canopy.Size.Z/2,"Pipe off roof")
+        assert(part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery)
+        pipes+=1
+    elseif part.Name=="SpeakerCover" and part:FindFirstChild("Marquee") then
+        local face=part.Marquee
+        assert(face.Face==Enum.NormalId.Back and not face.Active and not face.AlwaysOnTop and face.MaxDistance==160)
+        if part.Position.Z>224 then
+            for _,strip in face:GetChildren() do
+                assert(strip.Position.X.Scale+strip.Size.X.Scale<.35 or strip.Position.X.Scale>.65,"Meter hides driver")
+            end
+        end
+        meters+=1
+    end
+end
+assert(pipes==7 and meters==6,"Missing arrival trim")
 local towers=0
 for _,p in stage:GetChildren() do
     if p.Name~="SoundTower" then continue end
