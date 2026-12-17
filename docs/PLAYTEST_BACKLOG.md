@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Nexus south promenade - December 17, 2026
+
+Local pair 63a595bb233e, rollback ff2e1dd. Behind the shops, blank walls and open canopy gaps faced a bare plateau. The counters still open north. Follow the brick walk east from (-390,38,-161) and look north for the dispatch crest, enamel spectrum and vinyl relief. Two nine-stud returns join the spawn avenue. The ranks now read from either side.
+
+Terra flagged repeated murals and flat windows in A. B differentiates all three backs and moves the center tree away from the wide view. Sol and Terra approved B after code and Studio screenshot review, including simulated iPhone 13. At (-250,38,-174) the tree can still obscure the Atelier mural. At (-309,60,-116) facing (-305,39,-199), three warmed automatic desktop samples went from 220,563–221,105 triangles / 365 draws to 229,769–231,531 / 365–368. Early B samples reached 292,381 / 541. Check performance on hardware before drawing FPS conclusions.
+
+Studio passed check_nexus_storefronts, check_civic_trees and check_rookie_court. A raised transom, queryable relief, stale reverse rank and obstruction at (-341,35,-207) each failed the expected check. Restored probes passed. Scripted walks at X -341 and -291 took 5.7 seconds each and across Z -161 took 11.2 seconds without jumps. A repeat sampled 671 frames without a new crown bounding box crossing the camera-to-head line on that path. Full local verification passed 29 pure/synthetic suites, 177 mocked suites, 100 production compiles and builds. Still check orbiting next to the planters, phone and controller traversal and multiplayer ranks. Next inspect the promenade ends and remaining bare plateau toward the coast.
+
 ## Portal sightlines during camera zoom - December 17, 2026
 
 Local pair 29ec5810298f, rollback e0cfb83. At Hall spawn, the previous near fade cleared the camera at minimum zoom 12, 16 and 20. At 22, 24 and 30 the spiral reappeared between the camera and avatar. The fix tests the segment from the camera to its focus against each portal in its own local coordinates. It hides only the client iris when that segment crosses the opening, retaining the near fade, frame, lights, travel prompt and server checks. The extra half-stud exit margin limits toggling near the rim.

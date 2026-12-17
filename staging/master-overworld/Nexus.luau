@@ -36,9 +36,9 @@ local function lot(root, name, x, z)
 	return model, piece
 end
 
-local function inscription(part, words)
+local function inscription(part, words, face)
 	local surface = Instance.new("SurfaceGui")
-	surface.Face = Enum.NormalId.Front
+	surface.Face = face or Enum.NormalId.Front
 	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	surface.PixelsPerStud = 30
 	surface.MaxDistance = 115
@@ -92,12 +92,14 @@ local function atelierFixtures(part)
 	end
 end
 
+local spectrum = {rgb(226,171,91),rgb(214,117,127),rgb(159,120,197),rgb(111,147,209),
+	rgb(98,179,182),rgb(135,183,140)}
+
 local function colourFixtures(part)
 	local backing = rgb(46,45,65)
 	part("Spectrum sample frame",v(13.5,4.25,.42),v(0,6.36,7.45),backing,mat.Metal)
 	part("Spectrum sample sill",v(13.5,.28,1.3),v(0,4.47,7.1),ivory,mat.Limestone)
-	for i,color in ipairs({rgb(226,171,91),rgb(214,117,127),rgb(159,120,197),rgb(111,147,209),
-		rgb(98,179,182),rgb(135,183,140)}) do
+	for i,color in ipairs(spectrum) do
 		local x=(i-3.5)*1.92
 		part("Spectrum enamel sample",v(1.57,2.75,.24),v(x,6.38,7.10),color,mat.SmoothPlastic,
 			false,CFrame.Angles(0,0,math.rad(-8)))
@@ -166,6 +168,54 @@ local function exchangeFixtures(part)
 	end
 end
 
+-- The south promenade sees the backs of the counters. Carry each shop's
+-- palette around the corner without suggesting a second entrance.
+local function soundWall(part, name, theme, accent)
+	local trim = theme and theme.frame or copper
+	local frame = theme and theme.front or ink
+	part("Gallery transom",v(28.1,.9,11.6),v(0,9.05,3.45),frame,mat.Metal)
+	part("Gallery fascia",v(30.5,.26,.2),v(0,10.32,9.86),trim,mat.Metal)
+	part("Record sleeve",v(25,6,.24),v(0,4.65,9.32),frame,mat.Metal)
+	part("Display sill",v(26,.46,.76),v(0,1.42,9.58),trim,mat.Metal)
+	if name=="ColourHouse" then
+		for i,color in spectrum do
+			local x=(i-3.5)*3.58
+			part("Spectrum relief",v(2.85,5.1-math.abs(x)*.27,.16),v(x,4.65,9.52),color,
+				mat.SmoothPlastic,false,CFrame.Angles(0,0,math.rad(-16)))
+		end
+	elseif name=="QuestExchange" then
+		for i,size in {4.15,3.25,1.6} do
+			part("Dispatch seal",v(size,size,.12),v(0,4.65,9.38+i*.12),i==2 and frame or ivory,
+				mat.Metal,false,CFrame.Angles(0,0,math.pi/4))
+		end
+		for _,side in {-1,1} do
+			for i=1,3 do
+				local width=9-i*1.55
+				part("Dispatch wing",v(width,.62,.15),v(side*(3.5+width/2),6.75-i,9.515),
+					i==1 and ivory or trim,mat.Metal,false,CFrame.Angles(0,0,side*.16))
+			end
+		end
+	else
+		local face=CFrame.Angles(0,math.pi/2,0)
+		local colors={trim,rgb(25,34,45),accent,ivory}
+		for i,diameter in {6,5.4,2.7,1.1} do
+			part("Vinyl relief",v(.12,diameter,diameter),v(0,4.65,9.38+i*.12),colors[i],mat.SmoothPlastic,false,face).Shape=Enum.PartType.Cylinder
+		end
+		for _,side in {-1,1} do
+			for i,h in {4.4,1.8,1,3.4,2.2,.8} do
+				part("Equalizer inlay",v(.83,h,.12),v(side*(3.1+i*1.4),4.65,9.5),i%3==0 and ivory or trim,mat.SmoothPlastic)
+			end
+		end
+	end
+	for _,side in {-1,1} do
+		part("Side reveal",v(.16,5.8,8.8),v(side*14.08,4.6,3.25),frame,mat.Metal)
+		for i=-2,2 do
+			part("Side louver",v(.42,5.8,.66),v(side*14.3,4.6,3.25+i*1.57),i==0 and accent or trim,
+				mat.Metal,false,CFrame.Angles(0,side*.48,0))
+		end
+	end
+end
+
 local function arcade(root, name, title, tab, x, z, floors, accent)
 	local _, part = lot(root, name, x, z)
 	local theme=storefronts[name]
@@ -201,6 +251,7 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	if name == "QuestExchange" then exchangeFixtures(part) end
 	if name == "ColourHouse" then colourFixtures(part) end
 	part("Canopy",v(31,1,19),v(0,10,.3),theme and theme.front or ink,mat.Metal,true)
+	soundWall(part,name,theme,accent)
 	if theme then
 		storefront(part,name,title,theme)
 	else
@@ -215,6 +266,17 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 		for _, side in {-1,1} do
 			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),theme and theme.stone or ivory,mat.Concrete)
 		end
+		for _,side in {-1,1} do
+			for i=1,2 do
+				part("Rear mullion",v(.48,5.5,.45),v(side*(i-.5)*width/5,y+2.75,8.22),ink,mat.Metal)
+			end
+			part("Return pane",v(.16,4.4,9-setback),v(side*(width/2+1.28),y+2.75,2+setback/2),
+				theme and theme.window or glass,mat.SmoothPlastic)
+		end
+		-- Stagger the lit studios behind the bronze rail.
+		local bay=((floor+floors)%5)-2
+		part("Lit studio",v(width/5-.5,3.75,.12),v(bay*width/5,y+3.3,8.06),rgb(246,195,127),mat.SmoothPlastic)
+		part("Gallery rail",v(width,.42,.5),v(0,y+1.2,8.69),accent,mat.Metal)
 		part("Center mullion",v(.55,5.5,.32),v(0,y+2.75,-4+setback-.16),ink,mat.Metal)
 		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),
 			theme and theme.stone or ivory,mat.Concrete,true)
@@ -376,6 +438,8 @@ local function rankings(root)
 	local header = part("Header",v(18,2,1.4),v(0,13.6,0),copper,mat.Metal,true)
 	inscription(header,"NEXUS  /  SERVER RANKS")
 	local readout = inscription(board,"Waiting for levels")
+	inscription(header,"NEXUS  /  SERVER RANKS",Enum.NormalId.Back)
+	local reverse = inscription(board,"Waiting for levels",Enum.NormalId.Back)
 	local function refresh(exclude)
 		local rows = {}
 		for _, player in Players:GetPlayers() do
@@ -394,6 +458,7 @@ local function rankings(root)
 			lines[i] = string.format("%d    %s    Lv %d",i,row.name,row.level)
 		end
 		readout.Text = #lines > 0 and table.concat(lines,"\n") or "Waiting for levels"
+		reverse.Text = readout.Text
 	end
 	local listeners = {}
 	local function watch(player)

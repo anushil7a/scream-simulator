@@ -233,10 +233,30 @@ print("PASS resonator silhouette, decor collision flags and fountain basin and w
 -- The two listening gardens sit outside the mosaic and leave the training and arrival lanes open.
 local V=Vector3.new
 local stage=world.MasterOverworld
+local forum=nexus.NexusForum
+for _,board in {forum.Header,forum.RankingBoard} do
+	local sides={}
+	for _,gui in board:GetChildren() do
+		if gui:IsA("SurfaceGui") then sides[gui.Face]=gui.TextLabel.Text end
+	end
+	assert(sides[Enum.NormalId.Front] and sides[Enum.NormalId.Front]==sides[Enum.NormalId.Back],"South forum readout missing or stale")
+end
+for shop,detail in {QuestExchange="Dispatch seal",ColourHouse="Spectrum relief",BeamAtelier="Vinyl relief"} do
+	local lot=nexus[shop]
+	local cap=lot["Gallery transom"]
+	assert(math.abs(cap.Position.Y-cap.Size.Y/2-lot.BackWall.Position.Y-lot.BackWall.Size.Y/2)<.01
+		and math.abs(cap.Position.Y+cap.Size.Y/2-lot.Canopy.Position.Y+lot.Canopy.Size.Y/2)<.01,"Open canopy seam")
+	assert(lot:FindFirstChild(detail),"South display missing")
+	for _,item in lot:GetChildren() do
+		if item.Name==detail or item==cap or item.Name=="Side louver" or item.Name=="Gallery rail" then
+			assert(item.Anchored and not item.CanCollide and not item.CanQuery and not item.CanTouch,"Interactive gallery trim")
+		end
+	end
+end
 local fixed={}
 for _,p in world:GetDescendants() do
 	if p:IsA("BasePart") and p.Anchored and p.CanCollide and math.abs(p.Position.X+300)<120
-		and math.abs(p.Position.Z+300)<100 and p.Position.Y>=32 then table.insert(fixed,p) end
+		and math.abs(p.Position.Z+300)<175 and p.Position.Y>=32 then table.insert(fixed,p) end
 end
 local lanes=RaycastParams.new()
 lanes.FilterType=Enum.RaycastFilterType.Include
@@ -250,7 +270,11 @@ local plateau=world.AcademyPlateau0
 local ground=RaycastParams.new()
 ground.FilterType=Enum.RaycastFilterType.Include
 ground.FilterDescendantsInstances={plateau}
-for _,side in {"West","East"} do
+for _,strip in stage["Nexus record walk"]:GetChildren() do
+	assert(strip.Anchored and not strip.CanCollide and not strip.CanQuery and not strip.CanTouch)
+	assert(math.abs(strip.Position.Y-strip.Size.Y/2-32)<.01,"Promenade above plateau")
+end
+for _,side in {"West","East","West promenade","Center promenade","East promenade"} do
 	local garden=assert(stage:FindFirstChild(side.." listening garden"),side.." garden missing")
 	local bed=assert(garden:FindFirstChild("Jade bed"))
 	local soil=assert(garden:FindFirstChild("Underplanting"))
@@ -279,10 +303,12 @@ for _,side in {"West","East"} do
 	end
 	local seat=garden["Cedar bench"]
 	assert(seat.CanCollide and math.abs(seat.Position.Y-seat.Size.Y/2-32-garden["Seat plinth"].Size.Y)<.01,"Seat unsupported")
-	assert(not workspace:Blockcast(seat.CFrame*CFrame.new(0,2,side=="West" and 8 or -8),V(3,3,1),
-		seat.CFrame.ZVector*(side=="West" and -6 or 6),lanes),"Seat approach blocked")
+	local outward=(seat.Position.X>bed.Position.X) and 1 or -1
+	assert(not workspace:Blockcast(seat.CFrame*CFrame.new(0,2,outward*8),V(3,3,1),
+		seat.CFrame.ZVector*(-outward*6),lanes),"Seat approach blocked")
 end
 for _,line in {
+	{-390,-161,-210,-161}, {-341,-161,-341,-253}, {-291,-161,-291,-253},
 	{-365,-260,-278,-260}, {-300,-260,-359,-294},
 	{-337,-290,-337,-352}, {-263,-290,-263,-352}, {-334,-300,-375,-300}, {-266,-300,-225,-300},
 } do
@@ -292,7 +318,7 @@ for _,line in {
 	local hit=workspace:Blockcast(CFrame.new(a),size,b-a,lanes)
 	assert(not hit,"Nexus lane blocked by "..tostring(hit and hit.Instance))
 end
-print("PASS listening gardens, planted roots, seats, foundations and six lanes")
+print("PASS listening gardens, planted roots, seats, foundations and nine lanes")
 
 -- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
 local spawnEye=Vector3.new(-299.8766,40.5376,-247.9584)

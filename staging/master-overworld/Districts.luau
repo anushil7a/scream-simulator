@@ -455,7 +455,7 @@ local function listeningGarden(parent,side,x,z,height,yaw)
     local jade=Color3.fromRGB(47,103,104)
     local limestone=Color3.fromRGB(223,214,186)
     local origin=V(x,32,z)
-    local inward=side=="West" and 1 or -1
+    local inward=(side=="West" or side=="West promenade") and 1 or -1
     block(model,"Jade bed",origin*V(0,.78,0),vec(10,1.56,17),jade,mat.Slate,true)
     block(model,"Coping",origin*V(0,1.65,0),vec(10.3,.2,17.3),limestone,mat.Limestone,false)
     block(model,"Underplanting",origin*V(0,1.78,0),vec(9,.12,16),Color3.fromRGB(93,116,70),mat.Grass,false)
@@ -479,6 +479,30 @@ local function listeningGarden(parent,side,x,z,height,yaw)
         block(model,"Bronze strap",seat*V(endSign*4,.78,0),vec(.28,.96,2.06),brass,mat.Metal,false)
     end
 end
+-- A continuous south walk with two clear returns to the spawn avenue.
+local function recordWalk(parent)
+    local model=group(parent,"Nexus record walk")
+    local paving=Color3.fromRGB(178,154,127)
+    local edge=Color3.fromRGB(56,103,107)
+    local function strip(x,z,width,depth,color)
+        block(model,"Promenade inlay",V(x,32.04,z),vec(width,.08,depth),color,Enum.Material.Pavement,false)
+    end
+    strip(-300,-161,184,12,paving)
+    strip(-300,-154.6,184,.8,edge)
+    for _,x in {-341,-291} do
+        strip(x,-207,9,80,paving)
+        for _,side in {-1,1} do
+            strip(x+side*4.9,-207,.8,80,edge)
+        end
+    end
+    for _,ends in {{-392,-346.3},{-335.7,-296.3},{-285.7,-208}} do
+        strip((ends[1]+ends[2])/2,-167.4,ends[2]-ends[1],.8,edge)
+    end
+    listeningGarden(parent,"West promenade",-366,-144,21,.4)
+    listeningGarden(parent,"Center promenade",-249,-184,16,-.9)
+    listeningGarden(parent,"East promenade",-224,-144,24,2.1)
+end
+
 -- Dress only the two open pockets beside the original northern pavilion.
 local function nexusCivicTerraces(parent)
     local model=group(parent,"Nexus · civic garden terraces")
@@ -657,6 +681,7 @@ end
 
 return function(parent)
     nexusPlazaTrees(parent)
+    recordWalk(parent)
     listeningGarden(parent,"West",-350,-317,20.8,-.62)
     listeningGarden(parent,"East",-248,-313,18.5,2.25)
     nexusCivicTerraces(parent)
