@@ -571,6 +571,25 @@ do
    end
   end
   academy.hideMap=false
+  academy.phoneBossRail=true
+  for _,size in {{705,280},{685,300},{666,316},{749,330},{801,355},{831,369}} do
+   viewport=Vector2.new(size[1],size[2]);hud=rect(14,size[2]>=304 and 76 or 64,242,78)
+   for _,dev in {false,true} do
+    data.devAccess=dev
+    notifications=Queue.new()
+    notifications:Push("Test damage only. No saves.",false)
+    frame()
+    local card=noticeView.layout
+    check(noticeView.visible and card.x==14 and card.x+card.width<=256 and card.y>=hud.AbsolutePosition.Y+hud.AbsoluteSize.Y+4
+     and card.y+card.height<=size[2]-98,"Boss notice obstructed fight or movement")
+    notifications:Push(samples[1],true,"save");frame()
+    check(noticeView.visible and noticeView.message==samples[1] and noticeView.layout.x==14,"Lost urgent boss notice")
+    academy.phoneBossRail=false;frame()
+    check((size[2]<313 and not noticeView.visible) or (noticeView.visible and noticeView.layout.x>=264),"Boss slot persisted after exit")
+    academy.phoneBossRail=true
+   end
+  end
+  academy.phoneBossRail=false;hud=rect(14,64,242,94)
   viewport=Vector2.new(831,369);notifications=Queue.new()
   saveNotice=rect(290.5,40,250,28)
   notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
@@ -826,6 +845,7 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'].replace('if phoneBossRail and','if false and'),sources['NoticeView'],error='Boss notice obstructed fight or movement')
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
  run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if touch and academy.testAimPoint and','if false and'),error='Notched test panel notice covered the target')

@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## HUD · Keep phone boss fights readable - December 17, 2026
+
+High priority, shared Overworld client. Local pair 942bf38d0c04, rollback 16bc09d. On iPhone 13 the 351px notice started at (264,66) across Aurelia. A moved it left but compact navigation pushed the boss readout into player health. B restored the upper inset, yet Galaxy A06 still used the short fallback. C selects the lane on ring entry before target placement, including the first frame after a compact guide. The existing timed quest or guide button moves into the header. Ordinary notices sit below health on touch viewports 640–899 wide and 280–539 high in the ring. Talk, travel, menu and very short viewport exceptions retain their separate handling.
+
+Studio, temporary level 21 and synthetic input. In C the iPhone 13 notice began at (14,158), with 35px to the joystick. Aimed capture shows the top name, attack and 332/350 HP with three lanes. The player took 22 damage. On Galaxy A06 the 36px notice ended 5px above the stick. Studio wheel input scrolled a long test notice to 47 of 47 and the next notice appeared. Guide and Clear worked with simulated clicks. Leaving restored the full guide. Also inspected synthetic arrival notices on iPhone 11, 17 Pro, iPad 10, desktop and Xbox profiles. Independent code and aimed visual reviews passed. No frame-rate claim.
+
+Full build passed 29 pure/synthetic suites, 177 mocked suites and 100 production compiles. The optional HUD mutation still matched the old width expression. Retargeted only that test and reran all 45 of its negative controls successfully. Focused negative controls also passed for notices (95), navigation (96), zone/map (35), target (118) and beam contact (84). Evidence under build/Hud-942bf38d0c04.
+
+Next investigate the off-target world label clipping at the upper edge when looking down. Check scrolling while moving on physical phones, controller navigation and two-player voice combat separately. No live saves or travel tested.
+
 ## Aurelia Colosseum - December 17, 2026
 
 Local pair 24afc8fb8cc0, rollback 42b0372. Follow the terrace south through the north arch, enter from the west, or take the marked coastal lane toward Titan. Before this change the character stopped at Z -3.58 north, X -453.58 west and slid to (-416.43,185.32) along the diagonal bank. Server sweeps hit ArenaTier34, ArenaTier36 and ArenaTier07. The raised garden approach stays open. The four cover colliders, encounter rules and PvP zones are unchanged.

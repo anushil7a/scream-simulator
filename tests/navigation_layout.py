@@ -705,6 +705,27 @@ check(not b.Visible,'Galaxy training handoff leaked to the ordinary left tracker
 academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
 b.Activated();academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
 check(not academy.guideSelection and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy Clear left the route raised after clearing')
+do
+ local aimGui={AbsoluteSize={Y=388}}
+ local viewport,touch,layoutChanged={X=749,Y=330},true,false
+ local function bossFrame()
+''' + s[s.index(' local bossRail='):s.index(' local beamFloorReady=',s.index(' local bossRail='))] + r'''
+''' + s[s.index(' local topDamageLane='):s.index(' local showDamage=',s.index(' local topDamageLane='))] + r'''
+  if layoutChanged then academy.layoutObjectiveNav(viewport,touch,false) end
+  refresh(true)
+  return topDamageLane
+ end
+ academy.inBossRing=true;academy.shortObjective=true;academy.routeRailFallback=false
+ data.activeQuest='garden';data.questTime=35
+ local lane=bossFrame()
+ check(layoutChanged and academy.shortObjective and academy.compactObjective.Visible and academy.compactObjective.Text:find('35s'),'Boss rail lost the timed quest')
+ check(not lane,'Compact quest forced the boss target over player HP')
+ layoutChanged=false
+ check(not bossFrame() and not layoutChanged,'Repeated boss frame rebuilt layout')
+ academy.inBossRing=false;data.activeQuest=nil;data.questTime=nil
+ bossFrame()
+ check(layoutChanged and not academy.shortObjective and not academy.compactObjective.Visible,'Idle quest did not return on ring exit')
+end
 Config.ResonanceLayout={};academy.layoutObjectiveNav({X=509,Y=162},true,true);refresh(true)
 check(not b.Visible,'PvP place exposed the Academy objective')
 academy.layoutObjectiveNav({X=491,Y=150},false,false);refresh(true)
@@ -834,6 +855,7 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    ('local topDamageLane=not academy.phoneBossRail and','local topDamageLane=','Compact quest forced the boss target over player HP'),
     (' if selection.id=="sprint" then', ' if false then', 'Active sprint arrival lacks its interaction'),
     ('return "Use the Finish dash prompt","Finish"', 'return "Use the Start 25s dash prompt","Start"',
      'Compact Dash finish lost the action or timer'),

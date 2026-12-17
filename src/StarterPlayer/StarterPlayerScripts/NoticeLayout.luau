@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim,travel)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim,travel,phoneBossRail)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -22,6 +22,11 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   and height>=280 and height<540 and right-272>=240 then
   -- Wider phones show a separate save warning starting at y40.
   return {x=272,y=2,width=math.min(360,right-272),height=width>=820 and 36 or 44,available=true}
+ end
+ if phoneBossRail and not talkVisible then
+  -- The quest is in the header. Stop above the stock movement controls.
+  local y=height>=304 and 158 or 146
+  return {x=14,y=y,width=242,height=math.clamp(height-y-102,36,88),available=true}
  end
  local bottom=height-(touch and 203 or 110)
  local h=math.floor(math.min(height*.35,bottom-66))

@@ -207,14 +207,14 @@ attributes.TrainingStrikeAt=nil
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Cafe path HUD unsafe')
 academy.BossCatalog={Entries={{x=0,y=20,z=110,radius=10,engageHeight=12}}}
 academy.refreshZone()
-check(zone.Text=='BOSS RING • PvP OFF','Boss ring promised safety')
+check(academy.inBossRing and zone.Text=='BOSS RING • PvP OFF','Boss ring promised safety')
 root.Position=Vector3.new(10,32,110);academy.refreshZone()
 check(zone.Text=='BOSS RING • PvP OFF','Ring boundary lost')
 bossHint='Clear both lines';academy.refreshZone()
-check(zone.Text==bossHint and academy.zoneWarning,'Boss label displaced attack')
+check(academy.inBossRing and zone.Text==bossHint and academy.zoneWarning,'Boss label displaced attack')
 bossHint=nil
 root.Position=Vector3.new(10.1,20,110);academy.refreshZone()
-check(zone.Text=='SAFE • PvP OFF','Boss ring leaked beyond radius')
+check(not academy.inBossRing and zone.Text=='SAFE • PvP OFF','Boss ring leaked beyond radius')
 root.Position=Vector3.new(0,32.1,110);academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Boss ring leaked above arena')
 academy.BossCatalog=nil

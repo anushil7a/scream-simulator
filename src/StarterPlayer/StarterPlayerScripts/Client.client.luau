@@ -558,6 +558,7 @@ function academy.refreshZone()
   elseif not Config.ResonanceTravel and layout.Contains(layout.Practice,position) then value="TRAINING LANDING • SAFE"
   elseif hallApron then value=Config.ResonanceTravel and "OVERWORLD PORTAL • SAFE" or "TRAINING PORTAL • SAFE" end
  end
+ academy.inBossRing=not not (bossRing or bossHint)
  academy.zoneWarning=not not (enabled or bossHint or trainingHint or pvpAhead)
  if zone.Text~=value then
   zone.Text=value
@@ -580,7 +581,10 @@ function academy.layoutZone(viewport,touch,saveNotice,shortTabletStatusRail)
  local tabletSave=touch and viewport.X>=820 and viewport.Y>=540
  local saveOnLeft=tabletSave or shortTabletStatusRail
  local touchLandscape=touch and viewport.X>=448 and viewport.X>viewport.Y and viewport.Y<540
- if touchLandscape then
+ if academy.phoneBossRail and viewport.Y>=304 then
+  zone.Size=UDim2.fromOffset(242,20)
+  zone.Position=UDim2.fromOffset(14,52);zone.TextSize=15
+ elseif touchLandscape then
   -- The full navigation hitboxes end at y48 and CompactHUD begins at y64.
   zone.Size=UDim2.fromOffset(242,15)
   zone.Position=UDim2.fromOffset(14,48);zone.TextSize=15
@@ -2718,7 +2722,7 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local shortDesktop=not touch and w>=480 and w<820 and h>=150
   and (h<210 or w<580 and h<228 or w<510 and h<312)
  local shortTouch=touch and w>=448 and w<512 and h>=239 and h<346 and w>h
- local compact=stacked or shortDesktop or shortTouch
+ local compact=stacked or shortDesktop or shortTouch or academy.phoneBossRail
  -- If neither lower lane can show route status and Clear, keep them in the top objective.
  local topFits=touch and w>=448 and w>h and h>=239 or not touch and w>=480 and w<820 and h>=150
  local city=Config.CompactCity==true and not Config.ResonanceLayout
@@ -4144,6 +4148,10 @@ connectClient(Run.RenderStepped,function(dt)
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  local alive=humanoid~=nil and humanoid.Health>0
  local arenaActive,hallApron=academy.refreshZone()
+ -- Keep the quest button and the message lane stable between boss windups.
+ local bossRail=touch and Config.CompactCity==true and not Config.ResonanceLayout and academy.inBossRing and viewport.X>=640 and viewport.X<900
+  and viewport.Y>=280 and viewport.Y<540
+ if academy.phoneBossRail~=bossRail then academy.phoneBossRail=bossRail;layoutChanged=true end
  local beamFloorReady=not Config.ResonanceLayout or arenaActive
  if sustainedControl then
   if data.voiceStatus=="denied" or data.voiceStatus=="unavailable" then voiceAccessInterrupted=true end
@@ -4181,7 +4189,7 @@ connectClient(Run.RenderStepped,function(dt)
  local confirmed=hitFeedback:Read(os.clock())
  local attackCue=alive and windowFocused and p:GetAttribute("SustainedActive")==true
   and p:GetAttribute("SustainedSequence")==academy.attackCueSequence and os.clock()<(academy.attackCueUntil or 0)
- local topDamageLane=academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300
+ local topDamageLane=not academy.phoneBossRail and academy.shortObjective and not academy.routeRailFallback or aimGui.AbsoluteSize.Y<300
  local showDamage=gameplayVisible and (confirmed~=nil or attackCue)
  if hitText.Visible~=showDamage then hitText.Visible=showDamage end
  -- The Hall floor owns this lane. Losing aim or knocking out an opponent
@@ -4371,11 +4379,11 @@ connectClient(Run.RenderStepped,function(dt)
  else testTop=math.clamp(viewport.Y-148,0,14) end
  local testInset=toolsBesideMap and miniLayout.width+22 or splitTalkLane and 10 or 14
  testButton.Position=UDim2.new(1,-testWidth-testInset,0,testTop)
- hud.Position=(touch or viewport.X<820) and UDim2.fromOffset(14,data.devAccess==true and viewport.X<356 and miniLayout.height+74 or 64) or UDim2.new(0,14,1,-108)
+ hud.Position=(touch or viewport.X<820) and UDim2.fromOffset(14,academy.phoneBossRail and viewport.Y>=304 and 76 or data.devAccess==true and viewport.X<356 and miniLayout.height+74 or 64) or UDim2.new(0,14,1,-108)
  -- Desktop combat starts 274px from the right, with the card inset 14px plus an 8px gap.
  local compactDesktop=not touch and viewport.X>=480 and viewport.X<820 and viewport.Y>=150
   and (viewport.Y<158 or (viewport.X<530 and viewport.Y<260))
- local touchStatusWidth=academy.packedTouchActions and math.min(218,academy.touchActionRail-14)
+ local touchStatusWidth=academy.phoneBossRail and 242 or academy.packedTouchActions and math.min(218,academy.touchActionRail-14)
  academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth or (compactDesktop and math.min(218,viewport.X-296) or nil))
  local trackerY=(touch or viewport.X<820) and math.max(data.devAccess==true and viewport.X<356 and miniLayout.height+170 or 160,data.devAccess==true and viewport.X<406 and miniLayout.height+74 or 0) or 64
  local trackerX,trackerTop,trackerWidth,trackerHeight,canShare,centerTracker=academy.layoutObjectiveNav(viewport,touch,stackedActions,academy.gamepad,trackerY)
@@ -4608,7 +4616,7 @@ connectClient(Run.RenderStepped,function(dt)
   touch and zone.AbsolutePosition.X+zone.AbsoluteSize.X-gui.AbsolutePosition.X,academy.statusBadgeArea,
   touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil,academy.trainerAimCard,
   notifications.active and notifications.active.key=="travel" and not devPanel.Visible
-   and not aimInfo.Visible and not hitText.Visible)
+   and not aimInfo.Visible and not hitText.Visible,academy.phoneBossRail)
  if devPanel.Visible and noticeLayout.available then
   local corner=devPanel.AbsolutePosition-gui.AbsolutePosition
   local room=math.floor(corner.X-noticeLayout.x-8)
