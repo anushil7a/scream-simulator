@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Portal sightlines during camera zoom - December 17, 2026
+
+Local pair 29ec5810298f, rollback e0cfb83. At Hall spawn, the previous near fade cleared the camera at minimum zoom 12, 16 and 20. At 22, 24 and 30 the spiral reappeared between the camera and avatar. The fix tests the segment from the camera to its focus against each portal in its own local coordinates. It hides only the client iris when that segment crosses the opening, retaining the near fade, frame, lights, travel prompt and server checks. The extra half-stud exit margin limits toggling near the rim.
+
+The same StudioTravelIris client test failed its first crossing against both previous worlds. Both updated worlds passed five verified poses, 21 arcs and three simulated unload/reload cycles. The probe pins Focus because Studio sometimes reset it 20 studs ahead. The rotated City portal also passed with reduced effects. At low angles the spiral cleared the avatar at zoom 22, 24 and 30, then rotated again when facing the gate. Looking above the opening can leave the frame and spiral across the feet. The ordinary Hall camera cleared all six sampled zoom settings. Scripted Humanoids walked through each portal plane and back without activating travel. Code and screenshot re-review passed, including the simulated A16 Hall view. The full local build passed 29 pure/synthetic suites, 177 mocked-service suites and 100 production compiles.
+
+The effect responds to the camera focus line, not a full character mask. Still check camera movement near the rim on physical devices, simultaneous Beams against the stage, real voice and two-player travel with rejoin in private QA. No hosted test or deployment.
+
 ## Zoomed-out Beam feedback - December 17, 2026
 
 Local pair 21124f79f5d4, rollback e28a641. At (0,4,120) in Hall with the default third-person angle, set minimum zoom to 210 and click Test Tools > Test Beam at level 1 and 50% power. Previously the cast produced zero VoiceEnergy parts and zero peak PlaybackLoudness across 244 playing frames. The camera listener was 209.9 studs from the emitter. The avatar and the server attack had stayed in place.
