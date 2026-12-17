@@ -479,6 +479,120 @@ local function listeningGarden(parent,side,x,z,height,yaw)
         block(model,"Bronze strap",seat*V(endSign*4,.78,0),vec(.28,.96,2.06),brass,mat.Metal,false)
     end
 end
+-- The two slopes face along the retaining wall. Keep the full 28-stud
+-- approach open between the pavilion and the shops above.
+local function tideGallery(parent)
+    local model=group(parent,"Nexus cascade terrace")
+    local mat=Enum.Material
+    local stone=Color3.fromRGB(218,206,177)
+    local jade=Color3.fromRGB(48,110,112)
+    local gold=Color3.fromRGB(190,126,62)
+    local pool=Color3.fromRGB(66,168,170)
+    local center=V(-341,0,-86)
+    local function piece(name,x,y,z,w,h,d,color,material,solid)
+        return block(model,name,center*V(x,y,z),vec(w,h,d),color,material,solid)
+    end
+    piece("Spillway abutment",0,16,0,40,32,28,stone,mat.Limestone,true)
+    local paving=Color3.fromRGB(178,154,127)
+    piece("Overlook inlay",0,32.04,-10,12,.08,8,paving,mat.Pavement,false)
+    piece("Crossing",0,32.04,0,40,.08,12,paving,mat.Pavement,false)
+    piece("Crossing border",0,32.04,6.4,40,.08,.8,jade,mat.Slate,false)
+    piece("Eave seam",0,49.2,0,.65,1.65,25.4,ink,mat.Metal,false)
+    piece("Watch rail",0,33.35,13,40,2.7,2,jade,mat.Slate,true)
+    piece("Watch cap",0,34.83,13,40,.26,2.4,gold,mat.Metal,false)
+    local angle=math.atan(32/66)
+    local span=math.sqrt(66^2+32^2)
+    for _,s in {-1,1} do
+        block(model,"Concourse slope",center*V(s*53,16,0)*CF(0,-s*math.pi/2,0),
+            vec(28,32,66),stone,mat.Limestone,true,true)
+        local function slope(name,dy,z,length,height,depth,color,material,solid)
+            block(model,name,center*V(s*53,16+dy,z)*CF(0,0,-s*angle),
+                vec(length,height,depth),color,material,solid)
+        end
+        slope("Slope runner",.05,0,span-.16,.08,12,paving,mat.Pavement,false)
+        for _,z in {-1,1} do
+            slope("Slope border",.05,z*6.4,span-.16,.08,.8,jade,mat.Slate,false)
+            for i=0,1 do
+                block(model,"Descent chevron",center*V(s*(8+i*2.7),32.11,z*1.43)*CF(0,s*z*.89,0),
+                    vec(4,.06,.88),stone,mat.SmoothPlastic,false)
+            end
+        end
+        slope("Sloping parapet",1.28,13,span-.8,2.48,2,jade,mat.Slate,true)
+        slope("Parapet cap",2.78,13,span-.8,.26,2.3,gold,mat.Metal,false)
+        slope("Front stringcourse",-2.1,14.16,span-6,1.1,.45,jade,mat.Slate,false)
+        for i=0,3 do
+            local x=20+i*17
+            local y=32-(x-20)*32/66
+            piece("Ramp pier",s*x,(y+3)/2,13.8,2.5,y+3,2.8,ink,mat.Slate,true)
+            piece("Copper saddle",s*x,y+3.18,13.8,2.8,.36,3.1,gold,mat.Metal,false)
+        end
+        -- Lifted eaves and paired uprights frame the stands from the city side.
+        for _,z in {-9,9} do
+            piece("Gate foot",s*14,33,z,3.4,2,3.4,jade,mat.Slate,true)
+            piece("Gate post",s*14,41.5,z,1.7,15,1.7,ink,mat.Metal,true)
+            piece("Gate collar",s*14,47.8,z,2.4,.7,2.4,gold,mat.Metal,false)
+        end
+        piece("Gate lintel",s*14,50.18,0,2.8,2.36,23,ink,mat.Metal,true)
+        local roof=center*V(s*10.32,51,0)*CF(0,0,s*.18)
+        block(model,"Folded jade eave",roof,vec(20.9,1.35,25),jade,mat.Metal,true)
+        block(model,"Eave piping",roof*V(0,-.36,12.6),vec(21,.33,.32),gold,mat.Metal,false)
+        block(model,"Eave piping",roof*V(0,-.36,-12.6),vec(21,.33,.32),gold,mat.Metal,false)
+        for i=1,4 do
+            piece("Chime",s*(5.5+i*1.45),48.42-i*.34,9,.52,4+i*1.08,.52,gold,mat.Metal,false)
+        end
+    end
+
+    piece("Recessed fountain",0,16,14.35,34,31,1,ink,mat.Slate,false)
+    piece("Catch basin",0,.8,20,36,1.6,12,jade,mat.Slate,true)
+    piece("Catch pool",0,1.62,19.9,34,.12,10,pool,mat.SmoothPlastic,false)
+    piece("Pool lip",0,1.86,25.5,36,.52,1,stone,mat.Limestone,true)
+    for _,s in {-1,1} do
+        piece("Basin return",s*17.5,1.86,19.5,1,.52,11,stone,mat.Limestone,true)
+        for i=1,3 do
+            local h=32-i*3.8
+            piece("Harp rib",s*(10+i*1.98),h/2+1.68,15.7,1.55,h,1.8,jade,mat.Slate,true)
+            piece("Harp key",s*(10+i*1.98),h+1.92,15.7,1.7,.48,2,gold,mat.Metal,false)
+        end
+    end
+    for _,i in {-1,0,1} do
+        local x=i*7
+        local top=i==0 and 31 or 25
+        local width=i==0 and 7 or 4.5
+        piece("Fountain weir",x,top-.6,16,width+1.2,1.2,2.6,gold,mat.Metal,true)
+        local drop=top-1.68
+        piece("Water curtain",x,top-drop/2,17.42,width,drop,.42,pool,mat.SmoothPlastic,false)
+        for _,side in {-1,1} do
+            local len=drop*(side<0 and .69 or .42)
+            piece("Water glint",x+width*side*.37,top-len/2,17.66,.26,len,.06,
+                Color3.fromRGB(148,220,208),mat.SmoothPlastic,false)
+        end
+        piece("Running water",x,top+.06,16.5,width,.12,2.26,pool,mat.SmoothPlastic,false)
+        local foam=piece("Whitewater",x,1.78,17.8,width+.4,.2,1.5,Color3.fromRGB(179,226,209),mat.SmoothPlastic,false)
+        local mist=Instance.new("ParticleEmitter")
+        mist.Texture="rbxasset://textures/particles/smoke_main.dds"
+        mist.Rate=6
+        mist.Speed=NumberRange.new(2,4)
+        mist.Lifetime=NumberRange.new(.5,.85)
+        mist.Size=NumberSequence.new(1.3,3.1)
+        mist.Transparency=NumberSequence.new(.36,1)
+        mist.Parent=foam
+        -- The lip is outside the opaque sheet so droplets stay visible at low angles.
+        local lip=piece("Foaming lip",x,top,17.79,width,.32,.34,Color3.fromRGB(180,234,222),mat.SmoothPlastic,false)
+        local spray=Instance.new("ParticleEmitter")
+        spray.Texture=mist.Texture
+        spray.EmissionDirection=Enum.NormalId.Bottom
+        spray.Orientation=Enum.ParticleOrientation.VelocityParallel
+        spray.Speed=NumberRange.new(12)
+        spray.Acceleration=vec(0,-36,2)
+        spray.Lifetime=NumberRange.new((math.sqrt(144+72*drop)-12)/36)
+        spray.Rate=15
+        spray.Size=NumberSequence.new(1.55,2.8)
+        spray.Squash=NumberSequence.new(-1.6)
+        spray.Transparency=NumberSequence.new(.22,.55)
+        spray.Parent=lip
+    end
+end
+
 -- A continuous south walk with two clear returns to the spawn avenue.
 local function recordWalk(parent)
     local model=group(parent,"Nexus record walk")
@@ -487,16 +601,36 @@ local function recordWalk(parent)
     local function strip(x,z,width,depth,color)
         block(model,"Promenade inlay",V(x,32.04,z),vec(width,.08,depth),color,Enum.Material.Pavement,false)
     end
-    strip(-300,-161,184,12,paving)
-    strip(-300,-154.6,184,.8,edge)
-    for _,x in {-341,-291} do
-        strip(x,-207,9,80,paving)
-        for _,side in {-1,1} do
+    local layout=require(game:GetService("ReplicatedStorage").Shared.CompactLayout)
+    for _,road in layout.NexusWalks do
+        strip(road.x,road.z,road.width,road.depth,paving)
+    end
+    -- Interrupt the border at each crossing.
+    for _,ends in {{-469,-346.3},{-335.7,-296.3},{-285.7,-154}} do
+        strip((ends[1]+ends[2])/2,-167.4,ends[2]-ends[1],.8,edge)
+    end
+    for _,ends in {{-469,-417},{-405,-347},{-335,-142}} do
+        strip((ends[1]+ends[2])/2,-154.6,ends[2]-ends[1],.8,edge)
+    end
+    for _,side in {-1,1} do
+        for _,x in {-341,-291} do
             strip(x+side*4.9,-207,.8,80,edge)
         end
+        strip(-341+side*6.4,-127.5,.8,55,edge)
     end
-    for _,ends in {{-392,-346.3},{-335.7,-296.3},{-285.7,-208}} do
-        strip((ends[1]+ends[2])/2,-167.4,ends[2]-ends[1],.8,edge)
+    -- Break up the open limestone near the bends without masking the ramp mouths.
+    for _,bed in {{-449,-186,16,1.3},{-381,-118,22,-.5},{-298,-120,18,2.5},
+        {-177,-133,21,1.9},{-127,-160,15,-.8},{-162,-205,16,.1}} do
+        local x,z,h,yaw=table.unpack(bed)
+        local origin=V(x,32,z)*CF(0,yaw,0)
+        local grove=group(parent,"Promenade grove")
+        block(grove,"Grove bed",origin*V(0,.65,0),vec(19,1.3,12),edge,Enum.Material.Slate,true)
+        block(grove,"Grove soil",origin*V(0,1.35,0),vec(18,.16,11),Color3.fromRGB(104,139,83),Enum.Material.Grass,false)
+        plantTree(grove,"Overlook","Promenade pine",origin*V(3,1.32,0),h)
+        local shrub=script.Parent.CivicShrubs:Clone()
+        shrub:ScaleTo(.85)
+        shrub:PivotTo(origin*V(-4.6,1.34,0))
+        shrub.Parent=grove
     end
     listeningGarden(parent,"West promenade",-366,-144,21,.4)
     listeningGarden(parent,"Center promenade",-249,-184,16,-.9)
@@ -682,6 +816,7 @@ end
 return function(parent)
     nexusPlazaTrees(parent)
     recordWalk(parent)
+    tideGallery(parent)
     listeningGarden(parent,"West",-350,-317,20.8,-.62)
     listeningGarden(parent,"East",-248,-313,18.5,2.25)
     nexusCivicTerraces(parent)

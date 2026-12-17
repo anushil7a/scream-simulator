@@ -31,6 +31,26 @@ def apply(server: Path, client: Path):
     copyfile(Path(__file__).with_name("CivicTrees.rbxm"), server / "CivicTrees.rbxm")
     for name in ("CivicShrubs.rbxm", "CivicPlanting.luau", "CoastalPalmCrown.rbxm"):
         copyfile(Path(__file__).with_name(name), server / name)
+    # Draw the minimap from the same rectangles as the promenade paving.
+    replace_once(server.parent / "ReplicatedStorage/Shared/CompactLayout.luau", "return Layout", """Layout.NexusWalks={}
+local function path(name,x0,z0,x1,z1)
+ local road={name=name,x=(x0+x1)/2,z=(z0+z1)/2,width=x1-x0,depth=z1-z0}
+ table.insert(Layout.NexusWalks,road)
+ table.insert(Layout.MapRoads,road)
+end
+path("Record walk",-469,-167,-142,-155)
+path("Exchange alley",-345.5,-247,-336.5,-167)
+path("Forum alley",-295.5,-247,-286.5,-167)
+path("Cascade approach",-347,-155,-335,-100)
+path("Flower lane",-417,-155,-405,-125)
+path("Beach turn",-509,-125,-405,-113)
+path("Beach landing",-509,-113,-497,-102)
+path("Garden turn",-154,-177,-142,-167)
+path("Garden gallery",-154,-189,-82,-177)
+path("Garden landing",-98,-177,-82,-170)
+table.insert(Layout.MapRoads,{name="Cascade terrace",x=-341,z=-86,width=172,depth=28})
+table.insert(Layout.MapRoads,{name="Garden descent",x=-90,z=-120,width=36,depth=100})
+return Layout""")
     geometry = server / "Map10FinishGeometry.luau"
     # The new coping and existing landmark mosaic already cover this trim.
     def old_fountain_trim(line):

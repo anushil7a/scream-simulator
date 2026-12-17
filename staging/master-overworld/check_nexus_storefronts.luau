@@ -320,6 +320,67 @@ for _,line in {
 end
 print("PASS listening gardens, planted roots, seats, foundations and nine lanes")
 
+-- Both sloped routes join the deck and the old western stands, outside garden combat.
+local layout=require(game.ReplicatedStorage.Shared.CompactLayout)
+local terrace=assert(stage:FindFirstChild("Nexus cascade terrace"))
+local function floorAt(x,y,z)
+	local hit=workspace:Raycast(V(x,y+6,z),V(0,-8,0),params)
+	assert(hit and math.abs(hit.Position.Y-y)<.05,("Route grade or headroom changed at %g,%g"):format(x,z))
+end
+for _,side in {-1,1} do
+	for _,z in {-91,-86,-81} do
+		for offset=0,88 do
+			local x=-341+side*offset
+			floorAt(x,32*math.clamp((86-offset)/66,0,1),z)
+			assert(not layout.InGardenPvpXZ(x,z),"Promenade entered PvP")
+		end
+	end
+end
+local roads=stage["Nexus record walk"]
+for _,road in layout.NexusWalks do
+	local match=false
+	for _,part in roads:GetChildren() do
+		if (part.Position-V(road.x,32.04,road.z)).Magnitude<.01 and (part.Size-V(road.width,.08,road.depth)).Magnitude<.01 then
+			match=true
+			break
+		end
+	end
+	assert(match and table.find(layout.MapRoads,road),"Unmapped paving: "..road.name)
+	for _,dx in {-.48,0,.48} do for _,dz in {-.48,0,.48} do
+		floorAt(road.x+dx*road.width,32,road.z+dz*road.depth)
+	end end
+end
+local groves=0
+for _,grove in stage:GetChildren() do
+	if grove.Name~="Promenade grove" then continue end
+	groves+=1
+	local bed=grove["Grove bed"]
+	local soil=grove["Grove soil"]
+	for _,sx in {-1,1} do for _,sz in {-1,1} do
+		local corner=bed.CFrame*V(sx*bed.Size.X/2,-bed.Size.Y/2,sz*bed.Size.Z/2)
+		local hit=workspace:Raycast(corner+V(0,1,0),V(0,-2,0),ground)
+		assert(hit and (corner-hit.Position).Magnitude<.02,"Grove overhang")
+	end end
+	for _,plant in {grove["Promenade pine"],grove.CivicShrubs} do
+		local sink=soil.Position.Y+soil.Size.Y/2-plant:GetPivot().Y
+		assert(sink>0 and sink<.2,"Floating promenade planting")
+	end
+end
+assert(groves==6)
+local flows=0
+for _,piece in terrace:GetChildren() do
+	if piece.Name=="Foaming lip" then
+		flows+=1
+		local drops=piece:FindFirstChildOfClass("ParticleEmitter")
+		assert(drops and drops.Enabled and drops.EmissionDirection==Enum.NormalId.Bottom)
+		local t=drops.Lifetime.Max
+		local stop=piece.Position.Y-drops.Speed.Max*t+drops.Acceleration.Y*t*t/2
+		assert(math.abs(stop-1.68)<.02,"Water falls past catch pool")
+	end
+end
+assert(flows==3)
+print("PASS terrace grade, promenade paving, groves and foam")
+
 -- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
 local spawnEye=Vector3.new(-299.8766,40.5376,-247.9584)
 local camera=CFrame.lookAt(spawnEye,spawnEye+Vector3.new(0,-.258819,-.965926))

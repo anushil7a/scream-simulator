@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Nexus cascade terrace - December 17, 2026
+
+Local pair 66c69eb068ce, rollback a0198d1. The shop walk ended in open limestone at both ends and the former west stands faced a 32-stud wall. Follow the exchange alley south to (-341,32,-86). The covered deck links two 66-stud runs down to the lower court. The main walk now reaches the flower beds and Beach turn to the west and bends around the cut above the Garden descent to the east. No PvP or quest changes.
+
+Terra flagged the dead-end paving and slab-like water in A. B marks both descents with a T and chevrons, adds six planted beds and breaks up the sheets with moving streaks and foam. Sol approved the code and Terra approved the revised views including simulated phone. A warm automatic Studio sample at (-383,11,-31) looking toward (-346,22,-100) went from 100,618–100,626 triangles and 278 draws to 109,320–109,330 and 277. Earlier B samples reached 191,920 and 480. Six emitters have a combined rate of 63/s. Check on low-end hardware. The 112-part atomic model remained present on the client during a short trip to (300,4,412), so eviction and reload remain unverified.
+
+In local Studio the character walked both slopes both ways in 24.43 seconds and reached both existing descents in separate walks, 14 legs total with zero jumps. The server checked 534 grade samples and 90 paving points. Lowering one ramp, widening paint, lifting a bed or extending droplet lifetime each failed the expected check. All passed after restoration. Meridian entry, civic trees, rookie court and storefront probes passed. The live local minimap and a constructed full map matched all 19 road rectangles on desktop and simulated iPhone 13. Local verification passed 29 pure/synthetic suites, 177 mocked suites, 100 compiles and builds.
+
+Next inspect the former western stands from the new overlook and the bare lower apron. Ask a first-time player to find both exits and the beach without instructions. Still check controller and physical phone steering, map readability and low graphics.
+
 ## Nexus south promenade - December 17, 2026
 
 Local pair 63a595bb233e, rollback ff2e1dd. Behind the shops, blank walls and open canopy gaps faced a bare plateau. The counters still open north. Follow the brick walk east from (-390,38,-161) and look north for the dispatch crest, enamel spectrum and vinyl relief. Two nine-stud returns join the spawn avenue. The ranks now read from either side.
