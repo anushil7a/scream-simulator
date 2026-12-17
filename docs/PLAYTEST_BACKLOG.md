@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Aurelia Colosseum - December 17, 2026
+
+Local pair 24afc8fb8cc0, rollback 42b0372. Follow the terrace south through the north arch, enter from the west, or take the marked coastal lane toward Titan. Before this change the character stopped at Z -3.58 north, X -453.58 west and slid to (-416.43,185.32) along the diagonal bank. Server sweeps hit ArenaTier34, ArenaTier36 and ArenaTier07. The raised garden approach stays open. The four cover colliders, encounter rules and PvP zones are unchanged.
+
+The first build stopped at the absent garden-side crown. The two open sides now skip banners. After visual critique the west crosspiece ends at the jambs and the diagonal paving follows the 12-stud lane. Independent code and captured-view reviews passed. In a disposable Studio run, scripted round trips without jumping took 12.98s north, 13.17s west and 17.08s along the coast. The server probe check_anthem_colosseum.luau checked 9-stud headroom, 50 grounded seat sections, four cover rays and 42 markers. Obstructing each entrance, burying the boundary, floating a seat and disabling a cover collider each failed the check. All passed after restoration. Titan gallery, Meridian entry, storefront and rookie court probes passed.
+
+At level 21 the isolated Test Beam hit Aurelia (350 to 336 HP). Standing in one of the three gold lanes cost 22 HP. The earlier diagnostic sent a unit direction instead of a world aim point and missed. Desktop and simulated iPhone 13 both showed all three lanes. The phone test notice covered part of the boss and the hint strip crowded the buttons at this camera angle. Local verification passed 29 pure/synthetic and 177 mocked suites, 100 production compiles and builds. Staged arena checks and their negative controls passed.
+
+Automatic Studio samples varied by view. At the north entrance the original 99,606 triangles / 363 draws rose to 166,950–167,036 / 439 with the open view. At floor level 143,694–143,760 / 373 became 102,424–102,658 / 293. These are brief scene samples. Check moving-camera performance on a low-end phone, controller steering and first-time navigation from the boulevard. Real speech, two players, hosted travel and saves remain open.
+
 ## Nexus cascade terrace - December 17, 2026
 
 Local pair 66c69eb068ce, rollback a0198d1. The shop walk ended in open limestone at both ends and the former west stands faced a 32-stud wall. Follow the exchange alley south to (-341,32,-86). The covered deck links two 66-stud runs down to the lower court. The main walk now reaches the flower beds and Beach turn to the west and bends around the cut above the Garden descent to the east. No PvP or quest changes.

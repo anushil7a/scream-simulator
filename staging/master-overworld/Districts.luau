@@ -196,6 +196,110 @@ local function gallery(parent,deg)
         block(model,"Facade buttress",origin*V(side*10,4,74),vec(3.5,8,2.4),pale,Enum.Material.Limestone,true,true)
     end
 end
+local function anthemColosseum(parent)
+    local world=parent.Parent
+    local stadium=world.Map10Finishing.Stadium
+    local mat=Enum.Material
+    local gold=Color3.fromRGB(222,172,85)
+    local wine=Color3.fromRGB(120,40,65)
+    local teal=Color3.fromRGB(43,85,95)
+    -- Keep the outside corners and the original tread elevations on both sides of each aisle.
+    local function split(p,left,right)
+        local frame,size=p.CFrame,p.Size
+        local other=p:Clone()
+        other.Name=p.Name.."Return"
+        local function span(part,a,b)
+            part.Size=vec(b-a,size.Y,size.Z)
+            part.CFrame=frame*V((a+b)/2,0,0)
+        end
+        span(p,-size.X/2,left)
+        span(other,right,size.X/2)
+        other.Parent=p.Parent
+    end
+    for _,side in {0,1,3,4,5,6,7} do
+        local bank=group(parent,"Anthem gallery "..side)
+        for row=0,4 do
+            local seat=world["ArenaTier"..row..side]
+            local trim=stadium["StadiumTier"..row.."_"..side.."Coping"]
+            local top=seat.Position.Y+seat.Size.Y/2
+            seat.CFrame+=vec(0,top/2-seat.Position.Y,0)
+            seat.Size=vec(seat.Size.X,top,seat.Size.Z)
+            trim.Color=row==4 and brass or teal
+            seat.Parent,trim.Parent=bank,bank
+            if side==4 or side==6 then
+                split(seat,-13,13)
+                split(trim,-13,13)
+            elseif side==7 then
+                -- CoastArena runs obliquely through this bank, west of the arch center.
+                split(seat,-42.5,16)
+                split(trim,-42.5,16)
+            end
+        end
+        if side==1 or side==3 then continue end -- Open garden approach, no arch.
+        local crown=stadium["StadiumCrown"..side.."Stone3"]
+        crown.Color=brass
+        for _,sign in {-1,1} do
+            local frame=crown.CFrame*V(sign*17,-10,0)
+            block(bank,"Anthem standard",frame,vec(8,14,.25),wine,mat.Fabric,false)
+            block(bank,"Pennant point",frame*V(0,-7,0)*CF(0,0,math.pi/4),vec(5.65,5.65,.2),wine,mat.Fabric,false)
+            block(bank,"Gilt hem",frame*V(0,-6.5,0),vec(8,.55,.39),gold,mat.Metal,false)
+            for stem=-1,1 do
+                block(bank,"Pitch fork",frame*V(stem*2,0,0),vec(.72,stem==0 and 9 or 5,.43),gold,mat.Metal,false)
+            end
+            block(bank,"Fork bridge",frame*V(0,-2.2,0),vec(4.7,.72,.4),gold,mat.Metal,false)
+        end
+    end
+
+    -- Keep the haunches under the gallery without a low bar across the west camera path.
+    local soffit=stadium.StadiumWestSoffit
+    soffit.Size=vec(soffit.Size.Z,soffit.Size.Y,soffit.Size.X)
+    soffit.CFrame*=CF(0,math.pi/2,0)
+    split(soffit,-13,13)
+
+    local floor=world.ArenaFloor
+    floor.Color,floor.Material=pale,mat.Limestone
+    floor.Size=vec(floor.Size.X,.1,floor.Size.Z)
+    floor.Position-=vec(0,.03,0)
+    local model=group(parent,"Anthem court")
+    local center=V(floor.Position.X,0,floor.Position.Z)
+    local radius
+    for _,boss in require(game:GetService("ReplicatedStorage").Shared.BossCatalog).Entries do
+        if boss.id=="aurelia" then radius=boss.radius;break end
+    end
+    -- Keep the actual dotted boundary visible on a quiet, dark field.
+    local function disc(name,r,top,color)
+        local p=block(model,name,center*V(0,top/2,0)*CF(0,0,math.pi/2),
+            vec(top,2*r,2*r),color,mat.Concrete,false)
+        p.Shape=Enum.PartType.Cylinder
+    end
+    disc("Anthem collar",radius+10,.142,teal)
+    disc("Brass fillet",radius+2,.18,gold)
+    disc("Anthem stage",radius+1,.214,ink)
+    for i=0,23 do
+        local ray=center*CF(0,i*math.pi/12,0)
+        block(model,"Beat",ray*V(0,.144,radius+6),vec(i%3==0 and 2.4 or .7,.05,i%3==0 and 6 or 3),gold,mat.Metal,false)
+    end
+    for i=0,3 do
+        local cover=world["ArenaCover"..i]
+        cover.Color=teal
+        block(model,"Plinth foot",cover.CFrame*V(0,-2.32,0),vec(12.55,1.25,12.55),ink,mat.Slate,false)
+        block(model,"Plinth band",cover.CFrame*V(0,1.55,0),vec(12.25,.42,12.25),gold,mat.Metal,false)
+        block(model,"Plinth capital",cover.CFrame*V(0,2.6,0),vec(12.7,.87,12.7),pale,mat.Limestone,false)
+    end
+    block(model,"North approach",center*V(0,.05,-131),vec(26,.1,82),pale,mat.Limestone,false)
+    block(model,"West approach",center*V(-134,.05,0),vec(88,.1,26),pale,mat.Limestone,false)
+    -- Narrow the paving through the diagonal arch, then rejoin the full coastal boulevard.
+    local road=world.CoastArena
+    road.Size-=vec(0,0,134)
+    road.Position+=vec(0,0,67)
+    block(model,"Coastal aisle",center*V(-100,.05,73.5),vec(12,.1,121),pale,mat.Limestone,false)
+    for _,sign in {-1,1} do
+        block(model,"Coast border",center*V(-100+sign*5.4,.1,73.5),vec(.9,.08,121),teal,mat.Concrete,false)
+        block(model,"North border",center*V(sign*12,.1,-131),vec(1,.08,82),teal,mat.Concrete,false)
+        block(model,"West border",center*V(-134,.1,sign*12),vec(88,.08,1),teal,mat.Concrete,false)
+    end
+end
+
 local function titanResonator(parent)
     local catalog=require(game:GetService("ReplicatedStorage").Shared.BossCatalog)
     local spec
@@ -823,6 +927,7 @@ return function(parent)
     renewPalmCrowns(parent)
     renewCoastalPalms(parent)
     stormbreakApproach(parent)
+    anthemColosseum(parent)
     titanResonator(parent)
     amphitheatreRetainingFace(parent)
     for _,angle in ipairs({72,102,133,230,258,286}) do gallery(parent,angle) end
