@@ -22,7 +22,7 @@ function Audio.new()
   sound.SoundGroup=group;sound.Parent=anchor
   return {anchor=anchor,sound=sound,fallback=fallback,usingFallback=not asset}
  end
- local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age)
+ local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age,distance)
   local sound=handle.sound
   if handle.usingFallback then
    local cue=handle.fallback
@@ -33,6 +33,19 @@ function Audio.new()
    volume*=.85*(1-cue.PulseDepth*pulse)
    if handle.sustainAt then
     volume*=math.clamp((age-handle.sustainAt)/Settings.FadeIn,0,1)
+   end
+  end
+  -- The listener follows the camera. Compensate only for zoom beyond the
+  -- usual third-person view, preserving bearing and avatar range limits.
+  local camera=workspace.CurrentCamera
+  if camera and distance and distance<=Settings.Range then
+   local eye=camera.CFrame.Position
+   local extra=vector.magnitude(eye-camera.Focus.Position)-14
+   if extra>0 then
+    local offset=position-eye
+    local depth=vector.magnitude(offset)
+    local limit=math.max(14,distance,depth-extra)
+    if depth>limit then position=eye+offset*(limit/depth) end
    end
   end
   handle.anchor.Position=position;sound.Volume=volume;sound.PlaybackSpeed=pitch

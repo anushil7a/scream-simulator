@@ -724,13 +724,15 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
  rig.used=0
  rig.contact.used=0
  if contactAllowed==false or distance>Style.DrawDistance or rig.contactBorn and now>=rig.contactBorn+.28 then rig.contactPosition=nil end
- if distance<=Style.DrawDistance then
+ -- A zoomed-out player still needs the four-part silhouette for nearby combat.
+ local zoomedOut=distance>Style.DrawDistance and avatar and (rig.origin-avatar).Magnitude<=Style.FarDistance
+ if distance<=Style.DrawDistance or zoomedOut then
   local spec=Style.Detail(rig.level,reduced or rig.reduced or contactReduced,distance)
   local origin,dir,length,width,color=rig.origin,rig.direction,rig.length,rig.width,rig.color
   local basis=CFrame.lookAt(origin,origin+dir,math.abs(dir.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
   local right,up=basis.RightVector,basis.UpVector
   local age=now-rig.born;local tier=spec.tier
-  local quiet=reduced or rig.reduced or contactReduced
+  local quiet=reduced or rig.reduced or contactReduced or zoomedOut
   local launchScale=Style.LaunchScale(age,quiet or distance>Style.FarDistance)
   local radius=width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)*launchScale
   local finish=origin+dir*length
@@ -1022,6 +1024,10 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local p=rig.parts[i]
     if crowdedSignature or casterProfile and (i==1 or i==2 or i==(quiet and 4 or 5)) then
      p.LocalTransparencyModifier=0
+    elseif i==1 and zoomedOut then
+     -- At this scale the inner filament alone can be narrower than one pixel.
+     p.LocalTransparencyModifier=0
+     p.Transparency=.22
     elseif i==1 then
      p.LocalTransparencyModifier=launchCollar and 0 or 1
     elseif i==2 and hasVfx then

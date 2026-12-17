@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Zoomed-out Beam feedback - December 17, 2026
+
+Local pair 21124f79f5d4, rollback e28a641. At (0,4,120) in Hall with the default third-person angle, set minimum zoom to 210 and click Test Tools > Test Beam at level 1 and 50% power. Previously the cast produced zero VoiceEnergy parts and zero peak PlaybackLoudness across 244 playing frames. The camera listener was 209.9 studs from the emitter. The avatar and the server attack had stayed in place.
+
+The audio adapter now compensates for camera setback beyond 14 studs, along the original bearing. Sol caught an earlier change that also boosted ordinary remote casts. The mixer still admits by avatar distance (70 studs). Far-edge sound may still attenuate away. Beyond 180 studs from the camera, sources within 110 of the avatar retain a four-part core without imported ribbons. Terra flagged a faint starter shot. Increasing outer-shell visibility without widening geometry passed re-review. The projection remains small at extreme zoom.
+
+Final Studio Hall observations were 15 parts at normal zoom and four at 210, with nonzero sound levels across both samples. The 210 sample peaked at 523.6 over 245 playing frames. Overworld spawn also produced four and nonzero sound, though buildings obstructed the view. Level 1 used the stock cue. A separate prepared level 100 playback used 79853512837585 at 12, 85 and 210. Scripted incoming shots kept their bearing on desktop and simulated A16. Levels 1, 30, 60 and 100 restored their original part count and first-layer opacity immediately on zoom-in. These checks cannot verify perceived loudness, real voice or multiplayer.
+
+Passed 291 mocked adapter checks with 24 negative controls and 10,413 renderer checks with 81 controls. One intermediate aggregate rejected stale input after a visual change. The final frozen run passed 29 pure/synthetic suites, 177 mocked suites, 100 production compiles and builds. Next address the portal obscuring the player at Hall spawn with zoom 22 to 30.
+
 ## Resonance Hall concert approach - December 17, 2026
 
 Local pair 4e8cbb30ad3b, rollback 3fcdb30. Seven illuminated pipes rise from the stage roof. Six existing cabinets carry meter strips. Pairs of floor marks lead toward the first record. A four-color axis probe in Studio showed that the top face runs toward -Z across the canvas and +X down it. The previous grooves followed the wrong axes. A top view now shows all nine pairs centered and the violet, amber and ice bands running along their intended lanes. No gameplay route, beam query, solid footprint or Overworld binary changed.

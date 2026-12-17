@@ -433,6 +433,31 @@ mixer:Destroy();check(nodes[1].destroyed and preparedCount()==0,"Teardown leaked
 mixer:PrepareLocal(50,60)
 check(preparedCount()==0,"Destroyed adapter prepared audio")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
+do
+ local zoom=Audio.new()
+ local origin=vector.create(0,2,0)
+ local front=origin-vector.create(0,0,40)
+ local side=origin+vector.create(32,0,-24)
+ workspace.CurrentCamera={CFrame={Position=vector.create(126,2,168)},Focus={Position=origin}}
+ zoom:Pulse(1,0,origin,true,10,2,1)
+ zoom:Pulse(2,0,side,false,20,40,1)
+ zoom:Pulse(3,0,front,false,10,40,1)
+ zoom:Step(.15,.15,false)
+ local own,remote=zoom.entries[1].sound,zoom.entries[2].sound
+ local eye=workspace.CurrentCamera.CFrame.Position
+ local axis=vector.normalize(origin-eye)
+ check(vector.magnitude(own.anchor.Position-(eye+axis*14))<.001,"Zoom silenced own cast")
+ check(vector.magnitude(remote.anchor.Position-(eye+vector.normalize(side-eye)*40))<.001,"Zoom changed remote bearing or distance")
+ check(zoom.entries[2].position==side and not zoom:Pulse(4,.16,origin,false,30,71,1),"Zoom changed range admission")
+ workspace.CurrentCamera.CFrame.Position=vector.create(0,2,12)
+ zoom:Step(.17,.02,false)
+ check(zoom.entries[3].sound.anchor.Position==front,"Normal zoom boosted remote sound")
+ check(own.anchor.Position==origin and remote.anchor.Position==side and own.sound.plays==1,"Zoom return displaced or replayed cue")
+ workspace.CurrentCamera.CFrame.Position=vector.create(0,2,15)
+ zoom:Step(.19,.02,false)
+ check(zoom.entries[3].sound.anchor.Position==front+vector.create(0,0,1),"Small zoom caused a gain jump")
+ zoom:Destroy()
+end
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
 '''
 mix = (root/'src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau').read_text()
@@ -498,3 +523,13 @@ if '--negative-controls' in sys.argv:
     result = run(mix, prepare_client=capability + without_auth)
     assert result.returncode and 'An unauthorized preview displaced or added to the equipped recording' in result.stderr, result.stderr
     print('PASS 4 prepared recording and preview authorization negative controls')
+    for old, new, error in (
+        ('if depth>limit then', 'if false then', 'Zoom silenced own cast'),
+        ('math.max(14,distance,depth-extra)', '14', 'Zoom changed remote bearing or distance'),
+        ('if extra>0 then', 'extra=500 if true then', 'Normal zoom boosted remote sound'),
+        ('14,distance,depth-extra', '14,distance', 'Small zoom caused a gain jump'),
+    ):
+        assert source.count(old)==1
+        result=run(mix,audio_source=source.replace(old,new))
+        assert result.returncode and error in result.stderr, (error,result.stderr)
+    print('PASS 4 zoom audio negative controls')

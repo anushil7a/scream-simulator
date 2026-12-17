@@ -657,6 +657,20 @@ for _,level in ipairs({60,100}) do
  check(#rig.parts==0 and #rig.contact.parts==0 and first.Parent==nil,'Distance cull left geometry attached')
  tick(2.1,Vector3.zero)
  check(#rig.parts==count and beamMounts==initial+1+contactCount+count,'Pooled beam did not fully remount')
+ for _,own in {true,false} do
+  local farEye=vec(0,0,400)
+  local avatar=own and Vector3.zero or vec(0,0,35)
+  Visuals.Animate(rig,rig.born+2.2,farEye,false,false,false,false,not own,avatar,own)
+  check(#rig.parts==4 and not rig.vfx.root.Parent,'Zoom hid nearby attack or left effects active')
+  Visuals.Animate(rig,rig.born+2.3,farEye,true,false,false,false,not own,avatar,own)
+  check(#rig.parts==4,'Zoom hid reduced attack')
+  local shell=rig.parts[1]
+  check(shell.LocalTransparencyModifier==0 and shell.Transparency<=.3 and shell.Size.Y<=7,'Zoom left a faint or oversized shell')
+  Visuals.Animate(rig,rig.born+2.4,farEye,false,false,false,false,true,vec(0,0,111))
+  check(#rig.parts==0,'Zoom restored out-of-range attack')
+  tick(2.5,Vector3.zero)
+  check(#rig.parts==count and rig.vfx.root.Parent,'Zoom did not restore detail')
+ end
  Visuals.Destroy(rig);Visuals.Clear()
 end
 do
@@ -698,6 +712,9 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('elseif i==1 and zoomedOut then','elseif false then','Zoom left a faint or oversized shell'),
+ ('if distance<=Style.DrawDistance or zoomedOut then','if distance<=Style.DrawDistance then','Zoom hid nearby attack'),
+ ('avatar and (rig.origin-avatar).Magnitude<=Style.FarDistance','avatar~=nil','Zoom restored out-of-range attack'),
  ('fadeRibbons(vfx,.28,.45)','fadeRibbons(vfx,1,1)','High-tier mist washed out the arcs or faded the core'),
  ('travel*math.sin(age*5-off.phase)','0','Fire slash frozen at fixed aim'),
  ('length*.065,width*.85','length*.95,width*8.5','Fire slash separated or overshot'),
@@ -717,7 +734,7 @@ controls=[
  ('width*.48/entry.maxSize','width*4.8/entry.maxSize','Particle envelope exceeded shaft budget'),
  ('local offsetWidth=math.min(width,length*.5)*.48','local offsetWidth=math.min(width,length*.5)','Imported lightning anchor stayed away from a clipped shaft'),
  ('suppressSecondary or (casterProfile and tier==10)','suppressSecondary','Caster finale kept overlapping native ribbons'),
- ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=casterProfile and 1 or 0\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
+ ('p.LocalTransparencyModifier=0\n    elseif i==1 and zoomedOut then','p.LocalTransparencyModifier=casterProfile and 1 or 0\n    elseif i==1 and zoomedOut then','Native renderer hides or recolors a caster contour'),
  ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
  ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
  ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),

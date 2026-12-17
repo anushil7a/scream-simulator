@@ -98,7 +98,7 @@ function Mix:Step(now,dt,voiceActive,calibrating)
    local release=math.clamp((now-entry.stopped)/self.settings.FadeOut,0,1)
    envelope*=1-release
   end
-  self.update(entry.sound,entry.position,(entry.audible and gain or 0)*envelope*(entry.isLocal and self.settings.LocalMultiplier or 1),pitch,entry.stopped~=nil,age)
+  self.update(entry.sound,entry.position,(entry.audible and gain or 0)*envelope*(entry.isLocal and self.settings.LocalMultiplier or 1),pitch,entry.stopped~=nil,age,entry.distance)
  end
 end
 function Mix:Destroy()
