@@ -61,6 +61,8 @@ local ok, result = pcall(function()
         assert(panel.Visible and panel:FindFirstAncestorWhichIsA("ScreenGui").Enabled, name .. " must be on screen")
         table.insert(panels, panel)
     end
+    local shortcut = hud.ScreamUI.Navigation.QuestsToggle
+    if shortcut.Visible then table.insert(panels, shortcut) end
     local labels = 0
     for _, label in face:GetChildren() do
         if not label:IsA("TextLabel") then continue end
@@ -82,7 +84,7 @@ local ok, result = pcall(function()
         end
         assert(rallyLabels == 2)
     end
-    local evidence = {entranceLabels=labels, rallyLabels=rallyLabels}
+    local evidence = {entranceLabels=labels, rallyLabels=rallyLabels, shortcut=shortcut.Visible and shortcut.Text or "hidden"}
     local prompt = assert(hall.TrainingPortalPromptAnchor:FindFirstChildOfClass("ProximityPrompt"))
     local paired = require(game:GetService("ReplicatedStorage").Shared.Config).ResonanceTravel == true
     assert(prompt:HasTag("HallTravelPortal") == paired, "Hall portal tag does not match the place configuration")

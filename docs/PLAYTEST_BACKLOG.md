@@ -1,5 +1,11 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall warning at phone spawn - December 17, 2026
+
+Local pair ee69225a1f84, rollback aaaae3f. In Studio's landscape Galaxy A16 simulator, tap Beams with no mic and immediately run StudioHallEntrancePhone on the client. Require shortcut=NOTICE for this case. At Y 14.55 the check failed because QuestsToggle covered "PvP PAST CYAN LINE". Raising the board to 16.85 keeps the same mast footprint and part count. The rebuilt Hall passed both the hidden and NOTICE cases. On the simulated iPhone 13 the warning used a separate toast and the shortcut stayed hidden.
+
+Independent code and screenshot reviews passed. Studio passed 39 trim and inlay checks, 138 speaker mounts and 189 return sightline samples. Both lines fit at spawn. Closer to the boundary the title can leave the top of the view while the warning remains visible. Physical devices and multiplayer remain untested. The lighting and staging along the long approach are still open.
+
 ## Phone arrival and action buttons - December 16, 2026
 
 Local pair 7c40a0936c6e. Rollback 7c923f8. At Nexus spawn the iPhone 13 action panel covered the spiral. The first fix still covered 24 of 37 projected points inside the portal on a Galaxy A16. The phone layout now uses a 212 × 96 group beside the measured Jump button, with 44 px targets. Short phones use the compact idle Rookie Guide above the health card. A timed quest or another route can still need the bottom tracker and restore the higher controls. No change to the physical portal, travel checks or voice transport.

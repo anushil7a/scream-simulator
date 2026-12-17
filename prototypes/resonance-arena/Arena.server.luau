@@ -615,7 +615,7 @@ for _,side in {-1,1} do
 end
 -- Keep the plate above the touch HUD and west of the center duel lane.
 -- A single outboard mast leaves the full width of the spawn approach clear.
-local entrySignX,entrySignY,entrySignZ=-12.6,14.55,Layout.Apron.startZ-11
+local entrySignX,entrySignY,entrySignZ=-12.6,16.85,Layout.Apron.startZ-11
 do
  -- Clear the walking line from the apron to the west speaker pocket.
  local mastX=-32
