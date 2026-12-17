@@ -44,6 +44,7 @@ local function advance(now)
  for _,timer in ipairs(ready)do if timers[timer] then timers[timer]=nil;timer.fn() end end
 end
 local created={};Instance={new=function(c)local o=node(c);created[#created+1]=o;return o end}
+local Vector2={new=function(x,y)return vector.create(x,y,0)end}
 UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
 Color3={fromRGB=function(...)return {...}end}
 Enum={HumanoidHealthDisplayType={AlwaysOn='on',AlwaysOff='off'},HumanoidStateType={Dead='dead',Running='running'},Font={GothamMedium=1},TextXAlignment={Right=2}}
@@ -125,6 +126,15 @@ local scene=node('Folder','ScreamSimulatorWorld');add(world,scene)
 local folder=node('Folder','BossEncounters');add(scene,folder)
 local boss=node('Model','metronome');local bossCore=node('Part','Core');add(boss,bossCore)
 local bossBoard=node('BillboardGui','BossNameplate');bossBoard.Size={X={Scale=0,Offset=228},Y={Scale=0,Offset=52}};bossBoard.MaxDistance=90;bossBoard.AlwaysOnTop=false;add(bossCore,bossBoard)
+local render=signal()
+local authored=Vector2.new(0,.5)
+bossBoard.Enabled=true;bossBoard.SizeOffset=authored;bossBoard.StudsOffsetWorldSpace=vector.create(0,14,0)
+bossCore.Position=vector.create(0,0,0)
+local anchorY,coreY,depth=21,304,45
+world.CurrentCamera={CFrame={Position=vector.create(0,0,45)},WorldToViewportPoint=function(_,point)
+ local y=point.Y==14 and anchorY or coreY
+ return vector.create(400,y,depth),depth>0 and y>=0 and y<800
+end}
 local bossName=node('TextLabel','NameAndLevel');bossName.Size={original=true};bossName.Text='Whispering Metronome · Lv 10';bossName.TextColor3='teal';add(bossBoard,bossName)
 boss:SetAttribute('BossHealth',100);boss:SetAttribute('BossMaxHealth',200);add(folder,boss)
 local initialNodes=#created
@@ -134,6 +144,7 @@ local storage={WaitForChild=function(self,name)
  check(name=='Shared','Unexpected dependency');return self
 end}
 local game={GetService=function(_,name)
+ if name=='RunService' then return {PreRender=render} end
  if name=='ReplicatedStorage' then return storage end
  check(name=='Players','Unexpected service or remote');return players
 end}
@@ -144,10 +155,24 @@ local require=function(module)return module=='BossCatalog' and catalog or P end
 CLIENT_POST=r'''
 check(#created==initialNodes+4,'Client did not attach exact existing boss plate')
 local visibleRow=created[initialNodes+1];check(visibleRow.Visible,'Client HP missing')
+local function drop()
+ render:Fire()
+ return (authored.Y-bossBoard.SizeOffset.Y)*66
+end
+check(math.abs(drop()-49)<.01,'Clipped boss name was not pulled into view')
+anchorY=180;check(drop()==0,'Unclipped boss moved')
+anchorY=-44;coreY=237;check(math.abs(drop()-114)<.01,'Visible boss lost its name at a steep angle')
+coreY=90;check(drop()<=67,'Boss plate dropped over the head')
+coreY=-5;check(drop()==0,'Offscreen boss pinned to viewport')
+coreY=304;anchorY=21;depth=-5;check(drop()==0,'Behind-camera boss pinned to viewport')
+depth=45;bossCore.Position=vector.create(0,0,-46);check(drop()==0,'Distant plate moved')
+bossCore.Position=vector.create(0,0,0);bossBoard.Enabled=false;check(drop()==0,'Hidden plate moved')
+bossBoard.Enabled=true;check(drop()>0,'Re-enabled plate not tracked')
 local initial=initialNodes
 folder.ChildAdded:Fire(boss);check(#created==initial+4,'Repeated boss discovery duplicated GUI')
 local ignored=node('Model','not_a_boss');add(folder,ignored);check(#created==initial+4,'Unbounded nonboss model binding')
 boss.DescendantRemoving:Fire(bossCore);remove(boss,bossCore);check(visibleRow.destroyed,'Stream-out retained boss GUI')
+check(bossBoard.SizeOffset==authored,'Stream-out retained camera offset')
 add(boss,bossCore);boss.DescendantAdded:Fire(bossCore);check(#created==initial+8,'Stream-in did not rebuild boss plate')
 remove(folder,boss);check(created[initial+5].destroyed,'Boss removal retained bar')
 add(folder,boss);check(#created==initial+12,'Boss replacement not attached')
@@ -169,7 +194,10 @@ for _,id in ipairs({"aurelia","typhon"}) do
  remove(folder,arenaBoss)
  check(created[before+1].destroyed,'Arena boss removal retained health bar')
 end
-script.Destroying:Fire();check(created[initial+17].destroyed,'Script teardown retained boss GUI')
+check(drop()>0,'Recreated board lost tracking')
+bossBoard.SizeOffset=Vector2.new(1,1);render:Fire()
+script.Destroying:Fire();check(bossBoard.SizeOffset.X==1,'Clobbered a later offset owner')
+check(created[initial+17].destroyed,'Script teardown retained boss GUI')
 local count=#created;boss.DescendantAdded:Fire(bossCore);players.PlayerAdded:Fire(remote)
 check(#created==count,'Retired LocalScript installed stale UI')
 for _,s in ipairs(signals)do check(s:Count()==0,'Client integration event leak')end
@@ -188,6 +216,9 @@ def run(source,negative=False,client=CLIENT,expected=None):
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();s=SOURCE.read_text();run(s)
  if a.negative_controls:
+  run(s,True,CLIENT.replace('record.view.Fit(camera)',''),expected='Clipped boss name was not pulled into view')
+  run(s.replace('(body.Y-anchor.Y)*.5','body.Y-anchor.Y'),True,expected='Boss plate dropped over the head')
+  run(s.replace('    if visible then','    if true then'),True,expected='Offscreen boss pinned to viewport')
   run(s,True,CLIENT.replace('bossIds[spec.id]=true', 'bossIds[spec.id]=spec.id~="aurelia"',1),
       expected='Arena boss missing its actual health bar: aurelia')
   run(s.replace('fromOffset(8,nameplateHeight)', 'fromOffset(8,32)',1),True,

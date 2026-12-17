@@ -71,3 +71,10 @@ end
 connections[#connections+1]=workspace.ChildAdded:Connect(function(child)if child.Name=="ScreamSimulatorWorld" then bindWorld(child) end end)
 connections[#connections+1]=workspace.ChildRemoved:Connect(function(child)if child.Name=="ScreamSimulatorWorld" then bindWorld(nil) end end)
 bindWorld(workspace:FindFirstChild("ScreamSimulatorWorld"))
+connections[#connections+1]=game:GetService("RunService").PreRender:Connect(function()
+ local camera=workspace.CurrentCamera
+ if not camera then return end
+ for _,record in pairs(records) do
+  if record.view then record.view.Fit(camera) end
+ end
+end)

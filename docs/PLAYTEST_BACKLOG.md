@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## HUD · Boss names near the top edge - December 17, 2026
+
+Overworld, local pair 4ce274a1d079, rollback 1b73547. At camera (-342,21,72) facing (-329,6,109), Aurelia's 66px display had just 21px above its bottom anchor. Only the gold strip showed. On the iPad profile facing (-324,6,109) the first line was cut. The local plate now drops just enough to clear the top by 4px, up to half the projected gap to the boss core. The original position returns as the camera levels out. Native walls still obscure the plate. When the boss is partly out of frame, the cap lets the label leave the screen. Side edges and every animated crest position remain unchecked.
+
+Studio 0.751.0.7511587, disposable Play. Matched desktop and iPad angles showed the full name and HP. Also inspected iPhone 13, Galaxy A06 and Xbox profiles. Two scripted 65-sample pitch sweeps (desktop and iPhone) exercised adjustment, restoration and the cap. On the phone the aimed HUD replaced the plate. Temporary level 21 TestBeam reduced Aurelia from 350 to 333 HP. Three warning lanes appeared and player HP fell from 146 to 124. Independent code and visual reviews passed for the sampled views. Check moving cameras and the upper silhouette on physical devices, especially other bosses.
+
+The new regression failed before the fix. Afterward 501 mocked assertions and 11 negative controls passed in health_bar_presentation.py. Target, free aim and pose checks passed with 118, 22 and 61 controls. Full build passed 29 pure/synthetic suites, 177 mocked suites and 100 production compiles. Local screenshots and verification report in build/Plates-4ce274a1d079. No live saves, voice, multiplayer or device performance validation.
+
 ## HUD · Keep phone boss fights readable - December 17, 2026
 
 High priority, shared Overworld client. Local pair 942bf38d0c04, rollback 16bc09d. On iPhone 13 the 351px notice started at (264,66) across Aurelia. A moved it left but compact navigation pushed the boss readout into player health. B restored the upper inset, yet Galaxy A06 still used the short fallback. C selects the lane on ring entry before target placement, including the first frame after a compact guide. The existing timed quest or guide button moves into the header. Ordinary notices sit below health on touch viewports 640–899 wide and 280–539 high in the ring. Talk, travel, menu and very short viewport exceptions retain their separate handling.
@@ -8,7 +16,7 @@ Studio, temporary level 21 and synthetic input. In C the iPhone 13 notice began 
 
 Full build passed 29 pure/synthetic suites, 177 mocked suites and 100 production compiles. The optional HUD mutation still matched the old width expression. Retargeted only that test and reran all 45 of its negative controls successfully. Focused negative controls also passed for notices (95), navigation (96), zone/map (35), target (118) and beam contact (84). Evidence under build/Hud-942bf38d0c04.
 
-Next investigate the off-target world label clipping at the upper edge when looking down. Check scrolling while moving on physical phones, controller navigation and two-player voice combat separately. No live saves or travel tested.
+Check scrolling while moving on physical phones, controller navigation and two-player voice combat separately. No live saves or travel tested.
 
 ## Aurelia Colosseum - December 17, 2026
 
