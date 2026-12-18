@@ -1,5 +1,17 @@
 # Owner playtest batches — November 11, 2026
 
+## Resonance Hall skyline and mixing desk · December 17, 2026
+
+Local pair eb932603923d. Roll back to 513a39b / 0e685ef87f59. The Overworld file is byte-identical. Four extra towers, new roof steps and varied window patterns frame the Hall return. The central desk keeps its solid cover. Static meters on both faces replace eight separate meter parts. A spectrum fills the blank side of its sign.
+
+- Compare the return from (0,10,145) facing (0,24,350), stage from (0,9,215) and desk from (0,8,−25). Independent visual review flagged fine window repetition in A. B uses broader, staggered banks. Desktop return triangles / draws went from 24008 / 73 before to 24086 / 101 in A and 24150 / 81 in B. Galaxy A06 simulation at quality 1 went from 14447 / 65 to 14579 / 81 and 14615 / 69. The 433 static display frames add instance cost. Physical FPS, crowded fights and streaming still need testing.
+- Independent source and visual rechecks passed. In Studio the local draft retained 559 parts and 64 solids. Eight exit walks, eight rail jumps and four marked legs passed. The practice approach took 2.63 seconds. Paired Hall passed the phone entrance probe, 189 return samples, 39 trim and inlay checks, 138 mounts and the new roof and display checks. Moving a roof, enabling its query, forcing the desk or crown UI over players, redirecting a meter face and reversing the spectrum all failed the expected assertions. Full local verification passed 335 commands with unchanged inputs.
+- Open issue for the next camera pass. At (0,4,120) with default zoom 12.5 and the cursor centered, the level 1 Test Beam is hidden behind the head. Temporarily hiding the head and accessories in a disposable client revealed the end ring. At a cursor offset of (+172,−110) pixels the shaft was visible. An off-axis level 20 shot stayed readable against the skyline and stage. Preserve free aim and cover checks while investigating center aim.
+
+### Metronome long-zoom retest
+
+In Studio use WorldToScreenPoint when driving user_mouse_input. Verify GetMouseLocation against WorldToViewportPoint before drawing conclusions. The uncorrected input at zoom 210 landed 58 pixels low and hit the workshop roof. The corrected input took health from 265 to 198 at zoom 210 and 265 to 194 at 400. The server saw 37 requests per cast, including the initial movement from the test button. Free aim and Test Beam UI tests passed with negative controls. No change to production aim, hitboxes or damage.
+
 ## Camera distance and boss warnings · December 17, 2026
 
 Local pair 0e685ef87f59. Roll back to 83dc7ad / dc9baeac017c. Boss warning and impact emitters now share the Beam camera correction. Each active sound keeps its original world position for recalculation as the camera moves. Above 14 studs of zoom, only excess camera setback can be removed. The source keeps its bearing. The original 70-stud player admission check, voice duck, volume, asset selection and attack timing stay intact. Edge-of-range sounds can still fade away.

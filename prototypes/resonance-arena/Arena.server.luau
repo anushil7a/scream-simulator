@@ -345,22 +345,48 @@ end
 
 local function tower(x,z,y,width,accent,style)
  local body=block(stage,"SoundTower",Vector3.new(width,y+90,width*.75),
-  CFrame.lookAt(Vector3.new(x,y/2-45,z),Vector3.new(0,y/2-45,0)),Color3.fromRGB(40,48,83),false)
+  CFrame.lookAt(Vector3.new(x,y/2-45,z),Vector3.new(0,y/2-45,0)),Color3.fromRGB(28,38,67),false)
  local light=panel(body,Enum.NormalId.Front,128,256)
- local dim=Color3.fromRGB(68,78,127)
- if style=="spire" then
-  block(stage,"TowerCrown",Vector3.new(width*.57,32,width*.47),body.CFrame*CFrame.new(0,body.Size.Y/2+16,0),slate,false)
+ local dim=Color3.fromRGB(73,91,133)
+ local mirrored=x<0
+ local function band(l,t,w,h,color)
+  return light(mirrored and 1-l-w or l,t,w,h,color)
+ end
+ if style=="spire" or style=="beacon" then
+  local h=style=="spire" and 32 or 45
+  local crown=block(stage,"TowerCrown",Vector3.new(width*.57,h,width*.47),
+   body.CFrame*CFrame.new(0,(body.Size.Y+h)/2,0),slate,false)
+  local trimLight=panel(crown,Enum.NormalId.Front,96,80)
+  trimLight(.06,.09,.88,.075,accent)
+  trimLight(.1,.24,.8,.45,ink)
   for i=0,4 do
-   light(.12+.16*i,.03,.055,.84-math.abs(i-2)*.16,i==2 and accent or dim)
+   light(.14+.16*i,.025,.074,.5-math.abs(i-2)*.13,i==2 and accent or dim)
   end
- elseif style=="terrace" then
-  for i=0,4 do light(.04,.045+i*.15,.92,.043,i==0 and accent or dim) end
- else
-  light(.06,.022,.88,.02,accent)
-  light(.1,.048,.042,.79,accent)
-  for row=1,5 do
-   light(.22,.015+row*.115,row%3==0 and .36 or .63,.035,row%3==1 and accent or dim)
+  return
+ end
+ local ledge=style=="terrace"
+ local margin=ledge and .08 or .24
+ band(.05,.028,.90,.015,accent)
+ if not ledge then
+  band(.07,.055,.066,.6,accent)
+  band(.15,.055,.028,.42,dim)
+ end
+ -- Plain frames share the panel draw. Vary the occupied bays by floor.
+ local bright=dim:Lerp(accent,.68)
+ local seed=math.floor(x/25)
+ for row=1,math.floor(y/24) do
+  local top=.01+row*19/(y+90)
+  local step=(.94-margin)/4
+  local lit=(row+seed)%5
+  for i=0,3 do
+   if (row*3+i+seed)%7~=0 then
+    band(margin+step*i,top,step*.80,6/(y+90),i==lit and bright or dim)
+   end
   end
+ end
+ if ledge and z>400 then
+  block(stage,"TowerStep",Vector3.new(width*.66,24,width*.62),
+   body.CFrame*CFrame.new(math.sign(x)*width*.12,body.Size.Y/2+12,0),ink,false)
  end
 end
 for _,side in {-1,1} do
@@ -373,7 +399,9 @@ for _,side in {-1,1} do
  tower(side*605,-118,167,87,accent)
  tower(side*565,134,116,95,amber,"terrace")
  tower(side*542,332,174,73,accent)
- tower(side*291,521,142,91,accent,"terrace")
+ tower(side*291,521,side<0 and 109 or 143,91,accent,"terrace")
+ tower(side*153,566,side<0 and 177 or 148,76,accent,"beacon")
+ tower(side*422,487,side<0 and 87 or 104,66,amber)
 end
 local equalizer=panel(stage.StageBack,Enum.NormalId.Back,512,160)
 for side=-1,1,2 do
@@ -645,17 +673,27 @@ returnTitle.Size=UDim2.fromScale(.76,.56)
 returnTitle.Position=UDim2.fromScale(.20,.05)
 
 local console=Layout.Desk
-box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
+local desk=box(arena,"MixingDesk",console.x,4.5,console.z,console.width,9,console.depth,ink,true)
 box(arena,"ConsoleShell",0,8.15,0,29.5,1,8.5,trim,false)
--- Each meter shows through both faces of the opaque desk.
-for i=1,8 do
- local h=1+(i%3)*.63
- box(arena,"ChannelMeter",i*2.6-11.7,5.7,0,.5,h,console.depth+.24,gold,false)
+-- Print both meter banks on the desk, freeing eight parts for the skyline.
+for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
+ local paint=panel(desk,face,384,128)
+ for i,h in {.24,.43,.34,.5,.28,.4,.19,.32} do
+  local x=.1+(i-1)*.108
+  paint(x,.2,.048,.59,slate)
+  paint(x,.79-h,.048,h,i<=4 and violet or ice)
+  paint(x,.73-h,.048,.035,gold)
+ end
 end
 local _,returnDirection=sign(arena,"TrainingReturnMarquee",console.x,12.4,
  console.z+console.depth/2+.23,console.width,7.2,"PVP AHEAD",trainingDestination.." BEHIND YOU",blue,Enum.NormalId.Back)
 returnDirection.Position=UDim2.fromScale(.03,.64)
 returnDirection.Size=UDim2.fromScale(.94,.32)
+local spectrum=panel(arena.TrainingReturnMarquee,Enum.NormalId.Front,320,80)
+for i=1,17 do
+ local h=.14+.62*math.abs(math.sin(i*.71)*math.cos(i*.34))
+ spectrum(.055+(i-1)*.053,.5-h/2,.031,h,violet:Lerp(ice,(i-1)/16))
+end
 sign(arena,"HallSign",0,13.3,-edgeZ+2.4,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
 
 -- Wayfinding lives at full scale near the stations, where it can actually be read.

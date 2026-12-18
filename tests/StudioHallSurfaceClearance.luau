@@ -212,7 +212,43 @@ for _,p in stage:GetChildren() do
     assert(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch and p.Position.Y-p.Size.Y/2<=-50)
     assert(not p.Marquee.Active and not p.Marquee.AlwaysOnTop)
 end
-assert(towers>0,"Missing venue skyline")
+assert(towers==22,"Missing venue skyline")
+local roofs=0
+for _,roof in stage:GetChildren() do
+    if roof.Name~="TowerCrown" and roof.Name~="TowerStep" then continue end
+    assert(roof.Anchored and not roof.CanCollide and not roof.CanTouch and not roof.CanQuery,"Solid skyline roof")
+    local supported=false
+    for _,tower in stage:GetChildren() do
+        if tower.Name~="SoundTower" then continue end
+        local offset=tower.CFrame:PointToObjectSpace(roof.Position)
+        if math.abs(offset.Y-(roof.Size.Y+tower.Size.Y)/2)<.001
+            and math.abs(offset.X)*2+roof.Size.X<=tower.Size.X and math.abs(offset.Z)*2+roof.Size.Z<=tower.Size.Z
+            and roof.CFrame.LookVector:Dot(tower.CFrame.LookVector)>.999 then supported=true end
+    end
+    assert(supported,"Unseated skyline roof")
+    roofs+=1
+end
+assert(roofs==6,"Missing stepped skyline")
+local faces={}
+for _,gui in arena.MixingDesk:GetChildren() do
+    if gui:IsA("SurfaceGui") then
+        assert(not gui.Active and not gui.AlwaysOnTop,"Desk display intercepts combat")
+        faces[gui.Face]=true
+    end
+end
+assert(faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back],"Missing desk face")
+local lights=0
+for _,gui in arena:GetDescendants() do
+    if not gui:IsA("SurfaceGui") or gui.Name~="Marquee" then continue end
+    local owner=gui.Parent.Name
+    if owner=="TrainingReturnMarquee" or owner=="MixingDesk" or owner=="SoundTower" or owner=="TowerCrown" then
+        assert(not gui.Active and not gui.AlwaysOnTop,"Display masks a fighter")
+        lights+=#gui:GetChildren()
+    end
+end
+assert(lights<=440,"Venue light budget exceeded")
+local spectrum=arena.TrainingReturnMarquee.Marquee
+assert(spectrum.Face==Enum.NormalId.Front and #spectrum:GetChildren()==17,"Missing desk spectrum")
 local line=arena.SafeApronThreshold
 local front=line.Position.Z-line.Size.Z/2
 assert(math.abs(front-layout.Apron.startZ)<.001 and line.Size.Z>=.7,"Thin or displaced PvP boundary")
