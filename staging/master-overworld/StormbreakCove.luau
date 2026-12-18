@@ -38,6 +38,9 @@ local function westShore(x,z)
 		+10*math.exp(-((z-148)/26)^2)+7*math.exp(-((z-207)/34)^2)
 		+12*math.exp(-((z+306)/43)^2)+5*math.exp(-((z+221)/20)^2)
 	local knoll=crest*math.exp(-((d-10-3*math.sin(z/8))/11)^2)
+	-- Ease the rock below the Chronos workshop shelf before voxel meshing.
+	local apron=smooth((z+375)/24)*smooth((-z-222)/24)*(1-smooth((d-2)/10))
+	knoll=knoll*(1-apron)-.65*apron
 	local slope=-1.42-2.8*smooth((-d-1)/9)-4*(math.max(0,d)/width)^1.64
 	local y=slope+knoll*(1+.19*math.noise(x/12,z/14,.2))
 	local sand=d>2+3*math.sin(z/7) and Enum.Material.Sand or Enum.Material.Sandstone

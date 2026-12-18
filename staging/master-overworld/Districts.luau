@@ -1042,6 +1042,81 @@ local function renewCoastalPalms(parent)
     end
 end
 
+local function signalPier(parent)
+    local mat=Enum.Material
+    local wood=mat.WoodPlanks
+    local teak=Color3.fromRGB(156,111,73)
+    local teal=Color3.fromRGB(27,105,113)
+    local chalk=Color3.fromRGB(255,235,187)
+    local red=Color3.fromRGB(210,70,40)
+    local gold=Color3.fromRGB(233,161,62)
+    -- The local +Z end is flush with the deck. Start below swimming depth.
+    local function slip(name,origin)
+        local model=group(parent,name)
+        block(model,"Slipway",origin*V(0,-5,-12),vec(14,10,24),teak,wood,true,true)
+        for _,side in {-1,1} do
+            block(model,"Edge",origin*V(6.45*side,-4.94,-12)*CF(-math.atan(10/24),0,0),
+                vec(.75,.12,26),chalk,mat.Wood,false)
+            local post=origin*V(side*7.8,0,.9)
+            block(model,"Beacon",post*V(0,1.8,0),vec(1.3,3.6,1.3),teal,mat.Wood,true)
+            block(model,"Band",post*V(0,2.45,0),vec(1.36,.56,1.36),chalk,mat.Wood,false)
+            block(model,"Lens",post*V(0,4,0),vec(1.1,.8,1.1),gold,mat.Neon,false)
+            block(model,"Hood",post*V(0,4.52,0),vec(1.55,.24,1.55),red,mat.Metal,false)
+        end
+    end
+    slip("Beach slip",V(158,.1,594))
+    slip("Outer slip",V(74,.1,626)*CF(0,math.pi,0))
+    slip("Bell slip",V(204,.1,610)*CF(0,-math.pi/2,0))
+
+    local m=group(parent,"Pier bell")
+    -- Frame the existing five-stud piling instead of doubling its collision.
+    block(m,"Join",V(196.25,-1.9,610),vec(2.5,4,24),teak,wood,true)
+    block(m,"Sill",V(203.25,-1.9,610),vec(1.5,4,24),teak,wood,true)
+    local cap=parent.Parent.Map10Finishing.Coast.CoastPileCap12
+    cap.Position=vec(200,.1-cap.Size.Y/2,610)
+    for _,side in {-1,1} do
+        block(m,"Shoulder",V(200,-1.9,610+7.25*side),vec(5,4,9.5),teak,wood,true)
+        local foot=V(199,.1,610+side*10)
+        block(m,"Timber",foot*V(0,8,0),vec(2,16,2),teal,wood,true)
+        block(m,"Boot",foot*V(0,1.3,0),vec(2.5,2.6,2.5),ink,mat.Metal,false)
+        for _,y in {2.8,12.6,15.5} do
+            block(m,"Collar",foot*V(0,y,0),vec(2.32,.4,2.32),gold,mat.Metal,false)
+        end
+        block(m,"Knee",foot*V(0,13.6,-side*2.4)*CF(-side*math.pi/4,0,0),vec(1,6,1),teal,mat.Wood,false)
+        local roof=V(199,18.8,610+side*7)*CF(side*.24,0,0)
+        block(m,"Canopy",roof,vec(8,.7,14.45),teal,mat.Metal,true)
+        block(m,"Cornice",roof*V(0,-.54,0),vec(7.9,.38,14.38),chalk,mat.Wood,false)
+        for i=1,3 do
+            local z=610+side*(3+i*1.86)
+            triangle(m,"Bunting",({red,chalk,gold})[i],vec(198,16,z-.87),vec(198,16,z+.87),vec(198,13.8,z),true)
+        end
+    end
+    block(m,"Lintel",V(199,16.55,610),vec(2.5,.9,26),ink,mat.Wood,true)
+    block(m,"Ridge",V(199,20.68,610),vec(8.35,.7,.85),gold,mat.Metal,false)
+    local function disc(name,y,r,h,color)
+        local p=block(m,name,V(199,y,610)*CF(0,0,math.pi/2),vec(h,r,r),color,mat.Metal,false)
+        p.Shape=Enum.PartType.Cylinder
+    end
+    disc("Crown",15.7,1.2,.8,ink)
+    disc("Bell",14.1,3.2,2.4,gold)
+    disc("Lip",12.76,4.1,.38,brass)
+    disc("Clapper",12.14,.9,.9,ink)
+
+    -- Keep the original prompt at head height, mark its destination on the deck.
+    local stop=parent.Parent.QuestObjects.PierDelivery
+    stop.Transparency,stop.CastShadow=1,false
+    local function inlay(x,z,w,d,y,color)
+        block(m,"Coffee",V(stop.Position.X+x,y,stop.Position.Z+z),vec(w,.05,d),color,mat.Wood,false)
+    end
+    inlay(0,0,7,7,.19,gold)
+    inlay(0,0,6.5,6.5,.24,teal)
+    inlay(-.35,-.42,2.1,3.2,.29,chalk)
+    inlay(-1.86,0,.32,4.7,.29,chalk)
+    inlay(-.25,1.8,1.4,1.25,.29,chalk)
+    inlay(-.25,1.62,.72,.78,.34,teal)
+    for z=-1.4,.6,1 do inlay(1.68,z,1,.26,.29,chalk) end
+end
+
 local function lifeguardStand(parent)
     local model=group(parent,"Pier watch")
     local origin=V(-111,0,491)
@@ -1261,6 +1336,7 @@ return function(parent)
     westShore(parent)
     outrigger(parent)
     lifeguardStand(parent)
+    signalPier(parent)
     anthemColosseum(parent)
     anthemWalk(parent)
     titanResonator(parent)
