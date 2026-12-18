@@ -1,5 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## Boss titles on short screens · December 17, 2026
+
+Local pair 207db6151425. Roll back to bf78b0c / 0f2445474f04. Landscape views up to 500 pixels high use the same short boss names as the aiming HUD. The plate drops from 66 to 46 pixels high. It can move beside a tall boss when overhead room runs out. The existing distance, depth and aimed-HUD rules still apply.
+
+- At 705 × 338 the original Metronome title clipped. A shorter plate alone still put Conductor's title above the viewport on 150/150 samples. With the side placement, zero of 1,050 projected name top edges fell above the screen across seven approaches, 150 frames each. Conductor and Metronome each changed placement once. The metric checks vertical projection only. Independent review of the captures confirmed readable names, levels and health bars.
+- A level 11 Studio Test Beam lowered Metronome to 248/265 HP. The bar showed 93.58% and the forward/back dodge cue and hazard were visible at 104/123 player HP. Checked compact/full transitions on iPhone 13, iPad and Xbox presets and desktop during development. Physical devices, multiplayer, extreme camera angles and widths under 510 remain open. Boss props can still cross the plate in depth. The narrow combat warning and scrolling temporary notice merit a separate review.
+- Both independent reviews passed. All 335 local commands passed with unchanged inputs. Focused health tests passed 517 assertions and 18 mutation controls. Private captures, measurements and local report in build/Plates-207db6151425.
+- Audio spot check on the same disposable Overworld loaded all 14 default sounds. Direct calls to the real boss mixer produced nonzero playback meters for each warning and impact. This separate probe did not verify attack timing, live voice balance or player-device loudness. No change to audio assets or settings.
+
 ## Beam width by unlock · December 17, 2026
 
 Local pair 0f2445474f04. Roll back to b49e87b / 08663c24b4e5. The settled visual spine and widest enabled full-length ribbon grow 30% per ten-level unlock, starting at level 10. Damage, server hit width, range and color ownership are unchanged. The starter has a narrower glow. Lightning, contact marks and short wall hits retain separate limits.

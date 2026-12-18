@@ -27,12 +27,14 @@ local Presentation=require(script.Parent:WaitForChild("HealthBarPresentation"))
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Catalog=require(Shared:WaitForChild("BossCatalog"))
 if stopped then return end
-local bossIds={}
-for _,spec in ipairs(Catalog.Entries) do bossIds[spec.id]=true end
+local bossTitles={}
+for _,spec in ipairs(Catalog.Entries) do
+ bossTitles[spec.id]=(spec.shortName or spec.name).." · Lv "..spec.level
+end
 local Players=game:GetService("Players")
 playersController=Presentation.Players(Players,Players.LocalPlayer,workspace)
 local function add(model)
- if stopped or not model:IsA("Model") or not bossIds[model.Name] or recordCount>=#Catalog.Entries or records[model] then return end
+ if stopped or not model:IsA("Model") or not bossTitles[model.Name] or recordCount>=#Catalog.Entries or records[model] then return end
  local record={connections={}};records[model]=record;recordCount+=1
  local function reconcile()
   if stopped or records[model]~=record then return end
@@ -43,7 +45,7 @@ local function add(model)
   if record.board==board and record.label==label then return end
   if record.view then record.view:Destroy();record.view=nil end
   record.board,record.label=board,label
-  if board then record.view=Presentation.Boss(model,board,label) end
+  if board then record.view=Presentation.Boss(model,board,label,bossTitles[model.Name]) end
  end
  record.connections[#record.connections+1]=model.DescendantAdded:Connect(reconcile)
  record.connections[#record.connections+1]=model.DescendantRemoving:Connect(function(item)

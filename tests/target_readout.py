@@ -905,11 +905,14 @@ candidate_call=next(line for line in source.splitlines() if 'local text,availabl
 assert candidate_call.endswith(',root.Position,protectionRemaining>0,data.level,sustainedControl,voiceUnavailable,voiceCooling,voiceActive,os.clock(),interrupted)'), 'Aimed fighter did not receive live shield and beam state'
 aimed_start=source.index('    local phase=',source.index('local bossModel,beamEdge='))
 aimed_end=source.index('    aimText=text or "";',aimed_start)
-aimed='''
+catalog=(root/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text().split('local Layout=',1)[0]
+aimed=catalog+'''
 local function aimedTyphon(bossModel,serverNow,bystander,sustainedControl,micReady,cooldown,inputMuted,beamStatus,cd,dodgeStatus,dodgeWaiting,touchLayout,aimViewport)
  bossModel.Name="typhon"
  local p={Character={GetAttribute=function()return not bystander and bossModel:GetAttribute("BossAttackSerial") or nil end}}
- local labelText,reqLevel="Typhon",40
+ local spec
+ for _,entry in ipairs(Catalog.Entries) do if entry.id==bossModel.Name then spec=entry;break end end
+ local labelText,reqLevel="Typhon",spec.level
  local data={level=40,micReady=micReady~=false}
  local bossRoot={Position={X=0,Y=3,Z=0}}
  local windowFocused=true

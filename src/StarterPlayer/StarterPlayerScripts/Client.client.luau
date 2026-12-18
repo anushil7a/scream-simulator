@@ -1539,8 +1539,6 @@ function academy.liveBossZoneCue(boss,character,position,now)
  if not (math.abs(delta.Y)<=height and delta.X^2+delta.Z^2<=range^2) then return nil end
  return academy.committedBossHint(boss,now,position)
 end
-academy.shortBossNames={metronome="Metronome",aurelia="Aurelia",golem="Golem",typhon="Typhon",
- ignis="Ignis",leviathan="Captain",conductor="Conductor"}
 do
  local shortInstructions={
   ["BEAM UNAVAILABLE"]="CHECK BEAMS",["STEP INTO RING TO FIGHT"]="ENTER THE RING",
@@ -4816,7 +4814,7 @@ connectClient(Run.RenderStepped,function(dt)
     local dodgeCue=dodgeWaiting and "" or (cd>0 or dodgeStatus~=nil) and " · MOVE CLEAR" or " · DODGE"
     local shortInset=academy.shortAimInset(viewport,touch,topDamageLane)
     local tightWarning=phase=="Windup" and shortInset
-    local shortName=academy.shortBossTopbarWidth(shortInset) and (academy.shortBossNames[bossModel.Name] or bossModel.Name)
+    local shortName=academy.shortBossTopbarWidth(shortInset) and (spec and spec.shortName or bossModel.Name)
     local hint=phase=="Windup" and (academy.zoneBoss==bossModel and academy.zoneBossCue
      or academy.committedBossHint(bossModel,serverNow,bossRoot.Position)) or nil
     local text,available,replacesPlate,warningHP,warningLabel=bossTargetInfo(labelText,reqLevel,data.level,bossModel:GetAttribute("BossHealth"),
