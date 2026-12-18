@@ -40,12 +40,12 @@ local spatial=0
 for _,sound in ipairs(nodes) do
  if sound.class=='Sound' and sound.Name=='BossCuePreload' then
   spatial+=1
+  check(sound.SoundGroup.Volume==4,'Boss emitter group gain changed')
   check(sound.Parent.Name=='LocalBossAudio' and sound.Parent.Parent==workspace and sound.RollOffMode==Enum.RollOffMode.InverseTapered,'Boss cue lost spatial routing')
   check(sound.RollOffMinDistance==38 and sound.RollOffMaxDistance==70,'Boss cue range misses combat ring')
  end
 end
-check(spatial==count and settings.TotalVolume*settings.GroupVolume<=.04 and settings.VoiceDuck<=.25,
- 'Boss emitter coverage or mix ceiling changed')
+check(spatial==count,'Boss emitter coverage changed')
 check(a:Play('metronome_tell_1',.25,42),'Sound instance preload did not unlock the cue')
 local lease=a.entries[1].handle
 check(lease.sound.plays==1,'Cached metronome failed to play its first tick')
@@ -71,10 +71,17 @@ for i,key in ipairs({'metronome_tell_1','golem_tell_1','ignis_tell_1','leviathan
  check(a.entries[i].handle.sound.playing,'Ready theme did not start immediately: '..key)
 end
 check(not a:Play('conductor_tell_1',1,42),'Global concurrency cap escaped')
-local gain=0;for _,e in ipairs(a.entries)do gain+=e.handle.sound.Volume end
-check(gain<=settings.TotalVolume+.000001,'Aggregate budget escaped')
-a:SetContext(true,false);a:Step(1,.1);gain=0;for _,e in ipairs(a.entries)do gain+=e.handle.sound.Volume end
-check(gain<=settings.TotalVolume*settings.VoiceDuck+.000001,'Voice duck missing')
+local function bossGain()
+ local gain=0
+ for _,e in ipairs(a.entries) do
+  local sound=e.handle.sound
+  gain+=sound.Volume*sound.SoundGroup.Volume
+ end
+ return gain
+end
+check(math.abs(bossGain()-.32)<.000001,'Boss mix missed 8x budget')
+a:SetContext(true,false);a:Step(1,.1)
+check(math.abs(bossGain()-.08)<.000001,'Voice duck missing')
 a:CancelTell('golem');check(#a.entries==3,'Canceled tell retained')
 a:SetEnabled(false);check(#a.entries==0 and not a:Play('conductor_tell_1',2,42),'Mute did not stop/reject')
 a:SetEnabled(true);a:SetContext(false,true);check(not a:Play('conductor_tell_1',2,42),'Calibration allowed playback')
@@ -216,6 +223,9 @@ if '--negative-controls' in sys.argv:
  config=(R/'src/ReplicatedStorage/Shared/BossAudioConfig.luau').read_text()
  require='local original=require("../src/ReplicatedStorage/Shared/BossAudioConfig")'
  for old,new,expected in (
+  ('GroupVolume=4','GroupVolume=.5','Boss emitter group gain changed'),
+  ('TotalVolume=.08','TotalVolume=.14','Boss mix missed 8x budget'),
+  ('VoiceDuck=.25','VoiceDuck=1','Voice duck missing'),
   ('Spatial=true','Spatial=false','Boss cue lost spatial routing'),
   ('NearDistance=38','NearDistance=8','Boss cue range misses combat ring'),
   ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),

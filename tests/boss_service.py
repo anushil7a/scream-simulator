@@ -942,6 +942,11 @@ local notices={};local function state(_,message,_,urgent,key)if message then tab
 local ejected=0;local knockoutSource
 local function eject(_,_,name)ejected+=1;knockoutSource=name end
 local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
+local numbers={}
+local function publishDamageNumber(attacker,recipient,model,amount,position)
+ check(not attacker and model and recipient and position==recipient.root.Position,"Wrong boss incoming damage scope or position")
+ table.insert(numbers,{recipient,amount})
+end
 local bosses
 '''
 post=r'''
@@ -977,6 +982,7 @@ check(#cues==0,"Taking cover during a roll showed a false boss dodge")
 sessions[p].dodgingUntil=0;cover=true
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100 and shoves==0,"cover blocks melee damage and shove")
 check(#cues==0,"Blocked, protected or dodged attack showed a hit")
+check(#numbers==0,"Blocked or dodged boss attack sent damage")
 cover=false;callbacks.damage(p,20,1,boss,ranged)
 check(p.h.Health==80 and sessions[p].nextHeal==13,"normal damage and healing delay")
 check(shoves==0,"ranged hit never shoves")
@@ -988,6 +994,7 @@ p.h.FloorMaterial=nil;query=V(4,3,0)
 callbacks.damage(p,20,1,boss,melee)
 check(p.h.Health==40 and shoves==1 and p.root.CFrame.Position==query and p.root.AssemblyLinearVelocity==Vector3.zero,"valid grounded melee shifts once")
 callbacks.damage(p,90,1,boss,melee);check(ejected==1 and shoves==1 and #cues==3,"lethal damage only uses existing safe ejection")
+check(#numbers==4 and numbers[1][1]==p and numbers[1][2]==20 and numbers[4][1]==p and numbers[4][2]==40,"Missing confirmed boss incoming hits or KO clamp")
 check(knockoutSource==boss.spec.name,"Boss knockout omitted its authoritative source")
 callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
 check(rewards.coins==10 and rewards.xp==31,"fractional share rounded down")

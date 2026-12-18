@@ -965,6 +965,12 @@ local reticle=label(aimGui,"+",UDim2.fromOffset(24,24),UDim2.new(.5,-12,.5,-12),
 reticle.TextStrokeColor3=dark;reticle.TextStrokeTransparency=0
 local hitFeedback=loadClientDependency(script.Parent,"HitFeedback");if not clientCheckpoint() then return end
 hitFeedback=hitFeedback.new();if not clientCheckpoint() then return end
+do
+ local numbers=loadClientDependency(script.Parent,"DamageNumbers");if not clientCheckpoint() then return end
+ academy.numbers=numbers.new(beamFeedbackGui);if not clientCheckpoint() then return end
+ connectClient(p.CharacterRemoving,function() academy.numbers:Clear() end)
+ connectClient(UIS.WindowFocusReleased,function() academy.numbers:Clear() end)
+end
 local hitText=label(aimGui,"",UDim2.fromOffset(0,26),UDim2.new(.5,0,.5,-82),16,gold)
 hitText.Name="ConfirmedDamage";hitText.AnchorPoint=Vector2.new(.5,0);hitText.AutomaticSize=Enum.AutomaticSize.X
 hitText.TextXAlignment=Enum.TextXAlignment.Center;hitText.TextWrapped=false;hitText.Font=Enum.Font.GothamBold
@@ -3890,6 +3896,11 @@ if sustainedControl then
 
 end
 connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence)
+ if kind=="DamageNumber" then
+  -- Target, confirmed delta, contact and recipient character are private to this hit.
+  if direction and direction==p.Character then academy.numbers:Add(pos,id,aura,direction,os.clock()) end
+  return
+ end
  if kind=="TestBeamEnd" then
   local key="test:"..tostring(id)
   if sustainedBeams then sustainedBeams:Remove(key) end
@@ -4199,6 +4210,8 @@ connectClient(Run.RenderStepped,function(dt)
  local gameplayVisible=not GuiService.MenuIsOpen and not modal.Visible and not conversationPanel.Visible
  do
   local root=character and character:FindFirstChild("HumanoidRootPart")
+  academy.numbers:Step(os.clock(),workspace.CurrentCamera,root,gameplayVisible and windowFocused and alive,
+   data.settings.reducedShake or platformReducedMotion)
   local routeLights=data.routeLightsPass==true and root~=nil and not Config.InArena(root.Position)
   academy.guide:Step(root,os.clock(),gameplayVisible and alive and not devPanel.Visible,routeLights)
  end

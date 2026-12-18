@@ -58,6 +58,12 @@ local effect={FireClient=function(_,recipient,kind,humanoid)
  table.insert(cues,{recipient,kind,humanoid,humanoid.Health})
 end}
 local ejections=0;local knockoutSource
+local numbers={}
+local function publishDamageNumber(attacker,recipient,model,amount,position)
+ local c,r=parts(recipient)
+ assert(not attacker and model==c and position==r.Position,"Invalid incoming trainer damage target")
+ table.insert(numbers,{recipient,amount})
+end
 local function eject(_,_,name)ejections+=1;knockoutSource=name end
 '''
 checks = r'''
@@ -185,6 +191,7 @@ local sent=firstFeedback
 assert(firstFeedbackCount==1 and sent[1]==player and sent[2]=="TrainingHit" and sent[3]==health and sent[4]==92,
  "Spar damage did not notify only the affected player after reducing health")
 local sentBefore=#cues
+local numbersBefore=#numbers
 bot.trainingTarget=player
 stepTraining(58);assert(bot.strike,"No dodge control strike")
 session.dodgingUntil=60
@@ -203,10 +210,12 @@ stepTraining(66);assert(bot.strike,"No line-of-sight roll strike")
 clearSight=false;session.dodgingUntil=68
 stepTraining(66+TrainingRules.Windup)
 assert(#cues==sentBefore+1 and health.Health==before,"A roll behind cover falsely confirmed a dodge")
-clearSight=true;session.dodgingUntil=0;health.Health=8
+assert(#numbers==numbersBefore,"Dodged or blocked trainer attack sent damage numbers")
+clearSight=true;session.dodgingUntil=0;health.Health=3
 stepTraining(70);assert(bot.strike,"No lethal control strike")
 stepTraining(70+TrainingRules.Windup)
 assert(#cues==sentBefore+1 and ejections==1,"Training knockout issued extra hit feedback")
+assert(#numbers==numbersBefore+1 and numbers[#numbers][1]==player and numbers[#numbers][2]==3,"Missing lethal trainer damage or wrong clamp")
 assert(knockoutSource=="Rookie","Trainer knockout omitted its authoritative source")
 print("PASS training strike visibility, cancellation, targeting, deadlines and cue fencing")
 '''

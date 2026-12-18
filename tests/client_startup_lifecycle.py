@@ -13,7 +13,7 @@ EXPECTED_COMMON = [
  'wait:PlayerScripts/BeamScreenFeedback','require:BeamScreenFeedback','wait:PlayerScripts/NotificationQueue','require:NotificationQueue',
  'wait:PlayerScripts/NoticeLayout','require:NoticeLayout','wait:PlayerScripts/NoticeView','require:NoticeView']
 EXPECTED_AUTO = ['wait:Shared/SustainedAttack','require:SustainedAttack','wait:Shared/VoiceActivation','require:VoiceActivation','wait:PlayerScripts/SustainedControls','require:SustainedControls']
-EXPECTED_TAIL = ['wait:PlayerScripts/VoiceReactor','require:VoiceReactor','wait:PlayerScripts/HitFeedback','require:HitFeedback','wait:Shared/NavigationCatalog','require:NavigationCatalog','wait:Shared/TrainingRules','require:TrainingRules','wait:Shared/BossCatalog','require:BossCatalog','wait:Shared/BossRules','require:BossRules','wait:PlayerScripts/NavigationGuide','require:NavigationGuide','wait:PlayerScripts/BeamVisuals','require:BeamVisuals']
+EXPECTED_TAIL = ['wait:PlayerScripts/VoiceReactor','require:VoiceReactor','wait:PlayerScripts/HitFeedback','require:HitFeedback','wait:PlayerScripts/DamageNumbers','require:DamageNumbers','wait:Shared/NavigationCatalog','require:NavigationCatalog','wait:Shared/TrainingRules','require:TrainingRules','wait:Shared/BossCatalog','require:BossCatalog','wait:Shared/BossRules','require:BossRules','wait:PlayerScripts/NavigationGuide','require:NavigationGuide','wait:PlayerScripts/BeamVisuals','require:BeamVisuals']
 SETUP=r'''
 local RealControls=require("../src/StarterPlayer/StarterPlayerScripts/SustainedControls")
 local RealTestBeamTools=require("../src/StarterPlayer/StarterPlayerScripts/TestBeamTools")
@@ -102,9 +102,9 @@ local function resource(name)
  function o:Cancel()end
  if name=='AttackAudio' then function o:PrepareLocal()end end
  function o:Pulse()end
- if name~='NotificationQueue' and name~='HitFeedback' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
+ if name~='NotificationQueue' and name~='HitFeedback' and name~='DamageNumbers' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
 end
-for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
+for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
@@ -233,7 +233,7 @@ if __name__=='__main__':
    expected[remote_boundary:remote_boundary]=['wait:ScreamRemotes/State','wait:ScreamRemotes/Effect']
   if not args.baseline:
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
-   insert=expected.index('require:HitFeedback')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
+   insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
   assert [name for _,name in boundaries]==expected,'Startup dependency boundary coverage changed'
   print(('automatic' if auto else 'legacy')+' boundaries='+str(len(boundaries)))
   for i,name in boundaries:
@@ -247,7 +247,7 @@ if __name__=='__main__':
  print(f'PASS {total} whole-script boundary scenarios; '+('historical continuation reproduced' if args.baseline else 'terminal cleanup and in-DataModel reparent controls'))
 
  if not args.baseline:
-  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide']:
+  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide']:
    r=run(source,True,fixed=True,variant=variant);assert r.returncode==0,variant+'\n'+r.stdout+r.stderr
   print('PASS 19 actual ownership/late-constructor/Controls cancellation scenarios')
   if args.negative_controls:

@@ -72,6 +72,18 @@ remotes:SetAttribute("TestToolsAvailable",TestBeamRules.LocalFixture(localFixtur
 remotes.Parent=ReplicatedStorage
 local function remote(name) local r=Instance.new("RemoteEvent");r.Name=name;r.Parent=remotes;return r end
 local action=remote("Action");local stateRemote=remote("State");local effect=remote("Effect")
+local function publishDamageNumber(attacker,recipient,model,actual,position)
+ if not model or not VoiceCombat.IsFinite(actual) or actual<=0 then return end
+ if typeof(position)~="Vector3" or not VoiceCombat.IsFinite(position.X) or not VoiceCombat.IsFinite(position.Y) or not VoiceCombat.IsFinite(position.Z) then return end
+ local sent=attacker and attacker.Parent and attacker.Character
+ if sent then
+  effect:FireClient(attacker,"DamageNumber",model,actual,position,attacker.Character)
+ end
+ if recipient and recipient~=attacker and recipient.Parent and recipient.Character then
+  effect:FireClient(recipient,"DamageNumber",model,actual,position,recipient.Character)
+ end
+ return sent~=nil and sent~=false
+end
 local damageSummary=remote("DamageSummary")
 local function recordDamage(p,s,now,actual)
  s.lastTravelCombatAt=now
@@ -468,18 +480,27 @@ local function resolveTestBeam(p,s,ctx,direction,stats,now)
 end
 local function applyTestBeam(p,s,now,hits,details)
  if not hits or not details then return end
- local total=0
+ local total=0;local numberCount=0
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   if not target then continue end
   if target.boss then
-   if TestBeamRules.LocalFixture(localFixture) then total+=bosses:Hit(target.boss,p,hit.damage,now) end
+   if TestBeamRules.LocalFixture(localFixture) then
+    local boss=target.boss
+    local position=boss.root and boss.root.Position
+    local actual=bosses:Hit(boss,p,hit.damage,now)
+    total+=actual
+    if publishDamageNumber(numberCount<8 and p or nil,nil,boss.model,actual,position) then numberCount+=1 end
+   end
    continue
   end
   local ts,h=target.session,target.humanoid
   local actual=math.min(hit.damage,h.Health)
   if actual<=0 then continue end
   total+=actual;ts.nextHeal=now+Config.HealQuietSeconds;ts.lastTravelCombatAt=now
+  local model,root=parts(target.player)
+  local position=root and root.Position
+  if publishDamageNumber(numberCount<8 and p or nil,target.player,model,actual,position) then numberCount+=1 end
   if h.Health<=actual then eject(target.player,h) else h.Health-=actual end
  end
  if total>0 then
@@ -659,14 +680,16 @@ local function stepSustained(p,s,now)
    end
   end
  end
- local dealt=0;local summaryDamage=0
+ local dealt=0;local summaryDamage=0;local numberCount=0
  local contactPosition,contactModel,contactChosen
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   local dealtBefore=dealt
+  local targetModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)
   local targetRoot=(target.bot and target.bot.root) or (target.boss and target.boss.root)
   if target.player then
    local character=target.player.Character
+   targetModel=character
    targetRoot=typeof(character)=="Instance" and character:IsA("Model") and character:FindFirstChild("HumanoidRootPart") or nil
   end
   local position=typeof(targetRoot)=="Instance" and targetRoot:IsA("BasePart") and targetRoot.Parent and targetRoot.Position
@@ -722,7 +745,11 @@ local function stepSustained(p,s,now)
     if rewardCoins>0 or rewardXP>0 then coins(p,rewardCoins);xp(p,rewardXP) end
    end
   end
-  if not target.object then summaryDamage+=dealt-dealtBefore end
+  if not target.object then
+   local actual=dealt-dealtBefore
+   summaryDamage+=actual
+   if publishDamageNumber(numberCount<8 and p or nil,target.player,targetModel,actual,position) then numberCount+=1 end
+  end
   if dealt>dealtBefore and not contactChosen then
    contactChosen=true;contactPosition=position
    contactModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)
@@ -767,10 +794,13 @@ local function cast(p,request)
    end
   end
  end
- local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0;local bossDamage=0
+ local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0;local bossDamage=0;local numberCount=0
  for _,bot in ipairs(World.Bots) do
   if canDamageBots(s) and bot.alive and bot.root.Parent and (not bot.training or (r.Position-bot.start).Magnitude<=TrainingRules.Radius) and Rules.InBeam(origin,direction,bot.root.Position,length,sound.width,1) and audible(c,origin,bot.root.Position,bot.model) then
-   hits+=1;summaryDamage+=math.min(sound.damage,bot.health)
+   local actual=math.min(sound.damage,bot.health)
+   local position=bot.root.Position
+   hits+=1;summaryDamage+=actual
+   if publishDamageNumber(numberCount<8 and p or nil,nil,bot.model,actual,position) then numberCount+=1 end
    if bot.training then recordCredit(bot.credit,p,math.min(sound.damage,bot.health),bot.maxHealth,now);bot.trainingTarget=p;bot.lastTrainingHit=now end
    bot.health=math.max(0,bot.health-sound.damage);local ko=bot.health==0
    if ko then
@@ -786,8 +816,10 @@ local function cast(p,request)
  if bosses then
   for _,boss in ipairs(bosses.bosses) do
    if bosses:CanHit(boss,p,now) and bossInBeam(boss,c,origin,direction,length,sound.width) then
+    local position=boss.root and boss.root.Position
     local actual=bosses:Hit(boss,p,sound.damage,now)
     if actual>0 then bossDamage+=actual;summaryDamage+=actual;s.nextHeal=now+Config.HealQuietSeconds end
+    if publishDamageNumber(numberCount<8 and p or nil,nil,boss.model,actual,position) then numberCount+=1 end
    end
   end
  end
@@ -798,7 +830,9 @@ local function cast(p,request)
    if target~=p and sameCombatMode(s,ts) and tr and Rules.CanTarget(r.Position,tr.Position,ts.protectedUntil,now,sound.range+2) and Rules.InBeam(origin,direction,tr.Position,length,sound.width,1) and audible(c,origin,tr.Position,tc) then
     if now<ts.dodgingUntil and not ts.premiumRoll then evades+=1;confirmBeamDodge(target,now)
     else
-     playerHits+=1;summaryDamage+=math.min(sound.damage,th.Health)
+     local actual=math.min(sound.damage,th.Health)
+     playerHits+=1;summaryDamage+=actual
+     if publishDamageNumber(numberCount<8 and p or nil,target,tc,actual,tr.Position) then numberCount+=1 end
      ts.lastTravelCombatAt=now
      ts.nextHeal=now+Config.HealQuietSeconds
      ts.credit=ts.credit or {};recordCredit(ts.credit,p,math.min(sound.damage,th.Health),th.MaxHealth,now)
@@ -986,6 +1020,7 @@ World.OnVehicleSweep=function(car,previous,nextFrame)
    s.nextCarHit=now+4;s.knockedUntil=now+1.3;s.dodgingUntil=0;s.sprintRequested=false;s.nextHeal=now+Config.HealQuietSeconds
    player:SetAttribute("DodgeEnds",0);player:SetAttribute("KnockdownEnds",workspace:GetServerTimeNow()+1.3)
    local damage=math.clamp(math.floor(car.speed*1.1),15,35)
+   publishDamageNumber(nil,player,character,math.min(damage,humanoid.Health),root.Position)
    if humanoid.Health<=damage then eject(player,humanoid);s.knockedUntil=0
    else
     humanoid.Health-=damage;humanoid.PlatformStand=true;humanoid.AutoRotate=false;root:SetNetworkOwner(nil)
@@ -1410,6 +1445,7 @@ if Config.CompactCity then
    end
    s.nextHeal=now+Config.HealQuietSeconds
    s.lastTravelCombatAt=now
+   publishDamageNumber(nil,p,c,math.min(amount,h.Health),r.Position)
    if h.Health<=amount then eject(p,h,boss.spec.name);return end
    h.Health-=amount
    effect:FireClient(p,"BossHit",h)
@@ -1458,6 +1494,7 @@ local function stepTraining(now)
      end
      s.nextHeal=now+Config.HealQuietSeconds
      s.lastTravelCombatAt=now
+     publishDamageNumber(nil,p,c,math.min(bot.training.damage,h.Health),r.Position)
      if h.Health<=bot.training.damage then eject(p,h,bot.training.name)
      else
       h.Health-=bot.training.damage

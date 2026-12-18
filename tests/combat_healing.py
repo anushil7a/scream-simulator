@@ -14,6 +14,7 @@ local sustained={Step=function()return queuedHits,nil,queuedDetails,nil end}
 local function sustainedContext()return {position=0}end
 local function sustainedEnd()end
 local function resolveSustained()end
+local function publishDamageNumber()end
 local function recordCredit()end
 local summary=0;local function recordDamage(_,_,_,amount)summary+=amount end
 local function coverChallenge()end

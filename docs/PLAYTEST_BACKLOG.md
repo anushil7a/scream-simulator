@@ -1,5 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## Confirmed damage and boss volume, December 17, 2026
+
+Local pair f4e55f557d14. Roll back to 16bedb5 / aedf0f2fe3fa. See [boss audio checks](BOSS_AUDIO_REVIEW.md) for the final 8x group setting. No damage or reward changes.
+
+- The server sends clamped positive damage privately to the attacker and victim. The red self total follows the player. Gold totals use the last confirmed enemy position to avoid following opponents through cover. Both fade at 1.55 seconds and a 6.5-second gap starts a new total. A shooter sees up to eight targets per update. This cap never removes victim feedback or limits damage. Reduced motion keeps numbers without drift or a red edge pulse.
+- Studio Test Beam against Metronome on Galaxy A06 emulation confirmed 4, 8, 12, 16 outgoing. Four 19 HP strikes produced -19, -38, -57, -76. A first draft placed the number behind the phone HUD and the next inset the edge gradient. The final capture shows -38 beside the player with the border at the display edges. Desktop Conductor showed 73 beside the boss at 1497/1570 HP. Independent visual review passed these captures.
+- In a separate disposable Studio NPC fixture with synthetic pulses, nine checks passed. A start gate for the observer, staged camera and post-assertion hold showed 66 from 20 deltas across two accelerated casts. Synthetic paired display events showed 76 dealt and -24 received on iPhone 13, iPad and Xbox presets. No claim of physical devices, live microphones, hosted multiplayer or real PvP. Check crowded fights and mixer balance with two private testers.
+- Independent review prompted the traffic cue, the target cap and carrying totals between attacks. Reviewed again after correction. Local captures, sampled events and verification report in build/Combat-f4e55f557d14.
+
 ## Boss dodge warnings on short screens, December 17, 2026
 
 Local pair aedf0f2fe3fa. Roll back to 5934811 / 207db6151425. Boss escape instructions use the existing training danger style. The clear cue returns to ordinary status even before the attack ends. The text, hazard, timing, damage and control layout are unchanged.

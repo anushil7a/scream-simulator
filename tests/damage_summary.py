@@ -6,6 +6,7 @@ import tempfile
 
 root=Path(__file__).resolve().parents[1]
 server=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
+helper=server[server.index('local function publishDamageNumber('):server.index('local damageSummary=remote(')]
 wire=server[server.index('local damageSummary=remote('):server.index('local sessions={}',server.index('local damageSummary=remote('))]
 evade=server[server.index('local function confirmBeamDodge('):server.index('local function combatChallenge(')]
 legacy=server[server.index('local function cast('):server.index('local function finishDodge(')]
@@ -90,26 +91,32 @@ local origin={X=-7,Y=9,Z=0}
 local function typeof(v) return type(v)=='table' and v.X~=nil and "Vector3" or type(v) end
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local VoiceCombat={IsFinite=function()return true end,Cancel=function()end,Release=function()return true end,Stats=function()return {range=30,width=3,damage=40,power=1} end,Cooldown=4}
-local defended={Parent=true}
+local defended={Parent=true,Character={}};owner.Character={}
 local h={Health=5,MaxHealth=100}
 local defense={credit={},data={level=2},protectedUntil=0,dodgingUntil=0}
 s.data={level=100,sound=1};s.voice={nextCast=55};s.botRewards={}
 local sessions={[owner]=s,[defended]=defense}
 function owner:SetAttribute()end
-local function parts(p)return {},{Position=vector},p==defended and h or nil end
+local function parts(p)return p.Character,{Position=vector},p==defended and h or nil end
 local function attackOrigin()return origin end
 local function canCapture()return true end
 local function beamColor()end
 local object={health=100}
 local function beamObstruction()return object and {Instance=object,Distance=12}end
-local defenderCues={}
+local defenderCues={};local numbers={}
 local effect={FireAllClients=function()end,FireClient=function(_,player,kind,humanoid,...)
+ if kind=="DamageNumber" then
+  local amount,position,life=...
+  check(life==player.Character,"Wrong avatar identity")
+  table.insert(numbers,{player,humanoid,amount,position})
+  return
+ end
  table.insert(defenderCues,{player,kind,humanoid,payload=table.pack(...)})
 end}
 local Soccer={Hit=function()end};local BeachVolley={Hit=function()end}
 local Destruction={Damage=function(o,_,d)o.health-=d;return {health=o.health,model={GetAttribute=function()return "fixture"end}}end}
-local resident={id=1,alive=true,health=2,root={Parent=true,Position=vector}}
-local trainer={id=2,alive=true,health=4,root={Parent=true,Position=vector},start=vector,training={level=1,xp=1}}
+local resident={model={},id=1,alive=true,health=2,root={Parent=true,Position=vector}}
+local trainer={model={},id=2,alive=true,health=4,root={Parent=true,Position=vector},start=vector,training={level=1,xp=1}}
 local World={Bots={resident,trainer},ReactToScream=function()end,UpdateBot=function()end}
 local TrainingRules={Radius=32}
 local Rules={InBeam=function()return true end,CanTarget=function()return true end}
@@ -124,7 +131,7 @@ local attackMessage
 local function state(player,message)if player==owner then attackMessage=message end end
 local function questProgress()end
 local workspace={GetServerTimeNow=function()return oldTime end}
-local bosses={bosses={{},{}},CanHit=function()return true end,Hit=function(_,b)return b.accepted or 0 end}
+local bosses={bosses={{model={},root={Position=vector}},{model={},root={Position=vector}}},CanHit=function()return true end,Hit=function(_,b)return b.accepted or 0 end}
 bosses.bosses[1].accepted=3
 local Players={GetPlayers=function()return {owner,defended}end}
 local function sameCombatMode()return true end
@@ -133,6 +140,8 @@ local SustainedRewards={KOXP=1,HitXP=1}
 '''
 legacy_checks=r'''
 cast(owner,{aim=vector,power=1,sequence=1})
+check(#numbers==5 and numbers[1][2]==resident.model and numbers[1][3]==2 and numbers[2][2]==trainer.model and numbers[2][3]==4 and numbers[3][2]==bosses.bosses[1].model and numbers[3][3]==3,"NPC and boss accepted damage mismatch")
+check(numbers[4][1]==owner and numbers[5][1]==defended and numbers[4][2]==defended.Character and numbers[5][2]==defended.Character and numbers[4][3]==5 and numbers[5][3]==5 and numbers[5][4]==vector,"Legacy player KO overkill or recipients")
 check(not defense.damageSummary and h.Health==100,"received damage counted for defense")
 check(resident.health==0 and trainer.health==0 and object.health==60,"legacy damage fixture didn't run")
 stepDamageSummary(owner,s,oldTime)
@@ -141,6 +150,7 @@ oldTime+=5
 defense.dodgingUntil=oldTime+1
 bosses.bosses[1].accepted=0
 cast(owner,{aim=vector,power=1,sequence=2})
+check(#numbers==5,"Dodged or rejected damage produced numbers")
 check(#defenderCues==1 and defenderCues[1][1]==defended and defenderCues[1][2]=='BeamDodged' and defenderCues[1][3]==h,
  "Confirmed legacy beam evade failed private defender cue")
 stepDamageSummary(owner,s,oldTime)
@@ -178,9 +188,22 @@ object={health=100}
 bosses.bosses[1].accepted=3
 cast(owner,{aim=vector,power=1,sequence=7})
 check(attackMessage=="fixture hit · 60 durability left","Boss confirm replaced an explicit prop result")
+-- A crowd cannot consume the eight-number budget with zero applied damage.
+oldTime+=5;object=nil;table.clear(numbers)
+World.Bots={{id=90,alive=true,health=0,root={Parent=true,Position=vector},model={id=0}}}
+for i=1,10 do table.insert(World.Bots,{id=100+i,alive=true,health=2,root={Parent=true,Position=vector},model={id=i}}) end
+bosses.bosses[1].accepted=0;bosses.bosses[2].accepted=0
+h.Health=5;Players.GetPlayers=function()return {owner,defended}end
+local beforeCrowd=s.damageSummary.total
+cast(owner,{aim=vector,power=1,sequence=8})
+check(#numbers==9 and h.Health==100,"Legacy crowd cap failed or late defender KO vanished")
+for i=1,8 do check(numbers[i][1]==owner and numbers[i][2].id==i and numbers[i][3]==2,"Legacy crowd counted zero or wrong target") end
+check(numbers[9][1]==defended and numbers[9][3]==5,"Legacy shooter limit suppressed defender KO")
+for _,bot in ipairs(World.Bots) do check(bot.health==0,"Crowd cap changed bot health") end
+check(s.damageSummary.total==beforeCrowd+25,"Crowd limit changed summary damage")
 print("PASS "..n.." actual private damage summary/legacy cast assertions")
 '''
-code=setup+wire+timecases+legacy_setup+evade+bearing+legacy+legacy_checks
+code=setup+wire+timecases+legacy_setup+helper+evade+bearing+legacy+legacy_checks
 def run(payload, expected=None):
     with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=root/'tests',delete=False) as f:
         f.write(payload)
