@@ -70,9 +70,12 @@ function terrain:WriteVoxelChannels(region,resolution,channels)
     if coves==0 then
         assert(region.lo.X==368 and region.hi.X==468 and region.hi.Y==4
             and region.lo.Z==472 and region.hi.Z==512, "Stormbreak bounds")
-    else
-        assert(coves==1 and region.lo.X==-592 and region.hi.X==-536 and region.hi.Y==20
+    elseif coves==1 then
+        assert(region.lo.X==-592 and region.hi.X==-536 and region.hi.Y==20
             and region.lo.Z==-444 and region.hi.Z==272, "Nexus shore bounds")
+    else
+        assert(coves==2 and region.lo.X==-204 and region.hi.X==364 and region.hi.Y==16
+            and region.lo.Z==464 and region.hi.Z==584, "Pier beach bounds")
     end
     for _,grid in {channels.SolidMaterial,channels.SolidOccupancy,channels.LiquidOccupancy} do
         assert(#grid==(region.hi.X-region.lo.X)/4 and #grid[1]==(region.hi.Y-region.lo.Y)/4
@@ -81,7 +84,7 @@ function terrain:WriteVoxelChannels(region,resolution,channels)
     coves+=1
 end
 function terrain:WriteVoxels(_,resolution,materials)
-    assert(coves==2 and resolution==4, "Ridgelines must follow both shoreline writes")
+    assert(coves==3 and resolution==4, "Ridgelines must follow all three shorelines")
     for _,column in materials do
         for _,row in column do
             for _,material in row do ranges[material]=true end
@@ -98,7 +101,7 @@ local function require(name) return assert(modules[name],name) end
         + f"local function start()\n{guard}\n{launch}\nend\n" + """
 start()
 if mode=="live" or mode=="local" then
-    assert(ocean==1 and coves==2 and ranges.Rock and ranges.Limestone and ranges.Basalt,
+    assert(ocean==1 and coves==3 and ranges.Rock and ranges.Limestone and ranges.Basalt,
         "Missing ocean, shoreline or a distant ridgeline")
 else
     assert(ocean==0 and coves==0 and not next(ranges), "Wrong target ran Overworld terrain")

@@ -44,6 +44,25 @@ local function westShore(x,z)
 	return math.max(bottom,-9+(y+9)*span),knoll>2.2 and Enum.Material.Rock or sand
 end
 
+-- Blend the stepped 510 / 525 / 480 shelves into a beach inside the long pier.
+local function harborBeach(x,z)
+	local span=smooth((x+204)/22)*smooth((364-x)/28)
+	local shelf=510+15*smooth((x+184)/34)*smooth((110-x)/30)-30*smooth((x-300)/34)
+	local d=z-shelf
+	local width=34+5*math.cos(x/18)+2*math.sin(x/9)
+	local crest=6*math.exp(-((x+155)/14)^2)+8*math.exp(-((x+55)/23)^2)
+		+4*math.exp(-((x-26)/16)^2)+5*math.exp(-((x-129)/17)^2)
+		+7*math.exp(-((x-264)/30)^2)+5*math.exp(-((x-305)/12)^2)
+	local dune=crest*math.exp(-((d-10-5*math.sin(x/14))/12)^2)
+	local toe=5+3*math.sin(x/12)+2*math.cos(x/6)
+	-- On an inside corner, start the sand on the shorter of the two shelves.
+	local inside=510+15*smooth((x+150)/20)*smooth((80-x)/20)-30*smooth((x-280)/20)
+	local grade=-1.55-3*smooth((inside-z-toe)/10)-4.2*(math.max(0,d)/width)^1.6
+	local y=grade+dune*(1+.2*math.noise(x/11,z/9,.3))
+	local material=d>1+2*math.cos(x/8) and Enum.Material.Sand or Enum.Material.Sandstone
+	return math.max(bottom,-10+(y+10)*span),dune>4.4 and Enum.Material.Rock or material
+end
+
 local function writeShore(terrain,minX,minZ,maxX,maxZ,top,profile)
 	local solidMaterial, solidOccupancy, liquidOccupancy = {}, {}, {}
 	for x=1,(maxX-minX)/cell do
@@ -78,4 +97,5 @@ return function(terrain)
 	terrain:SetMaterialColor(Enum.Material.Sandstone,Color3.fromRGB(185,157,130))
 	writeShore(terrain,368,472,468,512,4,shoreHeight)
 	writeShore(terrain,-592,-444,-536,272,20,westShore)
+	writeShore(terrain,-204,464,364,584,16,harborBeach)
 end

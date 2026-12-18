@@ -1042,6 +1042,127 @@ local function renewCoastalPalms(parent)
     end
 end
 
+local function lifeguardStand(parent)
+    local model=group(parent,"Pier watch")
+    local origin=V(-111,0,491)
+    local cedar=Color3.fromRGB(162,107,68)
+    local chalk=Color3.fromRGB(246,227,189)
+    local vermilion=Color3.fromRGB(203,69,45)
+    local lagoon=Color3.fromRGB(31,119,130)
+    local function beam(name,a,b,w,h,color,solid)
+        block(model,name,origin*CFrame.lookAt((a+b)/2,b),vec(w,h,(b-a).Magnitude),color,Enum.Material.Wood,solid)
+    end
+    local function board(name,x,y,z,w,h,d,color,solid)
+        block(model,name,origin*V(x,y,z),vec(w,h,d),color,Enum.Material.WoodPlanks,solid)
+    end
+    board("Observation deck",0,7.5,0,18,1,16,cedar,true)
+    block(model,"Watch ramp",origin*V(22,4,0)*CF(0,-math.pi/2,0),vec(10,8,26),cedar,Enum.Material.WoodPlanks,true,true)
+    for _,side in {-1,1} do
+        local z=side*7.4
+        for _,x in {-8.4,8.4} do
+            board("Pier leg",x,3.5,z,1.16,7,1.16,ink,true)
+            board("Leg foot",x,.5,z,1.52,1,1.52,cedar,true)
+            local top=19+z*.14
+            board("Awning post",x,(top+8)/2,z,.74,top-8,.74,chalk,true)
+        end
+        beam("Knee",vec(-8.4,2.5,z),vec(-3.9,7,z),.58,.58,cedar,true)
+        beam("Knee",vec(8.4,2.5,z),vec(3.9,7,z),.58,.58,cedar,true)
+        board("Screen",0,9.15,z,16,2.3,.56,lagoon,true)
+        board("Handrail",0,10.5,z,16,.4,.78,chalk,true)
+        board("Landing return",8.4,9.35,side*6,.6,2.7,2,lagoon,true)
+        for _,x in {9.5,21,34.5} do
+            board("Ramp post",x,1.4+(35-x)*8/26,side*4.75,.42,2.8,.42,ink,true)
+        end
+        beam("Ramp rail",vec(9,10.84,side*4.75),vec(35,2.84,side*4.75),.48,.4,chalk,true)
+        beam("Ramp trim",vec(9,8.12,side*4.75),vec(35,.12,side*4.75),.5,.23,chalk,false)
+    end
+    board("Back", -8.4,9.35,0,.6,2.7,14,lagoon,true)
+    board("Bench",-6.9,8.94,0,2,1.88,9,cedar,true)
+    board("Seat",-6.9,10,0,2.36,.24,9.5,chalk,true)
+    for stripe=-4,4 do
+        local color=stripe%2==0 and vermilion or chalk
+        block(model,"Canvas roof",origin*V(stripe*2.4,19.17,0)*CF(-math.atan(.14),0,0),
+            vec(2.4,.38,20.2),color,Enum.Material.Fabric,false)
+        board("Valance",stripe*2.4,17.18,-10,2.4,.88,.22,color,false)
+    end
+    board("Signal pole",-8.4,22.15,7.4,.44,6.3,.44,ink,false)
+    triangle(model,"Warning pennant",vermilion,origin*vec(-8.4,25,7.4),origin*vec(-8.4,21.9,7.4),origin*vec(-15,24,6.5),true)
+    for i=0,11 do
+        local frame=origin*V(0,10,-8)*CF(0,0,i*math.pi/6)*V(0,1.42,0)
+        block(model,"Life ring",frame,vec(.76,.65,.52),i%3==0 and chalk or vermilion,Enum.Material.SmoothPlastic,false)
+    end
+    for i,p in {vec(-123,0,500),vec(-125,0,496),vec(-109,0,479)} do
+        swordFan(model,V(p)*CF(0,i,0)*V(0,-.16,0),i==1 and 4.5 or 3.2)
+    end
+end
+
+-- A hauled-out island racer marks the east swim return. Keep the strand at x=200 open.
+local function outrigger(parent)
+    local boat=group(parent,"Stormbreak outrigger")
+    local origin=V(174,0,484)*CF(0,math.rad(8),0)
+    local wood=Enum.Material.Wood
+    local cedar=Color3.fromRGB(142,83,51)
+    local jade=Color3.fromRGB(23,107,115)
+    local ivory=Color3.fromRGB(255,229,178)
+    local coral=Color3.fromRGB(223,70,43)
+    local gold=Color3.fromRGB(244,159,60)
+    local function spar(name,p,q,width,color,solid)
+        block(boat,name,origin*CFrame.lookAt((p+q)/2,q),vec(width,width,(q-p).Magnitude),color,wood,solid)
+    end
+    local function hull(name,z,y,h,half,beam,ends,color)
+        block(boat,name,origin*V(0,y,z),vec(half*2,h,beam*2),color,wood,true)
+        for _,side in {-1,1} do
+            for _,endSign in {-1,1} do
+                local pos=vec((half+ends/2)*endSign,y,z+side*beam/2)
+                local up,back=vec(0,0,side),vec(-endSign,0,0)
+                block(boat,name,origin*CFrame.fromMatrix(pos,up:Cross(back),up,back),
+                    vec(h,beam,ends),color,wood,true,true)
+            end
+        end
+    end
+    hull("Keel",0,.42,1.14,9,2.45,7,cedar)
+    hull("Planking",0,1.84,1.7,10,3.35,8,jade)
+    hull("Sheer stripe",0,2.94,.5,10,3.5,8,ivory)
+    hull("Gunwale",0,3.44,.5,10,3.64,8,ink)
+    block(boat,"Teak deck",origin*V(0,3.76,0),vec(19,.14,6.34),cedar,Enum.Material.WoodPlanks,false)
+    hull("Ama",-9,.62,1.44,7,1.02,5,jade)
+    hull("Float cap",-9,1.49,.3,7,1.08,5,ivory)
+    for _,side in {-1,1} do
+        local x=side*6
+        spar("Crossbeam",vec(x,4.12,3.8),vec(x,4.12,-4),.58,cedar,true)
+        spar("Brace",vec(x,4.12,-4),vec(x,1.8,-9),.58,cedar,true)
+        spar("Lashing",vec(x,4.12,-2.7),vec(x,4.12,-1.7),.75,ivory,false)
+        spar("Stem",vec(side*15.6,3.43,0),vec(side*18,6,0),.84,cedar,true)
+    end
+
+    -- The two sails billow away from their stays in three coloured gores.
+    local heel,head=vec(2,3.83,0),vec(2,32,0)
+    spar("Mast",heel,head,.78,cedar,true)
+    for _,y in {7,25,29} do
+        spar("Mast band",vec(2,y-.23,0),vec(2,y+.23,0),1.06,gold,false)
+    end
+    for _,z in {-3.45,3.45} do
+        spar("Shroud",vec(2,25,z*.12),vec(2,3.7,z),.14,ivory,false)
+    end
+    local function sail(top,tack,clew,belly,color)
+        local fold=(top+tack+clew)/3+belly
+        local function cloth(a,b,c,tint)
+            triangle(boat,"Canvas",tint,origin*a,origin*b,origin*c,true)
+        end
+        cloth(top,tack,fold,color)
+        cloth(tack,clew,fold,ivory)
+        cloth(clew,top,fold,color)
+        spar("Foot",tack,clew,.4,cedar,false)
+        spar("Stay",top,clew,.18,ivory,false)
+    end
+    sail(vec(1.61,29,0),vec(1.61,7,0),vec(-16,9,-1),vec(0,0,-2.8),coral)
+    sail(vec(2.39,25,0),vec(2.39,7,0),vec(15,6.4,1),vec(0,0,1.6),jade)
+    triangle(boat,"Pennant",gold,origin*head,origin*vec(2,29.6,0),origin*vec(-5,31,-1),true)
+    for i,p in {vec(150,0,478),vec(154,0,482),vec(188,0,493),vec(193,0,492)} do
+        swordFan(boat,V(p)*CF(0,i*.61,0)*V(0,-.16,0),i%2==0 and 3.1 or 4.4)
+    end
+end
+
 -- The shore walk has a flat crossing at the foot of WestGardenDescent.
 local function westShore(parent)
     local model=group(parent,"West shore")
@@ -1138,6 +1259,8 @@ return function(parent)
     renewCoastalPalms(parent)
     stormbreakApproach(parent)
     westShore(parent)
+    outrigger(parent)
+    lifeguardStand(parent)
     anthemColosseum(parent)
     anthemWalk(parent)
     titanResonator(parent)

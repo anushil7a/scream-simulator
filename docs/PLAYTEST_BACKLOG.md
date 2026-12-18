@@ -1,5 +1,16 @@
 # Owner playtest batches — November 11, 2026
 
+## Stormbreak · Inside the long pier · December 17, 2026
+
+Local pair 1789ab4ac9b3, rollback 8f7e40a / c584298bc19c. The east beach has a beached outrigger and the west beach has a lifeguard lookout with a walkable ramp. Neither grants an interaction. The new shoreline follows the island shelves, buries the exposed slab corners and leaves the dock channel open. After review the planter moved back to the palm group, the sand met the shorter shelf at each corner and the shrouds cleared the sails. Independent source and visual rechecks passed.
+
+- Before, both swim returns stopped at Z 510.6. In the final Studio Play build the old starts (80,535) and (200,521) are dry. Both walks passed. Starting instead in water at Z 578, the avatar entered Swimming and reached land without jumping at X 80, 200, −162, 308, −60 and 270. The lookout ramp worked both ways. Scripted walks along DockMain and DockCross reached X 179 at Z 610 with no jumps, split at X −80. Delivery rewards were not tested.
+- In a temporary zero-ID profile, client Talk and AcceptQuest requests near Mar unlocked Leave Only Footprints. The first synthetic F press immediately after repositioning next to Bottle1 left progress at zero. Approaching on foot from Z 439 and holding F worked at each of the six bottles. Server state advanced 1 through 6 with six distinct IDs. No claim or persistent write. Check prompt visibility and timing with real controls.
+- Run staging/master-overworld/check_pier_beach.luau on a local Play server. 941 ground samples across 17 transects passed, plus entrance, channel, prompt, ramp and dock checks. Raising the ramp, moving a mast to block either access route, disabling prompt range and removing keel collision each failed the intended check. Removing or shifting the terrain write failed the pair test. Nine neighboring native probes including the cove, west shore and Stormbreak approach passed.
+- Simulated Galaxy A06 landscape, quality 1, from (123,8,444) toward (186,8,477) in daylight measured 126870 triangles / 199 draws before and 127122 / 232 after. The boat and stand add 182 anchored parts. Check draw cost, streaming, touch and frame time on a physical device.
+
+Next inspect the bare end of the timber pier. DockCross ends at X 195, but DockPile12 begins at X 197.5. Review whether that gap is intentional, keep the delivery point and adjacent side platform accessible, and check recovery from the water on both sides.
+
 ## Coastal palm crowns · December 17, 2026
 
 Local pair c584298bc19c. Rollback 7799ca9, pair dfc838794641. The original crown was the largest source of added geometry in the west bridge view. A looked star-shaped. B restored the curve and split the tips, but the reviewer flagged a crowded center. The final bake keeps split tips on the lower layer only, varies leaf droop and brings both layers to the same collar. See [asset source and rebuild](ASSET_INVENTORY.md#nexus-and-stormbreak-coastal-palms). Lune warned about a terrain property while reading the temporary place. Only the crown was exported. Its two unions and zero scripts passed inspection and the actual built place passed Studio recheck.
