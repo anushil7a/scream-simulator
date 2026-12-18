@@ -1,5 +1,20 @@
 # Owner playtest batches — November 11, 2026
 
+## Coastal palm crowns · December 17, 2026
+
+Local pair c584298bc19c. Rollback 7799ca9, pair dfc838794641. The original crown was the largest source of added geometry in the west bridge view. A looked star-shaped. B restored the curve and split the tips, but the reviewer flagged a crowded center. The final bake keeps split tips on the lower layer only, varies leaf droop and brings both layers to the same collar. See [asset source and rebuild](ASSET_INVENTORY.md#nexus-and-stormbreak-coastal-palms). Lune warned about a terrain property while reading the temporary place. Only the crown was exported. Its two unions and zero scripts passed inspection and the actual built place passed Studio recheck.
+
+In local Studio Play, place the avatar at X −531, Z −26 and face from (−526,8,87) to (−531,8,−5) on Galaxy A06 simulation, landscape, quality 1. Compare three-sample medians with and without the seven Strand palm Fronds models on the client. Restore them between trials.
+
+| Build | Full triangles | Crowns hidden | Difference | Draws full / hidden |
+| --- | ---: | ---: | ---: | ---: |
+| Previous | 278710 | 244352 | 34358 | 292 / 290 |
+| Final | 252124 | 244346 | 7778 | 292 / 290 |
+
+Restoring crowns returned medians of 278710 and 252130. These measurements describe a camera view, not device FPS. Independent visual and source reviews passed. Native civic checks covered six harbor trees, four by the shade court and seven by the west bridge. Removing a layer, enabling queries, hiding a layer and moving a crown each failed, then restoration passed. Eight scripted walking legs passed with zero jumps on the west walk, deck, shade court approach and coast road. The west shore, Stormbreak approach and storefront probes passed.
+
+Next investigate the sparse waterline facing the long dock. In this build an avatar swimming from X/Z (80,535) toward (80,497) and (200,521) toward (200,490) stopped both times at Z 510.6, Y −2.7. Inspect the adjoining shelves and keep the dock, road, collectibles, court and lighthouse routes clear. Retest both returns. Physical frame time and hosted streaming remain open.
+
 ## West shore · Nexus bridge and chime deck - December 17, 2026
 
 Local pair dfc838794641. Rollback 52d9cff. Take the west bridge down from Nexus, then turn seaward onto the timber crossing. The deck is a lookout with decorative chimes. Follow the palms north along the bridge for the beach. Both maps show the new paths.

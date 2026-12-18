@@ -154,18 +154,7 @@ local function checkOriginalPart(part)
 		and not part.CanTouch, part.Name .. " original geometry or contact changed")
 end
 
-local coastalPalms, coastalCrownParts = 0, 0
-for index=0,5 do
-	local name = "LandmarkCoastPalm" .. index
-	local trunk = assert(landmarks:FindFirstChild(name .. "Trunk"))
-	checkOriginalPart(trunk)
-	checkOriginalPart(assert(landmarks:FindFirstChild(name .. "Base")))
-	for blade=0,5 do
-		assert(not landmarks:FindFirstChild(name .. "Canopy" .. blade), "Legacy spherical leaf survived " .. name)
-	end
-	local crown = assert(stage:FindFirstChild(name .. " feathered crown"), "Missing visible coastal crown")
-	local origin = trunk.CFrame:PointToWorldSpace(V(0,trunk.Size.Y/2,0))
-	local span = trunk.Size.Y
+local function checkCrown(crown,origin,span)
 	local bounds, extent = crown:GetBoundingBox()
 	local center = bounds:PointToObjectSpace(origin)
 	local width = math.max(extent.X,extent.Z)
@@ -185,6 +174,22 @@ for index=0,5 do
 	end
 	assert(parts == 2 and crown:FindFirstChild("Foliage1") and crown:FindFirstChild("Foliage2"),
 		"Coastal crown must have its two baked leaf layers")
+	return parts
+end
+
+local coastalPalms, coastalCrownParts = 0, 0
+for index=0,5 do
+	local name = "LandmarkCoastPalm" .. index
+	local trunk = assert(landmarks:FindFirstChild(name .. "Trunk"))
+	checkOriginalPart(trunk)
+	checkOriginalPart(assert(landmarks:FindFirstChild(name .. "Base")))
+	for blade=0,5 do
+		assert(not landmarks:FindFirstChild(name .. "Canopy" .. blade), "Legacy spherical leaf survived " .. name)
+	end
+	local crown = assert(stage:FindFirstChild(name .. " feathered crown"), "Missing visible coastal crown")
+	local origin = trunk.CFrame:PointToWorldSpace(V(0,trunk.Size.Y/2,0))
+	local span = trunk.Size.Y
+	local parts = checkCrown(crown,origin,span)
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = {trunk,crown}
 	local hit = workspace:Raycast(trunk.Position - V(6,0,0), V(12,0,0), params)
@@ -194,5 +199,27 @@ for index=0,5 do
 	coastalPalms += 1
 	coastalCrownParts += parts
 end
-return {plaza = plaza, overlook = overlook, trunkHits = trunkHits, palms = palms, shrubs = plaza+4,
+-- The west walk and the shade court clone the same two-layer template.
+local strand, beach = 0, 0
+for _,tree in stage:GetChildren() do
+	if tree.Name=="Strand palm" then
+		local trunk = tree.Trunk
+		checkCrown(tree.Fronds,trunk.CFrame*V(trunk.Size.X/2,0,0),trunk.Size.X)
+		strand += 1
+	end
+end
+local shade = stage["Breakwater shade"]
+for _,trunk in shade:GetChildren() do
+	if trunk.Name~="Date palm" then continue end
+	local top = trunk.CFrame*V(0,trunk.Size.Y/2,0)
+	for _,crown in shade:GetChildren() do
+		if crown.Name=="Beach fronds" and (crown:GetPivot().Position-top).Magnitude < .05 then
+			checkCrown(crown,top,trunk.Size.Y)
+			beach += 1
+			break
+		end
+	end
+end
+assert(strand==7 and beach==4,"Missing or detached shade or west palm")
+return {strand=strand, beach=beach, plaza = plaza, overlook = overlook, trunkHits = trunkHits, palms = palms, shrubs = plaza+4,
 	coastalPalms = coastalPalms, coastalCrownParts = coastalCrownParts}

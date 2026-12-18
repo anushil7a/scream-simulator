@@ -8,15 +8,13 @@ The six plaza trees use Kay Lousberg’s `Tree_1_C_Color1`. The three pines on t
 
 Blender reduced the plaza and overlook source meshes from 1,364 and 2,228 triangles to 172 and 181 respectively before the Studio bake. Each template contains one bark union, one foliage union and one trunk collider. The nine planted models use 27 parts in total. Both templates live in `staging/master-overworld/CivicTrees.rbxm`. The Overworld builder includes them in ServerScriptService. The district script plants them at varied heights and rotations. The eight feather-leaved date palms are original Roblox geometry. [Date palm reference](https://ask.ifas.ufl.edu/publication/ST439)
 
-### Stormbreak coastal palms
+### Nexus and Stormbreak coastal palms
 
-Six palms along the coast use the two leaf layers of Kenney's `Models/OBJ format/tree_palmDetailedShort.obj` from the supplied Nature Kit 2.1. The included `License.txt` grants CC0 use. The OBJ is pinned by SHA-256 in the preparation script. Its 300 foliage triangles form a lower and upper crown. The original wood trunk in the game determines placement, scale and collision.
+The 17 crowns share one original two-layer Studio model. Seven follow the west bridge, four stand beside the shade court and six line the harbor roads. The lower layer has seven split fronds. Five shorter, unbroken fronds form the upper layer. The trunks still determine collision, tilt and scale.
 
-```powershell
-python tools/prepare_coastal_palm.py "<path-to-kenney_nature-kit.zip>" "build/bake-palm.luau"
-```
+Run `tools/bake_coastal_palm.luau` once in the Edit command bar of a disposable Studio place with both IDs zero. Save only `ServerStorage.CoastalPalmCrown` as a local model. Inspect the export with `tools/inspect_import.luau` under Lune. Expect one model, two anchored unions and zero scripts. Check the pivot at the trunk collar, both layers and beam clearance in the rebuilt Overworld with `staging/master-overworld/check_civic_trees.luau`.
 
-Execute the generated script in a disposable zero-ID Studio place and save `ServerStorage.CoastalPalmCrown` as a local model. The checked-in bake, `staging/master-overworld/CoastalPalmCrown.rbxm`, is 268,818 bytes and contains two anchored, noninteractive unions. Both Overworld builds embed all seven shared geometry records. [Studio comparison](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road)
+The reviewed `staging/master-overworld/CoastalPalmCrown.rbxm` is 58,263 bytes, SHA-256 `c34e44fdba004f293c1ce130966151d0c2660bef92cb875a6830c762c22683d6`. For the previous [Kenney palms](PLAYTEST_BACKLOG.md#coastal-palms-on-the-harbor-road), see commit 7799ca9. `tools/prepare_coastal_palm.py` reproduces that older design from the supplied CC0 Nature Kit 2.1, and is unnecessary for the current bake.
 
 ### Plaza and Academy shrubs
 
