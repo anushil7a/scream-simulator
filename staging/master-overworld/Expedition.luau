@@ -212,7 +212,7 @@ return function(parent,claimDaily,notify,persistentDaily)
     if claimDaily then
         daily:SetAttribute("DailySignal",true)
         daily:SetAttribute("PersistentDailySignal",persistentDaily)
-        prompt(daily,"Receive daily signal",persistentDaily and "Up to 10 coins · QA reward" or "10 coins · local session",function(player)
+        prompt(daily,"Receive daily signal","Daily streak rewards",function(player)
             claimDaily(player,math.floor(workspace:GetServerTimeNow()/86400))
         end)
     else

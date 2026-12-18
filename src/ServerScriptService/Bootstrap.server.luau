@@ -259,20 +259,22 @@ local function syncHealth(p,full)
  local maximum=Config.HealthForLevel(s.data.level);local gain=maximum-h.MaxHealth
  h.MaxHealth=maximum;h.Health=full and maximum or math.clamp(h.Health+gain,1,maximum)
 end
-local function xp(p,amount)
+local function xp(p,amount,fixed)
  local s=sessions[p];if not s then return 0 end
  local d=s.data;if d.level>=Config.MaxLevel then return 0 end
- local credited=rewardAmount(p,s,"xp",amount)
+ local credited=fixed and amount or rewardAmount(p,s,"xp",amount)
  d.xp+=credited;local before=d.level
  while d.level<Config.MaxLevel and d.xp>=Config.XPToNext(d.level) do d.xp-=Config.XPToNext(d.level);d.level+=1 end
  if d.level==Config.MaxLevel then credited-=d.xp;d.xp=0 end
  if d.level>before then
   syncHealth(p,false)
-  local unlock="";for _,v in ipairs(Config.Sounds) do if v.level>before and v.level<=d.level then unlock=" · Unlocked "..v.name end end
-  local stats=VoiceCombat.Stats(d.level,1,false)
-  if math.floor(before/10)<math.floor(d.level/10) then
-   s.milestone=string.format("LEVEL %d%s · %d HP · %.1f max DPS · Train: %s",d.level,unlock,stats.health,stats.maxDps,TrainingRules.Recommended(d.level).name)
+  local unlockedBeam
+  for _,style in ipairs(Config.Sounds) do
+   if style.level>before and style.level<=d.level then unlockedBeam=style.name end
   end
+  local unlock=unlockedBeam and " · Unlocked "..unlockedBeam or ""
+  local stats=VoiceCombat.Stats(d.level,1,false)
+  if unlockedBeam then s.milestone=unlockedBeam.." unlocked!" end
   state(p,string.format("Level %d%s · %d HP · %.1f max DPS",d.level,unlock,stats.health,stats.maxDps))
  end
  return credited

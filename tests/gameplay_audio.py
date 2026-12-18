@@ -148,6 +148,35 @@ check(interaction:Play("MenuTab",65.23),"Tab did not recover after opening coold
 interaction:SetEnabled(false)
 check(not interaction:Play("MenuClose",66),"Mute allowed closing cue")
 interaction:Destroy()
+local tier=Audio.new()
+tier:SetContext(false,false,true)
+check(not tier:ObserveLevel(9,false,70),'Profile played an unlock')
+check(tier:ObserveLevel(10,false,71),'Earned Beam was silent without mic')
+local chime=nodes[#nodes]
+check(chime.Name=='GameplayBeamUnlock' and chime.plays==1 and chime.volumeAtPlay>0,'Unlock used ordinary level cue')
+check(not tier:ObserveLevel(10,false,71.05),'Repeated state replayed unlock')
+local pitch=chime.PlaybackSpeed
+for i=1,3 do
+ tier:Step(71+i*.14+.01,.14)
+ check(chime.plays==i+1 and chime.stops==i and chime.PlaybackSpeed>pitch,'Unlock chime lost rising note')
+ pitch=chime.PlaybackSpeed
+end
+tier:Step(71.6,.17)
+check(chime.plays==4,'Unlock kept ringing')
+for i,t in {71.69,71.82,71.97} do
+ tier:Step(t,.14)
+ check(chime.plays==i+4 and chime.stops==i+3,'Unlock lost closing cadence')
+end
+tier:Step(72.5,.53)
+check(chime.destroys==1,'Unlock emitter leaked')
+check(tier:ObserveLevel(22,false,73),'Skipped threshold missed unlock')
+local nextChime=nodes[#nodes]
+tier:SetEnabled(false);tier:Step(73.2,.2);tier:SetEnabled(true)
+check(nextChime.plays==1 and nextChime.destroys==1,'Muted unlock kept playing')
+tier:SetContext(false,true)
+check(not tier:ObserveLevel(30,false,75),'Unlock played during calibration')
+tier:SetContext(false,false);check(not tier:ObserveLevel(30,false,76),'Suppressed unlock replayed')
+tier:Destroy()
 print("PASS "..checks.." actual gameplay audio adapter checks with mocked instances")
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.gameplay_audio_',dir=root/'tests',delete=False) as f:

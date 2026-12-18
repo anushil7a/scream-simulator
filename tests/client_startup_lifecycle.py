@@ -104,10 +104,11 @@ local function resource(name)
  function o:Pulse()end
  if name~='NotificationQueue' and name~='HitFeedback' and name~='DamageNumbers' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
 end
-for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
+for _,n in ipairs({'DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','DailyRewards','DailySignalAmount','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
+modules.DailyRewards.Launcher=function()return {}end
 modules.TestBeamTools=RealTestBeamTools
 modules.DodgeVisuals={Destroy=function()end,Play=function()end}
 modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
@@ -232,6 +233,7 @@ if __name__=='__main__':
    remote_boundary=expected.index('wait:Player/PlayerGui')
    expected[remote_boundary:remote_boundary]=['wait:ScreamRemotes/State','wait:ScreamRemotes/Effect']
   if not args.baseline:
+   insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
    insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
   assert [name for _,name in boundaries]==expected,'Startup dependency boundary coverage changed'

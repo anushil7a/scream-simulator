@@ -1,0 +1,85 @@
+"""Exercise the separate Daily HUD and streak panel with deterministic GUI doubles."""
+import subprocess
+import tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+client = root / "src/StarterPlayer/StarterPlayerScripts"
+source = (client / "Client.client.luau").read_text(encoding="utf-8")
+tabs = source.split("academy.menuTabs={",1)[1].split("}",1)[0]
+assert '"Rewards"' not in tabs and 'toggleTab("Rewards",true)' in source
+assert 'Enum.KeyCode.DPadUp' in source and 'academy.DailyRewards.Position(' in source
+fixture = """
+local rules=(function()
+""" + (root/"src/ReplicatedStorage/Shared/DailySignalAmount.luau").read_text() + """
+end)()
+local Color3={fromRGB=function(r,g,b)return {r,g,b}end}
+local Enum={TextXAlignment={Center=0},Font={GothamBold=1}}
+local function xy(x,y)return {X=x,Y=y}end
+local Vector2={new=xy}
+local UDim2={new=function(a,b,c,d)return xy({Scale=a,Offset=b},{Scale=c,Offset=d})end}
+function UDim2.fromOffset(x,y)return UDim2.new(0,x,0,y)end
+local UDim={new=xy}
+local Instance={new=function(class)return {}end}
+local view=(function()
+""" + (client/"DailyRewards.luau").read_text(encoding="utf-8") + """
+end)()
+local player={GetAttribute=function(self,key)return self[key]end}
+local mode="local"
+local remotes={GetAttribute=function()return mode end}
+local requests=0
+local action={FireServer=function(_,verb,...)
+ assert(verb=="ClaimDailySignal" and select("#",...)==0,"Client supplied reward")
+ requests+=1
+end}
+local function frame(parent,name,size,pos)
+ local child={Size=size,Position=pos};parent[name]=child;return child
+end
+local function label(parent,text) table.insert(parent,text);return {} end
+local function button(parent,name,text,size,pos,onClick)
+ local b=frame(parent,name,size,pos);b.Text=text;b.click=onClick;return b
+end
+local function rect(x,y,w,h)
+ return {Visible=true,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)}
+end
+local gift={Caption={}}
+local map=rect(-126,14,112,126)
+local test=rect(-126,148,112,44)
+view.Position(gift,xy(390,740),map,test,true,false)
+assert(gift.Visible and gift.Position.Y.Offset>=202,"Gift overlaps expanded map or tester control")
+view.Position(gift,xy(390,740),map,nil,true,false)
+assert(gift.Visible and gift.Position.Y.Offset>=150,"Gift covers portrait map")
+view.Position(gift,xy(705,280),nil,rect(-62,14,48,44),true,true)
+assert(gift.Visible and gift.Position.X.Offset+64<705-62 and gift.Caption.Text=="UP DAILY")
+view.Position(gift,xy(705,280),nil,nil,false,false)
+assert(not gift.Visible)
+local data={level=1,coins=0,savingAvailable=true}
+local function draw(w,h)
+ local root={}
+ view.Draw(root,frame,label,button,rules,111,player,remotes,action,data,100,xy(w or 1280,h or 720))
+ assert(root.DailyBoard.Day7 and root.DailyBoard.Day1)
+ return root.ClaimDailySignal,root.DailyBoard
+end
+for _,size in {{705,280},{390,740},{1440,810}} do
+ local b,board=draw(size[1],size[2])
+ assert(b.Text=="CLAIM  20 COINS" and b.Size.Y.Offset>=44 and board.Day7.Size.X.Scale==board.Day1.Size.X.Scale*2)
+end
+player.StagedDailySignalDay=110;player.DailySignalStreak=6
+local chest=draw();assert(chest.Text=="CLAIM  100 COINS + 240 XP")
+chest.click();assert(requests==1)
+player.StagedDailySignalDay=111;assert(not draw())
+player.StagedDailySignalDay=110;player.DailySignalStreak=7;assert(draw().Text=="CLAIM  25 COINS")
+player.StagedDailySignalDay=109;assert(draw().Text=="CLAIM  20 COINS")
+player.StagedDailySignalDay=110;player.DailySignalStreak=1;data.coins=1000000000
+assert(draw().Text=="CLAIM  50 XP")
+data.level=100;assert(not draw());data.coins=0;assert(draw().Text=="CLAIM  12 COINS")
+mode=nil;assert(not draw())
+mode="QA";data.savingDelayed=true;assert(not draw())
+data.savingDelayed=false;data.testSession=true;assert(not draw())
+assert(requests==1)
+print("PASS separate Daily view, seven rewards, chest, rollover, missed day, max level, wallet and QA gates")
+"""
+with tempfile.TemporaryDirectory() as temp:
+    path = Path(temp)/"rewards.luau"
+    path.write_text(fixture, encoding="utf-8")
+    subprocess.run(["luau", str(path)], check=True)

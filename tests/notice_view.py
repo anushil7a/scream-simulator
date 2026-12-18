@@ -28,7 +28,8 @@ local UDim={new=function(s,o)return {Scale=s or 0,Offset=o or 0}end}
 local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
 local UDim2={new=function(xs,x,ys,y)return {X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}}end}
 function UDim2.fromOffset(x,y)return UDim2.new(0,x,0,y)end
-local Enum={ScrollingDirection={Y=1},TextYAlignment={Top=1},ApplyStrokeMode={Border=1,Contextual=2}}
+local ColorSequence,ColorSequenceKeypoint={new=function(v)return v end},{new=function(t,c)return {t,c} end}
+local Enum={Font={GothamBlack=1},ScrollingDirection={Y=1},TextYAlignment={Top=1},ApplyStrokeMode={Border=1,Contextual=2}}
 local function signal()local s={};function s:Connect(fn)local c={fn=fn,on=true};function c:Disconnect()self.on=false end;table.insert(self,c);return c end;function s:Fire()for _,c in ipairs(self)do if c.on then c.fn()end end end;return s end
 local instances=0;local Instance={new=function(kind)instances+=1;local x={ClassName=kind,Visible=true,CanvasPosition=Vector2.zero,AbsolutePosition=Vector2.zero,AbsoluteSize=Vector2.zero,MouseEnter=signal(),MouseLeave=signal(),InputBegan=signal(),changed=signal()};function x:GetPropertyChangedSignal()return self.changed end;function x:Destroy()self.dead=true;self.Parent=nil end;return x end}
 local TextService={GetTextSize=function(_,text,size,font,bounds)measured+=1;return {Y=math.ceil(#text*size*.55/bounds.X)*18}end}
@@ -177,7 +178,7 @@ local selected='Shop';local function closeMenu()modal.Visible=false;academy.menu
 local devPanel={Visible=false};local closeConversation;local shopRefreshes=0
 local action={FireServer=function(_,verb)if verb=='ShopRefresh' then shopRefreshes+=1 end end}
 local GuiService={MenuIsOpen=false}
-academy={surface=function()end,compactObjective={},damageReadout={},gearUpgrade=function()return nil end,presentTalk=function()end} -- The extracted tab handler shares the Client UI namespace.
+academy={DailyRewards={Position=function()end},surface=function()end,compactObjective={},damageReadout={},gearUpgrade=function()return nil end,presentTalk=function()end} -- The extracted tab handler shares the Client UI namespace.
 local renderedTab,renderedMenuKey
 HALL_NOTICE_POLICY
 local travelStatus,travelArrival,lastStatusUpdate
@@ -571,6 +572,20 @@ do
    end
   end
   academy.hideMap=false
+  viewport=Vector2.new(705,280)
+  notifications=Queue.new()
+  notifications:Push("Boss defeated",false,"bossReceipt")
+  notifications:Push("Coastal Tempest unlocked!",false,"beamUnlock");frame()
+  check(noticeView.visible and noticeView.message=="Coastal Tempest unlocked!" and noticeView.layout.x>=272
+   and noticeView.layout.y+noticeView.layout.height<=46,"Phone hid unlocked beam behind shortcut")
+  check(noticeView.banner.Visible and noticeView.wash.Enabled,"Unlock lost its celebration")
+  modal.Visible=true;frame()
+  check(noticeView.banner.Visible and math.abs(noticeView.layout.x+noticeView.layout.width/2-352.5)<1,"Menu hid the unlock celebration")
+  modal.Visible=false
+  viewport=Vector2.new(1440,800);frame()
+  check(noticeView.layout.x+noticeView.layout.width/2==720 and noticeView.layout.y<=12,"Unlock is not top center")
+  notifications:Push("Saving unavailable",true,"save");frame()
+  check(not noticeView.banner.Visible and not noticeView.wash.Enabled and noticeView.scroll.Visible,"Banner hid save warning")
   academy.phoneBossRail=true
   for _,size in {{705,280},{685,300},{666,316},{749,330},{801,355},{831,369}} do
    viewport=Vector2.new(size[1],size[2]);hud=rect(14,size[2]>=304 and 76 or 64,242,78)
@@ -845,6 +860,7 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('notifications.active.key=="beamUnlock"','false'),error='Phone hid unlocked beam behind shortcut')
  run(sources['NoticeLayout'].replace('if phoneBossRail and','if false and'),sources['NoticeView'],error='Boss notice obstructed fight or movement')
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
  run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')

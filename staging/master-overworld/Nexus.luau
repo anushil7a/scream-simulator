@@ -97,23 +97,23 @@ local spectrum = {rgb(226,171,91),rgb(214,117,127),rgb(159,120,197),rgb(111,147,
 
 local function colourFixtures(part)
 	local backing = rgb(46,45,65)
-	part("Spectrum sample frame",v(13.5,4.25,.42),v(0,6.36,7.45),backing,mat.Metal)
-	part("Spectrum sample sill",v(13.5,.28,1.3),v(0,4.47,7.1),ivory,mat.Limestone)
+	part("Spectrum sample frame",v(13.5,4.25,.42),v(0,6.36,7.99),backing,mat.Metal)
+	part("Spectrum sample sill",v(13.5,.28,.48),v(0,4.47,7.9),ivory,mat.Limestone)
 	for i,color in ipairs(spectrum) do
 		local x=(i-3.5)*1.92
-		part("Spectrum enamel sample",v(1.57,2.75,.24),v(x,6.38,7.10),color,mat.SmoothPlastic,
+		part("Spectrum enamel sample",v(1.57,2.75,.24),v(x,6.38,7.84),color,mat.SmoothPlastic,
 			false,CFrame.Angles(0,0,math.rad(-8)))
 	end
 end
 
 local storefronts = {
 	BeamAtelier = {
-		service="GEAR & BEAM COLOR",action="Browse gear & color",
+		service="BEAMS & UNLOCKS",action="Browse beams",
 		front=rgb(34,55,60),sign=rgb(27,41,49),signText=rgb(255,237,196),
 		window=rgb(46,84,100),frame=rgb(171,122,75),stone=rgb(202,189,160),
 	},
 	ColourHouse = {
-		service="PASSES & TIMED BOOSTS",action="Browse passes",
+		service="GEAR & BEAM COLOR",action="Browse gear & color",
 		front=rgb(68,54,76),sign=rgb(57,43,65),signText=rgb(250,225,204),
 		window=rgb(87,75,113),frame=rgb(167,131,162),stone=rgb(218,197,183),
 	},
@@ -216,8 +216,77 @@ local function soundWall(part, name, theme, accent)
 	end
 end
 
+-- A single anchored attendant behind each desk; wardrobe and silhouette identify the service.
+local attendants={
+	BeamAtelier={role="Beam technician",coat=rgb(42,75,81),trim=rgb(210,161,84),skin=rgb(192,132,91),hair=rgb(53,40,35)},
+	ColourHouse={role="Color stylist",coat=rgb(93,68,116),trim=rgb(222,171,190),skin=rgb(120,77,56),hair=rgb(36,29,46)},
+	QuestExchange={role="Quest dispatcher",coat=rgb(78,90,73),trim=rgb(198,161,106),skin=rgb(226,174,127),hair=rgb(113,70,44)},
+}
+local function attendant(shop,name,x,z)
+	local style=attendants[name]
+	local model,part=lot(shop,"Attendant",x,z+7.08)
+	model:SetAttribute("Role",style.role)
+	local trousers=rgb(39,46,52)
+	local boots=rgb(47,37,34)
+	local function detail(label,sx,sy,sz,px,py,pz,color,material)
+		return part(label,v(sx,sy,sz),v(px,py+1,pz),color,material or mat.SmoothPlastic)
+	end
+	-- Feet sit on a one-stud riser behind the counter; full figure height is 5.4 studs.
+	for _,side in {-1,1} do
+		detail("Boot",.66,.35,1.02,side*.42,.775,-.12,boots)
+		detail("Trouser leg",.60,1.65,.7,side*.42,1.775,.02,trousers)
+		detail("Sleeve",.57,1.42,.72,side*1.12,3.63,0,style.coat)
+		detail("Cuff",.58,.18,.74,side*1.12,2.95,0,style.trim,mat.Fabric)
+		detail("Hand",.50,.47,.56,side*1.12,2.62,-.025,style.skin)
+	end
+	local body=detail("Torso",1.66,1.90,.91,0,3.55,0,style.coat,mat.Fabric)
+	detail("Waist belt",1.68,.2,.95,0,2.70,0,trousers)
+	detail("Belt clasp",.30,.23,.10,0,2.70,-.49,style.trim,mat.Metal)
+	detail("Shirt front",.70,1.35,.075,0,3.74,-.48,ivory,mat.Fabric)
+	for _,side in {-1,1} do
+		local lapel=detail("Coat lapel",.24,.98,.08,side*.38,3.94,-.51,style.trim,mat.Fabric)
+		lapel.CFrame*=CFrame.Angles(0,0,side*math.rad(19))
+	end
+	detail("Service badge",.33,.33,.09,.54,4.06,-.51,style.trim,mat.Metal)
+	detail("Neck",.58,.33,.58,0,4.52,0,style.skin)
+	local head=detail("Head",1.27,1.25,1.08,0,5.18,0,style.skin)
+	local mesh=Instance.new("SpecialMesh");mesh.MeshType=Enum.MeshType.Head;mesh.Parent=head
+	local key=Instance.new("Attachment");key.Name="CounterLight";key.Position=v(0,1,-3);key.Parent=head
+	local lamp=Instance.new("PointLight");lamp.Color=rgb(255,226,192);lamp.Range=8;lamp.Brightness=1.5;lamp.Shadows=false;lamp.Parent=key
+	detail("Hair cap",1.30,.31,1.10,0,5.85,-.04,style.hair)
+	detail("Hair back",1.25,.70,.16,0,5.43,.46,style.hair)
+	for _,side in {-1,1} do
+		detail("Ear",.20,.32,.28,side*.66,5.13,0,style.skin)
+		detail("Eye",.13,.09,.055,side*.24,5.28,-.56,ink)
+		detail("Brow",.22,.065,.06,side*.24,5.43,-.55,style.hair)
+	end
+	detail("Nose",.15,.17,.11,0,5.13,-.565,style.skin)
+	detail("Mouth",.28,.055,.055,0,4.97,-.55,rgb(126,65,55))
+	if name=="BeamAtelier" then
+		-- Brass protective goggles and an illuminated earpiece signal workshop staff.
+		for _,side in {-1,1} do
+			detail("Goggle frame",.42,.30,.12,side*.31,5.31,-.60,style.trim,mat.Metal)
+			detail("Goggle lens",.32,.21,.07,side*.31,5.31,-.68,glass,mat.Glass)
+		end
+		detail("Goggle bridge",.21,.09,.11,0,5.31,-.61,style.trim,mat.Metal)
+		detail("Workshop earpiece",.18,.52,.44,.69,5.19,.05,ink,mat.Metal)
+		detail("Status diode",.10,.10,.10,.71,5.31,-.19,mint,mat.Neon)
+	elseif name=="ColourHouse" then
+		-- Enamel swatches form the stylist's distinctive lapel accessory.
+		for i,color in ipairs(spectrum) do
+			detail("Color swatch",.15,.30,.10,-.58+(i-1)*.22,3.15,-.52,color)
+		end
+		detail("Hair bun",.65,.64,.45,.18,5.83,.4,style.hair).Shape=Enum.PartType.Ball
+	else
+		detail("Dispatch satchel strap",.15,1.58,.11,-.23,3.51,-.53,cedar,mat.Fabric).CFrame*=CFrame.Angles(0,0,math.rad(-24))
+		detail("Dispatch satchel",.75,.72,.26,.58,3.26,-.50,cedar,mat.Wood)
+		detail("Satchel seal",.25,.22,.08,.58,3.34,-.66,style.trim,mat.Metal)
+	end
+	model.PrimaryPart=body
+	return head
+end
 local function arcade(root, name, title, tab, x, z, floors, accent)
-	local _, part = lot(root, name, x, z)
+	local shop, part = lot(root, name, x, z)
 	local theme=storefronts[name]
 	-- Each storefront opens directly onto its own paved walk from the spawn spine.
 	local thresholdZ = z-12
@@ -238,15 +307,16 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	end
 	part("Threshold",v(24,.3,2),v(0,.15,-11),ivory,mat.Limestone,true)
 	part("Counter", v(16,3.2,3),v(0,2.2,4.6),cedar,mat.WoodPlanks,true)
-	local desk = part("CounterTop",v(17,.4,3.7),v(0,4,4.6),ink,mat.Slate,true)
+	part("CounterTop",v(17,.4,3.7),v(0,4,4.6),ink,mat.Slate,true)
+	part("Riser",v(3.5,1,1.7),v(0,1.1,7.3),cedar,mat.WoodPlanks,true)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = name.."Terminal"
 	prompt.ObjectText = title
-	prompt.ActionText = theme and theme.action or "Browse"
+	prompt.ActionText = theme and theme.action or "Browse quests"
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("NexusTab", tab)
-	prompt.Parent = desk
+	prompt.Parent = attendant(shop,name,x,z)
 	if name == "BeamAtelier" then atelierFixtures(part) end
 	if name == "QuestExchange" then exchangeFixtures(part) end
 	if name == "ColourHouse" then colourFixtures(part) end
@@ -561,8 +631,8 @@ return function(parent)
 	rookieCourt(root,parent.Parent)
 	fountainCrown(root,parent.Parent)
 	fountainWater(root,parent.Parent)
-	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
-	arcade(root,"ColourHouse","COLOR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
+	arcade(root,"BeamAtelier","BEAM ATELIER","Screams",-233,-215,3,copper)
+	arcade(root,"ColourHouse","COLOR HOUSE","Style",-315,-193,2,rgb(112,151,140))
 	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))
 	rankings(root)
 	return root

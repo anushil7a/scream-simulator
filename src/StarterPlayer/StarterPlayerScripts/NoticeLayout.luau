@@ -152,6 +152,17 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
  end
  return result
 end
+-- Stay centered unless the navigation or map needs part of the top row.
+function Layout.Unlock(width,height,right)
+ local compact=height<440 or width<820
+ local left=width>=480 and 272 or 8
+ local top=width<480 and 66 or compact and 2 or 10
+ local space=math.min(width-8,right or width-8)-left
+ if space<162 or height<200 then return nil end
+ local w=math.min(space,compact and 244 or 410)
+ local x=math.clamp(math.floor((width-w)/2),left,left+space-w)
+ return {x=x,y=top,width=w,height=compact and 44 or 70,available=true,unlock=true}
+end
 function Layout.Modal(width,height,shortLandscape)
  if shortLandscape then
   local menuWidth=math.min(720,width-24)

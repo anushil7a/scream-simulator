@@ -20,6 +20,7 @@ function Queue:Push(text,urgent,key)
   if key then self:Remove(key) end
  end
  local priority=key=="save" and 2 or urgent and 1 or key=="travel" and .75 or receipt and .5 or 0
+ if key=="beamUnlock" then priority=.6 end
  local entry={text=text,urgent=urgent,key=key,priority=priority,remaining=duration(text)}
  if self.active and priority>self.active.priority then
   self.active.remaining=duration(self.active.text);self.active.presented=false

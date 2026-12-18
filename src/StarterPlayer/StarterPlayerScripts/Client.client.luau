@@ -375,7 +375,7 @@ end
 local function toggle()
  if modal.Visible then closeMenu()
  elseif academy.starterGearReady then toggleTab("Style",true)
- else toggleTab(selected) end
+ else toggleTab(selected=="Rewards" and academy.beforeRewards or selected) end
 end
 local shop=button(top,"ShopToggle","MENU [B]",UDim2.fromOffset(125,36),UDim2.fromOffset(0,0),toggle,gold);shop.TextColor3=dark
 local notifications
@@ -2135,6 +2135,8 @@ end
 ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)
 -- Guidance is session-local and can only be selected by an explicit button.
 academy.NavigationCatalog=loadClientDependency(shared,"NavigationCatalog");if not clientCheckpoint() then return end
+academy.DailyRewards=loadClientDependency(script.Parent,"DailyRewards");if not clientCheckpoint() then return end
+academy.DailySignalAmount=loadClientDependency(shared,"DailySignalAmount");if not clientCheckpoint() then return end
 academy.TrainingRules=loadClientDependency(shared,"TrainingRules");if not clientCheckpoint() then return end
 academy.BossCatalog=loadClientDependency(shared,"BossCatalog");if not clientCheckpoint() then return end
 academy.BossRules=loadClientDependency(shared,"BossRules");if not clientCheckpoint() then return end
@@ -2874,6 +2876,7 @@ local function menuKey()
  local fields
  if selected=="Screams" then fields={level=data.level,sound=data.sound,amplifier=data.amplifierEquipped,megaphone=data.megaphoneEquipped,signalDeck=data.signalDeckPass}
  elseif selected=="Quests" then fields={quests=data.quests,active=data.activeQuest,attempt=data.questAttempt,available=data.availableQuests,navigation=data.questNavigation,challenges=data.combatChallenges,level=data.level}
+ elseif selected=="Rewards" then fields={day=math.floor(workspace:GetServerTimeNow()/86400),claim=p:GetAttribute("StagedDailySignalDay"),streak=p:GetAttribute("DailySignalStreak"),level=data.level,testing=data.testSession,height=gui.AbsoluteSize.Y,mode=remotes:GetAttribute("DailySignalMode"),coins=data.coins,saving=data.savingAvailable,delayed=data.savingDelayed}
  elseif selected=="Style" then
   local starterAction,starterQuest=academy.starterCoinAction(data)
   fields={gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
@@ -2891,7 +2894,7 @@ render=function()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
  local sameTab=renderedTab==selected
- local restoreAction=sameTab and (selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style")
+ local restoreAction=sameTab and (selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style" or selected=="Rewards")
  local actionFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
@@ -2943,6 +2946,10 @@ render=function()
    content.CanvasPosition=scroll
   end
   shopUsed=true;ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,info=info,jump=jump,narrow=narrow,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)},action)
+ elseif selected=="Rewards" then
+  title.Text="DAILY REWARDS";subtitle.Text="Collect coins and XP. Open a bonus chest every seventh day."
+  academy.dailyRenderedDay=math.floor(workspace:GetServerTimeNow()/86400)
+  academy.DailyRewards.Draw(content,frame,label,button,academy.DailySignalAmount,academy.dailyRenderedDay,p,remotes,action,data,Config.MaxLevel,gui.AbsoluteSize)
  elseif selected=="Screams" then
   title.Text="BEAM COLLECTION"
   local nextStyle,noStyleSoundEquipped
@@ -3692,7 +3699,7 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  if data.savingAvailable==true and not data.savingDelayed then notifications:Remove("save") end
  local newMilestone=data.milestone and data.milestone~=lastMilestone
  if newMilestone then
-  lastMilestone=data.milestone;notify(data.milestone)
+  lastMilestone=data.milestone;notify(data.milestone,false,"beamUnlock")
  end
  local key=data.messageKey
  if data.message and (not newMilestone or data.messageUrgent or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt") then
@@ -3743,7 +3750,8 @@ connectClient(UIS.InputBegan,function(input,processed)
  local inputType=input.UserInputType
  if inputType and string.match(inputType.Name,"^Gamepad%d+$") then
   if not windowFocused then return end
-  if k==Enum.KeyCode.ButtonY then buttonFeedback.play();toggle()
+  if k==Enum.KeyCode.DPadUp and academy.gift and academy.gift.Visible then buttonFeedback.play();academy.openDaily()
+  elseif k==Enum.KeyCode.ButtonY then buttonFeedback.play();toggle()
   elseif k==Enum.KeyCode.ButtonR1 then
    if sustainedControl then
     toggleVoice(input)
@@ -3842,7 +3850,7 @@ do
     local preview=commands:FindFirstChild("BeamZero")
     GuiService.SelectedObject=visibleSelection(preview,active) and preview or commands.XP
    elseif active==modal then
-    local tab=tabs[selected]
+    local tab=selected=="Rewards" and content:FindFirstChild("ClaimDailySignal",true) or tabs[selected]
     GuiService.SelectedObject=visibleSelection(tab,active) and tab or modal.Close
    else
     GuiService.SelectedObject=conversationView.close
@@ -4115,7 +4123,17 @@ function academy.stepDamageReadout(now,dt,available)
  academy.damageReadout:Step(now,dt,available,gui,hud,tracked,academy.guidePanel,
   academy.bossAimOnRail and aimInfo or nil,testButton,noticeView.root,talkButton,meter,controls,zone,saveNotice,miniMapButton)
 end
+function academy.openDaily()
+ if not academy.gift.Visible or modal.Visible or GuiService.MenuIsOpen then return end
+ if selected~="Rewards" then academy.beforeRewards=selected end
+ toggleTab("Rewards",true)
+end
+academy.gift=academy.DailyRewards.Launcher(gui,button,frame,label,academy.openDaily)
+for _,signal in ipairs({p:GetAttributeChangedSignal("StagedDailySignalDay"),p:GetAttributeChangedSignal("DailySignalStreak"),remotes:GetAttributeChangedSignal("DailySignalMode")}) do
+ connectClient(signal,function() if modal.Visible and selected=="Rewards" then render() end end)
+end
 connectClient(Run.RenderStepped,function(dt)
+ if modal.Visible and selected=="Rewards" and academy.dailyRenderedDay~=math.floor(workspace:GetServerTimeNow()/86400) then render() end
  local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
  if academy.muteNoticePending and not inputMuted then
   notifications:Remove("micMuted")
@@ -4151,10 +4169,11 @@ connectClient(Run.RenderStepped,function(dt)
  local trainingTop=academy.trainingTopObjective(viewport,touch)
  local shortTabletStatusRail=academy.shortTabletStatusRail(viewport,touch)
  local routeWidth=touch and viewport.X>=640 and viewport.X>viewport.Y and not trainingTop and academy.guideTarget~=nil
- local layoutChanged=viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
+ local layoutChanged=academy.dailyLayout~=(selected=="Rewards") or viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
   or academy.routeWidthLayout~=routeWidth or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
   or academy.shortTabletStatusLayout~=shortTabletStatusRail or academy.hiddenMiniMapLayout~=(academy.hideHUDMap==true)
  if layoutChanged then
+  academy.dailyLayout=selected=="Rewards"
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
   academy.routeWidthLayout=routeWidth
   academy.trainingTopLayout=trainingTop
@@ -4382,6 +4401,12 @@ connectClient(Run.RenderStepped,function(dt)
   content.Position=UDim2.fromOffset(contentLeft,44);content.Size=UDim2.new(1,-contentLeft-12,1,-52)
  else
   content.Position=UDim2.fromOffset(20,tabY+rows*50+4);content.Size=UDim2.new(1,-40,1,-(tabY+rows*50+18))
+ end
+ for _,tab in pairs(tabs) do tab.Visible=not academy.dailyLayout end
+ if academy.dailyLayout then
+  local y=shortLandscape and 45 or short and 58 or 88
+  modal.Size=UDim2.fromOffset(width,math.min(menuHeight,480))
+  content.Position=UDim2.fromOffset(14,y);content.Size=UDim2.new(1,-28,1,-y-10)
  end
  if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
   lastLayoutWidth=width
@@ -4657,6 +4682,12 @@ connectClient(Run.RenderStepped,function(dt)
   touch and talkTarget and talkTarget:GetAttribute("TrainingTier")~=nil,academy.trainerAimCard,
   notifications.active and notifications.active.key=="travel" and not devPanel.Visible
    and not aimInfo.Visible and not hitText.Visible,academy.phoneBossRail)
+ if notifications.active and notifications.active.key=="beamUnlock" and not modal.Visible and not devPanel.Visible then
+  local right=noticeMap and noticeMap.available and viewport.X-noticeMap.width-22 or viewport.X-14
+  if data.devAccess then right=math.min(right,viewport.X-134) end
+  noticeLayout=NoticeLayout.Unlock(viewport.X,viewport.Y,right) or noticeLayout
+  noticeLayout.still=platformReducedMotion or data.settings and data.settings.reducedShake
+ end
  if devPanel.Visible and noticeLayout.available then
   local corner=devPanel.AbsolutePosition-gui.AbsolutePosition
   local room=math.floor(corner.X-noticeLayout.x-8)
@@ -4668,7 +4699,14 @@ connectClient(Run.RenderStepped,function(dt)
    if room>=120 then noticeLayout.width=room else noticeLayout.available=false end
   end
  end
- if modal.Visible then noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape) end
+ if modal.Visible then
+  noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape)
+  if notifications.active and notifications.active.key=="beamUnlock" and viewport.X>=300 then
+   local w=math.min(370,viewport.X-152)
+   noticeLayout={x=math.floor((viewport.X-w)/2),y=8,width=w,height=44,available=true,unlock=true,
+    still=platformReducedMotion or data.settings and data.settings.reducedShake}
+  end
+ end
  local noticeVisible=(gameplayVisible or modal.Visible) and windowFocused and not GuiService.MenuIsOpen
  local noticeNow=os.clock()
  local noticeDeferred=academy.deferArrivalNotice(shortLandscape,arenaActive)
@@ -4723,6 +4761,7 @@ connectClient(Run.RenderStepped,function(dt)
  for _,passive in ipairs({hud,tracked,zone,saveNotice,meter,academy.guidePanel})do
   if noticeView:Overlaps(passive,gui) or noticeView:Overlaps(passive,gui,talkButton) then passive.Visible=false end
  end
+ academy.DailyRewards.Position(academy.gift,viewport,miniMapButton,testButton,academy.passesToggle.Visible and not (noticeView.visible and noticeView.layout.unlock),academy.gamepad)
  if academy.damageReadout.phase then
   academy.stepDamageReadout(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end

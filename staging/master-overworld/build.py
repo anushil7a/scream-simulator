@@ -38,18 +38,19 @@ require(script.Parent.Regions)(stage)
 require(script.Parent.Districts)(stage)
 require(script.Parent.Nexus)(stage)
 task.spawn(require(script.Parent.Ridgelines))""")
-    claim_daily = """function(player, day)
-    local session = sessions[player]
-    if not session or closing then return end
-    if session.stageRewardDay == day then state(player, "Daily signal already collected this session.") return end
-    session.stageRewardDay = day
-    local amount = coins(player, 10)
-    player:SetAttribute("StagedDailySignalDay", session.stageRewardDay)
-    state(player, "Daily signal collected: +" .. amount .. " local coins.")
-end""" if local_review else "nil"
-    replace_once(server / "Bootstrap.server.luau", "local function syncHealth(p,full)",
-                 f"require(script.Parent.Expedition)(stage, {claim_daily}, function(player, message) state(player, message) end)\n"
-                 "local function syncHealth(p,full)")
+    claim_daily = "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)" if local_review else "nil"
+    replace_once(server / "Bootstrap.server.luau", "local function questProgress(p,event,amount,progressMessage)",
+                 f"local claimDailySignal = {claim_daily}\n"
+                 "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)\n"
+                 "local function questProgress(p,event,amount,progressMessage)")
+    if local_review:
+        shutil.copy2(STAGE / "DailySignalClaim.luau", server)
+        replace_once(server / "Bootstrap.server.luau", "local function questProgress(p,event,amount,progressMessage)",
+                     'remotes:SetAttribute("DailySignalMode", "local")\nlocal function questProgress(p,event,amount,progressMessage)')
+    replace_once(server / "Bootstrap.server.luau", 'elseif verb=="DevCommand" then dev(p,arg)',
+                 'elseif verb=="ClaimDailySignal" and arg==nil and claimDailySignal then\n'
+                 '  claimDailySignal(p,math.floor(workspace:GetServerTimeNow()/86400))\n'
+                 ' elseif verb=="DevCommand" then dev(p,arg)')
     replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')
     from arena_overlay import apply as apply_arena
     from nexus_overlay import apply as apply_nexus

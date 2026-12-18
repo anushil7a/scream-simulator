@@ -9,6 +9,8 @@ from build import prepare_overworld
 
 STAGE = Path(__file__).resolve().parent
 SHARED = STAGE.parents[1] / "src/ReplicatedStorage/Shared"
+AMOUNT = (SHARED / "DailySignalAmount.luau").read_text(encoding="utf-8")
+AMOUNT_FIXTURE = "local dailyAmount=(function()\n" + AMOUNT + "\nend)()\n"
 PRE = """
 local mt={}
 mt.__index=function(t,k) if k=="Magnitude" then return math.sqrt(t.X^2+t.Y^2+t.Z^2) end end
@@ -29,10 +31,10 @@ local effect={FireClient=function(_,player,kind,_,id)
  assert(kind=="SurveyBossGuide","Unexpected survey client effect")
  table.insert(bossGuides,{player=player,id=id})
 end}
-local service={PlayerRemoving=signal(),Shared={SurveySites="SurveySites",BossCatalog="BossCatalog"},
+local service={PlayerRemoving=signal(),Shared={SurveySites="SurveySites",BossCatalog="BossCatalog",DailySignalAmount="DailySignalAmount"},
  ScreamRemotes={Effect=effect}}
 game={GetService=function()return service end}
-local modules={}
+local modules={DailySignalAmount=dailyAmount}
 local function require(name)return assert(modules[name],name)end
 local script={Parent={CompactLayout="CompactLayout",
  WaitForChild=function(_,name)return name end}}
@@ -220,13 +222,15 @@ local now=86400*4-20
 local workspace={GetServerTimeNow=function()return now end}
 local changed=signal()
 local otherChanged=signal()
-local player={attrs={},GetAttribute=function(self,name)return self.attrs[name]end,
+local player={attrs={StagedDailySignalDay=2,DailySignalStreak=7},GetAttribute=function(self,name)return self.attrs[name]end,
  GetAttributeChangedSignal=function(_,key)
   return key=="StagedDailySignalDay" and changed or otherChanged
  end}
 local game={GetService=function(_,service)
+ if service=="ReplicatedStorage" then return {Shared={DailySignalAmount="DailySignalAmount"}} end
  return service=="Players" and {LocalPlayer=player} or prompts
 end}
+local function require(name)assert(name=="DailySignalAmount");return dailyAmount end
 local scheduled={}
 local task={delay=function(delay,callback)
  local handle={}
@@ -241,22 +245,26 @@ local function advance(seconds)
 end
 local function prompt(attributes)
  return {Parent={GetAttribute=function(_,key)return attributes[key]end},
- ActionText="Receive daily signal",ObjectText="10 coins · local session",Destroying=signal()}
+ ActionText="Receive daily signal",ObjectText="Daily streak rewards",Destroying=signal()}
 end
 """
 CLIENT_CHECK = """
 local daily=prompt({DailySignal=true})
 prompts.PromptShown:Fire(daily)
-assert(daily.ActionText=="Receive daily signal" and not next(scheduled),"Available daily prompt writes or polls unnecessarily")
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +25 coins" and next(scheduled),"Available daily prompt lacks next tier or midnight refresh")
+advance(21)
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T1 · Day 1 · +20 coins" and next(scheduled),"Unclaimed overdue prompt retained prior tier")
+now=86400*4-20
 player.attrs.StagedDailySignalDay=3
 changed:Fire()
 assert(daily.ActionText=="Collected today" and daily.ObjectText=="Resets at 00:00 UTC",
  "A normal claim leaves the daily prompt inviting a repeat")
 assert(next(scheduled),"Daily prompt does not schedule UTC rollover")
 advance(21)
-assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="10 coins · local session" and not next(scheduled),
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +25 coins" and next(scheduled),
  "Visible daily prompt stayed claimed through UTC rollover")
 player.attrs.StagedDailySignalDay=4
+player.attrs.DailySignalStreak=1
 changed:Fire()
 prompts.PromptHidden:Fire(daily)
 assert(not next(scheduled),"Hidden daily prompt retained a scheduled wakeup")
@@ -275,8 +283,10 @@ assert(persistent.ActionText=="Collected today","QA prompt ignored the loaded cl
 prompts.PromptHidden:Fire(persistent)
 advance(86400)
 prompts.PromptShown:Fire(persistent)
-assert(persistent.ActionText=="Receive daily signal" and persistent.ObjectText=="Up to 10 coins · QA reward",
+assert(persistent.ActionText=="Receive daily signal" and persistent.ObjectText=="T1 · Day 2 · +50 XP",
  "QA prompt did not restore the correct reward text after midnight while away")
+player.attrs.ScreamLevel=100;otherChanged:Fire()
+assert(persistent.ObjectText=="T1 · Day 2 · +12 coins","Max level prompt did not exchange XP")
 player.attrs.StagedDailySignalDay=99999
 changed:Fire()
 local _,wake=next(scheduled)
@@ -308,28 +318,39 @@ print("PASS per-player daily claim, visible UTC rollover, reapproach and listene
 print("PASS crystal presentation of attune, named boss guide, completed survey and Tideglass")
 """
 DAILY_SERVER = """
-local p,other={attrs={},balance=0},{attrs={},balance=0}
+local p,other={attrs={}},{attrs={}}
 local function setAttribute(self,key,value)self.attrs[key]=value end
 p.SetAttribute,other.SetAttribute=setAttribute,setAttribute
 local closing=false
-local sessions={[p]={}}
+local sessions={[p]={data={coins=0,xp=0,level=1}}}
 local notices={}
 local function state(_,message)table.insert(notices,message)end
-local function coins(player,amount)player.balance+=amount;return amount end
-local claim=function(player,day)
+local game={GetService=function()return {Shared={DailySignalAmount="DailySignalAmount"}}end}
+local function require(name)assert(name=="DailySignalAmount");return dailyAmount end
+local factory=(function()
 __CALLBACK__
-end
+end)()
+local function grantXP(player,value,fixed)assert(fixed);sessions[player].data.xp+=value;return value end
+local claim=factory(sessions,function()return closing end,state,grantXP,false)
 closing=true;claim(p,3);closing=false
 claim(other,3)
-assert(p.balance==0 and other.balance==0 and not next(p.attrs) and not next(other.attrs),"Daily reward bypassed live session")
+assert(sessions[p].data.coins==0 and not next(p.attrs) and not next(other.attrs),"Daily reward bypassed live session")
 claim(p,3)
-assert(p.balance==10 and sessions[p].stageRewardDay==3 and p.attrs.StagedDailySignalDay==3,"Daily status did not follow paid session day")
+assert(sessions[p].data.coins==20 and sessions[p].dailySignalDay==3 and p.attrs.StagedDailySignalDay==3 and p.attrs.DailySignalStreak==1,"Daily status did not follow paid session day")
 claim(p,3)
-assert(p.balance==10 and notices[#notices]=="Daily signal already collected this session.","Duplicate daily claim paid")
-sessions[other]={};claim(other,3)
-assert(other.balance==10 and other.attrs.StagedDailySignalDay==3 and p.balance==10,"Daily status crossed players")
+assert(sessions[p].data.coins==20 and notices[#notices]=="Daily signal already collected today.","Duplicate daily claim paid")
+claim(p,2)
+assert(sessions[p].data.coins==20,"Backward clock paid again")
+sessions[other]={data={coins=0,xp=0,level=1}};claim(other,3)
+assert(sessions[other].data.coins==20 and other.attrs.StagedDailySignalDay==3 and sessions[p].data.coins==20,"Daily status crossed players")
 claim(p,4)
-assert(p.balance==20 and p.attrs.StagedDailySignalDay==4 and other.attrs.StagedDailySignalDay==3,"UTC rollover did not allow a new independent claim")
+assert(sessions[p].data.coins==20 and sessions[p].data.xp==50 and p.attrs.StagedDailySignalDay==4 and other.attrs.StagedDailySignalDay==3,"UTC rollover did not allow a new independent claim")
+sessions[p].data.coins=1000000000
+claim(p,5)
+assert(sessions[p].dailySignalDay==4,"Full wallet consumed the local reward")
+sessions[p].data.coins=999999997
+claim(p,5)
+assert(sessions[p].data.coins==1000000000 and p.attrs.StagedDailySignalDay==5 and notices[#notices]=="Tier 1 · Day 3 claimed · +3 coins · local session.","Partial local claim exceeded cap or misstated credit")
 print("PASS authoritative daily callback: closed/missing session, first claim, duplicate, per-player isolation and next day")
 """
 if __name__ == "__main__":
@@ -341,7 +362,7 @@ if __name__ == "__main__":
         apply_atlas(work)
         def module(name, directory):
             return f'\nmodules.{name}=(function()\n' + (directory / f"{name}.luau").read_text(encoding="utf-8") + "\nend)()\n"
-        setup = PRE + module("CompactLayout", SHARED) + module("BossCatalog", SHARED) + module("TrainingRules", SHARED)
+        setup = AMOUNT_FIXTURE + PRE + module("CompactLayout", SHARED) + module("BossCatalog", SHARED) + module("TrainingRules", SHARED)
         setup += "modules.Config={CompactCity=true,CityLayout=modules.CompactLayout}\n" + module("SurveySites", work)
         location = module("NavigationCatalog", work)
         def fixture(expedition, catalog=location):
@@ -381,20 +402,21 @@ if __name__ == "__main__":
             assert control.returncode and expected in control.stderr, control.stderr
             print("PASS boss guide negative control:", expected)
         client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
-        path.write_text(CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
+        path.write_text(AMOUNT_FIXTURE + CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
         copytree(STAGE.parents[1] / "src", work / "src")
         prepare_overworld(work, local_review=True)
         build = (work / "src/ServerScriptService/Bootstrap.server.luau").read_text(encoding="utf-8")
-        hook = build.split("require(script.Parent.Expedition)(stage, function(player, day)\n", 1)[1].split("\nend, function(player, message)", 1)[0]
-        server = DAILY_SERVER.replace("__CALLBACK__", hook)
+        assert "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)" in build
+        hook = (work / "src/ServerScriptService/DailySignalClaim.luau").read_text(encoding="utf-8")
+        server = AMOUNT_FIXTURE + DAILY_SERVER.replace("__CALLBACK__", hook)
         path.write_text(server, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
         cases = (
-            (server, 'player:SetAttribute("StagedDailySignalDay", session.stageRewardDay)', "",
+            (server, 'player:SetAttribute("StagedDailySignalDay",day)', "",
              "Daily status did not follow paid session day"),
-            (server, "if session.stageRewardDay == day then", "if false then", "Duplicate daily claim paid"),
-            (CLIENT_PRE + client + CLIENT_CHECK, "if collected then", "if false then", "does not schedule UTC rollover"),
+            (server, "if claimed then", "if false then", "Duplicate daily claim paid"),
+            (AMOUNT_FIXTURE + CLIENT_PRE + client + CLIENT_CHECK, "timer = task.delay(", "timer = (function() return nil end)(", "Available daily prompt lacks next tier or midnight refresh"),
         )
         for source, anchor, replacement, expected in cases:
             assert source.count(anchor) == 1, anchor

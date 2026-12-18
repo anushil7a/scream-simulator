@@ -23,7 +23,7 @@ assert(rail.Position.Z+rail.Size.Z/2 >= exchange.Canopy.Position.Z-exchange.Cano
 assert(light.Position.Y+light.Size.Y/2 >= rail.Position.Y-rail.Size.Y/2,
 	"Quest light strip is detached")
 local desk=exchange.CounterTop
-local terminal=assert(desk:FindFirstChildOfClass("ProximityPrompt"))
+local terminal=assert(exchange.Attendant.Head:FindFirstChildOfClass("ProximityPrompt"))
 assert(terminal:GetAttribute("NexusTab")=="Quests" and terminal.Enabled)
 local start=desk.Position+Vector3.new(0,0,-15)
 assert(workspace:Blockcast(CFrame.new(start),Vector3.new(3,3,2),Vector3.new(0,0,10),params)==nil,
@@ -84,13 +84,13 @@ local function crestBlocksService(eye,board,boxes)
 end
 
 for _,spec in ipairs({
-	{"BeamAtelier",-233,-215,"Style","GEAR & BEAM COLOR","Browse gear & color","Gold reference beam",1},
-	{"ColourHouse",-315,-193,"Shop","PASSES & TIMED BOOSTS","Browse passes","Spectrum enamel sample",6},
+	{"BeamAtelier",-233,-215,"Screams","BEAMS & UNLOCKS","Browse beams","Gold reference beam",1},
+	{"ColourHouse",-315,-193,"Style","GEAR & BEAM COLOR","Browse gear & color","Spectrum enamel sample",6},
 }) do
 	local name,x,z,tab,service,action,display,count=table.unpack(spec)
 	local shop=assert(nexus:FindFirstChild(name))
 	local desk=assert(shop:FindFirstChild("CounterTop"))
-	local prompt=assert(desk:FindFirstChild(name.."Terminal"))
+	local prompt=assert(shop.Attendant.Head:FindFirstChild(name.."Terminal"))
 	assert(prompt:IsA("ProximityPrompt") and prompt.ActionText==action and prompt:GetAttribute("NexusTab")==tab)
 	assert(prompt.Enabled and prompt.MaxActivationDistance==9 and prompt.HoldDuration==0 and not prompt.RequiresLineOfSight)
 	assert((desk.Position-Vector3.new(x,36,z+4.6)).Magnitude<.01)
@@ -146,6 +146,29 @@ for _,spec in ipairs({
 		local hit=workspace:Raycast(Vector3.new(x,38,z+point[1]),Vector3.new(0,-8,0),params)
 		assert(hit and math.abs(hit.Position.Y-point[2])<.11,"Storefront approach or floor moved")
 	end
+end
+for name, spec in {BeamAtelier={-233,-215,"Screams","Beam technician"},ColourHouse={-315,-193,"Style","Color stylist"},QuestExchange={-366,-190,"Quests","Quest dispatcher"}} do
+	local shop=nexus[name]
+	local attendant=assert(shop.Attendant)
+	assert(attendant:GetAttribute("Role")==spec[4] and attendant.PrimaryPart==attendant.Torso)
+	local caret=attendant.Head
+	local prompt=assert(caret:FindFirstChildOfClass("ProximityPrompt"))
+	assert(prompt:GetAttribute("NexusTab")==spec[3] and caret.CFrame.LookVector.Z<-.99)
+	assert((caret.Position-Vector3.new(spec[1],38.18,spec[2]+7.08)).Magnitude<.01,"Attendant misplaced")
+	local prompts,bodyParts=0,0
+	for _,node in shop:GetDescendants() do
+		if node:IsA("ProximityPrompt") then prompts+=1 end
+	end
+	for _,node in attendant:GetChildren() do
+		if node:IsA("BasePart") then
+			bodyParts+=1
+			assert(node.Anchored and not node.CanCollide and not node.CanQuery and not node.CanTouch,"Attendant obstructs shop or combat")
+			if node.Name=="Boot" then assert(math.abs(node.Position.Y-node.Size.Y/2-shop.Riser.Position.Y-shop.Riser.Size.Y/2)<.01,"Attendant feet float or clip") end
+		end
+	end
+	assert(prompts==1 and bodyParts>=25,"Shop needs exactly one detailed attendant prompt")
+	local approach=Vector3.new(spec[1],35.6,spec[2]-.5)
+	assert((caret.Position-approach).Magnitude<=prompt.MaxActivationDistance,"Attendant prompt out of reach from counter approach")
 end
 for name, floors in {BeamAtelier=3,ColourHouse=2,QuestExchange=1} do
 	local mullions, slabs = 0, 0

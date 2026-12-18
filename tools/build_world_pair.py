@@ -125,11 +125,14 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
                 f'"{QA_STORE}"')
         if not hall:
             bootstrap = server / "Bootstrap.server.luau"
-            shutil.copy2(STAGE / "DailySignalQA.luau", server)
-            rewrite(bootstrap, "require(script.Parent.Expedition)(stage, nil, function(player, message) state(player, message) end)", """local claimDailySignal=require(script.Parent.DailySignalQA)(sessions, function() return closing end, state)
-require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)""")
+            shutil.copy2(STAGE / "DailySignalClaim.luau", server)
+            rewrite(bootstrap, "local claimDailySignal = nil", """local claimDailySignal=require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, true)
+remotes:SetAttribute("DailySignalMode", "QA")""")
+            rewrite(bootstrap, "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)",
+                    "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)")
             rewrite(bootstrap, " -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.",
                     """ p:SetAttribute("StagedDailySignalDay",data.dailySignalDay)
+ p:SetAttribute("DailySignalStreak",data.dailySignalStreak)
  -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.""")
         # The same authorization gates ledger access, prompts, and receipt grants.
         rewrite(server / "Commerce.luau", "allowed=function(player) return not shutdownDeadline and canPurchase(player) end",

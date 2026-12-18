@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Daily gift, beam fanfare and Nexus attendants, December 17, 2026
+
+Local rehearsal pair `f42d831e851e`. Previous checkpoint `700bffe`. These results supersede the earlier single 10-coin rehearsal and shop destinations below.
+
+* Open the separate **Daily** gift beside the map or press D-pad Up. One server-calculated claim per UTC day is shared by the gift and the Nexus receiver. The first week awards 20 coins, 50 XP, 25 coins, 80 XP, 35 coins, 120 XP and a chest with 100 coins plus 240 XP. Each complete consecutive week adds 25% of base, rounded down, up to Tier 4. Tier 4 repeats. Missing a UTC day restarts Tier 1. Fixed payouts exclude boosts. At level 100, every four unused XP become one coin within the wallet cap.
+* Studio rehearsal claims are session-only. Isolated Overworld QA saves the streak with progress. The release receiver still gives directions, and Hall has no claim handler. Drain older servers and validate both places and rollback versions before enabling real payouts. Simulated older writers erased the streak or both streak and claim day.
+* In a disposable zero-ID Overworld with six prior claims and one XP to level 10 injected, clicking the real gift and chest in Galaxy A06 emulation produced 100 coins, level 11, a streak of seven, and **Echo Pop unlocked!**. The top-center banner replaced the short-screen header while leaving Close accessible. Studio registered seven playback starts and nonzero meters. The receiver retry left 100 coins. A seeded next day showed Tier 2 and 25 coins. The normal menu reopened without a Rewards tab. A simulated Xbox D-pad event opened Daily but switched input preference to keyboard. Physical controller selection, real touch, perceived mix and hosted saves remain unchecked. Replace the temporary local melody when the owner supplies the popup sound.
+* Studio E interactions opened Beams at Beam Atelier, Gear and Beam Color at Color House and Quests at Quest Exchange. Raising attendants on risers and lighting counters improved visibility. Run `python staging/master-overworld/check_shop_attendants.py --lune <path-to-lune>` for geometry and `check_nexus_storefronts.luau` on the disposable Studio server for placement. Both passed. Independent code and image reviews cleared the changes after addressing narrow-screen collisions and the footer.
+* Full local verification with `python tests/verify_local.py --build` passed 341 commands, including 29 pure/synthetic suites, 180 mocked-service suites and 104 production compiles. Separate daily and notification controls cover clock rollback, cross-place rejoin, interrupted writes, legacy profiles, limits, duplicate inputs and warning priority. No live services, purchases or uploads.
+
 ## Confirmed damage and boss volume, December 17, 2026
 
 Local pair f4e55f557d14. Roll back to 16bedb5 / aedf0f2fe3fa. See [boss audio checks](BOSS_AUDIO_REVIEW.md) for the final 8x group setting. No damage or reward changes.
@@ -633,8 +643,8 @@ The physical Nexus receiver behaves differently across builds:
 
 | Build | What a player can do |
 | --- | --- |
-| Studio rehearsal | Hold to collect 10 session-local coins. The prompt changes to **Collected today** and names midnight UTC. Leaving discards temporary progress. |
-| Separate QA universe | Claim up to 10 coins once per UTC day. Wallet and claim date share one fenced save. The update credits the current session and requests an autosave. An unavailable save, active test session or full wallet leaves the claim available. |
+| Studio rehearsal | Open Daily or use the receiver to claim the current session-local streak prize. The prompt changes to **Collected today** and names midnight UTC. Leaving discards temporary progress. |
+| Separate QA universe | Claim the current streak prize once per UTC day. Wallet and claim date share one fenced save. The update credits the current session and requests an autosave. An unavailable save, active test session or full wallet leaves the claim available. |
 | Private release candidate | Use **Nexus Radio** to find the CHRONOS dial west of the receiver. Both new place writers preserve a claim date if one exists. Daily payouts stay disabled here while older writers can erase that date. |
 
 In Studio, a 120 ms hold at the local receiver paid zero; a 650 ms hold paid 10 and a second full hold left the wallet at 10. Desktop clicks opened the menu, selected Settings and closed it. The 18-pixel ring remained centered at the former Close button for ten sampled frames after the menu disappeared. With Gameplay SFX OFF the same action still showed the ring and registered zero sound events. With reduced effects ON the click played once and the ring stayed hidden. [Frame before Close](images/reward-feedback-2026-12-05/before-close.png) · [First frame with the menu closed](images/reward-feedback-2026-12-05/after-close.png)
