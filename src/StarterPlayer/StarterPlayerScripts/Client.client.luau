@@ -569,7 +569,8 @@ function academy.refreshZone()
  academy.zoneWarning=not not (enabled or bossHint or trainingHint or pvpAhead)
  if zone.Text~=value then
   zone.Text=value
-  local warning=trainingHint and value=="MOVE OR DODGE"
+  local escape=bossHint or arenaBossHint
+  local warning=trainingHint and value=="MOVE OR DODGE" or escape and escape~="Stay in the clear"
   zone.TextColor3=warning and white or hallShield and gold or enabled and Color3.fromRGB(255,140,139) or (bossHint or pvpAhead) and gold or white
   zone.Font=warning and Enum.Font.GothamBold or Enum.Font.GothamMedium
   zone.BackgroundColor3=warning and Color3.fromRGB(85,31,38) or dark

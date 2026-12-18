@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Boss dodge warnings on short screens, December 17, 2026
+
+Local pair aedf0f2fe3fa. Roll back to 5934811 / 207db6151425. Boss escape instructions use the existing training danger style. The clear cue returns to ordinary status even before the attack ends. The text, hazard, timing, damage and control layout are unchanged.
+
+- In a local Metronome fight on the Studio Galaxy A06 preset (705 x 338), the old medium gold text filled the 15-pixel row. Both directions now showed bold light text on a dark red strip with separate gold timers. Step forward or back measured 137 x 15 in the 242 x 15 slot. Moving the avatar out of the lane by script restored Stay in the clear during windup. A cloned native label fit 14 sample strings at four HUD sizes.
+- Independent source and screenshot reviews passed. The strip is still thin and temporary notices can crowd the left HUD. Check recognition at speed on a physical phone. No human touch, live voice, multiplayer or hosted tests.
+- The new assertion failed on the old style. All 15,344 map and zone checks and 38 mutation controls passed after the change, plus Typhon, target and notice suites. All 335 local commands passed with unchanged inputs. Captures and report in build/Warning-aedf0f2fe3fa.
+
 ## Boss titles on short screens · December 17, 2026
 
 Local pair 207db6151425. Roll back to bf78b0c / 0f2445474f04. Landscape views up to 500 pixels high use the same short boss names as the aiming HUD. The plate drops from 66 to 46 pixels high. It can move beside a tall boss when overhead room runs out. The existing distance, depth and aimed-HUD rules still apply.

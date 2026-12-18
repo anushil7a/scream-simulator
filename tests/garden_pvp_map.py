@@ -166,7 +166,7 @@ academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Current local garden
 check(zoneShown(true) and not zoneShown(false),'PvP should remain visible whenever gameplay is visible')
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Boss hint must not obscure active PvP')
 root.Position=Vector3.new(0,20,110);academy.refreshZone()
-check(zone.Text==bossHint and zone.TextColor3==gold,'Boss hint did not use existing safe status lane')
+check(zone.Text==bossHint,'Boss hint did not use existing safe status lane')
 check(zoneShown(true),'Safe status preference removed boss warning')
 bossHint=nil
 attributes.TrainingStrikeAt=11;attributes.TrainingStrikeCenter=Vector3.new(0,17,110)
@@ -190,7 +190,14 @@ root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE
 humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dead character retained the training cue')
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')
-check(normalZoneStyle() and zone.TextColor3==gold,'Training warning style leaked into boss status')
+local function checkEscape()
+ check(zone.Font==Enum.Font.GothamBold and zone.TextColor3==white and not zoneShade.Enabled
+  and zone.BackgroundTransparency==.02 and zone.BackgroundColor3[1]==85,'Boss escape lost danger contrast')
+end
+checkEscape()
+bossHint='Stay in the clear';academy.refreshZone()
+check(normalZoneStyle() and zone.TextColor3==gold,'Clear cue retained danger style')
+bossHint='Step forward or back';academy.refreshZone();checkEscape()
 bossHint=nil
 now=11.1;academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Training cue disappeared before a delayed impact')
 attributes.TrainingStrikeAt=nil;academy.refreshZone()
@@ -236,6 +243,10 @@ bossHint='Step off the circles'
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss changed the PvP label')
 arenaBossHint='Step between lanes'
 academy.refreshZone();check(zone.Text=='PvP ON • Step between lanes','Stadium boss warning disappeared under the PvP label')
+checkEscape()
+arenaBossHint='Stay in the clear';academy.refreshZone()
+check(zone.Text=='PvP ON • Stay in the clear' and normalZoneStyle() and zone.TextColor3[2]==140,
+ 'Stadium clear cue retained danger style or lost PvP')
 root.Position=Vector3.new(0,20,0)
 academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Stadium warning leaked into Garden PvP')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,3,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
@@ -404,7 +415,10 @@ if __name__=='__main__':
    ('zone.BackgroundTransparency=warning and .02 or .08','zone.BackgroundTransparency=.08',
     'Training warning did not use an opaque danger plate'),
    ('shade.Enabled=not warning','shade.Enabled=true','Training warning retained a dimming gradient'),
-   ('shade.Enabled=not warning','shade.Enabled=false','Training warning style leaked into boss status'),
+   ('shade.Enabled=not warning','shade.Enabled=false','Clear cue retained danger style'),
+   ('local escape=bossHint or arenaBossHint','local escape=bossHint','Boss escape lost danger contrast'),
+   ('escape and escape~="Stay in the clear"','escape','Clear cue retained danger style'),
+   ('escape and escape~="Stay in the clear"','false','Boss escape lost danger contrast'),
    ('if zone.Text~=value then','if true then','Stable training warning restyled as windup advanced'),
    (' local badgeTop=',' if academy.trainingWarning then zone.Font=Enum.Font.GothamMedium end\n local badgeTop=',
     'Resizing dimmed the active warning'),
