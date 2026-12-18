@@ -378,7 +378,7 @@ local function syncVfxGeometry(vfx,origin,finish,dir,length,width,far,age)
 end
 -- The split uses the starter's tapered streaks and crooked filament without the broad haze.
 local quakeRibbons={Beam11=true,Beam91=true,Beam112=true}
-local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppressSecondary,age)
+local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppressSecondary,age,coreOnly)
  local styleId=spec.id
  local vfx=rig.vfx
  if vfx and vfx.styleId~=styleId then destroyVfx(rig);vfx=nil end
@@ -404,29 +404,28 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
   sScale=pScale
  end
  local far=distance>Style.FarDistance
- local showSecondary=not far and not suppressSecondary
+ local showSecondary=not far and not suppressSecondary and not coreOnly
  local crowded=not far and suppressSecondary
- local scale=Style.WidthScale(rig.level,far or crowded)
- -- Normalize against the actual selected recipe, not a guessed pack width.
- -- Family switches at 40/80 must not shrink a newly earned milestone.
+ -- Only visible ribbons set the diameter. The shooter's finale hides its outer layers.
+ local quake=showSecondary and styleId=="starter" and Style.Tier(rig.level)==3
+ local visibilityChanged=vfx.showSecondary~=showSecondary or vfx.quake~=quake
  local widest=.001
  for _,entry in ipairs(vfx.beams) do
-  if not far or entry.isCore then widest=math.max(widest,entry.baseW0,entry.baseW1) end
+  if visibilityChanged then entry.inst.Enabled=if quake then quakeRibbons[entry.inst.Name]==true else showSecondary or entry.isCore end
+  if entry.inst.Enabled then widest=math.max(widest,entry.baseW0,entry.baseW1) end
  end
- wScale=width*importedWidthFraction*scale/widest
+ wScale=Style.VisualWidth(rig.level)*importedWidthFraction/widest
  -- Keep the imported shafts distinct without flooding a shared target with glow.
  if crowded then wScale*=.55 end
  -- Keep the particle body behind the filament silhouette on large tiers.
- pScale*=math.min(scale,if styleId=="starter" then 1.12 elseif styleId=="firebeam" then 1.04 else .82)
+ pScale*=if styleId=="starter" then (Style.Tier(rig.level)==0 and 1 or 1.12) elseif styleId=="firebeam" then 1.04 else .82
  local bucket=wScale
- local rescale=vfx.lastBucket~=bucket
+ local rescale=vfx.lastBucket~=bucket or vfx.width~=width
  if rescale then vfx.lastBucket=bucket end
  -- A point-blank wall hit shortens the secondary textures along with their anchors.
  local secondaryFit=styleId=="firebeam" and math.min(1,length/(2*width)) or 1
  local fitChanged=vfx.secondaryFit~=secondaryFit
  vfx.secondaryFit=secondaryFit
- local quake=showSecondary and styleId=="starter" and Style.Tier(rig.level)==3
- local visibilityChanged=vfx.showSecondary~=showSecondary or vfx.quake~=quake
  vfx.quake=quake
  local motionChanged=vfx.far~=far
  local starterGlow=styleId=="starter" and showSecondary
@@ -435,7 +434,6 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  if visibilityChanged or motionChanged or rescale or glowChanged or fitChanged then
   for _,entry in ipairs(vfx.beams) do
    local b=entry.inst
-   if visibilityChanged then b.Enabled=if quake then quakeRibbons[b.Name]==true else showSecondary or entry.isCore end
    if motionChanged then b.TextureSpeed=far and 0 or entry.baseTextureSpeed end
    if glowChanged then b.LightEmission=starterGlow and .2 or entry.baseLightEmission end
    if rescale or fitChanged then
@@ -535,9 +533,9 @@ local function line(rig,a,b,thickness,color,alpha,material,kind,shape)
  draw(rig,shape or Enum.PartType.Cylinder,Vector3.new(length,thickness,thickness),
   CFrame.lookAt((a+b)*.5,b,math.abs(direction.Y)>.98 and Vector3.zAxis or Vector3.yAxis)*CFrame.Angles(0,math.pi/2,0),color,alpha,material,kind)
 end
-local function sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+local function sonicCollar(rig,origin,dir,right,up,length,width,age,color,spec)
  -- Single and paired open waves use the early tiers' collar and filament slots.
- local r=math.min(radius*1.08,width*.34,length*.21)
+ local r=math.min(width*.34,length*.21)
  local depth=math.min(length*.20,r*2.3)
  local spacing=math.min(length*.18,r*2.5)
  local spread=(spec.rings-1)*spacing*.5
@@ -653,7 +651,7 @@ local function casterContour(rig,tier,origin,dir,right,up,length,width,radius,co
   line(rig,start,point(points[i+1]),stroke*(1-.22*charge),color,alpha+.065*charge,material)
  end
  segment(1);segment(3)
- line(rig,origin,origin+dir*length,radius*.13,color,.36)
+ line(rig,origin,origin+dir*length,radius*(quiet and .13 or .35),color,.36)
  if not quiet then
   local diameter=math.min(radius*.32,width*.17,length*.06)
   local depth=math.min(length*.12,diameter*3)
@@ -694,7 +692,7 @@ local function crowdedBeam(rig,tier,origin,dir,right,up,length,width,color,age,v
   end
   line(rig,start,corner,stroke,color,.17,Enum.Material.SmoothPlastic,nil,Enum.PartType.Block)
   line(rig,corner,tip,stroke*.54,color,.34,Enum.Material.SmoothPlastic,nil,Enum.PartType.Block)
-  if side==1 then line(rig,origin,origin+along,stroke*(1.35+(tier-8)*.33),color,.12) end
+  if side==1 then line(rig,origin,origin+along,Style.VisualWidth(rig.level)*.10,color,.12) end
  end
 end
 local function nearRenderedSegment(rig,point,radius)
@@ -711,8 +709,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local margin=rig.proximityQuiet and .75 or 0
   local avatarRadius=rig.width*.5+1
   if avatar and not suppressSecondary and distance<=Style.FarDistance and Style.Tier(rig.level)>=8 then
-   -- The widest Hollow Purple ribbon can reach a defender outside the hit cylinder.
-   local ribbonRadius=rig.width*importedWidthFraction*Style.WidthScale(rig.level,false)*.5
+   -- Retain the finale's conservative defender clearance even with narrower ribbons.
+   local ribbonRadius=rig.width*1.23
    avatarRadius=math.max(avatarRadius,ribbonRadius)
   end
   rig.proximityQuiet=nearRenderedSegment(rig,viewer,rig.width+margin)
@@ -734,7 +732,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local age=now-rig.born;local tier=spec.tier
   local quiet=reduced or rig.reduced or contactReduced or zoomedOut
   local launchScale=Style.LaunchScale(age,quiet or distance>Style.FarDistance)
-  local radius=width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)*launchScale
+  local visualWidth=Style.VisualWidth(rig.level)
+  local radius=visualWidth*((quiet or distance>Style.FarDistance) and .25 or .4)*launchScale
   local finish=origin+dir*length
   -- Smooth low-amplitude breathing; no screen flash, camera shake or lights.
   local pulse=(quiet or distance>Style.FarDistance) and 1 or 1+.035*math.sin(age*9)
@@ -754,7 +753,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    spread=math.clamp(projectedLength/(width*3),0,1)
   end
   if launchCollar and not casterProfile then
-   local collarRadius=width*(.24+tier*.012)*Style.WidthScale(rig.level,true)*.72
+   local collarRadius=visualWidth*.25*.72
    local offset=math.min(length*.2,.7)
    local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
    -- Keep the compact cue when a nearby wall leaves no room for the folds.
@@ -787,7 +786,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,origin,finish,radius*(detailed and 1.35 or 1.65)*pulse,detailed and color:Lerp(black,.35) or color,detailed and (high and .78 or .55) or .68,detailed and Enum.Material.SmoothPlastic or nil)
    end
    line(rig,origin,finish,radius*.85,color,detailed and (high and .7 or .18) or .12,detailed and Enum.Material.SmoothPlastic or nil)
-   line(rig,origin,finish,radius*(detailed and .10 or .28),detailed and color:Lerp(white,.72) or white,.08)
+   line(rig,origin,finish,radius*(detailed and (ownCast and .35 or .25) or .28),detailed and color:Lerp(white,.72) or white,.08)
    if detailed then
     -- A short axial glint replaces the end-on disk. It stops at the hit plane.
     local diameter=math.min(radius*.32,width*.17,length*.06)
@@ -834,7 +833,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    end
    local supportColor=(midTier or high and spec.rings>1) and color:Lerp(black,.2) or color
    if spec.collar=="sonic" then
-    sonicCollar(rig,origin,dir,right,up,length,width,radius,age,color,spec)
+    sonicCollar(rig,origin,dir,right,up,length,width,age,color,spec)
     semanticCollarEnd=rig.used
    elseif fork then
     sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
@@ -978,7 +977,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     for i=1,spec.sparks do
      local phase=i*math.pi*2/spec.sparks+age*(i%2==0 and .6 or -.6)
      local back=math.min(length*.15,radius*.8)
-     line(rig,finish+offset(phase,radius*.25),finish-dir*back+offset(phase,math.min(width*.26,length*.12)),.08+tier*.006,color,.3)
+     line(rig,finish+offset(phase,math.min(radius*.25,width*.26,length*.12)),finish-dir*back+offset(phase,math.min(width*.26,length*.12)),.08+tier*.006,color,.3)
     end
    end
   end
@@ -1016,7 +1015,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end
    else
     -- Keep the moving core beneath the finale without washing out its rails.
-    syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary or (casterProfile and tier==10),age)
+    syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary,age,casterProfile and tier==10)
    end
    local hasVfx=not quiet and rig.vfx~=nil
    local detailTint=rig.used>5 and color:Lerp(accent,.35)

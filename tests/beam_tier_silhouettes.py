@@ -65,7 +65,7 @@ for _,e in ipairs(cases)do
  if level%10==0 then local before=StyleSource.Detail(level-1,false,0);check(before.tier==s.tier-1,'Threshold early/late')end
  for _,tint in ipairs({color,Color3.fromRGB(90,70,220),Color3.fromRGB(22,150,100)})do
   local r=Visuals.Create();Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
-  local age=.6;local radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,false)
+  local age=.6;local radius=.5*1.3^s.tier
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
   check(#r.parts==5+s.rings*(s.waveSegments or 10)+2*(s.forkSegments or 0)+s.strands*12+s.sparks,
    'Actual geometry count mismatches profile')
@@ -305,7 +305,7 @@ for _,e in ipairs(cases)do
     'Fork jumped to full lateral reach on launch')
   end
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
-  radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
+  radius=.3125*1.3^s.tier
   Visuals.Animate(r,r.born+age,Vector3.zero,true)
   local collarLength=if s.tier==8 then .45 elseif s.tier==9 then .7 elseif s.tier==10 then 1.15 else 40
   check(#r.parts==4 and near(r.parts[1].Size.X,collarLength),'Quiet tiers share a launch profile')

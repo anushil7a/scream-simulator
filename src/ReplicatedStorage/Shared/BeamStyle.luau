@@ -14,22 +14,23 @@ end
 -- Every ten levels gains visible width and a stronger lightning/corona recipe.
 -- Cosmetic only: never feed these widths back to combat or contact placement.
 local profiles={
- [0]={widthScale=1.00,rings=1,strands=0,sparks=0},
- [1]={widthScale=1.22,rings=1,waveSegments=10,strands=0,sparks=0},
- [2]={widthScale=1.46,rings=2,waveSegments=10,strands=0,sparks=2},
- [3]={widthScale=1.72,rings=0,forkSegments=12,strands=0,sparks=0},
- [4]={widthScale=2.00,rings=1,strands=2,sparks=4},
- [5]={widthScale=2.30,rings=1,strands=2,sparks=6},
- [6]={widthScale=2.62,rings=1,strands=2,sparks=8},
- [7]={widthScale=2.96,rings=2,strands=3,sparks=8},
- [8]={widthScale=3.32,rings=2,strands=3,sparks=10},
- [9]={widthScale=3.70,rings=2,strands=3,sparks=12},
- [10]={widthScale=4.10,rings=2,strands=3,sparks=16},
+ [0]={rings=1,strands=0,sparks=0},
+ [1]={rings=1,waveSegments=10,strands=0,sparks=0},
+ [2]={rings=2,waveSegments=10,strands=0,sparks=2},
+ [3]={rings=0,forkSegments=12,strands=0,sparks=0},
+ [4]={rings=1,strands=2,sparks=4},
+ [5]={rings=1,strands=2,sparks=6},
+ [6]={rings=1,strands=2,sparks=8},
+ [7]={rings=2,strands=3,sparks=8},
+ [8]={rings=2,strands=3,sparks=10},
+ [9]={rings=2,strands=3,sparks=12},
+ [10]={rings=2,strands=3,sparks=16},
 }
-function Style.WidthScale(level,quiet)
- local scale=profiles[Style.Tier(level)].widthScale
- -- Static quiet silhouettes still identify the milestone, without huge coverage.
- return quiet and 1+(scale-1)*.18 or scale
+-- One visual step per unlock. Combat width still grows between unlocks.
+local widths={}
+for tier in pairs(profiles) do widths[tier]=1.25*1.3^tier end
+function Style.VisualWidth(level)
+ return widths[Style.Tier(level)]
 end
 Style.Styles={
  starter={

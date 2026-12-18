@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam width by unlock · December 17, 2026
+
+Local pair 0f2445474f04. Roll back to b49e87b / 08663c24b4e5. The settled visual spine and widest enabled full-length ribbon grow 30% per ten-level unlock, starting at level 10. Damage, server hit width, range and color ownership are unchanged. The starter has a narrower glow. Lightning, contact marks and short wall hits retain separate limits.
+
+- The shooter's widest enabled ribbon previously shrank from 14.867 studs at 90 to 1.799 at 100. The finale now sizes its visible core independently of hidden layers and crowd dimming. Full-detail ribbon widths in studs at levels 1, 50, 90 and 100 measured 0.750, 2.785, 7.953 and 10.339. The final shooter spine went from 1.343 to 2.413.
+- Local Studio injected 800 renderer samples at 0.6 seconds, levels 1–100, shooter and observer, normal/reduced/crowded/distant modes. Largest absolute error below 0.000001 studs. Reduced mode has no texture. Also fired Test Beam from the actual panel at levels 1, 51 and 100, then 1 and 100 in Galaxy A06 simulation. The cross stayed visible. Bright final glow can overlap the avatar's head. Check physical phone visibility and moving PvP targets next.
+- Independent code and visual reviews passed. 335 local commands passed with unchanged inputs, including 29 pure/synthetic suites, 177 mocked suites, 101 production compiles and builds. Five focused suites passed 186 mutation controls. Private captures and measurements in build/Tiers-0f2445474f04. No physical device, microphone, network or live save validation.
+
 ## Close boss framing · December 17, 2026
 
 Local pair 08663c24b4e5. Roll back to 95494aa / dc88163ac683. The stock 70° view now opens gradually over 16 studs before an Overworld boss ring, reaching 92° at ordinary zoom. The view stays steady through the ring and tapers back toward the original for zoom distances of 25 to 100 studs. It respects reduced motion, reduced shake and custom views. No change to boss size, damage, ring membership, camera position or player rotation. Pulling back obscured the Captain behind dock beams. Lifting the camera hid the player behind a shrine step.

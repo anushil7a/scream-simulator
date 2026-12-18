@@ -23,7 +23,7 @@ local white=Color3.fromRGB(245,252,255)
 for _,level in ipairs({1,40,100})do
  for _,tint in ipairs({color,Color3.fromRGB(90,70,220),Color3.fromRGB(22,150,100)})do
   local r=Visuals.Create();Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
-  local age=.6;local radius=7*(.24+StyleSource.Tier(level)*.012)*StyleSource.WidthScale(level,false);local pulse=1+.035*math.sin(age*9)
+  local age=.6;local radius=.5*1.3^StyleSource.Tier(level);local pulse=1+.035*math.sin(age*9)
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
   local spec=StyleSource.Detail(level,false,0)
   check(r.parts[1].Material==Enum.Material.SmoothPlastic and r.parts[2].Material==Enum.Material.SmoothPlastic and r.parts[4].Material==Enum.Material.SmoothPlastic and r.parts[5].Material==Enum.Material.SmoothPlastic,'Wide regular body still emissive')
@@ -40,7 +40,7 @@ for _,level in ipairs({1,40,100})do
   check(near(r.parts[1].Size.Y,radius*1.35*pulse) and r.parts[1].Transparency==(level>=80 and .78 or .55),'Regular body not slim/quiet')
   check(same(r.parts[2].Color,tint) and near(r.parts[2].Size.Y,radius*.85),'Semantic body tint/diameter changed')
   check(r.parts[2].Transparency==(level>=80 and .7 or .18),'Body transparency tier boundary changed')
-  check(near(r.parts[3].Size.Y,radius*.1) and same(r.parts[3].Color,tint:Lerp(white,.72)),'Hot spine lost hierarchy/tint')
+  check(near(r.parts[3].Size.Y,radius*.25) and same(r.parts[3].Color,tint:Lerp(white,.72)),'Hot spine lost hierarchy/tint')
   local diameter=math.min(radius*.32,7*.17,40*.06);local depth=math.min(40*.12,diameter*3)
   check(r.parts[4].Shape==Enum.PartType.Cylinder and near(r.parts[4].Size.X,depth) and near(r.parts[4].Size.Y,diameter),'Axial tip has the wrong size')
   check(r.parts[4].Transparency==.58,'Idle termination lens obscures the target')
@@ -78,7 +78,7 @@ for _,level in ipairs({1,40,100})do
    end
   end
   for _,v in ipairs(r.parts)do check(not v.CanQuery and not v.CanCollide and not v.CanTouch and not v.CastShadow,'Cosmetic physics changed')end
-  radius=7*(.24+StyleSource.Tier(level)*.012)*StyleSource.WidthScale(level,true)
+  radius=.3125*1.3^StyleSource.Tier(level)
   Visuals.Animate(r,r.born+age,Vector3.zero,true)
   check(#r.parts==4 and r.parts[1].Material==Enum.Material.SmoothPlastic and near(r.parts[1].Size.Y,radius*.72)
    and r.parts[1].Transparency==(level>=80 and .42 or .83) and near(r.parts[1].Size.X,level>=80 and 1.15 or 40),'Reduced body changed')
