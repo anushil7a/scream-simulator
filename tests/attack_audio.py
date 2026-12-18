@@ -6,6 +6,8 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root/'src/StarterPlayer/StarterPlayerScripts/AttackAudio.luau').read_text()
+position_source=(root/'src/StarterPlayer/StarterPlayerScripts/CombatAudioPosition.luau').read_text()
+source=source.replace('require(script.Parent:WaitForChild("CombatAudioPosition"))','(function()\n'+position_source+'\nend)()')
 setup = '''
 local RealMix=(function()
 __MIX__

@@ -15,6 +15,8 @@ setup=setup.replace(' callback(assets[1],failAll and "Failure" or "Success")', '
  probe.IsLoaded=not failAll
  if callback then callback(probe.SoundId,failAll and "Failure" or "Success") end''')
 source=(R/'src/StarterPlayer/StarterPlayerScripts/BossAudio.luau').read_text()
+position_source=(R/'src/StarterPlayer/StarterPlayerScripts/CombatAudioPosition.luau').read_text()
+source=source.replace('require(script.Parent:WaitForChild("CombatAudioPosition"))','(function()\n'+position_source+'\nend)()')
 checks=r'''
 end)()
 local n=0;local function check(v,m)assert(v,m);n+=1 end
@@ -144,6 +146,44 @@ for _,age in ipairs({.08,.16,.24,.32,.34,.42,.50,.58,.66,.68})do authored:Step(4
 check(original.SoundId=='rbxassetid://4444' and original.PlaybackSpeed==1.06 and original.plays==1,
  'Original override changed pitch or added generated ticks')
 authored:Destroy();custom.AssetId=''
+do
+ local origin=vector.create(0,2,0)
+ local root={Position=origin}
+ local player={Character={FindFirstChild=function(_,name)if name=="HumanoidRootPart" then return root end end}}
+ local zoom=Audio.new(player);loadJobs()
+ local eye=origin+vector.create(126,0,168)
+ local source=origin+vector.create(32,0,-24)
+ local camera={CFrame={Position=eye},Focus={Position=origin}}
+ workspace.CurrentCamera=camera
+ for i,kind in ipairs({"metronome_tell_1","ignis_impact_1"}) do
+  local now=50+i
+  check(zoom:Play(kind,now,source),"Zoom cue dropped")
+  local h=zoom.entries[1].handle
+  local function checkBearing()
+   local delta=source-camera.CFrame.Position
+   check(vector.magnitude(h.anchor.Position-(camera.CFrame.Position+vector.normalize(delta)*40))<.001,
+    "Boss cue lost zoom bearing or player distance")
+  end
+  checkBearing()
+  camera.CFrame.Position=origin+vector.create(210,0,0)
+  zoom:Step(now+.04,.04);checkBearing()
+  camera.CFrame.Position=origin+vector.create(0,0,12)
+  zoom:Step(now+.08,.04)
+  check(h.anchor.Position==source and h.sound.plays==1,"Zoom return moved or replayed boss cue")
+  camera.CFrame.Position=eye
+  root.Position=origin+vector.create(0,0,90)
+  zoom:Step(now+.12,.04)
+  check(h.anchor.Position==source,"Distant boss gain extended")
+  root.Position=origin
+  zoom:Step(now+.16,.04);checkBearing()
+  player.Character=nil
+  zoom:Step(now+.2,.04)
+  check(h.anchor.Position==source,"Lost character retained projected boss cue")
+  player.Character={FindFirstChild=function()return root end}
+  zoom:Clear()
+ end
+ zoom:Destroy()
+end
 print('PASS '..n..' actual boss adapter bounded-loading/mix checks')
 '''
 def run(text, expected=None):
@@ -159,10 +199,14 @@ def run(text, expected=None):
 run(setup+source+checks)
 if '--negative-controls' in sys.argv:
  for old,new,expected in (
+  ('handle.anchor.Position=audioPosition(workspace.CurrentCamera,handle.position,distance,Settings.Range)',
+   'handle.anchor.Position=handle.position','Boss cue lost zoom bearing or player distance'),
+  ('distance<=range','true','Distant boss gain extended'),
+  ('if handle.anchor then','if handle.anchor and (root or not player) then','Lost character retained projected boss cue'),
   ('PreloadAsync({sound}', 'PreloadAsync({asset}', 'Boss preload did not use a silent Sound instance'),
   ('math.min(2,math.floor', 'math.min(1,math.floor', 'Third tick missed .68'),
   (' and (not handle.lastAge or age-handle.lastAge<=.12)', '', 'A stalled tell caught up missed beats'),
-  ('local sound=emitter.sound\n  if emitter.anchor', 'local sound=Instance.new("Sound")\n  if emitter.anchor', 'Cached metronome failed to play its first tick'),
+  ('local sound=emitter.sound\n  sound.Name', 'local sound=Instance.new("Sound")\n  sound.Name', 'Cached metronome failed to play its first tick'),
   (' and not emitter.busy', '', 'Busy asset accepted a second lease or moved'),
   (' and emitter.sound.IsLoaded', '', 'Unloaded sound was queued for late playback'),
   ('#self.entries>=Settings.Limit', '#self.entries>Settings.Limit', 'Warning did not replace decorative impact'),
@@ -277,6 +321,7 @@ if '--negative-controls' in sys.argv:
 service=(R/'src/ServerScriptService/BossService.luau').read_text()
 assert 'phase(b,"Windup",startAt)' in service
 listener=(R/'src/StarterPlayer/StarterPlayerScripts/BossAttackAudio.client.luau').read_text()
+assert 'audio=Adapter.new(player)' in listener
 for key in ['BossAttackSerial','BossAttackAt','BossAttackImpactSerial','BossAttackImpactAt','BossAudioSuppressed','BossAudioEnabled']:assert key in listener
 print('PASS exact production Windup phase and audio-only metadata/preferences contract')
 

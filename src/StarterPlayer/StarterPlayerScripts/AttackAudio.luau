@@ -1,6 +1,7 @@
 local SoundService=game:GetService("SoundService")
 local Settings=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AttackAudioConfig"))
 local Mix=require(script.Parent:WaitForChild("BeamAudioMix"))
+local audioPosition=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Audio={}
 local sustainCutoff=3.75 -- skip short tails in the last quarter second of a four-second cast
 local sustainPulseWindow=.2 -- allow two 100 ms pulse intervals while waiting to start
@@ -35,20 +36,8 @@ function Audio.new()
     volume*=math.clamp((age-handle.sustainAt)/Settings.FadeIn,0,1)
    end
   end
-  -- The listener follows the camera. Compensate only for zoom beyond the
-  -- usual third-person view, preserving bearing and avatar range limits.
-  local camera=workspace.CurrentCamera
-  if camera and distance and distance<=Settings.Range then
-   local eye=camera.CFrame.Position
-   local extra=vector.magnitude(eye-camera.Focus.Position)-14
-   if extra>0 then
-    local offset=position-eye
-    local depth=vector.magnitude(offset)
-    local limit=math.max(14,distance,depth-extra)
-    if depth>limit then position=eye+offset*(limit/depth) end
-   end
-  end
-  handle.anchor.Position=position;sound.Volume=volume;sound.PlaybackSpeed=pitch
+  handle.anchor.Position=audioPosition(workspace.CurrentCamera,position,distance,Settings.Range)
+  sound.Volume=volume;sound.PlaybackSpeed=pitch
   -- Roblox can queue Play on an unloaded sound and start it during the fade.
   if not handle.started and not fading and volume>0 and sound.IsLoaded then
    if handle.usingFallback then

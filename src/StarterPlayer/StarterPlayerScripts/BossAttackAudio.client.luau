@@ -9,7 +9,7 @@ local Gates=require(script.Parent:WaitForChild('BossAudioEvents'));if stopped th
 local Settings=require(game:GetService('ReplicatedStorage'):WaitForChild('Shared'):WaitForChild('BossAudioConfig'));if stopped then return end
 local player=game:GetService('Players').LocalPlayer
 local Run=game:GetService('RunService')
-audio=Adapter.new();if stopped then audio:Destroy();return end
+audio=Adapter.new(player);if stopped then audio:Destroy();return end
 local function play(id,stage,serial,position,now)
  local key=Settings.Key(id,stage,serial);if key then audio:Play(key,now,position)end
 end

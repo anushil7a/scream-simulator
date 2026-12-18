@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Camera distance and boss warnings · December 17, 2026
+
+Local pair 0e685ef87f59. Roll back to 83dc7ad / dc9baeac017c. Boss warning and impact emitters now share the Beam camera correction. Each active sound keeps its original world position for recalculation as the camera moves. Above 14 studs of zoom, only excess camera setback can be removed. The source keeps its bearing. The original 70-stud player admission check, voice duck, volume, asset selection and attack timing stay intact. Edge-of-range sounds can still fade away.
+
+- In an isolated Studio Overworld, stand at (−452,36,−282), click Test Tools, +10 levels, 100% and Test Beam. Aim at Metronome at normal zoom to trigger retaliation, then set minimum zoom to 210. Originally the camera was over 222 studs from the emitter despite the avatar being within 19 studs. Both warning variants and one impact peaked at zero across 74 playing frames. With the correction, variant 1 warning / impact peaks were 24.08 / 45.41 at both zoom 12.5 and 210, volume 0.02. One attempt to initiate at zoom 210 did not trigger an attack. Check long-zoom cursor targeting separately before diagnosing the cause.
+- Separately injected one warning and impact per theme into a local copy of the actual adapter, using a nearby synthetic source and voice duck at zoom 210. All 14 loaded cues registered nonzero PlaybackLoudness, preserved bearing and passed mute and emitter cleanup checks. Only Metronome was tested via a fight. The Hall starter Test Beam registered peaks of 522.1 over 248 playing frames at zoom 210 and 524.8 over 244 at 12.5. These measurements do not establish speaker levels, perceptual balance, real voice or multiplayer behavior.
+- Independent source and results review passed. The mocked adapter suites rejected 20 boss and 24 Beam mutations. The full local check passed 335 commands with unchanged inputs, including 29 synthetic suites, 177 mocked suites, 101 production compilations and builds. Recheck warnings and impacts with actual microphone and phone speakers in private QA.
+
 ## Timber pier swim exits and Chronos lower shore · December 17, 2026
 
 Local pair dc9baeac017c. Roll back to 59c782b / 1789ab4ac9b3. The pier now has a bell canopy, a coffee inlay at the existing delivery prompt, a continuous deck around the end piling and three sloping water exits. Both map views show the route and its branches. No changes to payouts, interaction distance or quest logic.
