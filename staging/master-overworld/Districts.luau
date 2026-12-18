@@ -19,6 +19,24 @@ local function group(parent,name)
     m.Name,m.ModelStreamingMode,m.Parent=name,Enum.ModelStreamingMode.Atomic,parent
     return m
 end
+-- Each flat triangle is a pair of right wedges, meeting along a vertical face.
+local function triangle(target,name,color,a,b,c,sail)
+    local thickness,material=.064,Enum.Material.Limestone
+    if sail then thickness,material=.32,Enum.Material.SmoothPlastic end
+    local ab,ac,bc=b-a,c-a,c-b
+    if ab.Magnitude>bc.Magnitude and ab.Magnitude>ac.Magnitude then a,c=c,a
+    elseif ac.Magnitude>bc.Magnitude then a,b=b,a end
+    ab,ac,bc=b-a,c-a,c-b
+    local back=bc.Unit
+    local right=ac:Cross(ab).Unit
+    local up=bc:Cross(right).Unit
+    local height=math.abs(ab:Dot(up))
+    block(target,name,CFrame.fromMatrix((a+b)/2,right,up,back),
+        vec(thickness,height,math.abs(ab:Dot(back))),color,material,false,true)
+    block(target,name,CFrame.fromMatrix((a+c)/2,-right,up,-back),
+        vec(thickness,height,math.abs(ac:Dot(back))),color,material,false,true)
+end
+
 local function stormbreakApproach(parent)
     local model=group(parent,"Stormbreak Coast approach")
     local mat=Enum.Material
@@ -31,24 +49,6 @@ local function stormbreakApproach(parent)
         vec(80,0,250),vec(80,0,263),vec(98,0,276),vec(120,0,288),
         vec(132,0,303),vec(132,0,366),vec(136,0,380),vec(146,0,402),
     }
-
-    -- Each flat triangle is a pair of right wedges, meeting along a vertical face.
-    local function triangle(name,color,a,b,c,sail)
-        local target,thickness,material=model,.064,mat.Limestone
-        if sail then target,thickness,material=sail,.32,mat.SmoothPlastic end
-        local ab,ac,bc=b-a,c-a,c-b
-        if ab.Magnitude>bc.Magnitude and ab.Magnitude>ac.Magnitude then a,c=c,a
-        elseif ac.Magnitude>bc.Magnitude then a,b=b,a end
-        ab,ac,bc=b-a,c-a,c-b
-        local back=bc.Unit
-        local right=ac:Cross(ab).Unit
-        local up=bc:Cross(right).Unit
-        local height=math.abs(ab:Dot(up))
-        block(target,name,CFrame.fromMatrix((a+b)/2,right,up,back),
-            vec(thickness,height,math.abs(ab:Dot(back))),color,material,false,true)
-        block(target,name,CFrame.fromMatrix((a+c)/2,-right,up,-back),
-            vec(thickness,height,math.abs(ac:Dot(back))),color,material,false,true)
-    end
 
     local function paving(name,color,halfWidth,y)
         local left,right={},{}
@@ -69,8 +69,8 @@ local function stormbreakApproach(parent)
             left[i],right[i]=center+offset,center-offset
         end
         for i=1,#spine-1 do
-            triangle(name,color,left[i],right[i],right[i+1])
-            triangle(name,color,left[i],right[i+1],left[i+1])
+            triangle(model,name,color,left[i],right[i],right[i+1])
+            triangle(model,name,color,left[i],right[i+1],left[i+1])
         end
     end
     paving("Limestone edge",edging,8.7,.076)
@@ -138,7 +138,7 @@ local function stormbreakApproach(parent)
         local low=(tips[1]+tips[2]+tips[3])/3-vec(0,3,0)
         for i,a in tips do
             local b=tips[i%3+1]
-            triangle("Shade sail",i==1 and ivory or tint,a,b,low,shade)
+            triangle(shade,"Shade sail",i==1 and ivory or tint,a,b,low,true)
             block(shade,"Sail hem",CFrame.lookAt((a+b)/2,b),vec(.39,.39,(b-a).Magnitude),ivory,mat.Fabric,false)
         end
         for _,side in {-1,1} do
@@ -1042,6 +1042,91 @@ local function renewCoastalPalms(parent)
     end
 end
 
+-- The shore walk has a flat crossing at the foot of WestGardenDescent.
+local function westShore(parent)
+    local model=group(parent,"West shore")
+    local mat=Enum.Material
+    local cedar=Color3.fromRGB(158,105,71)
+    local jade=Color3.fromRGB(34,101,103)
+    local cream=Color3.fromRGB(245,221,172)
+    local copper=Color3.fromRGB(220,143,71)
+    local coral=Color3.fromRGB(205,77,57)
+    local function piece(name,x,y,z,w,h,d,color,material,solid)
+        return block(model,name,V(x,y,z),vec(w,h,d),color,material,solid)
+    end
+    piece("Strand walk",-528,.05,-10,12,.1,144,cedar,mat.WoodPlanks,false)
+    for _,x in {-533.6,-522.4} do
+        piece("Walk trim",x,.14,-10,.8,.08,144,cream,mat.Wood,false)
+    end
+    piece("Crossing",-522,.05,69,28,.1,14,cedar,mat.WoodPlanks,false)
+    -- The shallow rise to the listening deck clears the native sand under it.
+    block(model,"Gangway",V(-546,.7,69)*CF(0,-math.pi/2,0),vec(14,1.4,20),cedar,mat.WoodPlanks,true,true)
+    piece("Quay",-569,-2.8,69,26,7.6,26,jade,mat.Wood,true)
+    piece("Sounding board",-569,1.2,69,26,.4,26,cedar,mat.WoodPlanks,true)
+    for _,z in {56.8,81.2} do
+        piece("Sill",-569,1.65,z,22.7,.5,1.2,jade,mat.Wood,true)
+        piece("Side rail",-569,3.74,z,22.7,.52,.8,ink,mat.Wood,true)
+        piece("Return",-557,2.7,z<69 and 59.725 or 78.275,1,2.6,4.55,jade,mat.Wood,true)
+        for _,x in {-581,-557} do
+            piece("Fender",x,2.8,z,1.3,2.8,1.3,ink,mat.Wood,true)
+            piece("Cleat",x,4.32,z,1.42,.24,1.42,copper,mat.Metal,false)
+        end
+    end
+    for _,z in {58.4,79.6} do
+        piece("Seat",-571,2.33,z,10,1.86,1.6,jade,mat.Wood,true)
+        piece("Bench",-571,3.42,z,11,.32,2.1,cream,mat.WoodPlanks,true)
+    end
+    piece("Sea rail",-581,2.52,69,1,2.24,22.8,ink,mat.Wood,true)
+    piece("Sea cap",-581,3.77,69,1.2,.26,22.8,copper,mat.Metal,false)
+    local a,b,c=vec(-559,17,58),vec(-579,30,58),vec(-558,14,80)
+    for _,p in {a,b,c} do
+        piece("Mast",p.X,(p.Y+1.4)/2,p.Z,1,p.Y-1.4,1,jade,mat.Metal,true)
+        piece("Finial",p.X,p.Y+.48,p.Z,1.26,.96,1.26,copper,mat.Metal,false)
+    end
+    local function cord(p,q)
+        block(model,"Selvage",CFrame.lookAt((p+q)/2,q),vec(.32,.32,(q-p).Magnitude),cream,mat.Fabric,false)
+    end
+    local fold=(a+b+c)/3-vec(0,2.8,0)
+    triangle(model,"Windward",coral,b,c,fold,true)
+    triangle(model,"Leeward",cream,c,a,fold,true)
+    triangle(model,"Luff",jade,a,b,fold,true)
+    cord(a,b);cord(b,c);cord(c,a)
+    local function chime(p,h)
+        piece("Wind pipe",p.X,p.Y-h/2,p.Z,.85,h,.85,copper,mat.Metal,false)
+        piece("Chime foot",p.X,p.Y-h+.5,p.Z,1,.46,1,ink,mat.Metal,false)
+    end
+
+    for i=1,8 do
+        chime(a:Lerp(b,i/9),3+i*.96)
+        chime(c:Lerp(a,i/9),1.5+i*.49)
+    end
+
+    local crown=parent:FindFirstChild("LandmarkCoastPalm0 feathered crown")
+    if not crown then return end
+    for i,tree in {{-542,-78,25,-.18},{-540,-66,17,.26},{-543,-13,21,.08},
+        {-541,34,24,-.28},{-543,45,15,.12},{-542,103,21,-.19},{-526,126,26,.16}} do
+        local x,z,h,lean=table.unpack(tree)
+        local grove=group(parent,"Strand palm")
+        local base=V(x,-.35,z)*CF(lean,i*1.1,.13)
+        local trunk=block(grove,"Trunk",base*V(0,h/2,0)*CF(0,0,math.pi/2),
+            vec(h,1.6,1.6),cedar,mat.Wood,true)
+        trunk.Shape=Enum.PartType.Cylinder
+        for _,at in {.13,.54,.9} do
+            local ring=block(grove,"Bark ring",base*V(0,h*at,0)*CF(0,0,math.pi/2),
+                vec(.5,1.68,1.68),brass,mat.Wood,false)
+            ring.Shape=Enum.PartType.Cylinder
+        end
+        local leaves=crown:Clone()
+        leaves.Name="Fronds"
+        leaves:ScaleTo(h/13)
+        leaves:PivotTo(base*V(0,h,0))
+        leaves.Parent=grove
+        for _,side in {-1,1} do
+            swordFan(grove,V(x+side*1.6,-.18,z+side*2.3)*CF(0,i+side,0),side==1 and 3.8 or 2.6)
+        end
+    end
+end
+
 return function(parent)
     nexusPlazaTrees(parent)
     recordWalk(parent)
@@ -1052,6 +1137,7 @@ return function(parent)
     renewPalmCrowns(parent)
     renewCoastalPalms(parent)
     stormbreakApproach(parent)
+    westShore(parent)
     anthemColosseum(parent)
     anthemWalk(parent)
     titanResonator(parent)

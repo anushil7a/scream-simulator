@@ -1,5 +1,16 @@
 # Owner playtest batches — November 11, 2026
 
+## West shore · Nexus bridge and chime deck - December 17, 2026
+
+Local pair dfc838794641. Rollback 52d9cff. Take the west bridge down from Nexus, then turn seaward onto the timber crossing. The deck is a lookout with decorative chimes. Follow the palms north along the bridge for the beach. Both maps show the new paths.
+
+Before, a walking avatar returning from (−556, 8) in X/Z stopped at X −550.5 against a three-stud step. The new sand slope covers the exposed cliff corners. The first review found that the pipes disappeared from the approach and the deck sides needed rails. B adds a second row and rails with a 14-stud entrance. Independent code and image reviews passed on recheck.
+
+- Local Studio Play, zero IDs and temporary profiles. Ten scripted walking legs passed with zero jumps, including the original return, both directions on the gangway, the bridge descent and a return from shallow water. All 98 side rays hit a rail, return, mast or fender.
+- Run staging/master-overworld/check_west_shore.luau on the local Play server. It passed 777 ground samples, passage sweeps, rail checks, ten pairs of coast and ocean samples and seven palms. Raising the gangway, moving a rail, blocking the route with a mast, lifting a trunk and crossing the path with a rail each failed the intended check. Both Stormbreak checks, civic trees, storefronts, colosseum, Meridian, Titan gallery and rookie court passed.
+- The pair test initially expected just Stormbreak. It now checks both shoreline volumes and their order relative to the ocean and ridges. Removing either write in a temporary copy failed the check.
+- Desktop and Galaxy A06 simulation each matched 30 roads on the running minimap and a constructed full map. From (−526,8,87) facing down the walk at graphics 1, the simulated view measured 273576–273594 triangles and 288 draws. Temporarily hiding the seven palms reduced this to 236594–236604 and 285. Restoration measured 273562–273570 and 288. Check frame times and streaming along the bridge on physical mobile hardware before release.
+
 ## Anthem walk · Nexus to the west gate - December 17, 2026
 
 Local pair 0464a3cb9ebf, rollback aa9266e. From the waterfall take the jade-edged walk under the West Gate sign, turn left along the bridge and continue around its foot. The return sign points to the two Nexus ramps. The east foot now has 15 studs beside the garden wall. A walk at X −257 formerly stopped at Z −71.4 against the parapet. At the west fork, a striped bandstand with brass organ pipes and benches marks the turn. It is scenery. No new interaction or music.

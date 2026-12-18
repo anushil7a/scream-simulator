@@ -66,14 +66,22 @@ function terrain:SetMaterialColor(material)
 end
 function terrain:WriteVoxelChannels(region,resolution,channels)
     assert(ocean==1 and not next(ranges))
-    assert(resolution==4 and region.lo.X==368 and region.hi.X==468
-        and region.lo.Y==-16 and region.hi.Y==4 and region.lo.Z==472 and region.hi.Z==512)
-    assert(#channels.SolidMaterial==25 and #channels.SolidOccupancy[1]==5
-        and #channels.LiquidOccupancy[1][1]==10)
+    assert(resolution==4 and region.lo.Y==-16)
+    if coves==0 then
+        assert(region.lo.X==368 and region.hi.X==468 and region.hi.Y==4
+            and region.lo.Z==472 and region.hi.Z==512, "Stormbreak bounds")
+    else
+        assert(coves==1 and region.lo.X==-592 and region.hi.X==-536 and region.hi.Y==20
+            and region.lo.Z==-444 and region.hi.Z==272, "Nexus shore bounds")
+    end
+    for _,grid in {channels.SolidMaterial,channels.SolidOccupancy,channels.LiquidOccupancy} do
+        assert(#grid==(region.hi.X-region.lo.X)/4 and #grid[1]==(region.hi.Y-region.lo.Y)/4
+            and #grid[1][1]==(region.hi.Z-region.lo.Z)/4)
+    end
     coves+=1
 end
 function terrain:WriteVoxels(_,resolution,materials)
-    assert(coves==1 and resolution==4, "Ridgelines must follow the Stormbreak terrain write")
+    assert(coves==2 and resolution==4, "Ridgelines must follow both shoreline writes")
     for _,column in materials do
         for _,row in column do
             for _,material in row do ranges[material]=true end
@@ -90,8 +98,8 @@ local function require(name) return assert(modules[name],name) end
         + f"local function start()\n{guard}\n{launch}\nend\n" + """
 start()
 if mode=="live" or mode=="local" then
-    assert(ocean==1 and coves==1 and ranges.Rock and ranges.Limestone and ranges.Basalt,
-        "Missing ocean, Stormbreak cove or a distant ridgeline")
+    assert(ocean==1 and coves==2 and ranges.Rock and ranges.Limestone and ranges.Basalt,
+        "Missing ocean, shoreline or a distant ridgeline")
 else
     assert(ocean==0 and coves==0 and not next(ranges), "Wrong target ran Overworld terrain")
 end
