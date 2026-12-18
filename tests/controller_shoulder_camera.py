@@ -6,7 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src/StarterPlayer/StarterPlayerScripts/Client.client.luau"
-ANCHOR = "-- Controller shoulder aim owns only its Humanoid.CameraOffset writes."
+ANCHOR = "-- Shoulder aim owns only its Humanoid.CameraOffset writes."
 SETUP = r"""
 local vector={}
 vector.__index=function(self,key)
@@ -180,7 +180,6 @@ local function step()
 end
 step();assert(result,"Ready silent controller gameplay did not activate shoulder aim")
 for _,state in {
- function(value)academy.gamepad=value end,
  function(value)sustainedControl.armed=value end,
  function(value)alive=value end,
  function(value)windowFocused=value end,
@@ -192,6 +191,10 @@ for _,state in {
  state(true)
 end
 academy.gamepad=false
+step();assert(result,"Ready mouse aim hidden by avatar")
+sustainedControl.armed=false
+step();assert(not result,"Mouse social camera moved")
+sustainedControl.armed=true
 touch=true
 step();assert(result,"Touch reticle still obscured by avatar")
 sustainedControl.armed=false
@@ -205,8 +208,10 @@ step();assert(not result,"Unfocused test view shifted")
 windowFocused=true;alive=false
 step();assert(not result,"Dead test view shifted")
 alive=true;touch=false
-step();assert(not result,"Mouse test view shifted")
-touch=true;academy.testAimPoint=nil
+step();assert(result,"Mouse test beam hidden by avatar")
+academy.testAimPoint=nil
+step();assert(not result,"Mouse camera remained shifted after closing test tools")
+touch=true
 step();assert(not result,"Closed test view shifted")
 print("PASS touch, gamepad, silent test and mouse camera gates")
 """
@@ -247,8 +252,9 @@ def main():
             result = run(SETUP + controller.replace(before, after) + CHECKS)
             assert result.returncode and message in result.stderr, result.stderr
             print("PASS negative control:", message)
-        for change, message in (("academy.gamepad", "Touch reticle"), ("true", "Unavailable controller gameplay")):
-            result = run(gates.replace("usesCenterAim() and alive", change + " and alive"))
+        for change, message in (("usesCenterAim() and alive", "Ready mouse aim"),
+                                ("true", "Unavailable controller gameplay")):
+            result = run(gates.replace("alive and windowFocused", change + " and windowFocused"))
             assert result.returncode and message in result.stderr, result.stderr
             print("PASS negative control:", message)
         result = run(gates.replace(" and not beamBlocked()", ""))

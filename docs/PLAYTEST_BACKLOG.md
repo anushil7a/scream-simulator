@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Desktop Beam framing · December 17, 2026
+
+Local pair dc88163ac683. Roll back to fd06092 / eb932603923d. Desktop uses the existing collision-checked shoulder view while ready to aim, including authorized Test Beam aim. Free cursor targeting stays independent of framing. No changes to server combat, range or eligibility.
+
+- Hall at (0,4,120), level 1 Test Beam, full power. At zoom 12.5 the original center shot was hidden. The revised view exposed the shaft and ring at 12.5 and 6. Closing Test Tools restored zero offset. Two forced torso reversals produced no measurable camera angle jump. A temporary wall limited the offset to 1.06 studs and removing it restored 2.31. Independent source and screenshot reviews passed. Near zoom still hides the very start of the shaft.
+- The off-center ring appeared short because the projected floor target was 90.36 studs away and range was 30. Server Test Beam direction differed by less than 0.001 degrees from the target direction. At 14.61 and 15.72 studs the settled endpoint was within 0.001 pixels of the cursor. Moving the pointer worked without right-click. The injected right-drag did not turn the Studio camera, so verify manual orbit separately.
+- Overworld Test Beam reached the moving Rookie visually. That sandbox resolver excludes trainers, so this does not establish trainer damage. At (−457,36,−278), Metronome kept 265 HP at level 1 and fell to 195 at level 11 after +10. At default pitch his head can leave the top of the view. Check boss framing and attack readability next without forcing camera rotation.
+- The local voice transport fixture now verifies a rejected toggle before granting synthetic input eligibility. It checks receipt of an old stop at the remote, where production drops it before the adapter, and compares protocol state between adjacent rejected pulses. Native Studio passed 65 checks including disarm and camera reset. Separate corrupted replay, stale-stop power change and omitted quiet stop builds each failed as intended. Synthetic power and fixed aim, saving disabled. No real microphone, hosted multiplayer or physical device coverage.
+- Local verification passed 335 commands with unchanged inputs. Transport source SHA-256 664f469e4b632fd9b9c03a3a9ddc773a6f7b077429c40bcb2d029da71c073845. Private captures and reports are under build/Framing-dc88163ac683.
+
 ## Resonance Hall skyline and mixing desk · December 17, 2026
 
 Local pair eb932603923d. Roll back to 513a39b / 0e685ef87f59. The Overworld file is byte-identical. Four extra towers, new roof steps and varied window patterns frame the Hall return. The central desk keeps its solid cover. Static meters on both faces replace eight separate meter parts. A spectrum fills the blank side of its sign.

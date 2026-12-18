@@ -3992,7 +3992,7 @@ local elapsed=0
 local lastViewport,lastTouch,lastDevAccess
 -- Visible modal buttons keep the pointer available while interacting with panels.
 modal.Close.Modal=true;conversationPanel.Close.Modal=true
--- Controller shoulder aim owns only its Humanoid.CameraOffset writes.
+-- Shoulder aim owns only its Humanoid.CameraOffset writes.
 do
  local owned,lastOffset,denied,clearanceFilter
  local binding,worldOffset
@@ -4162,7 +4162,7 @@ connectClient(Run.RenderStepped,function(dt)
    data.micReady==true,voiceActive,p:GetAttribute("SustainedSequence"),voiceCooldown>0,beamFloorReady)
  end
  academy.stepControllerShoulder(dt,humanoid,workspace.CurrentCamera,
-  usesCenterAim() and alive and windowFocused and (academy.testAimPoint~=nil
+  alive and windowFocused and (academy.testAimPoint~=nil
    or sustainedControl and sustainedControl.armed and data.micReady==true and beamFloorReady and not beamBlocked()))
  if captureSource and beamBlocked() then cancelCapture() end
  if captureSource and mic.captureStarted and os.clock()-mic.captureStarted>Config.VoiceCombat.CaptureExpiry then
