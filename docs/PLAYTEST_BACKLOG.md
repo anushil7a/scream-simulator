@@ -1,5 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## Close boss framing · December 17, 2026
+
+Local pair 08663c24b4e5. Roll back to 95494aa / dc88163ac683. The stock 70° view now opens gradually over 16 studs before an Overworld boss ring, reaching 92° at ordinary zoom. The view stays steady through the ring and tapers back toward the original for zoom distances of 25 to 100 studs. It respects reduced motion, reduced shake and custom views. No change to boss size, damage, ring membership, camera position or player rotation. Pulling back obscured the Captain behind dock beams. Lifting the camera hid the player behind a shrine step.
+
+- Studio desktop, stock pitch −15°, Test Tools aim at each home plus (−7,5,22) before settling. In paired samples, 1786 of 2258 boss part centers projected on screen before and 2241 after. Idle poses vary. This measures framing only, not occlusion, complete contours or FPS. At the shrine the stock camera contracted to about 6.3 studs. Conductor improved from 196 to 404 of 421 centers. Its upper bells and Aurelia’s spear tip can still clip.
+- Walked toward Metronome from 57 studs out. Largest sampled change was 0.364° per frame. Zoom 210 restored 70°, returning to 12.5 restored 92°, with zero FOV changes over the next 0.7s. Leaving the encounter restored 70°. The centered Hall Test Beam stayed visible at 70°.
+- Level 11 Test Beam brought Metronome from 265 to 195 HP. Saw the committed sweep, left/right cue and subsequent damage. Matched Studio Galaxy A06, iPad 10th generation and Xbox views showed Metronome and the avatar. In a separate phone simulation the forward/back cue and hazard showed during windup, HP later fell from 104 to 66. Nameplate top clipped slightly at 705 × 338. Next inspect the compact plate and HP layout without covering faces or concealing warnings.
+- Independent visual review accepted the framing improvement with the above limits. Code review identified a separate Map10 stadium exclusion. Reproduced and fixed it without changing PvP status, then passed re-review. Full local verification passed 335 commands with unchanged inputs. Private evidence in build/Vista-08663c24b4e5. Still need physical controls, comfort, FPS, voice, motion and multiplayer checks.
+
 ## Desktop Beam framing · December 17, 2026
 
 Local pair dc88163ac683. Roll back to fd06092 / eb932603923d. Desktop uses the existing collision-checked shoulder view while ready to aim, including authorized Test Beam aim. Free cursor targeting stays independent of framing. No changes to server combat, range or eligibility.

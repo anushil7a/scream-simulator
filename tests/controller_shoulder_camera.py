@@ -217,6 +217,62 @@ print("PASS touch, gamepad, silent test and mouse camera gates")
 """
 
 
+BOSS = r"""
+local academy={bossView=1}
+local data={settings={reducedShake=false}}
+local platformReducedMotion=false
+local camera={CameraType="Custom",FieldOfView=70,Focus={Position=v(0,0,0)},CFrame={Position=v(0,0,12.5)}}
+workspace.CurrentCamera=camera
+local impulse=false
+local function screenFeedbackAllowed()return impulse end
+local os={clock=function()return 1 end}
+local character={}
+local h={Parent=character}
+camera.CameraSubject=h
+__CAMERA__
+end
+local function tick(n)
+ for i=1,n do academy.stepCombatFeedback(1,true,false,character,1/60,h) end
+end
+tick(1)
+assert(camera.FieldOfView>70 and camera.FieldOfView<71,"Boss view must widen gradually")
+tick(120)
+assert(camera.FieldOfView==92,"Close boss clipped at normal zoom")
+impulse=true;launchFovAt=.89;tick(1)
+assert(math.abs(camera.FieldOfView-93.8)<.001,"Launch impulse lost in boss view")
+impulse=false;tick(20)
+assert(camera.FieldOfView==92,"Launch impulse accumulated")
+camera.CFrame.Position=v(0,0,210);tick(120)
+assert(camera.FieldOfView==70,"Wide view changed long zoom")
+camera.CFrame.Position=v(0,0,6);tick(120)
+assert(camera.FieldOfView==92,"Wall pop-in lost boss framing")
+platformReducedMotion=true;tick(1)
+assert(camera.FieldOfView==70,"Reduced motion kept view change")
+platformReducedMotion=false;data.settings.reducedShake=true;tick(60)
+assert(camera.FieldOfView==70,"Reduced effects kept view change")
+data.settings.reducedShake=false
+camera.CameraSubject={};tick(90)
+assert(camera.FieldOfView==70,"Spectator camera changed")
+camera.CameraSubject=h;tick(90)
+camera.CameraType="Scriptable";tick(1)
+assert(camera.FieldOfView==70,"Scripted camera kept boss view")
+camera.CameraType="Custom";tick(90)
+local replacement={CameraType="Custom",FieldOfView=76,CameraSubject=h,Focus=camera.Focus,CFrame=camera.CFrame}
+workspace.CurrentCamera=replacement;tick(90)
+assert(camera.FieldOfView==70 and replacement.FieldOfView==76,"View leaked to replacement camera")
+workspace.CurrentCamera=camera;tick(90)
+camera.FieldOfView=65;tick(90)
+assert(camera.FieldOfView==65,"External FOV overwritten")
+camera.FieldOfView=70;tick(90)
+academy.bossView=0;tick(1)
+assert(camera.FieldOfView>91 and camera.FieldOfView<92,"Abrupt ring exit")
+tick(90);assert(camera.FieldOfView==70,"Boss view leaked beyond encounter")
+academy.bossView=1;tick(90);callbacks.cleanup()
+assert(camera.FieldOfView==70,"Cleanup left expanded camera")
+print("PASS boss approach, zoom, launch, comfort, subject, ownership and restoration")
+"""
+
+
 def run(script_text):
     with tempfile.TemporaryDirectory() as directory:
         script = Path(directory) / "shoulder.luau"
@@ -230,6 +286,12 @@ def main():
     result = run(SETUP + controller + CHECKS)
     assert result.returncode == 0, result.stderr
     print(result.stdout, end="")
+    fov = source[source.index(" local launchFovAt"):source.index(" local strikeAnchor,outerRim")]
+    feedback = source[source.index(" function academy.stepCombatFeedback("):]
+    boss = SETUP + BOSS.replace("__CAMERA__", fov + feedback[:feedback.index("  local strikeAt=")])
+    result = run(boss)
+    assert result.returncode == 0, result.stderr
+    print(result.stdout, end="")
     start = source.index("academy.stepControllerShoulder(dt,humanoid,workspace.CurrentCamera,")
     wiring = source[start:source.index(" if captureSource", start)]
     gates = GATES.replace("__WIRING__", wiring)
@@ -237,6 +299,17 @@ def main():
     assert result.returncode == 0, result.stderr
     print(result.stdout, end="")
     if "--negative-controls" in sys.argv:
+        for before, after, message in (
+            ("32*math.min(dt,.05)", "32", "widen gradually"),
+            ("(100-zoom)/75", "1", "long zoom"),
+            ("cam.CameraSubject==humanoid", "true", "Spectator"),
+            ("viewCamera.FieldOfView==lastFov", "true", "External FOV"),
+            ("not (data.settings.reducedShake or platformReducedMotion)", "true", "Reduced motion"),
+        ):
+            assert boss.count(before) == 1, before
+            result = run(boss.replace(before, after))
+            assert result.returncode and message in result.stderr, result.stderr
+            print("PASS negative control:", message)
         for before, after, message in (
             ("root.CFrame:VectorToObjectSpace(worldOffset)", "worldOffset", "Camera sampled stale torso"),
             ("if root then applyOffset(root) end", "", "Camera sampled stale torso"),

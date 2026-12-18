@@ -215,12 +215,23 @@ check(academy.inBossRing and zone.Text==bossHint and academy.zoneWarning,'Boss l
 bossHint=nil
 root.Position=Vector3.new(10.1,20,110);academy.refreshZone()
 check(not academy.inBossRing and zone.Text=='SAFE • PvP OFF','Boss ring leaked beyond radius')
+check(academy.bossView>.99,'View changed abruptly at the ring boundary')
+root.Position=Vector3.new(18,20,110);academy.refreshZone()
+check(near(academy.bossView,.5) and not academy.inBossRing,'Boss approach changed combat area or missed transition')
+root.Position=Vector3.new(26,20,110);academy.refreshZone()
+check(academy.bossView==0,'Boss view extended beyond approach')
 root.Position=Vector3.new(0,32.1,110);academy.refreshZone()
-check(zone.Text=='SAFE • PvP OFF','Boss ring leaked above arena')
+check(academy.bossView==0 and zone.Text=='SAFE • PvP OFF','Boss ring leaked above arena')
 academy.BossCatalog=nil
 root.Position=Vector3.new(0,35,0);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','HUD ignores height band')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,(Layout.ZoneMin.Y+Layout.ZoneMax.Y)/2,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Existing stadium cue mislabeled')
+academy.BossCatalog={Entries={{x=-330,y=0,z=120,radius=38,stadium=true}}}
+root.Position=Vector3.new(-330,3,120);academy.refreshZone()
+check(academy.bossView==1 and not academy.inBossRing and zone.Text=='ARENA • PvP ON','Stadium view displaced PvP or stayed narrow')
+academy.BossCatalog.Entries[1].stadium=false;academy.refreshZone()
+check(academy.bossView==0,'Nonstadium view leaked into PvP')
+academy.BossCatalog=nil
 bossHint='Step off the circles'
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss changed the PvP label')
 arenaBossHint='Step between lanes'

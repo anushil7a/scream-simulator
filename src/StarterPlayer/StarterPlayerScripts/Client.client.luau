@@ -541,9 +541,16 @@ function academy.refreshZone()
  end
  academy.trainingWarning=trainingHint
  local bossRing=false
- if position and not enabled and not layout and Config.CompactCity and not bossHint and not trainingHint and academy.BossCatalog then
+ academy.bossView=0
+ if position and not garden and not layout and Config.CompactCity and academy.BossCatalog then
   for _,spec in ipairs(academy.BossCatalog.Entries) do
-   if academy.bossInsideRing(position,spec) then bossRing=true;break end
+   if enabled and not spec.stadium then continue end
+   local inside,view=academy.bossInsideRing(position,spec)
+   academy.bossView=math.max(academy.bossView,view)
+   if inside then
+    if not enabled and not bossHint and not trainingHint then bossRing=true end
+    break
+   end
   end
  end
  local hallShield=layout and enabled and workspace:GetServerTimeNow()<(p:GetAttribute("ProtectionEnds") or 0)
@@ -2128,11 +2135,12 @@ academy.BossCatalog=loadClientDependency(shared,"BossCatalog");if not clientChec
 academy.BossRules=loadClientDependency(shared,"BossRules");if not clientCheckpoint() then return end
 do
 
- local launchFovAt,hitFovAt,appliedFovOffset=-10,-10,0
+ local launchFovAt,hitFovAt,bossFov=-10,-10,0
+ local viewCamera,baseFov,lastFov
  local function clearCameraImpulse()
-  local camera=workspace.CurrentCamera
-  if camera and appliedFovOffset~=0 then camera.FieldOfView=math.clamp(camera.FieldOfView-appliedFovOffset,30,120) end
-  appliedFovOffset=0;launchFovAt=-10;hitFovAt=-10
+  if viewCamera and viewCamera.FieldOfView==lastFov then viewCamera.FieldOfView=baseFov end
+  viewCamera,baseFov,lastFov=nil,nil,nil
+  bossFov=0;launchFovAt=-10;hitFovAt=-10
  end
  ownClient(clearCameraImpulse)
 
@@ -2161,8 +2169,8 @@ do
  ownClient(function() if hitHighlight then clearHitFlash();hitHighlight:Destroy();hitHighlight=nil end end)
 
  local function clearCombatFeedback(all)
-  clearCameraImpulse()
-  if all then clearStrikeRing();clearHitFlash() end
+  launchFovAt=-10;hitFovAt=-10
+  if all then clearCameraImpulse();clearStrikeRing();clearHitFlash() end
  end
  connectClient(p.CharacterRemoving,function() clearCombatFeedback(true) end)
  connectClient(UIS.WindowFocusReleased,function() clearCombatFeedback(false) end)
@@ -2194,21 +2202,34 @@ do
   if windowFocused and not beamBlocked() then playGameplayCue("Launch") end
   if screenFeedbackAllowed() and not (data.settings.reducedShake or platformReducedMotion) then launchFovAt=os.clock() end
  end
- function academy.stepCombatFeedback(serverNow,alive,arenaActive,character)
+ function academy.stepCombatFeedback(serverNow,alive,arenaActive,character,dt,humanoid)
   local cam=workspace.CurrentCamera
   local fxClock=os.clock()
   local desired=0
-  if cam and screenFeedbackAllowed() and not (data.settings.reducedShake or platformReducedMotion) then
+  if viewCamera and (cam~=viewCamera or viewCamera.FieldOfView~=lastFov) then clearCameraImpulse() end
+  local ownView=cam and alive and cam.CameraType==Enum.CameraType.Custom and cam.CameraSubject==humanoid
+   and not (data.settings.reducedShake or platformReducedMotion)
+  if ownView and screenFeedbackAllowed() then
    local lt=(fxClock-launchFovAt)/.22
    if lt>=0 and lt<1 then desired+=1.8*math.sin(lt*math.pi) end
    local ht=(fxClock-hitFovAt)/.15
    if ht>=0 and ht<1 then desired+=.8*math.sin(ht*math.pi) end
    desired=math.min(2.2,desired)
-  elseif not cam then appliedFovOffset=0 end
-  if cam and desired~=appliedFovOffset then
-   cam.FieldOfView=math.clamp(cam.FieldOfView+(desired-appliedFovOffset),30,120)
-   appliedFovOffset=desired
   end
+  if ownView and (baseFov or cam.FieldOfView)==70 and (academy.bossView>0 or bossFov>0) then
+   -- Keep the player's angle and stock collision camera. Fade out for distant zoom.
+   local zoom=(cam.CFrame.Position-cam.Focus.Position).Magnitude
+   local target=22*academy.bossView*math.clamp((100-zoom)/75,0,1)
+   local step=32*math.min(dt,.05)
+   bossFov+=math.clamp(target-bossFov,-step,step)
+   desired+=bossFov
+  else bossFov=0 end
+  if desired>0 then
+   viewCamera=cam;baseFov=baseFov or cam.FieldOfView
+   local fov=math.min(120,baseFov+desired)
+   if math.abs(cam.FieldOfView-fov)>.0001 then cam.FieldOfView=fov end
+   lastFov=cam.FieldOfView
+  elseif viewCamera then clearCameraImpulse() end
   local strikeAt=character and alive and not arenaActive and character:GetAttribute("TrainingStrikeAt")
   local strikeCenter=academy.TrainingRules.WarningTimeOpen(strikeAt,serverNow) and character:GetAttribute("TrainingStrikeCenter")
   if typeof(strikeCenter)=="Vector3" then
@@ -2244,7 +2265,12 @@ function academy.bossInsideRing(position,spec,corePosition)
  local y=spec and (spec.y or 0) or corePosition.Y-14
  local dx,dz=position.X-x,position.Z-z
  local radius=spec and spec.radius or 38
- return math.abs(position.Y-y)<=(spec and spec.engageHeight or 12) and dx*dx+dz*dz<=radius*radius
+ if math.abs(position.Y-y)>(spec and spec.engageHeight or 12) then return false,0 end
+ local squared=dx*dx+dz*dz
+ if squared<=radius*radius then return true,1 end
+ -- Widen on approach. The actual boundary and the view inside it stay fixed.
+ if squared>=(radius+16)^2 then return false,0 end
+ return false,(radius+16-math.sqrt(squared))/16
 end
 function academy.bossEncounters()
  local world=workspace:FindFirstChild("ScreamSimulatorWorld")
@@ -4148,6 +4174,8 @@ connectClient(Run.RenderStepped,function(dt)
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  local alive=humanoid~=nil and humanoid.Health>0
  local arenaActive,hallApron=academy.refreshZone()
+ -- Sample both the outgoing mouse aim and its HUD from the same field of view.
+ if academy.stepCombatFeedback then academy.stepCombatFeedback(serverNow,alive,arenaActive,character,dt,humanoid) end
  -- Keep the quest button and the message lane stable between boss windups.
  local bossRail=touch and Config.CompactCity==true and not Config.ResonanceLayout and academy.inBossRing and viewport.X>=640 and viewport.X<900
   and viewport.Y>=280 and viewport.Y<540
@@ -4687,7 +4715,6 @@ connectClient(Run.RenderStepped,function(dt)
   academy.stepDamageReadout(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end
  beamScreenFeedback:Step(os.clock(),screenFeedbackAllowed(),data.settings.reducedShake or platformReducedMotion)
- if academy.stepCombatFeedback then academy.stepCombatFeedback(serverNow,alive,arenaActive,character) end
  cueContext();gameplayAudio:Step(os.clock(),dt)
  if Config.ResonanceLayout then
   gameplayAudio:ObserveHall(alive and windowFocused and character or nil,arenaActive,hallApron,os.clock())
