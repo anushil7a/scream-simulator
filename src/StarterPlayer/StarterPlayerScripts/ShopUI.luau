@@ -103,8 +103,9 @@ local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
  b=ui.button(parent,"Buy"..item.key,text,size,pos,function()
   if revision==generation and b and b.Parent and available then action:FireServer("ShopPurchase",item.key) end
  end,owned and Color3.fromRGB(32,75,73) or ink)
- b.TextSize=13;stroke(b,accent)
- if ui.featureLayout=="short" and item.key=="Spectrum" then b.TextWrapped=true end
+ b.TextSize=13;b.TextWrapped=true
+ -- Keep each offer readable by D-pad even when its checkout is unavailable.
+ parent.Selectable=true
  b.Interactable=false;b.Selectable=false
  -- Disabled configuration is an identity change, even if the same ID returns later.
  if not configured or prices[item.key] and prices[item.key].key~=item.kind..":"..id then prices[item.key]=nil end
@@ -113,6 +114,11 @@ local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
   if revision~=generation or not b.Parent then return end
   available=info~=nil and info.IsForSale==true and data.savingAvailable==true
   b.Text=available and ("R$ "..tostring(info.PriceInRobux)) or data.savingAvailable~=true and "TEST / UNAVAILABLE" or pending and "CHECKING PRICE." or "UNAVAILABLE"
+  -- A quote must never move the cursor onto a newly actionable purchase.
+  local gui=ui.guiService
+  local focus=gui and gui.SelectedObject
+  parent.Selectable=not available or focus==parent
+  if not available and focus==b and not gui.MenuIsOpen then gui.SelectedObject=parent end
   b.AutoButtonColor=available;b.Interactable=available;b.Selectable=available
   b.BackgroundColor3=available and purchaseGreen or ink
  end
@@ -138,7 +144,7 @@ function Shop.Render(data,ui,action)
   button=ui.button(parent,name,text,size,position,function()
    if revision==generation then ui.jump(target,button) end
   end,ink)
-  button.TextSize=12;button.TextColor3=tint;stroke(button,tint)
+  button.TextSize=12;button.TextColor3=tint
  end
  local compact=ui.featureLayout=="compact"
  local short=ui.featureLayout=="short"
@@ -153,8 +159,10 @@ function Shop.Render(data,ui,action)
   ui.label(c,detail,UDim2.new(1,textWidth,0,32),UDim2.fromOffset(20,26),12,soft)
   if target then shortcut(c,"Browse"..target,link,UDim2.fromOffset(70,44),UDim2.new(1,-78,0,10),target,tint) end
  end
- local hero=ui.card((short or compact) and 112 or narrow and 300 or 260);hero.Name="SpectrumFeature";hero.LayoutOrder=10
- local textScale,textOffset=compact and .48 or 1,compact and -24 or -32
+ local wide=not narrow and not compact and not short
+ local split=wide or compact
+ local hero=ui.card((short or compact) and 112 or narrow and 196 or 132);hero.Name="SpectrumFeature";hero.LayoutOrder=10
+ local textScale,textOffset=split and .48 or 1,split and -24 or -32
  local function heroLabel(text,height,y,size,color)
   return ui.label(hero,text,UDim2.new(textScale,textOffset,0,height),UDim2.fromOffset(16,y),size,color)
  end
@@ -162,48 +170,65 @@ function Shop.Render(data,ui,action)
  gradient(hero,{ColorSequenceKeypoint.new(0,Color3.fromRGB(30,49,76)),ColorSequenceKeypoint.new(1,Color3.fromRGB(39,24,61))},25)
  stroke(hero,accent)
  if short then
-  local heading=heroLabel("SPECTRUM",26,5,20)
+  local heading=ui.label(hero,"SPECTRUM",UDim2.fromOffset(120,26),UDim2.fromOffset(16,5),19)
   heading.Font=Enum.Font.GothamBlack
-  heroLabel("Choose your beam hue.",22,84,13,soft)
+  heroLabel("Permanent color pass · More ↓",22,84,12,soft)
  else
-  heroLabel("PERMANENT PASS · BEAM COLOR",20,compact and 8 or 12,12,accent)
-  local heading=heroLabel("SPECTRUM",compact and 28 or 38,compact and 23 or 35,compact and 24 or 30);heading.Font=Enum.Font.GothamBlack
-  heroLabel("One pass. Choose your beam hue.",compact and 16 or 38,compact and 50 or 78,compact and 12 or 15)
-  local beam=ui.frame(hero,"SpectrumBeam",UDim2.new(compact and .52 or 1,compact and -38 or -48,0,12),compact and UDim2.new(.48,14,0,29) or UDim2.fromOffset(24,137),Color3.new(1,1,1))
-  local keys={};for i=0,6 do table.insert(keys,ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,.8,1))) end
-  gradient(beam,keys)
-  ui.frame(beam,"HotCore",UDim2.new(1,0,0,3),UDim2.fromOffset(0,4),Color3.new(1,1,1))
-  for i=1,4 do
-   local ring=ui.frame(hero,"EnergyRing",UDim2.fromOffset(14,42),UDim2.new(compact and .48+.52*i/5 or i/5,-7,0,compact and 14 or 122),accent)
-   ring.BackgroundTransparency=1;stroke(ring,Color3.fromHSV(i/5,.5,1),2)
-  end
-  if not compact then heroLabel("Yellow base. Saved colors are kept.",narrow and 42 or 30,167,13,soft) end
+  heroLabel("PERMANENT PASS · BEAM COLOR",18,compact and 6 or 10,12,accent)
+  local heading=heroLabel("SPECTRUM",compact and 28 or 34,compact and 22 or 28,compact and 24 or 28)
+  heading.Font=Enum.Font.GothamBlack
+  heroLabel("One pass. Choose your beam hue.",compact and 16 or 21,compact and 50 or 62,compact and 12 or 14)
+  if not compact then heroLabel("Yellow base. Saved colors are kept.",22,83,13,soft) end
  end
- local actionY=short and 36 or compact and 68 or narrow and 238 or 206
+ local beam=ui.frame(hero,"SpectrumBeam",UDim2.new(split and .52 or 1,short and -162 or -48,0,12),
+  UDim2.new(split and .48 or 0,short and 146 or 24,0,short and 12 or split and 29 or 117),Color3.new(1,1,1))
+ local keys={};for i=0,6 do table.insert(keys,ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,.8,1))) end
+ gradient(beam,keys)
+ ui.frame(beam,"HotCore",UDim2.new(1,0,0,3),UDim2.fromOffset(0,4),Color3.new(1,1,1))
+ if not short then
+  for i=1,4 do
+   local h=split and 40 or 26
+   local ring=ui.frame(beam,"EnergyRing",UDim2.fromOffset(12,h),UDim2.new(i/5,-6,0,6-h/2),accent)
+   ring.Rotation=22;ring.BackgroundTransparency=1;stroke(ring,Color3.fromHSV(i/5,.5,1),2)
+  end
+ end
+ local actionY=short and 36 or compact and 68 or narrow and 138 or 74
  purchaseButton(Catalog.Get("Spectrum"),hero,data.spectrumPass,data,ui,action,
-  UDim2.new(compact and .52 or 1,short and -108 or compact and -32 or -114,0,44),
-  compact and UDim2.new(.48,16,0,actionY) or UDim2.fromOffset(16,actionY))
+  UDim2.new(split and .52 or 1,short and -108 or compact and -32 or -114,0,44),
+  UDim2.new(split and .48 or 0,16,0,actionY))
  shortcut(hero,"BrowseTimedBoosts","BOOSTS ↓",UDim2.fromOffset(short and 68 or 74,44),
   compact and UDim2.fromOffset(16,actionY) or UDim2.new(1,short and -84 or -90,0,actionY),"BoostsSection",violet)
- section("PassesSection","PERMANENT PERKS","Safe-area movement",accent,15)
- local movement=ui.card(narrow and 202 or 170);movement.Name="MovementFeature";movement.LayoutOrder=20
- movement.BackgroundColor3=Color3.new(1,1,1)
- gradient(movement,{ColorSequenceKeypoint.new(0,Color3.fromRGB(22,44,68)),ColorSequenceKeypoint.new(1,Color3.fromRGB(16,26,44))},25)
- stroke(movement,accent)
- ui.label(movement,"FREERUNNER",UDim2.new(1,-32,0,28),UDim2.fromOffset(16,12),20,accent)
- ui.label(movement,"Chain jumps and dodges through the safe city. Standard movement rules apply in PvP areas.",UDim2.new(1,-32,0,narrow and 70 or 48),UDim2.fromOffset(16,48),14,soft)
- purchaseButton(Catalog.Get("Movement"),movement,data.movementPass,data,ui,action,UDim2.new(1,-32,0,44),UDim2.fromOffset(16,narrow and 142 or 110))
- section("ShowcaseSection","VIP & STYLE","Permanent perks and effects",gold,25)
  for index,pass in ipairs({
+  {key="Movement",owned=data.movementPass,tint=accent,detail="Chain jumps and dodges in safe areas only."},
   {key="Encore",owned=data.encorePass,tint=gold,detail=Catalog.Get("Encore").description},
-  {key="Afterimage",owned=data.afterimagePass,tint=accent,detail="Leave a mint-to-violet dodge trail in Overworld safe areas."},
+  {key="Afterimage",owned=data.afterimagePass,tint=violet,detail="Mint-to-violet dodge trail in Overworld safe areas."},
  }) do
   local item=Catalog.Get(pass.key)
-  local c=ui.card(narrow and 176 or 124);c.Name=pass.key.."Feature";c.LayoutOrder=20+index*10
+  local c=ui.card(narrow and 156 or 92);c.Name=pass.key.."Feature";c.LayoutOrder=10+index*10
+  c.BackgroundColor3=Color3.new(1,1,1)
+  gradient(c,{ColorSequenceKeypoint.new(0,pass.tint),ColorSequenceKeypoint.new(1,Color3.fromRGB(16,26,44))},20)
+  local wash=ui.frame(c,"Shade",UDim2.fromScale(1,1),UDim2.new(),ink)
+  wash.BackgroundTransparency=.16;wash.Interactable=false
   stroke(c,pass.tint)
-  ui.label(c,item.name,UDim2.new(1,-32,0,26),UDim2.fromOffset(16,6),18,pass.tint)
-  ui.label(c,pass.detail,UDim2.new(1,-32,0,narrow and 76 or 36),UDim2.fromOffset(16,32),14,soft)
-  purchaseButton(item,c,pass.owned,data,ui,action,UDim2.new(1,-32,0,44),UDim2.fromOffset(16,narrow and 116 or 72))
+  local badge=ui.frame(c,"Emblem",UDim2.fromOffset(40,40),UDim2.fromOffset(14,narrow and 8 or 26),ink)
+  if pass.key=="Encore" then
+   for i=-1,1 do
+    local prong=ui.frame(badge,"Crown",UDim2.fromOffset(7,i==0 and 18 or 13),UDim2.fromOffset(17+i*9,i==0 and 7 or 12),gold)
+    prong.Rotation=i*20
+   end
+   ui.frame(badge,"Band",UDim2.fromOffset(22,4),UDim2.fromOffset(9,27),gold)
+  else
+   local speed=pass.key=="Movement"
+   for i=0,2 do
+    local streak=ui.frame(badge,"Trail",UDim2.fromOffset(5,12+5*i),UDim2.fromOffset(9+9*i,speed and 20-5*i or 6+4*i),speed and accent or i==2 and Color3.fromRGB(111,255,208) or violet)
+    streak.Rotation=speed and 24 or 42;streak.BackgroundTransparency=.2*(2-i)
+   end
+  end
+  local heading=ui.label(c,item.name,UDim2.new(1,narrow and -72 or -244,0,26),UDim2.fromOffset(64,narrow and 14 or 10),18,pass.tint)
+  heading.Font=Enum.Font.GothamBlack
+  ui.label(c,pass.detail,UDim2.new(1,narrow and -28 or -244,0,narrow and 46 or 42),UDim2.fromOffset(narrow and 14 or 64,narrow and 50 or 36),14,soft)
+  purchaseButton(item,c,pass.owned,data,ui,action,narrow and UDim2.new(1,-28,0,44) or UDim2.fromOffset(152,44),
+   narrow and UDim2.fromOffset(14,100) or UDim2.new(1,-166,0,24))
  end
  section("BoostsSection","TIMED BOOSTS","30 min · Counts down offline",violet,45,"PASSES ↑","SpectrumFeature")
  for index,key in ipairs({"XP","Coins"}) do
@@ -238,7 +263,7 @@ function Shop.Render(data,ui,action)
   end
  end
  local footer=ui.info("New boosts activate automatically on confirmed delivery and stack time, not multiplier. Previously saved boosts remain usable.")
- if footer then footer.LayoutOrder=70 end
+ if footer then footer.Name="BoostTerms";footer.LayoutOrder=70;footer.Selectable=true end
  local legacyPasses={
   {key="CityGlow",owned=data.cityGlowPass,tint=gold},
   {key="SignalDeck",owned=data.signalDeckPass,tint=accent},
@@ -256,7 +281,7 @@ function Shop.Render(data,ui,action)
    hasCollection=true
   end
   local item=Catalog.Get(pass.key)
-  local c=ui.card(narrow and 132 or 104);c.Name=pass.key.."Feature";c.LayoutOrder=80+index*10
+  local c=ui.card(narrow and 132 or 104);c.Name=pass.key.."Feature";c.LayoutOrder=80+index*10;c.Selectable=true
   c.BackgroundColor3=Color3.new(1,1,1)
   gradient(c,{ColorSequenceKeypoint.new(0,Color3.fromRGB(28,43,75)),ColorSequenceKeypoint.new(1,Color3.fromRGB(44,27,65))},25)
   stroke(c,pass.tint)

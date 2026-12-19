@@ -23,7 +23,8 @@ local function fixture()
  local task={spawn=function(fn,...)
   local args={...};local co=coroutine.create(fn);table.insert(f.jobs,{co=co,args=args});assert(coroutine.resume(co,...))
  end}
- local ui={button=function(parent,name,text,size,pos,callback)local b={Name=name,Text=text,Parent=true,callback=callback,holder=parent,size=size,pos=pos};table.insert(name:sub(1,6)=='Browse' and f.links or f.buttons,b);return b end,jump=function(name)f.destination=name end}
+ f.gui={}
+ local ui={guiService=f.gui,button=function(parent,name,text,size,pos,callback)local b={Name=name,Text=text,Parent=true,callback=callback,holder=parent,size=size,pos=pos};table.insert(name:sub(1,6)=='Browse' and f.links or f.buttons,b);return b end,jump=function(name)f.destination=name end}
  ui.card=function(height)local card={height=height};table.insert(f.cards,card);return card end;ui.label=function(_,text)f.labels[text]=true;return {Text=text}end;ui.frame=function()return {}end;ui.info=function()end
  local action={FireServer=function()f.sent+=1 end}
  local function module()
@@ -79,8 +80,8 @@ if visual.shop.CompactLandscape then
   check(cta.holder==feature and feature.Name=='SpectrumFeature' and #visual.buttons==6,'Hierarchy or action count changed')
  end
  check(not visual.shop.CompactLandscape(643,388) and not visual.shop.CompactLandscape(749,315) and not visual.shop.CompactLandscape(749,431),'Breakpoint leaked')
- visual.render(false,false);check(visual.cards[1].height==260 and visual.buttons[1].pos.y==206,'Desktop hero changed')
- visual.render(true,false);check(visual.cards[1].height==300 and visual.buttons[1].pos.y==238,'Portrait hero changed')
+ visual.render(false,false);check(visual.cards[1].height==132 and visual.buttons[1].pos.y==74,'Desktop hero changed')
+ visual.render(true,false);check(visual.cards[1].height==196 and visual.buttons[1].pos.y==138,'Portrait hero changed')
 end
 local sync=fixture();sync.sync={IsForSale=true,PriceInRobux=15};local direct=sync.draw()
 check(direct.Text=='R$ 15','Synchronous success displayed unavailable');check(sync.stats().flight==0,'Synchronous success retained slot')
@@ -159,6 +160,16 @@ end
 if not HISTORICAL then
  local f=fixture()
  f.render(false,false)
+ local read=fixture()
+ local buy=read.draw()
+ read.gui.SelectedObject=buy.holder
+ read.finish(1,{IsForSale=true,PriceInRobux=25})
+ check(read.gui.SelectedObject==buy.holder and buy.holder.Selectable and buy.Selectable,'Quote stole reading focus')
+ read.gui.SelectedObject=buy;read.shop.Tick()
+ check(not buy.holder.Selectable,'Stale card duplicates checkout')
+ read.now=61;read.shop.Tick()
+ check(read.gui.SelectedObject==buy.holder and buy.holder.Selectable and not buy.Interactable,'Expired price stranded checkout focus')
+ buy.callback();check(read.sent==0,'Expired checkout sent a request')
  local order={"BuySpectrum","BuyMovement","BuyEncore","BuyAfterimage","BuyXP","BuyCoins"}
  check(#f.buttons==6,'Retired pass still offered')
  for i,name in ipairs(order)do check(f.buttons[i].Name==name and f.buttons[i].holder.LayoutOrder==i*10,'Permanent passes must appear before timed boosts')end
@@ -181,6 +192,7 @@ if not HISTORICAL then
  f=fixture();f.items[5].id=105;f.items[6].id=106
  f.render(false,false)
  f.finish(3,{IsForSale=true,PriceInRobux=82});f.finish(4,{IsForSale=false})
+ check(not f.buttons[3].holder.Selectable and f.buttons[3].Selectable and f.buttons[4].holder.Selectable and not f.buttons[4].Selectable,'Checkout focus did not follow confirmed availability')
  f.buttons[3].callback();check(f.sent==1 and f.buttons[3].Text=='R$ 82','Encore price or purchase missing')
  f.buttons[4].callback();check(f.sent==1,'Unavailable Afterimage prompted')
  local legacy={"CityGlow","SignalDeck","CityCrest","PulseFrame","RouteLights","HarborBadge","SprintRibbon"}
@@ -244,6 +256,8 @@ else:
   mutations=[('Yellow base. Saved colors are kept.','Unlock the hue picker. Yellow is the base color; saved colors are kept.','Spectrum concise copy missing'),('revision==generation and b and b.Parent and available','b and b.Parent and available','Obsolete priced callback sent after clear'),('revision==generation and b and b.Parent and available','revision==generation and available','Obsolete priced callback sent after detach'),(' or prices[item.key] and prices[item.key].key~=item.kind..":"..id','','Owned changed configuration retained obsolete request'),('if not configured or prices[item.key] and prices[item.key].key~=item.kind..":"..id then prices[item.key]=nil end' ,'-- omitted disabled invalidation','Disabled ID roundtrip reused obsolete request'),('if record.info and os.clock()<record.expires then view.apply(record.info,false);return end','-- omitted synchronous cache apply','Synchronous success displayed unavailable'),('not record.pending and now>=','now>=','Rerenders duplicated pending request'),('priceInFlight<PRICE_LIMIT','true','Hung slot abandoned/replaced'),('record.retryAt=now+PRICE_RETRY','record.retryAt=now','Error not unavailable'),('now<record.deadline and validPrice(info)','validPrice(info)','Timed-out response cached'),('table.clear(priceViews)','do end','Full Render did not bound four product views/calls'),('if prices[record.itemKey]~=record then return end','if false then return end','Obsolete ID record accepted result')]
   for old,new,error in mutations:
    assert s.count(old)==1,old;run(s.replace(old,new),error)
+  run(s.replace(' or focus==parent',''),'Quote stole reading focus')
+  run(s.replace('gui.SelectedObject=parent','do end'),'Expired price stranded checkout focus')
   run(s.replace('"BoostsSection",violet)','"SpectrumFeature",violet)'), 'First-fold shortcut did not open boost section')
   run(s.replace('short and 36 or','short and 90 or'),'Spectrum actions below short first fold')
   run(s.replace('short and -108 or','short and -90 or'),'Spectrum actions overlap in the short pane')

@@ -2925,6 +2925,7 @@ render=function()
  local sameTab=renderedTab==selected
  local restoreAction=sameTab and (selected=="Screams" or selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style" or selected=="Rewards")
  local actionFocus
+ local allowReading=selected=="Settings" or selected=="Shop"
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
  -- Card callbacks belong to this visible render, not a later reopened panel.
@@ -2946,7 +2947,7 @@ render=function()
   -- Move focus before the selected card is destroyed and Roblox picks a neighboring tab.
   if focused and focused:IsDescendantOf(content) then
    local sameQuestGuide=sameTab and selected=="Quests" and (string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")
-   if (restoreAction or sameQuestGuide) and (focused:IsA("GuiButton") or selected=="Settings" and focused:IsA("Frame")) then actionFocus=focused.Name end
+   if (restoreAction or sameQuestGuide) and (focused:IsA("GuiButton") or allowReading and focused:IsA("Frame")) then actionFocus=focused.Name end
    GuiService.SelectedObject=tabs[selected]
   end
  end
@@ -2976,7 +2977,7 @@ render=function()
    if destination then GuiService.SelectedObject=destination end
    content.CanvasPosition=scroll
   end
-  shopUsed=true;ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,info=info,jump=jump,narrow=narrow,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)},action)
+  shopUsed=true;ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,info=info,jump=jump,guiService=GuiService,narrow=narrow,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)},action)
  elseif selected=="Rewards" then
   title.Text="DAILY REWARDS";subtitle.Text="Collect coins and XP. Open a bonus chest every seventh day."
   academy.dailyRenderedDay=math.floor(workspace:GetServerTimeNow()/86400)
@@ -3503,9 +3504,15 @@ render=function()
  local actionToReveal
  if actionFocus and GuiService.SelectedObject==tabs[selected] then
   local replacement=content:FindFirstChild(actionFocus,true)
-  if replacement and (replacement:IsA("GuiButton") or selected=="Settings" and replacement:IsA("Frame")) and replacement.Visible and replacement.Selectable and replacement.Interactable then
+  if selected=="Shop" and replacement and actionFocus:sub(1,3)=="Buy" and not replacement.Selectable then
+   replacement=replacement.Parent
+  elseif selected=="Shop" and replacement and replacement.Parent==content and replacement:IsA("Frame") then
+   -- A cached quote can be ready on redraw while the player is reading this card.
+   replacement.Selectable=true
+  end
+  if replacement and (replacement:IsA("GuiButton") or allowReading and replacement:IsA("Frame")) and replacement.Visible and replacement.Selectable and replacement.Interactable then
    GuiService.SelectedObject=replacement
-   if selected=="Settings" or selected=="Screams" or selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
+   if allowReading or selected=="Screams" or selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
   end
  end
  -- Restore only after AutomaticCanvasSize has measured the replacement cards.

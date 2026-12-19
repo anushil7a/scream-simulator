@@ -160,10 +160,17 @@ f.redrawAction=function(mode,actionName)
  local originalName=actionName or (mode=="claim" and "ActiveQuestAction" or "Guide_garden")
  local travel=actionName=="WorldTravel"
  local resized=mode=="resize"
- local old={Name=originalName,IsA=function()return true end,IsDescendantOf=function(_,root)return root==content end,Destroy=function()end}
- local replacement={Name=mode=="other quest" and "Guide_beach" or originalName,
+ local old={Name=originalName,IsA=function(_,class)return class=="GuiObject" or class==(actionName=="BoostCoins" and "Frame" or "GuiButton") end,IsDescendantOf=function(_,root)return root==content end,Destroy=function()end}
+ local replacement={Parent=content,Name=mode=="other quest" and "Guide_beach" or originalName,
   Visible=true,Selectable=true,Interactable=mode~="disabled",IsA=old.IsA,
   AbsolutePosition={Y=travel and 19 or mode=="same" and 60 or 107},AbsoluteSize={Y=44}}
+ if mode=="quoted" then replacement.Selectable=false end
+ local target=replacement
+ if mode=="owned" then
+  target.Name="MovementFeature"
+  target.IsA=function(_,class)return class=="Frame"end
+  replacement={Name=originalName,Selectable=false,Parent=target,IsA=old.IsA}
+ end
  content.AbsolutePosition={Y=10}
  content.CanvasPosition=Vector2.new(0,travel and 0 or 400)
  content.AbsoluteWindowSize={Y=resized and 47 or 98}
@@ -181,7 +188,7 @@ f.redrawAction=function(mode,actionName)
  if mode=="change focus" then GuiService.SelectedObject=tabs.Map end
  f.flushScroll()
  local focus=GuiService.SelectedObject
- return focus==replacement and "action" or focus==tabs[selected] and "tab" or focus==tabs.Map and "map" or "other",content.CanvasPosition.Y
+ return focus==target and "action" or focus==tabs[selected] and "tab" or focus==tabs.Map and "map" or "other",content.CanvasPosition.Y
 end
 f.startResize=function()
  gui.AbsoluteSize={X=416,Y=240}
@@ -312,6 +319,11 @@ for _,case in ipairs({
  check(focus==case[2],"Quest guide focus: "..case[1].." -> "..focus)
  check(offset==case[3],"Quest guide scroll: "..case[1].." -> "..offset)
 end
+for _,case in ipairs({{"reward inserted","BoostCoins"},{"owned","BuyMovement"},{"quoted","BoostCoins"}})do
+ local store=fixture();store.tab("Shop");store.flushScroll()
+ local focus,y=store.redrawAction(case[1],case[2])
+ check(focus=="action" and y==444,"Store redraw lost or clipped the reading focus: "..case[2].." "..case[1])
+end
 do
  local beams=fixture();beams.startResize();beams.tab("Screams");beams.flushScroll()
  local focus,offset=beams.redrawAction("resize","IyoPop")
@@ -372,7 +384,10 @@ else:
    ('   GuiService.SelectedObject=tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
-   ('selected=="Settings" or selected=="Shop"','selected=="Settings"','Store redraw lost the selected Boosts action'),
+   ('selected=="Settings" or selected=="Shop" or selected=="Map"','selected=="Settings" or selected=="Map"','Store redraw lost the selected Boosts action'),
+   ('local allowReading=selected=="Settings" or selected=="Shop"', 'local allowReading=selected=="Settings"', 'Store redraw lost or clipped the reading focus'),
+   ('replacement.Selectable=true','do end','Store redraw lost or clipped the reading focus: BoostCoins quoted'),
+   ('replacement=replacement.Parent','do end','Store redraw lost or clipped the reading focus: BuyMovement'),
    (' or sameQuestGuide','', 'Quest guide focus: same -> tab'),
    ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")','true', 'Quest guide focus: claim -> action'),
    (' or focused.Name=="WorldTravel"','', 'World travel focus: Quests / same -> tab'),

@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Comparing passes and reading boosts, December 19, 2026
+
+Local pair `8901dbc4e7ff`. Rollback `b4478d7` / `638f87639518`. Open Menu → Store. Spectrum, Freerunner, VIP and Afterimage occupy 438 px including gaps in the 464 px desktop window. The previous layout showed one complete offer. The Boosts link jumps to the timed section. Short phones retain a beam preview and cue to scroll. Offer IDs, terms, server checks and entitlements are unchanged.
+
+* Before, the Hall Xbox emulator stopped at Passes with Double XP starting at y484 below a 464 px view. With the menu opened by mouse in both local Studio worlds, D-pad Down now reaches XP, Coins and terms. Each boost was fully visible at y222–464 when selected. These are reading targets. All six checkout controls stayed disabled in the unconfigured rehearsals. Hall pointer shortcuts went from scroll 0 to 448 and back.
+* Desktop, Galaxy A06, iPhone 7, 318×567, 389×843, 567×318, iPad 9 and Xbox views in both worlds passed text-fit and checkout height checks. Independent visual and code re-review approved after fixing short landscape and selection transitions. Seven focused suites passed, including negative controls for clipping, expired prices, focus after a quote or ownership change, and a cached quote during redraw. Price, ownership and transaction checks used simulated inputs.
+* Full local verification passed 342 commands with unchanged inputs (29 pure/synthetic suites, 180 mocked suites, 105 production compiles). See local `build/Store25`. Check actual touch, couch-distance readability and controller navigation on hardware. Live price, purchase, receipt and rejoin validation still need authorized staging. No Roblox upload.
+
 ## Audio and display controls on entry, December 19, 2026
 
 Local pair `638f87639518`. Rollback `d8c7d60` / `0022ce4cec54`. Open Menu → Settings. In the Hall on a simulated Galaxy A06, Beam sounds started at y584 in a 152 px window. Beam and game sounds now start at y25 and y72 with 44 px targets. The display options follow, then input-specific help, safety and microphone status. The Hall omits city volume, the unused quest tracker switch and minimap. Mix levels, save rules and server validation are unchanged.
