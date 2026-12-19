@@ -43,15 +43,20 @@ local function rect(x,y,w,h)
  return {Visible=true,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)}
 end
 local gift={Caption={}}
+for _,provider in {"absent","unknown","QA","local"} do
+ mode=if provider=="absent" then nil else provider
+ view.Position(gift,xy(705,280),nil,nil,true,false,remotes)
+ assert(gift.Visible==(provider=="QA" or provider=="local"),"Daily launcher must match the server provider")
+end
 local map=rect(-126,14,112,126)
 local test=rect(-126,148,112,44)
-view.Position(gift,xy(390,740),map,test,true,false)
+view.Position(gift,xy(390,740),map,test,true,false,remotes)
 assert(gift.Visible and gift.Position.Y.Offset>=202,"Gift overlaps expanded map or tester control")
-view.Position(gift,xy(390,740),map,nil,true,false)
+view.Position(gift,xy(390,740),map,nil,true,false,remotes)
 assert(gift.Visible and gift.Position.Y.Offset>=150,"Gift covers portrait map")
-view.Position(gift,xy(705,280),nil,rect(-62,14,48,44),true,true)
+view.Position(gift,xy(705,280),nil,rect(-62,14,48,44),true,true,remotes)
 assert(gift.Visible and gift.Position.X.Offset+64<705-62 and gift.Caption.Text=="UP DAILY")
-view.Position(gift,xy(705,280),nil,nil,false,false)
+view.Position(gift,xy(705,280),nil,nil,false,false,remotes)
 assert(not gift.Visible)
 local data={level=1,coins=0,savingAvailable=true}
 local function draw(w,h)

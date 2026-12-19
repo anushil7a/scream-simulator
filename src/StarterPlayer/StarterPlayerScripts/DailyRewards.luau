@@ -35,8 +35,9 @@ function Daily.Launcher(gui,button,frame,label,open)
  local text=center(label(gift,"DAILY",UDim2.new(1,0,0,16),UDim2.new(0,0,1,-18),12,white));text.Name="Caption"
  return gift
 end
-function Daily.Position(gift,size,map,test,visible,pad)
- gift.Visible=visible and size.X>=310
+function Daily.Position(gift,size,map,test,visible,pad,remotes)
+ local mode=remotes:GetAttribute("DailySignalMode")
+ gift.Visible=visible and size.X>=310 and (mode=="local" or mode=="QA")
  if not gift.Visible then return end
  local edge,bottom=14,70
  for _,control in {map,test} do

@@ -95,15 +95,17 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     release = universe != 0
     server = work / "src/ServerScriptService"
     client = work / "src/StarterPlayer/StarterPlayerScripts"
+    spec = importlib.util.spec_from_file_location("master_overworld_stage", STAGE / "build.py")
+    stage = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stage)
     if hall:
         prepare_hall(work, release)
+        if not release or isolated:
+            stage.prepare_daily(server, local_review=not release, hall=True)
     else:
         # Its overlay imports other stage modules by name.
         sys.path.insert(0, str(STAGE))
         try:
-            spec = importlib.util.spec_from_file_location("master_overworld_stage", STAGE / "build.py")
-            stage = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(stage)
             stage.prepare_overworld(work, local_review=not release)
         finally:
             sys.path.pop(0)
@@ -123,15 +125,15 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     if isolated:
         rewrite(server / "Profiles.luau", 'RunService:IsStudio() and "ScreamSimulator_Studio_v2" or "ScreamSimulator_v1"',
                 f'"{QA_STORE}"')
-        if not hall:
-            bootstrap = server / "Bootstrap.server.luau"
-            shutil.copy2(STAGE / "DailySignalClaim.luau", server)
-            rewrite(bootstrap, "local claimDailySignal = nil", """local claimDailySignal=require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, true)
+        bootstrap = server / "Bootstrap.server.luau"
+        shutil.copy2(STAGE / "DailySignalClaim.luau", server)
+        rewrite(bootstrap, "local claimDailySignal = nil", """local claimDailySignal=require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, true)
 remotes:SetAttribute("DailySignalMode", "QA")""")
+        if not hall:
             rewrite(bootstrap, "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)",
                     "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)")
-            rewrite(bootstrap, " -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.",
-                    """ p:SetAttribute("StagedDailySignalDay",data.dailySignalDay)
+        rewrite(bootstrap, " -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.",
+                """ p:SetAttribute("StagedDailySignalDay",data.dailySignalDay)
  p:SetAttribute("DailySignalStreak",data.dailySignalStreak)
  -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.""")
         # The same authorization gates ledger access, prompts, and receipt grants.

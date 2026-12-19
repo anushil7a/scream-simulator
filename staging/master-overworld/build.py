@@ -17,6 +17,25 @@ def replace_once(path, original, replacement):
     path.write_text(source.replace(original, replacement), encoding="utf-8")
 
 
+def prepare_daily(server, *, local_review, hall=False):
+    script = server / "Bootstrap.server.luau"
+    hook = "local function questProgress(p,event,amount,progressMessage)"
+    claim = "nil"
+    if local_review:
+        shutil.copy2(STAGE / "DailySignalClaim.luau", server)
+        claim = "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)"
+    setup = f"local claimDailySignal = {claim}\n"
+    if not hall:
+        setup += "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)\n"
+    if local_review:
+        setup += 'remotes:SetAttribute("DailySignalMode", "local")\n'
+    replace_once(script, hook, setup + hook)
+    replace_once(script, 'elseif verb=="DevCommand" then dev(p,arg)',
+                 'elseif verb=="ClaimDailySignal" and arg==nil and claimDailySignal then\n'
+                 '  claimDailySignal(p,math.floor(workspace:GetServerTimeNow()/86400))\n'
+                 ' elseif verb=="DevCommand" then dev(p,arg)')
+
+
 def prepare_overworld(work, *, local_review):
     server = work / "src/ServerScriptService"
     shared = work / "src/ReplicatedStorage/Shared"
@@ -38,19 +57,7 @@ require(script.Parent.Regions)(stage)
 require(script.Parent.Districts)(stage)
 require(script.Parent.Nexus)(stage)
 task.spawn(require(script.Parent.Ridgelines))""")
-    claim_daily = "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)" if local_review else "nil"
-    replace_once(server / "Bootstrap.server.luau", "local function questProgress(p,event,amount,progressMessage)",
-                 f"local claimDailySignal = {claim_daily}\n"
-                 "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)\n"
-                 "local function questProgress(p,event,amount,progressMessage)")
-    if local_review:
-        shutil.copy2(STAGE / "DailySignalClaim.luau", server)
-        replace_once(server / "Bootstrap.server.luau", "local function questProgress(p,event,amount,progressMessage)",
-                     'remotes:SetAttribute("DailySignalMode", "local")\nlocal function questProgress(p,event,amount,progressMessage)')
-    replace_once(server / "Bootstrap.server.luau", 'elseif verb=="DevCommand" then dev(p,arg)',
-                 'elseif verb=="ClaimDailySignal" and arg==nil and claimDailySignal then\n'
-                 '  claimDailySignal(p,math.floor(workspace:GetServerTimeNow()/86400))\n'
-                 ' elseif verb=="DevCommand" then dev(p,arg)')
+    prepare_daily(server, local_review=local_review)
     replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')
     from arena_overlay import apply as apply_arena
     from nexus_overlay import apply as apply_nexus

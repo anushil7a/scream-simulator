@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Daily claims at first spawn, December 19, 2026
+
+Local rehearsal pair `8f7948662a0c`. Rollback `ea18a8d`. Supersedes the Hall limitation below.
+
+* In Studio the previous Hall gift opened with “Daily claims are unavailable here.” Both rehearsal worlds now use the same server handler. The gift and D-pad shortcut stay hidden without a supported server mode. Local claims last only for that session.
+* In separate zero-ID Studio sessions, clicking Daily and then Claim in each world took a fresh balance from 0 to 20 coins and set streak 1. Replaying the Hall request left it at 20. A client-supplied reward before the Overworld claim left it at 0. Independent source and visual reviews passed. Galaxy A06 emulation fit the collected state. Check small text and Close on a real phone.
+* The isolated QA builds share the claim day and streak. `tests/daily_signal_qa.py` failed against the old Hall and passed after the fix, including simulated Hall to Overworld to Hall handoff, duplicate rejection, UTC rollover and failed saves. No hosted travel or live saves tested. Keep release payouts disabled until older writers are drained and both places and rollback builds are verified together.
+
 ## Daily gift, beam fanfare and Nexus attendants, December 17, 2026
 
 Local rehearsal pair `f42d831e851e`. Previous checkpoint `700bffe`. These results supersede the earlier single 10-coin rehearsal and shop destinations below.

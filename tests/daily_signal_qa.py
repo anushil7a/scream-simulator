@@ -24,28 +24,48 @@ with tempfile.TemporaryDirectory() as directory:
     overworld, bootstrap = fixture(work / "qa-overworld", 123, 234, 345, isolated=True)
     hall, hall_bootstrap = fixture(work / "qa-hall", 123, 345, 234, hall=True, isolated=True)
     rollback, production = fixture(work / "release", UNIVERSE_ID, 115277690549844, HALL_ID)
-    _, local = fixture(work / "studio", 0, 0, 0)
-    assert QA_STORE in overworld and QA_STORE in hall and QA_STORE not in rollback
-    assert "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, true)" in bootstrap, "QA Overworld does not install a persistent daily claim"
-    assert "DailySignalClaim" not in hall_bootstrap and not list((work / "qa-hall/src").rglob("DailySignalClaim.luau"))
+    release_hall, production_hall = fixture(work / "release-hall", UNIVERSE_ID, HALL_ID, 115277690549844, hall=True)
+    local_profiles, local = fixture(work / "studio", 0, 0, 0)
+    local_hall_profiles, local_hall = fixture(work / "studio-hall", 0, 0, 0, hall=True)
+    assert f'GetDataStore("{QA_STORE}")' in overworld and f'GetDataStore("{QA_STORE}")' in hall
+    assert all(QA_STORE not in profiles for profiles in (rollback, release_hall, local_profiles, local_hall_profiles))
+    for role, source, persistent in (("QA Overworld", bootstrap, True), ("QA Hall", hall_bootstrap, True),
+                                     ("Local Overworld", local, False), ("Local Hall", local_hall, False)):
+        compact = "".join(source.split())
+        assert f'require(script.Parent.DailySignalClaim)(sessions,function()returnclosingend,state,xp,{str(persistent).lower()})' in compact, f"{role} does not install a daily claim"
+        assert f'SetAttribute("DailySignalMode","{"QA" if persistent else "local"}")' in compact, f"{role} does not advertise daily mode"
+        assert 'elseifverb=="ClaimDailySignal"andarg==nilandclaimDailySignalthenclaimDailySignal(p,math.floor(workspace:GetServerTimeNow()/86400))' in compact, f"{role} does not accept the server-timed menu action"
+        if persistent:
+            assert 'SetAttribute("StagedDailySignalDay",data.dailySignalDay)' in compact
+            assert 'SetAttribute("DailySignalStreak",data.dailySignalStreak)' in compact
     assert "Expedition)(stage, claimDailySignal," in bootstrap
     assert "function(player, message) state(player, message) end, true)" in bootstrap
-    assert 'SetAttribute("StagedDailySignalDay",data.dailySignalDay)' in bootstrap
-    assert 'SetAttribute("DailySignalStreak",data.dailySignalStreak)' in bootstrap
-    assert "local claimDailySignal = nil" in production and "DailySignalClaim" not in production and 'SetAttribute("DailySignalMode"' not in production
-    assert "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)" in local
-    assert 'SetAttribute("DailySignalMode", "local")' in local and 'SetAttribute("DailySignalMode", "QA")' in bootstrap
-    assert 'elseif verb=="ClaimDailySignal" and arg==nil and claimDailySignal then\n  claimDailySignal(p,math.floor(workspace:GetServerTimeNow()/86400))' in local and 'elseif verb=="ClaimDailySignal" and arg==nil and claimDailySignal then\n  claimDailySignal(p,math.floor(workspace:GetServerTimeNow()/86400))' in bootstrap
-    assert "ClaimDailySignal" not in hall_bootstrap
-    menu_dispatch = 'elseif verb=="ClaimDailySignal"' + bootstrap.split('elseif verb=="ClaimDailySignal"', 1)[1].split(' elseif verb=="DevCommand"', 1)[0]
+    for directory, source in (("release", production), ("release-hall", production_hall)):
+        assert "DailySignalClaim" not in source and 'SetAttribute("DailySignalMode"' not in source
+        assert not list((work / directory / "src").rglob("DailySignalClaim.luau"))
+    assert "local claimDailySignal = nil" in production
+    for directory, source in (("qa-hall", hall_bootstrap), ("studio-hall", local_hall), ("release-hall", production_hall)):
+        assert "script.Parent.Expedition" not in source
+        assert not list((work / directory / "src").rglob("Expedition.luau"))
+
+    def dispatch(source):
+        return 'elseif verb=="ClaimDailySignal"' + source.split('elseif verb=="ClaimDailySignal"', 1)[1].split('elseif verb=="DevCommand"', 1)[0]
+
+    menu_dispatch = dispatch(bootstrap)
+    hall_dispatch = dispatch(hall_bootstrap)
+    local_dispatch = dispatch(local)
+    local_hall_dispatch = dispatch(local_hall)
     claim = (work / "qa-overworld/src/ServerScriptService/DailySignalClaim.luau").read_text(encoding="utf-8")
-    xp_helper = bootstrap[bootstrap.index("local function xp("):bootstrap.index("local claimDailySignal=")]
-    assert claim == (work / "studio/src/ServerScriptService/DailySignalClaim.luau").read_text(encoding="utf-8")
+    xp_helper = bootstrap[bootstrap.index("local function xp("):bootstrap.index("local claimDailySignal")]
     amount = (work / "qa-overworld/src/ReplicatedStorage/Shared/DailySignalAmount.luau").read_text(encoding="utf-8")
-    assert amount == (work / "studio/src/ReplicatedStorage/Shared/DailySignalAmount.luau").read_text(encoding="utf-8")
-    for name in ("Profiles.luau", "Bootstrap.server.luau", "Expedition.luau", "DailySignalClaim.luau"):
-        subprocess.run(["luau-compile", str(work / "qa-overworld/src/ServerScriptService" / name)],
-                       check=True, stdout=subprocess.DEVNULL)
+    for directory in ("qa-overworld", "qa-hall", "studio", "studio-hall"):
+        assert claim == (work / directory / "src/ServerScriptService/DailySignalClaim.luau").read_text(encoding="utf-8")
+        assert amount == (work / directory / "src/ReplicatedStorage/Shared/DailySignalAmount.luau").read_text(encoding="utf-8")
+        for name in ("Profiles.luau", "Bootstrap.server.luau", "DailySignalClaim.luau"):
+            subprocess.run(["luau-compile", str(work / directory / "src/ServerScriptService" / name)],
+                           check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["luau-compile", str(work / "qa-overworld/src/ServerScriptService/Expedition.luau")],
+                   check=True, stdout=subprocess.DEVNULL)
 
 payload = 'local progression=require("../src/ReplicatedStorage/Shared/Progression")\n' + setup.replace("__LEASE__", lease).replace("local now=1000", "local now=86400*20").replace("Progression={Challenges={},Normalize=function(l,x)return l or 1,x or 0 end}","Progression=progression") + overworld + "\nend\n"
 payload += "local function loadHall(job)\n local game={JobId=job,GetService=function(_,name)return services[name]end}\n"
@@ -103,13 +123,30 @@ local function menuClaim(p,verb,arg)
  """ + menu_dispatch + """
  end
 end
+local function hallMenuClaim(p,verb,arg)
+ if false then return
+ """ + hall_dispatch + """
+ end
+end
+local function localHallMenuClaim(p,verb,arg)
+ local claimDailySignal=localClaim
+ if false then return
+ """ + local_hall_dispatch + """
+ end
+end
+local function localWorldMenuClaim(p,verb,arg)
+ local claimDailySignal=localClaim
+ if false then return
+ """ + local_dispatch + """
+ end
+end
 local function enter(data, writable)
  sessions[p]={data=data,canSave=writable,nextAutosaveAt=now+30}
  return sessions[p]
 end
 
 claimDailySignal(p, 20)
-local data, writable = world.Load(41)
+local data, writable = hall.Load(41)
 assert(writable)
 local session=enter(data,writable)
 for _,unavailable in ipairs({"testBaseline","flight","portalTransfer","saveDelayed","autosaveInFlight"}) do
@@ -122,29 +159,28 @@ closing=true
 claimDailySignal(p,20)
 assert(data.coins==0)
 closing=false
-claimDailySignal(p,20)
+hallMenuClaim(p,"ClaimDailySignal",{day=99,amount=50000})
+assert(data.coins==0 and data.dailySignalDay==nil,"Hall menu accepted a client-authored reward")
+hallMenuClaim(p,"ClaimDailySignal",nil)
 assert(data.coins==20 and data.dailySignalDay==20 and data.dailySignalStreak==1 and p.StagedDailySignalDay==20 and p.DailySignalStreak==1 and session.nextAutosaveAt==0)
 assert(notice:find("Saves with your progress",1,true))
 claimDailySignal(p,20)
 claimDailySignal(p,19)
-menuClaim(p,"ClaimDailySignal",nil)
+hallMenuClaim(p,"ClaimDailySignal",nil)
 assert(data.coins==20,"Duplicate or backward clock paid again")
 
 beforeFailures=3
-assert(not world.Save(41,data),"Pre-commit outage did not fail")
+assert(not hall.Save(41,data),"Pre-commit outage did not fail")
 assert(records.Player_41.coins==0 and records.Player_41.dailySignalDay==nil,"Outage committed half of the reward")
 claimDailySignal(p,20)
 assert(data.coins==20,"Retry paid before existing progress could save")
 afterFailures=1
-assert(world.Save(41,data,true),"Lost response did not reconcile")
+assert(hall.Save(41,data,true),"Lost response did not reconcile")
 assert(records.Player_41.coins==20 and records.Player_41.dailySignalDay==20 and records.Player_41.dailySignalStreak==1,"Save split wallet and claim")
-local inHall, hallCanSave=hall.Load(41,true)
-assert(hallCanSave and inHall.dailySignalDay==20 and inHall.coins==20 and inHall.dailySignalStreak==1,"QA Hall dropped daily claim")
-assert(hall.Save(41,inHall,true))
 data,writable=world.Load(41,true)
-assert(writable)
+assert(writable and data.dailySignalDay==20 and data.coins==20 and data.dailySignalStreak==1,"QA Overworld dropped Hall claim")
 enter(data,writable)
-claimDailySignal(p,20)
+menuClaim(p,"ClaimDailySignal",nil)
 assert(data.coins==20,"Same-day rejoin paid again")
 now=86400*21
 menuClaim(p,"ClaimDailySignal",{day=99,amount=50000})
@@ -153,6 +189,12 @@ menuClaim(p,"ClaimDailySignal",nil)
 claimDailySignal(p,21)
 assert(data.coins==20 and data.xp==50 and data.dailySignalDay==21 and data.dailySignalStreak==2,"UTC rollover did not pay streak XP")
 assert(world.Save(41,data,true))
+local inHall, hallCanSave=hall.Load(41,true)
+assert(hallCanSave and inHall.dailySignalDay==21 and inHall.coins==20 and inHall.xp==50 and inHall.dailySignalStreak==2,"QA Hall dropped Overworld claim")
+enter(inHall,hallCanSave)
+hallMenuClaim(p,"ClaimDailySignal",nil)
+assert(inHall.xp==50,"Return to Hall paid duplicate XP")
+assert(hall.Save(41,inHall,true))
 sessions[p]=nil
 claimDailySignal(p,21)
 assert(records.Player_41.coins==20 and records.Player_41.dailySignalDay==21 and records.Player_41.dailySignalStreak==2 and records.Player_41.xp==50,"Departed session modified its released profile")
@@ -211,13 +253,21 @@ assert(overflow.coins==171 and overflow.xp==0,"Max level chest was not converted
 local fullXP=world.Sanitize({coins=1000000000,level=1,dailySignalDay=56,dailySignalStreak=1,schemaVersion=4})
 enter(fullXP,true);claimDailySignal(p,57)
 assert(fullXP.coins==1000000000 and fullXP.xp==50 and fullXP.dailySignalStreak==2,"Full coin wallet incorrectly blocked XP-only reward")
-local rehearsal=world.Sanitize({coins=0,level=1})
-local rehearsalSession=enter(rehearsal,false)
-localClaim(p,60);localClaim(p,60);localClaim(p,61)
-assert(rehearsal.coins==20 and rehearsal.xp==50 and rehearsal.dailySignalDay==nil and rehearsal.dailySignalStreak==nil and rehearsalSession.dailySignalStreak==2,"Local rehearsal did not use the same claim rules or escaped its session")
-rehearsalSession.testBaseline={}
-localClaim(p,62)
-assert(rehearsalSession.dailySignalStreak==2,"Local test mode consumed a claim")
+for _, localMenuClaim in ipairs({localHallMenuClaim,localWorldMenuClaim}) do
+ local rehearsal=world.Sanitize({coins=0,level=1})
+ local rehearsalSession=enter(rehearsal,false)
+ local previousCalls=calls
+ now=86400*60
+ localMenuClaim(p,"ClaimDailySignal",nil);localMenuClaim(p,"ClaimDailySignal",nil)
+ now=86400*61
+ localMenuClaim(p,"ClaimDailySignal",nil)
+ assert(rehearsal.coins==20 and rehearsal.xp==50 and rehearsal.dailySignalDay==nil and rehearsal.dailySignalStreak==nil and rehearsalSession.dailySignalStreak==2,"Local rehearsal did not use the same claim rules or escaped its session")
+ rehearsalSession.testBaseline={}
+ now=86400*62
+ localMenuClaim(p,"ClaimDailySignal",nil)
+ assert(rehearsalSession.dailySignalStreak==2 and calls==previousCalls,"Local test mode consumed a claim or accessed persistence")
+ sessions[p]=nil
+end
 
 local oldProfile, oldCanSave=old.Load(41)
 assert(oldCanSave and oldProfile.coins==20 and oldProfile.dailySignalDay==nil and oldProfile.dailySignalStreak==nil and old.Save(41,oldProfile,true),
@@ -245,6 +295,6 @@ assert(temporary.coins==0 and temporary.dailySignalDay==nil,"Unavailable acquisi
 assert(world.Sanitize({dailySignalDay=21.5}).dailySignalDay==nil)
 assert(world.Sanitize({dailySignalDay=math.huge}).dailySignalDay==nil)
 assert(world.Sanitize({dailySignalDay=1000000}).dailySignalDay==nil)
-print("PASS streak tiers, chest, cap/conversion, local/QA availability, duplicate/backward clock, atomic outage/retry, cross-place rejoin, rollover and two incompatible writer controls")
+print("PASS streak tiers, chest, cap/conversion, local/QA availability in Hall and Overworld, Hall-first claim, shared ledger and cross-place duplicates, backward clock, atomic outage/retry, rollover and two incompatible writer controls")
 """
 run(payload)
