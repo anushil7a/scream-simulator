@@ -1,5 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## Gear decisions at a glance, December 19, 2026
+
+Local pair `d7b349911ea1`. Rollback `74aee7b` / `f0a55d97b640`. Open Menu → Gear. The old detached example could describe the equipped Megaphone even with the Micro-speaker first. Each available item now shows current and projected clear-shot DPS and range at the same level and 50% mic input. Removing an item previews no gear. A weaker choice says LOWER. Power is capped and does not stack. The numbers are examples, not live hits. Combat rules, prices and saved selections are unchanged.
+
+* In local Hall Studio, 1,000 temporary coins became 900 after the Megaphone and 700 after the Micro-speaker. Re-equipping the weaker item and removing it kept 700. The second card required a coordinate click because Studio's input helper could not distinguish repeated Card paths. At level 1 switching to the Micro-speaker showed 11.1 → 11.4 DPS and 21.54 → 22.08 studs. Wheel scrolling exposed the color pass control and locked gear. In the Overworld, Guide to Mar opened the route. The six level 100 examples passed on desktop and three simulated phone sizes.
+* The initial 142 px card exceeded the iPhone 7 window. The 116 px revision fits, keeps a 44 px action and separates WITH ITEM from the buy button. Verified starter comparison bounds and text in both worlds on desktop, Galaxy A06, iPhone 7, iPad 9, Xbox and two custom viewport sizes. Independent visual review approved the eight Hall views. Independent code review passed 624 simulated item cases. A reversed-results mutation is caught by ordered assertions.
+* Full local verification passed 342 commands with stable inputs, including 29 pure/synthetic suites, 180 mocked suites and 105 production compiles. Four focused suites rejected 108 negative controls. Private captures, probes and logs in `build/Gear22`. Check real phone touch and controller selection at TV distance separately. No live saves, purchases or Roblox uploads.
+* Next, open the Overworld Map at scroll zero. The map starts 245 px below the content origin in a 152 px A06 window and extends below the 464 px desktop window. Put the map in view while retaining the travel confirmation, route selection, guides and City Crest.
+
 ## Combat HUD and microphone guidance, December 19, 2026
 
 Local pair `f0a55d97b640`. Rollback `532fc5f` / `a7a51154fcb9`. Start with Beams OFF and no mic. The toggle shows the recovery step. A working mic restores the meter where space allows. If spawn protection or another action occupies the toggle, the separate warning stays available. Text accompanies the new blue OFF, amber ON, green firing and violet cooldown states. No voice capture, damage or timing changes.

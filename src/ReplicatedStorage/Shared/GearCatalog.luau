@@ -21,8 +21,11 @@ function Gear.Selected(data)
  if data.megaphoneOwned and data.megaphoneEquipped then return Gear.Get("Megaphone") end
 end
 function Gear.Multiplier(data) local item=Gear.Selected(data);return item and 1+item.bonus or 1 end
+function Gear.PowerLabel(item)
+ return string.format("+%d%%",math.floor(item.bonus*100+.5))
+end
 function Gear.BonusLabel(item)
- return string.format("Lv %d · +%d%% beam power · 100%% cap",item.level,math.floor(item.bonus*100+.5))
+ return string.format("Lv %d · %s beam power · 100%% cap",item.level,Gear.PowerLabel(item))
 end
 function Gear.Sanitize(data,raw)
  data.gearOwned={}

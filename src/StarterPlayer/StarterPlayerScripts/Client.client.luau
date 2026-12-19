@@ -3140,6 +3140,12 @@ render=function()
   local selectedGear=Config.Gear.Selected(data)
   local sidebarGear=academy.sidebarMenu==true
   local compactGear=not sidebarGear and narrow and gui.AbsoluteSize.X>=500
+  -- Compare a steady, clear shot at the same level and input. Gear replaces rather than stacks.
+  local function gearResult(multiplier)
+   local stats=Config.VoiceCombat.Stats(data.level,.5,false,false,multiplier)
+   return string.format("%.1f DPS · %.2f studs",sustainedRules.ContactDps(stats.maxDps,stats.power),stats.range)
+  end
+  local current=sustainedRules and gearResult(Config.Gear.Multiplier(data))
   local function gearCard(item,starter)
    local owned=Config.Gear.Owned(data,item.id)
    local locked=data.level<item.level
@@ -3156,19 +3162,51 @@ render=function()
     or coinAction=="quest" and ("VIEW QUEST\n"..shortfall)
     or coinAction=="soloQuest" and ("SOLO QUEST\n"..shortfall)
     or remaining>0 and shortfall or ("BUY & EQUIP\n"..item.price.." COINS")
-   local c=card(sidebarGear and 96 or compactGear and 72 or narrow and 116 or 110)
-   label(c,string.upper(item.name),UDim2.new(1,sidebarGear and -142 or narrow and -168 or -28,0,sidebarGear and 38 or compactGear and 20 or narrow and 44 or 28),
-    UDim2.fromOffset(sidebarGear and 12 or 15,6),sidebarGear and (gui.AbsoluteSize.X<480 and 12 or 14) or 16,gold)
+   local compare=sustainedRules and not locked
+   local stacked=compare and academy.menuContentWidth()<470
+   local wide=sustainedRules and not narrow
+   local header=wide and 64 or sidebarGear and 96 or compactGear and 72 or narrow and 116 or 82
+   local c=card(header+(compare and (stacked and 82 or 52) or 0))
+   local left=wide and 98 or sidebarGear and 12 or 15
+   if wide then
+    local tile=frame(c,"Power",UDim2.fromOffset(78,48),UDim2.fromOffset(10,8),Color3.fromRGB(27,64,116))
+    local power=label(tile,Config.Gear.PowerLabel(item),UDim2.fromOffset(78,26),UDim2.fromOffset(0,2),22,gold)
+    power.Font=Enum.Font.GothamBlack;power.TextXAlignment=Enum.TextXAlignment.Center
+    label(tile,"BEAM POWER",UDim2.fromOffset(72,16),UDim2.fromOffset(6,28),10,Color3.fromRGB(168,224,255)).Font=Enum.Font.GothamBold
+   end
+   local heading=label(c,string.upper(item.name),UDim2.new(1,-left-(sidebarGear and 130 or 153),0,wide and 22 or sidebarGear and 38 or compactGear and 20 or narrow and 44 or 28),
+    UDim2.fromOffset(left,6),sidebarGear and (gui.AbsoluteSize.X<480 and 12 or 14) or 16,gold)
+   if sustainedRules then heading.Font=wide and Enum.Font.GothamBlack or Enum.Font.GothamBold end
    local status=equipped and "Equipped · " or owned and "Owned · " or not canBuy and (item.price.." coins · ") or ""
-   local detail=Config.Gear.BonusLabel(item).."\n"..status..data.coins.." coins in wallet"
+   local detail=(wide and ("Lv "..item.level.." · ") or Config.Gear.BonusLabel(item).."\n")..status..data.coins.." coins in wallet"
    if starterGuidance then
     detail..=Config.ResonanceLayout and "\nEarn coins from PvP KOs" or coinAction=="claim" and "\nClaim coins in Quests" or coinAction=="guide" and "\nEarn coins with Mar's quests" or coinAction=="objective" and "\nFollow your current quest" or coinAction=="quest" and "\nOpen an unlocked quest" or coinAction=="soloQuest" and "\nSolo option for earning coins" or "\nEarn coins from training or quests"
    end
-   label(c,detail,UDim2.new(1,(sidebarGear or narrow and not compactGear) and -28 or -170,0,sidebarGear and 44 or compactGear and 42 or 48),
-    UDim2.fromOffset(sidebarGear and 12 or 15,sidebarGear and 50 or compactGear and 26 or narrow and 57 or 34),sidebarGear and 12 or 13)
+   label(c,detail,UDim2.new(1,wide and -254 or (sidebarGear or narrow and not compactGear) and -28 or -170,0,wide and 32 or sidebarGear and 44 or compactGear and 42 or 48),
+    UDim2.fromOffset(left,wide and 28 or sidebarGear and 50 or compactGear and 26 or narrow and 57 or 34),sidebarGear and 12 or 13)
+   if compare then
+    local lower=selectedGear and selectedGear.bonus>item.bonus
+    local after=equipped and 1 or 1+item.bonus
+    local accent=(equipped or lower) and Color3.fromRGB(255,184,116) or Color3.fromRGB(99,244,201)
+    local band=frame(c,"GearComparison",UDim2.new(1,-20,0,stacked and 74 or 46),UDim2.fromOffset(10,header),Color3.fromRGB(11,23,48))
+    label(band,stacked and "50% MIC · CLEAR SHOT" or "50% MIC\nCLEAR SHOT",UDim2.new(stacked and 1 or 0,stacked and -20 or 80,0,stacked and 21 or 46),UDim2.fromOffset(10,0),11,Color3.fromRGB(140,196,255)).Font=Enum.Font.GothamBold
+    local function column(second,caption,value,color)
+     local y=second and 47 or 21
+     local x=second and .5 or 0
+     local inset=second and 42 or 92
+     local key=label(band,caption,stacked and UDim2.fromOffset(64,26) or UDim2.new(.5,-54,0,18),
+      stacked and UDim2.fromOffset(10,y) or UDim2.new(x,inset,0,4),11,color)
+     key.Font=Enum.Font.GothamBold
+     local stat=label(band,value,stacked and UDim2.new(1,-81,0,26) or UDim2.new(.5,-48,0,23),
+      stacked and UDim2.fromOffset(74,y) or UDim2.new(x,inset,0,19),stacked and (sidebarGear and 10 or 12) or 14,color)
+     stat.Font=second and Enum.Font.GothamBold or Enum.Font.GothamMedium
+    end
+    column(false,"NOW",current,Color3.fromRGB(213,225,255))
+    column(true,equipped and "WITHOUT" or lower and "LOWER" or "WITH ITEM",gearResult(after),accent)
+   end
    local buttonWidth=sidebarGear and 112 or 135
    local control
-   control=button(c,item.id,stateText,UDim2.fromOffset(buttonWidth,44),UDim2.new(1,-buttonWidth-14,0,(sidebarGear or narrow) and 6 or 50),function(input)
+   control=button(c,item.id,stateText,UDim2.fromOffset(buttonWidth,44),UDim2.new(1,-buttonWidth-14,0,(sidebarGear or narrow) and 6 or wide and 10 or 18),function(input)
     if canAct then
      action:FireServer("Gear",{id=item.id,intent=canBuy and "buy" or equipped and "unequip" or "equip"});return
     end
@@ -3199,6 +3237,11 @@ render=function()
      else academy.selectGuide("mar","gardens");closeMenu() end
     end
    end)
+   if canAct or coinAction then
+    control.BackgroundColor3=canBuy and gold or Color3.fromRGB(40,92,190)
+    if canBuy then control.TextColor3=Color3.fromRGB(15,29,56) end
+   end
+   control.TextSize=sidebarGear and 11 or 13
    control.Interactable=canAct or coinAction~=nil
    if not control.Interactable then control.TextColor3=muted end
   end
@@ -3206,13 +3249,8 @@ render=function()
   local nextUpgrade=academy.nextGearUpgrade
   if nextUpgrade then gearCard(nextUpgrade,false) end
   if starter then gearCard(starter,true) end
-  local previewGear=selectedGear or starter
-  if sustainedRules and previewGear then
-   local noGear=Config.VoiceCombat.Stats(data.level,.5,false,false,1)
-   local geared=Config.VoiceCombat.Stats(data.level,.5,false,false,1+previewGear.bonus)
-   info(string.format("AT 50%% MIC INPUT · CLEAR SHOT\nNo gear: %.2f studs · %.1f DPS\n%s: %.2f studs · %.1f DPS\nGear boosts beams after your voice starts the attack.",
-    noGear.range,sustainedRules.ContactDps(noGear.maxDps,noGear.power),
-    previewGear.name,geared.range,sustainedRules.ContactDps(geared.maxDps,geared.power)),narrow and 154 or 116)
+  if sustainedRules then
+   info("Equipped: "..(selectedGear and selectedGear.name or "None").."\nGear boosts power after your voice starts the attack. Power caps at 100%.",76)
   end
   shopUsed=true;ShopUI.ColorMixer(data,{card=card,frame=frame,label=label,button=button},action)
   if not sustainedRules then

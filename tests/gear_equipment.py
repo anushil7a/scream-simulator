@@ -181,6 +181,7 @@ local function renderStyle(data,narrow,width,window)
  local gui={AbsoluteSize={X=width or (narrow and 390 or 1280)}}
  local title,subtitle={},{}
  local gold,muted='gold','muted'
+ local Color3={fromRGB=function()return {} end}
  local cards,buttons,sent,links={},{},{},{}
  local academy={NavigationCatalog={Resolve=function(kind,id)
   if data.noCity then return end

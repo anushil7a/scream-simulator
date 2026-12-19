@@ -32,7 +32,7 @@ local function signal()
  function s:Fire(...)for _,c in ipairs(self.items)do if c.Connected then c.fn(...)end end end;return s
 end
 local UIS={InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
-local Enum={UserInputType={MouseButton1=1,Touch=2,MouseMovement=3,Keyboard=4},Font={GothamBold=1}}
+local Enum={UserInputType={MouseButton1=1,Touch=2,MouseMovement=3,Keyboard=4},Font={GothamBold=1,GothamMedium=2,GothamBlack=3},TextXAlignment={Center=1}}
 local UDim2={new=function(sx,ox,sy,oy)return {X={Scale=sx or 0,Offset=ox or 0},Y={Scale=sy or 0,Offset=oy or 0}}end,fromOffset=function(x,y)return {X={Offset=x},Y={Offset=y}}end}
 local ColorSequence={new=function(...)return {...}end};local ColorSequenceKeypoint={new=function(...)return {...}end}
 local nodes,frames,buttons,actions,labels={},{},{},{},{}
@@ -41,7 +41,7 @@ local Instance={new=node};local ui={}
 ui.card=function(h)local n=node('Frame');n.height=h;return n end
 ui.frame=function(parent,name,size,pos,color)local n=node('Frame');n.Name=name;n.Size=size;n.Position=pos;n.Parent=parent;n.BackgroundColor3=color;frames[name]=n;return n end
 ui.label=function(parent,text,size,pos)local n=node('TextLabel');n.Text=text;n.Size=size;n.Position=pos;n.Parent=parent;table.insert(labels,n);return n end
-ui.button=function(parent,name,text,size,pos,fn)local n=node('TextButton');n.call=fn;n.Text=text;buttons[name]=n;return n end
+ui.button=function(parent,name,text,size,pos,fn)local n=node('TextButton');n.Parent=parent;n.call=fn;n.Text=text;buttons[name]=n;return n end
 local action={FireServer=function(_,verb,arg)table.insert(actions,{verb,arg})end}
 local Shop={};local connections,timers={},{};local priceViews={};local generation=0
 local accent=Color3.fromRGB(79,225,255);local violet,ink,soft=accent,accent,accent
@@ -208,20 +208,20 @@ if not args.baseline:
  client=read('src/StarterPlayer/StarterPlayerScripts/Client.client.luau')
  a=client.index(' elseif selected=="Style" then\n',client.index('render=function()'))
  style=client[client.index('\n',a)+1:client.index(' elseif selected=="Map" then',a)]
- stronger_gear=client[client.index('function academy.hasStrongerGear('):client.index('local function toggleTab(')]
+ stronger_gear=client[client.index('function academy.gearUpgrade('):client.index('local function toggleTab(')]
  style_setup=r"""
 local title,subtitle={},{};local gold=accent;local infoTexts={};local narrow=false
 local gui={AbsoluteSize={X=390}}
 local card,frame,label,button=ui.card,ui.frame,ui.label,ui.button
 local function info(text)table.insert(infoTexts,text)end
 local ShopUI={ColorMixer=function(data,ui,action)end}
-local academy={starterCoinAction=function()end}
+local academy={starterCoinAction=function()end,menuContentWidth=function()return gui.AbsoluteSize.X-64 end}
 Config.Gear=require("../src/ReplicatedStorage/Shared/GearCatalog");Config.MegaphonePrice=100;Config.MicroSpeakerPrice=200;Config.MovementPassId=0
 Config.VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat")
 local sustainedRules=require("../src/ReplicatedStorage/Shared/SustainedAttack")
 """+stronger_gear+r"""
 local function renderStyle(data)
- buttons={};actions={};labels={};infoTexts={}
+ buttons={};actions={};labels={};infoTexts={};academy.nextGearUpgrade=academy.gearUpgrade(data)
 """
  style_checks=r"""
 end
@@ -240,23 +240,52 @@ for _,small in ipairs({false,true})do
   end
  end
 end
-renderStyle({level=1,coins=100,aura='Gold'})
-local intro=table.concat(infoTexts,'\n')
-check(intro:find('AT 50% MIC INPUT',1,true) and intro:find('No gear: 21.00 studs · 10.9 DPS',1,true)
- and intro:find('Academy Megaphone: 21.54 studs · 11.1 DPS',1,true),'Starter gear preview did not reflect actual range and damage')
-check(intro:find('after your voice starts the attack',1,true),'Preview implies that gear can start the beam')
-renderStyle({level=15,coins=0,aura='Gold',gearOwned={MosaicMic=true},gearEquipped='MosaicMic'})
-local chosen=table.concat(infoTexts,'\n')
-check(chosen:find('Mosaic Studio Mic:',1,true) and not chosen:find('Academy Megaphone:',1,true),'Equipped gear did not replace the starter preview')
+local function preview(id)
+ local result={}
+ for _,l in ipairs(labels) do
+  if l.Parent and l.Parent.Parent==buttons[id].Parent then table.insert(result,l.Text) end
+ end
+ return table.concat(result,'\n')
+end
+for _,width in ipairs({390,705,1280}) do
+ gui.AbsoluteSize.X=width;narrow=width<644
+ renderStyle({level=1,coins=100,aura='Gold'})
+ local first=preview('Megaphone')
+ if not narrow then
+  check(first:find('+6%',1,true) and first:find('BEAM POWER',1,true) and preview('MicroSpeaker'):find('+12%',1,true),'Bonus badge did not match item')
+  check(buttons.Megaphone.Parent.height<=118,'First upgrade comparison clipped on iPhone 7')
+ end
+ check(first:find('50% MIC',1,true) and first:find('CLEAR SHOT',1,true)
+  and first:find('NOW\n10.9 DPS · 21.00 studs\nWITH ITEM\n11.1 DPS · 21.54 studs',1,true),'Starter gear preview did not reflect actual range and damage')
+ check(table.concat(infoTexts,'\n'):find('after your voice starts the attack',1,true),'Preview implies that gear can start the beam')
+ check(not preview('MosaicMic'):find('DPS',1,true),'Locked gear previewed unreachable stats')
+ renderStyle({level=1,coins=80,aura='Gold',megaphoneOwned=true,megaphoneEquipped=true})
+ local nextItem=preview('MicroSpeaker')
+ check(nextItem:find('NOW\n11.1 DPS · 21.54 studs\nWITH ITEM\n11.4 DPS · 22.08 studs',1,true)
+  and not nextItem:find('10.9 DPS',1,true),'Upgrade did not compare equipped gear to the new item')
+ local remove=preview('Megaphone')
+ check(remove:find('NOW\n11.1 DPS · 21.54 studs\nWITHOUT\n10.9 DPS · 21.00 studs',1,true),'Removal did not preview unmodified stats')
+ renderStyle({level=15,coins=0,aura='Gold',gearOwned={MosaicMic=true},gearEquipped='MosaicMic',amplifierOwned=true})
+ local weaker=preview('MicroSpeaker')
+ check(weaker:find('NOW\n15.7 DPS · 25.26 studs\nLOWER\n15.3 DPS · 24.66 studs',1,true),'Weaker item hid a reduction')
+ check(#actions==0,'Preview sent an action')
+end
 sustainedRules=nil
 renderStyle({level=1,coins=0,aura='Gold'})
-check(not table.concat(infoTexts,'\n'):find(' DPS',1,true),'Legacy gear advertised sustained DPS')
+check(not preview('Megaphone'):find('DPS',1,true) and not table.concat(infoTexts,'\n'):find(' DPS',1,true),'Legacy gear advertised sustained DPS')
 print('PASS '..checks..' actual Style renderer assertions; narrow/wide mocks only')
 """
  style_code=setup+style_setup+style+style_checks
  run(style_code)
  if args.negative_controls:
-  run(style_code.replace('1+previewGear.bonus','1'),'Starter gear preview did not reflect actual range and damage')
-  run(style_code.replace('local previewGear=selectedGear or starter','local previewGear=starter'),'Equipped gear did not replace the starter preview')
+  run(style_code.replace('Config.Gear.PowerLabel(item)','"+6%"'),'Bonus badge did not match item')
+  run(style_code.replace('wide and 64 or','wide and 96 or'),'First upgrade comparison clipped on iPhone 7')
+  run(style_code.replace('1+item.bonus','1'),'Starter gear preview did not reflect actual range and damage')
+  swapped=style_code.replace('gearResult(after),accent','current,accent').replace('"NOW",current,','"NOW",gearResult(after),')
+  run(swapped,'Starter gear preview did not reflect actual range and damage')
+  run(style_code.replace('Config.Gear.Multiplier(data)','1'),'Upgrade did not compare equipped gear to the new item')
+  run(style_code.replace('equipped and 1 or 1+item.bonus','1+item.bonus'),'Removal did not preview unmodified stats')
+  run(style_code.replace('"LOWER"','"EQUIP"'),'Weaker item hid a reduction')
+  run(style_code.replace('sustainedRules and not locked','sustainedRules'),'Locked gear previewed unreachable stats')
   run(style_code.replace('action:FireServer("SetAura","Gold")','action:FireServer("SetAura","Blue")'),'Base card selects wrong aura')
   run(style_code.replace('data.aura~="Gold" and not data.useCustomColor','false'),'Legacy current selection notice incorrect')
