@@ -19,7 +19,7 @@ local function label(c,text,size,pos)table.insert(c.children,{text=text,size=siz
 local function button(c,id,text,size,pos,callback)table.insert(c.children,{text=text,size=size,pos=pos,button=true,callback=callback});return {}end
 local nextTab
 local function toggleTab(tab)nextTab=tab end
-local function info(text)table.insert(messages,text)end
+local function info(text)table.insert(messages,text);return {} end
 local gui={AbsoluteSize={Y=600}}
 local preview
 local academy={beamColor=function()return gold end,menuContentWidth=function()return 620 end,

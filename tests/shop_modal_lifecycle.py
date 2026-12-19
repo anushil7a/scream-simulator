@@ -377,7 +377,7 @@ else:
    ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")','true', 'Quest guide focus: claim -> action'),
    (' or focused.Name=="WorldTravel"','', 'World travel focus: Quests / same -> tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Style"','World travel focus: Map / same -> tab'),
-   ('if selected=="Screams" or selected=="Quests" or (selected=="Map"', 'if selected=="Quests" or (selected=="Map"', 'Beam resize lost the visible sound action'),
+   ('or selected=="Screams" or selected=="Quests" or (selected=="Map"', 'or selected=="Quests" or (selected=="Map"', 'Beam resize lost the visible sound action'),
    ('or (selected=="Map" and actionFocus=="WorldTravel")','', 'Nexus Map resize clipped the focused travel button'),
    ('y=math.clamp(y,math.min(top,bottom-content.AbsoluteWindowSize.Y),top)','do end','Quest guide scroll: reward inserted -> 400'),
    ('GuiService.SelectedObject==actionToReveal and academy.gamepad','academy.gamepad','Quest guide scroll: change focus -> 444'),

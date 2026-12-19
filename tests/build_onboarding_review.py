@@ -72,7 +72,11 @@ local function check(ok,message) assert(ok,message);fixtureChecks+=1 end
 local function settle() Run.RenderStepped:Wait();Run.RenderStepped:Wait();task.wait(.2) end
 local function checkAudioFits()
  for _,name in ipairs({"AttackAudio","GameplayAudio"}) do
-  check(fixtureCallbacks[name].button.TextFits,"Audio button allocation clips "..name)
+  local control=fixtureCallbacks[name].button
+  local top=control.AbsolutePosition.Y-content.AbsolutePosition.Y
+  check(control.TextFits and control.AbsoluteSize.Y>=44,"Audio button clips or has a small target "..name)
+  check(top>=-1 and top+control.AbsoluteSize.Y<=content.AbsoluteWindowSize.Y+1,"Audio button offscreen on open "..name)
+  check(control.Parent.Name=="AudioSettings","Audio action escaped its section")
  end
 end
 local function awaitAttack()
@@ -135,14 +139,16 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  observe("settings");checkAudioFits()
  for _,level in ipairs({"LOW","OFF","NORMAL"}) do
   press("AttackAudio");check(attackAudio.level==level,"Wrong audio level")
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Wrong beam label");checkAudioFits()
-  modal.Visible=false;selected="Settings";modal.Visible=true;render();settle()
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Reopen reset beam level");checkAudioFits()
+  check(fixtureCallbacks.AttackAudio.button.Text==level,"Wrong beam label");checkAudioFits()
+  local previous=fixtureCallbacks.AttackAudio.button
+  closeMenu();toggleTab("Settings",true);settle()
+  check(previous~=fixtureCallbacks.AttackAudio.button,"Reopen did not replace sound controls")
+  check(fixtureCallbacks.AttackAudio.button.Text==level,"Reopen reset beam level");checkAudioFits()
  end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  press("GameplayAudio");check(not gameplayAudio.enabled,"Gameplay cues not OFF")
- check(fixtureCallbacks.GameplayAudio.button.Text=="GAMEPLAY SFX: OFF","Pending upload masks OFF")
- render();settle();check(fixtureCallbacks.GameplayAudio.button.Text=="GAMEPLAY SFX: OFF","Reopen masks cue OFF")
+ check(fixtureCallbacks.GameplayAudio.button.Text=="OFF","Pending upload masks OFF")
+ closeMenu();toggleTab("Settings",true);settle();check(fixtureCallbacks.GameplayAudio.button.Text=="OFF","Reopen masks cue OFF")
  observe("settings-audio-cycle");modal.Visible=false
 end
 -- Input loss must not introduce a setup wall or arm on recovery.

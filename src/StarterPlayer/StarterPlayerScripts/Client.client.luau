@@ -2910,7 +2910,7 @@ local function menuKey()
   local starterAction,starterQuest=academy.starterCoinAction(data)
   fields={gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
  elseif selected=="Shop" then fields={maxLevel=data.level and data.level>=Config.MaxLevel,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),spectrum=data.spectrumPass,movement=data.movementPass,encore=data.encorePass,afterimage=data.afterimagePass,cityGlow=data.cityGlowPass,signalDeck=data.signalDeckPass,cityCrest=data.cityCrestPass,pulseFrame=data.pulseFramePass,routeLights=data.routeLightsPass,harborBadge=data.harborBadgePass,sprintRibbon=data.sprintRibbonPass,inventory=data.shop and data.shop.inventory,ends=data.shop and data.shop.ends,ready=data.shop and data.shop.ready,saving=data.savingAvailable}
- elseif selected=="Settings" then fields={input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
+ elseif selected=="Settings" then fields={short=gui.AbsoluteSize.Y<360,input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
  elseif selected=="Map" then fields={level=data.level,height=gui.AbsoluteSize.Y,cityCrest=data.cityCrestPass,hallPortal=typeof(academy.hallPortalPosition)=="Vector3"}
  else fields={} end
  return selected..":"..gui.AbsoluteSize.X..":"..content.Size.X.Offset..":"..tostring(academy.sidebarMenu==true)..":"..game:GetService("HttpService"):JSONEncode(fields)
@@ -2946,7 +2946,7 @@ render=function()
   -- Move focus before the selected card is destroyed and Roblox picks a neighboring tab.
   if focused and focused:IsDescendantOf(content) then
    local sameQuestGuide=sameTab and selected=="Quests" and (string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")
-   if (restoreAction or sameQuestGuide) and focused:IsA("GuiButton") then actionFocus=focused.Name end
+   if (restoreAction or sameQuestGuide) and (focused:IsA("GuiButton") or selected=="Settings" and focused:IsA("Frame")) then actionFocus=focused.Name end
    GuiService.SelectedObject=tabs[selected]
   end
  end
@@ -3384,16 +3384,76 @@ render=function()
   end
   end
  else
-  title.Text="SETTINGS & CONTROLS";subtitle.Text="Controls, voice & audio"
-  if academy.damageReadout.available then
-   local recapCard=card(74);local recapToggle
-   local function recapLabel() return "COMBAT STATS: "..(academy.damageReadout.enabled and "ON" or "OFF") end
-   recapToggle=button(recapCard,"CombatStats",recapLabel(),UDim2.new(1,-24,0,44),UDim2.fromOffset(12,6),function()
-    academy.damageReadout:SetEnabled(not academy.damageReadout.enabled);recapToggle.Text=recapLabel()
-   end)
-   local note=label(recapCard,"Live DPS and fight total · this session",UDim2.new(1,-24,0,20),UDim2.fromOffset(12,50),12,muted)
-   note.TextXAlignment=Enum.TextXAlignment.Center
+  title.Text="SETTINGS & CONTROLS";subtitle.Text="Audio, display, microphone and controls"
+  local width=academy.menuContentWidth()-8
+  local tight=gui.AbsoluteSize.Y<360 and width>=440
+  local chip=width<350 and 84 or 112
+  local helpSize=width>=540 and not tight and 13 or 12
+  local group,y
+  local function section(name,heading,tip,accent)
+   y=tight and 24 or 32
+   group=card(y);group.Name=name
+   label(group,heading,UDim2.new(1,-26,0,y),UDim2.fromOffset(13,0),14,accent).Font=Enum.Font.GothamBlack
+   if width>=360 then
+    local hint=label(group,tip,UDim2.new(1,-148,0,y),UDim2.fromOffset(134,0),helpSize,muted)
+    hint.TextXAlignment=Enum.TextXAlignment.Right
+   end
   end
+  local function setting(name,caption,hint,read,change)
+   local available=width-chip-36
+   local hintHeight=TextService:GetTextSize(hint,helpSize,Enum.Font.GothamMedium,Vector2.new(available,1000)).Y
+   local h=math.max(tight and 47 or 58,hintHeight+28)
+   local top=y+math.floor((h-hintHeight-20)/2)
+   label(group,caption,UDim2.fromOffset(available,20),UDim2.fromOffset(13,top),width<350 and 13 or 15).Font=Enum.Font.GothamBold
+   label(group,hint,UDim2.fromOffset(available,hintHeight+2),UDim2.fromOffset(13,top+20),helpSize,muted)
+   local control
+   local function refresh()
+    local value=read()
+    local off=value=="OFF" or value=="0%"
+    control.Text=value
+    control.TextColor3=off and white or dark
+    control.BackgroundColor3=off and Color3.fromRGB(50,73,111) or value=="LOW" and gold or Color3.fromRGB(102,225,216)
+   end
+   control=button(group,name,"",UDim2.fromOffset(chip,44),UDim2.new(1,-chip-12,0,y+math.floor((h-44)/2)),function()
+    if GuiService.MenuIsOpen then return end
+    change();refresh()
+   end)
+   control.TextSize=width<350 and 12 or 14
+   refresh()
+   y+=h
+   group.Size=UDim2.new(1,-8,0,y+(tight and 0 or 4))
+  end
+  section("AudioSettings","AUDIO",tight and "Scroll for display and voice" or "Select a value to change it",Color3.fromRGB(115,231,245))
+  setting("AttackAudio","Beam sounds","All styles, including starter · This visit",function() return attackAudio.level end,function()
+   attackAudio:SetLevel(attackAudio.level=="NORMAL" and "LOW" or attackAudio.level=="LOW" and "OFF" or "NORMAL")
+  end)
+  setting("GameplayAudio","Game sounds","Launches, boss cues, clicks and rewards · This visit",function() return gameplayAudio.enabled and "LOW" or "OFF" end,function()
+   gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext()
+  end)
+  if not Config.ResonanceLayout then
+   setting("Volume","City audio","Surf and street music",function() return math.floor(data.settings.volume*100).."%" end,function()
+    action:FireServer("SetSettings",{volume=data.settings.volume>=.99 and 0 or math.min(1,data.settings.volume+.25)})
+   end)
+  end
+  section("DisplaySettings","DISPLAY","Combat warnings stay visible",gold)
+  setting("ReducedFX","Reduced effects","Less camera shake and lighter beam effects",function() return data.settings.reducedShake and "ON" or "OFF" end,function()
+   action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake})
+  end)
+  if academy.damageReadout.available then
+   setting("CombatStats","Combat stats","Live DPS and fight total · This visit",function() return academy.damageReadout.enabled and "ON" or "OFF" end,function()
+    academy.damageReadout:SetEnabled(not academy.damageReadout.enabled)
+   end)
+  end
+  local function hud(key,caption,hint)
+   setting(key,caption,hint.." · This visit",function() return academy[key] and "OFF" or "ON" end,function()
+    academy[key]=not academy[key]
+   end)
+  end
+  if not academy.hideMap then
+   hud("hideQuestHUD","Quest tracker","Current objective and progress")
+   hud("hideHUDMap","Minimap","Full map stays in Menu")
+  end
+  hud("hideSafeStatus","Safe status","Safe zone indicator")
   local touch=UIS.PreferredInput==Enum.PreferredInput.Touch
   local gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
   local attackHelp
@@ -3402,72 +3462,50 @@ render=function()
    attackHelp=string.format("Beams start OFF. BEAMS ON: normal speech can fire attacks. Aim and speak (%.0fs max, %.0fs cooldown).\n%s to toggle. OFF: voice chat is unchanged. Go quiet before each beam.",sustainedRules.MaxDuration,sustainedRules.Cooldown,toggleBinding)
   elseif gamepad then attackHelp="Hold RB/R1, speak into your mic, then release to fire through the center reticle."
   else attackHelp=touch and "Hold BEAM, speak into your mic, then release to fire toward the center of your view." or "Hold E / BEAM, speak into your mic, then release to fire toward your aim." end
-  info(attackHelp)
-  info("VOICE SAFETY\nAvoid profanity. Rules vary by rating and settings. No harassment, threats or hate speech. Violations may restrict voice or your account.\nRoblox may record voice for moderation. Beams read volume, not words. Stopping attacks does not mute voice. Mute yourself or others in Roblox. Use Report Abuse for violations.",100)
+  -- Controller navigation needs selectable stops beyond the final switch, even without Retry.
+  local helpIndex=0
+  local function help(text,height)
+   local c=info(text,height)
+   if gamepad then
+    helpIndex+=1
+    c.Name="SettingsHelp"..helpIndex
+    c.Selectable=true
+   end
+  end
+  help(attackHelp)
+  help("VOICE SAFETY\nAvoid profanity. Rules vary by rating and settings. No harassment, threats or hate speech. Violations may restrict voice or your account.\nRoblox may record voice for moderation. Beams read volume, not words. Stopping attacks does not mute voice. Mute yourself or others in Roblox. Use Report Abuse for violations.",100)
   local hallPortal=Config.ResonanceTravel and "overworld portal" or "training portal"
   local hallReturn=Config.ResonanceLayout and not Config.ResonanceTravel and "\nTraining Landing: use Return to arena." or ""
   if gamepad then
-   info(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge · %.0fs arena cooldown\nHold L3 while moving to sprint for up to %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
+   help(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge · %.0fs arena cooldown\nHold L3 while moving to sprint for up to %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
    local worldHelp=Config.ResonanceLayout and ("Follow the cyan signs and use the "..hallPortal.." prompt.") or "LT/L2: talk near a resident. Follow the quest prompts."
-   info(worldHelp..hallReturn.."\nY/Triangle: menu · B/Circle: close",80)
-   info("HEADSET SETUP\nUse an age-checked 13+ Roblox account in a supported region. In Roblox’s in-experience Settings, turn on Voice Chat or choose Join Voice if shown. Unmute in Roblox and on your headset, then turn Beams on.",90)
+   help(worldHelp..hallReturn.."\nY/Triangle: menu · B/Circle: close",80)
+   help("HEADSET SETUP\nUse an age-checked 13+ Roblox account in a supported region. In Roblox’s in-experience Settings, turn on Voice Chat or choose Join Voice if shown. Unmute in Roblox and on your headset, then turn Beams on.",90)
   else
    local direction=touch and "move to choose a direction" or "W/A/S/D"
-   info(string.format("Third-person camera\n%s: dodge (%s) · %.0fs arena cooldown\n%s: %.0fs moving sprint; %.0fs rest when empty. Refill starts after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
+   help(string.format("Third-person camera\n%s: dodge (%s) · %.0fs arena cooldown\n%s: %.0fs moving sprint; %.0fs rest when empty. Refill starts after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
    if Config.ResonanceLayout then
-    info((touch and ("Touch and hold the "..hallPortal.." prompt. Follow the cyan signs around the Hall.")
+    help((touch and ("Touch and hold the "..hallPortal.." prompt. Follow the cyan signs around the Hall.")
      or ("F: hold at the "..hallPortal.." · B: toggle menu"))..hallReturn,touch and 80 or 54)
    else
-    info(touch and "Tap TALK near a resident. Follow the on-screen quest prompts. Tap MENU to open the tabs or X to close them." or "T: talk · F: quest interactions · M: map · B: toggle menu",touch and 80 or 54)
+    help(touch and "Tap TALK near a resident. Follow the on-screen quest prompts. Tap MENU to open the tabs or X to close them." or "T: talk · F: quest interactions · M: map · B: toggle menu",touch and 80 or 54)
    end
   end
-  info("MICROPHONE\n"..mic.status,60)
+  help("MICROPHONE\n"..mic.status,60)
   if not mic.eligible and not mic.checkPending then
    local accessCard=card(64)
    button(accessCard,"RetryVoiceAccess","RETRY VOICE ACCESS",UDim2.new(1,-24,0,44),UDim2.fromOffset(12,10),function()
     if not mic.eligible and not mic.checkPending then mic:Check() end
    end)
   end
-  if not Config.ResonanceLayout then
-   local c=card(58);button(c,"Volume","CITY AUDIO: "..math.floor(data.settings.volume*100).."%",UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{volume=data.settings.volume>=.99 and 0 or math.min(1,data.settings.volume+.25)}) end)
-   info("City audio controls surf and street music.",42)
-  end
-  local audioCard=card(58);local audioButton
-  local function audioLabel()return "BEAM STYLE SFX: "..attackAudio.level end
-  audioButton=button(audioCard,"AttackAudio",audioLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
-   attackAudio:SetLevel(attackAudio.level=="NORMAL" and "LOW" or attackAudio.level=="LOW" and "OFF" or "NORMAL");audioButton.Text=audioLabel()
-  end)
-  info("OFF mutes every beam style, including the starter. Gameplay SFX controls the launch cue. Session only.",64)
-  local cueCard=card(58);local cueButton
-  local function cueLabel()return "GAMEPLAY SFX: "..(not gameplayAudio.enabled and "OFF" or "LOW") end
-  cueButton=button(cueCard,"GameplayAudio",cueLabel(),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function()
-   gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext();cueButton.Text=cueLabel()
-  end)
-  info("Button clicks, reward chimes, beam launches and boss warnings. Session only.",72)
-  local hudOptions={{"hideQuestHUD","QUEST TRACKER"},{"hideSafeStatus","SAFE STATUS"}}
-  if not academy.hideMap then table.insert(hudOptions,{"hideHUDMap","MINIMAP"}) end
-  for _,option in ipairs(hudOptions) do
-   local key,caption=option[1],option[2]
-   local c=card(60)
-   local function hudLabel() return caption..": "..(academy[key] and "OFF" or "ON") end
-   local control
-   control=button(c,key,hudLabel(),UDim2.new(1,-24,0,44),UDim2.fromOffset(12,8),function()
-    if clientDestroyed or not modal.Visible or selected~="Settings" or GuiService.MenuIsOpen then return end
-    academy[key]=not academy[key]
-    control.Text=hudLabel()
-   end)
-  end
-  info(Config.ResonanceLayout and "HUD controls last for this visit. PvP and combat warnings still appear."
-   or "HUD controls last for this visit. PvP and combat warnings still appear. Open the full map from Menu.",72)
-  local d=card(58);button(d,"ReducedFX","REDUCED EFFECTS: "..(data.settings.reducedShake and "ON" or "OFF"),UDim2.new(1,-24,0,38),UDim2.fromOffset(12,10),function() action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake}) end)
  end
  -- Restore stable actions. A Quest claim or switch can change meaning on redraw.
  local actionToReveal
  if actionFocus and GuiService.SelectedObject==tabs[selected] then
   local replacement=content:FindFirstChild(actionFocus,true)
-  if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then
+  if replacement and (replacement:IsA("GuiButton") or selected=="Settings" and replacement:IsA("Frame")) and replacement.Visible and replacement.Selectable and replacement.Interactable then
    GuiService.SelectedObject=replacement
-   if selected=="Screams" or selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
+   if selected=="Settings" or selected=="Screams" or selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
   end
  end
  -- Restore only after AutomaticCanvasSize has measured the replacement cards.
@@ -4554,7 +4592,7 @@ connectClient(Run.RenderStepped,function(dt)
   modal.Size=UDim2.fromOffset(width,math.min(menuHeight,480))
   content.Position=UDim2.fromOffset(14,y);content.Size=UDim2.new(1,-28,1,-y-10)
  end
- if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or selected=="Screams" or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
+ if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or selected=="Settings" or selected=="Screams" or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
   lastLayoutWidth=width
   academy.shopFeatureLayout=ShopUI.FeatureLayout(viewport.X,viewport.Y)
   if modal.Visible then render() end

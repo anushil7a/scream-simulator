@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Audio and display controls on entry, December 19, 2026
+
+Local pair `638f87639518`. Rollback `d8c7d60` / `0022ce4cec54`. Open Menu → Settings. In the Hall on a simulated Galaxy A06, Beam sounds started at y584 in a 152 px window. Beam and game sounds now start at y25 and y72 with 44 px targets. The display options follow, then input-specific help, safety and microphone status. The Hall omits city volume, the unused quest tracker switch and minimap. Mix levels, save rules and server validation are unchanged.
+
+* In both local Studio worlds, verified text fit, button bounds, separation and both sound actions visible on open at desktop, Galaxy A06, iPhone 7, 318×567, 389×843, 567×318, iPad 9 and Xbox sizes. The short layout tells players to scroll for more. In the Hall, clicks cycled Normal → Low → Off and switched game sounds off. In the Overworld, city volume changed from 55% to 80%, Reduced effects switched on and M opened the full map with the minimap disabled.
+* Independent review caught missing gamepad stops below Safe status and offscreen focus after resizing. Reproduced both. After the fix, Xbox emulator D-pad reached voice safety, headset setup and microphone status. A switched Beam sounds from Normal to Low. Resizing to 709×319 kept Safe status at y89–133 in a 133 px window, previously y247–291. The menu was initially opened by mouse.
+* Independent code and visual re-reviews passed. Native Studio onboarding fixture passed 308 checks with simulated input, callbacks and service state including rebuilt Settings. Ten focused suites passed, with negative controls covering unreachable headset help, lost scroll, small buttons and stale audio state. Full local verification passed 342 commands with unchanged inputs (29 pure/synthetic suites, 180 mocked suites, 105 production compiles). Private evidence in `build/Settings24`. Physical touch, console/headset, actual audio mix, voice and live persistence remain separate checks. No Roblox upload.
+
 ## Finding a route from the Map menu, December 19, 2026
 
 Local pair `0022ce4cec54`. Rollback `9012d56` / `d7b349911ea1`. Open the Overworld minimap or press M. At 705×338 the old map began 245 px down a 152 px window. Desktop now shows the map beside travel and both guides. Short views open with a live overview and a scroll cue. The detailed map groups three shared boss sites in this build and separates the three training labels. The HUD now sizes the minimap to the world aspect ratio so it clears the quest tracker at 390×844.
