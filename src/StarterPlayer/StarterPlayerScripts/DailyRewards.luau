@@ -35,7 +35,7 @@ function Daily.Launcher(gui,button,frame,label,open)
  local text=center(label(gift,"DAILY",UDim2.new(1,0,0,16),UDim2.new(0,0,1,-18),12,white));text.Name="Caption"
  return gift
 end
-function Daily.Position(gift,size,map,test,visible,pad,remotes)
+function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions)
  local mode=remotes:GetAttribute("DailySignalMode")
  gift.Visible=visible and size.X>=310 and (mode=="local" or mode=="QA")
  if not gift.Visible then return end
@@ -48,7 +48,12 @@ function Daily.Position(gift,size,map,test,visible,pad,remotes)
  end
  local x=size.X-edge-64
  local y=12
- if x<272 then x=size.X-78;y=bottom end
+ -- Beside Test, the gift hides the Rally Point directions on landscape phones.
+ -- The stock Jump dock can disappear, moving Cast back into the right column.
+ local actionTop=hallActions and size.Y*hallActions.Y.Scale+hallActions.Y.Offset
+ if x<272 or (actionTop and size.X>size.Y and size.Y<540 and bottom+52+8<=actionTop) then
+  x=size.X-78;y=bottom
+ end
  if y+52>size.Y then gift.Visible=false;return end
  gift.Position=UDim2.fromOffset(x,y)
  gift.Caption.Text=pad and "UP DAILY" or "DAILY"

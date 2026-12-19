@@ -16,10 +16,15 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)
  elseif testLeft then right=math.min(right,testLeft-8) end
- -- On short phones the default notice sits over the native portal hand.
- -- Use the gap after Navigation (14 + 250), clear of MAP and Test Tools.
+ -- Keep travel left of the portal hand and above the stock movement area.
  if travel and touch and not talkVisible and not statusBadges and width>height
   and height>=280 and height<540 and right-272>=240 then
+  if statusPosition and width>=660 then
+   local y=math.ceil(math.max(statusPosition.Y+statusSize.Y,objectiveBottom or 0)+4)
+   local room=height-98-y
+   if room>=36 then return {x=14,y=y,width=242,height=math.min(64,room),available=true} end
+  end
+  -- With a tall objective, keep the fallback between Navigation and Test.
   -- Wider phones show a separate save warning starting at y40.
   return {x=272,y=2,width=math.min(360,right-272),height=width>=820 and 36 or 44,available=true}
  end

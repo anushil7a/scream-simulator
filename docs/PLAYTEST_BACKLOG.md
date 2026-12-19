@@ -1,5 +1,15 @@
 # Owner playtest batches — November 11, 2026
 
+## Hall arrival and world travel, December 19, 2026
+
+Local pair `c53cf8beb85e`. Rollback `1193d56` / `8f7948662a0c`. No travel policy, damage or entitlement changes.
+
+* First-spawn review found Daily covering the Rally directions on phones. The new safe-apron Teleport shortcut uses the existing notice slot and opens the regular confirmation page. In Studio a controlled move from z353 to z323 hid it in PvP. It returned at z353. Notices and pending rewards still take priority.
+* The tablet review caught a cropped Rally sign and the new shortcut over the Hall title. Both boards now sit closer to center on the same supports. StudioHallEntrancePhone passed on iPhone 7, iPhone 13, Galaxy A06 and iPad 9 emulation. StudioHallReturn passed 189 sightline samples and StudioHallSurfaceClearance passed 39 checks and 138 mounts.
+* Independent review caught Daily overlapping Cast when the stock Jump dock disappears. The new placement checks action clearance. A second visual pass caught the center countdown covering the Rally sign. Both A06 travel buttons started the five-second countdown below the left HUD and completed a same-place rehearsal. Tall objectives can still require the upper fallback. Review approved the corrected code and images. Keep physical touch, console focus, thumb reach, hosted travel, very narrow windows and small sign readability open.
+* Final local verification passed 341 commands with stable inputs, including 29 pure/synthetic suites, 180 mocked-service suites and 104 production compiles. The separate notice run passed 1,104 assertions and 100 negative controls. Private captures and final report are under `build/Route19`.
+* Next UI priorities from Studio and the Obsidian note **Combat menus and progression** are a current versus next Beam preview independent of sound, one clear microphone action, gear cost alongside comparable stats and a map visible without scrolling on phones. These are proposals.
+
 ## Daily claims at first spawn, December 19, 2026
 
 Local rehearsal pair `8f7948662a0c`. Rollback `ea18a8d`. Supersedes the Hall limitation below.

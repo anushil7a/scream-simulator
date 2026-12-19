@@ -2122,8 +2122,9 @@ function academy.worldTravelButton(makeButton,tab)
   if remote.Parent~=remotes then return end
   closeMenu()
   remote:FireServer()
- end)
- academy.surface(control,gold)
+ end,Color3.fromRGB(104,230,222))
+ control.TextColor3=dark
+ academy.surface(control,white)
  tab.NextSelectionDown=control
  control.NextSelectionUp=tab
  academy.clearWorldTravelFocus=function()
@@ -3002,9 +3003,9 @@ render=function()
   local combat="Fight past the safe apron once your spawn shield ends."
   if Config.ResonanceTravel then
    academy.worldTravelButton(button,tabs.Quests)
-   local route="Use the cyan portal or button. Wait 10s after combat, then stand still for 5s."
+   local route="Use the cyan portal behind spawn · Wait 10s after combat, then stand still for 5s."
    local mode=Config.ResonanceTravelLinked and "" or " This preview stays in the Hall."
-   info("OVERWORLD · Follow the Rookie Training sign for solo fights."..mode.."\n"..route.."\n\n"..combat,100)
+   info("OVERWORLD · Solo? Follow the Rookie Training sign."..mode.."\n"..route.."\n"..combat,70)
   else
    info(combat.."\n\nTRAINING LANDING\nFollow the cyan portal signs. Use the return portal to come back.",92)
   end
@@ -4734,7 +4735,8 @@ connectClient(Run.RenderStepped,function(dt)
  shop.Visible=not GuiService.MenuIsOpen and not (conversationPanel and conversationPanel.Visible)
   and not (modal.Visible and (noticeView.visible or shortLandscape))
  local questShortcut=notice~="" and (not noticeLayout.available or noticeDeferred) and gameplayVisible and windowFocused and "NOTICE" or questLauncherText()
- -- Keep navigation in MENU. A pending claim or inaccessible notice gets a shortcut.
+ -- Reuse the notice slot at safe spawn. Notices and pending claims keep priority.
+ if questShortcut=="QUESTS" and hallApron and Config.ResonanceTravel and gameplayVisible then questShortcut="TELEPORT" end
  academy.noticeShortcut=questShortcut=="NOTICE"
  local hiddenGearReceipt=academy.noticeShortcut and notifications.active and notifications.active.key=="gearReceipt"
  local hiddenTrainingReward=questShortcut=="NOTICE" and notifications.active and notifications.active.key=="trainingReceipt"
@@ -4761,7 +4763,7 @@ connectClient(Run.RenderStepped,function(dt)
  for _,passive in ipairs({hud,tracked,zone,saveNotice,meter,academy.guidePanel})do
   if noticeView:Overlaps(passive,gui) or noticeView:Overlaps(passive,gui,talkButton) then passive.Visible=false end
  end
- academy.DailyRewards.Position(academy.gift,viewport,miniMapButton,testButton,academy.passesToggle.Visible and not (noticeView.visible and noticeView.layout.unlock),academy.gamepad,remotes)
+ academy.DailyRewards.Position(academy.gift,viewport,miniMapButton,testButton,academy.passesToggle.Visible and not (noticeView.visible and noticeView.layout.unlock),academy.gamepad,remotes,academy.hideMap and controls.Position)
  if academy.damageReadout.phase then
   academy.stepDamageReadout(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end

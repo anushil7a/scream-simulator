@@ -648,10 +648,10 @@ for _,side in {-1,1} do
  block(rally,"LeadIn",Vector3.new(.55,.035,(to-from).Magnitude),seam,gold,false)
 end
 local signZ=edgeZ-54
-for _,x in {24,32} do
- box(rally,"SignBracket",x,11.15,signZ,.45,2.3,.6,trim,false)
+for _,x in {22.5,29.5} do
+ box(rally,"SignBracket",x,10.575,signZ,.45,1.15,.6,trim,false)
 end
-local rallyBoard,rallyHint=sign(rally,"RallySign",28,14.6,signZ,17,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+local rallyBoard,rallyHint=sign(rally,"RallySign",24.6,13.65,signZ,15.5,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
 
 -- Paired Halls have no NPC opponents. Keep the existing sign useful between matches.
 if crossPlace then
@@ -709,19 +709,20 @@ for _,side in {-1,1} do
 end
 -- Keep the plate above the touch HUD and west of the center duel lane.
 -- A single outboard mast leaves the full width of the spawn approach clear.
-local entrySignX,entrySignY,entrySignZ=-12.6,16.85,Layout.Apron.startZ-11
+local entrySignX,entrySignY,entrySignZ=-9.5,16.85,Layout.Apron.startZ-11
+local entryWidth=10.25
 do
  -- Clear the walking line from the apron to the west speaker pocket.
  local mastX=-32
- local left,right=mastX-.675,entrySignX+5.7
+ local left,right=mastX-.675,entrySignX+entryWidth/2
  local beamY=entrySignY-2.3
  local height=beamY-.25
  box(arena,"ApronSignPost",mastX,height/2,entrySignZ,1.35,height,1.05,slate,true)
  box(arena,"ApronSignRail",(left+right)/2,beamY,entrySignZ,right-left,.5,.74,slate,false)
  box(arena,"ApronSignLight",mastX,height/2,entrySignZ+.55,.21,height-1.2,.05,blue,false,neon)
- box(arena,"ApronSignEdge",entrySignX+1,beamY,entrySignZ+.40,8.8,.10,.06,blue,false,neon)
+ box(arena,"ApronSignEdge",entrySignX+.6,beamY,entrySignZ+.40,8.8,.10,.06,blue,false,neon)
 end
-local apronBoard=sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,11.4,4.1,
+local apronBoard=sign(arena,"ApronEntrySign",entrySignX,entrySignY,entrySignZ,entryWidth,4.1,
  "RESONANCE HALL","PvP PAST CYAN LINE",blue,Enum.NormalId.Back)
 
 lettering(apronBoard,"SPAWN","SAFE INSIDE CYAN LINE",blue,Enum.NormalId.Front)

@@ -234,7 +234,10 @@ for _,rehearsal in ipairs({false,true})do
  Config.ResonanceTravel=rehearsal
  renderRules()
  local combat,portal=(cards[1] or ""):match("^(.-)\n\n(.*)$")
- if rehearsal then combat,portal=portal,combat end
+ if rehearsal then
+  portal,combat=(cards[1] or ""):match("^(.*)\n([^\n]+)$")
+  check(portal and portal:find("behind spawn",1,true) and portal:find("10s",1,true) and portal:find("5s",1,true),"Missing travel timing or location")
+ end
  check(title.Text==(rehearsal and "TELEPORT" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
  check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
@@ -248,7 +251,7 @@ end
 Config.ResonanceTravel=true
 Config.ResonanceTravelLinked=true
 renderRules()
-local linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+local linked=(cards[1] or ""):match("^(.*)\n[^\n]+$")
 check(linked and linked:find("OVERWORLD",1,true) and linked:find("Rookie Training",1,true) and not linked:find("stays in the Hall",1,true),
  "Linked Hall Rules still advertise a same-place preview")
 local tab=tabs.Quests
@@ -340,6 +343,7 @@ if __name__=='__main__':
   assert out.returncode and 'Hall exposed City Audio' in out.stderr,out.stderr
   rules_mutations=[
    ('and (Config.ResonanceTravel and "TELEPORT" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
+   ('behind spawn','nearby','Missing travel timing or location'),
    ('Rookie Training sign','marker','Missing solo training landmark'),
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
    ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),

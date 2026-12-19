@@ -175,7 +175,7 @@ local NoticeLayout=Layout;local noticeView=make();local notifications=Queue.new(
 local modal={Visible=false};local title={Visible=true};local talkTarget
 local academy
 local selected='Shop';local function closeMenu()modal.Visible=false;academy.menuNoticeRequested=nil end;local function render()end
-local devPanel={Visible=false};local closeConversation;local shopRefreshes=0
+local controls={Position=UDim2.fromOffset(390,172)};local devPanel={Visible=false};local closeConversation;local shopRefreshes=0
 local action={FireServer=function(_,verb)if verb=='ShopRefresh' then shopRefreshes+=1 end end}
 local GuiService={MenuIsOpen=false}
 academy={DailyRewards={Position=function()end},surface=function()end,compactObjective={},damageReadout={},gearUpgrade=function()return nil end,presentTalk=function()end} -- The extracted tab handler shares the Client UI namespace.
@@ -214,7 +214,7 @@ local function receiveQuests(quests)
  data.quests=quests
 RECEIVER_COUNT
 end
-local gameplayVisible=true;local windowFocused=true;local gui={AbsolutePosition=Vector2.zero};local dt=.05;local arenaActive=false
+local gameplayVisible=true;local windowFocused=true;local gui={AbsolutePosition=Vector2.zero};local dt=.05;local arenaActive=false;local hallApron=false
 local function rect(x,y,w,h)return {Visible=true,AbsolutePosition=Vector2.new(x,y),AbsoluteSize=Vector2.new(w,h),Position={}}end
 academy.guidePanel=rect(16,270,290,62);local meter=rect(490,612,300,96)
 local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked=rect(16,214,290,50);local zone=rect(40,12,240,28);local saveNotice=rect(35,40,250,28)
@@ -332,6 +332,22 @@ check(questsToggle.Visible and questsToggle.Text=='KNOCK\nOUT','Knockout did not
 notifications:Remove('knockout');frame()
 check(questsToggle.Text=='NOTICE','Knockout caption stuck to routine guidance')
 notifications=Queue.new()
+-- Only a linked or rehearsal Hall needs a shortcut from its safe spawn.
+local savedViewport=viewport
+viewport=Vector2.new(705,280);hallApron=true;academy.hideMap=true
+frame();check(not questsToggle.Visible,"Standalone Hall promised a world transfer")
+Config.ResonanceTravel=true
+frame();check(questsToggle.Visible and questsToggle.Text=="TELEPORT","Hall spawn has no route to solo training")
+questsToggle.callback()
+check(selected=="Quests" and modal.Visible and not academy.menuNoticeRequested,"Teleport shortcut missed the travel page")
+closeMenu()
+viewport=Vector2.new(455,218);notifications:Push("Saving unavailable",true,"save")
+frame();check(questsToggle.Visible and questsToggle.Text=="NOTICE","Teleport hid a pending warning")
+notifications:Remove("save");frame()
+check(questsToggle.Visible and questsToggle.Text=="TELEPORT","Teleport did not return after the notice")
+hallApron=false;arenaActive=true;frame()
+check(not questsToggle.Visible,"Teleport shortcut followed the player onto the PvP floor")
+arenaActive=false;Config.ResonanceTravel=nil;viewport=savedViewport
 -- The narrow Hall header shares a strip with notices. Defer only ambient traffic.
 academy.hideMap=true;local viewportBefore=viewport
 for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
@@ -555,6 +571,19 @@ do
  local previousTalk,previousTouch=talkTarget,touch
  touch=true;data.devAccess=true
  do
+  local priorTracked,priorGuide=tracked.Visible,academy.guidePanel.Visible
+  tracked.Visible=false;academy.guidePanel.Visible=false
+  for _,size in {{705,280},{666,316},{749,330},{831,369}} do
+   viewport=Vector2.new(size[1],size[2]);talkTarget=nil
+   hud=rect(14,64,242,size[2]<300 and 78 or 94)
+   notifications=Queue.new()
+   notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+   local card=noticeView.layout
+   check(noticeView.visible and card.x==14 and card.x+card.width<=256
+    and card.y>=64+hud.AbsoluteSize.Y+4 and card.y+card.height<=size[2]-98
+    and card.height>=36,"Travel countdown left the clear status rail")
+  end
+  tracked.Visible=priorTracked;academy.guidePanel.Visible=priorGuide
   viewport=Vector2.new(749,330);hud=rect(14,64,242,94);zone=rect(14,48,242,15)
   for _,size in {{666,316},{749,330},{801,355}} do
    viewport=Vector2.new(size[1],size[2]);talkTarget=nil
@@ -863,7 +892,8 @@ if a.negative_controls:
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('notifications.active.key=="beamUnlock"','false'),error='Phone hid unlocked beam behind shortcut')
  run(sources['NoticeLayout'].replace('if phoneBossRail and','if false and'),sources['NoticeView'],error='Boss notice obstructed fight or movement')
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
- run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
+ run(sources['NoticeLayout'].replace('if statusPosition and width>=660','if false'),sources['NoticeView'],error='Travel countdown left the clear status rail')
+ run(sources['NoticeLayout'].replace('x=272,y=2,width=math.min(360,right-272)','x=200,y=2,width=math.min(360,right-272)'),sources['NoticeView'],error='Travel card covers portal hold target')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if touch and academy.testAimPoint and','if false and'),error='Notched test panel notice covered the target')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
@@ -891,12 +921,13 @@ if a.negative_controls:
   run(sources['NoticeLayout'],sources['NoticeView'].replace(old,new),error=error)
 if a.negative_controls:
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')
- run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel card covers portal hold target')
+ run(sources['NoticeLayout'].replace('if travel and touch','if false and touch'),sources['NoticeView'],error='Travel countdown left the clear status rail')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('noticeLayout.width=room else noticeLayout.available=false','noticeLayout.width=room'),error='Narrow tools lost the queued warning')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('if devPanel.Visible and noticeLayout.available then','if false then'),error='Notice blocked test commands')
  run(sources['NoticeLayout'].replace('if status and result.available and Layout.Overlaps(result,status) then','if false then',1),
      sources['NoticeView'],error='Landscape notice covers health and progress')
- run(sources['NoticeLayout'].replace('objectiveBottom or 0','0',1),
+ run(sources['NoticeLayout'].replace('objectiveBottom or 0','0',1),sources['NoticeView'],error='Travel card covers portal hold target')
+ run(sources['NoticeLayout'].replace('status.y+status.height,objectiveBottom or 0','status.y+status.height,0',1),
      sources['NoticeView'],error='Notice below the status card hides the timed quest tracker')
  run(sources['NoticeLayout'],sources['NoticeView'],
      checks.replace(',academy.statusBadgeArea,',',nil,'),
@@ -910,6 +941,11 @@ if a.negative_controls:
 if a.negative_controls:
  for old,new,error in [('h>=44','h>=1','Tiny viewport claimed safe access'),('width-map.width-22','width-14','Notice overlaps actionable target'),('result.talkY=14','result.talkY=height-143','TALK moved into native thumbstick zone')]:
   assert old in sources['NoticeLayout'];run(sources['NoticeLayout'].replace(old,new),sources['NoticeView'],error=error)
+ for original,replacement,reason in [
+     ('and hallApron and Config.ResonanceTravel','and Config.ResonanceTravel','Teleport shortcut followed the player onto the PvP floor'),
+     ('questShortcut=="QUESTS" and hallApron','hallApron','Teleport hid a pending warning'),
+ ]:
+  assert original in checks;run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(original,replacement),reason)
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('or questLauncherText()', 'or "QUESTS"'),'Frame erased actual receiver reward count')
  run(sources['NoticeLayout'],sources['NoticeView'],
      checks.replace('local questColor=unclaimed', 'questsToggle.Text=questLauncherText();local questColor=unclaimed'),

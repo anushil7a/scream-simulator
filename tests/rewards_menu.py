@@ -58,6 +58,21 @@ view.Position(gift,xy(705,280),nil,rect(-62,14,48,44),true,true,remotes)
 assert(gift.Visible and gift.Position.X.Offset+64<705-62 and gift.Caption.Text=="UP DAILY")
 view.Position(gift,xy(705,280),nil,nil,false,false,remotes)
 assert(not gift.Visible)
+-- In the Hall the Rally sign fills the gap beside Test, even without a map.
+for _,size in {{666,316},{749,330},{705,280}} do
+ for _,tester in {false,true} do
+  local tools=tester and rect(-62,14,48,44) or nil
+  view.Position(gift,xy(size[1],size[2]),nil,tools,true,false,remotes,UDim2.fromOffset(390,size[2]-108))
+  assert(gift.Visible and gift.Position.X.Offset==size[1]-78 and gift.Position.Y.Offset>=66
+   and gift.Position.Y.Offset+52<=size[2]-145,"Gift covers the Hall signs, test button or Jump lane")
+ end
+end
+-- No stock Jump dock (controller takeover or a narrower phone). Cast moves up.
+for _,size in {{600,280},{705,280},{666,316},{655,268}} do
+ local cast=UDim2.new(1,-210,1,-195)
+ view.Position(gift,xy(size[1],size[2]),nil,rect(-62,14,48,44),true,false,remotes,cast)
+ assert(gift.Visible and gift.Position.Y.Offset+52<=size[2]-195,"Daily overlaps undocked Cast")
+end
 local data={level=1,coins=0,savingAvailable=true}
 local function draw(w,h)
  local root={}
