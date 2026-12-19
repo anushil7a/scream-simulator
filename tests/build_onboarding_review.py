@@ -37,7 +37,7 @@ local function observe(stage)
  end
  local all=table.concat(seen," | "):lower()
  local avoidsProfanity=all:find("avoid profanity",1,true)~=nil
- local moderation=all:find("roblox records and moderates voice",1,true)~=nil or all:find("roblox records voice for moderation",1,true)~=nil
+ local moderation=all:find("roblox may record voice for moderation",1,true)~=nil
  if stage=="settings" or stage=="settings-audio-cycle" then
   assert(avoidsProfanity and moderation and all:find("rating and settings",1,true) and all:find("volume, not words",1,true) and all:find("stopping attacks does not mute voice",1,true),"Settings voice safety distinctions missing")
   local found=0
@@ -96,6 +96,25 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  gui.Size=UDim2.fromOffset(view[1],view[2]);fixtureTouch=view[3];mic.ready=false
  settle();check(controls.Visible and miniMapButton.Visible and not sustainedControl.armed,"Unavailable input blocked navigation or armed beams");observe("input-unavailable")
 end
+-- The wide HUD must leave exactly one recovery cue, and it must survive real font layout.
+local function singleHint(expected)
+ settle()
+ check(controls.Visible and castButton.Visible and not meter.Visible,"Missing or duplicated recovery action: "..expected)
+ check(castButton.Text:find("BEAMS: OFF",1,true) and castButton.Text:find(expected,1,true) and castButton.TextFits,"Wrong or clipped hint: "..castButton.Text)
+end
+singleHint("Checking voice")
+receiveEligibility(false,"denied");singleHint("Voice required · Roblox settings")
+receiveEligibility(false,"unavailable");singleHint("Voice delayed · Auto-retrying")
+mic.eligible=true;mic.missingInput=true
+receiveEligibility(true,"eligible");singleHint("No mic · Check Roblox Voice")
+gui.Size=UDim2.fromOffset(768,1024);fixtureTouch=true
+singleHint("No mic · Check Roblox Voice")
+gui.Size=UDim2.fromOffset(1280,720);fixtureTouch=false
+mic.missingInput=false;mic.eligible=false;mic.checkPending=true;mic.checkStalled=true
+singleHint("Voice check stuck · Wait or rejoin")
+mic.checkPending=false;mic.checkStalled=false
+singleHint("No mic access · Retry in Settings")
+mic.checkPending=nil
 -- Availability is not a mandatory panel or calibration workflow.
 check(GuiService.TouchControlsEnabled==fixtureOriginalTouchControls,"Unavailable input changed touch controls")
 check(gui:FindFirstChild("MicSetup")==nil,"Retired setup panel returned")

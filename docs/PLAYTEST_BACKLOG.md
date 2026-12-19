@@ -1,5 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## Combat HUD and microphone guidance, December 19, 2026
+
+Local pair `f0a55d97b640`. Rollback `532fc5f` / `a7a51154fcb9`. Start with Beams OFF and no mic. The toggle shows the recovery step. A working mic restores the meter where space allows. If spawn protection or another action occupies the toggle, the separate warning stays available. Text accompanies the new blue OFF, amber ON, green firing and violet cooldown states. No voice capture, damage or timing changes.
+
+* Reproduced duplicate idle prompts in Hall on desktop, iPad 9 and Xbox presets. Rechecked those and Galaxy A06 and iPhone 7 in Studio. An attempted desktop activation without input kept Beams OFF and showed mic help. Overworld desktop, A06 and iPad 9 also showed one idle instruction. No observed action caption overflow in these samples. Local captures and logs in `build/Hud21`.
+* Studio onboarding passed 184 checks with simulated eligibility, microphone power, focus and server callbacks. Corrected a stale test for the existing moderation disclosure. The HUD test now checks the new navy zone color. VoiceReactor passed 459 mock checks and 50 negative controls, HUD presentation passed 69 decorator, 11 layout/surface checks and 12 negative controls.
+* Independent code and visual re-review found no blocker after clarifying inactive and missing-signal guidance and adding portrait coverage. Retained the 212 × 44 phone action for both lines and touch clearance. Full local verification passed 342 commands with stable inputs, including 29 pure/synthetic suites, 180 mocked suites and 105 production compiles.
+* Verify speech with Beams OFF and ON with another eligible player, physical phone reach and TV legibility separately. Next menu work should make Gear upgrades comparable and show the map above the travel controls.
+
 ## Beam Collection and menu navigation, December 19, 2026
 
 Local pair `a7a51154fcb9`. Rollback `53126e8` / `c53cf8beb85e`. Open Menu → Beams in either world. The side-by-side illustrations use the level milestones, BeamStyle profiles and equipped tint. Width is relative within a pair and rounds to pixels. These silent previews never create a combat beam. Legacy burst mode keeps its style selector.

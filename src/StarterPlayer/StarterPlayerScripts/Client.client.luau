@@ -405,6 +405,7 @@ local questsToggle=button(top,"QuestsToggle","QUESTS",UDim2.fromOffset(95,36),UD
 end)
 questsToggle.Visible=false
 academy.surface(shop);academy.surface(questsToggle)
+questsToggle.BackgroundColor3=Color3.fromRGB(27,49,91)
 academy.passesToggle=button(top,"PassesToggle","PASSES",UDim2.fromOffset(64,46),UDim2.fromOffset(80,0),function()
  if academy.passesToggle.Visible and not modal.Visible and not GuiService.MenuIsOpen then toggleTab("Shop",true) end
 end,Color3.fromRGB(78,55,27))
@@ -418,14 +419,15 @@ local function questLauncherText()
  return academy.questLauncherCaption or "QUESTS"
 end
 local hud=frame(gui,"CompactHUD",UDim2.fromOffset(242,94),UDim2.new(0,14,1,-108));hud.BackgroundTransparency=.04
-academy.surface(hud,gold)
-frame(hud,"EnergyAccent",UDim2.new(1,-24,0,1),UDim2.fromOffset(12,2),gold)
+hud.BackgroundColor3=Color3.fromRGB(18,33,66)
+academy.surface(hud,Color3.fromRGB(101,159,241))
+frame(hud,"EnergyAccent",UDim2.fromOffset(48,3),UDim2.fromOffset(12,0),Color3.fromRGB(103,235,255))
 local levelBadge=frame(hud,"LevelBadge",UDim2.fromOffset(82,24),UDim2.fromOffset(12,8),gold)
 levelBadge.Active=false;levelBadge.Selectable=false;levelBadge.Interactable=false
 local stats=label(levelBadge,"LEVEL 1",UDim2.fromScale(1,1),UDim2.new(),12,dark)
 stats.Name="LevelValue";stats.Font=Enum.Font.GothamBold;stats.TextXAlignment=Enum.TextXAlignment.Center;stats.TextWrapped=false
 local coins=label(hud,"0 coins",UDim2.fromOffset(128,24),UDim2.fromOffset(102,8),13,white)
-coins.Name="CoinValue";coins.Font=Enum.Font.GothamBold;coins.TextXAlignment=Enum.TextXAlignment.Right;coins.TextWrapped=false
+coins.TextColor3=Color3.fromRGB(255,215,124);coins.Name="CoinValue";coins.Font=Enum.Font.GothamBold;coins.TextXAlignment=Enum.TextXAlignment.Right;coins.TextWrapped=false
 coins.Active=false;coins.Selectable=false;coins.Interactable=false
 do local scale=Instance.new("UITextSizeConstraint");scale.Name="CoinTextScale";scale.MinTextSize=9;scale.MaxTextSize=13;scale.Parent=coins end
 academy.healthMark=academy.mark(hud,"health",UDim2.fromOffset(12,36),10,Color3.fromRGB(130,211,174))
@@ -439,6 +441,9 @@ academy.incomingHit.TextWrapped=false
 academy.incomingHit.Visible=false
 academy.incomingHit.Active=false;academy.incomingHit.Selectable=false;academy.incomingHit.Interactable=false
 local hf=frame(frame(hud,"HealthTrack",UDim2.fromOffset(218,8),UDim2.fromOffset(12,51),panel),"Fill",UDim2.fromScale(1,1),UDim2.new(),Color3.fromRGB(105,224,158))
+do
+ local sheen=Instance.new("UIGradient");sheen.Color=ColorSequence.new(Color3.fromRGB(164,255,248),Color3.fromRGB(255,255,180));sheen.Parent=hf
+end
 local displayedHealth,displayedMaximum
 local function refreshHealth()
  local character=p.Character
@@ -453,7 +458,7 @@ local function refreshHealth()
  health.Text=string.format("%d/%d",math.ceil(current),math.ceil(maximum))
  hf.Size=UDim2.fromScale(current/maximum,1)
 end
-local xpText=label(hud,"0 / 103 XP",UDim2.new(1,-38,0,19),UDim2.fromOffset(26,61),12,muted)
+local xpText=label(hud,"0 / 103 XP",UDim2.new(1,-38,0,19),UDim2.fromOffset(26,61),12,Color3.fromRGB(202,221,255))
 xpText.TextScaled=true
 do local xpScale=Instance.new("UITextSizeConstraint");xpScale.Name="XPTextScale";xpScale.MaxTextSize=12;xpScale.MinTextSize=9;xpScale.Parent=xpText end
 local xf=frame(frame(hud,"XPTrack",UDim2.fromOffset(218,4),UDim2.fromOffset(12,82),panel),"Fill",UDim2.fromScale(0,1),UDim2.new(),gold)
@@ -484,7 +489,7 @@ function academy.layoutStatusCard(compact,forcedWidth)
  xf.Parent.Position=UDim2.fromOffset(12,compact and 70 or 82)
 end
 local zone=label(gui,"SAFE • PvP OFF",UDim2.fromOffset(240,28),UDim2.new(.5,-120,0,12),13);zone.Name="ZoneStatus";zone.TextXAlignment=Enum.TextXAlignment.Center
-zone.BackgroundColor3=dark;zone.BackgroundTransparency=.08
+zone.BackgroundColor3=Color3.fromRGB(18,33,66);zone.BackgroundTransparency=.08
 do local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=zone end
 academy.surface(zone)
 -- Keep the time cue inside the existing status pill, including narrow touch layouts.
@@ -936,14 +941,14 @@ do
  academy.castVoiceMark=mark
  mark.Visible=sustainedControl~=nil
  if sustainedControl then
-  castButton.TextColor3=white
-  local edge=castButton.AcademyEdge
+  castButton.TextColor3=Color3.fromRGB(248,251,255)
+  local edge=castButton.AcademyEdge;edge.Transparency=.16;edge.Thickness=1.5
   local glyphs=mark:GetChildren()
   local faces={
-   off={panel,muted},
-   armed={Color3.fromRGB(62,48,30),gold},
-   firing={Color3.fromRGB(22,60,49),Color3.fromRGB(104,222,157)},
-   cooldown={Color3.fromRGB(38,49,60),Color3.fromRGB(158,191,207)},
+   off={Color3.fromRGB(28,61,117),Color3.fromRGB(109,208,255)},
+   armed={Color3.fromRGB(115,69,17),Color3.fromRGB(255,213,91)},
+   firing={Color3.fromRGB(8,94,89),Color3.fromRGB(95,255,182)},
+   cooldown={Color3.fromRGB(63,47,106),Color3.fromRGB(204,173,255)},
   }
   local current
   function academy.setBeamFace(armed,firing,cooldown)
@@ -1201,6 +1206,7 @@ local dodgeButton=button(controls,"Dodge","DODGE  [Q]",UDim2.fromOffset(108,32),
  academy.releaseActionFocus(input,controls.Dodge)
  dodge()
 end);academy.surface(dodgeButton)
+dodgeButton.BackgroundColor3=Color3.fromRGB(27,49,91)
 local sprinting=false
 local nextSprintSend=0
 local function setSprint(requested,source)
@@ -1633,9 +1639,10 @@ local sprintButton=button(controls,"Sprint","SPRINT [SHIFT]",UDim2.fromOffset(14
  local source=inputType and inputType.Name:match("^Gamepad%d+$") and {controller=inputType} or nil
  setSprint(not sprinting,source)
 end);academy.surface(sprintButton)
+sprintButton.BackgroundColor3=Color3.fromRGB(27,49,91)
 do
- local track=frame(sprintButton,"StaminaTrack",UDim2.new(1,-18,0,3),UDim2.new(0,9,1,-6),dark)
- local fill=frame(track,"Stamina",UDim2.fromScale(1,1),UDim2.new(),Color3.fromRGB(130,211,174))
+ local track=frame(sprintButton,"StaminaTrack",UDim2.new(1,-18,0,4),UDim2.new(0,9,1,-7),Color3.fromRGB(8,16,34))
+ local fill=frame(track,"Stamina",UDim2.fromScale(1,1),UDim2.new(),Color3.fromRGB(103,235,255))
  track.Active=false;track.Interactable=false;track.Selectable=false
  fill.Active=false;fill.Interactable=false;fill.Selectable=false
  academy.staminaFill=fill
@@ -4337,6 +4344,7 @@ connectClient(Run.RenderStepped,function(dt)
    end
   end
  end
+ local testFlying=p:GetAttribute("TestFlight")==true
  local dockVoice=sustainedControl and academy.VoiceReactor.CompactLandscape(viewport.X,viewport.Y,touch,academy.gamepad)
  local retryOnTouchToggle=localVoiceRetry and touch and not academy.gamepad and sustainedControl and not sustainedControl.armed
  local portraitIdleVoice=sustainedControl and not sustainedControl.armed and not academy.gamepad
@@ -4346,9 +4354,15 @@ connectClient(Run.RenderStepped,function(dt)
   and not (not touch and viewport.X>=820 and talkTarget~=nil)
   and not (sustainedControl and not sustainedControl.armed and touch and not academy.gamepad and viewport.X>viewport.Y and viewport.X<820)
  local compactVoice=not showVoiceMeter
+ -- Keep the separate warning when a higher-priority state occupies the toggle.
+ local wideAccess=showVoiceMeter and viewport.X>=540 and sustainedControl and not sustainedControl.armed
+  and not voiceActive and voiceCooldown<=0 and (eligibilityHint or not mic.ready or data.micReady~=true)
+  and alive and windowFocused and protectionRemaining<=0 and not knocked and not humanoid.PlatformStand
+  and not rolling and not testFlying and not UIS:GetFocusedTextBox()
+ if wideAccess then showVoiceMeter=false end
  local inputStatus,inputHelp
  if sustainedControl then
-  inputStatus,inputHelp=academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad)
+  inputStatus,inputHelp=academy.VoiceReactor.InputStatus(mic,data.micReady,compactVoice,academy.gamepad,wideAccess)
  end
  local aimVisible=gameplayVisible and windowFocused and alive and root~=nil
  academy.reactor:DockTrack(dockVoice and castButton or nil)
@@ -4359,7 +4373,6 @@ connectClient(Run.RenderStepped,function(dt)
   academy.beamIllustration=academy.BeamCollection.Step(academy.beamIllustration,data.settings.reducedShake or platformReducedMotion)
  end
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
- local testFlying=p:GetAttribute("TestFlight")==true
  local captureHint=captureSource and (captureRemaining>0 and string.format("Speak now • %.1fs left",captureRemaining) or "Window ended • release to fire") or "Hold attack before speaking"
  if sustainedControl then
   captureHint=not alive and (compactVoice and "Respawning" or "Respawning • beams OFF")
@@ -4582,13 +4595,13 @@ connectClient(Run.RenderStepped,function(dt)
   -- Keep the next voice action on the toggle when the meter has no lane.
   local status
   local wideDock=dockVoice and viewport.X>=540 and viewport.Y>=300
-  local roomForAccessHint=wideDock or portraitVoiceFolded
+  local roomForAccessHint=wideDock or portraitVoiceFolded or wideAccess
   if compactVoice or protectionRemaining>0 or inputMuted or eligibilityHint or not mic.ready or data.micReady~=true or sustainedControl.armed and (voiceActive or voiceCooldown>0) then
    status=captureHint
    if inputMuted then
-    status="Unmute in Roblox"
+    status=wideAccess and "Mic muted · Unmute in Roblox" or "Unmute in Roblox"
    elseif localVoiceRetry then
-    status=retryOnTouchToggle and (academy.narrowTouchActions and "Mic settings" or "Open mic settings") or wideDock and "No mic access · Retry in Settings"
+    status=retryOnTouchToggle and (academy.narrowTouchActions and "Mic settings" or "Open mic settings") or (wideDock or wideAccess) and "No mic access · Retry in Settings"
      or academy.narrowTouchActions and "Retry voice" or eligibilityHint
    elseif localVoiceStalled then
     status=roomForAccessHint and "Voice check stuck · Wait or rejoin" or "Voice check stuck"
@@ -4602,7 +4615,7 @@ connectClient(Run.RenderStepped,function(dt)
   castButton.TextSize=(academy.phoneActionDock or academy.stackedTouchActions or academy.narrowTouchActions) and 12 or 13
   local inlineTitle=portraitVoiceFolded and "BEAMS: OFF · Voice chat unchanged"
    or castVoiceTitle(academy,castButton,viewport,touch,academy.gamepad,sustainedControl.armed)
-  local showMark=not inlineTitle and not academy.stackedTouchActions and not academy.narrowTouchActions
+  local showMark=not inlineTitle and not wideAccess and not academy.stackedTouchActions and not academy.narrowTouchActions
   if academy.castVoiceMark and academy.castVoiceMark.Visible~=showMark then academy.castVoiceMark.Visible=showMark end
   castCaption=screamToggleLabel(sustainedControl.armed,touch,testFlying and "Turn Fly off" or status,academy.gamepad,academy.narrowTouchActions,inlineTitle)
  else
