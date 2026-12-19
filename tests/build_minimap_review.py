@@ -15,8 +15,15 @@ local function overlaps(a,b)
  return x.X<u.X+v.X and u.X<x.X+y.X and x.Y<u.Y+v.Y and u.Y<x.Y+y.Y
 end
 local miniIdentity=miniMapView.map
+remotes.FindFirstChild=function(_,name) if name=="PortalTravelRequest" then return actionMock end end
+local function fits(o)
+ local pos=o.AbsolutePosition-content.AbsolutePosition
+ local edge=pos+o.AbsoluteSize
+ return pos.X>=-1 and pos.Y>=-1 and edge.X<=content.AbsoluteWindowSize.X+1 and edge.Y<=content.AbsoluteWindowSize.Y+1
+end
 for _,view in ipairs({{320,568,true},{360,800,true},{390,844,true},{430,844,true},{460,844,true},{640,360,true},{844,390,true},{820,720,false},{1280,720,false}}) do
  gui.Size=UDim2.fromOffset(view[1],view[2]);fixtureTouch=view[3]
+ data.cityCrestPass=view[1]==360 or view[1]==820
  data.devAccess=false;receiver(data);modal.Visible=false;devPanel.Visible=false;conversationPanel.Visible=false;mic.ready=true;windowFocused=true
  notifications=modules.NotificationQueue.new();settle()
  check(miniMapButton.Visible,"Regular-player map unavailable")
@@ -30,6 +37,12 @@ for _,view in ipairs({{320,568,true},{360,800,true},{390,844,true},{430,844,true
  table.insert(rows,{viewport=tostring(gui.AbsoluteSize),expanded=miniMapHolder.Visible,size=tostring(miniMapButton.AbsoluteSize),position=tostring(miniMapButton.AbsolutePosition)})
  toggleTab("Map");settle();check(modal.Visible and not miniMapButton.Visible,"Map menu did not replace minimap")
  check(mapDot~=nil and mapDot~=miniMapView and mapDot.map:FindFirstChild("Landmark7"),"Full map lost landmarks or shared HUD state")
+ local firstMap=mapDot.overview and mapDot.overview.Parent or mapDot.map
+ local travel=content:FindFirstChild("WorldTravel",true)
+ local size=tostring(gui.AbsoluteSize)
+ check(fits(firstMap),"Map cropped on entry at "..size)
+ check(travel and fits(travel) and not overlaps(firstMap,travel),"Travel missing or obscured at "..size)
+ check((content:FindFirstChild("CityCrestMap",true)~=nil)==data.cityCrestPass,"Map skin inconsistent at "..size)
  toggleTab("Map");settle();check(miniMapButton.Visible and miniMapView.map==miniIdentity,"Closing map lost HUD map")
  data.devAccess=true;receiver(data);settle();check(miniMapButton.Visible and testButton.Visible,"Authorized tester lost minimap/tools")
  check(testButton.TextFits,"Test tools label clipped")

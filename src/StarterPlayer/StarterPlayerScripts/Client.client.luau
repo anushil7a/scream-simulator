@@ -2111,7 +2111,7 @@ connectClient(Run.Heartbeat,function()
 end)
 ownClient(function() if p:GetAttribute("TestFlight")==true then action:FireServer("FlightStop") end end)
 -- The City keeps a separate HUD map when the menu replaces its map view.
-local miniMapButton=not academy.hideMap and button(gui,"MiniMap","MAP",UDim2.fromOffset(112,132),UDim2.new(1,-126,0,14),function() toggleTab("Map") end) or nil
+local miniMapButton=not academy.hideMap and button(gui,"MiniMap","MAP",UDim2.fromOffset(112,132),UDim2.new(1,-126,0,14),function() toggleTab("Map",true) end) or nil
 local miniMapHolder,miniMapView
 if miniMapButton then
  miniMapButton.TextSize=12;miniMapButton.TextYAlignment=Enum.TextYAlignment.Top;miniMapButton.Visible=false
@@ -2157,6 +2157,7 @@ function academy.worldTravelButton(makeButton,tab)
   control.NextSelectionUp=nil
   academy.clearWorldTravelFocus=nil
  end
+ return row
 end
 ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)
 -- Guidance is session-local and can only be selected by an explicit button.
@@ -2817,6 +2818,7 @@ academy.guideMenu=function(compact)
  local selection=academy.guideSelection
  local revision=renderRevision
  local c=card(compact and 60 or 110)
+ if compact then c.LayoutOrder=-2 end
  local target=academy.guideTarget
  local heading=label(c,target and ((compact and "GUIDING\n" or "GUIDING: ")..target.label) or "Choose a guide below. Nothing is selected automatically.",
   UDim2.new(1,compact and -104 or -28,0,48),UDim2.fromOffset(14,6),14,gold)
@@ -2909,7 +2911,7 @@ local function menuKey()
   fields={gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
  elseif selected=="Shop" then fields={maxLevel=data.level and data.level>=Config.MaxLevel,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),spectrum=data.spectrumPass,movement=data.movementPass,encore=data.encorePass,afterimage=data.afterimagePass,cityGlow=data.cityGlowPass,signalDeck=data.signalDeckPass,cityCrest=data.cityCrestPass,pulseFrame=data.pulseFramePass,routeLights=data.routeLightsPass,harborBadge=data.harborBadgePass,sprintRibbon=data.sprintRibbonPass,inventory=data.shop and data.shop.inventory,ends=data.shop and data.shop.ends,ready=data.shop and data.shop.ready,saving=data.savingAvailable}
  elseif selected=="Settings" then fields={input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
- elseif selected=="Map" then fields={level=data.level,cityCrest=data.cityCrestPass,hallPortal=typeof(academy.hallPortalPosition)=="Vector3"}
+ elseif selected=="Map" then fields={level=data.level,height=gui.AbsoluteSize.Y,cityCrest=data.cityCrestPass,hallPortal=typeof(academy.hallPortalPosition)=="Vector3"}
  else fields={} end
  return selected..":"..gui.AbsoluteSize.X..":"..content.Size.X.Offset..":"..tostring(academy.sidebarMenu==true)..":"..game:GetService("HttpService"):JSONEncode(fields)
 end
@@ -3267,15 +3269,17 @@ render=function()
    info("Your saved "..data.aura.." is equipped. Switching to yellow replaces it. The old palette is closed.")
   end
  elseif selected=="Map" then
-  title.Text="CITY & COAST"
-  subtitle.Text="Red: PvP • Pale café path: safe."
-  academy.worldTravelButton(button,tabs.Map)
+  title.Text="OVERWORLD"
+  subtitle.Text="Find a route or travel to Resonance Hall."
+  local travel=academy.worldTravelButton(button,tabs.Map)
   local routeOnTop=Config.CompactCity~=false and academy.sidebarMenu and academy.guideTarget~=nil
   if routeOnTop then academy.guideMenu(true) end
+  local routes={}
   for _,id in ipairs({"training","hall_portal"}) do
    local destination=academy.resolveGuide("place",id)
    if destination then
     local destinationCard=card(narrow and 106 or 70)
+    table.insert(routes,destinationCard)
     label(destinationCard,destination.label,UDim2.new(1,narrow and -28 or -160,0,44),UDim2.fromOffset(14,8),14,gold)
     local selection=academy.guideSelection
     local isGuiding=selection and selection.kind=="place" and selection.id==id
@@ -3291,8 +3295,14 @@ render=function()
    end
   end
   local height=300
-  local c=card(height)
+  -- Measure before AbsoluteWindowSize catches up. Reserve a separate travel row on narrow cards.
+  local room=modal.Size.Y.Offset+content.Size.Y.Offset
+  local width=academy.menuContentWidth()-8
   local crest=data.cityCrestPass==true and Config.CompactCity and not Config.ResonanceLayout
+  local budget=room-(crest and 30 or 0)-(width<580 and travel and 72 or 0)
+  local compact=budget<(width>=580 and 300 or 258)
+  if not compact then height=math.min(height,budget) end
+  local c=card(height)
   if crest then
    c.Size=UDim2.new(1,-8,0,height+30);c.Name="CityCrestMap"
    ShopUI.CityCrestSkin(c,{frame=frame,label=label})
@@ -3300,9 +3310,63 @@ render=function()
   local holder=frame(c,"MapHolder",UDim2.new(1,-26,1,-26),UDim2.fromOffset(13,13));holder.BackgroundTransparency=1
   if crest then holder.Size=UDim2.new(1,-26,1,-56);holder.Position=UDim2.fromOffset(13,43) end
   mapDot=CityMap.create(holder)
+  local split=width>=580 and not compact
+  local function dock(row,parent,x,y)
+   row.Parent=parent
+   row.Size=UDim2.new(1,-x-8,0,row.Size.Y.Offset)
+   row.Position=UDim2.fromOffset(x,y)
+  end
+  if split then
+   c.LayoutOrder=-1
+   holder.Size=UDim2.fromOffset(270,274)
+   local top=crest and 40 or 10
+   local heading=label(c,"QUICK ROUTES",UDim2.new(1,-312,0,22),UDim2.fromOffset(306,top),16,gold)
+   heading.Font=Enum.Font.GothamBlack
+   label(c,"Gold: you   /   Red: PvP\nNumbers: places   /   L: training   /   B: boss",UDim2.new(1,-312,0,36),UDim2.fromOffset(306,top+22),12)
+   local y=top+60
+   if travel then dock(travel,c,292,y);y+=64 end
+   for _,row in ipairs(routes) do dock(row,c,292,y);y+=74 end
+  elseif compact and not routeOnTop and ((width>=360 and room>=100) or (width>=235 and room>=166)) then
+   -- The small overview shows territory and position. Keep all readable pins on the detailed map below.
+   local slim=width<360
+   local h=slim and math.min(144,room-72) or math.min(180,room-2)
+   local summary=card(h);summary.LayoutOrder=-1
+   local inset=math.min(h,width-(slim and 124 or 236))
+   local preview=frame(summary,"MapOverview",UDim2.fromOffset(inset-14,h-14),UDim2.fromOffset(7,7))
+   preview.BackgroundTransparency=1
+   mapDot.overview=CityMap.overview(preview)
+   local y=math.max(1,math.floor((h-(slim and 88 or 101))/2))
+   local colors=slim and "Gold: you\nRed: PvP\nViolet: boss" or "Gold: you  /  Red: PvP  /  Violet: boss"
+   local key=label(summary,colors,UDim2.new(1,-inset-16,0,slim and 48 or 19),UDim2.fromOffset(inset+6,y),width>=480 and 14 or 11,gold)
+   key.Font=Enum.Font.GothamBold
+   label(summary,"Scroll for guides and the full map",UDim2.new(1,-inset-16,0,slim and 36 or 20),UDim2.fromOffset(inset+6,y+(slim and 49 or 20)),width>=480 and 13 or 11)
+   if travel and not slim then dock(travel,summary,inset-4,y+39) end
+  elseif not routeOnTop then
+   c.LayoutOrder=-1
+  end
   CityMap.update(mapDot,p.Character and p.Character:FindFirstChild("HumanoidRootPart"))
-  info(CityMap.mapHelp,64)
-  info(CityMap.legend,CityMap.legendHeight)
+  if not split then info(CityMap.mapHelp,64) end
+  if CityMap.places then
+   local columns=width>=536
+   local function legend(title,lines,color)
+    local w=columns and math.floor((width-36)/2) or width-24
+    local rows=0
+    for _,line in ipairs(lines) do
+     rows+=math.max(20,TextService:GetTextSize(line,13,Enum.Font.GothamMedium,Vector2.new(w,1000)).Y+4)
+    end
+    return {title=title,lines=lines,color=color,height=rows+38,width=w}
+   end
+   local places=legend("PLACES & TRAINING",CityMap.places,Color3.fromRGB(126,229,237))
+   local bosses=legend("BOSSES",CityMap.encounters,Color3.fromRGB(219,177,255))
+   local list=card(columns and math.max(places.height,bosses.height) or places.height+bosses.height)
+   for _,group in ipairs({places,bosses}) do
+    local x=columns and group==bosses and places.width+24 or 12
+    local y=not columns and group==bosses and places.height or 0
+    label(list,group.title,UDim2.fromOffset(group.width,22),UDim2.fromOffset(x,y+5),14,group.color).Font=Enum.Font.GothamBold
+    local row=label(list,table.concat(group.lines,"\n"),UDim2.fromOffset(group.width,group.height-32),UDim2.fromOffset(x,y+30),13)
+    row.TextYAlignment=Enum.TextYAlignment.Top;row.LineHeight=1.32
+   end
+  else info(CityMap.legend,CityMap.legendHeight) end
   info(CityMap.activityHelp,86)
   if Config.CompactCity~=false then
   if not routeOnTop then academy.guideMenu() end
@@ -3844,7 +3908,7 @@ connectClient(UIS.InputBegan,function(input,processed)
  end
  if k==Enum.KeyCode.E then if sustainedControl then toggleVoice() else beginCapture("keyboard") end elseif k==Enum.KeyCode.Q then dodge()
  elseif k==Enum.KeyCode.B then buttonFeedback.play();toggle()
- elseif k==Enum.KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map")
+ elseif k==Enum.KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map",true)
  elseif k==Enum.KeyCode.LeftShift then setSprint(true,k)
  elseif k==Enum.KeyCode.T then requestTalk() end
 end)
@@ -4490,7 +4554,7 @@ connectClient(Run.RenderStepped,function(dt)
   modal.Size=UDim2.fromOffset(width,math.min(menuHeight,480))
   content.Position=UDim2.fromOffset(14,y);content.Size=UDim2.new(1,-28,1,-y-10)
  end
- if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or selected=="Screams" or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
+ if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or selected=="Screams" or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
   lastLayoutWidth=width
   academy.shopFeatureLayout=ShopUI.FeatureLayout(viewport.X,viewport.Y)
   if modal.Visible then render() end

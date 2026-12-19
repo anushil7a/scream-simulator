@@ -33,8 +33,13 @@ end)()
 local Config={CompactCity=true,MapMin=Layout.BoundsMin,MapMax=Layout.BoundsMax,ZoneMin=Layout.ZoneMin,ZoneMax=Layout.ZoneMax}
 local CompactLayout=Layout
 '''
+bosses=(R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text(encoding='utf-8')
+CATALOG='\nlocal actualCatalog=(function()\n'+bosses.replace('local Layout=require(script.Parent.CompactLayout)','')+r'''
+end)()
+'''
+# check_arena.py reads this literal in isolation for its territory-only harness.
 BRIDGE2=r'''
-local BossCatalog={Entries={}} -- Preserve pin construction path without replacing tested map geometry.
+local BossCatalog=actualCatalog or {Entries={}}
 local node={};function node:WaitForChild(name)return name=='Shared' and self or name end
 local game={GetService=function()return node end}
 local TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')
@@ -52,6 +57,42 @@ for i in ipairs(Layout.MapLandmarks)do
  if pin then check(pin.ZIndex>2,'Map labels covered by territory fill')end
 end
 check(CityMap.mapHelp:find('Red: PvP',1,true) and not CityMap.mapHelp:find('North',1,true),'Legend/compass policy wrong')
+for i,boss in ipairs(BossCatalog.Entries) do
+ local pin=find(full.map,'BossPin_'..boss.id)
+ check(pin and not find(mini.map,pin.Name),'Missing full boss pin or boss leaked to HUD')
+ for j,v in ipairs(Layout.MapLandmarks) do
+  if v.x==boss.x and v.z==boss.z then
+   check(not find(full.map,'Landmark'..j),'Duplicate landmark under boss')
+   check(CityMap.encounters[i]:find('B'..i..'  '..v.name:gsub('^%d+ ',''),1,true),'Missing shared landmark in legend')
+  end
+ end
+end
+for width=374,488 do
+ local layout=CityMap.MiniLayout({X=width,Y=844},true,false)
+ check(14+layout.height+8<=160.001 or width-layout.width-14>=314,'Quest tracker overlaps tall map')
+end
+local preview=CityMap.overview({})
+full.overview=preview
+local actor={Parent=true,Position=Vector3.new(25,0,45),CFrame={LookVector=Vector3.new(0,0,-1)}}
+CityMap.update(full,actor)
+check(preview.Visible and preview.Position==full.dot.Position,'Overview player lagged behind full map')
+for _,boss in ipairs(BossCatalog.Entries) do
+ local dot=find(preview.Parent,'Boss_'..boss.id)
+ local pin=find(full.map,'BossPin_'..boss.id)
+ check(dot and near(dot.Position.X.Scale,pin.Position.X.Scale) and near(dot.Position.Y.Scale,pin.Position.Y.Scale),'Overview boss position diverged')
+ check(not find(mini.map,'Boss_'..boss.id),'Overview dots leaked into HUD')
+end
+CityMap.update(full,nil)
+check(not preview.Visible,'Missing character retained overview player')
+for _,width in ipairs({220,261,310}) do
+ local right=-1
+ for i=1,3 do
+  local badge=find(full.map,'TrainingTier_TrainingPad'..i)
+  local x=badge.Position.X.Scale*width+badge.Position.X.Offset-badge.AnchorPoint.X*badge.Size.X.Offset
+  check(x>=right+2,'Training labels overlap')
+  right=x+badge.Size.X.Offset
+ end
+end
 for _,view in ipairs({full,mini})do
  for i,home in ipairs(Layout.TrainingHomes)do
   local mark=find(view.map,'Footprint_TrainingPad'..i);check(mark~=nil,'Sparring map footprint missing')
@@ -364,7 +405,7 @@ for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=447,Y=220},{X=448,Y=220
 end
 print('PASS '..n..' actual Map10 canonical fill/edge/projection + local zone cue assertions; mocked GUI, native/mobile still required')
 '''
-def code(s,hud,route):return PRE+layout+'\n'+BRIDGE+config+'\n'+BRIDGE2+s+'\n'+POST+'\n'+route+'\n'+hud+'\n'+POST2
+def code(s,hud,route):return PRE+layout+'\n'+BRIDGE+config+'\n'+CATALOG+BRIDGE2+s+'\n'+POST+'\n'+route+'\n'+hud+'\n'+POST2
 def run(s,negative=False,hud=zone,route=guide):
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False)as f:f.write(code(s,hud,route));p=Path(f.name)
  try:
@@ -380,6 +421,10 @@ if __name__=='__main__':
  assert 'Arena District: %d%% PvP' not in client
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();run(source)
  if a.negative_controls:
+  run(source.replace('if sharedPin[i] or (CompactLayout','if false or (CompactLayout',1),'Duplicate landmark under boss')
+  run(source.replace('UDim2.fromOffset(24,17)','UDim2.fromOffset(36,17)',1),'Training labels overlap')
+  run(source.replace('86*CityMap.aspectRatio+16','119',1),'Quest tracker overlaps tall map')
+  run(source.replace('view.overview.Position=view.dot.Position','view.overview.Position=nil',1),'Overview player lagged behind full map')
   run(source,'Boss ring promised safety',hud=zone.replace('bossRing=true','bossRing=false'))
   run(source,'Boss ring concealed upcoming PvP',hud=zone.replace('pvpAhead and "BOSS • PvP AHEAD"', 'false'))
   run(source,'Wrong windup time on late arrival',hud=zone.replace('(deadline-now)/(deadline-start)','1'))

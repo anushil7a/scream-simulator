@@ -201,7 +201,7 @@ assert keyboard.index('if processed or GuiService.MenuIsOpen or UIS:GetFocusedTe
 assert 'ButtonY then buttonFeedback.play();toggle()' in keyboard
 assert 'if modal.Visible then buttonFeedback.play();closeMenu()' in keyboard
 assert 'KeyCode.B then buttonFeedback.play();toggle()' in keyboard
-assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map")' in keyboard
+assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map",true)' in keyboard
 overlay=(root/'staging/master-overworld/nexus_overlay.py').read_text(encoding='utf-8')
 assert 'if actor~=p or modal.Visible or GuiService.MenuIsOpen or not render then return end' in overlay
 assert 'if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end' in overlay

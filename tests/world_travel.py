@@ -665,7 +665,7 @@ print("PASS City and Hall prompt orientation, tagged updates and hybrid input ch
 
 guide_start = client.index('function academy.resolveGuide(')
 guide = client[guide_start:client.index('academy.refreshGuide=function()', guide_start)]
-cards_start = client.index('  for _,id in ipairs({"training","hall_portal"}) do')
+cards_start = client.index('  local routes={}',client.index('  title.Text="OVERWORLD"'))
 cards = client[cards_start:client.index('  local height=300', cards_start)]
 GUIDE_SETUP = r'''
 local function typeof(v)return type(v)=="table" and v.kind or type(v)end

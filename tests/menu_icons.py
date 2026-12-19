@@ -175,6 +175,10 @@ layout(720,false,350)
 local before=renders
 layout(720,false,700)
 check(renders==before+1,'Height-only resize kept the compact Beam preview')
+selected='Map'
+before=renders
+layout(720,false,350)
+check(renders==before+1,'Height-only resize kept the compact map')
 layout(543,true,244)
 check(not academy.sidebarMenu and content.Position.X.Offset==20 and tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset,'Normal menu did not restore at usable height')
 check(#made==allocated,'Layout allocated new icons')
@@ -334,7 +338,9 @@ if __name__=='__main__':
     'local tabPitch=50','Very short sidebar clips a tab hit target'),
    ('columns=(width<456 and viewport.Y>=200) and 2 or 3',
     'columns=3','Narrow landscape failed to make room for card labels'),
-   (' or selected=="Screams" or (selected=="Shop" and ShopUI.FeatureLayout',' or (selected=="Shop" and ShopUI.FeatureLayout',
+   (' or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',' or (selected=="Shop" and ShopUI.FeatureLayout',
+    'Height-only resize kept the compact map'),
+   (' or selected=="Screams" or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',' or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',
     'Height-only resize kept the compact Beam preview'),
    (' or content.Size.X.Offset~=previousContentOffset','',
     'Narrow sidebar failed to reflow cards on height change'),

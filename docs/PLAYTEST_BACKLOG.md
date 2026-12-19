@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Finding a route from the Map menu, December 19, 2026
+
+Local pair `0022ce4cec54`. Rollback `9012d56` / `d7b349911ea1`. Open the Overworld minimap or press M. At 705×338 the old map began 245 px down a 152 px window. Desktop now shows the map beside travel and both guides. Short views open with a live overview and a scroll cue. The detailed map groups three shared boss sites in this build and separates the three training labels. The HUD now sizes the minimap to the world aspect ratio so it clears the quest tracker at 390×844.
+
+* Studio rehearsal verified travel countdown through the stay-in-place response, Rookie and portal directions, wheel scrolling and reopening with M at offset zero. Guide clicks used measured coordinates because multiple Card instances share a path. At a 509×162 usable area, Clear was fully visible and removed the route. No real transfer or persistent profile.
+* Desktop, Galaxy A06, iPhone 7, iPad 9, Xbox and six custom Studio views fit the opening map and travel action. All 16 labeled pins cleared one another. Independent visual review approved nine captures. A separate synthetic Studio fixture passed 258 checks across nine sizes, including the optional map skin. Extreme 225 px usable width still crowds pins and 105 px usable height clips tabs. Check real touch, controller traversal and TV readability separately.
+* Independent code review approved. Negative controls caught restored duplicate sites, overlapping training labels, the old tracker overlap, a stale player dot and missed height-only reflow. The staged arena check reads a literal test bridge, so the real boss catalog now loads separately. Full local verification passed 342 commands with unchanged inputs, including 29 pure/synthetic suites, 180 mocked-service suites and 105 production compiles. Evidence in local `build/Map23`.
+
 ## Gear decisions at a glance, December 19, 2026
 
 Local pair `d7b349911ea1`. Rollback `74aee7b` / `f0a55d97b640`. Open Menu → Gear. The old detached example could describe the equipped Megaphone even with the Micro-speaker first. Each available item now shows current and projected clear-shot DPS and range at the same level and 50% mic input. Removing an item previews no gear. A weaker choice says LOWER. Power is capped and does not stack. The numbers are examples, not live hits. Combat rules, prices and saved selections are unchanged.
