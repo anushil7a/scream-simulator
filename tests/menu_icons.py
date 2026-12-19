@@ -170,10 +170,15 @@ for height=144,150 do
  check(tabs.Shop.Position.Y.Offset>=tabs.Style.Position.Y.Offset+tabs.Style.Size.Y.Offset,
   'Very short tab rows overlap')
 end
+selected='Screams'
+layout(720,false,350)
+local before=renders
+layout(720,false,700)
+check(renders==before+1,'Height-only resize kept the compact Beam preview')
 layout(543,true,244)
 check(not academy.sidebarMenu and content.Position.X.Offset==20 and tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset,'Normal menu did not restore at usable height')
 check(#made==allocated,'Layout allocated new icons')
-for _,name in ipairs(names)do select(name);for other,b in pairs(tabs)do check(b.BackgroundColor3==(other==name and Color3.fromRGB(64,93,99) or panel),'Selection highlight changed')end end
+for _,name in ipairs(names)do select(name);for other,b in pairs(tabs)do check(b.BackgroundColor3==(other==name and Color3.fromRGB(38,93,200) or Color3.fromRGB(30,48,80)),'Selection highlight changed')end end
 print('PASS '..n..' actual icon/registration/layout assertions; synthetic text metrics only')
 '''
 HALL_CHECKS=r'''
@@ -329,6 +334,8 @@ if __name__=='__main__':
     'local tabPitch=50','Very short sidebar clips a tab hit target'),
    ('columns=(width<456 and viewport.Y>=200) and 2 or 3',
     'columns=3','Narrow landscape failed to make room for card labels'),
+   (' or selected=="Screams" or (selected=="Shop" and ShopUI.FeatureLayout',' or (selected=="Shop" and ShopUI.FeatureLayout',
+    'Height-only resize kept the compact Beam preview'),
    (' or content.Size.X.Offset~=previousContentOffset','',
     'Narrow sidebar failed to reflow cards on height change'),
   ])

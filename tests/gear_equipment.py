@@ -452,7 +452,7 @@ local function view(w,h)
  local UDim2={new=function(_,x,_,y)return {x=x,y=y}end,fromOffset=function(x,y)return {x=x,y=y}end}
  local modal,title,subtitle,menuScale,content,tabs={},{},{},{},{Size={X={Offset=-40}}},{}
  modal.Close={}
- local academy={tabIcons={},layoutTab=function()end}
+ local academy={menuWave={},tabIcons={},layoutTab=function()end}
 '''+menu_tabs+r'''
  for _,name in ipairs(academy.menuTabs) do tabs[name]={};academy.tabIcons[name]={} end
 '''+short_landscape+'\n'+layout+r'''

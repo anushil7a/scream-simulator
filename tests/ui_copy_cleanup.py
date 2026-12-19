@@ -20,7 +20,14 @@ local function button(c,id,text,size,pos,callback)table.insert(c.children,{text=
 local nextTab
 local function toggleTab(tab)nextTab=tab end
 local function info(text)table.insert(messages,text)end
+local gui={AbsoluteSize={Y=600}}
+local preview
+local academy={beamColor=function()return gold end,menuContentWidth=function()return 620 end,
+ BeamCollection={Draw=function(_,_,level,current,nextStyle,color)
+  preview={level=level,current=current,nextStyle=nextStyle,color=color}
+ end}}
 local function draw(data,narrow,sustainedRules)
+ preview=nil
  cards={};messages={}
 '''+collection+r'''
 end
@@ -34,9 +41,10 @@ for _,width in ipairs({288,328,358,592,672})do
  check(not string.find(text,'Train at the',1,true),'Repeated training direction')
  check(string.find(text,'CURRENT BEAM',1,true),'Stats removed')
  local top=table.remove(cards,1)
+ check((preview~=nil)==automatic,'Burst style incorrectly advertised automatic progression')
  check(top.height==70 and #top.children==3,'Next unlock must share the first card with Gear')
- check(top.children[1].text==(level==100 and (automatic and 'BEAM SOUNDS' or 'BEAM STYLES') or (automatic and 'NEXT SOUND' or 'NEXT STYLE')),'Milestone heading was wrong')
- check(top.children[2].text==(level==100 and 'All unlocked' or 'Cap · Lv 100'),'Next unlock or cap was wrong')
+ check(top.children[1].text==(automatic and 'EQUIPPED SOUND' or (level==100 and 'BEAM STYLES' or 'NEXT STYLE')),'Milestone heading was wrong')
+ check(top.children[2].text==(automatic and 'First' or (level==100 and 'All unlocked' or 'Cap · Lv 100')),'Next unlock or cap was wrong')
  if automatic then
   check(string.find(cards[1].children[1].text,'NO STYLE SOUND',1,true)==nil,'Playable starter sound was mislabeled')
   check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)==nil,'Configured sound was mislabeled')
@@ -47,6 +55,7 @@ for _,width in ipairs({288,328,358,592,672})do
  check(top.children[2].pos[2]+width+top.children[2].size[2]<width+top.children[3].pos[2],'Milestone overlapped the Gear shortcut')
  check(string.find(text,automatic and 'Equipping a sound changes only the audio.' or 'Your equipped style sets the burst effect.',1,true),'Wrong collection explanation')
  for _,c in ipairs(cards)do
+  check(c.children[#c.children].size[4]>=44,'Small equip button')
   check(#c.children==(automatic and 2 or 3),'Unexpected description row')
   check(c.height==(automatic and (narrow and 108 or 64) or (narrow and 150 or 76)),'Empty card space retained')
   for _,child in ipairs(c.children)do
@@ -121,7 +130,7 @@ def run(c):
  finally:p.unlink()
 out=run(source);print(out.stdout,end='');assert out.returncode==0,out.stderr
 if '--negative-controls' in sys.argv:
- cases=[('narrow and 108 or 64','narrow and 194 or 118','Empty card space retained'),('narrow and 60 or 14','narrow and 40 or 14','Button overlaps description'),('Beams start OFF. BEAMS ON:','BEAMS ON:','Wrong default OFF mode copy'),('Stopping attacks does not mute voice.','Stopping attacks mutes voice.','Voice safety weakened'),('label(c,s.description,','label(c,"SOUND STYLE",','Repeated style label')]
+ cases=[('narrow and 108 or 64','narrow and 194 or 118','Empty card space retained'),('narrow and 60 or 10','narrow and 40 or 10','Button overlaps description'),('Beams start OFF. BEAMS ON:','BEAMS ON:','Wrong default OFF mode copy'),('Stopping attacks does not mute voice.','Stopping attacks mutes voice.','Voice safety weakened'),('label(c,s.description,','label(c,"SOUND STYLE",','Repeated style label')]
  for old,new,message in cases:
   assert old in source
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)

@@ -31,7 +31,14 @@ local function card()return {}end
 local function label(_,text)table.insert(messages,text);return {}end
 local function info(text)table.insert(messages,text)end
 local function button()return {}end
+local gui={AbsoluteSize={Y=600}}
+local preview
+local academy={beamColor=function()return gold end,menuContentWidth=function()return 620 end,
+ BeamCollection={Draw=function(_,_,level,current,nextStyle,color)
+  preview={level=level,current=current,nextStyle=nextStyle,color=color}
+ end}}
 local function draw(data,narrow,sustainedRules)
+ preview=nil
  messages={}
 '''
 checks = '''
@@ -41,6 +48,8 @@ for _,level in ipairs({1,10,50,100}) do
  for _,narrow in ipairs({false,true}) do
   for _,style in ipairs(Config.Sounds) do
    draw({level=level,sound=style.id},narrow,Attack)
+   check(preview and preview.current.level==(level==50 and 10 or level) and preview.color==gold,'Beam preview followed equipped sound or lost tint')
+   check((preview.nextStyle and preview.nextStyle.level)==(level==1 and 10 or level<100 and 100 or nil),'Next beam preview missed unlock or invented one at cap')
    local text=table.concat(messages,'\\n')
    check(string.find(text,'CURRENT BEAM · LEVEL '..level,1,true)~=nil,'Missing current-level beam summary')
    local _,count=string.gsub(text,'FULL%-POWER LIMITS','')
@@ -189,6 +198,8 @@ if __name__=='__main__':
  run(code)
  if args.negative_controls:
   for old, new, failure in (
+   ('level,currentStyle,nextStyle,academy.beamColor()', 'level,equippedStyle,nextStyle,academy.beamColor()', 'Beam preview followed equipped sound'),
+   ('level,currentStyle,nextStyle,academy.beamColor()', 'level,currentStyle,nil,academy.beamColor()', 'Next beam preview missed unlock'),
    ('Your beam shape changes automatically every 10 levels.', 'Equip a sound to change the beam shape.', 'Sound/level distinction missing'),
    ('Your equipped style sets the burst effect.', 'Equipping a sound changes only the audio.', 'Legacy style or limits missing'),
   ):

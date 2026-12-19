@@ -18,6 +18,7 @@ endsetup=r'''
 end
 local Mic=loadMicrophone();local mic
 local modal={Visible=true};local clientDestroyed=false;local revision=1;local renderRevision=1
+local Color3={fromRGB=function(...)return {...}end}
 local registered
 local function makeButton(_,_,_,_,_,fn)registered=fn end
 WRAPPER

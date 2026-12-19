@@ -1,5 +1,14 @@
 # Owner playtest batches — November 11, 2026
 
+## Beam Collection and menu navigation, December 19, 2026
+
+Local pair `a7a51154fcb9`. Rollback `53126e8` / `c53cf8beb85e`. Open Menu → Beams in either world. The side-by-side illustrations use the level milestones, BeamStyle profiles and equipped tint. Width is relative within a pair and rounds to pixels. These silent previews never create a combat beam. Legacy burst mode keeps its style selector.
+
+* Hall Studio playtest on the A06 preset used local test commands at 1, 11, 21, 31, 41, 51, 61, 71, 81, 91 and 100. Headings fit, the next beam was wider, and mastery replaced the next tier at 100. Wheel input reached the sound list. Equipping Echo Pop left the level 100 beam intact. Direct checks passed at animation midpoint, completion and reduced motion.
+* The first pass let the final lightning reach the caption. Bounded arcs, a distinct final endpoint and a compact sound-list hint passed independent visual re-review. Adjacent high tiers still share a similar silhouette. A stale compact card after resize and offscreen gamepad selection both reproduced before correction. The card switched between 124 and 162 pixels on the A06, desktop, iPad 9, iPhone 7 and Xbox presets. Focus restoration was tested with mocks.
+* In Overworld Studio, View Gear opened Gear and the Quests, Map, Settings and Store tabs opened with fitting header text. Code re-review passed. Local verification passed 342 commands with stable inputs, including 29 pure/synthetic suites, 180 mocked suites and 105 production compiles. Local evidence in `build/Beam20` includes the pre-change view, captures, a Studio probe and the verification report.
+* Check physical thumb scrolling, TV viewing distance, controller selection after equipping and real audio separately. Next priorities are one clear microphone action, comparable gear upgrades and a visible map above the travel controls.
+
 ## Hall arrival and world travel, December 19, 2026
 
 Local pair `c53cf8beb85e`. Rollback `1193d56` / `8f7948662a0c`. No travel policy, damage or entitlement changes.

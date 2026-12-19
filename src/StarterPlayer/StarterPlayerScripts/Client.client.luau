@@ -223,6 +223,14 @@ local function button(parent,name,text,size,pos,callback,color)
 end
 -- Presentation only: no subscriptions, assets, input handlers or independent lifetime.
 local academy={}
+function academy.beamColor()
+  local launchColor=Config.Auras[data.aura] or Config.Auras.Gold
+  if data.spectrumPass==true and data.useCustomColor==true and type(data.customColor)=="string"
+   and data.customColor:match("^%x%x%x%x%x%x$") then
+   launchColor=Color3.fromHex(data.customColor)
+  end
+  return launchColor
+end
 function academy.surface(object,accent)
  local stroke=Instance.new("UIStroke");stroke.Name="AcademyEdge";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=accent or Color3.fromRGB(89,110,114);stroke.Transparency=.45;stroke.Thickness=1;stroke.Parent=object
  local shade=Instance.new("UIGradient");shade.Name="AcademyDepth";shade.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(183,196,201));shade.Rotation=90;shade.Parent=object
@@ -295,18 +303,27 @@ end
 local top=frame(gui,"Navigation",UDim2.fromOffset(250,40),UDim2.fromOffset(14,12));top.BackgroundTransparency=1
 local modal=frame(gui,"Menu",UDim2.fromOffset(720,520),UDim2.fromScale(.5,.5));modal.AnchorPoint=Vector2.new(.5,0);modal.ZIndex=10;modal.Visible=false
 do
- local menuEdge=Instance.new("UIStroke");menuEdge.Color=gold;menuEdge.Transparency=.5;menuEdge.Parent=modal
+ local menuEdge=Instance.new("UIStroke");menuEdge.Color=Color3.fromRGB(101,159,241);menuEdge.Transparency=.26;menuEdge.Thickness=2;menuEdge.Parent=modal
  modal.BackgroundColor3=Color3.new(1,1,1)
- local menuGlow=Instance.new("UIGradient");menuGlow.Color=ColorSequence.new(Color3.fromRGB(46,61,65),dark);menuGlow.Rotation=80;menuGlow.Parent=modal
- frame(modal,"SignalStripe",UDim2.new(1,-44,0,2),UDim2.fromOffset(22,8),gold)
+ local menuGlow=Instance.new("UIGradient");menuGlow.Color=ColorSequence.new(Color3.fromRGB(24,48,93),Color3.fromRGB(8,14,34));menuGlow.Rotation=62;menuGlow.Parent=modal
+ local cyan=Color3.fromRGB(103,235,255)
+ frame(modal,"SignalStripe",UDim2.new(0,68,0,4),UDim2.fromOffset(22,0),cyan)
+ local wave=frame(modal,"Waveform",UDim2.fromOffset(144,36),UDim2.new(1,-224,0,14))
+ wave.BackgroundTransparency=1;academy.menuWave=wave
+ for i,h in {4,8,14,8,6,12,22,32,18,9,5,11,17,25,15,6,9,16,11,7,4} do
+  local band=frame(wave,"Band",UDim2.fromOffset(4,h),UDim2.fromOffset((i-1)*7,18-h/2),i>11 and gold or cyan)
+  band.BackgroundTransparency=.12+math.abs(i-11)*.06;band.Rotation=14
+ end
 end
 local menuScale=Instance.new("UIScale");menuScale.Parent=modal
-local title=label(modal,"BEAM COLLECTION",UDim2.new(1,-85,0,36),UDim2.fromOffset(22,15),23,gold)
-local subtitle=label(modal,"Train for XP. Unlock a new beam style every ten levels.",UDim2.new(1,-44,0,25),UDim2.fromOffset(22,52),14,muted)
+local title=label(modal,"BEAM COLLECTION",UDim2.new(1,-85,0,36),UDim2.fromOffset(22,15),23,Color3.fromRGB(248,251,255))
+title.Font=Enum.Font.GothamBlack
+local subtitle=label(modal,"Train for XP. Unlock a new beam style every ten levels.",UDim2.new(1,-44,0,25),UDim2.fromOffset(22,52),14,Color3.fromRGB(182,209,247))
 local renderedMenuKey,renderedTab
 local renderRevision=0
 local function closeMenu()
  if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end
+ academy.beamIllustration=nil
  academy.focusMicRetry=nil
  modal.Visible=false
  academy.menuNoticeRequested=nil
@@ -316,8 +333,9 @@ local function closeMenu()
  -- Retain the previous tab/scroll position, but rebuild its subscriptions on reopen.
  renderedMenuKey=nil;renderRevision+=1
 end
-button(modal,"Close","X",UDim2.fromOffset(44,44),UDim2.new(1,-56,0,10),function() closeMenu() end)
+button(modal,"Close","X",UDim2.fromOffset(44,44),UDim2.new(1,-56,0,10),function() closeMenu() end).BackgroundColor3=Color3.fromRGB(130,52,86)
 local content=Instance.new("ScrollingFrame");content.Name="Content";content.Size=UDim2.new(1,-40,1,-148);content.Position=UDim2.fromOffset(20,132);content.BackgroundTransparency=1;content.BorderSizePixel=0;content.ScrollBarThickness=4;content.AutomaticCanvasSize=Enum.AutomaticSize.Y;content.CanvasSize=UDim2.new();content.Parent=modal
+content.ScrollBarImageColor3=Color3.fromRGB(110,221,255)
 do local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,10);list.SortOrder=Enum.SortOrder.LayoutOrder;list.Parent=content end
 local selected="Style";local render;local tabs={};local mapDot;local devPanel;local narrow=false;local lastLayoutWidth=0
 function buttonFeedback.menuCue(name)
@@ -2103,8 +2121,8 @@ function academy.hideMiniMapForMenu()
  CityMap.MiniUpdate(miniMapView,nil,os.clock(),false)
 end
 local function card(height)
- local c=frame(content,"Card",UDim2.new(1,-8,0,height),UDim2.new(),panel)
- local edge=Instance.new("UIStroke");edge.Color=Color3.fromRGB(64,91,125);edge.Transparency=.65;edge.Parent=c
+ local c=frame(content,"Card",UDim2.new(1,-8,0,height),UDim2.new(),Color3.fromRGB(22,36,65))
+ local edge=Instance.new("UIStroke");edge.Color=Color3.fromRGB(72,105,158);edge.Transparency=.48;edge.Parent=c
  return c
 end
 function academy.menuContentWidth()
@@ -2136,6 +2154,7 @@ end
 ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)
 -- Guidance is session-local and can only be selected by an explicit button.
 academy.NavigationCatalog=loadClientDependency(shared,"NavigationCatalog");if not clientCheckpoint() then return end
+academy.BeamCollection=loadClientDependency(script.Parent,"BeamCollection");if not clientCheckpoint() then return end
 academy.DailyRewards=loadClientDependency(script.Parent,"DailyRewards");if not clientCheckpoint() then return end
 academy.DailySignalAmount=loadClientDependency(shared,"DailySignalAmount");if not clientCheckpoint() then return end
 academy.TrainingRules=loadClientDependency(shared,"TrainingRules");if not clientCheckpoint() then return end
@@ -2875,7 +2894,7 @@ function academy.starterCoinAction(data)
 end
 local function menuKey()
  local fields
- if selected=="Screams" then fields={level=data.level,sound=data.sound,amplifier=data.amplifierEquipped,megaphone=data.megaphoneEquipped,signalDeck=data.signalDeckPass}
+ if selected=="Screams" then fields={level=data.level,sound=data.sound,amplifier=data.amplifierEquipped,megaphone=data.megaphoneEquipped,signalDeck=data.signalDeckPass,gear=data.gearMultiplier,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,short=gui.AbsoluteSize.Y<440}
  elseif selected=="Quests" then fields={quests=data.quests,active=data.activeQuest,attempt=data.questAttempt,available=data.availableQuests,navigation=data.questNavigation,challenges=data.combatChallenges,level=data.level}
  elseif selected=="Rewards" then fields={day=math.floor(workspace:GetServerTimeNow()/86400),claim=p:GetAttribute("StagedDailySignalDay"),streak=p:GetAttribute("DailySignalStreak"),level=data.level,testing=data.testSession,height=gui.AbsoluteSize.Y,mode=remotes:GetAttribute("DailySignalMode"),coins=data.coins,saving=data.savingAvailable,delayed=data.savingDelayed}
  elseif selected=="Style" then
@@ -2895,19 +2914,21 @@ render=function()
  if key==renderedMenuKey then return end
  local scroll=renderedTab==selected and content.CanvasPosition or Vector2.zero
  local sameTab=renderedTab==selected
- local restoreAction=sameTab and (selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style" or selected=="Rewards")
+ local restoreAction=sameTab and (selected=="Screams" or selected=="Settings" or selected=="Shop" or selected=="Map" or selected=="Style" or selected=="Rewards")
  local actionFocus
  renderedMenuKey=key;renderedTab=selected;renderRevision+=1
  local revision=renderRevision
  -- Card callbacks belong to this visible render, not a later reopened panel.
  local makeButton=button
  local function button(parent,name,text,size,pos,callback,color)
+  color=color or Color3.fromRGB(37,70,123)
   return makeButton(parent,name,text,size,pos,function(...)
    if clientDestroyed or not modal.Visible or revision~=renderRevision then return end
    return callback(...)
   end,color)
  end
  clearShop()
+ academy.beamIllustration=nil
  if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end
  mapDot=nil
  narrow=academy.sidebarMenu==true or gui.AbsoluteSize.X-24<620
@@ -2921,7 +2942,7 @@ render=function()
   end
  end
  for _,c in ipairs(content:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
- for name,b in pairs(tabs) do b.BackgroundColor3=name==selected and Color3.fromRGB(64,93,99) or panel end
+ for name,b in pairs(tabs) do b.BackgroundColor3=name==selected and Color3.fromRGB(38,93,200) or Color3.fromRGB(30,48,80) end
  if selected=="Shop" then
   title.Text="PASS SHOP";subtitle.Text="Permanent unlocks and 30-minute boosts"
   local function jump(to,source)
@@ -2953,19 +2974,24 @@ render=function()
   academy.DailyRewards.Draw(content,frame,label,button,academy.DailySignalAmount,academy.dailyRenderedDay,p,remotes,action,data,Config.MaxLevel,gui.AbsoluteSize)
  elseif selected=="Screams" then
   title.Text="BEAM COLLECTION"
-  local nextStyle,noStyleSoundEquipped
+  local nextStyle,noStyleSoundEquipped,equippedStyle,currentStyle
   for _,style in ipairs(Config.Sounds) do
    if style.level>data.level and (not nextStyle or style.level<nextStyle.level) then nextStyle=style end
+   if style.level<=data.level and (not currentStyle or style.level>currentStyle.level) then currentStyle=style end
    if sustainedRules and style.id==data.sound then
+    equippedStyle=style
     noStyleSoundEquipped=not attackAudioSettings.FallbackForLevel(style.level)
    end
+  end
+  if sustainedRules then
+   academy.beamIllustration=academy.BeamCollection.Draw(card,label,data.level,currentStyle,nextStyle,academy.beamColor(),academy.menuContentWidth(),gui.AbsoluteSize.Y<440)
   end
   local milestone=card(noStyleSoundEquipped and 86 or 70)
   milestone.Name="BeamMilestone"
   if data.signalDeckPass==true then ShopUI.SignalDeckSkin(milestone) end
-  local heading=sustainedRules and "BEAM SOUNDS" or "BEAM STYLES"
-  if nextStyle then heading=sustainedRules and "NEXT SOUND" or "NEXT STYLE" end
+  local heading=sustainedRules and "EQUIPPED SOUND" or (nextStyle and "NEXT STYLE" or "BEAM STYLES")
   local detail=nextStyle and (nextStyle.name.." · Lv "..nextStyle.level) or "All unlocked"
+  if sustainedRules then detail=equippedStyle and equippedStyle.name or "Default" end
   local gearWidth=narrow and 92 or 112
   local textInset=gearWidth+38
   label(milestone,heading,UDim2.new(1,-textInset,0,19),UDim2.fromOffset(14,8),12,gold)
@@ -2985,7 +3011,7 @@ render=function()
   info(combatSummary,narrow and 112 or 82)
   local styleHelp=sustainedRules and "Your beam shape changes automatically every 10 levels. Equipping a sound changes only the audio. Lower power and cover shorten reach. Maximum DPS requires full power and continuous contact."
    or "Your equipped style sets the burst effect. Your level sets maximum damage and range. Lower power reduces both, and cover stops the burst."
-  info(styleHelp,narrow and 150 or 96)
+  info(styleHelp,60)
   for _,s in ipairs(Config.Sounds) do
    local c=card(sustainedRules and (narrow and 108 or 64) or (narrow and 150 or 76))
    if data.signalDeckPass==true then ShopUI.SignalDeckSkin(c) end
@@ -2995,8 +3021,8 @@ render=function()
    label(c,s.description,UDim2.new(1,narrow and -28 or -158,0,narrow and 40 or 25),UDim2.fromOffset(14,narrow and 54 or 36),13)
    end
    local unlocked=data.level>=s.level
-   local b=button(c,s.id,data.sound==s.id and "EQUIPPED" or unlocked and "EQUIP" or "LEVEL "..s.level,UDim2.fromOffset(116,37),UDim2.new(1,-130,0,sustainedRules and (narrow and 60 or 14) or (narrow and 102 or 21)),function() if unlocked then action:FireServer("EquipSound",s.id) end end)
-   if not unlocked then b.TextColor3=muted end
+   local b=button(c,s.id,data.sound==s.id and "EQUIPPED" or unlocked and "EQUIP" or "LEVEL "..s.level,UDim2.fromOffset(116,44),UDim2.new(1,-130,0,sustainedRules and (narrow and 60 or 10) or (narrow and 102 or 16)),function() if unlocked then action:FireServer("EquipSound",s.id) end end)
+   if not unlocked then b.TextColor3=muted;b.BackgroundTransparency=1;b.AutoButtonColor=false end
   end
  elseif selected=="Quests" and Config.ResonanceLayout then
   title.Text=Config.ResonanceTravel and "TELEPORT" or "RESONANCE HALL";subtitle.Text="Combat & travel"
@@ -3332,7 +3358,7 @@ render=function()
   local replacement=content:FindFirstChild(actionFocus,true)
   if replacement and replacement:IsA("GuiButton") and replacement.Visible and replacement.Selectable and replacement.Interactable then
    GuiService.SelectedObject=replacement
-   if selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
+   if selected=="Screams" or selected=="Quests" or (selected=="Map" and actionFocus=="WorldTravel") then actionToReveal=replacement end
   end
  end
  -- Restore only after AutomaticCanvasSize has measured the replacement cards.
@@ -4329,6 +4355,9 @@ connectClient(Run.RenderStepped,function(dt)
  meter.Visible=gameplayVisible and showVoiceMeter;reticle.Visible=aimGui.Enabled and usesCenterAim() and aimVisible and not academy.testAimPoint
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
+ if academy.beamIllustration then
+  academy.beamIllustration=academy.BeamCollection.Step(academy.beamIllustration,data.settings.reducedShake or platformReducedMotion)
+ end
  local captureRemaining=mic.captureStarted and math.max(0,Config.VoiceCombat.MaxCapture-(os.clock()-mic.captureStarted)) or 0
  local testFlying=p:GetAttribute("TestFlight")==true
  local captureHint=captureSource and (captureRemaining>0 and string.format("Speak now • %.1fs left",captureRemaining) or "Window ended • release to fire") or "Hold attack before speaking"
@@ -4376,7 +4405,8 @@ connectClient(Run.RenderStepped,function(dt)
  modal.Position=UDim2.new(.5,0,0,shortLandscape and 8 or 64)
  modal.Close.Position=UDim2.new(1,-56,0,shortLandscape and 0 or 10)
  title.Position=UDim2.fromOffset(22,shortLandscape and 4 or 15)
- title.TextSize=width<620 and 20 or 23
+ title.TextSize=width<350 and 16 or width<620 and 19 or 24
+ academy.menuWave.Visible=width>=620 and not short
  subtitle.Visible=not short;subtitle.Size=UDim2.new(1,-44,0,width<620 and 42 or 25)
  local tabY=shortLandscape and 44 or short and 54 or width<620 and 102 or 88
  local columns=(width>=620 or shortLandscape and width>=500) and #academy.menuTabs or 3
@@ -4409,7 +4439,7 @@ connectClient(Run.RenderStepped,function(dt)
   modal.Size=UDim2.fromOffset(width,math.min(menuHeight,480))
   content.Position=UDim2.fromOffset(14,y);content.Size=UDim2.new(1,-28,1,-y-10)
  end
- if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
+ if width~=lastLayoutWidth or sidebarChanged or content.Size.X.Offset~=previousContentOffset or selected=="Screams" or (selected=="Shop" and ShopUI.FeatureLayout(viewport.X,viewport.Y)~=academy.shopFeatureLayout) then
   lastLayoutWidth=width
   academy.shopFeatureLayout=ShopUI.FeatureLayout(viewport.X,viewport.Y)
   if modal.Visible then render() end
@@ -4665,11 +4695,7 @@ connectClient(Run.RenderStepped,function(dt)
  local screenAttack=sustainedControl and sustainedControl.attack
  if screenAttack and screenAttack.acknowledged and screenAttack.sequence>beamScreenFeedback.sequence
   and p:GetAttribute("SustainedActive")==true and p:GetAttribute("SustainedSequence")==screenAttack.sequence then
-  local launchColor=Config.Auras[data.aura] or Config.Auras.Gold
-  if data.spectrumPass==true and data.useCustomColor==true and type(data.customColor)=="string"
-   and data.customColor:match("^%x%x%x%x%x%x$") then
-   launchColor=Color3.fromHex(data.customColor)
-  end
+  local launchColor=academy.beamColor()
   beamScreenFeedback:Begin(screenAttack.sequence,os.clock(),launchColor,screenFeedbackAllowed())
   if academy.onLaunchFeedback then academy.onLaunchFeedback() end
  end
