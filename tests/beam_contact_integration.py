@@ -347,6 +347,14 @@ send('BeamBodyBlocked',h);hud();clock+=1.41;hud()
 check(not academy.incomingHit.Visible,'Body cover outlived its duration')
 send('BeamBodyBlocked',h);hud();protectionRemaining=1;hud();protectionRemaining=0;hud()
 check(not academy.incomingHit.Visible,'Body cover replayed after protection')
+academy.lowHealth=true;hud()
+check(academy.incomingHit.Visible and academy.incomingHit.Text=='LOW HP','Critical HP cue missing')
+send('BeamBodyBlocked',h);hud();check(academy.incomingHit.Text=='BODY BLOCK','Critical cue masked cover')
+send('BeamDodged',h);hud();check(academy.incomingHit.Text=='BEAM DODGED','Critical cue masked dodge')
+send('SustainedDamageTaken',h);hud();check(academy.incomingHit.Text=='HIT + DODGE','Critical cue masked hit')
+clock+=2;hud();check(academy.incomingHit.Text=='LOW HP','Critical cue did not return')
+gameplayVisible=false;hud();check(not academy.incomingHit.Visible,'Critical cue escaped modal')
+gameplayVisible=true;academy.lowHealth=false;hud();check(not academy.incomingHit.Visible,'Critical cue survived healing')
 clock+=2;send('SustainedDamageTaken',h);gameplayVisible=false;hud()
 check(modal.Close.Text=='X','Hit cue escaped the app menu surface')
 modal.Visible=true;hud()
@@ -734,6 +742,8 @@ def main():
             (event, ' or kind=="BeamBodyBlocked" then', ' then', 'Body cover was not shown'),
             (event, 'if now>=math.max(academy.defenderHitUntil or 0,academy.defenderDodgeUntil or 0) then', 'if true then', 'Body cover outlived a higher-priority hit'),
             (hud, 'academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil end', 'academy.defenderDodgeUntil=nil;academy.defenderHitBearing=nil end', 'Body cover replayed after protection'),
+            (hud, 'or academy.lowHealth==true','', 'Critical HP cue missing'),
+            (hud, 'or covered and "BODY BLOCK" or "LOW HP"', 'or covered and not academy.lowHealth and "BODY BLOCK" or "LOW HP"', 'Critical cue masked cover'),
             (hud, 'local hit=now<(academy.defenderHitUntil or 0)', 'local hit=academy.defenderHitUntil~=nil', 'Threat bearing extended hit lifetime'),
             (event, 'character:FindFirstChildOfClass("Humanoid")==pos', 'true', 'Foreign humanoid injected a threat bearing'),
             (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),

@@ -440,21 +440,43 @@ academy.incomingHit.TextXAlignment=Enum.TextXAlignment.Right
 academy.incomingHit.TextWrapped=false
 academy.incomingHit.Visible=false
 academy.incomingHit.Active=false;academy.incomingHit.Selectable=false;academy.incomingHit.Interactable=false
-local hf=frame(frame(hud,"HealthTrack",UDim2.fromOffset(218,8),UDim2.fromOffset(12,51),panel),"Fill",UDim2.fromScale(1,1),UDim2.new(),Color3.fromRGB(105,224,158))
+local hf
 do
- local sheen=Instance.new("UIGradient");sheen.Color=ColorSequence.new(Color3.fromRGB(164,255,248),Color3.fromRGB(255,255,180));sheen.Parent=hf
+ local track=frame(hud,"HealthTrack",UDim2.fromOffset(218,8),UDim2.fromOffset(12,51),Color3.fromRGB(6,14,31))
+ academy.healthLoss=frame(track,"RecentLoss",UDim2.new(),UDim2.new(),Color3.fromRGB(255,179,159))
+ academy.healthLoss.Visible=false;academy.healthLoss.Interactable=false
+ hf=frame(track,"Fill",UDim2.fromScale(1,1),UDim2.new(),Color3.fromRGB(105,224,158))
+ local sheen=Instance.new("UIGradient");sheen.Color=ColorSequence.new(Color3.fromRGB(218,232,255),Color3.new(1,1,1));sheen.Parent=hf
+ for i=1,3 do
+  local tick=Instance.new("Frame");tick.Name="Quarter";tick.BorderSizePixel=0;tick.Interactable=false
+  tick.Size=UDim2.new(0,2,1,0);tick.Position=UDim2.new(i/4,-1,0,0)
+  tick.BackgroundColor3=track.BackgroundColor3;tick.BackgroundTransparency=.32;tick.Parent=track
+ end
 end
-local displayedHealth,displayedMaximum
+local displayedHealth,displayedMaximum,healthSource
 local function refreshHealth()
  local character=p.Character
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  -- Keep the last observed value between characters; a generic server snapshot
  -- must not briefly show full health over a dead or missing character.
- if not humanoid and displayedHealth~=nil then return end
+ local loss=academy.healthLoss
+ if loss.Visible and (healthSource~=humanoid or os.clock()>=academy.lossUntil) then loss.Visible=false end
+ if not humanoid and displayedHealth~=nil then healthSource=nil;academy.lowHealth=false;return end
  local maximum=math.max(1,humanoid and humanoid.MaxHealth or data.maxHealth or 100)
  local current=math.clamp(humanoid and humanoid.Health or data.health or maximum,0,maximum)
- if current==displayedHealth and maximum==displayedMaximum then return end
- displayedHealth,displayedMaximum=current,maximum
+ local sameLife=humanoid and humanoid==healthSource and maximum==displayedMaximum
+ if current==displayedHealth and maximum==displayedMaximum and humanoid==healthSource then return end
+ -- Keep the start of a damage burst behind the live fill. Healing or a new life clears it.
+ if sameLife and current>0 and current<displayedHealth then
+  if not loss.Visible then loss.Size=UDim2.fromScale(displayedHealth/maximum,1) end
+  academy.lossUntil=os.clock()+.55
+  loss.Visible=true
+ else loss.Visible=false end
+ displayedHealth,displayedMaximum,healthSource=current,maximum,humanoid
+ local fraction=current/maximum
+ academy.lowHealth=current>0 and fraction<=.25
+ hf.BackgroundColor3=fraction<=.25 and Color3.fromRGB(255,81,92) or fraction<=.5 and Color3.fromRGB(255,186,74) or Color3.fromRGB(105,224,158)
+ health.TextColor3=academy.lowHealth and Color3.fromRGB(255,171,164) or white
  health.Text=string.format("%d/%d",math.ceil(current),math.ceil(maximum))
  hf.Size=UDim2.fromScale(current/maximum,1)
 end
@@ -474,7 +496,7 @@ function academy.layoutStatusCard(compact,forcedWidth)
  coins.Size=UDim2.fromOffset(compact and width-98 or 128,compact and 20 or 24)
  coins.TextScaled=narrow
  coins.Position=UDim2.fromOffset(compact and 86 or 102,compact and 6 or 8)
- health.Size=UDim2.fromOffset(compact and warningX-30 or 204,18)
+ health.Size=UDim2.fromOffset(warningX-30,18)
  health.Position=UDim2.fromOffset(26,compact and 27 or 32)
  academy.healthMark.Position=UDim2.fromOffset(12,compact and 31 or 36)
  academy.incomingHit.Size=UDim2.fromOffset(width-warningX-12,18)
@@ -4468,11 +4490,11 @@ connectClient(Run.RenderStepped,function(dt)
     close.TextColor3=closeHit and Color3.fromRGB(255,157,146) or white
    end
   end
-  academy.incomingHit.Visible=gameplayVisible and windowFocused and alive and (hit or dodged or covered)
+  academy.incomingHit.Visible=gameplayVisible and windowFocused and alive and (hit or dodged or covered or academy.lowHealth==true)
   if academy.incomingHit.Visible then
    local text=hit and dodged and "HIT + DODGE"
     or hit and (academy.defenderHitText or "BEAM HIT YOU")
-    or dodged and (academy.defenderDodgeText or "BEAM DODGED") or "BODY BLOCK"
+    or dodged and (academy.defenderDodgeText or "BEAM DODGED") or covered and "BODY BLOCK" or "LOW HP"
    local bearing=hit and not dodged and academy.defenderHitBearing
    if bearing then
     local camera=workspace.CurrentCamera
@@ -4487,7 +4509,7 @@ connectClient(Run.RenderStepped,function(dt)
    end
    if academy.incomingHit.Text~=text then
     academy.incomingHit.Text=text
-    academy.incomingHit.TextColor3=hit and Color3.fromRGB(255,157,146) or dodged and Color3.fromRGB(147,236,192) or Color3.fromRGB(168,221,255)
+    academy.incomingHit.TextColor3=(hit or text=="LOW HP") and Color3.fromRGB(255,157,146) or dodged and Color3.fromRGB(147,236,192) or Color3.fromRGB(168,221,255)
    end
   end
  end
@@ -4640,6 +4662,10 @@ connectClient(Run.RenderStepped,function(dt)
  local compactDesktop=not touch and viewport.X>=480 and viewport.X<820 and viewport.Y>=150
   and (viewport.Y<158 or (viewport.X<530 and viewport.Y<260))
  local touchStatusWidth=academy.phoneBossRail and 242 or academy.packedTouchActions and math.min(218,academy.touchActionRail-14)
+ -- Reserve the right column for Daily (64 px, 14 px inset, 8 px gap).
+ if viewport.X>=310 and viewport.X<342 then
+  touchStatusWidth=math.min(touchStatusWidth or 218,viewport.X-100)
+ end
  academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth or (compactDesktop and math.min(218,viewport.X-296) or nil))
  local trackerY=(touch or viewport.X<820) and math.max(data.devAccess==true and viewport.X<356 and miniLayout.height+170 or 160,data.devAccess==true and viewport.X<406 and miniLayout.height+74 or 0) or 64
  local trackerX,trackerTop,trackerWidth,trackerHeight,canShare,centerTracker=academy.layoutObjectiveNav(viewport,touch,stackedActions,academy.gamepad,trackerY)

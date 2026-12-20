@@ -9,7 +9,9 @@ source=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_t
 start=source.index('local displayedHealth,displayedMaximum')
 end=source.index('local xpText=',start)
 setup='''
-local p={};local data={health=100,maxHealth=100};local health={};local hf={}
+local p={};local data={health=100,maxHealth=100};local health={};local hf={};local loss={Visible=false};local academy={healthLoss=loss}
+local clock=0;local os={clock=function()return clock end}
+local Color3={fromRGB=function(r,g,b)return {r,g,b}end};local white={}
 local UDim2={fromScale=function(x,y)return {x=x,y=y}end}
 '''
 checks='''
@@ -24,6 +26,20 @@ p.Character=nil;refreshHealth();check(health.Text=='0/100','Between-character ga
 h={Health=135,MaxHealth=135};p.Character={FindFirstChildOfClass=function()return h end}
 refreshHealth();check(health.Text=='135/135' and hf.Size.x==1,'Respawn/level health was stale')
 h.Health=12.2;refreshHealth();check(health.Text=='13/135' and hf.Size.x==12.2/135,'Fractional health display wrong')
+check(academy.lowHealth and hf.BackgroundColor3[1]>hf.BackgroundColor3[2] and health.TextColor3~=white,'Critical damage stayed green')
+check(loss.Visible and loss.Size.x==1,'Lost health was not marked')
+clock=.4;h.Health=10;refreshHealth()
+check(loss.Visible and loss.Size.x==1,'Damage burst restarted at the last tick')
+clock=.9;refreshHealth();check(loss.Visible,'Loss cue expired too early')
+clock=.96;refreshHealth();check(not loss.Visible,'Loss cue survived timeout')
+h.Health=8;refreshHealth();h.Health=9;refreshHealth();check(not loss.Visible,'Healing retained loss cue')
+h.Health=7;refreshHealth();h.MaxHealth=150;refreshHealth();check(not loss.Visible,'New maximum retained loss cue')
+h.Health=6;refreshHealth();h={Health=6,MaxHealth=150};refreshHealth();check(not loss.Visible,'Respawn retained loss cue')
+h.Health=0;refreshHealth();check(not academy.lowHealth and not loss.Visible,'Death retained low health warnings')
+h.MaxHealth=200;h.Health=50;refreshHealth();check(academy.lowHealth,'Quarter health missed critical warning')
+h.Health=50.1;refreshHealth();check(not academy.lowHealth and health.TextColor3==white,'Critical cue survived recovery')
+h.Health=100;refreshHealth();check(hf.BackgroundColor3[2]==186,'Half health missed amber')
+h.Health=100.1;refreshHealth();check(hf.BackgroundColor3[2]==224,'Healthy state did not recover')
 h.Health=200;refreshHealth();check(hf.Size.x==1,'Health fill exceeded its track')
 h.MaxHealth=0;h.Health=0;refreshHealth();check(hf.Size.x==0,'Zero max health divided by zero')
 print('PASS '..checks..' actual HUD health checks with mocked replication/UI')

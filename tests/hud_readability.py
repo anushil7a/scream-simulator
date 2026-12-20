@@ -111,7 +111,20 @@ local function rect(node)
  return {x=parent.x+pos.X.Scale*parent.w+pos.X.Offset,y=parent.y+pos.Y.Scale*parent.h+pos.Y.Offset,w=size.X.Scale*parent.w+size.X.Offset,h=size.Y.Scale*parent.h+size.Y.Offset}
 end
 check(equal(old.hud.Size,current.hud.Size) and current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and old.hud.BackgroundTransparency==current.hud.BackgroundTransparency,'HUD outer allocation changed')
-check(#current.nodes<=#old.nodes+9,'HUD decoration allocation grew unexpectedly')
+check(#current.nodes<=#old.nodes+14,'HUD decoration allocation grew unexpectedly')
+local marks,lossIndex,fillIndex=0
+for i,node in ipairs(current.nodes)do
+ if node.Parent==current.hf.Parent then
+  if node.Name=='RecentLoss' then lossIndex=i end
+  if node==current.hf then fillIndex=i end
+  if node.Name=='Quarter' then
+   marks+=1
+   check(fillIndex and node.Position.X.Scale==marks/4 and node.Position.X.Offset==-node.Size.X.Offset/2 and node.Size.Y.Scale==1,'Quarter marks missing or misplaced')
+  end
+ end
+end
+check(marks==3,'Quarter marks missing or misplaced')
+check(lossIndex and fillIndex and lossIndex<fillIndex,'Recent loss could mask current health')
 for _,node in ipairs(current.nodes)do
  check(node.ClassName=='Frame' or node.ClassName=='TextLabel' or node.ClassName=='UICorner' or node.ClassName=='UIStroke' or node.ClassName=='UIGradient' or node.ClassName=='UITextSizeConstraint','HUD added input/asset/independent object')
  if node.ClassName=='Frame' or node.ClassName=='TextLabel'then
@@ -124,7 +137,7 @@ local badge=current.stats.Parent;local level=rect(badge);local coin=rect(current
 check(badge.Name=='LevelBadge' and badge.Interactable==false and current.coins.Interactable==false,'New header is not passive')
 check(level.w==82 and level.h==24 and coin.w==128 and coin.h==24 and coin.x-(level.x+level.w)>=8,'Level/currency header lane changed')
 check(current.stats.TextXAlignment==2 and current.stats.TextColor3.R~=current.coins.TextColor3.R and current.coins.TextXAlignment==3 and not current.coins.TextWrapped,'Level/currency hierarchy changed')
-check(hp.w==204 and hp.h==18 and current.health.TextSize==14 and track.w==218 and track.h==8 and track.y>=hp.y+hp.h+1,'Health value/track lanes overlap or shrank')
+check(hp.w>=80 and hp.x+hp.w+4<=rect(current.incoming).x and hp.h==18 and current.health.TextSize==14 and track.w==218 and track.h==8 and track.y>=hp.y+hp.h+1,'Health value/track lanes overlap or shrank')
 check(xp.w==204 and xp.h==19 and current.xp.TextSize==12 and xp.y>=track.y+track.h+2 and xpTrack.y>=xp.y+xp.h+2,'XP warning lane shrank or overlaps health')
 check(current.xp.TextScaled==true,'XP warning label does not scale to fit')
 local xpConstraint
@@ -461,6 +474,13 @@ for _,size in ipairs({{480,150},{491,150},{529,180},{491,259},{530,150},{819,157
   end
  end
 end
+for _,width in ipairs({310,318,320,335,341,342})do
+ for _,touch in ipairs({true,false})do
+  current.place(width,touch,true,0,true,568)
+  local card=relative(current.hud,{x=0,y=0,w=width,h=568})
+  check(card.x+card.w+8<=width-78,'Daily button overlaps the status card')
+ end
+end
 for _,size in ipairs({{530,158},{491,260},{820,150}}) do
  current.place(size[1],false,false,0,true,size[2])
  check(current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and not current.coins.TextScaled,
@@ -648,9 +668,13 @@ def main():
     if args.negative_controls:
         cases = [
             ('humanoid and humanoid.Health or data.health or maximum', 'data.health or maximum', 'Health authority/fraction/rounding changed'),
-            ('if not humanoid and displayedHealth~=nil then return end', 'if false then return end', 'Health authority/fraction/rounding changed'),
+            ('if not humanoid and displayedHealth~=nil then healthSource=nil;academy.lowHealth=false;return end', 'if false then return end', 'Health authority/fraction/rounding changed'),
             ('math.ceil(current),math.ceil(maximum)', 'math.floor(current),math.floor(maximum)', 'Health authority/fraction/rounding changed'),
             ('current==displayedHealth and maximum==displayedMaximum', 'false', 'Unchanged health rewrote UI'),
+            ('tick.Position=UDim2.new(i/4,-1,0,0)', 'tick.Position=UDim2.new(i/5,-1,0,0)', 'Quarter marks missing or misplaced'),
+            ('frame(track,"RecentLoss"', 'frame(hud,"RecentLoss"', 'Recent loss could mask current health'),
+            ('if viewport.X>=310 and viewport.X<342 then','if false then','Daily button overlaps the status card'),
+            ('health.Size=UDim2.fromOffset(warningX-30,18)', 'health.Size=UDim2.fromOffset(204,18)', 'Health value/track lanes overlap or shrank'),
             ('coins.Text=data.coins.." coins"', 'coins.Text=math.floor(data.coins/1000).." coins"', 'Exact level/coin values changed'),
             ('data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext', 'data.xp/data.xpNext', 'XP arithmetic/warning precedence changed'),
             ('if data.recoveryWarning and not data.testSession then', 'if false then', 'XP arithmetic/warning precedence changed'),

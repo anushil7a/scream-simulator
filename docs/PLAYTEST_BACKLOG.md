@@ -1,5 +1,13 @@
 # Owner playtest batches — November 11, 2026
 
+## Combat health and Daily clearance, December 19, 2026
+
+Local pair `71d4e5d119fd`. Rollback `331fd47` / `8901dbc4e7ff`. Previously 18/240 HP still appeared green. The bar now shows quarters, amber through half and red through one quarter. LOW HP shares the existing defender lane. Confirmed hit, dodge and cover messages take priority. The trailing segment marks the start of a damage burst for 0.55 seconds after the last drop. Current HP remains immediate. No damage or recovery rules changed.
+
+* Local Studio, both worlds. Controlled client HP 240 → 120 → 60 → 18 → 61 → 151 verified threshold transitions, live fractions, recent-loss expiry and recovery. At server-forced 18/240 the card, text and Daily clearance passed on desktop, Galaxy A06, iPhone 7, 318×567, 389×843, 567×318, iPad 9 and Xbox layouts. The first Hall revision showed a 16 px overlap between Daily and the card at 318×567. The final pair has an 8 px gap. Device emulation and injected health do not prove real PvP or physical-device performance.
+* Independent source and visual review approved the health changes. Eight focused suites passed. Controls caught wrong quarter positions, displaced damage layer, missing warning, priority inversion and lost Daily clearance. Full local verification passed 342 commands with stable inputs (29 pure/synthetic suites, 180 mocked, 105 production compiles). Evidence in local `build/Vit26`. No upload.
+* Next run, check small portrait microphone UI. The 318×567 Hall capture still shows movement controls over the mic panel. An extra 225 px wide simulation clipped other HUD content outside the common-size pass.
+
 ## Comparing passes and reading boosts, December 19, 2026
 
 Local pair `8901dbc4e7ff`. Rollback `b4478d7` / `638f87639518`. Open Menu → Store. Spectrum, Freerunner, VIP and Afterimage occupy 438 px including gaps in the 464 px desktop window. The previous layout showed one complete offer. The Boosts link jumps to the timed section. Short phones retain a beam preview and cue to scroll. Offer IDs, terms, server checks and entitlements are unchanged.
