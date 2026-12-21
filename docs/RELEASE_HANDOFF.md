@@ -2,6 +2,12 @@
 
 Updated December 9, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
+## Optional early tester panel
+
+For either verified pair, append `--tester-code-file "$env:LOCALAPPDATA/ScreamSimulatorTools/private/tester-panel.txt"` to the existing pair build command. Keep this file outside Git. Use only the matching pair with the `-tester-panel` manifest mode. The source preflight checks the policy, not whether a place contains a code. Treat both RBXL files as private. Standard builds omit the code.
+
+The owner gets Test Tools directly. Others open Menu → Settings → Test Tools and enter the shared code once per visit. Anyone with the code can unlock it. Attempts slow to once a minute after three failures. Unlocking alone preserves normal play. Using a test command freezes progress for the visit. Rejoin to resume normal play. To end access rebuild **both** places without the option, replace both and retire old servers after deployment approval. To rotate, replace the local code first and rebuild both with the option.
+
 ## Current private test candidate
 
 The December 9 candidate uses game commit [`ea5a39510277`](https://github.com/anushil7a/scream-simulator/commit/ea5a395102778127850b030f6251aaa04cbac9e6). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ea5a39510277.zip`. SHA-256 is `03f9dcdf73dd54b55580a8a53f0a3ad365241b2a767e93f5988f8ee458226410`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.

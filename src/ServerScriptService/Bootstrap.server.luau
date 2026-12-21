@@ -173,6 +173,8 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  voiceEligible=VoiceEligibility.Allowed(s.voiceEligibility,os.clock()),voiceStatus=VoiceEligibility.Status(s.voiceEligibility,os.clock()),
  micReady=s.micReady,
  conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
+ testCodeWait=messageKey=="testCode" and math.ceil(s.nextTestAttempt-os.clock()) or nil,
+ testCodeAvailable=Access.HasPrompt(game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),
  testBeamAvailable=s.testBeamAvailable==true,testBeamDamageAvailable=s.testBeamAvailable==true,
  testBeamLevel=s.testBeam and s.testBeam.level,testBeamEffectivePower=s.testBeam and s.testBeam.effectivePower,
  testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil}
@@ -1218,6 +1220,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  end
  if now<s.nextAction then return end;s.nextAction=now+0.15
  if verb=="Sync" then state(p)
+ elseif verb=="UnlockTestTools" then
+  local accepted=Access.Unlock(p,s,arg,now,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
+  if accepted==nil then return end
+  if accepted then s.testBeamAvailable=toolAuthorized(p) end
+  if accepted then state(p,"Test Tools unlocked for this visit.")
+  else state(p,nil,nil,nil,"testCode") end
  elseif verb=="DevCommand" then dev(p,arg)
  elseif verb=="EquipSound" then local sound=type(arg)=="string" and Config.GetSound(arg);if sound and sound.level<=s.data.level then s.data.sound=sound.id;state(p,sound.name.." equipped") end
  elseif verb=="Gear" then

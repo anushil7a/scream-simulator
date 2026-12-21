@@ -396,4 +396,24 @@ with tempfile.TemporaryDirectory() as directory:
         drift_role = "Overworld"
         local = builder.build_pair(root / "rehearsal")
         assert json.loads((local / "pair.json").read_text())["mode"] == "local-rehearsal"
+    secret = root / "input.txt"
+    secret.write_text("sample77")
+    expect_error(lambda: builder.build_pair(root, tester_code_file=secret), "reviewed Hall")
+    expect_error(lambda: builder.build_pair(root, world, membership, isolated=True, tester_code_file=secret), "reviewed Hall")
+    inspected = []
+    def check_code(command, **options):
+        if command[0] == "rojo":
+            project = json.loads(Path(command[2]).read_text())
+            storage = project["tree"].pop("ServerStorage")
+            assert storage["$attributes"]["EarlyTesterCode"] == "sample77"
+            assert "sample77" not in json.dumps(project)
+            inspected.append(project["name"])
+            compile_stub(command)
+    with patch.object(builder.subprocess, "run", side_effect=check_code):
+        panel = builder.build_pair(root, 115277690549844, ROOT/"tools/private-world-places.json", tester_code_file=secret)
+        manifest = (panel/"pair.json").read_text()
+        assert len(inspected)==2 and "sample77" not in manifest and json.loads(manifest)["mode"]=="private-release-tester-panel"
+        secret.write_text("")
+        expect_error(lambda: builder.build_pair(root, 115277690549844, ROOT/"tools/private-world-places.json", tester_code_file=secret), "ASCII letters")
+print("PASS explicit tester packaging, server-only attribute, default-off and wrong-target guards")
 print("PASS both staged role policies checked before private and isolated pair reuse; disposable rehearsal preserved")

@@ -186,6 +186,9 @@ check(transition.testBaseline.level==1,'Outgoing-credit transition damaged basel
 -- Both test participants may interact, but save selection remains baseline-only.
 helper.testBaseline=Profiles.Sanitize(helper.data)
 check(sameCombatMode(victim,helper),'Test-to-test interaction unexpectedly blocked')
+rewardHistory={pairs={}};testRewardHistory={pairs={}}
+ledger={};recordCredit(ledger,owner,100,100,890);reward(ledger,owner,890,third)
+check(next(testRewardHistory.pairs)~=nil and next(rewardHistory.pairs)==nil,'Test KO spent normal history')
 localFixture=true;ledger={};recordCredit(ledger,owner,100,100,900)
 reward(ledger,owner,900,nil);check(next(ledger)==nil,'Local fixture payout failed to consume credit');localFixture=false
 print('PASS',n,'test-session reward isolation assertions; helper-level synthetic inputs and fake stores only')
@@ -198,7 +201,8 @@ if __name__=='__main__':
  result=run(build('--baseline' in sys.argv));print(result.stdout+result.stderr,end='')
  if result.returncode:sys.exit(result.returncode)
  if '--negative-controls' in sys.argv:
-  controls=[('victim mode gate','(victim and not sameCombatMode(fs,sessions[victim]))','false','Test victim paid'),
+  controls=[('isolated repeat history','rs.testBaseline and testRewardHistory or rewardHistory','rewardHistory','Test KO spent normal history'),
+   ('victim mode gate','(victim and not sameCombatMode(fs,sessions[victim]))','false','Test victim paid'),
    ('immutable entry quarantine','entry.rewardIdentity=false','entry.rewardIdentity=s.rewardIdentity;entry.rewardTest=s.testBaseline~=nil','Session replacement rehabilitated'),
    ('payout provenance','entry.rewardIdentity~=rs.rewardIdentity','false','Quarantined share paid'),
    ('NPC damage gate','(s.testBaseline==nil or localFixture==true)','true','Shared NPC mode gate'),

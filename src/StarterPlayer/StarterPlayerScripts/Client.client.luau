@@ -322,6 +322,7 @@ local subtitle=label(modal,"Train for XP. Unlock a new beam style every ten leve
 local renderedMenuKey,renderedTab
 local renderRevision=0
 local function closeMenu()
+ if academy.clearTestCode then academy.clearTestCode() end
  if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end
  academy.beamIllustration=nil
  academy.focusMicRetry=nil
@@ -370,6 +371,7 @@ function academy.hasStrongerGear(data,item)
 end
 local function toggleTab(name,resetScroll,focusQuest)
  if name=="Map" and academy.hideMap then return end
+ if academy.clearTestCode then academy.clearTestCode() end
  local opening=not modal.Visible or selected~=name
  selected=name;if not opening then closeMenu();return end;modal.Visible=true
  academy.menuQuestFocus=name=="Quests" and focusQuest or nil
@@ -2154,6 +2156,54 @@ local function card(height)
  local edge=Instance.new("UIStroke");edge.Color=Color3.fromRGB(72,105,158);edge.Transparency=.48;edge.Parent=c
  return c
 end
+-- Keep the code out of chat, saved settings and replicated state.
+function academy.clearTestCode()
+ if academy.testInput then academy.testInput.Text="";academy.testInput:ReleaseFocus(false) end
+ academy.testInput=nil;academy.askCode=nil
+end
+function academy.testAccessCard(makeButton)
+ local box=card(148)
+ local hint=label(box,"Enter your early tester code.",UDim2.new(1,-24,0,34),UDim2.fromOffset(12,2),13,muted)
+ local input=Instance.new("TextBox")
+ input.Name="TesterCode";input.Text="";input.ClearTextOnFocus=false;input.MultiLine=false
+ input.Size=UDim2.new(1,-24,0,44);input.Position=UDim2.fromOffset(12,38)
+ input.BackgroundColor3=Color3.fromRGB(12,21,40);input.TextTransparency=1;input.BorderSizePixel=0
+ input.Selectable=true;input.Parent=box;academy.testInput=input
+ local mask=label(input,"Access code",UDim2.new(1,-18,1,0),UDim2.fromOffset(9,0),16)
+ mask.TextXAlignment=Enum.TextXAlignment.Center
+ input:GetPropertyChangedSignal("Text"):Connect(function()
+  mask.Text=input.Text=="" and "Access code" or string.rep("•",math.min(14,#input.Text))
+ end)
+ local function submit()
+  if input~=academy.testInput or not modal.Visible or not academy.askCode or os.clock()<(academy.retryCodeAt or 0) then return end
+  local code=input.Text
+  input.Text=""
+  if #code==0 or #code>64 then hint.Text="Enter your tester code.";return end
+  hint.Text="Checking code…"
+  action:FireServer("UnlockTestTools",code)
+  task.delay(4,function()
+   if input==academy.testInput and hint.Text=="Checking code…" then hint.Text="No response. Try again." end
+  end)
+ end
+ input.FocusLost:Connect(function(enter) if enter then submit() end end)
+ makeButton(box,"CancelTester","BACK",UDim2.new(.5,-16,0,44),UDim2.fromOffset(12,92),function()
+  academy.clearTestCode();render()
+ end)
+ local unlock=makeButton(box,"UnlockTester","UNLOCK",UDim2.new(.5,-16,0,44),UDim2.new(.5,4,0,92),submit,Color3.fromRGB(36,90,181))
+ input.NextSelectionDown=unlock;unlock.NextSelectionUp=input
+ if academy.gamepad then GuiService.SelectedObject=input end
+ task.spawn(function()
+  while input==academy.testInput and input.Parent do
+   local left=math.ceil((academy.retryCodeAt or 0)-os.clock())
+   if left>0 then
+    hint.Text="Incorrect code. Retry in "..left.."s."
+   elseif unlock.Text=="WAIT" then hint.Text="Enter your early tester code." end
+   unlock.Text=left>0 and "WAIT" or "UNLOCK"
+   unlock.Interactable=left<=0
+   task.wait(.2)
+  end
+ end)
+end
 function academy.menuContentWidth()
  local width=math.min(720,gui.AbsoluteSize.X-24)
  return width+content.Size.X.Offset
@@ -2932,7 +2982,8 @@ local function menuKey()
   local starterAction,starterQuest=academy.starterCoinAction(data)
   fields={gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
  elseif selected=="Shop" then fields={maxLevel=data.level and data.level>=Config.MaxLevel,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),spectrum=data.spectrumPass,movement=data.movementPass,encore=data.encorePass,afterimage=data.afterimagePass,cityGlow=data.cityGlowPass,signalDeck=data.signalDeckPass,cityCrest=data.cityCrestPass,pulseFrame=data.pulseFramePass,routeLights=data.routeLightsPass,harborBadge=data.harborBadgePass,sprintRibbon=data.sprintRibbonPass,inventory=data.shop and data.shop.inventory,ends=data.shop and data.shop.ends,ready=data.shop and data.shop.ready,saving=data.savingAvailable}
- elseif selected=="Settings" then fields={short=gui.AbsoluteSize.Y<360,input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
+ elseif selected=="Settings" and academy.askCode then fields={prompt=true}
+ elseif selected=="Settings" then fields={code=data.testCodeAvailable and not data.devAccess,short=gui.AbsoluteSize.Y<360,input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
  elseif selected=="Map" then fields={level=data.level,height=gui.AbsoluteSize.Y,cityCrest=data.cityCrestPass,hallPortal=typeof(academy.hallPortalPosition)=="Vector3"}
  else fields={} end
  return selected..":"..gui.AbsoluteSize.X..":"..content.Size.X.Offset..":"..tostring(academy.sidebarMenu==true)..":"..game:GetService("HttpService"):JSONEncode(fields)
@@ -3406,6 +3457,10 @@ render=function()
    button(c,"GuidePlace_"..place.id,"GUIDE",UDim2.fromOffset(116,44),UDim2.new(1,-130,0,13),function() academy.selectGuide("place",place.id);closeMenu() end)
   end
   end
+ elseif selected=="Settings" and academy.askCode then
+  title.Text="TEST TOOLS";subtitle.Text="Early access · This server only"
+  scroll=Vector2.zero
+  academy.testAccessCard(button)
  else
   title.Text="SETTINGS & CONTROLS";subtitle.Text="Audio, display, microphone and controls"
   local width=academy.menuContentWidth()-8
@@ -3477,6 +3532,12 @@ render=function()
    hud("hideHUDMap","Minimap","Full map stays in Menu")
   end
   hud("hideSafeStatus","Safe status","Safe zone indicator")
+  if data.testCodeAvailable and not data.devAccess then
+   local entry=card(60)
+   button(entry,"OpenTestCode","TEST TOOLS  ·  ENTER CODE",UDim2.new(1,-24,0,44),UDim2.fromOffset(12,8),function()
+    academy.askCode=true;render()
+   end)
+  end
   local touch=UIS.PreferredInput==Enum.PreferredInput.Touch
   local gamepad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
   local attackHelp
@@ -3876,6 +3937,11 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  local levelCuePlayed=gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,cueTime)
  pcall(gameplayAudio.ObserveReceipt,gameplayAudio,nextData.messageKey,nextData.message,cueTime,levelCuePlayed)
  data=nextData
+ if data.testCodeWait then academy.retryCodeAt=os.clock()+data.testCodeWait end
+ if academy.askCode and data.devAccess==true then
+  closeMenu()
+  devPanel.Visible=academy.canShowTestLauncher()
+ end
  if data.shop then data.shop.receivedAt=os.clock() end
  academy.pulseFrame.Visible=data.pulseFramePass==true
  if academy.refreshTesterTools then academy.refreshTesterTools() end

@@ -43,7 +43,8 @@ end
 config=loadConfig();local Config=config
 local studio=false
 local RunService={IsStudio=function()return studio end}
-local services={DataStoreService={GetDataStore=function()error('Live stores forbidden in developer tools test')end},
+local fixtureCode=nil
+local services={ServerStorage={GetAttribute=function(_,name)assert(name=="EarlyTesterCode");return fixtureCode end},DataStoreService={GetDataStore=function()error('Live stores forbidden in developer tools test')end},
  ReplicatedStorage={Shared={Config='Config',ProfileLease='Lease'}},RunService=RunService,HttpService={GenerateGUID=function()return 'dev-fixture' end}}
 local game={JobId='dev-fixture',GetService=function(_,name)return services[name]end,CreatorType=Enum.CreatorType.User,CreatorId=11499795799}
 local warn=function()end
@@ -184,6 +185,10 @@ local pairOwner={UserId=218290636,SetAttribute=function()end}
 for _,context in ipairs({
  {'Hall',10776634121,129633453937072,Enum.CreatorType.User,218290636,pairOwner,true},
  {'Overworld',10776634121,115277690549844,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'QA Hall',10784958849,115056949592469,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'QA Overworld',10784958849,92579552592229,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'QA visitor',10784958849,92579552592229,Enum.CreatorType.User,218290636,ordinary,false},
+ {'Pair mixup',10784958849,129633453937072,Enum.CreatorType.User,218290636,pairOwner,false},
  {'Visitor',10776634121,129633453937072,Enum.CreatorType.User,218290636,ordinary,false},
  {'Historical account',10776634121,115277690549844,Enum.CreatorType.User,218290636,owner,false},
  {'Historical creator',10776634121,129633453937072,Enum.CreatorType.User,11499795799,owner,false},
@@ -242,6 +247,38 @@ check(destination[1]==0 and destination[2]==6 and destination[3]==0,'Legacy Aren
 sendDestination(owner,'Beach')
 check(destination[1]==0 and destination[2]==4 and destination[3]==403,'Legacy Beach coordinates changed')
 
+-- Exercise the real dispatcher with an isolated server code. No client names or IDs grant access.
+local function unlock(p,code,wait)
+ now+=wait or 2.1
+ dispatch(p,'UnlockTestTools',code)
+end
+for _,place in ipairs({{10776634121,129633453937072},{10776634121,115277690549844},
+ {10784958849,115056949592469},{10784958849,92579552592229}}) do
+ game.GameId,game.PlaceId,game.CreatorId,game.CreatorType=place[1],place[2],218290636,Enum.CreatorType.User
+ studio=false
+ local guest={UserId=10001,SetAttribute=function()end}
+ local trial=fresh(guest,1)
+ fixtureCode=nil;unlock(guest,nil)
+ check(not visible(guest),'Missing code opened panel')
+ fixtureCode='mock-key'
+ unlock(guest,{});unlock(guest,'MOCK-KEY');unlock(guest,'wrong')
+ sendDestination(guest,'AddLevels')
+ check(not visible(guest) and not trial.testBaseline and trial.data.level==1,'Wrong code accepted')
+ unlock(guest,fixtureCode,1)
+ check(not visible(guest),'Lockout bypassed')
+ unlock(guest,fixtureCode,61)
+ check(visible(guest) and trial.testBeamAvailable and not trial.testBaseline,'Code did not unlock tools without mutating profile')
+ sendDestination(guest,'AddLevels')
+ check(trial.data.level==11 and trial.testBaseline.level==1,'Tester progress escaped sandbox')
+ sendDestination(guest,'Fly')
+ check(trial.flight~=nil,'Tester flight denied')
+ check(not visible({UserId=guest.UserId}) and not visible(ordinary),'Grant transferred across players or rejoin')
+ game.PlaceId=42
+ check(not visible(guest),'Grant escaped place')
+ unlock(ordinary,fixtureCode)
+ game.PlaceId=place[2]
+ check(not visible(ordinary),'Foreign place granted code')
+end
 print('PASS '..n..' actual developer access/command/sanitizer assertions; mocked engine, no native or real save validation')
 """
 def assemble(access_source=access,dev_source=dev):
@@ -278,14 +315,21 @@ else:
   assert bad_access!=access
   run(assemble(bad_access)+checks,'Ordinary live player authorized')
   for old,new,context in (
-   ('return player.UserId == WORLD_PAIR_OWNER_USER_ID','return true','Visitor'),
-   ('and creatorId == WORLD_PAIR_OWNER_USER_ID and universeId == WORLD_PAIR_UNIVERSE_ID','and universeId == WORLD_PAIR_UNIVERSE_ID','Foreign creator'),
+   ('player.UserId == WORLD_PAIR_OWNER_USER_ID or testers[player] == true','true','QA visitor'),
+   ('and creatorId == WORLD_PAIR_OWNER_USER_ID','and true','Foreign creator'),
    ('WORLD_PAIR_OWNER_TOOLS and isStudio == false and creatorType == Enum.CreatorType.User','WORLD_PAIR_OWNER_TOOLS and isStudio == false','Group creator'),
    ('and (placeId == 129633453937072 or placeId == 115277690549844)','and true','Unknown place'),
    ('local WORLD_PAIR_OWNER_TOOLS = true','local WORLD_PAIR_OWNER_TOOLS = false','Hall'),
   ):
    assert old in access
    run(assemble(access.replace(old,new))+checks,'Paired state access: '+context)
+  for old,new,failure in (
+   ('and input == code','and true','Wrong code accepted'),
+   ('now < (session.nextTestAttempt or 0)','false','Lockout bypassed'),
+   ('testers[player]','testers[player.UserId]','Grant transferred'),
+  ):
+   assert old in access
+   run(assemble(access.replace(old,new))+checks,failure)
   uncapped=dev.replace('math.min(Config.MaxLevel,s.data.level+10)','s.data.level+10')
   assert uncapped!=dev,'Cap mutation did not match source'
   run(assemble(dev_source=uncapped)+checks,'AddLevels did not add exactly ten with cap')

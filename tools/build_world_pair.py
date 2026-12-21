@@ -181,7 +181,7 @@ def matches_fields(record, expected):
     )
 
 
-def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
+def build_pair(output, overworld_id=None, verification=None, *, isolated=False, tester_code_file=None):
     if (overworld_id is None) != (verification is None):
         raise ValueError("A release requires the Overworld place ID and saved universe verification.")
     release = overworld_id is not None
@@ -195,6 +195,17 @@ def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
         universe, hall_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
         mode = "private-release" if release else "local-rehearsal"
         suffix = "PrivateRelease" if release else "LocalRehearsal"
+    code = None
+    if tester_code_file is not None:
+        if (universe, hall_id, overworld_id) not in (
+            (UNIVERSE_ID, HALL_ID, 115277690549844), (10784958849, 115056949592469, 92579552592229)
+        ):
+            raise ValueError("Test panel requires a reviewed Hall and Overworld pair.")
+        code = tester_code_file.read_text(encoding="utf-8-sig").rstrip("\r\n")
+        if not (4 <= len(code) <= 64 and code.isascii() and code.isalnum()):
+            raise ValueError("Expected 4–64 ASCII letters or digits for the tester code.")
+        suffix += "-TesterPanel"
+        mode += "-tester-panel"
     roles = (("Hall", "ResonanceHall", hall_id, overworld_id),
              ("Overworld", "MasterOverworld", overworld_id, hall_id))
     output.mkdir(parents=True, exist_ok=True)
@@ -208,6 +219,9 @@ def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
             name = f"{title}-{suffix}"
             shutil.copytree(source, work / "src")
             project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall", isolated=isolated)
+            if code is not None:
+                storage = project["tree"].setdefault("ServerStorage", {"$className": "ServerStorage"})
+                storage.setdefault("$attributes", {})["EarlyTesterCode"] = code
             copy_assets(project, work)
             (work / "world.project.json").write_text(json.dumps(project), encoding="utf-8")
             if release:
@@ -256,12 +270,13 @@ def main():
     target.add_argument("--isolated-test", type=int, metavar="OVERWORLD_PLACE_ID")
     parser.add_argument("--verified-places", type=Path, help="Saved verified universeId, rootPlaceId and placeIds JSON")
     parser.add_argument("--output", type=Path, default=ROOT / "build/world-pair")
+    parser.add_argument("--tester-code-file", type=Path, help="Opt in to tester access with a private code outside Git")
     args = parser.parse_args()
     place_id = args.release if args.isolated_test is None else args.isolated_test
     if (place_id is None) != (args.verified_places is None):
         parser.error("Supply --verified-places together with --release or --isolated-test.")
     try:
-        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None))
+        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None, tester_code_file=args.tester_code_file))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 
