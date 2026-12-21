@@ -6,7 +6,7 @@ Updated December 9, 2026. Current playtest branch is `feature/standout-vertical-
 
 For either verified pair, append `--tester-code-file "$env:LOCALAPPDATA/ScreamSimulatorTools/private/tester-panel.txt"` to the existing pair build command. Keep this file outside Git. Use only the matching pair with the `-tester-panel` manifest mode. The source preflight checks the policy, not whether a place contains a code. Treat both RBXL files as private. Standard builds omit the code.
 
-The owner gets Test Tools directly. Others open Menu → Settings → Test Tools and enter the shared code once per visit. Anyone with the code can unlock it. Attempts slow to once a minute after three failures. Unlocking alone preserves normal play. Using a test command freezes progress for the visit. Rejoin to resume normal play. To end access rebuild **both** places without the option, replace both and retire old servers after deployment approval. To rotate, replace the local code first and rebuild both with the option.
+The owner gets Test Tools directly. Others open Menu → Settings → Test Tools and enter the shared code once per visit. Anyone with the code can unlock it. Attempts slow to once a minute after three failures. Unlocking alone preserves normal play. Using a test command freezes progress for the visit. Travel checkpoints the pre-test profile and drops temporary changes on arrival. A read-only profile still requires a rejoin. To end access rebuild **both** places without the option, replace both and retire old servers after deployment approval. To rotate, replace the local code first and rebuild both with the option.
 
 ## Current private test candidate
 

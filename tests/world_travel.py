@@ -353,9 +353,10 @@ local function require(name)assert(name=="TravelGate");return travel end
 local button={OnServerEvent=signal()}
 local function remote(name)assert(name=="PortalTravelRequest");return button end
 local Commerce={Busy=function()return false end}
-local saveCalls,saveMode=0,"retry"
+local saveCalls,saveMode,savedProfile=0,"retry",nil
 local Profiles={Save=function(id,data,release,deadline)
- check(id==12 and data==session.data and release==false and deadline>clock,"Travel released the profile before confirming departure")
+ savedProfile=data
+ check(id==12 and release==false and deadline>clock,"Travel released the profile before confirming departure")
  saveCalls+=1
  if saveMode=="retry" then return false,"retry" end
  if saveMode=="attack" then session.lastTravelCombatAt=clock end
@@ -400,6 +401,7 @@ check(saveCalls==1 and #attempts==0 and not session.portalTransfer and session.c
 saveMode="attack";request()
 check(saveCalls==2 and #attempts==0 and not session.portalTransfer and player.TravelStatus:find("combat"),"An attack during the save escaped combat revalidation")
 advance(10);saveMode="ok";request()
+check(savedProfile==session.data,"Normal travel saved the wrong profile")
 check(saveCalls==3 and #attempts==1 and session.portalTransfer and attempts[1].id==30,"Successful checkpoint did not lock combat and start the configured transfer")
 events.emit(player,nil,nil,99,attempts[1].options)
 check(session.portalTransfer,"Unrelated teleport failure reopened combat")
@@ -409,6 +411,16 @@ mode="throw";request()
 check(saveCalls==4 and #attempts==1 and not session.portalTransfer and player.TravelStatus:find("failed"),"Thrown teleport failure left combat locked")
 mode=nil;session.canSave=false;request()
 check(saveCalls==4 and #attempts==1 and not session.portalTransfer and player.TravelStatus:find("Saving is unavailable"),"A production transfer bypassed its persistent profile requirement")
+session.testBaseline={level=7};session.data={level=100}
+request()
+check(saveCalls==4 and #attempts==1 and not session.portalTransfer,"Test tools bypassed a read-only profile")
+session.canSave=true;saveMode="retry";request()
+check(saveCalls==5 and #attempts==1 and not session.portalTransfer,"Test travel did not attempt a protected checkpoint")
+check(savedProfile==session.testBaseline,"Temporary levels reached the travel save")
+saveMode="ok";request()
+check(saveCalls==6 and savedProfile==session.testBaseline and #attempts==2 and session.portalTransfer and attempts[2].id==30,"Test travel did not use the legitimate profile")
+events.emit(player,nil,nil,30,attempts[2].options)
+check(not session.portalTransfer and session.testBaseline.level==7 and session.data.level==100,"Failed teleport lost the protected baseline")
 print("PASS "..count.." actual combat and profile preparation assertions")
 '''
 
@@ -918,6 +930,14 @@ start = server.index('do\n local travelModule=script.Parent:FindFirstChild("Trav
 end = server.index('local function arrivedFromAnotherPlace', start)
 prep = PREPARATION_CHECKS.replace('BOOTSTRAP_PREPARATION', server[start:end])
 run(GATE, checks=prep)
+if '--negative-controls' in sys.argv:
+    for original, mutation, reason in (
+        ('requireSave and not s.canSave', 'requireSave and (not s.canSave or s.testBaseline)', 'Test travel did not attempt a protected checkpoint'),
+        ('s.testBaseline or s.data', 's.data', 'Temporary levels reached the travel save'),
+        ('requireSave and not s.canSave', 'requireSave and not s.canSave and not s.testBaseline', 'Test tools bypassed a read-only profile'),
+    ):
+        assert prep.count(original) == 1
+        run(GATE, reason, checks=prep.replace(original, mutation))
 for original, mutation, reason in (
     ('math.ceil(remaining)\n local revision', '10\n local revision', 'Final fraction still displayed a full combat lock'),
     ('or player:GetAttribute("TravelStatus")~=revision', '', 'Stale retry replaced a newer notice'),
