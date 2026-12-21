@@ -66,6 +66,7 @@ local function beamColor()if visualRecipients then colorReads+=1 end;return visu
 local Soccer={Hit=function()return false end};local BeachVolley=Soccer
 local function questProgress()end;local function state()end
 local function recordCredit()end
+local function publishDamageNumber()end
 local function recordDamage()end
 local function awardCombatKO()awards+=1 end
 local function eject(p,h)koAt=clock;h.Health=0 end

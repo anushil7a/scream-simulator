@@ -2,7 +2,7 @@
 -- Input is the existing normalized mic envelope, NOT decibels or frequency bands.
 -- Never starts capture, changes voice eligibility, or sends a remote.
 local Reactor={}
-Reactor.Theme={Panel=Color3.fromRGB(23,42,51),Well=Color3.fromRGB(12,25,35),Edge=Color3.fromRGB(213,186,122),Text=Color3.fromRGB(239,247,247),Quiet=Color3.fromRGB(83,107,120),Cyan=Color3.fromRGB(101,230,234),Violet=Color3.fromRGB(183,149,255)}
+Reactor.Theme={Panel=Color3.fromRGB(18,33,66),Well=Color3.fromRGB(8,16,34),Edge=Color3.fromRGB(101,159,241),Text=Color3.fromRGB(239,247,247),Quiet=Color3.fromRGB(71,110,155),Cyan=Color3.fromRGB(101,230,234),Violet=Color3.fromRGB(183,149,255)}
 function Reactor.Power(value)
  if type(value)~="number" or value~=value then return 0 end
  return math.clamp(value,0,1)
@@ -21,15 +21,15 @@ function Reactor.Layout(width,touch,height)
  end
  return wide and 300 or math.min(230,math.max(140,width-28)),wide and 96 or 84
 end
-function Reactor.InputStatus(mic,serverReady,compact,gamepad)
+function Reactor.InputStatus(mic,serverReady,compact,gamepad,wideAccess)
  if not mic.ready then
   local input=mic.input
   if input and input.Parent then
-   if input.Active==false then return "Mic inactive","MIC INACTIVE\nCheck Roblox Voice" end
-   if mic.signalUnavailable then return "No mic signal","NO MIC SIGNAL\nCheck your input" end
+   if input.Active==false then return wideAccess and "Mic inactive · Check Roblox Voice" or "Mic inactive","MIC INACTIVE\nCheck Roblox Voice" end
+   if mic.signalUnavailable then return wideAccess and "No mic signal · Check your input" or "No mic signal","NO MIC SIGNAL\nCheck your input" end
   elseif mic.eligible then
    if mic.missingInput then
-    return gamepad and "Check Roblox Voice" or compact and "No mic · check Voice" or "No Roblox mic · check Voice","NO MIC INPUT\nCheck Roblox Voice"
+    return wideAccess and "No mic · Check Roblox Voice" or gamepad and "Check Roblox Voice" or compact and "No mic · check Voice" or "No Roblox mic · check Voice","NO MIC INPUT\nCheck Roblox Voice"
    end
    return gamepad and "Check Roblox Voice" or "Waiting for mic input","BEAMS OFF\nWaiting for mic input"
   end

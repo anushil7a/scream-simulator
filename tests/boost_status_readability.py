@@ -68,11 +68,13 @@ local function children(f,parent,omit)
 end
 local function named(f,parent,name)for _,p in ipairs(f.nodes)do if p.Parent==parent and p.Name==name then return p end end end
 local properties={'ClassName','Name','Size','Position','BackgroundColor3','BorderSizePixel','Text','TextSize','Font','TextColor3','TextXAlignment','TextWrapped','BackgroundTransparency','AutoButtonColor','Color','Transparency','Thickness','Rotation','CornerRadius','Active','Selectable','Interactable'}
-local function graph(old,current,a,b,oldTimer,newTimer,boost)
+local function graph(old,current,a,b,oldTimer,newTimer)
  for _,key in ipairs(properties)do
-  local exception=boost and ((a==oldTimer.label.Parent and key=='Size') or (a.Name=='Multiplier' and key=='BackgroundColor3') or (a.Parent and a.Parent.Name=='Multiplier' and key=='TextColor3') or (a.ClassName=='TextButton' and key=='Position'))
-  if b.Name=='BuySpectrum' and key=='Size'then
-   check(equal(a.Size.Y,b.Size.Y) and b.Size.X.Scale==1 and b.Size.X.Offset==-114,'Spectrum checkout lost its row allocation')
+  local exception=((a==oldTimer.label.Parent and key=='Size') or (a.Name=='Multiplier' and key=='BackgroundColor3') or (a.Parent and a.Parent.Name=='Multiplier' and key=='TextColor3') or (a.ClassName=='TextButton' and key=='Position'))
+  if a==oldTimer.label.Parent and key=='Selectable' then
+   check(b.Selectable==not named(current,b,b.Name:gsub('Boost','Buy')).Selectable,'Boost unreachable or extra focus stop')
+  elseif a.ClassName=='TextButton' and key=='TextWrapped' and b.Name:sub(1,3)=='Buy'then
+   check(b.TextWrapped,'Unavailable checkout copy must wrap')
   elseif exception and key=='Size'then check(equal(a.Size.X,b.Size.X) and a.Size.Y.Scale==b.Size.Y.Scale,'Boost card width/scale changed')
   elseif exception and key=='Position'then check(equal(a.Position.X,b.Position.X) and a.Position.Y.Scale==b.Position.Y.Scale,'Boost button horizontal allocation changed')
   elseif not exception then
@@ -87,23 +89,35 @@ local function graph(old,current,a,b,oldTimer,newTimer,boost)
    end
   end
  end
- local omitted=boost and newTimer.band or (b.Name=='SpectrumFeature' and named(current,b,'BrowseTimedBoosts') or nil)
- local aa=children(old,a,boost and oldTimer.label or nil);local bb=children(current,b,omitted)
- check(#aa==#bb,'Unrelated UI nodes changed')
- for i,p in ipairs(aa)do graph(old,current,p,bb[i],oldTimer,newTimer,boost)end
-end
-local function movementCard(old,current,oldCard,currentCard)
- check(currentCard.Name=='MovementFeature','Movement card semantic name missing')
- check(equal(currentCard.BackgroundColor3,{R=1,G=1,B=1}),'Movement card gradient base color missing')
- local grads={};for _,p in ipairs(children(current,currentCard))do if p.ClassName=='UIGradient'then table.insert(grads,p)end end
- check(#grads==1,'Movement card gradient count wrong')
- local g=grads[1];check(g.Rotation==25 and type(g.Color)=='table' and #g.Color==2,'Movement card gradient stops/rotation wrong')
- for _,key in ipairs(properties)do
-  if key~='Name' and key~='BackgroundColor3'then check(equal(oldCard[key],currentCard[key]),'Movement card property changed: '..key)end
+ local omit=oldTimer.label
+ if a.ClassName=='TextButton' and a.Name:sub(1,3)=='Buy' then
+  for _,child in ipairs(children(old,a))do if child.ClassName=='UIStroke'then omit=child end end
  end
- local aa=children(old,oldCard);local bb=children(current,currentCard,g)
- check(#aa==#bb,'Movement card child count changed')
- for i,p in ipairs(aa)do graph(old,current,p,bb[i],nil,nil,false)end
+ local aa=children(old,a,omit);local bb=children(current,b,newTimer.band)
+ check(#aa==#bb,'Unrelated UI nodes changed')
+ for i,p in ipairs(aa)do graph(old,current,p,bb[i],oldTimer,newTimer)end
+end
+local function passes(f,narrow)
+ local height=0
+ for i,key in ipairs({'Spectrum','Movement','Encore','Afterimage'})do
+  local c=f.cards[i]
+  check(c.Name==key..'Feature','Pass identity or order changed')
+  local buy=named(f,c,'Buy'..key)
+  check(buy and buy.Size.Y.Offset==44 and buy.Position.Y.Offset+44<=c.Size.Y.Offset-10,'Pass checkout clipped')
+  if i>1 then
+   check(c.Selectable==not buy.Selectable,'Pass unreachable or extra focus stop')
+   local badge=named(f,c,'Emblem')
+   check(badge and badge.Position.X.Offset+badge.Size.X.Offset<=64,'Pass emblem overlaps heading')
+   local detail
+   for _,p in ipairs(children(f,c))do if p.ClassName=='TextLabel' and p.TextSize==14 then detail=p end end
+   check(detail and (narrow and detail.Position.Y.Offset+detail.Size.Y.Offset<=buy.Position.Y.Offset
+    or not narrow and detail.Position.X.Offset+detail.Size.X.Offset<=buy.Position.X.Offset-8),'Pass detail overlaps checkout')
+  else
+   check(named(f,c,'SpectrumBeam') and named(f,c,'BrowseTimedBoosts'),'Spectrum preview or shortcut missing')
+  end
+  height+=c.Size.Y.Offset+(i>1 and 10 or 0)
+ end
+ check(narrow or height<=464,'Permanent passes below desktop fold')
 end
 local ink={R=9/255,G=14/255,B=28/255};local soft={R=160/255,G=178/255,B=208/255}
 local green={R=112/255,G=230/255,B=174/255};local activeBand={R=18/255,G=42/255,B=40/255}
@@ -174,12 +188,8 @@ for _,narrow in ipairs({false,true})do
     local data={savingAvailable=saving,shop={ready=ready,inventory={xp=saved and 3 or 0,coins=saved and 1 or 0},ends={xp=200,coins=100.001},serverNow=100}}
     local old=baseline();local current=fixture();old.render(data,narrow);current.render(data,narrow)
     trace(old,current);paint(current);layout(current,narrow)
-    graph(old,current,old.cards[1],current.cards[1],nil,nil,false)
-    local movement
-    for _,card in ipairs(current.cards)do if card.Name=='MovementFeature'then movement=card;break end end
-    check(movement~=nil,'Movement card semantic name missing')
-    movementCard(old,current,old.cards[4],movement)
-    for i=1,2 do graph(old,current,old.cards[i+1],current.stats().timers[i].band.Parent,old.stats().timers[i],current.stats().timers[i],true)end
+    passes(current,narrow)
+    for i=1,2 do graph(old,current,old.cards[i+1],current.stats().timers[i].band.Parent,old.stats().timers[i],current.stats().timers[i])end
     for _,now in ipairs({.001,.999,1,59.1,100,100.001})do old.now=now;current.now=now;old.shop.Tick();current.shop.Tick();trace(old,current);paint(current)end
     for _,f in ipairs({old,current})do for _,p in ipairs(f.buttons)do p.Activated:Fire()end end;trace(old,current)
     for index=1,4 do old.finish(index,{IsForSale=true,PriceInRobux=20+index});current.finish(commerceOrder[index],{IsForSale=true,PriceInRobux=20+index})end;trace(old,current)
@@ -280,11 +290,11 @@ def main():
             ('math.ceil(timer.ends-timer.serverNow-(os.clock()-timer.received))', 'math.floor(timer.ends-timer.serverNow-(os.clock()-timer.received))', 'Timer text/arithmetic diverged from baseline'),
             ('revision==generation and b and b.Parent and available', 'b and b.Parent and available', 'Stale available callback still sends after clear'),
             ('table.clear(timers);table.clear(priceViews)', 'table.clear(priceViews)', 'Clear retained status/price views'),
-            ('One pass. Choose your beam hue.', 'Changed unrelated header', 'Protected UI property changed'),
-            ('movement.Name="MovementFeature"', 'movement.Name="Card"', 'Movement card semantic name missing'),
-            ('gradient(movement,{ColorSequenceKeypoint.new(0,Color3.fromRGB(22,44,68)),ColorSequenceKeypoint.new(1,Color3.fromRGB(16,26,44))},25)', '-- omitted movement gradient', 'Movement card gradient count wrong'),
-            ('narrow and 202 or 170', 'narrow and 220 or 188', 'Movement card property changed: Size'),
-            ('narrow and 142 or 110', 'narrow and 152 or 120', 'Protected UI property changed: BuyMovement Position'),
+            ('c.Name=pass.key.."Feature";c.LayoutOrder=10', 'c.Name="Card";c.LayoutOrder=10', 'Pass identity or order changed'),
+            ('narrow and 156 or 92', 'narrow and 156 or 120', 'Permanent passes below desktop fold'),
+            ('UDim2.fromOffset(14,100)', 'UDim2.fromOffset(14,90)', 'Pass detail overlaps checkout'),
+            ('UDim2.fromOffset(14,narrow and 8 or 26)', 'UDim2.fromOffset(34,narrow and 8 or 26)', 'Pass emblem overlaps heading'),
+            ('parent.Selectable=not available or focus==parent', 'parent.Selectable=false', 'Pass unreachable or extra focus stop'),
         ]
         for old, new, expected in cases:
             assert source.count(old) == 1, old

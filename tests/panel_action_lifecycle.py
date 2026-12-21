@@ -15,7 +15,7 @@ local function copy(t)if type(t)~='table'then return t end;local out={};for k,v 
 local function node()return {Parent=true,Visible=true,GetChildren=function()return {}end,Destroy=function(self)self.Parent=nil end}end
 local Color3={fromRGB=function()return {}end};local Vector2={new=function(x,y)return {X=x,Y=y}end,zero={X=0,Y=0}}
 local UDim2={new=function()return {}end,fromOffset=function()return {}end,fromScale=function()return {}end}
-local Enum={Font={GothamMedium=1},AutomaticSize={Y=1},PreferredInput={Touch={Name="Touch"},Gamepad={Name="Gamepad"},KeyboardAndMouse={Name="KeyboardAndMouse"}}};local TextService={GetTextSize=function()return {Y=30}end}
+local Enum={Font={GothamMedium=1,GothamBold=2,GothamBlack=3},TextXAlignment={Center=1},AutomaticSize={Y=1},PreferredInput={Touch={Name="Touch"},Gamepad={Name="Gamepad"},KeyboardAndMouse={Name="KeyboardAndMouse"}}};local TextService={GetTextSize=function()return {Y=30}end}
 local buttons={};local function button(parent,name,text,size,pos,callback,color)local b=node();b.Text=text;b.callback=callback;b.color=color;buttons[name]=b;return b end
 local function card()return node()end;local function label(_,text)local n=node();n.Text=text;return n end;local function frame()return node()end;local function info()end
 local Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,Auras={Gold={}},Progression={Challenges={}},Quests={}}
@@ -29,7 +29,7 @@ local QuestLifecycle=require('../src/ReplicatedStorage/Shared/QuestLifecycle')
 '''
 ui=r'''
 local sent={};local action={FireServer=function(_,verb,arg)table.insert(sent,{verb,arg});dispatch(verb,arg)end}
-local clientDestroyed=false;local modal=node();modal.Visible=false;local gui={AbsoluteSize={X=720}}
+local clientDestroyed=false;local modal=node();modal.Visible=false;local gui={AbsoluteSize={X=720,Y=520}}
 local content=node();content.CanvasPosition={X=0,Y=40};content.AbsoluteCanvasSize={Y=600};content.AbsoluteWindowSize={Y=200}
 local GuiService={MenuIsOpen=false}
 function content:FindFirstChild(name,recursive)
@@ -64,7 +64,7 @@ local function snapshot()data=copy(s.data);data.activeQuest=s.activeQuest;data.q
 snapshot()
 local function menuKey()return selected..version end
 local ShopUI={Clear=function()end,ColorMixer=function(_,ui)ui.button({},'Forward','Forward',{}, {},function(...)return ... end)end}
-local task={spawn=function()end};local Run={Heartbeat={Wait=function()end}}
+local pending;local task={spawn=function(fn)pending=fn end};local Run={Heartbeat={Wait=function()end}}
 local openMicSetup;local micSetupOpen=false;local micPanel={Visible=false}
 local effects={retry=0,calibrate=0,cancel=0,disarm=0,sprint=0}
 local function cancelCapture()effects.cancel+=1 end
@@ -102,6 +102,12 @@ function f.selectSetting(name)
  return buttons[name]
 end
 function f.focus() return GuiService.SelectedObject end
+function f.checkScroll()
+ content.AbsolutePosition={Y=0};content.CanvasPosition={X=0,Y=0};content.AbsoluteWindowSize={Y=133}
+ local o=f.focus();o.AbsolutePosition={Y=247};o.AbsoluteSize={Y=44}
+ pending()
+ return content.CanvasPosition.Y
+end
 function f.finishMicCheck() mic.checkPending=true end
 function f.questRequest(verb,arg)dispatch(verb,arg)end
 function f.accept(id)dispatch("AcceptQuest",{id=id,fromAttempt=s.activeQuest and s.questAttempt or nil})end
@@ -261,6 +267,7 @@ end
 f=fixture();f.open('Settings');f.button('RetryVoiceAccess')();check(f.effects.retry==1 and f.modal.Visible,'Current access retry blocked')
 f=fixture();f.open('Settings');local oldVolume=f.selectSetting('Volume');f.rerender()
 check(f.focus()~=oldVolume and f.focus().Name=='Volume','Settings refresh discarded controller focus')
+check(f.checkScroll()==159,'Settings refresh left selection offscreen')
 f=fixture();f.open('Settings');f.selectSetting('RetryVoiceAccess');f.finishMicCheck();f.rerender()
 check(f.focus().Name=='Settings','Removed setting did not fall back to its tab')
 f=fixture();f.open('Settings');f.selectSetting('Volume');f.open('Style')
@@ -310,6 +317,7 @@ else:
   restore='GuiService.SelectedObject=replacement'
   assert c.count(restore)==1
   run(c.replace(restore,'GuiService.SelectedObject=tabs.Settings'),'Settings refresh discarded controller focus')
+  run(c.replace('if selected=="Settings" or selected=="Screams" or selected=="Quests" or (selected=="Map"','if selected=="Screams" or selected=="Quests" or (selected=="Map"'),'Settings refresh left selection offscreen')
   gear_intent='action:FireServer("Gear",{id=item.id,intent=canBuy and "buy" or equipped and "unequip" or "equip"})'
   assert c.count(gear_intent)==1
   run(c.replace(gear_intent,'action:FireServer("Gear",item.id)'),'Repeated Buy & Equip removed the purchased gear')

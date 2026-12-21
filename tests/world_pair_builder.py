@@ -66,14 +66,25 @@ function terrain:SetMaterialColor(material)
 end
 function terrain:WriteVoxelChannels(region,resolution,channels)
     assert(ocean==1 and not next(ranges))
-    assert(resolution==4 and region.lo.X==368 and region.hi.X==468
-        and region.lo.Y==-16 and region.hi.Y==4 and region.lo.Z==472 and region.hi.Z==512)
-    assert(#channels.SolidMaterial==25 and #channels.SolidOccupancy[1]==5
-        and #channels.LiquidOccupancy[1][1]==10)
+    assert(resolution==4 and region.lo.Y==-16)
+    if coves==0 then
+        assert(region.lo.X==368 and region.hi.X==468 and region.hi.Y==4
+            and region.lo.Z==472 and region.hi.Z==512, "Stormbreak bounds")
+    elseif coves==1 then
+        assert(region.lo.X==-592 and region.hi.X==-536 and region.hi.Y==20
+            and region.lo.Z==-444 and region.hi.Z==272, "Nexus shore bounds")
+    else
+        assert(coves==2 and region.lo.X==-204 and region.hi.X==364 and region.hi.Y==16
+            and region.lo.Z==464 and region.hi.Z==584, "Pier beach bounds")
+    end
+    for _,grid in {channels.SolidMaterial,channels.SolidOccupancy,channels.LiquidOccupancy} do
+        assert(#grid==(region.hi.X-region.lo.X)/4 and #grid[1]==(region.hi.Y-region.lo.Y)/4
+            and #grid[1][1]==(region.hi.Z-region.lo.Z)/4)
+    end
     coves+=1
 end
 function terrain:WriteVoxels(_,resolution,materials)
-    assert(coves==1 and resolution==4, "Ridgelines must follow the Stormbreak terrain write")
+    assert(coves==3 and resolution==4, "Ridgelines must follow all three shorelines")
     for _,column in materials do
         for _,row in column do
             for _,material in row do ranges[material]=true end
@@ -90,8 +101,8 @@ local function require(name) return assert(modules[name],name) end
         + f"local function start()\n{guard}\n{launch}\nend\n" + """
 start()
 if mode=="live" or mode=="local" then
-    assert(ocean==1 and coves==1 and ranges.Rock and ranges.Limestone and ranges.Basalt,
-        "Missing ocean, Stormbreak cove or a distant ridgeline")
+    assert(ocean==1 and coves==3 and ranges.Rock and ranges.Limestone and ranges.Basalt,
+        "Missing ocean, shoreline or a distant ridgeline")
 else
     assert(ocean==0 and coves==0 and not next(ranges), "Wrong target ran Overworld terrain")
 end
@@ -385,4 +396,24 @@ with tempfile.TemporaryDirectory() as directory:
         drift_role = "Overworld"
         local = builder.build_pair(root / "rehearsal")
         assert json.loads((local / "pair.json").read_text())["mode"] == "local-rehearsal"
+    secret = root / "input.txt"
+    secret.write_text("sample77")
+    expect_error(lambda: builder.build_pair(root, tester_code_file=secret), "reviewed Hall")
+    expect_error(lambda: builder.build_pair(root, world, membership, isolated=True, tester_code_file=secret), "reviewed Hall")
+    inspected = []
+    def check_code(command, **options):
+        if command[0] == "rojo":
+            project = json.loads(Path(command[2]).read_text())
+            storage = project["tree"].pop("ServerStorage")
+            assert storage["$attributes"]["EarlyTesterCode"] == "sample77"
+            assert "sample77" not in json.dumps(project)
+            inspected.append(project["name"])
+            compile_stub(command)
+    with patch.object(builder.subprocess, "run", side_effect=check_code):
+        panel = builder.build_pair(root, 115277690549844, ROOT/"tools/private-world-places.json", tester_code_file=secret)
+        manifest = (panel/"pair.json").read_text()
+        assert len(inspected)==2 and "sample77" not in manifest and json.loads(manifest)["mode"]=="private-release-tester-panel"
+        secret.write_text("")
+        expect_error(lambda: builder.build_pair(root, 115277690549844, ROOT/"tools/private-world-places.json", tester_code_file=secret), "ASCII letters")
+print("PASS explicit tester packaging, server-only attribute, default-off and wrong-target guards")
 print("PASS both staged role policies checked before private and isolated pair reuse; disposable rehearsal preserved")

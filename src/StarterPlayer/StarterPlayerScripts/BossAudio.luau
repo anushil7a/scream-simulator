@@ -2,9 +2,10 @@ local SoundService=game:GetService("SoundService")
 local Content=game:GetService("ContentProvider")
 local Settings=require(game:GetService("ReplicatedStorage").Shared.BossAudioConfig)
 local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
+local audioPosition=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Audio={}
 local function finite(n)return type(n)=="number" and n==n and math.abs(n)<math.huge end
-function Audio.new()
+function Audio.new(player)
  local destroyed=false;local emitters={}
  local group=Instance.new("SoundGroup");group.Name="QuietBossAttacks";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-2;eq.HighGain=-3;eq.Parent=group
@@ -17,10 +18,9 @@ function Audio.new()
   if not emitter then return nil end
   emitter.busy=true
   local sound=emitter.sound
-  if emitter.anchor then emitter.anchor.Position=position end
   sound.Name="Boss"..kind;sound.PlaybackSpeed=Settings.Speed(kind)
   sound.TimePosition=0
-  return {emitter=emitter,anchor=emitter.anchor,sound=sound,kind=kind,interval=Settings.BeatInterval(kind),beat=-1}
+  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=Settings.BeatInterval(kind),beat=-1}
  end
  local function release(handle)
   local sound=handle.sound
@@ -57,7 +57,17 @@ function Audio.new()
  function mix:Step(now,dt)
   baseStep(self,now,dt)
   if self.destroyed or not finite(now) or not finite(dt) then return end
-  for _,entry in ipairs(self.entries)do playCue(entry.handle,now-entry.started) end
+  if #self.entries==0 then return end
+  local character=player and player.Character
+  local root=character and character:FindFirstChild("HumanoidRootPart")
+  for _,entry in ipairs(self.entries)do
+   local handle=entry.handle
+   if handle.anchor then
+    local distance=root and vector.magnitude(handle.position-root.Position)
+    handle.anchor.Position=audioPosition(workspace.CurrentCamera,handle.position,distance,Settings.Range)
+   end
+   playCue(handle,now-entry.started)
+  end
  end
  local basePlay=mix.Play
  function mix:Play(kind,now,position)

@@ -40,14 +40,44 @@ task.wait(.2)
 local near=assert(copy:FindFirstChild("ResonanceIris"))
 assert(near.Well.LocalTransparencyModifier==1 and not near.Pulse.Vortex.Enabled,"Portal blocked camera")
 local camera=workspace.CurrentCamera
-local original=camera.CFrame
+local original,oldFocus=camera.CFrame,camera.Focus
 run:BindToRenderStep("IrisRestoreQA",450,function()
  camera.CFrame=CFrame.lookAt(near.Rim.Position+near.Rim.CFrame.LookVector*20,near.Rim.Position)
+ camera.Focus=CFrame.new(near.Rim.Position+near.Rim.CFrame.LookVector*6)
 end)
 task.wait(.25)
 run:UnbindFromRenderStep("IrisRestoreQA")
 camera.CFrame=original
+camera.Focus=oldFocus
 assert(near.Parent==copy and near.Well.LocalTransparencyModifier==0 and near.Pulse.Vortex.Enabled)
 copy:Destroy()
 assert(prompt.Parent==anchor and prompt.MaxActivationDistance==radius and model.Parent==anchor)
-return {tag=tag,arcs=count,cycles=3}
+local cameraType,frame,focus=camera.CameraType,camera.CFrame,camera.Focus
+local center=model.Rim.CFrame
+local function observe(eye,subject,hidden)
+ local a,b=center:PointToWorldSpace(eye),center:PointToWorldSpace(subject)
+ -- Studio can reset Focus to 20 studs ahead of a Scriptable camera.
+ run:BindToRenderStep("IrisSightlineQA",450,function()
+  camera.CFrame=CFrame.lookAt(a,b)
+  camera.Focus=CFrame.new(b)
+ end)
+ task.wait(.18)
+ run:UnbindFromRenderStep("IrisSightlineQA")
+ assert((camera.Focus.Position-b).Magnitude<.01 and (camera.CFrame.Position-a).Magnitude<.01,"Camera moved during probe")
+ assert(model.Pulse.Vortex.Enabled~=hidden and model.Well.LocalTransparencyModifier==(hidden and 1 or 0),
+  "Portal visibility at "..tostring(eye).." toward "..tostring(subject))
+end
+local ok,problem=pcall(function()
+ camera.CameraType=Enum.CameraType.Scriptable
+ observe(Vector3.zAxis*18,-Vector3.zAxis*12,true)
+ observe(Vector3.zAxis*18,Vector3.zAxis*6,false)
+ observe(-Vector3.zAxis*18,Vector3.zAxis*12,true)
+ observe(Vector3.new(15,0,18),Vector3.new(-10,0,-12),true)
+ observe(Vector3.new(14,0,18),Vector3.new(14,0,-12),false)
+end)
+camera.CFrame=frame
+camera.Focus=focus
+camera.CameraType=cameraType
+task.wait(.18)
+assert(ok,problem)
+return {tag=tag,arcs=count,cycles=3,sightlines=5}

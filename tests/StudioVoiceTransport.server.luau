@@ -4,6 +4,7 @@ local transportProbe=Instance.new("RemoteFunction")
 transportProbe.Name="VoiceTransportProbe";transportProbe.Parent=remotes
 local transportOwner,transportSaved,transportTarget
 local transportReceived={};local transportCounts={}
+local lastStop
 local transportBeamSteps=0;local transportBeamSequence
 local transportResolve=resolveSustained
 resolveSustained=function(ctx,direction,stats,now)
@@ -49,6 +50,7 @@ local transportObserver=action.OnServerEvent:Connect(function(player,verb,arg)
  if player~=transportOwner then return end
  local name=type(verb)=="string" and verb or "nonstring"
  transportCounts[name]=(transportCounts[name] or 0)+1
+ if name=="SustainedStop" then lastStop=transportScalar(arg) end
  if #transportReceived<256 then
   table.insert(transportReceived,{verb=name,sequence=type(arg)=="table" and arg.sequence or nil,sample=type(arg)=="table" and arg.sample or nil})
  end
@@ -99,7 +101,7 @@ transportProbe.OnServerInvoke=function(player,verb,report)
    aim=s.sustained.intent and s.sustained.intent.aim,lastSequence=s.sustained.protocol.lastSequence,
    cooldown=math.max(0,s.sustained.protocol.nextStart-os.clock()),micReady=s.micReady,eligible=sustainedContext(player,s,os.clock())~=nil,
    beamSteps=transportBeamSteps,beamSequence=transportBeamSequence,retiredAchievement=s.data.achievements.FirstBeam==true,
-   received=#transportReceived,counts=table.clone(transportCounts),auditCount=#transportAudit}
+   received=#transportReceived,counts=table.clone(transportCounts),auditCount=#transportAudit,lastStop=lastStop}
  elseif verb=="audit" then
   local cursor=tonumber(report) or 0
   local result={};for _,entry in ipairs(transportAudit) do if entry.id>cursor then table.insert(result,entry) end end

@@ -50,6 +50,12 @@ for _,ready in ipairs({false,true})do for _,eligible in ipairs({false,true})do
   data.devAccess=access;toast.Visible=notice
   local g,t,m=frame();check(g and t and m and not blocked(),'Microphone/access/notice trapped navigation')
   check(beamBlocked()==(not ready or not eligible),'Beam prerequisite changed')
+  academy.hideHUDMap=true
+  g,t,m=frame()
+  check(g and t and not m and not miniMapButton.Visible,'Hidden map ignored player preference')
+  academy.hideHUDMap=false
+  g,t,m=frame()
+  check(g and t and m and miniMapButton.Visible,'Map failed to return')
  end end
 end end
 mic.ready=false;data.voiceEligible=true;check(beamBlocked(),'Unready mic allowed beam')
@@ -96,8 +102,9 @@ else:
  source=(R/PATH).read_text();assert 'micPanel' not in source and 'openMicSetup' not in source and 'mic:Calibrate()' not in source,'Retired setup wall returned'
  run(current(source))
  if args.negative_controls:
-  mutants=[('local gameplayVisible=not GuiService.MenuIsOpen','local gameplayVisible=mic.ready and not GuiService.MenuIsOpen','Microphone/access/notice trapped navigation'),('local miniVisible=miniMapAvailable and gameplayVisible and windowFocused','local miniVisible=miniMapAvailable and gameplayVisible and windowFocused and not toast.Visible','Microphone/access/notice trapped navigation'),('return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','return data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','Beam prerequisite changed'),('return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','return not mic.ready or p:GetAttribute("TestFlight")==true or blocked()','Beam prerequisite changed')]
+  mutants=[('local gameplayVisible=not GuiService.MenuIsOpen','local gameplayVisible=mic.ready and not GuiService.MenuIsOpen','Microphone/access/notice trapped navigation'),('local miniVisible=miniMapAvailable','local miniVisible=miniMapAvailable and not toast.Visible','Microphone/access/notice trapped navigation'),('return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','return data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','Beam prerequisite changed'),('return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()','return not mic.ready or p:GetAttribute("TestFlight")==true or blocked()','Beam prerequisite changed')]
   mutants.extend([
+   ('miniMapAvailable and not academy.hideHUDMap','miniMapAvailable','Hidden map ignored player preference'),
    ('updateTouchControls(UIS.TouchEnabled and not gameplayVisible)',
     'updateTouchControls(not gameplayVisible)','Panel changed stock controls without a touchscreen'),
    ('local restore=touchControlsClaim','local restore=true',

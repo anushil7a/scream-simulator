@@ -39,6 +39,32 @@ return function(parent)
 	disc("Bronze field rim",radius+.55,.24,.12,bronze,Enum.Material.Concrete)
 	disc("Field turf",radius-.55,.16,.26,Color3.fromRGB(92,132,80),Enum.Material.Grass)
 
+	-- Low inlays keep the two crossing lanes unobstructed. Only coral marks PvP.
+	local ivory = Color3.fromRGB(243,224,166)
+	local gold = Color3.fromRGB(216,158,75)
+	local jade = Color3.fromRGB(27,99,100)
+	local ink = Color3.fromRGB(29,57,66)
+	local function inlay(name,r,y,tint,material)
+		local p=piece(bowl,name,v(.08,2*r,2*r),floor*CFrame.new(0,y-.04,0)*CFrame.Angles(0,0,math.pi/2),tint,material,false)
+		p.Shape=Enum.PartType.Cylinder
+	end
+	inlay("Mown outer lane",radius-3,.38,Color3.fromRGB(101,149,87),Enum.Material.Grass)
+	inlay("Inner pitch",radius-9,.42,Color3.fromRGB(87,135,82),Enum.Material.Grass)
+	inlay("Medallion border",13,.46,gold,Enum.Material.SmoothPlastic)
+	inlay("Medallion face",12.1,.50,ink,Enum.Material.SmoothPlastic)
+	inlay("Medallion inset",9.8,.54,jade,Enum.Material.SmoothPlastic)
+	for i,h in ipairs({3,7,12,6,15,9,5,7,3}) do
+		piece(bowl,"Sound wave",v(1.02,.08,h),floor*CFrame.new((i-5)*1.82,.54,0),i==5 and gold or ivory,Enum.Material.SmoothPlastic,false)
+	end
+	for i=1,4 do
+		local axis=floor*CFrame.Angles(0,i*math.pi/2,0)
+		piece(bowl,"Field key",v(.42,.07,28),axis*CFrame.new(0,.42,31.5),ivory,Enum.Material.SmoothPlastic,false)
+		piece(bowl,"Field diamond",v(2.7,.07,2.7),axis*CFrame.new(0,.42,15)*CFrame.Angles(0,math.pi/4,0),gold,Enum.Material.SmoothPlastic,false)
+		for j=-1,1 do
+			piece(bowl,"Lane index",v(.7,.08,j==0 and 4.6 or 2.5),axis*CFrame.new(j*2.1,.38,52),ivory,Enum.Material.SmoothPlastic,false)
+		end
+	end
+
 	for i=1,4 do
 		local angle = math.rad(45+(i-1)*90)
 		-- Local negative Z points toward the field. Each gallery has its own
@@ -47,6 +73,17 @@ return function(parent)
 		local gallery = Instance.new("Model")
 		gallery.Name = "Spectator terrace "..i
 		gallery.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		local accent = i%2==0 and Color3.fromRGB(172,79,55) or jade
+		-- Pave from the field lip around the seating, clear of the public promenade.
+		piece(gallery,"Terrace apron",v(28,.14,20),face*CFrame.new(0,.01,radius+10.35),slate,Enum.Material.Pavement,false)
+		-- Finish below the painted PvP edge where the connector meets each walk.
+		local sx,sz=math.sign(math.sin(angle)),math.sign(math.cos(angle))
+		local walk=sz<0 and 66 or 75
+		local link=floor*CFrame.new(sx*35.5,0,sz*(walk+53)/2)
+		piece(gallery,"Terrace link",v(7,.1,walk-53),link,slate,Enum.Material.Pavement,false)
+		for _,side in {-1,1} do
+			piece(gallery,"Apron key",v(.35,.08,19.6),face*CFrame.new(side*13.38,.08,radius+10.35),gold,Enum.Material.SmoothPlastic,false)
+		end
 		for step=1,6 do
 			local h=step*.85
 			local r=radius+1.5+step*1.9
@@ -60,12 +97,49 @@ return function(parent)
 		for _, side in {-1,1} do
 			local wing = face*CFrame.new(side*6,12.6,rear-.8)*CFrame.Angles(0,0,math.rad(side*11))
 			piece(gallery,"Folded acoustic canopy",v(12.3,.56,7.2),wing,canopy,Enum.Material.Metal,false)
-			piece(gallery,"Coral canopy fascia",v(12.3,.28,.16),wing*CFrame.new(0,.04,-3.64),signal,Enum.Material.SmoothPlastic,false)
+			local soffit = wing*CFrame.new(0,-.54,-3.33)
+			piece(gallery,"Acoustic fascia",v(12.16,.78,.48),soffit,accent,Enum.Material.Metal,false)
+			piece(gallery,"Eave reveal",v(12.1,.13,.54),soffit*CFrame.new(0,-.31,0),ivory,Enum.Material.SmoothPlastic,false)
+			piece(gallery,"Standing seam",v(.22,.26,7.16),wing*CFrame.new(side*5.9,.31,0),gold,Enum.Material.Metal,false)
+			-- Painted seat blocks frame the limestone stair aisle.
+			for step=2,6 do
+				local row=face*CFrame.new(side*7.05,step*.85,radius+1.5+step*1.9)
+				piece(gallery,"Seat row",v(8.15,.13,1.59),row*CFrame.new(0,.025,0),accent,Enum.Material.SmoothPlastic,false)
+			end
+			local brace=face*CFrame.new(side*11.54,2.52,radius+7.72)*CFrame.Angles(-math.atan(.85/1.9),0,0)
+			piece(gallery,"Stair stringer",v(.44,.68,12.5),brace,canopy,Enum.Material.Metal,false)
+			piece(gallery,"Stringer cap",v(.48,.13,12.46),brace*CFrame.new(0,.35,0),gold,Enum.Material.Metal,false)
 			local rib = face*CFrame.new(side*9,10.45,rear+.72)*CFrame.Angles(math.rad(-23),0,0)
 			piece(gallery,"Bronze cantilever rib",v(.8,6.45,1.05),rib,bronze,Enum.Material.Metal,false)
 		end
 		piece(gallery,"Broadcast standard",v(.45,15,.45),face*CFrame.new(9,12.6,rear+1),bronze,Enum.Material.Metal,true)
-		piece(gallery,"Woven pennant",v(4.5,3,.16),face*CFrame.new(6.53,18.4,rear+1),i%2==0 and signal or basalt,Enum.Material.Fabric,false)
+		piece(gallery,"Woven pennant",v(4.5,3,.16),face*CFrame.new(6.53,18.4,rear+1),accent,Enum.Material.Fabric,false)
+
+		-- The same stand number faces the seats and the approach.
+		local board=piece(gallery,"Gallery crest",v(6,3.28,.42),face*CFrame.new(0,12.65,rear-4.38),ink,Enum.Material.Metal,false)
+		for _,side in {-1,1} do
+			piece(gallery,"Crest border",v(.24,3.24,.5),board.CFrame*CFrame.new(side*2.92,0,0),gold,Enum.Material.Metal,false)
+		end
+		local sign=Instance.new("SurfaceGui")
+		sign.CanvasSize=Vector2.new(240,132)
+		sign.Face=Enum.NormalId.Front
+		sign.MaxDistance=145
+		local number=Instance.new("TextLabel")
+		number.Size=UDim2.fromScale(1,1)
+		number.BackgroundTransparency=1
+		number.Text="0"..i
+		number.Font=Enum.Font.GothamBlack
+		number.TextSize=104
+		number.TextColor3=ivory
+		number.Parent=sign
+		sign.Parent=board
+		local panel=piece(gallery,"Stand livery",v(18,3.8,.18),face*CFrame.new(0,2.72,rear+2.43),accent,Enum.Material.Metal,false)
+		local back=sign:Clone()
+		back.Face=Enum.NormalId.Back
+		back.CanvasSize=Vector2.new(660,140)
+		back.TextLabel.Text="MERIDIAN   /   0"..i
+		back.TextLabel.TextSize=74
+		back.Parent=panel
 		gallery.Parent=bowl
 	end
 
@@ -75,8 +149,23 @@ return function(parent)
 		local model=Instance.new("Model")
 		model.Name="Split escarpment "..i
 		model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
-		piece(model,"Folded ledge",v(10,4,9),cf*CFrame.new(0,2,0),slate,Enum.Material.Rock,true,"WedgePart")
-		piece(model,"Fault face",v(5.6,5.4,8),cf*CFrame.new(8.1,2.7,.45)*CFrame.Angles(0,math.pi,0),basalt,Enum.Material.Slate,true,"WedgePart")
+		-- Dress each existing wedge as a stage monitor, flush against its high face.
+		local function monitor(name,w,h,d,base)
+			local granite=Color3.fromRGB(58,72,78)
+			piece(model,name,v(w,h,d),base*CFrame.new(0,h/2,0),granite,Enum.Material.Slate,true,"WedgePart")
+			local panel=base*CFrame.new(0,h/2,d/2)
+			piece(model,"Monitor bezel",v(w-.32,h-.36,.14),panel,bronze,Enum.Material.Metal,false)
+			piece(model,"Monitor cloth",v(w-.62,h-.66,.14),panel*CFrame.new(0,0,.12),ink,Enum.Material.Fabric,false)
+			for j=-1,1 do
+				piece(model,"Monitor vent",v(w-1.24,.15,.12),panel*CFrame.new(0,j*.55,.21),slate,Enum.Material.Metal,false)
+			end
+			local ramp=base*CFrame.new(0,h/2,0)*CFrame.Angles(-math.atan(h/d),0,0)
+			for _,side in {-1,1} do
+				piece(model,"Monitor rail",v(.38,.12,math.sqrt(h*h+d*d)-.06),ramp*CFrame.new(side*(w/2-.38),0,0),gold,Enum.Material.Metal,false)
+			end
+		end
+		monitor("Folded ledge",10,4,9,cf)
+		monitor("Fault face",5.6,5.4,8,cf*CFrame.new(8.1,0,.45)*CFrame.Angles(0,math.pi,0))
 		model.Parent=bowl
 	end
 	-- North entrance faces the Academy approach. Players can read the rule

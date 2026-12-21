@@ -123,7 +123,7 @@ workspace:SetAttribute("LocalSustainedPrototype", true)
     if args.combat_readouts_local_qa:
         fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioCombatReadoutsReview.server.luau"})
     if args.boss_arena_local_qa:
-        fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioBossArenaReview.server.luau"})
+        fingerprint_paths = sorted(set(fingerprint_paths) | {ROOT / "tests/StudioBossArenaReview.server.luau", ROOT / "tests/StudioBossArenaReview.client.luau"})
     if args.resonance_local_qa or travel_pair:
         arena = ROOT / "prototypes/resonance-arena"
         arena_cases = ROOT / "tests/StudioResonanceCombat.server.luau"
@@ -305,14 +305,15 @@ return Config'''))
                 client_copy.write_text(role_guard.split("workspace:SetAttribute", 1)[0] + client_source, encoding="utf-8")
                 subprocess.run([compiler, str(client_copy)], check=True, stdout=subprocess.DEVNULL)
                 clients["Client"] = {"$path": str(client_copy)}
-            if name.startswith("VoiceTransport"):
+            if name.startswith("VoiceTransport") or name == "BossArenaLocalReview":
                 clients = project["tree"]["StarterPlayer"]["StarterPlayerScripts"]
                 del clients["$path"]
                 for client_path in (ROOT / "src/StarterPlayer/StarterPlayerScripts").glob("*.luau"):
                     client_name = client_path.name.removesuffix(".client.luau").removesuffix(".luau")
                     clients[client_name] = {"$path": str(client_path)}
                 client_script = temp / "Client.client.luau"
-                client_fixture = (ROOT / "tests/StudioVoiceTransport.client.luau").read_text()
+                fixture = "StudioBossArenaReview" if name == "BossArenaLocalReview" else "StudioVoiceTransport"
+                client_fixture = (ROOT / f"tests/{fixture}.client.luau").read_text()
                 if args.transport_mutation == "drop-stop":
                     needle = "   nativeSend(verb,arg)"
                     assert client_fixture.count(needle) == 1

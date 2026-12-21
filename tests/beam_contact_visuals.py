@@ -56,8 +56,8 @@ local function unchanged(a,b,highSpec,lensAlpha,motif,age)
    if lensAlpha and i==4 and key=='Transparency' then
     check(b[i].Transparency==lensAlpha,lensAlpha==.86 and 'Confirmed hit did not fade the endpoint lens' or 'Idle termination lens obscures the target')
    elseif lensAlpha and i==4 and key=='Size' then
-    local diameter=math.min(p.Size.Y,7*.65)
-    check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(p.Size.X,diameter*.18)),'Unexpected endpoint lens size')
+    local diameter=math.min(b[3].Size.Y/.25*.32,7*.17,40*.06)
+    check(near(b[i].Size.Y,diameter) and near(b[i].Size.Z,diameter) and near(b[i].Size.X,math.min(40*.12,diameter*3)),'Unexpected endpoint lens size')
    elseif lensAlpha and i==4 and key=='CFrame' then
     check(equal(p.CFrame.Target,b[i].CFrame.Target) and near(b[i].CFrame.Position.Z,b[i].CFrame.Target.Z-b[i].Size.X*.5),'Endpoint lens was moved off the beam')
    elseif motif and i>5 and i<=ringEnd and key=='Transparency' then
@@ -122,23 +122,22 @@ for _,level in ipairs({1,9,10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99
    local regular=not mode[1] and mode[2]==0
    local motif=regular and StyleSource.Detail(level,false,0) or nil
    local reference=old.parts
-   local sonicDetail=motif and motif.waveSegments
+   local sonicDetail=motif and (motif.waveSegments or motif.forkSegments)
    if sonicDetail then
     -- Only decoration changed in this mode. Keep the five original shaft pieces
     -- under the frozen oracle and verify the new waves stay put after contact.
     unchanged(table.move(reference,1,5,1,{}),table.move(r.parts,1,5,1,{}),nil,.58,nil)
     motif=nil
    end
-   local fork=motif and motif.forkSegments
-   if mode[1] or sonicDetail or fork then
+   if mode[1] or sonicDetail then
     reference={}
     for i,part in ipairs(r.parts)do reference[i]=table.clone(part) end
    end
-   unchanged(reference,r.parts,highSpec,regular and not fork and .58,motif);check(#r.contact.parts==0,'Endpoint alone produced contact')
+   unchanged(reference,r.parts,highSpec,regular and .58,motif);check(#r.contact.parts==0,'Endpoint alone produced contact')
    local decor={}
    for i=6,#r.parts do decor[i]=table.clone(r.parts[i]) end
    check(Visuals.Contact(r,vec(2,1,24),time,level),'Valid contact rejected')
-   Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and not fork and .86,motif)
+   Visuals.Animate(r,time,viewer,mode[1]);unchanged(reference,r.parts,highSpec,regular and .86,motif)
    for i=6,#r.parts do
     for _,key in ipairs({'CFrame','Size','Color','Transparency','Material'}) do
      check(equal(decor[i][key],r.parts[i][key]),'Contact displaced or recolored the beam decoration')
@@ -322,6 +321,15 @@ def run(source, baseline, expected=None):
         print(output.strip())
 
 
+def tier_dimensions(baseline):
+    # Keep the frozen contact oracle and change only its shaft dimensions for the new tier rule.
+    old_radius = 'width*(.24+tier*.012)*Style.WidthScale(rig.level,quiet or distance>Style.FarDistance)'
+    assert baseline.count(old_radius) == baseline.count('radius*(detailed and .10 or .28)') == 1
+    baseline = baseline.replace(old_radius, '1.25*1.3^tier*((quiet or distance>Style.FarDistance) and .25 or .4)')
+    baseline = baseline.replace('radius*(detailed and .10 or .28)', 'radius*(detailed and .25 or .28)')
+    return baseline
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--negative-controls', action='store_true')
@@ -330,6 +338,7 @@ def main():
     baseline = subprocess.check_output(['git', 'show', BASE + ':src/StarterPlayer/StarterPlayerScripts/BeamVisuals.luau'], cwd=ROOT, text=True)
     style = subprocess.check_output(['git', 'show', BASE + ':src/ReplicatedStorage/Shared/BeamStyle.luau'], cwd=ROOT, text=True)
     baseline = 'local StyleSource=(function()\n' + style + '\nend)()\n' + baseline
+    baseline = tier_dimensions(baseline)
     run(source, baseline)
     if args.negative_controls:
         cases = [

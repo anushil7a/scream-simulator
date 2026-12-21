@@ -111,7 +111,20 @@ local function rect(node)
  return {x=parent.x+pos.X.Scale*parent.w+pos.X.Offset,y=parent.y+pos.Y.Scale*parent.h+pos.Y.Offset,w=size.X.Scale*parent.w+size.X.Offset,h=size.Y.Scale*parent.h+size.Y.Offset}
 end
 check(equal(old.hud.Size,current.hud.Size) and current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and old.hud.BackgroundTransparency==current.hud.BackgroundTransparency,'HUD outer allocation changed')
-check(#current.nodes<=#old.nodes+9,'HUD decoration allocation grew unexpectedly')
+check(#current.nodes<=#old.nodes+14,'HUD decoration allocation grew unexpectedly')
+local marks,lossIndex,fillIndex=0
+for i,node in ipairs(current.nodes)do
+ if node.Parent==current.hf.Parent then
+  if node.Name=='RecentLoss' then lossIndex=i end
+  if node==current.hf then fillIndex=i end
+  if node.Name=='Quarter' then
+   marks+=1
+   check(fillIndex and node.Position.X.Scale==marks/4 and node.Position.X.Offset==-node.Size.X.Offset/2 and node.Size.Y.Scale==1,'Quarter marks missing or misplaced')
+  end
+ end
+end
+check(marks==3,'Quarter marks missing or misplaced')
+check(lossIndex and fillIndex and lossIndex<fillIndex,'Recent loss could mask current health')
 for _,node in ipairs(current.nodes)do
  check(node.ClassName=='Frame' or node.ClassName=='TextLabel' or node.ClassName=='UICorner' or node.ClassName=='UIStroke' or node.ClassName=='UIGradient' or node.ClassName=='UITextSizeConstraint','HUD added input/asset/independent object')
  if node.ClassName=='Frame' or node.ClassName=='TextLabel'then
@@ -124,7 +137,7 @@ local badge=current.stats.Parent;local level=rect(badge);local coin=rect(current
 check(badge.Name=='LevelBadge' and badge.Interactable==false and current.coins.Interactable==false,'New header is not passive')
 check(level.w==82 and level.h==24 and coin.w==128 and coin.h==24 and coin.x-(level.x+level.w)>=8,'Level/currency header lane changed')
 check(current.stats.TextXAlignment==2 and current.stats.TextColor3.R~=current.coins.TextColor3.R and current.coins.TextXAlignment==3 and not current.coins.TextWrapped,'Level/currency hierarchy changed')
-check(hp.w==204 and hp.h==18 and current.health.TextSize==14 and track.w==218 and track.h==8 and track.y>=hp.y+hp.h+1,'Health value/track lanes overlap or shrank')
+check(hp.w>=80 and hp.x+hp.w+4<=rect(current.incoming).x and hp.h==18 and current.health.TextSize==14 and track.w==218 and track.h==8 and track.y>=hp.y+hp.h+1,'Health value/track lanes overlap or shrank')
 check(xp.w==204 and xp.h==19 and current.xp.TextSize==12 and xp.y>=track.y+track.h+2 and xpTrack.y>=xp.y+xp.h+2,'XP warning lane shrank or overlaps health')
 check(current.xp.TextScaled==true,'XP warning label does not scale to fit')
 local xpConstraint
@@ -277,7 +290,7 @@ do
  actionsAt(inset,730,610,true,moved)
 end
 for _,sample in ipairs({{959,541,789,331,120,685,346,521},{1339,740,1169,530,120,1065,545,901},
- {750,381,655,291,70,476,186,476}}) do
+ {750,381,655,291,70,476,186,435}}) do
  local w,h,jx,jy,jumpSize,baseX,baseY,shiftedX=table.unpack(sample)
  local canvas={x=0,y=0,w=w,h=h};local stock={x=jx,y=jy,w=jumpSize,h=jumpSize}
  local mobile=fixture()
@@ -287,8 +300,55 @@ for _,sample in ipairs({{959,541,789,331,120,685,346,521},{1339,740,1169,530,120
  mobile.addJump(stock)
  mobile.paintActions(w,h,true,true,false)
  local after=relative(group,canvas)
- check(after.x==shiftedX and after.y==baseY and not overlaps(after,stock),
+ check(after.x==shiftedX and after.y==(w==750 and h-108 or baseY) and not overlaps(after,stock),
   'Measured Android tablet or narrow phone Jump placement regressed')
+end
+for _,size in ipairs({{667,317},{749,330},{844,390},{899,449}}) do
+ local w,h=table.unpack(size)
+ local phone=fixture()
+ local rect={x=0,y=0,w=w,h=h}
+ local stock={x=w-95,y=h-90,w=70,h=70}
+ local group,cast,dodge,sprint=phone.actions(w,h,true)
+ local _,_,jump=phone.addJump(stock)
+ phone.paintActions(w,h,true,true,false)
+ local cluster=relative(group,rect)
+ check(cluster.x>=w/2+12 and cluster.y==h-108 and cluster.x+cluster.w==stock.x-8,
+  'Phone actions cover the arrival view or miss the Jump lane')
+ for _,button in ipairs({cast,dodge,sprint}) do
+  local item=relative(button,cluster)
+  check(item.w>=44 and item.h==44 and item.x+item.w<=stock.x-8 and item.y+item.h<=h-12,
+   'Phone target clipped or crossed Jump')
+ end
+ phone.preferred(true)
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195 and relative(group,rect).w==260,'Gamepad retained phone controls')
+ phone.preferred(false)
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-108,'Touch did not restore dock')
+ phone.change(jump,'AbsolutePosition',{X=stock.x,Y=h+2})
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195,'Offscreen Jump retained phone actions')
+ phone.change(jump,'AbsolutePosition',{X=stock.x,Y=stock.y})
+ phone.paintActions(w,h,true,true,false)
+ phone.change(jump,'Visible',false)
+ phone.paintActions(w,h,true,true,false)
+ local back=relative(group,rect)
+ check(back.w==260 and back.y==h-195,'Hidden Jump retained phone layout')
+ phone.change(jump,'Visible',true)
+ phone.change(jump,'AbsolutePosition',{X=math.floor(w/2),Y=stock.y})
+ phone.paintActions(w,h,true,true,false)
+ check(relative(group,rect).y==h-195,'Unexpected Jump location moved actions into movement')
+end
+do
+ local phone=fixture()
+ local rect={x=0,y=0,w=685,h=280}
+ phone.addJump({x=590,y=190,w=70,h=70})
+ for _,state in ipairs({true,false,true}) do
+  phone.shortGuide(state)
+  local group=phone.actions(685,280,true)
+  local cluster=relative(group,rect)
+  check(cluster.y==(state and 172 or 85),'Short phone actions cover tracker or portal')
+ end
 end
 for _,sample in ipairs({{330,120,87,40,14},{300,90,71,30,12}}) do
  local h,jumpY,expectedTop,expectedHeight,textSize=table.unpack(sample)
@@ -414,6 +474,13 @@ for _,size in ipairs({{480,150},{491,150},{529,180},{491,259},{530,150},{819,157
   end
  end
 end
+for _,width in ipairs({310,318,320,335,341,342})do
+ for _,touch in ipairs({true,false})do
+  current.place(width,touch,true,0,true,568)
+  local card=relative(current.hud,{x=0,y=0,w=width,h=568})
+  check(card.x+card.w+8<=width-78,'Daily button overlaps the status card')
+ end
+end
 for _,size in ipairs({{530,158},{491,260},{820,150}}) do
  current.place(size[1],false,false,0,true,size[2])
  check(current.hud.Size.X.Offset==242 and current.hud.Size.Y.Offset==94 and not current.coins.TextScaled,
@@ -457,6 +524,8 @@ def fixture(source, name):
         status_layout = " if f.actions then f.actions(width,viewport.Y,touch) end\n" + short + '\n' + sizing + layout_call
     actions = ''
     if 'function academy.layoutActions(' in source:
+        input_start = source.index(' academy.gamepad=UIS.PreferredInput',source.index('connectClient(UIS:GetPropertyChangedSignal("PreferredInput")'))
+        input_change = source[input_start:source.index(' if Config.ResonanceLayout then academy.layoutTravelPrompts',input_start)]
         start = source.index('function academy.layoutActions(')
         layout = source[start:source.index('\nlocal nextResidentUi', start)]
         aim_start=source.index('function academy.shortAimInset(')
@@ -534,6 +603,12 @@ def fixture(source, name):
  function f.removeJump(node)
   playerGui.DescendantRemoving:Fire(node);f.reparent(node,nil)
  end
+ function f.preferred(gamepad)
+  local UIS={PreferredInput=gamepad}
+  local Enum={PreferredInput={Gamepad=true}}
+''' + input_change + '''
+ end
+ function f.shortGuide(active)academy.shortObjective=active end
  function f.actionCounters()return positionWrites,finds end
 ''' + layout + '\n' + aim_layout + '''
  function f.aimActions(width,height,touch,pvpCard,topDamageLane)
@@ -593,9 +668,13 @@ def main():
     if args.negative_controls:
         cases = [
             ('humanoid and humanoid.Health or data.health or maximum', 'data.health or maximum', 'Health authority/fraction/rounding changed'),
-            ('if not humanoid and displayedHealth~=nil then return end', 'if false then return end', 'Health authority/fraction/rounding changed'),
+            ('if not humanoid and displayedHealth~=nil then healthSource=nil;academy.lowHealth=false;return end', 'if false then return end', 'Health authority/fraction/rounding changed'),
             ('math.ceil(current),math.ceil(maximum)', 'math.floor(current),math.floor(maximum)', 'Health authority/fraction/rounding changed'),
             ('current==displayedHealth and maximum==displayedMaximum', 'false', 'Unchanged health rewrote UI'),
+            ('tick.Position=UDim2.new(i/4,-1,0,0)', 'tick.Position=UDim2.new(i/5,-1,0,0)', 'Quarter marks missing or misplaced'),
+            ('frame(track,"RecentLoss"', 'frame(hud,"RecentLoss"', 'Recent loss could mask current health'),
+            ('if viewport.X>=310 and viewport.X<342 then','if false then','Daily button overlaps the status card'),
+            ('health.Size=UDim2.fromOffset(warningX-30,18)', 'health.Size=UDim2.fromOffset(204,18)', 'Health value/track lanes overlap or shrank'),
             ('coins.Text=data.coins.." coins"', 'coins.Text=math.floor(data.coins/1000).." coins"', 'Exact level/coin values changed'),
             ('data.level>=Config.MaxLevel and 1 or data.xp/data.xpNext', 'data.xp/data.xpNext', 'XP arithmetic/warning precedence changed'),
             ('if data.recoveryWarning and not data.testSession then', 'if false then', 'XP arithmetic/warning precedence changed'),
@@ -620,13 +699,18 @@ def main():
             ('academy.stackedTouchActions and (viewport.Y<205 and 44 or 84) or noticeLayout.baseTalkWidth or 120', 'academy.stackedTouchActions and (viewport.Y<205 and 40 or 84) or noticeLayout.baseTalkWidth or 120', 'Compact TALK has no safe target'),
             ('then compactTestWidth=48 end', 'then compactTestWidth=112 end', 'Hall launcher covers Rally Point'),
             ('touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)', 'false', 'Compact touch Test launcher disagrees with the Talk layout'),
-            ('local touchStatusWidth=academy.packedTouchActions', 'local touchStatusWidth=false and academy.packedTouchActions', 'Compact landscape controls cover health and progression'),
+            ('academy.packedTouchActions and math.min(218,academy.touchActionRail-14)', 'false', 'Compact landscape controls cover health and progression'),
             ('compactDesktop and math.min(218,viewport.X-296) or nil', 'nil', 'Compact desktop wallet overlaps Beams'),
             ('coins.TextScaled=narrow', 'coins.TextScaled=false', 'Compact desktop wallet lost its exact currency lane'),
             ('compact and math.min(112,width-92) or 114', 'compact and 112 or 114', 'Compact desktop defender cue is clipped or overlaps health'),
             ('else testTop=math.clamp(viewport.Y-148,0,14) end', 'else testTop=14 end', 'Compact desktop Test Tools overlaps Beams'),
             ('local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)', 'local toolsBesideMap=false', 'Compact desktop Test Tools overlaps Beams'),
             ('stackedActions and 84 or viewport.X<432', 'stackedActions and 112 or viewport.X<432', 'Test Tools overlaps a combat control'),
+            ('and top+jumpSize.Y<=viewport.Y+1', '', 'Offscreen Jump retained phone actions'),
+            ('and bottomFree and viewport.Y<450', 'and viewport.Y<450', 'Short phone actions cover tracker or portal'),
+            (' academy.stockJumpDirty=true\n if Config.ResonanceLayout', ' if Config.ResonanceLayout', 'Gamepad retained phone controls'),
+            ('and dockX>=viewport.X*.5+12 then', 'and true then', 'Unexpected Jump location moved actions into movement'),
+            ('local dockX=math.floor(left-phoneWidth-8)', 'local dockX=math.floor(left-phoneWidth)', 'Measured Android tablet or narrow phone Jump placement regressed'),
             ('and y+height>top and y<top+jumpSize.Y then', 'and false then', 'Tablet actions lost their authored row or safe Jump gap'),
             ('parent.ChildRemoved:Connect(changed)', 'parent.ChildAdded:Connect(changed)', 'Tablet actions lost their authored row or safe Jump gap'),
             ('local tabletPvp=pvpCard and viewport.X>=900','local tabletPvp=false','Tablet PvP targeting still covers the opponent'),

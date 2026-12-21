@@ -3,6 +3,11 @@ assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0 and game.G
 local world = assert(workspace:FindFirstChild("ScreamSimulatorWorld"))
 local stage = assert(world:FindFirstChild("MasterOverworld"))
 
+local clock=assert(stage:FindFirstChild("Clockhouse",true))
+local pane=assert(clock.Parent:FindFirstChild("Escapement window"))
+local offset=clock.CFrame:PointToObjectSpace(pane.Position)
+assert(math.abs(offset.Z)-pane.Size.Z/2<=clock.Size.Z/2 and math.abs(offset.Z)+pane.Size.Z/2>clock.Size.Z/2,
+	"Escapement window detached or buried")
 local ignore = {}
 for _, player in game:GetService("Players"):GetPlayers() do
 	if player.Character then table.insert(ignore, player.Character) end

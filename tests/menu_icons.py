@@ -11,8 +11,8 @@ def build(c, hall=False, hall_travel=True):
  selection=next(x for x in c.splitlines() if 'for name,b in pairs(tabs) do b.BackgroundColor3=' in x)
  mode=f'\nConfig.ResonanceLayout={{}};Config.ResonanceTravel={str(hall_travel).lower()}\n' if hall else '\n'
  map_availability=next(line for line in c.splitlines() if line.startswith('academy.hideMap='))
- city_audio_start=c.index('\n  end\n',c.index('"RetryVoiceAccess"'))+len('\n  end\n')
- city_audio=c[city_audio_start:c.index('  local audioCard=',city_audio_start)]
+ city_audio_start=c.index('\n  end)\n',c.index('  setting("GameplayAudio"'))+len('\n  end)\n')
+ city_audio=c[city_audio_start:c.index('  section("DisplaySettings"',city_audio_start)]
  rules_start=c.index(' elseif selected=="Quests" and Config.ResonanceLayout then\n')+len(' elseif selected=="Quests" and Config.ResonanceLayout then\n')
  rules=c[rules_start:c.index(' elseif selected=="Quests" then',rules_start)]
  map_start=c.index(' elseif selected=="Map" then\n')+len(' elseif selected=="Map" then\n')
@@ -170,10 +170,23 @@ for height=144,150 do
  check(tabs.Shop.Position.Y.Offset>=tabs.Style.Position.Y.Offset+tabs.Style.Size.Y.Offset,
   'Very short tab rows overlap')
 end
+selected='Screams'
+layout(720,false,350)
+local before=renders
+layout(720,false,700)
+check(renders==before+1,'Height-only resize kept the compact Beam preview')
+selected='Map'
+before=renders
+layout(720,false,350)
+check(renders==before+1,'Height-only resize kept the compact map')
+selected='Settings'
+before=renders
+layout(720,false,700)
+check(renders==before+1,'Height-only resize kept the compact settings')
 layout(543,true,244)
 check(not academy.sidebarMenu and content.Position.X.Offset==20 and tabs.Settings.Position.Y.Offset==tabs.Style.Position.Y.Offset,'Normal menu did not restore at usable height')
 check(#made==allocated,'Layout allocated new icons')
-for _,name in ipairs(names)do select(name);for other,b in pairs(tabs)do check(b.BackgroundColor3==(other==name and Color3.fromRGB(64,93,99) or panel),'Selection highlight changed')end end
+for _,name in ipairs(names)do select(name);for other,b in pairs(tabs)do check(b.BackgroundColor3==(other==name and Color3.fromRGB(38,93,200) or Color3.fromRGB(30,48,80)),'Selection highlight changed')end end
 print('PASS '..n..' actual icon/registration/layout assertions; synthetic text metrics only')
 '''
 HALL_CHECKS=r'''
@@ -194,18 +207,17 @@ local data={settings={volume=.55}}
 local action={FireServer=function(_,name,payload)
  check(name=="SetSettings","City audio action changed");nextVolume=payload.volume
 end}
-local function card()return {}end
-local function info(text)help=text end
-local function button(_,name,text,size,position,callback)
- check(name=="Volume","Unexpected control in City audio section")
- volume={text=text,callback=callback}
+local function setting(name,caption,hint,read,callback)
+ check(name=="Volume" and caption=="City audio","Unexpected control in City audio section")
+ help=hint
+ volume={text=read(),callback=callback}
 end
 '''
 AUDIO_CHECKS=r'''
 if Config.ResonanceLayout then
  check(not volume and not help,"Hall exposed City Audio")
 else
- check(volume and volume.text=="CITY AUDIO: 55%" and help=="City audio controls surf and street music.","City lost its audio control")
+ check(volume and volume.text=="55%" and help=="Surf and street music","City lost its audio control")
  volume.callback()
  check(math.abs(nextVolume-.8)<.00001,"City volume did not update")
 end
@@ -234,7 +246,10 @@ for _,rehearsal in ipairs({false,true})do
  Config.ResonanceTravel=rehearsal
  renderRules()
  local combat,portal=(cards[1] or ""):match("^(.-)\n\n(.*)$")
- if rehearsal then combat,portal=portal,combat end
+ if rehearsal then
+  portal,combat=(cards[1] or ""):match("^(.*)\n([^\n]+)$")
+  check(portal and portal:find("behind spawn",1,true) and portal:find("10s",1,true) and portal:find("5s",1,true),"Missing travel timing or location")
+ end
  check(title.Text==(rehearsal and "TELEPORT" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
  check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
@@ -248,7 +263,7 @@ end
 Config.ResonanceTravel=true
 Config.ResonanceTravelLinked=true
 renderRules()
-local linked=(cards[1] or ""):match("^(.-)\n\n(.*)$")
+local linked=(cards[1] or ""):match("^(.*)\n[^\n]+$")
 check(linked and linked:find("OVERWORLD",1,true) and linked:find("Rookie Training",1,true) and not linked:find("stays in the Hall",1,true),
  "Linked Hall Rules still advertise a same-place preview")
 local tab=tabs.Quests
@@ -326,6 +341,12 @@ if __name__=='__main__':
     'local tabPitch=50','Very short sidebar clips a tab hit target'),
    ('columns=(width<456 and viewport.Y>=200) and 2 or 3',
     'columns=3','Narrow landscape failed to make room for card labels'),
+   (' or selected=="Settings" or selected=="Screams" or selected=="Map"',' or selected=="Screams" or selected=="Map"',
+    'Height-only resize kept the compact settings'),
+   (' or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',' or (selected=="Shop" and ShopUI.FeatureLayout',
+    'Height-only resize kept the compact map'),
+   (' or selected=="Screams" or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',' or selected=="Map" or (selected=="Shop" and ShopUI.FeatureLayout',
+    'Height-only resize kept the compact Beam preview'),
    (' or content.Size.X.Offset~=previousContentOffset','',
     'Narrow sidebar failed to reflow cards on height change'),
   ])
@@ -334,12 +355,13 @@ if __name__=='__main__':
    out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stdout,out.stderr)
   out=run(source.replace('if academy.hideMap then table.remove','if false then table.remove'),hall=True)
   assert out.returncode and 'Hall registered a Map tab' in out.stderr,out.stderr
-  audio_guard='if not Config.ResonanceLayout then\n   local c=card(58);button(c,"Volume"'
+  audio_guard='if not Config.ResonanceLayout then\n   setting("Volume"'
   assert audio_guard in source
   out=run(source.replace(audio_guard,audio_guard.replace('not Config.ResonanceLayout','true')),hall=True)
   assert out.returncode and 'Hall exposed City Audio' in out.stderr,out.stderr
   rules_mutations=[
    ('and (Config.ResonanceTravel and "TELEPORT" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
+   ('behind spawn','nearby','Missing travel timing or location'),
    ('Rookie Training sign','marker','Missing solo training landmark'),
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
    ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),

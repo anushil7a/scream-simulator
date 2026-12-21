@@ -181,6 +181,7 @@ local function renderStyle(data,narrow,width,window)
  local gui={AbsoluteSize={X=width or (narrow and 390 or 1280)}}
  local title,subtitle={},{}
  local gold,muted='gold','muted'
+ local Color3={fromRGB=function()return {} end}
  local cards,buttons,sent,links={},{},{},{}
  local academy={NavigationCatalog={Resolve=function(kind,id)
   if data.noCity then return end
@@ -452,7 +453,7 @@ local function view(w,h)
  local UDim2={new=function(_,x,_,y)return {x=x,y=y}end,fromOffset=function(x,y)return {x=x,y=y}end}
  local modal,title,subtitle,menuScale,content,tabs={},{},{},{},{Size={X={Offset=-40}}},{}
  modal.Close={}
- local academy={tabIcons={},layoutTab=function()end}
+ local academy={menuWave={},tabIcons={},layoutTab=function()end}
 '''+menu_tabs+r'''
  for _,name in ipairs(academy.menuTabs) do tabs[name]={};academy.tabIcons[name]={} end
 '''+short_landscape+'\n'+layout+r'''

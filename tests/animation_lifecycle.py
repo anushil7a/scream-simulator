@@ -43,7 +43,9 @@ local collection={added=event(),removed=event(),models={}}
 function collection:GetInstanceAddedSignal()return self.added end
 function collection:GetInstanceRemovedSignal()return self.removed end
 function collection:GetTagged()return self.models end
-local shared={WaitForChild=function(_,name)return name end}
+local effect={OnClientEvent=event()}
+local shared={WaitForChild=function(_,name)return name=="Effect" and effect or name end}
+function players:GetPlayerByUserId(id)if id==7 then return initial end end
 local services={Players=players,RunService=run,CollectionService=collection,ReplicatedStorage={WaitForChild=function()return shared end}}
 local game={GetService=function(_,name)return services[name] end}
 local require=function(name)
@@ -53,12 +55,110 @@ end
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local CFrame={identity='identity'}
 local workspace={GetServerTimeNow=function()return 100 end}
-local Enum={Material={Air='Air'}}
+local Enum={Material={Air='Air'},HumanoidStateType={Running='Running',Freefall='Freefall'}}
 '''
 player_checks=r'''
 drain()
 check(rigs[initial]~=nil and initial.Character.DescendantAdded:Count()==1,'Initial rig not watched')
 local current=rigs[initial]
+local function direction(yaw)return {X=-math.sin(yaw),Z=-math.cos(yaw)}end
+local function face(rootYaw,time)
+ current.root.CFrame={LookVector=direction(rootYaw)}
+ return facingOffset(current,time or 100,1/60)
+end
+local function pulse(mode,yaw,id)
+ effect.OnClientEvent:Fire(mode,nil,id or 7,nil,direction(yaw),30)
+end
+-- The new joint can arrive a frame before its endpoint. A cached old binding
+-- must not block it after removal, or route offsets to the unconnected copy.
+for _,kind in {'Motor6D','AnimationConstraint'} do
+ for side=0,1 do
+  local root=current.root
+  local name=kind=='Motor6D' and 'RootJoint' or 'Root'
+  local key=(kind=='Motor6D' and 'Part' or 'Attachment')..side
+  local old={Name=name,Parent=true,IsA=function(_,class)return class==kind end,
+   Part0=root,Part1={},Attachment0={Parent=root},Attachment1={Parent=true}}
+  local endpoint=old[key]
+  local replacement=table.clone(old)
+  replacement[key]=nil
+  initial.Character.DescendantAdded:Fire(old)
+  initial.Character.DescendantAdded:Fire(replacement)
+  check(rootForPose(current)==old,"Pending replacement displaced connected root")
+  old[key]=nil
+  check(not rootForPose(current),"Detached root accepted")
+  old.Parent=nil
+  replacement[key]=endpoint
+  check(rootForPose(current)==replacement,"Late root endpoint ignored")
+  replacement.Parent=nil
+  check(not rootForPose(current),"Removed root retained")
+ end
+end
+players.LocalPlayer=initial
+function initial:GetAttribute()return nil end
+local proxy={root={Position={Y=8}},humanoid={state='Running',GetState=function(self)return self.state end}}
+local observer={GetAttribute=function(self)return self.flight end}
+local function travel(t,who,speed,vy)
+ return remoteStride(proxy,who or observer,speed or 16,vy or 0,t)
+end
+for _,state in {'Running','Freefall'} do
+ proxy.humanoid.state=state
+ resetTravel(proxy)
+ check(not travel(0) and not travel(.05) and not travel(.1),"Single apex triggered remote stride")
+ check(travel(.16),"Lost remote stride without floor")
+ check(not travel(.18,initial),"Local floor bypass")
+ check(not travel(.2) and not travel(.25) and not travel(.3) and travel(.36),"Local reset failed")
+ check(not travel(.38,nil,16,8) and not travel(.39),"Vertical movement retained stride")
+ check(not travel(.44) and not travel(.49) and travel(.55),"Level recovery failed")
+ proxy.root.Position.Y+=.5
+ check(not travel(.56),"Height change ignored")
+ check(not travel(.61) and not travel(.66) and travel(.72),"Step recovery failed")
+ check(not travel(.92),"Stale travel reused")
+ observer.flight=true
+ check(not travel(.96) and not proxy.travelSince,"Flight incorrectly grounded")
+ observer.flight=false
+ check(not travel(1,nil,0) and not proxy.travelSince,"Idle motion accepted")
+end
+for _,state in {"Jumping","Swimming","Climbing","Seated"} do
+ proxy.humanoid.state=state
+ check(not travel(2) and not proxy.travelSince,"Ineligible pose grounded")
+end
+for _,waist in {true,false} do
+ for _,sign in {-1,1} do
+  local yaw=sign*math.pi/2
+  local pelvis,twist,hips=strideTurn(yaw,16,true,waist)
+  check(math.abs(pelvis+twist-yaw)<.001,"Stride redirected the torso")
+  check(math.abs(pelvis+hips)<.4,"Hip compensation missed travel")
+  check(waist or twist==0,"R6 needs no waist")
+  local _,half,partial=strideTurn(yaw,6,true,waist)
+  check(math.abs(partial-hips/2)<.001 and math.abs(half-twist/2)<.001,"Walking blend lost")
+  for _,args in {{0,true},{2,true},{25,false}} do
+   local root,w,h=strideTurn(yaw,args[1],args[2],waist)
+   check(root==yaw and w==0 and h==0,"Stationary or airborne hip twist")
+  end
+  local _,across,turn=strideTurn(sign*(math.pi-.0001),25,true,waist)
+  check(math.abs(turn)+math.abs(across)<.001,"Backwards turn snapped")
+ end
+end
+pulse("TestBeam",1,999)
+check(not face(0),"Unknown player animated local rig")
+effect.OnClientEvent:Fire("SustainedBeamEnd",nil,7)
+for _,mode in {"TestBeam","SustainedBeam"} do
+ pulse(mode,-math.pi+.02)
+ check(math.abs(face(math.pi-.02))<.03,"Heading crossed the long arc")
+ pulse(mode,0)
+ for i=1,24 do face(math.pi/2)end
+ check(math.abs(face(-math.pi/2)-math.pi/2)<.01,"Strafe reversal redirected the cast")
+ effect.OnClientEvent:Fire(mode=="TestBeam" and "SustainedBeamEnd" or "TestBeamEnd",nil,7)
+ check(current.beamUntil==100.5,"Unrelated end canceled pose")
+ effect.OnClientEvent:Fire(mode.."End",nil,7)
+ check(not current.beamUntil,"Matching end ignored")
+ for i=1,24 do face(i*.35)end
+ check(not current.beamYaw and not current.relativeYaw,"Turning retained released pose")
+end
+pulse("SustainedBeam",1)
+face(0)
+for i=1,24 do face(0,100.51)end
+check(not current.beamYaw,"Missing end retained facing")
 local attrs={}
 function initial.Character:SetAttribute(name,value)attrs[name]=value end
 local knocked=0
@@ -72,8 +172,10 @@ for _,condition in ipairs({'PlatformStand','Sit','seatPart','dead','knocked','mi
  elseif condition=='dead' then current.humanoid.Health=0
  elseif condition=='knocked' then knocked=101
  else current.humanoid[condition]=true end
+ pulse("SustainedBeam",1)
  current.charge=1;current.blend=1;current.airborne=true;current.landing=99
  run.PreAnimation:Fire();run.PreSimulation:Fire(.016)
+ check(not current.beamYaw,"Interrupted pose survived "..condition)
  check(current.charge==0 and current.blend==0,'Combat/locomotion pose survived '..condition)
  check(attrs.RollAnimationProgress==-1 and attrs.SprintAnimationBlend==0,'Stale visual indicators survived '..condition)
  check(not current.airborne and current.landing==0,'Stale landing survived '..condition)
@@ -95,6 +197,7 @@ check(rigs[live].character==live.Character and old.DescendantAdded:Count()==0,'R
 local delayed=player();players.PlayerAdded:Fire(delayed)
 script.Destroying:Fire();drain()
 check(next(rigs)==nil and next(watchers)==nil,'Script teardown retained rigs/watchers')
+check(effect.OnClientEvent:Count()==0,'Effect subscriber survived teardown')
 check(run.PreAnimation:Count()==0 and run.PreSimulation:Count()==0,'Script teardown retained frame hooks')
 check(players.PlayerAdded:Count()==0 and players.PlayerRemoving:Count()==0,'Script teardown retained player hooks')
 check(live.CharacterAdded:Count()==0 and live.Character.DescendantAdded:Count()==0,'Script teardown retained character hooks')
@@ -251,6 +354,28 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
         file.write(setup+source+checks+f'\nprint("PASS "..checks.." {name} mocked lifecycle checks")\n')
     try:
         subprocess.run(['luau',str(path)],cwd=root,check=True)
+        if name=='RunAnimation.client.luau' and '--negative-controls' in sys.argv:
+            for before,after,message in (
+                ('if rootLink(item,root) then','if true then','Pending replacement displaced connected root'),
+                ('if joint then return joint end','if cached then return cached end','Detached root accepted'),
+                ('joint=rootLink(cached and joints[cached.Name],root)', 'if cached then return nil end; joint=rootLink(cached and joints[cached.Name],root)', 'Late root endpoint ignored'),
+                ('player==Players.LocalPlayer or speed<3','speed<3','Local floor bypass'),
+                ('now-rig.travelSince>=.14','now-rig.travelSince>=1','Lost remote stride without floor'),
+                ('math.abs(vertical)>2','false','Vertical movement retained stride'),
+                ('math.abs(y-rig.travelY)>.18','false','Height change ignored'),
+                ('yaw-waist,waist','yaw,waist','Stride redirected the torso'),
+                ('-side*math.rad','side*math.rad','Hip compensation missed travel'),
+                ('grounded and math.sin(yaw)','math.sin(yaw)','Stationary or airborne hip twist'),
+                ('rig.displayYaw-rootYaw','rig.displayYaw-math.abs(rootYaw)','Strafe reversal redirected'),
+                ('now>=rig.beamUntil','false','Missing end retained facing'),
+                ('(rig.relativeYaw or 0)*math.exp(-22*dt)','rig.relativeYaw or 0','Turning retained released pose'),
+                ('if rig.beamMode and kind==rig.beamMode.."End" then','if rig.beamMode then','Unrelated end canceled'),
+            ):
+                assert source.count(before)==1
+                path.write_text(setup+source.replace(before,after)+checks,encoding='utf8')
+                result=subprocess.run(['luau',str(path)],capture_output=True,text=True)
+                assert result.returncode and message in result.stderr,result.stderr
+                print('PASS negative control:',message)
         if name=='Residents.client.luau' and '--negative-controls' in sys.argv:
             for before, after, message in (
                 ('if workRequested then', 'if model:GetAttribute("Working") then',

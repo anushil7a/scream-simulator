@@ -7,7 +7,8 @@ c=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 fx=(R/'src/StarterPlayer/StarterPlayerScripts/BeamScreenFeedback.luau').read_text()
 def build(c):
  comfort=c[c.index('\n',c.index('beamScreenFeedback=beamScreenFeedback.new('))+1:c.index('local function frame(parent,',c.index('local platformReducedMotion'))]
- helpers=c[c.index('local function blocked()'):c.index('local function beginCapture(')]
+ helpers=c[c.index("function academy.beamColor()"):c.index("\nend\n",c.index("function academy.beamColor()"))+5]
+ helpers+=c[c.index('local function blocked()'):c.index('local function beginCapture(')]
  effect=c[c.index('connectClient(remotes.Effect.OnClientEvent,function('):c.index('\nlocal elapsed=0',c.index('connectClient(remotes.Effect.OnClientEvent,function('))]
  a=c.index(' -- A current local acknowledgement,',c.index('connectClient(Run.RenderStepped'))
  # Isolate the actual acknowledged-attack hook and feedback/audio cadence.

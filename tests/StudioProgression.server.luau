@@ -49,7 +49,7 @@ task.spawn(function()
   check(s.data.combatChallenges.fighters==0 and next(bot.credit)==nil,"Challenge or consumed credit not reset")
   restoreBot(bot);check(bot.alive and bot.health==80 and not bot.root.Anchored and bot.humanoid.WalkSpeed==TrainingRules.RoamSpeed,"Training recovery lost tier HP or roaming")
   s.data.level=9;s.data.xp=Config.XPToNext(9)-1;xp(p,1)
-  check(s.data.level==10 and s.milestone and string.find(s.milestone,"Unlocked",1,true),"Ten-level milestone missing")
+  check(s.data.level==10 and s.milestone=="Echo Pop unlocked!","Ten-level milestone missing")
  end,debug.traceback)
  for _,bot in ipairs(fighters) do restoreBot(bot);bot.lastTrainingHit=nil;bot.nextStrike=nil end
  s.data=old.data;s.micReady=old.mic;s.protectedUntil=old.protection;s.dodgingUntil=old.dodge;s.knockedUntil=old.knock;s.nextHeal=old.heal;s.milestone=old.milestone

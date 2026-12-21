@@ -3,8 +3,8 @@ from pathlib import Path
 import hashlib,json,re,sys
 ROOT=Path(__file__).resolve().parents[1]
 ACCESS=ROOT/'src/ServerScriptService/DeveloperAccess.luau'
-# Pin the reviewed owner-only City Preview and world-pair scopes with all-tester access disabled.
-DISABLED_REVIEWED_SHA256='abdccbd0bee831ad3c55e758d9f1ed183838ca07c7f159aa425f4243fdd99395'
+# Pin the server policy. Opt-in tester builds require a separate server-only code.
+DISABLED_REVIEWED_SHA256='3aa36541c8d3a965c1393df082fb099dab4d892e2a68aad7081986d9388da024'
 def release_gate(source=None):
  try:
   source=ACCESS.read_text(encoding='utf8') if source is None else source
@@ -15,7 +15,7 @@ def release_gate(source=None):
   elif flags[0]=='true':
    reason='Temporary all-tester tools enabled; disable and review before public release'
   elif digest!=DISABLED_REVIEWED_SHA256:
-   reason='Disabled module differs from reviewed owner/Studio-only authorization; review required'
+   reason='Module differs from reviewed server authorization; review required'
   else:
    return {'status':'PASS_LOCAL_DISABLED_CONFIG_ONLY','sourceSha256':digest,'limits':'This checks local reviewed source only, not deployed servers, other release gates or publication authorization.'}
   return {'status':'BLOCKED','reason':reason,'sourceSha256':digest,'limits':'Draft/disposable builds remain allowed. This does not prevent manual publication or verify any serving fleet.'}

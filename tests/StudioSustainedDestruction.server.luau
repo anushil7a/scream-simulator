@@ -28,17 +28,25 @@ task.spawn(function()
    return now
   end
   local now=start(1);stepSustained(p,s,now+.2)
-  check(bench:GetAttribute("ObjectHealth")==47,"Sustained beam missed destructible")
-  Destruction.Damage(bench,1,46)
-  check(sustained.Pulse(s.sustained,now+.3,{sequence=1,sample=1,power=1,aim=body.Position},sustainedContext(p,s,now+.3)),"Pulse rejected")
-  stepSustained(p,s,now+.4)
-  check(bench:GetAttribute("Destroyed") and not body.CanCollide and not body.CanQuery,"Sustained hit did not destroy weakened cover")
+  if Config.ObjectDestruction then
+   check(bench:GetAttribute("ObjectHealth")==47,"Sustained beam missed destructible")
+   Destruction.Damage(bench,1,46)
+   check(sustained.Pulse(s.sustained,now+.3,{sequence=1,sample=1,power=1,aim=body.Position},sustainedContext(p,s,now+.3)),"Pulse rejected")
+   stepSustained(p,s,now+.4)
+   check(bench:GetAttribute("Destroyed") and not body.CanCollide and not body.CanQuery,"Sustained hit did not destroy weakened cover")
+  else
+   check(bench:GetAttribute("ObjectHealth")==50 and body.CanCollide and body.CanQuery,"Disabled destruction changed cover")
+  end
   bench:Destroy()
   local tree;tree,body=target("SmallTree",0)
   now=start(25);stepSustained(p,s,now+.2)
   check(tree:GetAttribute("ObjectHealth")==110,"Low level damaged gated tree")
   now=start(26);stepSustained(p,s,now+.2)
-  check(tree:GetAttribute("ObjectHealth")<110,"Unlocked tree rejected sustained damage")
+  if Config.ObjectDestruction then
+   check(tree:GetAttribute("ObjectHealth")<110,"Unlocked tree rejected sustained damage")
+  else
+   check(tree:GetAttribute("ObjectHealth")==110,"Higher level bypassed disabled destruction")
+  end
   s.sustained=sustained.New();s.protectedUntil=os.clock()+5
   check(not sustained.Begin(s.sustained,os.clock(),{sequence=1,power=1,aim=body.Position},sustainedContext(p,s,os.clock())),"Spawn protection allowed attack")
   s.protectedUntil=0;now=start(26);s.dodgingUntil=now+1

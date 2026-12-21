@@ -37,7 +37,7 @@ local function observe(stage)
  end
  local all=table.concat(seen," | "):lower()
  local avoidsProfanity=all:find("avoid profanity",1,true)~=nil
- local moderation=all:find("roblox records and moderates voice",1,true)~=nil or all:find("roblox records voice for moderation",1,true)~=nil
+ local moderation=all:find("roblox may record voice for moderation",1,true)~=nil
  if stage=="settings" or stage=="settings-audio-cycle" then
   assert(avoidsProfanity and moderation and all:find("rating and settings",1,true) and all:find("volume, not words",1,true) and all:find("stopping attacks does not mute voice",1,true),"Settings voice safety distinctions missing")
   local found=0
@@ -72,7 +72,11 @@ local function check(ok,message) assert(ok,message);fixtureChecks+=1 end
 local function settle() Run.RenderStepped:Wait();Run.RenderStepped:Wait();task.wait(.2) end
 local function checkAudioFits()
  for _,name in ipairs({"AttackAudio","GameplayAudio"}) do
-  check(fixtureCallbacks[name].button.TextFits,"Audio button allocation clips "..name)
+  local control=fixtureCallbacks[name].button
+  local top=control.AbsolutePosition.Y-content.AbsolutePosition.Y
+  check(control.TextFits and control.AbsoluteSize.Y>=44,"Audio button clips or has a small target "..name)
+  check(top>=-1 and top+control.AbsoluteSize.Y<=content.AbsoluteWindowSize.Y+1,"Audio button offscreen on open "..name)
+  check(control.Parent.Name=="AudioSettings","Audio action escaped its section")
  end
 end
 local function awaitAttack()
@@ -96,6 +100,25 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  gui.Size=UDim2.fromOffset(view[1],view[2]);fixtureTouch=view[3];mic.ready=false
  settle();check(controls.Visible and miniMapButton.Visible and not sustainedControl.armed,"Unavailable input blocked navigation or armed beams");observe("input-unavailable")
 end
+-- The wide HUD must leave exactly one recovery cue, and it must survive real font layout.
+local function singleHint(expected)
+ settle()
+ check(controls.Visible and castButton.Visible and not meter.Visible,"Missing or duplicated recovery action: "..expected)
+ check(castButton.Text:find("BEAMS: OFF",1,true) and castButton.Text:find(expected,1,true) and castButton.TextFits,"Wrong or clipped hint: "..castButton.Text)
+end
+singleHint("Checking voice")
+receiveEligibility(false,"denied");singleHint("Voice required · Roblox settings")
+receiveEligibility(false,"unavailable");singleHint("Voice delayed · Auto-retrying")
+mic.eligible=true;mic.missingInput=true
+receiveEligibility(true,"eligible");singleHint("No mic · Check Roblox Voice")
+gui.Size=UDim2.fromOffset(768,1024);fixtureTouch=true
+singleHint("No mic · Check Roblox Voice")
+gui.Size=UDim2.fromOffset(1280,720);fixtureTouch=false
+mic.missingInput=false;mic.eligible=false;mic.checkPending=true;mic.checkStalled=true
+singleHint("Voice check stuck · Wait or rejoin")
+mic.checkPending=false;mic.checkStalled=false
+singleHint("No mic access · Retry in Settings")
+mic.checkPending=nil
 -- Availability is not a mandatory panel or calibration workflow.
 check(GuiService.TouchControlsEnabled==fixtureOriginalTouchControls,"Unavailable input changed touch controls")
 check(gui:FindFirstChild("MicSetup")==nil,"Retired setup panel returned")
@@ -116,14 +139,16 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  observe("settings");checkAudioFits()
  for _,level in ipairs({"LOW","OFF","NORMAL"}) do
   press("AttackAudio");check(attackAudio.level==level,"Wrong audio level")
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Wrong beam label");checkAudioFits()
-  modal.Visible=false;selected="Settings";modal.Visible=true;render();settle()
-  check(fixtureCallbacks.AttackAudio.button.Text=="BEAM STYLE SFX: "..level,"Reopen reset beam level");checkAudioFits()
+  check(fixtureCallbacks.AttackAudio.button.Text==level,"Wrong beam label");checkAudioFits()
+  local previous=fixtureCallbacks.AttackAudio.button
+  closeMenu();toggleTab("Settings",true);settle()
+  check(previous~=fixtureCallbacks.AttackAudio.button,"Reopen did not replace sound controls")
+  check(fixtureCallbacks.AttackAudio.button.Text==level,"Reopen reset beam level");checkAudioFits()
  end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  press("GameplayAudio");check(not gameplayAudio.enabled,"Gameplay cues not OFF")
- check(fixtureCallbacks.GameplayAudio.button.Text=="GAMEPLAY SFX: OFF","Pending upload masks OFF")
- render();settle();check(fixtureCallbacks.GameplayAudio.button.Text=="GAMEPLAY SFX: OFF","Reopen masks cue OFF")
+ check(fixtureCallbacks.GameplayAudio.button.Text=="OFF","Pending upload masks OFF")
+ closeMenu();toggleTab("Settings",true);settle();check(fixtureCallbacks.GameplayAudio.button.Text=="OFF","Reopen masks cue OFF")
  observe("settings-audio-cycle");modal.Visible=false
 end
 -- Input loss must not introduce a setup wall or arm on recovery.

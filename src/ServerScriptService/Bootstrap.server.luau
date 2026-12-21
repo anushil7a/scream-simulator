@@ -72,6 +72,18 @@ remotes:SetAttribute("TestToolsAvailable",TestBeamRules.LocalFixture(localFixtur
 remotes.Parent=ReplicatedStorage
 local function remote(name) local r=Instance.new("RemoteEvent");r.Name=name;r.Parent=remotes;return r end
 local action=remote("Action");local stateRemote=remote("State");local effect=remote("Effect")
+local function publishDamageNumber(attacker,recipient,model,actual,position)
+ if not model or not VoiceCombat.IsFinite(actual) or actual<=0 then return end
+ if typeof(position)~="Vector3" or not VoiceCombat.IsFinite(position.X) or not VoiceCombat.IsFinite(position.Y) or not VoiceCombat.IsFinite(position.Z) then return end
+ local sent=attacker and attacker.Parent and attacker.Character
+ if sent then
+  effect:FireClient(attacker,"DamageNumber",model,actual,position,attacker.Character)
+ end
+ if recipient and recipient~=attacker and recipient.Parent and recipient.Character then
+  effect:FireClient(recipient,"DamageNumber",model,actual,position,recipient.Character)
+ end
+ return sent~=nil and sent~=false
+end
 local damageSummary=remote("DamageSummary")
 local function recordDamage(p,s,now,actual)
  s.lastTravelCombatAt=now
@@ -161,6 +173,8 @@ local function state(p,message,conversation,messageUrgent,messageKey,changedOnly
  voiceEligible=VoiceEligibility.Allowed(s.voiceEligibility,os.clock()),voiceStatus=VoiceEligibility.Status(s.voiceEligibility,os.clock()),
  micReady=s.micReady,
  conversation=conversation,settings=s.data.settings,devAccess=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),savingAvailable=s.canSave and not s.testBaseline,savingDelayed=s.saveDelayed==true,recoveryWarning=s.recoveryWarning==true,testSession=s.testBaseline~=nil,flying=s.flight~=nil,
+ testCodeWait=messageKey=="testCode" and math.ceil(s.nextTestAttempt-os.clock()) or nil,
+ testCodeAvailable=Access.HasPrompt(game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),
  testBeamAvailable=s.testBeamAvailable==true,testBeamDamageAvailable=s.testBeamAvailable==true,
  testBeamLevel=s.testBeam and s.testBeam.level,testBeamEffectivePower=s.testBeam and s.testBeam.effectivePower,
  testBeamActive=s.testBeam~=nil,testBeamPower=s.testBeam and s.testBeam.power or 0,testBeamCooldown=math.max(0,(s.testBeamReadyAt or 0)-os.clock()),message=message,messageUrgent=messageUrgent==true,messageKey=(messageKey=="save" or messageKey=="questClaim" or messageKey=="questReceipt" or messageKey=="trainingReceipt" or messageKey=="bossReceipt" or messageKey=="gearReceipt" or messageKey=="knockout" or messageKey=="welcome") and messageKey or nil}
@@ -247,20 +261,22 @@ local function syncHealth(p,full)
  local maximum=Config.HealthForLevel(s.data.level);local gain=maximum-h.MaxHealth
  h.MaxHealth=maximum;h.Health=full and maximum or math.clamp(h.Health+gain,1,maximum)
 end
-local function xp(p,amount)
+local function xp(p,amount,fixed)
  local s=sessions[p];if not s then return 0 end
  local d=s.data;if d.level>=Config.MaxLevel then return 0 end
- local credited=rewardAmount(p,s,"xp",amount)
+ local credited=fixed and amount or rewardAmount(p,s,"xp",amount)
  d.xp+=credited;local before=d.level
  while d.level<Config.MaxLevel and d.xp>=Config.XPToNext(d.level) do d.xp-=Config.XPToNext(d.level);d.level+=1 end
  if d.level==Config.MaxLevel then credited-=d.xp;d.xp=0 end
  if d.level>before then
   syncHealth(p,false)
-  local unlock="";for _,v in ipairs(Config.Sounds) do if v.level>before and v.level<=d.level then unlock=" · Unlocked "..v.name end end
-  local stats=VoiceCombat.Stats(d.level,1,false)
-  if math.floor(before/10)<math.floor(d.level/10) then
-   s.milestone=string.format("LEVEL %d%s · %d HP · %.1f max DPS · Train: %s",d.level,unlock,stats.health,stats.maxDps,TrainingRules.Recommended(d.level).name)
+  local unlockedBeam
+  for _,style in ipairs(Config.Sounds) do
+   if style.level>before and style.level<=d.level then unlockedBeam=style.name end
   end
+  local unlock=unlockedBeam and " · Unlocked "..unlockedBeam or ""
+  local stats=VoiceCombat.Stats(d.level,1,false)
+  if unlockedBeam then s.milestone=unlockedBeam.." unlocked!" end
   state(p,string.format("Level %d%s · %d HP · %.1f max DPS",d.level,unlock,stats.health,stats.maxDps))
  end
  return credited
@@ -468,24 +484,41 @@ local function resolveTestBeam(p,s,ctx,direction,stats,now)
 end
 local function applyTestBeam(p,s,now,hits,details)
  if not hits or not details then return end
- local total=0
+ local total=0;local numberCount=0
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   if not target then continue end
   if target.boss then
-   if TestBeamRules.LocalFixture(localFixture) then total+=bosses:Hit(target.boss,p,hit.damage,now) end
+   if TestBeamRules.LocalFixture(localFixture) then
+    local boss=target.boss
+    local position=boss.root and boss.root.Position
+    local actual=bosses:Hit(boss,p,hit.damage,now)
+    total+=actual
+    if publishDamageNumber(numberCount<8 and p or nil,nil,boss.model,actual,position) then numberCount+=1 end
+   end
    continue
   end
   local ts,h=target.session,target.humanoid
   local actual=math.min(hit.damage,h.Health)
   if actual<=0 then continue end
   total+=actual;ts.nextHeal=now+Config.HealQuietSeconds;ts.lastTravelCombatAt=now
+  local model,root=parts(target.player)
+  local position=root and root.Position
+  if publishDamageNumber(numberCount<8 and p or nil,target.player,model,actual,position) then numberCount+=1 end
   if h.Health<=actual then eject(target.player,h) else h.Health-=actual end
  end
  if total>0 then
   s.nextHeal=now+Config.HealQuietSeconds
   recordDamage(p,s,now,total)
  end
+end
+local function stepTestBeam(p,s,now)
+ local preview,ended,hits,details=testBeam.Step(p,s,Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture,now,function(ctx,direction,stats,at)
+  return resolveTestBeam(p,s,ctx,direction,stats,at)
+ end)
+ applyTestBeam(p,s,now,hits,details)
+ if ended then testBeamEnd(p,s,now,true);state(p) end
+ return preview,details
 end
 local function sustainedContext(p,s,now)
  if not canCapture(p,s,now) then return nil end
@@ -651,14 +684,16 @@ local function stepSustained(p,s,now)
    end
   end
  end
- local dealt=0;local summaryDamage=0
+ local dealt=0;local summaryDamage=0;local numberCount=0
  local contactPosition,contactModel,contactChosen
  for _,hit in ipairs(hits) do
   local target=details[hit.id]
   local dealtBefore=dealt
+  local targetModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)
   local targetRoot=(target.bot and target.bot.root) or (target.boss and target.boss.root)
   if target.player then
    local character=target.player.Character
+   targetModel=character
    targetRoot=typeof(character)=="Instance" and character:IsA("Model") and character:FindFirstChild("HumanoidRootPart") or nil
   end
   local position=typeof(targetRoot)=="Instance" and targetRoot:IsA("BasePart") and targetRoot.Parent and targetRoot.Position
@@ -714,7 +749,11 @@ local function stepSustained(p,s,now)
     if rewardCoins>0 or rewardXP>0 then coins(p,rewardCoins);xp(p,rewardXP) end
    end
   end
-  if not target.object then summaryDamage+=dealt-dealtBefore end
+  if not target.object then
+   local actual=dealt-dealtBefore
+   summaryDamage+=actual
+   if publishDamageNumber(numberCount<8 and p or nil,target.player,targetModel,actual,position) then numberCount+=1 end
+  end
   if dealt>dealtBefore and not contactChosen then
    contactChosen=true;contactPosition=position
    contactModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)
@@ -759,10 +798,13 @@ local function cast(p,request)
    end
   end
  end
- local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0;local bossDamage=0
+ local hits=0;local paid=0;local playerHits=0;local evades=0;local knockoutMessage;local summaryDamage=0;local bossDamage=0;local numberCount=0
  for _,bot in ipairs(World.Bots) do
   if canDamageBots(s) and bot.alive and bot.root.Parent and (not bot.training or (r.Position-bot.start).Magnitude<=TrainingRules.Radius) and Rules.InBeam(origin,direction,bot.root.Position,length,sound.width,1) and audible(c,origin,bot.root.Position,bot.model) then
-   hits+=1;summaryDamage+=math.min(sound.damage,bot.health)
+   local actual=math.min(sound.damage,bot.health)
+   local position=bot.root.Position
+   hits+=1;summaryDamage+=actual
+   if publishDamageNumber(numberCount<8 and p or nil,nil,bot.model,actual,position) then numberCount+=1 end
    if bot.training then recordCredit(bot.credit,p,math.min(sound.damage,bot.health),bot.maxHealth,now);bot.trainingTarget=p;bot.lastTrainingHit=now end
    bot.health=math.max(0,bot.health-sound.damage);local ko=bot.health==0
    if ko then
@@ -778,8 +820,10 @@ local function cast(p,request)
  if bosses then
   for _,boss in ipairs(bosses.bosses) do
    if bosses:CanHit(boss,p,now) and bossInBeam(boss,c,origin,direction,length,sound.width) then
+    local position=boss.root and boss.root.Position
     local actual=bosses:Hit(boss,p,sound.damage,now)
     if actual>0 then bossDamage+=actual;summaryDamage+=actual;s.nextHeal=now+Config.HealQuietSeconds end
+    if publishDamageNumber(numberCount<8 and p or nil,nil,boss.model,actual,position) then numberCount+=1 end
    end
   end
  end
@@ -790,7 +834,9 @@ local function cast(p,request)
    if target~=p and sameCombatMode(s,ts) and tr and Rules.CanTarget(r.Position,tr.Position,ts.protectedUntil,now,sound.range+2) and Rules.InBeam(origin,direction,tr.Position,length,sound.width,1) and audible(c,origin,tr.Position,tc) then
     if now<ts.dodgingUntil and not ts.premiumRoll then evades+=1;confirmBeamDodge(target,now)
     else
-     playerHits+=1;summaryDamage+=math.min(sound.damage,th.Health)
+     local actual=math.min(sound.damage,th.Health)
+     playerHits+=1;summaryDamage+=actual
+     if publishDamageNumber(numberCount<8 and p or nil,target,tc,actual,tr.Position) then numberCount+=1 end
      ts.lastTravelCombatAt=now
      ts.nextHeal=now+Config.HealQuietSeconds
      ts.credit=ts.credit or {};recordCredit(ts.credit,p,math.min(sound.damage,th.Health),th.MaxHealth,now)
@@ -978,6 +1024,7 @@ World.OnVehicleSweep=function(car,previous,nextFrame)
    s.nextCarHit=now+4;s.knockedUntil=now+1.3;s.dodgingUntil=0;s.sprintRequested=false;s.nextHeal=now+Config.HealQuietSeconds
    player:SetAttribute("DodgeEnds",0);player:SetAttribute("KnockdownEnds",workspace:GetServerTimeNow()+1.3)
    local damage=math.clamp(math.floor(car.speed*1.1),15,35)
+   publishDamageNumber(nil,player,character,math.min(damage,humanoid.Health),root.Position)
    if humanoid.Health<=damage then eject(player,humanoid);s.knockedUntil=0
    else
     humanoid.Health-=damage;humanoid.PlatformStand=true;humanoid.AutoRotate=false;root:SetNetworkOwner(nil)
@@ -1048,7 +1095,9 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  local s=sessions[p];if not s or type(verb)~="string" then return end
  if s.portalTransfer and verb~="Sync" then return end
  if verb=="TestBeamStop" and arg==nil then
-  if testBeamEnd(p,s,os.clock()) then state(p) end
+  local now=os.clock()
+  if s.testBeam and now>=s.testBeam.started+TestBeamRules.MaxDuration then stepTestBeam(p,s,now)
+  elseif testBeamEnd(p,s,now) then state(p) end
   return
  end
  if verb=="FlightStop" then if s.flight then TestFlight.Stop(p,s) end;return end
@@ -1069,7 +1118,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if verb=="SustainedStop" and s.sustained then
   local active=s.sustained.protocol.active
   -- Stop can expire state before validating; only the current sequence bypasses quota.
-  if active and arg==active.sequence then sustainedEnd(p,sustained.Stop(s.sustained,now,arg),now);return end
+  if active and arg==active.sequence then
+   -- A packet may reach the cap before the server loop. Resolve the old aim once.
+   if now>=active.started+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration then stepSustained(p,s,now)
+   else sustainedEnd(p,sustained.Stop(s.sustained,now,arg),now) end
+   return
+  end
  elseif verb=="CancelCast" and not s.sustained and arg==nil then
   if s.voice.capture then VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0) end
   return
@@ -1087,6 +1141,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if verb=="TestBeamBegin" or verb=="TestBeamPulse" then
   local authorized=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
   if verb=="TestBeamPulse" then
+   if s.testBeam and now>=s.testBeam.started+TestBeamRules.MaxDuration then stepTestBeam(p,s,now);return end
    local _,ended=testBeam.Pulse(p,s,authorized,localFixture,now,arg)
    if ended then testBeamEnd(p,s,now,true);state(p) end
   else
@@ -1113,6 +1168,8 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if s.sustained then
   if verb=="BeginCast" or verb=="Cast" or verb=="CancelCast" then return end
   if verb=="SustainedBegin" then
+   local active=s.sustained.protocol.active
+   if active and now>=active.started+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration then stepSustained(p,s,now) end
    local context=sustainedContext(p,s,now)
    -- Reject new Hall casts off the floor through the normal sequence fence.
    if context and Config.ResonanceLayout and not Config.InArena(context.position) then context=nil end
@@ -1130,9 +1187,13 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    end
    return
   elseif verb=="SustainedPulse" then
+   local active=s.sustained.protocol.active
+   if active and type(arg)=="table" and arg.sequence==active.sequence and now>=active.started+require(ReplicatedStorage.Shared.SustainedAttack).MaxDuration then
+    stepSustained(p,s,now);return
+   end
    local _,_,ended=sustained.Pulse(s.sustained,now,arg,sustainedContext(p,s,now))
    sustainedEnd(p,ended,now);return
-  elseif verb=="SustainedStop" then sustainedEnd(p,sustained.Stop(s.sustained,now,arg),now);return end
+  elseif verb=="SustainedStop" then return end -- Matching stops already ran above the quota.
  end
  if verb=="BeginCast" then
   p:SetAttribute("CaptureStarted",0)
@@ -1159,6 +1220,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  end
  if now<s.nextAction then return end;s.nextAction=now+0.15
  if verb=="Sync" then state(p)
+ elseif verb=="UnlockTestTools" then
+  local accepted=Access.Unlock(p,s,arg,now,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
+  if accepted==nil then return end
+  if accepted then s.testBeamAvailable=toolAuthorized(p) end
+  if accepted then state(p,"Test Tools unlocked for this visit.")
+  else state(p,nil,nil,nil,"testCode") end
  elseif verb=="DevCommand" then dev(p,arg)
  elseif verb=="EquipSound" then local sound=type(arg)=="string" and Config.GetSound(arg);if sound and sound.level<=s.data.level then s.data.sound=sound.id;state(p,sound.name.." equipped") end
  elseif verb=="Gear" then
@@ -1388,6 +1455,7 @@ if Config.CompactCity then
    end
    s.nextHeal=now+Config.HealQuietSeconds
    s.lastTravelCombatAt=now
+   publishDamageNumber(nil,p,c,math.min(amount,h.Health),r.Position)
    if h.Health<=amount then eject(p,h,boss.spec.name);return end
    h.Health-=amount
    effect:FireClient(p,"BossHit",h)
@@ -1436,6 +1504,7 @@ local function stepTraining(now)
      end
      s.nextHeal=now+Config.HealQuietSeconds
      s.lastTravelCombatAt=now
+     publishDamageNumber(nil,p,c,math.min(bot.training.damage,h.Health),r.Position)
      if h.Health<=bot.training.damage then eject(p,h,bot.training.name)
      else
       h.Health-=bot.training.damage
@@ -1504,11 +1573,7 @@ task.spawn(function()
     TestFlight.Step(p,s,toolAuthorized(p),flightBounds,now,.1)
    end
    if s.testBeam then
-    local preview,ended,hits,details=testBeam.Step(p,s,Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId),localFixture,now,function(ctx,direction,stats,at)
-     return resolveTestBeam(p,s,ctx,direction,stats,at)
-    end)
-    applyTestBeam(p,s,now,hits,details)
-    if ended then testBeamEnd(p,s,now,true);state(p) end
+    local preview,details=stepTestBeam(p,s,now)
     if preview then
      local length=details and details.length
      if not length then

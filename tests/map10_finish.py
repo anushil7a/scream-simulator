@@ -124,6 +124,23 @@ def assert_south_guard(parts):
 
 
 finish_by_id = {p['id']: p for p in doc['parts']}
+def assert_bench_contact(back, slat):
+    for axis in range(3):
+        inset = (back['size'][axis] + slat['size'][axis])/2 - abs(back['position'][axis] - slat['position'][axis])
+        assert inset > .01, f"{back['id']} detached from rear slat"
+
+for i in range(4):
+    back = finish_by_id[f'CoastBenchBack{i}']
+    slat = finish_by_id[f'CoastBenchSlat{i}_1.3']
+    assert_bench_contact(back, slat)
+    if '--negative-controls' in sys.argv:
+        x, _, z = back['position']
+        try:
+            assert_bench_contact({**back, 'position': [x, 4, z], 'size': [15, 2, .6]}, slat)
+        except AssertionError as exc:
+            assert 'detached' in str(exc)
+        else:
+            raise AssertionError('Floating bench back accepted')
 assert_south_guard(finish_by_id)
 if '--negative-controls' in sys.argv:
     body = finish_by_id['EastBridge1Side-1Stringer']
@@ -415,6 +432,7 @@ script='''
 local vector={}
 local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},vector)end}
 vector.__add=function(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
+vector.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 Vector3.zero=Vector3.new(0,0,0)
 local Color3={fromRGB=function(r,g,b)return {R=r,G=g,B=b}end}
 local Data=(function()
@@ -431,12 +449,14 @@ local mt={__mul=function(a)return a end}
 local function frame(...)return setmetatable({...},mt)end
 local CFrame={new=frame,Angles=frame}
 local function dimension(...)return {...}end
+local Vector2={new=function(x,y)return {X=x,Y=y} end}
 local UDim2={fromScale=dimension,fromOffset=dimension};local UDim={new=dimension}
 local enum=setmetatable({},{__index=function(_,key)return key end})
 local Enum=setmetatable({},{__index=function()return enum end})
 local nodes={}
 local Instance={new=function(class)
  local o={ClassName=class}
+ if class=="Part" then o.CFrame=frame() end
  function o:IsA(k)return k==self.ClassName or k=='BasePart' and self.ClassName=='Part'end
  function o:SetAttribute(k,v)self[k]=v end
  table.insert(nodes,o)
@@ -697,6 +717,25 @@ for _,node in ipairs(nodes) do
 end
 assert(bedCount==3 and flowers==102 and markers==3,"Community garden missing foliage, trim or prompt")
 print("PASS three garden bed palettes, nonphysical plantings, clear apron, prompt bindings and Mar route")
+local cafe=assert(finished.MarketCafe,"Missing market stand")
+assert(cafe.ModelStreamingMode=="Atomic","Split market stand")
+local pickup,solids,cups=nil,0,0
+for _,node in ipairs(nodes) do
+ if node.Parent==cafe then
+  assert(node.Anchored and not node.CanTouch and node.CanQuery==node.CanCollide,"Unsafe market fixture")
+  if node.CanCollide then
+   assert(Layout.CafePickup.Z-node.Position.Z-node.Size.Z/2>=3,"Coffee route ends in solid scenery")
+   assert(node.Name=="ServiceCounter" or node.Name=="CanopyPost","Unexpected market collision")
+   solids+=1
+  end
+  if node.Name=="Cup" then cups+=1 end
+ elseif node.ClassName=="ProximityPrompt" and node.Parent.Name=="CoffeeOrder" and node.Parent.Parent.Parent==finishedParent then
+  pickup=node
+ end
+end
+assert(solids==3 and cups==3,"Missing counter, posts or coffee")
+assert(pickup and pickup.Parent.Transparency==1 and pickup.Parent.QuestAction=="Pickup" and pickup.Parent.Position==Layout.CafePickup,"Broken coffee anchor")
+assert(pickup.ObjectText=="Coffee" and pickup.ActionText=="Pick up" and pickup.UIOffset.Y==104 and pickup.MaxActivationDistance==10 and pickup.HoldDuration==.25,"Coffee prompt conflicts with HUD")
 local bottles=0
 for _,node in ipairs(nodes) do
  local folder=node.Parent
@@ -771,6 +810,9 @@ try:
             (' or id=="CoastDeckSurfaceDockShelterPlatform" and "DockShelter"',
              '', 'Dock shelter streamed separately: CoastDeckSurfaceDockShelterPlatform'),
             (' or id:match("^Speaker[0-2]%d%d$")', '', 'Finished Map10 allocated replaced scenery Speaker046'),
+            ('marker.Position-V(0,2,6)','marker.Position-V(0,2,0)','Coffee route ends in solid scenery'),
+            ('if pickup then marketCafe(parent,p) end','','Missing market stand'),
+            ('pr.UIOffset=Vector2.new(0,104)','pr.UIOffset=Vector2.new(0,0)','Coffee prompt conflicts with HUD'),
             ('if bottle then dressBottle(p,index) end', 'if false then dressBottle(p,index) end', 'Bottle still has the placeholder block'),
             ('layer("Leaves",.42', 'layer("Leaves",1.5', 'Garden foliage floats above soil'),
             ('size,V(x+(dx or 0),top+y,z+(dz or 0)),color,false)', 'size,V(x+(dx or 0),top+y,z+(dz or 0)),color,true)', 'Garden decor added physical or query surfaces'),

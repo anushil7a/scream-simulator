@@ -7,6 +7,27 @@ params.FilterType=Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances={world}
 params.RespectCanCollide=true
 
+local exchange = assert(nexus:FindFirstChild("QuestExchange"))
+local sheets=0
+for _,p in exchange:GetChildren() do
+	if p.Name=="Dispatch sheet" then
+		assert(not p.CanCollide and not p.CanQuery and p.Anchored)
+		sheets+=1
+	end
+end
+assert(exchange:FindFirstChild("Dispatch frame") and sheets==5,"Quest board incomplete")
+local rail = exchange.SignRail
+local light = exchange.EaveLight
+assert(rail.Position.Z+rail.Size.Z/2 >= exchange.Canopy.Position.Z-exchange.Canopy.Size.Z/2,
+	"Quest sign floats in front of the roof")
+assert(light.Position.Y+light.Size.Y/2 >= rail.Position.Y-rail.Size.Y/2,
+	"Quest light strip is detached")
+local desk=exchange.CounterTop
+local terminal=assert(exchange.Attendant.Head:FindFirstChildOfClass("ProximityPrompt"))
+assert(terminal:GetAttribute("NexusTab")=="Quests" and terminal.Enabled)
+local start=desk.Position+Vector3.new(0,0,-15)
+assert(workspace:Blockcast(CFrame.new(start),Vector3.new(3,3,2),Vector3.new(0,0,10),params)==nil,
+	"Quest counter approach obstructed")
 -- Matched compact desktop capture in build/nexus-storefront-native. Coordinates
 -- use its 813 x 429 screenshot and vertical 70-degree camera field of view.
 local function frontPoint(frame,size,x,y)
@@ -63,13 +84,13 @@ local function crestBlocksService(eye,board,boxes)
 end
 
 for _,spec in ipairs({
-	{"BeamAtelier",-233,-215,"Style","GEAR & BEAM COLOR","Browse gear & color","Gold reference beam",1},
-	{"ColourHouse",-315,-193,"Shop","PASSES & TIMED BOOSTS","Browse passes","Spectrum enamel sample",6},
+	{"BeamAtelier",-233,-215,"Screams","BEAMS & UNLOCKS","Browse beams","Gold reference beam",1},
+	{"ColourHouse",-315,-193,"Style","GEAR & BEAM COLOR","Browse gear & color","Spectrum enamel sample",6},
 }) do
 	local name,x,z,tab,service,action,display,count=table.unpack(spec)
 	local shop=assert(nexus:FindFirstChild(name))
 	local desk=assert(shop:FindFirstChild("CounterTop"))
-	local prompt=assert(desk:FindFirstChild(name.."Terminal"))
+	local prompt=assert(shop.Attendant.Head:FindFirstChild(name.."Terminal"))
 	assert(prompt:IsA("ProximityPrompt") and prompt.ActionText==action and prompt:GetAttribute("NexusTab")==tab)
 	assert(prompt.Enabled and prompt.MaxActivationDistance==9 and prompt.HoldDuration==0 and not prompt.RequiresLineOfSight)
 	assert((desk.Position-Vector3.new(x,36,z+4.6)).Magnitude<.01)
@@ -125,6 +146,29 @@ for _,spec in ipairs({
 		local hit=workspace:Raycast(Vector3.new(x,38,z+point[1]),Vector3.new(0,-8,0),params)
 		assert(hit and math.abs(hit.Position.Y-point[2])<.11,"Storefront approach or floor moved")
 	end
+end
+for name, spec in {BeamAtelier={-233,-215,"Screams","Beam technician"},ColourHouse={-315,-193,"Style","Color stylist"},QuestExchange={-366,-190,"Quests","Quest dispatcher"}} do
+	local shop=nexus[name]
+	local attendant=assert(shop.Attendant)
+	assert(attendant:GetAttribute("Role")==spec[4] and attendant.PrimaryPart==attendant.Torso)
+	local caret=attendant.Head
+	local prompt=assert(caret:FindFirstChildOfClass("ProximityPrompt"))
+	assert(prompt:GetAttribute("NexusTab")==spec[3] and caret.CFrame.LookVector.Z<-.99)
+	assert((caret.Position-Vector3.new(spec[1],38.18,spec[2]+7.08)).Magnitude<.01,"Attendant misplaced")
+	local prompts,bodyParts=0,0
+	for _,node in shop:GetDescendants() do
+		if node:IsA("ProximityPrompt") then prompts+=1 end
+	end
+	for _,node in attendant:GetChildren() do
+		if node:IsA("BasePart") then
+			bodyParts+=1
+			assert(node.Anchored and not node.CanCollide and not node.CanQuery and not node.CanTouch,"Attendant obstructs shop or combat")
+			if node.Name=="Boot" then assert(math.abs(node.Position.Y-node.Size.Y/2-shop.Riser.Position.Y-shop.Riser.Size.Y/2)<.01,"Attendant feet float or clip") end
+		end
+	end
+	assert(prompts==1 and bodyParts>=25,"Shop needs exactly one detailed attendant prompt")
+	local approach=Vector3.new(spec[1],35.6,spec[2]-.5)
+	assert((caret.Position-approach).Magnitude<=prompt.MaxActivationDistance,"Attendant prompt out of reach from counter approach")
 end
 for name, floors in {BeamAtelier=3,ColourHouse=2,QuestExchange=1} do
 	local mullions, slabs = 0, 0
@@ -184,11 +228,226 @@ assert(coping.Shape==Enum.PartType.Cylinder and not coping.CastShadow and coping
 assert(coping.Position.X==basin.Position.X and coping.Position.Z==basin.Position.Z)
 local mosaic=world.Map10Finishing.Landmark.LandmarkMosaicField
 assert(mosaic.Position.X==basin.Position.X and mosaic.Position.Z==basin.Position.Z and mosaic.Size.Y>basin.Size.Y)
+local fieldY=mosaic.Position.Y+mosaic.Size.X/2
+local inlays=0
+for _,p in sculpture:GetChildren() do
+	if p.Name=="Wave inlay" then
+		inlays+=1
+		local radius=(p.Position-mosaic.Position).Magnitude
+		assert(math.abs(p.Position.Y-p.Size.Y/2-fieldY)<.01 and radius-p.Size.Z/2>basin.Size.Y/2
+			and radius+p.Size.Z/2<mosaic.Size.Y/2,"Inlay outside fountain paving")
+	end
+end
+assert(inlays==24,"Missing equalizer inlays")
+local crown=sculpture["Bowl crown"]
+local bowl=world.FountainBowl
+local water=world.Map10Finishing.North.NorthFountainUpperWater
+local top=crown.Position.Y+crown.Size.X/2
+assert(top>bowl.Position.Y+bowl.Size.X/2+.04 and top<water.Position.Y+water.Size.X/2-.04
+	and top-crown.Size.X<bowl.Position.Y+bowl.Size.X/2,"Bowl rim must clear the bowl and leave the water visible")
+local foot=sculpture["Pool footing"]
+assert(math.abs(foot.Position.Y-foot.Size.X/2-fieldY)<.03 and foot.Size.Y>basin.Size.Y,"Detached fountain footing")
 assert(not nexus:FindFirstChild("Medallion border",true) and not nexus:FindFirstChild("Medallion paving",true),
 	"Extra discs would sit underneath the existing mosaic")
 assert(basin.CanCollide and basin.Position==Vector3.new(-300,33,-300) and basin.Size==Vector3.new(2,38,38))
 assert(not world.FountainWater.CanCollide and world.FountainWater.Size==Vector3.new(.2,32,32))
 print("PASS resonator silhouette, decor collision flags and fountain basin and water extents")
+
+-- The two listening gardens sit outside the mosaic and leave the training and arrival lanes open.
+local V=Vector3.new
+local stage=world.MasterOverworld
+local forum=nexus.NexusForum
+for _,board in {forum.Header,forum.RankingBoard} do
+	local sides={}
+	for _,gui in board:GetChildren() do
+		if gui:IsA("SurfaceGui") then sides[gui.Face]=gui.TextLabel.Text end
+	end
+	assert(sides[Enum.NormalId.Front] and sides[Enum.NormalId.Front]==sides[Enum.NormalId.Back],"South forum readout missing or stale")
+end
+for shop,detail in {QuestExchange="Dispatch seal",ColourHouse="Spectrum relief",BeamAtelier="Vinyl relief"} do
+	local lot=nexus[shop]
+	local cap=lot["Gallery transom"]
+	assert(math.abs(cap.Position.Y-cap.Size.Y/2-lot.BackWall.Position.Y-lot.BackWall.Size.Y/2)<.01
+		and math.abs(cap.Position.Y+cap.Size.Y/2-lot.Canopy.Position.Y+lot.Canopy.Size.Y/2)<.01,"Open canopy seam")
+	assert(lot:FindFirstChild(detail),"South display missing")
+	for _,item in lot:GetChildren() do
+		if item.Name==detail or item==cap or item.Name=="Side louver" or item.Name=="Gallery rail" then
+			assert(item.Anchored and not item.CanCollide and not item.CanQuery and not item.CanTouch,"Interactive gallery trim")
+		end
+	end
+end
+local fixed={}
+for _,p in world:GetDescendants() do
+	if p:IsA("BasePart") and p.Anchored and p.CanCollide and math.abs(p.Position.X+300)<120
+		and math.abs(p.Position.Z+300)<175 and p.Position.Y>=32 then table.insert(fixed,p) end
+end
+local lanes=RaycastParams.new()
+lanes.FilterType=Enum.RaycastFilterType.Include
+lanes.FilterDescendantsInstances=fixed
+lanes.RespectCanCollide=true
+local starts=OverlapParams.new()
+starts.FilterType=Enum.RaycastFilterType.Include
+starts.FilterDescendantsInstances=fixed
+starts.RespectCanCollide=true
+local function checkFans(garden,soil)
+	local leaves=0
+	for _,item in garden:GetChildren() do
+		if item.Name=="Sword leaf" then
+			leaves+=1
+			local root=soil.CFrame:PointToObjectSpace(item.CFrame*V(0,-item.Size.Y/2,item.Size.Z/2))
+			assert(root.Y<soil.Size.Y/2 and root.Y>-.2 and math.abs(root.X)+item.Size.Z<soil.Size.X/2
+				and math.abs(root.Z)+item.Size.Z<soil.Size.Z/2 and not item.CanCollide,"Leaf outside bed")
+		end
+	end
+	assert(leaves==14,"Garden underplanting incomplete")
+end
+local plateau=world.AcademyPlateau0
+local ground=RaycastParams.new()
+ground.FilterType=Enum.RaycastFilterType.Include
+ground.FilterDescendantsInstances={plateau}
+for _,strip in stage["Nexus record walk"]:GetChildren() do
+	assert(strip.Anchored and not strip.CanCollide and not strip.CanQuery and not strip.CanTouch)
+	assert(math.abs(strip.Position.Y-strip.Size.Y/2-32)<.01,"Promenade above plateau")
+end
+for _,side in {"West","East","West promenade","Center promenade","East promenade"} do
+	local garden=assert(stage:FindFirstChild(side.." listening garden"),side.." garden missing")
+	local bed=assert(garden:FindFirstChild("Jade bed"))
+	local soil=assert(garden:FindFirstChild("Underplanting"))
+	local tree=assert(garden:FindFirstChild("Shade tree"))
+	assert(tree:FindFirstChild("Pine trunk base").CanCollide and tree:FindFirstChild("Crown"))
+	local sink=soil.Position.Y+soil.Size.Y/2-tree:GetPivot().Y
+	assert(sink>.25 and sink<.5,"Tree root not bedded")
+	checkFans(garden,soil)
+	for _,foot in {bed,garden["Seat plinth"]} do
+		assert(foot.CanCollide and foot.CanQuery)
+		for _,x in {-1,1} do for _,z in {-1,1} do
+			local corner=foot.CFrame*V(x*foot.Size.X/2,-foot.Size.Y/2,z*foot.Size.Z/2)
+			local hit=workspace:Raycast(corner+V(0,1,0),V(0,-2,0),ground)
+			assert(hit and (corner-hit.Position).Magnitude<.02,"Garden not grounded")
+			assert((corner-V(-300,32,-300)).Magnitude>35,"Garden overlaps mosaic")
+		end end
+	end
+	local seat=garden["Cedar bench"]
+	assert(seat.CanCollide and math.abs(seat.Position.Y-seat.Size.Y/2-32-garden["Seat plinth"].Size.Y)<.01,"Seat unsupported")
+	local outward=(seat.Position.X>bed.Position.X) and 1 or -1
+	assert(not workspace:Blockcast(seat.CFrame*CFrame.new(0,2,outward*8),V(3,3,1),
+		seat.CFrame.ZVector*(-outward*6),lanes),"Seat approach blocked")
+end
+for _,line in {
+	{-390,-161,-210,-161}, {-341,-161,-341,-253}, {-291,-161,-291,-253},
+	{-365,-260,-278,-260}, {-300,-260,-359,-294},
+	{-337,-290,-337,-352}, {-263,-290,-263,-352}, {-334,-300,-375,-300}, {-266,-300,-225,-300},
+} do
+	local a,b=V(line[1],35,line[2]),V(line[3],35,line[4])
+	local size=V(3,4,3)
+	assert(#workspace:GetPartBoundsInBox(CFrame.new(a),size,starts)==0,"Nexus lane start blocked")
+	local hit=workspace:Blockcast(CFrame.new(a),size,b-a,lanes)
+	assert(not hit,"Nexus lane blocked by "..tostring(hit and hit.Instance))
+end
+print("PASS listening gardens, planted roots, seats, foundations and nine lanes")
+
+-- Both sloped routes join the deck and the old western stands, outside garden combat.
+local layout=require(game.ReplicatedStorage.Shared.CompactLayout)
+local terrace=assert(stage:FindFirstChild("Nexus cascade terrace"))
+local function floorAt(x,y,z)
+	local hit=workspace:Raycast(V(x,y+6,z),V(0,-8,0),params)
+	assert(hit and math.abs(hit.Position.Y-y)<.05,("Route grade or headroom changed at %g,%g"):format(x,z))
+end
+for _,side in {-1,1} do
+	for _,z in {-91,-86,-81} do
+		for offset=0,88 do
+			local x=-341+side*offset
+			local run=side==1 and 56 or 66
+			floorAt(x,32*math.clamp((20+run-offset)/run,0,1),z)
+			assert(not layout.InGardenPvpXZ(x,z),"Promenade entered PvP")
+		end
+	end
+end
+local roads=stage["Nexus record walk"]
+for _,road in layout.NexusWalks do
+	local match=false
+	for _,part in roads:GetChildren() do
+		if (part.Position-V(road.x,32.04,road.z)).Magnitude<.01 and (part.Size-V(road.width,.08,road.depth)).Magnitude<.01 then
+			match=true
+			break
+		end
+	end
+	assert(match and table.find(layout.MapRoads,road),"Unmapped paving: "..road.name)
+	for _,dx in {-.48,0,.48} do for _,dz in {-.48,0,.48} do
+		floorAt(road.x+dx*road.width,32,road.z+dz*road.depth)
+	end end
+end
+local groves=0
+for _,grove in stage:GetChildren() do
+	if grove.Name~="Promenade grove" then continue end
+	groves+=1
+	local bed=grove["Grove bed"]
+	local soil=grove["Grove soil"]
+	for _,sx in {-1,1} do for _,sz in {-1,1} do
+		local corner=bed.CFrame*V(sx*bed.Size.X/2,-bed.Size.Y/2,sz*bed.Size.Z/2)
+		local hit=workspace:Raycast(corner+V(0,1,0),V(0,-2,0),ground)
+		assert(hit and (corner-hit.Position).Magnitude<.02,"Grove overhang")
+	end end
+	for _,plant in {grove["Promenade pine"],grove.CivicShrubs} do
+		local sink=soil.Position.Y+soil.Size.Y/2-plant:GetPivot().Y
+		assert(sink>0 and sink<.2,"Floating promenade planting")
+	end
+end
+assert(groves==6)
+local flows=0
+for _,piece in terrace:GetChildren() do
+	if piece.Name=="Foaming lip" then
+		flows+=1
+		local drops=piece:FindFirstChildOfClass("ParticleEmitter")
+		assert(drops and drops.Enabled and drops.EmissionDirection==Enum.NormalId.Bottom)
+		local t=drops.Lifetime.Max
+		local stop=piece.Position.Y-drops.Speed.Max*t+drops.Acceleration.Y*t*t/2
+		assert(math.abs(stop-1.68)<.02,"Water falls past catch pool")
+	end
+end
+assert(flows==3)
+print("PASS terrace grade, promenade paving, groves and foam")
+
+-- Ground-level roads share the exact rectangles used by both maps.
+local walk=stage["Anthem walk"]
+assert(#layout.CourtWalks==6)
+for _,road in layout.CourtWalks do
+	local p=walk[road.name]
+	assert(table.find(layout.MapRoads,road) and p.Anchored and not p.CanCollide and not p.CanQuery
+		and (p.Position-V(road.x,.05,road.z)).Magnitude<.01
+		and (p.Size-V(road.width,.1,road.depth)).Magnitude<.01,"Court map drift: "..road.name)
+	-- Sweep along the long dimension, including the whole turning pocket.
+	local alongX=road.width>road.depth
+	local delta=alongX and V(road.width-.4,0,0) or V(0,0,road.depth-.4)
+	local size=alongX and V(.2,9,road.depth-.4) or V(road.width-.4,9,.2)
+	for _,dir in {-1,1} do
+		local hit=workspace:Blockcast(CFrame.new(road.x,5,road.z)-delta*(dir/2),size,delta*dir,params)
+		assert(not hit,road.name.." blocked by "..tostring(hit and hit.Instance))
+	end
+	for _,dx in {-.47,0,.47} do for _,dz in {-.47,0,.47} do
+		local x,z=road.x+dx*road.width,road.z+dz*road.depth
+		floorAt(x,0,z)
+		assert(not layout.InGardenPvpXZ(x,z),"Court entered PvP")
+	end end
+end
+local beds=0
+local overlap=OverlapParams.new()
+overlap.RespectCanCollide=true
+for _,g in stage:GetChildren() do
+	if g.Name~="Anthem grove" then continue end
+	beds+=1
+	local bed=g.Bed
+	overlap.FilterDescendantsInstances={g}
+	for _,p in workspace:GetPartBoundsInBox(bed.CFrame,bed.Size-V(.05,.05,.05),overlap) do
+		assert(not p:IsDescendantOf(world),"Bed overlaps "..p.Name)
+	end
+	assert(math.abs(bed.Position.Y-bed.Size.Y/2)<.01,"Floating bed")
+	local depth=g.Soil.Position.Y+g.Soil.Size.Y/2-g["Court pine"]:GetPivot().Y
+	assert(depth>0 and depth<.2,"Floating court planting")
+	checkFans(g,g.Soil)
+end
+assert(beds==6 and stage["Harbor bandstand"].Stage.CanCollide)
+print("PASS six mapped court lanes, 54 grade points and six planted beds")
 
 -- Default Nexus arrival in the 1179 x 819 tablet viewport with the map expanded.
 local spawnEye=Vector3.new(-299.8766,40.5376,-247.9584)

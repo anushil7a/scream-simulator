@@ -1,5 +1,6 @@
 local prompts = game:GetService("ProximityPromptService")
 local player = game:GetService("Players").LocalPlayer
+local Daily = require(game:GetService("ReplicatedStorage").Shared.DailySignalAmount)
 local watching = {}
 local function release(prompt)
     local cleanup = watching[prompt]
@@ -10,8 +11,6 @@ local function release(prompt)
 end
 local function watchDaily(prompt)
     local key = "StagedDailySignalDay"
-    local persistent = prompt.Parent:GetAttribute("PersistentDailySignal")
-    local rewardText = persistent and "Up to 10 coins · QA reward" or "10 coins · local session"
     local timer
     local function cancelRollover()
         if timer then
@@ -23,21 +22,24 @@ local function watchDaily(prompt)
         cancelRollover()
         local now = workspace:GetServerTimeNow()
         local day = math.floor(now/86400)
-        local claimedDay = player:GetAttribute(key)
-        local collected = claimedDay == day or (persistent and claimedDay ~= nil and claimedDay>=day)
+        local tier,index,collected = Daily.Status(day,player:GetAttribute(key),player:GetAttribute("DailySignalStreak"))
+        local coins,xp = Daily.Reward(tier,index,(player:GetAttribute("ScreamLevel") or 1)>=100)
+        local rewardText = "T"..tier.." · Day "..index.." · "..(coins>0 and "+"..coins.." coins" or "") .. (xp>0 and (coins>0 and " / " or "").."+"..xp.." XP" or "")
         prompt.ActionText = collected and "Collected today" or "Receive daily signal"
         prompt.ObjectText = collected and "Resets at 00:00 UTC" or rewardText
-        if collected then
-            timer = task.delay((day+1)*86400-now+.05,function()
-                timer = nil
-                refresh()
-            end)
-        end
+        timer = task.delay((day+1)*86400-now+.05,function()
+            timer = nil
+            refresh()
+        end)
     end
     local changed = player:GetAttributeChangedSignal(key):Connect(refresh)
+    local streakChanged = player:GetAttributeChangedSignal("DailySignalStreak"):Connect(refresh)
+    local levelChanged = player:GetAttributeChangedSignal("ScreamLevel"):Connect(refresh)
     local destroying = prompt.Destroying:Connect(function() release(prompt) end)
     watching[prompt] = function()
         changed:Disconnect()
+        streakChanged:Disconnect()
+        levelChanged:Disconnect()
         destroying:Disconnect()
         cancelRollover()
     end

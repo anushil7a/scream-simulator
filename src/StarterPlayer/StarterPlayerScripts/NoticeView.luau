@@ -31,6 +31,49 @@ function View:PageDown(now)
  self.scroll.CanvasPosition=Vector2.new(position.X,nextY)
  return true
 end
+function View:Celebrate(message,layout,now,fresh)
+ if not self.banner then
+  local function line(name,color)
+   local label=Instance.new("TextLabel");label.Name=name;label.BackgroundTransparency=1
+   label.TextColor3=color;label.Font=Enum.Font.GothamBlack;label.ZIndex=33;label.Parent=self.root
+   return label
+  end
+  self.banner=line("UnlockTitle",Color3.fromRGB(255,251,220))
+  self.subtitle=line("UnlockKicker",Color3.fromRGB(255,218,87))
+  self.subtitle.Text="B E A M   U P G R A D E"
+  for _,side in {-1,1} do
+   local jewel=Instance.new("Frame")
+   jewel.Name="Spark";jewel.Rotation=45;jewel.BorderSizePixel=0;jewel.ZIndex=34
+   jewel.Size=UDim2.fromOffset(6,6);jewel.Position=UDim2.new(.5,side*75-3,.5,-3)
+   jewel.BackgroundColor3=self.subtitle.TextColor3;jewel.Parent=self.subtitle
+  end
+  self.wash=Instance.new("UIGradient")
+  self.wash.Color=ColorSequence.new({
+   ColorSequenceKeypoint.new(0,Color3.fromRGB(12,133,163)),
+   ColorSequenceKeypoint.new(.42,Color3.fromRGB(30,35,102)),
+   ColorSequenceKeypoint.new(1,Color3.fromRGB(133,40,181))})
+  self.wash.Parent=self.root
+  self.normalColor=self.root.BackgroundColor3
+ end
+ if fresh then self.revealAt=now end
+ local compact=layout.height<60
+ local scale=layout.still and 1 or 1-.16*(1-math.clamp((now-self.revealAt)/.23,0,1))^3
+ local width=math.floor(layout.width*scale+.5)
+ self.canAdvance=not fresh;self.overflow=false
+ if not fresh and self.lastWidth==width and self.lastX==layout.x and self.lastY==layout.y and self.lastHeight==layout.height then return end
+ self.lastWidth,self.lastX,self.lastY,self.lastHeight=width,layout.x,layout.y,layout.height
+ self.root.Size=UDim2.fromOffset(width,layout.height)
+ self.root.Position=UDim2.fromOffset(layout.x+math.floor((layout.width-width)/2),layout.y)
+ self.root.BackgroundColor3=Color3.fromRGB(255,255,255);self.root.BackgroundTransparency=0
+ self.stroke.Color=Color3.fromRGB(255,214,83);self.stroke.Thickness=2;self.stroke.Transparency=.08
+ self.wash.Enabled=true;self.scroll.Visible=false
+ self.subtitle.Visible=true;self.subtitle.TextSize=compact and 10 or 13
+ self.subtitle.Size=UDim2.new(1,0,0,compact and 18 or 30)
+ self.banner.Visible=true;self.banner.Text=message
+ self.banner.Position=UDim2.fromOffset(8,compact and 17 or 26)
+ self.banner.Size=UDim2.new(1,-16,0,compact and 22 or 36)
+ self.banner.TextScaled=true
+end
 function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  if self.destroyed then return end
  local fresh=false
@@ -38,6 +81,16 @@ function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  self.layout=layout;self.visible=visible==true and layout.available and message~=""
  self.root.Visible=self.visible;self.text.Visible=message~=""
  if not self.visible then self.hover=false;return end
+ if layout.unlock and entry and entry.key=="beamUnlock" then
+  self.key=nil
+  self:Celebrate(message,layout,now,fresh or not self.banner or not self.banner.Visible)
+  return
+ end
+ if self.banner and self.banner.Visible then
+  self.banner.Visible=false;self.subtitle.Visible=false;self.wash.Enabled=false;self.scroll.Visible=true
+  self.root.BackgroundColor3=self.normalColor;self.root.BackgroundTransparency=.08
+  self.stroke.Color=GOLD;self.stroke.Thickness=1;self.stroke.Transparency=.55
+ end
  if self.gamepad~=(gamepad==true) then
   self.gamepad=gamepad==true
   self.hint.Text=self.gamepad and "RT / R2: scroll" or "Scroll for full notice"

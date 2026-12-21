@@ -59,7 +59,7 @@ local function chronos(m,o)
 	end
 	for _,y in {4,16,29} do piece(m,"Cornice",V(15.6,1,13),o*CF(0,y,0),bronze,metal,true) end
 	dial(m,o*CF(0,23,-5.85))
-	local access=piece(m,"Escapement window",V(6.6,7,.35),o*CF(0,11,-5.85),basalt,metal,false)
+	local access=piece(m,"Escapement window",V(6.6,7,.58),o*CF(0,11,-5.72),basalt,metal,false)
 	local face=Instance.new("SurfaceGui"); face.Name="Clockwork"; face.Face=Enum.NormalId.Front
 	face.CanvasSize=Vector2.new(160,160); face.LightInfluence=.75; face.Parent=access
 	local wheel=Instance.new("Frame"); wheel.Name="EscapementWheel"; wheel.Size=UDim2.fromScale(.76,.76)
@@ -217,6 +217,23 @@ local function calderaSummit(region,peak)
 	piece(summit,"Summit vent",V(.22,4.6,4.6),peak*CF(2,31,-1)*A(0,0,pi/2),
 		Color3.fromRGB(241,103,37),glow,false,"Disc")
 	summit.Parent=region
+end
+
+local function groundCalderaRim(world)
+	local plateau=world.VolcanoPlateau0
+	local surface=plateau.Position.Y+plateau.Size.Y/2
+	local east=world.Map10Finishing.East
+	for i=0,10 do
+		local shard=east["EastRimShard"..i]
+		local cf,size=shard.CFrame,shard.Size
+		-- Extend the tilted base below the plateau without moving the crown or its mineral seams.
+		local rise=(math.abs(cf.RightVector.Y)*size.X+math.abs(cf.LookVector.Y)*size.Z)/2
+		local extension=(cf.Position.Y+rise-surface+.25)/cf.UpVector.Y-size.Y/2
+		if extension>0 then
+			shard.Size=size+V(0,extension,0)
+			shard.CFrame=cf*CF(0,-extension/2,0)
+		end
+	end
 end
 
 local function caldera(m,o)
@@ -557,6 +574,7 @@ local sites={
 }
 
 return function(parent)
+	groundCalderaRim(parent.Parent)
 	shrineViaduct(parent)
 	for _,boss in ipairs(Catalog.Entries) do
 		local site=sites[boss.id]

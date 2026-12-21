@@ -122,6 +122,7 @@ print('PASS '..checks..' actual silent TestBeam guard/power/timing/lifecycle ass
 '''
 server=(ROOT/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 end_helper=server[server.index('local function testBeamEnd('):server.index('local function cancelSustained(')]
+end_helper+=server[server.index('local function stepTestBeam('):server.index('local function sustainedContext(')]
 dispatch_start=server.index('action.OnServerEvent:Connect(')
 dispatcher=server[dispatch_start:server.index('\nend)\n',dispatch_start)+len('\nend)\n')]
 integration_pre=r'''
@@ -145,6 +146,11 @@ local cancels=0;local function cancelSustained()cancels+=1 end
 local VoiceCombat={Cancel=function(v)v.capture=nil end}
 local sessions={};local dispatch
 local action={OnServerEvent={Connect=function(_,fn)dispatch=fn end}}
+local finalDamage=0
+local function resolveTestBeam()return {42},{} end
+local function applyTestBeam(_,_,_,hits)
+ for _,hit in ipairs(hits or {})do finalDamage+=hit.damage end
+end
 local function freshDispatch()
  local p,s,r,h=fresh();p.UserId=42;p.attributes={};function p:SetAttribute(k,v)self.attributes[k]=v end
  s.testBaseline=nil;s.data={level=10,coins=123,quests={garden={progress=1}}};s.voice={capture={}};s.nextAction=100;s.micReady=true
@@ -160,6 +166,18 @@ for _,mode in ipairs({'auth','studio','game','place','flag','fixture','flight','
  check(not s.testBeam and not s.testBaseline and sanitized==0,'Dispatcher guard mutated data '..mode)
 end
 auth=true;studio=true;game.GameId=0;game.PlaceId=0;flag=true;localFixture=true;busy=false
+for _,verb in {"TestBeamStop","TestBeamPulse"} do
+ local p,s=freshDispatch();s.data.level=1;finalDamage=0
+ dispatch(p,"TestBeamBegin",req(100))
+ for i=1,35 do
+  now=i*.112;dispatch(p,"TestBeamPulse",req(100))
+  local _,_,hits=Beam.Step(p,s,true,true,now,resolveTestBeam)
+  applyTestBeam(p,s,now,hits)
+ end
+ check(finalDamage==57,"Preview pre-cap damage")
+ now=4;dispatch(p,verb,verb=="TestBeamPulse" and req(20) or nil)
+ check(finalDamage==60 and not s.testBeam and s.testBeamReadyAt==9,"Preview cap lost to "..verb)
+end
 for _,arg in ipairs({req(0),req(-1),req(101),req(.1),{power=100,aim=V.new(0,12,-100),damage=100},{power=100,aim=V.new(math.huge,0,0)}})do
  local p,s=freshDispatch();dispatch(p,'TestBeamBegin',arg)
  check(not s.testBeam and not s.testBaseline and sanitized==0,'Invalid/0 Begin took profile snapshot')

@@ -47,6 +47,13 @@ function Mix:Play(kind,now,position)
  self:Step(now,0)
  return true
 end
+function Mix:ObserveHall(character,combat,apron,now)
+ local previous=self.hallState
+ local state=character and (combat and "HallEnter" or apron and "HallSafe" or nil)
+ local crossed=character==self.hallCharacter and previous~=nil and state~=nil and previous~=state
+ self.hallCharacter=character;self.hallState=state
+ return crossed and self:Play(state,now)
+end
 function Mix:ObserveReceipt(key,message,now,levelCuePlayed)
  if not receiptKeys[key] or type(message)~="string" or message=="" or not finite(now) then return false end
  local receipt=self.receipts[key]
@@ -60,6 +67,7 @@ function Mix:ObserveLevel(level,temporary,now)
  local previous,wasTemporary=self.level,self.temporary
  self.level=level;self.temporary=temporary==true
  if not previous or level<=previous or self.temporary or wasTemporary then return false end
+ if math.floor(level/10)>math.floor(previous/10) then return self:Play("BeamUnlock",now) end
  return self:Play("LevelUp",now)
 end
 function Mix:Step(now,dt)
@@ -73,7 +81,7 @@ function Mix:Step(now,dt)
  local gain=self.settings.TotalVolume/math.max(1,#self.entries)*self.duck
  for _,entry in ipairs(self.entries) do
   local envelope=math.clamp((entry.expires-now)/self.settings.FadeOut,0,1)
-  self.update(entry.handle,gain*envelope*(entry.cue.Gain or 1))
+  self.update(entry.handle,gain*envelope*(entry.cue.Gain or 1),now-entry.started)
  end
 end
 function Mix:Destroy()

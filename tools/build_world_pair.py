@@ -95,15 +95,17 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     release = universe != 0
     server = work / "src/ServerScriptService"
     client = work / "src/StarterPlayer/StarterPlayerScripts"
+    spec = importlib.util.spec_from_file_location("master_overworld_stage", STAGE / "build.py")
+    stage = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stage)
     if hall:
         prepare_hall(work, release)
+        if not release or isolated:
+            stage.prepare_daily(server, local_review=not release, hall=True)
     else:
         # Its overlay imports other stage modules by name.
         sys.path.insert(0, str(STAGE))
         try:
-            spec = importlib.util.spec_from_file_location("master_overworld_stage", STAGE / "build.py")
-            stage = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(stage)
             stage.prepare_overworld(work, local_review=not release)
         finally:
             sys.path.pop(0)
@@ -123,13 +125,16 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     if isolated:
         rewrite(server / "Profiles.luau", 'RunService:IsStudio() and "ScreamSimulator_Studio_v2" or "ScreamSimulator_v1"',
                 f'"{QA_STORE}"')
+        bootstrap = server / "Bootstrap.server.luau"
+        shutil.copy2(STAGE / "DailySignalClaim.luau", server)
+        rewrite(bootstrap, "local claimDailySignal = nil", """local claimDailySignal=require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, true)
+remotes:SetAttribute("DailySignalMode", "QA")""")
         if not hall:
-            bootstrap = server / "Bootstrap.server.luau"
-            shutil.copy2(STAGE / "DailySignalQA.luau", server)
-            rewrite(bootstrap, "require(script.Parent.Expedition)(stage, nil, function(player, message) state(player, message) end)", """local claimDailySignal=require(script.Parent.DailySignalQA)(sessions, function() return closing end, state)
-require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)""")
-            rewrite(bootstrap, " -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.",
-                    """ p:SetAttribute("StagedDailySignalDay",data.dailySignalDay)
+            rewrite(bootstrap, "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)",
+                    "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)")
+        rewrite(bootstrap, " -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.",
+                """ p:SetAttribute("StagedDailySignalDay",data.dailySignalDay)
+ p:SetAttribute("DailySignalStreak",data.dailySignalStreak)
  -- Visibility cache only. Every activation, pulse and tick rechecks the dynamic server guard.""")
         # The same authorization gates ledger access, prompts, and receipt grants.
         rewrite(server / "Commerce.luau", "allowed=function(player) return not shutdownDeadline and canPurchase(player) end",
@@ -176,7 +181,7 @@ def matches_fields(record, expected):
     )
 
 
-def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
+def build_pair(output, overworld_id=None, verification=None, *, isolated=False, tester_code_file=None):
     if (overworld_id is None) != (verification is None):
         raise ValueError("A release requires the Overworld place ID and saved universe verification.")
     release = overworld_id is not None
@@ -190,6 +195,17 @@ def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
         universe, hall_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
         mode = "private-release" if release else "local-rehearsal"
         suffix = "PrivateRelease" if release else "LocalRehearsal"
+    code = None
+    if tester_code_file is not None:
+        if (universe, hall_id, overworld_id) not in (
+            (UNIVERSE_ID, HALL_ID, 115277690549844), (10784958849, 115056949592469, 92579552592229)
+        ):
+            raise ValueError("Test panel requires a reviewed Hall and Overworld pair.")
+        code = tester_code_file.read_text(encoding="utf-8-sig").rstrip("\r\n")
+        if not (4 <= len(code) <= 64 and code.isascii() and code.isalnum()):
+            raise ValueError("Expected 4–64 ASCII letters or digits for the tester code.")
+        suffix += "-TesterPanel"
+        mode += "-tester-panel"
     roles = (("Hall", "ResonanceHall", hall_id, overworld_id),
              ("Overworld", "MasterOverworld", overworld_id, hall_id))
     output.mkdir(parents=True, exist_ok=True)
@@ -203,6 +219,9 @@ def build_pair(output, overworld_id=None, verification=None, *, isolated=False):
             name = f"{title}-{suffix}"
             shutil.copytree(source, work / "src")
             project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall", isolated=isolated)
+            if code is not None:
+                storage = project["tree"].setdefault("ServerStorage", {"$className": "ServerStorage"})
+                storage.setdefault("$attributes", {})["EarlyTesterCode"] = code
             copy_assets(project, work)
             (work / "world.project.json").write_text(json.dumps(project), encoding="utf-8")
             if release:
@@ -251,12 +270,13 @@ def main():
     target.add_argument("--isolated-test", type=int, metavar="OVERWORLD_PLACE_ID")
     parser.add_argument("--verified-places", type=Path, help="Saved verified universeId, rootPlaceId and placeIds JSON")
     parser.add_argument("--output", type=Path, default=ROOT / "build/world-pair")
+    parser.add_argument("--tester-code-file", type=Path, help="Opt in to tester access with a private code outside Git")
     args = parser.parse_args()
     place_id = args.release if args.isolated_test is None else args.isolated_test
     if (place_id is None) != (args.verified_places is None):
         parser.error("Supply --verified-places together with --release or --isolated-test.")
     try:
-        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None))
+        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None, tester_code_file=args.tester_code_file))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

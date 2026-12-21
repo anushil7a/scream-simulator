@@ -1,5 +1,5 @@
 -- Appended to the ACTUAL Client only in a guarded disposable fixture.
--- Replaces microphone source and aim only. RenderStepped, Controls, Action,
+-- Simulates local microphone eligibility, power and aim. RenderStepped, Controls, Action,
 -- OnServerEvent, server loop, State and acknowledgement attributes stay native.
 assert(Run:IsStudio() and game.PlaceId==0)
 task.spawn(function()
@@ -39,7 +39,12 @@ task.spawn(function()
   mic.ready=true;mic.power=0
   waitFor(function() return data.micReady end,6,"Readiness did not round trip")
   check(not sustainedControl.armed,"Initial readiness silently armed beams")
+  -- Destroy clears local eligibility. A ready flag alone must not bypass the retry gate.
+  toggleVoice();check(not sustainedControl.armed,"Ineligible local input armed beams")
+  mic.eligible=true
   toggleVoice();check(sustainedControl.armed,"Explicit initial toggle failed")
+  local subject=p.Character:FindFirstChildOfClass("Humanoid")
+  waitFor(function() return subject.CameraOffset.Magnitude>2.25 end,3,"Ready beam hidden behind avatar")
   check(snapshot().eligible,"Malformed-input tests require an eligible server context")
   stage("malformed")
   local baseline=snapshot().received
@@ -79,19 +84,23 @@ task.spawn(function()
   check(#pulses>=3,"Too few scheduled pulses observed")
   for i=2,#pulses do check(pulses[i].sample==pulses[i-1].sample+1 and pulses[i].time-pulses[i-1].time>=.12,"Pulse cadence/sample ordering regressed") end
   -- Immutable in-call server snapshots prevent later valid pulses masking a mutation.
-  local replayCursor=snapshot().auditCount
+  local preReplay=snapshot()
   -- Replays and malformed sample/aim fields traverse the real remote handler.
   action:FireServer("SustainedBegin",{sequence=2,power=1,aim=setup.aim})
   action:FireServer("SustainedPulse",{sequence=2,sample=1,power=1,aim=Vector3.new(0,0,0)})
   action:FireServer("SustainedPulse","bad request")
-  action:FireServer("SustainedPulse",{sequence=2,sample=0/0,power=1,aim=setup.aim})
+  -- Bootstrap drops stale stops before the adapter. Bracket this one with two
+  -- rejected pulses on the same ordered RemoteEvent to inspect state at both edges.
   action:FireServer("SustainedStop",1)
+  action:FireServer("SustainedPulse",{sequence=2,sample=0/0,power=1,aim=setup.aim})
   local replayRecords
   waitFor(function()
-   replayRecords=probe:InvokeServer("audit",replayCursor)
-   for _,entry in ipairs(replayRecords) do if entry.operation=="Stop" and entry.sequence==1 then return true end end
+   local v=snapshot()
+   if v.lastStop~=1 or v.counts.SustainedStop~=(preReplay.counts.SustainedStop or 0)+1 then return false end
+   replayRecords=probe:InvokeServer("audit",preReplay.auditCount)
+   for _,entry in ipairs(replayRecords) do if entry.operation=="Pulse" and entry.sample=="nonfinite" then return true end end
    return false
-  end,2,"Replay batch did not reach the server adapter")
+  end,2,"Server did not observe the stale stop and both replay boundaries")
   local beginReplay,pulseReplay,badRequest,badSample,staleStop
   for _,entry in ipairs(replayRecords) do
    if entry.operation=="Begin" and entry.sequence==2 then beginReplay=entry
@@ -104,7 +113,10 @@ task.spawn(function()
   unchangedRejection(pulseReplay,"sample")
   unchangedRejection(badRequest,"sequence")
   unchangedRejection(badSample,"sample")
-  unchangedRejection(staleStop,"sequence")
+  check(not staleStop and badSample.id==badRequest.id+1,"Stale stop reached adapter or replay boundary was interrupted")
+  for key,value in pairs(badRequest.after) do
+   check(badSample.before[key]==value,"Stale stop mutated "..key)
+  end
   check(not snapshot().retiredAchievement,"Transport created retired practice achievement")
   -- Fresh but invalid aim must cancel, rather than extending the active beam.
   action:FireServer("SustainedPulse",{sequence=2,sample=1000,power=.5,aim=Vector3.new(0/0,0,0)})
@@ -183,6 +195,7 @@ task.spawn(function()
   waitFor(function() return (p:GetAttribute("SustainedReadyAt") or 0)<=workspace:GetServerTimeNow() end,12,"Toggle cooldown did not expire")
   mic.power=0;task.wait(.4);mic.power=.5;task.wait(.4)
   check(not sustainedControl.armed and #sent==toggleCount and not snapshot().active and snapshot().micReady,"OFF restarted on speech/cooldown expiry or changed readiness")
+  check(subject.CameraOffset==Vector3.zero,"Disarmed camera kept a shoulder offset")
   stage("complete")
  end,debug.traceback)
  mic.ready=false;mic.power=0;sustainedControl:SetArmed(false)

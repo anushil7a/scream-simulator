@@ -151,13 +151,13 @@ check(short({},4.9,true,false,false,0,false)=='BEAMS: OFF\nTap to turn on','Stal
 check(short({voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Denied short cue suggests arming')
 check(short({voiceStatus='unavailable'},0,false,false,false,0,false)=='BEAMS: OFF\nVoice check delayed','Delayed short cue missing')
 check(short({voiceStatus='checking'},0,false,false,false,0,false)=='BEAMS: OFF\nChecking voice','Checking short cue missing')
-local _,_,_,pendingVisible,pendingMeter=cue(0,false,false,false,0,false,{voiceStatus='checking',localReady=false})
+local _,_,_,pendingVisible,pendingMeter=cue(0,false,false,false,0,false,{width=510,voiceStatus='checking',localReady=false})
 check(pendingVisible and pendingMeter=='CHECKING VOICE\nBeams are OFF','Pending server check offered the wrong meter guidance')
-local _,_,_,delayedVisible,delayedMeter=cue(0,false,false,false,0,false,{voiceStatus='unavailable',localReady=false})
+local _,_,_,delayedVisible,delayedMeter=cue(0,false,false,false,0,false,{width=510,voiceStatus='unavailable',localReady=false})
 check(delayedVisible and delayedMeter=='VOICE DELAYED\nAuto-retrying','Delayed server check hid the automatic retry')
-local _,_,_,_,deniedMeter=cue(0,false,false,false,0,false,{voiceStatus='denied',localReady=false})
+local _,_,_,_,deniedMeter=cue(0,false,false,false,0,false,{width=510,voiceStatus='denied',localReady=false})
 check(deniedMeter=='VOICE REQUIRED\nRoblox settings','Denial omitted Roblox settings')
-local _,_,_,_,localRetryMeter=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=false})
+local _,_,_,_,localRetryMeter=cue(0,false,false,false,0,false,{width=510,localReady=false,localCheckPending=false})
 check(localRetryMeter=='NO MIC ACCESS\nRetry in Settings','Local check failure hid the game retry action')
 check(short({voiceStatus='checking',voiceEligible=true})=='BEAMS: ON\nAim and speak','Eligible player was treated as still checking')
 check(short({localReady=false},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Local mic unavailable reported ready')
@@ -175,32 +175,47 @@ check(short({localReady=false,localEligible=true,missingInput=true,inactiveInput
  'Missing input displaced the existing inactive input guidance')
 check(short({localReady=false,localEligible=true,detachedInput=true,invalidSignal=true},0,false,false,false,0,false)=='BEAMS: OFF\nWaiting for mic input','Detached input retained an invalid-signal label')
 check(short({localReady=false,mutedInput=true,inactiveInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nUnmute in Roblox','Inactive input masked mute guidance')
-local _,_,wideInactive=cue(0,false,false,false,0,false,{localReady=false,inactiveInput=true})
-check(wideInactive=='BEAMS: OFF\nMic inactive','Wide button hid the concrete input problem')
-for _,device in ipairs({{1280,720},{1024,768,true},{1280,720,false,true}}) do
+local _,_,narrowInactive=cue(0,false,false,false,0,false,{width=510,localReady=false,inactiveInput=true})
+check(narrowInactive=='BEAMS: OFF\nMic inactive','Button hid the concrete input problem')
+for _,device in ipairs({{1280,720},{1024,768,true},{768,1024,true},{1280,720,false,true}}) do
  local state={width=device[1],height=device[2],touch=device[3],gamepad=device[4],localReady=false,localEligible=true}
- local function status()
-  local _,_,_,visible,label=cue(0,false,false,false,0,false,state)
-  check(visible,'Missing standalone voice guidance')
-  return label
+ local function folded(expected)
+  local _,_,caption,visible=cue(0,false,false,false,0,false,state)
+  local title=device[4] and 'BEAMS: OFF [RB/R1]' or 'BEAMS: OFF'
+  check(not visible,'Idle microphone problem repeated in center meter')
+  check(caption==title..'\n'..expected,'Missing or ambiguous single voice action: '..caption)
  end
  state.missingInput=true
- check(status()=='NO MIC INPUT\nCheck Roblox Voice','Missing input invited free talk')
+ folded('No mic · Check Roblox Voice')
  state.missingInput=false
- check(status()=='BEAMS OFF\nWaiting for mic input','Pending mic invited free talk')
+ folded(device[4] and 'Check Roblox Voice' or 'Waiting for mic input')
  state.inactiveInput=true
- check(status()=='MIC INACTIVE\nCheck Roblox Voice','Inactive mic invited free talk')
+ folded('Mic inactive · Check Roblox Voice')
  state.inactiveInput=false;state.invalidSignal=true
- check(status()=='NO MIC SIGNAL\nCheck your input','Invalid input invited free talk')
+ folded('No mic signal · Check your input')
  state.mutedInput=true
- check(status()=='MIC MUTED\nUnmute in Roblox','Signal issue masked mute')
+ folded('Mic muted · Unmute in Roblox')
  state.mutedInput=false;state.invalidSignal=false;state.localReady=true;state.serverReady=false
- check(status()=='BEAMS OFF\nConnecting microphone','Server delay invited free talk')
+ folded('Connecting microphone…')
  state.serverReady=true
- check(status()=='BEAMS OFF · TALK FREELY\nVoice chat is unchanged','Recovered meter kept warning')
+ local _,_,caption,visible,label=cue(0,false,false,false,0,false,state)
+ check(visible and label=='BEAMS OFF · TALK FREELY\nVoice chat is unchanged' and caption:find('turn on',1,true),'Recovered meter kept warning')
+ state.localReady=false
+ state.voiceStatus='denied';folded('Voice required · Roblox settings')
+ state.voiceStatus='unavailable';folded('Voice delayed · Auto-retrying')
+ state.voiceStatus='checking';folded('Checking voice')
+ state.voiceStatus=nil;state.localEligible=false;state.localCheckPending=true;state.localCheckStalled=true
+ folded('Voice check stuck · Wait or rejoin')
+ state.localCheckStalled=false;state.localCheckPending=false
+ folded(device[3] and 'Open mic settings' or 'No mic access · Retry in Settings')
+end
+for _,state in ipairs({{protection=3},{flying=true},{rolling=true},{typing=true},{platform=true},{unfocused=true},{dead=true}}) do
+ state.localReady=false;state.localEligible=true;state.missingInput=true
+ local _,_,_,visible,label=cue(0,false,false,false,0,false,state)
+ check(visible and label=='NO MIC INPUT\nCheck Roblox Voice','Missing input warning lost when action occupied')
 end
 local _,_,retryPad=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=false,gamepad=true})
-check(retryPad=='BEAMS: OFF [RB/R1]\nRetry in Settings','Controller local check failed to direct retry')
+check(retryPad=='BEAMS: OFF [RB/R1]\nNo mic access · Retry in Settings','Controller local check failed to direct retry')
 local _,_,wideMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true})
 local _,_,talkMissing=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,nearNpc=true})
 check(wideMissing==talkMissing and wideMissing=='BEAMS: OFF\nWaiting for mic input','Nearby TALK changed the microphone readiness cue')
@@ -209,13 +224,13 @@ for _,nearNpc in ipairs({false,true}) do
  check(pad=='BEAMS: OFF [RB/R1]\nCheck Roblox Voice','Controller missing input did not explain how to join voice')
 end
 local _,_,inactivePad=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,gamepad=true,inactiveInput=true})
-check(inactivePad=='BEAMS: OFF [RB/R1]\nMic inactive','Join guidance masked an existing inactive input')
+check(inactivePad=='BEAMS: OFF [RB/R1]\nMic inactive · Check Roblox Voice','Join guidance masked an existing inactive input')
 local _,_,deniedPad=cue(0,false,false,false,0,false,{localReady=false,localEligible=true,gamepad=true,voiceStatus='denied'})
-check(deniedPad=='BEAMS: OFF [RB/R1]\nCheck voice settings','Join guidance masked denied access')
+check(deniedPad=='BEAMS: OFF [RB/R1]\nVoice required · Roblox settings','Join guidance masked denied access')
 check(short({localReady=false,mutedInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nUnmute in Roblox','Muted short cue omitted the recovery action')
 check(short({localReady=false,mutedInput=true,detachedInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nConnecting mic','Detached input retained stale mute guidance')
 check(short({voiceStatus='denied',localReady=false,mutedInput=true},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Mute cue masked denied access')
-local _,_,_,_,mutedMeter=cue(0,false,false,false,0,false,{mutedInput=true,localReady=false})
+local _,_,_,_,mutedMeter=cue(0,false,false,false,0,false,{width=510,mutedInput=true,localReady=false})
 check(mutedMeter=='MIC MUTED\nUnmute in Roblox','Visible meter omitted mute guidance')
 check(short({serverReady=false},0,false)=='BEAMS: ON\nConnecting mic','Server mic unavailable reported ready')
 check(short({tools=true},0,false)=='BEAMS: ON\nClose Test Tools','Blocked test tools reported ready')
@@ -265,10 +280,12 @@ for _,size in ipairs({{900,400},{820,450},{819,500}})do
  local _,_,_,visible=cue(0,false,false,false,0,true,{touch=true,width=size[1],height=size[2]})
  check(visible,'Roomy tablet lost the existing meter')
 end
+for _,w in ipairs({510,768,1179}) do
 local _,_,tabletRetry,tabletRetryMeter=cue(0,false,false,false,0,false,
- {touch=true,width=1179,height=819,localReady=false,localCheckPending=false})
+ {touch=true,width=w,height=819,localReady=false,localCheckPending=false})
 check(not tabletRetryMeter and tabletRetry=='BEAMS: OFF\nOpen mic settings',
  'Tablet retry left a redundant card or hid the Settings action')
+end
 local roomyState={touch=true,width=800,height=500,button={}}
 local _,_,idleCaption,idleVisible,_,_,idleRail=cue(0,false,false,false,0,false,roomyState)
 check(not idleVisible and idleRail.Parent==roomyState.academy.reactor.root and idleRail.Position.Y.Scale==1 and idleCaption=='BEAMS: OFF\nTap to turn on',
@@ -369,8 +386,8 @@ local expiredTimeout=cue(0,false,false,false,0,true,{interrupted=3})
 check(expiredTimeout=='Aim and speak','Timeout cue outlived the server cooldown')
 local stuck={localReady=false,localCheckPending=true,localCheckStalled=true}
 check(short(stuck,0,false,false,false,0,false)=='BEAMS: OFF\nVoice check stuck','Stalled local check still looks like ordinary connecting')
-local _,_,wideStuck,_,stuckMeter=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=true,localCheckStalled=true})
-check(wideStuck=='BEAMS: OFF\nVoice check stuck' and stuckMeter=='VOICE CHECK STUCK\nWait or rejoin','Full HUD omitted stalled check guidance')
+local _,_,wideStuck,stuckMeter=cue(0,false,false,false,0,false,{localReady=false,localCheckPending=true,localCheckStalled=true})
+check(wideStuck=='BEAMS: OFF\nVoice check stuck · Wait or rejoin' and not stuckMeter,'Full HUD omitted stalled check guidance')
 check(short({localReady=false,localCheckPending=true,localCheckStalled=true,voiceStatus='denied'},0,false,false,false,0,false)=='BEAMS: OFF\nCheck voice settings','Stalled local check masked server denial')
 check(short({localReady=false,localCheckPending=false,localCheckStalled=true},0,false,false,false,0,false)=='BEAMS: OFF\nOpen mic settings','Stalled check guidance survived local completion')
 print('PASS '..n..' VoiceReactor contracts with UI doubles; no Studio or live mic')
@@ -380,16 +397,17 @@ start=s.index('  captureHint=not alive')
 end=s.index('\n end\n meterText.Text=',start)
 status_code=r'''
  state=state or {}
+ local testFlying=state.flying
  local viewport={X=state.width or 1280,Y=state.height or 381}
  local talkTarget=state.nearNpc and {} or nil
- local alive,windowFocused,protectionRemaining,knocked,rolling,touch=true,true,state.protection or 0,false,false,state.touch==true
+ local alive,windowFocused,protectionRemaining,knocked,rolling,touch=not state.dead,not state.unfocused,state.protection or 0,false,state.rolling,state.touch==true
  local mic={ready=state.localReady~=false,eligible=state.localEligible==true,checkPending=state.localCheckPending,signalUnavailable=state.invalidSignal==true,missingInput=state.missingInput==true,
   checkStalled=state.localCheckStalled,
   input=(state.mutedInput or state.inactiveInput or state.invalidSignal) and
    {Muted=state.mutedInput,Active=not state.inactiveInput,Parent=not state.detachedInput} or nil}
  local devPanel={Visible=state.tools==true}
- local UIS={GetFocusedTextBox=function()end}
- local humanoid={PlatformStand=false}
+ local UIS={GetFocusedTextBox=function()return state.typing end}
+ local humanoid={PlatformStand=state.platform}
  local data={micReady=state.serverReady~=false,voiceStatus=state.voiceStatus,voiceEligible=state.voiceEligible==true or state.voiceStatus==nil}
 ''' + s[s.index('local function voiceEligibilityHint('):s.index('-- Process every server transition')] + '''
  local eligibilityHint,inputMuted,localVoiceRetry,localVoiceStalled=voiceEligibilityHint(true)
@@ -407,6 +425,7 @@ status_code=r'''
  local captureHint
  local beamFloorReady=state.hallApron~=true
  local castButton=state.button or {}
+ state.button=castButton
  local meterText,power,academy={},state.power or 0,state.academy or {VoiceReactor=Reactor,voiceThreshold={},gamepad=state.gamepad,narrowTouchActions=state.narrow,trainingNeedsCloser=function()return state.trainingFar end}
  state.academy=academy
  academy.reactor=academy.reactor or Reactor.new({})
@@ -441,6 +460,10 @@ if '--negative-controls' in sys.argv:
   ('sampled=power>0 or samplesToClear>0','sampled=power>0','Silence fabricated activity'),
   ('local geometryChanged=reduced~=lastReduced or (reduced and powerChanged or not reduced and sampled)',
    'local geometryChanged=sampled','Reduced motion did not immediately use current power'),
+  ('wideAccess=showVoiceMeter and viewport.X>=540','wideAccess=showVoiceMeter and viewport.X>=820','Idle microphone problem repeated in center meter'),
+  ('if wideAccess then showVoiceMeter=false end','','Idle microphone problem repeated in center meter'),
+  (' and not rolling and not testFlying and not UIS:GetFocusedTextBox()','','Missing input warning lost when action occupied'),
+  ('wideAccess and "No mic · Check Roblox Voice" or ','','Missing or ambiguous single voice action'),
   ('compactVoice or protectionRemaining>0 or inputMuted', 'compactVoice or inputMuted', 'Wide Beams button invites arming during spawn protection'),
   ('academy.gamepad and "Press to turn on" or ', '', 'Controller compact OFF shows the wrong input'),
   ('academy.gamepad and academy.narrowTouchActions and "RB/R1"', 'false', 'Narrow controller OFF lost its binding'),
@@ -463,20 +486,20 @@ if '--negative-controls' in sys.argv:
   ('viewport.Y>=315','viewport.Y>=314','Short cue disappears one pixel early'),
   ('viewport.Y>=315','viewport.Y>=316','Short cue leaks into full meter layout'),
   ('if not mic.ready or serverReady~=true then','if serverReady~=true then','Local mic unavailable reported ready'),
-  ('or sustainedControl and not sustainedControl.armed and inputHelp','','Missing input invited free talk'),
+  ('or sustainedControl and not sustainedControl.armed and inputHelp','','Missing input warning lost when action occupied'),
   ('if input.Active==false then','if false then', 'Inactive input was labeled as connecting'),
   ('if mic.signalUnavailable then','if false then', 'Invalid signal was labeled as connecting'),
   ('elseif mic.eligible then','elseif false then','Missing input was labeled as connecting'),
-  ('gamepad and "Check Roblox Voice" or "Waiting for mic input"', '"Waiting for mic input"', 'Controller missing input did not explain how to join voice'),
+  ('gamepad and "Check Roblox Voice" or "Waiting for mic input"', '"Waiting for mic input"', 'Missing or ambiguous single voice action'),
   ('if mic.missingInput then','if false then','Confirmed missing input lacked Roblox Voice guidance'),
-  ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Wide button hid the concrete input problem'),
+  ('or not mic.ready or data.micReady~=true or sustainedControl.armed','or sustainedControl.armed','Button hid the concrete input problem'),
   ('academy.narrowTouchActions and "Mic settings" or "Open mic settings"','"Open mic settings"',
    'Narrow local retry lost its short cue'),
   (' and not retryOnTouchToggle' ,'', 'Tablet retry left a redundant card or hid the Settings action'),
   ('if castCaption~=academy.castCaption then','if true then','Settled Beams caption was repeatedly written'),
   ('and not (not touch and viewport.X>=820 and talkTarget~=nil)','', 'Desktop TALK hides the quiet cue'),
-  ('elseif localVoiceStalled then', 'elseif false then','Phone stalled check omitted its recovery action'),
-  ('"No mic access · Retry in Settings"','"Retry in Settings"','Phone retry omits the cause or Settings action'),
+  ('elseif localVoiceStalled then', 'elseif false then','Missing or ambiguous single voice action'),
+  ('"No mic access · Retry in Settings"','"Retry in Settings"','Missing or ambiguous single voice action'),
   ('status="Tap to turn on · Voice chat unchanged"','status="Tap to turn on"','Phone OFF loses its toggle or social-voice explanation'),
   ('elseif eligibilityHint then', 'elseif false then','Denied short cue suggests arming'),
   (r'localVoiceRetry and "NO MIC ACCESS\nRetry in Settings" or eligibilityHint',

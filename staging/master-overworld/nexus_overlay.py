@@ -20,7 +20,7 @@ HOOK = """connectClient(game:GetService("ProximityPromptService").PromptTriggere
   return
  end
  local tab=prompt:GetAttribute("NexusTab")
- if tab~="Shop" and tab~="Style" and tab~="Quests" then return end
+ if tab~="Screams" and tab~="Style" and tab~="Quests" then return end
  local nexus=stage and stage:FindFirstChild("NexusCity")
  if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end
 end)
@@ -31,6 +31,48 @@ def apply(server: Path, client: Path):
     copyfile(Path(__file__).with_name("CivicTrees.rbxm"), server / "CivicTrees.rbxm")
     for name in ("CivicShrubs.rbxm", "CivicPlanting.luau", "CoastalPalmCrown.rbxm"):
         copyfile(Path(__file__).with_name(name), server / name)
+    # Draw the minimap from the same rectangles as the promenade paving.
+    replace_once(server.parent / "ReplicatedStorage/Shared/CompactLayout.luau", "return Layout", """Layout.NexusWalks={}
+Layout.CourtWalks={}
+local function path(name,x0,z0,x1,z1,court)
+ local road={name=name,x=(x0+x1)/2,z=(z0+z1)/2,width=x1-x0,depth=z1-z0}
+ table.insert(court and Layout.CourtWalks or Layout.NexusWalks,road)
+ table.insert(Layout.MapRoads,road)
+end
+path("Record walk",-469,-167,-142,-155)
+path("Exchange alley",-345.5,-247,-336.5,-167)
+path("Forum alley",-295.5,-247,-286.5,-167)
+path("Cascade approach",-347,-155,-335,-100)
+path("Flower lane",-417,-155,-405,-125)
+path("Beach turn",-509,-125,-405,-113)
+path("Beach landing",-509,-113,-497,-102)
+path("Garden turn",-154,-177,-142,-167)
+path("Garden gallery",-154,-189,-82,-177)
+path("Garden landing",-98,-177,-82,-170)
+path("Anthem walk",-489,-59,-251,-45,true)
+path("East turn",-265,-92,-251,-59,true)
+path("West turn",-441,-92,-427,-59,true)
+path("Sea walk",-489,-45,-475,62,true)
+path("Shore landing",-508,62,-475,76,true)
+path("West gate turn",-508,76,-494,107,true)
+table.insert(Layout.MapRoads,{name="Cascade terrace",x=-346,z=-86,width=162,depth=28})
+table.insert(Layout.MapRoads,{name="Strand walk",x=-528,z=-10,width=12,depth=144})
+table.insert(Layout.MapRoads,{name="Sound pier",x=-532,z=69,width=48,depth=14})
+table.insert(Layout.MapRoads,{name="Chime deck",x=-569,z=69,width=26,depth=26})
+table.insert(Layout.MapRoads,{name="Pier approach",x=-220,z=507,width=32,depth=174})
+table.insert(Layout.MapRoads,{name="Pier shelter",x=-258,z=535,width=44,depth=40})
+table.insert(Layout.MapRoads,{name="Timber pier",x=-20,z=610,width=430,depth=32})
+table.insert(Layout.MapRoads,{name="Pier bell",x=199.5,z=610,width=9,depth=24})
+table.insert(Layout.MapRoads,{name="Beach slip",x=158,z=582,width=14,depth=24})
+table.insert(Layout.MapRoads,{name="Outer slip",x=74,z=638,width=14,depth=24})
+table.insert(Layout.MapRoads,{name="Bell slip",x=216,z=610,width=24,depth=14})
+table.insert(Layout.MapRoads,{name="Tideglass approach",x=106,z=632,width=9,depth=12})
+table.insert(Layout.MapRoads,{name="Tideglass landing",x=106,z=647,width=29,depth=22})
+table.insert(Layout.MapRoads,{name="Sparring deck",x=162,z=642.5,width=47,depth=33})
+table.insert(Layout.MapRoads,{name="North gate",x=-330,z=-7.5,width=26,depth=75})
+table.insert(Layout.MapRoads,{name="West gate",x=-464,z=120,width=88,depth=26})
+table.insert(Layout.MapRoads,{name="Garden descent",x=-90,z=-120,width=36,depth=100})
+return Layout""")
     geometry = server / "Map10FinishGeometry.luau"
     # The new coping and existing landmark mosaic already cover this trim.
     def old_fountain_trim(line):

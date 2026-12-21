@@ -7,7 +7,7 @@ function Layout.CompactTouchTestWidth(width,height,map)
  -- Leave room for Talk between the status card and Test beneath collapsed MAP.
  if map and map.available and map.height==44 and width>=356 and width<386 and width>height then return 56 end
 end
-function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim,travel)
+function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,statusSize,objectiveBottom,zoneRight,statusBadges,trainerTalk,trainerAim,travel,phoneBossRail)
  local right=width-14
  local mapAvailable=map and map.available
  local compactTestWidth=touch and Layout.CompactTouchTestWidth(width,height,map)
@@ -16,12 +16,22 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
  local toolsBesideMap=not touch and testTools and Layout.DesktopTestBesideMap(width,height,map)
  if toolsBesideMap then right=math.min(right,width-map.width-74)
  elseif testLeft then right=math.min(right,testLeft-8) end
- -- On short phones the default notice sits over the native portal hand.
- -- Use the gap after Navigation (14 + 250), clear of MAP and Test Tools.
+ -- Keep travel left of the portal hand and above the stock movement area.
  if travel and touch and not talkVisible and not statusBadges and width>height
   and height>=280 and height<540 and right-272>=240 then
+  if statusPosition and width>=660 then
+   local y=math.ceil(math.max(statusPosition.Y+statusSize.Y,objectiveBottom or 0)+4)
+   local room=height-98-y
+   if room>=36 then return {x=14,y=y,width=242,height=math.min(64,room),available=true} end
+  end
+  -- With a tall objective, keep the fallback between Navigation and Test.
   -- Wider phones show a separate save warning starting at y40.
   return {x=272,y=2,width=math.min(360,right-272),height=width>=820 and 36 or 44,available=true}
+ end
+ if phoneBossRail and not talkVisible then
+  -- The quest is in the header. Stop above the stock movement controls.
+  local y=height>=304 and 158 or 146
+  return {x=14,y=y,width=242,height=math.clamp(height-y-102,36,88),available=true}
  end
  local bottom=height-(touch and 203 or 110)
  local h=math.floor(math.min(height*.35,bottom-66))
@@ -146,6 +156,17 @@ function Layout.Get(width,height,touch,map,testTools,talkVisible,statusPosition,
   end
  end
  return result
+end
+-- Stay centered unless the navigation or map needs part of the top row.
+function Layout.Unlock(width,height,right)
+ local compact=height<440 or width<820
+ local left=width>=480 and 272 or 8
+ local top=width<480 and 66 or compact and 2 or 10
+ local space=math.min(width-8,right or width-8)-left
+ if space<162 or height<200 then return nil end
+ local w=math.min(space,compact and 244 or 410)
+ local x=math.clamp(math.floor((width-w)/2),left,left+space-w)
+ return {x=x,y=top,width=w,height=compact and 44 or 70,available=true,unlock=true}
 end
 function Layout.Modal(width,height,shortLandscape)
  if shortLandscape then

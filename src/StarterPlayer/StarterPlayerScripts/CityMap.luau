@@ -38,7 +38,16 @@ local landmarks=CompactLayout and CompactLayout.MapLandmarks or {
 }
 -- Locations use the same static catalog as the server encounters.
 local bosses=CompactLayout and require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossCatalog")).Entries or {}
--- Pad fills use authored world colors; badges echo the trainers' uniform accents.
+-- A boss and its venue share one map pin at identical world coordinates.
+local sharedPin,siteName={},{}
+for i,v in ipairs(landmarks) do
+ for j,boss in ipairs(bosses) do
+  if v.x==boss.x and v.z==boss.z then
+   sharedPin[i]=true
+   siteName[j]=v.name:gsub("^%d+ ","")
+  end
+ end
+end
 local trainingBadges={
  TrainingPad1={label="L1",color=Color3.fromRGB(111,196,180)},
  TrainingPad2={label="L25",color=Color3.fromRGB(219,120,94)},
@@ -113,12 +122,14 @@ function CityMap.create(parent,compact)
     local tier=trainingBadges[part.id]
     if tier and not compact then
      local badge=box(map,'TrainingTier_'..part.id,0,0,0,0,tier.color)
-     badge.Size=UDim2.fromOffset(36,20);badge.AnchorPoint=Vector2.new(0,.5)
-     badge.Position=position(part.position.X,part.position.Z);badge.ZIndex=3
+     badge.Size=UDim2.fromOffset(24,17);badge.AnchorPoint=Vector2.new(.5,.5)
+     -- Keep the pad centers clear for the player arrow. Fan the outer labels out on small maps.
+     local pad=position(part.position.X,part.position.Z)
+     local spread=part.id=="TrainingPad1" and -5 or part.id=="TrainingPad3" and 5 or 0
+     badge.Position=UDim2.new(pad.X.Scale,spread,pad.Y.Scale,-19);badge.ZIndex=3
      local edge=Instance.new('UIStroke');edge.Color=Color3.fromRGB(22,39,46);edge.Thickness=1;edge.Parent=badge
      local corner=Instance.new('UICorner');corner.CornerRadius=UDim.new(0,4);corner.Parent=badge
-     local words=text(badge,tier.label,12,Color3.fromRGB(22,39,46));words.ZIndex=4
-     words.Position=UDim2.fromOffset(8,0);words.Size=UDim2.new(1,-8,1,0)
+     local words=text(badge,tier.label,11,Color3.fromRGB(22,39,46));words.ZIndex=4
     end
    end
   end
@@ -147,7 +158,7 @@ function CityMap.create(parent,compact)
  local boundary=box(map,'ArenaBoundary',arenaX,arenaZ,arenaWidth,arenaHeight,cream);boundary.BackgroundTransparency=1
  local stroke=Instance.new('UIStroke');stroke.Color=Color3.fromRGB(247,139,120);stroke.Thickness=2;stroke.Parent=boundary
  for i,v in ipairs(compact and {} or landmarks) do
-  if CompactLayout and v.name=="2 Training" then continue end
+  if sharedPin[i] or (CompactLayout and v.name=="2 Training") then continue end
   local pin=box(map,'Landmark'..i,0,0,0,0,Color3.fromRGB(22,39,46));pin.Size=UDim2.fromOffset(23,23);pin.AnchorPoint=Vector2.new(.5,.5);pin.Position=position(v.x,v.z);pin.ZIndex=3
   if CompactLayout then
    -- Give nearby pins breathing room on narrow maps without shrinking their text.
@@ -172,11 +183,22 @@ function CityMap.create(parent,compact)
  if not compact then arrow=text(dot,'▲',14,Color3.fromRGB(19,32,40));arrow.ZIndex=6 end
  return {map=map,dot=dot,arrow=arrow}
 end
+function CityMap.overview(parent)
+ local view=CityMap.create(parent,true)
+ for _,boss in ipairs(bosses) do
+  local pin=box(view.map,"Boss_"..boss.id,0,0,0,0,Color3.fromRGB(223,177,255))
+  pin.Size=UDim2.fromOffset(6,6);pin.AnchorPoint=Vector2.new(.5,.5);pin.Position=position(boss.x,boss.z);pin.ZIndex=3
+  local border=Instance.new("UIStroke");border.Color=Color3.fromRGB(48,29,67);border.Parent=pin
+ end
+ return view.dot
+end
 function CityMap.update(view,root)
  if not view or not view.map.Parent then return end
  view.dot.Visible=root~=nil and root.Parent~=nil
+ if view.overview then view.overview.Visible=view.dot.Visible end
  if not view.dot.Visible then return end
  view.dot.Position=position(root.Position.X,root.Position.Z)
+ if view.overview then view.overview.Position=view.dot.Position end
  local look=root.CFrame.LookVector
  if view.arrow then view.arrow.Rotation=math.deg(math.atan2(look.X,-look.Z)) end
 end
@@ -185,7 +207,8 @@ function CityMap.MiniLayout(viewport,touch,testTools)
  local available=viewport.X>=280 and viewport.Y>=(touch and 315 or 168)
  local width=math.min(160,viewport.X-278)
  -- The quest tracker is wider than the HUD. Stay above it or to its right.
- width=math.min(width,math.max(119,viewport.X-328))
+ -- 86px for geography above the tracker after the top inset, header and gap.
+ width=math.min(width,math.max(86*CityMap.aspectRatio+16,viewport.X-328))
  if touch then width=math.min(width,(viewport.Y-269-(testTools and 52 or 0))*CityMap.aspectRatio+16) end
  -- Reserve the notification's maximum bounded height before expanding.
  -- At extremely short heights even the 44px launcher can share a long toast's
@@ -213,16 +236,18 @@ CityMap.activityHelp="Coffee: collect at the west café, then check your objecti
 if CompactLayout then
  CityMap.mapHelp="Gold: you. Red: PvP."
  CityMap.activityHelp="Pale café path: safe. PvP ends at marked boundaries."
- CityMap.legendHeight=(#landmarks+#bosses)*20+24
- local lines={}
- for _,landmark in ipairs(landmarks) do
+ local places,encounters={},{}
+ for i,landmark in ipairs(landmarks) do
+  if sharedPin[i] then continue end
   if landmark.name=="2 Training" then
-   table.insert(lines,"Training: L1 Rookie / L25 Brawler / L60 Elite")
-  else table.insert(lines,landmark.name) end
+   table.insert(places,"L1 Rookie / L25 Brawler / L60 Elite")
+  else table.insert(places,landmark.name) end
  end
  for i,boss in ipairs(bosses) do
-  lines[#lines+1]=string.format("B%d  %s · Lv %d+",i,boss.name,boss.level)
+  local place=siteName[i] and (siteName[i].." / ") or ""
+  encounters[i]=string.format("B%d  %s%s · Lv %d+",i,place,boss.shortName or boss.name,boss.level)
  end
- CityMap.legend=table.concat(lines,"\n")
+ CityMap.places=places
+ CityMap.encounters=encounters
 end
 return CityMap

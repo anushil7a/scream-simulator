@@ -57,7 +57,11 @@ function Profiles.Sanitize(raw)
     end
     data.coins=wholeNumber(raw.coins,0,0,1000000000)
     local day=raw.dailySignalDay
-    if type(day)=="number" and day>=0 and day<=100000 and day%1==0 then data.dailySignalDay=day end
+    if type(day)=="number" and day>=0 and day<=100000 and day%1==0 then
+        data.dailySignalDay=day
+        local streak=raw.dailySignalStreak
+        data.dailySignalStreak=type(streak)=="number" and streak>=1 and streak<=28 and streak%1==0 and streak or 1
+    end
     data.level,data.xp=Config.Progression.Normalize(raw.level,raw.xp)
     Config.Gear.Sanitize(data,raw)
     if type(raw.combatChallenges)=="table" then

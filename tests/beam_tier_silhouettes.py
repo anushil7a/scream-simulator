@@ -65,7 +65,7 @@ for _,e in ipairs(cases)do
  if level%10==0 then local before=StyleSource.Detail(level-1,false,0);check(before.tier==s.tier-1,'Threshold early/late')end
  for _,tint in ipairs({color,Color3.fromRGB(90,70,220),Color3.fromRGB(22,150,100)})do
   local r=Visuals.Create();Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
-  local age=.6;local radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,false)
+  local age=.6;local radius=.5*1.3^s.tier
   Visuals.Animate(r,r.born+age,Vector3.zero,false)
   check(#r.parts==5+s.rings*(s.waveSegments or 10)+2*(s.forkSegments or 0)+s.strands*12+s.sparks,
    'Actual geometry count mismatches profile')
@@ -110,38 +110,27 @@ for _,e in ipairs(cases)do
    end
   elseif e[5]=='fork' then
    check(s.forkSegments==12 and s.rings==0 and s.sparks==0,'Fork lost its 24-stream recipe')
-   check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
-    and r.parts[3].Transparency>=.82 and r.parts[3].Size.Y<.20,'Fork channel contains an opaque central shaft')
    local function radial(point)return vec(point.X,point.Y,0) end
-   local function startOf(part)return part.CFrame.Position*2-part.CFrame.Target end
-   local tone=tint:Lerp(Color3.fromRGB(245,252,255),.12)
-   for i=1,s.forkSegments do
-    local left,right=r.parts[5+i],r.parts[5+s.forkSegments+i]
-    local a,b=left.CFrame.Target,right.CFrame.Target
-    check(a.Z==b.Z and near(a.Z,40*i/s.forkSegments) and radial(a+b).Magnitude<.00001,
-     'Fork strands lost symmetric axial alignment')
-    check(left.Material==Enum.Material.Neon and left.Shape==Enum.PartType.Cylinder
-     and near(left.Color.R,tone.R) and near(left.Color.G,tone.G) and near(left.Color.B,tone.B),
-     'Fork lost its equipped tint')
-    check(radial(a).Magnitude+left.Size.Y*.5<=7*.36 and a.Z<=40,'Fork escaped the beam footprint')
-    if i==1 or i==s.forkSegments-1 then
-     check(math.abs(a.X)>1.45 and math.abs(a.Y)<.2*math.abs(a.X),'Fork shoulders disappeared into the firing axis')
-    elseif i>=2 and i<=s.forkSegments-2 then
-     check(math.abs(a.X)>1.95,'Fork narrowed before the contact approach')
+   for stream=1,2 do
+    local start=5+(stream-1)*s.forkSegments
+    local previous=Vector3.zero
+    local tone=stream==1 and tint:Lerp(Color3.fromRGB(245,252,255),.15) or tint
+    local peak=0
+    for i=1,s.forkSegments do
+     local part=r.parts[start+i]
+     local tip=part.CFrame.Target
+     check((part.CFrame.Position*2-tip-previous).Magnitude<.00001 and near(tip.Z,40*i/s.forkSegments),
+      'Fork broke into detached fragments')
+     check(part.Material==Enum.Material.Neon and near(part.Color.R,tone.R) and near(part.Color.G,tone.G)
+      and near(part.Color.B,tone.B),'Fork lost its equipped tint')
+     check(radial(tip).Magnitude+part.Size.Y*.5<=7*.34,'Fork escaped the beam footprint')
+     peak=math.max(peak,part.Size.Y)
+     previous=tip
     end
-    if i<s.forkSegments then
-     check((startOf(r.parts[6+i])-a).Magnitude<.00001,'Fork broke into detached fragments')
-    else
-     check(radial(a).Magnitude<.00001 and radial(b).Magnitude<.00001,'Fork strands failed to converge at impact')
-    end
+    check(radial(previous).Magnitude<.00001,'Fork strands failed to converge at impact')
+    check(r.parts[start+1].Size.Y<peak*.6 and r.parts[start+12].Size.Y<peak*.6,
+     'Fork lost thickness taper at the endpoints')
    end
-   local left,right=r.parts[11],r.parts[23]
-   check((left.CFrame.Target-right.CFrame.Target).Magnitude-left.Size.Y>3.1,
-    'Fork lost the open midsection')
-   check((startOf(r.parts[6])).Magnitude<.00001 and (startOf(r.parts[18])).Magnitude<.00001,
-    'Fork begins at detached origins')
-   check(r.parts[6].Size.Y<left.Size.Y*.65 and r.parts[17].Size.Y<left.Size.Y*.65,
-    'Fork lost thickness taper at the endpoints')
   else
   local travel=(age*(.6+s.tier*.025)+1/s.rings)%1;local rr=radius*(.85+.2*math.sin(travel*math.pi))*(s.tier>=1 and 1.25 or 1);local angle=(1-.28)*math.pi/5+age*driftByTier[s.tier]+.6
   local midTier=s.tier>=4 and s.tier<=7
@@ -189,7 +178,7 @@ for _,e in ipairs(cases)do
      end
      if i==9 then
       check(part.Size.Y>=.35 and radial.Magnitude>=1.52,'Galactic midshaft lost its visible rail weight')
-      local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .22 or .42)
+      local gold=tint:Lerp(Color3.fromRGB(245,252,255),rail==1 and .08 or .24)
       check(near(part.Color.R,gold.R) and near(part.Color.G,gold.G) and near(part.Color.B,gold.B),
        'Galactic rail lost the equipped tint')
      end
@@ -271,20 +260,52 @@ for _,e in ipairs(cases)do
    Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
    check(r.parts[6].CFrame.Target.Z>previousZ+1.8,'Sonic wave did not travel')
   elseif e[5]=='fork' then
+   -- A pair of parallel rails draws a hollow outline. Each arc must cross
+   -- the core in projection at every phase, including from above.
    local before=r.parts[11].CFrame.Target
    Visuals.Animate(r,r.born+age+.2,Vector3.zero,false)
-   local after=r.parts[11].CFrame.Target
-   check((after-before).Magnitude>.03 and (after-before).Magnitude<.6,'Fork lost subtle beam motion')
+   check((r.parts[11].CFrame.Target-before).Magnitude>.1,'Fork winding froze')
+   for frame=7,42 do
+    Visuals.Animate(r,r.born+frame/30,Vector3.zero,false)
+    local asymmetry=0
+    for i=1,11 do
+     local sum=r.parts[5+i].CFrame.Target+r.parts[17+i].CFrame.Target
+     asymmetry=math.max(asymmetry,math.abs(sum.X),math.abs(sum.Y))
+    end
+    check(asymmetry>.4,'Fork strands became rigid mirrors')
+    for _,start in {5,17} do
+     for angle=0,3 do
+      local axis=vec(math.cos(angle*math.pi/4),math.sin(angle*math.pi/4),0)
+      local lo,hi=0,0
+      for i=1,11 do
+       local across=r.parts[start+i].CFrame.Target:Dot(axis)
+       lo=math.min(lo,across);hi=math.max(hi,across)
+      end
+      check(lo<-.12 and hi>.12,'Fork returned to a hollow outline')
+     end
+    end
+   end
+   local function splitAt(offset)
+    Visuals.Animate(r,r.born+age,vec(offset,0,-10),false)
+    return (r.parts[11].CFrame.Target-r.parts[23].CFrame.Target).Unit
+   end
+   local a,b=splitAt(.099),splitAt(.101)
+   check(math.abs(a:Dot(b))>.999,'Fork snapped near firing axis')
    local shoulders={}
    for _,launchAge in ipairs({0,.04,.12}) do
     Visuals.Animate(r,r.born+launchAge,Vector3.zero,false)
-    table.insert(shoulders,math.abs(r.parts[7].CFrame.Target.X))
+    local reach=0
+    for i=6,29 do
+     local tip=r.parts[i].CFrame.Target
+     reach=math.max(reach,vec(tip.X,tip.Y,0).Magnitude)
+    end
+    table.insert(shoulders,reach)
    end
-   check(shoulders[1]<shoulders[2] and shoulders[2]<shoulders[3] and shoulders[1]<shoulders[3]*.6,
+   check(shoulders[1]<shoulders[2] and shoulders[2]<shoulders[3] and shoulders[1]<shoulders[3]*.75,
     'Fork jumped to full lateral reach on launch')
   end
   for _,p in ipairs(r.parts)do check(not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.CastShadow,'Cosmetic became physical')end
-  radius=7*(.24+s.tier*.012)*StyleSource.WidthScale(level,true)
+  radius=.3125*1.3^s.tier
   Visuals.Animate(r,r.born+age,Vector3.zero,true)
   local collarLength=if s.tier==8 then .45 elseif s.tier==9 then .7 elseif s.tier==10 then 1.15 else 40
   check(#r.parts==4 and near(r.parts[1].Size.X,collarLength),'Quiet tiers share a launch profile')
@@ -309,6 +330,7 @@ do
    local width=4+3*(tier*10-1)/99
    local length=30+.25*(tier*10-1)
    Visuals.Update(r,Vector3.zero,Vector3.zAxis,length,width,color,tier*10,quiet)
+   local depthMin,depthMax={},{}
    local function sample(age)
     Visuals.Animate(r,r.born+age,Vector3.zero,quiet,true,false,false,false,nil,true)
     local silhouette={}
@@ -319,8 +341,15 @@ do
       and p.Transparency>=.38 and p.Transparency<.7 and p.Size.Y<=width*.035,
       'Caster filament lost its tint, translucency or slender profile')
      local tip=p.CFrame.Target
+     if tier==10 then
+      local root=p.CFrame.Position*2-tip
+      check(vec(root.X,root.Y,0).Magnitude<width*.05,'Finale filament detached from shaft')
+     end
      for _,v in ipairs({p.CFrame.Position*2-tip,tip}) do
       check(v.Z>length*.16 and v.Z<length*.75,'Caster stroke covers the muzzle or endpoint')
+      local k=#silhouette+1
+      depthMin[k]=math.min(depthMin[k] or v.Z,v.Z)
+      depthMax[k]=math.max(depthMax[k] or v.Z,v.Z)
       local xy=vec(v.X,v.Y,0)
       extent=math.max(extent,xy.Magnitude)
       table.insert(silhouette,xy)
@@ -335,6 +364,11 @@ do
    local later=sample(.9)
    local alphaChange=math.abs(firstAlpha-r.parts[1].Transparency)
    check(if quiet then alphaChange<.00001 else alphaChange>.0001,'Caster pulse ignored motion preference')
+   for frame=1,24 do sample(frame/30) end
+   for k,lo in ipairs(depthMin) do
+    local travel=(depthMax[k]-lo)/length
+    check(if quiet then travel<.00001 else travel>.06 and travel<.08,'Caster wave travel ignored fixed aim or reduced motion')
+   end
    if quiet then check(#r.parts==4,'Quiet caster exceeded its existing part budget') end
    for i,v in ipairs(later) do
     local change=(profiles[quiet][i]-v).Magnitude
@@ -422,6 +456,23 @@ for tier=0,10 do
  end
  Visuals.Destroy(rig)
 end
+-- Fixed aim and camera isolate sustained motion from a moving target or launch.
+for _,e in expected do
+ local r=Visuals.Create()
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,color,e[1],false)
+ for _,quiet in {false,true} do
+  Visuals.Animate(r,r.born+.35,Vector3.zero,quiet)
+  local forkWidth=e[1]==30 and not quiet and r.parts[11].Size.Y
+  local first={}
+  for i,p in r.parts do first[i]=p.CFrame.Position end
+  Visuals.Animate(r,r.born+.59,Vector3.zero,quiet)
+  local shift=0
+  for i=quiet and 1 or 6,#r.parts do shift=math.max(shift,(r.parts[i].CFrame.Position-first[i]).Magnitude) end
+  if forkWidth then check(math.abs(r.parts[11].Size.Y-forkWidth)>.05,'Fork has no traveling crest') end
+  check(if quiet then shift<.00001 else shift>.05,'Sustained motion preference failed at level '..e[1])
+ end
+ Visuals.Destroy(r)
+end
 Visuals.Clear();check(Visuals.Budget()==0,'Tier cleanup leaked')
 print('PASS '..checks..' authored tier/actual geometry assertions; mocked orientation')
 '''
@@ -444,8 +495,12 @@ def main():
   plain=visual.replace(fade,'').replace('color,.26+.74*fade)','color,.26+travel*.32)')
   r=run(style,plain);assert r.returncode==0,r.stdout+r.stderr;print('PASS same tier assertions without pre-existing local collar fade')
  if args.negative_controls:
-  cases=[(style,visual.replace('age*8-points[i][3]*15','-points[i][3]*15'),'Caster pulse ignored motion preference'),(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
+  cases=[(style,visual.replace('age*8-p[3]*15','-p[3]*15'),'Caster pulse ignored motion preference'),(style.replace('tier>=1 and "diamond"','tier>=1 and "round"'),visual,'Authored tier identity missing'),(style,visual.replace('center+collarOffset','center+offset'),'Actual collar ignores')]
+  cases.append((style,visual.replace('t*10-age*9','t*10-5.4'),'Fork has no traveling crest'))
+  cases.append((style,visual.replace('local age=now-rig.born;local tier=spec.tier','local age=rig.level==1 and .6 or now-rig.born;local tier=spec.tier'),'Sustained motion preference failed at level 1'))
   cases += [(style,visual.replace('local points=casterContours[tier]','local points=casterContours[1]'),'Two caster contours share the same firing-view silhouette'),
+            (style,visual.replace('-.12,-.06,.30','-.82,-.40,.30'),'Finale filament detached from shaft'),
+            (style,visual.replace('p[3]+.07*wave','p[3]'),'Caster wave travel ignored fixed aim or reduced motion'),
             (style,visual.replace('projectedLength/(width*3)','1'),'Foreshortened caster filament stayed heavy'),
             (style,visual.replace('local roll=quiet and 0 or .19','local roll=.13'),'Reduced caster contour moves')]
   cases += [(style,visual.replace('if tier==8 then .45 elseif tier==9 then .7 else 1.15','1.15'),'Quiet tiers share a launch profile'),
@@ -460,12 +515,11 @@ def main():
             (style,visual.replace('local radiusTaper=1-.4*(2*fraction-1)^2','local radiusTaper=1'),'Sonic wave ends float above the beam shaft'),
             (style,visual.replace('(.42+.58*stroke)','1'),'Sonic wave ends lost their tapered fade'),
             (style,visual.replace('(.48+.52*stroke)','1'),'Sonic wave ends lost their tapered fade')]
-  cases += [(style,visual.replace('radius*.12,color,1,Enum.Material.SmoothPlastic','radius*.12,color,.3,Enum.Material.SmoothPlastic'),'Fork channel contains an opaque central shaft'),
-            (style,visual.replace('length*.19)*launchScale','length*.19)'),'Fork jumped to full lateral reach on launch'),
-            (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=shoulder*(2-shoulder)*(1-.55*math.sin(t*math.pi)^8)'),'Fork narrowed before the contact approach'),
-            (style,visual.replace('local envelope=shoulder*(2-shoulder)','local envelope=math.sin(t*math.pi)'),'Fork shoulders disappeared into the firing axis'),
-            (style,visual.replace('math.min(1,t*6,(1-t)*6)','math.min(1,t*6)'),'Fork strands failed to converge at impact'),
-            (style,visual.replace('math.sin(age*2.2)','math.sin(.6*2.2)').replace('age*5.4','.6*5.4'),'Fork lost subtle beam motion')]
+  cases += [(style,visual.replace('length*.17)*launchScale','length*.17)'),'Fork jumped to full lateral reach on launch'),
+            (style,visual.replace('t*11.2-age*3.6','0'),'Fork returned to a hollow outline'),
+            (style,visual.replace('width*.295','width*1.1'),'Fork escaped the beam footprint'),
+            (style,visual.replace('local envelope=math.sin(t*math.pi)^.6','local envelope=1'),'Fork strands failed to converge at impact'),
+            (style,visual.replace('age*3.6+(lead','2.16+(lead').replace('t*8-age*5+stream','t*8-3+stream').replace('t*10-age*9','t*10-5.4'),'Fork winding froze')]
   cases += [(style,visual.replace('depth*(tier==9 and .18 or .22)', 'width*4'),'Actual collar ignores'),
             (style,visual.replace('lead+travel*(length-lead-tail)','travel*length'),'Side-view collar sweep missing')]
   cases += [(style,visual.replace('if tier==10 then\n    -- Use the same filament allocation','if false then\n    -- Use the same filament allocation'),

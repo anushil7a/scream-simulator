@@ -6,11 +6,11 @@ Layout.ZoneMin=V(-420,-20,30);Layout.ZoneMax=V(-240,14,210)
 Layout.Spawn=V(-300,36,-260)
 Layout.Ambience={surfPositions={V(-420,1,490),V(-90,1,490),V(180,1,490),V(450,1,490)},buskerPosition=V(-350,35,-230)}
 Layout.TrainingHomes={{x=-420,y=32,z=-400},{x=-300,y=32,z=-400},{x=-180,y=32,z=-400}}
-Layout.CafePickup=V(-40,18,120)
+Layout.CafePickup=V(-40,18,116)
 Layout.DeliveryStops={{id="StageDelivery",name="coastal music stop",position=V(-70,2,420)},{id="LookoutDelivery",name="dock lookout",position=V(-220,2,500)},{id="PierDelivery",name="end of the timber pier",position=V(180,4,610)}}
 Layout.Teleports={Arena=V(-330,4,120),Beach=V(-220,4,420)}
 Layout.BossHomes={metronome={x=-450,y=32,z=-300},golem={x=-440,y=0,z=350},ignis={x=350,y=32,z=-80},leviathan={x=420,y=0,z=420},conductor={x=350,y=64,z=-420}}
-Layout.SupportHomes={[901]={x=55,y=32,z=-190,lookX=90,lookZ=-330},[902]={x=-40,y=16,z=118,lookX=-40,lookZ=150},[903]={x=350,y=0,z=390,lookX=310,lookZ=300},[904]={x=-150,y=32,z=-300,lookX=-300,lookZ=-300}}
+Layout.SupportHomes={[901]={x=55,y=32,z=-190,lookX=90,lookZ=-330},[902]={x=-70,y=16,z=116,lookX=-70,lookZ=150},[903]={x=350,y=0,z=390,lookX=310,lookZ=300},[904]={x=-150,y=32,z=-300,lookX=-300,lookZ=-300}}
 Layout.Soccer={practiceGoal=V(290,1.05,341.5),center=V(310,1.2,300),origin=V(277,1.2,305.5),min=V(254,0,257.5),max=V(366,0,342.5),lost={V(252,1.2,215.5),V(214,1.2,318.5),V(345,1.2,237.5)},gates={V(300,1.2,285.5),V(315,1.2,310.5),V(295,1.2,333.5),V(338,1.2,314.5)},obstacles={V(287,1.2,295.5),V(307,1.2,296.5),V(305,1.2,323.5),V(317,1.2,326.5)},goals={V(326,1.2,305.5),V(268,1.2,273.5),V(352,1.2,272.5),V(279,1.2,331.5),V(348,1.2,330.5)}}
 Layout.Volley={center=V(80,2,340),serve=V(80,3,324),board=V(55,4,319),min=V(60,0,314),max=V(100,0,366),playerMin=V(53,0,307),playerMax=V(107,0,373),netZ=340,netMinX=60,netMaxX=100,minimumCrossingHeight=9.2,floorBallY=1.1}
 local gardenPin={name="4 Gardens"}
@@ -769,7 +769,7 @@ local mainBed=gardenMarkers[2].apronPosition
 gardenPin.x,gardenPin.y,gardenPin.z=mainBed.X,mainBed.Y,mainBed.Z
 Layout.QuestMarkers={
 gardenMarkers[1],gardenMarkers[2],gardenMarkers[3],
-{id="CoffeeOrder",action="Pickup",position=V(-40,18,120),text="Pick up coffee"},
+{id="CoffeeOrder",action="Pickup",position=Layout.CafePickup,text="Pick up coffee"},
 {id="BoardwalkStart",action="RaceStart",position=V(-220,2,420),text="Start 25s dash"},
 {id="PierFinish",action="RaceFinish",position=V(220,2,420),text="Finish dash"},
 {id="Bottle1",action="Litter",position=V(-180,1.9,455),text="Collect bottle"},

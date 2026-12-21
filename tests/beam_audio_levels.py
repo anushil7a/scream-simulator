@@ -69,24 +69,37 @@ m:Destroy();check(m:SetLevel('NORMAL')==false,'Destroyed mixer changed level');l
 '''
 ui_setup=r'''
 local UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end}
-local buttons,notes={},{};local function card()return {}end
+local buttons,notes={},{}
+local width,chip,tight,group,y,helpSize=620,112,false,{},32,13
+local Color3={fromRGB=function()return {}end}
+local TextService={GetTextSize=function()return {Y=14}end}
+local Vector2={new=function()return {}end}
+local Enum={Font={GothamMedium=1,GothamBold=2}}
+local GuiService={MenuIsOpen=false}
 local function button(_,id,text,_,_,fn)local b={Text=text,call=fn};buttons[id]=b;return b end
-local function info(text)table.insert(notes,text)end
+local function label(_,text)table.insert(notes,text);return {}end
 local attackAudio=fresh();local narrow=false
 local function draw()
  buttons={};notes={}
 '''
-a=client.index('  local audioCard=');ui=client[a:client.index('  local cueCard=',a)]
+if args.baseline:
+ ui=''  # Old mixer fails before reaching the settings panel.
+else:
+ a=client.index('  local function setting(name,')
+ ui=client[a:client.index('  section("AudioSettings"',a)]
+ a=client.index('  setting("AttackAudio"')
+ ui+=client[a:client.index('  if not Config.ResonanceLayout then',a)]
+ ui_setup+=" local gameplayAudio={enabled=true}\n"
 ui_tests=r'''
 end
 for _,small in ipairs({false,true})do
  narrow=small;attackAudio:SetLevel('NORMAL')
  for _,expected in ipairs({'NORMAL','LOW','OFF','NORMAL','LOW','OFF'})do
- draw();local b=buttons.AttackAudio;check(b and b.Text=='BEAM STYLE SFX: '..expected,'Beam style label or reopen incorrect')
+ draw();local b=buttons.AttackAudio;check(b and b.Text==expected,'Beam style label or reopen incorrect')
  check(attackAudio.level==expected,'Drawing settings changed level')
- local help=table.concat(notes,' ');check(string.find(help,'Session only',1,true) and string.find(help,'OFF mutes every beam style, including the starter.',1,true) and string.find(help,'Gameplay SFX controls the launch cue.',1,true),'Beam setting scope or launch cue routing missing')
+ local help=table.concat(notes,' ');check(string.find(help,'This visit',1,true) and string.find(help,'All styles, including starter',1,true) and string.find(help,'Launches, boss cues, clicks and rewards',1,true),'Beam setting scope or launch cue routing missing')
  b.call();local nextLevel=expected=='NORMAL' and 'LOW' or expected=='LOW' and 'OFF' or 'NORMAL'
- check(attackAudio.level==nextLevel and b.Text=='BEAM STYLE SFX: '..nextLevel,'Beam level cycle incorrect')
+ check(attackAudio.level==nextLevel and b.Text==nextLevel,'Beam level cycle incorrect')
 end
 end
 print('PASS '..checks..' actual beam audio mix/settings/control assertions; synthetic handles only')
@@ -103,10 +116,10 @@ if args.baseline:run(code,'Default NORMAL missing')
 else:
  run(code)
  if args.negative_controls:
-  run(code.replace('"BEAM STYLE SFX: "..attackAudio.level', '"BEAM SFX: "..attackAudio.level'),'Beam style label or reopen incorrect')
-  run(code.replace('OFF mutes every beam style, including the starter.', 'The starter beam has no style sound.',1),
+  run(code.replace('return attackAudio.level end', 'return "OFF" end'),'Beam style label or reopen incorrect')
+  run(code.replace('All styles, including starter', 'The starter beam has no style sound.',1),
       'Beam setting scope or launch cue routing missing')
-  run(code.replace('Gameplay SFX controls the launch cue.', '',1),
+  run(code.replace('Launches, boss cues, clicks and rewards', '',1),
       'Beam setting scope or launch cue routing missing')
   cases=[(code.replace('level="NORMAL",duck=1','level="LOW",duck=1'),'Default NORMAL missing'),(code.replace('if voiceActive then budget=math.min(budget,self.settings.LowVolume) end',''),'Voice-active ceiling exceeds previous budget'),(code.replace('budget/math.max(1,audible)','budget').replace('budget/math.max(1,self.count)','budget'),'Concurrent mix exceeds total budget'),(code.replace('if not self.enabled then self:Clear() end',''),'OFF did not clear immediately'),(code.replace('local pitch=1','local pitch=1.2'),'Pitch or tier altered'),(code.replace('local gain=calibrating and 0 or','local gain='),'Calibration not silent'),(code.replace('attackAudio.level=="NORMAL" and "LOW"','attackAudio.level=="NORMAL" and "OFF"'),'Beam level cycle incorrect'),(code.replace('local budget=self.level=="LOW" and self.settings.LowVolume or self.settings.TotalVolume','local budget=self.settings.TotalVolume'),'Concurrent mix exceeds total budget')]
   for changed,error in cases:

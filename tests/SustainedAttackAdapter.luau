@@ -103,4 +103,43 @@ local before=resolutions
 check(#api.Step(cycle,4.2,high,fullResolve)==0 and resolutions==before,"Completed attack kept resolving geometry")
 check(not api.Begin(cycle,8.999,request(2,0,50,1),high),"Restart before cooldown accepted")
 check(api.Begin(cycle,9,request(3,0,50,1),high),"Exact cooldown boundary rejected")
+-- Synthetic 8 Hz client pulses, independent of the server's roughly 10 Hz loop.
+-- At 112 ms the last full contact sample is at 3.808 s, then the cap falls
+-- between server steps. Resolve cover again and never grant a new glancing hit.
+local function offGrid(level,interval,mode)
+ local state=api.New()
+ local ctx={character={},level=level,origin=0}
+ check(api.Begin(state,0,request(1,0,50,1),ctx),"Off-grid start")
+ local sample,damage,rewards=0,0,0
+ local function targets(_,_,_,now)
+  if now>=4 and mode=="cover" or mode=="gap" and now>3.7 and now<4 then return {} end
+  return now>=4 and {"target","target","new"} or {"target"}
+ end
+ for i=1,42 do
+  local now=i*interval
+  while (sample+1)*.125<=now and sample<31 do
+   sample+=1
+   assert(api.Pulse(state,sample*.125,request(1,sample,50,1),ctx))
+  end
+  local hits,done=api.Step(state,now,ctx,targets)
+  for _,hit in ipairs(hits) do
+   check(hit.id=="target","A partial tick paid a new target")
+   if hit.firstHit then rewards+=1 end
+   damage+=hit.damage
+  end
+  if done then
+   check(done.reason=="duration" and done.nextStart==9 and rewards==1,"Off-grid end or reward mismatch")
+   check(#api.Step(state,now,ctx,targets)==0,"Repeated final contact")
+   return damage
+  end
+ end
+ error("Off-grid attack did not finish")
+end
+for _,level in {1,100} do
+ for _,interval in {.101,.105,.112,.115,.121} do
+  check(offGrid(level,interval)==math.floor(Combat.Stats(level,1,false).maxDps*4),"Lost full contact at "..interval)
+ end
+end
+check(offGrid(1,.112,"cover")==57,"Final cover did not block damage")
+check(offGrid(1,.112,"gap")==53,"Returning target inherited a missed interval")
 print("PASS "..checks.." sustained adapter checks with mocked geometry")

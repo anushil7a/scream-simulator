@@ -36,9 +36,9 @@ local function lot(root, name, x, z)
 	return model, piece
 end
 
-local function inscription(part, words)
+local function inscription(part, words, face)
 	local surface = Instance.new("SurfaceGui")
-	surface.Face = Enum.NormalId.Front
+	surface.Face = face or Enum.NormalId.Front
 	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	surface.PixelsPerStud = 30
 	surface.MaxDistance = 115
@@ -92,26 +92,28 @@ local function atelierFixtures(part)
 	end
 end
 
+local spectrum = {rgb(226,171,91),rgb(214,117,127),rgb(159,120,197),rgb(111,147,209),
+	rgb(98,179,182),rgb(135,183,140)}
+
 local function colourFixtures(part)
 	local backing = rgb(46,45,65)
-	part("Spectrum sample frame",v(13.5,4.25,.42),v(0,6.36,7.45),backing,mat.Metal)
-	part("Spectrum sample sill",v(13.5,.28,1.3),v(0,4.47,7.1),ivory,mat.Limestone)
-	for i,color in ipairs({rgb(226,171,91),rgb(214,117,127),rgb(159,120,197),rgb(111,147,209),
-		rgb(98,179,182),rgb(135,183,140)}) do
+	part("Spectrum sample frame",v(13.5,4.25,.42),v(0,6.36,7.99),backing,mat.Metal)
+	part("Spectrum sample sill",v(13.5,.28,.48),v(0,4.47,7.9),ivory,mat.Limestone)
+	for i,color in ipairs(spectrum) do
 		local x=(i-3.5)*1.92
-		part("Spectrum enamel sample",v(1.57,2.75,.24),v(x,6.38,7.10),color,mat.SmoothPlastic,
+		part("Spectrum enamel sample",v(1.57,2.75,.24),v(x,6.38,7.84),color,mat.SmoothPlastic,
 			false,CFrame.Angles(0,0,math.rad(-8)))
 	end
 end
 
 local storefronts = {
 	BeamAtelier = {
-		service="GEAR & BEAM COLOR",action="Browse gear & color",
+		service="BEAMS & UNLOCKS",action="Browse beams",
 		front=rgb(34,55,60),sign=rgb(27,41,49),signText=rgb(255,237,196),
 		window=rgb(46,84,100),frame=rgb(171,122,75),stone=rgb(202,189,160),
 	},
 	ColourHouse = {
-		service="PASSES & TIMED BOOSTS",action="Browse passes",
+		service="GEAR & BEAM COLOR",action="Browse gear & color",
 		front=rgb(68,54,76),sign=rgb(57,43,65),signText=rgb(250,225,204),
 		window=rgb(87,75,113),frame=rgb(167,131,162),stone=rgb(218,197,183),
 	},
@@ -145,8 +147,146 @@ local function storefront(part, name, title, theme)
 	end
 end
 
+local function exchangeFixtures(part)
+	-- A physical job board behind the existing counter, clear of the prompt.
+	part("Dispatch frame",v(15.6,4.1,.4),v(0,6.32,8.05),copper,mat.Metal)
+	part("Notice felt",v(15.12,3.68,.14),v(0,6.32,7.8),ink,mat.Fabric)
+	for i,angle in {-6,4,-2,6,-4} do
+		local x=(i-3)*2.83
+		local sheet=part("Dispatch sheet",v(2.18,2.68,.08),v(x,6.33,7.7),ivory,mat.SmoothPlastic,false,CFrame.Angles(0,0,math.rad(angle)))
+		local function printLine(y,width,height,color)
+			local line=part("Dispatch ink",v(width,height,.05),v(0,0,0),color,mat.SmoothPlastic)
+			line.CFrame=sheet.CFrame*CFrame.new(0,y,-.05)
+		end
+		printLine(.63,1.55,.82,({glass,copper,cedar,glass,copper})[i])
+		printLine(-.35,1.57,.13,ink)
+		printLine(-.76,1.12,.13,ink)
+	end
+	for _,side in {-1,1} do
+		part("Counter stile",v(.45,3.22,.22),v(side*7.45,2.2,3.08),ink,mat.Metal)
+		part("Sign binding",v(.42,2.25,.6),v(side*10.38,9.3,-9.4),copper,mat.Metal)
+	end
+end
+
+-- The south promenade sees the backs of the counters. Carry each shop's
+-- palette around the corner without suggesting a second entrance.
+local function soundWall(part, name, theme, accent)
+	local trim = theme and theme.frame or copper
+	local frame = theme and theme.front or ink
+	part("Gallery transom",v(28.1,.9,11.6),v(0,9.05,3.45),frame,mat.Metal)
+	part("Gallery fascia",v(30.5,.26,.2),v(0,10.32,9.86),trim,mat.Metal)
+	part("Record sleeve",v(25,6,.24),v(0,4.65,9.32),frame,mat.Metal)
+	part("Display sill",v(26,.46,.76),v(0,1.42,9.58),trim,mat.Metal)
+	if name=="ColourHouse" then
+		for i,color in spectrum do
+			local x=(i-3.5)*3.58
+			part("Spectrum relief",v(2.85,5.1-math.abs(x)*.27,.16),v(x,4.65,9.52),color,
+				mat.SmoothPlastic,false,CFrame.Angles(0,0,math.rad(-16)))
+		end
+	elseif name=="QuestExchange" then
+		for i,size in {4.15,3.25,1.6} do
+			part("Dispatch seal",v(size,size,.12),v(0,4.65,9.38+i*.12),i==2 and frame or ivory,
+				mat.Metal,false,CFrame.Angles(0,0,math.pi/4))
+		end
+		for _,side in {-1,1} do
+			for i=1,3 do
+				local width=9-i*1.55
+				part("Dispatch wing",v(width,.62,.15),v(side*(3.5+width/2),6.75-i,9.515),
+					i==1 and ivory or trim,mat.Metal,false,CFrame.Angles(0,0,side*.16))
+			end
+		end
+	else
+		local face=CFrame.Angles(0,math.pi/2,0)
+		local colors={trim,rgb(25,34,45),accent,ivory}
+		for i,diameter in {6,5.4,2.7,1.1} do
+			part("Vinyl relief",v(.12,diameter,diameter),v(0,4.65,9.38+i*.12),colors[i],mat.SmoothPlastic,false,face).Shape=Enum.PartType.Cylinder
+		end
+		for _,side in {-1,1} do
+			for i,h in {4.4,1.8,1,3.4,2.2,.8} do
+				part("Equalizer inlay",v(.83,h,.12),v(side*(3.1+i*1.4),4.65,9.5),i%3==0 and ivory or trim,mat.SmoothPlastic)
+			end
+		end
+	end
+	for _,side in {-1,1} do
+		part("Side reveal",v(.16,5.8,8.8),v(side*14.08,4.6,3.25),frame,mat.Metal)
+		for i=-2,2 do
+			part("Side louver",v(.42,5.8,.66),v(side*14.3,4.6,3.25+i*1.57),i==0 and accent or trim,
+				mat.Metal,false,CFrame.Angles(0,side*.48,0))
+		end
+	end
+end
+
+-- A single anchored attendant behind each desk; wardrobe and silhouette identify the service.
+local attendants={
+	BeamAtelier={role="Beam technician",coat=rgb(42,75,81),trim=rgb(210,161,84),skin=rgb(192,132,91),hair=rgb(53,40,35)},
+	ColourHouse={role="Color stylist",coat=rgb(93,68,116),trim=rgb(222,171,190),skin=rgb(120,77,56),hair=rgb(36,29,46)},
+	QuestExchange={role="Quest dispatcher",coat=rgb(78,90,73),trim=rgb(198,161,106),skin=rgb(226,174,127),hair=rgb(113,70,44)},
+}
+local function attendant(shop,name,x,z)
+	local style=attendants[name]
+	local model,part=lot(shop,"Attendant",x,z+7.08)
+	model:SetAttribute("Role",style.role)
+	local trousers=rgb(39,46,52)
+	local boots=rgb(47,37,34)
+	local function detail(label,sx,sy,sz,px,py,pz,color,material)
+		return part(label,v(sx,sy,sz),v(px,py+1,pz),color,material or mat.SmoothPlastic)
+	end
+	-- Feet sit on a one-stud riser behind the counter; full figure height is 5.4 studs.
+	for _,side in {-1,1} do
+		detail("Boot",.66,.35,1.02,side*.42,.775,-.12,boots)
+		detail("Trouser leg",.60,1.65,.7,side*.42,1.775,.02,trousers)
+		detail("Sleeve",.57,1.42,.72,side*1.12,3.63,0,style.coat)
+		detail("Cuff",.58,.18,.74,side*1.12,2.95,0,style.trim,mat.Fabric)
+		detail("Hand",.50,.47,.56,side*1.12,2.62,-.025,style.skin)
+	end
+	local body=detail("Torso",1.66,1.90,.91,0,3.55,0,style.coat,mat.Fabric)
+	detail("Waist belt",1.68,.2,.95,0,2.70,0,trousers)
+	detail("Belt clasp",.30,.23,.10,0,2.70,-.49,style.trim,mat.Metal)
+	detail("Shirt front",.70,1.35,.075,0,3.74,-.48,ivory,mat.Fabric)
+	for _,side in {-1,1} do
+		local lapel=detail("Coat lapel",.24,.98,.08,side*.38,3.94,-.51,style.trim,mat.Fabric)
+		lapel.CFrame*=CFrame.Angles(0,0,side*math.rad(19))
+	end
+	detail("Service badge",.33,.33,.09,.54,4.06,-.51,style.trim,mat.Metal)
+	detail("Neck",.58,.33,.58,0,4.52,0,style.skin)
+	local head=detail("Head",1.27,1.25,1.08,0,5.18,0,style.skin)
+	local mesh=Instance.new("SpecialMesh");mesh.MeshType=Enum.MeshType.Head;mesh.Parent=head
+	local key=Instance.new("Attachment");key.Name="CounterLight";key.Position=v(0,1,-3);key.Parent=head
+	local lamp=Instance.new("PointLight");lamp.Color=rgb(255,226,192);lamp.Range=8;lamp.Brightness=1.5;lamp.Shadows=false;lamp.Parent=key
+	detail("Hair cap",1.30,.31,1.10,0,5.85,-.04,style.hair)
+	detail("Hair back",1.25,.70,.16,0,5.43,.46,style.hair)
+	for _,side in {-1,1} do
+		detail("Ear",.20,.32,.28,side*.66,5.13,0,style.skin)
+		detail("Eye",.13,.09,.055,side*.24,5.28,-.56,ink)
+		detail("Brow",.22,.065,.06,side*.24,5.43,-.55,style.hair)
+	end
+	detail("Nose",.15,.17,.11,0,5.13,-.565,style.skin)
+	detail("Mouth",.28,.055,.055,0,4.97,-.55,rgb(126,65,55))
+	if name=="BeamAtelier" then
+		-- Brass protective goggles and an illuminated earpiece signal workshop staff.
+		for _,side in {-1,1} do
+			detail("Goggle frame",.42,.30,.12,side*.31,5.31,-.60,style.trim,mat.Metal)
+			detail("Goggle lens",.32,.21,.07,side*.31,5.31,-.68,glass,mat.Glass)
+		end
+		detail("Goggle bridge",.21,.09,.11,0,5.31,-.61,style.trim,mat.Metal)
+		detail("Workshop earpiece",.18,.52,.44,.69,5.19,.05,ink,mat.Metal)
+		detail("Status diode",.10,.10,.10,.71,5.31,-.19,mint,mat.Neon)
+	elseif name=="ColourHouse" then
+		-- Enamel swatches form the stylist's distinctive lapel accessory.
+		for i,color in ipairs(spectrum) do
+			detail("Color swatch",.15,.30,.10,-.58+(i-1)*.22,3.15,-.52,color)
+		end
+		detail("Hair bun",.65,.64,.45,.18,5.83,.4,style.hair).Shape=Enum.PartType.Ball
+	else
+		detail("Dispatch satchel strap",.15,1.58,.11,-.23,3.51,-.53,cedar,mat.Fabric).CFrame*=CFrame.Angles(0,0,math.rad(-24))
+		detail("Dispatch satchel",.75,.72,.26,.58,3.26,-.50,cedar,mat.Wood)
+		detail("Satchel seal",.25,.22,.08,.58,3.34,-.66,style.trim,mat.Metal)
+	end
+	model.PrimaryPart=body
+	return head
+end
 local function arcade(root, name, title, tab, x, z, floors, accent)
-	local _, part = lot(root, name, x, z)
+	local shop, part = lot(root, name, x, z)
 	local theme=storefronts[name]
 	-- Each storefront opens directly onto its own paved walk from the spawn spine.
 	local thresholdZ = z-12
@@ -167,22 +307,25 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	end
 	part("Threshold",v(24,.3,2),v(0,.15,-11),ivory,mat.Limestone,true)
 	part("Counter", v(16,3.2,3),v(0,2.2,4.6),cedar,mat.WoodPlanks,true)
-	local desk = part("CounterTop",v(17,.4,3.7),v(0,4,4.6),ink,mat.Slate,true)
+	part("CounterTop",v(17,.4,3.7),v(0,4,4.6),ink,mat.Slate,true)
+	part("Riser",v(3.5,1,1.7),v(0,1.1,7.3),cedar,mat.WoodPlanks,true)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = name.."Terminal"
 	prompt.ObjectText = title
-	prompt.ActionText = theme and theme.action or "Browse"
+	prompt.ActionText = theme and theme.action or "Browse quests"
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("NexusTab", tab)
-	prompt.Parent = desk
+	prompt.Parent = attendant(shop,name,x,z)
 	if name == "BeamAtelier" then atelierFixtures(part) end
+	if name == "QuestExchange" then exchangeFixtures(part) end
 	if name == "ColourHouse" then colourFixtures(part) end
 	part("Canopy",v(31,1,19),v(0,10,.3),theme and theme.front or ink,mat.Metal,true)
+	soundWall(part,name,theme,accent)
 	if theme then
 		storefront(part,name,title,theme)
 	else
-		local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.55),ink,mat.Metal)
+		local fascia = part("SignRail",v(21,2.2,.5),v(0,9.3,-9.4),ink,mat.Metal)
 		inscription(fascia,title)
 	end
 	for floor = 1,floors do
@@ -193,6 +336,17 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 		for _, side in {-1,1} do
 			part("OuterJamb",v(1.2,5.5,12.4-setback),v(side*(width/2+.6),y+2.75,2+setback/2),theme and theme.stone or ivory,mat.Concrete)
 		end
+		for _,side in {-1,1} do
+			for i=1,2 do
+				part("Rear mullion",v(.48,5.5,.45),v(side*(i-.5)*width/5,y+2.75,8.22),ink,mat.Metal)
+			end
+			part("Return pane",v(.16,4.4,9-setback),v(side*(width/2+1.28),y+2.75,2+setback/2),
+				theme and theme.window or glass,mat.SmoothPlastic)
+		end
+		-- Stagger the lit studios behind the bronze rail.
+		local bay=((floor+floors)%5)-2
+		part("Lit studio",v(width/5-.5,3.75,.12),v(bay*width/5,y+3.3,8.06),rgb(246,195,127),mat.SmoothPlastic)
+		part("Gallery rail",v(width,.42,.5),v(0,y+1.2,8.69),accent,mat.Metal)
 		part("Center mullion",v(.55,5.5,.32),v(0,y+2.75,-4+setback-.16),ink,mat.Metal)
 		part("Balcony",v(width+2.5,.5,15-setback),v(0,y+5.75,1.4+setback/2),
 			theme and theme.stone or ivory,mat.Concrete,true)
@@ -203,16 +357,53 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 		part("AcousticFin",v(.7,3+i,8),v(-3+2*i,roofY+2.5+(3+i)/2,2.5),accent,mat.Metal,false,
 			CFrame.Angles(0,0,math.rad(-9)))
 	end
-	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.02,-9.35),mint,mat.Neon) end
+	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.14,-9.35),mint,mat.Neon) end
 end
 
 local function fountainCrown(root, world)
 	local basin = world:FindFirstChild("FountainBasin")
-	if not (basin and basin:IsA("Part") and basin.Shape==Enum.PartType.Cylinder) then return end
+	local pedestal = world:FindFirstChild("FountainPedestal")
+	local bowl = world:FindFirstChild("FountainBowl")
+	if not (basin and basin:IsA("Part") and basin.Shape==Enum.PartType.Cylinder and pedestal and bowl) then return end
 	local bronze = rgb(158,102,63)
 	local teal = rgb(55,113,113)
 	local _, part = lot(root,"AcademyResonator",basin.Position.X,basin.Position.Z)
-	-- The existing mosaic already covers the court up to the edge of the basin.
+	-- Fit a small equalizer into each existing ray, leaving the approach clear.
+	local finish = world:FindFirstChild("Map10Finishing")
+	local landmark = finish and finish:FindFirstChild("Landmark")
+	for index = 0,14,2 do
+		local ray = landmark and landmark:FindFirstChild("LandmarkMosaicRay"..index)
+		if not ray then continue end
+		local major = index%4==0
+		ray.Color = major and teal or bronze
+		ray.Material = mat.SmoothPlastic
+		ray.Size = v(.92,.07,major and 7.6 or 4.8)
+		for _,side in {-1,1} do
+			for column = 1,major and 2 or 1 do
+				local length = major and (column==1 and 4.8 or 2.25) or 2.3
+				local bar = part("Wave inlay",v(.72,.07,length),v(0,0,0),
+					column==1 and bronze or teal,mat.SmoothPlastic,false)
+				bar.CFrame = ray.CFrame*CFrame.new(side*column*1.4,0,0)
+				bar.CastShadow = false
+			end
+		end
+	end
+	local function band(name,y,depth,diameter,tint,material)
+		local p = part(name,v(depth,diameter,diameter),v(0,y,0),tint,material,false,CFrame.Angles(0,0,math.pi/2))
+		p.Shape = Enum.PartType.Cylinder
+	end
+	-- Recessed teal drums, limestone lips and bronze seams carry the kiosk palette.
+	basin.Color = teal
+	pedestal.Color = ink
+	bowl.Color = teal
+	band("Pool footing",.51,.50,38.7,ink,mat.Slate)
+	band("Pool piping",1.58,.16,38.28,bronze,mat.Metal)
+	band("Pool lip",1.82,.32,38.58,ivory,mat.Limestone)
+	band("Pedestal foot",2.57,.82,8.8,teal,mat.SmoothPlastic)
+	band("Pedestal trim",3.06,.18,7.9,bronze,mat.Metal)
+	band("Bowl skirt",6.92,.35,14.6,ink,mat.Slate)
+	band("Bowl piping",7.14,.24,18.16,bronze,mat.Metal)
+	band("Bowl crown",8.90,.32,18.36,ivory,mat.Limestone)
 	local rim = part("Limestone coping",v(.16,basin.Size.Y,basin.Size.Z),
 		v(0,basin.Position.Y+basin.Size.X/2-32+.025,0),ivory,mat.Limestone,false,CFrame.Angles(0,0,math.pi/2))
 	rim.Shape = Enum.PartType.Cylinder
@@ -226,12 +417,12 @@ local function fountainCrown(root, world)
 		part("Resonator arm",v(1.28,7.1,1.65),turn*v(3.95,12.2,0),bronze,mat.Metal,false,turn*rise)
 		part("Enamel arm tip",v(1.34,1.48,1.73),turn*v(5.58,14.71,0),teal,mat.SmoothPlastic,false,turn*rise)
 	end
-	local crystal = rgb(155,196,205)
+	local crystal = rgb(77,190,195)
 	part("Resonator crystal",v(3.6,4.8,3.6),v(0,12.6,0),crystal,mat.SmoothPlastic,false,diagonal)
 	-- Each corner wedge places its upper inner corner at the same point.
 	for quarter = 0,3 do
 		local turn = diagonal*CFrame.Angles(0,quarter*math.pi/2,0)
-		part("Crystal facet",v(1.8,3,1.8),turn*v(-.9,16.5,.9),crystal,mat.SmoothPlastic,false,turn,"CornerWedgePart")
+		part("Crystal facet",v(1.8,3,1.8),turn*v(-.9,16.5,.9),quarter%2==0 and mint or crystal,mat.SmoothPlastic,false,turn,"CornerWedgePart")
 	end
 end
 
@@ -317,6 +508,8 @@ local function rankings(root)
 	local header = part("Header",v(18,2,1.4),v(0,13.6,0),copper,mat.Metal,true)
 	inscription(header,"NEXUS  /  SERVER RANKS")
 	local readout = inscription(board,"Waiting for levels")
+	inscription(header,"NEXUS  /  SERVER RANKS",Enum.NormalId.Back)
+	local reverse = inscription(board,"Waiting for levels",Enum.NormalId.Back)
 	local function refresh(exclude)
 		local rows = {}
 		for _, player in Players:GetPlayers() do
@@ -335,6 +528,7 @@ local function rankings(root)
 			lines[i] = string.format("%d    %s    Lv %d",i,row.name,row.level)
 		end
 		readout.Text = #lines > 0 and table.concat(lines,"\n") or "Waiting for levels"
+		reverse.Text = readout.Text
 	end
 	local listeners = {}
 	local function watch(player)
@@ -437,8 +631,8 @@ return function(parent)
 	rookieCourt(root,parent.Parent)
 	fountainCrown(root,parent.Parent)
 	fountainWater(root,parent.Parent)
-	arcade(root,"BeamAtelier","BEAM ATELIER","Style",-233,-215,3,copper)
-	arcade(root,"ColourHouse","COLOR HOUSE","Shop",-315,-193,2,rgb(112,151,140))
+	arcade(root,"BeamAtelier","BEAM ATELIER","Screams",-233,-215,3,copper)
+	arcade(root,"ColourHouse","COLOR HOUSE","Style",-315,-193,2,rgb(112,151,140))
 	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))
 	rankings(root)
 	return root

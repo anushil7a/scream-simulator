@@ -47,6 +47,10 @@ local saveMode='ownership';local Profiles={Save=function()return saveMode=='ok',
 checks='''
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local function frame()return notifications:Step(.1,true)end
+local function showMilestone()
+ check(frame()==s.milestone and notifications.active.key=='beamUnlock','Unlock was trapped behind a receipt')
+ for i=1,41 do frame() end
+end
 local function hasSave()
  if notifications.active and notifications.active.key=='save' then return true end
  for _,e in ipairs(notifications.pending)do if e.key=='save' then return true end end
@@ -171,11 +175,12 @@ do
  notify(arming,false,'voice');frame()
  s.canSave=true;s.milestone='Level 2'
  state(p,reward,nil,false,'trainingReceipt')
+ showMilestone()
  check(frame()==reward and notifications.active.key=='trainingReceipt','Training receipt waited behind routine guidance or a milestone')
  check(notifications.pending[1].text==arming,'The interrupted voice message was discarded')
  s.data.xp+=48
  state(p,reward,nil,false,'trainingReceipt')
- check(#notifications.pending==3,'Equal training receipts were merged')
+ check(#notifications.pending==2,'Equal training receipts were merged')
  s.canSave=false
  state(p,saving,nil,true,'save')
  check(frame()==saving,'Training receipt outranked the save warning')
@@ -187,10 +192,11 @@ do
  notify('Routine guidance',false,'voice');frame()
  s.canSave=true;s.milestone='Level 20'
  state(p,reward,nil,false,'bossReceipt')
+ showMilestone()
  check(frame()==reward and notifications.active.key=='bossReceipt','Boss payout waited behind routine guidance or a milestone')
  s.data.xp+=100
  state(p,reward,nil,false,'bossReceipt')
- check(#notifications.pending==3,'Equal boss receipts were merged')
+ check(#notifications.pending==2,'Equal boss receipts were merged')
  s.canSave=false
  state(p,saving,nil,true,'save')
  check(frame()==saving,'Boss payout outranked the save warning')
@@ -202,6 +208,7 @@ do
  s.data.coins=135;s.data.megaphoneOwned=false;s.canSave=true;s.milestone='Gear receipt milestone'
  notify('Routine guidance',false,'voice');frame()
  gearAction(p,s,'Megaphone','buy')
+ showMilestone()
  check(frame()==receipt and notifications.active.key=='gearReceipt','Gear purchase confirmation waited behind routine guidance')
  local pending=#notifications.pending
  gearAction(p,s,'Megaphone','buy')

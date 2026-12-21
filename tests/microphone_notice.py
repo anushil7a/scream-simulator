@@ -21,8 +21,8 @@ setup=r'''
 local checks=0;local function check(ok,msg)assert(ok,msg);checks+=1 end
 local UDim2={new=function(xs,xo,ys,yo)return {X={Scale=xs or 0,Offset=xo or 0},Y={Scale=ys or 0,Offset=yo or 0}}end,fromOffset=function(x,y)return {X={Offset=x},Y={Offset=y}}end}
 local Vector2={new=function(x,y)return {X=x,Y=y}end,zero={X=0,Y=0}}
-local Color3={fromRGB=function(...)return {...}end};local Enum={Font={GothamMedium=1},PreferredInput={Touch="touch",Gamepad="gamepad",KeyboardAndMouse="keyboard"}}
-local gui={AbsoluteSize={X=390}};local micPanel={};local muted={};local gold={};local panel={}
+local Color3={fromRGB=function(...)return {...}end};local Enum={Font={GothamMedium=1,GothamBlack=2,GothamBold=3},TextXAlignment={Right=1},PreferredInput={Touch="touch",Gamepad="gamepad",KeyboardAndMouse="keyboard"}}
+local gui={AbsoluteSize={X=390,Y=600}};local micPanel={};local muted={};local gold={};local panel={}
 local content={Size={X={Offset=-40}},children={},CanvasPosition={X=0,Y=0},AbsoluteCanvasSize={Y=1500},AbsoluteWindowSize={Y=400}}
 function content:GetChildren()return self.children end
 local cards,labels,buttons={}, {}, {};local destructions=0
@@ -33,7 +33,7 @@ end
 local function label(parent,text,size,pos,font,color)
  local t={Text=text,Size=size,Position=pos};table.insert(labels,t);if parent.labels then table.insert(parent.labels,t)end;return t
 end
-local function button(parent,name,text,size,pos,callback)local b={Text=text,call=callback};buttons[name]=b;return b end
+local function button(parent,name,text,size,pos,callback)local b={Text=text,call=callback,parent=parent,size=size,pos=pos};buttons[name]=b;return b end
 local measured={}
 local TextService={GetTextSize=function(_,text,size,font,dimensions)
  local height=math.ceil(#text*7.5/math.max(1,dimensions.X))*18;measured[text]=height;return {Y=height}
@@ -77,7 +77,14 @@ for _,automatic in ipairs({false,true})do
    render();flush()
    local safety,found
    for i,c in ipairs(cards)do if c.labels[1] and string.find(c.labels[1].Text,'VOICE SAFETY',1,true) then check(not safety,'Duplicate safety card');safety=c;found=i end end
-   check(safety~=nil,'VoiceSafety card missing');check(found==2,'Voice safety not directly after attack help')
+   check(safety~=nil,'VoiceSafety card missing');check(found>1 and cards[found-1].labels[1].Text:find(automatic and 'Beams start OFF' or 'Hold',1,true),'Voice safety not directly after attack help')
+   check(cards[1].Name=='AudioSettings' and cards[2].Name=='DisplaySettings','Controls hidden behind help')
+   check(buttons.AttackAudio.parent==cards[1] and buttons.GameplayAudio.parent==cards[1] and buttons.Volume.parent==cards[1],'Audio controls split up')
+   for name,b in pairs(buttons) do check(b.size.Y.Offset>=44,'Undersized setting '..name) end
+   local fx=buttons.ReducedFX
+   check(fx.parent==cards[2] and fx.Text=='OFF','Display state incorrect')
+   GuiService.MenuIsOpen=true;fx.call();GuiService.MenuIsOpen=false
+   check(fx.Text=='OFF','Settings changed behind Roblox menu')
    local text=safety.labels[1].Text
    for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats or hate speech','may restrict voice or your account','Roblox may record voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
    check(not string.find(text,'automatically banned',1,true) and not string.find(text,'we record',1,true),'Safety notice invents enforcement or recording')
@@ -110,6 +117,7 @@ for _,width in ipairs({390,1280,1920})do
   if c.labels[1] and c.labels[1].Text:find('HEADSET SETUP',1,true) then headset=c;break end
  end
  check(headset~=nil,'Controller headset guidance missing')
+ check(headset.Selectable and headset.Name=='SettingsHelp5','Headset card unreachable by controller')
  local text=headset.labels[1].Text
  for _,phrase in ipairs({'age-checked 13+','supported region','in-experience Settings','turn on Voice Chat','Join Voice','Unmute in Roblox and on your headset','then turn Beams on'})do
   check(text:find(phrase,1,true)~=nil,'Headset guidance missing: '..phrase)
@@ -136,7 +144,10 @@ if args.baseline:run(code,'VoiceSafety card missing')
 else:
  run(code)
  if args.negative_controls:
-  cases=[(assemble(settings_text=settings.replace('VOICE SAFETY','OTHER NOTICE')),'VoiceSafety card missing'),(assemble(settings_text=settings.replace('Stopping attacks does not mute voice','Stopping attacks mutes voice')),'Safety notice missing required distinction: Stopping attacks does not mute voice'),(assemble(info_text=info.replace('math.max(height or 70,fit)','height or 70')),'Safety card fails measured height growth'),(assemble(settings_text=settings.replace('Tap MENU to open the tabs or X to close them.','SHOP opens and closes the menu.')),'Settings control help disagrees with the menu launcher')]
+  cases=[(assemble(settings_text=settings.replace('c.Selectable=true','c.Selectable=false')),'Headset card unreachable by controller'),
+         (assemble(settings_text=settings.replace('UDim2.fromOffset(chip,44)','UDim2.fromOffset(chip,38)')),'Undersized setting'),
+         (assemble(settings_text=settings.replace('if GuiService.MenuIsOpen then return end','')),'Rendering safety notice must not send a server action'),
+         (assemble(settings_text=settings.replace('VOICE SAFETY','OTHER NOTICE')),'VoiceSafety card missing'),(assemble(settings_text=settings.replace('Stopping attacks does not mute voice','Stopping attacks mutes voice')),'Safety notice missing required distinction: Stopping attacks does not mute voice'),(assemble(info_text=info.replace('math.max(height or 70,fit)','height or 70')),'Safety card fails measured height growth'),(assemble(settings_text=settings.replace('Tap MENU to open the tabs or X to close them.','SHOP opens and closes the menu.')),'Settings control help disagrees with the menu launcher')]
   cases.append((assemble(settings_text=settings.replace('age-checked 13+ Roblox account','Roblox account')),'Headset guidance missing: age-checked 13+'))
   for changed,message in cases:
    assert changed!=code,'Mutation missing: '+message

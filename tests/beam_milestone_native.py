@@ -23,7 +23,7 @@ local helixTintLerps=0
 local lerpTint=Colors.Lerp
 function Colors:Lerp(color,alpha)
  tintLerps+=1
- if alpha==.22 or alpha==.42 then helixTintLerps+=1 end
+ if alpha==.08 or alpha==.24 then helixTintLerps+=1 end
  return lerpTint(self,color,alpha)
 end
 local objects={}
@@ -77,7 +77,7 @@ local function emitter(parent)
  e.Speed=NumberRange.new(1,3);return e
 end
 local starter=make('Folder','StarterBeam',templates)
-local p=make('Part','Part',starter);beam(p,1.5);beam(p,.7)
+local p=make('Part','Part',starter);beam(p,1.5,'Beam11');beam(p,.7,'Beam6');beam(p,1.5,'Beam112');beam(p,1.5,'Beam91')
 local a=make('Attachment','Attachment',p);emitter(a)
 local e=make('Part','Part1',starter);emitter(make('Attachment','Attachment',e))
 local fire=make('Folder','FireBeam',templates)
@@ -117,9 +117,32 @@ local checks=0
 local function check(v,m)assert(v,m);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.00001 end
 local manager=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy)
+-- Production widths grow between unlocks. The rendered shaft grows only at milestones.
+do
+ local rig=Visuals.Create()
+ for _,own in {true,false} do
+  for level=1,100 do
+   local width=4+3*(level-1)/99
+   local scale=1.3^math.floor(level/10)
+   Visuals.Update(rig,Vector3.zero,Vector3.zAxis,40,width,color,level,false)
+   Visuals.Animate(rig,rig.born+.6,Vector3.zero,false,true,false,false,false,nil,own)
+   local widest=0
+   for _,entry in rig.vfx.beams do
+    local beam=entry.inst
+    if beam.Enabled then widest=math.max(widest,beam.Width0,beam.Width1) end
+   end
+   check(near(widest,.75*scale),'Visible ribbon missed 30% tier step at '..level)
+   check(near(rig.parts[3].Size.Y,(own and .175 or .125)*scale),'Spine missed 30% tier step at '..level)
+   check(rig.width==width,'Cosmetic scale changed hit width')
+   Visuals.Animate(rig,rig.born+.7,Vector3.zero,true,true,false,false,false,nil,own)
+   check(near(rig.parts[3].Size.Y,.040625*scale),'Quiet spine missed 30% tier step at '..level)
+  end
+ end
+ Visuals.Destroy(rig);Visuals.Clear()
+end
 for _,width in ipairs({1,7})do
  local prior=0
- for _,level in ipairs({1,10,20,40,50,60,70,80,90,100})do
+ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100})do
   -- Same actual manager update contract used for local and remote SustainedBeam.
   for _,id in ipairs({11,22})do
    manager:Update(id,0,Vector3.zero,Vector3.zAxis,40,width,color,level,false)
@@ -147,6 +170,15 @@ for _,width in ipairs({1,7})do
      check(not descendant:IsA('Beam') or descendant.Texture~=unavailableSlash,
       'Unavailable FireBeam slash remained in the cloned render tree')
     end
+    local initial={}
+    for i,e in v.slashes do initial[i]=e.inst.Attachment0.Position end
+    Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
+    for i,e in v.slashes do
+     local a,b=e.inst.Attachment0.Position,e.inst.Attachment1.Position
+     check(math.abs(initial[i].X-a.X)>.001,'Fire slash frozen at fixed aim')
+     check(near(b.X-a.X,40*.16) and math.max(math.abs(a.X),math.abs(b.X))<20,'Fire slash separated or overshot')
+    end
+    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
     local sourceFailed=0
     for _,sourceSlash in ipairs(fireLeft:GetChildren()) do
      if sourceSlash.Texture==unavailableSlash then sourceFailed+=1 end
@@ -162,7 +194,7 @@ for _,width in ipairs({1,7})do
     end
    end
    local widest=0;for _,entry in ipairs(v.beams)do widest=math.max(widest,entry.inst.Width0,entry.inst.Width1)end
-   check(near(widest,width*.6*StyleSource.WidthScale(level,false)),'native milestone width lost')
+   check(near(widest,.75*1.3^math.floor(level/10)),'native milestone width lost')
    if id==11 then check(widest>prior,'native decade did not grow');prior=widest end
    local spec=StyleSource.Detail(level,false,0)
    check(#r.parts==5+spec.rings*(spec.waveSegments or 10)+2*(spec.forkSegments or 0)+spec.strands*12+spec.sparks,'native part recipe mismatch')
@@ -171,6 +203,12 @@ for _,width in ipairs({1,7})do
     if i>5 then check(part.LocalTransparencyModifier==0,'native hides milestone decoration')end
    end
    if level<40 then
+    for _,entry in ipairs(v.beams) do
+     local beam=entry.inst
+     local k=beam.Transparency.Keypoints
+     check(k[1].Value==1 and k[#k].Value==1 and k[2].Value<.5 and beam.Width1<beam.Width0*.3,
+      'Starter ribbon retained a square cut')
+    end
     for _,entry in ipairs(v.beams) do check(entry.inst.LightEmission==.2,'Early near-template glow washed out the tint') end
    end
    if spec.waveSegments then
@@ -193,6 +231,9 @@ for _,width in ipairs({1,7})do
      check(e.inst.LockedToPart and e.inst.Brightness==.75,'Particle drift or overexposure')
     end
     for _,b in ipairs(v.beams)do
+     local opacity=b.isCore and .45 or .28
+     local k=b.inst.Transparency.Keypoints
+     check(near(k[1].Value,1-.9*opacity) and near(k[2].Envelope,.1*opacity),'High-tier mist washed out the arcs or faded the core')
      check(b.inst.LightEmission==(if b.inst.Name=='Beam1' then .4 else .18),'High-tier ribbon contrast lost')
      check(b.inst.Brightness==(if b.inst.Name=='CoreSpine' then 1.35 else .65),'Lost imported glare limits')
     end
@@ -212,7 +253,9 @@ for _,width in ipairs({1,7})do
    for i=1,5 do sizes[i]=r.parts[i].Size end
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false,true)
    check(#r.parts==5 and r.vfx.root==root,'Crowded mode lost the core rig or retained decoration')
-   local crowdedScale=StyleSource.WidthScale(level,true)*.55/StyleSource.WidthScale(level,false)
+   local coreMax=0
+   for i,entry in ipairs(v.beams) do if entry.isCore then coreMax=math.max(coreMax,unpack(widths[i])) end end
+   local crowdedScale=widest*.55/coreMax
    for i,entry in ipairs(v.beams)do
     check(entry.inst.Enabled==entry.isCore,'Crowded mode hid a core or kept a secondary template')
     check(near(entry.inst.Width0,widths[i][1]*crowdedScale) and near(entry.inst.Width1,widths[i][2]*crowdedScale),
@@ -221,22 +264,43 @@ for _,width in ipairs({1,7})do
    end
    local first=r.parts[1]
    if level>=80 then
-    local expectedSpan=if level<90 then .45 elseif level<100 then .7 else 1.15
-    local expectedRadius=width*(.24+spec.tier*.012)*StyleSource.WidthScale(level,true)*.72
-    local diamond=level>=90 and level<100
-    check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
-      and near(first.Size.X,expectedSpan) and near(first.Size.Y,expectedRadius/(diamond and math.sqrt(2) or 1))
-      and first.Shape==(diamond and Enum.PartType.Block or Enum.PartType.Cylinder) and first.Color==color,
-     'Crowded high-tier launch collar missing, oversized or emissive')
-    local size=first.Size
-    Visuals.Animate(r,r.born+.65,Vector3.zero,false,true,false,true)
-    check(near(first.Size.Y,size.Y),'Crowded collar pulses')
+    local eye=vec(12,0,0)
+    local function inspect(time)
+     Visuals.Animate(r,r.born+time,eye,false,true,false,true)
+     check(#r.parts==5 and r.parts[3].CFrame.Target.Z==40,'Lost crowded core')
+     local tips={}
+     for _,i in {1,2,4,5} do
+      local p=r.parts[i]
+      check(p.LocalTransparencyModifier==0 and p.Material==Enum.Material.SmoothPlastic
+       and p.Shape==Enum.PartType.Block and p.Color==color and p.Transparency<.5,
+       'Crowd accents hidden, emissive or untinted')
+      local tip=p.CFrame.Target
+      for _,point in {tip,p.CFrame.Position*2-tip} do
+       check(point.Z>=0 and point.Z<=40 and vec(point.X,point.Y,0).Magnitude+p.Size.Y*.5<=width*.36,
+        'Crowd accent escaped beam')
+      end
+      tips[i]=tip
+     end
+     check(math.abs(tips[1].Y)>width*.17 and tips[1].Y*tips[4].Y<0,'Crowd accent hidden by shaft')
+     if level==80 then
+      check(tips[1].Z<17 and tips[4].Z>23,'Twin crests merged')
+     elseif level==90 then
+      check(near(tips[1].Z,tips[4].Z) and (tips[2]-tips[5]).Magnitude<.001,'Lance failed to converge')
+     else
+      check(tips[1].Y*tips[2].Y<0 and tips[4].Y*tips[5].Y<0,'Finale lost crossing')
+     end
+     return tips[1]
+    end
+    check(near(r.parts[3].Size.Y,.125*1.3^(level/10)),'Crowd progression lost spine widths')
+    local before=inspect(.1)
+    check((before-inspect(.4)).Magnitude>.02,'Crowd accents frozen')
    else
     check(first.LocalTransparencyModifier==1,'Crowded starter or mid-tier shell became visible')
-   end
-   for i=level>=80 and 2 or 1,5 do
-    check(near(r.parts[i].Size.X,sizes[i].X) and near(r.parts[i].Size.Y,sizes[i].Y)
-     and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
+    for i=1,5 do
+     check(near(r.parts[i].Size.X,sizes[i].X) and near(r.parts[i].Size.Y,sizes[i].Y)
+      and near(r.parts[i].Size.Z,sizes[i].Z),'Crowded mode changed pooled beam dimensions')
+    end
+    check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    end
    for _,entry in ipairs(v.emitters)do check(not entry.inst.Enabled,'Crowded mode kept particles')end
    if level<40 and width==7 then
@@ -244,7 +308,6 @@ for _,width in ipairs({1,7})do
      check(entry.inst.LightEmission==entry.baseLightEmission,'Crowded starter retained altered glow')
     end
    end
-   check(r.parts[4].Transparency==.95,'Crowded mode retained the opaque endpoint lens')
    Visuals.Animate(r,r.born+.6,Vector3.zero,false,true,false)
    check(#r.parts>5 and r.parts[4].Transparency==.58 and r.parts[1].LocalTransparencyModifier==1,
     'Crowded mode did not restore after overlap')
@@ -258,6 +321,11 @@ for _,width in ipairs({1,7})do
     if mode[3]==0 then
      check(root.Parent==nil and r.parts[2].LocalTransparencyModifier<1,'Quiet comfort retained template glare or hid the shaft')
      local first=r.parts[1]
+     if level>=80 and first.Shape==Enum.PartType.Cylinder then
+      local z=first.CFrame.Position.Z
+      Visuals.Animate(r,r.born+.93,Vector3.zero,mode[1],true,mode[2],true)
+      check(near(first.CFrame.Position.Z,z),'Reduced motion moved the band')
+     end
      if level>=80 then
       check(first.LocalTransparencyModifier==0 and first.Material==Enum.Material.SmoothPlastic
        and near(first.Size.X,if level<90 then .45 elseif level<100 then .7 else 1.15)
@@ -271,7 +339,7 @@ for _,width in ipairs({1,7})do
      for _,entry in ipairs(v.beams)do check(entry.inst.TextureSpeed==0 and entry.inst.Enabled==entry.isCore,'distance template motion')end
      for _,entry in ipairs(v.emitters)do check(not entry.inst.Enabled,'distance particles')end
      local widestFar=0;for _,entry in ipairs(v.beams)do if entry.inst.Enabled then widestFar=math.max(widestFar,entry.inst.Width0,entry.inst.Width1)end end
-     check(near(widestFar,width*.6*StyleSource.WidthScale(level,true)),'distance milestone width lost')
+     check(near(widestFar,.75*1.3^math.floor(level/10)),'distance milestone width lost')
     end
     local first=r.parts[1].Size.Y
     Visuals.Animate(r,r.born+1.4,vec(0,0,mode[3]),mode[1],true,mode[2])
@@ -291,7 +359,28 @@ for _,width in ipairs({1,7})do
  end
  manager:Clear()
 end
--- A fresh fork needs no native root. An existing starter root is parked and reused at lower LOD.
+-- A wall can shorten an already visible shot during a crowded fight.
+do
+ local r=Visuals.Create()
+ for _,level in {80,90,100} do
+  for _,len in {40,.5,.01,.99,1} do
+   Visuals.Update(r,Vector3.zero,Vector3.zAxis,len,7,color,level,false)
+   Visuals.Animate(r,r.born+.2,vec(12,0,0),false,true,false,true)
+   local mark=r.parts[1]
+   if len<1 then
+    check(#r.parts==5 and mark.LocalTransparencyModifier==0 and mark.Color==color and mark.Size.X<=len
+     and mark.Shape==(level==90 and Enum.PartType.Block or Enum.PartType.Cylinder)
+     and r.parts[3].LocalTransparencyModifier==.25,'Short crowded shot lost its collar')
+   else
+    check(#r.parts==5 and mark.Shape==Enum.PartType.Block and r.parts[2].LocalTransparencyModifier==0,
+     'Crowd accents did not restore as the shot extended')
+   end
+  end
+ end
+ Visuals.Destroy(r)
+ Visuals.Clear()
+end
+-- Keep the tapered energy core on the two close arcs through tier and detail changes.
 for _,width in ipairs({1,7})do
  local r=Visuals.Create()
  local function update(level) Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,width,color,level,false) end
@@ -299,16 +388,21 @@ for _,width in ipairs({1,7})do
   Visuals.Animate(r,r.born+.6,viewer or Vector3.zero,quiet,true,false,crowded,guard)
  end
  update(30);animate()
- check(r.vfx==nil and #r.parts==29,'Fork started a covering native column')
- check(r.parts[1].Transparency==1 and r.parts[2].Transparency==1
-  and r.parts[3].Color==color and r.parts[3].LocalTransparencyModifier==0,'Fork channel retained a broad or whitened shaft')
+ check(r.vfx and r.vfx.root.Parent==workspace and #r.parts==29,'Fork lost the moving core')
+ local function checkRibbons(quake)
+  for _,entry in ipairs(r.vfx.beams) do
+   local beam=entry.inst
+   check(beam.Enabled==(not quake or beam.Name~='Beam6') and beam.TextureSpeed~=0,'Wrong moving ribbons for fork')
+  end
+ end
+ checkRibbons(true)
  local lead=r.parts[11]
  local t=lead.CFrame.Target;local size=lead.Size;local tint=lead.Color
- update(20);animate()
+ update(20);animate();checkRibbons(false)
  local v=r.vfx
  check(v and v.root.Parent==workspace,'Regular lower tier did not restore native column')
- update(30);animate()
- check(v.root.Parent==nil and r.vfx==v and #r.parts==29,'Fork did not detach cached native column')
+ update(30);animate();checkRibbons(true)
+ check(v.root.Parent==workspace and r.vfx==v and #r.parts==29,'Fork replaced its cached starter core')
  local actual=r.parts[11]
  check(near(t.X,actual.CFrame.Target.X) and near(t.Y,actual.CFrame.Target.Y)
   and near(size.Y,actual.Size.Y) and near(tint.R,actual.Color.R) and near(tint.G,actual.Color.G)
@@ -322,7 +416,7 @@ for _,width in ipairs({1,7})do
  animate(vec(0,width*.66,12),false,false,true)
  check(v.root.Parent==nil and #r.parts==4 and r.proximityQuiet,'Close camera retained fork streams')
  animate()
- check(v.root.Parent==nil and #r.parts==29,'Fork did not restore after quiet mode')
+ check(v.root.Parent==workspace and #r.parts==29,'Fork did not restore after quiet mode')
  Visuals.Destroy(r)
 end
 local writes=0
@@ -379,7 +473,7 @@ Visuals.Animate(r,r.born+.83,Vector3.zero,false,true,false)
 local visibleParts=#r.parts+#r.contact.parts
 local warmTintLerps=tintLerps
 check(writes==visibleParts,'Procedural transparency was written more than once per part')
-check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.25
+check(r.parts[1].LocalTransparencyModifier==1 and r.parts[3].LocalTransparencyModifier==.58
  and r.contact.parts[1].LocalTransparencyModifier==0,'Beam transparency did not settle to its native values')
 for _,reset in ipairs(restore) do reset() end
 local tint=Color3.fromRGB(32,235,88)
@@ -388,7 +482,7 @@ local light=tint:Lerp(Color3.fromRGB(245,252,255),.32)
 local baseLight=base:Lerp(Color3.fromRGB(245,252,255),.32)
 local function sameColor(a,b)return near(a.R,b.R) and near(a.G,b.G) and near(a.B,b.B) end
 local pale=Color3.fromRGB(245,252,255)
-local railWarm,railBright=tint:Lerp(pale,.22),tint:Lerp(pale,.42)
+local railWarm,railBright=tint:Lerp(pale,.08),tint:Lerp(pale,.24)
 local priorWarm=r.parts[26].Color
 helixTintLerps=0
 Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,7,tint,100,false)
@@ -480,6 +574,9 @@ for _,len in ipairs({40,.1,3.5,40}) do
  end
  for _,entry in ipairs(clipped.vfx.slashes) do
   local cap=math.min(5*.22,len*.08)
+  for _,a in {entry.inst.Attachment0,entry.inst.Attachment1} do
+   check(math.abs(a.Position.X)<=len*.5,'Fire slash past wall')
+  end
   check(near(entry.inst.CurveSize0,cap*15/23) and near(entry.inst.CurveSize1,-cap),
    'Clipping or extending the shaft left a stale ribbon curve')
  end
@@ -519,7 +616,7 @@ for _,level in ipairs({10,50,100}) do
   check(sameColor(b.Color.Keypoints[1].Value,entry.isCore and base or baseLight),'Reused cast retained old tint')
   if b.Enabled then widest=math.max(widest,b.Width0,b.Width1) end
  end
- check(near(widest,5*.6*StyleSource.WidthScale(level,true)),'Reused cast retained old width')
+ check(near(widest,.75*1.3^math.floor(level/10)),'Reused cast retained old width')
  check(not emitter.Enabled,'Reused cast retained active particles at distance')
  if level==50 then
   local mesh=old.meshes[1].inst
@@ -584,6 +681,20 @@ for _,level in ipairs({60,100}) do
  check(#rig.parts==0 and #rig.contact.parts==0 and first.Parent==nil,'Distance cull left geometry attached')
  tick(2.1,Vector3.zero)
  check(#rig.parts==count and beamMounts==initial+1+contactCount+count,'Pooled beam did not fully remount')
+ for _,own in {true,false} do
+  local farEye=vec(0,0,400)
+  local avatar=own and Vector3.zero or vec(0,0,35)
+  Visuals.Animate(rig,rig.born+2.2,farEye,false,false,false,false,not own,avatar,own)
+  check(#rig.parts==4 and not rig.vfx.root.Parent,'Zoom hid nearby attack or left effects active')
+  Visuals.Animate(rig,rig.born+2.3,farEye,true,false,false,false,not own,avatar,own)
+  check(#rig.parts==4,'Zoom hid reduced attack')
+  local shell=rig.parts[1]
+  check(shell.LocalTransparencyModifier==0 and shell.Transparency<=.3 and shell.Size.Y<=7,'Zoom left a faint or oversized shell')
+  Visuals.Animate(rig,rig.born+2.4,farEye,false,false,false,false,true,vec(0,0,111))
+  check(#rig.parts==0,'Zoom restored out-of-range attack')
+  tick(2.5,Vector3.zero)
+  check(#rig.parts==count and rig.vfx.root.Parent,'Zoom did not restore detail')
+ end
  Visuals.Destroy(rig);Visuals.Clear()
 end
 do
@@ -625,6 +736,20 @@ def run(source):
  finally:path.unlink()
 s=P.read_text();result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 controls=[
+ ('elseif i==1 and zoomedOut then','elseif false then','Zoom left a faint or oversized shell'),
+ ('if distance<=Style.DrawDistance or zoomedOut then','if distance<=Style.DrawDistance then','Zoom hid nearby attack'),
+ ('avatar and (rig.origin-avatar).Magnitude<=Style.FarDistance','avatar~=nil','Zoom restored out-of-range attack'),
+ ('fadeRibbons(vfx,.28,.45)','fadeRibbons(vfx,1,1)','High-tier mist washed out the arcs or faded the core'),
+ ('travel*math.sin(age*5-off.phase)','0','Fire slash frozen at fixed aim'),
+ ('length*.065,width*.85','length*.95,width*8.5','Fire slash separated or overshot'),
+ ('Style.VisualWidth(rig.level)*.10','width*.10','Crowd progression lost spine widths'),
+ ('then .58 else .25','then .25 else .25','Beam transparency did not settle to its native values'),
+ ('quietCollar or (crowdedHigh and length<1)','quietCollar','Short crowded shot lost its collar'),
+ ('local phase=age*4.6','local phase=0','Crowd accents frozen'),
+ ('width*(.215+(tier-8)*.018)','width*.8','Crowd accent escaped beam'),
+ ('side*.13+.045*wave','side*.01+.06*wave','Twin crests merged'),
+ ('(.716+.072*wave)','(.716+.072*wave+.01*side)','Lance failed to converge'),
+ ('-edge*.85','+edge*.85','Finale lost crossing'),
  ('emitter.LightEmission=.35','emitter.LightEmission=-5','Negative imported emission darkened high-tier sparks'),
  ('source.Name=="CoreFlow",.18','source.Name=="CoreFlow",.55','High-tier ribbon contrast lost'),
  ('if not particles and em.Enabled then em:Clear() end','if not particles and em.Enabled and showSecondary==false then em:Clear() end','Point-blank cutoff left live smoke'),
@@ -632,13 +757,13 @@ controls=[
  ('emitter.ZOffset=0','emitter.ZOffset=-7.46','Camera depth separated smoke from the beam'),
  ('width*.48/entry.maxSize','width*4.8/entry.maxSize','Particle envelope exceeded shaft budget'),
  ('local offsetWidth=math.min(width,length*.5)*.48','local offsetWidth=math.min(width,length*.5)','Imported lightning anchor stayed away from a clipped shaft'),
- ('suppressSecondary or (casterProfile and tier==10)','suppressSecondary','Caster finale kept overlapping native ribbons'),
- ('p.LocalTransparencyModifier=0\n    elseif i==1 then','p.LocalTransparencyModifier=1\n    elseif i==1 then','Native renderer hides or recolors a caster contour'),
+ ('age,casterProfile and tier==10)','age,false)','Caster finale kept overlapping native ribbons'),
+ ('p.LocalTransparencyModifier=0\n    elseif i==1 and zoomedOut then','p.LocalTransparencyModifier=casterProfile and 1 or 0\n    elseif i==1 and zoomedOut then','Native renderer hides or recolors a caster contour'),
  ('if part.Parent~=workspace then part.Parent=workspace end','part.Parent=workspace','Steady beam animations reparented visible geometry'),
  ('local offsetWidth=math.min(width,length*.5)','local offsetWidth=width','Imported lightning anchor stayed away from a clipped shaft'),
  ('if not entry.isCore then factor*=secondaryFit end','if not entry.isCore then factor*=1 end','Clipped wall hit retained an oversized decorative ribbon'),
  ('width*.22,length*.08','width*2.2,length*.8','Imported slash escaped the lightning envelope'),
- ('1-(1-kp.Value)*.12','kp.Value','Fire ribbon washed out lightning or lost its authored gradient'),
+ ('1-(1-kp.Value)*opacity','kp.Value','Fire ribbon washed out lightning or lost its authored gradient'),
  ('vfx.length~=length or vfx.width~=width','vfx.width~=width','Clipping or extending the shaft left a stale ribbon curve'),
  ('ringWidth,ringColor,ringAlpha','ringWidth,support and color:Lerp(black,.2) or color,ringAlpha','repeat tint calculations'),
  ('if rig.helixTint~=color then','if true then','Unchanged equipped color repeated helix tint calculations'),
@@ -674,21 +799,23 @@ controls=[
  ('for _,vfx in pairs(spareVfx) do vfx.root:Destroy() end','for _,vfx in pairs(spareVfx) do end','Clear left an idle imported root'),
  ('source.Name=="CoreSpine" or source.Name=="CoreFlow"','#vfx.beams<2','Hollow Purple chose core layers by sibling order'),
  ('elseif i==2 and hasVfx then','elseif partKind[p]=="detail" or (i==2 and hasVfx) then','native hides milestone decoration'),
- ('p.LocalTransparencyModifier=launchCollar and 0 or 1','p.LocalTransparencyModifier=1','Crowded high-tier launch collar missing, oversized or emissive'),
- ('local launchCollar=quietCollar or crowdedCollar','local launchCollar=quietCollar',
-  'Crowded high-tier launch collar missing, oversized or emissive'),
- ('local crowdedCollar=isRoblox and detailed and high and suppressSecondary','local crowdedCollar=isRoblox and detailed and suppressSecondary',
-  'Crowded starter or mid-tier shell became visible'),
+ ('p.LocalTransparencyModifier=launchCollar and 0 or 1','p.LocalTransparencyModifier=1','Quiet high-tier launch collar missing'),
+ ('if crowdedSignature or casterProfile','if false or casterProfile','Crowd accents hidden, emissive or untinted'),
+ ('detailed and high and suppressSecondary','detailed and suppressSecondary','Crowded starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet','Quiet starter or mid-tier shell became visible'),
  ('local quietCollar=quiet and high and distance<=Style.FarDistance','local quietCollar=quiet and high',
   'Past the detail distance, a quiet beam must not render the collar'),
- ('wScale=width*importedWidthFraction*scale/widest','wScale=width*importedWidthFraction/widest','native milestone width lost'),
+ ('wScale=Style.VisualWidth(rig.level)*importedWidthFraction/widest','wScale=width*importedWidthFraction/widest','Visible ribbon missed 30%'),
+ ('if entry.inst.Enabled then widest','if true then widest','Visible ribbon missed 30%'),
+ ('quiet and .13 or .35','quiet and .13 or .13','Spine missed 30%'),
+ ('quiet and .13 or .35','quiet and .35 or .35','Quiet spine missed 30%'),
  ('local quiet=reduced or rig.reduced or contactReduced','local quiet=reduced or rig.reduced','quiet native retained dynamic parts'),
  ('b.TextureSpeed=far and 0 or entry.baseTextureSpeed','b.TextureSpeed=entry.baseTextureSpeed','distance template motion'),
  ('if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end','if false then end','Quiet comfort retained template glare'),
- ('local hasVfx=not quiet and not fork and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
- ('if quiet or fork then','if quiet then','Fork started a covering native column'),
- ('p.Color=fork and color or color:Lerp(white,.55)','p.Color=color:Lerp(white,.55)','Fork channel retained a broad or whitened shaft'),
+ ('local hasVfx=not quiet and rig.vfx~=nil','local hasVfx=rig.vfx~=nil','Quiet comfort retained template glare'),
+ ('if quiet then\n    if rig.vfx','if quiet or fork then\n    if rig.vfx','Visible ribbon missed 30%'),
+ ('styleId=="starter" then .22','styleId=="starter" then 1','Starter ribbon retained a square cut'),
+ ('Beam11=true,Beam91=true','Beam11=true,Beam91=false','Wrong moving ribbons for fork'),
  ('local showSecondary=not far and not suppressSecondary','local showSecondary=not far','Crowded mode hid a core or kept a secondary template'),
  ('local crowded=not far and suppressSecondary','local crowded=false','Crowded native texture retained the broad firing width'),
  ('local endAlpha=suppressSecondary and .95 or rig.contactPosition and .86 or .58','local endAlpha=.58','Crowded mode retained the opaque endpoint lens'),

@@ -9,24 +9,25 @@ def lower_stormbreak_facets(path):
     if source.count('id="IslandCore5",position=Vector3.new(380.0,-48,-10.0),size=Vector3.new(160,96,980)') != 1:
         raise ValueError("Stormbreak island shelf changed")
 
-    # Match the three rotated cliff slabs exactly by geometry, including their original height.
-    facets = (
-        ("CliffFacet5_2_480", 388, -44, 22),
-        ("CliffFacet5_3_480", 423, -50, 8),
-        ("CliffFacet5_4_480", 458, -47, 15),
-    )
-    for name, x, old_y, yaw in facets:
-        prefix = f'{{id="{name}",position=Vector3.new({x},{old_y},480),size=Vector3.new(39,87,29),'
-        suffix = f'collidable=true,rotation=Vector3.new(0,{yaw},0),material="SmoothPlastic"}},'
-        pattern = re.compile(re.escape(prefix) + r"[^\n]*" + re.escape(suffix))
-        if len(pattern.findall(source)) != 1:
-            raise ValueError(f"Stormbreak shoreline changed in {name}")
-        # Lower the existing top below the beach, retaining its footprint and buried bottom.
-        bottom = old_y - 87/2
-        top = -10
-        center, height = (bottom+top)/2, top-bottom
-        replacement = f'{{id="{name}",position=Vector3.new({x},{center},480),size=Vector3.new(39,{height},29),'
-        source = source.replace(prefix,replacement,1)
+    # Retain each south shelf's original slab spacing, depth and rotation.
+    rows = ((2, -332, 510, range(4, 6)), (3, -132, 525, range(7)),
+            (4, 98, 510, range(7)), (5, 318, 480, range(5)))
+    for shelf, first_x, z, indices in rows:
+        for index in indices:
+            name = f"CliffFacet{shelf}_{index}_{z}"
+            x = first_x + 35 * index
+            old_y, yaw = ((-50, 8), (-47, 15), (-44, 22))[index % 3]
+            prefix = f'{{id="{name}",position=Vector3.new({x},{old_y},{z}),size=Vector3.new(39,87,29),'
+            suffix = f'collidable=true,rotation=Vector3.new(0,{yaw},0),material="SmoothPlastic"}},'
+            pattern = re.compile(re.escape(prefix) + r"[^\n]*" + re.escape(suffix))
+            if len(pattern.findall(source)) != 1:
+                raise ValueError(f"Stormbreak shoreline changed in {name}")
+            # Lower the existing top below the beach, retaining its footprint and buried bottom.
+            bottom = old_y - 87/2
+            top = -10
+            center, height = (bottom+top)/2, top-bottom
+            replacement = f'{{id="{name}",position=Vector3.new({x},{center},{z}),size=Vector3.new(39,{height},29),'
+            source = source.replace(prefix,replacement,1)
     path.write_text(source, encoding="utf-8")
 
 
@@ -127,6 +128,15 @@ def apply(shared, server):
     lower_stormbreak_facets(shared / "CompactLayout.luau")
     blend_astral_approach(shared / "CompactLayout.luau")
     turn_astral_decor(server / "Map10FinishGeometry.luau")
+    # Keep the planter with the palms, out of the boat sightline from the road.
+    finish = server / "Map10FinishGeometry.luau"
+    source = finish.read_text(encoding="utf-8")
+    for name in ("CoastPlanter4", "CoastPlanterSoil4", "CoastAgave4_0", "CoastAgave4_1", "CoastAgave4_2"):
+        marker = f'{{"{name}",Vector3.new(173,'
+        if source.count(marker) != 1:
+            raise ValueError(f"Changed outrigger planter in {name}")
+        source = source.replace(marker, f'{{"{name}",Vector3.new(160,')
+    finish.write_text(source, encoding="utf-8")
     omit_rows(shared / "CompactLayout.luau", '{id="',
               ["Crystal0","Crystal1","Crystal2","VolcanicRidge10","VolcanicRidge11"])
     omit_rows(server / "Map10FinishGeometry.luau", '{"',

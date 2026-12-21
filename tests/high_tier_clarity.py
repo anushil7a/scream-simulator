@@ -25,8 +25,8 @@ local function hierarchy(rig,spec,tint,age)
     local rail=math.ceil((i-collarEnd)/18)
     local t=((i-collarEnd-1)%18+1)/18
     local surge=.5+.5*math.cos(12*t-age*6+rail*math.pi)
-    local coreBlend=i<=collarEnd+18 and .22 or .42
-    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and near(p.Transparency,.14+.18*(1-surge)),
+    local coreBlend=i<=collarEnd+18 and .08 or .24
+    check(p.Material==Enum.Material.Neon and equal(p.Color,tint:Lerp(white,coreBlend)) and near(p.Transparency,.22+.18*(1-surge)),
      'Galactic rail hierarchy changed')
    else
     local strand=math.ceil((i-collarEnd)/12)
@@ -128,7 +128,7 @@ def main():
     source = support.VISUAL.read_text(encoding='utf-8-sig')
     old_visual = subprocess.check_output(['git','show',BASE+':src/StarterPlayer/StarterPlayerScripts/BeamVisuals.luau'],cwd=ROOT,text=True)
     old_style = subprocess.check_output(['git', 'show', BASE+':src/ReplicatedStorage/Shared/BeamStyle.luau'], cwd=ROOT, text=True)
-    old_visual = old_visual.replace('require(game:GetService("ReplicatedStorage").Shared.BeamStyle)', 'OldStyle')
+    old_visual = support.tier_dimensions(old_visual).replace('require(game:GetService("ReplicatedStorage").Shared.BeamStyle)', 'OldStyle')
     baseline = '\nlocal OldStyle=(function()\n' + old_style + '\nend)()\nlocal Baseline=(function()\n' + old_visual + '\nend)()\n'
     run(source, baseline)
     if args.negative_controls:
@@ -142,7 +142,7 @@ def main():
             ('t*13-age*8+phaseOffset', 't*13+phaseOffset', 'High-tier lightning hierarchy changed'),
             ('local strandColor=color:Lerp(black,.16)', 'local strandColor=color:Lerp(white,.8)', 'High-tier lightning hierarchy changed'),
             ('high and .55 or .3', 'high and .3 or .3', 'High-tier corona competed with contact'),
-            ('radius*(detailed and .10 or .28)', 'radius*(detailed and .11 or .28)', 'Original beam property changed'),
+            ('radius*(detailed and (ownCast and .35 or .25) or .28)', 'radius*(detailed and .11 or .28)', 'Original beam property changed'),
             ('rig.contactPosition-contactDir*.7', 'rig.contactPosition-contactDir*.6', 'Contact stroke left target front plane'),
             ('high and .7 or .18', '.18', 'High-tier body transparency stayed opaque'),
             ('high and .78 or .55', '.55', 'High-tier outer shell transparency stayed opaque'),

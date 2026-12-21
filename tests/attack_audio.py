@@ -6,6 +6,8 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root/'src/StarterPlayer/StarterPlayerScripts/AttackAudio.luau').read_text()
+position_source=(root/'src/StarterPlayer/StarterPlayerScripts/CombatAudioPosition.luau').read_text()
+source=source.replace('require(script.Parent:WaitForChild("CombatAudioPosition"))','(function()\n'+position_source+'\nend)()')
 setup = '''
 local RealMix=(function()
 __MIX__
@@ -324,8 +326,8 @@ for i,mode in ipairs({"load","calibration"}) do
  s.IsLoaded=mode=="calibration"
  mixer:Step(t+.4,.05,false,true)
  s.IsLoaded=true
- mixer:Step(t+.77,.25,false)
- mixer:Step(t+.79,.02,false)
+ mixer:Step(t+.57,.17,false)
+ mixer:Step(t+.59,.02,false)
  check(s.plays==1 and s.Volume==0,"Stale pulse started sustain after "..mode)
  mixer:Step(t+1.1,.25,false)
  check(h.anchor.destroyed and not mixer:Pulse(12,t+1.11,12,true,10,10,8),"Stale sustain replayed after timeout")
@@ -344,18 +346,132 @@ mixer:Step(213.73,.03,false)
 mixer:Step(213.75,.02,false)
 mixer:Step(213.78,.03,false)
 check(late.plays==1 and late.Volume==0,"Sustain started at or after cutoff")
-mixer:Destroy();check(nodes[1].destroyed,"Teardown leaked SoundGroup")
+-- A pending opener must also have a fresh pulse before it can become audible.
+for index,mode in ipairs({"starter", "recording", "fallback", "calibration"}) do
+ local t=220+index*2
+ local tier=mode=="starter" and 1 or 40
+ mixer:Clear()
+ check(mixer:Pulse(12,t,10,true,tier,10,9),"Opening fixture did not allocate")
+ local h=mixer.entries[12].sound
+ local s=h.sound
+ s.IsLoaded=mode=="calibration"
+ if mode=="fallback" then
+  mixer:Step(t+.23,.23,false)
+  check(s.SoundId==h.fallback.Asset and s.plays==0,"Opening fixture did not select fallback")
+ else
+  mixer:Step(t+.12,.12,false,mode=="calibration")
+ end
+ s.IsLoaded=true
+ mixer:Step(t+.35,.12,false)
+ check(s.plays==0 and s.Volume==0,"Stale pulse started opening after "..mode)
+ check(mixer:Pulse(12,t+.40,12,true,tier,10,9),"Fresh opening pulse rejected")
+ mixer:Step(t+.41,.06,false)
+ local asset=(mode=="starter" or mode=="fallback") and h.fallback.Asset or settings.AssetForLevel(tier)
+ check(s.plays==1 and s.SoundId==asset and s.Volume>0,"Fresh pulse lost opening tier after "..mode)
+end
+local function preparedCount()
+ local count=0
+ for _,node in ipairs(nodes) do
+  if node.class=="Sound" and node.Parent==soundService then
+   check(node.plays==0 and node.Volume==0 and not node.IsPlaying,"Prepared recording made sound")
+   count+=1
+  end
+ end
+ return count
+end
+do
+ local attackAudio=mixer
+ local data={sound="Equipped",level=99,devAccess=false,testBeamAvailable=true}
+ local capability=true
+ local remotes={GetAttribute=function()return capability end}
+ local Config={GetSound=function(id)return id=="Equipped" and {level=20} or {level=1} end}
+ local academy={layoutTestCommands=function()end}
+ local localFlightTools=false
+ local previewControls={}
+ local function clearTestAim()end
+ local testBeam={Stop=function()end}
+ local testAim,testAimHint={},{}
+ __PREPARE_CLIENT__
+ academy.refreshTesterTools()
+ local equipped=nodes[#nodes]
+ check(preparedCount()==1 and equipped.Parent==soundService and equipped.SoundId==settings.AssetForLevel(20),
+  "An unauthorized preview displaced or added to the equipped recording")
+ data.devAccess=true
+ academy.refreshTesterTools()
+ local preview=nodes[#nodes]
+ check(preparedCount()==2 and preview.SoundId==settings.AssetForLevel(90),"Preview did not prepare the temporary cast level")
+ local count=#nodes
+ academy.refreshTesterTools()
+ check(#nodes==count,"Unchanged State replaced prepared recordings")
+ data.level=29
+ academy.refreshTesterTools()
+ check(preparedCount()==1 and preview.destroyed and equipped.Parent==soundService,"Shared audio ID was retained twice")
+ data.level=100
+ academy.refreshTesterTools()
+ preview=nodes[#nodes]
+ capability=false
+ academy.refreshTesterTools()
+ check(preparedCount()==1 and preview.destroyed,"Capability revocation kept preview audio")
+ capability=true;data.testBeamAvailable=false
+ academy.refreshTesterTools()
+ check(preparedCount()==1,"Unavailable Test Beam prepared audio")
+ data.testBeamAvailable=true
+ academy.refreshTesterTools()
+ preview=nodes[#nodes]
+ mixer:SetLevel("LOW")
+ check(preparedCount()==2 and nodes[#nodes]==preview,"LOW replaced a prepared recording")
+ mixer:SetLevel("OFF")
+ check(preparedCount()==0 and preview.destroyed and equipped.destroyed,"OFF kept prepared audio")
+ data.sound="Starter"
+ academy.refreshTesterTools()
+ check(preparedCount()==0,"State prepared audio while OFF")
+ mixer:SetEnabled(true)
+ check(preparedCount()==1 and nodes[#nodes].SoundId==settings.AssetForLevel(100),"Turning sound back on did not restore current preview")
+ mixer:Clear()
+ check(mixer:Pulse(2,300,10,false,70),"Remote test cast failed")
+ check(preparedCount()==1,"Remote cast prepared a recording")
+end
+mixer:Destroy();check(nodes[1].destroyed and preparedCount()==0,"Teardown leaked SoundGroup or prepared audio")
+mixer:PrepareLocal(50,60)
+check(preparedCount()==0,"Destroyed adapter prepared audio")
 check(not mixer:Pulse(2,1,10,true),"Destroyed adapter recreated audio")
+do
+ local zoom=Audio.new()
+ local origin=vector.create(0,2,0)
+ local front=origin-vector.create(0,0,40)
+ local side=origin+vector.create(32,0,-24)
+ workspace.CurrentCamera={CFrame={Position=vector.create(126,2,168)},Focus={Position=origin}}
+ zoom:Pulse(1,0,origin,true,10,2,1)
+ zoom:Pulse(2,0,side,false,20,40,1)
+ zoom:Pulse(3,0,front,false,10,40,1)
+ zoom:Step(.15,.15,false)
+ local own,remote=zoom.entries[1].sound,zoom.entries[2].sound
+ local eye=workspace.CurrentCamera.CFrame.Position
+ local axis=vector.normalize(origin-eye)
+ check(vector.magnitude(own.anchor.Position-(eye+axis*14))<.001,"Zoom silenced own cast")
+ check(vector.magnitude(remote.anchor.Position-(eye+vector.normalize(side-eye)*40))<.001,"Zoom changed remote bearing or distance")
+ check(zoom.entries[2].position==side and not zoom:Pulse(4,.16,origin,false,30,71,1),"Zoom changed range admission")
+ workspace.CurrentCamera.CFrame.Position=vector.create(0,2,12)
+ zoom:Step(.17,.02,false)
+ check(zoom.entries[3].sound.anchor.Position==front,"Normal zoom boosted remote sound")
+ check(own.anchor.Position==origin and remote.anchor.Position==side and own.sound.plays==1,"Zoom return displaced or replayed cue")
+ workspace.CurrentCamera.CFrame.Position=vector.create(0,2,15)
+ zoom:Step(.19,.02,false)
+ check(zoom.entries[3].sound.anchor.Position==front+vector.create(0,0,1),"Small zoom caused a gain jump")
+ zoom:Destroy()
+end
 print("PASS "..checks.." actual attack audio adapter checks with mocked instances")
 '''
 mix = (root/'src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau').read_text()
 client = (root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 clip_branch = client[client.index(' if kind=="SustainedBeam" then'):client.index(' local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end')]
 clip_call = clip_branch.split("sustainedBeams:Remove(id);")[1].split(";return")[0]
+capability = client[client.index('function academy.testToolsAllowed()'):client.index('\ndevPanel=frame')]
+refresh_preview = client[client.index('  function academy.refreshTesterTools()'):client.index('  connectClient(remotes:GetAttributeChangedSignal("TestToolsAvailable")')]
 
-def run(mixer_source, clip=clip_call, audio_source=source):
+def run(mixer_source, clip=clip_call, audio_source=source, prepare_client=capability + refresh_preview):
     clip = clip.replace("attackAudio:", "mixer:").replace("os.clock()", "now")
-    fixture = checks.replace('__CLIP_CALL__', clip)
+    fixture = checks.replace('__CLIP_CALL__', clip).replace('__PREPARE_CLIENT__', prepare_client)
     with tempfile.NamedTemporaryFile(mode='w', suffix='.luau', prefix='.attack_audio_', dir=root/'tests', delete=False) as f:
         path = Path(f.name)
         f.write(setup.replace('__MIX__', mixer_source) + audio_source + fixture)
@@ -388,11 +504,34 @@ if '--negative-controls' in sys.argv:
         ('sound.Looped=true', 'sound.Looped=false', 'Bundled sound did not build a held, processed energy cue'),
         ('pitch=cue.StartSpeed+(cue.EndSpeed-cue.StartSpeed)*progress', 'pitch=cue.StartSpeed',
          'Fallback pulse restarted, exceeded mix or did not shape sustained playback'),
+        ('  if pulseAge>openingPulseWindow then return false end\n', '', 'Stale pulse started opening after starter'),
         (' or pulseAge>sustainPulseWindow', '', 'Stale pulse started sustain after load'),
         ('age>=sustainCutoff or pulseAge', 'age>sustainCutoff or pulseAge', 'Sustain started at or after cutoff'),
         ('return handle.everStarted end', 'return handle.started end', 'Sustain load lost recording retirement'),
     ):
         assert source.count(old) == 1, old
         result = run(mix, audio_source=source.replace(old, new))
-        assert result.returncode and diagnostic in result.stderr, result.stderr
-    print('PASS 6 fallback, sustain timing and recording retirement negative controls')
+        assert result.returncode and diagnostic in result.stderr, (diagnostic, result.stderr)
+    print('PASS 7 fallback, startup timing and recording retirement negative controls')
+    for old, new, diagnostic in (
+        ('not asset or prepared[asset]', 'not asset', 'Preview did not prepare the temporary cast level'),
+        ('local equipped=enabled and equippedAsset', 'local equipped=equippedAsset', 'OFF kept prepared audio'),
+        ('refreshPrepared(self.enabled) end', 'refreshPrepared(false) end', 'Turning sound back on did not restore current preview'),
+    ):
+        assert source.count(old) == 1, old
+        result = run(mix, audio_source=source.replace(old, new))
+        assert result.returncode and diagnostic in result.stderr, (diagnostic, result.stderr)
+    without_auth = refresh_preview.replace('allowed and data.testBeamAvailable==true and ', '')
+    result = run(mix, prepare_client=capability + without_auth)
+    assert result.returncode and 'An unauthorized preview displaced or added to the equipped recording' in result.stderr, result.stderr
+    print('PASS 4 prepared recording and preview authorization negative controls')
+    for old, new, error in (
+        ('if depth>limit then', 'if false then', 'Zoom silenced own cast'),
+        ('math.max(14,distance,depth-extra)', '14', 'Zoom changed remote bearing or distance'),
+        ('if extra>0 then', 'extra=500 if true then', 'Normal zoom boosted remote sound'),
+        ('14,distance,depth-extra', '14,distance', 'Small zoom caused a gain jump'),
+    ):
+        assert source.count(old)==1
+        result=run(mix,audio_source=source.replace(old,new))
+        assert result.returncode and error in result.stderr, (error,result.stderr)
+    print('PASS 4 zoom audio negative controls')

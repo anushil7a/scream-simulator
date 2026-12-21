@@ -108,6 +108,15 @@ for _,tag in {"HallTravelPortal","CityTravelPortal"} do
  table.insert(connections,tags:GetInstanceRemovedSignal(tag):Connect(remove))
  for _,prompt in tags:GetTagged(tag) do add(prompt) end
 end
+-- A camera beyond the near fade can still look through the iris at the player.
+local function blocksFocus(gate,camera)
+ local eye=gate.center:PointToObjectSpace(camera.CFrame.Position)
+ local target=gate.center:PointToObjectSpace(camera.Focus.Position)
+ if eye.Z*target.Z>=0 then return false end
+ local crossing=eye:Lerp(target,eye.Z/(eye.Z-target.Z))
+ return crossing.Magnitude<gate.radius+(gate.hidden and 1.5 or 1)
+end
+
 local elapsed=0
 table.insert(connections,run.Heartbeat:Connect(function(dt)
  elapsed+=dt
@@ -119,7 +128,7 @@ table.insert(connections,run.Heartbeat:Connect(function(dt)
  for _,gate in gates do
   local distance=(camera.CFrame.Position-gate.center.Position).Magnitude
   -- Clear the lens when backing into a portal, including in reduced motion.
-  local hidden=distance<gate.radius*(gate.hidden and 1.45 or 1.25)
+  local hidden=distance<gate.radius*(gate.hidden and 1.45 or 1.25) or blocksFocus(gate,camera)
   if hidden~=gate.hidden then
    gate.hidden=hidden
    for _,node in gate.model:GetDescendants() do

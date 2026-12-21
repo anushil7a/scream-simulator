@@ -34,9 +34,12 @@ function Presentation.NativePlayer(humanoid)
   pcall(function()if humanoid.HealthDisplayType==owned then humanoid.HealthDisplayType=original end end)
  end}
 end
-function Presentation.Boss(model,board,label)
+function Presentation.Boss(model,board,label,shortTitle)
  if board:FindFirstChild("LocalBossHealth") then return nil end
  local alive=true
+ local core=board.Parent
+ local originalOffset=board.SizeOffset
+ local ownedOffset=originalOffset
  local originalSize=board.Size
  local originalTop,originalDistance=board.AlwaysOnTop,board.MaxDistance
  local nameplateHeight=originalSize.Y.Offset
@@ -93,10 +96,63 @@ function Presentation.Boss(model,board,label)
   table.insert(connections,model:GetAttributeChangedSignal(name):Connect(refresh))
  end
  refresh()
- return {Destroy=function()
+ local height=nameplateHeight+14
+ local fullTitle,fullLabelSize=label.Text,label.Size
+ local ownedTitle,ownedLabelSize=fullTitle,fullLabelSize
+ local compact=false
+ local function fit(camera)
+  if board.SizeOffset~=ownedOffset then return end
+  -- A two-line title can clip on short screens even at the maximum safe drop.
+  local viewport=camera.ViewportSize
+  local short=shortTitle~=nil and viewport.X>viewport.Y and viewport.Y<=500
+  if short~=compact and board.Size==ownedSize and label.Text==ownedTitle and label.Size==ownedLabelSize then
+   compact=short
+   local rowY=compact and 32 or nameplateHeight
+   height=rowY+14
+   ownedSize=UDim2.new(originalSize.X.Scale,originalSize.X.Offset,originalSize.Y.Scale,height)
+   ownedTitle=compact and shortTitle or fullTitle
+   ownedLabelSize=compact and UDim2.new(1,-16,0,24) or fullLabelSize
+   label.Size=ownedLabelSize;label.Text=ownedTitle
+   row.Position=UDim2.fromOffset(8,rowY);status.Position=UDim2.new(.5,-65,0,rowY)
+   board.Size=ownedSize
+  end
+  local offset=originalOffset
+  if board.Enabled and vector.magnitude(camera.CFrame.Position-core.Position)<=ownedDistance then
+   local anchor=camera:WorldToViewportPoint(core.Position+board.StudsOffsetWorldSpace)
+   if anchor.Z>0 and anchor.Y<height+4 then
+    local body,visible=camera:WorldToViewportPoint(core.Position)
+    if visible then
+     -- The plate is bottom-anchored. Leave the lower half of the gap clear for the boss's head.
+     local needed=height+4-anchor.Y
+     local safe=(body.Y-anchor.Y)*.5
+     local drop=math.min(needed,safe)
+     local side=0
+     if compact then
+      -- Tall rigs can leave no space above the head. Keep the chosen side until there is clearance.
+      local prior=ownedOffset.X-originalOffset.X
+      if needed>safe or (prior~=0 and needed+10>safe) then
+       local width=originalSize.X.Offset
+       local left,right=anchor.X,viewport.X-anchor.X
+       local shift=viewport.X>=width*2.4+8 and .7 or .6
+       local room=width*(shift+.5)+4
+       if right>=room and (prior>=0 or left<room) then side=shift
+       elseif left>=room then side=-shift end
+       if side~=0 then drop=needed end
+      end
+     end
+     if drop>0 then offset=Vector2.new(originalOffset.X+side,originalOffset.Y-drop/height) end
+    end
+   end
+  end
+  if offset~=ownedOffset then ownedOffset=offset;board.SizeOffset=offset end
+ end
+ return {Fit=fit,Destroy=function()
   if not alive then return end;alive=false;stopTimer();disconnect(connections);row:Destroy();status:Destroy()
   pcall(function()
+   if board.SizeOffset==ownedOffset then board.SizeOffset=originalOffset end
    if board.Size==ownedSize then board.Size=originalSize end
+   if label.Text==ownedTitle then label.Text=fullTitle end
+   if label.Size==ownedLabelSize then label.Size=fullLabelSize end
    if board.AlwaysOnTop==false then board.AlwaysOnTop=originalTop end
    if board.MaxDistance==ownedDistance then board.MaxDistance=originalDistance end
   end)

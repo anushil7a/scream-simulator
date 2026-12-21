@@ -15,6 +15,8 @@ setup=setup.replace(' callback(assets[1],failAll and "Failure" or "Success")', '
  probe.IsLoaded=not failAll
  if callback then callback(probe.SoundId,failAll and "Failure" or "Success") end''')
 source=(R/'src/StarterPlayer/StarterPlayerScripts/BossAudio.luau').read_text()
+position_source=(R/'src/StarterPlayer/StarterPlayerScripts/CombatAudioPosition.luau').read_text()
+source=source.replace('require(script.Parent:WaitForChild("CombatAudioPosition"))','(function()\n'+position_source+'\nend)()')
 checks=r'''
 end)()
 local n=0;local function check(v,m)assert(v,m);n+=1 end
@@ -38,12 +40,12 @@ local spatial=0
 for _,sound in ipairs(nodes) do
  if sound.class=='Sound' and sound.Name=='BossCuePreload' then
   spatial+=1
+  check(sound.SoundGroup.Volume==4,'Boss emitter group gain changed')
   check(sound.Parent.Name=='LocalBossAudio' and sound.Parent.Parent==workspace and sound.RollOffMode==Enum.RollOffMode.InverseTapered,'Boss cue lost spatial routing')
   check(sound.RollOffMinDistance==38 and sound.RollOffMaxDistance==70,'Boss cue range misses combat ring')
  end
 end
-check(spatial==count and settings.TotalVolume*settings.GroupVolume<=.04 and settings.VoiceDuck<=.25,
- 'Boss emitter coverage or mix ceiling changed')
+check(spatial==count,'Boss emitter coverage changed')
 check(a:Play('metronome_tell_1',.25,42),'Sound instance preload did not unlock the cue')
 local lease=a.entries[1].handle
 check(lease.sound.plays==1,'Cached metronome failed to play its first tick')
@@ -69,10 +71,17 @@ for i,key in ipairs({'metronome_tell_1','golem_tell_1','ignis_tell_1','leviathan
  check(a.entries[i].handle.sound.playing,'Ready theme did not start immediately: '..key)
 end
 check(not a:Play('conductor_tell_1',1,42),'Global concurrency cap escaped')
-local gain=0;for _,e in ipairs(a.entries)do gain+=e.handle.sound.Volume end
-check(gain<=settings.TotalVolume+.000001,'Aggregate budget escaped')
-a:SetContext(true,false);a:Step(1,.1);gain=0;for _,e in ipairs(a.entries)do gain+=e.handle.sound.Volume end
-check(gain<=settings.TotalVolume*settings.VoiceDuck+.000001,'Voice duck missing')
+local function bossGain()
+ local gain=0
+ for _,e in ipairs(a.entries) do
+  local sound=e.handle.sound
+  gain+=sound.Volume*sound.SoundGroup.Volume
+ end
+ return gain
+end
+check(math.abs(bossGain()-.32)<.000001,'Boss mix missed 8x budget')
+a:SetContext(true,false);a:Step(1,.1)
+check(math.abs(bossGain()-.08)<.000001,'Voice duck missing')
 a:CancelTell('golem');check(#a.entries==3,'Canceled tell retained')
 a:SetEnabled(false);check(#a.entries==0 and not a:Play('conductor_tell_1',2,42),'Mute did not stop/reject')
 a:SetEnabled(true);a:SetContext(false,true);check(not a:Play('conductor_tell_1',2,42),'Calibration allowed playback')
@@ -144,6 +153,44 @@ for _,age in ipairs({.08,.16,.24,.32,.34,.42,.50,.58,.66,.68})do authored:Step(4
 check(original.SoundId=='rbxassetid://4444' and original.PlaybackSpeed==1.06 and original.plays==1,
  'Original override changed pitch or added generated ticks')
 authored:Destroy();custom.AssetId=''
+do
+ local origin=vector.create(0,2,0)
+ local root={Position=origin}
+ local player={Character={FindFirstChild=function(_,name)if name=="HumanoidRootPart" then return root end end}}
+ local zoom=Audio.new(player);loadJobs()
+ local eye=origin+vector.create(126,0,168)
+ local source=origin+vector.create(32,0,-24)
+ local camera={CFrame={Position=eye},Focus={Position=origin}}
+ workspace.CurrentCamera=camera
+ for i,kind in ipairs({"metronome_tell_1","ignis_impact_1"}) do
+  local now=50+i
+  check(zoom:Play(kind,now,source),"Zoom cue dropped")
+  local h=zoom.entries[1].handle
+  local function checkBearing()
+   local delta=source-camera.CFrame.Position
+   check(vector.magnitude(h.anchor.Position-(camera.CFrame.Position+vector.normalize(delta)*40))<.001,
+    "Boss cue lost zoom bearing or player distance")
+  end
+  checkBearing()
+  camera.CFrame.Position=origin+vector.create(210,0,0)
+  zoom:Step(now+.04,.04);checkBearing()
+  camera.CFrame.Position=origin+vector.create(0,0,12)
+  zoom:Step(now+.08,.04)
+  check(h.anchor.Position==source and h.sound.plays==1,"Zoom return moved or replayed boss cue")
+  camera.CFrame.Position=eye
+  root.Position=origin+vector.create(0,0,90)
+  zoom:Step(now+.12,.04)
+  check(h.anchor.Position==source,"Distant boss gain extended")
+  root.Position=origin
+  zoom:Step(now+.16,.04);checkBearing()
+  player.Character=nil
+  zoom:Step(now+.2,.04)
+  check(h.anchor.Position==source,"Lost character retained projected boss cue")
+  player.Character={FindFirstChild=function()return root end}
+  zoom:Clear()
+ end
+ zoom:Destroy()
+end
 print('PASS '..n..' actual boss adapter bounded-loading/mix checks')
 '''
 def run(text, expected=None):
@@ -159,10 +206,14 @@ def run(text, expected=None):
 run(setup+source+checks)
 if '--negative-controls' in sys.argv:
  for old,new,expected in (
+  ('handle.anchor.Position=audioPosition(workspace.CurrentCamera,handle.position,distance,Settings.Range)',
+   'handle.anchor.Position=handle.position','Boss cue lost zoom bearing or player distance'),
+  ('distance<=range','true','Distant boss gain extended'),
+  ('if handle.anchor then','if handle.anchor and (root or not player) then','Lost character retained projected boss cue'),
   ('PreloadAsync({sound}', 'PreloadAsync({asset}', 'Boss preload did not use a silent Sound instance'),
   ('math.min(2,math.floor', 'math.min(1,math.floor', 'Third tick missed .68'),
   (' and (not handle.lastAge or age-handle.lastAge<=.12)', '', 'A stalled tell caught up missed beats'),
-  ('local sound=emitter.sound\n  if emitter.anchor', 'local sound=Instance.new("Sound")\n  if emitter.anchor', 'Cached metronome failed to play its first tick'),
+  ('local sound=emitter.sound\n  sound.Name', 'local sound=Instance.new("Sound")\n  sound.Name', 'Cached metronome failed to play its first tick'),
   (' and not emitter.busy', '', 'Busy asset accepted a second lease or moved'),
   (' and emitter.sound.IsLoaded', '', 'Unloaded sound was queued for late playback'),
   ('#self.entries>=Settings.Limit', '#self.entries>Settings.Limit', 'Warning did not replace decorative impact'),
@@ -172,6 +223,9 @@ if '--negative-controls' in sys.argv:
  config=(R/'src/ReplicatedStorage/Shared/BossAudioConfig.luau').read_text()
  require='local original=require("../src/ReplicatedStorage/Shared/BossAudioConfig")'
  for old,new,expected in (
+  ('GroupVolume=4','GroupVolume=.5','Boss emitter group gain changed'),
+  ('TotalVolume=.08','TotalVolume=.14','Boss mix missed 8x budget'),
+  ('VoiceDuck=.25','VoiceDuck=1','Voice duck missing'),
   ('Spatial=true','Spatial=false','Boss cue lost spatial routing'),
   ('NearDistance=38','NearDistance=8','Boss cue range misses combat ring'),
   ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),
@@ -277,6 +331,7 @@ if '--negative-controls' in sys.argv:
 service=(R/'src/ServerScriptService/BossService.luau').read_text()
 assert 'phase(b,"Windup",startAt)' in service
 listener=(R/'src/StarterPlayer/StarterPlayerScripts/BossAttackAudio.client.luau').read_text()
+assert 'audio=Adapter.new(player)' in listener
 for key in ['BossAttackSerial','BossAttackAt','BossAttackImpactSerial','BossAttackImpactAt','BossAudioSuppressed','BossAudioEnabled']:assert key in listener
 print('PASS exact production Windup phase and audio-only metadata/preferences contract')
 

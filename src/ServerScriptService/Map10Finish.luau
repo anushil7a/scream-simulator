@@ -9,6 +9,7 @@ local grades={
  {"CliffFacet","Sandstone",nil},{"SideCliff","Sandstone",nil},
  {"AcademyPlateau","Sandstone",Color3.fromRGB(200,174,132)},
  {"CentralGardenTerrace","Grass",Color3.fromRGB(115,152,85)},
+ {"BeachVolleySand","Sand",Color3.fromRGB(208,174,126)},
  {"ShoreSand","Sandstone",nil},
  {"CoastalWalk","Concrete",Color3.fromRGB(212,207,189)},
  {"VolcanoPlateau","Basalt",Color3.fromRGB(65,58,63)},

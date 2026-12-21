@@ -4,6 +4,9 @@ local Settings=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared
 local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
 local isRoblox=typeof(game)=="Instance"
 local Audio={}
+-- Rising major arpeggio, then a short pickup and high tonic.
+local unlockPitches={.9,1.134,1.35,1.8,1.35,2.27,1.8}
+local unlockTimes={0,.13,.26,.39,.67,.80,.95}
 function Audio.new()
  local destroyed=false;local ready={}
  local group=Instance.new("SoundGroup");group.Name="QuietGameplayEffects";group.Volume=Settings.GroupVolume;group.Parent=SoundService
@@ -24,11 +27,21 @@ function Audio.new()
   sound.RollOffMode=Enum.RollOffMode.InverseTapered
   sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
   sound.SoundGroup=group;sound.Parent=parent
-  return {anchor=anchor,sound=sound}
+  return {anchor=anchor,sound=sound,unlock=kind=="BeamUnlock"}
  end
- local mix=Mix.new(Settings,create,function(handle,volume)
+ local mix=Mix.new(Settings,create,function(handle,volume,age)
   handle.sound.Volume=volume
-  if not handle.started and volume>0 then
+  if handle.unlock then
+   local note=handle.note or 1
+   while unlockTimes[note+1] and age>=unlockTimes[note+1] do note+=1 end
+   if unlockPitches[note] and note~=handle.note and volume>0 then
+    if handle.note then handle.sound:Stop() end
+    handle.note=note
+    handle.sound.PlaybackSpeed=unlockPitches[note]
+    handle.sound.TimePosition=0
+    handle.sound:Play()
+   end
+  elseif not handle.started and volume>0 then
    handle.started=true;handle.sound:Play()
   end
  end,

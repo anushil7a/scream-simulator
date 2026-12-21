@@ -1,9 +1,11 @@
 local SoundService=game:GetService("SoundService")
 local Settings=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AttackAudioConfig"))
 local Mix=require(script.Parent:WaitForChild("BeamAudioMix"))
+local audioPosition=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Audio={}
 local sustainCutoff=3.75 -- skip short tails in the last quarter second of a four-second cast
 local sustainPulseWindow=.2 -- allow two 100 ms pulse intervals while waiting to start
+local openingPulseWindow=.3 -- allow jitter around the 200 ms automatic cast updates
 function Audio.new()
  local group=Instance.new("SoundGroup");group.Name="QuietAttackEffects";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-3;eq.HighGain=-4;eq.Parent=group
@@ -21,7 +23,7 @@ function Audio.new()
   sound.SoundGroup=group;sound.Parent=anchor
   return {anchor=anchor,sound=sound,fallback=fallback,usingFallback=not asset}
  end
- local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age)
+ local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age,distance)
   local sound=handle.sound
   if handle.usingFallback then
    local cue=handle.fallback
@@ -34,7 +36,8 @@ function Audio.new()
     volume*=math.clamp((age-handle.sustainAt)/Settings.FadeIn,0,1)
    end
   end
-  handle.anchor.Position=position;sound.Volume=volume;sound.PlaybackSpeed=pitch
+  handle.anchor.Position=audioPosition(workspace.CurrentCamera,position,distance,Settings.Range)
+  sound.Volume=volume;sound.PlaybackSpeed=pitch
   -- Roblox can queue Play on an unloaded sound and start it during the fade.
   if not handle.started and not fading and volume>0 and sound.IsLoaded then
    if handle.usingFallback then
@@ -72,6 +75,7 @@ function Audio.new()
    handle.sustainAt=nil
    return false
   end
+  if pulseAge>openingPulseWindow then return false end
   if not handle.usingFallback then
    if not handle.sustaining and sound.IsLoaded then return true end
    if not handle.sustaining and age<Settings.OwnerLoadGrace then return false end
@@ -83,8 +87,41 @@ function Audio.new()
   if handle.sustaining then handle.sustainAt=handle.sustainAt or age end
   return true
  end,Settings.FallbackForLevel,function(handle) return handle.everStarted end)
+ local prepared={}
+ local equippedAsset,previewAsset
+ local function retain(asset)
+  if not asset or prepared[asset] then return end
+  -- Keep the loaded content referenced between casts without starting playback.
+  local sound=Instance.new("Sound");sound.Name="PreparedBeamCue";sound.Volume=0;sound.SoundId=asset
+  sound.Parent=SoundService;prepared[asset]=sound
+ end
+ local function refreshPrepared(enabled)
+  local equipped=enabled and equippedAsset
+  local preview=enabled and previewAsset
+  for asset,sound in pairs(prepared) do
+   if asset~=equipped and asset~=preview then
+    sound:Destroy();prepared[asset]=nil
+   end
+  end
+  retain(equipped);retain(preview)
+ end
+ function mix:PrepareLocal(equippedTier,previewTier)
+  if self.destroyed then return end
+  local equipped=Settings.AssetForLevel(equippedTier)
+  local preview=Settings.AssetForLevel(previewTier)
+  if equipped==equippedAsset and preview==previewAsset then return end
+  equippedAsset,previewAsset=equipped,preview
+  refreshPrepared(self.enabled)
+ end
+ local setLevel=mix.SetLevel
+ function mix:SetLevel(level)
+  local wasEnabled=self.enabled
+  if not setLevel(self,level) then return false end
+  if wasEnabled~=self.enabled then refreshPrepared(self.enabled) end
+  return true
+ end
  local destroy=mix.Destroy
- function mix:Destroy() destroy(self);group:Destroy() end
+ function mix:Destroy() destroy(self);refreshPrepared(false);group:Destroy() end
  return mix
 end
 return Audio

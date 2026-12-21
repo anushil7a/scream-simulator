@@ -44,6 +44,7 @@ local function advance(now)
  for _,timer in ipairs(ready)do if timers[timer] then timers[timer]=nil;timer.fn() end end
 end
 local created={};Instance={new=function(c)local o=node(c);created[#created+1]=o;return o end}
+local Vector2={new=function(x,y)return vector.create(x,y,0)end}
 UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end,fromScale=function(...)return {...}end}
 Color3={fromRGB=function(...)return {...}end}
 Enum={HumanoidHealthDisplayType={AlwaysOn='on',AlwaysOff='off'},HumanoidStateType={Dead='dead',Running='running'},Font={GothamMedium=1},TextXAlignment={Right=2}}
@@ -125,6 +126,15 @@ local scene=node('Folder','ScreamSimulatorWorld');add(world,scene)
 local folder=node('Folder','BossEncounters');add(scene,folder)
 local boss=node('Model','metronome');local bossCore=node('Part','Core');add(boss,bossCore)
 local bossBoard=node('BillboardGui','BossNameplate');bossBoard.Size={X={Scale=0,Offset=228},Y={Scale=0,Offset=52}};bossBoard.MaxDistance=90;bossBoard.AlwaysOnTop=false;add(bossCore,bossBoard)
+local render=signal()
+local authored=Vector2.new(0,.5)
+bossBoard.Enabled=true;bossBoard.SizeOffset=authored;bossBoard.StudsOffsetWorldSpace=vector.create(0,14,0)
+bossCore.Position=vector.create(0,0,0)
+local anchorY,coreY,depth,anchorX=21,304,45,400
+world.CurrentCamera={ViewportSize=Vector2.new(1280,720),CFrame={Position=vector.create(0,0,45)},WorldToViewportPoint=function(_,point)
+ local y=point.Y==14 and anchorY or coreY
+ return vector.create(anchorX,y,depth),depth>0 and y>=0 and y<800
+end}
 local bossName=node('TextLabel','NameAndLevel');bossName.Size={original=true};bossName.Text='Whispering Metronome · Lv 10';bossName.TextColor3='teal';add(bossBoard,bossName)
 boss:SetAttribute('BossHealth',100);boss:SetAttribute('BossMaxHealth',200);add(folder,boss)
 local initialNodes=#created
@@ -134,6 +144,7 @@ local storage={WaitForChild=function(self,name)
  check(name=='Shared','Unexpected dependency');return self
 end}
 local game={GetService=function(_,name)
+ if name=='RunService' then return {PreRender=render} end
  if name=='ReplicatedStorage' then return storage end
  check(name=='Players','Unexpected service or remote');return players
 end}
@@ -144,10 +155,54 @@ local require=function(module)return module=='BossCatalog' and catalog or P end
 CLIENT_POST=r'''
 check(#created==initialNodes+4,'Client did not attach exact existing boss plate')
 local visibleRow=created[initialNodes+1];check(visibleRow.Visible,'Client HP missing')
+local function drop()
+ render:Fire()
+ return (authored.Y-bossBoard.SizeOffset.Y)*bossBoard.Size[4]
+end
+check(math.abs(drop()-49)<.01,'Clipped boss name was not pulled into view')
+anchorY=180;check(drop()==0,'Unclipped boss moved')
+anchorY=-44;coreY=237;check(math.abs(drop()-114)<.01,'Visible boss lost its name at a steep angle')
+coreY=90;check(drop()<=67,'Boss plate dropped over the head')
+coreY=-5;check(drop()==0,'Offscreen boss pinned to viewport')
+coreY=304;anchorY=21;depth=-5;check(drop()==0,'Behind-camera boss pinned to viewport')
+depth=45;bossCore.Position=vector.create(0,0,-46);check(drop()==0,'Distant plate moved')
+bossCore.Position=vector.create(0,0,0);bossBoard.Enabled=false;check(drop()==0,'Hidden plate moved')
+bossBoard.Enabled=true;check(drop()>0,'Re-enabled plate not tracked')
+-- Galaxy A06 approach. The full plate clips even at the maximum safe drop.
+local fullSize,fullText,fullNameSize=bossBoard.Size,bossName.Text,bossName.Size
+local function phone() world.CurrentCamera.ViewportSize=Vector2.new(705,338) end
+phone();anchorY=19.48;coreY=104.54
+local moved=drop()
+check(math.abs(anchorY+moved-bossBoard.Size[4]-4)<.01 and moved<=(coreY-anchorY)*.5,'Short screen clips boss plate')
+check(bossName.Text=='Metronome · Lv 10' and bossName.Size[4]==24,'Phone title lost name or level')
+local statusLabel=created[initialNodes+4]
+check(visibleRow.Position[2]==32 and visibleRow.Visible and statusLabel.Position[4]==32 and bossBoard.Size[4]==46,'Phone bar and respawn row conflict')
+-- At the Conductor, the entire title can be above the top edge even with the safe drop.
+anchorY=-25;coreY=89
+check(math.abs(anchorY+drop()-50)<.01 and bossBoard.SizeOffset.X>.5,'Tall boss lost its phone title')
+world.CurrentCamera.ViewportSize=Vector2.new(515,291);anchorX=257;render:Fire()
+check(bossBoard.SizeOffset.X>.5 and anchorX+228*(bossBoard.SizeOffset.X+.5)<=511,'Narrow landscape ran out of room')
+phone();anchorX=560;render:Fire();check(bossBoard.SizeOffset.X<-.5,'Right edge clipped the phone title')
+anchorX=396;anchorY=3;coreY=100;render:Fire()
+check(bossBoard.SizeOffset.X<-.5,'Small camera movement flipped the phone title')
+anchorX=120;render:Fire();check(bossBoard.SizeOffset.X>.5,'Left edge clipped the phone title')
+anchorX=400;anchorY=19.48;coreY=104.54;render:Fire()
+check(bossBoard.SizeOffset.X==0,'Boss title stayed beside an unobstructed head')
+local stableSize=bossBoard.Size;render:Fire();check(bossBoard.Size==stableSize,'Rebuilt stable phone layout')
+boss:SetAttribute('BossState','Defeated');check(statusLabel.Visible and not visibleRow.Visible,'Phone defeat row missing')
+boss:SetAttribute('BossState','Idle')
+bossBoard.Enabled=false;check(drop()==0 and not bossBoard.Enabled,'Aimed HUD lost control of the boss plate')
+bossBoard.Enabled=true;check(drop()>0 and not bossBoard.AlwaysOnTop,'Phone boss plate ignores occlusion policy')
+world.CurrentCamera.ViewportSize=Vector2.new(1024,768);render:Fire()
+check(bossName.Size==fullNameSize and bossName.Text==fullText and bossBoard.Size[4]==fullSize[4]
+ and visibleRow.Position[2]==52 and statusLabel.Position[4]==52,'Full title or layout failed to restore')
+phone();render:Fire()
 local initial=initialNodes
 folder.ChildAdded:Fire(boss);check(#created==initial+4,'Repeated boss discovery duplicated GUI')
 local ignored=node('Model','not_a_boss');add(folder,ignored);check(#created==initial+4,'Unbounded nonboss model binding')
 boss.DescendantRemoving:Fire(bossCore);remove(boss,bossCore);check(visibleRow.destroyed,'Stream-out retained boss GUI')
+check(bossBoard.SizeOffset==authored,'Stream-out retained camera offset')
+check(bossName.Size==fullNameSize and bossName.Text==fullText,'Stream-out retained phone title')
 add(boss,bossCore);boss.DescendantAdded:Fire(bossCore);check(#created==initial+8,'Stream-in did not rebuild boss plate')
 remove(folder,boss);check(created[initial+5].destroyed,'Boss removal retained bar')
 add(folder,boss);check(#created==initial+12,'Boss replacement not attached')
@@ -169,7 +224,13 @@ for _,id in ipairs({"aurelia","typhon"}) do
  remove(folder,arenaBoss)
  check(created[before+1].destroyed,'Arena boss removal retained health bar')
 end
-script.Destroying:Fire();check(created[initial+17].destroyed,'Script teardown retained boss GUI')
+check(drop()>0,'Recreated board lost tracking')
+bossName.Text='External title';local replacement={external=true};bossName.Size=replacement
+world.CurrentCamera.ViewportSize=Vector2.new(1200,800);render:Fire()
+bossBoard.SizeOffset=Vector2.new(1,1);render:Fire()
+script.Destroying:Fire();check(bossBoard.SizeOffset.X==1,'Clobbered a later offset owner')
+check(bossName.Text=='External title' and bossName.Size==replacement,'Overwrote independent title owner')
+check(created[initial+17].destroyed,'Script teardown retained boss GUI')
 local count=#created;boss.DescendantAdded:Fire(bossCore);players.PlayerAdded:Fire(remote)
 check(#created==count,'Retired LocalScript installed stale UI')
 for _,s in ipairs(signals)do check(s:Count()==0,'Client integration event leak')end
@@ -188,10 +249,20 @@ def run(source,negative=False,client=CLIENT,expected=None):
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();s=SOURCE.read_text();run(s)
  if a.negative_controls:
-  run(s,True,CLIENT.replace('bossIds[spec.id]=true', 'bossIds[spec.id]=spec.id~="aurelia"',1),
+  run(s,True,CLIENT.replace('record.view.Fit(camera)',''),expected='Clipped boss name was not pulled into view')
+  run(s.replace('(body.Y-anchor.Y)*.5','body.Y-anchor.Y'),True,expected='Boss plate dropped over the head')
+  run(s.replace('    if visible then','    if true then'),True,expected='Offscreen boss pinned to viewport')
+  run(s,True,CLIENT.replace('bossTitles[spec.id]=(', 'bossTitles[spec.id]=spec.id~="aurelia" and (',1),
       expected='Arena boss missing its actual health bar: aurelia')
   run(s.replace('fromOffset(8,nameplateHeight)', 'fromOffset(8,32)',1),True,
       expected='Boss health row overlaps the nameplate')
+  run(s.replace('if side~=0 then drop=needed end',''),True,expected='Tall boss lost its phone title')
+  run(s.replace('prior~=0 and needed+10>safe','false'),True,expected='Small camera movement flipped')
+  run(s.replace('if right>=room and','if true and'),True,expected='Right edge clipped')
+  run(s.replace('viewport.Y<=500','viewport.Y<300'),True,expected='Short screen clips boss plate')
+  run(s.replace('height=rowY+14','height=66'),True,expected='Short screen clips boss plate')
+  run(s.replace('new(.5,-65,0,rowY)','new(.5,-65,0,52)'),True,expected='Phone bar and respawn row conflict')
+  run(s.replace('label.Text==ownedTitle','true').replace('label.Size==ownedLabelSize','true'),True,expected='Overwrote independent title owner')
   run(s.replace(' or state=="Defeated"',''),True)
   run(s.replace('"BossState","BossRespawnAt"','"BossState"'),True,expected='Plate ignored the server respawn deadline')
   run(s.replace('math.ceil(remaining)','math.floor(remaining)'),True,expected='Plate countdown did not round up')

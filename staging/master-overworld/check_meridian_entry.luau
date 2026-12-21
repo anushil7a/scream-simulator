@@ -128,3 +128,63 @@ end
 print(string.format("PASS Meridian promenade joins threshold (+%.3f stud), safe spur overlaps %.2f, Bowl rim clearance %.2f",
 	top(threshold)-top(road), thresholdEdge-spurStart, rimEdge-spurEnd))
 print(string.format("PASS two supported solid meter piers and %d open center corridor rays", corridorRays))
+
+-- Test the actual models in a local rehearsal after streaming and generation.
+local galleries, monitors = 0, 0
+for _,group in bowl:GetChildren() do
+	if group.Name:match("^Spectator terrace") then
+		local link = assert(group:FindFirstChild("Terrace link"))
+		local apron = assert(group:FindFirstChild("Terrace apron"))
+		visualOnly(link)
+		visualOnly(apron)
+		local sign = math.sign(link.Position.Z-layout.MasterArenaCenter.Z)
+		local path = sign < 0 and road or world.GardenSpine
+		local edge = path.Position.Z-sign*path.Size.Z/2
+		assert(math.abs(link.Position.Z+sign*link.Size.Z/2-edge)<.01, "Terrace link misses promenade")
+		local heel = link.Position-Vector3.zAxis*sign*link.Size.Z/2
+		assert(insidePlan(apron,heel) and top(link)<top(apron), "Terrace approach detached")
+		local middle = link.Position.X
+		local stripe
+		for _,part in marks:GetChildren() do
+			if insidePlan(part,Vector3.new(middle,0,edge-sign*.48)) then stripe=part end
+		end
+		assert(stripe and top(link)<top(stripe)-.02, "Connector masks PvP stripe")
+		local seats,keys=0,0
+		for _,part in group:GetChildren() do
+			if part.Name=="Apron key" then
+				keys+=1
+				visualOnly(part)
+				for _,dx in {-1,1} do
+					for _,dz in {-1,1} do
+						local corner=part.CFrame*Vector3.new(dx*part.Size.X/2,0,dz*part.Size.Z/2)
+						assert(not insidePlan(stripe,corner),"Gold trim obscures PvP stripe")
+					end
+				end
+			elseif part.Name=="Seat row" then
+				seats+=1
+				visualOnly(part)
+				local hit=workspace:Raycast(part.Position+Vector3.yAxis,Vector3.new(0,-2,0),arenaRays)
+				assert(hit and hit.Instance.Name=="Limestone tread" and math.abs(hit.Position.Y-part.Position.Y)<.05,
+					"Seat row floats above tread")
+			end
+		end
+		assert(seats==10 and keys==2,"Incomplete seating or trim")
+		galleries+=1
+	elseif group.Name:match("^Split escarpment") then
+		for _,part in group:GetChildren() do
+			if part:IsA("WedgePart") then
+				assert(part.CanCollide and part.CanQuery, "Lost flank cover")
+				monitors+=1
+			else
+				visualOnly(part)
+			end
+		end
+	end
+end
+assert(galleries==4 and monitors==4,"Missing spectator gallery or flank cover")
+for _,axis in {Vector3.xAxis, Vector3.zAxis} do
+	local start=layout.MasterArenaCenter+Vector3.new(0,2.5,0)-axis*56
+	assert(not workspace:Blockcast(CFrame.new(start), Vector3.new(4,4,4),axis*112,arenaRays),
+		"Meridian combat lane obstructed")
+end
+print("PASS four terrace approaches, mounted seats, preserved flank wedges and two open combat lanes")

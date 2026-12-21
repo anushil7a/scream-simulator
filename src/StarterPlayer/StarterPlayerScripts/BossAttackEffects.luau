@@ -1,11 +1,11 @@
 -- Bounded local accents over actual server warning markers, never damage geometry.
 local Effects={MaxParts=24,Distance=140,Lifetime=.45}
 local colors={aurelia=Color3.fromRGB(255,188,62),typhon=Color3.fromRGB(199,117,250),metronome=Color3.fromRGB(70,230,225),golem=Color3.fromRGB(194,153,98),ignis=Color3.fromRGB(70,175,255),leviathan=Color3.fromRGB(100,225,235),seagull=Color3.fromRGB(100,225,235),conductor=Color3.fromRGB(190,130,255)}
-function Effects.Build(parent,id,markers,impact)
+function Effects.Build(parent,id,markers,impact,sweepOrigin)
  local folder=Instance.new("Folder");folder.Name="BossAttackAccents";folder.Parent=parent
  local pieces={}
  local typhonWindup=id=="typhon" and not impact
- local function stroke(frame,size,color)
+ local function stroke(frame,size,color,flat)
   if #pieces>=Effects.MaxParts then return end
   local p=Instance.new("Part");p.Name="Accent";p.Size=impact and size*1.25 or size;p.CFrame=frame;p.Color=color
   -- Dark marks stay visible against the Stage's bright warning fill.
@@ -13,6 +13,7 @@ function Effects.Build(parent,id,markers,impact)
   if typhonWindup then p.Color=Color3.fromRGB(80,36,121) end
   p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Transparency=impact and .25 or .35
   if typhonWindup then p.Transparency=.08 end
+  if flat then p.Material=Enum.Material.SmoothPlastic;p.Transparency=.1 end
   p.Parent=folder;table.insert(pieces,{part=p,frame=frame})
  end
  -- At most six representative markers. Server warning retains the ENTIRE footprint.
@@ -21,6 +22,22 @@ function Effects.Build(parent,id,markers,impact)
   if not marker.disk and marker.frame then anchor=anchor*marker.frame.Rotation end
   local width=marker.size and marker.size.X or 1
   local length=marker.size and marker.size.Z or 4
+  if sweepOrigin and not impact and id=="metronome" and marker.frame and width>=5 and length>=10 then
+   -- Bracket the viewer once along the committed lane. Both tips point out
+   -- across the short axis, including on the alternate sideways sweep.
+   local limit=length/2-4.5
+   local center=math.clamp(marker.frame:PointToObjectSpace(sweepOrigin).Z,-limit,limit)
+   local ink=Color3.fromRGB(22,61,79)
+   for _,z in ipairs({center-3.2,center+3.2}) do
+    for side=-1,1,2 do
+     for arm=-1,1,2 do
+      local pose=marker.frame*CFrame.new(side*1.32,.13,z+arm*.49)*CFrame.Angles(0,-arm*side*.69,0)
+      stroke(pose,Vector3.new(.32,.06,1.4),ink,true)
+     end
+    end
+   end
+   continue
+  end
   if id=="aurelia" then
    -- A three-pronged charge marker. Keep the narrow lanes and their gaps readable.
    local lanes=#markers>1

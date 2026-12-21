@@ -19,7 +19,7 @@ local function serial(v)
 end
 '''
 ENV=r'''
-local calls,contacts,defenderCues,flashModels={},{},{},{}
+local calls,contacts,defenderCues,flashModels,numbers={},{},{},{},{}
 local Vector3={new=vector}
 local function recordDamage()end
 local VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
@@ -33,13 +33,13 @@ local playerRoot=root(vector(1,3,10));local botRoot=root(vector(5,3,12))
 local character={_type='Instance'}
 function character:IsA(name)return name=='Model'end
 function character:FindFirstChild()return playerRoot end
-local victim={UserId=2,Character=character};local h={Health=100,MaxHealth=100}
+local victim={Parent=true,UserId=2,Character=character};local h={Health=100,MaxHealth=100}
 local defender={data={level=20},nextHeal=2}
 local bot={id=3,root=botRoot,model={id="exact trainer"},health=100,maxHealth=100,alive=true,training={level=10,xp=5},credit={}}
 local object={health=50,GetAttribute=function(self)return self.health end}
 local queuedDetails={player={player=victim,session=defender,humanoid=h},bot={bot=bot},object={object=object}}
 local queuedHits={{id='player',damage=3,firstHit=true}}
-local p={UserId=1,GetAttribute=function(_,key)log('attribute',key);return 7 end}
+local p={Parent=true,Character={},UserId=1,GetAttribute=function(_,key)log('attribute',key);return 7 end}
 local s={sustained={intent={level=10,damageTotal=7,audioStyleId='TinyAah'}},data={level=10},botRewards={},nextHeal=1}
 local ended=nil
 local beam
@@ -66,6 +66,12 @@ local Destruction={Damage=function(o,level,damage)
  o.health=math.max(0,o.health-damage);return {health=o.health}
 end}
 local effect={FireClient=function(_,who,kind,position,...)
+ if kind=='DamageNumber' then
+  local amount,anchor,life=...
+  check(life==who.Character,'Damage number wrong viewer life')
+  table.insert(numbers,{who=who,model=position,amount=amount,anchor=anchor})
+  return
+ end
  if kind=='SustainedDamageTaken' then
   table.insert(defenderCues,{who=who,humanoid=position,health=h.Health,payload=table.pack(...)})
   return
@@ -79,6 +85,7 @@ local effect={FireClient=function(_,who,kind,position,...)
  end
  log('effect',who.UserId,kind,position,table.pack(...))
 end,FireAllClients=function(_,...)log('all-effect',...)end}
+DAMAGE_HELPER
 if case=='fatal-player'then h.Health=2
 elseif case=='bot'then queuedHits={{id='bot',damage=4,firstHit=true}}
 elseif case=='fatal-bot'then bot.health=2;queuedHits={{id='bot',damage=4,firstHit=true}}
@@ -100,7 +107,16 @@ elseif case=='invalid-first'then playerRoot.Position=vector(1,3,-math.huge);queu
 elseif case=='object'then queuedHits={{id='object',damage=4,firstHit=true}}
 elseif case=='object-rejected'then object.locked=true;queuedHits={{id='object',damage=4,firstHit=true}}
 elseif case=='fractional'then s.sustained.intent.damageTotal=.2;queuedHits={{id='player',damage=.25,firstHit=true}}
-elseif case=='ended'then ended={reason='duration'}end
+elseif case=='ended'then ended={reason='duration'}
+elseif case=='crowd'then
+ queuedHits={}
+ for i=1,11 do
+  local id='crowd'..i
+  queuedDetails[id]={bot={id=i+10,root=botRoot,model={id=id},health=100,maxHealth=100,alive=true}}
+  table.insert(queuedHits,{id=id,damage=i==1 and 0 or 3,firstHit=true})
+ end
+ table.insert(queuedHits,{id='player',damage=3,firstHit=true})
+end
 if case=='bearing' or case=='near-bearing' or case=='invalid-bearing' or case=='miss-bearing' then
  beam={origin=vector(13,40,26),dodged={}}
  if case=='near-bearing'then beam.origin=vector(1,40,16) end
@@ -125,14 +141,14 @@ end
 -- These separate presentation/travel fields are not part of damage or rewards.
 defender.nextBeamCueAt=nil
 defender.lastTravelCombatAt=nil
-return {calls=calls,intent=s.sustained.intent,nextHeal=s.nextHeal,health=h.Health,defender=defender,botHealth=bot.health,botAlive=bot.alive,botCredit=bot.credit,trainingTarget=bot.trainingTarget and bot.trainingTarget.UserId,lastTrainingHit=bot.lastTrainingHit,objectHealth=object.health,rewards=s.botRewards,playerRoot=type(playerRoot)=='table' and playerRoot.Position or playerRoot,botRoot=botRoot.Position},contacts,defenderCues,victim,h,flashModels,bot.model
+return {calls=calls,intent=s.sustained.intent,nextHeal=s.nextHeal,health=h.Health,defender=defender,botHealth=bot.health,botAlive=bot.alive,botCredit=bot.credit,trainingTarget=bot.trainingTarget and bot.trainingTarget.UserId,lastTrainingHit=bot.lastTrainingHit,objectHealth=object.health,rewards=s.botRewards,playerRoot=type(playerRoot)=='table' and playerRoot.Position or playerRoot,botRoot=botRoot.Position},contacts,defenderCues,victim,h,flashModels,bot.model,numbers,p
 end
 '''
 CASES=r'''
 local nilCue={['missing-root']=true,['bad-root']=true,['wrong-class']=true,['detached-root']=true,['bad-character']=true,['bad-position']=true,['nan-position']=true,['infinite-position']=true,['invalid-first']=true,object=true}
 local absent={miss=true,['miss-bearing']=true,['no-hurt']=true,['object-rejected']=true}
 for _,case in ipairs({'player','fatal-player','bot','fatal-bot','resident','multi','reversed','zero-first','no-hurt','miss','missing-root','bad-root','wrong-class','detached-root','bad-character','bad-position','nan-position','infinite-position','invalid-first','object','object-rejected','fractional','ended','repeat','reentry','other-attacker','bearing','near-bearing','invalid-bearing','miss-bearing'})do
- local a,old,oldCues=oldStep(case);local b,new,cues,victim,h,flashModels,botModel=newStep(case)
+ local a,old,oldCues=oldStep(case);local b,new,cues,victim,h,flashModels,botModel,numbers,attacker=newStep(case)
  local shouldCue=case~='fatal-player' and case~='bot' and case~='fatal-bot' and case~='resident' and not absent[case]
   and case~='object' and case~='zero-first'
  local count=case=='reentry' and 2 or shouldCue and 1 or 0
@@ -154,15 +170,31 @@ for _,case in ipairs({'player','fatal-player','bot','fatal-bot','resident','mult
   local expected=(case=='bot' or case=='fatal-bot' or case=='resident' or case=='reversed' or case=='zero-first') and vector(5,3,12) or vector(1,3,10)
   check(serial(new[1])==serial(expected),'Wrong/pre-eject contact snapshot: '..case)
  end
- local hasBotContact=case=='bot' or case=='fatal-bot' or case=='resident' or case=='reversed' or case=='zero-first'
+ if case=='player' or case=='fatal-player' or case=='fractional' then
+  local expected=case=='fatal-player' and 2 or case=='fractional' and .25 or 3
+  check(#numbers==2 and numbers[1].who==attacker and numbers[2].who==victim and numbers[1].model==victim.Character and numbers[2].model==victim.Character,'Sustained damage recipients: '..case)
+  for _,packet in ipairs(numbers) do check(packet.amount==expected and serial(packet.anchor)==serial(vector(1,3,10)),'Sustained damage amount or pre-eject anchor: '..case) end
+ elseif case=='bot' or case=='fatal-bot' or case=='resident' then
+  check(#numbers==1 and numbers[1].who==attacker and numbers[1].model==botModel and numbers[1].amount==(case=='fatal-bot' and 2 or 4) and serial(numbers[1].anchor)==serial(vector(5,3,12)),'Sustained NPC amount/anchor: '..case)
+ elseif absent[case] or case=='object' then check(#numbers==0,'No damage number for miss/props: '..case)
+ elseif case=='multi' then check(#numbers==3 and numbers[3].model==botModel and numbers[3].amount==4,'Missing per-target packets') end
+ local hasBotContact=case=='bot'  or case=='fatal-bot' or case=='resident' or case=='reversed' or case=='zero-first'
  if hasBotContact then check(flashModels[1]==botModel,'Hit flash lost its exact trainer: '..case)
  else for _,model in ipairs(flashModels) do check(model==false,'Non-NPC hit identified a bystander: '..case) end end
 end
-print('PASS '..checks..' actual server anchor/damage differential assertions;30 cases, no native collision proof')
+do
+ local a=oldStep('crowd');local b,_,_,victim,_,_,_,numbers,attacker=newStep('crowd')
+ check(serial(a)==serial(b),'Crowd damage and reward calculations changed')
+ check(#numbers==9 and b.intent.damageTotal==40,'Crowd shooter limit or aggregate damage changed')
+ for i=1,8 do check(numbers[i].who==attacker and numbers[i].amount==3 and numbers[i].model.id=='crowd'..(i+1),'Crowd cap counted zero or wrong target') end
+ check(numbers[9].who==victim and numbers[9].amount==3,'Crowd cap suppressed the last defender self event')
+end
+print('PASS '..checks..' actual server anchor/damage differential assertions; crowd included, no native collision proof')
 '''
 
 def run(s):
- code=PRE+'\nlocal function oldStep(case)\n'+ENV+step(baseline)+FINISH+'\nlocal function newStep(case)\n'+ENV+bearing(s)+step(s)+FINISH+CASES
+ helper=s[s.index('local function publishDamageNumber('):s.index('local damageSummary=remote(')]
+ code=PRE+'\nlocal function oldStep(case)\n'+ENV.replace('DAMAGE_HELPER','')+step(baseline)+FINISH+'\nlocal function newStep(case)\n'+ENV.replace('DAMAGE_HELPER',helper)+bearing(s)+step(s)+FINISH+CASES
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False,encoding='utf8')as f:f.write(code);p=Path(f.name)
  try:r=subprocess.run(['luau',str(p)],cwd=R,text=True,capture_output=True,timeout=20)
  finally:p.unlink()
@@ -176,7 +208,12 @@ if __name__=='__main__':
  assert new.count(boss_branch)==1
  new=new.replace(boss_branch,'',1)
  # Separate private damage telemetry is exercised by its own tests, not part of old feedback comparison.
- new=new.replace('  if not target.object then summaryDamage+=dealt-dealtBefore end\n','',1)
+ new=new.replace('''  if not target.object then
+   local actual=dealt-dealtBefore
+   summaryDamage+=actual
+   if publishDamageNumber(numberCount<8 and p or nil,target.player,targetModel,actual,position) then numberCount+=1 end
+  end
+''','',1)
  # The travel guard records incoming combat without altering damage or rewards.
  stamp='   if actual>0 then ts.lastTravelCombatAt=now end\n'
  assert new.count(stamp)==1
@@ -198,7 +235,7 @@ if __name__=='__main__':
  print('PASS unchanged damage/reward branch source contract')
  result=run(source);print(result.stdout,end='');assert result.returncode==0,result.stderr
  if '--negative-controls' in sys.argv:
-  mutations=[('"SustainedHit",contactPosition,','"SustainedHit",nil,','Wrong/pre-eject contact'),('dealt>dealtBefore and not contactChosen','true','Wrong/pre-eject contact'),('not contactChosen','true','Wrong/pre-eject contact'),('contactPosition=position','contactPosition=targetRoot and targetRoot.Position','Wrong/pre-eject contact'),(' or not VoiceCombat.IsFinite(position.Y)','', 'Malformed/object first contact'),('effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5),contactModel)','effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+1.5),contactModel)','Damage/state/call order differs')]
+  mutations=[('"SustainedHit",contactPosition,','"SustainedHit",nil,','Wrong/pre-eject contact'),('dealt>dealtBefore and not contactChosen','true','Wrong/pre-eject contact'),('not contactChosen','true','Wrong/pre-eject contact'),('contactPosition=position','contactPosition=targetRoot and targetRoot.Position','Wrong/pre-eject contact'),(' or not VoiceCombat.IsFinite(position.Y) or not VoiceCombat.IsFinite(position.Z) then position=nil end',' or not VoiceCombat.IsFinite(position.Z) then position=nil end', 'Malformed/object first contact'),('effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5),contactModel)','effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+1.5),contactModel)','Damage/state/call order differs')]
   mutations.append(('contactModel=(target.bot and target.bot.model) or (target.boss and target.boss.model)', 'contactModel=nil', 'Hit flash lost its exact trainer'))
   mutations.extend([
    ('h.Health<previous and now>=(ts.nextBeamCueAt or 0)','hit.firstHit and h.Health<previous','Incorrect defender cue count: reentry'),

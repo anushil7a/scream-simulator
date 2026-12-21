@@ -64,7 +64,8 @@ def collect(wip=False):
             box('NorthMusicMarqueePostL',(104,34.75,-237),(.95,5.7,.95),ink,material='Metal')
             box('NorthMusicMarqueePostR',(120,34.75,-237),(.95,5.7,.95),ink,material='Metal')
         elif key=='East':
-            box('EastShrineMarquee',(350,99,-452.9),(18,2.05,.32),(57,42,73),(0,180,0),'Slate')
+            # Span both portal capitals, with the lettering proud of their front faces.
+            box('EastShrineMarquee',(350,102,-452.35),(24,2.35,.5),(57,42,73),(0,180,0),'Slate')
         elif key=='Coast':
             box('CoastDockMarquee',(-233,6.1,466),(8,1.3,.25),ink,material='Wood')
             box('CoastDockMarqueePostL',(-236,3.3,466),(.68,5.1,.68),sand,material='Wood')

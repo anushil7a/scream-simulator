@@ -103,7 +103,7 @@ assert 'academy.guide:Step' in s
 print('PASS explicit-only wiring, stage refresh, ownership and HUD source contracts')
 
 route_menu=s[s.index('academy.guideMenu=function('):s.index('-- On landscape phones')]
-map_start=s.index('  title.Text="CITY & COAST"')
+map_start=s.index('  title.Text="OVERWORLD"')
 map_start_cards=s[map_start:s.index('  for _,id in ipairs({"training","hall_portal"}) do',map_start)]
 map_end_start=s.index('  if Config.CompactCity~=false then',map_start)
 map_end_cards=s[map_end_start:s.index('  info("OPTIONAL DESTINATIONS',map_end_start)]

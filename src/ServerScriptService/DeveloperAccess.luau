@@ -12,28 +12,56 @@ Access.PrelaunchAllTesters = false
 Access.CityPreviewOwnerTools = true
 Access.PrelaunchUniverseIds = {[10769005350] = true}
 
--- Temporary owner playtesting in the verified Hall and Overworld place pair.
+-- Exact owner and places only. A tester build also supplies a server-only code.
 local WORLD_PAIR_OWNER_TOOLS = true
 local WORLD_PAIR_OWNER_USER_ID = 218290636
 local WORLD_PAIR_UNIVERSE_ID = 10776634121
+local QA_UNIVERSE_ID = 10784958849
+-- Key by the actual Player, never a client-supplied ID. A rejoin starts locked.
+local testers = setmetatable({}, {__mode = "k"})
 
 local function isWorldPairPreview(creatorType, creatorId, isStudio, universeId, placeId)
     return WORLD_PAIR_OWNER_TOOLS and isStudio == false and creatorType == Enum.CreatorType.User
-        and creatorId == WORLD_PAIR_OWNER_USER_ID and universeId == WORLD_PAIR_UNIVERSE_ID
-        and (placeId == 129633453937072 or placeId == 115277690549844)
+        and creatorId == WORLD_PAIR_OWNER_USER_ID
+        and ((universeId == WORLD_PAIR_UNIVERSE_ID and (placeId == 129633453937072 or placeId == 115277690549844))
+            or (universeId == QA_UNIVERSE_ID and (placeId == 115056949592469 or placeId == 92579552592229)))
 end
 
 function Access.IsAuthorized(player, creatorType, creatorId, isStudio, universeId, placeId)
     if player == nil then return false end
     if isStudio == true then return true end
-    if universeId == WORLD_PAIR_UNIVERSE_ID then
-        return player.UserId == WORLD_PAIR_OWNER_USER_ID
+    if universeId == WORLD_PAIR_UNIVERSE_ID or universeId == QA_UNIVERSE_ID then
+        return (player.UserId == WORLD_PAIR_OWNER_USER_ID or testers[player] == true)
             and isWorldPairPreview(creatorType, creatorId, isStudio, universeId, placeId)
     end
     return creatorType == Enum.CreatorType.User and creatorId == Access.OwnerUserId
         and (player.UserId == Access.OwnerUserId or (Access.PrelaunchAllTesters == true
             and type(universeId) == "number" and universeId > 0 and universeId < math.huge
             and universeId % 1 == 0 and Access.PrelaunchUniverseIds[universeId] == true))
+end
+
+local function testerCode(creatorType, creatorId, isStudio, universeId, placeId)
+    if not isWorldPairPreview(creatorType, creatorId, isStudio, universeId, placeId) then return nil end
+    local code = game:GetService("ServerStorage"):GetAttribute("EarlyTesterCode")
+    if type(code) == "string" and #code >= 4 and #code <= 64 then return code end
+    return nil
+end
+
+function Access.HasPrompt(...)
+    return testerCode(...) ~= nil
+end
+
+function Access.Unlock(player, session, input, now, ...)
+    if now < (session.nextTestAttempt or 0) or testers[player] then return nil end
+    local code = testerCode(...)
+    if not code then return nil end
+    if type(input) == "string" and input == code then
+        testers[player] = true
+        return true
+    end
+    session.testFailures = (session.testFailures or 0) + 1
+    session.nextTestAttempt = now + (session.testFailures >= 3 and 60 or 2)
+    return false
 end
 
 -- Deliberately narrower than historical DevCommand visibility: exactly one

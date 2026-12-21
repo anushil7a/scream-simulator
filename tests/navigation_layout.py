@@ -577,6 +577,33 @@ for _,view in ipairs({{X=491,Y=149},{X=479,Y=150},{X=510,Y=228},{X=820,Y=168}}) 
  academy.layoutObjectiveNav(view,false,false);refresh(true)
  check(not b.Visible,'Desktop objective escaped the fitted layout band')
 end
+do
+ local saved,route=data.activeQuest,academy.guideTarget
+ data.activeQuest=nil;academy.guideTarget=nil
+ local x,_,w=academy.layoutObjectiveNav({X=667,Y=317},true,false)
+ check(x+w<=200 and w-12-78>=77+16,'Training card crowding lane or Guide')
+ for _,view in ipairs({{X=640,Y=320},{X=750,Y=375},{X=844,Y=390},{X=932,Y=430}}) do
+  local left,_,width=academy.layoutObjectiveNav(view,true,false)
+  check(left+width<=200 and width==184,'Idle landscape training width')
+ end
+ local _,_,tabletWidth=academy.layoutObjectiveNav({X=1024,Y=768},true,false)
+ check(tabletWidth==290,'Tablet lost its wider tracker')
+ local _,_,desktopWidth=academy.layoutObjectiveNav({X=750,Y=375},false,false)
+ check(desktopWidth==290,'Desktop lost its wider tracker')
+ academy.guideTarget={}
+ local _,_,guideWidth=academy.layoutObjectiveNav({X=667,Y=317},true,false)
+ check(guideWidth==290,'Shoulder spacing squeezed guide directions')
+ academy.guideTarget=route
+ data.activeQuest='arena'
+ for _,view in ipairs({{X=640,Y=320},{X=667,Y=375},{X=844,Y=390},{X=932,Y=430}}) do
+  local left,_,width=academy.layoutObjectiveNav(view,true,false)
+  check(width-12>=243,'Phone clipped the dash start prompt')
+  check(left+width<=view.X/2-42,'Active quest crowded the avatar')
+ end
+ local _,_,wide=academy.layoutObjectiveNav({X=1024,Y=768},true,false)
+ check(wide==290,'Tablet quest lost its wider tracker')
+ data.activeQuest=saved
+end
 academy.touchActionRail=232
 local trackerX,trackerY,trackerWidth,_,shared=academy.layoutObjectiveNav({X=390,Y=305},true,false,false,160)
 check(trackerX+trackerWidth<=232 and trackerY==160,'Landscape tracker overlaps combat')
@@ -588,21 +615,38 @@ academy.touchActionRail=nil
 local galaxy={X=685,Y=280}
 local lastViewport,lastTouch,lastDevAccess
 local refreshes=0
+local cachedWidth
 local function layoutFrame(viewport)
  local touch=true
 ''' + layout_key + r'''
  if layoutChanged then
   refreshes+=1
-  academy.layoutObjectiveNav(viewport,touch,false)
+  cachedWidth=select(3,academy.layoutObjectiveNav(viewport,touch,false))
  end
  refresh(true)
 end
 academy.guideSelection=nil;academy.guideTarget=nil
+local phone={X=667,Y=317}
+layoutFrame(phone)
+check(cachedWidth==184,'Idle phone did not reserve shoulder space')
+academy.guideTarget={label='Resonance Hall'}
+layoutFrame(phone)
+check(cachedWidth==290,'Cached training width squeezed route')
+data.activeQuest='sprint'
+layoutFrame(phone)
+check(cachedWidth==262,'Active quest kept the cached route width')
+data.activeQuest=nil
+layoutFrame(phone)
+check(cachedWidth==290,'Route failed to reclaim the quest lane')
+academy.guideTarget=nil
+layoutFrame(phone)
+check(cachedWidth==184,'Cached route width covered shoulder')
+refreshes=0
 layoutFrame(galaxy)
-check(refreshes==1 and not b.Visible,'Galaxy guide cache did not initialize')
+check(refreshes==1 and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy idle guide did not leave the action lane')
 academy.guideSelection={kind='place',id='training'}
 layoutFrame(galaxy)
-check(refreshes==1 and not b.Visible,'An unresolved selection invalidated the Galaxy layout')
+check(refreshes==1 and b.Visible,'An unresolved selection invalidated the Galaxy layout')
 academy.guideTarget={label='Rookie Training'}
 layoutFrame(galaxy)
 check(refreshes==2,'Galaxy layout did not invalidate for resolved training guide')
@@ -610,7 +654,7 @@ check(b.Visible,'Galaxy training guide did not leave the avatar lane')
 for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==2,'Steady Galaxy guide relaid out the HUD')
 b.Activated();layoutFrame(galaxy)
-check(refreshes==3 and not b.Visible,'Galaxy layout did not invalidate after clearing training guide')
+check(refreshes==3 and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy layout did not restore idle training after clearing')
 for _=1,100 do layoutFrame(galaxy) end
 check(refreshes==3,'Steady Galaxy idle relaid out the HUD')
 
@@ -660,7 +704,28 @@ academy.layoutObjectiveNav({X=685,Y=315},true,false);refresh(true)
 check(not b.Visible,'Galaxy training handoff leaked to the ordinary left tracker')
 academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
 b.Activated();academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
-check(not academy.guideSelection and not b.Visible,'Galaxy Clear left the route raised after clearing')
+check(not academy.guideSelection and b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Galaxy Clear left the route raised after clearing')
+do
+ local aimGui={AbsoluteSize={Y=388}}
+ local viewport,touch,layoutChanged={X=749,Y=330},true,false
+ local function bossFrame()
+''' + s[s.index(' local bossRail='):s.index(' local beamFloorReady=',s.index(' local bossRail='))] + r'''
+''' + s[s.index(' local topDamageLane='):s.index(' local showDamage=',s.index(' local topDamageLane='))] + r'''
+  if layoutChanged then academy.layoutObjectiveNav(viewport,touch,false) end
+  refresh(true)
+  return topDamageLane
+ end
+ academy.inBossRing=true;academy.shortObjective=true;academy.routeRailFallback=false
+ data.activeQuest='garden';data.questTime=35
+ local lane=bossFrame()
+ check(layoutChanged and academy.shortObjective and academy.compactObjective.Visible and academy.compactObjective.Text:find('35s'),'Boss rail lost the timed quest')
+ check(not lane,'Compact quest forced the boss target over player HP')
+ layoutChanged=false
+ check(not bossFrame() and not layoutChanged,'Repeated boss frame rebuilt layout')
+ academy.inBossRing=false;data.activeQuest=nil;data.questTime=nil
+ bossFrame()
+ check(layoutChanged and not academy.shortObjective and not academy.compactObjective.Visible,'Idle quest did not return on ring exit')
+end
 Config.ResonanceLayout={};academy.layoutObjectiveNav({X=509,Y=162},true,true);refresh(true)
 check(not b.Visible,'PvP place exposed the Academy objective')
 academy.layoutObjectiveNav({X=491,Y=150},false,false);refresh(true)
@@ -790,6 +855,7 @@ result=run(code)
 assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 cases = [
+    ('local topDamageLane=not academy.phoneBossRail and','local topDamageLane=','Compact quest forced the boss target over player HP'),
     (' if selection.id=="sprint" then', ' if false then', 'Active sprint arrival lacks its interaction'),
     ('return "Use the Finish dash prompt","Finish"', 'return "Use the Start 25s dash prompt","Start"',
      'Compact Dash finish lost the action or timer'),
@@ -819,6 +885,13 @@ cases = [
     ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
     ('compact or routeFallback or academy.trainingTopObjective(viewport,touch)','compact or routeFallback',
      'Galaxy training guide did not leave the avatar lane'),
+    ('math.min(width,262)','290','Active quest crowded the avatar'),
+    ('math.min(width,262)','240','Phone clipped the dash start prompt'),
+    ('phoneTracker and data.activeQuest and h<540','phoneTracker and data.activeQuest','Tablet quest lost its wider tracker'),
+    ('h<540 and 184 or width','width','Training card crowding lane or Guide'),
+    ('h<540 and 184 or width','170','Training card crowding lane or Guide'),
+    ('h<540 and 184 or width','184','Tablet lost its wider tracker'),
+    (' or academy.routeWidthLayout~=routeWidth','','Cached training width squeezed route'),
     (' or academy.trainingTopLayout~=trainingTop','',
      'Galaxy layout did not invalidate for resolved training guide'),
     ('or academy.shortTabletStatusLayout~=shortTabletStatusRail','',
@@ -915,7 +988,8 @@ cases = [
     ('timer>0 and string.format(" · %ds",timer)', 'false and string.format(" · %ds",timer)', 'Compact guide covered the active quest timer'),
     ('compact and 45 or narrowNav and 54 or 78','compact and 56 or narrowNav and 54 or 78','Narrow navigation overlaps the action stack'),
     ('if not academy.shortObjective or not academy.compactObjective.Visible', 'if not academy.shortObjective', 'A hidden compact objective accepted a click'),
-    ('compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch))', 'compact=city and (stacked or shortTouch or (routeFallback and not shortDesktop) or academy.trainingTopObjective(viewport,touch))', 'Short desktop loses the first Rookie Guide'),
+    (' or idlePhone)', ')', 'Galaxy idle guide did not leave the action lane'),
+    ('compact=city and (compact or routeFallback or academy.trainingTopObjective(viewport,touch) or idlePhone)', 'compact=city and (stacked or shortTouch or (routeFallback and not shortDesktop) or academy.trainingTopObjective(viewport,touch) or idlePhone)', 'Short desktop loses the first Rookie Guide'),
     ('and not academy.guideLayout(viewport,touch,y)', 'and false', 'Guide vanished at the tracker transition'),
     ('and not keepQuestTracker', '', 'Route fallback hid a fitted active desktop quest step'),
     ('elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)',

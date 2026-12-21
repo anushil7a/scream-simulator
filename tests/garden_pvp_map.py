@@ -7,9 +7,10 @@ config=(R/'src/ReplicatedStorage/Shared/Config.luau').read_text()
 config='\n'.join(line for line in config.splitlines() if line.startswith(('function Config.HasGardenPvp(', 'function Config.InGardenPvp(', 'function Config.InArena(')))
 source=(R/'src/StarterPlayer/StarterPlayerScripts/CityMap.luau').read_text()
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-zone=client[client.index('function academy.refreshZone()'):client.index('\nlocal ',client.index('function academy.layoutZone('))]
+zone=client[client.index('function academy.updateStrikeClock('):client.index('\nlocal ',client.index('function academy.layoutZone('))]
 # End on the next top-level block after both exact helper bodies.
 zone=zone[:zone.index('\nend',zone.index('function academy.layoutZone('))+4]
+zone=client[client.index('function academy.bossInsideRing('):client.index('function academy.bossEncounters(')]+zone
 guide_start=client.index('academy.guide=academy.NavigationGuide.new(gui,function(ground)')
 guide=client[guide_start:client.index('\nownClient(',guide_start)]
 PRE=r'''
@@ -32,8 +33,13 @@ end)()
 local Config={CompactCity=true,MapMin=Layout.BoundsMin,MapMax=Layout.BoundsMax,ZoneMin=Layout.ZoneMin,ZoneMax=Layout.ZoneMax}
 local CompactLayout=Layout
 '''
+bosses=(R/'src/ReplicatedStorage/Shared/BossCatalog.luau').read_text(encoding='utf-8')
+CATALOG='\nlocal actualCatalog=(function()\n'+bosses.replace('local Layout=require(script.Parent.CompactLayout)','')+r'''
+end)()
+'''
+# check_arena.py reads this literal in isolation for its territory-only harness.
 BRIDGE2=r'''
-local BossCatalog={Entries={}} -- Preserve pin construction path without replacing tested map geometry.
+local BossCatalog=actualCatalog or {Entries={}}
 local node={};function node:WaitForChild(name)return name=='Shared' and self or name end
 local game={GetService=function()return node end}
 local TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')
@@ -51,6 +57,42 @@ for i in ipairs(Layout.MapLandmarks)do
  if pin then check(pin.ZIndex>2,'Map labels covered by territory fill')end
 end
 check(CityMap.mapHelp:find('Red: PvP',1,true) and not CityMap.mapHelp:find('North',1,true),'Legend/compass policy wrong')
+for i,boss in ipairs(BossCatalog.Entries) do
+ local pin=find(full.map,'BossPin_'..boss.id)
+ check(pin and not find(mini.map,pin.Name),'Missing full boss pin or boss leaked to HUD')
+ for j,v in ipairs(Layout.MapLandmarks) do
+  if v.x==boss.x and v.z==boss.z then
+   check(not find(full.map,'Landmark'..j),'Duplicate landmark under boss')
+   check(CityMap.encounters[i]:find('B'..i..'  '..v.name:gsub('^%d+ ',''),1,true),'Missing shared landmark in legend')
+  end
+ end
+end
+for width=374,488 do
+ local layout=CityMap.MiniLayout({X=width,Y=844},true,false)
+ check(14+layout.height+8<=160.001 or width-layout.width-14>=314,'Quest tracker overlaps tall map')
+end
+local preview=CityMap.overview({})
+full.overview=preview
+local actor={Parent=true,Position=Vector3.new(25,0,45),CFrame={LookVector=Vector3.new(0,0,-1)}}
+CityMap.update(full,actor)
+check(preview.Visible and preview.Position==full.dot.Position,'Overview player lagged behind full map')
+for _,boss in ipairs(BossCatalog.Entries) do
+ local dot=find(preview.Parent,'Boss_'..boss.id)
+ local pin=find(full.map,'BossPin_'..boss.id)
+ check(dot and near(dot.Position.X.Scale,pin.Position.X.Scale) and near(dot.Position.Y.Scale,pin.Position.Y.Scale),'Overview boss position diverged')
+ check(not find(mini.map,'Boss_'..boss.id),'Overview dots leaked into HUD')
+end
+CityMap.update(full,nil)
+check(not preview.Visible,'Missing character retained overview player')
+for _,width in ipairs({220,261,310}) do
+ local right=-1
+ for i=1,3 do
+  local badge=find(full.map,'TrainingTier_TrainingPad'..i)
+  local x=badge.Position.X.Scale*width+badge.Position.X.Offset-badge.AnchorPoint.X*badge.Size.X.Offset
+  check(x>=right+2,'Training labels overlap')
+  right=x+badge.Size.X.Offset
+ end
+end
 for _,view in ipairs({full,mini})do
  for i,home in ipairs(Layout.TrainingHomes)do
   local mark=find(view.map,'Footprint_TrainingPad'..i);check(mark~=nil,'Sparring map footprint missing')
@@ -93,9 +135,9 @@ for x=-320,320,5 do for z=-180,190,5 do
   check(painted==Config.InGardenPvp(Vector3.new(x,20,z)),'Projected PvP fill diverged from canonical server function')
  end
 end end
-local zoneValues={Text=''};local zoneWrites=0
+local zoneValues={Text='',TextBounds={X=112},Size=UDim2.fromOffset(240,24)};local zoneWrites=0
 local zoneShade={Enabled=true}
-local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules};local root={Position=Vector3.new(0,20,0)}
+local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules,strikeClockRight={Visible=false},strikeClock={Size=UDim2.fromOffset(0,0),Visible=false}};local root={Position=Vector3.new(0,20,0)}
 function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
 local function normalZoneStyle()
  return zone.Font==Enum.Font.GothamMedium and zone.BackgroundColor3==dark
@@ -122,12 +164,50 @@ end}
 '''
 visibility=next(line for line in client.splitlines() if line.startswith(' zone.Visible=gameplayVisible'))
 POST2="local function zoneShown(gameplayVisible)\n"+visibility+"\n return zone.Visible\nend\n"+r'''
+do
+ local clock=academy.strikeClock
+ local stamp={BossAttackStartAt=10,BossStateAt=10,BossAttackAt=12,BossWindupUntil=12}
+ local model={GetAttribute=function(_,key)return stamp[key]end}
+ academy.updateStrikeClock(model,10.5)
+ check(clock.Visible and clock.Size.X.Offset==36,'Wrong windup time on late arrival')
+ academy.updateStrikeClock(model,11.5)
+ check(clock.Visible and clock.Size.X.Offset==12,'Timer did not shrink')
+ local right=academy.strikeClockRight
+ check(right.Visible and right.Size.X.Offset==12,'Right timer did not mirror left')
+ zone.TextBounds.X=190
+ academy.updateStrikeClock(model,10)
+ check(clock.Size.X.Offset==9 and right.Size.X.Offset==9,'Countdown crossed text gutter')
+ zone.TextBounds.X=230
+ academy.updateStrikeClock(model,10)
+ check(not clock.Visible and not right.Visible,'Countdown covered long label')
+ zone.TextBounds.X=112
+ academy.updateStrikeClock(model,11)
+ academy.updateStrikeClock(model,12)
+ check(not clock.Visible and not right.Visible,'Timer extended through impact grace')
+ stamp.BossWindupUntil=14
+ academy.updateStrikeClock(model,11)
+ check(not clock.Visible,'Mixed timing displayed')
+ stamp.BossWindupUntil=12;stamp.BossStateAt=9
+ academy.updateStrikeClock(model,11)
+ check(not clock.Visible,'Stale state accepted')
+ stamp.BossStateAt=10
+ academy.updateStrikeClock(model,11)
+ local oldNow=now
+ now=11;academy.zoneBoss=model
+ academy.layoutZone({X=260,Y=540},true,{})
+ check(not clock.Visible and not right.Visible,'Resize left wide timer across narrow text')
+ academy.layoutZone({X=1280,Y=720},false,{Size=UDim2.fromOffset(250,28)})
+ check(clock.Visible and right.Visible,'Resize failed to restore timer')
+ now=oldNow
+ academy.refreshZone()
+ check(not clock.Visible,'Lost target kept clock')
+end
 academy.hideSafeStatus=true
 academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Current local garden cue missing')
 check(zoneShown(true) and not zoneShown(false),'PvP should remain visible whenever gameplay is visible')
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Boss hint must not obscure active PvP')
 root.Position=Vector3.new(0,20,110);academy.refreshZone()
-check(zone.Text==bossHint and zone.TextColor3==gold,'Boss hint did not use existing safe status lane')
+check(zone.Text==bossHint,'Boss hint did not use existing safe status lane')
 check(zoneShown(true),'Safe status preference removed boss warning')
 bossHint=nil
 attributes.TrainingStrikeAt=11;attributes.TrainingStrikeCenter=Vector3.new(0,17,110)
@@ -151,7 +231,14 @@ root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE
 humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dead character retained the training cue')
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')
-check(normalZoneStyle() and zone.TextColor3==gold,'Training warning style leaked into boss status')
+local function checkEscape()
+ check(zone.Font==Enum.Font.GothamBold and zone.TextColor3==white and not zoneShade.Enabled
+  and zone.BackgroundTransparency==.02 and zone.BackgroundColor3[1]==85,'Boss escape lost danger contrast')
+end
+checkEscape()
+bossHint='Stay in the clear';academy.refreshZone()
+check(normalZoneStyle() and zone.TextColor3==gold,'Clear cue retained danger style')
+bossHint='Step forward or back';academy.refreshZone();checkEscape()
 bossHint=nil
 now=11.1;academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Training cue disappeared before a delayed impact')
 attributes.TrainingStrikeAt=nil;academy.refreshZone()
@@ -166,13 +253,41 @@ attributes.TrainingStrikeAt=math.huge;academy.refreshZone()
 check(zone.Text=='SAFE • PvP OFF','Invalid training deadline retained the cue')
 attributes.TrainingStrikeAt=nil
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Cafe path HUD unsafe')
+academy.BossCatalog={Entries={{x=0,y=20,z=110,radius=10,engageHeight=12}}}
+academy.refreshZone()
+check(academy.inBossRing and zone.Text=='BOSS RING • PvP OFF','Boss ring promised safety')
+root.Position=Vector3.new(10,32,110);academy.refreshZone()
+check(zone.Text=='BOSS RING • PvP OFF','Ring boundary lost')
+bossHint='Clear both lines';academy.refreshZone()
+check(academy.inBossRing and zone.Text==bossHint and academy.zoneWarning,'Boss label displaced attack')
+bossHint=nil
+root.Position=Vector3.new(10.1,20,110);academy.refreshZone()
+check(not academy.inBossRing and zone.Text=='SAFE • PvP OFF','Boss ring leaked beyond radius')
+check(academy.bossView>.99,'View changed abruptly at the ring boundary')
+root.Position=Vector3.new(18,20,110);academy.refreshZone()
+check(near(academy.bossView,.5) and not academy.inBossRing,'Boss approach changed combat area or missed transition')
+root.Position=Vector3.new(26,20,110);academy.refreshZone()
+check(academy.bossView==0,'Boss view extended beyond approach')
+root.Position=Vector3.new(0,32.1,110);academy.refreshZone()
+check(academy.bossView==0 and zone.Text=='SAFE • PvP OFF','Boss ring leaked above arena')
+academy.BossCatalog=nil
 root.Position=Vector3.new(0,35,0);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','HUD ignores height band')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,(Layout.ZoneMin.Y+Layout.ZoneMax.Y)/2,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','Existing stadium cue mislabeled')
+academy.BossCatalog={Entries={{x=-330,y=0,z=120,radius=38,stadium=true}}}
+root.Position=Vector3.new(-330,3,120);academy.refreshZone()
+check(academy.bossView==1 and not academy.inBossRing and zone.Text=='ARENA • PvP ON','Stadium view displaced PvP or stayed narrow')
+academy.BossCatalog.Entries[1].stadium=false;academy.refreshZone()
+check(academy.bossView==0,'Nonstadium view leaked into PvP')
+academy.BossCatalog=nil
 bossHint='Step off the circles'
 academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss changed the PvP label')
 arenaBossHint='Step between lanes'
 academy.refreshZone();check(zone.Text=='PvP ON • Step between lanes','Stadium boss warning disappeared under the PvP label')
+checkEscape()
+arenaBossHint='Stay in the clear';academy.refreshZone()
+check(zone.Text=='PvP ON • Stay in the clear' and normalZoneStyle() and zone.TextColor3[2]==140,
+ 'Stadium clear cue retained danger style or lost PvP')
 root.Position=Vector3.new(0,20,0)
 academy.refreshZone();check(zone.Text=='GARDEN • PvP ON','Stadium warning leaked into Garden PvP')
 root.Position=Vector3.new((Layout.ZoneMin.X+Layout.ZoneMax.X)/2,3,(Layout.ZoneMin.Z+Layout.ZoneMax.Z)/2)
@@ -187,6 +302,10 @@ check(classified(terrace),'Non-Beach route failed to classify a verified PvP ter
 ahead=true;academy.refreshZone()
 check(zone.Text=='SAFE • PvP AHEAD' and zone.TextColor3==gold,'Approach did not distinguish safe now from upcoming PvP')
 check(zoneShown(true),'Safe status preference removed advance PvP warning')
+academy.BossCatalog={Entries={{x=51,y=19.8,z=113,radius=10,engageHeight=12}}}
+academy.refreshZone()
+check(zone.Text=='BOSS • PvP AHEAD' and academy.zoneWarning,'Boss ring concealed upcoming PvP')
+academy.BossCatalog=nil
 data.activeQuest=nil
 for _,selection in ipairs({{kind='place',id='coast'},{kind='boss',id='metronome'}}) do
  academy.guideSelection=selection
@@ -286,7 +405,7 @@ for _,viewport in ipairs({{X=320,Y=568},{X=390,Y=844},{X=447,Y=220},{X=448,Y=220
 end
 print('PASS '..n..' actual Map10 canonical fill/edge/projection + local zone cue assertions; mocked GUI, native/mobile still required')
 '''
-def code(s,hud,route):return PRE+layout+'\n'+BRIDGE+config+'\n'+BRIDGE2+s+'\n'+POST+'\n'+route+'\n'+hud+'\n'+POST2
+def code(s,hud,route):return PRE+layout+'\n'+BRIDGE+config+'\n'+CATALOG+BRIDGE2+s+'\n'+POST+'\n'+route+'\n'+hud+'\n'+POST2
 def run(s,negative=False,hud=zone,route=guide):
  with tempfile.NamedTemporaryFile('w',suffix='.luau',dir=R/'tests',delete=False)as f:f.write(code(s,hud,route));p=Path(f.name)
  try:
@@ -302,6 +421,16 @@ if __name__=='__main__':
  assert 'Arena District: %d%% PvP' not in client
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();run(source)
  if a.negative_controls:
+  run(source.replace('if sharedPin[i] or (CompactLayout','if false or (CompactLayout',1),'Duplicate landmark under boss')
+  run(source.replace('UDim2.fromOffset(24,17)','UDim2.fromOffset(36,17)',1),'Training labels overlap')
+  run(source.replace('86*CityMap.aspectRatio+16','119',1),'Quest tracker overlaps tall map')
+  run(source.replace('view.overview.Position=view.dot.Position','view.overview.Position=nil',1),'Overview player lagged behind full map')
+  run(source,'Boss ring promised safety',hud=zone.replace('bossRing=true','bossRing=false'))
+  run(source,'Boss ring concealed upcoming PvP',hud=zone.replace('pvpAhead and "BOSS • PvP AHEAD"', 'false'))
+  run(source,'Wrong windup time on late arrival',hud=zone.replace('(deadline-now)/(deadline-start)','1'))
+  run(source,'Resize left wide timer',hud=zone.replace('if priorWidth and','if false and'))
+  run(source,'Countdown crossed text gutter',hud=zone.replace('zone.TextBounds.X','112'))
+  run(source,'Mixed timing displayed',hud=zone.replace('boss:GetAttribute("BossWindupUntil")==deadline','true'))
   run(source.replace('local spanX=roundPad and part.size.Y or part.size.X','local spanX=part.size.X'),'Sparring circle projection lost its diameter')
   run(source.replace('if roundPad then','if false then'),'Sparring map still shows a square')
   run(source.replace('finish.X.Scale-start.X.Scale,finish.Y.Scale-start.Y.Scale','1,1',1),True)
@@ -331,7 +460,10 @@ if __name__=='__main__':
    ('zone.BackgroundTransparency=warning and .02 or .08','zone.BackgroundTransparency=.08',
     'Training warning did not use an opaque danger plate'),
    ('shade.Enabled=not warning','shade.Enabled=true','Training warning retained a dimming gradient'),
-   ('shade.Enabled=not warning','shade.Enabled=false','Training warning style leaked into boss status'),
+   ('shade.Enabled=not warning','shade.Enabled=false','Clear cue retained danger style'),
+   ('local escape=bossHint or arenaBossHint','local escape=bossHint','Boss escape lost danger contrast'),
+   ('escape and escape~="Stay in the clear"','escape','Clear cue retained danger style'),
+   ('escape and escape~="Stay in the clear"','false','Boss escape lost danger contrast'),
    ('if zone.Text~=value then','if true then','Stable training warning restyled as windup advanced'),
    (' local badgeTop=',' if academy.trainingWarning then zone.Font=Enum.Font.GothamMedium end\n local badgeTop=',
     'Resizing dimmed the active warning'),

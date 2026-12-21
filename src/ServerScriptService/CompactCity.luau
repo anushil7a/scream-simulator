@@ -64,10 +64,78 @@ local function dressBottle(marker,index)
  marker.Transparency=1;marker.CastShadow=false
  model.Parent=marker
 end
+-- Keep the actual prompt under QuestObjects. The counter streams as one unit.
+local function marketCafe(parent,marker)
+ marker.Transparency=1;marker.CastShadow=false
+ local stand=Instance.new("Model");stand.Name="MarketCafe";stand.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ -- Reserve six studs for the radius-three guide to reach the service point.
+ local base=marker.Position-V(0,2,6)
+ local teal=Color3.fromRGB(22,90,91)
+ local linen=Color3.fromRGB(255,234,186)
+ local brass=Color3.fromRGB(238,169,71)
+ local walnut=Color3.fromRGB(93,52,39)
+ local function piece(name,size,x,y,z,color,solid)
+  return part(stand,name,size,base+V(x,y,z),color,solid==true)
+ end
+ piece("ServiceCounter",V(6,3,2.8),0,1.5,0,teal,true)
+ piece("Footrail",V(6.12,.23,2.92),0,.45,0,brass)
+ piece("Worktop",V(6.5,.25,3.2),0,3.125,0,walnut)
+ for _,x in {-2.83,2.83} do
+  piece("CanopyPost",V(.24,3.9,.24),x,5.2,-1.15,walnut,true)
+ end
+ for i=-3,3 do
+  local shade=piece("Canvas",V(1,.25,4),i,7.1,0,i%2==0 and teal or linen)
+  shade.CFrame*=CFrame.Angles(math.rad(9),0,0)
+ end
+ local sign=piece("CafeFascia",V(7,1.15,.25),0,6.32,1.92,teal)
+ piece("GoldEdge",V(7,.1,.28),0,5.74,1.92,brass)
+ for _,face in {Enum.NormalId.Back,Enum.NormalId.Front} do
+  local board=Instance.new("SurfaceGui");board.Face=face;board.CanvasSize=Vector2.new(560,92);board.MaxDistance=110
+  local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundTransparency=1
+  text.Font=Enum.Font.GothamBold;text.TextSize=64;text.TextColor3=linen;text.Text="COFFEE";text.Parent=board;board.Parent=sign
+ end
+ for _,x in {-1.9,-1.12,1.65} do
+  local function round(name,height,diameter,y,color)
+   local p=piece(name,V(height,diameter,diameter),x,y,.42,color)
+   p.Shape=Enum.PartType.Cylinder;p.CFrame*=CFrame.Angles(0,0,math.pi/2)
+  end
+  round("Cup",.75,.56,3.625,linen)
+  round("Sleeve",.32,.59,3.62,brass)
+  round("Lid",.1,.64,4.05,walnut)
+ end
+ stand.Parent=parent
+end
 local function prompt(p,action,text,object)
  p:SetAttribute("QuestAction",action)
  local pr=Instance.new("ProximityPrompt");pr.ActionText=text;pr.ObjectText=object or p.Name
  pr.KeyboardKeyCode=Enum.KeyCode.F;pr.MaxActivationDistance=10;pr.HoldDuration=action=="Garden" and 1.5 or .25;pr.RequiresLineOfSight=false;pr.Parent=p
+ return pr
+end
+local function volleyCourt(parent,v)
+ local sea=Color3.fromRGB(26,77,86)
+ local tape=Color3.fromRGB(208,102,45)
+ local center=(v.netMinX+v.netMaxX)/2
+ local width=v.netMaxX-v.netMinX
+ local function trim(name,x,y,z,w,h,d,color)
+  part(parent,name,V(w,h,d),V(x,y,z),color,false).CastShadow=false
+ end
+ local net=part(parent,"VolleyNet",V(width,4,.2),V(center,6,v.netZ),sea,false)
+ net.Transparency=.91;net.CastShadow=false
+ for _,x in {v.netMinX-1,v.netMaxX+1} do
+  part(parent,"VolleyPost",V(.5,9,.5),V(x,4.5,v.netZ),sea,true)
+ end
+ -- Bind to both posts while leaving the playable top exactly eight studs high.
+ trim("VolleyTape",center,7.87,v.netZ,width+2,.26,.25,tape)
+ trim("VolleyCord",center,4.07,v.netZ,width+2,.14,.23,sea)
+ for i=1,3 do trim("VolleyCord",center,4+i,v.netZ,width,.06,.08,sea) end
+ for i=0,20 do trim("VolleyMesh",v.netMinX+width*i/20,6,v.netZ,.075,3.86,.09,sea) end
+ -- The paint follows ball scoring bounds. Players may step farther out to serve.
+ for _,x in {v.min.X,v.max.X} do
+  trim("VolleyBoundary",x,.16,(v.min.Z+v.max.Z)/2,.38,.08,v.max.Z-v.min.Z,sea)
+ end
+ for _,z in {v.min.Z,v.max.Z} do
+  trim("VolleyBoundary",(v.min.X+v.max.X)/2,.16,z,v.max.X-v.min.X-.38,.08,.38,sea)
+ end
 end
 function City.Build(parent,withMap10Finish)
  local ocean
@@ -115,15 +183,16 @@ function City.Build(parent,withMap10Finish)
   end
   local bottle=withMap10Finish and spec.action=="Litter"
   if bottle then dressBottle(p,index) end
-  prompt(p,spec.action,spec.text,spec.action=="Garden" and "Community garden" or bottle and "Beach cleanup" or nil)
+  local pickup=withMap10Finish and spec.action=="Pickup"
+  if pickup then marketCafe(parent,p) end
+  local pr=prompt(p,spec.action,pickup and "Pick up" or spec.text,pickup and "Coffee" or spec.action=="Garden" and "Community garden" or bottle and "Beach cleanup" or nil)
+  if pickup then pr.UIOffset=Vector2.new(0,104) end
  end
  for _,stop in ipairs(Layout.DeliveryStops) do
   local p=part(quests,stop.id,V(1,1.6,1),stop.position,Color3.fromRGB(226,181,83),false)
   p:SetAttribute("DeliveryStop",stop.id);prompt(p,"Dropoff","Deliver coffee",stop.name)
  end
- local v=Layout.Volley
- local net=part(parent,"VolleyNet",V(v.netMaxX-v.netMinX,4,.2),V((v.netMinX+v.netMaxX)/2,6,v.netZ),Color3.fromRGB(235,235,220),false);net.Transparency=.6
- for _,x in ipairs({v.netMinX-1,v.netMaxX+1}) do part(parent,"VolleyPost",V(.5,9,.5),V(x,4.5,v.netZ),Color3.fromRGB(235,235,220),true) end
+ volleyCourt(parent,Layout.Volley)
  local g=Layout.Soccer.practiceGoal
  for _,spec in ipairs({{name="NickPracticeGoalLeft",size=V(.35,7,.35),position=V(g.X-8,3.5,g.Z-1)},{name="NickPracticeGoalRight",size=V(.35,7,.35),position=V(g.X+8,3.5,g.Z-1)},{name="NickPracticeGoalCrossbar",size=V(16,.35,.35),position=V(g.X,7,g.Z-1)}}) do
   part(parent,spec.name,spec.size,spec.position,Color3.fromRGB(235,235,220),false).CastShadow=false
@@ -141,8 +210,8 @@ function City.Build(parent,withMap10Finish)
  end
  local jobs={
   {role="Gardener",name="Mar Soler",quests={"garden","beach"},stations=gardenStations},
-  {role="Vendor",name="Pau Vidal",quests={"delivery"},stations={station(-40,16,120,-40,150,"Arranging produce")}},
-  {role="CafeWorker",name="Julia Ferrer",stations={station(-25,16,120,-40,150,"Preparing coffee")}},
+  {role="Vendor",name="Pau Vidal",quests={"delivery"},stations={station(-55,16,116,-55,150,"Arranging produce")}},
+  {role="CafeWorker",name="Julia Ferrer",stations={station(-25,16,116,-32,150,"Preparing coffee")}},
   {role="Soccer",name="Nick Booty",quests={"nick"},stations={station(264,0,335.5,g.X,g.Z-1,"Practicing missed kicks")}},
   {role="Busker",name="Eric Sol",quests={"crowd"},stations={station(-350,32,-230,-300,-260,"Playing for the courtyard")}},
   {role="Commuter",name="Boardwalk runner",quests={"sprint"},stations={station(-220,0,405,-220,420,"Waiting by the promenade")}},

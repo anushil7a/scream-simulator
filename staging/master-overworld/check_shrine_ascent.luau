@@ -1,6 +1,16 @@
 -- Run on the server of a disposable Master Overworld Studio place.
 assert(game:GetService("RunService"):IsStudio() and game.PlaceId == 0)
 local world = workspace:WaitForChild("ScreamSimulatorWorld")
+local sign=assert(world:FindFirstChild("EastShrineMarquee",true))
+assert(sign.CFrame.LookVector.X>.99 and not sign.CanCollide and not sign.CanQuery)
+for _,side in {-1,1} do
+	local cap=assert(world:FindFirstChild("EastPortalCapital"..side,true))
+	local offset=cap.CFrame:PointToObjectSpace(sign.Position)
+	local face=cap.Size.Z/2
+	assert(math.abs(offset.X)<(sign.Size.X+cap.Size.X)/2 and math.abs(offset.Y)+sign.Size.Y/2<=cap.Size.Y/2
+		and offset.Z-sign.Size.Z/2<face and offset.Z+sign.Size.Z/2>face,
+		"Shrine sign lost its mounting or faces into the capital")
+end
 local region = world.MasterOverworld["Inferno Caldera"]
 local entrance = world.ShrineAscent
 local ground = RaycastParams.new()
@@ -16,6 +26,28 @@ for x = 438, 462, 2 do
 	for z = -270, -252, 2 do
 		local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -110, 0), ground)
 		assert(hit and hit.Instance == entrance, ("Shrine ascent buried at %d,%d"):format(x, z))
+	end
+end
+
+local plateaus = {world.VolcanoPlateau0, world.VolcanoPlateau1, world.VolcanoPlateau2}
+for i = 0, 10 do
+	local shard = world.Map10Finishing.East["EastRimShard" .. i]
+	assert(shard.Anchored and not shard.CanCollide and not shard.CanTouch and not shard.CanQuery,
+		shard.Name .. " became gameplay geometry")
+	for _, x in {-1, 1} do
+		for _, z in {-1, 1} do
+			local corner = shard.CFrame * (shard.Size * Vector3.new(x, -1, z) / 2)
+			local seated = false
+			for _, slab in plateaus do
+				local p = slab.CFrame:PointToObjectSpace(corner)
+				local half = slab.Size / 2
+				if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
+					seated = true
+					break
+				end
+			end
+			assert(seated, shard.Name .. " floats above the caldera")
+		end
 	end
 end
 

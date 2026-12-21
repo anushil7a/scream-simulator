@@ -63,4 +63,8 @@ check(frame()==saving and q.pending[1].text=='New setup failure','Keyed urgent r
 -- With only routine pending work, preserve FIFO rather than promoting fresh status.
 q=Queue.new();q:Push('ON',false,'voice');frame();q:Push('Reward');q:Push('OFF',false,'voice')
 check(frame()=='Reward' and q.pending[1].text=='OFF','Keyed replacement bypassed waiting routine notice')
+q=Queue.new();q:Push('Routine');frame();q:Push('Echo Pop unlocked!',false,'beamUnlock')
+check(frame()=='Echo Pop unlocked!','Beam unlock waited behind routine notice')
+q:Push('Save failed',true,'save')
+check(frame()=='Save failed' and q.pending[1].text=='Echo Pop unlocked!','Unlock masked saving or was lost')
 print('PASS '..checks..' notification frame/dwell/order/priority/coalescing assertions')

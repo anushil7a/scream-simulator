@@ -35,6 +35,12 @@ local sessions={};local dispatch
 local action={OnServerEvent={Connect=function(_,f)dispatch=f end}}
 local context={origin=0,character={},level=1,gearMultiplier=1,amplifier=false,position={X=0,Y=3,Z=49}}
 local function sustainedContext(p,s,t)if s.micReady then return context end end
+local damageAtCap=0
+local function stepSustained(p,s,t)
+ local hits,ended=sustained.Step(s.sustained,t,sustainedContext(p,s,t),function()return {"victim"},{} end)
+ for _,hit in ipairs(hits)do damageAtCap+=hit.damage end
+ if ended then p.ended=ended end
+end
 ''' + helpers+dispatcher+r'''
 local checks=0
 local function check(v,m)assert(v,m);checks+=1 end
@@ -80,6 +86,26 @@ for _,mode in ipairs({'OFF','focus','mic-loss','MicReady'})do
 end
 
 if not baseline then
+ for _,verb in {"SustainedPulse","SustainedStop","StaleStop","ReplayBegin"} do
+  now=0;damageAtCap=0
+  local p,s=player(77)
+  dispatch(p,"SustainedBegin",{sequence=1,power=1,aim=20})
+  local sample=0
+  for i=1,35 do
+   while (sample+1)*.125<=i*.112 do
+    sample+=1;now=sample*.125
+    dispatch(p,"SustainedPulse",{sequence=1,sample=sample,power=1,aim=20})
+   end
+   now=i*.112;stepSustained(p,s,now)
+  end
+  check(damageAtCap==57,"Pre-cap damage")
+  now=4
+  if verb=="StaleStop" then dispatch(p,"SustainedStop",2)
+  elseif verb=="ReplayBegin" then dispatch(p,"SustainedBegin",request(1))
+  else dispatch(p,verb,verb=="SustainedStop" and 1 or {sequence=1,sample=32,power=.1,aim=-20}) end
+  now=4.032;stepSustained(p,s,now)
+  check(damageAtCap==60 and p.ended and p.ended.nextStart==9,"Cap lost to "..verb)
+ end
  -- Invalid/mismatched sequence cannot stop even after admission is saturated.
  for _,bad in ipairs({false,true,'1',{},0,-1,1.5,2,math.huge,0/0}) do
   local p,s=fresh();now=.01;dispatch(p,'SustainedStop',bad)

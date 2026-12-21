@@ -1,5 +1,11 @@
 # Boss attack audio
 
+## December 17 boss volume
+
+The owner selected 8 times the original boss gain overall. Only QuietBossAttacks changed, from 0.5 to 4. Four simultaneous cues still share 0.08 before the group. The combined nominal gain is 0.32, or 0.08 while speaking or when the microphone state is unknown. Gameplay SFX off and calibration still silence attacks. Distances, timing, assets, EQ and other sound groups are unchanged.
+
+In the disposable Overworld f4e55f557d14, all 14 loaded emitters used group volume 4. The Studio Test Beam triggered the actual local boss logic. On each boss's first ranged attack, the correct warning played in windup and the correct impact played on the confirmed serial. The first warning starts followed attack start by 34 to 83 ms and impact starts followed confirmation by 34 to 83 ms. All 14 registered nonzero engine meters. The voice-reduced setting was active, with single-cue Sound.Volume 0.02. Meter peaks do not establish final speaker output, perceived loudness or absence of clipping. Check Golem impacts and the much softer Conductor warning with voice on a phone and headphones before release.
+
 ## December 8 Studio rehearsal
 
 A nearby player hears a spatial warning during windup and a different cue when the server confirms the attack. The Metronome uses three short taps spaced 0.34 seconds apart and a lower tock on impact. Ignis draws in with a whoosh and releases a burst of fire. If the server cancels the windup, the warning stops and the impact stays silent. The visual warnings still work with gameplay SFX off.
@@ -63,7 +69,7 @@ These are **generic packaged substitutes**, not the original bespoke organ/horn/
 
 Independent BossAttackAudio client script consumes BossAttackSerial/At plus BossAttackImpactSerial/At supplied by server actual attack resolution. Windup is the exact production state name. Initial streaming state never replays history; repeated serials deduplicate; split attribute delivery retries briefly; impact freshness is capped at 0.25 seconds. If impact confirmation arrives before the matching attack number, it can play once the number catches up within that window. Impact confirmations observed while audio is suppressed stay silent even if their timestamps arrive after re-enable. Removed/replaced source cancels its emitters; aborted tell cancels warning; polling/one-shot bounds prevent spam. Visual reduced-effects does not mute useful audio.
 
-Four active voices share total Sound.Volume.08 under group.5 (nominal aggregate.04 before EQ/distance). Speaking or unknown microphone readiness ducks to25%; no-device spectators remain audible at that conservative level. Quiet/voice calibration suppresses all boss cues. These ceilings are not measured SPL or feedback prevention. Warnings replace a decorative impact when full, never another warning. Range 70, near 38 since December 12. Camera offset can still put a listener beyond the near distance. Anchors noncollidable/nontouchable/nonqueryable. One-shots expire within1.15s, mute/character loss/script teardown clean them. Original camera/microphone/voice transport remains untouched.
+The current mix budget is listed above. Speaking or unknown microphone readiness reduces the gain to 25%; no-device spectators remain audible at that conservative level. Quiet/voice calibration suppresses all boss cues. These ceilings are not measured SPL or feedback prevention. Warnings replace a decorative impact when full, never another warning. Range 70, near 38 since December 12. Camera offset can still put a listener beyond the near distance. Anchors noncollidable/nontouchable/nonqueryable. One-shots expire within1.15s, mute/character loss/script teardown clean them. Original camera/microphone/voice transport remains untouched.
 
 Existing GAMEPLAY SFX LOW/OFF now accurately labels the shared mute rather than claiming all cues pending. Its extra info distinguishes packaged boss fallbacks and pending custom gameplay cues. Local-only preference attributes change only when their values change. Existing four-cue not-ready suppression remains unchanged; boss spectator policy is separate.
 

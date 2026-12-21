@@ -23,9 +23,18 @@ local function part(parent,name,size,position,color)
  p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
 end
 local aureliaLaneEdge=Color3.fromRGB(72,49,33)
-local defaultBrightnessStyles={FaultLine=true,PendulumSweep=true}
-local insetWarningStyles={AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
 local insetWarningColor=Color3.fromRGB(42,31,34)
+-- Preserve the dark physical boundary while lighting the inner quarry seam.
+local faultRim=Color3.fromRGB(255,228,145)
+local hot=Color3.fromRGB(255,255,255)
+local ember=Color3.fromRGB(205,80,32)
+local faultBand=ColorSequence.new({
+ ColorSequenceKeypoint.new(0,hot),ColorSequenceKeypoint.new(.38,ember),
+ ColorSequenceKeypoint.new(.46,ember),ColorSequenceKeypoint.new(.5,hot),
+ ColorSequenceKeypoint.new(.54,ember),ColorSequenceKeypoint.new(.62,ember),
+ ColorSequenceKeypoint.new(1,hot),
+})
 local laneEdgeColors={
  PendulumSweep=Color3.fromRGB(28,48,62),
  FaultLine=Color3.fromRGB(44,25,52),
@@ -284,7 +293,7 @@ function Service.new(parent,callbacks)
      -- The cylinder's positive X face points up after its quarter turn.
      surface.Face=disk and Enum.NormalId.Right or Enum.NormalId.Top
      surface.AlwaysOnTop=false;surface.Active=false;surface.LightInfluence=0
-     if not defaultBrightnessStyles[strike.style] then surface.Brightness=2.5 end
+     if strike.style~="PendulumSweep" then surface.Brightness=2.5 end
      local fill=Instance.new("Frame")
      fill.Name="Fill";fill.Size=UDim2.fromScale(1,1);fill.BorderSizePixel=0
      fill.BackgroundColor3=marker.Color;fill.BackgroundTransparency=fillAlpha
@@ -301,6 +310,12 @@ function Service.new(parent,callbacks)
       outline.BorderStrokePosition=Enum.BorderStrokePosition.Inner
       outline.LineJoinMode=Enum.LineJoinMode.Miter
       outline.Thickness=5;outline.Color=insetWarningColor
+      if strike.style=="FaultLine" then
+       outline.Color=faultRim
+       -- On the top face, local canvas Y spans the lane width.
+       local seam=Instance.new("UIGradient")
+       seam.Rotation=90;seam.Color=faultBand;seam.Parent=fill
+      end
       outline.Parent=fill
      end
      fill.Parent=surface;surface.Parent=marker
