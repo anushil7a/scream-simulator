@@ -1,5 +1,8 @@
 # Scream Simulator development roadmap
 
+### Developer workflow · December 26
+Added a project-scoped library of 33 specialist instructions under `.agents/skills/`, routed by [the skill index](DEVELOPMENT_SKILLS.md) and AGENTS.md. All 33 passed the skill-format validator; independent read-only review found no blocking issues and checked all index links. This is documentation only, not a gameplay build or Studio playtest. Next: sync the active development checkout and use the relevant skills for the next owner-authorized task. No release, prices, live settings, or game assets changed.
+
 ## Active development goal
 
 Deliver a release candidate for both worlds that a new player can navigate, understand and enjoy. Start in Resonance Hall, explain how to talk without firing, land and receive a beam hit, travel both ways, fight all five bosses and rejoin without losing progress. Preserve yellow base beams, ten-level visual milestones, existing entitlements and server combat checks.
