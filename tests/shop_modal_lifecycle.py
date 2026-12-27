@@ -43,6 +43,9 @@ def assemble(c):
  context=r'''
 local ShopUI=m.shop;local selected='Shop';local render;local closeMenu;local clientDestroyed=false;local clientConnections={};local button=ui.button
 local modal={Visible=false};local gui={AbsoluteSize={X=720,Y=720},Destroy=function()f.destroyed=true end}
+local p={GetAttribute=function(_,key)assert(key=="WorldMusicReady");return nil end}
+-- These cases exercise the shop itself with no pass preview overlay.
+function gui:FindFirstChild(name)assert(name=="PassPreview");return nil end
 local GuiService={}
 local buttonFeedback={play=function()end}
 local textFocus;local UIS={PreferredInput={Name="KeyboardAndMouse"},InputBegan={},GetFocusedTextBox=function()return textFocus end}

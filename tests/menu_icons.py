@@ -202,6 +202,7 @@ check(academy.sidebarMenu and content.Position.X.Offset>tabs.Settings.Position.X
 print('PASS '..n..' Hall tab registration and reflow checks')
 '''
 AUDIO_SETUP=r'''
+local p={GetAttribute=function()return nil end}
 local volume, nextVolume, help
 local data={settings={volume=.55}}
 local action={FireServer=function(_,name,payload)
@@ -217,7 +218,7 @@ AUDIO_CHECKS=r'''
 if Config.ResonanceLayout then
  check(not volume and not help,"Hall exposed City Audio")
 else
- check(volume and volume.text=="55%" and help=="Surf and street music","City lost its audio control")
+ check(volume and volume.text=="55%" and help=="Breeze and street music","City lost its audio control")
  volume.callback()
  check(math.abs(nextVolume-.8)<.00001,"City volume did not update")
 end

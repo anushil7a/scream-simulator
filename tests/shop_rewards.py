@@ -16,7 +16,9 @@ local saved={ends={xp=200,coins=150}}
 local Commerce={Multiplier=function(_,kind)return Ledger.Multiplier(saved,kind,now)end}
 local Config={MaxLevel=100,XPToNext=function()return 1000 end,Sounds={}}
 local vip=false
+local permanent=false
 local Entitlements={HasEncore=function(player)return player==p and vip end,HasSpectrum=function()return entitlement end}
+function Entitlements.HasDoubleXP(player)return player==p and permanent end
 local Color3={fromHex=function(hex)return 'color:'..hex end}
 local function syncHealth()end;local function state()end
 '''+coins+xp+color+'''
@@ -33,6 +35,8 @@ end
 sessions[p].data.level=100
 request("ShopPurchase","XP");request("ActivateBoost","xp")
 assert(prompts==0 and uses==0 and warnings==2,'Server spent XP at cap')
+request("ShopPurchase","DoubleXP")
+assert(prompts==0 and warnings==3,'Permanent XP sold at cap')
 request("ShopPurchase","Coins");request("ActivateBoost","coins")
 assert(prompts==1 and uses==1,'Server blocked capped coins')
 sessions[p].data.level=99
@@ -55,6 +59,16 @@ local other={};sessions[other]={data={level=1,xp=0,coins=0}}
 assert(xp(other,100)==200 and coins(other,100)==200,'VIP leaked between players')
 vip=false
 assert(xp(p,100)==200 and coins(p,100)==200,'Revoked VIP still pays')
+permanent=true
+assert(xp(p,20)==40,'Permanent and timed XP stacked')
+now=201
+assert(xp(p,20)==40 and coins(p,20)==20,'Permanent XP affected coins or expired with the timer')
+assert(xp(other,20)==20,'Permanent XP leaked between sessions')
+vip=true
+assert(xp(p,20)==42,'VIP must add 10 percent of base XP only')
+assert(xp(p,20,true)==20,'Fixed bonus unexpectedly multiplied')
+permanent=false;vip=false
+assert(xp(p,20)==20,'Revoked permanent XP still pays')
 vip=true;sessions[p].data.coins=999999997;sessions[p].data.level=100
 assert(coins(p,100)==3 and xp(p,100)==0,'VIP bypassed caps')
 assert(beamColor(p,sessions[p])=='Gold','Saved paid color bypassed ownership')
@@ -79,8 +93,11 @@ def run(code,expected=None):
     finally: path.unlink()
 run(source)
 if '--negative-controls' in sys.argv:
-    run(source.replace('arg=="XP" and s.data.level>=Config.MaxLevel','false'),'Server spent XP at cap')
+    run(source.replace('(arg=="XP" or arg=="DoubleXP")','arg=="DoubleXP"'),'Server spent XP at cap')
+    run(source.replace('(arg=="XP" or arg=="DoubleXP")','arg=="XP"'),'Permanent XP sold at cap')
     run(source.replace('arg=="xp" and s.data.level>=Config.MaxLevel','false'),'Server spent XP at cap')
     run(source.replace('not Entitlements.HasEncore(p)','false'),'Server did not apply 2x')
     run(source.replace('carry[kind]=points%10','carry[kind]=0'),'Small VIP credits lost or mixed')
     run(source.replace('return reward+math.floor(points/10)','return reward+math.floor(points/10)*Commerce.Multiplier(p,kind)'),'Timed boost multiplied VIP')
+    run(source.replace('permanent and 2 or Commerce.Multiplier(p,kind)','(permanent and 2 or 1)*Commerce.Multiplier(p,kind)'),'Permanent and timed XP stacked')
+    run(source.replace('kind=="xp" and Entitlements.HasDoubleXP','Entitlements.HasDoubleXP'),'Permanent XP affected coins or expired with the timer')

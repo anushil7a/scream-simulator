@@ -22,17 +22,21 @@ local function syncAccessory(player,equipped,modelName,build)
  model.Parent=character
 end
 function Equipment.Sync(player,equipped)
- syncAccessory(player,equipped,"MicroSpeakerAccessory",function(add)
+ syncAccessory(player,equipped,"MicroSpeakerAccessory",function(add,hand)
+  -- The rear of the telemetry spine starts .24 studs ahead of the palm center.
+  -- Leave .04 studs of clearance and bridge the extra reach with the collar.
+  local forward=math.max(0,hand.Size.Z/2-.20)
+  local function housing(x,y,z) return CFrame.new(x,y,z-forward) end
   add("Grip",Vector3.new(.25,.6,.25),CFrame.new(0,0,0),Color3.fromRGB(46,57,64))
-  add("Enclosure",Vector3.new(.72,.78,.5),CFrame.new(0,.42,-.28),Color3.fromRGB(38,56,62))
-  add("GoldTrim",Vector3.new(.64,.7,.06),CFrame.new(0,.42,-.56),Color3.fromRGB(232,186,92))
-  add("SpeakerGrille",Vector3.new(.54,.58,.06),CFrame.new(0,.42,-.6),Color3.fromRGB(36,42,47))
-  for i=-2,2 do add("GrilleSlot",Vector3.new(.43,.025,.02),CFrame.new(0,.42+i*.1,-.64),Color3.fromRGB(98,117,120)) end
-  add("StatusLight",Vector3.new(.08,.08,.04),CFrame.new(.23,.7,-.65),Color3.fromRGB(119,233,182),Enum.PartType.Ball).Material=Enum.Material.Neon
+  add("Enclosure",Vector3.new(.72,.78,.5),housing(0,.42,-.28),Color3.fromRGB(38,56,62))
+  add("GoldTrim",Vector3.new(.64,.7,.06),housing(0,.42,-.56),Color3.fromRGB(232,186,92))
+  add("SpeakerGrille",Vector3.new(.54,.58,.06),housing(0,.42,-.6),Color3.fromRGB(36,42,47))
+  for i=-2,2 do add("GrilleSlot",Vector3.new(.43,.025,.02),housing(0,.42+i*.1,-.64),Color3.fromRGB(98,117,120)) end
+  add("StatusLight",Vector3.new(.08,.08,.04),housing(.23,.7,-.65),Color3.fromRGB(119,233,182),Enum.PartType.Ball).Material=Enum.Material.Neon
   add("PommelCap",Vector3.new(.29,.08,.29),CFrame.new(0,-.32,0),Color3.fromRGB(232,186,92))
-  add("GuardCollar",Vector3.new(.34,.08,.32),CFrame.new(0,.22,-.08),Color3.fromRGB(238,230,207))
-  add("AcousticCone",Vector3.new(.18,.18,.05),CFrame.new(0,.42,-.64),Color3.fromRGB(232,186,92),Enum.PartType.Ball)
-  add("TelemetrySpine",Vector3.new(.22,.56,.06),CFrame.new(0,.42,-.02),Color3.fromRGB(238,230,207))
+  add("GuardCollar",Vector3.new(.34,.08,.32+forward),CFrame.new(0,.22,-.08-forward/2),Color3.fromRGB(238,230,207))
+  add("AcousticCone",Vector3.new(.18,.18,.05),housing(0,.42,-.64),Color3.fromRGB(232,186,92),Enum.PartType.Ball)
+  add("TelemetrySpine",Vector3.new(.22,.56,.06),housing(0,.42,-.02),Color3.fromRGB(238,230,207))
  end)
 end
 function Equipment.SyncMegaphone(player,equipped)
@@ -63,7 +67,9 @@ local function buildOrganPack(model,mount)
  local violet=Color3.fromRGB(105,60,163)
  local case=Color3.fromRGB(39,31,55)
  local back=mount.Size.Z/2
- piece(model,mount,"OrganCase",Vector3.new(1.38,1.04,.28),CFrame.new(0,-.13,back+.14),case)
+ -- Keep the shoulder-height housing inside the elbow sweep on release.
+ -- The wider foot at belt height supports all five original pipes.
+ piece(model,mount,"OrganCase",Vector3.new(1.10,1.04,.28),CFrame.new(0,-.13,back+.14),case)
  piece(model,mount,"OrganFoot",Vector3.new(1.46,.18,.46),CFrame.new(0,-.57,back+.24),violet)
  for i=-2,2 do
   local height=1.42-math.abs(i)*.26

@@ -28,6 +28,9 @@ for _,spec in ipairs(NPCs.Roster) do
  check(NPCs.AtHome(spec,nil)==spec,'old layout keeps original roster')
  local moved=NPCs.AtHome(spec,{x=500,y=32,z=-100,lookX=504})
  local relocated=NPCs.Job(moved)
+ if spec.index==903 then
+  check(relocated.lines[2]:find("west promenade") and job.lines[2]:find("lookout"),'runner directions must match the active map')
+ end
  local newStation=relocated.stations[1]
  check(moved~=spec and moved.lines~=spec.lines and moved.index==spec.index,'relocation preserves stable identity and roster')
  check(relocated.role==spec.role and relocated.quests==nil and relocated.lines[1]~=spec.lines[1],'map dialogue preserves quest ownership')
@@ -40,7 +43,10 @@ for _,spec in ipairs(NPCs.Roster) do
  for _,name in ipairs({'Torso','Head','Left Arm','Right Arm','Left Leg','Right Leg'}) do
   local o={Name=name};limbs[name]=o;table.insert(nodes,o)
  end
- local old={Name='Cap'};function old:Destroy()self.removed=true end;table.insert(nodes,old)
+ local inherited={}
+ for _,name in ipairs({'Cap','Beanie','BeanieBand','HeadphoneYoke'}) do
+  local old={Name=name};function old:Destroy()self.removed=true end;table.insert(nodes,old);table.insert(inherited,old)
+ end
  local model={};function model:FindFirstChild(n)return limbs[n]end
  function model:GetChildren()return nodes end
  function model:SetAttribute(k,v)self[k]=v end
@@ -51,7 +57,8 @@ for _,spec in ipairs(NPCs.Roster) do
   table.insert(added,{name=name,target=target.Name,size=size,offset=offset,color=color})
  end
  NPCs.Dress({model=model},spec,accessory)
- check(old.removed and model.SupportConcept==spec.concept,'cosmetic cleanup and provenance')
+ for _,old in ipairs(inherited) do check(old.removed,'inherited headwear clipping through signature hair: '..old.Name) end
+ check(model.SupportConcept==spec.concept,'cosmetic provenance')
  local expectedCounts={dj=15,tinker=19,lifeguard=14,archivist=15}
  check(#added==expectedCounts[spec.kind],'exact bounded per-character detail count')
  local signatures={dj='MarinaLapel',tinker='HarnessBuckle',lifeguard='RescueBuckle',archivist='SplitCoatTail'}

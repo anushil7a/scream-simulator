@@ -65,7 +65,9 @@ def verify(args, report=None):
     mocked += ('high_tier_clarity.py', 'damage_summary.py', 'damage_readout.py', 'health_bar_presentation.py', 'boss_service.py', 'boss_attack_effects.py', 'typhon_escape.py', 'boss_balance.py', 'boss_aim.py', 'boss_visuals.py', 'boss_visual_scheduler.py', 'boss_pose.py', 'boss_spatial.py', 'navigation_catalog.py', 'navigation_guide.py')
     mocked += ('sustained_ttk.py', 'beam_tier_silhouettes.py', 'microphone_direct_ready.py', 'practice_retirement.py', 'cast_feedback_contract.py', 'ui_copy_cleanup.py', 'npc_nameplate.py', 'menu_icons.py', 'trainer_models.py', 'training_map.py')
     mocked += ('test_beam.py', 'test_beam_damage.py', 'test_beam_ui.py', 'training_strike_warning.py', 'resonance_map.py', 'resonance_portal.py', 'world_travel.py', 'world_pair_builder.py', 'daily_signal_qa.py', 'rewards_menu.py', 'private_universe_passes.py')
+    mocked += ('aim_feedback.py', 'beam_finishers.py', 'boss_reward_feedback.py', 'landmark_audio.py')
     from preserved_compact import SUITES as compact_archival_suites
+    mocked += ('invite_friend.py', 'world_music.py')
     map10 = 'MapId="Map10"' in (ROOT / 'src/ReplicatedStorage/Shared/CompactLayout.luau').read_text(encoding='utf-8')
     if map10:
         # These geometric/placement oracles describe the old, archived compact city.

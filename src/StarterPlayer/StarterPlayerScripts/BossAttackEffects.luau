@@ -1,9 +1,12 @@
 -- Bounded local accents over actual server warning markers, never damage geometry.
 local Effects={MaxParts=24,Distance=140,Lifetime=.45}
 local colors={aurelia=Color3.fromRGB(255,188,62),typhon=Color3.fromRGB(199,117,250),metronome=Color3.fromRGB(70,230,225),golem=Color3.fromRGB(194,153,98),ignis=Color3.fromRGB(70,175,255),leviathan=Color3.fromRGB(100,225,235),seagull=Color3.fromRGB(100,225,235),conductor=Color3.fromRGB(190,130,255)}
-function Effects.Build(parent,id,markers,impact,sweepOrigin)
+function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
  local folder=Instance.new("Folder");folder.Name="BossAttackAccents";folder.Parent=parent
  local pieces={}
+ local ink=Color3.fromRGB(30,24,44)
+ local marked=style and not impact
+ local group=1
  local typhonWindup=id=="typhon" and not impact
  local function stroke(frame,size,color,flat)
   if #pieces>=Effects.MaxParts then return end
@@ -14,7 +17,12 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin)
   p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Transparency=impact and .25 or .35
   if typhonWindup then p.Transparency=.08 end
   if flat then p.Material=Enum.Material.SmoothPlastic;p.Transparency=.1 end
-  p.Parent=folder;table.insert(pieces,{part=p,frame=frame})
+  if marked then
+   p.Material=Enum.Material.SmoothPlastic
+   p.Color=typhonWindup and Color3.fromRGB(80,36,121) or ink
+   p.Transparency=.16
+  end
+  p.Parent=folder;table.insert(pieces,{part=p,frame=frame,group=group})
  end
  -- At most six representative markers. Server warning retains the ENTIRE footprint.
  for i=1,math.min(6,#markers) do
@@ -22,6 +30,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin)
   if not marker.disk and marker.frame then anchor=anchor*marker.frame.Rotation end
   local width=marker.size and marker.size.X or 1
   local length=marker.size and marker.size.Z or 4
+  group=i
   if sweepOrigin and not impact and id=="metronome" and marker.frame and width>=5 and length>=10 then
    -- Bracket the viewer once along the committed lane. Both tips point out
    -- across the short axis, including on the alternate sideways sweep.
@@ -30,6 +39,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin)
    local ink=Color3.fromRGB(22,61,79)
    for _,z in ipairs({center-3.2,center+3.2}) do
     for side=-1,1,2 do
+     group=side==-1 and 1 or 2
      for arm=-1,1,2 do
       local pose=marker.frame*CFrame.new(side*1.32,.13,z+arm*.49)*CFrame.Angles(0,-arm*side*.69,0)
       stroke(pose,Vector3.new(.32,.06,1.4),ink,true)
@@ -37,6 +47,66 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin)
     end
    end
    continue
+  end
+  -- All glyphs use the committed marker's local axes. Leave safe gaps empty.
+  -- Keep a complete silhouette even when the windup arrives mid-countdown.
+  if marked then
+   local function line(x,z,w,d,yaw)
+    stroke(anchor*CFrame.new(x,.02,z)*CFrame.Angles(0,yaw or 0,0),Vector3.new(w,.07,d),ink,true)
+   end
+   if marker.disk then
+    local count=style=="WooferSlam" and 16 or style=="Backdraft" and 8 or 4
+    -- A four-sided bell mark needs diagonal clearance inside the disk.
+    local r=length*(style=="BellCascade" and .30 or .38)
+    for j=1,count do
+     local a=(j-1)*2*math.pi/count
+     group=style=="BellCascade" and math.ceil(i/2) or j
+     local x,z=math.sin(a)*r,math.cos(a)*r
+     if style=="WooferSlam" then
+      line(x,z,2*r*math.tan(math.pi/count),.5,a)
+     elseif style=="BellCascade" then
+      line(x,z,2*r,.32,a)
+     elseif style=="Backdraft" then
+      line(x,z,.52,length*.17,a+.46)
+     else
+      line(x,z,3.6,.6,a)
+      line(x*.82,z*.82,2.3,.42,a)
+     end
+    end
+    continue
+   elseif style=="FaultLine" then
+    -- Two independently timed fractures follow the offset axes of the quake.
+    local dz=length*.15
+    local dx=width*.25
+    for j=1,6 do
+     line(0,(j-3.5)*dz,.47,math.sqrt(dz*dz+dx*dx),math.atan2(j%2==1 and dx or -dx,dz))
+    end
+    continue
+   elseif style=="ResonanceKick" then
+    for j=1,2 do
+     group=j
+     for side=-1,1,2 do line(side*1.1,(j-1.5)*2,2.6,.46,side*.48) end
+    end
+    continue
+   elseif style=="OrganFlames" then
+    -- Two four-stroke flames on each of three lanes fit the 24-part cap.
+    for j=1,2 do
+     local z=(j-1.5)*length*.42
+     line(0,z,.38,4.8)
+     line(0,z+2.7,1.94,.25)
+     for side=-1,1,2 do line(side*.77,z+.62,.26,2.55,side*.27) end
+    end
+    continue
+   elseif style=="BatonSweep" or style=="CutlassBroadside" then
+    local baton=style=="BatonSweep"
+    for j=1,6 do
+     group=j<=3 and 1 or 2
+     local t=(j-3.5)/3
+     line(t*width*.41,baton and t*1.5 or 1.9*t*t-.9,width*.13,.44,baton and -.24 or -t*.36)
+     if baton and j==6 then line(t*width*.41,t*1.5,.55,2.4,-.24) end
+    end
+    continue
+   end
   end
   if id=="aurelia" then
    -- A three-pronged charge marker. Keep the narrow lanes and their gaps readable.
@@ -53,6 +123,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin)
   elseif id=="typhon" then
    -- Hammered beats follow the cross; the slam places them around its inner ring.
    for j=1,4 do
+    if marked then group=j end
     if marker.disk then
      local angle=(j-1)*math.pi/2
      local radius=length*.31
@@ -96,6 +167,20 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin)
   end
  end
  local self={folder=folder,pieces=pieces}
+ -- One-way contrast steps, never a flashing light or a moving hit boundary.
+ -- Reduced motion simply retains the original, fully drawn glyph.
+ function self:Warn(beat,remaining,rhythm)
+  local count=#rhythm
+  local ring=style=="WooferSlam"
+  local stage=ring and math.clamp(math.floor(16*(1-remaining/rhythm[1]))+1,0,16) or beat
+  if self.stage==stage then return end
+  self.stage=stage
+  for _,entry in ipairs(self.pieces) do
+   local threshold=ring and entry.group or (entry.group-1)%count+1
+   local alpha=stage>=threshold and (not ring and beat<count and .19 or .04) or .42
+   if entry.part.Transparency~=alpha then entry.part.Transparency=alpha end
+  end
+ end
  function self:Step(age)
   if not impact then return end
   local transparency=math.clamp(.1+age/Effects.Lifetime*.9,0,1)

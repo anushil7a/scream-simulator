@@ -5,7 +5,7 @@ local Motion=require(game:GetService("ReplicatedStorage").Shared.BossMotion)
 local Service={}
 -- Ground-relative heights in unscaled rig units, with clearance for both attack poses.
 local nameplateHeight={
- metronome=10,aurelia=11.25,golem=10.25,typhon=11.5,ignis=10.5,leviathan=10.75,conductor=10.25,
+ metronome=10.6,aurelia=11.25,golem=10.25,typhon=11.5,ignis=10.5,leviathan=10.75,conductor=10.25,
 }
 local function phase(b,name,at)
  if b.phase~=name then
@@ -91,6 +91,7 @@ end
 function Service.new(parent,callbacks)
  local self={bosses={},callbacks=callbacks,cooldowns={}}
  local folder=Instance.new("Folder");folder.Name="BossEncounters";folder.Parent=parent
+ self.folder=folder
  for _,spec in ipairs(Catalog.Entries) do
   local model=Instance.new("Model");model.Name=spec.id;model.Parent=folder
   local center=Vector3.new(spec.x,spec.y or 0,spec.z);local color=Color3.fromRGB(table.unpack(spec.color))
@@ -114,7 +115,7 @@ function Service.new(parent,callbacks)
  end
  function self:Valid(b,p,now)
   local c=self.callbacks.context(p,now)
-  if not c or c.level<b.spec.level or (c.inPvp and not b.spec.stadium) then return nil end
+  if not c or not Rules.ValidLevel(c.level) or (c.inPvp and not b.spec.stadium) then return nil end
   local d=c.position-b.center
   if d.X~=d.X or d.Y~=d.Y or d.Z~=d.Z or math.abs(d.Y)>b.spec.engageHeight or d.X*d.X+d.Z*d.Z>b.spec.radius*b.spec.radius then return nil end
   return c
@@ -132,9 +133,10 @@ function Service.new(parent,callbacks)
   return deadlines
  end
  function self:Hit(b,p,damage,now)
-  if not self:CanHit(b,p,now) then return 0 end
+  if b.health<=0 or now<b.readyAt then return 0 end
   local c=self:Valid(b,p,now)
-  local actual=Rules.Hit(b,b.spec,p.UserId,c.identity,damage,now)
+  if not c then return 0 end
+  local actual=Rules.Hit(b,b.spec,p.UserId,c.identity,damage,now,c.level)
   if actual>0 then b.model:SetAttribute("BossHealth",b.health) end
   if b.health<=0 then
    b.readyAt=now+Catalog.Respawn
@@ -142,6 +144,8 @@ function Service.new(parent,callbacks)
    b.model:SetAttribute("BossRespawnAt",workspace:GetServerTimeNow()+(b.readyAt-os.clock()))
    phase(b,"Defeated")
    if b.warning then b.warning:Destroy();b.warning=nil end;b.strike=nil
+   -- A temporary solo kill must not spend a real reward cooldown.
+   if c.practice then table.clear(b.credit) end
    for id,entry in pairs(b.credit) do
     local player=self.callbacks.player(id);local identity=player and self.callbacks.rewardIdentity(player)
     local key=b.spec.id..":"..id
@@ -164,7 +168,9 @@ function Service.new(parent,callbacks)
  function self:Step(now)
   if now<(self.nextStep or 0) then return end;self.nextStep=now+.1
   local dt=math.clamp(now-(self.lastStep or now),0,.25);self.lastStep=now
-  for key,cooldown in pairs(self.cooldowns) do if now>=cooldown.expiresAt then self.cooldowns[key]=nil end end
+  if not self.sharedCooldowns then
+   for key,cooldown in pairs(self.cooldowns) do if now>=cooldown.expiresAt then self.cooldowns[key]=nil end end
+  end
   for _,b in ipairs(self.bosses) do
    if b.health<=0 then
     if now>=b.readyAt then

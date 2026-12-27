@@ -1,5 +1,6 @@
 """Check staged city PvP and the server target rule using the actual patched Luau."""
 import ast
+import re
 from pathlib import Path
 from shutil import copytree
 from tempfile import TemporaryDirectory
@@ -25,41 +26,185 @@ def run():
                        client / "Client.client.luau", server / "Arena.luau", server / "CompactCity.luau"):
             subprocess.run(["luau-compile", str(source)], stdout=subprocess.DEVNULL, check=True)
         config = (shared / "Config.luau").read_text()
+        dialogue = (server / "Bootstrap.server.luau").read_text(encoding="utf-8")
+        assert "PvP is active in Meridian Bowl and on marked lower Garden terraces." in dialogue
+        assert "PvP is active in the stadium arena" not in dialogue
         predicate = next(line for line in config.splitlines() if line.startswith("function Config.HasGardenPvp()"))
         predicate += "\n" + config[config.index("function Config.InGardenPvp(p)"):config.index("return Config\n")]
         layout = (shared / "CompactLayout.luau").read_text()
+        world = (server / "World.luau").read_text(encoding="utf-8")
+        apprentice = world[world.index("local tideTier="):world.index("tideBot.trainingSurfaceY=.12")]
+        expedition = (server / "Expedition.luau").read_text(encoding="utf-8")
+        deck = re.search(r'"Tide-school sparring deck",Vector3\.new\(([^)]+)\),CFrame\.new\(([^)]+)\)', expedition)
+        assert deck, "Missing Tide-school collision deck"
+        art = (server / "Map10FinishGeometry.luau").read_text()
+        city = (server / "CompactCity.luau").read_text()
+        jobs = city[city.index("local function station("):city.index(" return {walk=walk,activities=activities")]
         rules = (server / "CombatRules.luau").read_text().split("local Rules={}", 1)[1]
         harness = """local Vector3={new=vector.create};local Color3={fromRGB=vector.create}
 local CompactLayout=(function()
 """ + layout + """
 end)()
 local Config={CompactCity=true,ZoneMin=CompactLayout.ZoneMin,ZoneMax=CompactLayout.ZoneMax}
+do
+ Config.CityLayout=CompactLayout
+ local TrainingRules={Tiers={{id='rookie'}}}
+ local parent,World={}, {Bots={}}
+ local size=Vector3.new(""" + deck[1] + """)
+ local center=Vector3.new(""" + deck[2] + """)
+ local function makeBot(_,_,x,z,role,_,tier)
+    assert(role=='Fighter' and tier.id=='rookie' and x==tier.x and z==tier.z)
+    assert(x==center.X and z==center.Z-5.5 and math.abs(center.Y+size.Y/2-tier.y)<.15,
+        'apprentice missing the sparring deck')
+    return {}
+ end
+""" + apprentice + """
+ assert(tideBot,'apprentice not spawned')
+end
 """ + predicate + """
 local Rules=(function() local Rules={}
 """ + rules.replace("(targetPosition-attackerPosition).Magnitude", "vector.magnitude(targetPosition-attackerPosition)") + """
 end)()
 local center=CompactLayout.MasterArenaCenter
+assert(center.X==-92 and center.Z==20)
+local specs={}
+for _,p in CompactLayout.PartSpecs do specs[p.id]=p end
+-- The pitch shares a sideline with the timed sprint. Check the finishing
+-- geometry too, since the solid seats are absent from CompactLayout.
+do
+ local finish=(function()
+""" + art + """
+ end)()
+ local start,last
+ for _,mark in CompactLayout.QuestMarkers do
+  if mark.id=='BoardwalkStart' then start=mark.position end
+  if mark.id=='PierFinish' then last=mark.position end
+ end
+ assert(start.Z==last.Z and last.X>start.X)
+ -- Use the actual staged worker stations. Districts.anthemColosseum extends
+ -- each tier down to ground, including the rotated bank beside the dash.
+ local Layout,V,g=CompactLayout,vector.create,CompactLayout.Soccer.practiceGoal
+""" + jobs + """
+ local runner
+ for _,job in jobs do
+  if job.quests and table.find(job.quests,'sprint') then runner=job.stations[1] end
+ end
+ assert(runner and runner.lookAt.X==start.X and runner.lookAt.Z==start.Z,'runner must face the dash')
+ local work=runner.position
+ local road=specs.CoastalWalk
+ local bank=assert(specs.ArenaTier41)
+ assert(bank.collidable and bank.position.Y+bank.size.Y/2>work.Y)
+ local delta=work-bank.position
+ local angle=math.rad(bank.rotation.Y)
+ local dx=math.abs(delta.X*math.cos(angle)-delta.Z*math.sin(angle))-bank.size.X/2
+ local dz=math.abs(delta.X*math.sin(angle)+delta.Z*math.cos(angle))-bank.size.Z/2
+ -- Project a four-stud square in world space onto the gallery axes.
+ local radius=2*(math.abs(math.cos(angle))+math.abs(math.sin(angle)))
+ assert(math.max(dx,dz)>radius,'Boardwalk runner overlaps ArenaTier41')
+ assert(work.Y==3 and math.abs(work.X-road.position.X)+2<=road.size.X/2
+  and math.abs(work.Z-road.position.Z)+2<=road.size.Z/2
+  and start.Z-work.Z>=10 and vector.magnitude(work-start)<20,'runner must stand beside the start, clear of the race lane')
+ print('PASS Boardwalk runner has a clear 4x4 station beside the dash')
+ local checked=0
+ for _,row in finish do
+  local id,pos,size=row[1],row[2],row[3]
+  if row[8] and (id:match('^CoastBench') or id:match('^CoastPlanter')) then
+   local radius=row[7]=='Cylinder' and size.Z/2 or math.sqrt(size.X^2+size.Z^2)/2
+   assert(pos.X+radius<start.X or pos.X-radius>last.X or math.abs(pos.Z-start.Z)>8+size.Z/2,
+    'boardwalk race obstructed: '..id)
+   local boss=CompactLayout.BossHomes.leviathan
+   assert((pos.X-boss.x)^2+(pos.Z-boss.z)^2>(38+radius)^2,'seating in Captain arena: '..id)
+   checked+=1
+  end
+ end
+ assert(checked==30,'missing solid furniture')
+ print('PASS all 30 pitch seats, feet and planters clear the dash and Captain ring')
+end
+-- The visible paths are thin, noncolliding strips. An unsupported corner of
+-- CoastalWalk used to look walkable from shore until the avatar fell through.
+do
+ local shelves={}
+ local function overlap(a,b)
+  local lo=vector.max(a.position-a.size/2,b.position-b.size/2)
+  local hi=vector.min(a.position+a.size/2,b.position+b.size/2)
+  return math.max(0,hi.X-lo.X)*math.max(0,hi.Z-lo.Z)
+ end
+ for id,p in specs do
+  if id:match('^IslandCore') then
+   assert(p.collidable and p.position.Y+p.size.Y/2==0 and p.rotation==vector.zero, id)
+   for _,other in shelves do assert(overlap(p,other)==0,'overlapping foundations: '..id..'/'..other.id) end
+   table.insert(shelves,p)
+  end
+ end
+ local checked=0
+ for id,p in specs do
+  if id:match('Plateau') or id:match('^CentralGardenTerrace') or id=='CoastalWalk' or id=='PierLanding'
+    or id=='FootballLawn' or id=='BeachVolleySand' or id:match('^SportsApproach') then
+   local covered=0
+   for _,shelf in shelves do covered+=overlap(p,shelf) end
+   assert(p.rotation==vector.zero and covered==p.size.X*p.size.Z, 'unsupported footprint: '..id)
+   checked+=1
+  end
+ end
+ local lawn=specs.FootballLawn
+ for _,id in {'SportsApproach','SportsApproachNorth'} do
+  local pad=assert(specs[id],id)
+  assert(overlap(pad,lawn)==0,'paving crosses the football lawn')
+  local side=id=='SportsApproach' and 1 or -1
+  local neighbor=if side==1 then specs.CoastalWalk else specs.VolcanoPlateau0
+  assert(not pad.collidable and pad.size.X==30 and pad.position.X==lawn.position.X
+   and pad.position.Z-side*pad.size.Z/2==lawn.position.Z+side*lawn.size.Z/2
+   and pad.position.Z+side*pad.size.Z/2==neighbor.position.Z-side*neighbor.size.Z/2,
+   'pitch paving leaves a gap at '..id)
+ end
+ assert(checked>=19 and specs.CoastalWalk and specs.PierLanding and specs.AcademyPlateau0)
+ local road,landing=specs.CoastalWalk,specs.PierLanding
+ assert(road.position.X-road.size.X/2==landing.position.X+landing.size.X/2
+   and landing.position.Z-landing.size.Z/2>=266 and road.position.X-road.size.X/2>=-262,
+   'promenade crosses the stadium seats')
+ assert(specs.StallCanopy3.position.X+specs.StallCanopy3.size.X/2<specs.GardenWest.position.X-specs.GardenWest.size.X/2,
+   'fruit stand covers west garden walk')
+ print('PASS dry foundations for '..checked..' staged terraces, paths and sports surfaces')
+end
+local function at(id,x,z)
+ local part=specs[id];assert(part and math.abs(part.position.X-x)<.01 and math.abs(part.position.Z-z)<.01,id)
+end
+at('FountainBasin',-300,-300)
+at('ArenaFloor',-330,120)
+at('FootballLawn',CompactLayout.Soccer.center.X,CompactLayout.Soccer.center.Z)
+at('BeachVolleySand',CompactLayout.Volley.center.X,CompactLayout.Volley.center.Z)
+at('DockMain',CompactLayout.DeliveryStops[2].position.X,363)
+at('DockCross',-68,CompactLayout.DeliveryStops[3].position.Z)
+assert(CompactLayout.Volley.center.X==(CompactLayout.Volley.netMinX+CompactLayout.Volley.netMaxX)/2)
+assert(CompactLayout.Volley.netZ==CompactLayout.Volley.center.Z)
+assert(CompactLayout.CafePickup.X==specs.StallCounter1.position.X)
+for _,mark in CompactLayout.MapLandmarks do
+ assert(mark.x>=CompactLayout.BoundsMin.X and mark.x<=CompactLayout.BoundsMax.X and mark.z>=CompactLayout.BoundsMin.Z and mark.z<=CompactLayout.BoundsMax.Z)
+end
+for _,home in CompactLayout.BossHomes do
+ assert(not Config.InArena(vector.create(home.x,home.y+3,home.z)), 'relocated boss inside PvP')
+end
 local inside=CompactLayout.Teleports.Arena
 local v=vector.create
 assert(Config.InArena(vector.create(-210,19,-95)), 'legacy northwest Garden grass lost PvP')
-for _,p in ipairs({v(-120,19,60),v(-220,19,160),v(145,19,155),v(90,19,75)}) do
+for _,p in ipairs({v(-168,19,60),v(-220,19,160),v(17,19,155),v(-25,19,75)}) do
  assert(Config.InGardenPvp(p) and Config.InArena(p), 'legacy terrace lost PvP')
 end
 local area=0
 for _,r in ipairs(CompactLayout.GardenPvpRects) do area+=(r.maxX-r.minX)*(r.maxZ-r.minZ) end
-assert(Config.InArena(v(-120,16,60)) and Config.InArena(v(-120,30,60)))
-assert(not Config.InArena(v(-120,15.99,60)) and not Config.InArena(v(-120,30.01,60)), 'terrace height band')
+assert(Config.InArena(v(-168,16,60)) and Config.InArena(v(-168,30,60)))
+assert(not Config.InArena(v(-168,15.99,60)) and not Config.InArena(v(-168,30.01,60)), 'terrace height band')
 assert(Config.InArena(inside) and not Config.InArena(CompactLayout.Spawn))
 assert(not Config.InArena(CompactLayout.MasterArenaCoach) and CompactLayout.MasterArenaCoach.Z<center.Z)
 assert(vector.magnitude(CompactLayout.MasterArenaCoach-center)<75)
-for _,p in ipairs({v(0,19,-60),v(-185,19,-74),v(125,19,-46),v(30,19,-45.75),v(0,19,-40.5),v(-13,19,-48)}) do
+for _,p in ipairs({v(0,19,-60),v(-185,19,-74),v(16,19,-46),v(-62,19,-45.75),v(-92,19,-40.5),v(-105,19,-48)}) do
  assert(not Config.InArena(p), 'north walk or coach approach exposed to PvP')
 end
-for _,p in ipairs({v(0,19,-75),v(0,19,-38.8),v(-5.2,19,-42),v(5.2,19,-42),v(31.6,19,-45.75)}) do
+for _,p in ipairs({v(-65,19,-75),v(-92,19,-38.8),v(-97.2,19,-42),v(-86.8,19,-42),v(-60.4,19,-45.75)}) do
  assert(Config.InArena(p) and not Config.InMeridianBowl(p), 'north walk cut consumed neighboring grass')
 end
-assert(math.abs(area-142657.88)<.02, string.format('restored footprint has unexpected area: %.2f',area))
-for _,p in ipairs({CompactLayout.CafePickup,v(-100,19,95),v(120,19,125),v(175,19,40),v(-90,19,-100),v(-239,10,110),v(80,10,185)}) do
+assert(math.abs(area-60593.88)<.02, string.format('compacted footprint has unexpected area: %.2f',area))
+for _,p in ipairs({CompactLayout.CafePickup,v(-100,19,95),v(19,19,125),v(4,19,40),v(-90,19,-100),v(-239,10,110),v(-9,10,185)}) do
  assert(not Config.InArena(p), 'cafe crosswalk or connector exposed to PvP')
 end
 assert(CompactLayout.MapLandmarks[3].x==center.X and CompactLayout.MapLandmarks[3].z==center.Z)
@@ -70,9 +215,9 @@ for _,a in ipairs({0,45,90,135,180,225,270,315}) do
  assert(Config.InArena(inside+ray*57.9) and Config.InArena(inside+ray*58.1), 'interior rim separates fighting terraces')
  assert(not Config.InArena(v(-330,4,120)+ray*38), 'Aurelia encounter perimeter exposed to PvP')
 end
-assert(not Config.InArena(v(58,95,78)), 'upper box corner must be safe')
-assert(Config.InArena(v(0,15,20)) and Config.InArena(v(0,96,20)), 'Bowl height band narrowed')
-assert(not Config.InArena(v(0,14,20)) and not Config.InArena(v(0,97,20)), 'Bowl height band expanded')
+assert(not Config.InArena(v(-34,95,78)), 'upper box corner must be safe')
+assert(Config.InArena(v(-92,15,20)) and Config.InArena(v(-92,96,20)), 'Bowl height band narrowed')
+assert(not Config.InArena(v(-92,14,20)) and not Config.InArena(v(-92,97,20)), 'Bowl height band expanded')
 assert(not Config.InArena(v(-330,4,120)), 'Aurelia encounter center exposed to PvP')
 for _,pos in ipairs(CompactLayout.QuestMarkers) do assert(not Config.InArena(pos.position)) end
 local target=inside+v(12,0,0)
@@ -80,7 +225,7 @@ assert(Rules.CanTarget(inside,target,1,2,20))
 assert(not Rules.CanTarget(inside,target,3,2,20) and not Rules.CanTarget(inside,target,1,2,10))
 local garden=v(-210,19,-95)
 assert(Rules.CanTarget(garden,garden+v(5,0,0),1,2,20))
-for _,p in ipairs({CompactLayout.Spawn,CompactLayout.CafePickup,CompactLayout.MasterArenaCoach,v(0,19,-40.5),v(-330,4,120)}) do
+for _,p in ipairs({CompactLayout.Spawn,CompactLayout.CafePickup,CompactLayout.MasterArenaCoach,v(-92,19,-40.5),v(-330,4,120)}) do
  assert(not Rules.CanTarget(p,garden,1,2,1000) and not Rules.CanTarget(garden,p,1,2,1000), 'safe area target denial')
 end
 print(string.format('PASS %.2f square studs of staged Garden PvP, Meridian rim and airspace, safe approaches, quest markers and target denial',area))
@@ -118,6 +263,15 @@ for _,small in ipairs({false,true}) do
  assert(near(rim.Size.X.Scale*CityMap.aspectRatio,rim.Size.Y.Scale))
  assert(CityMap.activityHelp:find("north promenade are safe",1,true))
  assert(find(view.map,"GardenNorth"), 'safe north paving missing from map')
+  for _,id in {'SportsApproach','SportsApproachNorth','CoastalWalk','PierLanding'} do
+  local pad=specs[id]
+   local f=assert(find(view.map,id),'missing coastal paving')
+  local from=pad.position-pad.size/2
+  local pin=CityMap.Project(from.X,from.Z)
+  assert(near(f.Position.X.Scale,pin.X.Scale) and near(f.Position.Y.Scale,pin.Y.Scale)
+   and near(f.Size.X.Scale,pad.size.X/spanX) and near(f.Size.Y.Scale,pad.size.Z/spanZ),
+    'coastal map diverges at '..id)
+ end
  local rects={}
  for i,r in ipairs(Layout.GardenPvpRects) do
   local f=assert(find(view.map,'GardenPvp_'..i),'missing staged PvP fill')
@@ -161,7 +315,7 @@ function academy.updateStrikeClock(boss) assert(boss==nil, "Unexpected boss in z
 function academy.refreshZone()""" + hud + """
 end
 for _,sample in ipairs({{inside,'ARENA • PvP ON'},{garden,'GARDEN • PvP ON'},
-                        {v(0,19,-40.5),'SAFE • PvP OFF'},{Layout.CafePickup,'SAFE • PvP OFF'}}) do
+                        {v(-92,19,-40.5),'SAFE • PvP OFF'},{Layout.CafePickup,'SAFE • PvP OFF'}}) do
  root.Position=sample[1];academy.refreshZone()
  assert(zone.Text==sample[2], 'staged HUD label changed at '..tostring(root.Position))
  assert(shade.Enabled and zone.Font==Enum.Font.GothamMedium, 'arena or safe status retained the strike style')
@@ -172,6 +326,12 @@ print('PASS actual staged zone HUD uses the existing Arena, Garden and safe labe
         script.write_text(harness, encoding="utf-8")
         subprocess.run(["luau", str(script)], check=True)
         for original, changed, expected in (
+            ("deck.x,0,deck.z-5.5", "162,0,637", "apprentice missing the sparring deck"),
+            ("local lawn=specs.FootballLawn", "specs.SportsApproach.size=vector.create(30,.2,132);local lawn=specs.FootballLawn", "paving crosses the football lawn"),
+            ('name="SportsApproach",x=144,z=255', 'name="SportsApproach",x=144,z=192', "coastal map diverges at SportsApproach"),
+            ('name="PierLanding",x=-273,z=280', 'name="PierLanding",x=-273,z=270', "coastal map diverges at PierLanding"),
+            ("station(-258,0,261,-268,276", "station(-268,0,261,-268,276", "Boardwalk runner overlaps ArenaTier41"),
+            ("table.insert(shelves,p)", "if id~='IslandCoreBoardwalk' then table.insert(shelves,p) end", "unsupported footprint: CoastalWalk"),
             (" or Config.InGardenPvp(p)", "", "legacy northwest Garden grass lost PvP"),
             (' or part.id=="GardenNorth"', "", "north walk or coach approach exposed to PvP"),
             ("\n CityMap.GardenPvp(map,compact)\n", "\n", "missing staged PvP fill"),

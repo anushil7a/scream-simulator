@@ -28,17 +28,59 @@ local function chest(parent,y,gift)
   for _,side in {-1,1} do block(parent,"Bow",side*5,y-11,11,6,gold,3).Rotation=side*-30 end
  end
 end
-function Daily.Launcher(gui,button,frame,label,open)
+function Daily.Launcher(gui,button,frame,label,open,inviteFriend)
  local gift=button(gui,"DailyGift","",UDim2.fromOffset(64,52),UDim2.new(),open,violet)
  gift.Visible=false
  stroke(gift,gold,2);chest(gift,-7,true)
  local text=center(label(gift,"DAILY",UDim2.new(1,0,0,16),UDim2.new(0,0,1,-18),12,white));text.Name="Caption"
- return gift
+ if not inviteFriend then return gift end
+ local invite=button(gui,"InviteFriend","",UDim2.fromOffset(64,48),UDim2.new(),inviteFriend,rgb(22,73,90))
+ invite.Visible=false
+ stroke(invite,mint,2)
+ -- Draw the friend glyph locally so it stays legible while textures load.
+ block(invite,"Head",-5,-12,10,10,white,5)
+ block(invite,"Shoulders",-5,-1,20,9,white,5)
+ block(invite,"AddHorizontal",10,-9,11,3,mint,1)
+ block(invite,"AddVertical",10,-9,3,11,mint,1)
+ local caption=center(label(invite,"INVITE",UDim2.new(1,-2,0,16),UDim2.new(0,1,1,-18),12,white))
+ caption.Name="Caption"
+ return gift,invite
 end
-function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions)
+-- The permission check yields. Never surprise a player with a prompt after
+-- leaving the HUD. Roblox alone displays recipients and sends invitations.
+function Daily.Invite(state,player,social,ready,notify)
+ local now=os.clock()
+ if state.pending or now<(state.retry or 0) or not ready() then return end
+ state.pending=true
+ local ok,allowed=pcall(function() return social:CanSendGameInviteAsync(player) end)
+ state.pending=false
+ state.retry=os.clock()+2
+ if not ready() or os.clock()-now>8 then return end
+ if ok and allowed==true then
+  local opened=pcall(function() social:PromptGameInvite(player) end)
+  if opened then return end
+ end
+ notify("Friend invites are unavailable right now.",false,"friendInvite")
+end
+local function free(x,y,size,origin,avoid)
+ if x<8 or y<6 or x+64>size.X-8 or y+48>size.Y-8 then return false end
+ for _,item in avoid do
+  if item.Visible then
+   local a=item.AbsolutePosition
+   local sx,sy=a.X-origin.X,a.Y-origin.Y
+   local dims=item.AbsoluteSize
+   if dims.X>0 and dims.Y>0 and sx<x+68 and x<sx+dims.X+4 and sy<y+52 and y<sy+dims.Y+4 then return false end
+  end
+ end
+ return true
+end
+function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions,invite,origin,...)
  local mode=remotes:GetAttribute("DailySignalMode")
  gift.Visible=visible and size.X>=310 and (mode=="local" or mode=="QA")
- if not gift.Visible then return end
+ if not visible or size.X<310 then
+  if invite then invite.Visible=false end
+  return
+ end
  local edge,bottom=14,70
  for _,control in {map,test} do
   if control and control.Visible then
@@ -47,46 +89,100 @@ function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions)
   end
  end
  local x=size.X-edge-64
- local y=12
+ local y=size.X>size.Y and size.Y<=318 and 8 or 12
  -- Beside Test, the gift hides the Rally Point directions on landscape phones.
  -- The stock Jump dock can disappear, moving Cast back into the right column.
  local actionTop=hallActions and size.Y*hallActions.Y.Scale+hallActions.Y.Offset
  if x<272 or (actionTop and size.X>size.Y and size.Y<540 and bottom+52+8<=actionTop) then
   x=size.X-78;y=bottom
  end
- if y+52>size.Y then gift.Visible=false;return end
- gift.Position=UDim2.fromOffset(x,y)
- gift.Caption.Text=pad and "UP DAILY" or "DAILY"
+ if y+52>size.Y then gift.Visible=false end
+ if gift.Visible then
+  gift.Position=UDim2.fromOffset(x,y)
+  gift.Caption.Text=pad and "UP DAILY" or "DAILY"
+ end
+ if not invite then return end
+ local avoid={map,test,...}
+ local ix,iy=x,gift.Visible and y+60 or y
+ if not free(ix,iy,size,origin,avoid) then
+  -- On short screens a second row can cover Jump or Cast. Keep the
+  -- social action in the top rail instead of taking a combat input.
+  ix,iy=math.min(x-72,size.X-edge-64),12
+  if ix<272 or not free(ix,iy,size,origin,avoid) then invite.Visible=false;return end
+ end
+ invite.Visible=true
+ invite.Position=UDim2.fromOffset(ix,iy)
+ invite.Caption.Text=pad and "↓ INVITE" or "INVITE"
+end
+local function payable(rules,tier,index,data,maxLevel)
+ local coins,xp=rules.Reward(tier,index,data.level>=maxLevel)
+ -- Show the server's split amount for a final-level crossing, including the
+ -- same four-to-one overflow exchange and wallet ceiling as DailySignalClaim.
+ if data.level==maxLevel-1 and data.xpNext and data.xp then
+  local earned=math.clamp(data.xpNext-data.xp,0,xp)
+  coins+=math.floor((xp-earned)/4)
+  xp=earned
+ end
+ return math.min(coins,1000000000-data.coins),xp
+end
+-- Size the scrolling window from the same rows used by Draw. The dedicated
+-- reward screen has no tabs and does not need the other menus' reserved row.
+function Daily.Metrics(size)
+ local narrow=size.X<530
+ local compact=not narrow and size.Y<500
+ local header=size.Y<500 and 48 or size.Y<550 and 58 or size.X<644 and 102 or 88
+ local row=compact and math.clamp(size.Y-252,82,110) or narrow and 88 or 110
+ local board=34+row*(compact and 1 or narrow and 4 or 2)
+ local note=compact and 18 or narrow and 68 or 48
+ local content=board+46+20+note -- action, two UIListLayout gaps, footer
+ local height=math.min(size.Y-16,header+content+10)
+ return {narrow=narrow,compact=compact,row=row,board=board,note=note,header=header,
+  top=math.clamp(size.Y-height-12,8,64),height=height}
 end
 function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,maxLevel,size)
  local tier,index,claimed=rules.Status(day,p:GetAttribute("StagedDailySignalDay"),p:GetAttribute("DailySignalStreak"))
  local mode=remotes:GetAttribute("DailySignalMode")
  local capped=data.level>=maxLevel
- local coins,xp=rules.Reward(tier,index,capped)
+ local coins,xp=payable(rules,tier,index,data,maxLevel)
  local status
  if mode~="local" and mode~="QA" then status="Daily claims are unavailable here."
- elseif claimed then status="Collected today! Next reward at 00:00 UTC."
- elseif data.testSession then status="Exit test mode to claim."
+ elseif claimed then
+  if p:GetAttribute("StagedDailySignalDay")==day then
+   local nextTier,nextIndex=rules.Status(day+1,day,(tier-1)*7+index)
+   local c,x=payable(rules,nextTier,nextIndex,data,maxLevel)
+   local nextAmount=(c>0 and c.." coins" or "")..(c>0 and x>0 and " + " or "")..(x>0 and x.." XP" or "")
+   status="Collected! Next at 00:00 UTC\n"..(nextAmount~="" and nextAmount or "Make room in your coin wallet.")
+  else status="Already collected. Waiting for the next daily reset." end
+ elseif data.testSession then status="Rejoin without using Test Tools to claim."
  elseif mode=="QA" and (not data.savingAvailable or data.savingDelayed) then status="Waiting for an active save."
- elseif xp==0 and coins>0 and data.coins>=1000000000 then status="Make room in your coin wallet." end
- local narrow=size.X<530
- local compact=size.Y<410 and not narrow
- local board=frame(content,"DailyBoard",UDim2.new(1,-8,0,narrow and 420 or compact and 116 or 264),UDim2.new(),dark)
+ elseif xp==0 and coins==0 then status="Make room in your coin wallet." end
+ local layout=Daily.Metrics(size)
+ local narrow,compact=layout.narrow,layout.compact
+ local board=frame(content,"DailyBoard",UDim2.new(1,-8,0,layout.board),UDim2.new(),dark)
  local columns=narrow and 2 or compact and 8 or 4
- local row=compact and 82 or narrow and 94 or 110
- local heading=center(label(board,"TIER "..tier.."   /   DAY "..index.." OF 7",UDim2.new(1,0,0,32),UDim2.new(),16,mint))
+ local row=layout.row
+ local done=claimed and index or index-1
+ local heading=center(label(board,"TIER "..tier.."    /    "..done.." OF 7 CLAIMED",UDim2.new(1,0,0,32),UDim2.new(),16,mint))
  heading.Name="Streak"
  for i=1,7 do
   local c,x=rules.Reward(tier,i,capped)
   local taken=i<index or i==index and claimed
   local active=i==index and not claimed
+  if active or (claimed and i==index+1) then
+   local grant,earned=payable(rules,tier,i,data,maxLevel)
+   if grant>0 or earned>0 then c,x=grant,earned end
+  end
   local prize=i==7
   local cell=frame(board,"Day"..i,UDim2.new((prize and 2 or 1)/columns,-10,0,row-10),
    UDim2.new(((i-1)%columns)/columns,5,0,34+math.floor((i-1)/columns)*row),
-   taken and rgb(38,76,79) or prize and violet or active and rgb(43,94,125) or rgb(47,48,80))
-  if active or prize then stroke(cell,active and mint or gold,2) end
-  center(label(cell,taken and "GOT IT" or prize and "DAY 7 CHEST" or "DAY "..i,UDim2.new(1,0,0,21),UDim2.new(),compact and 11 or 13,taken and mint or white))
-  if prize then chest(cell,0,false)
+   taken and rgb(27,58,64) or prize and violet or active and rgb(30,79,111) or rgb(45,47,72))
+  if active or prize then stroke(cell,(active or taken) and mint or gold,2) end
+  local caption=taken and "DONE" or active and (prize and "TODAY'S CHEST" or "TODAY") or prize and "DAY 7 CHEST" or "DAY "..i
+  center(label(cell,caption,UDim2.new(1,0,0,21),UDim2.new(),compact and 11 or 13,(taken or active) and mint or white))
+  if not prize and c>0 and x>0 then
+   center(label(cell,"+"..c..(compact and " C" or " coins"),UDim2.new(1,0,0,22),UDim2.new(0,0,.5,-11),compact and 11 or 14,gold))
+   c=0 -- XP occupies the lower line of a split, single-width card.
+  elseif prize then chest(cell,0,false)
   elseif x>0 then
    local gem=block(cell,"Gem",0,0,21,21,rgb(104,103,226),4);gem.Rotation=45;stroke(gem,sky,2)
    center(label(cell,"XP",UDim2.new(1,0,0,22),UDim2.new(0,0,.5,-11),12,white))
@@ -95,25 +191,24 @@ function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,m
    block(coin,"Stamp",0,0,10,10,rgb(224,138,28),2).Rotation=45
   end
   local value=c>0 and "+"..c..(x>0 and (compact and " C / +" or " coins  +")..x.." XP" or "") or "+"..x.." XP"
-  center(label(cell,value,UDim2.new(1,-2,0,22),UDim2.new(0,1,1,-24),compact and 11 or 15,x>0 and c==0 and sky or gold))
+  center(label(cell,value,UDim2.new(1,-2,0,22),UDim2.new(0,1,1,-24),compact and 11 or 15,taken and mint or x>0 and c==0 and sky or gold))
  end
+ local primary
  if status then
-  center(label(content,status,UDim2.new(1,-8,0,44),UDim2.new(),15,mint))
+  primary=center(label(content,status,UDim2.new(1,-8,0,44),UDim2.new(),15,mint))
  else
-  local grant=math.min(coins,1000000000-data.coins)
-  local amount=grant>0 and grant.." COINS" or ""
-  if xp>0 then amount..=(grant>0 and " + " or "")..xp.." XP" end
+  local amount=coins>0 and coins.." COINS" or ""
+  if xp>0 then amount..=(coins>0 and " + " or "")..xp.." XP" end
   local claim=button(content,"ClaimDailySignal","CLAIM  "..amount,UDim2.new(1,-8,0,46),UDim2.new(),function()
    action:FireServer("ClaimDailySignal")
   end,gold)
   claim.TextColor3=dark
+  primary=claim
  end
- if compact then
-  center(label(content,"Claim daily by 00:00 UTC. Miss a day and restart Tier 1.",UDim2.new(1,-8,0,18),UDim2.new(),12,white))
-  return
- end
- local note=tier==4 and "Max tier! Keep your streak to repeat Tier 4." or "Claim 7 days in a row to reach Tier "..(tier+1).."."
- if mode=="local" then note..=" Local session only." end
- center(label(content,note.."\nResets at 00:00 UTC. A missed day restarts Tier 1.",UDim2.new(1,-8,0,narrow and 86 or 48),UDim2.new(),13,white))
+ if narrow or size.Y<500 then primary.LayoutOrder=-1 end
+ local note=tier==4 and "Tier 4 repeats after each chest." or "The chest unlocks Tier "..(tier+1).."."
+ local schedule=mode=="local" and "This session only · New reward at 00:00 UTC" or "New reward at 00:00 UTC. Missed days keep your place."
+ local footer=center(label(content,compact and schedule or note.."\n"..schedule,UDim2.new(1,-8,0,layout.note),UDim2.new(),compact and 12 or 13,white))
+ footer.Name="DailySchedule"
 end
 return Daily

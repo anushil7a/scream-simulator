@@ -21,8 +21,8 @@ def fixture(directory, universe, place, peer, *, hall=False, isolated=False):
 
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
-    overworld, bootstrap = fixture(work / "qa-overworld", 123, 234, 345, isolated=True)
-    hall, hall_bootstrap = fixture(work / "qa-hall", 123, 345, 234, hall=True, isolated=True)
+    overworld, bootstrap = fixture(work / "qa-overworld", 10787608691, 140676738075387, 113152333117169, isolated=True)
+    hall, hall_bootstrap = fixture(work / "qa-hall", 10787608691, 113152333117169, 140676738075387, hall=True, isolated=True)
     rollback, production = fixture(work / "release", UNIVERSE_ID, 115277690549844, HALL_ID)
     release_hall, production_hall = fixture(work / "release-hall", UNIVERSE_ID, HALL_ID, 115277690549844, hall=True)
     local_profiles, local = fixture(work / "studio", 0, 0, 0)
@@ -97,13 +97,13 @@ for index=1,7 do
  local coins,xp=dailyAmount.Reward(1,index,false)
  totalCoins+=coins;totalXP+=xp
 end
-assert(totalCoins==180 and totalXP==490,"Incorrect first-tier reward budget")
+assert(totalCoins==240 and totalXP==620,"Incorrect first-tier reward budget")
 for tier=1,4 do
  local chestCoins,chestXP=dailyAmount.Reward(tier,7,false)
- assert(chestCoins==100+(tier-1)*25 and chestXP==240+(tier-1)*60,"Chest scaling differs from the tier")
+ assert(chestCoins==120+(tier-1)*24 and chestXP==280+(tier-1)*56,"Chest scaling differs from the tier")
 end
 local coins,xp=dailyAmount.Reward(4,7,true)
-assert(coins==280 and xp==0,"Max level chest conversion incorrect")
+assert(coins==304 and xp==0,"Max level chest conversion incorrect")
 local Config={MaxLevel=100,XPToNext=progression.XPToNext,Sounds={}}
 local VoiceCombat={Stats=function()return {health=100,maxDps=1}end}
 local TrainingRules={Recommended=function()return {name="Training"}end}
@@ -162,52 +162,52 @@ closing=false
 hallMenuClaim(p,"ClaimDailySignal",{day=99,amount=50000})
 assert(data.coins==0 and data.dailySignalDay==nil,"Hall menu accepted a client-authored reward")
 hallMenuClaim(p,"ClaimDailySignal",nil)
-assert(data.coins==20 and data.dailySignalDay==20 and data.dailySignalStreak==1 and p.StagedDailySignalDay==20 and p.DailySignalStreak==1 and session.nextAutosaveAt==0)
+assert(data.coins==30 and data.dailySignalDay==20 and data.dailySignalStreak==1 and p.StagedDailySignalDay==20 and p.DailySignalStreak==1 and session.nextAutosaveAt==0)
 assert(notice:find("Saves with your progress",1,true))
 claimDailySignal(p,20)
 claimDailySignal(p,19)
 hallMenuClaim(p,"ClaimDailySignal",nil)
-assert(data.coins==20,"Duplicate or backward clock paid again")
+assert(data.coins==30,"Duplicate or backward clock paid again")
 
 beforeFailures=3
 assert(not hall.Save(41,data),"Pre-commit outage did not fail")
 assert(records.Player_41.coins==0 and records.Player_41.dailySignalDay==nil,"Outage committed half of the reward")
 claimDailySignal(p,20)
-assert(data.coins==20,"Retry paid before existing progress could save")
+assert(data.coins==30,"Retry paid before existing progress could save")
 afterFailures=1
 assert(hall.Save(41,data,true),"Lost response did not reconcile")
-assert(records.Player_41.coins==20 and records.Player_41.dailySignalDay==20 and records.Player_41.dailySignalStreak==1,"Save split wallet and claim")
+assert(records.Player_41.coins==30 and records.Player_41.dailySignalDay==20 and records.Player_41.dailySignalStreak==1,"Save split wallet and claim")
 data,writable=world.Load(41,true)
-assert(writable and data.dailySignalDay==20 and data.coins==20 and data.dailySignalStreak==1,"QA Overworld dropped Hall claim")
+assert(writable and data.dailySignalDay==20 and data.coins==30 and data.dailySignalStreak==1,"QA Overworld dropped Hall claim")
 enter(data,writable)
 menuClaim(p,"ClaimDailySignal",nil)
-assert(data.coins==20,"Same-day rejoin paid again")
+assert(data.coins==30,"Same-day rejoin paid again")
 now=86400*21
 menuClaim(p,"ClaimDailySignal",{day=99,amount=50000})
-assert(data.coins==20 and data.xp==0,"Menu accepted a client-authored reward")
+assert(data.coins==30 and data.xp==0,"Menu accepted a client-authored reward")
 menuClaim(p,"ClaimDailySignal",nil)
 claimDailySignal(p,21)
-assert(data.coins==20 and data.xp==50 and data.dailySignalDay==21 and data.dailySignalStreak==2,"UTC rollover did not pay streak XP")
+assert(data.coins==30 and data.xp==60 and data.dailySignalDay==21 and data.dailySignalStreak==2,"UTC rollover did not pay streak XP")
 assert(world.Save(41,data,true))
 local inHall, hallCanSave=hall.Load(41,true)
-assert(hallCanSave and inHall.dailySignalDay==21 and inHall.coins==20 and inHall.xp==50 and inHall.dailySignalStreak==2,"QA Hall dropped Overworld claim")
+assert(hallCanSave and inHall.dailySignalDay==21 and inHall.coins==30 and inHall.xp==60 and inHall.dailySignalStreak==2,"QA Hall dropped Overworld claim")
 enter(inHall,hallCanSave)
 hallMenuClaim(p,"ClaimDailySignal",nil)
-assert(inHall.xp==50,"Return to Hall paid duplicate XP")
+assert(inHall.xp==60,"Return to Hall paid duplicate XP")
 assert(hall.Save(41,inHall,true))
 sessions[p]=nil
 claimDailySignal(p,21)
-assert(records.Player_41.coins==20 and records.Player_41.dailySignalDay==21 and records.Player_41.dailySignalStreak==2 and records.Player_41.xp==50,"Departed session modified its released profile")
+assert(records.Player_41.coins==30 and records.Player_41.dailySignalDay==21 and records.Player_41.dailySignalStreak==2 and records.Player_41.xp==60,"Departed session modified its released profile")
 now=86400*18
 data,writable=world.Load(41,true)
 assert(writable and data.dailySignalDay==21,"A backward clock stripped the claim upon rejoin")
 enter(data,writable)
 claimDailySignal(p,18)
-assert(data.coins==20,"Backward clock paid again after reload")
+assert(data.coins==30,"Backward clock paid again after reload")
 assert(world.Save(41,data,true))
 
 local compatible, compatibleCanSave=private.Load(41)
-assert(compatibleCanSave and compatible.coins==20 and compatible.dailySignalDay==21 and compatible.dailySignalStreak==2,
+assert(compatibleCanSave and compatible.coins==30 and compatible.dailySignalDay==21 and compatible.dailySignalStreak==2,
  "Updated private reader is not compatible with a future claim marker")
 assert(private.Save(41,compatible,true))
 
@@ -222,9 +222,9 @@ claimDailySignal(p,20)
 assert(capped.coins==1000000000 and capped.dailySignalDay==20,"Partial claim exceeded the wallet cap")
 capped.coins=0
 claimDailySignal(p,23)
-assert(capped.coins==20 and capped.dailySignalDay==23 and capped.dailySignalStreak==1,"Missed day did not reset tier")
-for day=24,29 do claimDailySignal(p,day) end
-assert(capped.dailySignalStreak==7 and capped.coins==180 and notice:find("+100 coins · +240 XP",1,true),"Day 7 chest lost a currency")
+assert(capped.coins==0 and capped.xp==60 and capped.dailySignalDay==23 and capped.dailySignalStreak==2,"A missed day reset progress or paid backdated rewards")
+for day=24,28 do claimDailySignal(p,day) end
+assert(capped.dailySignalStreak==7 and capped.coins==210 and notice:find("+120 coins · +280 XP",1,true),"Day 7 chest lost a currency")
 for day=30,50 do claimDailySignal(p,day) end
 assert(capped.dailySignalStreak==28,"Tier 4 did not reach its chest")
 now=86400*50
@@ -237,7 +237,7 @@ enter(capped,cappedWritable)
 claimDailySignal(p,51)
 assert(capped.dailySignalStreak==22 and p.DailySignalStreak==22,"Tier 4 did not repeat")
 claimDailySignal(p,53)
-assert(capped.dailySignalStreak==1,"Tier 4 missed day did not reset")
+assert(capped.dailySignalStreak==23,"Tier 4 missed day erased progress")
 local legacy=world.Sanitize({dailySignalDay=53})
 assert(legacy.dailySignalStreak==1,"Date-only record migration failed")
 assert(world.Sanitize({dailySignalDay=53,dailySignalStreak=1000}).dailySignalStreak==1,"Invalid persisted streak promoted a tier")
@@ -246,13 +246,13 @@ local tier,index,claimed=dailyAmount.Status(53,53,28)
 assert(tier==4 and index==7 and claimed,"Claimed chest status advanced before midnight")
 local overflow=world.Sanitize({level=99,xp=progression.XPToNext(99)-5,coins=0,dailySignalDay=54,dailySignalStreak=1,schemaVersion=4})
 enter(overflow,true);claimDailySignal(p,55)
-assert(overflow.level==100 and overflow.xp==0 and overflow.coins==11 and overflow.dailySignalStreak==2,"XP overflow did not exchange at the cap")
+assert(overflow.level==100 and overflow.xp==0 and overflow.coins==13 and overflow.dailySignalStreak==2,"XP overflow did not exchange at the cap")
 overflow.dailySignalDay,overflow.dailySignalStreak=55,6
 claimDailySignal(p,56)
-assert(overflow.coins==171 and overflow.xp==0,"Max level chest was not converted")
+assert(overflow.coins==203 and overflow.xp==0,"Max level chest was not converted")
 local fullXP=world.Sanitize({coins=1000000000,level=1,dailySignalDay=56,dailySignalStreak=1,schemaVersion=4})
 enter(fullXP,true);claimDailySignal(p,57)
-assert(fullXP.coins==1000000000 and fullXP.xp==50 and fullXP.dailySignalStreak==2,"Full coin wallet incorrectly blocked XP-only reward")
+assert(fullXP.coins==1000000000 and fullXP.xp==60 and fullXP.dailySignalStreak==2,"Full coin wallet incorrectly blocked XP-only reward")
 for _, localMenuClaim in ipairs({localHallMenuClaim,localWorldMenuClaim}) do
  local rehearsal=world.Sanitize({coins=0,level=1})
  local rehearsalSession=enter(rehearsal,false)
@@ -261,7 +261,7 @@ for _, localMenuClaim in ipairs({localHallMenuClaim,localWorldMenuClaim}) do
  localMenuClaim(p,"ClaimDailySignal",nil);localMenuClaim(p,"ClaimDailySignal",nil)
  now=86400*61
  localMenuClaim(p,"ClaimDailySignal",nil)
- assert(rehearsal.coins==20 and rehearsal.xp==50 and rehearsal.dailySignalDay==nil and rehearsal.dailySignalStreak==nil and rehearsalSession.dailySignalStreak==2,"Local rehearsal did not use the same claim rules or escaped its session")
+ assert(rehearsal.coins==30 and rehearsal.xp==60 and rehearsal.dailySignalDay==nil and rehearsal.dailySignalStreak==nil and rehearsalSession.dailySignalStreak==2,"Local rehearsal did not use the same claim rules or escaped its session")
  rehearsalSession.testBaseline={}
  now=86400*62
  localMenuClaim(p,"ClaimDailySignal",nil)
@@ -270,10 +270,10 @@ for _, localMenuClaim in ipairs({localHallMenuClaim,localWorldMenuClaim}) do
 end
 
 local oldProfile, oldCanSave=old.Load(41)
-assert(oldCanSave and oldProfile.coins==20 and oldProfile.dailySignalDay==nil and oldProfile.dailySignalStreak==nil and old.Save(41,oldProfile,true),
+assert(oldCanSave and oldProfile.coins==30 and oldProfile.dailySignalDay==nil and oldProfile.dailySignalStreak==nil and old.Save(41,oldProfile,true),
  "Control did not reproduce how a pre-daily writer drops the claim")
 data,writable=world.Load(41)
-assert(writable and data.dailySignalDay==nil and data.dailySignalStreak==nil and data.coins==20,"Old writer incompatibility was not retained")
+assert(writable and data.dailySignalDay==nil and data.dailySignalStreak==nil and data.coins==30,"Old writer incompatibility was not retained")
 assert(world.Save(41,data,true))
 local savedTier, savedTierWritable=world.Load(44)
 assert(savedTierWritable)

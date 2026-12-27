@@ -18,7 +18,9 @@ task.spawn(function()
   oldVolume=latest.settings.volume
   local sounds={}
   for _,v in folder:GetDescendants() do if v:IsA("Sound") then table.insert(sounds,v);assert(v.SoundGroup==group and v.Looped and v.RollOffMaxDistance<=230) end end
-  check(#sounds==5,"Unexpected sound count or routing")
+  check(#sounds==2 and surf.Parent.Parent==folder,"Expected one continuous coast and one busker")
+  check(surf.Name=="CoastalBreeze" and surf.SoundId=="rbxasset://sounds/action_falling.ogg" and surf.PlaybackSpeed==.84,"Seaside did not use wind")
+  check(surf.Volume<=.03201 and surf.RollOffMinDistance==26 and surf.RollOffMaxDistance==138,"Breeze mix exceeded shoreline budget")
   game:GetService("ContentProvider"):PreloadAsync(sounds)
   for _,sound in sounds do assert(sound.IsLoaded and sound.TimeLength>0) end
   check(true,"Audio assets did not load")

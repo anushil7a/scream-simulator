@@ -1,15 +1,125 @@
 # Scream Simulator development roadmap
 
+### Private Dec 14 store · December 27
+
+[Store icons and prices](../assets/store/README.md) cover 11 passes and two timed boosts. The development branch maps all 11 ownership checks for the two designated places. Studio, local fixtures and unrelated experiences are excluded. In-game checkout remains disabled. Roblox place deployment is separate and pending. The new local build is 1efbb5e7f4a4. Verification passed 367 commands, including mocked ownership and revocation. Check real ownership after an approved deployment.
+
+The original [Overworld](../assets/audio/Overworld.mp3) and [Hall](../assets/audio/Hall.mp3) loops played in Studio with temporary file IDs. Both passed mute, duck, recovery and loop checks. Hosted audio IDs still require approval.
+
+### December 27 · Owner practice, traversal and presentation
+
+Owner Test Tools allow personal boss and private resident/trainer damage while solo and grounded. The private HP ledger leaves real NPCs, saves and rewards untouched. Test flight uses smoothed server steps, camera steering and voluntary release in place. Sprint is 35. [Movement passes](SHOP_AND_BEAMS.md) add optional 2× speed and the Overworld Echo Board. Leave the product IDs unset until approved. Next check balance with actual players in the Hall and on the chain course.
+
+Combat stats default on. Invite Friend uses the native Roblox prompt. The Academy descent fits the 44-stud opening and all 1,100 sampled points meet grade. Offshore ridges have continuous shoulders, rocky spurs and wooded slopes. [Audio notes](FEEDBACK_AUDIO.md) cover the new cues. Music uses separate world IDs in WorldMusicConfig, independent volume, and speech ducking. A missing microphone no longer ducks the score. The two original loops are local pending asset approval.
+
+The kit report Dec27.md identifies the Studio sessions, independent reviews, private target safeguards and checks still open. Both zero-ID places passed local build and verification on a4cb680f5f23. No new release or commercial action.
+
+### Ground guide · December 27
+
+[Navigation guide notes and sources](NAVIGATION_GUIDE_REVIEW.md) cover terrain-aligned arrows, distinct endpoints and PvP bars, and a fast-turn fix. The guide passed 404 mocked checks and 96 geometry cases in Lune. Next check turns, sprint, PvP and phone readability in Studio.
+
+### Daily rewards · December 27
+
+Daily rewards now advance by claim. Missing a UTC day keeps your place. The [economy review](ECONOMY_REVIEW.md#sources-and-spending) compares the first 28 claims with gear prices and describes the Tier 4 repeat. The small-screen view puts the claim first, shows the level-cap exchange and previews tomorrow’s reward after collection.
+
+The simulated Dec 14 Hall and Overworld checks in `tests/daily_signal_qa.py` cover cross-place duplicates, failed saves, UTC rollover, backwards clocks, interrupted visits, test mode and cap conversion. The menu fixture and Nexus prompt checks use simulated controls. Local rehearsals keep temporary rewards. The original shared-store release stays disabled. Next verify the panel, controller focus and cash-out amounts on devices and, only when authorized, test a private two-place save and rejoin.
+
+### Beam playback lifecycle · fd566aee73dc
+
+The latest sequence and its original deadline now outlive the audio emitter. A duplicate after stop cannot replay an ended clip, interrupt a newer one or extend the 4.5-second safety limit. Live unmute keeps the remaining time. Old local and preview casts stay closed across avatar removal. Player departure clears the identity for rejoin. The normal client uses its monotonic clock.
+
+The same intentionally reordered Studio inputs reproduced the earlier failure and passed after the change. Separate automatic combat sessions in both local worlds used scripted microphone levels and reset the avatar during an active beam. Both returned disarmed and played a second cast. The kit’s `Evidence/CheckAudioGuard.py` verifies those records. All 363 local verification commands passed. Independent review confirmed the normal lifecycle. An artificially rewound timestamp after expiry is outside the production clock contract. Next, check physical microphone and device playback when human testing resumes.
+
+### Electric beam sound · 29cb43d26856
+
+The original replacement for the starter and fallback is an electric launch, a downward pitch bend and an animated rasp. The regular attack path mixes a short harmonic accent with a tightly looped body. Eleven contours follow the visual unlock. The ten owner-selected scream IDs, playback speed, settings and damage rules are unchanged. No new audio upload, external recording or permission change. See [attack audio](../assets/audio/README.md).
+
+The initial listening pass caught an end surge as speech stopped just before the server ended a cast. A local sequenced beam now keeps the quiet speaking budget until its fade completes. The kit’s `Evidence/BeamSoundChecks.json` compares all eleven tiers before and after that correction. `Beam-Before-After.mp3` compares the former starter and the new one. `Beam-Sounds-Listening.mp4` is the listening copy of the new Hall casts, with fixed gain for review only.
+
+These local Studio captures used synthetic RMS, fixed aim and a temporary starter selection. Next, check the mix on headphones and phone speakers with actual speech. No microphone audio or new paid content is needed for the review files.
+
+### Tidekeeper and training courts · ab3832ac1bd6
+
+On the preceding local Overworld the Tidekeeper apprentice still used the old pier coordinates and spawned over water. The generated trainer now follows the sparring deck, 5.5 studs toward the main pier from center. The Academy guide selects by both tier and court home to distinguish both Rookies. Two map hints now direct players to Meridian Bowl and the west promenade.
+
+Studio verified the repaired approach in both directions, 126 dry patrol samples, 1,368 static patrol checks and the Academy fighter in both streaming orders. Two clients defeated all four moving trainers, including the pier apprentice. All eight receipts reconciled, both players earned their third-fight bonus, all four trainers counterattacked and respawned. The separate Hall duel passed cover, apron, open and dodge checks. Both tests used temporary players with synthetic RMS and aim. The kit's `Evidence/Training.html` shows the matched views and links to `TrainerPair.json`, `TideApproach.json`, `HallTide.json` and the verifier. Independent code and visual reviews passed for this scope. Full local verification passed 363 commands. Next, check actual microphone response, physical controls and readability with players during the deferred human round.
+
+### Shared arenas and independent boss state · 9a0113e55532
+
+Studio ran a two-person party, an active solo player and a passive solo player together in all seven arenas. The shared and active solo bosses each fell seven times, with the shared copy defeated first in every arena. All 460 hits and 21 receipts matched their owners. The passive player received 566 nearby visual events without a boss warning, payment or cooldown. The kit’s `Evidence/SameArena.html` shows the 21 waves and links to the raw data and verifier. This used four clients with synthetic input and temporary level-95 profiles. Independent review confirmed room isolation and rewards.
+
+Both independent model reviewers matched 14 of 14 masked beam samples. The kit’s `Evidence/BeamMatch.html` recreates the challenge with three-frame strips from the earlier Hall clips. Next, check 30/40 and 90/100 during human play, together with the deferred physical control, live microphone and device tests.
+
+### Resident rewards and party layout · December 26 · 9a0113e55532
+
+An ordinary resident now pays at most one solo advance of 2 coins and 1 XP. The knockout divides the remaining base budget of 5 coins and 3 XP using eligible damage. Multiple solo tags and repeated casts across cooldowns cannot refill the pool. Removal by a leader preserves the contributor’s resident credit while restoring a private boss room. Voluntary acceptance and departure replace the credit token. Training and boss award rules are unchanged.
+
+The party panel shows empty status in its fixed footer and uses stable controller focus per invitation. Other members’ cards are hidden while native block information loads. A confirmed block hides the affected member and shows a private leave option inside the panel. The client never shares its native list or automatically removes anyone. A leader can still admit someone another existing member has blocked.
+
+The development kit’s `Evidence/CreditLive.json` records the two-client removal and repeat-cast checks. The removed member dealt 46 of 60 HP and retained 4 coins and 2 XP. The leader earned 1 coin and 1 XP. A second resident paid 5 coins and 3 XP over three casts. `HallCurrent.json` records two-client PvP, cover, apron protection and dodge timing. `PartyCurrent.json` covers four simulated layouts. All 363 local verification commands passed, plus four standalone Lune suites. See `Results.md` in the parent kit for exact builds, staged inputs, limitations, comparisons and reviewer scope.
+
+The 77-cast automatic damage matrix ran on 0d2e327cf637 and the 70 automatic body-point checks on 6b48cb9848b9. Only the party UI changed between those builds. The latest pair changes the UI, roster and ordinary NPC payments. The gameplay guide on 9a0113e55532 found a 127-waypoint route to the inland chain approach. The raised first plate’s edge has no walk-only navmesh. Both directions were physically traversable in the separate 6b48cb9848b9 Humanoid test. The area results remain −39.05% Overworld and −58.41% Hall after the additional Hall request.
+
+Next, run the deferred human microphone, real device, block-event and jump-difficulty checks. No remote action is authorized.
+
+### Personal encounters and Boss Party · December 26
+
+Local pair `0d2e327cf637` uses independent solo boss encounters and opt-in groups of up to four players in one Overworld server. Access via P or Menu → Settings → Boss Party. Members share boss damage and ordinary NPC knockouts with individual, server-verified credit. No additional party XP multiplier. Grouped players cannot deal or receive PvP damage. Leaving inside a zone keeps protection until exit. Rejoining a party requires exiting PvP and clearing the combat lock. The Hall stays separate.
+
+The kit’s `Evidence/Party.html` explains reward splits. `PartyChecks.txt`, `BAND0D2.log` and `FOUR0D2.log` document two-client combat, display recovery, roster previews and leadership transfer. The current Hall launched without party controls. The build passed 363 verification commands on 625 inputs plus four separate Lune party suites. The [earlier 77-case sweep](BOSS_COMBAT_REVIEW.md) used `09c8f26287f6`. Subsequent changes touched only BossRooms and PartyPanel among embedded scripts. Independent reviewers checked both gameplay and presentation.
+
+**Overworld zone access.** Existing Boss Parties can walk through Meridian Bowl and the lower Garden terraces while remaining PvE-only. The server rejects attempts to accept a new invite inside a PvP area. Solo players can fight through grouped players without using them as cover. The game’s party controls, server remote and boss rooms stay out of Resonance Hall.
+
+On the same 0d2e327cf637 pair, four local Studio clients contributed to all seven boss defeats. The damage checks matched 5,250 HP including a repeat Metronome. Each of the 28 first-clear receipts matched its damage share. All four players received cooldown notices on the repeat. The independent review and separate crossing checks are recorded in the kit’s `Evidence/PartyRaid.json` and `Evidence/CROSS1D.log`. The Studio diagnostics use per-player boss views and form parties before testing shared encounters.
+
+**Combat capture on 0d2e327cf637.** The kit’s `Evidence/Impact.html` compares all eleven tiers against Eclipse Conductor. Independent review checked the shots and the separate four-client rendering measurements in `Evidence/PartyMotion.json`. The solo session produced 129 hits for 1,310 HP. Four simultaneous level 90 clients produced 64 hits for 1,309 HP in a separate encounter. Both used the normal automatic beam path with scripted RMS and aim. Two clients used the in-game reduced motion setting. All four rendered all four cores. The capture title can overlap the overhead nameplate. The lower HP display stays clear.
+
+Next, test human input, real account blocking, mobile and controller use. Keep hosting and commerce gates closed. [Party research](PARTY_RESEARCH.md) ranks proposed additions separately from the current implementation.
+
+### Local candidate 066a43833bd6 · December 26
+
+The preview on console now recovers focus inside the active panel. Back closes the preview before the shop. Regression tests cover input routing and modal cleanup. Both disposable Studio worlds passed simulated focus recovery, 32 gameplay/menu states and 16 shop views in four display modes. A keyboard B test exercised dismissal. Physical controller Back remains open.
+
+The zero-ID pair at `24f6f02` plus local changes passed 358 verification commands on 616 inputs. In Studio, 77 automatic casts using scripted microphone levels produced repeated damage across seven bosses and eleven tiers. A separate level-one Test Beam covered 70 aim windows. Four two-client PvP cases passed. On this same build, the regular and simulated cosmetic profiles each defeated all seven bosses in 16 casts for 510 coins and 1,715 XP. The Conductor stayed visible during the sampled attack, and the survey crystal and return dial worked. See [combat evidence](BOSS_COMBAT_REVIEW.md) and the development kit’s `Evidence/Acceptance.html` for the sessions, map views, 11 recordings and frame measurements.
+
+The Overworld measured 665,728 reachable square studs, down 39.05%. The Hall measured 240,458.78 after the additional 29.98% cut requested by the owner, down 58.41% overall. Independent reviewers accepted the maps, beams and focus fix for local review. The kit now selects seven additional local guides only for specialized checks. It excludes generic writing and planning helpers from automatic use.
+
+Next, retain the [playtest backlog](PLAYTEST_BACKLOG.md) for human voice, listening, device controls, jump difficulty and live-service checks. No hosted test, price, sale, commit, push, merge or publication is authorized by these results.
+
+### Local workflow sync · December 26
+
+The development checkout fast-forwarded from `01e33bb` to `24f6f02`. All 33 specialist files match that upstream commit. The existing [swarm workflow](SWARM.md#match-skills-to-the-task) now selects a baseline automatically and follows the matching topic in the kit’s `Roblox Specialist Routes` vault note. Local work and approval gates remain in place. Next, use this route for the next authorized task. This sync changed documentation only and supplies no gameplay approval.
+
 ### Developer workflow · December 26
 Added a project-scoped library of 33 specialist instructions under `.agents/skills/`, routed by [the skill index](DEVELOPMENT_SKILLS.md) and AGENTS.md. All 33 passed the skill-format validator; independent read-only review found no blocking issues and checked all index links. This is documentation only, not a gameplay build or Studio playtest. Next: sync the active development checkout and use the relevant skills for the next owner-authorized task. No release, prices, live settings, or game assets changed.
 
 ## Active development goal
 
-Deliver a release candidate for both worlds that a new player can navigate, understand and enjoy. Start in Resonance Hall, explain how to talk without firing, land and receive a beam hit, travel both ways, fight all five bosses and rejoin without losing progress. Preserve yellow base beams, ten-level visual milestones, existing entitlements and server combat checks.
+Deliver a release candidate for both worlds that a new player can navigate, understand and enjoy. Start in Resonance Hall, explain how to talk without firing, land and receive a beam hit, travel both ways, fight all seven bosses and rejoin without losing progress. Preserve yellow base beams, ten-level visual milestones, existing entitlements and server combat checks.
 
 Work in reviewed batches using [Swarm](SWARM.md) and the primary Obsidian vault. Prioritize confirmed data loss, exploits and broken gameplay first. Otherwise investigate Hall flicker with matched camera captures, verify mouse aiming and tier audio, improve boss and menu sound clarity, then assess perk value without removing purchases. When a check needs testers, record the blocker and continue independent local work.
 
 For each batch reproduce the problem, test the actual player entry point, compare before and after, correct independent review findings and run regressions. Record exact candidate builds and blockers. Release requires two voice-eligible players verifying PvP, both travel directions and rejoin in private QA, physical phone and console checks, stable performance and verified purchase handling. Never treat simulations as hosted results. Owner handles invitations and approves each Roblox upload and public release separately.
+
+### Twelve feedback improvements · December 26
+
+Local pair 688ae58b2daf adds tier-specific beam accents and defeat effects, distant and crowded beam contours, paired cover and dodge feedback, boss warning rhythms, receipt-only coin and XP effects, speaker and dock ambience, reactive Hall meters and floor symbols, an adaptive reticle, contextual cover help and matching Nexus route symbols. No new hosted assets, purchases, voice capture or reward rules. The new sound layers reuse packaged effects. The selected scream remains independent of the player's attack tier.
+
+All 354 verification commands passed. The two zero-ID Studio rehearsals used simulated microphone input. The Overworld run killed Metronome and Aurelia at level 95, showing two finishers and two confirmed receipts totaling 85 coins and 250 XP. Hall recorded seven server beam packets, one cover cue and 48 changing meter segments that returned to rest. The kit's Evidence/PolishReview.html links the comparison plates, sound examples and run records. The eleven-tier plates use controlled poses, separate from gameplay. Independent code and visual reviews led to fixes for the final Test Beam tick, a missing flame lane, bell boundaries, Hall emitter lookup, deck cleanup, floor clipping, crowded shafts, starter contrast and training icon.
+
+Next, when human testing resumes, listen to the accents alongside actual equipped screams and speech. Check the warning rhythms during fights, desktop and phone aim contrast over bright ground, the map legend and PvP boundary crossing with a second player. Keep live asset permissions, purchases, real-device performance and persistence open. Earlier matrix results below refer only to their named builds.
+
+### Combat feedback and sound · December 26
+
+Pair fd619ab74f04 preserves damage numbers at the boss root and uses the accepted body sample for sustained impact effects. City ambience keeps its speech gain through settings updates. Resonance Hall skips the boss audio listener. The local kit contains Visual-Sound-Research.html, FeedbackRender.json and Spark1.jpg under the research and evidence links in Results.md. All 343 offline commands passed. One Studio Metronome run with synthetic microphone input registered eight hits and four rendered contact pulses near the gauntlet and boot. Studio counted 14 boss audio sources in Overworld and zero in Hall. These observations do not verify audible balance, asset permissions or human voice. Keep the broader matrix below attributed to its original pair.
+
+Next, prototype distinct cover and dodge cues against the existing server outcomes. Compare a short level 30 and 100 accent with the default beam, retaining equipped scream pitch, mute, reduced motion and warning priority. Human testing is deferred.
+
+### Full body contact, denser routes and beam milestones · December 26
+
+Local review pair 48dec9a15e5e uses zero-ID files. The [boss changes](BOSS_COMBAT_REVIEW.md) separate participation from reward eligibility. [Overworld](OVERWORLD_COMPACTION.md) and [Hall](HALL_COMPACTION.md) measurements track the two footprints independently. The [beam revision](BEAM_PROGRESSION_REVISION.md) covers eleven unlocks. See Results.md in the local kit for evidence by build.
+
+The offline pass ran 343 commands including 29 pure or synthetic suites, 180 mocked suites and compilation of 106 production scripts. Studio registered repeated HP loss and matching bars for seven bosses × eleven Test Beam tiers. A final sweep confirmed 70 aimed regions, ten per boss. All seven reached zero HP from full health across 19 level-100 Test Beam casts. A separate automatic client test followed a moving gauntlet and boot for 39 HP with synthetic input. A level-95 temporary profile also defeated all seven through 22 normal sustained attacks with simulated microphone input. Seven receipts matched 510 coins and 1,715 XP. Repeat defeats verified suppression during cooldown and payment after expiry. Two local Hall clients verified desk cover, apron safety, open hits and dodge immunity through the sustained remote with simulated microphone input. All fifteen staged Overworld probes passed. Keep physical microphone, two human players, account persistence, entitlement, real-device performance and cross-place checks open. Next, confirm a new player can use the microphone to hit a moving boss's hand and foot from inside the ring. Review the diff locally before any separately approved integration.
 
 ### Market coffee pickup · December 13
 

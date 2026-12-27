@@ -19,7 +19,7 @@ local function simulate(spec,power,contactPeriod,dodgePeriod,missFirst,missLast,
  local function tick(now,targets)
   observe(now)
   local hits,ended=Attack.Step(beam,now,true,targets)
-  for _,hit in ipairs(hits) do Rules.Hit(boss,spec,1,identity,hit.damage,now) end
+  for _,hit in ipairs(hits) do Rules.Hit(boss,spec,1,identity,hit.damage,now,spec.level) end
   return ended
  end
  for sequence=1,60 do

@@ -52,6 +52,57 @@ for _, side in {-1,1} do
 end
 local stage = arena.ConcertStage
 local gallery = arena.WestGallery
+-- The graphics on the side routes are non-queryable. A successful Blockcast
+-- alone misses boards and posts cutting through a passing avatar.
+local sideChecks=0
+for _,lanePart in arena:GetChildren() do
+    if lanePart.Name~="TrainingTurn" and lanePart.Name~="TrainingLane" then continue end
+    local turn=lanePart.Name=="TrainingTurn"
+    for _,p in arena:GetChildren() do
+        if p.Name~="TrainingDirection" and p.Name~="TrainingSignPost" then continue end
+        local d=(p.Position-lanePart.Position):Abs()-p.Size/2
+        local dx=d.X-(if turn then lanePart.Size.X/2 else 0)
+        local dz=d.Z-(if turn then 0 else lanePart.Size.Z/2)
+        assert(dx>=2 or dz>=2 or p.Position.Y-p.Size.Y/2>=6,"Sign intersects blue route")
+        sideChecks+=1
+    end
+end
+assert(sideChecks==64)
+-- Players reading a Front sign look along +Z. At that angle +X appears
+-- on the left. Project the destination onto the reader's own right axis.
+local turnArrows,readable=0,0
+for _,p in arena:GetChildren() do
+    if p.Name~="TrainingDirection" then continue end
+    local gui=assert(p:FindFirstChildOfClass("SurfaceGui"))
+    local towardSign=-p.CFrame:VectorToWorldSpace(Vector3.FromNormalId(gui.Face))
+    assert(towardSign.Z>.99,"Return sign turned away from incoming players")
+    local laneX=math.sign(p.Position.X)*(arena.ArenaFloor.Size.X/2-30)
+    for _,setback in {12,30,45} do
+        local eye=Vector3.new(laneX,5,p.Position.Z-setback)
+        for _,offset in {-7,0,7} do
+            local target=p.Position+Vector3.xAxis*offset
+            assert(not workspace:Raycast(eye,target-eye,params),"Cover masks an edge of the return sign")
+            readable+=1
+        end
+    end
+    if p.Position.Z<arena.ProtectedHallSpawn.Position.Z then continue end
+    local toGate=arena.TrainingPortalDeck.Position-p.Position
+    local arrow=if toGate:Dot(towardSign:Cross(Vector3.yAxis))>0 then "→ " else "← "
+    local valid=false
+    for _,label in gui:GetChildren() do
+        if label:IsA("TextLabel") and label.Text:sub(1,#arrow)==arrow then valid=true end
+    end
+    assert(valid,"Arrow points away from the protected portal")
+    turnArrows+=1
+end
+assert(readable==72 and turnArrows==2,"Check all eight side signs and both return corners")
+local display=stage.DisplayCabinet
+assert(math.abs(display.Position.Z-display.Size.Z/2-stage.StageBack.Position.Z-stage.StageBack.Size.Z/2)<.001,
+    "Stage display detached from back wall")
+assert(math.abs(display.Position.Z+display.Size.Z/2-stage.DisplayFace.Position.Z+stage.DisplayFace.Size.Z/2)<.001,
+    "Stage screen detached from cabinet")
+assert(math.abs(arena.HallSign.Position.Z-arena.HallSign.Size.Z/2+arena.ArenaFloor.Size.Z/2-2)<.001,
+    "Hall title detached from north wall")
 local checks, failures = 0, {}
 local function check(part, clearance)
     checks += 1
@@ -75,7 +126,8 @@ for _,stand in {gallery,arena.EastGallery} do
         if part.Name=="GalleryTier" then table.insert(tiers,part) end
         if part.Name=="GalleryAisle" then
             aisles+=1
-            assert(math.abs(math.abs(part.Position.Z+116)-58.5)+part.Size.X/2<2.5,"Aisle overlaps seat bank")
+            local center = (stand:FindFirstChild("GalleryCap") or stand.AcousticLedger).Position.Z
+            assert(math.abs(math.abs(part.Position.Z-center)-58.5)+part.Size.X/2<2.5,"Aisle overlaps seat bank")
             assert(part.Anchored and not part.CanQuery and not part.CanTouch and not part.CanCollide)
             for _,z in {-1,1} do
                 for _,y in {-1,1} do
@@ -168,13 +220,18 @@ assert(not vinyl.Active and not vinyl.AlwaysOnTop and vinyl.Face==Enum.NormalId.
 local floor=arena.ArenaFloor
 assert(vinyl.CanvasSize==Vector2.new(floor.Size.Z,floor.Size.X),"Top canvas axes reversed")
 local rings,ticks={},0
+local approachZ=0
+for _,bay in layout.Bays do
+    if bay.x==0 and bay.z>approachZ then approachZ=bay.z end
+end
 for _,marking in vinyl:GetChildren() do
     local x=marking.Position.Y.Offset-floor.Size.X/2
     local z=floor.Size.Z/2-marking.Position.X.Offset
     if marking.Name=="FaderTick" then
-        assert(math.abs(x)-marking.Size.Y.Offset/2>19 and z>260 and z<289,"Fader crosses route or groove")
+        assert(math.abs(x)-marking.Size.Y.Offset/2>19 and z>approachZ+52 and z<approachZ+76,"Fader crosses route or groove")
         ticks+=1
     else
+        assert(marking.Size.X.Offset<=layout.OuterGroove*2,"Groove exceeds available cover pocket")
         local key=x..","..z
         rings[key]=(rings[key] or 0)+1
     end
@@ -194,7 +251,7 @@ for _,part in arena:GetDescendants() do
     elseif part.Name=="SpeakerCover" and part:FindFirstChild("Marquee") then
         local face=part.Marquee
         assert(face.Face==Enum.NormalId.Back and not face.Active and not face.AlwaysOnTop and face.MaxDistance==160)
-        if part.Position.Z>224 then
+        if part.Position.Z>approachZ then
             for _,strip in face:GetChildren() do
                 assert(strip.Position.X.Scale+strip.Size.X.Scale<.35 or strip.Position.X.Scale>.65,"Meter hides driver")
             end
@@ -237,8 +294,17 @@ for _,gui in arena.MixingDesk:GetChildren() do
     end
 end
 assert(faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back],"Missing desk face")
-local lights=0
+local lights,vents=0,0
 for _,gui in arena:GetDescendants() do
+    if gui.Name=="CabinetVent" then
+        local body=gui.Parent
+        assert(body.Name=="SpeakerCover" and math.abs(body.Position.X)==27 and math.abs(body.Position.Z)==24)
+        assert(gui.Face==(body.Position.Z>0 and Enum.NormalId.Front or Enum.NormalId.Back),"Vent covers a driver")
+        assert(not gui.Active and not gui.AlwaysOnTop and gui.MaxDistance<=130)
+        assert(#gui:GetChildren()==1 and gui.Louvers:FindFirstChildOfClass("UIGradient"))
+        lights+=#gui:GetChildren()
+        vents+=1
+    end
     if not gui:IsA("SurfaceGui") or gui.Name~="Marquee" then continue end
     local owner=gui.Parent.Name
     if owner=="TrainingReturnMarquee" or owner=="MixingDesk" or owner=="SoundTower" or owner=="TowerCrown" then
@@ -246,6 +312,7 @@ for _,gui in arena:GetDescendants() do
         lights+=#gui:GetChildren()
     end
 end
+assert(vents==4,"Missing mixing desk artwork")
 assert(lights<=440,"Venue light budget exceeded")
 local spectrum=arena.TrainingReturnMarquee.Marquee
 assert(spectrum.Face==Enum.NormalId.Front and #spectrum:GetChildren()==17,"Missing desk spectrum")
@@ -269,4 +336,5 @@ for _,part in arena:GetChildren() do
 end
 assert(edges==2 and beats==6)
 assert(layout.IsSafeApron(line.Position) and not layout.IsSafeApron(Vector3.new(0,0,front-.01)))
-return checks .. " Hall trim and inlay checks, " .. mounted .. " speaker mounts passed"
+return checks .. " Hall trim and inlay checks, " .. mounted .. " speaker mounts, " ..
+    readable .. " side sign sightlines and " .. turnArrows .. " return arrows passed"

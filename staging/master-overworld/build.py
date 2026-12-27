@@ -45,6 +45,9 @@ def prepare_overworld(work, *, local_review):
     shutil.copy2(STAGE / "Atmosphere.client.luau", client)
     shutil.copy2(STAGE / "Survey.client.luau", client)
     shutil.copy2(STAGE / "Clockwork.client.luau", client)
+    shutil.copy2(STAGE / "WaterHazard.luau", server)
+    replace_once(server / "Bootstrap.server.luau", "local sessions={}",
+                 'local sessions={}\nrequire(script.Parent.WaterHazard)(sessions)')
     if local_review:
         script = server / "Bootstrap.server.luau"
         replace_once(script, "local TestFlight=", 'if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 or game.GameId ~= 0 then return end\nlocal TestFlight=')
@@ -73,6 +76,11 @@ task.spawn(require(script.Parent.Ridgelines))""")
     apply_arena(shared, client)
     clear_old_planting_trim(server / "Map10FinishGeometry.luau")
     apply_nexus(server, client)
+    # Keep sea haze local to the island. The PvP skyline has its own lighting.
+    replace_once(server / "World.luau", "haze.Haze = 0.34",
+                 "haze.Density = 0.30; haze.Offset = 0.10; haze.Haze = 1.05")
+    from compact_island import apply as compact_island
+    compact_island(shared, server)
 
 
 def build():

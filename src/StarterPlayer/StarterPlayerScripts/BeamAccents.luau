@@ -1,0 +1,238 @@
+-- A sharp pitch bend at launch and a quieter harmonic edge on a held starter.
+-- The short grain omits the menu sound's initial transient and decay.
+local SoundService=game:GetService("SoundService")
+local project=require(script.Parent:WaitForChild("CombatAudioPosition"))
+local Accents={}
+Accents.__index=Accents
+local RANGE=48
+local GRAIN=NumberRange.new(.0265417,.0955833)
+local function arc(peak,settle,rise,fall,flutter,windows)
+ return {first=peak*.62,peak=peak,last=settle,rise=rise,fall=fall,flutter=flutter,
+  low=-6,mid=0,high=-7,offset=GRAIN.Min,windows=windows,life=windows[#windows][2]}
+end
+local profiles={
+ [1]=arc(2.35,.84,.056,4.75,12,{{0,.24,.22}}),
+ [10]=arc(2.60,.78,.080,6.5,9,{{0,.26,.31}}),
+ [20]=arc(2.14,1.01,.090,5,8,{{0,.18,.35},{.12,.26,.34}}),
+ [30]=arc(2.97,.72,.045,9,17,{{0,.10,.34},{.112,.238,.20}}),
+ [40]=arc(2.06,.55,.064,6.6,10,{{0,.10,.25},{.06,.26,.38}}),
+ [50]=arc(3.22,1.25,.055,4.5,14,{{0,.14,.28},{.08,.27,.30,.7}}),
+ [60]=arc(2.68,.72,.106,8.5,11,{{0,.182,.56},{.178,.277,.24,.68}}),
+ [70]=arc(2.64,.64,.040,7.2,19,{{0,.075,.31},{.085,.16,.31},{.17,.27,.19}}),
+ [80]=arc(2.35,.44,.185,9,6,{{0,.284,.77}}),
+ [90]=arc(3.46,1.12,.048,6,18,{{0,.165,.22},{.096,.28,.38,.66}}),
+ [100]=arc(2.88,.52,.082,4.6,13,{{0,.29,.3}}),
+}
+local counter=arc(3.15,1.53,.216,8,7,{{0,.29,.68}})
+-- Cover and dodge are short, separate gameplay confirmations.
+local function tap(offset,first,last,low,mid,high,window)
+ return {offset=offset,first=first,last=last,low=low,mid=mid,high=high,windows={window},life=window[2]}
+end
+local interruptions={
+ SustainedCover=tap(.039,.79,.56,0,-9,-24,{0,.126,.07}),
+ SustainedEvaded=tap(.175,1.12,2.55,-25,-8,0,{0,.165,.65}),
+}
+local function voice(feedback)
+ local sound=Instance.new("Sound")
+ sound.Name="BeamAccent";sound.Volume=0
+ if feedback then
+  sound.SoundId="rbxasset://sounds/impact_explosion_03.mp3"
+ else
+  sound.SoundId="rbxasset://sounds/volume_slider.ogg"
+  sound.PlaybackRegionsEnabled=true
+  sound.PlaybackRegion=GRAIN;sound.LoopRegion=GRAIN;sound.Looped=true
+  local grit=Instance.new("DistortionSoundEffect")
+  grit.Level=.13;grit.Parent=sound
+  local phase=Instance.new("FlangeSoundEffect")
+  phase.Depth=.68;phase.Mix=.57;phase.Rate=2.3;phase.Parent=sound
+ end
+ sound.RollOffMode=Enum.RollOffMode.InverseTapered
+ sound.RollOffMinDistance=7
+ sound.RollOffMaxDistance=RANGE
+ sound.Parent=SoundService
+ local eq=Instance.new("EqualizerSoundEffect")
+ eq.Parent=sound
+ return {sound=sound,eq=eq}
+end
+local function silence(v)
+ if v.profile then
+  if v.onset then v.onset.envelope=0;v.onset=nil end
+  v.sound.Volume=0
+  v.sound:Stop()
+  v.held=nil
+  v.release=nil
+  v.profile=nil
+  v.id=nil
+ end
+end
+local function start(v,id,sequence,now,profile,position,localCast)
+ silence(v)
+ if not v.sound.IsLoaded then return end -- skip cold misses, never queue a late transient
+ if position and not v.anchor then
+  local anchor=Instance.new("Part")
+  anchor.Name="LocalAccent"
+  anchor.Anchored=true
+  anchor.CanCollide=false
+  anchor.CanQuery=false
+  anchor.CanTouch=false
+  anchor.CastShadow=false
+  anchor.Transparency=1
+  anchor.Size=Vector3.one
+  anchor.Position=position
+  anchor.Parent=workspace
+  v.anchor=anchor
+  v.sound.Parent=anchor
+ end
+ if position then v.anchor.Position=position end
+ v.id,v.sequence,v.started,v.profile,v.localCast=id,sequence,now,profile,localCast
+ v.eq.LowGain,v.eq.MidGain,v.eq.HighGain=profile.low,profile.mid,profile.high
+ v.sound.PlaybackSpeed=profile.first
+ v.sound.Volume=0
+ v.sound.TimePosition=profile.offset
+ v.sound:Play()
+end
+local function render(v,now,gain)
+ local p=v.profile
+ if not p then return end
+ local age=now-v.started
+ if v.release then
+  local left=1-(now-v.release)/.065
+  if left<=0 or gain<=0 then silence(v);return end
+  v.sound.PlaybackSpeed=v.releaseSpeed*(.69+.31*left)
+  v.sound.Volume=math.min(v.sound.Volume,math.min(v.releaseGain,gain)*left)
+  return
+ end
+ local held=v.held
+ if held and (held.stopped or not held.audible or not held.sound.usingFallback or not held.sound.sound.IsPlaying) then
+  held=nil
+ end
+ if age<0 or age>=p.life and not held or gain<=0 then silence(v);return end
+ local envelope=0
+ for _,window in p.windows do
+  local t=(age-window[1])/(window[2]-window[1])
+  if t>=0 and t<1 then
+   local peak=window[3]
+   local amp=t<peak and t/peak or (1-t)/(1-peak)
+   envelope=math.max(envelope,amp*(window[4] or 1))
+  end
+ end
+ if v.onset then v.onset.envelope=envelope end
+ if p.peak then
+  local rise=math.min(1,age/p.rise)
+  local drop=math.exp(-math.max(0,age-p.rise)*p.fall)
+  local ripple=math.sin(2*math.pi*(p.flutter*age+.12*math.sin(11*age)))
+  local drift=math.sin(2*math.pi*(3.4*age+.3*math.sin(6*age)))
+  v.sound.PlaybackSpeed=(p.last+(p.peak-p.last)*drop)*(.62+.38*rise)
+   *(1+.014*ripple-.016*drift-.019*math.sin(13*age))
+  if held then
+   envelope=math.max(envelope,.84*math.min(1,age/.05)*(.92+.08*ripple))
+  end
+ else
+  v.sound.PlaybackSpeed=p.first+(p.last-p.first)*(age/p.life)
+ end
+ v.sound.Volume=gain*envelope
+end
+function Accents.new(beam,gameplay)
+ -- Three positional voices shared by all casts and one reserved feedback cue.
+ return setmetatable({beam=beam,gameplay=gameplay,voices={voice(),voice(),voice()},
+  feedback=voice(true),seen={},interruptions={}},Accents)
+end
+function Accents:Pulse(id,now,pos,localCast,level,distance,sequence)
+ if self.destroyed or not id or type(sequence)~="number" or type(level)~="number"
+  or not (level>=1 and level<=100) or not pos or type(distance)~="number" then return end
+ if self.beam.Accepts and not self.beam:Accepts(id,now,sequence) then return end
+ local old=self.seen[id]
+ if old and old.sequence==sequence then
+  old.expires=now+5
+  -- The held mixer can admit a voice after unmuting or entering its range.
+  -- Reapply the original tier idempotently, never a late transient.
+  if self.beam.SetBeamTier then self.beam:SetBeamTier(id,sequence,old.tier) end
+  for _,v in self.voices do
+   if v.id==id then
+    if distance>RANGE then silence(v)
+    else v.anchor.Position=project(workspace.CurrentCamera,pos,distance,RANGE) end
+   end
+  end
+  return
+ end
+ self:Stop(id,now,old and old.sequence)
+ local tier=math.max(1,math.floor(level/10)*10)
+ self.seen[id]={sequence=sequence,expires=now+5,tier=tier}
+ if not self.beam.enabled or self.gameplay.suppressed or not (distance>=0 and distance<=RANGE) then
+  if self.beam.SetBeamTier then self.beam:SetBeamTier(id,sequence,tier) end
+  return
+ end
+ local count=tier==100 and distance<=24 and 2 or 1
+ local origin=project(workspace.CurrentCamera,pos,distance,RANGE)
+ local onset
+ for layer=1,count do
+  local slot
+  for _,v in self.voices do
+   if not v.profile or v.release or (not v.held or not v.held.sound.usingFallback) and now-v.started>=v.profile.life then slot=v;break end
+   if localCast and not v.localCast then slot=v end
+  end
+  if not slot then break end
+  start(slot,id,sequence,now,layer==1 and profiles[tier] or counter,origin,localCast)
+  if layer==1 and slot.profile then
+   -- One signal per cast. Reusing a pooled voice must never duck an old beam.
+   onset={sound=slot.sound,envelope=0}
+   slot.onset=onset
+   local entry=self.beam.entries and self.beam.entries[id]
+   if entry and entry.sequence==sequence then slot.held=entry end
+  end
+ end
+ if self.beam.SetBeamTier then self.beam:SetBeamTier(id,sequence,tier,onset) end
+end
+function Accents:Interrupt(kind,sequence,now)
+ local profile=interruptions[kind]
+ if self.destroyed or not profile or type(sequence)~="number" or self.interruptions[kind]==sequence then return end
+ self.interruptions[kind]=sequence
+ if not self.gameplay.enabled or self.gameplay.suppressed then return end
+ start(self.feedback,kind,sequence,now,profile)
+end
+function Accents:Step(now)
+ if self.destroyed then return end
+ for id,cast in pairs(self.seen) do if now>=cast.expires then self.seen[id]=nil end end
+ local active=0
+ for _,v in self.voices do if v.profile then active+=1 end end
+ local quiet=self.gameplay.voiceActive or self.beam.voiceHeld
+ local gain=(quiet or self.beam.level=="LOW") and .026 or .044
+ if quiet then gain*=.4 end
+ if not self.beam.enabled or self.gameplay.suppressed then gain=0 end
+ for _,v in self.voices do
+  if v.held and self.beam.entries[v.id]~=v.held then silence(v) end
+  render(v,now,gain/math.max(1,active))
+ end
+ local feedback=self.gameplay.enabled and not self.gameplay.suppressed
+ render(self.feedback,now,feedback and (quiet and .012 or .035) or 0)
+end
+function Accents:Stop(id,now,sequence)
+ for _,v in self.voices do
+  if v.id==id and v.sequence==sequence and not v.release then
+   if v.held and v.held.sound.usingFallback and v.sound.Volume>0 then
+    v.release=now;v.releaseSpeed=v.sound.PlaybackSpeed;v.releaseGain=v.sound.Volume
+   else silence(v) end
+  end
+ end
+end
+function Accents:Remove(id,now)
+ if not now then self.seen[id]=nil end
+ for _,v in self.voices do if v.id==id then silence(v) end end
+end
+function Accents:Clear(keepCasts)
+ for _,v in self.voices do silence(v) end
+ silence(self.feedback)
+ if not keepCasts then table.clear(self.seen) end
+ table.clear(self.interruptions)
+end
+function Accents:Destroy()
+ if self.destroyed then return end
+ self.destroyed=true
+ self:Clear()
+ for _,v in self.voices do
+  v.sound:Destroy()
+  if v.anchor then v.anchor:Destroy() end
+ end
+ self.feedback.sound:Destroy()
+end
+return Accents

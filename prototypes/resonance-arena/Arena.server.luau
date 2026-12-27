@@ -128,17 +128,18 @@ end
 
 local cabinetBlue=Color3.fromRGB(43,50,86)
 -- Fixed-size backlit panels add no collision or per-frame updates.
-local function panel(part,face,w,h)
+local function panel(part,face,w,h,name)
  local gui=Instance.new("SurfaceGui")
- gui.Name="Marquee"
+ gui.Name=name or "Marquee"
  gui.Face=face
  gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
  gui.CanvasSize=Vector2.new(w,h)
  gui.LightInfluence=0
  gui.Active=false
  gui.Parent=part
- return function(x,y,width,height,color)
+ return function(x,y,width,height,color,role)
   local frame=Instance.new("Frame")
+  if role then frame.Name=role end
   frame.BorderSizePixel=0
   frame.BackgroundColor3=color
   frame.Position=UDim2.fromScale(x,y)
@@ -150,12 +151,37 @@ end
 
 local violet=Color3.fromRGB(168,131,248)
 local ice=Color3.fromRGB(79,195,237)
+-- The inner cabinets face away from the desk. Bake their rear vents into
+-- one matte panel per speaker, keeping the existing cover silhouette.
+local function cabinetVent(cabinet,face,tint)
+ local paint=panel(cabinet,face,192,144,"CabinetVent")
+ cabinet.CabinetVent.MaxDistance=130
+ local grille=paint(.17,.28,.66,.44,paper,"Louvers")
+ local wash=Instance.new("UIGradient")
+ wash.Rotation=90
+ local edge=deck:Lerp(tint,.4)
+ local key=ColorSequenceKeypoint.new
+ local bands={key(0,ink)}
+ for i=0,3 do
+  local top=.04+i*.23
+  table.insert(bands,key(top,ink))
+  table.insert(bands,key(top+.015,edge))
+  table.insert(bands,key(top+.095,slate))
+  table.insert(bands,key(top+.11,ink))
+ end
+ table.insert(bands,key(1,ink))
+ wash.Color=ColorSequence.new(bands)
+ wash.Parent=grille
+end
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
  local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true)
  if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
+ if math.abs(x)==27 and math.abs(z)==24 then
+  cabinetVent(cabinet,face>0 and Enum.NormalId.Front or Enum.NormalId.Back,x<0 and violet or ice)
+ end
  -- Meter strips flank the drivers on the approach. Leave the reverse arrows clear.
- if z>100 and math.abs(x)<60 then
+ if z>=Layout.ApproachZ-42 and math.abs(x)<60 then
   local meter=panel(cabinet,Enum.NormalId.Back,256,192)
   cabinet.Marquee.MaxDistance=160
   local tint=x<0 and violet or ice
@@ -163,7 +189,7 @@ local function speaker(parent,x,z,face,spec,outerBay)
   if face<0 then meter(.045,.09,.91,.86,ink) end
   for _,side in {-1,1} do
    for i=0,6 do
-    meter(.44+side*.31,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint)
+    meter(.44+side*.31,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint,"MeterSegment")
    end
   end
   if face<0 then
@@ -272,15 +298,15 @@ local outerLane=edgeX-30
 local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
  box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
- box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-2,ink,true)
+ box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-4,ink,true)
  box(arena,"SideTrack",side*(edgeX-15),.035,0,2.25,.06,hall.depth-30,gold,false)
  -- Let each stripe end at its neighbor's edge to avoid coplanar paint.
  box(arena,"TrainingLane",side*outerLane,.035,stripeWidth/4,stripeWidth,.06,routeTurn*2+stripeWidth/2,routeBlue,false)
  box(arena,"TrainingTurn",side*(turnEnd+Layout.Apron.halfWidth)/2,.035,routeTurn,
   turnEnd-Layout.Apron.halfWidth,.06,stripeWidth,routeBlue,false)
- for _,z in {-176,176} do
+ for _,z in {-Layout.CrossingZ,Layout.CrossingZ} do
   -- Retain the desk opening and stage setback. Join the south leg to the entry.
-  local startZ,endZ=-341,-11
+  local startZ,endZ=-edgeZ+39,-11
   if z>0 then startZ,endZ=11,routeTurn-stripeWidth/2 end
   box(arena,"CenterLane",side*innerLane,.035,(startZ+endZ)/2,stripeWidth,.06,endZ-startZ,routeBlue,false)
   box(arena,"BayCrossing",side*(innerLane+outerLane)/2,.035,z,
@@ -324,7 +350,9 @@ for i,h in {24,43,72,96,64,46,19} do
   ColorSequenceKeypoint.new(1,slate),
  })
 end
-box(stage,"DisplayCabinet",0,55,stageZ-43,142,53,5,slate,false)
+-- Seat the display against the stage wall while keeping the front screen
+-- in its original plane so the illuminated waveform stays flush.
+box(stage,"DisplayCabinet",0,55,stageZ-44.25,142,53,7.5,slate,false)
 box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,ink,false)
 for _,side in {-1,1} do
  local front=stageZ-5
@@ -391,24 +419,24 @@ local function tower(x,z,y,width,accent,style)
 end
 for _,side in {-1,1} do
  local accent=side<0 and violet or ice
- tower(side*112,-548,side<0 and 149 or 170,66,accent)
- tower(side*181,-494,side<0 and 114 or 92,56,amber,"terrace")
- tower(side*256,-579,side<0 and 211 or 173,80,accent,"spire")
- tower(side*419,-549,side<0 and 127 or 144,99,accent,"terrace")
- tower(side*533,-331,116,86,amber)
- tower(side*605,-118,167,87,accent)
- tower(side*565,134,116,95,amber,"terrace")
- tower(side*542,332,174,73,accent)
- tower(side*291,521,side<0 and 109 or 143,91,accent,"terrace")
- tower(side*153,566,side<0 and 177 or 148,76,accent,"beacon")
- tower(side*422,487,side<0 and 87 or 104,66,amber)
+ tower(side*112,stageZ-168,side<0 and 149 or 170,66,accent)
+ tower(side*181,stageZ-114,side<0 and 114 or 92,56,amber,"terrace")
+ tower(side*256,stageZ-199,side<0 and 211 or 173,80,accent,"spire")
+ tower(side*386,stageZ-169,side<0 and 127 or 144,99,accent,"terrace")
+ tower(side*(edgeX+138),-317,116,86,amber)
+ tower(side*(edgeX+210),-118,167,87,accent)
+ tower(side*(edgeX+170),134,116,95,amber,"terrace")
+ tower(side*(edgeX+147),312,174,73,accent)
+ tower(side*291,edgeZ+141,side<0 and 109 or 143,91,accent,"terrace")
+ tower(side*153,edgeZ+186,side<0 and 177 or 148,76,accent,"beacon")
+ tower(side*445,edgeZ+107,side<0 and 87 or 104,66,amber)
 end
 local equalizer=panel(stage.StageBack,Enum.NormalId.Back,512,160)
 for side=-1,1,2 do
  for i=1,6 do
   local height=({.33,.51,.73,.64,.29,.46})[i]
   local offset=.335+(i-1)*.026
-  equalizer(.49+side*offset,.51-height/2,.018,height,i%2==0 and ice or violet)
+  equalizer(.49+side*offset,.51-height/2,.018,height,i%2==0 and ice or violet,"SpectrumBar")
  end
 end
 local wave={Vector2.new(-52,55),Vector2.new(-26,63),Vector2.new(-16,47),
@@ -465,7 +493,7 @@ for _,side in {-1,1} do
  gallery.Name=side<0 and "WestGallery" or "EastGallery"
  gallery.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  gallery.Parent=arena
- local z=-116
+ local z=Layout.GalleryZ
  for i=0,2 do
   -- Stack instead of nesting the slabs so the outer faces never share depth.
   local width,height=48-i*12,i==0 and 18 or 7
@@ -557,7 +585,9 @@ score.CanvasSize=Vector2.new(hall.depth,hall.width)
 score.LightInfluence=.45
 score.Parent=arena.ArenaFloor
 for _,bay in ipairs(Layout.Bays) do
- for i,radius in {73,82} do
+ -- Route the two floor pinstripes inside the cabinet ring. The physical
+ -- records keep their full 67-stud diameter and original four layers.
+ for i,radius in {48,Layout.OuterGroove} do
   local ring=Instance.new("Frame")
   ring.AnchorPoint=Vector2.new(.5,.5)
   ring.BackgroundTransparency=1
@@ -578,7 +608,7 @@ for _,side in {-1,1} do
   local tick=Instance.new("Frame")
   tick.Name="FaderTick"
   tick.AnchorPoint=Vector2.new(.5,.5)
-  tick.Position=UDim2.fromOffset(hall.depth/2-(291-i*5),hall.width/2+side*(21+length/2))
+  tick.Position=UDim2.fromOffset(hall.depth/2-(Layout.ApproachZ+79-i*5),hall.width/2+side*(21+length/2))
   tick.Size=UDim2.fromOffset(2,length)
   tick.BorderSizePixel=0
   tick.BackgroundColor3=side<0 and violet or ice
@@ -615,7 +645,7 @@ rigs.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
 rigs.Parent=arena
 for _,side in {-1,1} do
  local function point(x,y)
-  return Vector3.new(side*x,y,266)
+  return Vector3.new(side*x,y,Layout.ApproachZ+42)
  end
  local foot,elbow,tip=point(53,12.4),point(49,26),point(36,29)
  box(rigs,"MountShoe",foot.X,12.4,foot.Z,6,.8,4,slate,false)
@@ -692,17 +722,20 @@ returnDirection.Size=UDim2.fromScale(.94,.32)
 local spectrum=panel(arena.TrainingReturnMarquee,Enum.NormalId.Front,320,80)
 for i=1,17 do
  local h=.14+.62*math.abs(math.sin(i*.71)*math.cos(i*.34))
- spectrum(.055+(i-1)*.053,.5-h/2,.031,h,violet:Lerp(ice,(i-1)/16))
+ spectrum(.055+(i-1)*.053,.5-h/2,.031,h,violet:Lerp(ice,(i-1)/16),"SpectrumBar")
 end
-sign(arena,"HallSign",0,13.3,-edgeZ+2.4,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
+sign(arena,"HallSign",0,13.3,-edgeZ+2.225,32,5,"RESONANCE HALL","PVP ARENA",gold,Enum.NormalId.Back)
 
 -- Wayfinding lives at full scale near the stations, where it can actually be read.
 for _,side in {-1,1} do
- for _,z in {-304,-72,150,routeTurn} do
-  local x=side*(edgeX-39)
-  box(arena,"TrainingSignPost",x,3.5,z+.33,.54,7,.54,trim,false)
-  local _,sub=sign(arena,"TrainingDirection",x,7,z,16,4,
-   z==routeTurn and (side==1 and "← " or "→ ")..trainingDestination or trainingDestination,
+ for _,z in {-edgeZ+52,-61,Layout.CrossingZ+95,routeTurn} do
+  -- Keep placards clear of the blue path and set the last pair behind
+  -- the corner. The arrow still points along the painted return lane.
+  local x=side*(edgeX-42)
+  local boardZ=z==routeTurn and z+5 or z
+  box(arena,"TrainingSignPost",x,3.5,boardZ+.33,.54,7,.54,trim,false)
+  local _,sub=sign(arena,"TrainingDirection",x,7,boardZ,16,4,
+   z==routeTurn and (side==1 and "→ " or "← ")..trainingDestination or trainingDestination,
    "FOLLOW THE BLUE LINE",routeBlue,Enum.NormalId.Front)
   sub.TextWrapped=true
  end
@@ -713,7 +746,7 @@ local entrySignX,entrySignY,entrySignZ=-9.5,16.85,Layout.Apron.startZ-11
 local entryWidth=10.25
 do
  -- Clear the walking line from the apron to the west speaker pocket.
- local mastX=-32
+ local mastX=-42
  local left,right=mastX-.675,entrySignX+entryWidth/2
  local beamY=entrySignY-2.3
  local height=beamY-.25

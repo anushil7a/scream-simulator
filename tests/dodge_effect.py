@@ -48,6 +48,7 @@ local function reset()parts={};tweens={};debris={};cues={};renders={};lookups=0 
 tests=r'''
 local pos=Vector3.new(2,0,0)
 handler("Dodge",pos,7);check(#dodgeCalls==1 and dodgeCalls[1][1]==character and dodgeCalls[1][2]==nil,"Accepted actor visual dispatch changed")
+check(#cues==1 and cues[1][1]=="SelfDodge" and cues[1][2]==nil,"Own dodge relied on a distant camera")
 data.settings.reducedShake=true;handler("Dodge",pos,7);check(dodgeCalls[2][2]==true,"Reduced effects not forwarded")
 data.settings.reducedShake=false
 for _,reduced in ipairs({false,true}) do
@@ -122,7 +123,7 @@ else:
   assert cue in fixed and fixed.endswith('  return')
   cases=[
    (fragment.replace(cue,cue+';fxPart(pos,color,Vector3.new(2,3,2))'),'Dodge allocated cosmetic Part'),
-   (fragment.replace(cue,''),'Dodge cue changed'),
+   (fragment.replace(cue,'do end'),'Dodge cue changed'),
    (fragment.replace(fixed,fixed.removesuffix('  return')),'Dodge fell through'),
    (fragment.replace('if not root or (root.Position-pos).Magnitude>180 then return end','if not root then return end'),'Dodge range guard changed')]
   for mutated,error in cases:

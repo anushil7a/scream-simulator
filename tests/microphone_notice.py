@@ -45,6 +45,7 @@ local cancellations,sprints=0,0;local function cancelCapture()cancellations+=1 e
 local action={FireServer=function()error('Rendering safety notice must not send a server action')end}
 local data={settings={volume=.5,reducedShake=false}}
 local attackAudio={level='NORMAL',SetLevel=function(self,v)self.level=v end}
+local p={GetAttribute=function(_,key)return key=="WorldMusicReady" and true or nil end}
 local gameplayAudio={enabled=true,SetEnabled=function(self,v)self.enabled=v end};local gameplayAudioSettings={Ready=function()return true end}
 
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
@@ -123,6 +124,19 @@ for _,width in ipairs({390,1280,1920})do
   check(text:find(phrase,1,true)~=nil,'Headset guidance missing: '..phrase)
  end
  check(headset.height>=measured[text]+24,'Headset instructions exceed the card')
+end
+for _,input in ipairs({Enum.PreferredInput.KeyboardAndMouse,Enum.PreferredInput.Touch,Enum.PreferredInput.Gamepad}) do
+ local opened=0
+ academy.partyWorld=true;academy.partyInvites=2;academy.openParty=function()opened+=1 end
+ UIS.PreferredInput=input;gui.AbsoluteSize.X=320
+ selected='Settings';renderedMenuKey=nil;cards={};content.children={};buttons={};modal.Visible=true
+ render();flush()
+ check(cards[1].Name=='BossParty' and cards[1].labels[2].Text=='2 invites waiting','Boss party not first in Settings')
+ check(buttons.OpenParty.Text==(input==Enum.PreferredInput.KeyboardAndMouse and 'OPEN [P]' or 'OPEN'),'Party shortcut mismatched input')
+ check(buttons.OpenParty.size.Y.Offset>=44,'Party button below touch minimum')
+ buttons.OpenParty.call();check(opened==1,'Party launcher did not invoke local handler')
+ academy.partyWorld=false;renderedMenuKey=nil;cards={};content.children={};buttons={}
+ render();flush();check(not buttons.OpenParty,'Hall exposed the party launcher')
 end
 -- With the menu visible, the preserved tab callback selects Settings. Hidden callbacks are tested in shop_modal_lifecycle.py.
 buttons={}

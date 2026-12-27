@@ -12,6 +12,7 @@ a=s[s.index('local function audible('):s.index('local function canCapture(')]
 o=s[s.index('local function attackOrigin('):s.index('local function beamObstruction(')]
 setup='''
 local academy={};local Rules={}
+local Config={VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')}
 local mt={};local function v(x,y,z)return setmetatable({X=x,Y=y,Z=z},mt)end
 mt.__add=function(a,b)return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
 mt.__sub=function(a,b)return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
@@ -63,17 +64,23 @@ for _,pvp in ipairs({false,true})do
  check(not far and not current,'Exact current endpoint was rejected')
 end
 local edgeTarget={Position=v(16,1,0)}
-for _,width in ipairs({4,7})do
+blocked=false
+for _,width in ipairs({.52,.62,4.15,5.10})do
  stats.width=width
  for _,offset in ipairs({0,width/2+1,width/2+1.001})do
   local edgeOrigin=v(0,1,-offset)
   head={Position=edgeOrigin,IsA=function()return true end}
   local edgePoint=edgeOrigin+v(16,0,0)
-  local tooFar,powerFar,_,offAxis=beamTargetRange(root,edgeTarget,edgePoint,stats,true)
-  local lands=Rules.InBeam(edgeOrigin,v(1,0,0),edgeTarget.Position,stats.range,width,1)
+  local tooFar,powerFar=beamTargetRange(root,edgeTarget,edgePoint,stats,true)
+  local _,offAxis=targetCovered(edgeOrigin,edgeTarget,model,edgePoint,stats)
+  local lands=Rules.InBeam(edgeOrigin,v(1,0,0),edgeTarget.Position,stats.range,width,1,1.5)
   check(not tooFar and not powerFar and (not offAxis)==lands,'PvP aim preview disagreed with the server at the beam edge')
-  local _,_,_,residentOffAxis=beamTargetRange(root,edgeTarget,edgePoint,stats,false)
-  check(not residentOffAxis,'PvP width warning leaked into residence guidance')
+  if offset==width/2+1 then
+   calls={};aimObstruction=16.4
+   local hidden,miss=targetCovered(edgeOrigin,edgeTarget,model,edgePoint,stats)
+   check(not hidden and miss,'Clipped tip preview retained the full shaft')
+   aimObstruction=nil
+  end
  end
 end
 head=nil
@@ -124,11 +131,11 @@ def run(client, expected=None):
 run(c)
 if '--negative-controls' in sys.argv:
  for old,new,expected in [
-  ('return obstruction~=nil and obstruction.Distance<projection','return false','Cover on actual aim path was missed'),
+  ('if obstruction and obstruction.Distance<projection','if false','Cover on actual aim path was missed'),
   ('obstruction.Distance<projection','obstruction.Distance<=projection','Cover at the inclusive endpoint rejected the preview'),
-  ('>stats.width/2+1','>=stats.width/2+1','PvP aim preview disagreed with the server at the beam edge'),
-  ('>stats.width/2+1','>stats.width/2+2','PvP aim preview disagreed with the server at the beam edge'),
-  ('local offCenter=pvp and','local offCenter=','PvP width warning leaked into residence guidance'),
+  ('length,stats.width,1,1.5','length,stats.width*.95,1,1.5','PvP aim preview disagreed with the server at the beam edge'),
+  ('length,stats.width,1,1.5','length,stats.width,2,1.5','Clipped tip preview retained the full shaft'),
+  ('local length=obstruction and obstruction.Distance or stats.range','local length=stats.range','Clipped tip preview retained the full shaft'),
   ('table.insert(excluded,player.Character)','table.insert(excluded,targetModel)','Beam path includes an excluded avatar or resident'),
   ('projection>stats.maxRange','projection>stats.maxRange+2','HUD advertised reach past the true endpoint'),
   ('projection>stats.range','projection>stats.range+2','Current beam endpoint inherited the root allowance'),

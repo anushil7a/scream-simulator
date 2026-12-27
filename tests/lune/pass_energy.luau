@@ -1,0 +1,195 @@
+-- Simulated client, clock and mixer. Real Lune geometry and shared beam rules.
+local rb=require("@lune/roblox")
+local fs=require("@lune/fs")
+local luau=require("@lune/luau")
+local function signal()
+ local s={}
+ function s:Connect(cb)
+  self.cb=cb
+  return {Disconnect=function() self.cb=nil end}
+ end
+ return s
+end
+local function folder(t)
+ function t:WaitForChild(name) return assert(self[name],name) end
+ return t
+end
+local V,C=rb.Vector3,rb.Color3
+local origin,aim=V.new(0,4,0),-V.zAxis
+local tint=C.fromRGB(80,184,255)
+local root={Position=origin}
+local player={
+ CharacterRemoving=signal(),UserId=41,Character={FindFirstChild=function(_,name)
+  if name=="HumanoidRootPart" then return root end
+ end},BossAudioEnabled=true,BossAudioSuppressed=false,BossAudioVoiceActive=false,
+ KitAttackMix="NORMAL",BossReducedEffects=false,
+}
+local changes={}
+function player:GetAttribute(name) return self[name] end
+function player:GetAttributeChangedSignal(name) changes[name]=signal();return changes[name] end
+local function equip(pattern,style,finisher)
+ player.KitPattern=pattern;player.KitStyle=style;player.KitFinisher=finisher
+ changes.KitStyle.cb()
+ changes.KitFinisher.cb()
+end
+local shared="src/ReplicatedStorage/Shared/"
+local clients="src/StarterPlayer/StarterPlayerScripts/"
+local function load(path) return luau.load(fs.readFile(path..".luau"))() end
+local rules=load(shared.."VoiceCombat")
+local config={Auras={Gold=C.fromRGB(255,215,0)},VoiceCombat=rules}
+local event,heartbeat=signal(),signal()
+local gui={ReducedMotionEnabled=false}
+local input={WindowFocused=signal(),WindowFocusReleased=signal()}
+local services={
+ ReplicatedStorage=folder({
+  Shared=folder({Config=config,BeamStyle=load(shared.."BeamStyle")}),
+  ScreamRemotes=folder({Effect={OnClientEvent=event}}),
+ }),
+ Players={LocalPlayer=player},RunService={Heartbeat=heartbeat},GuiService=gui,
+ UserInputService=input,SoundService={},
+}
+local env=table.clone(rb)
+local time=10
+env.os={clock=function() return time end}
+env.game={GetService=function(_,name) return assert(services[name]) end}
+env.require=function(module) return module end
+env.script={Destroying=signal(),Parent=folder({SustainedBeams=load(clients.."SustainedBeams")})}
+env.workspace=rb.Instance.new("Workspace")
+local camera=rb.Instance.new("Camera")
+camera.CFrame=rb.CFrame.new(0,5,15)
+camera.Parent=env.workspace
+env.workspace.CurrentCamera=camera
+local count,starts,sound=0,0,nil
+env.Instance={new=function(kind)
+ if kind=="Sound" then
+  assert(not sound,"More than one pass voice")
+  sound={IsLoaded=true,
+   Play=function(self) self.active=true;starts+=1 end,
+   Stop=function(self) self.active=false end,Destroy=function(self) self.destroyed=true end}
+  return sound
+ elseif kind=="EqualizerSoundEffect" then return {} end
+ count+=1
+ return rb.Instance.new(kind)
+end}
+luau.load(fs.readFile(clients.."PassEnergy.client.luau"),{environment=env})()
+local function step(dt) time+=dt;heartbeat.cb(dt) end
+local function rig(name) return env.workspace:FindFirstChild(name or "KitEnergy") end
+local function pulse(seq,length,actor,color,dir,width)
+ event.cb("SustainedBeam",origin,actor or player.UserId,color or "Gold",dir or aim,length or 60,width or 4.15,"starter",90,seq)
+end
+local function victory(who)
+ event.cb("BeamVictory",V.new(0,2,-14),90,tint,who or player.Character)
+end
+local function strokes(part,length,width)
+ assert(part.Anchored and not (part.CanCollide or part.CanTouch or part.CanQuery))
+ local n,total=0,0
+ for _,line in part:GetChildren() do
+  if line:IsA("Beam") and line.Enabled then
+   n+=1
+   assert(line.Width1==0)
+   for _,attach in {line.Attachment0,line.Attachment1} do
+    local p=attach.Position
+    total+=n*(p.X+p.Y*2+p.Z*3+line.Width0)
+    if length then
+     assert(-p.Z>0 and -p.Z<=length*rules.CoreEnd,"Reached beyond core")
+     local radius=rb.Vector2.new(p.X,p.Y).Magnitude+(attach==line.Attachment0 and line.Width0*.5 or 0)
+     assert(radius<=rules.CoreRadius(length,width,-p.Z)+.0001,"Outside strike radius")
+    end
+   end
+  end
+ end
+ return n,total
+end
+equip(0,0,0);pulse(1);victory()
+assert(not rig() and not sound and count==0,"Plain loadout allocated effects")
+equip(2,2,1)
+event.cb("TestBeam",origin,player.UserId,"Gold",aim,60,4)
+event.cb("SustainedHit",origin,2,35)
+event.cb("BossReward",origin,90,tint,player.Character)
+pulse(2,60,29)
+victory({})
+assert(not rig() and not rig("KitFinisher") and starts==0)
+pulse(2);step(.04)
+local n,initial=strokes(rig(),60,4.15)
+assert(n==14 and starts==1 and sound.Volume>0 and sound.Volume<.02)
+step(.04)
+assert(initial~=select(2,strokes(rig(),60,4.15)),"Static core")
+pulse(2,.17,nil,tint,V.yAxis,.52);step(.04)
+assert(strokes(rig(),.17,.52)==14 and starts==1)
+assert((rig().CFrame.LookVector-V.yAxis).Magnitude<.001)
+local blue=false
+for _,line in rig():GetChildren() do
+ if line:IsA("Beam") and line.Color.Keypoints[1].Value==tint then blue=true end
+end
+assert(blue,"Entitled tint did not follow event")
+event.cb("SustainedBeamEnd",nil,41,1)
+assert(rig())
+event.cb("SustainedBeamEnd",nil,41,2)
+pulse(2)
+assert(not rig() and not sound.active and starts==1)
+equip(1,1,1);pulse(3);step(.05)
+assert(strokes(rig(),60,4.15)==14 and starts==2)
+player.BossAudioSuppressed=true;step(.01)
+assert(not sound.active and sound.Volume==0)
+pulse(4);victory()
+assert(starts==2 and strokes(rig("KitFinisher"))==10)
+player.BossAudioSuppressed=false;step(.51)
+assert(not rig() and not rig("KitFinisher"))
+pulse(4);assert(starts==2,"Replayed attack after dropout")
+player.KitAttackMix="OFF";pulse(5);assert(starts==2)
+player.KitAttackMix="LOW";player.BossAudioVoiceActive=true
+pulse(6);step(.016)
+assert(starts==3 and sound.Volume>0 and sound.Volume<=.011*.35)
+player.BossAudioEnabled=false;step(.01)
+assert(not sound.active)
+victory();assert(starts==3)
+player.BossAudioEnabled=true;player.BossAudioVoiceActive=false
+equip(0,0,2);step(.01)
+assert(not rig() and not rig("KitFinisher"))
+victory();step(.12)
+assert(starts==4 and strokes(rig("KitFinisher"))==8)
+victory();assert(starts==4,"Stacking victory audio")
+step(.25);assert(not sound.active)
+equip(2,1,1)
+gui.ReducedMotionEnabled=true;step(.01)
+pulse(7);victory()
+assert(not rig() and not rig("KitFinisher") and starts==4)
+gui.ReducedMotionEnabled=false
+player.BossReducedEffects=true;pulse(8);victory()
+assert(not rig() and not rig("KitFinisher"))
+player.BossReducedEffects=false;sound.IsLoaded=false
+pulse(9);sound.IsLoaded=true;pulse(9)
+assert(starts==4 and rig(),"Cold asset started late")
+input.WindowFocusReleased.cb();pulse(10)
+assert(not rig())
+input.WindowFocused.cb();pulse(11)
+assert(rig() and starts==5)
+player.CharacterRemoving.cb();pulse(11)
+assert(not rig() and not sound.active)
+for seq=12,33 do
+ equip(seq%3,seq%2+1,seq%2+1)
+ pulse(seq);step(.05);victory();step(.07)
+ assert(strokes(rig(),60,4.15)<=14 and strokes(rig("KitFinisher"))<=10)
+end
+-- Compare each variant alone, at equal age, over all eleven real diameters.
+local seq=33
+for tier=0,10 do
+ local stats=rules.Stats(math.max(1,tier*10),1)
+ local prior
+ for _,loadout in {{1,0},{2,0},{0,1},{0,2}} do
+  seq+=1
+  equip(loadout[1],loadout[2],0)
+  pulse(seq,stats.range,nil,nil,nil,stats.width)
+  step(.09)
+  local size,signature=strokes(rig(),stats.range,stats.width)
+  assert(size==(loadout[1]==0 and 6 or 8) and signature~=prior)
+  prior=signature
+  step(.12)
+  assert(select(2,strokes(rig(),stats.range,stats.width))~=signature,"Motionless variant")
+ end
+end
+assert(count==2+3*24,"Pools grew across repeated casts")
+env.script.Destroying.cb()
+assert(not heartbeat.cb and not event.cb and sound.destroyed and not sound.active)
+assert(not rig() and not rig("KitFinisher"))
+print("PASS PassEnergy owner events, two patterns/styles/finishers, taper, tints, 24 stroke cap, mute, comfort, single voice and cleanup. Lune offline only.")

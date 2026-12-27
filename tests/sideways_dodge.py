@@ -98,7 +98,10 @@ local Config={SprintDuration=10}
 local now=10
 local protected,rolling,knocked,alive,touch=0,false,false,true,false
 local deadline,rest,charge=0,0,10
+local riding,evasion=false,0
 function p:GetAttribute(name)
+ if name=='EchoBoardRiding' then return riding end
+ if name=='EvasionReady' then return evasion end
  if name=='DodgeReady' then return deadline end
  if name=='SprintCooldown' then return rest end
  assert(name=='SprintCharge');return charge
@@ -112,6 +115,9 @@ end
 check(updateDodgeLabel()=='DODGE [Q]','Grounded desktop dodge lost its key hint')
 for _=1,59 do updateDodgeLabel() end
 check(dodgeButton.writes==1 and sprintButton.writes==1,'Idle Dodge and Sprint caption writes: '..dodgeButton.writes..'/'..sprintButton.writes)
+evasion=12;riding=true
+check(updateDodgeLabel()=='ROLL\nDodge 2.0s' and sprintButton.Text=='DISMOUNT [G]','Premium actions failed to communicate roll and board state')
+evasion=0;riding=false
 rest=2.5;updateDodgeLabel();check(sprintButton.Text=='REST 2.5s','Sprint recovery did not refresh')
 rest,charge=0,8;updateDodgeLabel();check(sprintButton.Text=='SPRINT 8.0s [SHIFT]','Sprint charge did not refresh')
 academy.gamepad=true;check(updateDodgeLabel()=='DODGE [LB/L1]','Grounded controller dodge lost its key hint');academy.gamepad=false
@@ -130,7 +136,7 @@ check(updateDodgeLabel()=='DODGE 2.5s','Airborne reminder hid the active cooldow
 deadline=0;humanoid.FloorMaterial='ground';humanoid.SeatPart={}
 check(updateDodgeLabel()=='DODGE\nWAIT','Seated dodge looked ready')
 humanoid.SeatPart=nil;check(updateDodgeLabel()=='DODGE','Landed dodge did not become ready')
-print('PASS 13 Dodge and Sprint HUD checks with mocked attributes')
+print('PASS 14 Dodge and Sprint HUD checks with mocked attributes')
 '''
 def run(payload):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=r/'tests',delete=False) as f:

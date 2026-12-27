@@ -6,6 +6,40 @@ local Audio={}
 local sustainCutoff=3.75 -- skip short tails in the last quarter second of a four-second cast
 local sustainPulseWindow=.2 -- allow two 100 ms pulse intervals while waiting to start
 local openingPulseWindow=.3 -- allow jitter around the 200 ms automatic cast updates
+-- Visual unlocks and equipped voices are independent. Carve the held sound
+-- with repeating gestures, leaving the owner's playback speed and ID intact.
+-- Seconds per gesture, dip depth, low/mid/high cuts (dB), relative crests.
+local contours={
+ [1]={.8,.08,0,0,-2,{1}},
+ [10]={.34,.24,-5,0,0,{1}},
+ [20]={.52,.32,0,-1,-3,{1,.5}},
+ [30]={.48,.49,-3,0,-2,{1,1,0,0}}, -- paired fractures
+ [40]={.60,.42,0,-2,-6,{1,.32,0}},
+ [50]={.42,.42,-7,-1,0,{1,.68,.34,0}}, -- decaying spray
+ [60]={.56,.39,-4,0,-1,{.5,1,0,1}},
+ [70]={.58,.55,-4,0,-2,{1,1,1,0,0}}, -- three cuts, then clear sustain
+ [80]={.91,.52,0,-2,-8,{1}}, -- slow undertow
+ [90]={.35,.46,-8,0,-1,{1,.48,1}}, -- uneven flutter
+ [100]={.78,.58,0,-1,-6,{1,.65,.3,.3,.65,1,0}}, -- converging sweeps
+}
+local function applyContour(handle,age,fading)
+ if fading then return handle.bodyGain or 1 end
+ local c=handle.contour
+ local crests=c[6]
+ local phase=(age%c[1])/c[1]*#crests
+ local crest=crests[math.floor(phase)%#crests+1]
+ local wave=crest*(.5-.5*math.cos(phase*2*math.pi))
+ local eq=handle.tone
+ eq.LowGain=c[3]*(1-wave)
+ eq.MidGain=c[4]
+ eq.HighGain=c[5]*(1-wave)-wave*2
+ -- Only a loaded, playing onset can duck its own matching voice.
+ local onset=handle.onset
+ local dip=onset and onset.sound.IsPlaying and onset.envelope or 0
+ local depth=handle.usingFallback and .55 or 1
+ handle.bodyGain=(1-c[2]*depth*wave)*(1-.55*dip)
+ return handle.bodyGain
+end
 function Audio.new()
  local group=Instance.new("SoundGroup");group.Name="QuietAttackEffects";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-3;eq.HighGain=-4;eq.Parent=group
@@ -25,15 +59,33 @@ function Audio.new()
  end
  local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age,distance)
   local sound=handle.sound
+  if handle.contour then volume*=applyContour(handle,age,fading) end
   if handle.usingFallback then
    local cue=handle.fallback
    local elapsed=age-(handle.playedAge or age)
-   local progress=math.clamp(elapsed/cue.SweepTime,0,1)
-   pitch=cue.StartSpeed+(cue.EndSpeed-cue.StartSpeed)*progress
-   local pulse=.5-.5*math.cos(2*math.pi*cue.PulseRate*elapsed)
-   volume*=.85*(1-cue.PulseDepth*pulse)
-   if handle.sustainAt then
-    volume*=math.clamp((age-handle.sustainAt)/Settings.FadeIn,0,1)
+   if fading then
+    -- Freeze the last modulation so the pulse cannot swell again on release.
+    handle.releaseAge=handle.releaseAge or age
+    local release=math.clamp((age-handle.releaseAge)/Settings.FadeOut,0,1)
+    pitch=(handle.lastSpeed or cue.EndSpeed)*(1-.47*release)
+    volume=math.min(volume*(handle.lastGain or 0),sound.Volume)
+   else
+    -- A short upward rip resolves into a falling, irregular electric rasp.
+    -- A tail after an equipped recording joins at sustain, without a second attack.
+    local t=handle.sustaining and elapsed+1 or elapsed
+    local rise=math.min(1,t/.078)
+    local bend=math.exp(-math.max(0,t-.078)*3/cue.SweepTime)
+    local wave=math.sin(2*math.pi*(cue.PulseRate*t+.3*math.sin(6*t)))
+    local ripple=math.sin(2*math.pi*(14*t+.12*math.sin(11*t)))
+    pitch=(cue.EndSpeed+(cue.PeakSpeed-cue.EndSpeed)*bend)*(.48+.52*rise)
+     *(1+.024*ripple+.06*wave+.018*math.sin(35*t))
+    local power=.70*(1-cue.PulseDepth*(.5-.5*wave))
+    if not handle.sustaining and (handle.playedAge or age)>Settings.FadeIn then
+     power*=math.clamp((elapsed+.012)/.08,0,1)
+    end
+    if handle.sustainAt then power*=math.clamp((age-handle.sustainAt)/Settings.FadeIn,0,1) end
+    handle.lastSpeed=pitch;handle.lastGain=power
+    volume*=power
    end
   end
   handle.anchor.Position=audioPosition(workspace.CurrentCamera,position,distance,Settings.Range)
@@ -41,13 +93,14 @@ function Audio.new()
   -- Roblox can queue Play on an unloaded sound and start it during the fade.
   if not handle.started and not fading and volume>0 and sound.IsLoaded then
    if handle.usingFallback then
-    -- Skip the stock impact transient. Loop its body until the beam releases.
+    local cue=handle.fallback
     sound.PlaybackRegionsEnabled=true
-    sound.PlaybackRegion=NumberRange.new(.09,.611)
-    sound.LoopRegion=NumberRange.new(.172,.611)
+    sound.PlaybackRegion=NumberRange.new(cue.LoopStart,cue.LoopEnd)
+    sound.LoopRegion=sound.PlaybackRegion
+    sound.TimePosition=cue.LoopStart
     sound.Looped=true
     local flange=Instance.new("FlangeSoundEffect")
-    flange.Depth=.55;flange.Mix=.6;flange.Rate=handle.fallback.FlangeRate;flange.Parent=sound
+    flange.Depth=.68;flange.Mix=.57;flange.Rate=cue.FlangeRate;flange.Parent=sound
    else
     -- Never start audio from a callback. The mixer must still admit the cast.
     sound.Ended:Once(function() handle.completed=true end)
@@ -76,6 +129,7 @@ function Audio.new()
    return false
   end
   if pulseAge>openingPulseWindow then return false end
+  if not handle.sustaining and age>=sustainCutoff then return false end
   if not handle.usingFallback then
    if not handle.sustaining and sound.IsLoaded then return true end
    if not handle.sustaining and age<Settings.OwnerLoadGrace then return false end
@@ -87,6 +141,17 @@ function Audio.new()
   if handle.sustaining then handle.sustainAt=handle.sustainAt or age end
   return true
  end,Settings.FallbackForLevel,function(handle) return handle.everStarted end)
+ function mix:SetBeamTier(id,sequence,tier,onset)
+  local entry=self.entries[id]
+  if not entry or entry.sequence~=sequence or entry.stopped or not contours[tier] then return end
+  local handle=entry.sound
+  if handle.contour then return end
+  handle.fallback=Settings.FallbackForLevel(tier)
+  handle.contour=contours[tier]
+  handle.tone=Instance.new("EqualizerSoundEffect")
+  handle.tone.Parent=handle.sound
+  handle.onset=onset
+ end
  local prepared={}
  local equippedAsset,previewAsset
  local function retain(asset)

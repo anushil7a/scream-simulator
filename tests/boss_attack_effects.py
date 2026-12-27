@@ -113,6 +113,76 @@ local function gladiators()
 end
 gladiators()
 
+local timing=require('../src/ReplicatedStorage/Shared/BossAudioConfig')
+local patterns=require('../src/ReplicatedStorage/Shared/BossPatterns')
+local expected={WooferSlam=16,FaultLine=12,Backdraft=8,OrganFlames=24,TremorSlam=8,TremorCross=8,
+ TridentThrust=3,AnthemLanes=18,PendulumSweep=8,ResonanceKick=4,CutlassBroadside=6,TwinSirens=24,
+ BellCascade=24,BatonSweep=7}
+for id in timing.Themes do
+ for turn=1,2 do
+  local pattern=patterns.Build(id,turn,4,7,38,4)
+  local style=pattern.style
+  local rhythm=timing.Rhythm(id,style)
+  local markers={}
+  for _,shape in pattern.shapes do
+   local disk=shape.kind=='disk'
+   local size=disk and v(.12,shape.radius*2,shape.radius*2) or v(shape.width,.12,shape.length)
+   local pose=frame();pose.Rotation=frame();pose.PointToObjectSpace=function(_,p)return p end
+   table.insert(markers,{position=v(shape.x,0,shape.z),size=size,disk=disk,frame=pose})
+  end
+  local effect=Effects.Build({},id,markers,false,id=='metronome' and v() or nil,style)
+  assert(#effect.pieces==expected[style] and #effect.pieces<=24,style..' silhouette')
+  local coverage={}
+  for index,stroke in effect.pieces do
+   local p=stroke.part
+   check(not p.CanCollide and not p.CanQuery and not p.CanTouch and p.Transparency<.25)
+   if style=='OrganFlames' or style=='BellCascade' then
+    -- Check each rotated tip in its marker's own ground plane. Counts alone
+    -- miss a clipped third lane or a corner crossing the clear side of a rim.
+    local slot=style=='OrganFlames' and stroke.group or math.ceil(index/4)
+    local marker=markers[slot]
+    coverage[slot]=(coverage[slot] or 0)+1
+    local yaw=stroke.frame.yaw or 0
+    for sx=-1,1,2 do for sz=-1,1,2 do
+     local a,b=sx*p.Size.X/2,sz*p.Size.Z/2
+     local x=stroke.frame.Position.X-marker.position.X+a*math.cos(yaw)+b*math.sin(yaw)
+     local z=stroke.frame.Position.Z-marker.position.Z-a*math.sin(yaw)+b*math.cos(yaw)
+     if marker.disk then
+      assert(x*x+z*z<(marker.size.Z/2)^2,'Bell mark leaks into safe floor')
+     else
+      assert(math.abs(x)<marker.size.X/2 and math.abs(z)<marker.size.Z/2,'Flame leaves committed lane')
+     end
+    end end
+   end
+  end
+  if style=='OrganFlames' then
+   for lane=1,3 do assert(coverage[lane]==8,'Uneven organ flame lane '..lane) end
+  end
+  effect:Warn(0,2,rhythm)
+  for i,lead in rhythm do
+   if type(i)~='number' then continue end
+   local before=poseWrites
+   effect:Warn(i,lead,rhythm)
+   assert(poseWrites>before,style..' lost beat '..i)
+   if style=='OrganFlames' then
+    for _,stroke in effect.pieces do
+     assert((stroke.part.Transparency<.25)==(stroke.group<=i),'Flame lane pulse out of sync')
+    end
+   end
+   before=poseWrites
+   effect:Warn(i,lead,rhythm)
+   assert(poseWrites==before,style..' repeated same-frame writes')
+  end
+  effect:Warn(#rhythm,0,rhythm)
+  for _,stroke in effect.pieces do
+   assert(stroke.part.CFrame==stroke.frame and stroke.part.Transparency<.1,style..' did not close')
+  end
+  expected[style]=nil
+  effect:Destroy()
+ end
+end
+assert(not next(expected))
+print('PASS all 14 committed warning silhouettes, synchronized accents and fixed poses')
 print('PASS '..count..' actual VFX budget/physics/fade/cleanup assertions (doubles)')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -140,9 +210,10 @@ local pos=setmetatable({},{__sub=function(_,anchor)
 end})
 local typeof=function(value)return value==center and 'Vector3' or type(value)end
 local origin
+local updates=0
 local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact,sweepOrigin)
  origin=sweepOrigin
- built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end}
+ built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end,Warn=function()updates+=1 end}
 end}
 local attrs={BossReducedEffects=false}
 local targetAttrs={}
@@ -153,7 +224,9 @@ local player={Character={FindFirstChild=function()return {Position=pos}end},GetA
  SetAttribute=function(_,k,v)attrs[k]=v end}
 local Enum={PartType={Cylinder={Name='Cylinder'},Block={Name='Block'}}}
 local localPoint={X=0,Y=0,Z=0}
+local face="PendulumSweepTop"
 local marker={Name='Hazard',Position=pos,Shape=Enum.PartType.Block,IsA=function(_,class)return class=='Part' end,
+ FindFirstChild=function(_,key)return key==face end,
  CFrame={PointToObjectSpace=function()return localPoint end},Size={X=4,Y=8,Z=10}}
 local a={BossAttackSerial=1,BossState='Windup',BossAttackAt=2}
 local children={marker, marker}
@@ -179,6 +252,7 @@ local disconnected=false
 local Run={Heartbeat={Connect=function(_,fn)callback=fn;return {Disconnect=function()disconnected=true end}end}}
 local Gui={ReducedMotionEnabled=false}
 local rulesModule=require('../src/ReplicatedStorage/Shared/BossRules')
+local timingModule=require('../src/ReplicatedStorage/Shared/BossAudioConfig')
 local shared={WaitForChild=function(_,name)return name end}
 local game={GetService=function(_,name)
  if name=='Players' then return {LocalPlayer=player}
@@ -187,7 +261,7 @@ local game={GetService=function(_,name)
  else return Gui end
 end}
 local script={Parent={WaitForChild=function()return {}end},Destroying={Connect=function(_,fn)destroy=fn end}}
-local require=function(key)return key=='BossRules' and rulesModule or FX end
+local require=function(key)return key=='BossRules' and rulesModule or key=='BossAudioConfig' and timingModule or FX end
 '''
 post2='''
 a.BossState='Recovery';callback(.05);check(built==0)
@@ -325,8 +399,18 @@ targetAttrs.BossTarget_metronome=nil;player.Character=character()
 callback(.05);assert(built==17 and not origin,'Replacement avatar kept sweep exits')
 targetAttrs.BossTarget_metronome=12;a.BossAttackImpactSerial=12;a.BossAttackImpactAt=now
 callback(.05);assert(built==18 and cleared==17 and not origin,'Target change swallowed confirmed impact')
-destroy();check(cleared==18 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==18)
+assert(updates>0,'Moving warning was not synchronized')
+local previous=updates
+Gui.ReducedMotionEnabled=true
+warningSerial=13;a.BossAttackSerial=13;a.BossAttackAt=now+1;targetAttrs.BossTarget_metronome=13
+face='ResonanceKickTop';callback(.05);assert(built==18,'Stale style stamped the wrong hazard')
+face='PendulumSweepTop'
+callback(.05);now+=.4;callback(.05)
+assert(built==19 and cleared==18 and previous==updates,'Reduced motion must retain a static, silent-readable marker')
+a.BossAttackImpactSerial=13;a.BossAttackImpactAt=now
+callback(.05);assert(built==19 and cleared==19,'Reduced motion spawned a burst')
+destroy();check(cleared==19 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==19)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -334,6 +418,8 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
+ ('truncated third flame lane',pre+module.replace('for j=1,2 do\n     local z=(j-1.5)*length*.42','for j=1,3 do\n     local z=(j-2)*length*.31')+post),
+ ('bell corners outside warning',pre+module.replace('and .30 or .38','and .38 or .38')+post),
  ('inward chevrons',pre+module.replace('-arm*side*.69','arm*side*.69')+post),
  ('unbounded sweep accents',pre+module.replace(',-limit,limit)',',-100,100)')+post),
  ('lost late sweep assignment',pre2+client.replace('s.sweepTarget~=sweepTarget','false')+post2),

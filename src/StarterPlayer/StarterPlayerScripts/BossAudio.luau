@@ -13,14 +13,17 @@ function Audio.new(player)
   local emitter=emitters[Settings.Asset(kind)]
   if emitter and not emitter.busy and emitter.sound.IsLoaded then return emitter end
  end
+ local pulse
  local function create(kind,position)
   local emitter=available(kind)
   if not emitter then return nil end
   emitter.busy=true
   local sound=emitter.sound
   sound.Name="Boss"..kind;sound.PlaybackSpeed=Settings.Speed(kind)
+  if pulse then sound.PlaybackSpeed*=pulse.rate or 1 end
   sound.TimePosition=0
-  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=Settings.BeatInterval(kind),beat=-1}
+  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=not pulse and Settings.BeatInterval(kind),beat=-1,
+   trim=Settings.Trim(kind),impact=kind:find("_impact_",1,true)~=nil}
  end
  local function release(handle)
   local sound=handle.sound
@@ -51,8 +54,19 @@ function Audio.new(player)
    handle.started=true;sound:Play()
   end
  end
- local mix=Mix.new(Settings,create,function(handle,volume)handle.sound.Volume=volume end,
-  release)
+ local mix=Mix.new(Settings,create,function(handle,volume,age)
+  -- A tail must never swell when speech ends or another voice expires.
+  if handle.impact then
+   handle.ceiling=math.min(handle.ceiling or volume,volume)
+   volume=handle.ceiling
+  end
+  local trim=handle.trim
+  if trim then
+   volume*=trim.gain
+   if trim.fade then volume*=math.clamp((trim.hold-age)/trim.fade,0,1) end
+  end
+  handle.sound.Volume=volume
+ end,release)
  local baseStep=mix.Step
  function mix:Step(now,dt)
   baseStep(self,now,dt)
@@ -70,7 +84,7 @@ function Audio.new(player)
   end
  end
  local basePlay=mix.Play
- function mix:Play(kind,now,position)
+ function mix:Play(kind,now,position,rhythm)
   local cue=Settings.Cues[kind]
   if not self.destroyed and self.enabled and not self.suppressed and cue and position and available(kind)
    and finite(now)
@@ -81,7 +95,18 @@ function Audio.new(player)
     if entry.handle.kind:find("_impact_",1,true) then self.destroy(entry.handle);table.remove(self.entries,i);break end
    end
   end
-  return basePlay(self,kind,now,position)
+  -- Mix creates and starts one handle synchronously. A deadline-driven tap
+  -- takes a short lease with the normal fade and cannot start a second clock.
+  pulse=rhythm
+  local accepted=basePlay(self,kind,now,position)
+  pulse=nil
+  if accepted then
+   local entry=self.entries[#self.entries]
+   local trim=entry.handle.trim
+   if rhythm then entry.expires=now+(rhythm.hold or .16)
+   elseif trim and trim.hold then entry.expires=now+trim.hold end
+  end
+  return accepted
  end
  function mix:CancelTell(id,all)
   for i=#self.entries,1,-1 do

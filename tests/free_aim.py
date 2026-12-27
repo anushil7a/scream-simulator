@@ -14,7 +14,7 @@ aim_gate = next(line.strip() for line in source.splitlines() if line.strip().sta
 card_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local hasAimCard='))
 shown_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimShown='))
 assert 'local ray,hit,trainer,aimPoint,bossHit=aimRay(data.testBeamActive and academy.testAimPoint or nil);local object=trainer or hit and hit.Instance' in source
-assert 'academy.bossAt(bossHit,bossRoot,aimPoint,beamStats,data.level)' in source
+assert 'academy.bossAt(bossHit,bossRoot,aimPoint,beamStats)' in source
 assert re.search(r'local function releaseCapture\(source\).*?local _,_,_,point=aimRay\(\).*?aim=point', source, re.S)
 assert 'local _,_,_,point=aimRay()\n   return point' in source, 'Voice cast no longer uses the same aim point as the HUD'
 head_start = 'function academy.trainingHeadAt('
@@ -34,6 +34,9 @@ local academy={
  end,
 }
 local p={Character={}}
+local Players={list={p}}
+function Players:GetPlayers()return self.list end
+function p:GetAttribute(k)return self[k] end
 local mouse={X=125,Y=61}
 local UIS={PreferredInput='mouse',GetMouseLocation=function()return mouse end}
 local half={X=320,Y=180}
@@ -72,9 +75,9 @@ local aimedRay,solid,headModel,point=aimRay()
 assert(aimedRay==ray and solid==hit and headModel==traceModel and point==1007 and checkedLimit==9,
  'Visible training head did not use the exact camera ray entry')
 traceBoss={};bossEntry=5;bossDepth=6
-local _,behindBoss,trainerBehind,torsoPoint,bossModel=aimRay()
-assert(bossModel==traceBoss and torsoPoint==1006 and behindBoss==nil and trainerBehind==nil and bossLimit==7,
- 'Visible boss torso did not set the shared free aim point')
+local _,behindBoss,trainerBehind,bodyPoint,bossModel=aimRay()
+assert(bossModel==traceBoss and bodyPoint==1006 and behindBoss==nil and trainerBehind==nil and bossLimit==7,
+ 'Visible boss body did not set the shared free aim point')
 bossEntry=8;bossDepth=8.5
 local _,cover,nearestTrainer,nearestPoint,farBoss=aimRay()
 assert(farBoss==nil and nearestTrainer==traceModel and nearestPoint==1007,'Boss farther than the trainer intercepted the ray')
@@ -84,7 +87,7 @@ assert(occludedBoss==nil and worldHit==hit and wallPoint==hit.Position and bossL
  'Boss behind the first solid hit intercepted the ray')
 hit=nil;bossEntry=5;bossDepth=8
 local _,miss,_,openPoint,openBoss=aimRay()
-assert(openBoss==traceBoss and openPoint==1008 and miss==nil,'Sky behind the boss pulled the cast past its torso')
+assert(openBoss==traceBoss and openPoint==1008 and miss==nil,'Sky behind the boss pulled the cast past its body')
 traceBoss=nil
 traceModel=nil
 local first=sampled
@@ -101,6 +104,21 @@ assert(usesCenterAim() and projected[1]==320 and projected[2]==180,'Touch aim mo
 UIS.PreferredInput=Enum.PreferredInput.KeyboardAndMouse
 aimRay()
 assert(not usesCenterAim() and projected[1]==430 and projected[2]==61,'Hybrid device did not return to mouse aim')
+academy.partyWorld=true
+local solo={Character={},GetAttribute=p.GetAttribute,PartySize=1}
+local grouped={Character={},GetAttribute=p.GetAttribute,PartySize=3}
+local locked={Character={},GetAttribute=p.GetAttribute,PartyExitLock=true}
+Players.list={p,solo,grouped,locked}
+aimRay()
+local excluded=cast.params.FilterDescendantsInstances
+assert(#excluded==3 and table.find(excluded,p.Character) and table.find(excluded,grouped.Character)
+ and table.find(excluded,locked.Character),'Protected player bodies blocked aim or solo opponents disappeared')
+p.PartySize=2;aimRay()
+assert(#cast.params.FilterDescendantsInstances==4,'Party aim stopped on a solo player')
+p.PartySize=1;p.PartyExitLock=true;aimRay()
+assert(#cast.params.FilterDescendantsInstances==4,'Exit lock aim stopped on a solo player')
+academy.partyWorld=false;aimRay()
+assert(#cast.params.FilterDescendantsInstances==1,'Hall inherited party filters')
 print('PASS free aim across mouse, touch and gamepad with camera guards, cover, hit and miss')
 """
 def run(implementation, expected=None, preamble=setup, verify=checks):
@@ -220,14 +238,22 @@ local aimInfo=setmetatable({Parent={Enabled=true},FindFirstChild=function()retur
 local focus={word='Rookie',ready=true,active=true}
 local lastBossLayout,lastPlateCore,lastTrainerLayout
 local recapReflows={}
+local stats,aimPoint={},{}
 local academy={
  damageReadout={phase='recap'},
- beamPreviewStats=function()return {} end,trainingPreviewStats=function()return {} end,
+ beamPreviewStats=function()return stats end,trainingPreviewStats=function()return {} end,
  compactBossReadout=function()return false end,
  updateAimedBossPlate=function(core)lastPlateCore=core end,trainerAimClear=function()return true end,
- bossAt=function(hit)return hit,true end,
+ bossAt=function(hit,root,point,preview)
+  if hit then assert(point==aimPoint and preview==stats,'Boss edge did not share the current aim and range') end
+  return hit,not focus.direct
+ end,
+ bossBeamStatus=function(_,point,target,preview)
+  assert(point==aimPoint and target.Name=='test-boss' and preview==stats,'Direct hit used a different aim or stale range')
+  return 'BEHIND COVER'
+ end,
  bossInsideRing=function()return true end,bossDisplayPhase=function()return 'Idle' end,
- BossCatalog={Entries={{id='test-boss',name='Tester',level=1}}},
+ BossCatalog={Entries={{id='test-boss',name='Test Conductor',shortName='Conductor',level=95}}},
 }
 academy.layoutAimCard=function(_,_,_,boss,trainer)
  lastBossLayout=boss;lastTrainerLayout=trainer
@@ -256,13 +282,19 @@ local sustainedRules={MinimumPower=.08}
 local function aimRay(pixel)
  sampledPixel=pixel
  if not focus.active then return end
- if focus.boss then return {},nil,nil,{},boss end
+ if focus.boss then return {},nil,nil,aimPoint,boss end
  return {},nil,body,{}
 end
 local function beamTargetRange()end
 local function targetCovered()return false end
 local function residentTargetInfo()return focus.word,focus.ready end
-local function bossTargetInfo(...) opening=select(10,...);return focus.word,focus.ready,focus.replaces end
+local localFlightTools=false
+local function previewAttackOrigin()return {} end
+local function bossTargetInfo(...)
+ focus.label,focus.reward=...
+ focus.beamStatus,focus.blocked,opening=select(8,...)
+ return focus.word,focus.ready,focus.replaces
+end
 """ + damage_placement + "\nlocal function step(aimVisible)\n"
 sample_checks = """
 end
@@ -289,6 +321,20 @@ assert(original.Visible and original.Text==focus.word and lastBossLayout==true,
 assert(#recapReflows==1 and recapReflows[1].boss and recapReflows[1].dt==0 and recapReflows[1].available,
  'Fight recap did not move in the same frame as boss aim')
 assert(lastPlateCore==nil,'Nonreplacement boss card hid the world plate')
+focus.direct=true
+for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100}) do
+ data.level=level;step(true)
+ assert(focus.beamStatus=='BEHIND COVER','Boss cover check skipped below reward level')
+ assert(focus.reward==95 and focus.label==(level<95 and 'Conductor' or 'Test Conductor · LV 95'),'Wrong reward threshold or title')
+end
+data.level=1;data.testSession=true;step(true)
+assert(focus.blocked=='REJOIN TO FIGHT' and not focus.reward,'Hosted tester was offered a boss fight or reward')
+data.testBeamDamageAvailable=true;step(true)
+assert(not focus.blocked and not focus.reward and focus.beamStatus=='BEHIND COVER','Authorized hosted practice lost cover checks or saw a reward')
+data.testBeamDamageAvailable=nil
+localFlightTools=true;step(true)
+assert(not focus.blocked and not focus.reward and focus.beamStatus=='BEHIND COVER','Local tester lost cover checks or saw a reward')
+focus.direct=false
 academy.testAimPoint={X=44,Y=55};data.testBeamActive=true;data.testBeamEffectivePower=.5;step(true)
 assert(sampledPixel==academy.testAimPoint and opening=="TEST BEAM","Active test ignored the panel aim or prompted for voice")
 data.testBeamEffectivePower=.07;step(true)
@@ -354,6 +400,10 @@ print('PASS fighter head selection, nearest geometry, cover and inactive targets
 '''
 run(head_helper, preamble=head_setup, verify=head_checks)
 if '--negative-controls' in sys.argv:
+    run(sample.replace('and not outsideRing then','and not outsideRing and data.level>=spec.level then'),
+        'Boss cover check skipped below reward level',sample_setup,sample_checks)
+    run(sample.replace('data.testSession==true and not localFlightTools and data.testBeamDamageAvailable~=true and "REJOIN TO FIGHT"','false'),
+        'Hosted tester was offered a boss fight or reward',sample_setup,sample_checks)
     run(sample.replace(' local aimText,aimColor=""', ' aimInfo.Text=""\n local aimText,aimColor=""'),
         'Stationary aim rewrote 240 texts and 0 colors', sample_setup, sample_checks)
     run(sample.replace('aimColor and aimInfo.TextColor3~=aimColor', 'aimColor'),
@@ -386,7 +436,9 @@ if '--negative-controls' in sys.argv:
     run(aim.replace('local point=trainer and (ray.Origin+ray.Direction*distance) or','local point='),
         'Visible training head did not use the exact camera ray entry')
     run(aim.replace('if boss then return ray,nil,nil,ray.Origin+ray.Direction*bossDepth,boss end',''),
-        'Visible boss torso did not set the shared free aim point')
+        'Visible boss body did not set the shared free aim point')
     run(aim.replace(' or input==Enum.PreferredInput.Gamepad', ''), 'Gamepad aim reused a parked mouse')
+    run(aim.replace('pve or academy.partyProtected(other)','academy.partyProtected(other)'), 'Party aim stopped on a solo player')
+    run(aim.replace(' or player:GetAttribute("PartyExitLock")==true',''), 'Protected player bodies blocked aim or solo opponents disappeared')
     run(aim.replace('usesCenterAim() and camera.ViewportSize/2 or UIS:GetMouseLocation()', 'camera.ViewportSize/2'),
         'Mouse aim moved off the cursor')

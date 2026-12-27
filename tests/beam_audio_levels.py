@@ -79,6 +79,7 @@ local GuiService={MenuIsOpen=false}
 local function button(_,id,text,_,_,fn)local b={Text=text,call=fn};buttons[id]=b;return b end
 local function label(_,text)table.insert(notes,text);return {}end
 local attackAudio=fresh();local narrow=false
+local p={SetAttribute=function(self,k,value)self[k]=value end}
 local function draw()
  buttons={};notes={}
 '''
@@ -100,6 +101,7 @@ for _,small in ipairs({false,true})do
  local help=table.concat(notes,' ');check(string.find(help,'This visit',1,true) and string.find(help,'All styles, including starter',1,true) and string.find(help,'Launches, boss cues, clicks and rewards',1,true),'Beam setting scope or launch cue routing missing')
  b.call();local nextLevel=expected=='NORMAL' and 'LOW' or expected=='LOW' and 'OFF' or 'NORMAL'
  check(attackAudio.level==nextLevel and b.Text==nextLevel,'Beam level cycle incorrect')
+ check(p.KitAttackMix==nextLevel,'Pass effect audio ignored the beam mix setting')
 end
 end
 print('PASS '..checks..' actual beam audio mix/settings/control assertions; synthetic handles only')
@@ -121,7 +123,7 @@ else:
       'Beam setting scope or launch cue routing missing')
   run(code.replace('Launches, boss cues, clicks and rewards', '',1),
       'Beam setting scope or launch cue routing missing')
-  cases=[(code.replace('level="NORMAL",duck=1','level="LOW",duck=1'),'Default NORMAL missing'),(code.replace('if voiceActive then budget=math.min(budget,self.settings.LowVolume) end',''),'Voice-active ceiling exceeds previous budget'),(code.replace('budget/math.max(1,audible)','budget').replace('budget/math.max(1,self.count)','budget'),'Concurrent mix exceeds total budget'),(code.replace('if not self.enabled then self:Clear() end',''),'OFF did not clear immediately'),(code.replace('local pitch=1','local pitch=1.2'),'Pitch or tier altered'),(code.replace('local gain=calibrating and 0 or','local gain='),'Calibration not silent'),(code.replace('attackAudio.level=="NORMAL" and "LOW"','attackAudio.level=="NORMAL" and "OFF"'),'Beam level cycle incorrect'),(code.replace('local budget=self.level=="LOW" and self.settings.LowVolume or self.settings.TotalVolume','local budget=self.settings.TotalVolume'),'Concurrent mix exceeds total budget')]
+  cases=[(code.replace('level="NORMAL",duck=1','level="LOW",duck=1'),'Default NORMAL missing'),(code.replace('if voiceActive then budget=math.min(budget,self.settings.LowVolume) end',''),'Voice-active ceiling exceeds previous budget'),(code.replace('budget/math.max(1,audible)','budget').replace('budget/math.max(1,self.count)','budget'),'Concurrent mix exceeds total budget'),(code.replace('if not self.enabled then self:Clear("mute") end',''),'OFF did not clear immediately'),(code.replace('local pitch=1','local pitch=1.2'),'Pitch or tier altered'),(code.replace('local gain=calibrating and 0 or','local gain='),'Calibration not silent'),(code.replace('attackAudio.level=="NORMAL" and "LOW"','attackAudio.level=="NORMAL" and "OFF"'),'Beam level cycle incorrect'),(code.replace('local budget=self.level=="LOW" and self.settings.LowVolume or self.settings.TotalVolume','local budget=self.settings.TotalVolume'),'Concurrent mix exceeds total budget')]
   for changed,error in cases:
    assert changed!=code,'Mutation did not match: '+error
    run(changed,error)

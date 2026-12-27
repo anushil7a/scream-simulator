@@ -13,6 +13,7 @@ def mask_off(fragment):
 setup=r'''
 local settings=require('../src/ReplicatedStorage/Shared/GameplayAudioConfig')
 local Mix=require('../src/StarterPlayer/StarterPlayerScripts/CueAudioMix')
+local attackAudio={}
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local UDim2={new=function(...)return {...}end,fromOffset=function(...)return {...}end}
 local width,chip,tight,group,y,helpSize=620,112,false,{},32,13

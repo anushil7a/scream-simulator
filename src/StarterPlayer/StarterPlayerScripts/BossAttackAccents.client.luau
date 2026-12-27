@@ -5,6 +5,7 @@ local Gui=game:GetService("GuiService")
 local Effects=require(script.Parent:WaitForChild("BossAttackEffects"))
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BossRules=require(Shared:WaitForChild("BossRules"))
+local Timing=require(Shared:WaitForChild("BossAudioConfig"))
 local states={};local stopped=false;local connection
 local function clear(model)
  local s=states[model];if s and s.effect then s.effect:Destroy() end;states[model]=nil
@@ -55,17 +56,21 @@ connection=Run.Heartbeat:Connect(function(dt)
  local now=workspace:GetServerTimeNow();local seen={};local count=0
  local models=root and bosses and bosses:GetChildren()
  updateHint(player,root,models,now)
- if models and not reduced() then
+ local moving=not reduced()
+ if models then
   for _,model in ipairs(models) do
    local core=model:FindFirstChild("Core")
-   if core and (core.Position-root.Position).Magnitude<=Effects.Distance and count<5 then
+   local style=model:GetAttribute("BossAttackStyle")
+   local rhythm=Timing.Rhythm(model.Name,style)
+   local serial=model:GetAttribute("BossAttackSerial")
+   local personal=rhythm and BossRules.WarningTargets(player.Character,model.Name,serial)
+   if (moving or personal) and core and (core.Position-root.Position).Magnitude<=Effects.Distance and count<5 then
     count+=1;seen[model]=true
-    local serial=model:GetAttribute("BossAttackSerial")
     local warning=model:FindFirstChild("DodgeWarning")
     local s=states[model]
     local sweepTarget=warning and model.Name=="metronome" and model:GetAttribute("BossAttackStyle")=="PendulumSweep"
      and BossRules.WarningTargets(player.Character,model.Name,serial) and player.Character or nil
-    if s and s.serial~=serial then clear(model);s=nil end
+    if s and (s.serial~=serial or s.rhythm~=rhythm or s.moving~=moving) then clear(model);s=nil end
     local deadline=model:GetAttribute("BossAttackAt")
     if not s and type(serial)=="number" and warning and model:GetAttribute("BossState")=="Windup"
      and BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4
@@ -77,20 +82,22 @@ connection=Run.Heartbeat:Connect(function(dt)
       if #children==expected then
        local markers={}
        for _,p in ipairs(children) do
-        if p:IsA("Part") and p.Name=="Hazard" then
+        -- A style attribute may still belong to the previous attack. Do not
+        -- draw its glyph on a newly replicated, differently shaped marker.
+        if p:IsA("Part") and p.Name=="Hazard" and (not rhythm or p:FindFirstChild(style.."Top")) then
          table.insert(markers,{position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder})
         end
        end
        if #markers==expected then
-        s={serial=serial,markers=markers,mode="warning",sweepTarget=sweepTarget,
-         effect=Effects.Build(workspace,model.Name,markers,false,sweepTarget and root.Position)};states[model]=s
+        s={serial=serial,markers=markers,mode="warning",sweepTarget=sweepTarget,rhythm=rhythm,moving=moving,
+         effect=Effects.Build(workspace,model.Name,markers,false,sweepTarget and root.Position,rhythm and style)};states[model]=s
        end
       end
      end
     end
     if s then
      local impact=model:GetAttribute("BossAttackImpactSerial");local at=model:GetAttribute("BossAttackImpactAt")
-     if (s.mode=="warning" or s.mode=="awaiting" and now<=s.untilAt)
+     if moving and (s.mode=="warning" or s.mode=="awaiting" and now<=s.untilAt)
       and impact==serial and type(at)=="number" and now>=at and now-at<=Effects.Lifetime then
       if s.effect then s.effect:Destroy() end;s.effect=Effects.Build(workspace,model.Name,s.markers,true);s.mode="impact";s.at=at
      elseif s.mode=="warning" and (not warning or warning:GetAttribute("BossAttackSerial")~=serial
@@ -105,11 +112,14 @@ connection=Run.Heartbeat:Connect(function(dt)
       -- footprint and always resolve impact or cancellation before refreshing.
       s.effect:Destroy()
       s.sweepTarget=sweepTarget
-      s.effect=Effects.Build(workspace,model.Name,s.markers,false,sweepTarget and root.Position)
+      s.effect=Effects.Build(workspace,model.Name,s.markers,false,sweepTarget and root.Position,rhythm and style)
      end
      if s then
       if (s.mode=="impact" and now-s.at>Effects.Lifetime) or (s.mode=="awaiting" and now>s.untilAt) then clear(model)
-      elseif s.mode=="impact" then s.effect:Step(now-s.at) end
+      elseif s.mode=="impact" then s.effect:Step(now-s.at)
+      elseif moving and s.mode=="warning" and rhythm then
+       s.effect:Warn(Timing.Beat(rhythm,deadline-now),deadline-now,rhythm)
+      end
      end
     end
    end

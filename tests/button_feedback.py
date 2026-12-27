@@ -127,6 +127,10 @@ local function navigation(name,expected)
  assert(counts.play==previous+1,"navigation cue missing or incorrect")
 end
 navigation("ShopToggle","MenuOpen")
+navigation("DailyGift","DailyOpen")
+local total=counts.play
+buttonFeedback.play("Dodge");buttonFeedback.play("Sprint")
+assert(counts.play==total,"Movement buttons played a false menu click")
 navigation("TestToggle","MenuOpen")
 devPanel.Visible=true
 navigation("TestToggle","MenuClose")

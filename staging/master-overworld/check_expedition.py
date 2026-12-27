@@ -2,9 +2,8 @@
 import subprocess
 import tempfile
 from pathlib import Path
-from shutil import copyfile, copytree
+from shutil import copytree
 
-from atlas import apply as apply_atlas
 from build import prepare_overworld
 
 STAGE = Path(__file__).resolve().parent
@@ -89,7 +88,7 @@ local torso=keeperPrompt.Parent
 local resident=torso.Parent
 assert(resident.ClassName=="Model" and resident.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,
  "Tidekeeper prompt and gear do not stream together")
-assert(torso.Name=="Tidekeeper coat" and torso.Position.X==111.5 and torso.Position.Y==2 and torso.Position.Z==645,
+assert(torso.Name=="Tidekeeper coat" and torso.Position.X==63.5 and torso.Position.Y==2 and torso.Position.Z==501,
  "Tidekeeper prompt moved")
 local gear=0
 for _,part in ipairs(instances) do
@@ -100,12 +99,13 @@ for _,part in ipairs(instances) do
  end
 end
 assert(gear==24,"Tidekeeper figure streamed separately from one or more pieces")
-root.Position=Vector3.new(90,3.5,641);keeperPrompt.Triggered.fire(p);assert(#notices==0)
-root.Position=Vector3.new(106,3.5,641);keeperPrompt.Triggered.fire(p)
+root.Position=Vector3.new(42,3.5,497);keeperPrompt.Triggered.fire(p);assert(#notices==0)
+root.Position=Vector3.new(58,3.5,497);keeperPrompt.Triggered.fire(p)
 assert(#notices==1 and string.find(notices[1],"My apprentice spars",1,true),"Tidekeeper approach prompt failed")
 print("PASS Tidekeeper atomic wardrobe, sole solid torso and Talk approach")
 assert(#shards==6 and #dials==6)
 local nav=modules.NavigationCatalog
+assert(nav.AvoidWater==true,"Every paired Overworld guide must avoid lethal water")
 local sites=modules.SurveySites
 local selected={}
 for i,shard in ipairs(shards)do
@@ -115,6 +115,16 @@ for i,shard in ipairs(shards)do
  assert(id==site.id and not selected[id],"Dial lost its unique crystal place ID")
  selected[id]=true
  local destination=assert(nav.Resolve("place",id,{}))
+ if site.boss=="conductor" then
+  local boss=assert(nav.Resolve("boss",site.boss,{}))
+  local route=assert(destination.shrine,"Missing survey chain")
+  assert(boss.shrine==route and route.start==modules.CompactLayout.ShrineStart and route.finish==modules.CompactLayout.ShrineEnd,
+   "Conductor and survey guides disagree on the chain crossing")
+  assert((route.center-Vector3.new(228,64,-440)).Magnitude<.01 and route.radius==68
+   and (site.origin-Vector3.new(292,64,-440)).Magnitude<.01,"Astral guide missed the relocated shrine")
+ else
+  assert(not destination.shrine and (not site.boss or not nav.Resolve("boss",site.boss,{}).shrine),"Wrong district sent to chain")
+ end
  assert(destination.label==site.name.." crystal","Map destination did not identify its survey crystal")
  assert((destination.position-shard.Parent.Position-sites.ApproachOffset).Magnitude<.001,
   "District guide missed its corresponding crystal approach")
@@ -160,10 +170,10 @@ for i,shard in ipairs(shards)do
  p.Character.last=nil
 end
 local pier=assert(nav.Resolve("place","timber_spur",{}))
-assert(pier.label=="Timber pier spur" and pier.position.X==106 and pier.position.Y==3 and pier.position.Z==621,
+assert(pier.label=="Timber pier spur" and pier.position.X==58 and pier.position.Y==3 and pier.position.Z==477,
  "The Timber pier destination changed")
 assert(selected.tideglass_crystal and #nav.Places==14,"Tideglass crystal is not discoverable beside the stock destinations")
-print("PASS six map guide targets within prompt range, separate boss routes and unchanged Timber pier")
+print("PASS six map guide targets within prompt range, separate boss routes and relocated Timber pier")
 print("PASS five named boss opt-ins, first-hold safety, range, cleared-state and no Tideglass boss")
 service.PlayerRemoving.fire(p)
 dials[6].Triggered.fire(p); assert(not p.Character.last)
@@ -245,15 +255,15 @@ local function advance(seconds)
 end
 local function prompt(attributes)
  return {Parent={GetAttribute=function(_,key)return attributes[key]end},
- ActionText="Receive daily signal",ObjectText="Daily streak rewards",Destroying=signal()}
+ ActionText="Receive daily signal",ObjectText="Daily rewards",Destroying=signal()}
 end
 """
 CLIENT_CHECK = """
 local daily=prompt({DailySignal=true})
 prompts.PromptShown:Fire(daily)
-assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +25 coins" and next(scheduled),"Available daily prompt lacks next tier or midnight refresh")
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +36 coins" and next(scheduled),"Available daily prompt lacks next tier or midnight refresh")
 advance(21)
-assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T1 · Day 1 · +20 coins" and next(scheduled),"Unclaimed overdue prompt retained prior tier")
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +36 coins" and next(scheduled),"Missed day erased earned reward tier")
 now=86400*4-20
 player.attrs.StagedDailySignalDay=3
 changed:Fire()
@@ -261,7 +271,7 @@ assert(daily.ActionText=="Collected today" and daily.ObjectText=="Resets at 00:0
  "A normal claim leaves the daily prompt inviting a repeat")
 assert(next(scheduled),"Daily prompt does not schedule UTC rollover")
 advance(21)
-assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +25 coins" and next(scheduled),
+assert(daily.ActionText=="Receive daily signal" and daily.ObjectText=="T2 · Day 1 · +36 coins" and next(scheduled),
  "Visible daily prompt stayed claimed through UTC rollover")
 player.attrs.StagedDailySignalDay=4
 player.attrs.DailySignalStreak=1
@@ -283,10 +293,10 @@ assert(persistent.ActionText=="Collected today","QA prompt ignored the loaded cl
 prompts.PromptHidden:Fire(persistent)
 advance(86400)
 prompts.PromptShown:Fire(persistent)
-assert(persistent.ActionText=="Receive daily signal" and persistent.ObjectText=="T1 · Day 2 · +50 XP",
+assert(persistent.ActionText=="Receive daily signal" and persistent.ObjectText=="T1 · Day 2 · +60 XP",
  "QA prompt did not restore the correct reward text after midnight while away")
 player.attrs.ScreamLevel=100;otherChanged:Fire()
-assert(persistent.ObjectText=="T1 · Day 2 · +12 coins","Max level prompt did not exchange XP")
+assert(persistent.ObjectText=="T1 · Day 2 · +15 coins","Max level prompt did not exchange XP")
 player.attrs.StagedDailySignalDay=99999
 changed:Fire()
 local _,wake=next(scheduled)
@@ -336,15 +346,15 @@ closing=true;claim(p,3);closing=false
 claim(other,3)
 assert(sessions[p].data.coins==0 and not next(p.attrs) and not next(other.attrs),"Daily reward bypassed live session")
 claim(p,3)
-assert(sessions[p].data.coins==20 and sessions[p].dailySignalDay==3 and p.attrs.StagedDailySignalDay==3 and p.attrs.DailySignalStreak==1,"Daily status did not follow paid session day")
+assert(sessions[p].data.coins==30 and sessions[p].dailySignalDay==3 and p.attrs.StagedDailySignalDay==3 and p.attrs.DailySignalStreak==1,"Daily status did not follow paid session day")
 claim(p,3)
-assert(sessions[p].data.coins==20 and notices[#notices]=="Daily signal already collected today.","Duplicate daily claim paid")
+assert(sessions[p].data.coins==30 and notices[#notices]=="Daily signal already collected today.","Duplicate daily claim paid")
 claim(p,2)
-assert(sessions[p].data.coins==20,"Backward clock paid again")
+assert(sessions[p].data.coins==30,"Backward clock paid again")
 sessions[other]={data={coins=0,xp=0,level=1}};claim(other,3)
-assert(sessions[other].data.coins==20 and other.attrs.StagedDailySignalDay==3 and sessions[p].data.coins==20,"Daily status crossed players")
+assert(sessions[other].data.coins==30 and other.attrs.StagedDailySignalDay==3 and sessions[p].data.coins==30,"Daily status crossed players")
 claim(p,4)
-assert(sessions[p].data.coins==20 and sessions[p].data.xp==50 and p.attrs.StagedDailySignalDay==4 and other.attrs.StagedDailySignalDay==3,"UTC rollover did not allow a new independent claim")
+assert(sessions[p].data.coins==30 and sessions[p].data.xp==60 and p.attrs.StagedDailySignalDay==4 and other.attrs.StagedDailySignalDay==3,"UTC rollover did not allow a new independent claim")
 sessions[p].data.coins=1000000000
 claim(p,5)
 assert(sessions[p].dailySignalDay==4,"Full wallet consumed the local reward")
@@ -354,17 +364,18 @@ assert(sessions[p].data.coins==1000000000 and p.attrs.StagedDailySignalDay==5 an
 print("PASS authoritative daily callback: closed/missing session, first claim, duplicate, per-player isolation and next day")
 """
 if __name__ == "__main__":
-    body = (STAGE / "Expedition.luau").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         path = work / "survey.luau"
-        copyfile(SHARED / "NavigationCatalog.luau", work / "NavigationCatalog.luau")
-        apply_atlas(work)
+        copytree(STAGE.parents[1] / "src", work / "src")
+        prepare_overworld(work, local_review=True)
+        staged = work / "src/ReplicatedStorage/Shared"
+        body = (work / "src/ServerScriptService/Expedition.luau").read_text(encoding="utf-8")
         def module(name, directory):
             return f'\nmodules.{name}=(function()\n' + (directory / f"{name}.luau").read_text(encoding="utf-8") + "\nend)()\n"
-        setup = AMOUNT_FIXTURE + PRE + module("CompactLayout", SHARED) + module("BossCatalog", SHARED) + module("TrainingRules", SHARED)
-        setup += "modules.Config={CompactCity=true,CityLayout=modules.CompactLayout}\n" + module("SurveySites", work)
-        location = module("NavigationCatalog", work)
+        setup = AMOUNT_FIXTURE + PRE + module("CompactLayout", staged) + module("BossCatalog", staged) + module("TrainingRules", staged)
+        setup += "modules.Config={CompactCity=true,CityLayout=modules.CompactLayout}\n" + module("SurveySites", staged)
+        location = module("NavigationCatalog", staged)
         def fixture(expedition, catalog=location):
             return setup + catalog + "\nlocal init=(function()\n" + expedition + "\nend)()\n" + CHECK
         path.write_text(fixture(body), encoding="utf-8")
@@ -404,8 +415,6 @@ if __name__ == "__main__":
         client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
         path.write_text(AMOUNT_FIXTURE + CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
-        copytree(STAGE.parents[1] / "src", work / "src")
-        prepare_overworld(work, local_review=True)
         build = (work / "src/ServerScriptService/Bootstrap.server.luau").read_text(encoding="utf-8")
         assert "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)" in build
         hook = (work / "src/ServerScriptService/DailySignalClaim.luau").read_text(encoding="utf-8")

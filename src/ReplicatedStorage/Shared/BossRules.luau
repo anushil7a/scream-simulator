@@ -30,30 +30,53 @@ function Rules.DodgeHint(hint,markers,position)
  return "Stay in the clear"
 end
 function Rules.New(spec) return {health=spec.health,credit={},lastHit=0,readyAt=0,nextAttack=0} end
+function Rules.ValidLevel(level)
+ return type(level)=="number" and level>=1 and level<=100 and level%1==0
+end
 function Rules.CanHit(b,spec,level,distance,now)
- return b.health>0 and now>=b.readyAt and level>=spec.level and distance<=spec.radius
+ return b.health>0 and now>=b.readyAt and Rules.ValidLevel(level) and distance>=0 and distance<=spec.radius
 end
 function Rules.Reset(b,spec,now)
  b.health=spec.health;b.credit={};b.lastHit=now;b.strike=nil;b.nextAttack=now+2
 end
-function Rules.Hit(b,spec,id,identity,damage,now)
- if b.health<=0 or type(damage)~="number" or damage~=damage or damage<=0 or damage==math.huge then return 0 end
+function Rules.Hit(b,spec,id,identity,damage,now,level)
+ if not Rules.ValidLevel(level) or b.health<=0 or type(damage)~="number" or damage~=damage or damage<=0 or damage==math.huge then return 0 end
  local actual=math.min(damage,b.health)
  local entry=b.credit[id]
  if not entry or entry.identity~=identity or now-entry.at>20 then entry={identity=identity,damage=0};b.credit[id]=entry end
- entry.damage+=actual;entry.at=now;b.lastHit=now;b.health-=actual
+ -- All tiers draw aggro. Only damage dealt at the reward level counts toward payout.
+ if level>=spec.level then entry.damage+=actual end
+ entry.at=now;b.lastHit=now;b.health-=actual
  return actual
 end
 function Rules.Eligible(entry,identity,spec,now)
  return entry and entry.identity==identity and now-entry.at<=20 and entry.damage>=spec.health*.05
 end
--- Return only samples that the beam can reach laterally. Range and cover
--- are checked by each caller using its current server or preview ray.
-function Rules.BeamSample(origin,direction,center,scale,width,index)
- local sample=center+Vector3.new(0,index*2.5*scale,0)
- local delta=sample-origin
- local depth=delta:Dot(direction)
- if depth<0 or (delta-direction*depth).Magnitude>width/2+2*scale then return nil end
- return depth,sample
+-- Load visual data only in a world with a boss. No client hit claims or physics parts.
+local body,visuals,pose,specs
+function Rules.BodyHit(model,origin,direction,length,width)
+ if not specs then
+  local shared=script.Parent
+  body=require(script.Parent.BossBody)
+  visuals=require(script.Parent.BossVisualData)
+  pose=require(script.Parent.BossPose)
+  local catalog=require(script.Parent.BossCatalog)
+  specs={}
+  for _,spec in ipairs(catalog.Entries) do specs[spec.id]=spec end
+ end
+ local spec=specs[model.Name]
+ local core=spec and model:FindFirstChild("Core")
+ if not core or not core:IsA("BasePart") then return nil end
+ local state=model:GetAttribute("BossState") or "Idle"
+ local now=workspace:GetServerTimeNow()
+ local age=math.max(0,now-(model:GetAttribute("BossStateAt") or now))
+ local attack
+ if state=="Windup" or state=="Recovery" then
+  attack={style=model:GetAttribute("BossAttackStyle"),serial=model:GetAttribute("BossAttackSerial"),
+   startAt=model:GetAttribute("BossAttackStartAt"),attackAt=model:GetAttribute("BossAttackAt"),
+   impactSerial=model:GetAttribute("BossAttackImpactSerial"),impactAt=model:GetAttribute("BossAttackImpactAt"),
+   recovery=spec.recovery}
+ end
+ return body.Hit(spec,visuals[spec.id],pose,core.CFrame,state,now,age,attack,origin,direction,length,width)
 end
 return Rules

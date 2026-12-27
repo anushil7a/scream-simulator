@@ -11,7 +11,8 @@ local volley = assert(world:FindFirstChild("BeachVolleySand"))
 local V = Vector3.new
 
 -- Court markings match the server's in-bounds rectangle and net-height rule.
-local bounds=require(game.ReplicatedStorage.Shared.CompactLayout).Volley
+local layout=require(game.ReplicatedStorage.Shared.CompactLayout)
+local bounds=layout.Volley
 local tape=assert(world:FindFirstChild("VolleyTape"),"Missing net tension tape")
 local net=world.VolleyNet
 local top=tape.Position.Y+tape.Size.Y/2
@@ -121,9 +122,12 @@ end
 
 local joinZ = road.Position.Z-road.Size.Z/2
 local stations = {
-    V(80,0,250), V(80,0,263), V(98,0,276), V(120,0,288),
-    V(132,0,303), V(132,0,366), V(136,0,380), V(146,0,joinZ),
+    V(-9,0,204), V(-9,0,213), V(-2,0,223), V(13,0,231),
+    V(21,0,239), V(27,0,250), V(35,0,joinZ),
 }
+local ramp = world.GardenCoast
+local foot = ramp.CFrame * V(0,ramp.Size.Y/2,ramp.Size.Z/2)
+assert((foot-stations[1]).Magnitude < .05, "Garden ramp misses the coastal walk")
 local floorSamples = 0
 for i=1,#stations-1 do
     local first, last = stations[i], stations[i+1]
@@ -150,8 +154,18 @@ local east = volley.Position.X+volley.Size.X/2
 for z=volley.Position.Z-volley.Size.Z/2,volley.Position.Z+volley.Size.Z/2 do
     assert(not paved(east,z), "Paving enters the volleyball court")
 end
-for x=142,150 do
+for x=stations[#stations].X-4,stations[#stations].X+4 do
     assert(paved(x,joinZ-.02) and not paved(x,joinZ+.02), "Paving must finish at the shore road edge")
+end
+-- CoastalWalk is visual. Check the real shelf underneath, including the
+-- western corner where the shortened boardwalk turns onto the causeway.
+local roadSamples=0
+for x=road.Position.X-road.Size.X/2+1,road.Position.X+road.Size.X/2-1,2 do
+    for z=joinZ+1,joinZ+road.Size.Z-1,4 do
+        local hit=workspace:Raycast(V(x,.35,z),V(0,-.55,0),solids)
+        assert(hit and hit.Instance~=road,("Unsupported CoastalWalk at %d,%d"):format(x,z))
+        roadSamples+=1
+    end
 end
 local shade=assert(stage:FindFirstChild("Breakwater shade"))
 ground.FilterDescendantsInstances={approach,shade}
@@ -173,7 +187,30 @@ for _,part in shade:GetDescendants() do
     end
 end
 assert(bases==18 and sails==12 and fronds==8)
-for _,leg in {{V(25,3,275),V(0,0,128)},{V(-116,3,377),V(151,0,0)}} do
+-- Walk west of the playable court, then across the south edge of the canopies.
+local west = bounds.playerMin.X-5
+local north = bounds.playerMin.Z
+for _,leg in {{V(west,3,north),V(0,0,joinZ-north)},{V(west-100,3,joinZ-2),V(112,0,0)}} do
     assert(not workspace:Blockcast(CFrame.new(leg[1]),V(8,5,8),leg[2],solids),"Beach through route blocked")
 end
-return {continuousFloorSamples=floorSamples, clearVolley=true, coastalRoadJoin=true, physicalSigns=signs}
+-- Sweep the entire timed sprint, including the finish marker. Wandering
+-- residents are not part of the permanent path geometry.
+local first,last
+for _,marker in layout.QuestMarkers do
+    if marker.id=="BoardwalkStart" then first=marker.position end
+    if marker.id=="PierFinish" then last=marker.position end
+end
+local static=RaycastParams.new()
+local residents={}
+for _,model in world:GetChildren() do
+    if model:GetAttribute("NpcId") then table.insert(residents,model) end
+end
+static.IncludeInstances={world,workspace.Terrain}
+static.ExcludeInstances=residents
+static.RespectCanCollide=true
+local leg=last-first
+assert(leg.X>0 and leg.Z==0 and first.Z==road.Position.Z)
+local obstacle=workspace:Blockcast(CFrame.new(first.X-4,3.5,first.Z),V(2,6,16),leg+V(8,0,0),static)
+assert(not obstacle,obstacle and "Sprint blocked by "..obstacle.Instance:GetFullName())
+return {continuousFloorSamples=floorSamples, roadSamples=roadSamples, clearVolley=true, sprintLength=leg.Magnitude,
+    coastalRoadJoin=true, physicalSigns=signs}

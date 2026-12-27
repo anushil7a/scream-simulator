@@ -1,6 +1,5 @@
 """Execute the guarded Hall map renderer with GUI doubles."""
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
@@ -10,18 +9,6 @@ arena=root/'prototypes/resonance-arena'
 layout=(arena/'Layout.luau').read_text()
 source=(arena/'Map.luau').read_text()
 world_source=(arena/'CombatWorld.luau').read_text()
-city_source=(root/'src/ReplicatedStorage/Shared/CompactLayout.luau').read_text()
-# The continuous island support strips are adjacent in X, so their top
-# areas can be summed without counting the overlapping elevated platforms.
-core_parts=re.findall(r'id="IslandCore\d+",position=Vector3.new\(([^)]+)\),size=Vector3.new\(([^)]+)\)',city_source)
-core_strips=[]
-for center,size in core_parts:
-    x,_,_=map(float,center.split(','))
-    width,_,depth=map(float,size.split(','))
-    core_strips.append((x-width/2,x+width/2,width*depth))
-core_strips.sort()
-assert len(core_strips)==7 and all(a[1]==b[0] for a,b in zip(core_strips,core_strips[1:]))
-core_area=sum(strip[2] for strip in core_strips)
 setup=r'''
 local function equal(a,b)return math.abs(a-b)<.00001 end
 local count=0
@@ -55,17 +42,47 @@ checks=r'''
 end)()
 local view=map.create({},false)
 local projected={}
-local speakers=0
+local speakers,records={},{}
 for _,node in ipairs(all)do
  if node.Name then
   projected[node.Name]=node
-  if node.Name=="SpeakerCover" then speakers+=1 end
+  if node.Name=="SpeakerCover" then table.insert(speakers,node) end
+  if node.Name=="BayRecord" then table.insert(records,node) end
  end
 end
-check(speakers==#layout.Speakers and speakers>=42 and projected.MixingDesk,"Missing speaker or desk footprint")
-local area=layout.Hall.width*layout.Hall.depth
-check(area/cityCoreArea>=.5 and area/cityCoreArea<=.6,"Hall falls outside playable footprint target")
-for _,bay in ipairs(layout.Bays) do
+check(#speakers==#layout.Speakers and #speakers==46 and projected.MixingDesk,"Missing speaker or desk footprint")
+check(#records==9 and #layout.Bays==9 and projected.RallyPoint,"Missing record or rally landmark")
+-- Compare the wall footprint with the previous 550 x 660 Hall. The
+-- four-stud clearance target is checked separately by StudioHallFootprint.
+local bounds=layout.Combat
+local ratio=(bounds.maxX-bounds.minX)*(bounds.maxZ-bounds.minZ)/(546*656)
+-- Walls alone exclude neither the fixed-width cabinets nor avatar padding.
+check(equal(ratio,456*558/(546*656)),"Hall falls outside playable footprint target")
+check(bounds.maxX==layout.Hall.width/2-2 and bounds.minX==-bounds.maxX
+ and bounds.maxZ==layout.Hall.depth/2-2 and bounds.minZ==-bounds.maxZ,"Combat bounds left the walls")
+local function pin(node,location)
+ local floor=projected.HallFloor
+ check(equal(node.Position.x+node.Size.x/2,floor.Position.x+floor.Size.x*(.5+location.x/layout.Hall.width))
+  and equal(node.Position.y+node.Size.y/2,floor.Position.y+floor.Size.y*(.5+location.z/layout.Hall.depth)),
+  "Incorrect landmark coordinates")
+end
+pin(projected.RallyPoint,layout.Rally)
+for i,s in ipairs(layout.Speakers) do
+ pin(speakers[i],s)
+ check((s.width==16 and s.height==12 and s.depth==7) or
+  (s.width==13 and s.height==10 and s.depth==5),"Resized speaker")
+ -- Leave the center and perimeter lanes, turn and crossings walkable.
+ local x,z=math.abs(s.x),math.abs(s.z)
+ check(x-s.width/2>=20 and x+s.width/2<=layout.Hall.width/2-32
+  and z+s.depth/2<=layout.HallEntry.z-2
+  and math.abs(z-layout.CrossingZ)>=s.depth/2+2,"Cover blocks a marked route")
+end
+for i,bay in ipairs(layout.Bays) do
+ pin(records[i],bay)
+ for j=1,i-1 do
+  local other=layout.Bays[j]
+  check((bay.x-other.x)^2+(bay.z-other.z)^2>(layout.OuterGroove*2+2)^2,"Record inlays overlap")
+ end
  local coverCount=0
  for _,speaker in ipairs(layout.Speakers) do
   if math.abs(speaker.x-bay.x)<85 and math.abs(speaker.z-bay.z)<85 then coverCount+=1 end
@@ -145,7 +162,7 @@ check(world.SafeSpawnLabel==(travelOnly and 'the overworld portal' or 'the train
  'Hall return notice does not name the signed portal')
 check(world.TestArenaSpawn~=nil,'Missing Hall Arena destination')
 local rally=world.TestArenaSpawn.Position
-check(rally.X==0 and rally.Z==320 and rally.Y>=3 and rally.Y<=5,'Hall Arena did not land at the Pulse Rally')
+check(rally.X==0 and rally.Z==layout.HallEntry.z-33 and rally.Y>=3 and rally.Y<=5,'Hall Arena did not land at the Pulse Rally')
 check(layout.Contains(layout.Hall,rally) and not layout.IsSafeApron(rally)
  and rally.Y>=layout.Combat.minY and rally.Y<=layout.Combat.maxY,'Hall Arena landed outside playable combat')
 check(math.abs(rally.X-layout.Desk.x)>layout.Desk.width/2+3
@@ -170,7 +187,7 @@ print('PASS Hall and practice fall routing and rail height checks')
 '''
 def run(metadata, expected=None, world=world_source, map_source=source, travel=False):
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',suffix='.luau',dir=root/'tests',prefix='tmp_hall_',delete=False) as file:
-        file.write(f"local travelOnly={str(travel).lower()}\nlocal cityCoreArea={core_area}\n"+setup+metadata+bridge+map_source+checks+recovery_setup+world+recovery_checks)
+        file.write(f"local travelOnly={str(travel).lower()}\n"+setup+metadata+bridge+map_source+checks+recovery_setup+world+recovery_checks)
         path=Path(file.name)
     try:
         result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
@@ -197,7 +214,10 @@ if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('local startZ,endZ=Layout.Apron.startZ,','local startZ,endZ=Layout.Apron.startZ+1,','Apron footprint drifted from the PvP boundary'),
         ('HallEntry={x=0,z=halfDepth-27}','HallEntry={x=0,z=halfDepth-29}','Hall arrival cannot reach the local portal'),
-        ('width=790,depth=760','width=176,depth=152','Hall falls outside playable footprint target'),
+        ('width=460,depth=562','width=550,depth=660','Hall falls outside playable footprint target'),
+        ('CrossingZ=68','CrossingZ=94','Cover blocks a marked route'),
+        ('16,12,7','15,12,7','Resized speaker'),
+        ('OuterGroove=54','OuterGroove=67','Record inlays overlap'),
         ('railHeight=12','railHeight=9','Practice rail is lower than the native-validated height'),
     ]:
         assert layout.count(old)==1

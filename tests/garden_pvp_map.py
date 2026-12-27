@@ -147,6 +147,7 @@ local bossHint,arenaBossHint,protectionEnds
 local attributes={};local humanoid={Health=100}
 local character={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return humanoid end,GetAttribute=function(_,key)return attributes[key]end}
 local p={Character=character,GetAttribute=function(_,name)
+ if name=='PartySize' or name=='PartyExitLock' then return attributes[name] end
  if name=='ProtectionEnds' then return protectionEnds end
  if name=='ArenaBossCombatHint' then return arenaBossHint end
  if name=='BossCombatHintSource' then return nil end
@@ -157,7 +158,9 @@ local workspace={GetServerTimeNow=function()return now end}
 local function typeof(value)return type(value)=='table' and 'Vector3' or type(value)end
 local data,gui={},{}
 local ahead,classified,allowsRouteLights
-academy.NavigationGuide={new=function(_,classifier,allowsLights)
+academy.NavigationCatalog={AvoidWater=true}
+academy.NavigationGuide={new=function(_,classifier,allowsLights,avoidWater)
+ check(avoidWater==true,'Paired guide lost its lethal water policy')
  classified=classifier;allowsRouteLights=allowsLights
  return {HasPvPAhead=function()return ahead==true end}
 end}
@@ -285,6 +288,13 @@ academy.refreshZone();check(zone.Text=='ARENA • PvP ON','A non-stadium boss ch
 arenaBossHint='Step between lanes'
 academy.refreshZone();check(zone.Text=='PvP ON • Step between lanes','Stadium boss warning disappeared under the PvP label')
 checkEscape()
+academy.partyWorld=true;attributes.PartySize=4
+academy.refreshZone();check(zone.Text=='PvE • Step between lanes','Party hid Aurelia warning');checkEscape()
+arenaBossHint=nil;academy.refreshZone()
+check(zone.Text=='PARTY • PvE ONLY' and zone.TextColor3==gold,'Grouped stadium promised PvP')
+attributes.PartySize=1;attributes.PartyExitLock=true;academy.refreshZone()
+check(zone.Text=='Exit zone to enable PvP' and academy.zoneWarning,'Exit lock promised immediate PvP')
+attributes.PartyExitLock=nil;academy.partyWorld=false
 arenaBossHint='Stay in the clear';academy.refreshZone()
 check(zone.Text=='PvP ON • Stay in the clear' and normalZoneStyle() and zone.TextColor3[2]==140,
  'Stadium clear cue retained danger style or lost PvP')

@@ -19,14 +19,22 @@ Config.HealAmount = Healing.Fraction*100 -- percent of maximum health
 Config.BotMaxHealth = 60
 Config.BotRespawnSeconds = 6
 Config.WalkSpeed = 16
-Config.SprintSpeed = 25
+Config.SprintSpeed = 35
+Config.EchoBoardSpeed = 84
 Config.SprintDuration = 10
 Config.SprintRecovery = 5
 Config.SprintRegenDelay = 1 -- continuous time without granted sprint before partial refill
 Config.SpawnProtection = 5
 Config.MovementPassId = game and game.GameId==10776634121 and not game:GetService("RunService"):IsStudio()
  and game:GetService("Workspace"):GetAttribute("LocalSustainedPrototype")~=true and 2108824383 or 0
+if game and game.GameId==10787608691
+ and (game.PlaceId==113152333117169 or game.PlaceId==140676738075387)
+ and not game:GetService("RunService"):IsStudio()
+ and game:GetService("Workspace"):GetAttribute("LocalSustainedPrototype")~=true then
+ Config.MovementPassId=2134272289
+end
 Config.Gear=require(script.Parent:WaitForChild("GearCatalog"))
+Config.StyleKit=require(script.Parent:WaitForChild("StyleKit"))
 Config.MicroSpeakerPrice = Config.Gear.Get("MicroSpeaker").price
 Config.MegaphonePrice = Config.Gear.Get("Megaphone").price
 Config.DodgeCooldown = 4

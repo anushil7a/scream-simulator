@@ -33,7 +33,7 @@ local function alive(name)
  for i=#nodes,1,-1 do local obj=nodes[i];if obj.Name==name and not obj.destroyed then return obj end end
 end
 local settings={EncorePass=false,AfterimagePass=false,CityGlowPass=false}
-local root={Position=Vector3.new(-12,0,0)};local health={Health=100};local head={}
+local root={Position=Vector3.new(-12,0,0)};local health={Health=100};local head={Size=Vector3.new(2,1,1)}
 local character={FindFirstChild=function(_,key)return key=='Head' and head or root end,FindFirstChildOfClass=function()return health end}
 local owner={UserId=1,Character=character,GetAttribute=function(_,name)return settings[name] end}
 local viewerSettings={}
@@ -67,7 +67,7 @@ local function step(seconds)elapsed+=seconds;run.Heartbeat:Fire()end
 local function dodge(x,id)effect.OnClientEvent:Fire('Dodge',Vector3.new(x,0,0),id or 1)end
 step(1);dodge(-12);check(not alive('EncorePassTitle') and not alive('AfterimagePassTrail'),'Unowned cosmetics enabled')
 settings.EncorePass=true;settings.AfterimagePass=true
-local distant={Position=Vector3.new(-80,0,0)}
+local distant={Position=Vector3.new(-70,0,0)}
 viewer.Character={FindFirstChild=function()return distant end,FindFirstChildOfClass=function()return health end}
 step(1);dodge(-12)
 check(not alive('EncorePassTitle') and not alive('AfterimagePassTrail'),'Distant observer saw effects')
@@ -83,7 +83,8 @@ guiService.ReducedMotionEnabled=true;step(.1)
 check(plate.Title.GoldSweep.Offset[1]==0,'VIP sweep ignored reduced motion')
 guiService.ReducedMotionEnabled=false
 dodge(-12,2);check(not alive('AfterimagePassTrail'),'Non-owner move got a trail')
-dodge(2);check(not alive('AfterimagePassTrail'),'PvP origin got a trail')
+dodge(2);check(alive('AfterimagePassTrail'),'PvP origin lost a trail')
+step(.5)
 guiService.ReducedMotionEnabled=true;dodge(-12)
 check(not alive('AfterimagePassTrail') and alive('EncorePassTitle'),'Reduced motion did not suppress only the trail')
 guiService.ReducedMotionEnabled=false
@@ -91,7 +92,7 @@ dodge(-12);local trail=alive('AfterimagePassTrail');check(trail and trail.Parent
 step(.30);check(trail.Parent and not trail.Enabled,'Trail kept emitting after the move')
 step(.20);check(not alive('AfterimagePassTrail') and not alive('AfterimageBottom'),'Trail or attachments leaked after expiry')
 dodge(-12);root.Position=Vector3.new(1,0,0);step(.2)
-check(not alive('AfterimagePassTrail') and alive('EncorePassTitle'),'Combat should keep only the VIP title')
+check(alive('AfterimagePassTrail') and alive('EncorePassTitle'),'Entering combat stripped owned effects')
 root.Position=Vector3.new(-12,0,0);step(1);dodge(-12);settings.AfterimagePass=false;step(.01)
 check(not alive('AfterimagePassTrail'),'Lost entitlement retained trail')
 health.Health=0;step(.01);check(not alive('EncorePassTitle'),'Dead player kept title')
@@ -102,7 +103,7 @@ local glow=alive('CityGlowPassOutline')
 check(glow and glow.Adornee==character and glow.DepthMode=='occluded' and glow.FillTransparency==1,'Owned glow is missing or fills/shows through walls')
 step(.01);check(alive('CityGlowPassOutline')==glow,'Glow duplicated while standing still')
 root.Position=Vector3.new(1,0,0);step(.2)
-check(not alive('CityGlowPassOutline'),'Glow remained inside PvP')
+check(alive('CityGlowPassOutline')==glow,'Glow dropped inside PvP')
 root.Position=Vector3.new(-12,0,0);step(.01)
 check(alive('CityGlowPassOutline')~=nil,'Glow did not return in safety')
 settings.CityGlowPass=false;step(.01)
@@ -124,7 +125,7 @@ guiService.ReducedMotionEnabled=true;step(.01)
 check(not alive('SprintRibbonPassTrail') and not alive('SprintRibbonBottom') and alive('HarborBadgePassIcon')==badge,'Reduced motion did not clean up only the ribbon')
 guiService.ReducedMotionEnabled=false;step(.01)
 root.Position=Vector3.new(1,0,0);step(.2)
-check(not alive('SprintRibbonPassTrail') and not alive('HarborBadgePassIcon'),'Personal cosmetics entered PvP')
+check(alive('SprintRibbonPassTrail') and alive('HarborBadgePassIcon'),'Personal cosmetics lost in PvP')
 root.Position=Vector3.new(-12,0,0);step(.01)
 check(alive('SprintRibbonPassTrail') and alive('HarborBadgePassIcon'),'Owned cosmetics did not return in safety')
 viewerSettings.Sprinting=false;step(.01)
@@ -162,22 +163,94 @@ def run(code, expected=None):
         print(result.stdout.strip())
 
 run(setup + source + checks)
+kit_checks=r'''
+end
+local function step(dt)elapsed+=dt;run.Heartbeat:Fire()end
+local function dodge()effect.OnClientEvent:Fire('Dodge',root.Position,1)end
+local function absent()
+ for _,name in {'SolarFlare','FrostSpire','VIPCrown','VIPStage','AfterimagePassTrail','LightningFork','EmberTailPassTrail'} do
+  assert(not alive(name),'Leaked '..name)
+ end
+end
+viewerSettings.KitAura=1;settings.KitVIP=true;settings.KitDodge=1
+step(.2);dodge();absent()
+viewerSettings.AuraCollectionPass=true;viewerSettings.KitAura=0;step(.2)
+assert(not alive('CityGlowPassOutline'),'New collection silently enabled legacy outline')
+absent()
+viewerSettings.KitAura=1;step(.2)
+local sun=assert(alive('SolarFlare'),'Missing solar aura')
+local first=sun.Attachment0.Position;local allocated=#nodes
+step(.25)
+assert(sun.Attachment0.Position~=first and #nodes==allocated,'Solar orbit allocates or stalls')
+viewerSettings.KitAura=2;step(.2)
+assert(sun.destroyed and alive('FrostSpire'),'Aura switch did not replace geometry')
+viewerSettings.KitAura=77;step(.2);absent()
+viewerSettings.AuraCollectionPass=false;settings.CityGlowPass=true;viewerSettings.KitAura=1;step(.2)
+assert(alive('SolarFlare'),'Legacy glow cannot equip themes')
+settings.EncorePass=true;settings.AfterimagePass=true;step(.2);dodge()
+assert(alive('EncorePassTitle') and alive('VIPCrown') and alive('VIPStage'),'VIP stage or crown missing')
+assert(alive('LightningFork') and alive('AfterimagePassTrail'),'Lightning dodge missing fork')
+settings.KitVIP=false;step(.01)
+assert(alive('EncorePassTitle') and not alive('VIPCrown') and not alive('VIPStage'),'Premium toggle removed title or kept crown')
+settings.KitVIP=true;step(.2)
+settings.KitDodge=2;dodge()
+assert(not alive('LightningFork') and alive('EmberTailPassTrail'),'Ember dodge did not replace lightning')
+step(.3);assert(not alive('EmberTailPassTrail').Enabled,'Ember emission overran dodge')
+step(.25);assert(not alive('EmberTailPassTrail'),'Ember trail survived expiry')
+viewerSettings.BossReducedEffects=true;step(.2);dodge()
+assert(not alive('AfterimagePassTrail') and not alive('VIPStage') and not alive('SolarFlare'),'Reduced setting leaked effects')
+assert(alive('EncorePassTitle') and alive('VIPCrown') and alive('CityGlowPassOutline'),'Static cues disappeared in reduced mode')
+viewerSettings.BossReducedEffects=false;step(.2);dodge()
+guiService.ReducedMotionEnabled=true;step(.01)
+assert(not alive('VIPStage') and not alive('SolarFlare') and not alive('EmberTailPassTrail'),'System motion setting ignored')
+guiService.ReducedMotionEnabled=false;step(.2)
+root.Position=Vector3.new(1,0,0);step(.01);dodge()
+assert(alive('VIPCrown') and alive('SolarFlare') and alive('EmberTailPassTrail'),'PvP removed active pass effects')
+assert(alive('EncorePassTitle'),'VIP title lost in combat')
+root.Position=Vector3.new(-12,0,0);step(.2);dodge()
+settings.EncorePass=false;settings.AfterimagePass=false;settings.CityGlowPass=false;step(.01);absent()
+settings.EncorePass=true;settings.AfterimagePass=true;settings.CityGlowPass=true;step(.2);dodge()
+local oldCrown,oldAura,oldTail=alive('VIPCrown'),alive('SolarFlare'),alive('EmberTailPassTrail')
+head={Size=Vector3.new(1,1,1)};root={Position=Vector3.new(-10,0,0)};step(.2)
+assert(oldCrown.destroyed and oldAura.destroyed and oldTail.destroyed,'Old rig retained themed visuals')
+assert(alive('VIPCrown').Parent==head and alive('SolarFlare').Parent==root,'Respawn missed new rig')
+settings.KitDodge=1;dodge()
+script.Destroying:Fire();absent()
+for _,node in nodes do
+ if node.ClassName=='Beam' or node.ClassName=='Trail' or node.ClassName=='Attachment' then assert(node.destroyed,'Leaked '..node.Name) end
+ assert(node.ClassName~='Part' and node.ClassName~='PointLight','Cosmetics changed physical geometry or lighting')
+end
+print('PASS themed cosmetics gates, switching, motion settings, PvP and cleanup')
+'''
+run(setup+source+kit_checks)
+if '--negative-controls' in sys.argv:
+    for old,new,expected in (
+        ('localPlayer:GetAttribute("AuraCollectionPass")==true','true','Leaked SolarFlare'),
+        ('localPlayer:GetAttribute("BossReducedEffects")==true','false','Reduced setting leaked effects'),
+        ('player:GetAttribute("KitVIP")~=true','false','Premium toggle removed title or kept crown'),
+        ('record.tail.trail.Enabled=false','record.tail.trail.Enabled=true','Ember emission overran dodge'),
+        ('aura.root~=viewer','false','Old rig retained themed visuals'),
+    ):
+        assert source.count(old)==1
+        run(setup+source.replace(old,new)+kit_checks,expected)
 hall=setup.replace('CompactCity=true','CompactCity=false,ResonanceLayout={}')
 hall_checks=r'''
 end
-settings.EncorePass=true;settings.AfterimagePass=true;settings.CityGlowPass=true
+settings.EncorePass=true;settings.AfterimagePass=true;settings.CityGlowPass=true;settings.KitVIP=true
+viewerSettings.KitAura=2;viewerSettings.AuraCollectionPass=true;settings.KitDodge=1
 run.Heartbeat:Fire()
-assert(alive('EncorePassTitle') and not alive('CityGlowPassOutline'),'Hall spawn VIP isolation')
+assert(alive('EncorePassTitle') and alive('CityGlowPassOutline'),'Hall spawn VIP and glow')
+assert(alive('VIPCrown') and alive('VIPStage') and alive('FrostSpire'),'Hall missing owned cosmetics')
 effect.OnClientEvent:Fire('Dodge',root.Position,1)
-assert(not alive('AfterimagePassTrail'),'Hall gained city trails')
+assert(alive('AfterimagePassTrail'),'Hall missing owned trail')
 root.Position=Vector3.new(2,0,0);elapsed+=1;run.Heartbeat:Fire()
 assert(alive('EncorePassTitle') and not alive('EncorePassTitle').AlwaysOnTop,'Hall PvP title missing')
-print('PASS Hall VIP and city effect isolation')
+print('PASS Hall VIP, aura, glow and dodge effects')
 '''
 run(hall+source+hall_checks)
 if '--negative-controls' in sys.argv:
-    run(hall+source.replace('local titleViewer=livingRoot','local titleViewer=city and livingRoot')+hall_checks,'Hall spawn VIP isolation')
-    run(setup+source.replace('and livingRoot(player)\n  local head','and safeRoot(player)\n  local head')+checks,'Combat should keep only the VIP title')
+    run(hall+source.replace('local titleViewer=livingRoot','local titleViewer=city and livingRoot')+hall_checks,'Hall spawn VIP and glow')
+    run(setup+source.replace('local viewer=titleViewer','local viewer=titleViewer and not Config.InArena(titleViewer.Position) and titleViewer')+checks,'Entering combat stripped owned effects')
 for key, object_name in (('HarborBadge', 'HarborBadgePassIcon'), ('SprintRibbon', 'SprintRibbonPassTrail')):
     single_pass = setup.replace('local Catalog={Get=function()return {id=1}end}',
                                 f"local Catalog={{Get=function(key) return {{id=key=='{key}' and 1 or 0}} end}}")
@@ -192,14 +265,14 @@ print('PASS independently configured {key}')
     run(single_pass + source + configured_check)
 if '--negative-controls' in sys.argv:
     for old, new, expected in (
-        ('not GuiService.ReducedMotionEnabled and phase<1','phase<1','VIP sweep ignored reduced motion'),
+        ('not quiet and phase<1','phase<1','VIP sweep ignored reduced motion'),
         ('Magnitude<=42','Magnitude<=100','Distant observer saw effects'),
         ('Magnitude>55','Magnitude>100','Distant observer saw effects'),
         ('Players:GetPlayers()', '{localPlayer}', 'Nearby observer missed owner effects'),
         ('localPlayer:GetAttribute("HarborBadgePass")==true', 'true', 'Other player ownership created personal cosmetics'),
         ('localPlayer:GetAttribute("SprintRibbonPass")==true', 'true', 'Sprint Ribbon remained after entitlement cleared'),
         ('localPlayer:GetAttribute("Sprinting")==true', 'true', 'Owned ribbon emitted without a sprint'),
-        ('viewer and not GuiService.ReducedMotionEnabled', 'viewer', 'Reduced motion did not clean up only the ribbon'),
+        ('viewer and not reduced()', 'viewer', 'Reduced motion did not clean up only the ribbon'),
         ('updateGlow(nil);updatePersonalExtras(nil)', 'updateGlow(nil)', 'Destroy left personal cosmetics'),
     ):
         assert source.count(old) == 1

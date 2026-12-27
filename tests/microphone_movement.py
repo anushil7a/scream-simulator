@@ -8,10 +8,12 @@ path='src/ServerScriptService/Bootstrap.server.luau';s=(R/path).read_text()
 setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local now=10;local os={clock=function()return now end}
-local Config={SprintDuration=10,SprintRecovery=5,SprintRegenDelay=1,DodgeDuration=.4,DodgeCooldown=3,HealthForLevel=function()return 100 end}
+local Config={WalkSpeed=16,SprintSpeed=35,EchoBoardSpeed=84,SprintDuration=10,SprintRecovery=5,SprintRegenDelay=1,DodgeDuration=.4,DodgeCooldown=3,HealthForLevel=function()return 100 end}
 local Enum={Material={Air='Air'}};local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local workspace={Gravity=196.2,GetServerTimeNow=function()return now end}
-local premium=true;local arena=false;local Entitlements={CanUseMovement=function()return premium and not arena end}
+local premium=true;local arena=false;local twice,board=false,false
+local Entitlements={CanUseMovement=function()return premium end,HasDoubleSpeed=function()return twice end,HasEchoBoard=function()return board end}
+local function state()end
 local s,r,h,c;local attrs,writes={},{};local p={SetAttribute=function(_,k,v)attrs[k]=v;writes[k]=(writes[k] or 0)+1 end}
 Config.InArena=function()return arena end
 local sessions={};local cancel=0;local VoiceCombat={Cancel=function(v)v.capture=nil;cancel+=1 end};local function cancelSustained()cancel+=1 end
@@ -19,7 +21,8 @@ local handler;local action={OnServerEvent={Connect=function(_,fn)handler=fn end}
 local function reset()
  h={Health=100,MaxHealth=100,FloorMaterial='Ground',Jump=true};r={Position={Y=5},AssemblyLinearVelocity={X=25,Y=0,Z=0}}
  c={FindFirstChild=function()return r end,FindFirstChildOfClass=function()return h end};p.Character=c
- s={micReady=false,voice={},data={level=1},nextDodge=0,dodgingUntil=0,knockedUntil=0,jumpOriginY=0,jumpPower=47,jumpHeight=6.5,sprintCharge=10,sprintLockedUntil=0,sprintRegenAt=0,sprintRequested=false,sprintRunning=false};sessions[p]=s;premium=true;arena=false;attrs={};writes={};now=10
+ s={micReady=false,voice={},data={level=1},nextAction=0,nextDodge=0,dodgingUntil=0,knockedUntil=0,jumpOriginY=0,jumpPower=47,jumpHeight=6.5,sprintCharge=10,sprintLockedUntil=0,sprintRegenAt=0,sprintRequested=false,sprintRunning=false};sessions[p]=s;premium=true;arena=false;attrs={};writes={};now=10
+ twice=false;board=false;Config.ResonanceLayout=nil
 end
 '''
 def assemble(src):
@@ -29,22 +32,23 @@ def assemble(src):
  dodge_end=re.search(r'^ local direction(?:[,=])',src[dodge_start:],re.M)
  assert dodge_end,'Missing dodge direction boundary'
  dodge=src[dodge_start:dodge_start+dodge_end.start()]+'end\n'
- dispatch_start=src.index('action.OnServerEvent:Connect(')
+ dispatch_start=src.index('local function boardAllowed(') if 'local function boardAllowed(' in src else src.index('action.OnServerEvent:Connect(')
  handler=src[dispatch_start:src.index('\nend)\n',dispatch_start)+len('\nend)\n')]
  begin=src.index('    h.WalkSpeed=',src.index('local function stepSprint('));end=src.index('    local healed,',begin)
  apply='local function applyMovement(running)\n'+src[begin:end]+'end\n'
- begin=src.index('   -- Crossing into PvP');end=src.index('   if s.sustained and s.sustained.protocol.active then stepSustained(',begin)
- arena_dodge='local function updateArenaDodge()\n'+src[begin:end]+'end\n'
+ begin=src.index('   if s.echoBoard then',src.index('task.spawn(function()\n local tick=0')) if not a.baseline else 0
+ end=src.index('   if s.sustained and s.sustained.protocol.active then stepSustained(',begin) if not a.baseline else 0
+ arena_dodge='local function updateBoard(dt)\n'+src[begin:end]+'end\n'
  spawn=next(line for line in src.splitlines()if 'h.MaxHealth=Config.HealthForLevel(s.data.level);h.Health=h.MaxHealth;h.WalkSpeed=' in line)
  return setup+parts+sprint+dodge+handler+apply+arena_dodge+'local function spawnSpeed()\n'+spawn+'\nend\n'
 checks=r'''
 reset();spawnSpeed();check(h.WalkSpeed==16,'Unready spawn immobilized')
 applyMovement(false);check(h.WalkSpeed==16 and h.JumpPower==47 and h.JumpHeight==6.5 and h.Jump,'Unready walking/jumping immobilized')
 for _,ready in ipairs({false,true})do
- reset();s.micReady=ready;handler(p,'Sprint',true);check(stepSprint(s,r,h,now,0),'Unready sprint rejected');applyMovement(true);check(h.WalkSpeed==25,'Sprint speed wrong')
+ reset();s.micReady=ready;handler(p,'Sprint',true);check(stepSprint(s,r,h,now,0),'Unready sprint rejected');applyMovement(true);check(h.WalkSpeed==35,'Sprint speed wrong')
  handler(p,'Sprint',false);now+=.1;check(not stepSprint(s,r,h,now,.1) and math.abs(s.sprintCharge-9.9)<1e-6,'Released interval not billed')
  reset();s.micReady=ready;handler(p,'Dodge');check(s.nextDodge==10.4 and s.dodgingUntil==10.4,'Unready dodge rejected');applyMovement(false);check(h.WalkSpeed==0,'Rolling allowed walk speed')
- reset();s.micReady=ready;arena=true;handler(p,'Dodge');check(s.nextDodge==13,'Arena dodge entitlement bypass')
+ reset();s.micReady=ready;arena=true;handler(p,'Dodge');check(s.nextDodge==10.4 and not s.premiumRoll,'Arena dodge entitlement lost')
  reset();s.micReady=ready;h.FloorMaterial='Air';handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==45 and s.nextExtraJump==10.25,'Unready extra jump rejected')
  now=10.1;r.AssemblyLinearVelocity.Y=0;handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==0,'Extra jump cooldown bypass')
 end
@@ -53,21 +57,14 @@ for _,mode in ipairs({'dead','missing','anchored','seated','seat','ragdoll','kno
  r.Anchored=mode=='anchored';h.Sit=mode=='seated';h.SeatPart=mode=='seat' and {} or nil;h.PlatformStand=mode=='ragdoll';s.knockedUntil=mode=='knock' and 11 or 0;s.nextDodge=mode=='cooldown' and 11 or 0;h.FloorMaterial=mode=='air' and 'Air' or 'Ground'
  handler(p,'Dodge');check(s.dodgingUntil==0,'Dodge safeguard lost: '..mode)
 end
-reset();arena=true;handler(p,'Dodge')
+reset();arena=true;premium=false;handler(p,'Dodge')
 check(attrs.DodgeReady==13 and writes.DodgeReady==1,'Dodge did not publish initial deadline')
-for _,time in ipairs({10.1,12.9,13,15})do now=time;updateArenaDodge() end
-check(s.nextDodge==13 and attrs.DodgeReady==13 and writes.DodgeReady==1,'Arena rewrote the same dodge deadline')
-reset();handler(p,'Dodge');now=10.1;updateArenaDodge()
-check(writes.DodgeReady==1 and attrs.DodgeReady==10.4 and s.premiumRoll,'Safe zone changed premium roll')
-arena=true;now=10.2;updateArenaDodge()
-check(s.nextDodge==13 and attrs.DodgeReady==13 and writes.DodgeReady==2,'Arena failed to extend premium dodge once')
-check(not s.premiumRoll and s.dodgingUntil==0 and attrs.DodgeEnds==0,'Arena retained premium roll')
-arena=false;now=10.3;updateArenaDodge();arena=true;now=10.5;updateArenaDodge()
-check(writes.DodgeReady==2 and attrs.DodgeReady==13,'Reentry rewrote the extended deadline')
-reset();handler(p,'Dodge');now=15;arena=true;updateArenaDodge()
-check(s.nextDodge==13 and attrs.DodgeReady==10.4 and writes.DodgeReady==1,'Expired extension published a new countdown')
-handler(p,'Dodge');check(s.nextDodge==18 and attrs.DodgeReady==18 and writes.DodgeReady==2,'Expired dodge did not rearm')
-for _,mode in ipairs({'dead','missing','anchored','seated','seat','ragdoll','knock','cooldown','ground','height','noPremium','arena','rolling'})do
+now=12.9;handler(p,'Dodge');check(writes.DodgeReady==1,'Nonowner evaded twice')
+reset();handler(p,'Dodge');arena=true;now=10.5;handler(p,'Dodge')
+check(writes.DodgeReady==2 and s.premiumRoll and attrs.RollOnly==true and s.nextEvasion==13,'Repeat roll evaded damage')
+now=13;handler(p,'Dodge');check(not s.premiumRoll and attrs.RollOnly==false and s.nextEvasion==16,'Normal evasion did not recover')
+h.FloorMaterial='Air';now=14;handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==45,'Arena jump denied')
+for _,mode in ipairs({'dead','missing','anchored','seated','seat','ragdoll','knock','cooldown','ground','height','noPremium','rolling'})do
  reset();h.FloorMaterial='Air';h.Health=mode=='dead' and 0 or 100;if mode=='missing'then p.Character=nil end
  r.Anchored=mode=='anchored';h.Sit=mode=='seated';h.SeatPart=mode=='seat' and {} or nil;h.PlatformStand=mode=='ragdoll';s.knockedUntil=mode=='knock' and 11 or 0;s.nextExtraJump=mode=='cooldown' and 11 or 0
  if mode=='ground'then h.FloorMaterial='Ground'end;if mode=='height'then r.Position.Y=24 end;premium=mode~='noPremium';arena=mode=='arena';s.dodgingUntil=mode=='rolling' and 11 or 0
@@ -83,6 +80,34 @@ reset();s.sprintRequested=true;stepSprint(s,r,h,10,0);now=20;check(not stepSprin
 handler(p,'Sprint',false);now=25;stepSprint(s,r,h,now,5);check(s.sprintCharge==10 and not s.sprintRunning,'Recovery auto-started or failed')
 reset();for _,bad in ipairs({{},1,'true'})do handler(p,'Sprint',bad);check(not s.sprintRequested,'Malformed sprint accepted')end
 local stranger={};handler(stranger,'Sprint',true);check(sessions[stranger]==nil,'Unknown session created')
+for _,hall in {false,true} do
+ reset();Config.ResonanceLayout=hall
+ handler(p,'DoubleSpeed');check(attrs.DoubleSpeedOff==nil,'Visitor toggled premium speed')
+ twice=true;applyMovement(false);check(h.WalkSpeed==32,'Walk multiplier wrong')
+ applyMovement(true);check(h.WalkSpeed==70,'Sprint multiplier wrong')
+ now+=.2;handler(p,'DoubleSpeed');applyMovement(true);check(attrs.DoubleSpeedOff and h.WalkSpeed==35,'Precision toggle failed')
+ now+=.2;handler(p,'DoubleSpeed');applyMovement(false);check(not attrs.DoubleSpeedOff and h.WalkSpeed==32,'Speed did not reactivate')
+ twice=false;applyMovement(false);check(h.WalkSpeed==16,'Revoked speed persisted')
+end
+for _,mode in {'visitor','air','held','seated','knock','cooldown','beam','test','voice','portal','flight','hall','malformed','missing'} do
+ reset();h.Jump=mode=='held';board=mode~='visitor';h.Sit=mode=='seated';Config.ResonanceLayout=mode=='hall'
+ if mode=='knock' then s.knockedUntil=11 elseif mode=='cooldown' then s.lastTravelCombatAt=9 elseif mode=='air' then h.FloorMaterial='Air'
+ elseif mode=='beam' then s.sustained={protocol={active={}}} elseif mode=='test' then s.testBeam={}
+ elseif mode=='voice' then s.voice.capture={} elseif mode=='portal' then s.portalTransfer=true elseif mode=='flight' then s.flight={}
+ elseif mode=='missing' then p.Character=nil end
+ handler(p,'EchoBoard',mode=='malformed' and 84 or nil)
+ check(not s.echoBoard and not attrs.EchoBoardRiding,'Invalid ride: '..mode)
+end
+for _,mode in {'sprint','expired','air','combat','rolling','manual'} do
+ reset();h.Jump=false;board=true;twice=true;arena=true
+ handler(p,'EchoBoard');check(s.echoBoard and attrs.EchoBoardRiding,'Ride unavailable')
+ updateBoard(.1);applyMovement(false);check(h.WalkSpeed>42 and h.WalkSpeed<84,'No acceleration')
+ updateBoard(2);applyMovement(false);check(h.WalkSpeed==84,'Board stacked with pass or uncapped')
+ now+=.2
+ if mode=='sprint' then handler(p,'Sprint',true) elseif mode=='expired' then board=false elseif mode=='air' then h.FloorMaterial='Air'
+ elseif mode=='combat' then s.lastTravelCombatAt=now elseif mode=='rolling' then s.dodgingUntil=now+1 else handler(p,'EchoBoard') end
+ updateBoard(.1);check(not s.echoBoard and not attrs.EchoBoardRiding,'Stale ride: '..mode)
+end
 print('PASS',n,'actual server movement source assertions; mocked avatar/dispatcher, no physics/network')
 '''
 def run(src,error=None):
@@ -96,6 +121,9 @@ def run(src,error=None):
 if a.baseline:
  old=subprocess.check_output(['git','show','b60dada:'+path],cwd=R,text=True,encoding='utf-8');run(old,'Unready spawn immobilized')
 else:
+ config=(R/'src/ReplicatedStorage/Shared/Config.luau').read_text(encoding='utf-8')
+ for name,expected in [('WalkSpeed',16),('SprintSpeed',35),('EchoBoardSpeed',84)]:
+  assert re.search(rf'^Config\.{name}\s*=\s*{expected}\s*$',config,re.M),name+' differs from approved movement speed'
  run(s)
  capture=s[s.index('local function canCapture('):s.index('local function attackOrigin(')]
  training=s[s.index('local function stepTraining('):s.index('local function stepSprint(')]
@@ -110,12 +138,14 @@ else:
    ('not humanoid.PlatformStand and s.sprintRequested','not humanoid.PlatformStand and s.micReady and s.sprintRequested','Unready sprint rejected'),
    ('or h.PlatformStand or now<s.nextDodge','or h.PlatformStand or not s.micReady or now<s.nextDodge','Unready dodge rejected'),
    ('not h.PlatformStand and Entitlements.CanUseMovement','not h.PlatformStand and s.micReady and Entitlements.CanUseMovement','Unready extra jump rejected'),
-   ('or r.Anchored or h.Sit','or h.Sit','Dodge safeguard lost: anchored'),
+   ('not s or not r or r.Anchored or h.Sit','not s or not r or h.Sit','Dodge safeguard lost: anchored'),
+   ('not Entitlements.HasEchoBoard(p) then return false end','false then return false end','Stale ride: expired'),
+   ('s.echoBoard and s.echoBoard.speed','s.echoBoard and 84','No acceleration'),
+   ('Entitlements.HasDoubleSpeed(p) and 2 or 1','Entitlements.HasDoubleSpeed(p) and 1 or 1','Walk multiplier wrong'),
    ('and Entitlements.CanUseMovement(p,root.Position)','and true','ExtraJump safeguard lost: noPremium'),
    ('root.Position.Y<s.jumpOriginY+24','true','ExtraJump safeguard lost: height'),
    ('s.sprintCharge-dt','s.sprintCharge','Released interval not billed'),
-   ('if deadline>s.nextDodge then','if deadline>=s.nextDodge then','Arena rewrote the same dodge deadline'),
-   ('if deadline>s.nextDodge then','if false then','Arena failed to extend premium dodge once'),
-   ('if deadline>now then p:SetAttribute("DodgeReady"','if true then p:SetAttribute("DodgeReady"','Expired extension published a new countdown')]
+   ('s.premiumRoll=now<(s.nextEvasion or 0)','s.premiumRoll=false','Repeat roll evaded damage'),
+   ('s.nextEvasion=now+Config.DodgeCooldown','s.nextEvasion=now+Config.DodgeCooldown+1','Repeat roll evaded damage')]
   for old,new,error in mutations:
    assert s.count(old)==1,old;run(s.replace(old,new),error)

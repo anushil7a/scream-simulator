@@ -174,7 +174,21 @@ local function compare(a,b,trainer)
   for k in pairs(keys)do
    local recolor=trainer and k=='Color' and (old.Name=='Torso' or old.Name=='Left Leg' or old.Name=='Right Leg' or old.Name=='LeftSleeve' or old.Name=='RightSleeve')
    local hidden=trainer and k=='Transparency' and (old.Name=='Jacket' or old.Name=='FighterArmband')
-   if recolor then
+   local lens=old.Name=='GlassesLens'
+   if k=='CFrame' and (lens or old.Name=='GlassesBridge') then
+    local expected=table.clone(old[k])
+    expected.b=table.clone(old[k].b)
+    expected.b.values=lens and {math.sign(old[k].b.values[1])*.27,.15,-.58} or {0,.16,-.62}
+    check(serial(new[k])==serial(expected),'Eyewear missed the face')
+   elseif k=='Size' and (lens or old.Name=='GlassesBridge') then
+    check(serial(new[k])==serial(lens and {X=.46,Y=.29,Z=.1} or {X=.12,Y=.08,Z=.14}),'Eyewear size changed')
+   elseif k=='CFrame' and old.Name=='GuitarNeck' then
+    local expected=table.clone(old[k])
+    expected.b=table.clone(old[k].b)
+    expected.b.b=table.clone(old[k].b.b)
+    expected.b.b.values={0,0,math.atan2(.5,1.65)}
+    check(serial(new[k])==serial(expected),'Guitar neck missed bridge axis')
+   elseif recolor then
     if old.Name=='LeftSleeve' or old.Name=='RightSleeve' then check(old.CanCollide==false and old.CanQuery==false and old.CanTouch==false,'Recolored sleeve is not safe costume')end
     check(serial(new[k])==serial({R=31,G=48,B=67}),'Unexpected body palette')
    elseif hidden then check(new[k]==1 and old.CanCollide==false and old.CanQuery==false and old.CanTouch==false,'Hidden part is not safe costume')
@@ -283,6 +297,8 @@ if __name__=='__main__':
   call='if training then trainerOutfit(model,torso,la,ra,ll,rl,training) end'
   chest=next(line for line in current.splitlines() if 'accessory(model,torso,"AcademyChestLeft"' in line)
   cases=[
+   ('{-0.27, 0.27}', '{-0.47, 0.47}', 'Eyewear missed the face'),
+   ('Vector3.new(0.46, 0.29, 0.1)', 'Vector3.new(0.68, 0.32, 0.1)', 'Eyewear size changed'),
    ('Vector3.new(.16,.64,.32)', 'Vector3.new(.16,.14,.32)', 'Headphone yoke misses its fitting'),
    ('Vector3.new(1.10,.24,1.16),CFrame.new(0,-.48,-.05)', 'Vector3.new(1.02,.22,1.04),CFrame.new(0,-.84,0)', 'Academy ankle binding buried or floating'),
    ('nameLabel.Parent.StudsOffsetWorldSpace=Vector3.new(0,3.7,0)',

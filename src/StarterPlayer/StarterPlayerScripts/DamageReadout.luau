@@ -20,7 +20,7 @@ function View.new(gui,frame,label,surface,gold,muted)
   text.TextWrapped=false;text.TextScaled=true;text.Active=false;text.Selectable=false;text.Interactable=false
   local size=Instance.new("UITextSizeConstraint");size.MinTextSize=10;size.MaxTextSize=text==header and 11 or 14;size.Parent=text
  end
- return setmetatable({root=root,header=header,value=value,enabled=false,phase=nil},View)
+ return setmetatable({root=root,header=header,value=value,enabled=true,phase=nil},View)
 end
 function View:Clear()
  self.phase=nil;self.root.Visible=false

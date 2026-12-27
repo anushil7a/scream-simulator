@@ -79,6 +79,19 @@ check(objectives.combatChallenges.fighters==2 and objectives.combatChallenges.el
 local reload=P.Sanitize(objectives)
 check(reload.combatChallenges.fighters==2 and reload.level==50 and reload.xp==12,"Challenge reload changed progress")
 local new=P.Sanitize(P.Default());check(new.legacyProgress==nil,"New profile archived synthetic old data")
+local legacy=P.Sanitize({schemaVersion=4,level=14,customColor="abcdEF",useCustomColor=true})
+check(legacy.styleKit.style==0 and legacy.styleKit.vip and next(legacy.styleKit.slots)==nil,"Legacy profile did not receive default styles")
+check(legacy.level==14 and legacy.legacyProgress==nil and legacy.customColor=="ABCDEF" and legacy.useCustomColor,"Style migration changed unrelated legacy data")
+local restored=P.Sanitize({schemaVersion=4,styleKit={pattern=1,style=2,aura=2,dodge=1,finisher=1,vip=false,owned=true,slots={
+ ["4"]={pattern=1,style=2,aura=2,dodge=1,finisher=1,vip=false,customColor="abcdEF",useCustomColor=true,passes={Loadouts=true}},
+ ["3"]={pattern=-1,style={},customColor="red",useCustomColor=true},["5"]={}}}})
+local again=P.Sanitize(restored)
+local kit=again.styleKit
+check(kit~=restored.styleKit and kit.slots["4"]~=restored.styleKit.slots["4"],"Style snapshot kept mutable references")
+check(not kit.vip and kit.style==2 and kit.pattern==1 and kit.aura==2 and kit.dodge==1 and kit.finisher==1,"Style selections lost across save")
+check(kit.slots["4"].customColor=="ABCDEF" and kit.slots["4"].useCustomColor and not kit.slots["4"].vip,"Preset color or VIP lost")
+check(not kit.owned and not kit.slots["4"].passes and not kit.slots["5"],"Untrusted ownership or extra slots persisted")
+check(kit.slots["3"].pattern==0 and kit.slots["3"].style==0 and not kit.slots["3"].useCustomColor and not kit.slots["3"].customColor,"Corrupt preset survived")
 local bad=P.Sanitize({schemaVersion=4,level=math.huge,xp=0/0,legacyProgress={level=math.huge,xp="bad",sound={}}})
 check(bad.level==1 and bad.xp==0 and bad.legacyProgress.level==1 and bad.legacyProgress.xp==0 and bad.legacyProgress.sound==nil,"Malformed archive not sanitized")
 local old=P.Sanitize({level=5,xp=0,sound="IyoPop"})

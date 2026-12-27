@@ -14,7 +14,8 @@ local function fixture(seed)
  local f={raw=seed,now=100,clock=100,fail=false,lost=0,studio=false,eligible=true,notices=0,prompts=0,calls=0,guid=0}
  f.player={UserId=7,Parent=true};f.live=f.player
  local player=f.player
- local market={PromptProductPurchase=function()f.prompts+=1 end,PromptGamePassPurchase=function(_,p,id)
+ local market={PromptProductPurchaseFinished={Connect=function(_,fn)f.closedProduct=fn end},
+ PromptProductPurchase=function()if f.promptError then error('failed') end;f.prompts+=1 end,PromptGamePassPurchase=function(_,p,id)
   assert(p==player,'Wrong pass recipient');f.prompts+=1;f.passId=id
  end}
  local db={UpdateAsync=function(_,key,transform)
@@ -36,6 +37,16 @@ local function fixture(seed)
   HasSignalDeck=function()return f.signalDeck==true end,HasCityCrest=function()return f.cityCrest==true end,
   HasPulseFrame=function()return f.pulseFrame==true end,HasRouteLights=function()return f.routeLights==true end,
   HasHarborBadge=function()return f.harborBadge==true end,HasSprintRibbon=function()return f.sprintRibbon==true end}
+ function Entitlements.HasDoubleXP()return f.DoubleXP==true end
+ function Entitlements.CanSpendTimedXP()return not f.DoubleXP and not f.xpPending end
+ function Entitlements.HasAuraCollection()return f.AuraCollection or f.cityglow end
+ function Entitlements.CanBuyAuraCollection()
+  return Catalog.Get('AuraCollection').id>0 and not Entitlements.HasAuraCollection() and not f.auraPending
+ end
+ function Entitlements.HasPremiumBeam()return f.PremiumBeam end
+ function Entitlements.HasLoadouts()return f.Loadouts end
+ function Entitlements.HasFinishers()return f.Finishers end
+ function Entitlements.CanBuyTravelPass(_,key)return not f[key] and not f.pendingTravel end
  services.ReplicatedStorage={Shared={ShopCatalog=Catalog,BoostLedger=Ledger,Config=Config}}
  local game={GetService=function(_,name)return services[name]end}
  local script={Parent={Entitlements=Entitlements}}
@@ -49,6 +60,7 @@ tests=r"""
  end)()
  Commerce.Start(function()return f.eligible end,function(_,message,_,urgent)f.notices+=1;f.lastMessage=message;f.urgent=urgent end)
  f.commerce=Commerce
+ f.closedPass=function(id)Entitlements.OnDoubleXPPromptClosed(player,id)end
  f.deliver=function(id,product)return market.ProcessReceipt({PlayerId=7,ProductId=product or 101,PurchaseId=id})end
  f.load=function()f.clock+=20;Commerce.Load(player)end
  return f
@@ -137,16 +149,144 @@ for _,entry in ipairs({{'CityGlow','cityglow',105,59},{'SignalDeck','signalDeck'
  item.id=0
 end
 
-for key,id in pairs({Spectrum=921,Movement=922,Encore=923,Afterimage=924}) do
+for key,id in pairs({Spectrum=921,Movement=922,Encore=923,Afterimage=924,PremiumBeam=925,Loadouts=926,Finishers=927,AuraCollection=928,DoubleSpeed=929,EchoBoard=930}) do
  local f=fixture()
  local item=Catalog.Get(key)
  if key=='Movement' then f.config.MovementPassId=id else item.id=id end
+ if key=='DoubleSpeed' or key=='EchoBoard' then
+  f.pendingTravel=true;f.commerce.Prompt(f.player,key)
+  check(f.prompts==0 and not f.commerce.Status(f.player)['canBuy'..key],'Pending travel pass prompted')
+  f.pendingTravel=false;f.clock+=4
+  check(f.commerce.Status(f.player)['canBuy'..key],'Travel pass blocked after check')
+ end
  f.commerce.Prompt(f.player,key)
  check(f.prompts==1 and f.passId==id,'Active pass prompt failed')
  f.clock+=4;f[key]=true
  f.commerce.Prompt(f.player,key)
  check(f.prompts==1,'Owned active pass prompted twice')
  item.id=0
+end
+
+for _,key in ipairs({'DoubleXP','PremiumBeam','AuraCollection','Loadouts','Finishers','DoubleSpeed','EchoBoard'})do
+ local f=fixture();f.load()
+ f.commerce.Prompt(f.player,key)
+ check(f.prompts==0 and f.urgent,'Unconfigured pass reached checkout')
+ local item=Catalog.Get(key)
+ f.studio=true;item.id=932;f.commerce.Prompt(f.player,key)
+ check(f.prompts==0,'Studio opened a pass checkout')
+ item.id=0
+end
+do
+ local aura=Catalog.Get('AuraCollection')
+ aura.id=932
+ local f=fixture()
+ f.cityglow=true;f.commerce.Prompt(f.player,'AuraCollection')
+ check(f.prompts==0,'City Glow owner prompted again')
+ f.cityglow=false;f.auraPending=true;f.clock+=4;f.commerce.Prompt(f.player,'AuraCollection')
+ check(f.prompts==0 and not f.commerce.Status(f.player).canBuyAuraCollection,'Unconfirmed aura ownership allowed checkout')
+ f.auraPending=false;f.clock+=4;f.commerce.Prompt(f.player,'AuraCollection')
+ check(f.prompts==1 and f.commerce.Status(f.player).canBuyAuraCollection,'Confirmed aura non-owner blocked')
+ aura.id=0
+end
+do
+ local pass=Catalog.Get('DoubleXP')
+ pass.id=931
+ local f=fixture(Ledger.Grant(nil,'saved','xp'))
+ f.commerce.Prompt(f.player,'DoubleXP')
+ check(f.prompts==0,'Pass prompted before ledger loaded')
+ f.load()
+ local function prompt(key)f.clock+=4;f.commerce.Prompt(f.player,key)end
+ prompt('DoubleXP')
+ check(f.prompts==0 and not f.commerce.Status(f.player).canBuyDoubleXP,'Existing inventory stranded')
+ f.xpPending=true
+ prompt('XP');f.commerce.Activate(f.player,'xp')
+ check(f.prompts==0 and f.raw.inventory.xp==1,'Unconfirmed ownership permitted XP spending')
+ f.xpPending=false
+ f.commerce.Activate(f.player,'xp')
+ check(f.raw.inventory.xp==0 and f.raw.ends.xp==1900,'XP token not usable by non-owner')
+ prompt('DoubleXP')
+ check(f.prompts==0 and not f.commerce.Status(f.player).canBuyDoubleXP,'Active XP time stranded')
+ f.now=1900
+ check(f.commerce.Status(f.player).canBuyDoubleXP,'Expired timer still blocks XP')
+ prompt('DoubleXP')
+ check(f.prompts==1 and f.passId==931,'Expired timer blocked XP checkout')
+ f.DoubleXP=true
+ f.closedPass(931)
+ prompt('XP');prompt('DoubleXP')
+ check(f.prompts==1,'Permanent XP owner prompted again')
+ local status=f.commerce.Status(f.player)
+ check(status.xpMultiplier==2 and status.permanentXP and not status.canSpendTimedXP and not status.canBuyDoubleXP,
+  'Incorrect permanent XP status')
+ check(f.deliver('overlap')=='granted' and f.raw.inventory.xp==1 and f.raw.ends.xp==1900,
+  'Permanent XP consumed an arriving receipt')
+ check(f.deliver('overlap')=='granted' and f.raw.inventory.xp==1,'Crossover receipt duplicated')
+ f.clock+=4;f.commerce.Activate(f.player,'xp')
+ check(f.raw.inventory.xp==1 and f.raw.ends.xp==1900,'Permanent owner consumed a saved boost')
+ prompt('Coins')
+ check(f.prompts==2,'XP ownership blocked unrelated coins')
+ f=fixture();f.xpPending=true
+ check(f.deliver('early')=='granted' and f.raw.inventory.xp==1 and f.raw.ends.xp==0,'Unknown ownership started an XP timer')
+ check(f.deliver('coin',102)=='granted' and f.raw.ends.coins==1900,'Unknown XP ownership blocked coins')
+ f.xpPending=false
+ check(f.deliver('early')=='granted' and f.raw.inventory.xp==1 and f.raw.ends.xp==0,'Replayed saved token started a timer')
+ f.commerce.Activate(f.player,'xp')
+ check(f.raw.inventory.xp==0 and f.raw.ends.xp==1900,'Saved XP unavailable after a negative lookup')
+ f.xpPending=true
+ check(f.deliver('early')=='granted' and f.raw.inventory.xp==0 and f.raw.ends.xp==1900,'Replay restored used token during lookup')
+ f=fixture()
+ f.conflict=function(raw)f.DoubleXP=true;return raw end
+ check(f.deliver('mid-write')=='granted' and f.raw.inventory.xp==1 and f.raw.ends.xp==0,'Ownership not sampled on transform retry')
+ f=fixture();f.xpPending=true
+ f.conflict=function(raw)f.xpPending=false;return raw end
+ check(f.deliver('confirmed')=='granted' and f.raw.inventory.xp==0 and f.raw.ends.xp==1900,'Resolved ownership not sampled on transform retry')
+ f.xpPending=true
+ check(f.deliver('confirmed')=='granted' and f.raw.inventory.xp==0 and f.raw.ends.xp==1900,'Active receipt reissued as a token')
+ pass.id=0
+end
+do
+ local pass=Catalog.Get('DoubleXP')
+ pass.id=931
+ local f=fixture({receipts={old=true}});f.load()
+ local function prompt(key)f.clock+=5;f.commerce.Prompt(f.player,key)end
+ prompt('XP');prompt('DoubleXP');prompt('XP')
+ check(f.prompts==1 and not f.commerce.Status(f.player).canBuyDoubleXP,'Pending timed prompt allowed a conflicting purchase')
+ f.closedProduct(7,102,false);f.closedProduct(7,101,true)
+ check(f.deliver('old')=='granted' and f.raw.ends.xp==0,'Positive prompt granted XP without receipt')
+ prompt('DoubleXP')
+ check(f.prompts==1,'Unrelated closure, positive hint or replay released checkout')
+ f.lost=1
+ check(f.deliver('new')=='granted' and f.raw.ends.xp==1900,'Pending timed checkout failed to activate once')
+ f.now=1900;prompt('XP')
+ check(f.prompts==2,'New durable receipt did not release checkout')
+ f.closedProduct(7,101,false);prompt('DoubleXP')
+ check(f.prompts==3,'Timed cancellation did not release checkout')
+ f.closedPass(932);prompt('XP')
+ check(f.prompts==3,'Pending permanent prompt allowed a conflicting purchase')
+ f.closedPass(931);prompt('XP')
+ check(f.prompts==4,'Pass cancellation did not release checkout')
+ f.closedProduct(7,101,false);f.promptError=true;prompt('XP');prompt('DoubleXP')
+ check(f.prompts==5,'Failed product prompt stranded checkout')
+ check(f.deliver('delayed')=='granted' and f.raw.ends.xp==1900 and f.raw.inventory.xp==1,'Delayed receipt wasted during pass checkout')
+ f.xpPending=true;f.closedPass(931);prompt('XP')
+ check(f.prompts==5,'Unverified permanent prompt allowed a timed checkout')
+ f.xpPending=false
+ f.conflict=function(raw)f.DoubleXP=true;return raw end
+ f.commerce.Activate(f.player,'xp')
+ check(f.raw.inventory.xp==1 and f.raw.ends.xp==1900,'Activation transform ignored a newly confirmed pass')
+ pass.id=0
+end
+do
+ local f=fixture();f.load()
+ Catalog.SalesEnabled=false
+ f.commerce.Prompt(f.player,'XP')
+ check(f.prompts==0 and f.urgent,'Global sales pause allowed checkout')
+ check(f.deliver('paused')=='granted' and f.raw.ends.xp==1900,'Global pause discarded a paid receipt')
+ Catalog.SalesEnabled=true;Catalog.Get('XP').saleDisabled=true;f.clock+=4
+ f.commerce.Prompt(f.player,'XP')
+ check(f.prompts==0 and f.deliver('paused2')=='granted' and f.raw.ends.xp==3700,'Disabled row checked out or discarded paid value')
+ f.clock+=4;f.commerce.Prompt(f.player,'Coins')
+ check(f.prompts==1,'Disabled row halted unrelated sales')
+ Catalog.Get('XP').saleDisabled=nil
 end
 
 -- Fail closed on duplicate pass IDs without mixing the product namespace.
@@ -189,9 +329,20 @@ if __name__=='__main__':
   run(code.replace('if not ok then return Enum.ProductPurchaseDecision.NotProcessedYet end','if false then return Enum.ProductPurchaseDecision.NotProcessedYet end'),'Precommit failure acknowledged')
   run(code.replace('elseif not success then cache[player]=nil end','elseif not success then end'),'Ambiguous failure retained an unconfirmed cache')
   run(code.replace('-- MUTATION_INSERT',"Ledger.Multiplier=function(d,kind,now)return d and d.ends and (d.ends[kind] or 0)>0 and 2 or 1 end"),'Independent expiry boundary failed')
-  run(code.replace('local id=Catalog.OfferId(item,Config.MovementPassId)',
-                   'local id=item.key=="Movement" and Config.MovementPassId or item.id; if id<=0 then id=nil end'),
+  run(code.replace('local id=Catalog.SaleId(item,Config.MovementPassId)',
+                   'local id=item.key=="Movement" and Config.MovementPassId or Catalog.SaleId(item,Config.MovementPassId); if id and id<=0 then id=nil end'),
       'Ambiguous game pass reached Roblox checkout')
-  for key in ('Movement','Spectrum','Encore','Afterimage'):
+  run(code.replace('Catalog.SaleId(item,Config.MovementPassId)','Catalog.OfferId(item,Config.MovementPassId)'),'Global sales pause allowed checkout')
+  for key in ('Movement','Spectrum','Encore','Afterimage','PremiumBeam','Loadouts','Finishers'):
    run(code.replace('Entitlements.Has'+key+'(player)','false'),'Owned active pass prompted twice')
-  run(code.replace('if item.kind=="pass" and key~="Spectrum" and key~="Movement" and key~="Encore" and key~="Afterimage" then','if false then'),'Retired pass reached checkout')
+  run(code.replace('if key=="DoubleXP" and hasXPTime(cache[player]) then','if false then'),'Existing inventory stranded')
+  route='item.boost=="xp" and not canSpendTimedXP(player)'
+  run(code.replace(route,'false'),'Permanent XP consumed an arriving receipt')
+  run(code.replace(route,'item.boost=="xp" and permanentXP(player)'),'Unknown ownership started an XP timer')
+  run(code.replace(route,'snapshot').replace('local saved\n','local snapshot='+route+'\n  local saved\n'),'Ownership not sampled on transform retry')
+  run(code.replace('not Entitlements.CanBuyAuraCollection(player)','Entitlements.HasAuraCollection(player)'),'Unconfirmed aura ownership allowed checkout')
+  run(code.replace('if kind=="xp" and not canSpendTimedXP(player) then','if false then'),'Unconfirmed ownership permitted XP spending')
+  run(code.replace('if permanentXP(player) then changed(player','if false then changed(player').replace('if pendingXP[player] or locks[player.UserId] or not canSpendTimedXP(player) then','if f.xpPending then'),'Permanent XP owner prompted again')
+  run(code.replace('if pendingXP[player] or locks[player.UserId]','if locks[player.UserId]'),'Pending timed prompt allowed a conflicting purchase')
+  run(code.replace(' and not pending.receipts[receipt.PurchaseId]',''),'Unrelated closure, positive hint or replay released checkout')
+  run(code.replace('  if kind=="xp" and not canSpendTimedXP(player) then','  if false then'),'Activation transform ignored a newly confirmed pass')

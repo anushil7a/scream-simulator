@@ -440,7 +440,7 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
     local factor=entry.isCore and wScale or (styleId=="hollow_purple" and entry.baseCurve0~=0 and wScale*.58 or wScale)
     if not entry.isCore then factor*=secondaryFit end
     b.Width0=entry.baseW0*factor
-    local taper=if styleId=="starter" then .22 elseif styleId=="firebeam" and entry.isCore then .48 else 1
+    local taper=if styleId=="starter" then .22 elseif styleId=="firebeam" and entry.isCore then .23 else .32
     b.Width1=entry.baseW1*factor*taper
    end
   end
@@ -479,6 +479,121 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
  -- A reused root becomes visible only after its new pose and style are ready.
  if vfx.root.Parent~=workspace then vfx.root.Parent=workspace end
 end
+-- A blade is two tapered, untextured ribbons sharing a shoulder. Coordinates
+-- are (fraction along the cast, radius in beam widths, angle in degrees).
+-- The tips meet the shaft at different depths, so a side view reads the same
+-- attack as a firing view. The first tier has only the needle-like core.
+local function blade(a,b,c,reach,angle,sweep,weight)
+ return {start=a,peak=b,tip=c,reach=reach,angle=math.rad(angle),sweep=math.rad(sweep),weight=weight}
+end
+local plumes={
+ -- Phase speed, axial travel, roll, then the blades in firing order.
+ [0]={speed=5,travel=0,roll=0},
+ -- Echo: one lifted, trailing barb. Harmonics: two offset rising beats.
+ {speed=4,travel=.11,roll=.12,blade(.19,.38,.51,.29,90,0,.082)},
+ {speed=6,travel=.07,roll=.17,blade(.12,.23,.39,.30,69,-22,.076),blade(.45,.56,.72,.30,109,22,.076)},
+ -- Quake opens into two outstretched prongs with swept-back points.
+ {speed=4.6,travel=.048,roll=.14,blade(.19,.65,.46,.38,45,-23,.135),blade(.19,.65,.46,.38,225,23,.135)},
+ -- Storm: an asymmetric zig-zag. The second spear comes back against the first.
+ {speed=8,travel=.065,roll=.19,blade(.14,.41,.34,.36,70,35,.098),blade(.36,.58,.85,.34,-100,-32,.135)},
+ -- Nova: the three edges of a star open from one neck toward the impact.
+ {speed=3.7,travel=.052,roll=.34,blade(.34,.76,.59,.40,90,11,.146),blade(.34,.76,.59,.40,210,11,.146),blade(.34,.76,.59,.40,330,11,.146)},
+ -- Solar: a scythe and its shorter, counterweighted return.
+ {speed=4.5,travel=.055,roll=.31,blade(.10,.42,.86,.38,120,-85,.16),blade(.23,.58,.82,.33,-54,70,.08)},
+ -- Prism: three skew facets wind round a hollow triangular cross section.
+ {speed=3.9,travel=.045,roll=.26,spin=1.22,blade(.14,.38,.80,.39,0,82,.105),blade(.14,.38,.80,.39,120,82,.105),blade(.14,.38,.80,.39,240,82,.105)},
+ -- Two separate pulses pinch in the middle, shedding mirror-image fins.
+ {speed=5.3,travel=.035,roll=.15,blade(.11,.26,.43,.39,78,26,.117),blade(.11,.26,.43,.39,258,26,.117),
+  blade(.52,.72,.89,.39,110,-26,.117),blade(.52,.72,.89,.39,290,-26,.117)},
+ -- Crown: ridged launch, tall central tine, and one long lower lance.
+ {speed=4.2,travel=.035,roll=.20,blade(.13,.30,.51,.38,22,12,.123),blade(.10,.41,.69,.42,90,0,.153),
+  blade(.13,.30,.51,.38,158,-12,.123),blade(.30,.51,.91,.34,270,8,.087)},
+ -- Counter-rotating sickles flank the helix and fold into a single point.
+ {speed=5,travel=.04,roll=.24,spin=1.65,blade(.12,.36,.72,.415,38,105,.135),blade(.12,.36,.72,.415,218,105,.135),
+  blade(.30,.60,.93,.4,122,-97,.105),blade(.30,.60,.93,.4,302,-97,.105)},
+}
+-- Confirmed damage only. Change the shape of the eight existing paired marks,
+-- never their lifetime, contact plane or the open space inside the reticle.
+local strikes={
+ {points=1,axis=1.57,turn=.09}, {points=2,axis=.9,turn=-.16},
+ {points=2,axis=0,turn=.32}, {points=2,axis=-.75,turn=-.42},
+ {points=3,axis=1.57,turn=.19}, {points=1,axis=2.5,turn=-.53},
+ {points=3,axis=.3,turn=.58}, {points=4,axis=.4,turn=-.41},
+ {points=3,axis=1.57,turn=-.25}, {points=4,axis=0,turn=.65},
+}
+local function newEdge(anchor)
+ local a,b=Instance.new("Attachment"),Instance.new("Attachment")
+ a.Name="StrokeRoot";b.Name="StrokePoint";a.Parent=anchor;b.Parent=anchor
+ local edge=Instance.new("Beam")
+ edge.Name="EnergyCut";edge.Attachment0=a;edge.Attachment1=b
+ edge.Enabled=false;edge.FaceCamera=true;edge.Segments=1
+ edge.Texture="";edge.LightEmission=.08;edge.LightInfluence=0
+ edge.Brightness=1;edge.Width1=0
+ edge.Parent=anchor
+ return edge
+end
+-- Grow the moving shoulders separately from the damage volume and the tip.
+-- Short or foreshortened casts keep the original envelope around the target.
+local shoulderGain={[0]=1,1,1,1.04,1.11,1.18,1.28,1.38,1.50,1.65,1.80}
+local function syncPlume(vfx,tier,length,width,age,tint,visible,spread,sideView)
+ local spec=plumes[tier]
+ local active=visible and length>=width*1.5
+ local count=active and 1+#spec*2 or 0
+ if not vfx.edges then
+  if not active then return end
+  vfx.edges={}
+ end
+ local edges=vfx.edges
+ if vfx.edgeCount~=count then
+  for i=#edges+1,count do edges[i]=newEdge(vfx.startAnchor) end
+  for i,edge in ipairs(edges) do edge.Enabled=i<=count end
+  vfx.edgeCount=count
+ end
+ if not active then return end
+ -- A restrained amber shadow under each leading edge separates nearby folds
+ -- even on a pale background. Both colors come solely from the equipped tint.
+ if vfx.edgeTint~=tint or vfx.edgeTier~=tier then
+  local shade=ColorSequence.new(tint:Lerp(black,.38))
+  local gold=ColorSequence.new(tint)
+  local light=ColorSequence.new(tint:Lerp(white,.43))
+  for i=1,count do
+   local edge=edges[i]
+   edge.Color=i==1 and light or i%2==0 and shade or gold
+   -- Use the width, rather than light emission, to carry the moving profile.
+   edge.Transparency=NumberSequence.new(i==1 and .12 or i%2==0 and .28 or .17)
+  end
+  vfx.edgeTint=tint;vfx.edgeTier=tier
+ end
+ local open=Style.LaunchScale(age,false)
+ local room=math.clamp((length/width-1.7)/2.3,0,1)
+ local extra=(shoulderGain[tier]-1)*room*sideView
+ local reach=width*open*(1+extra)
+ local thickness=width*open*(1+.4*extra)
+ local time=age*spec.speed
+ local wave=math.sin(time)
+ local core=edges[1]
+ core.Attachment0.Position=Vector3.zero
+ core.Attachment1.Position=Vector3.new(0,0,-length)
+ core.Width0=math.min(width*.155,Style.VisualWidth(tier*10)*.19)*open*(.91+.09*wave)*(1+.4*extra)
+ -- Coordinate in the start anchor. Negative Z follows the accepted ray.
+ for i,cut in ipairs(spec) do
+  local phase=time-cut.peak*9
+  local flex=.92+.08*math.sin(phase)
+  local shift=spec.travel*math.sin(phase)
+  local direction=(spec.spin or 0)*age*(i>2 and -1 or 1)+cut.angle+spec.roll*wave
+  local radius=reach*cut.reach*flex
+  local corner=Vector3.new(math.cos(direction)*radius,math.sin(direction)*radius,-length*(cut.peak+shift))
+  local heel=direction-cut.sweep
+  local foot=Vector3.new(math.cos(heel),math.sin(heel),0)*(radius*math.abs(cut.sweep)*.27)
+   +Vector3.new(0,0,-length*(cut.start+shift*.5))
+  local tip=Vector3.new(0,0,-length*(cut.tip+shift*.6))
+  local back,front=edges[i*2],edges[i*2+1]
+  local weight=thickness*cut.weight*(.57+.43*spread)*flex
+  back.Attachment0.Position=corner;back.Attachment1.Position=foot;back.Width0=weight
+  front.Attachment0.Position=corner;front.Attachment1.Position=tip;front.Width0=weight*.66
+ end
+end
+
 local function take(kind)
  if inUse[kind]>=limits[kind] then return end
  local part=table.remove(pool)
@@ -503,7 +618,10 @@ end
 function Visuals.Update(rig,origin,direction,length,width,color,level,reduced)
  if direction.Magnitude<.01 or length<.01 then return end
  rig.origin=origin;rig.direction=direction.Unit;rig.length=math.clamp(length,.01,110)
- rig.width=math.clamp(width,1,7);rig.color=color;rig.level=level;rig.reduced=reduced
+ -- The wire diameter is the striking core. Keep the authored lightning
+ -- paths on their own scale so a starter's thin ray still has a readable crest.
+ rig.width=math.clamp(width,.01,7);rig.color=color;rig.level=level;rig.reduced=reduced
+ rig.artWidth=math.max(rig.width,4+3*(math.clamp(level,1,100)-1)/99)
 end
 -- Accepted damage supplies a target anchor; a beam endpoint alone is not a hit.
 function Visuals.Contact(rig,position,now,sequence)
@@ -666,7 +784,7 @@ local function crowdedBeam(rig,tier,origin,dir,right,up,length,width,color,age,v
  local axis=up*sight:Dot(right)-right*sight:Dot(up)
  local phase=age*4.6
  local wave=math.sin(phase)
- local reach=math.min(width*(.215+(tier-8)*.018),length*.10)
+ local reach=math.min(width*(.30+(tier-8)*.006),length*.10)
  local lift=axis*(reach/math.max(axis.Magnitude,1))
  local stroke=math.min(width*(.040+(tier-8)*.013),length*.026)
  local along=dir*length
@@ -676,23 +794,58 @@ local function crowdedBeam(rig,tier,origin,dir,right,up,length,width,color,age,v
   if tier==8 then
    -- Opposing crests pass in sequence.
    local center=.5-side*.13+.045*wave
-   start=origin+along*(center-.105)
+   start=origin+along*(center-.19)
    corner=origin+along*center+edge
-   tip=origin+along*(center+.065)
+   tip=origin+along*(center+.19)
   elseif tier==9 then
    -- A single broad shoulder sweeps to a long point.
-   start=origin+along*(.28+.075*wave)
+   start=origin+along*(.14+.055*wave)
    corner=origin+along*(.415+.085*wave)+edge
-   tip=origin+along*(.716+.072*wave)
+   tip=origin+along*(.946+.044*wave)
   else
    -- Two crossed strokes with hooked tails.
-   start=origin+along*(.22+.04*wave)
+   start=origin+along*(.11+.04*wave)
    corner=origin+along*(.39+.066*wave)+edge
-   tip=origin+along*(.67+.066*wave)-edge*.85
+   tip=origin+along*(.85+.066*wave)-edge*.85
   end
   line(rig,start,corner,stroke,color,.17,Enum.Material.SmoothPlastic,nil,Enum.PartType.Block)
-  line(rig,corner,tip,stroke*.54,color,.34,Enum.Material.SmoothPlastic,nil,Enum.PartType.Block)
-  if side==1 then line(rig,origin,origin+along,Style.VisualWidth(rig.level)*.10,color,.12) end
+  line(rig,corner,tip,stroke*.62,color,.22,Enum.Material.SmoothPlastic,nil,Enum.PartType.Block)
+  -- Leave the silhouette to the folds. A narrow filament connects the
+  -- accepted endpoints without filling in the forks or obscuring the taper.
+  if side==1 then line(rig,origin,origin+along,Style.VisualWidth(rig.level)*.021,color,.36) end
+ end
+end
+-- Three strokes and the spine already cost four slots at distance. Reuse those
+-- slots for a side-readable glyph instead of adding detail to a crowded scene.
+-- Each stroke is (along, across, along, across) in fractions of length/reach.
+local silhouettes={
+ {{.18,0,.36,1},{.36,1,.51,0},{.36,1,.26,.33}}, -- single barb
+ {{.11,0,.25,1},{.25,1,.37,0},{.45,0,.60,1}}, -- rising echoes
+ {{.28,0,.62,1},{.28,0,.62,-1},{.12,0,.28,0}}, -- fork
+ {{.13,0,.48,1},{.48,1,.36,-1},{.36,-1,.75,0}}, -- bolt
+ {{.42,0,.28,1},{.42,0,.28,-1},{.42,0,.81,.58}}, -- nova
+ {{.15,0,.35,1},{.35,1,.78,.22},{.35,1,.54,.21}}, -- sickle
+ {{.22,-.53,.47,1},{.47,1,.77,-.53},{.77,-.53,.22,-.53}}, -- prism
+ {{.14,0,.30,1},{.30,1,.66,-1},{.66,-1,.84,0}}, -- opposing fins
+ {{.17,0,.32,1},{.32,1,.84,0},{.28,-1,.84,0}}, -- lance
+ {{.17,-.83,.36,1},{.36,1,.61,-1},{.61,-1,.81,.83}}, -- helix
+}
+local function compactBeam(rig,tier,axis,crowd)
+ local origin,along,color=rig.origin,rig.direction*rig.length,rig.color
+ local lift=axis.Unit*math.min(rig.width*.30,rig.length*.13)
+ local stroke=math.min(rig.width*.053,rig.length*.026)
+ local function mark(a,b,c,d)
+  line(rig,origin+along*a+lift*b,origin+along*c+lift*d,stroke,color,.24,Enum.Material.SmoothPlastic,nil,Enum.PartType.Block)
+ end
+ local profile=silhouettes[tier]
+ mark(table.unpack(profile[1]))
+ mark(table.unpack(profile[2]))
+ line(rig,origin,origin+along,math.min(stroke*1.4,Style.VisualWidth(rig.level)*.095),color,.21)
+ mark(table.unpack(profile[3]))
+ if crowd then
+  -- A short, attached heel keeps the same five slots on entry and exit.
+  local leg=profile[1]
+  mark(leg[3],leg[4],leg[3]+.045,leg[4]*.52)
  end
 end
 local function nearRenderedSegment(rig,point,radius)
@@ -701,19 +854,125 @@ local function nearRenderedSegment(rig,point,radius)
  local separation=offset-rig.direction*along
  return separation:Dot(separation)<=radius*radius
 end
+-- Two camera-facing sections describe the actual diameter, including the
+-- terminal taper. The brighter, narrower current moves INSIDE that boundary.
+-- Mount on an existing pooled Part and release before its owner is recycled.
+local function newShaft(anchor)
+ local shaft={instances={}}
+ local function make(class,name)
+  local item=Instance.new(class)
+  item.Name=name
+  item.Parent=anchor
+  table.insert(shaft.instances,item)
+  return item
+ end
+ local function ribbon(name,a,b)
+  local beam=make("Beam",name)
+  beam.Attachment0=a;beam.Attachment1=b
+  beam.FaceCamera=true;beam.LightInfluence=0;beam.LightEmission=.04
+  beam.Brightness=1;beam.Segments=1;beam.Texture=""
+  return beam
+ end
+ local a,m,b=make("Attachment","Mouth"),make("Attachment","Taper"),make("Attachment","Tip")
+ local hot=make("Attachment","Current")
+ shaft.body=ribbon("VoiceCore",a,m)
+ shaft.tip=ribbon("VoiceTip",m,b)
+ shaft.flare=ribbon("ChargeFront",hot,b)
+ shaft.tail=ribbon("ChargeTail",a,make("Attachment","CurrentEnd"))
+ shaft.flare.Segments=4
+ shaft.tail.Segments=4
+ shaft.tip.Width1=0
+ shaft.flare.Width1=0
+ shaft.body.Segments=14
+ return shaft
+end
+-- Cache a moving pair of crests. The first and last keys soften the muzzle
+-- and the point where the core narrows, even with motion turned off.
+local currents={}
+local function flow(phase)
+ local frame=math.floor(phase*24)
+ if not currents[frame] then
+  local keys={}
+  for i=0,14 do
+   local f=i/14
+   local crest=.5+.5*math.cos((f*2.15-frame/24)*math.pi*2)
+   local opacity=(.035+.59*crest^3)*math.min(1,f*6.1,(1-f)*4.1)
+   keys[i+1]=NumberSequenceKeypoint.new(f,1-opacity)
+  end
+  currents[frame]=NumberSequence.new(keys)
+ end
+ return currents[frame]
+end
+local function syncShaft(rig,origin,dir,length,age,quiet,thin,viewer)
+ local shaft=rig.shaft
+ if rig.used==0 then return end
+ if not shaft then shaft=newShaft(rig.parts[1]);rig.shaft=shaft end
+ local diameter=rig.width
+ local color=rig.color
+ if shaft.tint~=color then
+  local shade=color:Lerp(black,.07)
+  shaft.body.Color=ColorSequence.new(shade,color)
+  shaft.tip.Color=ColorSequence.new(color,color:Lerp(white,.36))
+  local current=ColorSequence.new(color:Lerp(white,.25))
+  shaft.flare.Color=current;shaft.tail.Color=current
+  shaft.tint=color
+ end
+ local offset=viewer-origin
+ local headOn=offset:Dot(offset)-offset:Dot(dir)^2<(diameter*1.35)^2
+ local moving=not (quiet or thin or headOn) and length>diameter*1.5
+ local phase=age*(1.3+Style.Tier(rig.level)*.044)%1
+ local alpha=if headOn then .71 elseif moving then .53 else .46
+ if shaft.alpha~=alpha then
+  if not moving then shaft.body.Transparency=flow(.35) end
+  shaft.tip.Transparency=NumberSequence.new(.985,.94)
+  -- Roblox can sort the two translucent ribbons on opposite sides of
+  -- the lightning. Hide both cut edges inside a feathered overlap.
+  local peakAlpha=if moving then .07 else alpha
+  shaft.flare.Transparency=NumberSequence.new({
+   NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.25,peakAlpha),
+   NumberSequenceKeypoint.new(1,if moving then .29 else .77)})
+  shaft.tail.Transparency=NumberSequence.new({
+   NumberSequenceKeypoint.new(0,if moving then .21 else .78),
+   NumberSequenceKeypoint.new(.75,peakAlpha),NumberSequenceKeypoint.new(1,1)})
+  shaft.alpha=alpha
+ end
+ shaft.body.Enabled=true;shaft.tip.Enabled=true
+ shaft.body.Width0=diameter;shaft.body.Width1=diameter
+ shaft.tip.Width0=diameter
+ shaft.body.Attachment0.WorldPosition=origin
+ shaft.body.Attachment1.WorldPosition=origin+dir*(length*.88)
+ shaft.tip.Attachment1.WorldPosition=origin+dir*length
+ -- The bright body is a pair of intersecting tapers. Its widest point
+ -- sweeps along the shot. Only narrow wave crests light up the full edge.
+ if moving then shaft.body.Transparency=flow(phase) end
+ local rhythm=if moving then math.sin(age*(5.1+Style.Tier(rig.level)*.21)) else 0
+ local peak=.46+.18*rhythm
+ local hot=diameter*(.87+.11*rhythm)
+ local blend=.09
+ shaft.flare.Attachment0.WorldPosition=origin+dir*(length*(peak-blend))
+ shaft.tail.Attachment1.WorldPosition=origin+dir*(length*(peak+blend))
+ shaft.flare.Width0=hot;shaft.tail.Width1=hot
+ shaft.tail.Width0=diameter*(.26-.09*rhythm)
+ shaft.flare.Enabled=true;shaft.tail.Enabled=true
+end
+local function releaseShaft(rig)
+ if not rig.shaft then return end
+ for _,item in ipairs(rig.shaft.instances) do item:Destroy() end
+ rig.shaft=nil
+end
 function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,suppressSecondary,guardCamera,avatar,ownCast)
  if not rig.origin then return end
  local distance=(viewer-rig.origin).Magnitude
  -- Protect the camera and the local silhouette when an incoming beam crosses either.
  if guardCamera and distance<=Style.DrawDistance and not (reduced or rig.reduced or contactReduced) then
   local margin=rig.proximityQuiet and .75 or 0
-  local avatarRadius=rig.width*.5+1
+  local avatarRadius=rig.artWidth*.5+1
   if avatar and not suppressSecondary and distance<=Style.FarDistance and Style.Tier(rig.level)>=8 then
    -- Retain the finale's conservative defender clearance even with narrower ribbons.
-   local ribbonRadius=rig.width*1.23
+   local ribbonRadius=rig.artWidth*1.23
    avatarRadius=math.max(avatarRadius,ribbonRadius)
   end
-  rig.proximityQuiet=nearRenderedSegment(rig,viewer,rig.width+margin)
+  rig.proximityQuiet=nearRenderedSegment(rig,viewer,rig.artWidth+margin)
    or (avatar~=nil and nearRenderedSegment(rig,avatar,avatarRadius+margin))
   reduced=rig.proximityQuiet
  else
@@ -726,7 +985,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
  local zoomedOut=distance>Style.DrawDistance and avatar and (rig.origin-avatar).Magnitude<=Style.FarDistance
  if distance<=Style.DrawDistance or zoomedOut then
   local spec=Style.Detail(rig.level,reduced or rig.reduced or contactReduced,distance)
-  local origin,dir,length,width,color=rig.origin,rig.direction,rig.length,rig.width,rig.color
+  local origin,dir,length,width,color=rig.origin,rig.direction,rig.length,rig.artWidth,rig.color
   local basis=CFrame.lookAt(origin,origin+dir,math.abs(dir.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
   local right,up=basis.RightVector,basis.UpVector
   local age=now-rig.born;local tier=spec.tier
@@ -745,14 +1004,25 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local crowdedSignature=crowdedHigh and length>=1
   local launchCollar=quietCollar or (crowdedHigh and length<1)
   local casterProfile=ownCast and tier>0 and distance<=Style.FarDistance and length>=1
-  local spread=1
-  if casterProfile and not quiet then
+  local compactAxis
+  if isRoblox and tier>0 and not (zoomedOut or casterProfile or crowdedSignature or rig.proximityQuiet)
+   and (quiet or not detailed or suppressSecondary) and length>=width*1.5 then
+   local sight=viewer-origin
+   local axis=up*sight:Dot(right)-right*sight:Dot(up)
+   -- At grazing angles the glyph would mask the incoming attack. Keep the
+   -- existing end-on collar instead of normalizing a degenerate axis.
+   if axis.Magnitude>math.max(width,distance*.17) then compactAxis=axis end
+  end
+  local spread,sideView=1,0
+  if not quiet and (casterProfile or (tier>=3 and detailed and not suppressSecondary)) then
    local sightline=origin+dir*(length*.5)-viewer
    local alignment=sightline.Magnitude>.001 and dir:Dot(sightline.Unit) or 0
-   local projectedLength=length*math.sqrt(math.max(0,1-alignment*alignment))
-   spread=math.clamp(projectedLength/(width*3),0,1)
+   local transverse=math.sqrt(math.max(0,1-alignment*alignment))
+   local projectedLength=length*transverse
+   sideView=math.clamp((transverse-.12)/.58,0,1)
+   if casterProfile then spread=math.clamp(projectedLength/(width*3),0,1) end
   end
-  if launchCollar and not casterProfile then
+  if launchCollar and not casterProfile and not compactAxis then
    local collarRadius=visualWidth*.25*.72
    local offset=math.min(length*.2,.7)
    local span=math.min(length-offset,if tier==8 then .45 elseif tier==9 then .7 else 1.15)
@@ -769,7 +1039,9 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,origin+dir*offset,origin+dir*(offset+span),collarRadius,color,.42,Enum.Material.SmoothPlastic)
    end
   end
-  if casterProfile then
+  if compactAxis then
+   compactBeam(rig,tier,compactAxis,detailed)
+  elseif casterProfile then
    casterContour(rig,tier,origin,dir,right,up,length,width,radius,color,age,quiet,spread)
   elseif crowdedSignature then
    crowdedBeam(rig,tier,origin,dir,right,up,length,width,color,age,viewer)
@@ -779,7 +1051,8 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,origin,finish,radius*.72,color,.83,Enum.Material.SmoothPlastic)
    end
    line(rig,origin,finish,radius*.42,color,.48,Enum.Material.SmoothPlastic)
-   line(rig,origin,finish,radius*.13,color:Lerp(white,.35),.45)
+   -- The starter has no outer folds. Keep its still spine visible at phone size.
+   line(rig,origin,finish,radius*.13,color:Lerp(white,.35),tier==0 and .12 or .45)
    line(rig,finish-dir*math.min(length,.12),finish,radius*.34,color,.78,Enum.Material.SmoothPlastic)
   else
    if not launchCollar then
@@ -797,7 +1070,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     line(rig,finish-dir*math.min(length,.12),finish,radius*.8,color,.55)
    end
   end
-  if not casterProfile and detailed and not crowdedSignature then
+  if not casterProfile and detailed and not crowdedSignature and not compactAxis then
    -- Thin axial ignition streak, never a launch sphere.
    line(rig,origin,origin+dir*math.min(length,1.5),radius*.12,color,.18,Enum.Material.SmoothPlastic)
   end
@@ -870,7 +1143,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local thickness=math.min(.42,width*.060,length*.068)
     local railAlpha=.22
     if casterProfile then
-     thickness*=.56+.17*spread
+     thickness=math.min(.275,thickness*(.56+.17*spread))
      railAlpha=.40+.16*(1-spread)
     end
     if rig.helixTint~=color then
@@ -998,17 +1271,26 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    local backThickness=quietContact and .18 or .2-.08*progress
    local coreThickness=quietContact and .1 or .12-.07*progress
    local coreColor=color:Lerp(white,quietContact and .3 or .2+.55*heat)
+   local strike=ownCast and not quietContact and strikes[tier]
    -- Short outward strokes differ from traveling collars. Offset them from the
    -- root's body depth; quiet strokes stay still without screen/camera effects.
    for i=1,count do
     local angle=(i-.5)*math.pi*2/count
     local radial=contactRight*math.cos(angle)+contactUp*math.sin(angle)
     local from=center+radial*inner;local to=center+radial*extent
+    if strike then
+     local curl=strike.turn*(1-.6*ease)
+     if tier==10 and i%2==0 then curl=-curl end
+     local reach=.74+.26*math.cos((angle-strike.axis)*strike.points)
+     local tip=angle+curl
+     to=center+(contactRight*math.cos(tip)+contactUp*math.sin(tip))*(inner+(extent-inner)*reach)
+    end
     line(rig.contact,from,to,backThickness,contactShadow,quietContact and .15 or .1+fade*.82,Enum.Material.SmoothPlastic,"contact")
     line(rig.contact,from-contactDir*.12,to-contactDir*.12,coreThickness,coreColor,quietContact and .3 or .05+fade*.9,Enum.Material.Neon,"contact")
    end
   end
   if isRoblox then
+   syncShaft(rig,origin,dir,length,age,quiet,suppressSecondary or not detailed,viewer)
    local styleSpec=Style.StyleForLevel(rig.level)
    local accent=color:Lerp(white,.32)
    if quiet then
@@ -1016,12 +1298,19 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    else
     -- Keep the moving core beneath the finale without washing out its rails.
     syncVfx(rig,origin,finish,dir,length,width,distance,styleSpec,suppressSecondary,age,casterProfile and tier==10)
+    if rig.vfx then
+     syncPlume(rig.vfx,tier,length,width,age,color,detailed and not suppressSecondary,spread,sideView)
+    end
    end
    local hasVfx=not quiet and rig.vfx~=nil
+   -- Keep a glint for the fallback, but let the pointed ribbon finish the
+   -- shot. The old fire-beam spine left a rounded end behind the tip.
+   local tapered=hasVfx and (rig.vfx.edgeCount or 0)>0
+   local fineTip=tapered and casterProfile
    local detailTint=rig.used>5 and color:Lerp(accent,.35)
    for i=1,rig.used do
     local p=rig.parts[i]
-    if crowdedSignature or casterProfile and (i==1 or i==2 or i==(quiet and 4 or 5)) then
+    if crowdedSignature or casterProfile and (i==1 or i==2 or i==(quiet and 4 or 5)) or compactAxis then
      p.LocalTransparencyModifier=0
     elseif i==1 and zoomedOut then
      -- At this scale the inner filament alone can be narrower than one pixel.
@@ -1036,12 +1325,15 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      if i>semanticCollarEnd and (not helixFirst or i<helixFirst or i>helixLast) then p.Color=detailTint end
      p.LocalTransparencyModifier=0
     elseif i==2 then
-     p.Color=color;p.LocalTransparencyModifier=.35
+    p.Color=color;p.LocalTransparencyModifier=quiet and tier==0 and 0 or .35
     elseif i==3 then
      p.Color=color:Lerp(white,.15)
-     p.LocalTransparencyModifier=if not hasVfx then .1 elseif high and detailed and not casterProfile and not launchCollar then .58 else .25
+     -- Hand the full-detail core to the tip-tapered ribbon. Preserve a faint
+     -- spine for angles where a camera-facing ribbon is nearly edge-on.
+     p.LocalTransparencyModifier=if not hasVfx then .1 elseif fineTip then .94 elseif tapered and not high then .78
+      elseif high and detailed and not casterProfile and not launchCollar then .58 else .25
     elseif i==4 then
-     p.Color=accent;p.LocalTransparencyModifier=.2
+     p.Color=accent;p.LocalTransparencyModifier=if fineTip then .94 else .2
     elseif i==5 then
      p.Color=color;p.LocalTransparencyModifier=.2
     end
@@ -1054,6 +1346,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    end
   end
  elseif isRoblox then
+  releaseShaft(rig)
   destroyVfx(rig)
  end
  for i=#rig.parts,rig.used+1,-1 do release(rig.parts[i]);rig.parts[i]=nil end
@@ -1062,6 +1355,7 @@ end
 function Visuals.Destroy(rig)
  if not live[rig] then return end
  live[rig]=nil
+ releaseShaft(rig)
  local vfx=rig.vfx
  if vfx and not spareVfx[vfx.styleId] then
   for _,entry in ipairs(vfx.emitters) do entry.inst:Clear() end

@@ -243,8 +243,9 @@ def build(source, baseline):
     head = head[:start] + VIEW + head[head.index(' local task=', start):]
     client = (ROOT / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8-sig')
     helpers = client[client.index('local function frame(parent,'):client.index('-- Presentation only: no subscriptions,')]
-    card_end = 'function academy.menuContentWidth(' if 'function academy.menuContentWidth(' in client else 'local function info(text,'
-    card = client[client.index('local function card(height)'):client.index(card_end)]
+    # Extract only the card constructor, excluding unrelated tester panel methods.
+    start = client.index('local function card(height)')
+    card = client[start:client.index('\nend\n', start) + len('\nend\n')]
     head = head[:head.index(' local ui={')] + UI.replace('CLIENT_HELPERS', helpers).replace('CLIENT_CARD', card)
     old = (head + baseline[:baseline.index('function Shop.ColorMixer(')] + TAIL).replace('local function fixture()', 'local function baseline()', 1)
     return old + head[head.index('local function fixture()'):] + source[:source.index('function Shop.ColorMixer(')] + TAIL + CHECKS
@@ -276,6 +277,8 @@ def main():
     # Approved movement copy changes are unrelated to boost-state layout invariance.
     baseline = baseline.replace("Chain jumps and rolls through the safe city", "Chain jumps and dodges through the safe city")
     baseline = baseline.replace("Standard movement rules apply inside the PvP arena.", "Standard movement rules apply in PvP areas.")
+    # Missing IDs do not imply a forthcoming release. Keep the price and button-state checks identical.
+    baseline = baseline.replace("COMING SOON", "UNAVAILABLE")
     run(source, baseline)
     if args.negative_controls:
         cases = [

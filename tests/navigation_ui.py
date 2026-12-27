@@ -186,6 +186,7 @@ local UDim2={fromOffset=function(...)return {...} end}
 local viewport,touch,tracked,devPanel={},true,{Position={Y={Offset=0}}},{Visible=false}
 local showQuest,gameplayVisible=true,true
 local data={level=9}
+local localFlightTools=false
 local Config={GetQuest=function()return nil end}
 local mode,compact,distance='Arrived',true,8
 local health,state=265,'Moving'
@@ -234,11 +235,20 @@ local function check(text)
  assert(academy.guideText.Text==text, 'Guide showed '..academy.guideText.Text..' instead of '..text)
  n+=1
 end
-check("Requires Lv 10")
+check("Hit boss to join")
 academy.refreshCompactObjective(false,0,serverNow)
-assert(academy.compactObjective.Text=="Requires Lv 10\nClear guide","Compact boss guide lost the level requirement")
+assert(academy.compactObjective.Text=="Hit boss to join\nClear guide","Compact boss guide blocked an early fight")
 academy.refreshCompactObjective(true,0,serverNow)
-assert(academy.compactObjective.Text=="CLEAR\nLv 10+","Tight boss guide lost the level requirement")
+assert(academy.compactObjective.Text=="CLEAR\nHit boss","Tight boss guide blocked an early fight")
+data.testSession=true
+check("Rejoin to fight")
+data.testBeamDamageAvailable=true
+check("Hit boss to join")
+data.testBeamDamageAvailable=nil
+localFlightTools=true
+check("Hit boss to join")
+data.testSession=false
+localFlightTools=false
 data.level=10
 check("Hit boss to join")
 academy.refreshCompactObjective(true,0,serverNow)
@@ -267,9 +277,11 @@ academy.refreshCompactObjective(true,voiceCooldown,serverNow,false,voiceActive)
 assert(academy.compactObjective.Text=="CLEAR\nAttack","Tight guide hid the incoming targeted strike")
 markers={{Name='Hazard',IsA=function(_,class)return class=='Part' end,
  CFrame={PointToObjectSpace=function(_,pos)return pos end},Shape={Name='Block'},Size={X=8,Z=24}}}
+data.level=1
 check("Whispering Metronome · Lv 10\nLeave the sweep lane")
 academy.refreshCompactObjective(false,voiceCooldown,serverNow,false,voiceActive)
 assert(academy.compactObjective.Text=="Move clear\nClear guide","Compact guide hid how to react")
+data.level=10
 -- Feed the bearing from the encounter classifier through both actual compact guide layouts.
 local committedHint=academy.committedBossHint
 for _,bearing in ipairs({"left","right","ahead","behind","ahead-left","ahead-right","back-left","back-right"}) do
@@ -387,7 +399,7 @@ health,state=nil,"Moving"
 check("Boss unavailable")
 health,state=0,"Defeated"
 data.level=9
-check("Requires Lv 10")
+check("Returns in 1s")
 mode,compact,distance="Follow the markers",true,42
 check("Follow markers · 42 studs")
 stepCue="Ahead left"
@@ -444,8 +456,10 @@ if '--negative-controls' in sys.argv:
  check_arrival(render,'Reward cooldown 209s',compact_source.replace('rewardDeadline>serverNow','rewardDeadline<serverNow'))
  check_arrival(render,'Guide showed Returns in 0s instead of Boss defeated',compact_source.replace('deadline>serverNow','deadline>=serverNow'))
  check_arrival(render,'Guide showed Returns in 2s instead of Returns in 3s',compact_source.replace('math.ceil(deadline-serverNow)','math.floor(deadline-serverNow)'))
- check_arrival(render,'Compact boss guide lost the level requirement',
+ check_arrival(render,'Compact boss guide blocked an early fight',
   compact_source.replace('and selection.kind=="boss" and target','and false and target'))
+ check_arrival(render,'instead of Rejoin to fight',
+  compact_source.replace('if data.testSession and not localFlightTools and data.testBeamDamageAvailable~=true then', 'if false then'))
  check_arrival(render,'Incoming attack',
   compact_source.replace('if not shielded and phase=="Windup"','if false and phase=="Windup"'))
  check_arrival(render,'Reward cooldown 209s',

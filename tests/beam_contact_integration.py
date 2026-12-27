@@ -36,6 +36,7 @@ p.CharacterRemoving={}
 local function setSprint()end
 local function cancelCapture()end
 local academy={beamViewerPosition=function()return root.Position end}
+local Config={VoiceCombat=require('../src/ReplicatedStorage/Shared/VoiceCombat')}
 local sustainedBeams=__MANAGER_INIT__
 workspace.GetServerTimeNow=function()return clock end
 workspace.CurrentCamera={CFrame={Position=Vector3.zero}}
@@ -53,7 +54,8 @@ local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 o
 academy.testToolsAllowed=function()return true end;academy.incomingHit={}
 local legacy=Color3.fromRGB(146,226,181)
 local base=Color3.fromRGB(255,203,99)
-local Config={Auras={Gold=base,Mint=legacy},GetSound=function()return nil end}
+Config.Auras={Gold=base,Mint=legacy}
+Config.GetSound=function()return nil end
 local engineTypeof=typeof
 local function typeof(v)
  if type(v)=='table' and type(v.R)=='number' and type(v.G)=='number' and type(v.B)=='number' then return 'Color3' end
@@ -644,6 +646,10 @@ frame(1/30)
 local danger=sustainedBeams.entries[124]
 check(danger and #danger.visual.parts==4 and not sustainedBeams.entries[101],
  'Incoming packet at capacity did not show the beam crossing the defender')
+send('SustainedBeam',vec(r.X,r.Y+1.5,r.Z-15),8,'Gold',Vector3.zAxis,30,.52,nil,1)
+frame(1/30)
+check(sustainedBeams.entries[8] and #sustainedBeams.entries[8].visual.parts==4 and sustainedBeams.entries[124]==danger
+ and not sustainedBeams.entries[102] and sustainedBeams.count==Beams.Limit,'Head-height packet lost in a crowd')
 check(sustainedBeams.entries[p.UserId]==crowdedOwn and #crowdedOwn.visual.contact.parts==16,
  'Incoming admission hid the local beam or confirmed hit')
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
@@ -779,10 +785,10 @@ def main():
             assert client.count(fragment) == 1
             run(client.replace(fragment, fragment.replace(old, new)), visual, expected)
         for old, new, expected in [
-            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition)',
+            ('sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy,p.UserId,academy.beamViewerPosition,Config.VoiceCombat.InBeam)',
              'sustainedBeams.new(createOwnedBeam,BeamVisuals.Update,BeamVisuals.Destroy)',
              'Client did not prioritize its own beam at capacity'),
-            (',p.UserId,academy.beamViewerPosition)', ',p.UserId)',
+            (',p.UserId,academy.beamViewerPosition,Config.VoiceCombat.InBeam)', ',p.UserId)',
              'Incoming packet at capacity did not show the beam crossing the defender'),
             ('hitText.BackgroundTransparency=.08', 'hitText.BackgroundTransparency=1', 'Combat cue lost its contrast backing'),
             ('hitText.AutomaticSize=Enum.AutomaticSize.X', 'hitText.AutomaticSize=nil', 'Combat cue must fit its text'),

@@ -58,7 +58,7 @@ do
    local delivery=s.data.quests.delivery
    return {coins=s.data.coins,claimed=delivery and delivery.claimed,owned=s.data.megaphoneOwned,equipped=s.data.megaphoneEquipped}
   elseif mode=="boss" then
-   local b=assert(bosses and bosses.bosses[1])
+   local b=assert(bosses and bosses:List(p)[1],"Missing participant's encounter")
    local target=b.center+Vector3.new(0,0,13)
    s.data.level=b.spec.level;s.protectedUntil=0;s.dodgingUntil=0;s.knockedUntil=0
    h.MaxHealth=Config.HealthForLevel(b.spec.level);h.Health=h.MaxHealth
@@ -70,7 +70,7 @@ do
   elseif mode=="damage" then
    -- Controlled call into real BossService and the private summary sender.
    -- This checks real server HP/replication/HUD, NOT aiming, power, or beam protocol.
-   local b=bosses.bosses[1];local now=os.clock()
+   local b=assert(bosses:List(p)[1],"Missing participant's encounter");local now=os.clock()
    local actual=bosses:Hit(b,p,73,now)
    assert(actual>0,"Run boss mode and stay in the arena")
    recordDamage(p,s,now,actual)

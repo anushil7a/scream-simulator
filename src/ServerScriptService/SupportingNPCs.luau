@@ -19,7 +19,7 @@ NPCs.Roster={
  {index=904,name="Archivist Lyra",role="Local",x=-290,z=65,lookX=-270,lookZ=65,concept="NPC-09",shirt={30,112,117},hair={163,184,202},kind="archivist",action="Cataloguing resonance notes",lines={
   "The training pads are north of here. Start with the lowest recommendation and learn the red strike warning.",
   "New beams unlock as you level. Check Beams when you reach each ten-level milestone.",
-  "Open the full Map for all five boss rings and their required levels. Step into a ring and land a beam when you want to join."}},
+  "The full Map shows all seven boss rings and their reward levels. Step into a ring and hit the boss with a beam at any level."}},
 }
 local map10Directions={
  [901]="Want a music task? Open Quests and select Guide on the one you choose. The guide won't start on its own.",
@@ -36,6 +36,8 @@ function NPCs.AtHome(original,home)
  spec.lines[1]=map10Directions[spec.index] or spec.lines[1]
  if spec.index==901 then
   spec.lines[2]="Eric has a crowd task. Look for him in the Quests panel when you're ready."
+ elseif spec.index==903 then
+  spec.lines[2]="Looking for a sprint task? Find the Boardwalk runner on the west promenade."
  end
  return spec
 end
@@ -52,7 +54,8 @@ function NPCs.Dress(bot,spec,accessory)
  for _,name in ipairs({"Torso","Left Arm","Right Arm"}) do model:FindFirstChild(name).Color=color end
  -- Remove only generated cosmetic headwear/apron from these new residents.
  for _,item in ipairs(model:GetChildren()) do
-  if item.Name=="Hair" or item.Name=="CurlyHair" or item.Name=="Cap" or item.Name=="CapBrim" or item.Name=="HeadphoneEar" or item.Name=="HeadphoneBand" or item.Name=="GlassesLens" or item.Name=="GlassesBridge" or item.Name=="VendorApron" or item.Name=="Jacket" then item:Destroy() end
+  if item.Name=="Hair" or item.Name=="CurlyHair" or item.Name=="Cap" or item.Name=="CapBrim" or item.Name=="Beanie" or item.Name=="BeanieBand"
+   or item.Name=="HeadphoneEar" or item.Name=="HeadphoneBand" or item.Name=="HeadphoneYoke" or item.Name=="GlassesLens" or item.Name=="GlassesBridge" or item.Name=="VendorApron" or item.Name=="Jacket" then item:Destroy() end
  end
  local function add(target,name,size,offset,c)
   return accessory(model,target,name,V(table.unpack(size)),CFrame.new(table.unpack(offset)),c,Enum.Material.SmoothPlastic)

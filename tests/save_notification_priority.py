@@ -27,6 +27,7 @@ local sessions={[p]=s};p.Parent=true;p.UserId=7
 function p:GetAttribute()return 10 end;function p:SetAttribute()end
 s.data.level=10;s.data.xp=0;s.voice={nextCast=0};s.canSave=true;s.nextDodge=0;s.protectedUntil=0
 Config.XPToNext=function()return 100 end;Config.GetDeliveryStop=function()end
+Config.StyleKit=require('../src/ReplicatedStorage/Shared/StyleKit')
 Config.HealthForLevel=function()return 100 end
 local function parts()end
 local Soccer={Status=function()end};local QuestGuide={Step=function()end}
@@ -37,7 +38,7 @@ local Entitlements={HasSpectrum=function()return false end,HasMovement=function(
  HasSignalDeck=function()return false end,HasCityCrest=function()return true end,
  HasPulseFrame=function()return true end,HasRouteLights=function()return false end,
  HasHarborBadge=function()return false end,HasSprintRibbon=function()return true end}
-local Access={IsAuthorized=function()return false end};local game={}
+local Access={IsAuthorized=function()return false end,HasPrompt=function()return false end};local game={}
 local RunService={IsStudio=function()return false end}
 Commerce.Status=function()return {} end
 os.time=function()return 1000 end

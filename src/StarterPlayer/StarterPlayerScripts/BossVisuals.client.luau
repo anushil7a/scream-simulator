@@ -10,7 +10,7 @@ if stopped then return end
 local Catalog=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossCatalog"))
 if stopped then return end
 local specs={};for _,spec in ipairs(Catalog.Entries) do specs[spec.id]=spec end
-local Motion=require(script.Parent:WaitForChild("BossPose"))
+local Motion=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BossPose"))
 if stopped then return end
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")

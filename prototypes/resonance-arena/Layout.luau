@@ -1,8 +1,15 @@
 -- Authored geometry shared by the standalone draft and guarded combat preview.
-local hall={x=0,z=0,width=790,depth=760}
+local hall={x=0,z=0,width=460,depth=562}
 local halfWidth,halfDepth=hall.width/2,hall.depth/2
+-- Preserve the full entrance pocket. Stagger the wings beyond the center
+-- records to open two crossings without shrinking any cover or record.
+local approachZ=halfDepth-145
 local Layout={
  Hall=hall,
+ ApproachZ=approachZ,
+ GalleryZ=-40,
+ CrossingZ=68,
+ OuterGroove=54,
  Practice={x=0,z=halfDepth+172,width=72,depth=48,railHeight=12},
  PracticeEntry={x=0,z=halfDepth+164},
  Combat={minX=-halfWidth+2,maxX=halfWidth-2,minZ=-halfDepth+2,maxZ=halfDepth-2,minY=0,maxY=16},
@@ -20,8 +27,9 @@ local function cover(x,z,width,height,depth)
 end
 -- Full-size cover from the original center bay. Four staggered cabinets per
 -- surrounding bay leave cross routes clear and give short beams useful cover.
-for _,x in {-226,0,226} do
- for _,z in {-224,0,224} do
+for _,x in {-133,0,133} do
+ local rows=x==0 and {-145,0,approachZ} or {-168,0,156}
+ for _,z in rows do
   table.insert(Layout.Bays,{x=x,z=z})
   for _,side in {-1,1} do
    for _,endSide in {-1,1} do
@@ -33,7 +41,7 @@ for _,x in {-226,0,226} do
 end
 for _,side in {-1,1} do
  cover(side*28,halfDepth-54,13,10,5)
- for _,z in {-112,112} do cover(side*334,z,13,10,5) end
+ for _,z in {-86,86} do cover(side*(halfWidth-61),z,13,10,5) end
 end
 function Layout.Contains(deck,position)
  return math.abs(position.X-deck.x)<=deck.width/2 and math.abs(position.Z-deck.z)<=deck.depth/2

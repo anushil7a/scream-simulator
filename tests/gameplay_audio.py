@@ -124,20 +124,23 @@ interaction:SetContext(true,false,true)
 check(interaction:Play("MenuClick",60),"Packaged menu cue did not play without a mic")
 local click=nodes[#nodes]
 check(click.SoundId==settings.Fallbacks.MenuClick.Asset and click.SoundGroup and click.Parent==soundService
- and click.PlaybackSpeed==1.85 and click.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.75,"Menu cue escaped the quiet local mix")
+ and click.PlaybackSpeed==1.46 and click.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.17,"Menu cue escaped the quiet local mix")
 check(interaction:ObserveReceipt("bossReceipt","Boss reward",60.02),"Confirmed receipt did not play")
 local receipt=nodes[#nodes]
 check(receipt.PlaybackSpeed==.88 and receipt.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,"Receipt was indistinct or escaped the shared mix")
 interaction:SetEnabled(false)
 check(click.stops==1 and receipt.stops==1,"Gameplay mute left an interaction cue playing")
 interaction:SetEnabled(true)
-local assets={[click.SoundId]=true}
+local pitches={[click.PlaybackSpeed]=true}
 for i,kind in ipairs({"MenuOpen","MenuClose","MenuTab"}) do
  local now=61+i
  check(interaction:Play(kind,now),"Missing navigation sound "..kind)
  local sound=nodes[#nodes]
- check(not assets[sound.SoundId] and sound.volumeAtPlay>0 and sound.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck,"Navigation sound repeated or exceeded voice budget")
- assets[sound.SoundId]=true
+ check(not pitches[sound.PlaybackSpeed] and sound.SoundId==click.SoundId and sound.volumeAtPlay>0 and sound.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.21,"Navigation sound repeated or exceeded voice budget")
+ local pitch=sound.PlaybackSpeed
+ pitches[pitch]=true
+ interaction:Step(now+.05,.05)
+ check((kind=="MenuOpen" and sound.PlaybackSpeed>pitch or kind~="MenuOpen" and sound.PlaybackSpeed<pitch) and sound.plays==1,"Directional pitch bend missing")
  check(not interaction:Play("MenuClick",now+.03),"Shared navigation cooldown bypassed")
  interaction:Step(now+.25,.25)
  check(sound.stops==1,"Navigation tail outlived cooldown")
@@ -145,8 +148,25 @@ end
 check(interaction:Play("MenuOpen",65),"Opening cue unavailable")
 check(not interaction:Play("MenuTab",65.03),"Rapid tab bypassed opening cooldown")
 check(interaction:Play("MenuTab",65.23),"Tab did not recover after opening cooldown")
+check(interaction:Play("DailyOpen",65.24),"Recent click swallowed Daily")
+local gift=nodes[#nodes]
+interaction:Step(65.35,.11)
+check(gift.PlaybackSpeed==1.79 and gift.plays==1 and gift.Volume>0,"Daily lost its soft rising cue")
+check(interaction:Play("DailyClaim",66),"Daily confirmation silent without microphone")
+check(interaction:Play("Dodge",66,12),"Remote roll suppressed without microphone")
+check(interaction:Play("SelfDodge",66.01),"Other player swallowed my dodge")
+local dash=nodes[#nodes]
+check(dash.Parent==soundService and dash.TimePosition==.55 and dash.plays==1,"Local dodge audible only at camera or played raw transient")
+interaction:Step(66.08,.07)
+check(dash.PlaybackSpeed<1.77 and dash.Volume>dash.volumeAtPlay,"Dodge lacks swish envelope")
+for _,kind in {"Sprint","Takeoff","Touchdown"} do
+ check(interaction:Play(kind,66.11),"Missing movement cue "..kind)
+end
+interaction:SetContext(false,true)
+check(#interaction.entries==0 and not interaction:Play("SelfDodge",66.9),"Calibration bypassed action mute")
+interaction:SetContext(false,false,true)
 interaction:SetEnabled(false)
-check(not interaction:Play("MenuClose",66),"Mute allowed closing cue")
+check(not interaction:Play("MenuClose",67) and not interaction:Play("DailyOpen",67) and not interaction:Play("SelfDodge",67),"Mute allowed feedback")
 interaction:Destroy()
 local tier=Audio.new()
 tier:SetContext(false,false,true)
@@ -205,5 +225,47 @@ assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");to
 overlay=(root/'staging/master-overworld/nexus_overlay.py').read_text(encoding='utf-8')
 assert 'if actor~=p or modal.Visible or GuiService.MenuIsOpen or not render then return end' in overlay
 assert 'if nexus and prompt:IsDescendantOf(nexus) then buttonFeedback.play();toggleTab(tab,true) end' in overlay
-assert 'ShopUI.Render(data,{card=card,frame=frame,label=label,button=button,' in client
+assert 'button=button,' in client.split('ShopUI.Render(data,{',1)[1].split('preview=',1)[0]
 print('PASS 16 client hookup source-contract checks; not native event execution')
+
+# Inject the real attribute listeners and button dispatch, without networking.
+start = client.index('connectClient(p:GetAttributeChangedSignal("Sprinting"),function()')
+motion = client[start:client.index('\nend\n', start)+5]
+start = client.index('connectClient(p:GetAttributeChangedSignal("StagedDailySignalDay"),function()')
+daily = client[start:client.index('\nend)', start)+5]
+start = client.index('function buttonFeedback.play(name)')
+click = client[start:client.index('\nend\n', start)+5]
+assert 'buttonFeedback.play("DailyGift");academy.openDaily()' in client
+events = r'''
+local now,heard,signals,attrs=10,{},{},{}
+local os={clock=function() return now end}
+local workspace={GetServerTimeNow=function() return 40*86400+1 end}
+local p={Character={},GetAttribute=function(_,name)return attrs[name]end,GetAttributeChangedSignal=function(_,name)return name end}
+local function connectClient(name,fn) signals[name]=fn end
+local function change(name,v) attrs[name]=v;signals[name]() end
+local buttonFeedback={}
+local function playGameplayCue(kind)table.insert(heard,kind)end
+''' + motion + click + daily + r'''
+change("StagedDailySignalDay",40)
+change("TestFlight",false);change("EchoBoardRiding",false)
+buttonFeedback.play("Sprint");buttonFeedback.play("Dodge")
+assert(#heard==0,"Login or unconfirmed button played feedback")
+change("Sprinting",true);change("Sprinting",false)
+for _,key in {"TestFlight","EchoBoardRiding"} do
+ change(key,true);change(key,true);change(key,false)
+end
+assert(table.concat(heard,",")=="Sprint,Takeoff,Touchdown,Takeoff,Touchdown","Incorrect movement cue dispatch")
+table.clear(heard)
+buttonFeedback.play("ClaimDailySignal")
+change("StagedDailySignalDay",39)
+buttonFeedback.play("ClaimDailySignal")
+now+=6;change("StagedDailySignalDay",40)
+buttonFeedback.play("ClaimDailySignal")
+change("StagedDailySignalDay",40);change("StagedDailySignalDay",40)
+assert(table.concat(heard,",")=="MenuClick,MenuClick,MenuClick,DailyClaim","Stale or duplicate daily confirmation")
+print("PASS simulated action and claim transitions, no login or stale claim cues")
+'''
+with tempfile.TemporaryDirectory() as directory:
+    path=Path(directory)/'actual_events.luau'
+    path.write_text(events,encoding='utf-8')
+    subprocess.run(['luau',str(path)],cwd=root,check=True)

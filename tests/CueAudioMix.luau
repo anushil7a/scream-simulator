@@ -27,9 +27,10 @@ mix:Step(.08,.03)
 local function volume()local v=0;for _,h in ipairs(handles)do if not h.destroyed then v+=h.volume end end;return v end
 check(volume()<=config.TotalVolume+.000001,"Overlaps multiplied gain")
 mix:SetContext(true,false);mix:Step(.1,.02)
-check(volume()<=config.TotalVolume*config.VoiceDuck+.000001,"Voice ducking not immediate")
+local ducked=volume()
+check(ducked>0 and ducked<=config.TotalVolume*config.VoiceDuck+.000001,"Voice ducking not immediate")
 mix:SetContext(false,false);mix:Step(.12,.02)
-check(volume()>config.TotalVolume*config.VoiceDuck,"Duck did not recover")
+check(volume()>ducked,"Duck did not recover")
 mix:SetContext(false,true)
 check(#mix.entries==0 and not mix:Play("Break",.2,10),"Calibration retained or created sound")
 mix:SetContext(false,false)
@@ -94,6 +95,8 @@ crowdedSettings.Asset=function(kind)return crowdedSettings.Cues[kind] and "rbxas
 local crowded=new(crowdedSettings)
 for _=1,config.Limit do check(crowded:Play("Hit",10),"Reached cap too early") end
 check(not crowded:Play("Hit",10),"Exceeded simultaneous source cap")
+local oldest=crowded.entries[1].handle
+check(crowded:Play("SelfDodge",10) and oldest.destroyed and #crowded.entries==config.Limit,"Crowd masked local dodge or exhausted voice cap")
 crowded:Step(10.05,.05);check(volume()<=config.TotalVolume+.000001,"Dense cue budget exceeded")
 crowded:Step(11,1);check(#crowded.entries==0,"Dense cues leaked")
 mix:Clear();mix:Clear();mix:Destroy();mix:Destroy();mix:SetEnabled(true)

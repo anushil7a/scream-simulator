@@ -8,6 +8,7 @@ def build(world=w,client=c):
  update=world[world.index('function World.UpdateBot('):world.index('return World',world.index('function World.UpdateBot('))]
  speech=world[world.index('    local nameLabel,nameplateHealth,'):world.index('    local bot = {id =',world.index('    local nameLabel,nameplateHealth,'))]
  select=client[client.index('local function refreshResidentLabels('):client.index('local function requestTalk()')]
+ practice=client[client.index('academy.practiceBars=setmetatable'):client.index('local function refreshResidentLabels(')]
  return r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local V={};V.__index=function(v,k)if k=='Magnitude'then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z)end end
@@ -132,7 +133,12 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  check(labels==8 and panels.front and panels.back,'Training board is unreadable from one direction')
 end
 local InteractionRules={CanReachNpc=function(_,bot)return bot.reachable~=false end}
-'''+select+r'''
+local cleanup,removed
+local p={CharacterRemoving={}}
+local function ownClient(f)cleanup=f end
+local function connectClient(event,f)if event==p.CharacterRemoving then removed=f end end
+Config.BotRespawnSeconds=6
+'''+practice+select+r'''
 local root={Position=Vector3.zero,Parent={}};local camera={WorldToViewportPoint=function(_,p)return {},p.Z==0 end}
 local function resident(distance,hp)
  local plate={Enabled=true};local words={Visible=false};local speech={Enabled=true,FindFirstChildOfClass=function()return words end}
@@ -145,6 +151,31 @@ local function resident(distance,hp)
   return self.active
  end
  return bot
+end
+do
+ local npc=resident(29)
+ local function find(o,k)return o[k] end
+ local function make()
+  return {Plate={},Health={},HealthTrack={HealthFill={},FindFirstChild=find},FindFirstChild=find,
+   Destroy=function(o)o.Parent=nil;o.dead=true end,Clone=make}
+ end
+ local plate=npc.plate
+ for k,v in pairs(make()) do plate[k]=v end
+ academy.practiceHealth(npc,40,80)
+ local record=academy.practiceBars[npc]
+ local private=record.plate
+ refreshResidentLabels(root,camera,{npc})
+ check(private.Enabled and not plate.Enabled and not plate.Health.Visible and npc.h.Health==80,'Practice plate mutated shared HUD')
+ check(private.HealthTrack.HealthFill.Size.X.Scale==.5 and private.Health.Text=='Test · 40 / 80 HP','Practice health mismatch')
+ academy.practiceHealth(npc,0,80)
+ check(record==academy.practiceBars[npc] and private.Health.Text=='Practice KO' and record.readyAt~=nil,'Practice KO should reuse plate')
+ record.readyAt=-1
+ refreshResidentLabels(root,camera,{npc})
+ check(private.dead and not academy.practiceBars[npc],'Practice plate retained after recovery')
+ academy.practiceHealth(npc,7,80);removed()
+ check(not next(academy.practiceBars),'Practice bar survived respawn')
+ academy.practiceHealth(npc,7,80);cleanup()
+ check(not next(academy.practiceBars),'Practice bar survived shutdown')
 end
 for _,distance in ipairs({12.999,13,13.001,17.999,18,18.001})do
  local b=resident(distance,40);local nearest=refreshResidentLabels(root,camera,{b})

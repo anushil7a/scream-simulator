@@ -2,6 +2,9 @@
 No replacement coordinates, fake catalog, service access or production mutation.
 """
 def inline_compact_layout(config, root):
+    style='require(script.Parent:WaitForChild("StyleKit"))'
+    if style in config:
+        config=config.replace(style,'(function()\n'+(root/'src/ReplicatedStorage/Shared/StyleKit.luau').read_text()+'\nend)()')
     gear='require(script.Parent:WaitForChild("GearCatalog"))'
     if gear in config:
         config=config.replace(gear,'(function()\n'+(root/'src/ReplicatedStorage/Shared/GearCatalog.luau').read_text()+'\nend)()')

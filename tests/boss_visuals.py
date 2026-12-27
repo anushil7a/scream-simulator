@@ -24,6 +24,48 @@ Instance={new=function(class)local o={ClassName=class};table.insert(created,o);r
 '''
 post=r'''
 local function model()return {SetAttribute=function(self,k,v)self[k]=v end}end
+for id,entries in pairs(Data) do
+ for _,entry in ipairs(entries) do
+  if entry.kind=="Surface" then
+   local used={}
+   for _,triangle in ipairs(entry.triangles) do
+    for _,index in ipairs(triangle) do used[index+1]=true end
+   end
+   for i=1,#entry.vertices do check(used[i],id.." unused collision vertex in "..entry.name) end
+  end
+ end
+end
+-- Check the unposed geometry too. Reduced motion can hold this rest pose.
+do
+ local spindle,pendulum,coat,vest,skirt=0,0,0,0,0
+ for _,e in ipairs(Data.metronome) do
+  if e.name=="ClockSpindle" then
+   spindle+=1
+   check(e.position[3]+e.size[1]/2>=-1.26 and e.position[3]-e.size[1]/2<=-1.49,"Clock spindle detached")
+  elseif e.name=="Pendulum" or e.name=="PendulumTip" then
+   pendulum+=1
+   check(e.position[3]<-1.46,"Pendulum crosses cheek inlay")
+  end
+ end
+ for _,e in ipairs(Data.conductor) do
+  if e.name=="LongSplitCoat" then
+   coat+=1
+   for _,p in ipairs(e.vertices) do
+    check(p[3]>.32+(4.7-p[2])*.24,"Coat hem intersects trousers")
+   end
+  elseif e.name=="VestTail" then
+   vest+=1
+   for _,p in ipairs(e.vertices) do check(p[2]>3.6 or p[3]<-.75,"Vest tucked into knee") end
+  end
+ end
+ for _,e in ipairs(Data.ignis) do
+  if e.name=="SkirtArmor" then
+   skirt+=1
+   for _,p in ipairs(e.vertices) do check(p[2]>3.5 or p[3]<-1.28,"Skirt intersects greave") end
+  end
+ end
+ check(spindle==1 and pendulum==2 and coat==2 and vest==2 and skirt==2,"Missing fitted geometry")
+end
 -- Ignis's shoulder banks need visible splay, three stepped bell mouths and seated staff lines.
 for _,side in ipairs({-1,1}) do
  local pipes,brass,bores,staff,lines={},{},{},nil,0

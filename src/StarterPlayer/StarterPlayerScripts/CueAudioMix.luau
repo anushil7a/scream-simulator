@@ -37,9 +37,18 @@ function Mix:Play(kind,now,position)
  local cooldownKey=cue.CooldownKey or kind
  local last=self.lastPlayed[cooldownKey]
  if last and now-last<cue.Cooldown then return false end
- if #self.entries>=self.settings.Limit then return false end
+ local replace
+ if #self.entries>=self.settings.Limit then
+  if cue.Priority then
+   for i,entry in ipairs(self.entries) do
+    if not entry.cue.Priority then replace=i;break end
+   end
+  end
+  if not replace then return false end
+ end
  local handle=self.create(kind,position)
  if not handle then return false end
+ if replace then self.destroy(table.remove(self.entries,replace).handle) end
  self.lastPlayed[cooldownKey]=now
  table.insert(self.entries,{handle=handle,cue=cue,started=now,expires=now+cue.Lifetime})
  -- Rebudget older voices before the new handle starts. The original WAVs

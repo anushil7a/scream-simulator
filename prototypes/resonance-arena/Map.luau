@@ -6,7 +6,7 @@ local Base=require(script.Parent:WaitForChild("CityMapBase"))
 local Map={
  aspectRatio=1.2,
  MiniLayout=Base.MiniLayout,
- mapHelp="Gold arrow: you. Cyan: protected portal areas.",
+ mapHelp="Gold arrow: you. Gold disc: rally. Cyan: portals.",
  legend=travel and "RESONANCE HALL · red shows the PvP floor." or "RESONANCE HALL · red shows the PvP floor.\nTRAINING LANDING · local practice preview.",
  legendHeight=66,
  activityHelp=Config.ResonanceTravelLinked and "Use the cyan portal to enter the overworld."
@@ -31,7 +31,7 @@ local function label(parent,name,x,y,w,h,words,color)
  item.Font=Enum.Font.GothamBold;item.TextSize=11;item.Parent=parent
  return item
 end
-local hallHeight=.72
+local hallHeight=.76
 local hallWidth=hallHeight*Layout.Hall.width/Layout.Hall.depth/Map.aspectRatio
 local hall={x=travel and (1-hallWidth)/2 or .045,y=.16,w=hallWidth,h=hallHeight,bounds=Layout.Hall}
 local practice={x=.76,y=.30,w=.195,h=.40,bounds=Layout.Practice}
@@ -56,6 +56,16 @@ function Map.create(parent,compact)
  local bounds=Layout.Combat
  footprint(map,hall,"HallPvP",(bounds.minX+bounds.maxX)/2,(bounds.minZ+bounds.maxZ)/2,
   bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ,red)
+ if not compact then
+  -- Mirror the nine vinyl landmarks on the full map. On the small HUD
+  -- the nearby rally and portal would compete for the same pixels.
+  local function disc(name,center,diameter,color)
+   local mark=footprint(map,hall,name,center.x,center.z,diameter,diameter,color)
+   Instance.new("UICorner",mark).CornerRadius=UDim.new(1,0)
+  end
+  for _,bay in ipairs(Layout.Bays) do disc("BayRecord",bay,67,slate) end
+  disc("RallyPoint",Layout.Rally,24,gold)
+ end
  local apron=Layout.ApronFootprint()
  footprint(map,hall,"SafeApron",apron.x,apron.z,apron.width,apron.depth,slate)
  local desk=Layout.Desk

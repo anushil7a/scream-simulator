@@ -21,19 +21,29 @@ local stage=world.MasterOverworld
 assert(stage:FindFirstChild("NexusCity"),"Incomplete world")
 for _,side in {0,1,3,4,5,6,7} do
     local bank=stage["Anthem gallery "..side]
-    local count=0
+    local count,bevels,ends=0,0,0
     for _,part in bank:GetChildren() do
         if part.CanCollide then
             local row=tonumber(part.Name:match("^ArenaTier(%d)"))
             assert(row and part.Anchored and part.CanQuery)
-            assert(math.abs(part.Position.Y-part.Size.Y/2)<.001,"Floating seat")
-            assert(math.abs(part.Size.Y-3*(row+1)-side*.007)<.001,"Tread moved")
-            count+=1
+            local h=part:IsA("WedgePart") and part.Size.X or part.Size.Y
+            assert(math.abs(part.Position.Y-h/2)<.001,"Floating seat")
+            assert(math.abs(h-3*(row+1)-side*.007)<.001,"Tread moved")
+            if part.Name:match("Bevel$") then
+                assert(part:IsA("WedgePart") and part.CFrame.RightVector.Y<-.999)
+                bevels+=1
+            elseif part.Name:match("End$") then
+                ends+=1
+            else
+                count+=1
+            end
         else
             assert(not part.CanQuery and not part.CanTouch,part.Name)
         end
     end
     assert(count==((side==4 or side==6 or side==7) and 10 or 5))
+    assert(bevels==((side==1 or side==3) and 5 or 0))
+    assert(ends==(side==1 and 2 or 0))
 end
 for i=0,3 do
     local cover=world["ArenaCover"..i]

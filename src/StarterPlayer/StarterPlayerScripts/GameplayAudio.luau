@@ -27,9 +27,20 @@ function Audio.new()
   sound.RollOffMode=Enum.RollOffMode.InverseTapered
   sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
   sound.SoundGroup=group;sound.Parent=parent
-  return {anchor=anchor,sound=sound,unlock=kind=="BeamUnlock"}
+  local shape=fallback and asset==fallback.Asset and fallback.Finish and fallback
+  return {anchor=anchor,sound=sound,unlock=kind=="BeamUnlock",shape=shape,lifetime=Settings.Cues[kind].Lifetime}
  end
  local mix=Mix.new(Settings,create,function(handle,volume,age)
+  local shape=handle.shape
+  if shape then
+   local t=math.clamp(age/shape.Sweep,0,1)
+   handle.sound.PlaybackSpeed=shape.Finish+(shape.Speed-shape.Finish)*(1-t)^2
+   if not handle.started and shape.Offset then handle.sound.TimePosition=shape.Offset end
+   -- Allow one frame of onset even at low frame rates. The mix already
+   -- supplies the last 35 ms of the fade and caps total gain.
+   local onset=shape.Attack and math.clamp((age+.006)/shape.Attack,0,1) or 1
+   volume*=onset*math.clamp((handle.lifetime-age)/shape.Release,0,1)
+  end
   handle.sound.Volume=volume
   if handle.unlock then
    local note=handle.note or 1

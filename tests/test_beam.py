@@ -46,7 +46,7 @@ local function req(power)return {power=power,aim=V.new(0,12,-100)}end
 local p,s,r,h,head=fresh()
 check(Beam.Start(p,s,true,true,0,req(100),1),'Start needs no microphone/capture/eligibility')
 local b,ended=Beam.Step(p,s,true,true,0)
-check(b and not ended and b.length==30 and b.width==4 and b.power==100,'Actual L1 100% geometry changed')
+check(b and not ended and b.length==30 and b.width==.52 and b.power==100,'Actual L1 100% geometry changed')
 check(b.origin==head.Position and b.direction.Z==-1,'Server origin/validated direction not used')
 local active=s.testBeam
 check(s.testBeamSequence==1,'First audition did not get a server sequence')

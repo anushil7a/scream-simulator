@@ -682,7 +682,8 @@ cards = client[cards_start:client.index('  local height=300', cards_start)]
 GUIDE_SETUP = r'''
 local function typeof(v)return type(v)=="table" and v.kind or type(v)end
 local data={}
-local academy={NavigationCatalog={Resolve=function(_,id)
+local emblems={}
+local academy={RouteEmblems={card=function(_,_,id)emblems[id]=true end},NavigationCatalog={Resolve=function(_,id)
  assert(id=="training","Unpublished Hall route leaked into the City catalog")
  return {label="Rookie Training"}
 end}}
@@ -699,14 +700,17 @@ local UDim2={new=function()end,fromOffset=function()end}
 GUIDE_CHECKS = r'''
 local function draw()
  actions,labels,buttonText={},{},{}
+ emblems={}
  buildCards()
 end
 draw()
+assert(emblems.training and not emblems.hall_portal,"Missing training or spurious portal emblem")
 assert(actions.GuidePlace_training and not actions.GuidePlace_hall_portal,"Standard City advertised a missing gateway")
 academy.hallPortalPosition="not a position";draw()
 assert(not actions.GuidePlace_hall_portal,"Invalid portal position appeared in Map")
 local published={kind="Vector3",X=-292,Y=35,Z=-260}
 academy.hallPortalPosition=published;academy.hallPortalDistance=10;draw()
+assert(emblems.training and emblems.hall_portal,"Portal card missing its paired route emblem")
 assert(labels[1]=="Rookie Training" and labels[2]=="PvP Arena Portal","Portal lacked a distinct map destination")
 local target=academy.resolveGuide("place","hall_portal")
 assert(target.position==published,"Portal guided to a different position")

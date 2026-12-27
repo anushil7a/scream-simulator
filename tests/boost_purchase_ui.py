@@ -123,7 +123,8 @@ if __name__=='__main__':
   run(code.replace('and shop.ready then','and true then'),'Unavailable ledger submitted legacy activation')
   run(code.replace('or "Not active"','or "ACTIVE"'),'Active/inactive timer incorrect')
 
-  run(full_code(source.replace('if not capped and revision','if revision')),'Max level consumed saved XP')
-  run(full_code(source.replace('if capped or owned or not configured','if owned or not configured')),'Max level offered XP')
+  for old,new,error in [('if not blocked and revision','if revision','Max level consumed saved XP'),
+                        ('if data.level and data.level>=Config.MaxLevel then locked="MAX LEVEL"','if false then locked="MAX LEVEL"','Max level offered XP')]:
+   assert source.count(old)==1;run(full_code(source.replace(old,new)),error)
   for old,new,error in [('revision==generation and b and b.Parent and shop.ready','b and b.Parent and shop.ready','Stale saved callback sent after clear: XP'),('revision==generation and b and b.Parent and shop.ready','revision==generation and shop.ready','Stale saved callback sent after detach: XP')]:
    assert source.count(old)==1;run(full_code(source.replace(old,new)),error)

@@ -1,8 +1,13 @@
--- Local assembly animation. The server still owns the root, attack timing and hitboxes.
+-- Shared assembly animation. The client renderer and server contact checks
+-- sample the same clock, pivots and authored contact frames.
 local Motion={}
 local left,right="armL","armR"
-local legs={Boot=true,Greave=true,Knee=true,Trouser=true,Shoe=true,CaptainBoot=true,CaptainLeg=true,CaptainPeg=true,CaptainToe=true}
+local legs={
+ Boot=true,Greave=true,Knee=true,Trouser=true,Shoe=true,CaptainBoot=true,CaptainLeg=true,CaptainPeg=true,CaptainToe=true,
+ BootTrim=true,GreaveTrim=true,ShinPlate=true,
+}
 local arms={
+ CuffTrim=true,DrumLug=true,ArmInlay=true,KnuckleTrim=true,
  Arm=true,ArmBrassBand=true,ArmWave=true,Gauntlet=true,Finger=true,RoundPauldron=true,TealShoulderEnamel=true,ShoulderWave=true,
  ArmCone=true,ArmDriver=true,ArmPiston=true,Fist=true,ForearmSpeaker=true,Knuckle=true,KnuckleEtch=true,
  ShoulderCabinet=true,ShoulderGrille=true,ShoulderGrilleSlat=true,
@@ -21,7 +26,14 @@ function Motion.Group(id,name,x,y)
  if id=="aurelia" then
   if string.sub(name,1,7)=="Trident" then return "trident" end
   if string.find(name,"Shield") then return right end
+  if name=="IvoryCape" or name=="CapePiping" then return "cape" end
+  if name=="IvoryTabard" or name=="TabardBraid" or name=="TabardFlame" then return "tabard" end
  end
+ if id=="golem" and (string.sub(name,1,3)=="Ear" or name=="SpeakerRail") then
+  return x<0 and "earL" or "earR"
+ end
+ if id=="ignis" and (name=="SkirtArmor" or name=="SkirtTrim" or name=="SkirtLine") then return "skirt" end
+ if id=="typhon" and name=="ArmoredFringe" then return "fringe" end
  if id=="conductor" and string.sub(name,1,5)=="Baton" then return right end
  if arms[name] then return x<0 and left or right end
  if id=="metronome" and (name=="Pendulum" or name=="PendulumTip") then return "pendulum" end
@@ -48,6 +60,17 @@ local actors={
  ignis={shoulderX=1.55,shoulderY=5.9,hip=3.1,beat=.73,stride=.27,lift=.20,swing=.16,sway=.038,default="OrganFlames"},
  leviathan={shoulderX=1.8,shoulderY=5.9,hip=2.7,beat=.93,stride=.33,lift=.27,swing=.17,sway=.060,default="TwinSirens"},
  conductor={shoulderX=.90,shoulderY=5.9,hip=3.3,beat=.84,stride=.29,lift=.20,swing=.17,sway=.048,default="BellCascade"},
+}
+-- Period, left/right lift in degrees, outward roll and hip compression.
+-- The shield braces, the baton counts time and the broad fists hang low.
+local gestures={
+ metronome={period=1.58,l=3,r=6,roll=2,load=.085},
+ aurelia={period=2.65,l=2,r=7,roll=3,load=.075},
+ typhon={period=2.8,l=5,r=5,roll=2,load=.145},
+ golem={period=3.1,l=4,r=4,roll=3,load=.16},
+ ignis={period=1.84,l=6,r=5,roll=3,load=.105},
+ leviathan={period=2.25,l=4,r=7,roll=2,load=.09},
+ conductor={period=1.34,l=5,r=12,roll=4,load=.07},
 }
 -- Keyframes are assemblies, not cosmetic hitboxes. Rotations in degrees, followed by optional
 -- xyz offsets. Each attack has a clear held anticipation and its own contact/settle silhouette.
@@ -90,7 +113,7 @@ local actions={
   hit={body={5,0,2,0,0,.07},armL={16,0,-12},armR={39,-14,12},sirens={-4,0,0,0,0,.14}}},
  CutlassBroadside={id="leviathan",
   tell={body={7,22,-6},armL={28,-52,-25},armR={28,6,22}},
-  hit={body={-11,-20,5},armL={38,49,-20},armR={-16,-8,19}}},
+  hit={body={-11,-20,5},armL={34,49,-20},armR={-16,-8,19}}},
  BellCascade={id="conductor",
   tell={body={4,0,0},armL={105,10,-27},armR={105,-10,27}},
   hit={body={-12,0,0},armL={38,2,-16},armR={38,-2,16}}},
@@ -161,22 +184,75 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
  local y=((a[5] or 0)*tell+(b[5] or 0)*hit)*scale
  local z=((a[6] or 0)*tell+(b[6] or 0)*hit)*scale
  local gait=state=="Moving" and ease(age/.26) or 0
- local phase=age/actor.beat*2*math.pi
- local swing=math.sin(phase)
  local side=(group=="armL" or group=="legL") and -1 or 1
  local idle=1-math.min(1,tell+hit)
+ local gesture=gestures[id]
  if group=="legL" or group=="legR" then
-  local step=swing*side
+  if gait==0 and rx==0 and x==0 and y==0 and z==0 then return CFrame.identity end
+  local cycle=(age/actor.beat+(side<0 and .5 or 0))%1
+  local step=math.sin(cycle*2*math.pi)
   local lift=actor.lift
   if id=="leviathan" and side==1 then lift*=.58 end -- the peg follows a lower swing arc
-  local stride=CFrame.new(x,y+math.max(0,step)*lift*scale*gait,z-math.cos(phase)*side*actor.stride*scale*gait)
+  -- Counter 2 studs/s of patrol travel during the planted half. The cubic
+  -- swing returns heel to toe with matching velocity at both ends.
+  local travel=math.min(actor.stride*scale,actor.beat*.5)
+  local offset=cycle<.5 and 1+4*cycle-4*ease(cycle*2) or 4*cycle-3
+  local rise=math.max(0,step)*lift*math.abs(step)*scale*gait
+  local stride=CFrame.new(x,y+rise,z+offset*travel*gait)
   -- An authored kick pitches the boot and greave together around the hip.
   if rx~=0 then return stride*around(side*scale,actor.hip*scale,0,rx,0,0) end
   return stride
  elseif group=="body" then
-  return CFrame.new(x,y,z)*around(0,actor.hip*scale,0,rx+math.cos(phase*2)*.03*gait,ry+swing*.07*gait,rz+swing*actor.sway*gait)
+  if gait>0 then
+   local swing=math.sin(age/actor.beat*2*math.pi)
+   local weight=1-swing*swing
+   -- Dip over each planted foot. Weight transfers toward the planted
+   -- side while the shoulders turn in opposition to the advancing leg.
+   y-=weight*gesture.load*.38*scale*gait
+   rx+=(weight-.75)*.055*gait
+   ry+=swing*.07*gait
+   rz+=swing*actor.sway*gait
+  elseif hit==0 and tell>0 and tell<1 then
+   -- A short compression before the held tell. Derive from the tell
+   -- weight itself so interrupted casts unwind from the observed pose.
+   local load=4*tell*(1-tell)
+   y-=load*gesture.load*scale
+   rx-=load*.044
+  elseif tell==0 and hit>0 and hit<.58 then
+   -- Lift through neutral only on the way out of a confirmed impact.
+   local release=ease((.58-hit)/.37)
+   y=y*(1-release)+.24*scale*release*hit
+   rx+=release*hit*.12
+  end
+  return CFrame.new(x,y,z)*around(0,actor.hip*scale,0,rx,ry,rz)
+ elseif group=="skirt" or group=="tabard" or group=="cape" or group=="fringe" then
+  -- Swing cloth away from planted knees as the upper body folds about
+  -- its hip. Keep the embroidery on the same hinge as the cloth panel.
+  local step=math.abs(math.sin(age/actor.beat*2*math.pi))*gait
+  if group=="skirt" then return around(0,4.1*scale,-.45*scale,.22*tell+.35*hit+.08*step,0,0) end
+  if group=="fringe" then return around(0,3.6*scale,-.76*scale,.32*hit+.19*step,0,0) end
+  if group=="tabard" then return around(0,4.18*scale,-.76*scale,.11+.13*tell+.24*hit+.07*step,0,0) end
+  return around(0,5.65*scale,.82*scale,-.12-.19*tell-.12*hit-.05*step,0,0)
  elseif group==left or group==right then
-  local arm=around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx-swing*side*actor.swing*gait,ry,rz)
+  if state=="Idle" or state=="Moving" then
+   -- Patrol starts just after spawn, so carry a quieter version of the
+   -- gesture over the stride. At rest the torso and feet need no writes.
+   local phase=age/gesture.period*2*math.pi+side*.65
+   local weight=ease(age/.35)*(1-.4*gait)
+   rx+=(side<0 and gesture.l or gesture.r)*radians*(.6+.65*math.sin(phase))*weight
+   rz+=side*gesture.roll*radians*(.5+.5*math.sin(phase-.8))*weight
+   if gait>0 then rx+=math.cos(age/actor.beat*2*math.pi-.22)*side*actor.swing*gait end
+   if id=="leviathan" and group==left then rz-=.09*gait end
+  elseif hit==0 and tell>0 and tell<1 then
+   -- The body gathers first, the lead arm follows and both reach the
+   -- original contact key without changing server timing or grip.
+   rx-=rx*.32*(1-tell)
+  elseif tell==0 and hit>0 and hit<1 then
+   local lag=hit*(1-hit)*(.54+side*.09)
+   rx+=b[1]*radians*lag
+   rz+=b[3]*radians*lag
+  end
+  local arm=around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx,ry,rz)
   if x~=0 or y~=0 or z~=0 then arm=CFrame.new(x,y,z)*arm end
   if trident and action==actions.TridentThrust and hit>0 then
    -- The upright shaft would swing backward as the hand comes forward.
@@ -184,11 +260,16 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
    return arm*around(-2.17*scale,4.13*scale,-.55*scale,-150*hit*radians,0,-54*hit*radians)
   elseif trident and action==actions.AnthemLanes and tell+hit>0 then
    -- Raise the tines outside the helmet, then conduct forward over the three lanes.
-   return arm*around(-2.17*scale,4.13*scale,-.55*scale,(-85*tell-130*hit)*radians,0,50*tell*radians)
+   return arm*around(-2.17*scale,4.13*scale,-.55*scale,(-85*tell-130*hit)*radians,0,42*tell*radians)
   end
   return arm
  elseif group=="pendulum" then
-  return around(0,4.35*scale,-1.3*scale,rx,ry,rz+math.sin(now*3.6)*.23*idle)
+  return around(0,4.35*scale,-1.49*scale,rx,ry,rz+math.sin(now*3.6)*.23*idle)
+ elseif group=="earL" or group=="earR" then
+  -- The rack slides up its mount before the shoulder rolls overhead.
+  local raised=math.min(1,2.55*(tell+hit))
+  local inward=group=="earL" and 1 or -1
+  return CFrame.new(inward*scale*(.15+.24*raised),(.24+.31*raised)*scale,0)
  elseif group=="flame" then
   -- Rotate around the bases so the crests don't float off the body.
   return CFrame.new(x,y,z)*around(0,7.55*scale,0,rx,ry,rz+math.sin(now*3)*.045*idle)
@@ -202,7 +283,8 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
   local bellX=row==1 and 2.05 or row==2 and 2.65 or 2.8
   local bellY=7.8-(row-1)*1.45
   local chord=action==actions.BellCascade
-  return CFrame.new(s*(tell*(chord and .44 or .09)+hit*.12)*scale,
+  local clearance=not chord and row==3 and hit*.5 or 0
+  return CFrame.new(s*(tell*(chord and .44 or .09)+hit*.12+clearance)*scale,
    (.11*math.sin(now*2.2+index*.85)*idle+tell*(chord and .44+(3-row)*.11 or .15)-hit*.17)*scale,0)
    *around(s*bellX*scale,bellY*scale,.3*scale,0,0,
     .11*math.sin(now*2.2+index*.85)*idle+s*(tell*.24-hit*.33))

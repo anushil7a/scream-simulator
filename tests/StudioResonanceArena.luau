@@ -50,7 +50,7 @@ for _,item in west:GetChildren() do
   local start=item.Position-item.CFrame.LookVector*item.Size.Z/2
   local finish=item.Position+item.CFrame.LookVector*item.Size.Z/2
   assert(math.max(start.X,finish.X)<-layout.Hall.width/2,"West frame entered the arena")
-  assert(math.max(math.abs(start.Z+116),math.abs(finish.Z+116))<141,"West frame escaped the canopy")
+  assert(math.max(math.abs(start.Z-west.GalleryCap.Position.Z),math.abs(finish.Z-west.GalleryCap.Position.Z))<141,"West frame escaped the canopy")
   if item.Name=="EaveStrut" then
    assert(math.abs(start.Y-33)<.01 and finish.Y>=47 and finish.Y<=51,"Detached west eave")
   else

@@ -6,8 +6,16 @@ Creator Hub lists all eleven permanent pass assets in the owner's private experi
 
 - One permanent Spectrum pass unlocks the hue-only beam-color picker. Yellow is the new/default base; retired free preset choices are no longer selectable. Existing saved legacy auras and exact custom shades are preserved. Explicit hue edits use full saturation/brightness; simply opening Style does not normalize saved colors. Ownership is checked on the server before equipping or broadcasting a custom color; a saved selection alone grants no entitlement.
 - Double XP and Double Coins are separate repeatable developer products. Each new confirmed receipt atomically activates 30 minutes from the later of current time or existing expiry, including time offline. Duplicate receipts do not add more time. Previously saved inventory tokens remain manually usable; the multiplier stays 2x. XP and coin timers are independent.
-- Freerunner exposes the existing movement pass: extra jumps and consecutive rolls in safe areas; standard arena movement remains.
-- The Amplifier shop, six-tab menu, and HUD use a navy/cyan energy theme. Purchases without configured IDs say Coming soon. Configured prices come from the client's Roblox product metadata; no fixed Robux price is presented as live.
+- Freerunner grants extra jumps and consecutive rolls in both worlds. Extra rolls do not extend dodge immunity. Personal cosmetics stay active across PvP boundaries. Guide markers preserve the PvP warning.
+- The shop shows Unavailable for offers without configured IDs. Configured prices come from Roblox for the current player.
+
+### Movement passes · December 27
+
+DoubleSpeed doubles walk and sprint speed in both worlds. An owner can switch to regular speed for precise jumps. EchoBoard is a permanent Overworld ride for travel over land. Its owner can ride or dismount from the store. The Hall only shows ownership. Review speed differences in equal-time PvP and test mounted route access before activating sales.
+
+Private Dec 14 has separate IDs for eleven permanent passes, including both movement passes. The next approved build checks website purchases through server ownership on join in Hall 113152333117169 and Overworld 140676738075387, both in universe 10787608691. A player already in a server may need to rejoin after buying. The private store disables all in-game checkout. Both developer product IDs remain zero. The original experience keeps its own pass mapping. Studio and zero-ID rehearsals do not grant ownership from these IDs.
+
+[Roblox passes](https://create.roblox.com/docs/production/monetization/passes) and [MarketplaceService](https://create.roblox.com/docs/reference/engine/classes/MarketplaceService) were checked on December 27. The [mapping test](../tests/private_universe_passes.py) uses simulated server responses for both places and checks revocation, fixture exclusion and disabled checkout. Rejoin, respawn and two-way travel with an existing owner still require a hosted check. No pricing or sales changes are part of the local integration.
 
 ## Configuration before release
 
@@ -16,16 +24,16 @@ Use the following suggested base prices when setting up approved products under 
 | Offer | Type | Proposed base price | Benefit |
 | --- | --- | ---: | --- |
 | Spectrum | Pass | 149 Robux | Full beam hue picker |
-| Freerunner | Pass | 99 Robux | Extra jumps and consecutive rolls in safe areas |
-| Encore | Pass | 79 Robux | Overhead title in safe areas |
-| Afterimage | Pass | 99 Robux | Dodge trail in safe areas |
-| City Glow | Pass | 59 Robux | Personal gold outline in safe areas |
+| Freerunner | Pass | 99 Robux | Extra jumps and consecutive rolls |
+| Encore | Pass | 79 Robux | VIP title and bonus rewards |
+| Afterimage | Pass | 99 Robux | Dodge trail |
+| City Glow | Pass | 59 Robux | Personal gold outline |
 | Signal Deck | Pass | 69 Robux | Personal Beam Collection theme |
 | City Crest | Pass | 49 Robux | Personal City map trim |
 | Pulse Frame | Pass | 49 Robux | Personal beam HUD trim |
-| Route Lights | Pass | 39 Robux | Personal safe-area guide-marker tint |
-| Harbor Badge | Pass | 49 Robux | Private overhead badge in safe areas |
-| Sprint Ribbon | Pass | 69 Robux | Private sprint trail in safe areas |
+| Route Lights | Pass | 39 Robux | Personal guide marker accents |
+| Harbor Badge | Pass | 49 Robux | Private overhead badge |
+| Sprint Ribbon | Pass | 69 Robux | Private sprint trail |
 | Double XP | Repeatable product | 39 Robux | 30 minutes of double XP |
 | Double Coins | Repeatable product | 29 Robux | 30 minutes of double coins |
 

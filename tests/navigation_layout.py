@@ -128,6 +128,10 @@ check(route and not track and not guide and text=='Training courtyard\nFollow ma
 track,route,guide=visibility(true,true,false,true,{X=529,Y=242})
 check(track and not route and not guide,'Short touch route covered an active quest timer')
 local training={kind='place',id='training'}
+for _,size in {{X=1280,Y=720},{X=667,Y=375},{X=529,Y=242}} do
+ local _,shown,_,warning=visibility(false,true,false,true,size,{kind='boss',id='conductor'},'Jump the chain')
+ check(shown and warning=='Jump the chain\nWater kills','Chain warning lost to a misleading distance or cue')
+end
 local _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true)
 check(arrival=='Hit the fighter to spar\nFighters 0/3','Training arrival does not teach the first action')
 _,_,_,arrival=visibility(false,true,false,true,{X=667,Y=375},training,'Arrived',false,true)
@@ -236,6 +240,9 @@ local top,shop,questsToggle={},{},{}
 academy.passesToggle={}
 local data={training='Rookie',quests={},combatChallenges={fighters=1}}
 data.level=1
+local boss={GetAttribute=function(_,name)if name=="BossHealth" then return 350 end end}
+local workspace={FindFirstChild=function(self,name)if name=='aurelia' then return boss end return self end}
+academy.bossDisplayPhase=function(model)assert(model==boss);return 'Moving' end
 local sustainedControl
 local voiceCooldown=0
 local protectionRemaining=0
@@ -331,6 +338,11 @@ academy.trainingGuideTarget=nil
 academy.trainingGuideReadiness=nil
 academy.trainingReachSelection=nil
 academy.trainingReachCharacter=nil
+status='Jump the chain'
+academy.guideSelection={kind='place',id='district_conductor'}
+refresh(true);check(b.Text=='Jump the chain\nWater kills\nClear guide','Compact guide lost the chain warning')
+academy.refreshCompactObjective(true)
+check(b.Text=='CLEAR\nWater\nkills','Tight guide lost the water warning')
 status='Arrived'
 academy.guideSelection={kind='place',id='hall_portal'}
 refresh(true);check(b.Text=='Clear guide\nHold prompt','Compact portal objective omits the touch hold')
@@ -525,7 +537,7 @@ showQuest=false
 academy.guideSelection={kind='boss',id='aurelia'}
 academy.guideTarget={minimumLevel=20}
 status='Arrived';refresh(true)
-check(b.Visible and b.Text=='Requires Lv 20\nClear guide','Stadium hid an arrived, explicitly selected boss guide')
+check(b.Visible and b.Text=='Hit boss to join\nClear guide','Stadium hid an arrived, explicitly selected boss guide')
 status='Follow the markers';refresh(true)
 check(not b.Visible,'An approaching boss guide crossed the PvP HUD boundary')
 status='Arrived';data.activeQuest='sprint';refresh(true)
@@ -775,9 +787,21 @@ local actor={Parent={},GetAttribute=function(_,name)return attributes[name]end,
 local other={Parent={},GetAttribute=function()return 'other-tier' end}
 local selection={kind='place',id='training'}
 academy.guideSelection=selection
-academy.guideTarget={label='Rookie Training'}
+academy.guideTarget={label='Rookie Training',position=vector(0,-.2,0)}
+-- The pier apprentice also uses the rookie tier. Streaming order must
+-- not let its position or recovery state override the Academy route.
+local apprentice={Parent={},GetAttribute=function(_,name)
+ if name=='TrainingHome' then return vector(114,3.2,493) end
+ return attributes[name]
+end}
+academy.refreshTrainingGuide(root,{apprentice})
+check(not academy.trainingGuideFighter and not academy.trainingGuideReadiness,'Pier apprentice took the Academy guide')
+status='Arrived'
+academy.refreshTrainingGuide(root,{actor,apprentice})
+check(academy.trainingGuideFighter==actor,'Pier apprentice replaced Academy Rookie')
+status='Follow the markers'
 local function sample()
- academy.refreshTrainingGuide(root,{other,actor})
+ academy.refreshTrainingGuide(root,{other,apprentice,actor})
  return academy.trainingReachSelection==selection and academy.trainingGuideReadiness==true
 end
 check(sample() and academy.trainingGuideFighter==actor and academy.trainingGuideTarget==academy.guideTarget
@@ -796,7 +820,7 @@ actorRoot.Position=vector(8,0,0)
 check(not sample() and rays==3,'Out-of-range fighter triggered the spar cue or a sightline ray')
 root.Position=vector(10,1,9);actorRoot.Position=vector(0,0,0)
 attributes.TrainingHome=nil
-check(not sample() and rays==3,'Missing TrainingHome triggered a spar cue')
+check(academy.trainingCourtReadiness(root,actor)==nil and not sample() and rays==3,'Missing TrainingHome triggered a spar cue')
 attributes.TrainingHome=vector(0,0,0);attributes.ResidentActive=false
 check(not sample() and rays==3,'Inactive fighter triggered a spar cue')
 attributes.ResidentActive=true;humanoid.Health=0
@@ -880,6 +904,8 @@ cases = [
     ('and (data.questTime or 0)<=0', '', 'Solo route hid an active quest timer'),
     ('"Talk to Mar Soler","Talk Mar"', '"Talk to Mar Soler","Arrived"', 'Tight Mar guide hid the conversation action'),
     ('status=academy.portalPromptHint()', 'status="Arrived"', 'Full portal guide omits the keyboard hold'),
+    ('status="Water kills"', 'status="Follow markers"', 'Chain warning lost to a misleading distance or cue'),
+    ('"Water\\nkills" end', '"Arrived" end', 'Tight guide lost the water warning'),
     ('return "Clear guide\\n"..hold,tight', 'return "ARRIVED\\nClear guide"', 'Compact portal objective omits the touch hold'),
     ('return "Clear guide\\n"..hold,tight', 'return "Clear guide\\n"..hold,"Arrived"', 'Tight portal objective omits the touch hold'),
     ('if input==Enum.PreferredInput.Gamepad then', 'if false then', 'Controller portal guide omits the hold on a touch-capable device'),
@@ -938,6 +964,8 @@ cases = [
      '(root.Position-home).Magnitude>=academy.TrainingRules.Radius', 'Court boundary excluded the server radius'),
     ('(root.Position-home).Magnitude', 'math.abs(root.Position.X-home.X)',
      'Court gate ignored elevation'),
+    ('if typeof(home)~="Vector3" or (home-court).Magnitude>1 then continue end',
+     'if false then continue end','Pier apprentice took the Academy guide'),
     ('typeof(home)~="Vector3" or (root.Position-home).Magnitude>academy.TrainingRules.Radius',
      'home and (root.Position-home).Magnitude>academy.TrainingRules.Radius', 'Missing TrainingHome triggered a spar cue'),
     ('delta.Magnitude<=academy.trainingLaunchStats().range and not targetLineBlocked(origin,delta,fighter)',

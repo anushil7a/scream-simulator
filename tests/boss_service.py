@@ -107,13 +107,15 @@ for _,id in ipairs({"aurelia","typhon","golem"}) do
  check(actual==(id=="aurelia" and 13 or 0),"Stadium-only admission for "..id)
  ctx.inPvp=false
  ctx.level=b.spec.level-1
- check(service:Hit(b,challenger,13,now)==0,"Level gate lost for "..id)
+ Rules.Reset(b,b.spec,0)
+ check(service:Hit(b,challenger,13,now)==13,"Starter hit blocked for "..id)
+ check(b.credit[999].damage==0 and b.credit[999].at==now,"Under-level hit earned reward credit")
  Rules.Reset(b,b.spec,0);contexts[999]=nil;users[999]=nil;rewardIdentities[999]=nil
 end
 for _,b in ipairs(service.bosses) do
  service.nextStep=0
  local p=player(1,b,b.spec.level-1)
- check(not service:CanHit(b,p,1),"level gate")
+ check(service:CanHit(b,p,1),"all tiers may engage")
  contexts[1].level=b.spec.level
  check(service:CanHit(b,p,1),"eligible hit")
  contexts[1].position=b.center+Vector3.new(b.spec.radius+1,3,0)
@@ -163,6 +165,45 @@ for _,b in ipairs(service.bosses) do
  check(not deadlines or deadlines[b.spec.id]==nil,"expired reward deadline retained")
  service:Hit(b,p,hp,expiry)
  check(#rewards==before+4 and rewards[#rewards].id==p.UserId and #cooldowns==noticesBefore+1,"repeat defeat must not extend reward cooldown")
+ local testPlayer=player(88,b)
+ contexts[88].practice=true
+ service:Step(expiry+Catalog.Respawn+1)
+ check(service:Hit(b,testPlayer,hp,expiry+Catalog.Respawn+2)==hp,"practice could not defeat personal boss")
+ check(#rewards==before+4 and not service:RewardDeadlines(88),"practice paid rewards or spent real cooldown")
+ contexts[88]=nil
+end
+-- Every beam tier can participate. Damage before the reward level never
+-- unlocks XP, a cooldown or a larger share, even on a mid-fight level-up.
+for index,boss in ipairs(service.bosses) do
+ local spec=boss.spec
+ local now=600
+ local junior=player(4000+index,boss,1)
+ local ctx=contexts[junior.UserId]
+ for _,level in ipairs({1,10,20,30,40,50,60,70,80,90,100}) do
+  Rules.Reset(boss,spec,now);boss.readyAt=0;ctx.level=level
+  check(Rules.CanHit(boss,spec,level,spec.radius,now),"pure rules rejected a playable tier")
+  check(not Rules.CanHit(boss,spec,level,spec.radius+.01,now),"pure rules accepted out-of-range damage")
+  check(service:Hit(boss,junior,2,now)==2 and service:Hit(boss,junior,3,now+.2)==3,"tier contact")
+  local entry=boss.credit[junior.UserId]
+  check(entry and entry.damage==(level>=spec.level and 5 or 0),"reward threshold changed")
+  check(boss.model:GetAttribute("BossHealth")==spec.health-5,"continuous damage replication")
+ end
+ for _,invalid in ipairs({0,-1,0/0,math.huge,1.5,101,"1",false}) do
+  ctx.level=invalid
+  check(not service:CanHit(boss,junior,now),"invalid level admitted")
+  check(not Rules.CanHit(boss,spec,invalid,0,now),"pure rules accepted invalid level")
+  check(Rules.Hit(boss,spec,junior.UserId,ctx.identity,10,now,invalid)==0,"invalid level applied damage")
+ end
+ Rules.Reset(boss,spec,now);ctx.level=1
+ local before=#rewards
+ service:Hit(boss,junior,spec.health,now)
+ check(boss.health==0 and #rewards==before and not service:RewardDeadlines(junior.UserId),"junior KO paid or consumed cooldown")
+ Rules.Reset(boss,spec,now);boss.readyAt=0
+ service:Hit(boss,junior,spec.health*.6,now)
+ ctx.level=spec.level
+ service:Hit(boss,junior,spec.health,now+.5)
+ check(#rewards==before+1 and rewards[#rewards].coins==math.floor(spec.coins*.4),"pre-level damage inflated reward share")
+ Rules.Reset(boss,spec,now);boss.readyAt=0;boss.model:SetAttribute("BossRespawnAt",nil)
 end
 -- In a melee cadence slot, a close participant wins over the distant
 -- rotation target; if both are distant, the boss casts a ranged tell.
@@ -809,6 +850,10 @@ def run_service(source, expected=None, pattern_source=patterns):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service.replace('not Rules.ValidLevel(c.level)', 'c.level<b.spec.level'),
+                'Starter hit blocked for aurelia')
+    run_service(service.replace('damage,now,c.level)', 'damage,now,b.spec.level)'),
+                'Under-level hit earned reward credit')
     run_service(service, 'Metronome sweep missed its stationary target on turn 2',
                 patterns.replace('lane(offset,5,a+(across and math.pi/2 or 0))','lane(0,5,a+(across and math.pi/2 or 0))'))
     golem_lane='lane(math.clamp(x,-maxOffset,maxOffset),6,0)'
@@ -921,7 +966,11 @@ local callbacks
 local V=Vector3.new
 Vector3.zero=V(0,0,0)
 RaycastParams={new=function()return {}end};Enum.Material.Air=2;Enum.RaycastFilterType={Exclude=1}
-local script={Parent={BossService="BossService",BossKnockback="BossKnockback"}};local workspace={ScreamSimulatorWorld={}}
+local script={Parent={BossRooms="BossRooms",BossKnockback="BossKnockback"}}
+local sessions={};local fixture=false
+local function parts(p)return {},p.root,p.h end
+local partyRemote={}
+local function remote(name)check(name=="Party","Wrong boss room remote");return partyRemote end
 local shoves,query,cover=0,nil,false
 local require=function(name)
  if name=="BossKnockback" then return {Target=function(_,_,_,_,params,_,inWorld)
@@ -929,16 +978,22 @@ local require=function(name)
   assert(inWorld(V(3,3,3)) and not inWorld(V(50,3,0)),"world guard")
   shoves+=1;return query
  end} end
- assert(name=="BossService");return {new=function(_,cb)callbacks=cb;return {}end}
+ assert(name=="BossRooms","Bosses bypassed private rooms")
+ return {new=function(channel,active,resolve,cb)
+  check(channel==partyRemote and active==sessions and resolve==parts,"Boss room dependencies changed")
+  callbacks=cb
+  return {roster={}}
+ end}
 end
 local function audible(c,origin,target,model)assert(c and origin and target and model);return not cover end
 local Config={CompactCity=true,HealQuietSeconds=12,MapMin=V(-30,-10,-30),MapMax=V(30,30,30),InArena=function(p)return p.arena end}
-local sessions={};local fixture=false
 local Players={GetPlayerByUserId=function(_,id)return id end}
-local function canDamageBots(s)return s~=nil and not s.flight and (s.testBaseline==nil or fixture)end
-local function parts(p)return {},p.root,p.h end
-local rewards={coins=0,xp=0};local function coins(_,n)rewards.coins+=n;return n end;local function xp(_,n)rewards.xp+=n;return n end
-local notices={};local function state(_,message,_,urgent,key)if message then table.insert(notices,{message=message,urgent=urgent,key=key}) end end
+local function canDamageBots(s)return s~=nil and not s.flight and s.testBaseline==nil end
+local function privatePve(p,s)return s and not s.flight and not s.grouped and s.testBaseline and (fixture or p.tools) end
+local rewards={coins=0,xp=0};local paid={}
+local function coins(p,n)rewards.coins+=n;paid.coins=p;return n end
+local function xp(p,n)rewards.xp+=n;paid.xp=p;return n end
+local notices={};local function state(p,message,_,urgent,key)if message then table.insert(notices,{player=p,message=message,urgent=urgent,key=key}) end end
 local ejected=0;local knockoutSource
 local function eject(_,_,name)ejected+=1;knockoutSource=name end
 local cues={};local effect={FireClient=function(_,player,kind,humanoid)cues[#cues+1]={player,kind,humanoid,humanoid.Health}end}
@@ -961,6 +1016,9 @@ sessions[p].flight=true;check(callbacks.rewardIdentity(p)==nil,"flight mode can 
 sessions[p].flight=nil
 sessions[p].testBaseline={};check(callbacks.context(p,1)==nil,"live test-mode isolation")
 check(callbacks.rewardIdentity(p)==nil,"test profile can collect live contribution")
+p.tools=true
+check(callbacks.context(p,1).practice==true and callbacks.rewardIdentity(p)==identity,"Authorized solo tester lost boss participation")
+p.tools=nil
 fixture=true;check(callbacks.context(p,1)~=nil,"guarded local fixture usable")
 fixture=false;sessions[p].testBaseline=nil;sessions[p].protectedUntil=10
 check(callbacks.context(p,1)==nil,"protected state admission")
@@ -1007,6 +1065,13 @@ sessions[p].testBaseline={}
 callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
 check(#notices==2,"test session must not show the ordinary reward cooldown")
 sessions[p].testBaseline=nil
+local helper={}
+callbacks.resident(p,{player=helper,coins=2,xp=1})
+check(rewards.coins==12 and rewards.xp==32 and paid.coins==helper and paid.xp==helper,"NPC share missed its recipient")
+check(#notices==3 and notices[3].player==helper and notices[3].message=="Assist · +1 XP · +2 coins"
+ and not notices[3].key,"NPC assist was not private to its recipient")
+callbacks.resident(p,{player=p,coins=1,xp=2})
+check(rewards.coins==13 and rewards.xp==34 and paid.coins==p and paid.xp==p and #notices==3,"Owner share duplicated an assist notice")
 p.root.Position.arena=true;check(callbacks.context(p,1).inPvp==true,"Arena context did not reach encounter-specific admission")
 check(callbacks.rewardIdentity(p)==identity,"arena entry erased a prior reward owner")
 sessions[p]=nil;check(callbacks.rewardIdentity(p)==nil,"departed session can collect")
@@ -1027,6 +1092,13 @@ def run_adapter(adapter, expected=None):
         print(result.stdout,end='')
 run_adapter(block)
 if '--negative-controls' in sys.argv:
+    for original,mutated,reason in (
+        ('remote("Party"),sessions,parts','remote("Party"),{},parts','Boss room dependencies changed'),
+        ('local p=grant.player','local p=owner','NPC share missed its recipient'),
+        ('if p~=owner then state','if true then state','Owner share duplicated an assist notice'),
+    ):
+        assert block.count(original)==1
+        run_adapter(block.replace(original,mutated),reason)
     source_call='eject(p,h,boss.spec.name)'
     assert block.count(source_call)==1
     run_adapter(block.replace(source_call,'eject(p,h)'),'Boss knockout omitted its authoritative source')
@@ -1037,13 +1109,13 @@ if '--negative-controls' in sys.argv:
     assert block.count(dodge_cue)==1
     run_adapter(block.replace(dodge_cue,''),'Effective boss dodge missed its private cue or changed combat')
     cover_gate='   if not audible(c,boss.root.Position,r.Position,boss.model) then return end\n'
-    dodge_gate='   if now<s.dodgingUntil then\n'+dodge_cue+'    return\n   end\n'
+    dodge_gate='   if now<s.dodgingUntil and not s.premiumRoll then\n'+dodge_cue+'    return\n   end\n'
     assert block.count(cover_gate+dodge_gate)==1
     run_adapter(block.replace(cover_gate+dodge_gate,dodge_gate+cover_gate),'Taking cover during a roll showed a false boss dodge')
     early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')
     assert early!=block
     run_adapter(early,'Effective boss dodge missed its private cue or changed combat')
-assert 'add("boss:"..boss.spec.id,{boss=boss})' in server
+assert 'add("boss:"..boss.spec.id,{boss=boss,bossContact=sample})' in server
 assert 'dealt+=bosses:Hit(target.boss,p,hit.damage,now)' in server
 assert 'bosses:Hit(boss,p,sound.damage,now)' in server
 assert 'if bosses then bosses:Step(now) end' in server

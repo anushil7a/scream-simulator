@@ -20,18 +20,24 @@ checks = '''
 end)()
 local checks=0
 local function check(ok) assert(ok);checks+=1 end
-local player={UserId=123,Parent=true}
+local player={UserId=123,Parent=true,
+ SetAttribute=function(self,k,v)self[k]=v end,
+ GetAttribute=function(self,k)return self[k]end}
 check(not Entitlements.SetStudioMovement(player,true))
 check(not Entitlements.HasMovement(player))
 studio=true
 check(Entitlements.SetStudioMovement(player,true))
 check(Entitlements.HasMovement(player))
 check(Entitlements.CanUseMovement(player,"safe"))
-check(not Entitlements.CanUseMovement(player,"arena"))
+check(Entitlements.CanUseMovement(player,"arena"))
 studio=false
 check(not Entitlements.HasMovement(player))
 check(not Entitlements.SetStudioMovement(player,true))
 studio=true
+Entitlements.Refresh(player)
+for _,key in ipairs({"PremiumBeam","DoubleXP","Loadouts","Finishers","AuraCollection","DoubleSpeed","EchoBoard"}) do
+ check(player[key.."Pass"]==false and not Entitlements["Has"..key](player))
+end
 handlers.removed(player)
 check(not Entitlements.HasMovement(player))
 print("PASS "..checks.." actual entitlement checks with mocked services")

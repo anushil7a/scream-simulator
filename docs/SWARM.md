@@ -1,8 +1,16 @@
 # Scream Beam Simulator · Adaptive Swarm V3
 
+For an uncovered check, use the kit’s [optional repository review](../../Repository-Routing.md) and the vault’s [supporting guide index](../../Reference/Handoff/Vault/Codex%20Skill%20Routing.md) when present. Only seven of the older 38 adaptations are eligible automatically. For instance, add `roblox-ui` to measure controller updates and widget bounds or `fwjelaa-figma` for an authorized design handoff. Select by the missing check. Skip generic planning, response styles and older model workarounds. Never load an upstream agent prompt or a hook from a source archive.
+
 The owner activates development by assigning a task. Setup alone leaves the team idle. Astra owns prioritization and technical release readiness; Roblox publication requires the owner's explicit authorization. No background schedule is part of this workflow.
 
 ## Dispatch
+
+### Match skills to the task
+
+After checking current scope, Astra selects the primary specialist from [the project index](DEVELOPMENT_SKILLS.md) without waiting for a skill name. Read that SKILL.md first. Then follow its row in the kit’s `../Reference/Handoff/Vault/Roblox Specialist Routes.md` to the closest source note. Search the relevant topic if the first note is incomplete. Keep the skill as the baseline and use the vault for project details, examples and evidence. Verify assumptions against current source and the owner’s direction.
+
+Include the selected skill, useful note headings and acceptance checks in each applicable task brief. Give a worker only the guidance relevant to its assignment. For a mixed task, add specialists where the work crosses a boundary. The table below still governs staffing. A skill does not reserve a worker, select a model, authorize a tool or replace independent review. Reuse a verified source within the same task. If the vault is unavailable, use the checked-out guidance and identify missing evidence.
 
 | Role | Model or selection | Responsibility |
 |---|---|---|

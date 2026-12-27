@@ -13,6 +13,11 @@ def run(s):
     env='''local game={GetService=function()return {FindFirstChild=function()return nil end}end}
 local function typeof(x)if x==game then return 'Instance' elseif getmetatable(x)==V then return 'Vector3' else return type(x)end end
 '''
+    env+="""
+local NumberSequence={new=function(...) return {...} end}
+local ColorSequence={new=function(...) return {...} end}
+local NumberSequenceKeypoint=NumberSequence
+"""
     body=body.replace(marker,env+marker)+'''
 local rigs={}
 for i=1,25 do

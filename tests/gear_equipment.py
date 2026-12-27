@@ -81,6 +81,8 @@ for _,torsoName in ipairs({'UpperTorso','Torso'}) do
  assert(fallback and fallback:GetAttribute('GearId')==organ.id and fallback:GetAttribute('FallbackVisual')
   and fallback:GetAttribute('MountKind')=='back','Organ fallback lost its back mount')
  assert(fallback:FindFirstChild('OrganPipe3'),'Organ fallback lost its pipe silhouette')
+ local pack=fallback:FindFirstChild('OrganCase')
+ assert(pack and pack.Size.X<=1.10 and pack.Size.X>=1,'Organ case entered the arm sweep')
  for _,part in ipairs(fallback.children) do
   if not part:IsA('BasePart') then continue end
   local weld=part:FindFirstChild('WeldConstraint')
@@ -101,6 +103,22 @@ for _,case in ipairs({{'RightHand',.6275},{'Right Arm',1},{'RightHand',1.5}})do
  assert(grip.CFrame.Z==-.25,'Megaphone grip lost its palm anchor')
  assert(bracket.CFrame.Z-bracket.Size.Z/2<=rear.CFrame.Z+rear.Size.X/2
   and bracket.CFrame.Z+bracket.Size.Z/2>=grip.CFrame.Z,'Megaphone bracket no longer spans mouthpiece and grip')
+ for _,id in ipairs({'MicroSpeaker','MosaicMic','StreetBoombox','SonicCannon'}) do
+  Equipment.SyncGear(player,G.Get(id))
+  local speaker=rig:FindFirstChild('ProgressionGear')
+  local handle=speaker:FindFirstChild('Grip')
+  local collar=speaker:FindFirstChild('GuardCollar')
+  local enclosure=speaker:FindFirstChild('Enclosure')
+  assert(handle.CFrame.Z==-.25 and speaker:FindFirstChild('PommelCap').CFrame.Z==handle.CFrame.Z,
+   'Speaker grip left its palm anchor')
+  for _,part in ipairs(speaker.children) do
+   if part:IsA('BasePart') and part~=handle and part~=collar and part.Name~='PommelCap' then
+    assert(part.CFrame.Z+part.Size.Z/2<=-palm.Size.Z/2-.0399,'Speaker body crosses the palm: '..id..'/'..part.Name)
+   end
+  end
+  assert(collar.CFrame.Z-collar.Size.Z/2<=enclosure.CFrame.Z+enclosure.Size.Z/2
+   and collar.CFrame.Z+collar.Size.Z/2>=handle.CFrame.Z,'Speaker collar disconnected')
+ end
 end
 for _,case in ipairs({{megaphone,'RightHand','Right Arm'}, {organ,'UpperTorso','Torso'}}) do
  local item,firstName,nextName=table.unpack(case)
@@ -126,7 +144,7 @@ for _,case in ipairs({{megaphone,'RightHand','Right Arm'}, {organ,'UpperTorso','
 end
 local respawn=node('Model');local arm=node('Part','Right Arm');arm.Parent=respawn;player.Character=respawn
 Equipment.SyncGear(player,G.Get('MosaicMic'));assert(respawn:FindFirstChild('ProgressionGear'))
-print('PASS actual equipment lifecycle, missing and replaced mounts, Organ torso readiness, R15/R6 welds and three Megaphone grip depths; synthetic transforms')
+print('PASS actual equipment lifecycle, replaced mounts, Organ torso readiness, R15/R6 welds and three grip depths across all five hand items; synthetic transforms')
 '''
 def run_equipment(payload, expected=None):
  with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
@@ -150,9 +168,12 @@ if '--negative-controls' in sys.argv:
    'local weld=current:FindFirstChildWhichIsA("WeldConstraint",true)\n  if mount and current:GetAttribute("GearId")==id and weld and weld.Part0==mount then return end',
    'Repeated sync duplicated model or followed an authored internal weld'),
   ('math.max(0,hand.Size.Z/2-.02)','0','Megaphone mouthpiece crosses the palm'),
+  ('math.max(0,hand.Size.Z/2-.20)','0','Speaker body crosses the palm'),
+  ('Vector3.new(.34,.08,.32+forward)','Vector3.new(.34,.08,.32)','Speaker collar disconnected'),
   ('Vector3.new(.16,.18,.24+forward)','Vector3.new(.16,.18,.24)','Megaphone bracket no longer spans mouthpiece and grip'),
   ('template:GetAttribute("PalmSurfaceGrip")==true and (-mount.Size.Z/2+.06) or -.25','-.25','Prepared palm grip does not follow hand depth'),
   ('elseif back then\n  model=Instance.new("Model");model.Name="ProgressionGear"','elseif false then\n  model=Instance.new("Model");model.Name="ProgressionGear"','Organ fallback lost its back mount'),
+  ('"OrganCase",Vector3.new(1.10,','"OrganCase",Vector3.new(1.38,','Organ case entered the arm sweep'),
   ('character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))','character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("RightHand"))','Organ mounted before the torso was ready'),
  ]:
   assert code.count(old)==1,old

@@ -121,6 +121,7 @@ local World={Bots={resident,trainer},ReactToScream=function()end,UpdateBot=funct
 local TrainingRules={Radius=32}
 local Rules={InBeam=function()return true end,CanTarget=function()return true end}
 local function audible()return true end
+local function actorHit()return true end
 local function bossInBeam()return true end
 local function canDamageBots()return true end
 local function recordCredit()end
@@ -132,6 +133,7 @@ local function state(player,message)if player==owner then attackMessage=message 
 local function questProgress()end
 local workspace={GetServerTimeNow=function()return oldTime end}
 local bosses={bosses={{model={},root={Position=vector}},{model={},root={Position=vector}}},CanHit=function()return true end,Hit=function(_,b)return b.accepted or 0 end}
+function bosses:List() return self.bosses end
 bosses.bosses[1].accepted=3
 local Players={GetPlayers=function()return {owner,defended}end}
 local function sameCombatMode()return true end

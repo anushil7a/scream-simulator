@@ -65,7 +65,7 @@ for index, edge in ipairs(layout.GardenPvpEdges) do
 	local x, z = (edge.x1+edge.x2)/2, (edge.z1+edge.z2)/2
 	assert(math.abs(stripe.Position.X-x-edge.inX*.48)<.01 and math.abs(stripe.Position.Z-z-edge.inZ*.48)<.01,
 		"Rendered PvP line drifted away from the shared edge")
-	if math.abs(z-spurEnd)<.01 and edge.z1==edge.z2 and edge.x1<0 and edge.x2>0 then
+	if math.abs(z-spurEnd)<.01 and edge.z1==edge.z2 and edge.x1<spur.Position.X and edge.x2>spur.Position.X then
 		markedSpurEnd = stripe
 	end
 end
@@ -87,12 +87,12 @@ for _,part in bowl:GetChildren() do
 	if part.Name == "Limestone meter pier" then
 		assert(part.Anchored and part.CanCollide and part.CanQuery and not part.CanTouch,
 			"Visible pier lacks solid raycast geometry")
-		assert(not piers[math.sign(part.Position.X)], "Duplicate meter pier")
-		piers[math.sign(part.Position.X)] = part
+		assert(not piers[math.sign(part.Position.X-spur.Position.X)], "Duplicate meter pier")
+		piers[math.sign(part.Position.X-spur.Position.X)] = part
 	elseif part.Name == "Meter footing" then
 		visualOnly(part)
-		assert(not feet[math.sign(part.Position.X)], "Duplicate meter footing")
-		feet[math.sign(part.Position.X)] = part
+		assert(not feet[math.sign(part.Position.X-spur.Position.X)], "Duplicate meter footing")
+		feet[math.sign(part.Position.X-spur.Position.X)] = part
 	elseif part.Name == "Bronze approach edge" or part.Name == "Folded meter crown"
 		or part.Name == "Recessed meter face" or part.Name == "Coral meter index" then
 		visualOnly(part)

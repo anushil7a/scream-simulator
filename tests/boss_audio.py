@@ -40,7 +40,7 @@ local spatial=0
 for _,sound in ipairs(nodes) do
  if sound.class=='Sound' and sound.Name=='BossCuePreload' then
   spatial+=1
-  check(sound.SoundGroup.Volume==4,'Boss emitter group gain changed')
+  check(sound.SoundGroup.Volume==3,'Boss emitter group gain changed')
   check(sound.Parent.Name=='LocalBossAudio' and sound.Parent.Parent==workspace and sound.RollOffMode==Enum.RollOffMode.InverseTapered,'Boss cue lost spatial routing')
   check(sound.RollOffMinDistance==38 and sound.RollOffMaxDistance==70,'Boss cue range misses combat ring')
  end
@@ -79,9 +79,9 @@ local function bossGain()
  end
  return gain
 end
-check(math.abs(bossGain()-.32)<.000001,'Boss mix missed 8x budget')
+check(math.abs(bossGain()-.24)<.000001,'Boss mix exceeded shared budget')
 a:SetContext(true,false);a:Step(1,.1)
-check(math.abs(bossGain()-.08)<.000001,'Voice duck missing')
+check(math.abs(bossGain()-.06)<.000001,'Voice duck missing')
 a:CancelTell('golem');check(#a.entries==3,'Canceled tell retained')
 a:SetEnabled(false);check(#a.entries==0 and not a:Play('conductor_tell_1',2,42),'Mute did not stop/reject')
 a:SetEnabled(true);a:SetContext(false,true);check(not a:Play('conductor_tell_1',2,42),'Calibration allowed playback')
@@ -191,6 +191,34 @@ do
  end
  zoom:Destroy()
 end
+do
+ local trial=Audio.new();loadJobs()
+ for variant=1,2 do
+  local t=variant*10
+  for i=1,4 do
+   local beat=t+i*.36
+   check(trial:Play('typhon_tell_'..variant,beat,42,{hold=.16}),'Missing Tremor beat')
+   local s=trial.entries[1].handle.sound
+   check(s.Volume>0 and s.Volume*s.SoundGroup.Volume<=.038401,'Tremor warning too loud')
+   trial:Step(beat+.19,.19)
+  end
+  for _,id in ipairs({'conductor','typhon'}) do
+   t+=3
+   trial:SetContext(true,false)
+   check(trial:Play(id..'_impact_'..variant,t,42),'Missing trimmed impact')
+   local s=trial.entries[1].handle.sound
+   local start=s.Volume
+   check(start>0 and start*3<.017,'Impact duck ceiling exceeded')
+   trial:SetContext(false,false);trial:Step(t+.11,.11)
+   check(s.Volume<=start,'Impact swelled after speech')
+   trial:Step(t+.27,.16)
+   check(s.Volume<start and s.Volume>0,'Missing impact decay')
+   trial:Step(t+.35,.08)
+   check(not s.playing and #trial.entries==0,'Impact tail exceeded one strike')
+  end
+ end
+ trial:Destroy()
+end
 print('PASS '..n..' actual boss adapter bounded-loading/mix checks')
 '''
 def run(text, expected=None):
@@ -204,6 +232,65 @@ def run(text, expected=None):
    subprocess.run(['luau',str(p)],cwd=R,check=True)
  finally:p.unlink()
 run(setup+source+checks)
+run("""
+local Events=require('../src/StarterPlayer/StarterPlayerScripts/BossAudioEvents')
+local Patterns=require('../src/ReplicatedStorage/Shared/BossPatterns')
+""" + setup+source+r"""
+end)()
+local a=Audio.new()
+loadJobs()
+local styles,taps=0,0
+local unique={}
+for id in settings.Themes do
+ for turn=1,2 do
+  local style=Patterns.Build(id,turn,6,8,38,4).style
+  local rhythm=assert(settings.TellRhythm(id,style,turn),style)
+  local key=settings.Key(id,'tell',turn)
+  local signature=table.concat(rhythm,',')
+  assert(not unique[signature],style..' duplicates another attack')
+  unique[signature]=true
+  styles+=1
+  local clock=styles*10
+  local deadline=clock+2
+  local count=0
+  local source={}
+  local gate=Events.new(function(boss,stage,serial,pos,now,seq)
+   assert(seq==rhythm and stage=='tell' and boss==id and serial==turn)
+   count+=1
+   local remaining=deadline-now
+   assert(settings.Beat(seq,remaining)==count and seq[count]-remaining<.06,style..' drift')
+   assert(a:Play(key,now,pos,seq),style..' dropped a scheduled beat')
+   local entry=a.entries[1]
+   assert(entry.handle.sound.playing and not entry.handle.interval)
+   assert(math.abs(entry.handle.sound.PlaybackSpeed-settings.Speed(key)*(seq.rate or 1))<.00001)
+   assert(entry.expires<deadline)
+   taps+=1
+  end,function(boss,all) a:CancelTell(boss,all) end)
+  gate:Step(source,id,0,0,0,0,'Idle',clock,42,true)
+  for i=0,40 do
+   local now=clock+i*.05
+   a:Step(now,.05)
+   gate:Step(source,id,turn,deadline,0,0,'Windup',now,42,true,rhythm)
+  end
+  assert(count==#rhythm and #a.entries==0,style..' lost or extended tap')
+ end
+end
+assert(styles==14 and #settings.Rhythm('golem','WooferSlam')==1 and #settings.Rhythm('golem','FaultLine')==2)
+local calls=0
+local gate=Events.new(function()calls+=1 end,function()end)
+local model={}
+local function sample(serial,now,eligible)
+ gate:Step(model,'golem',serial,10,0,0,'Windup',now,42,eligible,settings.Rhythm('golem','FaultLine'))
+end
+sample(0,7,true);sample(1,8,true);sample(1,8.3,false);sample(1,8.95,true);sample(1,9.38,true)
+assert(calls==0,'Muted pattern restarted')
+sample(2,9.6,true);sample(2,9.65,true)
+assert(calls==0,'Stale taps caught up')
+settings.Cues.golem_tell_1.AssetId='123'
+assert(not settings.TellRhythm('golem','FaultLine',1),'Authored tell was retriggered')
+a:Destroy()
+print('PASS '..styles..' actual patterns, '..taps..' deadline-synchronized taps, no muted or late replay (audio doubles)')
+""")
 if '--negative-controls' in sys.argv:
  for old,new,expected in (
   ('handle.anchor.Position=audioPosition(workspace.CurrentCamera,handle.position,distance,Settings.Range)',
@@ -223,13 +310,14 @@ if '--negative-controls' in sys.argv:
  config=(R/'src/ReplicatedStorage/Shared/BossAudioConfig.luau').read_text()
  require='local original=require("../src/ReplicatedStorage/Shared/BossAudioConfig")'
  for old,new,expected in (
-  ('GroupVolume=4','GroupVolume=.5','Boss emitter group gain changed'),
-  ('TotalVolume=.08','TotalVolume=.14','Boss mix missed 8x budget'),
+  ('GroupVolume=3','GroupVolume=.5','Boss emitter group gain changed'),
+  ('TotalVolume=.08','TotalVolume=.14','Boss mix exceeded shared budget'),
   ('VoiceDuck=.25','VoiceDuck=1','Voice duck missing'),
   ('Spatial=true','Spatial=false','Boss cue lost spatial routing'),
   ('NearDistance=38','NearDistance=8','Boss cue range misses combat ring'),
   ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),
-  (' and not original(cue)', '', 'Original override changed pitch or added generated ticks'),
+  (' and not original(cue) and cue.BeatInterval', ' and cue.BeatInterval', 'Original override changed pitch or added generated ticks'),
+  ('typhon_tell={gain=.16}', 'typhon_tell={gain=1}', 'Tremor warning too loud'),
  ):
   assert old in config and require in setup,old
   mutated=setup.replace(require,'local original=(function()\n'+config.replace(old,new,1)+'\nend)()')
@@ -309,6 +397,13 @@ check(#muted==0,'Impact with a stale timestamp replayed after enabling')
 muteGate:Step(m,'golem',2,6,1,3,'Windup',5,{},true)
 muteGate:Step(m,'golem',2,6,2,6,'Recovery',6,{},true)
 check(#muted==2 and muted[1]=='tell' and muted[2]=='impact','Suppression carried into the next attack')
+local plays,cleared=0,false
+local dead=Events.new(function() plays+=1 end,function(_,all) if all then cleared=true end end)
+dead:Step(m,'conductor',0,0,0,0,'Idle',0,{},true)
+dead:Step(m,'conductor',1,3,0,0,'Windup',2,{},true)
+dead:Step(m,'conductor',1,3,1,3,'Defeated',3,{},true)
+dead:Step(m,'conductor',1,3,1,3,'Idle',3.05,{},true)
+check(plays==1 and cleared,'Defeat replayed the gong')
 print('PASS '..n..' actual boss event serial/split/stale/cancellation checks')
 '''
 run(events_require+event_checks)
@@ -317,6 +412,7 @@ if '--negative-controls' in sys.argv:
  for old,new,expected in (
   ("if fresh and (impact<=entry.serial or entry.suppressedImpact) then", "if fresh then",
    "Fresh impact was consumed before its attack number arrived"),
+  ('if state=="Defeated" then', 'if false then', 'Defeat replayed the gong'),
   ("if not eligible then entry.suppressedImpact=true end", "",
    "An impact first seen while disabled replayed after enabling"),
   ("and not entry.suppressedImpact and impact==entry.serial", "and impact==entry.serial",
@@ -335,6 +431,60 @@ assert 'audio=Adapter.new(player)' in listener
 for key in ['BossAttackSerial','BossAttackAt','BossAttackImpactSerial','BossAttackImpactAt','BossAudioSuppressed','BossAudioEnabled']:assert key in listener
 print('PASS exact production Windup phase and audio-only metadata/preferences contract')
 
+listener_setup=r'''
+local function scenario(hall,cancelAt)
+ local destroy,poll
+ local loaded,started,cleaned,scans=0,0,0,0
+ local config={ResonanceLayout=hall and {} or nil}
+ local player={GetAttribute=function()return false end}
+ local function cancel(name) if cancelAt==name then destroy() end end
+ local deps={WaitForChild=function(_,name) cancel(name);return name end}
+ local script={Parent=deps,Destroying={Connect=function(_,f)destroy=f end}}
+ local shared={WaitForChild=function(_,name) cancel(name);return name end}
+ local store={WaitForChild=function(_,name)assert(name=='Shared');cancel(name);return shared end}
+ local run={Heartbeat={Connect=function(_,f)
+  poll=f;return {Disconnect=function()poll=nil end}
+ end}}
+ local services={Players={LocalPlayer=player},ReplicatedStorage=store,RunService=run}
+ local game={GetService=function(_,name)return assert(services[name])end}
+ local workspace={GetServerTimeNow=function()return 10 end,FindFirstChild=function()scans+=1 end}
+ local function noop()end
+ local function require(name)
+  if name=='Config' then cancel('require');return config end
+  loaded+=1
+  if name=='BossAudioConfig' then return {} end
+  if name=='BossAudioEvents' then return {new=function()return {Clear=noop,RemoveAbsent=noop}end} end
+  assert(name=='BossAudio')
+  return {new=function(p)
+   assert(p==player);started+=1
+   return {SetEnabled=noop,SetContext=noop,Step=noop,Clear=noop,Destroy=function()cleaned+=1 end}
+  end}
+ end
+ local function start()
+'''
+listener_checks=r'''
+ end
+ start()
+ if hall or cancelAt then
+  assert(loaded==0 and started==0 and not poll,'Hall or canceled startup loaded boss audio')
+ else
+  assert(started==1 and poll,'Overworld did not start boss audio')
+  poll(.05)
+  assert(scans==1,'Overworld stopped checking boss encounters')
+ end
+ destroy()
+ assert(not poll and cleaned==started,'Boss listener leaked on teardown')
+end
+scenario(true)
+scenario(false)
+for _,at in {'Shared','Config','require'} do scenario(false,at) end
+print('PASS boss listener Hall skip, Overworld startup/poll and interrupted startup cleanup')
+'''
+run(listener_setup+listener+listener_checks)
+if '--negative-controls' in sys.argv:
+ run(listener_setup+listener.replace(' or Config.ResonanceLayout','',1)+listener_checks,
+     'Hall or canceled startup loaded boss audio')
+
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 a=client.index('local function cueContext()');b=client.index('local function playGameplayCue(',a)
 run(r'''
@@ -342,11 +492,12 @@ local attrs={};local writes=0;local p={SetAttribute=function(_,k,v)attrs[k]=v;wr
 local calibrating,micUnavailable;local gameplayAudio={enabled=true,SetContext=function(_,voice,suppressed,unavailable)calibrating=suppressed;micUnavailable=unavailable end}
 local mic={ready=false,power=0}
 ''' +client[a:b]+r'''
-cueContext();assert(writes==3 and attrs.BossAudioEnabled and attrs.BossAudioVoiceActive and attrs.BossAudioSuppressed==false,'No-mic listener missing quiet cues')
+cueContext();assert(writes==4 and attrs.MusicVoiceActive==false and attrs.BossAudioEnabled and attrs.BossAudioVoiceActive and attrs.BossAudioSuppressed==false,'No-mic listener missing quiet cues')
 assert(not calibrating and micUnavailable==true,'No-mic state must reach the mixer separately from calibration')
-cueContext();assert(writes==3,'Unchanged frame rewrote attributes')
-mic.phase='quiet';cueContext();assert(attrs.BossAudioSuppressed and writes==4 and calibrating,'Calibration not silent')
+cueContext();assert(writes==4,'Unchanged frame rewrote attributes')
+mic.phase='quiet';cueContext();assert(attrs.BossAudioSuppressed and writes==5 and calibrating,'Calibration not silent')
 mic.phase=nil;mic.ready=true;cueContext();assert(not attrs.BossAudioVoiceActive and not attrs.BossAudioSuppressed and not calibrating and not micUnavailable,'Ready quiet mix stale')
+mic.power=.5;cueContext();assert(attrs.MusicVoiceActive,'Actual speech did not duck music')
 gameplayAudio.enabled=false;cueContext();assert(attrs.BossAudioEnabled==false,'Gameplay mute not forwarded')
 print('PASS actual boss preference no-mic/calibration/mute/change-only attribute checks')
 ''')

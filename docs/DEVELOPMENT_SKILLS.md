@@ -41,6 +41,11 @@ Use the table to load only the relevant skill files from the repository root. Sk
 | [rbx-trust-safety](../.agents/skills/rbx-trust-safety/SKILL.md) | Review Roblox age-appropriate experiences, moderation, accessibility and privacy. |
 
 ## Example dispatch
+
+Start from the change the owner wants, even when the request contains no skill names. Open the linked SKILL.md before looking up the matching topic in the development kit’s `../Reference/Handoff/Vault/Roblox Specialist Routes.md`. Read the most relevant note and use its references as needed. Follow [swarm dispatch](SWARM.md#match-skills-to-the-task) for ownership and review. The 33 baseline skills stay in the checkout, so an unavailable vault or an incomplete host skill list does not block direct access.
+
+For “the shop clips on my phone,” use `rbx-ui-ux` first, then the vault’s responsive UI and short-screen notes. Use `rbx-cross-platform` to check touch and insets. For “the shop granted the same purchase twice,” start with `rbx-security` and the purchase receipt note, then check persistence. A shared screen name does not imply a shared implementation task.
+
 - UI overhaul: UI/UX + cross-platform + QA. Sol implements, Terra reviews visuals, Sentinel checks actual inputs.
 - Map reduction: world design + Blender modeling + performance + QA; audit both worlds and quest/portal/minimap coordinates.
 - Boss damage bug: combat + boss AI + security + QA; first reproduce and prove hit resolution, then correct and independently test.

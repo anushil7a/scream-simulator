@@ -726,12 +726,13 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
             Color3.fromRGB(52, 67, 70), Enum.Material.Fabric)
     end
     if avatarRng:NextNumber() < 0.42 then
-        for _, dx in ipairs({-0.47, 0.47}) do
-            accessory(model, head, "GlassesLens", Vector3.new(0.68, 0.32, 0.1),
-                CFrame.new(dx, 0.08, -0.58), Color3.fromRGB(58, 87, 93), Enum.Material.Glass)
+        -- Fit the visible head mesh and face rather than the full head part.
+        for _, dx in ipairs({-0.27, 0.27}) do
+            accessory(model, head, "GlassesLens", Vector3.new(0.46, 0.29, 0.1),
+                CFrame.new(dx, 0.15, -0.58), Color3.fromRGB(58, 87, 93), Enum.Material.Glass)
         end
-        accessory(model, head, "GlassesBridge", Vector3.new(0.28, 0.08, 0.14),
-            CFrame.new(0, 0.09, -0.62), C.dark, Enum.Material.Metal)
+        accessory(model, head, "GlassesBridge", Vector3.new(0.12, 0.08, 0.14),
+            CFrame.new(0, 0.16, -0.62), C.dark, Enum.Material.Metal)
     end
     local jobTool,water;local carryParts={};local cleaningParts={};local repairParts={}
     if role=="Soccer" and job then
@@ -757,7 +758,8 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
     elseif role=="Busker" and job then
         accessory(model,torso,"GuitarBody",Vector3.new(1.5,1.7,.5),CFrame.new(.2,-.35,-.9),Color3.fromRGB(183,121,65),Enum.Material.Wood,Enum.PartType.Ball)
         accessory(model,torso,"GuitarSoundhole",Vector3.new(.45,.45,.04),CFrame.new(.2,-.1,-1.17),Color3.fromRGB(55,41,32),nil,Enum.PartType.Ball)
-        accessory(model,torso,"GuitarNeck",Vector3.new(.35,2.3,.17),CFrame.new(-.3,.9,-.92)*CFrame.Angles(0,0,-.35),Color3.fromRGB(112,74,47),Enum.Material.Wood)
+        -- Neck and saddle centers differ by (-.5, 1.65) in the torso plane.
+        accessory(model,torso,"GuitarNeck",Vector3.new(.35,2.3,.17),CFrame.new(-.3,.9,-.92)*CFrame.Angles(0,0,math.atan2(.5,1.65)),Color3.fromRGB(112,74,47),Enum.Material.Wood)
     elseif role=="Gardener" then
         local apron=Color3.fromRGB(153,127,88)
         accessory(model,torso,"GardenApron",Vector3.new(1.58,1.49,.14),CFrame.new(0,-.18,-.55),apron,Enum.Material.SmoothPlastic)

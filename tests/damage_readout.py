@@ -32,7 +32,11 @@ local function check(v,message)assert(v,message or debug.traceback());n+=1 end
 local function step(now,available,...)
  widget:Step(now,.25,available,gui,hud,tracked,guide,nil,...)
 end
-widget:Receive("active",20,60,0);step(.1,true);check(not widget.root.Visible)
+check(widget.enabled and not widget.root.Visible,"Stats must start enabled without a blank card")
+widget:Receive("active",20,60,0);step(.1,true)
+check(widget.root.Visible and widget.value.Text=="20 DPS  /  60 TOTAL","First hit should display by default")
+widget:SetEnabled(false)
+widget:Receive("active",20,60,.2);step(.3,true);check(not widget.root.Visible and not widget.phase)
 widget:SetEnabled(true)
 widget:Receive("active",0/0,7,1);widget:Receive("active",1,math.huge,1);check(widget.phase==nil)
 widget:Receive("active",73/3,73,1);step(1.1,true)

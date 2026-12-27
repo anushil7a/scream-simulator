@@ -57,6 +57,7 @@ print('PASS',n,'baseline contamination reproduction assertions; fake atomic stor
 PREDICATE_SETUP=r"""
 local Rules={CanTarget=function()return true end,InBeam=function()return true end}
 local function audible()return true end
+local function actorHit()return true end
 local function predicateVars(actor,targetPlayer)
  local root={Position=0};local bot={alive=true,root={Parent=true,Position=0},model={}}
  -- sustained p is target, legacy p is actor: wrapper substitutes identifiers below.
@@ -102,14 +103,14 @@ check(sameCombatMode(attacker,helper) and sameCombatMode(victim,victim),'Same mo
 helper.flight={};check(not sameCombatMode(attacker,helper) and not sameCombatMode(helper,attacker) and not canDamageBots(helper),'Flying combat participation accepted');helper.flight=nil
 check(not sameCombatMode(nil,attacker) and not sameCombatMode(attacker,nil),'Missing session accepted')
 check(not canDamageBots(victim) and canDamageBots(attacker),'Shared NPC mode gate incorrect')
-localFixture=true;check(canDamageBots(victim),'Guarded local fixture blocked');localFixture=false
+localFixture=true;check(not canDamageBots(victim) and canDamageBots(attacker),'Local test enters shared NPC ledger');localFixture=false
 for _,fn in ipairs({sustainedPlayer,legacyPlayer})do
  check(not fn(owner,ordinary) and not fn(ordinary,owner),'Actual target predicate allows mixed PvP')
  check(fn(ordinary,third),'Actual target predicate rejects legitimate PvP')
 end
 for _,fn in ipairs({sustainedBot,legacyBot})do
  check(not fn(owner,ordinary) and fn(ordinary,third),'Actual NPC predicate allows test damage')
- localFixture=true;check(fn(owner,ordinary),'Actual NPC predicate rejects guarded local fixture');localFixture=false
+ localFixture=true;check(not fn(owner,ordinary) and fn(ordinary,third),'Local fixture shared practice with normal attacks');localFixture=false
 end
 studio=true;check(not canDamageBots(victim),'Ordinary Studio bypassed NPC isolation');studio=false
 Access.PrelaunchAllTesters=false -- retained owner-only policy
@@ -205,11 +206,11 @@ if __name__=='__main__':
    ('victim mode gate','(victim and not sameCombatMode(fs,sessions[victim]))','false','Test victim paid'),
    ('immutable entry quarantine','entry.rewardIdentity=false','entry.rewardIdentity=s.rewardIdentity;entry.rewardTest=s.testBaseline~=nil','Session replacement rehabilitated'),
    ('payout provenance','entry.rewardIdentity~=rs.rewardIdentity','false','Quarantined share paid'),
-   ('NPC damage gate','(s.testBaseline==nil or localFixture==true)','true','Shared NPC mode gate'),
+   ('NPC damage gate','s~=nil and not s.flight and s.testBaseline==nil','s~=nil and not s.flight','Shared NPC mode gate'),
    ('baseline freeze','s.testBaseline=Profiles.Sanitize(s.data)','s.testBaseline={level=100}','Test baseline not frozen')]
   controls.extend([
-   ('sustained player wiring','p~=ctx.player and sameCombatMode(sessions[ctx.player],ts) and r','p~=ctx.player and r','Actual target predicate allows mixed PvP'),
-   ('legacy player wiring','target~=p and sameCombatMode(s,ts) and tr','target~=p and tr','Actual target predicate allows mixed PvP'),
+   ('sustained player wiring','p~=ctx.player and sameCombatMode(sessions[ctx.player],ts) and','p~=ctx.player and','Actual target predicate allows mixed PvP'),
+   ('legacy player wiring','target~=p and sameCombatMode(s,ts) and','target~=p and','Actual target predicate allows mixed PvP'),
    ('sustained bot wiring','canDamageBots(sessions[ctx.player]) and bot.alive','bot.alive','Actual NPC predicate allows test damage'),
    ('legacy bot wiring','canDamageBots(s) and bot.alive','bot.alive','Actual NPC predicate allows test damage'),
    ('ResetBots guard','if command=="ResetBots" and not localFixture then','if false then','Rejected ResetBots froze real save'),
