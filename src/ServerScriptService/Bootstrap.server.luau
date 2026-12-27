@@ -1311,8 +1311,9 @@ do
   end
   travel.SetPreparation(function(p,character,requireSave,transferring)
    local s=sessions[p]
-   if requireSave and (not s.canSave or s.testBaseline) then
-    return false,"Saving is unavailable. Travel cancelled to protect your progress."
+   -- Test changes stay in this server. Checkpoint only the pre-test profile below.
+   if requireSave and not s.canSave then
+    return false,"Saving is unavailable. Rejoin before travelling."
    end
    if transferring and s.canSave then
     -- Keep the lease until PlayerRemoving so a failed transfer can resume here.

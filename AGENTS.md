@@ -21,3 +21,7 @@ On Sameer-PC, the primary project knowledge base is the registered Obsidian vaul
 
 Check `TOOL_REGISTRY.md` before adding a dependency. Astra leads and reviews changes to tools or permissions. Sol uses Rojo, the existing Luau checks and trusted offline Lune fixtures. Terra uses Studio, Blender, FFmpeg and OpenCV for visual and audio evidence. Luna uses the vault index and ripgrep for targeted retrieval. Use the Astra 6.3 dispatch table in docs/SWARM.md. Follow [workflow QA](docs/WORKFLOW_QA.md) for import checks, screenshot comparisons, timing and independent player reviews. Reuse test evidence only for identical inputs, tools and scope. Recheck the final build before integration. See `docs/TOOL_INSTALLATION.md` for the pinned Windows installation and negative control. Keep experimental binaries outside the game tree. Review downloaded scripts, models, licenses and dependency pins before executing or importing them. Keep private host inventories, keys, captures and player data out of Git.
 
+
+# Specialist development skills
+
+For each owner-authorized task, read [the Roblox development skill index](docs/DEVELOPMENT_SKILLS.md) and load only the relevant project skills from `.agents/skills/`. Use existing swarm roles, tools, scope and release gates. The skill library never overrides the roadmap, current owner directions or existing authorization limits.
