@@ -192,4 +192,142 @@ for index=0,3 do
  ko(life,fighter,50,hp,config.PlayerKOXP(50),now,victim)
 end
 assert(profile.xp==682 and profile.coins==35,"Repeat KO taper changed")
+-- Matched playtime, one return per UTC day. Supplied passes are hypothetical
+-- ownership flags. No marketplace, real players, live claims or progress.
+local claimFactory=luau.load(fs.readFile("staging/master-overworld/DailySignalClaim.luau"),{
+ environment={game={GetService=function(_,name)
+  assert(name=="ReplicatedStorage")
+  return {Shared={DailySignalAmount=daily}}
+ end},require=function(ref) assert(ref==daily);return ref end},
+})()
+local claim=claimFactory(sessions,function()return false end,function()end,xp,true)
+-- Uninterrupted open ground with full charge at departure. Walk during
+-- sprint recovery. Board only for land trips after a break from combat.
+local function travel(studs,offer)
+ if offer.board then
+  local start,acceleration,limit=42,56,config.EchoBoardSpeed
+  local ramp=(limit-start)/acceleration
+  local rampDistance=(start+limit)*ramp/2
+  assert(studs>=rampDistance)
+  return .8+ramp+(studs-rampDistance)/limit
+ end
+ local scale=offer.speed and 2 or 1
+ local function leg(left,speed,duration)
+  local dt=math.min(duration,left/(scale*speed))
+  return math.max(0,left-dt*scale*speed),dt
+ end
+ local elapsed=0
+ while studs>.001 do
+  local dt
+  studs,dt=leg(studs,config.SprintSpeed,config.SprintDuration)
+  elapsed+=dt
+  studs,dt=leg(studs,config.WalkSpeed,config.SprintRecovery)
+  elapsed+=dt
+ end
+ return elapsed
+end
+local offers={
+ {name="Free"}, {name="Speed",speed=true}, {name="Board",board=true},
+ {name="VIP",vip=true}, {name="DoubleXP",double=true},
+ {name="TimedXP",timed=true}, {name="TimedCoins",timedCoins=true},
+ {name="VIP+XP",vip=true,double=true}, {name="All",vip=true,double=true,speed=true,board=true},
+ {name="All+timed",vip=true,double=true,speed=true,board=true,timed=true},
+}
+assert(travel(350,offers[1])==10 and travel(430,offers[1])==15 and travel(350,offers[2])==5)
+assert(travel(480,offers[3])==travel(480,offers[9]),"Board stacked with double speed")
+local routes={{"garden",480,65},{"beach",650,90},{"delivery",390,48}}
+local function visits(offer,minutes,count,input,contact)
+ local p,d=player(offer.vip,offer.double,offer.timed)
+ p.SetAttribute=function()end
+ if offer.timedCoins then p.ledger=assert(ledger.GrantActive(nil,"local-coins","coins",0)) end
+ local spent,earned,kos,gearIndex,firstBuy,firstTier,capAt=0,0,0,1
+ local capFunds,nextTier,times=nil,2,{}
+ local function checkpoint(at)
+  if d.level>=10 and not firstTier then firstTier=at end
+  while config.Sounds[nextTier] and d.level>=config.Sounds[nextTier].level do
+   table.insert(times,string.format("%.1f",at/60))
+   nextTier+=1
+  end
+  if d.level==config.MaxLevel and not capAt then capAt=at;capFunds=earned end
+  while gear.Items[gearIndex] do
+   local item=gear.Items[gearIndex]
+   if d.level<item.level or d.coins<item.price then break end
+   assert(gear.Act(d,item.id,"buy"))
+   spent+=item.price;gearIndex+=1;firstBuy=firstBuy or at
+  end
+  assert(earned==spent+d.coins,"Mixed-route currency drift")
+ end
+ for visit=1,count do
+  local base=(visit-1)*86400
+  local start=(visit-1)*minutes*60
+  local elapsed=15
+  p.time=base+elapsed
+  -- Rejoin clears session fractions. Only owned gear, challenge and
+  -- daily counters, currency and progression survive in the simulated profile.
+  sessions[p]={rewardIdentity={},data=d,canSave=true}
+  local before=d.coins
+  claim(p,visit)
+  assert(d.dailySignalDay==visit)
+  local recorded,priorLevel,priorXP=d.coins,d.level,d.xp
+  claim(p,visit)
+  assert(d.coins==recorded and d.level==priorLevel and d.xp==priorXP,"Duplicate daily payout")
+  earned+=d.coins-before
+  checkpoint(start+elapsed)
+  local leg=routes[visit]
+  if leg then
+   local quest=assert(config.GetQuest(leg[1]))
+   assert(not quest.retired)
+   elapsed+=leg[3]+travel(leg[2],offer)
+   p.time=base+elapsed
+   earned+=coins(p,quest.coins)
+   xp(p,quest.xp)
+   checkpoint(start+elapsed)
+  end
+  elapsed+=travel(360,offer)
+  local sinceBreak=0
+  repeat
+   local tier=training.Recommended(d.level)
+   local stats=voice.Stats(d.level,input,false,false,gear.Multiplier(d))
+   local casts=math.ceil(tier.health/(attack.ContactDps(stats.maxDps,stats.power)*attack.MaxDuration*contact))
+   local duration=casts*attack.MaxDuration+(casts-1)*attack.Cooldown
+   if elapsed+duration>minutes*60 then break end
+   elapsed+=duration
+   p.time=base+elapsed
+   local life={}
+   before=d.coins
+   record(life,p,tier.health,tier.health,p.time)
+   ko(life,p,tier.level,tier.health,tier.xp,p.time,nil,tier)
+   kos+=1;sinceBreak+=1;earned+=d.coins-before
+   checkpoint(start+elapsed)
+   -- A KO leaves the last cast and respawn timers running concurrently.
+   elapsed+=math.max(attack.Cooldown,config.BotRespawnSeconds)+2
+   if sinceBreak==8 then
+    elapsed+=15+travel(240,offer);sinceBreak=0
+   end
+  until elapsed>=minutes*60
+ end
+ local final=voice.Stats(d.level,input,false,false,gear.Multiplier(d))
+ print(string.format("Visits %dx%d %s %.2f/%.2f L%d+%d %dHP %.1fDPS %dKO +%d -%d =%d %dgear first %.1fm L10 %.1fm",
+  count,minutes,offer.name,input,contact,d.level,d.xp,final.health,final.maxDps,kos,earned,spent,d.coins,gearIndex-1,
+  assert(firstBuy)/60,assert(firstTier)/60))
+ if capAt then
+  assert(#times==10 and d.xp==0)
+  print("Unlock minutes",offer.name,table.concat(times," "),"wallet vs all gear at cap",capFunds-cost)
+ end
+ return {level=d.level,xp=d.xp,kos=kos,coins=d.coins,health=final.health,dps=final.maxDps,cap=capAt}
+end
+for _,scenario in {{15,4,.8,.75},{60,1,.8,.75},{15,4,.65,.55},{15,4,1,.9},{30,28,.8,.75}} do
+ local runs={}
+ for _,offer in offers do runs[offer.name]=visits(offer,table.unpack(scenario)) end
+ for field,value in runs.All do assert(runs["All+timed"][field]==value,"Timed XP stacked in mixed visits") end
+ assert(runs.Free.kos<=runs.Speed.kos and runs.Free.kos<=runs.Board.kos,"Travel benefit regressed")
+ if scenario[2]==28 then
+  assert(runs.Free.cap and runs.All.cap and runs.Free.cap>runs.All.cap,"Free route failed to cap")
+  assert(runs.Free.health==runs.All.health and runs.Free.dps==runs.All.dps,"Equal-level raw stats diverged")
+ else
+  assert(runs.All.health>runs.Free.health and runs.All.dps>runs.Free.dps,"Paid progression gap missed")
+  print("Full-power contact seconds Free->All, All->Free",
+   string.format("%.2f %.2f",runs.All.health/runs.Free.dps,runs.Free.health/runs.All.dps))
+ end
+end
 print("PASS offline economy scenarios. Mock sessions only. No live purchases or playtime measurements.")

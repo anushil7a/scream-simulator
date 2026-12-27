@@ -15,6 +15,7 @@ local function service(t)
 end
 local function player(id)
  local p=service({UserId=id,Name="Player"..id,DisplayName="Display"..id,CharacterRemoving=signal()})
+ function p:GetAttribute(name) return self[name] end
  assert(party:Add(p))
  return p
 end
@@ -132,6 +133,27 @@ assert(get("Player2") and not get("Status").Text:find("blocked") and #calls==0)
 tap("leave1");assert(#calls==0 and get("leave1").Text=="Confirm")
 clock+=5;tick();assert(get("leave1").Text=="Leave")
 tap("leave1");tap("leave1");expect("leave");act(me,"leave");sync()
+-- Don't let already grouped players crowd the first usable Invite below
+-- the fold. Preserve mute actions even when a person can't be invited.
+p2.PartySize=2
+screen.AbsoluteSize=rb.Vector2.new(750,323)
+sync()
+assert(not get("invite2") and get("block2") and get("invite4"),"Invite offered to grouped peer")
+assert(get("Player4").LayoutOrder<get("Player2").LayoutOrder,"Available peer sorted below ineligible peer")
+local first=get("Player4")
+local depth=first.Size.Y.Offset
+for _,row in ipairs(get("Roster"):GetChildren()) do
+ if row.ClassName=="Frame" and row.LayoutOrder<first.LayoutOrder then depth+=row.Size.Y.Offset+8 end
+end
+assert(depth<=get("Panel").Size.Y.Offset-116,"First eligible Invite is below the phone fold")
+local previous=get("invite4")
+p4.PartySize=2
+previous.Activated:Fire()
+assert(#calls==0,"Stale button invited a newly grouped player")
+tick()
+assert(not get("invite4") and get("Status").Text:find("Invite"),"Solo found no helper for a full server")
+p4.PartySize=1;p2.PartySize=1;tick()
+assert(get("invite4") and get("invite2"),"Replicated departure did not restore invitations")
 tap("ToggleInvites");expect("invites",false);act(me,"invites",false);sync()
 tap("ToggleInvites");expect("invites",true);act(me,"invites",true);sync()
 tap("block4");expect("block",4);act(me,"block",4);sync();assert(not get("invite4"))
@@ -184,7 +206,7 @@ local solo=party:View(me,clock)
 solo.incoming={};solo.outgoing={}
 screen.AbsoluteSize=rb.Vector2.new(750,323)
 remote.OnClientEvent:Fire(solo)
-assert(get("Status").Text=="No available players here yet.","Empty state needs to stay in the fixed footer")
+assert(get("Status").Text:find("use Invite",1,true),"Empty footer lacks the friend invitation route")
 local height=-8
 for _,child in ipairs(get("Roster"):GetChildren()) do
  if child.ClassName=="Frame" then height+=child.Size.Y.Offset+8 end

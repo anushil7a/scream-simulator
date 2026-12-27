@@ -50,7 +50,7 @@ local gate={Cancel=function(self)self.next=nil end,Step=function(self)local n=se
 local sent={};local sustainedControl=Controls.new(gate,function(verb,arg)table.insert(sent,{verb,arg})end,function()return {}end)
 local callbacks={};local function connectClient(signal,callback)callbacks[signal]=callback end
 local remotes={Effect={OnClientEvent={}}};local gold=color
-local Players={GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<125) and {} or nil end}
+local Players={PlayerRemoving={},GetPlayerByUserId=function(_,id)return (id==7 or id==8 or id==9 or id>=100 and id<125) and {} or nil end}
 academy.testToolsAllowed=function()return true end;academy.incomingHit={}
 local legacy=Color3.fromRGB(146,226,181)
 local base=Color3.fromRGB(255,203,99)
@@ -652,6 +652,48 @@ check(sustainedBeams.entries[8] and #sustainedBeams.entries[8].visual.parts==4 a
  and not sustainedBeams.entries[102] and sustainedBeams.count==Beams.Limit,'Head-height packet lost in a crowd')
 check(sustainedBeams.entries[p.UserId]==crowdedOwn and #crowdedOwn.visual.contact.parts==16,
  'Incoming admission hid the local beam or confirmed hit')
+do
+ sustainedBeams:Clear()
+ local old={UserId=8}
+ local current=old
+ Players.GetPlayerByUserId=function(_,id)return id==7 and p or id==8 and current or nil end
+ local function packet(kind,owner,sequence,range)
+  send(kind,Vector3.zero,owner.UserId,'Gold',Vector3.zAxis,range or 40,7,nil,100,sequence,owner,true)
+ end
+ for _,kind in {'SustainedBeam','TestBeam'} do
+  local key=kind=='TestBeam' and 'test:8' or 8
+  packet(kind,current,4)
+  local first=sustainedBeams.entries[key]
+  packet(kind,current,5)
+  local recent=sustainedBeams.entries[key]
+  check(first and recent and first~=recent,'New cast inherited earlier contacts')
+  local plays,ends=pulses,stops
+  packet(kind,current,4,0)
+  send(kind..'End',nil,8,4,current,true)
+  check(sustainedBeams.entries[key]==recent and pulses==plays and stops==ends,'Stale clip or stop affected a fresh cast')
+  send(kind..'End',nil,8,5,current,true)
+  packet(kind,current,5)
+  check(not sustainedBeams.entries[key] and pulses==plays,'Ended sequence replayed')
+  callbacks[Players.PlayerRemoving](current)
+  check(not sustainedBeams.casts[key],'Player history retained after departure')
+  old=current;current=nil
+  packet(kind,old,11)
+  check(not sustainedBeams.casts[key],'Departure recreated cast history')
+  current={UserId=8}
+  packet(kind,current,1)
+  local joined=sustainedBeams.entries[key]
+  packet(kind,old,12)
+  send(kind..'End',nil,8,12,old,true)
+  send(kind..'End',nil,8,12,nil,true)
+  check(joined and sustainedBeams.entries[key]==joined and sustainedBeams.casts[key].sequence==1,'Rejoined player inherited old packets')
+ end
+ local clears=screenClears
+ local prev=sustainedControl.attack
+ sustainedControl.attack={sequence=9}
+ send('SustainedBeamEnd',nil,7,8,p,true)
+ check(screenClears==clears,'Old end muted current screen feedback before first pulse')
+ sustainedControl.attack=prev
+end
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
@@ -659,6 +701,8 @@ print('PASS',checks,'actual Client contact integration checks; real acknowledgem
 
 def build(client, visual):
     helpers, event, render, hud = fragments(client)
+    departure = next(line for line in client.splitlines() if 'connectClient(Players.PlayerRemoving,function(leaving) sustainedBeams:' in line)
+    event = departure+'\n'+event
     start = client.index('local hitText=label(aimGui,')
     creation = client[start:client.index('\nlocal ', start + len('local hitText'))]
     hud_creation = 'local hitText, aimGui, UDim2, touch, viewport, topbar\ndo\n' + HUD_SETUP + creation.removeprefix('local ') + '\n' + HUD_CHECKS + '\nend\n'
@@ -693,13 +737,23 @@ def main():
     parser.add_argument('--negative-controls', action='store_true')
     args = parser.parse_args()
     client = CLIENT.read_text(encoding='utf-8-sig')
+    server = (ROOT/'src/ServerScriptService/Bootstrap.server.luau').read_text(encoding='utf-8-sig')
+    for mode in ('TestBeam', 'SustainedBeam'):
+        for event_name, verb in [(mode,'FireClient(viewer,'),(mode+'End','FireAllClients(')]:
+            matches = [line.strip() for line in server.splitlines() if ('effect:'+verb+'"'+event_name+'",') in line]
+            assert len(matches)==1 and matches[0].endswith(',p,true)'), (event_name, matches)
     visual = support.VISUAL.read_text(encoding='utf-8-sig')
     run(client, visual)
     if args.negative_controls:
         helpers, event, render, hud = fragments(client)
+        departure = next(line for line in client.splitlines() if 'connectClient(Players.PlayerRemoving,function(leaving) sustainedBeams:' in line)
         damage_layout = client[client.index('function academy.layoutDamageBadge('):client.index('function academy.setDesktopBossAimInset(')]
         teardown = next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,function() academy.defenderHitUntil='))
         cases = [
+            (event, 'sender~=Players:GetPlayerByUserId(id)', 'not Players:GetPlayerByUserId(id)', 'Rejoined player inherited old packets'),
+            (event, 'or endedSequence>=sustainedControl.attack.sequence', 'or true', 'Old end muted current screen feedback before first pulse'),
+            (departure, 'sustainedBeams:Forget(leaving.UserId)', 'sustainedBeams:Remove(leaving.UserId)', 'Player history retained after departure'),
+            (event, 'if not sustainedBeams:Admit(', 'if false and not sustainedBeams:Admit(', 'New cast inherited earlier contacts'),
             (damage_layout, '(topbar.Min.X+topbar.Max.X)*.5-origin.X', '(topbar.Min.X+topbar.Max.X)*.5', 'Phone beam cue ignored the clear topbar inset or its coordinate origin'),
             (damage_layout, 'topbar.Width>=218 and 16 or topbar.Width>=188 and 14 or 12', '16', 'Narrow topbar cue did not fit its reduced lane'),
             (damage_layout, 'useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"', '"DAMAGE"', 'Tight topbar badge overflowed with mixed feedback'),

@@ -189,6 +189,18 @@ for tier=0,10 do
  end
 end
 assert(count==2+3*24,"Pools grew across repeated casts")
+event.cb("SustainedBeamEnd",nil,player.UserId,seq+1,player,true)
+player.CharacterRemoving.cb()
+pulse(seq+1)
+assert(not rig(),"End-before-pulse was forgotten on respawn")
+event.cb("SustainedBeam",origin,player.UserId,"Gold",aim,60,4,"starter",90,seq+2,{},true)
+assert(not rig(),"Old player identity revived a paid cast")
+event.cb("SustainedBeamEnd",nil,player.UserId,seq+2,nil,true)
+pulse(math.huge)
+pulse(seq+2);assert(rig(),"Missing player reference suppressed fresh cast")
+step(4.3);pulse(seq+2);assert(rig(),"Valid same-cast return suppressed")
+step(.21);assert(not rig(),"Old pulse extended the original maximum")
+pulse(seq+2);assert(not rig(),"Expired cast was replayed")
 env.script.Destroying.cb()
 assert(not heartbeat.cb and not event.cb and sound.destroyed and not sound.active)
 assert(not rig() and not rig("KitFinisher"))

@@ -59,6 +59,20 @@ local boundary=L.GrantActive(nil,"edge","xp",L.MaxExpiry-L.Duration)
 check(boundary.ends.xp==L.MaxExpiry,"Exact expiry bound rejected")
 check(L.GrantActive(boundary,"overflow","xp",100)==nil,"Stacking exceeded expiry storage bound")
 check(L.GrantActive(boundary,"edge","xp",100)~=nil,"Duplicate at expiry cap rejected")
+for _,kind in {"xp","coins"} do
+ local saved={inventory={[kind]=2},ends={[kind]=L.MaxExpiry},receipts={paid=true}}
+ local declined,reason=L.Activate(saved,kind,"overflow",100,100)
+ check(declined==nil and reason=="capacity","Unusable expiry consumed a saved token")
+ check(saved.inventory[kind]==2 and saved.receipts.paid and not saved.operations,"Failed activation mutated the source")
+ saved.ends[kind]=L.MaxExpiry-L.Duration+1
+ check(L.Activate(saved,kind,"truncated",100,100)==nil,"Partially usable duration accepted")
+ saved.ends[kind]=L.MaxExpiry-L.Duration
+ local exact,status=L.Activate(saved,kind,"edge",100,100)
+ check(status=="activated" and exact.inventory[kind]==1 and exact.ends[kind]==L.MaxExpiry,"Exact saved duration rejected")
+ local replay,replayed=L.Activate(exact,kind,"edge",100,101)
+ check(replayed=="duplicate" and replay.inventory[kind]==1 and replay.ends[kind]==L.MaxExpiry,
+  "Duplicate activation at limit lost its durable result")
+end
 local legacyFull={inventory={xp=1000000}}
 local notInventory=L.GrantActive(legacyFull,"auto","xp",100)
 check(notInventory.inventory.xp==1000000 and notInventory.ends.xp==1900,"Legacy inventory cap blocked automatic purchase")

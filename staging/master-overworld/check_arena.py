@@ -158,6 +158,17 @@ do
    'pitch paving leaves a gap at '..id)
  end
  assert(checked>=19 and specs.CoastalWalk and specs.PierLanding and specs.AcademyPlateau0)
+ local deck=specs.AcademyGarden
+ local west=specs.AcademyPlateau0.position.X+specs.AcademyPlateau0.size.X/2
+ local east=specs.AcademyPlateau1.position.X-specs.AcademyPlateau1.size.X/2
+ local descent
+ for _,r in ipairs(CompactLayout.MapRoads) do
+  if r.name=="Garden descent" then assert(not descent,"Duplicate descent");descent=r end
+ end
+ assert(descent and descent.width==deck.size.X and descent.x==deck.position.X
+  and descent.x-descent.width/2==west and descent.x+descent.width/2==east
+  and descent.z-descent.depth/2==-170 and descent.z+descent.depth/2==-70,
+  "Garden descent minimap must match both ramp walls and landings")
  local road,landing=specs.CoastalWalk,specs.PierLanding
  assert(road.position.X-road.size.X/2==landing.position.X+landing.size.X/2
    and landing.position.Z-landing.size.Z/2>=266 and road.position.X-road.size.X/2>=-262,

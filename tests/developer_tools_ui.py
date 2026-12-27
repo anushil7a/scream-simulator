@@ -92,9 +92,14 @@ if __name__=='__main__':
  rail=source[source.index(" local compactTestWidth="):source.index(" testButton.Size=UDim2.fromOffset(testWidth,44)")]
  panel=source[source.index(" local testBottom="):source.index("\n end\n academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)")]
  sizing=source[source.index(" function academy.sizeTestList"):source.index("\n do\n  local testCommands=")]
+ help_line=next(line for line in source.splitlines() if line.startswith(' local testHelp=label(devPanel,'))
  fixture=setup.split("local function render(")[0]+"""
 local viewport={X=749,Y=330};local touch=true;local testTop=66;local miniLayout={available=true,width=90}
-local devPanel={};local testTitle,testHelp={},{}
+ local devPanel={};local testTitle={}
+ local function label(_,text,size,pos)return {Size=size,Position=pos,Text=text}end
+ contentWidth=212
+ """+help_line+"""
+ check(testHelp.Position.X==10 and testHelp.Position.X+testHelp.Size.X<=contentWidth-10,"Test help overflows the phone panel")
 local NoticeLayout={CompactTouchTestWidth=function()end}
 """+sizing+"""
 local function apply()

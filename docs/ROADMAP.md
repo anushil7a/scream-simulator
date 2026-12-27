@@ -1,5 +1,14 @@
 # Scream Simulator development roadmap
 
+### December 27 · Specialist review of both worlds
+
+Reviewed all 33 areas in [development skills](DEVELOPMENT_SKILLS.md) with the 19 supporting guides. Local rehearsal `1508c1cf34e2` builds on `16fdf8d`. Both worlds ran in Studio. Verification passed 367 commands with 635 unchanged inputs. [The optional Lune runner](../tests/verify_lune.py) also passed 18 suites against the matching zero-ID pair. Run it with `python -I -B tests/verify_lune.py --pair <local-rehearsal-directory>` after building both worlds.
+
+* Daily rewards, Test Tools, boss titles and portrait aim notices now leave room for their controls and text. Studio checks covered 22 quest texts at 317 px. Verify controller-only exit, accessibility scaling and actual microphone timing separately.
+* Server checks cover idle boss resets, replacing an avatar mid-warning, jump bounds, future profile versions and capped boost claims. Client changes handle late beam events, stale effects, animation cleanup and overlapping sounds. Two Studio clients tested scripted shared trainer rewards on an intermediate build. Repeat real party, PvP, paid movement and travel tests before a release.
+* The soccer course and Academy map now use the staged geometry. Blender export checks distinguish intended panels from broken solids. Preserve runtime boss data pending a separate asset review.
+* Keep hosted checkout disabled. Neither older rollback pair tested in this review is interchangeable with this candidate. Verify compatibility, asset permissions and recovery before any separately approved deployment.
+
 ### Private Dec 14 store · December 27
 
 [Store icons and prices](../assets/store/README.md) cover 11 passes and two timed boosts. The development branch maps all 11 ownership checks for the two designated places. Studio, local fixtures and unrelated experiences are excluded. In-game checkout remains disabled. Roblox place deployment is separate and pending. The new local build is 1efbb5e7f4a4. Verification passed 367 commands, including mocked ownership and revocation. Check real ownership after an approved deployment.

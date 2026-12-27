@@ -143,6 +143,29 @@ local function exercise(r15,upgraded,fps)
  effect:fire("TestBeamEnd",nil,9)
  tick(.8)
  neutral()
+ -- A late stop for another cast must not drop the arms. A delayed pulse
+ -- following the correct stop must not reintroduce a facing or brace.
+ local function preview(id,dir)
+  effect:fire("TestBeam",nil,9,nil,dir,30,1,nil,10,id)
+ end
+ preview(2,V.new(0,0,-1))
+ tick(.25)
+ effect:fire("TestBeamEnd",nil,9,1)
+ tick(.16)
+ check(distance(quiet,arm("Left"))<.02,"Old stop released live preview")
+ effect:fire("TestBeamEnd",nil,9,2)
+ tick(.8)
+ preview(2,V.new(1,0,0))
+ tick(.1)
+ neutral()
+ attrs.SustainedActive=true
+ attrs.SustainedEndsAt=now+.3
+ tick(.23)
+ check(distance(quiet,arm("Left"))<.08,"Scheduled hold missing")
+ tick(.88)
+ neutral()
+ attrs.SustainedActive=false
+ attrs.SustainedEndsAt=nil
  attrs.BossReducedEffects=false
  gui.ReducedMotionEnabled=true
  attrs.SustainedActive=true

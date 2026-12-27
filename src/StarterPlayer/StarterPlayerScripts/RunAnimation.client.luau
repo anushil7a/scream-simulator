@@ -55,18 +55,39 @@ local function heading(direction)
  if direction.X^2+direction.Z^2<.0001 then return nil end
  return math.atan2(-direction.X,-direction.Z)
 end
-local function beamEvent(kind,_position,id,_color,direction,length)
+local function beamEvent(kind,_position,id,colorOrSequence,direction,length,_width,_audio,_level,sequence,sender,identified)
  if kind~="SustainedBeam" and kind~="TestBeam" and kind~="SustainedBeamEnd" and kind~="TestBeamEnd" then return end
  local player=Players:GetPlayerByUserId(id)
  local rig=player and rigs[player]
+ local links=player and watchers[player]
+ if not links then return end
+ local ended=kind=="SustainedBeamEnd" or kind=="TestBeamEnd"
+ if ended then sender=direction;identified=length end
+ if identified==true and player~=sender then return end
+ local mode=if ended then string.sub(kind,1,-4) else kind
+ if ended then sequence=colorOrSequence end
+ -- The server numbers the two attack modes independently for each player.
+ -- Retain their last sequence through respawn, even while no rig is bound.
+ local cast=links[mode]
+ if sequence~=nil then
+  if type(sequence)~="number" or sequence%1~=0 or sequence<1 then return end
+  if cast and (sequence<cast.id or sequence==cast.id and cast.closed) then return end
+  local now=workspace:GetServerTimeNow()
+  if not cast or sequence>cast.id then
+   -- Four seconds of server sustain plus one final half-second pose lease.
+   cast={id=sequence,deadline=now+4.5};links[mode]=cast
+  end
+  if ended then cast.closed=true end
+  if now>=cast.deadline then return end
+ elseif cast then return end
  if not rig or player.Character~=rig.character then return end
- if kind=="SustainedBeamEnd" or kind=="TestBeamEnd" then
+ if ended then
   if rig.beamMode and kind==rig.beamMode.."End" then rig.beamUntil=nil end
   return
  end
  if length<.05 then rig.beamUntil=nil;return end
  rig.beamMode=kind
- rig.beamUntil=workspace:GetServerTimeNow()+.5
+ rig.beamUntil=math.min(workspace:GetServerTimeNow()+.5,cast and cast.deadline or math.huge)
  rig.beamYaw=heading(direction) or rig.beamYaw
 end
 task.spawn(function()
@@ -238,6 +259,11 @@ end
 local function clearRig(player)
  local rig=rigs[player]
  if not rig then return end
+ local links=watchers[player]
+ if links then
+  if links.SustainedBeam then links.SustainedBeam.closed=true end
+  if links.TestBeam then links.TestBeam.closed=true end
+ end
  stow(rig)
  for _,connection in ipairs(rig.connections) do connection:Disconnect() end
  for joint,offset in pairs(rig.offsets) do
@@ -420,7 +446,14 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     end
    end
   end
-  local sustained=player:GetAttribute("SustainedActive")==true or (rig.beamMode=="TestBeam" and rig.beamUntil~=nil and now<rig.beamUntil)
+  local sustained=player:GetAttribute("SustainedActive")==true
+  if sustained then
+   -- Active and EndsAt replicate independently. An expired server deadline
+   -- must release the brace even before the inactive flag reaches an observer.
+   local untilTime=player:GetAttribute("SustainedEndsAt")
+   if type(untilTime)=="number" and now>=untilTime then sustained=false end
+  end
+  if rig.beamMode=="TestBeam" and rig.beamUntil and now<rig.beamUntil then sustained=true end
   if sustained and not rig.wasSustained then
    rig.sustainedStart=now;rig.sustainedEnd=nil
   elseif not sustained and rig.wasSustained then

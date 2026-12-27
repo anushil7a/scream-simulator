@@ -72,7 +72,7 @@ after_settings='\n end\n'
 checks=r'''
 for _,automatic in ipairs({false,true})do
  sustainedControl=automatic and {SetArmed=function(self,v)self.armed=v end} or nil
- for _,width in ipairs({320,390,844,1280})do
+ for _,width in ipairs({317,320,390,529,844,1280})do
   for _,touch in ipairs({false,true})do
    gui.AbsoluteSize.X=width;UIS.TouchEnabled=touch;UIS.PreferredInput=touch and Enum.PreferredInput.Touch or Enum.PreferredInput.KeyboardAndMouse;selected='Settings';renderedMenuKey=nil;cards={};content.children={};labels={};buttons={};modal.Visible=true
    render();flush()
@@ -89,6 +89,9 @@ for _,automatic in ipairs({false,true})do
    local text=safety.labels[1].Text
    for _,phrase in ipairs({'VOICE SAFETY','Avoid profanity.','rating and settings','harassment, threats or hate speech','may restrict voice or your account','Roblox may record voice for moderation','volume, not words','Stopping attacks does not mute voice','Report Abuse'})do check(string.find(text,phrase,1,true)~=nil,'Safety notice missing required distinction: '..phrase)end
    check(not string.find(text,'automatically banned',1,true) and not string.find(text,'we record',1,true),'Safety notice invents enforcement or recording')
+   for _,route in ipairs({'mic icon','Roblox menu','speaker icon','People','Block','flag','Report Abuse'})do
+    check(text:find(route,1,true),'Missing native voice safety route: '..route)
+   end
    check(safety.height>=measured[text]+24,'Safety card fails measured height growth')
    check(safety.labels[1].Size.Y.Scale==1 and safety.labels[1].Size.Y.Offset==-20,'Safety label no longer fills dynamic card')
    local navigation=touch and 'Tap MENU to open the tabs or X to close them.' or 'B: toggle menu'

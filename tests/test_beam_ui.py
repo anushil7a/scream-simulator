@@ -85,6 +85,13 @@ check(rayX==650 and rayY==180,'Panel hover redirected beam into UI')
 centerAim=true;now+=.14;connections.tick()
 check(rayX==400 and rayY==300,'Hybrid input switch did not restore center aiming')
 check(crosshair.Position.X==433 and hint.Position.X==397 and academy.testAimPoint.X==400,'Notched phone test aim missed the centered ray')
+local initial=devPanel.AbsolutePosition
+devPanel.AbsolutePosition={X=350,Y=144};connections.tick()
+check(not crosshair.Visible and not hint.Visible and academy.testAimPoint.X==400,'Aim glyph obscures Test Tools or altered the ray')
+devPanel.AbsolutePosition={X=350,Y=280};connections.tick()
+check(crosshair.Visible and not hint.Visible,'Aim caption overlaps the button below the reticle')
+devPanel.AbsolutePosition=initial;connections.tick()
+check(crosshair.Visible and hint.Visible,'Aim indicators did not return after resize')
 centerAim=false;nearbyTarget=nil
 connections.tick();check(controls.TestBeam.Text=='STOP TEST BEAM','Stop affordance missing')
 data.testBeamActive=true;data.testBeamPower=90;connections.tick()

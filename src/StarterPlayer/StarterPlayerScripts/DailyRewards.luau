@@ -130,13 +130,16 @@ end
 function Daily.Metrics(size)
  local narrow=size.X<530
  local compact=not narrow and size.Y<500
- local header=size.Y<500 and 48 or size.Y<550 and 58 or size.X<644 and 102 or 88
- local row=compact and math.clamp(size.Y-252,82,110) or narrow and 88 or 110
+ -- The safe canvas of a 317×568 phone can be only 510 px high.
+ -- Keep all seven days and the reset time visible without shrinking taps.
+ local portrait=narrow and size.Y<648
+ local header=(compact or portrait) and 54 or size.Y<550 and 58 or size.X<644 and 102 or 88
+ local row=compact and math.clamp(size.Y-252,82,110) or portrait and math.clamp(math.floor((size.Y-218)/4),73,88) or narrow and 88 or 110
  local board=34+row*(compact and 1 or narrow and 4 or 2)
- local note=compact and 18 or narrow and 68 or 48
+ local note=compact and 18 or portrait and 38 or narrow and 68 or 48
  local content=board+46+20+note -- action, two UIListLayout gaps, footer
  local height=math.min(size.Y-16,header+content+10)
- return {narrow=narrow,compact=compact,row=row,board=board,note=note,header=header,
+ return {narrow=narrow,compact=compact,portrait=portrait,overflow=header+content+10>height,row=row,board=board,note=note,header=header,
   top=math.clamp(size.Y-height-12,8,64),height=height}
 end
 function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,maxLevel,size)
@@ -161,6 +164,8 @@ function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,m
  local board=frame(content,"DailyBoard",UDim2.new(1,-8,0,layout.board),UDim2.new(),dark)
  local columns=narrow and 2 or compact and 8 or 4
  local row=layout.row
+ local tight=row<82
+ local rows={}
  local done=claimed and index or index-1
  local heading=center(label(board,"TIER "..tier.."    /    "..done.." OF 7 CLAIMED",UDim2.new(1,0,0,32),UDim2.new(),16,mint))
  heading.Name="Streak"
@@ -169,29 +174,32 @@ function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,m
   local taken=i<index or i==index and claimed
   local active=i==index and not claimed
   if active or (claimed and i==index+1) then
-   local grant,earned=payable(rules,tier,i,data,maxLevel)
-   if grant>0 or earned>0 then c,x=grant,earned end
+   c,x=payable(rules,tier,i,data,maxLevel)
   end
   local prize=i==7
   local cell=frame(board,"Day"..i,UDim2.new((prize and 2 or 1)/columns,-10,0,row-10),
    UDim2.new(((i-1)%columns)/columns,5,0,34+math.floor((i-1)/columns)*row),
    taken and rgb(27,58,64) or prize and violet or active and rgb(30,79,111) or rgb(45,47,72))
   if active or prize then stroke(cell,(active or taken) and mint or gold,2) end
+  if layout.overflow and (i-1)%columns==0 then table.insert(rows,cell) end
   local caption=taken and "DONE" or active and (prize and "TODAY'S CHEST" or "TODAY") or prize and "DAY 7 CHEST" or "DAY "..i
-  center(label(cell,caption,UDim2.new(1,0,0,21),UDim2.new(),compact and 11 or 13,(taken or active) and mint or white))
+  center(label(cell,caption,UDim2.new(1,0,0,tight and 18 or 21),UDim2.new(),compact and 11 or tight and 12 or 13,(taken or active) and mint or white))
+  local full=c==0 and x==0
   if not prize and c>0 and x>0 then
    center(label(cell,"+"..c..(compact and " C" or " coins"),UDim2.new(1,0,0,22),UDim2.new(0,0,.5,-11),compact and 11 or 14,gold))
    c=0 -- XP occupies the lower line of a split, single-width card.
   elseif prize then chest(cell,0,false)
   elseif x>0 then
-   local gem=block(cell,"Gem",0,0,21,21,rgb(104,103,226),4);gem.Rotation=45;stroke(gem,sky,2)
+   local edge=tight and 17 or 21
+   local gem=block(cell,"Gem",0,0,edge,edge,rgb(104,103,226),4);gem.Rotation=45;stroke(gem,sky,2)
    center(label(cell,"XP",UDim2.new(1,0,0,22),UDim2.new(0,0,.5,-11),12,white))
   else
-   local coin=block(cell,"Coin",0,0,26,26,gold,18);stroke(coin,rgb(217,128,28),2)
+   local edge=tight and 22 or 26
+   local coin=block(cell,"Coin",0,0,edge,edge,gold,18);stroke(coin,rgb(217,128,28),2)
    block(coin,"Stamp",0,0,10,10,rgb(224,138,28),2).Rotation=45
   end
   local value=c>0 and "+"..c..(x>0 and (compact and " C / +" or " coins  +")..x.." XP" or "") or "+"..x.." XP"
-  center(label(cell,value,UDim2.new(1,-2,0,22),UDim2.new(0,1,1,-24),compact and 11 or 15,taken and mint or x>0 and c==0 and sky or gold))
+  center(label(cell,full and "FULL" or value,UDim2.new(1,-2,0,tight and 18 or 22),UDim2.new(0,1,1,tight and -18 or -24),compact and 11 or tight and 13 or 15,taken and mint or x>0 and c==0 and sky or gold))
  end
  local primary
  if status then
@@ -208,7 +216,19 @@ function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,m
  if narrow or size.Y<500 then primary.LayoutOrder=-1 end
  local note=tier==4 and "Tier 4 repeats after each chest." or "The chest unlocks Tier "..(tier+1).."."
  local schedule=mode=="local" and "This session only · New reward at 00:00 UTC" or "New reward at 00:00 UTC. Missed days keep your place."
- local footer=center(label(content,compact and schedule or note.."\n"..schedule,UDim2.new(1,-8,0,layout.note),UDim2.new(),compact and 12 or 13,white))
+ local concise=compact or layout.portrait
+ local footer=center(label(content,concise and schedule or note.."\n"..schedule,UDim2.new(1,-8,0,layout.note),UDim2.new(),concise and 12 or 13,white))
  footer.Name="DailySchedule"
+ if layout.overflow then
+  -- Reading stops let the controller scroll even after the claim button retires.
+  table.insert(rows,footer)
+  primary.Selectable=true
+  for _,nextRow in rows do
+   nextRow.Selectable=true
+   primary.NextSelectionDown=nextRow
+   nextRow.NextSelectionUp=primary
+   primary=nextRow
+  end
+ end
 end
 return Daily

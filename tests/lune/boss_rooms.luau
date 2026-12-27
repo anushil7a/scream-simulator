@@ -101,7 +101,7 @@ local outside,inside=rb.Vector3.new(0,2,4),rb.Vector3.new(101,2,4)
 local function fixture()
     local f={actors={},sessions={},paid={},denied={}}
     local remote={OnServerEvent=signal(),FireClient=function(_,p,view) p.snapshot=view end}
-    local function parts(p)return p.Character,p.root end
+    local function parts(p)return p.Character,p.root,p.humanoid end
     f.rooms=Rooms.new(remote,f.sessions,parts,{
         player=function(id)return f.actors[id] end,
         rewardIdentity=function(p)return f.sessions[p].token end,
@@ -112,6 +112,7 @@ local function fixture()
     function f.add(id,noGui)
         local p=node("Player","P"..id)
         p.UserId=id;p.Character=node("Model");p.root={Position=outside}
+        p.humanoid={FloorMaterial=rb.Enum.Material.Grass}
         if not noGui then node("PlayerGui","PlayerGui",p) end
         f.actors[id]=p
         f.sessions[p]={token={},voice={},sustained={protocol={}}}
@@ -217,6 +218,27 @@ do
     f.rooms:Hit(boss,a,10,clock)
     f.act(b,"leave")
     check(f.boss(b)~=boss and not boss.credit[b.UserId],"Teammate prevented safe departure")
+end
+do
+    local f=fixture()
+    local a,b=f.add(1),f.add(2)
+    local invite=f.invite(a,b)
+    b.humanoid.FloorMaterial=rb.Enum.Material.Air
+    f.act(b,"accept",invite)
+    check(not f.sessions[b].grouped,"Airborne join changed PvP eligibility")
+    b.humanoid.FloorMaterial=rb.Enum.Material.Grass
+    f.act(b,"accept",f.invite(a,b))
+    check(f.sessions[b].grouped,"Landing prevented legitimate party join")
+    b.humanoid.FloorMaterial=rb.Enum.Material.Air
+    f.remove(a)
+    check(f.sessions[b].pveOnly and b:GetAttribute("PartyExitLock"),"Airborne disconnect bypassed exit lock")
+    f.step()
+    check(f.sessions[b].pveOnly,"Travel over safe ground dropped exit lock")
+    b.humanoid.FloorMaterial=rb.Enum.Material.Grass
+    b.root.Position=inside;f.step()
+    check(f.sessions[b].pveOnly,"Landing inside PvP dropped exit lock")
+    b.root.Position=outside;f.step()
+    check(not f.sessions[b].pveOnly and not b:GetAttribute("PartyExitLock"),"Safe landing retained lock")
 end
 for _,kind in {"sustained","capture","testBeam"} do
     for _,location in {inside,outside} do

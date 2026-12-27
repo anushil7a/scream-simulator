@@ -30,6 +30,12 @@ function Mix:SetContext(voiceActive,suppressed,micUnavailable)
   end
  end
 end
+local function expire(self,now)
+ for i=#self.entries,1,-1 do
+  local entry=self.entries[i]
+  if now>=entry.expires then self.destroy(entry.handle);table.remove(self.entries,i) end
+ end
+end
 function Mix:Play(kind,now,position)
  if self.destroyed or not self.enabled or self.suppressed or not finite(now) then return false end
  local cue=self.settings.Cues[kind]
@@ -37,6 +43,9 @@ function Mix:Play(kind,now,position)
  local cooldownKey=cue.CooldownKey or kind
  local last=self.lastPlayed[cooldownKey]
  if last and now-last<cue.Cooldown then return false end
+ -- Remote and input events can precede the next render step. Expired
+ -- entries must not deny a cue or displace a still-playing voice.
+ if #self.entries>=self.settings.Limit then expire(self,now) end
  local replace
  if #self.entries>=self.settings.Limit then
   if cue.Priority then
@@ -83,10 +92,7 @@ function Mix:Step(now,dt)
  if self.destroyed or not finite(now) or not finite(dt) then return end
  if self.suppressed then self:Clear();return end
  if not self.voiceActive then self.duck+=(1-self.duck)*(1-math.exp(-math.clamp(dt,0,.25)*5)) end
- for i=#self.entries,1,-1 do
-  local entry=self.entries[i]
-  if now>=entry.expires then self.destroy(entry.handle);table.remove(self.entries,i) end
- end
+ expire(self,now)
  local gain=self.settings.TotalVolume/math.max(1,#self.entries)*self.duck
  for _,entry in ipairs(self.entries) do
   local envelope=math.clamp((entry.expires-now)/self.settings.FadeOut,0,1)

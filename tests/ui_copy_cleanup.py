@@ -103,7 +103,9 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
  end
  check(rows[#rows]=='MICROPHONE\nMicrophone ready','Microphone status repeats instructions')
  check((string.find(rows[1],'Beams start OFF.',1,true)~=nil)==automatic,'Wrong default OFF mode copy')
- check(string.find(rows[2],'Stopping attacks does not mute voice.',1,true) and string.find(rows[2],"Mute yourself or others in Roblox",1,true),'Voice safety weakened')
+ check(has(2,'Stopping attacks does not mute voice.') and has(2,'mic icon to mute yourself')
+  and has(2,'Roblox menu') and has(2,'speaker icon to mute someone'),'Voice safety weakened')
+ check(has(2,'Under People, choose Block') and has(2,'flag for Report Abuse'),'Block or report route missing')
  check(string.find(rows[2],'Roblox may record voice for moderation.',1,true),'Moderation notice removed')
  if automatic then
   check(string.find(rows[1],'normal speech can fire attacks',1,true) and string.find(rows[1],'Go quiet before each beam.',1,true),'Automatic safety instructions removed')
@@ -131,6 +133,12 @@ def run(c):
 out=run(source);print(out.stdout,end='');assert out.returncode==0,out.stderr
 if '--negative-controls' in sys.argv:
  cases=[('narrow and 108 or 64','narrow and 194 or 118','Empty card space retained'),('narrow and 60 or 10','narrow and 40 or 10','Button overlaps description'),('Beams start OFF. BEAMS ON:','BEAMS ON:','Wrong default OFF mode copy'),('Stopping attacks does not mute voice.','Stopping attacks mutes voice.','Voice safety weakened'),('label(c,s.description,','label(c,"SOUND STYLE",','Repeated style label')]
+ cases.extend([
+  ('mic icon to mute yourself','mic icon','Voice safety weakened'),
+  ('speaker icon to mute someone','speaker icon','Voice safety weakened'),
+  ('Under People, choose Block','Under People','Block or report route missing'),
+  ('flag for Report Abuse','flag','Block or report route missing'),
+ ])
  for old,new,message in cases:
   assert old in source
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
@@ -154,4 +162,4 @@ if '--negative-controls' in sys.argv:
    'Paired Hall Settings did not name the overworld portal'),
  ]:
   out=run(source.replace(old,new));assert out.returncode and message in out.stderr,(message,out.stderr)
- print('PASS 15 copy/layout negative controls')
+ print('PASS copy/layout negative controls')

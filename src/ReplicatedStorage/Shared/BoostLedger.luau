@@ -46,7 +46,11 @@ function Ledger.Activate(raw,kind,operation,started,now)
  if d.operations[operation] then return d,"duplicate" end
  for id,expires in pairs(d.operations) do if now>=expires then d.operations[id]=nil end end
  if d.inventory[kind]<1 then return nil,"empty" end
- d.inventory[kind]-=1;d.ends[kind]=math.max(now,d.ends[kind])+Ledger.Duration
+ -- Normalize caps the persisted clock. A saved token must always buy its
+ -- full duration, including when layered on a long-running boost.
+ local expires=math.max(now,d.ends[kind])+Ledger.Duration
+ if expires>Ledger.MaxExpiry then return nil,"capacity" end
+ d.inventory[kind]-=1;d.ends[kind]=expires
  d.operations[operation]=now+120
  return d,"activated"
 end

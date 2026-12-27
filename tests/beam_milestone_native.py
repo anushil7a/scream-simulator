@@ -779,7 +779,63 @@ Visuals.Destroy(r)
 assert(v.body.dead and v.tip.dead and v.flare.dead,"Core left on pooled beam")
 print("PASS 11 core widths, live taper, inner motion and cleanup (Instance doubles)")
 '''
+RETIRE=r'''
+local r=Visuals.Create()
+Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,5.1,color,100,false)
+Visuals.Animate(r,r.born+.1,Vector3.zero,false)
+Visuals.Destroy(r)
+local allocated,free=Visuals.Budget()
+Visuals.Update(r,Vector3.zero,Vector3.zAxis,32,4.15,color,90,false)
+Visuals.Animate(r,r.born+.2,Vector3.zero,false)
+local after,remaining=Visuals.Budget()
+assert(not r.shaft and not r.vfx and #r.parts==0 and allocated==after and free==remaining,
+ "A late animation revived a retired cast")
+assert(r.length~=32,"A late update accepted a retired cast")
+Visuals.Clear()
+print("PASS retired cast cannot reclaim parts or beams")
+'''
+COMFORT=r'''
+local combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
+for _,level in ipairs({50,80,90,100}) do
+ local r=Visuals.Create()
+ local width=combat.Stats(level,1,false).width
+ local t=r.born
+ local function render(mode)
+  t+=.03
+  Visuals.Update(r,Vector3.zero,Vector3.zAxis,40,width,color,level,mode=="remote")
+  Visuals.Animate(r,t,Vector3.zero,mode=="viewer",true,mode=="contact",false,mode=="camera")
+ end
+ render("full")
+ for _,mode in ipairs({"viewer","contact","remote","camera"}) do
+  local template=r.vfx
+  local column=template.emitters[1].inst
+  assert(column.Enabled and template.particleReach==40,"Expected a live column")
+  local before=column.clearCount or 0
+  render(mode)
+  assert(not column.Enabled and column.clearCount==before+1 and not template.particleReach,
+    "Quiet transition kept live particles")
+  render(mode)
+  assert(column.clearCount==before+1 and r.shaft.body.Enabled,"Repeated clear or lost core")
+  render("full")
+  assert(r.vfx==template and column.Enabled and template.particleReach==40,"Failed to resume the existing column")
+ end
+ Visuals.Destroy(r)
+end
+Visuals.Clear()
+print("PASS 16 live-to-quiet emitter transitions and restorations (Instance doubles)")
+'''
 s=P.read_text()
+for case in [RETIRE,COMFORT]:
+ result=run(s,case);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
+for old,new,case,message in [
+ ('not live[rig] or direction.Magnitude','direction.Magnitude',RETIRE,'A late update accepted a retired cast'),
+ ('not live[rig] or not rig.origin then','not rig.origin then',RETIRE,'A late animation revived a retired cast'),
+ ('emitter.Enabled=false;emitter:Clear()','emitter.Enabled=false',COMFORT,'Quiet transition kept live particles'),
+ ('rig.vfx.particles=false','rig.vfx.particles=true',COMFORT,'Failed to resume the existing column'),
+]:
+ assert s.count(old)==1
+ result=run(s.replace(old,new),case);assert result.returncode and message in result.stderr,result.stderr
+print('PASS 4 retirement and comfort negative controls')
 result=run(s,BODY);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 result=run(s);assert result.returncode==0,result.stdout+result.stderr;print(result.stdout.strip())
 for old,new in [('shaft.body.Width1=diameter','shaft.body.Width1=diameter*.7'),
@@ -831,7 +887,7 @@ controls=[
  ('emitter.Acceleration=Vector3.zero','emitter.Acceleration=Vector3.zAxis','Column particles drift beyond shaft'),
  ('emitter.LockedToPart=true','emitter.LockedToPart=false','Particle drift or overexposure'),
  ('then 1.35 else .65','then 10 else .65','Lost imported glare limits'),
- ('vfx.particleReach=nil','vfx.particleReach=vfx.particleReach','Pooled cast inherited stale column reach'),
+ ('\n  vfx.particleReach=nil','\n  vfx.particleReach=vfx.particleReach','Pooled cast inherited stale column reach'),
  ('local peak=vfx.particleReach or length','local peak=vfx.length or length','Gradual shortening left stale column particles or cleared on jitter'),
  ('elseif clipped then length else math.max(peak,length)','else math.max(peak,length)','Column contraction clear mismatch'),
  ('if clipped and em.Enabled then','if false then','Column contraction clear mismatch'),

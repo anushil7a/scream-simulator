@@ -16,6 +16,9 @@ local Entitlements={CanUseMovement=function()return premium end,HasDoubleSpeed=f
 local function state()end
 local s,r,h,c;local attrs,writes={},{};local p={SetAttribute=function(_,k,v)attrs[k]=v;writes[k]=(writes[k] or 0)+1 end}
 Config.InArena=function()return arena end
+Config.ZoneMax={Y=16};Config.CityLayout={GardenPvpMaxY=30}
+Config.InGardenPvp=function()return true end
+Config.InMeridianBowl=function()return Config.bowl end
 local sessions={};local cancel=0;local VoiceCombat={Cancel=function(v)v.capture=nil;cancel+=1 end};local function cancelSustained()cancel+=1 end
 local handler;local action={OnServerEvent={Connect=function(_,fn)handler=fn end}}
 local function reset()
@@ -74,6 +77,19 @@ for _,mode in ipairs({'dead','missing','anchored','seated','seat','ragdoll','kno
  reset();s.sprintRequested=true;h.Health=mode=='dead' and 0 or 100;if mode=='missing'then p.Character=nil end
  r.Anchored=mode=='anchored';h.Sit=mode=='seated';h.SeatPart=mode=='seat' and {} or nil;h.PlatformStand=mode=='ragdoll';s.knockedUntil=mode=='knock' and 11 or 0;s.dodgingUntil=mode=='rolling' and 11 or 0;s.sprintCharge=mode=='exhausted' and 0 or 10;s.sprintLockedUntil=mode=='lock' and 11 or 0;if mode=='still'then r.AssemblyLinearVelocity.X=0 end
  local _,root,hum=parts(p);check(not stepSprint(s,root,hum,now,0),'Sprint safeguard lost: '..mode)
+end
+for _,area in {'Hall','Garden','Bowl','Outdoor'}do
+ reset();arena=area~='Outdoor';Config.CompactCity=area~='Hall';Config.bowl=area=='Bowl'
+ Config.ZoneMax.Y=area=='Hall' and 16 or 96
+ h.FloorMaterial='Air';s.jumpOriginY=area=='Hall' and 3 or 19
+ r.Position.Y=area=='Hall' and 14 or 28
+ handler(p,'ExtraJump')
+ local expected=(area=='Hall' or area=='Garden') and math.sqrt(2*workspace.Gravity) or 45
+ check(math.abs(r.AssemblyLinearVelocity.Y-expected)<.001,'Extra jump apex '..area)
+ if area=='Hall' or area=='Garden' then
+  r.Position.Y+=1;r.AssemblyLinearVelocity.Y=-15;now+=.3
+  handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==-15,'Apex reset falling speed')
+ end
 end
 reset();s.knockedUntil=11;applyMovement(false);check(h.WalkSpeed==0,'Knockdown speed restored early')
 reset();s.sprintRequested=true;stepSprint(s,r,h,10,0);now=20;check(not stepSprint(s,r,h,now,10) and s.sprintCharge==0 and s.sprintLockedUntil==25,'Unready sprint exhaustion bypass')
@@ -144,6 +160,8 @@ else:
    ('Entitlements.HasDoubleSpeed(p) and 2 or 1','Entitlements.HasDoubleSpeed(p) and 1 or 1','Walk multiplier wrong'),
    ('and Entitlements.CanUseMovement(p,root.Position)','and true','ExtraJump safeguard lost: noPremium'),
    ('root.Position.Y<s.jumpOriginY+24','true','ExtraJump safeguard lost: height'),
+   ('ceiling=math.min(ceiling,roof-1)','ceiling=math.min(ceiling,roof)','Extra jump apex Hall'),
+   ('and not (Config.InMeridianBowl and Config.InMeridianBowl(root.Position))','and true','Extra jump apex Bowl'),
    ('s.sprintCharge-dt','s.sprintCharge','Released interval not billed'),
    ('s.premiumRoll=now<(s.nextEvasion or 0)','s.premiumRoll=false','Repeat roll evaded damage'),
    ('s.nextEvasion=now+Config.DodgeCooldown','s.nextEvasion=now+Config.DodgeCooldown+1','Repeat roll evaded damage')]

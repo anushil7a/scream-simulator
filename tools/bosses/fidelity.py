@@ -2,7 +2,7 @@
 Run blender --background --python tools/bosses/fidelity.py. Roblox units, Y up, facing -Z.
 No external meshes/textures; source reference images stay in the user's vault.
 """
-import bpy,math,json
+import bpy,bmesh,math,json
 from pathlib import Path
 from mathutils import Vector,Matrix
 from mathutils.geometry import tessellate_polygon
@@ -48,8 +48,11 @@ def primitive(n,p,s,c,kind='Block',axis=None):
   for face in o.data.polygons:face.use_smooth=True
  elif kind=='Cylinder':
   for face in o.data.polygons:face.use_smooth=len(face.vertices)==4
- # local Roblox axes become Blender x,z,y; reflected geometry safe for primitives
- o.matrix_world=(A@rot@Matrix.Diagonal(Vector(s))).to_4x4();o.location=A@p
+ # The axis conversion reflects the Blender basis. Bake its sign into the
+ # mesh and reverse the loops so world vertices stay put and normals face out.
+ o.data.transform(Matrix.Diagonal(Vector((-1,1,1,1))))
+ o.data.flip_normals()
+ o.matrix_world=(A@rot@Matrix.Diagonal(Vector((-s[0],s[1],s[2])))).to_4x4();o.location=A@p
  finish(o,n,c)
 def box(n,p,s,c):primitive(n,p,s,c)
 def ball(n,p,s,c):primitive(n,p,s,c,'Ball')
@@ -69,7 +72,15 @@ def mesh(n,vs,faces,c):
  vs=[vs[index] for index in used]
  triangles=[[remap[index] for index in face] for face in triangles]
  entries.append({'name':n,'kind':'Surface','vertices':vs,'triangles':triangles,'color':list(C[c]),'glow':c in ['cyan','amber','blue'],**style(c)})
- me=bpy.data.meshes.new(n);me.from_pydata([A@Vector(v) for v in vs],[],[tuple(reversed(t)) for t in triangles]);me.update();o=bpy.data.objects.new(n,me);bpy.context.collection.objects.link(o);finish(o,n,c)
+ me=bpy.data.meshes.new(n);me.from_pydata([A@Vector(v) for v in vs],[],[tuple(reversed(t)) for t in triangles]);me.update()
+ # Ring order varies by authored profile. Fix closed Blender solids only.
+ # Preserve the winding of open wedge descriptions and exported Luau data.
+ bm=bmesh.new()
+ bm.from_mesh(me)
+ if all(e.is_manifold for e in bm.edges) and bm.calc_volume(signed=True)<0:
+  me.flip_normals()
+ bm.free()
+ o=bpy.data.objects.new(n,me);bpy.context.collection.objects.link(o);finish(o,n,c)
 def panel(n,points,z,depth,c):
  L=len(points);vs=[(x,y,z-depth/2) for x,y in points];mesh(n,vs,[list(range(L))],c)
 def profile(n,rings,c):
@@ -250,6 +261,9 @@ def finish_costume(id):
 def save_group(id):
  global entries,obs
  finish_costume(id)
+ for obj,entry in zip(obs,entries,strict=True):
+  obj['boss_role']=id
+  obj['boss_kind']=entry['kind']
  all_data[id]=entries;groups[id]=obs;entries=[];obs=[]
 # METRONOME: broad rounded pauldrons, tapered continuous clock case and exposed gear mechanism.
 armor_legs('teal')

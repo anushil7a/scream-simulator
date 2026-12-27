@@ -57,7 +57,10 @@ local function scenario(hall,id,failures,stopAt)
  local function point(at) if stopAt==at then stop() end end
  local p={}
  function p:GetAttribute(k) return f.attrs[k] end
- function p:SetAttribute(k,v) f.attrs[k]=v end
+ function p:SetAttribute(k,v)
+  f.attrs[k]=v
+  if k=="WorldMusicReady" and v then point("ready") end
+ end
  local service={FindFirstChild=function()return stopAt=="duplicate" end}
  local run={Heartbeat=signal()}
  local content={PreloadAsync=function(_,objects)
@@ -83,7 +86,11 @@ local function scenario(hall,id,failures,stopAt)
  local Instance={new=function(class)
   assert(class=="Sound" and f.track==nil)
   f.track={plays=0,stops=0,disposed=0}
-  function f.track:Play() assert(self.Volume==0 and self.Parent==service and self.IsLoaded);self.plays+=1 end
+  function f.track:Play()
+   assert(self.Volume==0 and self.Parent==service and self.IsLoaded)
+   self.plays+=1
+   point("playing")
+  end
   function f.track:Stop() self.stops+=1 end
   function f.track:Destroy() self.disposed+=1 end
   return f.track
@@ -114,6 +121,12 @@ for _,hall in {false,true} do
   local f=scenario(hall,nil,3,phase)
   check(not f.clock.fn and not f.read and f.track.plays==0 and f.track.disposed==1,"Failed track played or leaked")
   check(f.tries==(phase=="failed" and 3 or 1),"Retry limit changed")
+ end
+ for _,phase in {"ready","playing"} do
+  local interrupted=scenario(hall,nil,0,phase)
+  check(not interrupted.clock.fn and not interrupted.attrs.WorldMusicReady and interrupted.track.disposed==1,
+   "Late music listener after "..phase.." teardown")
+  check(interrupted.track.plays==(phase=="playing" and 1 or 0),"Attempted playback after teardown")
  end
  local f=scenario(hall,nil,2)
  local t=f.track

@@ -14,6 +14,17 @@ local function phase(b,name,at)
   b.model:SetAttribute("BossWindupUntil",name=="Windup" and at+b.spec.windup or 0)
  end
 end
+-- Combat may land between AI ticks. Expire the old fight before damage
+-- can refresh lastHit, including any telegraph already committed to it.
+local function resetIdle(b,now)
+ if b.health<=0 or b.health>=b.spec.health or now-b.lastHit<=Catalog.ResetAfter then return end
+ if b.warning then b.warning:Destroy();b.warning=nil end
+ Rules.Reset(b,b.spec,now)
+ table.clear(b.targets)
+ b.recoverUntil=nil
+ b.model:SetAttribute("BossHealth",b.health)
+ phase(b,"Moving")
+end
 local function pose(b)
  local m=b.motion
  b.root.CFrame=CFrame.new(b.center+Vector3.new(m.x,b.spec.aimHeight,m.z))*CFrame.Angles(0,m.yaw,0)
@@ -136,6 +147,7 @@ function Service.new(parent,callbacks)
   if b.health<=0 or now<b.readyAt then return 0 end
   local c=self:Valid(b,p,now)
   if not c then return 0 end
+  resetIdle(b,now)
   local actual=Rules.Hit(b,b.spec,p.UserId,c.identity,damage,now,c.level)
   if actual>0 then b.model:SetAttribute("BossHealth",b.health) end
   if b.health<=0 then
@@ -180,9 +192,7 @@ function Service.new(parent,callbacks)
     end
     continue
    end
-   if now-b.lastHit>Catalog.ResetAfter and b.health<b.spec.health then
-    if b.warning then b.warning:Destroy();b.warning=nil end;Rules.Reset(b,b.spec,now);b.model:SetAttribute("BossHealth",b.health)
-   end
+   resetIdle(b,now)
    if not b.strike then
     if now<(b.recoverUntil or 0) then phase(b,"Recovery")
     else Motion.Step(b.motion,b.spec,dt);pose(b);phase(b,"Moving") end
@@ -200,6 +210,9 @@ function Service.new(parent,callbacks)
      local c=self:Valid(b,p,now)
      if c then
       table.insert(targets,{player=p,context=c})
+      -- Credit survives a character change. A committed hazard only belongs
+      -- to the avatar that received its full warning, even in a party.
+      if committed and b.strike.characters[id]~=p.Character then committed[id]=nil end
       if committed and committed[id]==c.identity then hasParticipant=true end
      end
     end
@@ -255,13 +268,14 @@ function Service.new(parent,callbacks)
     pose(b)
     -- Commit the ground shapes once. Never follow a target during the tell.
     for _,shape in ipairs(strike.shapes) do shape.x+=m.x;shape.z+=m.z end
-    strike.x=m.x;strike.z=m.z;strike.participants={}
+    strike.x=m.x;strike.z=m.z;strike.participants={};strike.characters={}
     b.attackSerial=(b.attackSerial or 0)+1;strike.serial=b.attackSerial
     local targetAttribute=Rules.WarningTargetAttribute(b.spec.id)
     for _,target in ipairs(targets) do
      strike.participants[target.player.UserId]=target.context.identity
      -- The current character and serial scope this hint to one committed strike.
      local character=target.player.Character
+     strike.characters[target.player.UserId]=character
      if character then character:SetAttribute(targetAttribute,strike.serial) end
     end
     local startAt=workspace:GetServerTimeNow()

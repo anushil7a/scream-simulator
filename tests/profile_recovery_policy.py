@@ -263,6 +263,35 @@ yieldWait=true;duplicate=coroutine.create(function()duplicate29={A.Load(29)}end)
 check(step(duplicate)=='wait','Concurrent load bypassed cached admission lock')
 yieldWait=false;step(co);step(duplicate)
 check(write29 and back29.coins==100 and not duplicate29[2] and not A.Save(29,d,true),'Concurrent cached admission created duplicate or stale writer')
+-- Loading an unreadable value is not permission to initialize a new record.
+for i,raw in ipairs({'legacy payload',false,93,{schemaVersion='4'},{schemaVersion=4.1},{schemaVersion=-1},
+                     {schemaVersion=5,coins=340,extraOwned={token=true}}}) do
+ local id=50+i;local key='Player_'..id
+ records[key]=raw
+ local view,writable,warning=A.Load(id,true)
+ check(records[key]==raw and not writable and warning~=nil,'Unsupported record overwritten on acquire')
+ check(not A.Save(id,view,true) and records[key]==raw,'Unsupported fallback obtained a save handle')
+ records[key]={schemaVersion=3,level=10,coins=57}
+ local fixed,ok=A.Load(id)
+ check(ok and fixed.coins==57 and fixed.legacyProgress.level==10 and A.Save(id,fixed,true),'Compatible restore blocked after refusal')
+end
+-- A retry may observe a new schema even with the same lease token.
+local current=load(A,60)
+retryHook=function() records.Player_60.schemaVersion=5;records.Player_60.extraOwned={token=true} end
+current.coins=700
+local published,reason=A.Save(60,current)
+check(not published and reason=='ownership' and records.Player_60.schemaVersion==5 and records.Player_60.extraOwned.token
+ and records.Player_60.coins==100,'Unknown schema overwritten on commit retry')
+check(not A.Save(60,current,true),'Rejected writer retained ownership')
+local upgraded={schemaVersion=5,coins=98}
+retryHook=function() records.Player_61=upgraded end
+local _,allowed=A.Load(61)
+check(not allowed and records.Player_61==upgraded,'Unknown schema overwritten on acquisition retry')
+-- If the final callback reads a compatible record, do not carry an obsolete refusal.
+records.Player_62=upgraded
+retryHook=function() records.Player_62={level=4,coins=42} end
+local repaired,permit=A.Load(62)
+check(permit and repaired.coins==42 and A.Save(62,repaired,true),'Stale refusal suppressed final compatible callback')
 print('PASS '..checks..' bounded recovery/ownership/replay checks; cloned simulated persistence only')
 '''
 def run(payload,expected=None):
@@ -283,6 +312,8 @@ if __name__=='__main__':
     run(payload)
     if '--negative-controls' in sys.argv:
         for old,new,expected in [
+            ('incompatible=not compatibleRecord(raw)','incompatible=false','Unsupported record overwritten on acquire'),
+            ('if not compatibleRecord(raw) then return nil end','-- no schema guard','Unknown schema overwritten on commit retry'),
             ('if not Lease.Owns(raw,owner,session.token) then return nil end','-- omitted token guard','Old recovery overwrote or stole newer owner save'),
             ('saved.revision>=operation.revision','false','Old same-acquisition revision could overwrite newer save'),
             (' or bindings[data]~=session','','Old handle overwrote newer acquisition'),

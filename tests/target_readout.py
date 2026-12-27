@@ -907,6 +907,8 @@ setup+='''
 local function ownClient()end
 local Config={Progression=Progression}
 local gui={AbsolutePosition={X=0,Y=0}}
+local tracked={Visible=true,AbsolutePosition={Y=214},AbsoluteSize={Y=50}}
+local controls={Visible=true,AbsolutePosition={Y=413}}
 local hud={Position={X={Scale=0,Offset=14},Y={Scale=1,Offset=-108}}}
 local aimGui={AbsolutePosition={X=0,Y=-58},AbsoluteSize={X=455,Y=276}}
 local aimInfo={Parent=gui}

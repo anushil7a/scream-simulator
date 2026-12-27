@@ -1,10 +1,11 @@
 -- Append to actual Client with the server-side StudioSoccerCompletion driver.
 -- Disposable local Play only. Driver shoots the real course with synthetic aim.
 task.spawn(function()
- assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0,"Local Studio only")
+ assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0 and not Config.ResonanceLayout,"Local Overworld only")
  task.wait(3)
  assert(data.savingAvailable==false,"Temporary profile required")
- p.Character:PivotTo(CFrame.new(647,5,547));task.wait(2)
+ local court=Config.CompactCity and Config.CityLayout.Soccer.center or Vector3.new(647,2,547)
+ p.Character:PivotTo(CFrame.new(court+Vector3.new(0,3,0)));task.wait(2)
  local nick
  for _,m in workspace.ScreamSimulatorWorld:GetChildren() do if m:GetAttribute("DisplayName")=="Nick Booty" then nick=m;break end end
  assert(nick,"Nick not loaded")

@@ -13,9 +13,14 @@ local gates={V(638,2.2,530),V(653,2.2,555),V(633,2.2,578),V(676,2.2,559)}
 local obstacles={V(625,2.2,540),V(645,2.2,541),V(643,2.2,568),V(655,2.2,571)}
 local goals={V(664,2.2,550),V(606,2.2,518),V(690,2.2,517),V(617,2.2,576),V(686,2.2,575)}
 local center=V(647,4,547);local minimum=V(592,0,502);local maximum=V(704,0,587)
+local pitchSurface=1.2 -- CoastalCourt top in the original city
 if compact then
  origin=compact.origin;lost=compact.lost;gates=compact.gates;obstacles=compact.obstacles;goals=compact.goals
  center=compact.center;minimum=compact.min;maximum=compact.max
+ pitchSurface=minimum.Y
+ for _,spec in ipairs(Config.CityLayout.PartSpecs or {}) do
+  if spec.id=="FootballLawn" then pitchSurface=spec.position.Y+spec.size.Y*.5;break end
+ end
 end
 local lostClue=Config.CompactCity and "the north court approach, west beach and east promenade" or "the north beach loungers, east of the pier, and the path north of this court"
 local function sphere(parent,name,size,color)
@@ -57,7 +62,10 @@ function Soccer.Collect(player,index)
   setPhase(run,"Dribble",90)
   for _,position in ipairs(obstacles) do
    for tier=1,3 do
-    local cone=sphere(run.cones,"TrainingCone",2-tier*.4,Color3.fromRGB(238,141,63));cone.Shape=Enum.PartType.Cylinder;cone.Size=V(.7,2-tier*.4,2-tier*.4);cone.CFrame=CFrame.new(position.X,(compact and .35 or 1.35)+tier*.6,position.Z)*CFrame.Angles(0,0,math.pi/2)
+    local cone=sphere(run.cones,"TrainingCone",2-tier*.4,Color3.fromRGB(238,141,63))
+    cone.Shape=Enum.PartType.Cylinder
+    cone.Size=V(.7,2-tier*.4,2-tier*.4)
+    cone.CFrame=CFrame.new(position.X,pitchSurface+(tier-.5)*cone.Size.X,position.Z)*CFrame.Angles(0,0,math.pi/2)
    end
   end
   run.notify("Nick: Found them! Return to the court. Four dribble gates in 90 seconds—steer around the orange cones. Soft mic shots help!")

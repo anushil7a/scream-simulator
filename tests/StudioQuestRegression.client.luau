@@ -1,7 +1,7 @@
 -- Append to the actual Client in a disposable local Studio place, then restore it.
 -- Exercises ordinary remotes with a temporary profile; no live microphone evidence.
 task.spawn(function()
- assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0,"Local Studio only")
+ assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0 and not Config.ResonanceLayout,"Local Overworld only")
  local player=game.Players.LocalPlayer
  local latest,conversation,checks=nil,nil,0
  local connection=remotes.State.OnClientEvent:Connect(function(s) latest=s;if s.conversation then conversation=s.conversation end end)
@@ -10,8 +10,8 @@ task.spawn(function()
  local ok,err=xpcall(function()
   task.wait(3);send("Sync")
   check(latest and latest.savingAvailable==false,"Temporary profile required")
-  send("DevCommand","Beach")
-  player.Character:PivotTo(CFrame.new(647,5,547));task.wait(2)
+  local court=Config.CompactCity and Config.CityLayout.Soccer.center or Vector3.new(647,2,547)
+  player.Character:PivotTo(CFrame.new(court+Vector3.new(0,3,0)));task.wait(2)
   local nick
   for _,model in ipairs(workspace.ScreamSimulatorWorld:GetDescendants()) do
    if model:IsA("Model") and model:GetAttribute("DisplayName")=="Nick Booty" then nick=model;break end

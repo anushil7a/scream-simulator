@@ -14,6 +14,15 @@ local RECOVERY_WINDOW=12
 local MIN_ADMISSION_LIFETIME=120
 local RECOVERY_NOTICE="Loaded the last confirmed save. Recent progress may be missing."
 local Profiles = {}
+local CURRENT_SCHEMA=4
+-- Sanitize projects known data into this writer's schema. Never let an
+-- incompatible value pass through that lossy projection inside UpdateAsync.
+local function compatibleRecord(raw)
+    if raw==nil then return true end
+    if type(raw)~="table" then return false end
+    local version=raw.schemaVersion
+    return version==nil or (type(version)=="number" and version>=0 and version<=CURRENT_SCHEMA and version%1==0)
+end
 local store
 local storeReady, storeResult = pcall(function()
     -- A detached local playtest always starts with temporary progress.
@@ -37,7 +46,7 @@ local function wholeNumber(value, fallback, minimum, maximum)
 end
 
 function Profiles.Default()
-    return {schemaVersion=4,styleKit=Config.StyleKit.Normalize(nil),amplifierOwned=false,amplifierEquipped=false,megaphoneOwned=false,megaphoneEquipped=false,achievements={},availableQuests={},coins=0,level=1,xp=0,sound="TinyAah",aura="Gold",quests={},combatChallenges={},settings={volume=0.55,reducedShake=false}}
+    return {schemaVersion=CURRENT_SCHEMA,styleKit=Config.StyleKit.Normalize(nil),amplifierOwned=false,amplifierEquipped=false,megaphoneOwned=false,megaphoneEquipped=false,achievements={},availableQuests={},coins=0,level=1,xp=0,sound="TinyAah",aura="Gold",quests={},combatChallenges={},settings={volume=0.55,reducedShake=false}}
 end
 function Profiles.Sanitize(raw)
     local data=Profiles.Default()
@@ -108,6 +117,7 @@ local function commit(userId,session,operation,deadline)
         if deadline and os.clock()>=deadline then return false,"deadline" end
         local success,result=pcall(function()
             return store:UpdateAsync("Player_"..userId,function(raw)
+                if not compatibleRecord(raw) then return nil end
                 local saved=type(raw)=="table" and raw._save
                 if type(saved)=="table" and saved.token==session.token and saved.revision==operation.revision then return raw end
                 if not Lease.Owns(raw,owner,session.token) then return nil end
@@ -174,10 +184,12 @@ function Profiles.Load(userId, fromOtherPlace)
     local token=admission.token
     local observed,hadLease
     for attempt=1,3 do
-        local contended=false
+        local contended,incompatible=false,false
         local success,result=pcall(function()
             return store:UpdateAsync("Player_"..userId,function(raw)
                 contended=false
+                incompatible=not compatibleRecord(raw)
+                if incompatible then return nil end
                 observed=type(raw)=="table" and Profiles.Sanitize(raw) or nil
                 hadLease=type(raw)=="table" and type(raw._lease)=="table" and not Lease.Owns(raw,owner,token)
                 if not Lease.CanAcquire(raw,owner,os.time(),token) then
@@ -202,7 +214,10 @@ function Profiles.Load(userId, fromOtherPlace)
             end)
         end)
         if success then
-            if Lease.Owns(result,owner,token) then
+            if incompatible then
+                admissions[userId]=nil;locks[userId]=nil
+                return Profiles.Default(),false,"This server cannot read your save. Progress here is temporary. Rejoin an updated server."
+            elseif Lease.Owns(result,owner,token) then
                 if usableAcquisition(result,token) then
                     admissions[userId]=nil;locks[userId]=nil
                     local data=Profiles.Sanitize(result)

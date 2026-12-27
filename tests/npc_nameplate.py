@@ -133,10 +133,13 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  check(labels==8 and panels.front and panels.back,'Training board is unreadable from one direction')
 end
 local InteractionRules={CanReachNpc=function(_,bot)return bot.reachable~=false end}
-local cleanup,removed
+local cleanup,removed,retire
+local workspace={}
 local p={CharacterRemoving={}}
+local residents={GetInstanceRemovedSignal=function(_,name)assert(name=="CityResident");return "streamOut" end}
+local game={GetService=function(_,name)assert(name=="CollectionService");return residents end}
 local function ownClient(f)cleanup=f end
-local function connectClient(event,f)if event==p.CharacterRemoving then removed=f end end
+local function connectClient(event,f)if event==p.CharacterRemoving then removed=f elseif event=="streamOut" then retire=f end end
 Config.BotRespawnSeconds=6
 '''+practice+select+r'''
 local root={Position=Vector3.zero,Parent={}};local camera={WorldToViewportPoint=function(_,p)return {},p.Z==0 end}
@@ -154,6 +157,8 @@ local function resident(distance,hp)
 end
 do
  local npc=resident(29)
+ function npc:IsDescendantOf(parent)return parent==workspace and not self.detached end
+ function npc:HasTag(tag)return tag=="CityResident" and not self.untagged end
  local function find(o,k)return o[k] end
  local function make()
   return {Plate={},Health={},HealthTrack={HealthFill={},FindFirstChild=find},FindFirstChild=find,
@@ -172,6 +177,20 @@ do
  record.readyAt=-1
  refreshResidentLabels(root,camera,{npc})
  check(private.dead and not academy.practiceBars[npc],'Practice plate retained after recovery')
+ academy.practiceHealth(npc,11,80)
+ local old=academy.practiceBars[npc].plate
+ npc.head=table.clone(npc.head)
+ academy.practiceHealth(npc,10,80)
+ check(old.dead and academy.practiceBars[npc].plate.Parent==npc.head,'Head swap leaked old practice plate')
+ old=academy.practiceBars[npc].plate
+ retire(npc);retire(npc)
+ check(old.dead and not academy.practiceBars[npc],'Streamed-out NPC leaked its private plate')
+ npc.detached=true;academy.practiceHealth(npc,8,80);npc.detached=false
+ npc.untagged=true;academy.practiceHealth(npc,8,80);npc.untagged=false
+ check(not next(academy.practiceBars),'Late hit rebuilt a retired practice plate')
+ for _,amount in {0/0,math.huge,-1,81,"10"} do academy.practiceHealth(npc,amount,80) end
+ academy.practiceHealth(npc,0,0)
+ check(not next(academy.practiceBars),'Invalid HP allocated an overlay')
  academy.practiceHealth(npc,7,80);removed()
  check(not next(academy.practiceBars),'Practice bar survived respawn')
  academy.practiceHealth(npc,7,80);cleanup()

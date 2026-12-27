@@ -76,12 +76,29 @@ do
  local aimInfo={Visible=true}
  local academy={}
  local aimGui={}
+ local controls
  local Config={}
  local UDim2={
   new=function(xs,x,ys,y)return {X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end,
   fromOffset=function(x,y)return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end,
  }
  AIM_LAYOUT
+ -- Studio phone emulation. The aiming GUI spans the whole device, while
+ -- TargetReadout lives inside the safe GUI. Their centers differ by 43 px.
+ for _,size in ipairs({{317,510,214,315},{317,510,226,315},{398,775,160,580},{390,844,160,649}}) do
+  local w,h,questY,buttons=table.unpack(size)
+  gui=box(0,0,w,h);tracked=box(16,questY,290,50);controls=box(w-274,buttons,260,96)
+  aimGui=box(0,-120,w,h+154)
+  for _,boss in ipairs({true,false}) do
+   academy.layoutAimCard(gui.AbsoluteSize,true,false,boss,false,not boss)
+   local y=aimInfo.Position.Y.Scale*h+aimInfo.Position.Y.Offset
+   local mid=aimGui.AbsolutePosition.Y+aimGui.AbsoluteSize.Y*.5
+   local height=aimInfo.Size.Y.Offset
+   check(y>=mid+20 or y+height<=mid-20,"Phone target card covers crosshair")
+   check(y>=questY+54 and y+height+4<=buttons,"Phone target card covers quest or controls")
+   check(height==40 or (height==30 and aimInfo.TextSize==12),"Phone target lost a full line")
+  end
+ end
  widget:SetEnabled(true)
  for _,size in ipairs({{1000,640},{1280,720}})do
   local w,h=table.unpack(size)

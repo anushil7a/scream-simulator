@@ -159,6 +159,35 @@ pulse("SustainedBeam",1)
 face(0)
 for i=1,24 do face(0,100.51)end
 check(not current.beamYaw,"Missing end retained facing")
+-- Server appends the sequence to pulses and sends it as argument four
+-- of ends. Older events must never rotate or cancel a newer pose.
+local function tracked(kind,id,yaw,length)
+ effect.OnClientEvent:Fire(kind,nil,7,nil,direction(yaw),length or 30,1,nil,10,id)
+end
+local function stop(kind,id) effect.OnClientEvent:Fire(kind.."End",nil,7,id) end
+for _,mode in {"TestBeam","SustainedBeam"} do
+ tracked(mode,1,.15)
+ check(current.beamMode==mode and current.beamUntil==100.5,"Independent mode sequence lost")
+ tracked(mode,2,.9)
+ effect.OnClientEvent:Fire(mode,nil,7,nil,direction(-.45),30,1,nil,10,99,{},true)
+ effect.OnClientEvent:Fire(mode.."End",nil,7,99,nil,true)
+ check(current.beamUntil==100.5 and math.abs(current.beamYaw-.9)<.001,"Rejoin inherited old pose packet")
+ stop(mode,1)
+ check(current.beamUntil==100.5,"Stale stop canceled current pose")
+ tracked(mode,1,-.8)
+ check(math.abs(current.beamYaw-.9)<.001,"Stale pulse redirected current pose")
+ tracked(mode,1,0,0)
+ check(current.beamUntil==100.5,"Stale short segment ended current pose")
+ tracked(mode,2,.4)
+ check(math.abs(current.beamYaw-.4)<.001,"Current steering ignored")
+ stop(mode,2)
+ tracked(mode,2,-.6)
+ check(not current.beamUntil,"Stopped cast revived the pose")
+ tracked(mode,3,.65)
+ check(current.beamUntil==100.5,"Next cast blocked by stale stop")
+ stop(mode,3)
+ clearFacing(current)
+end
 local attrs={}
 function initial.Character:SetAttribute(name,value)attrs[name]=value end
 local knocked=0
@@ -172,7 +201,8 @@ for _,condition in ipairs({'PlatformStand','Sit','seatPart','dead','knocked','mi
  elseif condition=='dead' then current.humanoid.Health=0
  elseif condition=='knocked' then knocked=101
  else current.humanoid[condition]=true end
- pulse("SustainedBeam",1)
+ tracked("SustainedBeam",4,1)
+ check(current.beamUntil==100.5,"Missing pre-interrupt pose")
  current.charge=1;current.blend=1;current.airborne=true;current.landing=99
  run.PreAnimation:Fire();run.PreSimulation:Fire(.016)
  check(not current.beamYaw,"Interrupted pose survived "..condition)
@@ -181,6 +211,28 @@ for _,condition in ipairs({'PlatformStand','Sit','seatPart','dead','knocked','mi
  check(not current.airborne and current.landing==0,'Stale landing survived '..condition)
 end
 
+local clock=workspace.GetServerTimeNow
+local time=100
+workspace.GetServerTimeNow=function()return time end
+tracked("TestBeam",5,.6)
+time=104.25
+tracked("TestBeam",5,.8)
+check(current.beamUntil==104.5,"Pulse extended the server pose lease")
+clearFacing(current)
+time=105
+tracked("TestBeam",5,.9)
+check(not current.beamUntil,"Expired pose restarted without a new sequence")
+tracked("TestBeam",6,.3)
+local first=initial.Character
+initial.CharacterRemoving:Fire(first)
+initial.Character=character()
+initial.CharacterAdded:Fire(initial.Character)
+current=rigs[initial]
+tracked("TestBeam",6,.8)
+check(not current.beamUntil,"Previous life animated the replacement body")
+tracked("TestBeam",7,.4)
+check(current.beamUntil==105.5,"Respawn blocked a fresh pose")
+workspace.GetServerTimeNow=clock
 players.PlayerAdded:Fire(initial)
 check(initial.CharacterAdded:Count()==1,'Duplicate player observer')
 local joint={Parent=true,Transform=3}
@@ -370,6 +422,11 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
                 ('now>=rig.beamUntil','false','Missing end retained facing'),
                 ('(rig.relativeYaw or 0)*math.exp(-22*dt)','rig.relativeYaw or 0','Turning retained released pose'),
                 ('if rig.beamMode and kind==rig.beamMode.."End" then','if rig.beamMode then','Unrelated end canceled'),
+                ('sequence<cast.id or sequence==cast.id','false or sequence==cast.id','Stale stop canceled current pose'),
+                ('if ended then cast.closed=true end','', 'Stopped cast revived the pose'),
+                ('cast and cast.deadline or math.huge','math.huge','Pulse extended the server pose lease'),
+                ('if now>=cast.deadline then return end','','Expired pose restarted without a new sequence'),
+                ('if links.TestBeam then links.TestBeam.closed=true end','','Previous life animated the replacement body'),
             ):
                 assert source.count(before)==1
                 path.write_text(setup+source.replace(before,after)+checks,encoding='utf8')

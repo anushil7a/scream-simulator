@@ -134,6 +134,13 @@ local function casting(s)
  return not not (s.testBeam or s.voice.capture or (s.sustained and s.sustained.protocol.active))
 end
 
+-- A jump over a safe path or above a terrace is not a safe exit. Use
+-- server-observed ground contact and position for both party transitions.
+local function groundedOutside(self,p)
+ local _,root,h=self.parts(p)
+ return root~=nil and h~=nil and h.FloorMaterial~=Enum.Material.Air and not Config.InArena(root.Position)
+end
+
 function Rooms:Bind(p)
  local key=self.roster:Group(p)
  local s=self.sessions[p]
@@ -166,9 +173,8 @@ function Rooms:Bind(p)
  local grouped=count>1
  if not grouped then s.partyLeaveAfter=nil end
  if s.grouped and not grouped then
-  local _,root=self.parts(p)
   -- A disconnect can dissolve a party mid-beam. Keep that cast PvE-only.
-  s.partyExitLock=not root or Config.InArena(root.Position) or casting(s)==true
+  s.partyExitLock=not groundedOutside(self,p) or casting(s)
  elseif grouped then
   s.partyExitLock=false
  end
@@ -183,8 +189,7 @@ function Rooms:Busy(p,joining)
  local s=self.sessions[p]
  if not s or s.testBaseline or s.flight or s.portalTransfer or casting(s) then return "Finish your current action first." end
  if joining then
-  local _,root=self.parts(p)
-  if not root or Config.InArena(root.Position) then return "Everyone must exit the PvP zone before joining." end
+  if not groundedOutside(self,p) then return "Everyone must land outside PvP before joining." end
   if os.clock()-(s.lastTravelCombatAt or -math.huge)<10 then return "Wait 10 seconds after combat." end
  end
  for _,b in self:List(p) do
@@ -267,8 +272,7 @@ function Rooms:Step(now)
  for p in self.byPlayer do
   local s=self.sessions[p]
   if s and s.partyExitLock then
-   local _,root=self.parts(p)
-   if root and not Config.InArena(root.Position) and not casting(s) then
+   if groundedOutside(self,p) and not casting(s) then
     s.partyExitLock=false;s.pveOnly=false
     p:SetAttribute("PartyExitLock",false)
    end

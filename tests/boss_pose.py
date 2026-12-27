@@ -935,6 +935,8 @@ do
   end
  end
  local boot=rig()
+ check(same(boot('Windup',101.48,nil),CFrame.identity),'Missing epoch invented a full windup')
+ check(same(boot('Windup',101.48,0/0),CFrame.identity),'Malformed epoch invented a full windup')
  local ready=boot('Windup',101.49,100)
  check(same(boot('Recovery',101.53,100),ready),'Split Recovery and StateAt snapped the held pose to idle')
  check(boot('Recovery',101.54,100).u.Z<0,'Previous impact timestamp replayed a kick')
@@ -1145,6 +1147,9 @@ run(m=motion.replace('ShinPlate=true,',''),expected='ShinPlate lost its leg')
 run(m=motion.replace('(.24+.31*raised)*scale','0'),expected='Grille crossed Golem ear speaker')
 run(m=motion.replace('name=="SkirtLine"','false'),expected='Split cloth trim SkirtLine')
 run(m=motion.replace('attack.serial==attack.impactSerial','true'),expected='stale impact replayed')
+run(m=motion.replace('if not finite(stateAt) then return 0,0,0 end','')
+    .replace('if math.abs(stateAt-attack.startAt)>.15','if finite(stateAt) and math.abs(stateAt-attack.startAt)>.15'),
+    expected='Missing epoch invented a full windup')
 run(m=motion.replace('local pending=pendingEpoch and recovery','local pending=nil'),
     expected='Split Recovery and StateAt snapped the held pose to idle')
 run(m=motion.replace('and (pendingEpoch or math.abs(attack.impactAt-stateAt)<.15)',

@@ -616,7 +616,7 @@ function Visuals.Create()
  local rig={parts={},contact={parts={},used=0},born=os.clock(),used=0};live[rig]=true;return rig
 end
 function Visuals.Update(rig,origin,direction,length,width,color,level,reduced)
- if direction.Magnitude<.01 or length<.01 then return end
+ if not live[rig] or direction.Magnitude<.01 or length<.01 then return end
  rig.origin=origin;rig.direction=direction.Unit;rig.length=math.clamp(length,.01,110)
  -- The wire diameter is the striking core. Keep the authored lightning
  -- paths on their own scale so a starter's thin ray still has a readable crest.
@@ -961,7 +961,7 @@ local function releaseShaft(rig)
  rig.shaft=nil
 end
 function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,suppressSecondary,guardCamera,avatar,ownCast)
- if not rig.origin then return end
+ if not live[rig] or not rig.origin then return end
  local distance=(viewer-rig.origin).Magnitude
  -- Protect the camera and the local silhouette when an incoming beam crosses either.
  if guardCamera and distance<=Style.DrawDistance and not (reduced or rig.reduced or contactReduced) then
@@ -1294,6 +1294,16 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    local styleSpec=Style.StyleForLevel(rig.level)
    local accent=color:Lerp(white,.32)
    if quiet then
+    if rig.vfx and rig.vfx.particles then
+     -- Detaching the template alone retains the previous column during a
+     -- brief camera crossing. Resume on fresh particles at the new aim.
+     for _,entry in ipairs(rig.vfx.emitters) do
+      local emitter=entry.inst
+      if emitter.Enabled then emitter.Enabled=false;emitter:Clear() end
+     end
+     rig.vfx.particles=false
+     rig.vfx.particleReach=nil
+    end
     if rig.vfx and rig.vfx.root.Parent then rig.vfx.root.Parent=nil end
    else
     -- Keep the moving core beneath the finale without washing out its rails.

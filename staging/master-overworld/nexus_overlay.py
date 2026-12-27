@@ -71,7 +71,13 @@ table.insert(Layout.MapRoads,{name="Tideglass landing",x=106,z=647,width=29,dept
 table.insert(Layout.MapRoads,{name="Sparring deck",x=162,z=642.5,width=47,depth=33})
 table.insert(Layout.MapRoads,{name="North gate",x=-330,z=-7.5,width=26,depth=75})
 table.insert(Layout.MapRoads,{name="West gate",x=-464,z=120,width=88,depth=26})
-table.insert(Layout.MapRoads,{name="Garden descent",x=-90,z=-120,width=36,depth=100})
+-- Read the final staged deck after the island pass has fitted it to both walls.
+for _,deck in ipairs(Layout.PartSpecs) do
+ if deck.id=="AcademyGarden" then
+  table.insert(Layout.MapRoads,{name="Garden descent",x=deck.position.X,z=-120,width=deck.size.X,depth=100})
+  break
+ end
+end
 return Layout""")
     geometry = server / "Map10FinishGeometry.luau"
     # The new coping and existing landmark mosaic already cover this trim.
@@ -134,7 +140,7 @@ return Layout""")
     if source.count(ANCHOR) != 1 or HOOK in source:
         raise ValueError("Expected the original client menu controller")
     path.write_text(source.replace(ANCHOR, HOOK + ANCHOR), encoding="utf-8")
-    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence)"
+    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified)"
     replace_once(path, effect, effect + '''
  if kind=="SurveyBossGuide" then
   if type(id)=="string" and not modal.Visible and not GuiService.MenuIsOpen then

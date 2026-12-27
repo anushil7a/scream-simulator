@@ -50,7 +50,10 @@ if not track.IsLoaded then finish();return end
 -- Silence the street musician before fading in. OFF means no music,
 -- including street music. A missing or failed score leaves ambience intact.
 player:SetAttribute("WorldMusicReady",true)
+-- Ready and Played listeners can synchronously tear down the owner.
+if closed then return end
 track:Play()
+if closed then return end
 clock=run.Heartbeat:Connect(function(dt)
  if closed then return end
  local mode=player:GetAttribute("WorldMusicLevel")

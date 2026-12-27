@@ -541,6 +541,35 @@ for _,id in ipairs({"aurelia","typhon"}) do
  contexts[702]=nil;contexts[701]=nil
  Rules.Reset(boss,spec,2405)
 end
+-- An eligible replacement body shares the same session and earned damage.
+-- It was not present for the start of the telegraph.
+for _,pair in ipairs({true,false}) do
+ local boss=byId.metronome
+ local spec=boss.spec
+ Rules.Reset(boss,spec,2700);boss.motion=Motion.New();boss.turn=0;boss.recoverUntil=nil;service.nextStep=0
+ local original=player(711,boss)
+ local partner=player(712,boss)
+ service:Hit(boss,original,3,2702)
+ if pair then service:Hit(boss,partner,4,2702) end
+ service:Step(2702)
+ local warning=boss.warning
+ local shape=boss.strike.shapes[1]
+ local prior=#damage
+ local oldImpact=boss.model:GetAttribute("BossAttackImpactSerial")
+ original.Character=Instance.new("Model")
+ contexts[711].position=boss.center+Vector3.new(shape.x,3,shape.z)
+ contexts[712].position=contexts[711].position
+ service:Step(2702+spec.windup+.1)
+ if pair then
+  check(#damage==prior+1 and damage[#damage].p==partner,"Replacement avatar took an unwarned party hit")
+ else
+  check(#damage==prior and boss.model:GetAttribute("BossAttackImpactSerial")==oldImpact,
+   "Replacement avatar kept an unwarned solo strike")
+ end
+ check(warning.destroyed and boss.credit[711].damage==3,"Avatar replacement dropped earned credit or retained a hazard")
+ contexts[711]=nil;contexts[712]=nil
+ Rules.Reset(boss,spec,2705)
+end
 -- Point-blank directional attacks still commit a facing with their ground warning.
 for _,id in ipairs({"aurelia","typhon"}) do
  local boss=byId[id]
@@ -831,6 +860,30 @@ for _,id in ipairs({"metronome","conductor"}) do
   end
  end
 end
+-- Hits run more frequently than the ten-Hz AI pass. A new hit just beyond
+-- the idle cutoff must not inherit a depleted bar or a prior warning.
+for index,boss in ipairs(service.bosses) do
+ local t=9000+index*100
+ local hp=boss.spec.health
+ Rules.Reset(boss,boss.spec,t);boss.readyAt=0;boss.recoverUntil=nil
+ service.nextStep=0
+ local prior=player(5000+index,boss)
+ local newcomer=player(5100+index,boss)
+ local rewarded=#rewards
+ check(service:Hit(boss,prior,hp-1,t)==hp-1,"Could not stage idle boundary")
+ service:Step(t+Catalog.ResetAfter)
+ local warning=boss.warning
+ check(boss.health==1 and warning and boss.strike,"Exact idle boundary expired early")
+ local nextHit=t+Catalog.ResetAfter+.05
+ service:Step(nextHit)
+ check(service:Hit(boss,newcomer,2,nextHit)==2 and boss.health==hp-2,"Stale health survived the idle cutoff")
+ check(boss.model:GetAttribute("BossHealth")==hp-2 and not boss.warning and warning.destroyed
+  and not boss.strike and boss.phase~="Windup" and #boss.targets==0,"Old attack survived idle re-entry")
+ check(not boss.credit[prior.UserId] and boss.credit[newcomer.UserId].damage==2 and #rewards==rewarded,
+  "Old damage leaked through the idle cutoff")
+ service:Step(nextHit+.2)
+ check(not boss.strike and #boss.targets==1 and boss.targets[1].player==newcomer,"Fresh participant inherited a strike")
+end
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
 def run_service(source, expected=None, pattern_source=patterns):
@@ -850,6 +903,12 @@ def run_service(source, expected=None, pattern_source=patterns):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service.replace('if committed and b.strike.characters[id]~=p.Character then committed[id]=nil end',''),
+                'Replacement avatar took an unwarned party hit')
+    run_service(service.replace('\n  resetIdle(b,now)\n  local actual=', '\n  local actual='),
+                'Stale health survived the idle cutoff')
+    run_service(service.replace('now-b.lastHit<=Catalog.ResetAfter','now-b.lastHit<Catalog.ResetAfter'),
+                'Exact idle boundary expired early')
     run_service(service.replace('not Rules.ValidLevel(c.level)', 'c.level<b.spec.level'),
                 'Starter hit blocked for aurelia')
     run_service(service.replace('damage,now,c.level)', 'damage,now,b.spec.level)'),

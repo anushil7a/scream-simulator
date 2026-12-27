@@ -1,14 +1,31 @@
 -- Append to Client with the matching server fixture. Measures rendered tracker text.
 task.spawn(function()
- assert(game.PlaceId==0 and game:GetService("RunService"):IsStudio())
+ assert(game.PlaceId==0 and game.GameId==0 and game:GetService("RunService"):IsStudio() and not Config.ResonanceLayout)
  local texts={};local clipped={};local started=os.clock()
+ local expected={}
+ local function expect(q,step,progress)
+  expected[q.name.."\n"..step.."\n"..progress.."/"..q.goal]=true
+ end
+ local guide=require(game:GetService("ReplicatedStorage").Shared.QuestGuide)
+ for _,q in ipairs(Config.Quests) do
+  if not q.retired then
+   expect(q,guide.Step(q,0,false,false),0)
+   expect(q,"Complete · claim in Quests",q.goal)
+  end
+ end
+ for _,stop in ipairs(Config.DeliveryStops) do
+  expect(Config.GetQuest("delivery"),"Deliver to the "..stop.name,0)
+ end
+ expect(Config.GetQuest("sprint"),"Run east along the promenade!",0)
  repeat
   task.wait(.1)
-  if tracked.Text~="" then texts[tracked.Text]=true;if not tracked.TextFits then clipped[tracked.Text]=true end end
+  if expected[tracked.Text] then texts[tracked.Text]=true;if not tracked.TextFits then clipped[tracked.Text]=true end end
  until workspace:GetAttribute("QuestGuideFixtureDone") or os.clock()-started>30
- local count=0;local completed=false;local delivery=false;local race=false
- for text in texts do count+=1;completed=completed or string.find(text,"claim in Quests",1,true)~=nil;delivery=delivery or string.find(text,"Deliver to the boardwalk music stage",1,true)~=nil;race=race or string.find(text,"Run east along the promenade!",1,true)~=nil end
- local passed=workspace:GetAttribute("QuestGuideFixtureDone")==true and count==18 and completed and delivery and race and next(clipped)==nil
- workspace:SetAttribute("QuestGuideResult",game:GetService("HttpService"):JSONEncode({passed=passed,textVariants=count,clipped=clipped,completion=completed,delivery=delivery,race=race}))
+ local count=0;local missing={}
+ for text in expected do
+  if texts[text] then count+=1 else table.insert(missing,text) end
+ end
+ local passed=workspace:GetAttribute("QuestGuideFixtureDone")==true and #missing==0 and next(clipped)==nil
+ workspace:SetAttribute("QuestGuideResult",game:GetService("HttpService"):JSONEncode({passed=passed,textVariants=count,clipped=clipped,missing=missing}))
  print("Quest guide",passed,count)
 end)

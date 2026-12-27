@@ -13,7 +13,7 @@ local timeout=require(script.Parent:WaitForChild("SustainedBeams")).Timeout
 local black,white=Color3.new(0,0,0),Color3.new(1,1,1)
 local cast,finish={},{}
 local focused=true
-local seen,ended=0,0
+local seen,ended,deadline=0,0,0
 local function choice(name)
  local n=player:GetAttribute(name)
  return (n==1 or n==2) and n or 0
@@ -222,7 +222,13 @@ local function visible(pos)
  local distance=(workspace.CurrentCamera.CFrame.Position-pos).Magnitude
  return distance>=5 and distance<=style.DrawDistance,distance
 end
-local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence)
+local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence,sender,identified)
+ if kind=="SustainedBeamEnd" and length==true and dir~=player then return end
+ if kind=="SustainedBeam" and identified==true and sender~=player then return end
+ if kind=="SustainedBeam" or kind=="SustainedBeamEnd" then
+  local seq=if kind=="SustainedBeamEnd" then tint else sequence
+  if type(seq)~="number" or seq<1 or seq>2^31 or seq%1~=0 then return end
+ end
  if kind=="SustainedBeamEnd" and id==player.UserId and type(tint)=="number" then
   ended=math.max(ended,tint)
   if seen<=ended then
@@ -252,6 +258,9 @@ local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence)
  if kind~="SustainedBeam" or id~=player.UserId or type(sequence)~="number"
   or sequence<=ended or sequence<seen then return end
  local first=sequence~=seen
+ local now=os.clock()
+ if first then deadline=now+4.5 end
+ if now>=deadline then return end
  seen=sequence
  local pattern,variant=choice("KitPattern"),choice("KitStyle")
  local character=player.Character
@@ -262,7 +271,6 @@ local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence)
   hide(cast)
   return
  end
- local now=os.clock()
  prepare(cast,"KitEnergy",typeof(tint)=="Color3" and tint or config.Auras.Gold)
  if first or not cast.born then cast.born=now end
  if cast.pattern~=pattern or cast.kind~=variant then cast.refresh=true end
@@ -270,7 +278,7 @@ local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence)
  cast.length,cast.width=math.min(length,110),math.clamp(width,.01,7)
  local axis=dir.Unit
  cast.root.CFrame=CFrame.lookAt(pos,pos+axis,math.abs(axis.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
- cast.expires=now+timeout
+ cast.expires=math.min(now+timeout,deadline)
  cast.nextFrame=now+style.Step
  shaft(now-cast.born)
  if first then start(cast,now) end
@@ -304,7 +312,7 @@ local connections={
  run.Heartbeat:Connect(step),
  player:GetAttributeChangedSignal("KitStyle"):Connect(preload),
  player:GetAttributeChangedSignal("KitFinisher"):Connect(preload),
- player.CharacterRemoving:Connect(function() ended=seen;clear() end),
+ player.CharacterRemoving:Connect(function() ended=math.max(ended,seen);clear() end),
  input.WindowFocusReleased:Connect(function() focused=false;clear() end),
  input.WindowFocused:Connect(function() focused=true end),
 }

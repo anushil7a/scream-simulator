@@ -47,7 +47,7 @@ end
 local function label(parent,text,size)
  table.insert(parent,text)
  if parent.DailyBoard then parent.footerHeight=size.Y.Offset end
- return {}
+ local node={Text=text};parent.lastLabel=node;return node
 end
 local function button(parent,name,text,size,pos,onClick)
  local b=frame(parent,name,size,pos);b.Text=text;b.click=onClick;return b
@@ -93,7 +93,7 @@ local function draw(w,h)
  assert(root.DailyBoard.Day7 and root.DailyBoard.Day1)
  return root.ClaimDailySignal,root.DailyBoard,root[1],root.footerHeight
 end
-for _,viewport in {{1440,810},{750,381},{750,325},{666,316},{705,280},{530,280},{645,410},{390,740},{360,490},{450,250}} do
+for _,viewport in {{1440,810},{750,381},{750,325},{666,316},{705,280},{530,280},{645,410},{390,740},{317,510},{318,567},{310,550},{375,647},{390,648},{360,490},{450,250},{529,221}} do
  local w,h=table.unpack(viewport)
  local layout=view.Metrics(xy(w,h))
  local b,board,_,footer=draw(w,h)
@@ -102,11 +102,29 @@ for _,viewport in {{1440,810},{750,381},{750,325},{666,316},{705,280},{530,280},
  assert(layout.top>=8 and layout.top+layout.height<=h-8 and layout.header>=46)
  local bottom=board.Day7.Position.Y.Offset+board.Day7.Size.Y.Offset
  assert(bottom<=board.Size.Y.Offset and layout.board==board.Size.Y.Offset)
- if w>=530 or h>=650 then
+ if w>=530 or h>=510 then
   assert(canvas<=window,"Dropped daily footer at "..w.."x"..h)
+  assert(not board.Day7.Selectable,"Non-scrolling board added gamepad stops")
   if h<500 then assert(board.Day1.Position.Y.Offset==board.Day7.Position.Y.Offset) end
  else
   assert(canvas>window and b.LayoutOrder==-1 and b.Size.Y.Offset<=window,"Short portrait claim not first")
+  assert(board.Size.Y.Offset-board.Day7.Position.Y.Offset+10+footer<=window,"Chest and schedule cannot be viewed together")
+  local last=b
+  for _,i in {1,3,5,7} do
+   local cell=board["Day"..i]
+   assert(cell.Selectable and cell.NextSelectionUp==last and last.NextSelectionDown==cell,"Unreachable reward row")
+   last=cell
+  end
+  assert(last.NextSelectionDown.Name=="DailySchedule" and last.NextSelectionDown.Selectable,"Missing gamepad footer")
+ end
+end
+for _,width in {310,317,389,529,530,600,1280} do
+ for height=221,670 do
+  local layout=view.Metrics(xy(width,height))
+  local window=layout.height-layout.header-10
+  assert(window>=46 and layout.header>=54,"Claim action clipped or too close to Close")
+  assert(layout.board+layout.note+66<=window or height<(width>=530 and 280 or 510),"Unneeded scrolling")
+  assert(layout.row+10+layout.note<=window,"Chest and schedule exceed scroll window")
  end
 end
 for _,size in {{705,280},{390,740},{1440,810}} do
@@ -138,7 +156,10 @@ player.StagedDailySignalDay=110
 data.coins=999999996
 assert(draw().Text=="CLAIM  4 COINS + 5 XP","Incorrect limited wallet preview")
 data.coins=1000000000
-data.level=100;assert(not draw());data.coins=0;assert(draw().Text=="CLAIM  15 COINS")
+data.level=100
+local blocked,wallet=draw()
+assert(not blocked and wallet.Day2[2]=="FULL","Full wallet promises a positive coin grant")
+data.coins=0;assert(draw().Text=="CLAIM  15 COINS")
 mode=nil;assert(not draw())
 mode="QA";data.savingDelayed=true;assert(not draw())
 data.savingDelayed=false;data.testSession=true;assert(not draw())

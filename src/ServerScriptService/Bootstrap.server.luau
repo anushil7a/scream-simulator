@@ -115,7 +115,9 @@ end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
  local s=sessions[p];if s then s.lastTravelCombatAt=now end
- effect:FireAllClients("SustainedBeamEnd",nil,p.UserId,ended.sequence)
+ -- The trailing flag distinguishes a missing replicated Player from a legacy
+ -- packet without a sender. A UserId alone cannot distinguish a rapid rejoin.
+ effect:FireAllClients("SustainedBeamEnd",nil,p.UserId,ended.sequence,p,true)
  p:SetAttribute("SustainedInterruptedSequence",ended.reason=="timeout" and ended.sequence or nil)
  p:SetAttribute("SustainedActive",false)
  p:SetAttribute("SustainedRangeProfile",nil)
@@ -134,7 +136,7 @@ local function testBeamEnd(p,s,now,ended)
   end
   s.voice.nextCast=math.max(s.voice.nextCast or 0,ready)
   s.nextCast=math.max(s.nextCast or 0,ready)
-  effect:FireAllClients("TestBeamEnd",nil,p.UserId,s.testBeamSequence)
+  effect:FireAllClients("TestBeamEnd",nil,p.UserId,s.testBeamSequence,p,true)
   return true
  end
  return false
@@ -776,7 +778,7 @@ local function stepSustained(p,s,now)
    local _,root=parts(viewer)
    if root and (root.Position-beam.origin).Magnitude<=180 then
     tint=tint or beamColor(p,s)
-    effect:FireClient(viewer,"SustainedBeam",beam.origin,p.UserId,tint,beam.direction,beam.length,beam.width,intent.audioStyleId,intent.level,s.sustained.protocol.active.sequence)
+    effect:FireClient(viewer,"SustainedBeam",beam.origin,p.UserId,tint,beam.direction,beam.length,beam.width,intent.audioStyleId,intent.level,s.sustained.protocol.active.sequence,p,true)
    end
   end
  end
@@ -1344,7 +1346,17 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if root and not root.Anchored and not h.Sit and not h.SeatPart and not h.PlatformStand and Entitlements.CanUseMovement(p,root.Position) and now>=(s.nextExtraJump or 0) and now>=s.dodgingUntil and now>=(s.knockedUntil or 0) and h.FloorMaterial==Enum.Material.Air and s.jumpOriginY and root.Position.Y<s.jumpOriginY+24 then
    s.nextExtraJump=now+.25
    local v=root.AssemblyLinearVelocity
-   local remaining=math.max(0,s.jumpOriginY+24-root.Position.Y)
+   -- Preserve the Freerunner jump inside PvP, but keep its apex below
+   -- this volume's roof. The upper Bowl overlaps the Garden on the ground.
+   local ceiling=s.jumpOriginY+24
+   if Config.InArena(root.Position) then
+    local garden=Config.CompactCity and Config.InGardenPvp(root.Position)
+     and not (Config.InMeridianBowl and Config.InMeridianBowl(root.Position))
+    local roof=garden and Config.CityLayout.GardenPvpMaxY or Config.ZoneMax.Y
+    ceiling=math.min(ceiling,roof-1)
+   end
+   local remaining=ceiling-root.Position.Y
+   if remaining<=0 then return end
    local impulse=math.min(45,math.sqrt(2*workspace.Gravity*remaining))
    root.AssemblyLinearVelocity=Vector3.new(v.X,impulse,v.Z)
   end
@@ -1755,7 +1767,7 @@ task.spawn(function()
      for _,viewer in ipairs(Players:GetPlayers()) do
       local _,root=parts(viewer)
       if root and (root.Position-preview.origin).Magnitude<=180 then
-       effect:FireClient(viewer,"TestBeam",preview.origin,p.UserId,beamColor(p,s),preview.direction,length,preview.width,nil,preview.level,s.testBeamSequence)
+       effect:FireClient(viewer,"TestBeam",preview.origin,p.UserId,beamColor(p,s),preview.direction,length,preview.width,nil,preview.level,s.testBeamSequence,p,true)
       end
      end
     end

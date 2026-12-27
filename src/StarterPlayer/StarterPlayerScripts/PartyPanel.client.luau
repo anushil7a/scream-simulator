@@ -88,6 +88,7 @@ end
 local function close()
  if Gui.SelectedObject and Gui.SelectedObject:IsDescendantOf(panel) then Gui.SelectedObject=nil end
  screen.Enabled=false;playerGui:SetAttribute("PartyOpen",false)
+ table.clear(clocks)
  cancel()
 end
 local function send(b,verb,arg,confirm)
@@ -113,6 +114,11 @@ local platformBlocks
 local function visible(id)
  -- Negative IDs are local Studio actors. Never guess the real player's privacy state.
  return type(id)=="number" and id%1==0 and (id<0 or platformBlocks~=nil and not platformBlocks[id])
+end
+local function teamed(peer)
+ -- Public roster size is a display hint. The server still checks private
+ -- opt-outs, blocks, membership and room on every invite and acceptance.
+ return (peer:GetAttribute("PartySize") or 1)>1
 end
 local function active(request,incoming)
  if request.expiresAt<=workspace:GetServerTimeNow() or not visible(request.userId) then return false end
@@ -178,7 +184,7 @@ local function draw(message)
   local text=label(notice,"Terms",rules,UDim2.new(1,-24,1,0),offset(12,0),13,white,false)
   text.TextWrapped=true;notice.Selectable=true
  end
- local function person(entry,role,actions,request)
+ local function person(entry,role,actions,request,peer)
   local stacked=narrow and #actions>0
   local rowHeight=stacked and 114 or 64
   local holder=row("Player"..entry.userId,rowHeight)
@@ -203,7 +209,7 @@ local function draw(message)
    local x=-10-84-92*(#actions-i)
    button(holder,verb..arg,text,84,UDim2.new(1,x,0,stacked and 60 or 10),tint or blue,tint and navy or white,function(b)
     if revision~=version or request and not active(request,role=="Incoming") then return end
-    if verb=="invite" and not visible(arg) then return end
+    if verb=="invite" and (not visible(arg) or not peer or teamed(peer)) then return end
     send(b,verb,arg,confirm)
    end)
   end
@@ -236,12 +242,14 @@ local function draw(message)
    person(invite,"Incoming",{{"decline",invite.id,"Decline"},{"accept",invite.id,"Join",mint}},invite)
   end
  end
- heading("YOUR PARTY",mint)
+ if members>1 then heading("YOUR PARTY",mint) end
  if not incoming then terms() end
  local excluded={}
  for _,member in ipairs(view.members) do
   local id=member.userId
   excluded[id]=true
+  -- The header already shows Solo 1/4. Reserve the first row for a teammate.
+  if members==1 and id==me.UserId then continue end
   -- Native blocks are private. A teammate can join via another leader
   -- or be blocked after joining. Never auto-kick or transmit a block list.
   if id~=me.UserId and not visible(id) then
@@ -267,20 +275,31 @@ local function draw(message)
    person(invite,"Pending",{{"cancel",invite.id,"Cancel"}},invite)
   end
  end
- local peers=Players:GetPlayers()
- table.sort(peers,function(a,b) return a.Name<b.Name end)
- local any=false
- for _,peer in ipairs(peers) do
+ local peers={}
+ for _,peer in ipairs(Players:GetPlayers()) do
   local id=peer.UserId
   if id==me.UserId or excluded[id] or not visible(id) then continue end
-  if not any then heading("SERVER  ·  MUTE INVITES HERE",soft);any=true end
-  local muted=table.find(view.blocked,id)
-  local actions={muted and {"unblock",id,"Unmute"} or {"block",id,"Mute"}}
-  if leader and members+pending<view.max and not muted and not grouped[id] then table.insert(actions,{"invite",id,"Invite",mint}) end
-  person({name=peer.Name,displayName=peer.DisplayName,userId=id},muted and "Muted" or "Online",actions)
+  local busy=teamed(peer)
+  local muted=table.find(view.blocked,id)~=nil
+  local canInvite=leader and members+pending<view.max and not muted and not grouped[id] and not busy
+  table.insert(peers,{peer=peer,busy=busy,muted=muted,invite=canInvite})
+  -- The replicated attribute may arrive after a roster refresh.
+  table.insert(clocks,function() return busy==teamed(peer) end)
  end
- if not message and not incoming and not any and pending==0 and members==1 then
-  status.Text=platformBlocks and "No available players here yet." or "Checking invite privacy…"
+ table.sort(peers,function(a,b)
+  if a.invite~=b.invite then return a.invite end
+  return a.peer.Name<b.peer.Name
+ end)
+ if #peers>0 then heading("IN THIS SERVER  ·  MUTE INVITES",soft) end
+ for _,entry in ipairs(peers) do
+  local peer,muted=entry.peer,entry.muted
+  local id=peer.UserId
+  local actions={muted and {"unblock",id,"Unmute"} or {"block",id,"Mute"}}
+  if entry.invite then table.insert(actions,{"invite",id,"Invite",mint}) end
+  person({name=peer.Name,displayName=peer.DisplayName,userId=id},muted and "Muted" or entry.busy and "In a party" or "Online",actions,nil,peer)
+ end
+ if not message and not incoming and pending==0 and members==1 and not (peers[1] and peers[1].invite) then
+  status.Text=platformBlocks and "Solo is fine. Close and use Invite to ask a friend to play." or "Checking invite privacy…"
  end
  list.CanvasPosition=scroll
  if target then focus(list:FindFirstChild(target,true)) end

@@ -118,6 +118,18 @@ check(f.raw.inventory.xp==1 and f.raw.ends.xp==3700,'Legacy manual activation mi
 check(not string.find(f.lastMessage,'offline',1,true),'Activation notice still mentions offline timer')
 f.commerce.Activate(f.player,'xp');check(f.raw.inventory.xp==1 and f.raw.ends.xp==3700,'Activation throttle failed')
 f.commerce.Activate(f.player,'invalid');check(f.raw.ends.xp==3700,'Invalid manual type changed timer')
+do
+ local edge=fixture({inventory={coins=1},receipts={prior=true}})
+ edge.load()
+ edge.conflict=function(raw)
+  local other=Ledger.Normalize(raw);other.ends.coins=Ledger.MaxExpiry
+  return other
+ end
+ edge.commerce.Activate(edge.player,'coins')
+ check(edge.urgent and edge.raw.inventory.coins==1 and edge.raw.ends.coins==Ledger.MaxExpiry,
+  'Conflicting activation spent a token at capacity')
+ check(edge.raw.receipts.prior and next(edge.raw.operations)==nil,'Failed activation altered receipt or operation history')
+end
 check(f.deliver('legacy2')=='granted' and f.raw.inventory.xp==1 and f.raw.ends.xp==3700,'Old receipt restored consumed inventory')
 -- Fail-closed malformed/unknown receipt and configured-product ambiguity.
 f=fixture();check(f.deliver(nil)=='pending' and f.raw==nil,'Missing purchase ID acknowledged')

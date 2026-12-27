@@ -46,6 +46,10 @@ for _,viewport in ipairs({{X=750,Y=323},{X=588,Y=315}})do
  check(shared and left+w+8<=viewport.X-274 and top+h<=viewport.Y-102,'Landscape phone tracker cannot share its clear rail')
 end
 local _,_,_,_,_,tooNarrow=academy.trackerLayout({X=587,Y=315},true,160)
+local _,phoneY=academy.trackerLayout({X=317,Y=510},true,214,212)
+check(phoneY>=226 and phoneY+50+4+30+4<=315,'Phone crosshair overlaps first quest line or crowds out target')
+local _,normalY=academy.trackerLayout({X=398,Y=775},true,160,344)
+check(normalY==160,'Clear portrait tracker moved unnecessarily')
 local _,_,_,_,_,tooLow=academy.trackerLayout({X=750,Y=323},true,178)
 check(tooNarrow and tooLow,'Landscape phone sharing ignores the combat and touch lanes')
 local _,_,_,_,talkOverlaps=academy.trackerLayout({X=588,Y=400},true,160)
@@ -79,6 +83,8 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
   unconfirmedUntil=voice.retry and (os.clock()+10) or nil}
  local voiceCooldown=voice and voice.cooldown or 0
  data.micReady=voice and voice.ready
+ data.voiceStatus=voice and voice.status
+ data.availableQuests=voice and voice.unlocked
  local windowFocused=not voice or not voice.inactive
  local function beamBlocked()return voice and voice.blocked end
  local function voiceEligibilityHint()return nil,voice and voice.muted end
@@ -179,16 +185,20 @@ for _,case in ipairs({{'garden','Use the Water prompt'},{'beach','Use the Collec
 end
 for _,case in ipairs({
  {{ready=false,armed=false},'Check the Beams button'},
+ {{ready=false,armed=false,status='denied'},'No voice? Quests → Guide to Mar'},
+ {{ready=false,armed=false,status='denied',unlocked={garden=true}},'Check the Beams button'},
+ {{ready=false,armed=false,status='unavailable'},'Check the Beams button'},
+ {{ready=false,armed=false,status='denied',strike=true},'Move or dodge'},
  {{ready=true,armed=false,blocked=true},'Check the Beams button'},
  {{ready=true,armed=false,blocked=true,protected=true},'Wait for spawn shield'},
  {{ready=true,armed=true,muted=true},'Check the Beams button'},
  {{ready=true,armed=true,inactive=true},'Check the Beams button'},
- {{ready=true,armed=false},'Turn Beams on to spar'},
+ {{ready=true,armed=false},'Tap Beams to turn attacks on'},
  {{ready=true,armed=true,quiet=true},'Go quiet, then speak'},
  {{ready=true,armed=true,quiet=true,cooldown=3},'Wait for cooldown'},
  {{ready=true,armed=true,retry=true},'Go quiet, then speak'},
  {{ready=true,armed=true,attack={}},'Starting beam…'},
- {{ready=true,armed=true,attack={acknowledged=true}},'Beam in progress'},
+ {{ready=true,armed=true,attack={acknowledged=true}},'Keep aiming. Go quiet to stop.'},
  {{ready=true,armed=true,onset=.1},'Keep speaking'},
  {{ready=true,armed=true,far=true},'Move closer to the fighter'},
  {{ready=true,armed=true,strike=true},'Move or dodge'},
@@ -198,6 +208,10 @@ for _,case in ipairs({
 })do
  _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true,1,case[1])
  check(arrival==case[2]..'\nFighters 1/3','Regular guide did not reflect automatic beam availability: '..case[2])
+end
+for _,case in ipairs({{'pad','Press RB/R1 to turn Beams on'},{'keyboard','Press E to turn Beams on'}}) do
+ _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,true,1,{ready=true,armed=false},nil,case[1])
+ check(arrival==case[2]..'\nFighters 1/3','Touch capability replaced preferred '..case[1]..' beam control')
 end
 _,_,_,arrival=visibility(false,true,false,true,{X=529,Y=242},training,'Arrived',false,false,1,{ready=false})
 check(arrival=='Fighter recovering\nFighters 1/3','Voice availability overrode fighter recovery')
@@ -370,14 +384,14 @@ check(b.Text=='CHECK BEAMS\n1/3 · Clear','Connecting mic did not replace the sp
 academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nBeams\n1/3','Tight route made the voice check look like a toggle')
 data.micReady=true;refresh(true)
-check(b.Text=='BEAMS OFF\n1/3 · Clear','Ready but disarmed still showed the spar instruction')
+check(b.Text=='TAP BEAMS\n1/3 · Clear','Ready but disarmed still showed the spar instruction')
 protectionRemaining=1
 refresh(true)
 check(b.Text=='SPAWN SHIELD\n1/3 · Clear','Compact route did not explain spawn protection')
 academy.refreshCompactObjective(true,voiceCooldown,nil,true)
 check(b.Text=='CLEAR\nShield\n1/3','Tight route lost its shield status or Clear')
 protectionRemaining=0;refresh(true)
-check(b.Text=='BEAMS OFF\n1/3 · Clear','Expired shield did not restore the next action')
+check(b.Text=='TAP BEAMS\n1/3 · Clear','Expired shield did not restore the next action')
 academy.trainingMovement='FINISH DODGE';refresh(true)
 check(b.Text=='FINISH DODGE\n1/3 · Clear','Compact route lost its dodge wait instruction')
 academy.trainingMovement='KNOCKDOWN'
@@ -385,7 +399,7 @@ academy.refreshCompactObjective(true)
 check(b.Text=='CLEAR\nDown\n1/3','Tight route lost its knockdown cue or Clear')
 academy.trainingMovement=nil
 academy.refreshCompactObjective(true)
-check(b.Text=='CLEAR\nBeam off\n1/3','Tight route lost the disarmed status or Clear')
+check(b.Text=='CLEAR\nTap ON\n1/3','Tight route lost the disarmed status or Clear')
 sustainedControl.armed=true;sustainedControl.gate.needsQuiet=true;refresh(true)
 check(b.Text=='GO QUIET\n1/3 · Clear','Newly armed guide invites a shot while the voice gate needs quiet')
 academy.refreshCompactObjective(true,voiceCooldown)
@@ -692,12 +706,12 @@ academy.trainingMovement=nil
 sustainedControl={armed=false,gate={needsQuiet=false,onset=0,OnPower=.33}}
 data.micReady=true;data.activeQuest=nil;data.questTime=0;status='Arrived'
 academy.layoutObjectiveNav(galaxy,true,false);refresh(true)
-check(b.Visible and b.Text=='BEAMS OFF\n1/3 · Clear' and b.Size.x==104 and b.Size.y==46,
+check(b.Visible and b.Text=='TAP BEAMS\n1/3 · Clear' and b.Size.x==104 and b.Size.y==46,
  'Galaxy training guide did not leave the avatar lane with its status and Clear action')
 for _,shortcut in ipairs({'NOTICE','REWARD'})do
  questsToggle.Text=shortcut
  academy.refreshCompactObjective(true)
- check(b.Visible and b.Text=='CLEAR\nBeam off\n1/3' and b.Size.x==52 and b.Size.y==46
+ check(b.Visible and b.Text=='CLEAR\nTap ON\n1/3' and b.Size.x==52 and b.Size.y==46
   and b.Position.x+b.Size.x+6<=questsToggle.Position.x,
   'Galaxy training guide lost status, progress or usable Clear beside the shortcut')
 end
@@ -984,7 +998,9 @@ cases = [
     ('if ready==false then return short', 'if false then return short', 'Recovery or progress is missing on the shared tracker'),
     ('or "Sparring pad" end', 'or "Fighter recovering" end', 'An unobserved fighter was reported alive or recovering'),
     (' or data.micReady~=true or beamBlocked()', ' or beamBlocked()', 'Regular guide did not reflect automatic beam availability'),
-    ('if not sustainedControl.armed then return short', 'if false then return short', 'Regular guide did not reflect automatic beam availability'),
+    ('if not sustainedControl.armed then\n', 'if false then\n', 'Regular guide did not reflect automatic beam availability'),
+    ('if data.voiceStatus=="denied" and not data.voiceEligible', 'if false and not data.voiceEligible', 'Regular guide did not reflect automatic beam availability'),
+    ('if UIS.PreferredInput==Enum.PreferredInput.Gamepad then return short and "RB/R1 · BEAMS"', 'if false then return short and "RB/R1 · BEAMS"', 'Touch capability replaced preferred pad beam control'),
     ('if inputMuted or not windowFocused', 'if not windowFocused', 'Regular guide did not reflect automatic beam availability'),
     ('if voiceCooldown>0 then return short', 'if false then return short', 'automatic beam availability: Wait for cooldown'),
     ('if sustainedControl.gate.needsQuiet or os.clock()', 'if os.clock()', 'automatic beam availability: Go quiet, then speak'),

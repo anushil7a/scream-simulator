@@ -5,8 +5,26 @@ Beams.Limit=24
 Beams.Timeout=.5
 
 function Beams.new(create,update,destroy,ownerId,viewerPosition,inBeam)
- return setmetatable({create=create,update=update,destroy=destroy,entries={},count=0,
+ return setmetatable({create=create,update=update,destroy=destroy,entries={},casts={},count=0,
   ownerId=ownerId,ownerTestKey=ownerId and ("test:"..ownerId),viewerPosition=viewerPosition,inBeam=inBeam},Beams)
+end
+-- The two modes have independent counters. Retain the most recent sequence
+-- through visual eviction and occlusion, not past the attacker's departure.
+function Beams:Admit(id,sequence,ended,now)
+ if self.destroyed or type(sequence)~="number" or sequence<1 or sequence%1~=0 or sequence>2^31 then return false end
+ local cast=self.casts[id]
+ if cast and (sequence<cast.sequence or sequence==cast.sequence and cast.closed) then return false end
+ if not cast or sequence>cast.sequence then
+  -- End may be missing. A fresh cast must not inherit old contact marks.
+  if cast then self:Remove(id) end
+  cast={sequence=sequence,deadline=now+4.5};self.casts[id]=cast
+ end
+ if ended then cast.closed=true;return true end
+ return now<cast.deadline
+end
+function Beams:Forget(id)
+ self.casts[id]=nil
+ self:Remove(id)
 end
 function Beams:Remove(id)
  local entry=self.entries[id]
@@ -52,16 +70,21 @@ function Beams:Update(id,now,...)
   self.entries[id]=entry
   self.count+=1
  end
- entry.expires=now+Beams.Timeout
+ local cast=self.casts[id]
+ entry.expires=math.min(now+Beams.Timeout,cast and cast.deadline or math.huge)
  self.update(entry.visual,...)
  return true
 end
 function Beams:Clear()
+ for _,key in ipairs({self.ownerId,self.ownerTestKey}) do
+  if self.casts[key] then self.casts[key].closed=true end
+ end
  for id in pairs(self.entries) do self:Remove(id) end
 end
 function Beams:Destroy()
  if self.destroyed then return end
  self.destroyed=true
  self:Clear()
+ table.clear(self.casts)
 end
 return Beams

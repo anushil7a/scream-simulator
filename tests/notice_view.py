@@ -732,6 +732,24 @@ check(not title.Visible and not shop.Visible and noticeView.root.Visible,
  'Short modal hides the warning or leaves header and launch buttons over it')
 notifications:Remove('save');frame()
 check(title.Visible and not shop.Visible,'Short modal title did not return when the notice cleared')
+do
+ local previous=selected
+ selected="Rewards"
+ for _,size in {{317,510,8},{529,221,8},{390,665,25},{530,520,64},{1280,720,64}} do
+  local w,h,top=table.unpack(size)
+  viewport=Vector2.new(w,h);modal.Position=UDim2.fromOffset(0,top)
+  local receipt='Tier 1 · Day 1 claimed · +30 coins · local session.'
+  notifications:Push(receipt,false,'daily');frame()
+  local card=noticeView.layout
+  local right=(w+math.min(720,w-24))*.5
+  check(noticeView.visible and noticeView.message==receipt,'Lost Daily receipt')
+  check(card.y+card.height<=top or card.x+card.width<=right-64 and card.y+card.height<=top+46,'Daily receipt covers Close or claim')
+  check(title.Visible==(top>=64),'Daily receipt overlaps title or hid unused heading')
+  notifications:Remove('daily');frame()
+  check(title.Visible and not noticeView.visible,'Daily title did not return on dismiss')
+ end
+ selected=previous
+end
 local v=make();local id={};v:Update('Short',Layout.Modal(1024,720),true,1,16,id);local before=measured
 local shifted=Layout.Modal(1280,720);shifted.x+=6
 v:Update('Short',shifted,true,2,16,id);check(v.root.Position.X.Offset==shifted.x and measured==before,'Same-size reposition used stale drawn bounds');v:Destroy()

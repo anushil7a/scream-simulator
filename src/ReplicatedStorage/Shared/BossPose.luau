@@ -136,10 +136,13 @@ end
 local function attackTimes(state,now,stateAt,attack,recovery)
  local age=finite(stateAt) and math.max(0,now-stateAt) or 1
  if state=="Windup" then
+  -- BossState can stream in before BossStateAt. Without its epoch a stale
+  -- attack descriptor must not jump a fresh rig to the fully cocked pose.
+  if not finite(stateAt) then return 0,0,0 end
   local progress=ease(age/.65)
   if attack and finite(attack.startAt) and finite(attack.attackAt) and attack.attackAt>attack.startAt then
    -- A new state may arrive before all of its attributes replicate. Don't apply an old cast.
-   if finite(stateAt) and math.abs(stateAt-attack.startAt)>.15 then return age,0,0 end
+   if math.abs(stateAt-attack.startAt)>.15 then return age,0,0 end
    progress=ease((now-attack.startAt)/(.72*(attack.attackAt-attack.startAt)))
   end
   return age,progress,0

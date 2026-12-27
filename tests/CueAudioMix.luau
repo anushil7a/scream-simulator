@@ -89,6 +89,14 @@ check(not interaction:ObserveReceipt("bossReceipt","Boss reward",5),"Muted recei
 check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6,true),"One reward event stacked two confirmations")
 check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6.7),"Repeated state replayed a receipt already covered by level-up")
 interaction:Destroy()
+local stalled=new(settings)
+for _,kind in {"BeamUnlock","Dodge","Break","MenuTab","Sprint","Hit"} do
+ check(stalled:Play(kind,20,12),"Failed to fill live mix before frame stall")
+end
+check(not stalled:Play("DailyOpen",20.01),"Ordinary cue exceeded the six-source cap")
+check(stalled:Play("DailyOpen",20.10),"Expired tab swallowed Daily between two frames")
+check(#stalled.entries==settings.Limit and stalled.entries[1].handle.kind=="BeamUnlock","Frame stall damaged live mix")
+stalled:Destroy()
 local crowdedSettings=table.clone(settings);crowdedSettings.Cues={}
 for kind,cue in pairs(settings.Cues)do crowdedSettings.Cues[kind]=table.clone(cue);crowdedSettings.Cues[kind].Cooldown=0 end
 crowdedSettings.Asset=function(kind)return crowdedSettings.Cues[kind] and "rbxassetid://123" end
@@ -99,6 +107,16 @@ local oldest=crowded.entries[1].handle
 check(crowded:Play("SelfDodge",10) and oldest.destroyed and #crowded.entries==config.Limit,"Crowd masked local dodge or exhausted voice cap")
 crowded:Step(10.05,.05);check(volume()<=config.TotalVolume+.000001,"Dense cue budget exceeded")
 crowded:Step(11,1);check(#crowded.entries==0,"Dense cues leaked")
+-- Input can arrive during a stalled render frame. Release spent voices
+-- before deciding whether a fresh local action has to steal any live one.
+check(crowded:Play("BeamUnlock",12),"Unlock unavailable")
+local unlock=crowded.entries[1].handle
+for _=2,config.Limit do check(crowded:Play("MenuClick",12),"Click unavailable") end
+check(crowded:Play("DailyOpen",12.1),"Expired voices blocked the Daily cue")
+check(crowded.entries[1].handle==unlock and #crowded.entries==2,"Dropped unlock or kept expired notices")
+for _=3,config.Limit do check(crowded:Play("MenuClick",12.1),"Click unavailable") end
+check(crowded:Play("SelfDodge",12.2) and not unlock.destroyed,"Dodge stole the live unlock over expired clicks")
+crowded:Clear()
 mix:Clear();mix:Clear();mix:Destroy();mix:Destroy();mix:SetEnabled(true)
 check(not mix:Play("Hit",20),"Destroyed mixer recreated audio")
 observed:Destroy();crowded:Destroy();unavailable:Destroy()

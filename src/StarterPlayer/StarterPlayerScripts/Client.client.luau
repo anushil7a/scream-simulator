@@ -1250,6 +1250,21 @@ function academy.layoutAimCard(viewport,touch,topDamageLane,bossCard,trainerCard
   return
  end
  local actions=touch and academy.shiftedActions
+ -- The crosshair uses the entire display. In portrait the safe HUD can
+ -- start well below it, so centering both independently covers the target.
+ if touch and viewport.Y>viewport.X and aimGui.AbsoluteSize.Y>0 then
+  local origin=gui.AbsolutePosition.Y
+  local cross=aimGui.AbsolutePosition.Y+aimGui.AbsoluteSize.Y*.5-origin
+  local below=math.max(cross+24,tracked.Visible and tracked.AbsolutePosition.Y-origin+tracked.AbsoluteSize.Y+4 or 0)
+  local limit=controls.Visible and controls.AbsolutePosition.Y-origin or viewport.Y
+  if below+30+4<=limit then
+   if below+cardHeight+4>limit then
+    aimInfo.Size=UDim2.fromOffset(310,30);aimInfo.TextSize=12
+   end
+   aimInfo.Position=UDim2.new(.5,-155,0,below)
+   return
+  end
+ end
  if actions and left+310>actions.x and left<actions.x+actions.width and top+40>actions.y and top<actions.y+actions.height then
   local above=actions.y-48
   -- Short tablets still need the status badges and an unobstructed Cast target.
@@ -1858,19 +1873,31 @@ local nextResidentUi=0
 -- Display the owner's practice health without overwriting replicated NPC UI.
 -- One plate per resident, retired with the life or the streamed model.
 academy.practiceBars=setmetatable({},{__mode="k"})
+function academy.retirePracticeBar(bot)
+ local record=academy.practiceBars[bot]
+ if not record then return end
+ academy.practiceBars[bot]=nil
+ record.plate:Destroy()
+end
 function academy.clearPracticeBars()
- for _,record in pairs(academy.practiceBars) do record.plate:Destroy() end
- table.clear(academy.practiceBars)
+ for bot in pairs(academy.practiceBars) do academy.retirePracticeBar(bot) end
 end
 ownClient(academy.clearPracticeBars)
 connectClient(p.CharacterRemoving,academy.clearPracticeBars)
+-- A streamed-out model no longer appears in refreshResidentLabels.
+connectClient(game:GetService("CollectionService"):GetInstanceRemovedSignal("CityResident"),academy.retirePracticeBar)
 function academy.practiceHealth(bot,hp,maximum)
- local head=bot and bot:FindFirstChild("Head")
+ if type(hp)~="number" or type(maximum)~="number" or not (maximum>0 and maximum<math.huge and hp>=0 and hp<=maximum) then return end
+ if not bot or not bot:IsDescendantOf(workspace) or not bot:HasTag("CityResident") then return end
+ local head=bot:FindFirstChild("Head")
+ local record=academy.practiceBars[bot]
+ if record and (not head or record.plate.Parent~=head) then
+  academy.retirePracticeBar(bot);record=nil
+ end
  local original=head and head:FindFirstChild("Nameplate")
  if not original or not original:FindFirstChild("Health") or not original:FindFirstChild("HealthTrack")
   or not original.HealthTrack:FindFirstChild("HealthFill") or not original:FindFirstChild("Plate") then return end
- local record=academy.practiceBars[bot]
- if not record or record.plate.Parent~=head then
+ if not record then
   local plate=original:Clone()
   plate.Name="PracticePlate";plate.Enabled=false;plate.MaxDistance=100
   plate.Plate.Size=UDim2.fromOffset(180,60)
@@ -1890,12 +1917,12 @@ local function refreshResidentLabels(root,camera,residents)
  local enabled=table.create(3)
  for _,bot in ipairs(residents) do
   local r=bot:FindFirstChild("HumanoidRootPart");local head=bot:FindFirstChild("Head");local h=bot:FindFirstChildOfClass("Humanoid")
-  if not head then continue end
+  if not head then academy.retirePracticeBar(bot);continue end
   local nameplate=head:FindFirstChild("Nameplate");local speech=head:FindFirstChild("SpeechBubble")
   local practice=academy.practiceBars and academy.practiceBars[bot]
   if practice then
    if practice.plate.Parent~=head or (practice.readyAt and os.clock()>=practice.readyAt) then
-    practice.plate:Destroy();academy.practiceBars[bot]=nil;practice=nil
+    academy.retirePracticeBar(bot);practice=nil
    else
     if nameplate and nameplate.Enabled then nameplate.Enabled=false end
     nameplate=practice.plate
@@ -2021,7 +2048,7 @@ devPanel=frame(gui,"TestPanel",UDim2.fromOffset(230,330),UDim2.new(1,-244,0,60))
 do
  local testContent=Instance.new("ScrollingFrame");testContent.Name="Commands";testContent.BackgroundTransparency=1;testContent.BorderSizePixel=0;testContent.ScrollBarThickness=4;testContent.Position=UDim2.fromOffset(8,76);testContent.Size=UDim2.new(1,-16,1,-84);testContent.CanvasSize=UDim2.fromOffset(0,235);testContent.Parent=devPanel
  local testTitle=label(devPanel,"TEST SESSION",UDim2.fromOffset(210,25),UDim2.fromOffset(10,8),17,gold)
- local testHelp=label(devPanel,"Temporary progress. Shared combat is isolated.",UDim2.fromOffset(210,38),UDim2.fromOffset(10,35),12,muted)
+ local testHelp=label(devPanel,"Progress is temporary.\nTest fights are isolated.",UDim2.new(1,-20,0,38),UDim2.fromOffset(10,35),12,muted)
  function academy.sizeTestList(compact)
   testTitle.Text=compact and "TEST · Temporary · Isolated ↓" or "TEST SESSION"
   testTitle.TextSize=compact and 12 or 17
@@ -2159,9 +2186,7 @@ do
   connectClient(Run.Heartbeat,function()
    if not academy.testerToolsVisible then return end
    testBeam:Tick()
-   testAim.Visible=testBeamAllowed() and (data.testBeamAvailable==true or testBeam.running)
-   testAimHint.Visible=testAim.Visible
-   if testAim.Visible and workspace.CurrentCamera then
+   if testBeamAllowed() and (data.testBeamAvailable==true or testBeam.running) and workspace.CurrentCamera then
     local pixel=testAimPixel(workspace.CurrentCamera)
     academy.testAimPoint=pixel
     -- The camera excludes phone cutouts. Draw on the full-screen aim layer
@@ -2169,7 +2194,17 @@ do
     if usesCenterAim() then pixel=aimGui.AbsoluteSize/2 end
     testAim.Position=UDim2.fromOffset(pixel.X-14,pixel.Y-14)
     testAimHint.Position=UDim2.fromOffset(pixel.X-50,pixel.Y+18)
-   else clearTestAim() end
+    -- A centered plus over the minus-power control changes its meaning.
+    -- Occlude only the graphics and leave the validated aim point untouched.
+    local corner,bounds=devPanel.AbsolutePosition,devPanel.AbsoluteSize
+    local x=pixel.X+aimGui.AbsolutePosition.X-corner.X
+    local y=pixel.Y+aimGui.AbsolutePosition.Y-corner.Y
+    testAim.Visible=x+14<=0 or x-14>=bounds.X or y+14<=0 or y-14>=bounds.Y
+    testAimHint.Visible=testAim.Visible and (x+50<=0 or x-50>=bounds.X or y+38<=0 or y+18>=bounds.Y)
+   else
+    testAim.Visible=false;testAimHint.Visible=false
+    clearTestAim()
+   end
    if not devPanel.Visible then return end
    local damaging=data.testBeamDamageAvailable==true
    local description=damaging and (Config.ResonanceLayout and "Hits testers in PvP" or "Practice on bosses and NPCs") or "Preview · no damage"
@@ -2756,15 +2791,27 @@ function academy.trainingArrival(ready,short,voiceCooldown,shielded)
  end
  if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end
  if not sustainedControl then return short and "HIT TO SPAR" or "Hit the fighter to spar" end
+ -- A confirmed voice denial is different from a temporary microphone delay.
+ -- Offer an earned, voice-free first objective without selecting it for them.
+ if data.voiceStatus=="denied" and not data.voiceEligible and not data.activeQuest
+  and Config.CompactCity~=false and not Config.ResonanceLayout
+  and not (data.availableQuests or {}).garden and not ((data.quests or {}).garden or {}).claimed then
+  return short and "QUESTS → MAR" or "No voice? Quests → Guide to Mar"
+ end
  local _,inputMuted=voiceEligibilityHint(true)
  if inputMuted or not windowFocused or data.micReady~=true or beamBlocked() then
   return short and "CHECK BEAMS" or "Check the Beams button"
  end
- if not sustainedControl.armed then return short and "BEAMS OFF" or "Turn Beams on to spar" end
+ if not sustainedControl.armed then
+  -- Use the current input, even when a phone also has a controller.
+  if UIS.PreferredInput==Enum.PreferredInput.Gamepad then return short and "RB/R1 · BEAMS" or "Press RB/R1 to turn Beams on" end
+  if UIS.PreferredInput==Enum.PreferredInput.Touch then return short and "TAP BEAMS" or "Tap Beams to turn attacks on" end
+  return short and "E · BEAMS" or "Press E to turn Beams on"
+ end
  if voiceCooldown>0 then return short and "COOLDOWN" or "Wait for cooldown" end
  local attack=sustainedControl.attack
  if attack then
-  if attack.acknowledged then return short and "BEAM ACTIVE" or "Beam in progress" end
+  if attack.acknowledged then return short and "KEEP AIMING" or "Keep aiming. Go quiet to stop." end
   return short and "BEAM STARTING" or "Starting beam…"
  end
  if sustainedControl.gate.needsQuiet or os.clock()<(sustainedControl.unconfirmedUntil or 0) then
@@ -2925,9 +2972,9 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
  elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
   local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
-   ["CHECK BEAMS"]="Beams",["BEAMS OFF"]="Beam off",["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
+   ["CHECK BEAMS"]="Beams",["QUESTS → MAR"]="Quests",["TAP BEAMS"]="Tap ON",["E · BEAMS"]="E key",["RB/R1 · BEAMS"]="RB/R1",["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
    ["FINISH DODGE"]="Dodge",["KNOCKDOWN"]="Down",["MOVE OR DODGE"]="Dodge",
-   ["BEAM ACTIVE"]="Beam",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
+   ["KEEP AIMING"]="Aim",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
   elseif academy.guideSelection and (not data.activeQuest or academy.hideQuestHUD or academy.compactMarGuide()) then
@@ -2967,7 +3014,8 @@ function academy.trainingTopObjective(viewport,touch)
 end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
- local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160)
+ local cross=touch and h>w and aimGui and aimGui.AbsolutePosition and aimGui.AbsolutePosition.Y+aimGui.AbsoluteSize.Y*.5-gui.AbsolutePosition.Y
+ local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160,cross)
  -- Keep the shoulder lane clear without wrapping the longest quest step (243 px + padding).
  local phoneTracker=touch and w>=640 and w>h and not centerTracker and Config.CompactCity
  if phoneTracker and data.activeQuest and h<540 then
@@ -3035,8 +3083,13 @@ academy.guideMenu=function(compact)
   end)
 end
 -- On landscape phones the left rail may have no room above touch controls.
-function academy.trackerLayout(viewport,touch,defaultY)
+function academy.trackerLayout(viewport,touch,defaultY,cross)
  local w,h=viewport.X,viewport.Y
+ -- Reserve the 24px reticle, two pixels of clearance and a compact
+ -- two-line target card above the portrait action cluster.
+ if cross and defaultY<cross+14 and defaultY+50>cross-14 and math.ceil(cross+14)+50+38<=h-195 then
+  defaultY=math.ceil(cross+14)
+ end
  local canShare=touch and w>h and h>=315 and h<346 and w-274>=314 and defaultY+50<=h-102
  if touch and h>=239 and h<346 and w>h and not canShare then
   -- Keep the Guide target out of the stock movement frame and clear of Jump.
@@ -3721,7 +3774,7 @@ render=function()
    end
   end
   help(attackHelp)
-  help("VOICE SAFETY\nAvoid profanity. Rules vary by rating and settings. No harassment, threats or hate speech. Violations may restrict voice or your account.\nRoblox may record voice for moderation. Beams read volume, not words. Stopping attacks does not mute voice. Mute yourself or others in Roblox. Use Report Abuse for violations.",100)
+  help("VOICE SAFETY\nStopping attacks does not mute voice. Use the mic icon to mute yourself.\nOpen the Roblox menu. Use the speaker icon to mute someone. Under People, choose Block or use the flag for Report Abuse.\nRoblox may record voice for moderation. Beams read volume, not words.\nAvoid profanity. Rules vary by rating and settings. No harassment, threats or hate speech. Violations may restrict voice or your account.",100)
   local hallPortal=Config.ResonanceTravel and "overworld portal" or "training portal"
   local hallReturn=Config.ResonanceLayout and not Config.ResonanceTravel and "\nTraining Landing: use Return to arena." or ""
   if gamepad then
@@ -4400,12 +4453,23 @@ if sustainedControl then
  ownClient(function() sustainedBeams:Destroy() end);if not clientCheckpoint() then return end
  connectClient(p.CharacterRemoving,function() sustainedBeams:Clear() end)
  connectClient(p.CharacterRemoving,function() attackAudio:Clear("respawn",p.UserId,sustainedControl.sequence) end)
- connectClient(Players.PlayerRemoving,function(leaving) sustainedBeams:Remove(leaving.UserId);sustainedBeams:Remove("test:"..tostring(leaving.UserId)) end)
+ connectClient(Players.PlayerRemoving,function(leaving) sustainedBeams:Forget(leaving.UserId);sustainedBeams:Forget("test:"..tostring(leaving.UserId)) end)
  connectClient(Players.PlayerRemoving,function(leaving) attackAudio:Remove(leaving.UserId) end)
  connectClient(Players.PlayerRemoving,function(leaving) attackAudio.accents:Remove(leaving.UserId) end)
 
 end
-connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence)
+connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified)
+ -- Scope the lifetime check to current server packets. Legacy local probes
+ -- have no sender. Reject stale updates before touching visuals or audio.
+ if kind=="SustainedBeam" or kind=="TestBeam" or kind=="SustainedBeamEnd" or kind=="TestBeamEnd" then
+  local ended=kind=="SustainedBeamEnd" or kind=="TestBeamEnd"
+  if ended then sender=direction;identified=length end
+  if identified==true then
+   if not sender or sender~=Players:GetPlayerByUserId(id) or not sustainedBeams then return end
+   local key=(kind=="TestBeam" or kind=="TestBeamEnd") and ("test:"..tostring(id)) or id
+   if not sustainedBeams:Admit(key,if ended then aura else audioSequence,ended,os.clock()) then return end
+  end
+ end
  if kind=="PracticeHealth" then
   if direction and direction==p.Character then academy.practiceHealth(pos,id,aura) end
   return
@@ -4512,7 +4576,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
  end
  if kind=="SustainedBeamEnd" then
   local endedSequence=aura
-  if id==p.UserId then
+  if id==p.UserId and (identified~=true or not sustainedControl.attack or endedSequence>=sustainedControl.attack.sequence) then
    -- Clear local screen feedback on an end, including an attempt waiting for acknowledgment.
    local ended=sustainedControl and sustainedControl.attack
    if ended then beamScreenFeedback:Begin(ended.sequence,os.clock(),nil,false) end
@@ -4973,7 +5037,8 @@ connectClient(Run.RenderStepped,function(dt)
   local y=daily.header
   modal.Size=UDim2.fromOffset(width,daily.height)
   modal.Position=UDim2.new(.5,0,0,daily.top)
-  if y==48 then
+  if y==54 then
+   subtitle.Visible=false
    modal.Close.Position=UDim2.new(1,-56,0,2)
    title.Position=UDim2.fromOffset(22,6)
   end
@@ -5289,7 +5354,7 @@ connectClient(Run.RenderStepped,function(dt)
   end
  end
  if modal.Visible then
-  noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape)
+  noticeLayout=NoticeLayout.Modal(viewport.X,viewport.Y,shortLandscape,selected=="Rewards" and modal.Position.Y.Offset)
   if notifications.active and notifications.active.key=="beamUnlock" and viewport.X>=300 then
    local w=math.min(370,viewport.X-152)
    noticeLayout={x=math.floor((viewport.X-w)/2),y=8,width=w,height=44,available=true,unlock=true,
@@ -5319,7 +5384,7 @@ connectClient(Run.RenderStepped,function(dt)
   local trainerShown=aimInfo.Parent and aimInfo.Parent.Enabled and academy.trainerAimClear()
   if aimInfo.Visible~=(trainerShown==true) then aimInfo.Visible=trainerShown==true end
  end
- title.Visible=not (shortLandscape and modal.Visible and noticeView.visible)
+ title.Visible=not (modal.Visible and noticeView.visible and (shortLandscape or selected=="Rewards" and modal.Position.Y.Offset<64))
  shop.Visible=not GuiService.MenuIsOpen and not academy.partyOpen and not (conversationPanel and conversationPanel.Visible) and not (modal.Visible and selected=="Rewards")
   and not (modal.Visible and (noticeView.visible or shortLandscape))
  local questShortcut=notice~="" and (not noticeLayout.available or noticeDeferred) and gameplayVisible and windowFocused and "NOTICE" or questLauncherText()
