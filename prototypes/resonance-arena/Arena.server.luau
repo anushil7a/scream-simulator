@@ -10,20 +10,22 @@ end
 local Layout=require(game:GetService("ReplicatedStorage").Shared.ResonanceLayout)
 local PortalTravel=not crossPlace and require(script.Parent.PortalTravel)
 local Lighting=game:GetService("Lighting")
-Lighting.ClockTime=18.35
-Lighting.Brightness=2.1
-Lighting.Ambient=Color3.fromRGB(147,148,190)
-Lighting.OutdoorAmbient=Color3.fromRGB(175,177,213)
-Lighting.FogColor=Color3.fromRGB(96,107,181)
-Lighting.FogStart=120
-Lighting.FogEnd=2500
-Lighting.ColorShift_Top=Color3.fromRGB(25,14,37)
+-- Blue hour with a cool fill. Keep character faces and both markings
+-- readable without point lights, bloom or moving beams over the arena.
+Lighting.ClockTime=18.92
+Lighting.Brightness=2
+Lighting.Ambient=Color3.fromRGB(141,145,182)
+Lighting.OutdoorAmbient=Color3.fromRGB(164,173,207)
+Lighting.FogColor=Color3.fromRGB(69,69,135)
+Lighting.FogStart=210
+Lighting.FogEnd=1850
+Lighting.ColorShift_Top=Color3.fromRGB(35,18,29)
 
 local world=Instance.new("Folder")
 world.Name="ResonanceArena"
 local ink=Color3.fromRGB(26,34,47)
 local slate=Color3.fromRGB(48,62,79)
-local deck=Color3.fromRGB(66,83,116)
+local deck=Color3.fromRGB(60,76,109)
 local trim=Color3.fromRGB(114,128,150)
 local gold=Color3.fromRGB(255,203,99)
 local blue=Color3.fromRGB(81,221,214)
@@ -209,7 +211,8 @@ local function cabinetVent(cabinet,face,tint)
 end
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
- local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true,Enum.Material.Metal)
+ local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,
+  outerBay and (x<0 and Color3.fromRGB(62,51,88) or Color3.fromRGB(39,69,88)) or cabinetBlue,true,Enum.Material.Metal)
  if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
  if math.abs(x)==27 and math.abs(z)==24 then
   cabinetVent(cabinet,face>0 and Enum.NormalId.Front or Enum.NormalId.Back,x<0 and violet or ice)
@@ -242,7 +245,7 @@ local function speaker(parent,x,z,face,spec,outerBay)
  end
  -- Both styles use the solid cabinet as the baffle.
  local front=z+face*depth/2
- local accent=x<0 and Color3.fromRGB(98,54,147) or Color3.fromRGB(34,123,157)
+ local accent=x<0 and Color3.fromRGB(111,70,155) or Color3.fromRGB(37,123,147)
  for _,y in ipairs({height*.31,height*.69}) do
   local cone=block(parent,"SpeakerCone",Vector3.new(.16,height*.33,height*.33),
    CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),accent,false,neon)
@@ -254,7 +257,8 @@ local function speaker(parent,x,z,face,spec,outerBay)
   if math.abs(x)==27 or math.abs(x)==28 then driver(center,face,x<0 and violet or ice) end
  end
  -- Trace the silhouette from every approach, above the return arrows.
- box(parent,"SpeakerHeader",x,height-.4,z,width+.16,.36,depth+.4,gold,false,Enum.Material.Metal)
+ box(parent,"SpeakerHeader",x,height-.40,z,width+.16,.52,depth+.4,
+  outerBay and (x<0 and violet or ice) or gold,false,Enum.Material.Metal)
 end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
@@ -356,7 +360,7 @@ for _,side in ipairs({-1,1}) do
   box(arena,"BayCrossing",side*(innerLane+outerLane)/2,.035,z,
    outerLane-innerLane-stripeWidth,.06,stripeWidth,routeBlue,false)
  end
- box(arena,"WallLight",side*(edgeX-2.06),12,0,.11,.35,hall.depth-8,side<0 and gold or blue,false,neon)
+ box(arena,"WallLight",side*(edgeX-2.06),12,0,.11,.29,hall.depth-8,side<0 and brass or ice:Lerp(ink,.42),false,neon)
 end
 
 -- The stage and gallery scenery begin behind the existing perimeter walls.
@@ -369,21 +373,26 @@ stage.Name="ConcertStage"
 stage.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
 stage.Parent=arena
 local stageZ=-edgeZ
-box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false)
-box(stage,"StageApron",0,19,stageZ-24,284,2,48,trim,false)
-box(stage,"StageBack",0,48.5,stageZ-51,220,61,6,ink,false)
-box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
-local brow=box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
+box(stage,"StageFoundation",0,5,stageZ-27,288,26,54,shell,false,Enum.Material.Concrete)
+box(stage,"StageApron",0,19,stageZ-24,284,2,48,brass,false,Enum.Material.Metal)
+box(stage,"StageBack",0,56.5,stageZ-51,220,77,6,midnight,false,Enum.Material.DiamondPlate)
+box(stage,"Canopy",0,98,stageZ-28,167,6,54,ink,false,Enum.Material.Metal)
+local brow=box(stage,"CanopyFascia",0,97,stageZ-.5,166,5,1,fascia,false)
 local browLight=panel(brow,Enum.NormalId.Back,512,16)
-Instance.new("UIGradient",browLight(0,0,1,1,paper)).Color=ColorSequence.new(violet,ice)
+do
+ local k=ColorSequenceKeypoint.new
+ Instance.new("UIGradient",browLight(0,0,1,1,paper)).Color=ColorSequence.new({
+  k(0,violet),k(.32,midnight),k(.47,brass),k(.5,gold),k(.53,brass),k(.68,midnight),k(1,ice),
+ })
+end
 -- The canopy carries a stepped organ. The lower register sits forward,
 -- framing a taller gold pipe. Keep every base flush with the original roof.
-for i,h in {29,53,79,108,72,56,27} do
- local x=(i-4)*19
+for i,h in {65,38,88,125,88,38,65} do
+ local x=(i-4)*22
  local rank=math.abs(i-4)
- local pipe=box(stage,"Resonator",x,101+h/2,stageZ-33+rank*5,17.5-rank,h,15,midnight,false,Enum.Material.Metal)
+ local pipe=box(stage,"Resonator",x,101+h/2,stageZ-39+rank*9,21-rank,h,21,midnight,false,Enum.Material.Metal)
  local light=panel(pipe,Enum.NormalId.Back,96,256)
- local tint=i==4 and gold or violet:Lerp(ice,(i-1)/6)
+ local tint=i==4 and gold or (i<4 and violet or ice):Lerp(midnight,rank==2 and .37 or .05)
  local wash=Instance.new("UIGradient",light(.04,0,.92,1,paper))
  wash.Rotation=90
  -- Bake the cap and reveal into the wash to avoid a second draw per pipe.
@@ -405,7 +414,7 @@ for i,h in {29,53,79,108,72,56,27} do
 end
 -- Seat the display against the stage wall while keeping the front screen
 -- in its original plane so the illuminated waveform stays flush.
-box(stage,"DisplayCabinet",0,55,stageZ-44.25,142,53,7.5,slate,false)
+box(stage,"DisplayCabinet",0,55,stageZ-44.25,144,54,7.5,brass,false,Enum.Material.Metal)
 local screen=box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,midnight,false)
 do
  -- A tuned dial behind the live-looking gold pulse. Animate nothing here:
@@ -437,25 +446,58 @@ for _,side in {-1,1} do
  local front=stageZ-5
  local low=Vector3.new(side*139,20,front)
  local high=Vector3.new(side*80,98,front)
- stageBar(stage,"CanopyColumn",low,high,13,10,shell)
- local bevel=stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4.2),high+Vector3.new(0,0,4.2),3,2,fascia)
+ local tint=side<0 and violet or ice
+ stageBar(stage,"CanopyColumn",low,high,15,9,slate).Material=Enum.Material.Metal
+ local bevel=stageBar(stage,"ColumnFascia",low+Vector3.new(0,0,4.5),high+Vector3.new(0,0,4.5),6,1,fascia)
  local strip=panel(bevel,Enum.NormalId.Back,256,8)
- strip(.02,0,.96,1,side<0 and violet or ice)
+ brushed(strip(.02,0,.96,1,paper),tint,90)
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
- box(stage,"LineArrayCabinet",side*97,51,stageZ-18,17,24,8,midnight,false,Enum.Material.Metal)
+ box(stage,"LineArrayCabinet",side*97,43,stageZ-18,29,42,8,ink,false,Enum.Material.Metal)
  for i=-1,1 do
-  local grill=box(stage,"LineArrayGrille",side*97,51+i*7,stageZ-13.8,14,4,.4,
-   i==0 and brass or side<0 and violet or ice,false,Enum.Material.DiamondPlate)
-  grill.CFrame*=CFrame.Angles(0,0,side*.085)
+  local grill=box(stage,"LineArrayGrille",side*97,43+i*12,stageZ-13.8,24,7,.4,
+   i==0 and brass or tint,false,Enum.Material.DiamondPlate)
+  grill.CFrame*=CFrame.Angles(0,0,-side*.22)
  end
 end
 
+-- Wrap the bowl with a second scale of the same two-driver cabinets used
+-- as cover. Print the surrounds on the tower's existing face. Only the
+-- architectural shell is 3D, so no extra surfaces, lights or ray targets.
+local function wallStack(body,paint,accent)
+ body.Material=Enum.Material.Metal
+ body.Color=midnight
+ local width,height=body.Size.X,body.Size.Y
+ local ratio=width/height
+ local function cone(top,diameter)
+  local function ring(scale,tint,role)
+   local span=diameter*scale
+   local face=paint(.5-span/2,top-span*ratio/2,span,span*ratio,tint,role)
+   Instance.new("UICorner",face).CornerRadius=UDim.new(.5,0)
+   return face
+  end
+  brushed(ring(1,paper,"DriverRim"),accent,37)
+  ring(.82,midnight,"Recess")
+  brushed(ring(.48,paper,"Coil"),trim,123)
+ end
+ paint(.045,.01,.91,.56,ink,"Baffle")
+ paint(.055,.012,.89,.015,accent,"Crown")
+ for _,x in {.075,.9} do paint(x,.047,.025,.42,accent:Lerp(ink,.36),"Rail") end
+ cone(.045+.29*ratio,.58)
+ cone(.69*ratio+.045+.36*ratio,.72)
+ paint(.17,.055+1.41*ratio,.66,.008,brass,"BassPort")
+end
 local function tower(x,z,y,width,accent,style)
  local body=block(stage,"SoundTower",Vector3.new(width,y+90,width*.75),
   CFrame.lookAt(Vector3.new(x,y/2-45,z),Vector3.new(0,y/2-45,0)),Color3.fromRGB(28,38,67),false)
- local light=panel(body,Enum.NormalId.Front,128,256)
+ -- Preserve square pixels on the driver prints so rounded corners meet.
+ local pixels=style=="stack" and math.round(112*body.Size.Y/width) or 256
+ local light=panel(body,Enum.NormalId.Front,style=="stack" and 112 or 128,pixels)
+ if style=="stack" then
+  wallStack(body,light,accent)
+  return
+ end
  local dim=Color3.fromRGB(73,91,133)
  local mirrored=x<0
  local function band(l,t,w,h,color)
@@ -483,8 +525,8 @@ local function tower(x,z,y,width,accent,style)
  -- Plain frames share the panel draw. Vary the occupied bays by floor.
  local bright=dim:Lerp(accent,.68)
  local seed=math.floor(x/25)
- for row=1,math.floor(y/24) do
-  local top=.01+row*19/(y+90)
+ for row=1,math.floor(y/27) do
+  local top=.01+row*22/(y+90)
   local step=(.94-margin)/4
   local lit=(row+seed)%5
   for i=0,3 do
@@ -501,23 +543,31 @@ end
 for _,side in {-1,1} do
  local accent=side<0 and violet or ice
  tower(side*112,stageZ-168,side<0 and 149 or 170,66,accent)
- tower(side*181,stageZ-114,side<0 and 114 or 92,56,amber,"terrace")
+ tower(side*193,stageZ-67,146,76,accent,"stack")
  tower(side*256,stageZ-199,side<0 and 211 or 173,80,accent,"spire")
  tower(side*386,stageZ-169,side<0 and 127 or 144,99,accent,"terrace")
- tower(side*(edgeX+138),-317,116,86,amber)
- tower(side*(edgeX+210),-118,167,87,accent)
- tower(side*(edgeX+170),134,116,95,amber,"terrace")
- tower(side*(edgeX+147),312,174,73,accent)
+ tower(side*(edgeX+105),-229,159,86,amber,"stack")
+ tower(side*(edgeX+138),-14,210,98,accent,"stack")
+ tower(side*(edgeX+100),175,116,95,amber,"terrace")
+ tower(side*(edgeX+80),305,167,79,accent,"stack")
  tower(side*291,edgeZ+141,side<0 and 109 or 143,91,accent,"terrace")
  tower(side*153,edgeZ+186,side<0 and 177 or 148,76,accent,"beacon")
  tower(side*445,edgeZ+107,side<0 and 87 or 104,66,amber)
 end
 local equalizer=panel(stage.StageBack,Enum.NormalId.Back,512,160)
 for side=-1,1,2 do
+ -- A pair of stepped meter bands sits above the screen. Point toward the
+ -- waveform without taking the shape or gold of the floor's rally mark.
+ local tint=side<0 and violet or ice
+ for index=0,6 do
+  local u=.025+index*.039
+  local energy=equalizer(.48+side*u,.045,.034,.055,tint:Lerp(midnight,index*.12),"Headroom")
+  energy.Rotation=-side*18
+ end
  for i=1,6 do
   local height=({.33,.51,.73,.64,.29,.46})[i]
   local offset=.335+(i-1)*.026
-  equalizer(.49+side*offset,.51-height/2,.018,height,i%2==0 and ice or violet,"SpectrumBar")
+  equalizer(.49+side*offset,.51-height/2,.018,height,i%3==0 and amber or tint,"SpectrumBar")
  end
 end
 local wave={Vector2.new(-52,55),Vector2.new(-26,63),Vector2.new(-16,47),
@@ -617,8 +667,8 @@ for _,side in {-1,1} do
  end
  local canopyDepth=264
  if side<0 then
-  box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,shell,false)
-  box(gallery,"GalleryFascia",side*(edgeX+.8),49,z,2,2,281.6,fascia,false)
+  box(gallery,"GalleryCap",side*(edgeX+24),49,z,48,4,282,ink,false,Enum.Material.Metal)
+  box(gallery,"GalleryFascia",side*(edgeX+.8),49,z,2,2,281.6,violet:Lerp(ink,.38),false,neon)
   -- Twin gold harp frames rise from the canopy above the west supports.
   for _,span in {-1,1} do
    local peak=Vector3.new(-edgeX-41,76,z+span*43)
@@ -667,7 +717,7 @@ for _,side in {-1,1} do
   local north=Vector3.new(edgeX+22,northY,northZ)
   local fold=Vector3.new(north.X,foldY,foldZ)
   local south=Vector3.new(north.X,southY,southZ)
-  local bronze=Color3.fromRGB(169,133,95)
+  local edgeTint=ice:Lerp(ink,.4)
   local function roofSpan(name,from,to,width,thickness,color)
    local pose=CFrame.lookAt((from+to)/2,to)
    return block(gallery,name,Vector3.new(width,thickness,(to-from).Magnitude+1),pose,color,false)
@@ -676,8 +726,8 @@ for _,side in {-1,1} do
   roofSpan("AcousticPanel",north,fold,40,1.8,slate)
   roofSpan("AcousticPanel",fold,south,40,1.8,deck)
   local edge=Vector3.new(-20,-.4,0)
-  roofSpan("AcousticFascia",north+edge,fold+edge,1.25,2.6,bronze)
-  roofSpan("AcousticFascia",fold+edge,south+edge,1.25,2.6,bronze)
+  roofSpan("AcousticFascia",north+edge,fold+edge,1.25,2.6,edgeTint).Material=neon
+  roofSpan("AcousticFascia",fold+edge,south+edge,1.25,2.6,edgeTint).Material=neon
  end
 end
 

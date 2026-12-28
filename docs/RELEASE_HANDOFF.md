@@ -2,7 +2,7 @@
 
 ## Private Dec 14 · Overworld first
 
-The next authorized update for universe `10787608691` puts the Overworld at the existing start place `113152333117169` and Resonance Hall at child `140676738075387`. This gives players a direct Nexus City spawn. The previous deployment has the opposite assignment. [Roblox start-place guidance](https://create.roblox.com/docs/production/publishing/publish-games-and-places#change-start-place) explains why the root ID stays in place.
+The confirmed private sound release for universe `10787608691` has the Overworld at start place `113152333117169` and Resonance Hall at child `140676738075387`. Recheck both roles and versions before any subsequent deployment. The [festival rehearsal](FESTIVAL_REVIEW.md) is newer. Its private QA configuration is unsuitable for a public release.
 
 Reconfirm the owner's universe membership and preserve both current place versions and settings first. With the kit environment active, build a fresh pair using `python tools/build_world_pair.py --isolated-test 140676738075387 --verified-places build/publish-check/Dec14-places.json --output build/publish-check`. Require `startRole=Overworld`, matching root ID, correct per-role guards, reciprocal destinations, owner-only test commands, isolated profile storage and disabled checkout. Keep the Hall-first file list order independent of the start role. Older files embed the old guards and cannot be reused in reverse.
 

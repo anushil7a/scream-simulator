@@ -18,12 +18,16 @@ fm.__add=function(a,b)return frame(a.Position+b)end
 local CFrame={new=frame,Angles=function(_,yaw)local f=frame();f.yaw=yaw;return f end}
 local Color3={fromRGB=function(r,g,b)return {r,g,b}end}
 local Enum={Material={Neon='Neon',Slate='Slate',SmoothPlastic='SmoothPlastic'}}
+local UDim2={fromScale=function(x,y)return {x,y} end}
+local UDim={new=function(s,o)return {s,o} end}
+local Vector2={new=function(x,y)return {x,y} end}
 local poseWrites=0
 local Instance={new=function(kind)
  local fields={kind=kind}
  function fields:Destroy()self.destroyed=true end
  return setmetatable({}, {__index=fields,__newindex=function(_,key,value)
   if key=='Transparency' or key=='CFrame' then poseWrites+=1 end
+  if key=='Parent' and kind=='UICorner' then value.rounding=fields.CornerRadius end
   fields[key]=value
  end})
 end}
@@ -129,14 +133,31 @@ for id in timing.Themes do
    local disk=shape.kind=='disk'
    local size=disk and v(.12,shape.radius*2,shape.radius*2) or v(shape.width,.12,shape.length)
    local pose=frame();pose.Rotation=frame();pose.PointToObjectSpace=function(_,p)return p end
-   table.insert(markers,{position=v(shape.x,0,shape.z),size=size,disk=disk,frame=pose})
+   table.insert(markers,{position=v(shape.x,0,shape.z),size=size,disk=disk,frame=pose,surface=Instance.new("SurfaceGui")})
   end
   local effect=Effects.Build({},id,markers,false,style=='PendulumSweep' and v() or nil,style)
   assert(#effect.pieces==expected[style] and #effect.pieces<=24,style..' silhouette')
+  local contrast=id=='typhon' or id=='conductor'
+  local faces=effect.faces
+  check(#faces==(contrast and #markers or 0))
+  for k,face in faces do
+   local marker=markers[k]
+   check(face.Parent==marker.surface and face.ZIndex>1 and not face.Active and face.BorderSizePixel==0)
+   check(face.AnchorPoint[1]==.5 and face.AnchorPoint[2]==.5 and face.Position[1]==.5 and face.Position[2]==.5)
+   check(math.max(table.unpack(face.BackgroundColor3))<=40 and face.BackgroundTransparency<.15)
+   check((face.rounding and face.rounding[1]==.5 or false)==marker.disk)
+   local w=marker.disk and marker.size.Z or marker.size.X
+   local insetX=(1-face.Size[1])*marker.size.Z*.5
+   local insetY=(1-face.Size[2])*w*.5
+   check(insetX>=.55 and insetX<=1 and math.abs(insetX-insetY)<.001)
+  end
   local coverage={}
   for index,stroke in effect.pieces do
    local p=stroke.part
    check(not p.CanCollide and not p.CanQuery and not p.CanTouch and p.Transparency<.25)
+   if contrast then
+    check(p.Material=='SmoothPlastic' and math.min(table.unpack(p.Color))>=185)
+   end
    if turn==5 or style=='OrganFlames' or style=='BellCascade' then
     -- Check each rotated tip in its marker's own ground plane. Counts alone
     -- miss a clipped third lane or a corner crossing the clear side of a rim.
@@ -148,6 +169,12 @@ for id in timing.Themes do
      local a,b=sx*p.Size.X/2,sz*p.Size.Z/2
      local x=stroke.frame.Position.X-marker.position.X+a*math.cos(yaw)+b*math.sin(yaw)
      local z=stroke.frame.Position.Z-marker.position.Z-a*math.sin(yaw)+b*math.cos(yaw)
+     if contrast then
+      local face=faces[slot]
+      local halfZ=face.Size[1]*marker.size.Z/2
+      if marker.disk then check(x*x+z*z<halfZ^2)
+      else check(math.abs(x)<face.Size[2]*marker.size.X/2 and math.abs(z)<halfZ) end
+     end
      if marker.disk then
       assert(x*x+z*z<(marker.size.Z/2)^2,style..' mark leaks into safe floor')
      else
@@ -181,7 +208,12 @@ for id in timing.Themes do
    assert(stroke.part.CFrame==stroke.frame and stroke.part.Transparency<.1,style..' did not close')
   end
   expected[style]=nil
+  local snapshots=table.clone(faces)
   effect:Destroy()
+  for _,f in snapshots do check(f.destroyed) end
+  local impact=Effects.Build({},id,markers,true,nil,style)
+  check(#impact.faces==0)
+  impact:Destroy()
  end
 end
 assert(not next(expected))
@@ -231,7 +263,7 @@ local Enum={PartType={Cylinder={Name='Cylinder'},Block={Name='Block'}}}
 local localPoint={X=0,Y=0,Z=0}
 local face="PendulumSweepTop"
 local marker={Name='Hazard',Position=pos,Shape=Enum.PartType.Block,IsA=function(_,class)return class=='Part' end,
- FindFirstChild=function(_,key)return key==face end,
+ FindFirstChild=function(_,key)return key==face and face end,
  CFrame={PointToObjectSpace=function()return localPoint end},Size={X=4,Y=8,Z=10}}
 local a={BossAttackSerial=1,BossState='Windup',BossAttackAt=2}
 local children={marker, marker}
@@ -436,7 +468,7 @@ end
 order={5,4,3,2,2};callback(.05);check(built==19)
 order={5,4,3,2,0};callback(.05);check(built==19)
 order={5,4,3,2,1};callback(.05);check(built==20)
-for i=1,5 do check(latestMarkers[i].position.X==i) end
+for i=1,5 do check(latestMarkers[i].position.X==i and latestMarkers[i].surface==face) end
 destroy();check(cleared==20 and disconnected and not attrs.BossCombatHint)
 callback(.05);check(built==20)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
@@ -448,7 +480,10 @@ finally:p.unlink()
 for name,source in [
  ('reversed marker order',pre2+client.replace('markers[ordinal]=','markers[#markers+1]=')+post2),
  ('truncated third flame lane',pre+module.replace('for j=1,2 do\n     local z=(j-1.5)*length*.42','for j=1,3 do\n     local z=(j-2)*length*.31')+post),
- ('bell corners outside warning',pre+module.replace('and .30 or .38','and .38 or .38')+post),
+ ('missing warning disk mask',pre+module.replace('corner.Parent=face','corner.Parent={} ')+post),
+ ('unreadable violet warning',pre+module.replace('onInset and enamel or ink','ink')+post),
+ ('inset leaks on teardown',pre+module.replace('face:Destroy()','do end')+post),
+ ('bell corners outside warning',pre+module.replace('and .26 or .38','and .38 or .38')+post),
  ('inward chevrons',pre+module.replace('-arm*side*.69','arm*side*.69')+post),
  ('unbounded sweep accents',pre+module.replace(',-limit,limit)',',-100,100)')+post),
  ('lost late sweep assignment',pre2+client.replace('s.sweepTarget~=sweepTarget','false')+post2),

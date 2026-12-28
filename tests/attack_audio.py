@@ -47,6 +47,12 @@ local checks=0;local function check(ok,message)assert(ok,message);checks+=1 end
 local mixer=Audio.new()
 check(#nodes==2 and nodes[1].class=="SoundGroup" and nodes[2].Parent==nodes[1],"Effects escaped their group")
 check(nodes[1].Volume==settings.GroupVolume and nodes[2].MidGain<0 and nodes[2].HighGain<0,"Voice-space mix missing")
+mixer:Step(.1,.1,false,false,true)
+check(nodes[2].MidGain< -5 and nodes[2].HighGain< -5 and nodes[2].LowGain==-3,"Warning did not carve out the beam's midrange")
+mixer:Step(.2,.1,false,false,false)
+check(nodes[2].MidGain< -5,"Warning filter lifted at impact")
+for i=1,32 do mixer:Step(.2+i*.1,.1,false,false,false) end
+check(nodes[2].MidGain==-3 and nodes[2].HighGain==-4,"Warning filter stuck on exploration")
 local starter=mixer:Pulse(90,0,10,true,1)
 mixer:Step(.12,.12,false)
 local starterSound=mixer.entries[90] and mixer.entries[90].sound.sound

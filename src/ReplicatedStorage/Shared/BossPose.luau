@@ -20,6 +20,8 @@ local arms={
 }
 local bells={BellGoldLip=true,BellDarkInterior=true,Clapper=true,BellCrown=true,BellRune=true}
 function Motion.Group(id,name,x,y)
+ if name=="StageLeft" then return "mantleL" end
+ if name=="StageRight" then return "mantleR" end
  if legs[name] then return x<0 and "legL" or "legR" end
  -- Every sickle component follows the same hand pose as the bronze blade.
  if string.sub(name,1,6)=="Sickle" or name=="CrescentBlade" or string.sub(name,1,7)=="Cutlass" then return left end
@@ -212,6 +214,48 @@ local function attackTimes(state,now,stateAt,attack,recovery)
  end
  return age,0,0
 end
+-- The costume has two rear hinges on the shoulders. These parts exist
+-- only in BossAppearance, never in the server's authored contact boxes.
+-- Canceled windups relax without the recoil of a committed strike.
+local function mantle(id,side,now,gait,tell,hit,draw,idle,scale)
+ local phase=now*math.pi*2/gestures[id].period
+ local sway=math.sin(phase+side*.53)
+ local pulse=sway*idle
+ local load=tell+.42*draw
+ local follow=4*hit*(1-hit)*(1-tell)
+ local pitch,yaw,roll=0,0,0
+ if id=="metronome" then
+  -- Opposed mechanical ticks, then let the counterweights drop.
+  local tick=now%2
+  local swing=ease((tick%1)/.22)*2-1
+  roll=side*(tick<1 and swing or -swing)*idle*.052+.045*tell-.196*hit+.076*follow
+  yaw=.10*draw+.08*hit
+ elseif id=="aurelia" then
+  -- Unfurl at the last draw and trail the shield during the thrust.
+  roll=-.08+.04*pulse+.123*load-.19*hit+.044*follow
+  yaw=.14*(1-tell)+.17*hit+.064*follow
+ elseif id=="golem" then
+  -- The cabinet has a short mechanical travel and heavy return.
+  roll=-.025+.017*pulse-.132*load+.067*hit-.072*follow
+  yaw=.086*load+.13*hit
+ elseif id=="typhon" then
+  pitch=.07*pulse+.14*load-.09*hit+.18*follow
+  roll=-.09+.04*pulse+.093*tell-.195*hit+.05*follow
+  yaw=.08+.065*gait+.12*hit
+ elseif id=="ignis" then
+  roll=-.12+.052*pulse+.126*load-.24*hit+.087*follow
+  yaw=.08+.06*math.sin(phase*2+side)*idle+.16*draw+.19*hit
+ elseif id=="leviathan" then
+  -- Broader wingbeats during patrol. Spread to balance a committed cut.
+  roll=.08+(.11+.042*gait)*math.sin(phase)*idle+.19*load-.32*hit+.145*follow
+  yaw=.17+.075*pulse-.12*tell+.14*hit
+ elseif id=="conductor" then
+  -- The two halves wind against each other and recoil past neutral.
+  roll=.08*side*math.sin(phase*.5)*idle+.13*side*load-.28*side*hit+.13*side*follow
+  yaw=.08+.056*pulse+.14*tell
+ end
+ return around(side*.82*scale,5.7*scale,1.6*scale,pitch,-side*yaw,side*roll)
+end
 local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
  draw=draw or 0
  local trident=group=="trident"
@@ -226,7 +270,9 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
  local side=(group=="armL" or group=="legL") and -1 or 1
  local idle=1-math.min(1,tell+hit)
  local gesture=gestures[id]
- if group=="legL" or group=="legR" then
+ if group=="mantleL" or group=="mantleR" then
+  return mantle(id,group=="mantleL" and -1 or 1,now,gait,tell,hit,draw,idle,scale)
+ elseif group=="legL" or group=="legR" then
   if gait==0 and rx==0 and x==0 and y==0 and z==0 then return CFrame.identity end
   local cycle=(age/actor.beat+(side<0 and .5 or 0))%1
   local step=math.sin(cycle*2*math.pi)

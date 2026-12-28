@@ -170,6 +170,21 @@ function Audio.new()
   if handle.sustaining then handle.sustainAt=handle.sustainAt or age end
   return true
  end,Settings.FallbackForLevel,function(handle) return handle.everStarted end)
+ -- Carve out the tell transient in held beams and tails without turning up
+ -- drums or weakening the bottom end. Follow the mixer's personal warning
+ -- envelope, including its impact hold. No additional sources or polling.
+ local step=mix.Step
+ local lastCut=0
+ function mix:Step(now,dt,voiceActive,calibrating,threat)
+  if self.destroyed then return end
+  step(self,now,dt,voiceActive,calibrating,threat)
+  local cut=1-(self.warningGain or 1)
+  if math.abs(cut-lastCut)>.005 or cut==0 and lastCut~=0 then
+   eq.MidGain=-3-4*cut
+   eq.HighGain=-4-2*cut
+   lastCut=cut
+  end
+ end
  function mix:SetBeamTier(id,sequence,tier,onset)
   local entry=self.entries[id]
   if not entry or entry.sequence~=sequence or entry.stopped or not contours[tier] then return end

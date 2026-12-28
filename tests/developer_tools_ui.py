@@ -126,7 +126,8 @@ if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('--negative-controls',action='store_true');args=parser.parse_args()
  code=setup+fragment+checks+visibility+endchecks
  run(code)
- rail=source[source.index(" local compactTestWidth="):source.index(" testButton.Size=UDim2.fromOffset(testWidth,44)")]
+ rail=source[source.index("function academy.portraitRail("):source.index("function academy.trackerLayout(")]
+ rail+=source[source.index(" local compactTestWidth="):source.index(" testButton.Size=UDim2.fromOffset(testWidth,44)")]
  panel=source[source.index(" local testBottom="):source.index("\n end\n academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)")]
  sizing=source[source.index(" function academy.sizeTestList"):source.index("\n do\n  local testCommands=")]
  help_line=next(line for line in source.splitlines() if line.startswith(' local testHelp=label(devPanel,'))

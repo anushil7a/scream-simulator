@@ -247,8 +247,8 @@ modal.Visible=false;gameplayVisible=true;frame();check(shop.Visible and not ques
 notifications=Queue.new();selected="Style";frame()
 check(shop.Text=="MENU [B]" and shop.Visible and not questsToggle.Visible,'Ordinary HUD retained separate menu buttons')
 renderedTab,renderedMenuKey="Style","previous position"
-shop.callback();check(modal.Visible and selected=="Style",'Menu toggle did not reopen the last tab')
-check(renderedTab=="Style" and renderedMenuKey=="previous position",'Ordinary menu reopen discarded scroll')
+shop.callback();check(modal.Visible and selected=="Home",'Menu toggle did not open Home')
+check(renderedTab==nil and renderedMenuKey==nil,'Home kept the last tab scroll')
 shop.callback();check(not modal.Visible,'Menu toggle did not close its group')
 selected="Quests";academy.starterGearReady=true
 shop.callback();check(modal.Visible and selected=="Style",'Gear-ready Menu reopened Quests instead of Gear')
@@ -258,7 +258,7 @@ shop.callback();check(modal.Visible and selected=="Style" and renderedTab==nil,
  'Gear-ready Menu preserved scroll below the upgrade')
 closeMenu();academy.starterGearReady=false
 selected="Settings";shop.callback()
-check(modal.Visible and selected=="Settings",'Ordinary Menu stopped reopening the last tab')
+check(modal.Visible and selected=="Home",'Ordinary Menu got stuck on Settings')
 closeMenu();selected="Style"
 
 local beforePassRefresh=shopRefreshes
@@ -413,6 +413,9 @@ travelNotice();frame()
 check(notifications.active==nil,"Unchanged portal result replayed after an arrival update")
 travelStatus="42|"..failureText;travelNotice();frame()
 check(noticeView.message==failureText,"New portal attempt did not show its repeated result")
+travelStatus="43|Travel stalled. Leave and rejoin the game.";travelNotice();frame()
+check(noticeView.root.Visible and noticeView.message=="Travel stalled. Leave and rejoin the game."
+ and notifications.active.key=="travel","Rejoin guidance was hidden or clipped by portal status handling")
 
 do
  notifications=Queue.new()
@@ -975,8 +978,9 @@ if a.negative_controls:
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace(' and questShortcut~="QUESTS"',''),'Modal exit failed to restore grouped navigation')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('hiddenTrainingReward and "REWARD" or',''),
      'Hidden training reward did not offer its reward shortcut')
- run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('),toggle,gold);shop.TextColor3', '),function()toggleTab("Shop")end,gold);shop.TextColor3'),'Menu toggle did not reopen the last tab')
+ run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('),toggle,gold);shop.TextColor3', '),function()toggleTab("Shop")end,gold);shop.TextColor3'),'Menu toggle did not open Home')
  for old,new,error in [
+     ('else toggleTab("Home",true) end','else toggleTab("Home") end','Home kept the last tab scroll'),
      ('elseif academy.starterGearReady then toggleTab("Style",true)', 'elseif academy.starterGearReady then toggleTab(selected)', 'Gear-ready Menu reopened Quests instead of Gear'),
      ('elseif academy.starterGearReady then toggleTab("Style",true)', 'elseif academy.starterGearReady then toggleTab("Style")', 'Gear-ready Menu preserved scroll below the upgrade'),
  ]:

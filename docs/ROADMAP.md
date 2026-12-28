@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+### December 28 · Festival rehearsal and public readiness
+
+[Festival review and launch plan](FESTIVAL_REVIEW.md) · [Rehearsal pair](../rehearsal/pair.json). Build `102859d47503` revises Nexus and Hall, seven boss costumes, resident and player animation, equipment, all eleven beam effects, combat mix and illustrated menu navigation. The new-sounds bank is unchanged. Studio review covered both maps, phone layouts and scripted attacks. All 378 verification commands and 20 additional offline suites passed. Run an invited two-player voice and device pass next. Keep public access closed pending production target, save continuity, daily, owner tools and rollback checks.
+
+The earlier sound release `c00620abf812` was published to the private pair with Overworld as root. The isolated festival candidate `4967361d8a5a` is local only.
+
 ### December 28 · Integrated sound bank
 
 Rehearsal `9486a9af601d` uses the 28 uploaded [original effects](../assets/audio/sound-bank/README.md). [Restore either snapshot](../rehearsal/README.md) with its matching pair of places. The previous build `d934a9f526fe` predates the asset bindings.

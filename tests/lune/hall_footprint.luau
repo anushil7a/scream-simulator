@@ -132,6 +132,29 @@ local function build(before)
         end
     end
     if not before then
+        local stacks=0
+        for _,tower in towers do
+            if not tower.Marquee:FindFirstChild("DriverRim") then continue end
+            local position=tower.CFrame.Position
+            local radius=rb.Vector2.new(tower.Size.X,tower.Size.Z).Magnitude/2
+            assert(math.abs(position.X)-radius>layout.Hall.width/2 or math.abs(position.Z)-radius>layout.Hall.depth/2,
+                "Speaker stack intrudes onto the floor")
+            assert(tower.Anchored and not tower.CanCollide and not tower.CanQuery and not tower.CanTouch)
+            local face=tower.Marquee
+            assert(not face.Active and not face.AlwaysOnTop and face.Face==rb.Enum.NormalId.Front)
+            local drivers=0
+            for _,print in face:GetChildren() do
+                if print.Name~="DriverRim" then continue end
+                local w,h=print.Size.X.Scale,print.Size.Y.Scale
+                assert(math.abs(w*tower.Size.X-h*tower.Size.Y)<.001,"Tower surround distorted")
+                assert(math.abs(w*face.CanvasSize.X-h*face.CanvasSize.Y)<1,"Driver print stretched")
+                assert((1-print.Position.Y.Scale-h)*tower.Size.Y>106,"Lower driver hidden below perimeter")
+                drivers+=1
+            end
+            assert(drivers==2)
+            stacks+=1
+        end
+        assert(stacks==8,"Incomplete perimeter sound system")
         assert(vents==4,"Expected four mixing desk cabinet vents")
         assert(pipeFaces==7 and stageFaces==1,"Missing organ fluting or waveform stage")
         assert(heads==28 and torches==28 and tiers==4,"Incomplete audience")

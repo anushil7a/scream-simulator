@@ -39,7 +39,9 @@ local trims={
  aurelia_impact={gain=.29,eq={0,-1,-4},hold=.49,fade=.20,drop=.08,damp=8},
  golem_tell={gain=.73,eq={-4,0,-1}},
  golem_impact={gain=.235,eq={0,-1,-2},skip=.045,hold=.65,fade=.19,drop=.15,damp=5},
- typhon_tell={gain=.075,eq={-10,-3,-1}},
+ -- Keep the hit weight in the bank impact. Narrow the setup to the
+ -- beater attack so the drum body cannot mask the end of the roll.
+ typhon_tell={gain=.075,eq={-14,-1,-2}},
  typhon_impact={gain=.44,eq={0,0,-4},skip=.032,hold=.34,fade=.14,drop=.17,damp=7},
  ignis_tell={gain=1,eq={-8,-1,0},skip=.075},
  ignis_impact={gain=.52,eq={0,-1,0},skip=.211,hold=.56,fade=.18,drop=.09,damp=6},

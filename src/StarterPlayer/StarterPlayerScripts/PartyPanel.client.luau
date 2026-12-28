@@ -74,6 +74,30 @@ local opener=Instance.new("BindableEvent");opener.Name="OpenParty"
 local view,confirmation
 local revision=0
 local clocks={}
+local hint,feedback,feedbackUntil
+-- A delayed block-list read or unrelated hidden offer must never disclose
+-- its participants. Keep only these identity-free action results in that case.
+local privateSafe={
+ ["Everyone must land outside PvP before joining."]=true,
+ ["Wait 10 seconds after combat."]=true,
+ ["Finish your current action first."]=true,
+ ["Finish the boss fight or disengage for 20 seconds."]=true,
+ ["Finish the fight or stop attacking for 20s, then leave."]=true,
+ ["Stop attacking bosses for 20 seconds before leaving."]=true,
+ ["Left the party."]=true,
+ ["Wait before inviting again."]=true,
+ ["Invite unavailable."]=true,
+}
+local function refreshStatus()
+ if not screen.Enabled or not view then return end
+ if feedback and os.clock()>=feedbackUntil then feedback=nil end
+ local notice=feedback
+ if me:GetAttribute("PartyExitLock")==true and (not notice or notice=="Left the party.") then
+  notice="PvE only. Stop firing and land outside PvP to fight players."
+ end
+ status.Text=notice or hint
+ status.TextColor3=notice and gold or soft
+end
 local function button(parent,name,text,width,pos,bg,fg,callback)
  local b=box(parent,name,offset(width,44),pos,bg,9,"TextButton")
  b.Text=text;b.TextSize=13;b.Font=Enum.Font.GothamBold;b.TextColor3=fg
@@ -88,6 +112,7 @@ end
 local function close()
  if Gui.SelectedObject and Gui.SelectedObject:IsDescendantOf(panel) then Gui.SelectedObject=nil end
  screen.Enabled=false;playerGui:SetAttribute("PartyOpen",false)
+ feedback=nil
  table.clear(clocks)
  cancel()
 end
@@ -165,8 +190,15 @@ local function draw(message)
  end
  toggle.Text=view.invites and "Invites on" or "Invites off"
  toggle.BackgroundColor3=view.invites and mint or blue;toggle.TextColor3=view.invites and navy or white
- status.Text=message or (members==1 and "Fight solo or invite up to three players here." or "Invites and parties stay in this server.")
- status.TextColor3=message and gold or soft
+ hint=members==1 and "Invite up to three players. Join outside PvP." or "PvE only. Parties stay in this server when you travel."
+ -- BossRooms follows direct responses with a server-wide refresh. Keep the
+ -- action result readable without replaying it after closing the panel.
+ if message then feedback=message;feedbackUntil=os.clock()+4 end
+ if feedback and not privateSafe[feedback] then
+  for _,invite in ipairs(view.incoming) do
+   if not active(invite,true) then feedback=nil;break end
+  end
+ end
  local order=0
  local function row(name,h)
   order+=1
@@ -253,9 +285,8 @@ local function draw(message)
   -- Native blocks are private. A teammate can join via another leader
   -- or be blocked after joining. Never auto-kick or transmit a block list.
   if id~=me.UserId and not visible(id) then
-   if not message then
-    status.Text=platformBlocks and "Someone you blocked is in this party. Select Leave to exit." or "Checking party privacy…"
-   end
+   hint=platformBlocks and "Someone you blocked is in this party. Select Leave to exit." or "Checking party privacy…"
+   if not message and not privateSafe[feedback] then feedback=nil end
    continue
   end
   local actions={}
@@ -298,9 +329,10 @@ local function draw(message)
   if entry.invite then table.insert(actions,{"invite",id,"Invite",mint}) end
   person({name=peer.Name,displayName=peer.DisplayName,userId=id},muted and "Muted" or entry.busy and "In a party" or "Online",actions,nil,peer)
  end
- if not message and not incoming and pending==0 and members==1 and not (peers[1] and peers[1].invite) then
-  status.Text=platformBlocks and "Solo is fine. Close and use Invite to ask a friend to play." or "Checking invite privacy…"
+ if not incoming and pending==0 and members==1 and not (peers[1] and peers[1].invite) then
+  hint=platformBlocks and "Solo is fine. Close and use Invite to ask a friend to play." or "Checking invite privacy…"
  end
+ refreshStatus()
  list.CanvasPosition=scroll
  if target then focus(list:FindFirstChild(target,true)) end
 end
@@ -359,11 +391,6 @@ connect(opener.Event,function()
 end)
 connect(remote.OnClientEvent,function(snapshot,message)
  if type(snapshot)=="table" then view=snapshot end
- if view then
-  for _,invite in ipairs(view.incoming) do
-   if not active(invite,true) then message=nil;break end
-  end
- end
  counters();draw(message)
 end)
 connect(Input.InputBegan,function(input,processed)
@@ -390,6 +417,7 @@ local function tick()
  if retired then return end
  counters()
  if screen.Enabled then
+  refreshStatus()
   if confirmation and os.clock()>=confirmation.untilTime then cancel() end
   for _,update in ipairs(clocks) do if not update() then draw();break end end
  end

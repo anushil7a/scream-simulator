@@ -194,8 +194,8 @@ else:
   mutations=[
    ('function Commerce.Busy(player) return locks[player.UserId]==true end','function Commerce.Busy(player) return live(player) and locks[player.UserId]==true end','Removal hid actual owner lock: receipt'),
    ('departed[player]=true;','', 'Departed result resurrected private cache: receipt'),
-   ('if live(player) and not shutdownDeadline then cache[player]=Ledger.Normalize(result) end','if player.Parent and not shutdownDeadline then cache[player]=Ledger.Normalize(result) end','Departed result resurrected private cache: receipt'),
-   ('if ok and live(player) then changed(player) end','if ok then changed(player) end','Departed result invoked notification: load'),
+   ('if live(player) and not shutdownDeadline then cache[player]=expected end','if player.Parent and not shutdownDeadline then cache[player]=expected end','Departed result resurrected private cache: receipt'),
+   ('if live(player) then\n  if ok then changed(player)','if true then\n  if ok then changed(player)','Departed result invoked notification: load'),
    ('if live(player) then changed(player,ok and','if true then changed(player,ok and','Departed result invoked notification: activate'),
    ('if live(player) then\n   changed(player,saved','if true then\n   changed(player,saved','Departed result invoked notification: receipt'),
    ('  if not live(player) or not allowed(player) then return false end\n  task.wait(.05)','  task.wait(.05)','Departed waiter kept polling or wrote'),
@@ -215,8 +215,8 @@ else:
        'Deadline admitted another retry'),
       ('local delay=shutdownDeadline and math.min(attempt,shutdownDeadline-os.clock()) or attempt','local delay=attempt',
        'Ledger retry sleep exceeded the shutdown budget'),
-      ('if live(player) and not shutdownDeadline then cache[player]=Ledger.Normalize(result) end',
-       'if live(player) then cache[player]=Ledger.Normalize(result) end',
+      ('if live(player) and not shutdownDeadline then cache[player]=expected end',
+       'if live(player) then cache[player]=expected end',
        'Closing restored customer cache or sent a toast'),
   ):
    assert source.count(old)==1,old

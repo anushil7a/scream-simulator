@@ -85,12 +85,14 @@ connection=Run.Heartbeat:Connect(function(dt)
        for _,p in ipairs(children) do
         -- A style attribute may still belong to the previous attack. Do not
         -- draw its glyph on a newly replicated, differently shaped marker.
-        if p:IsA("Part") and p.Name=="Hazard" and (not rhythm or p:FindFirstChild(style.."Top")) then
+        if not p:IsA("Part") or p.Name~="Hazard" then continue end
+        local surface=rhythm and p:FindFirstChild(style.."Top")
+        if not rhythm or surface then
          -- Cinder Trail and Drum Roll travel in authored beat order.
          -- GetChildren() can return a different order on every viewer.
          local ordinal=p:GetAttribute("BossMarkerIndex")
          if type(ordinal)=="number" and ordinal%1==0 and ordinal>=1 and ordinal<=expected and not markers[ordinal] then
-          markers[ordinal]={position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder}
+          markers[ordinal]={position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder,surface=surface}
           received+=1
          end
         end

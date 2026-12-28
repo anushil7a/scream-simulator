@@ -247,7 +247,7 @@ for id,v in baselines do
   if id=='aurelia' or id=='leviathan' then
    check(alertHandle.sound.TimePosition>=.2,'Quiet warning still starts in the almost silent head')
   end
-  if id=='typhon' then check(tone.LowGain<=-9,'Drum taps mask the final strike') end
+  if id=='typhon' then check(tone.LowGain<=-12 and tone.MidGain>=-2 and tone.HighGain<=-1,'Drum taps mask the final strike') end
   local warning=hits.entries[1].handle.sound.Volume/settings.TotalVolume
   hits:CancelTell(id)
   check(not tone.Enabled,'Released filter still active')
@@ -512,7 +512,7 @@ if '--negative-controls' in sys.argv:
   ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),
   (' and not original(cue) and cue.BeatInterval', ' and cue.BeatInterval', 'Original override changed pitch or added generated ticks'),
   ('typhon_tell={gain=.075,', 'typhon_tell={gain=1,', 'Tremor warning too loud'),
-  ('eq={-10,-3,-1}','eq={0,-3,-1}','Drum taps mask the final strike'),
+  ('eq={-14,-1,-2}','eq={0,-3,-1}','Drum taps mask the final strike'),
  ):
   assert old in config and require in setup,old
   mutated=setup.replace(require,'local original=(function()\n'+config.replace(old,new,1)+'\nend)()')

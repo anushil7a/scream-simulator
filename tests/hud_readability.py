@@ -100,7 +100,13 @@ h={Health=90.5,MaxHealth=180};old.humanoid(h);current.humanoid(h);old.refresh();
 for _,width in ipairs({320,355,356,819,820,1920})do
  for _,touch in ipairs({false,true})do for _,dev in ipairs({false,true})do for _,visible in ipairs({false,true})do
   old.place(width,touch,dev,218,visible);current.place(width,touch,dev,218,visible)
-  check(equal(old.hud.Position,current.hud.Position) and old.hud.Visible==current.hud.Visible,'HUD placement/visibility changed')
+  if touch and width>=310 and width<388 then
+   local pos,size=current.hud.Position,current.hud.Size
+   check(pos.X.Offset==14 and pos.Y.Offset==64 and size.Y.Offset==78 and size.X.Offset==math.min(242,width-100)
+    and pos.X.Offset+size.X.Offset+8<=width-78 and current.hud.Visible==visible,'Phone rail collides with Daily or the objective')
+  else
+   check(equal(old.hud.Position,current.hud.Position) and old.hud.Visible==current.hud.Visible,'HUD placement/visibility changed')
+  end
  end end end
  old.frame(width);current.frame(width);compare(old,current)
  local before=current.xp.writes.Text;current.frame(width);check(current.xp.writes.Text==before,'Unchanged frame XP rewrote UI')
@@ -521,6 +527,8 @@ def fixture(source, name):
         short = next(line for line in source.splitlines() if 'local shortLandscape=' in line)
         compact_start = source.find(' local compactDesktop=not touch')
         sizing = source[compact_start:source.index(layout_call, compact_start)] if compact_start!=-1 else ''
+        portrait = source[source.index("function academy.portraitRail("):source.index("function academy.trackerLayout(")]
+        sizing = portrait + sizing
         status_layout = " if f.actions then f.actions(width,viewport.Y,touch) end\n" + short + '\n' + sizing + layout_call
     actions = ''
     if 'function academy.layoutActions(' in source:
@@ -530,7 +538,7 @@ def fixture(source, name):
         layout = source[start:source.index('\nlocal nextResidentUi', start)]
         aim_start=source.index('function academy.shortAimInset(')
         aim_layout=source[aim_start:source.index('function academy.updateAimedBossPlate(',aim_start)]
-        launcher = source[source.index(' local splitTalkLane='):source.index('\n hud.Position=', source.index(' local splitTalkLane='))]
+        launcher = portrait + source[source.index(' local splitTalkLane='):source.index('\n hud.Position=', source.index(' local splitTalkLane='))]
         talk_size = next(line for line in source.splitlines() if line.startswith(' talkButton.Size='))
         talk_start = source.index(' if academy.stackedTouchActions then')
         talk_layout = source[talk_start:source.index('\n for _,passive',talk_start)]

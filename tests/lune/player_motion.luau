@@ -76,6 +76,7 @@ local function exercise(r15,upgraded,fps)
  end}
  local script={Destroying=event()}
  local joints,all={},{}
+ local config={DodgeDuration=.3,EchoBoardSpeed=84}
  local function joint(name,basis)
   local j={Name=name,Parent=true,Transform=C.identity,C0=basis,Part0=root,Part1={},
    Attachment0={Parent=root,CFrame=basis},Attachment1={Parent=true}}
@@ -96,7 +97,7 @@ local function exercise(r15,upgraded,fps)
  function rig:GetDescendants()return all end
  luau.load(source,{environment={CFrame=C,Vector3=V,Enum=rb.Enum,game=game,workspace=workspace,script=script,
   Instance=instance,Color3=rb.Color3,ColorSequence=rb.ColorSequence,NumberSequence=rb.NumberSequence,RaycastParams={new=function()return {} end},
-  task={spawn=function(fn,...)return fn(...)end},require=function(key)assert(key=="Config");return {DodgeDuration=.3,EchoBoardSpeed=84} end}})()
+  task={spawn=function(fn,...)return fn(...)end},require=function(key)assert(key=="Config");return config end}})()
  local function offset(part)
   local j=joints[part]
   return j.C0*j.Transform*j.C0:Inverse()
@@ -132,17 +133,27 @@ local function exercise(r15,upgraded,fps)
  attrs.SustainedActive=true
  tick(.08)
  local wind=arm("Left")
- tick(.21)
+ -- The launch clock starts on the first simulated frame, not on the
+ -- attribute write. Sample the opening at the same age across rates.
+ tick((math.round(.14*fps)+1-math.round(.08*fps))/fps)
+ check(arm("Left").UpVector.X>.54 and arm("Right").UpVector.Z>.2,"Rear arm did not trail the opening sweep")
+ tick(.13)
  local held=arm("Left")
  check(distance(wind,held)>.52,"No readable windup to extension")
  check(held.UpVector.Z>.1 and arm("Right").UpVector.Z<-.2,"Arms do not form opposing silhouettes")
  check(offset("Neck").LookVector.Z<-.95,"Cast turned head away from ray")
+ if r15 then
+  check(math.abs(offset("Waist").LookVector.X)>.08,"Launch has no chest rotation")
+  check(distance(offset("Waist")*offset("Neck"),C.identity)<.004,"Chest turn steered the head")
+ end
  tick(.23)
  check(distance(held,arm("Left"))>.02,"Frozen hold")
  attrs.SustainedActive=false
  tick(.1)
  check(distance(C.identity,arm("Left"))>.14,"Release snapped to idle")
- tick(.65)
+ tick(.11)
+ if r15 then check(distance(C.identity,offset("LeftWrist"))>.17,"No delayed wrist recovery") end
+ tick(.54)
  neutral()
  attrs.BossReducedEffects=true
  effect:fire("TestBeam",nil,9,nil,V.new(0,0,-1),30)
@@ -192,12 +203,35 @@ local function exercise(r15,upgraded,fps)
  attrs.DodgeSide=1
  attrs.DodgeStarted=now
  attrs.DodgeEnds=now+.3
- tick(.14)
+ local braced=arm("Left")
+ tick(dt)
+ check(distance(arm("Left"),braced)<.36 and distance(arm("Right"),held)<.32,"Dodge snapped out of a fully braced cast")
+ tick(.14-dt)
  check(rig.DodgeAnimationProgress>0 and distance(arm("Left"),arm("Right"))>.25,"Dodge lacks a leading arm")
  tick(.2)
  check(-arm("Right").UpVector.X>.15,"Dodge exit lost gear clearance")
  rig.MicroSpeakerAccessory=nil
  tick(.08)
+ neutral()
+ -- Also exercise the full production-length side step and both foot leads.
+ config.DodgeDuration=.6
+ for _,side in {-1,1} do
+  attrs.DodgeSide=side;attrs.DodgeStarted=now;attrs.DodgeEnds=now+.6
+  tick(.23)
+  local left=offset(r15 and "LeftHip" or "Left Hip")
+  local right=offset(r15 and "RightHip" or "Right Hip")
+  check(side*(-left.UpVector.X-right.UpVector.X)>.29,"Wrong foot leads the dodge")
+  tick(.43)
+  neutral()
+ end
+ config.DodgeDuration=.3
+ attrs.SustainedActive=true;tick(.5)
+ local foot=r15 and "LeftHip" or "Left Hip"
+ root.AssemblyLinearVelocity=V.new(0,0,-1.99);tick(.2)
+ local planted=offset(foot)
+ root.AssemblyLinearVelocity=V.new(0,0,-2.01);tick(dt)
+ check(distance(offset(foot),planted)<.025,"Slow movement abruptly released the braced stance")
+ attrs.SustainedActive=false;root.AssemblyLinearVelocity=V.zero;tick(.7)
  neutral()
  rig.ProgressionGear={GetAttribute=function(_,name)if name=="MountKind" then return "hand" end end}
  tick(.3)
@@ -310,6 +344,7 @@ local function exercise(r15,upgraded,fps)
  root.AssemblyLinearVelocity=V.zero
  tick(.07)
  check(boardModel.frame.LookVector.Y<-.018,"No braking compression")
+ check(distance(arm("Left"),straightArm)>.21,"Board stopped without rider follow-through")
  tick(.8)
  check(not wake[1].Enabled and math.abs(boardModel.frame.LookVector.Y)<.002,"Board never settled at rest")
  rig.MicroSpeakerAccessory={}

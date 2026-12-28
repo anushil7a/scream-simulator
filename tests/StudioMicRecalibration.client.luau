@@ -6,6 +6,7 @@ task.spawn(function()
  local Microphone=require(script.Parent.Microphone)
  local test=Microphone.new();test.connection:Disconnect();test.generation+=1;test.checkPending=false;test.eligible=true
  test.FindInput=function() return {Muted=false} end
+ test.wire={Connected=true,Destroy=function() end}
  test.analyzer={RmsLevel=.002,Destroy=function() end}
  local checks=0
  local function check(value,message) assert(value,message);checks+=1 end

@@ -7,6 +7,15 @@ local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
 local isRoblox=typeof(game)=="Instance"
 local Audio={}
 local variations={1,.957,1.035,.98,1.054}
+-- Reuse the loaded mono recordings only when idle. A quick vault lifts
+-- through the attack, while a landing settles according to speed and floor.
+-- Board cruise uses just the airy acceleration after the mounting transient.
+local motionCuts={
+ DoubleJump={Source="Rise",Speed=.96,Finish=1.42,Sweep=.115,Release=.065},
+ LandSoft={Source="Land",Speed=1.08,Finish=1.21,Sweep=.08,Offset=.038,Attack=.014,Release=.10},
+ LandHard={Source="Land",Speed=.94,Finish=.78,Sweep=.095,Release=.09},
+ BoardCruise={Source="BoardMount",Speed=.79,Finish=1.25,Sweep=.19,Offset=.076854,Attack=.036,Release=.12},
+}
 local function shapeSound(sound,shape,age,lifetime,variation,started)
  local t=math.clamp(age/shape.Sweep,0,1)
  sound.PlaybackSpeed=(shape.Finish+(shape.Speed-shape.Finish)*(1-t)^2)*variation
@@ -32,6 +41,11 @@ function Audio.new()
   local asset=Settings.Asset(kind)
   if not asset or not ready[kind] then return nil end
   local cached=prepared[kind]
+  local motionCut=motionCuts[kind]
+  if motionCut and asset==Settings.Fallbacks[kind].Asset then
+   local source=prepared[motionCut.Source]
+   if source and source.fromBank then cached=source end
+  end
   local sound
   if cached then
    if cached.ready and not cached.busy and cached.sound.IsLoaded and cached.sound.TimeLength>0 then
@@ -51,7 +65,7 @@ function Audio.new()
   end
   local fallback=Settings.Fallbacks[kind]
   local stock=fallback and asset==fallback.Asset
-  local handle={anchor=anchor,unlock=stock and kind=="BeamUnlock",shape=stock and fallback.Finish and fallback,
+  local handle={anchor=anchor,unlock=stock and kind=="BeamUnlock",shape=stock and fallback.Finish and fallback or sound and motionCut,
    lifetime=Settings.Cues[kind].Lifetime,variation=1}
   if stock and fallback.Vary then
    local index=(cycle[kind] or 0)%#variations+1;cycle[kind]=index
@@ -143,7 +157,7 @@ function Audio.new()
     local sound=Instance.new("Sound")
     sound.Name="Gameplay"..kind;sound.Volume=0;sound.Looped=false;sound.PlayOnRemove=false
     sound.SoundGroup=group;sound.SoundId=uri;sound.Parent=SoundService
-    local entry={sound=sound}
+    local entry={sound=sound,fromBank=asset==fallback}
     prepared[kind]=entry
     task.spawn(function()
      for attempt=1,3 do

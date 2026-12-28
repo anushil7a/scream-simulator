@@ -255,12 +255,26 @@ for kind,key in keys do
  check(not voice.playing and voice.destroys==0,"Prepared voice not recycled")
  clock+=2
 end
+for _,variant in {{"DoubleJump","jump",true},{"LandHard","landing",false},{"LandSoft","landing",true},{"BoardCruise","board",true}} do
+ local kind,key,rising=table.unpack(variant)
+ check(mapped:Play(kind,clock),"Variant rejected "..kind)
+ local h=mapped.entries[1].handle
+ check(h.cached and h.sound.SoundId==bank[key] and not h.accent,"Variant didn't reuse its bank voice "..kind)
+ local attack=h.sound.PlaybackSpeed
+ mapped:Step(clock+.10,.10)
+ check((rising and h.sound.PlaybackSpeed>attack or not rising and h.sound.PlaybackSpeed<attack) and h.sound.Volume>0,"Missing pitch contour "..kind)
+ mapped:Step(clock+.5,.4)
+ clock+=1
+end
+check(mapped:Play("Rise",clock) and mapped.entries[1].handle.sound.PlaybackSpeed==1,"Variant leaked onto normal jump")
+check(mapped:Play("DoubleJump",clock+.08) and mapped.entries[2].handle.sound.SoundId==settings.Fallbacks.DoubleJump.Asset,"Busy rise voice stolen")
+clock+=1
 check(mapped:ObserveReceipt("questReceipt","Quest completed",clock,false),"Quest confirmation unavailable")
 check(mapped.entries[1].handle.sound.SoundId==settings.Fallbacks.Receipt.Asset,"Gear cue played for a quest")
 check(not mapped:ObserveReceipt("gearReceipt","Another item",clock+.1,false),"Shared receipt cooldown lost")
 check(mapped:Play("BoardMount",clock+1),"Authored board failed on reuse")
 local board=mapped.entries[1].handle.sound
-check(board.plays==2,"Board sample reallocated")
+check(board.plays==3,"Board sample reallocated")
 board.IsLoaded=false
 check(mapped:Play("BoardMount",clock+2) and mapped.entries[1].handle.sound.SoundId==settings.Fallbacks.BoardMount.Asset,"Evicted sample had no immediate fallback")
 mapped:Destroy()
@@ -277,6 +291,7 @@ settings.Cues.BoardMount.AssetId="1234"
 settings.Asset=function(kind)if kind=="BoardMount" then return "rbxassetid://1234" end;return oldAsset(kind)end
 local manual=Audio.new();loadJobs()
 check(manual:Play("BoardMount",200) and manual.entries[1].handle.sound.SoundId=="rbxassetid://1234","Explicit ID lost precedence")
+check(manual:Play("BoardCruise",201) and manual.entries[1].handle.sound.SoundId==settings.Fallbacks.BoardCruise.Asset,"Cruise retuned an owner recording")
 manual:Destroy()
 settings.Asset=oldAsset;settings.Cues.BoardMount.AssetId=""
 local interruptedBank=Audio.new()

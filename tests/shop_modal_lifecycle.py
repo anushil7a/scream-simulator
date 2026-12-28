@@ -54,6 +54,10 @@ local content={Size={X={Offset=-40}},CanvasPosition={X=0,Y=40},AbsoluteCanvasSiz
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={tabIcons={},tabIcon=function()return {},{} end,refreshTestLauncher=function()end,canShowTestLauncher=function()return not clientDestroyed and not modal.Visible end,gearUpgrade=function()return nil end}
 academy.starterCoinAction=function()end
+-- The deck has its own Lune coverage. Keep the real Home visibility and
+-- teardown paths here, with a passive deck shell and no product requests.
+academy.deck={root={Visible=false},first={},Progress=function()end}
+academy.homeButton={}
 local tabs={};local panel={};local title={};local subtitle={};local mapDot;local narrow=false
 local devPanel={Visible=false};local data={level=1,xp=0,xpNext=100,savingAvailable=true,settings={},quests={},aura='Gold',shop={ready=true,inventory={},ends={},serverNow=100}}
 local destroyed={};local script={Destroying={Connect=function(_,fn)table.insert(destroyed,fn);return {Disconnect=function()end}end}}
@@ -92,6 +96,14 @@ f.toggle=toggle;f.tab=toggleTab;f.content=content;f.modal=modal
 f.destroy=function()for _,fn in ipairs(destroyed)do fn()end end
 f.activateTab=function(name)tabs[name].callback()end
 f.selected=function()return selected end
+f.home=function()
+ return modal.Visible and selected=='Home' and academy.deck.root.Visible and not content.Visible and not academy.homeButton.Visible
+end
+f.ready=function(value)academy.starterGearReady=value end
+f.card=function(name)
+ check(f.home(),'Card launch requested outside Home')
+ toggleTab(name,true)
+end
 f.redrawFocus=function(mode)
  local card={Name="RemovedAction",IsA=function()return true end,IsDescendantOf=function(_,ancestor)return ancestor==content end}
  function tabs.Settings:IsDescendantOf()return false end
@@ -283,20 +295,33 @@ for _,result in ipairs({'error','success'})do
  for _,name in ipairs({'Screams','Quests','Style','Map','Settings','Shop'})do
   f.activateTab(name);check(f.selected()==name and f.modal.Visible,'Visible tab switch failed: '..name)
   f.activateTab(name);check(f.selected()==name and not f.modal.Visible,'Visible selected tab did not close: '..name)
-  f.toggle();check(f.selected()==name and f.modal.Visible,'Menu did not reopen the selected tab: '..name)
+  local priorRequests=f.sent
+  f.toggle();check(f.home(),'Menu did not reopen Home after '..name)
+  check(#f.stats().views==0 and #f.stats().connections==0 and f.sent==priorRequests,'Home retained shop or gear work: '..name)
+  f.card(name);check(f.selected()==name and f.modal.Visible,'Home card did not restore page: '..name)
  end
  check(#f.stats().views==4,'Visible Shop switch missing views')
  f.closeX();f.destroy();f.modal.Visible=true;f.activateTab('Style')
  check(#f.stats().connections==0 and f.selected()=='Shop','Destroyed tab callback rebuilt subscriptions')
 end
 local fresh=fixture();fresh.toggle()
-check(fresh.modal.Visible and fresh.selected()=='Style' and #fresh.priceJobs()==0 and fresh.sent==0,'Fresh menu did not open earned gear first')
-fresh.activateTab('Shop')
+check(fresh.home() and #fresh.priceJobs()==0 and fresh.sent==0,'Fresh menu did not open Home without a shop request')
+local ready=fixture()
+ready.tab("Shop");ready.closeX()
+ready.ready(true);ready.toggle()
+check(ready.modal.Visible and ready.selected()=="Style" and #ready.stats().connections==3 and #ready.stats().views==0 and ready.sent==1,
+ "Gear Ready lost priority over Home or restored Store")
+ready.closeX();ready.ready(false);ready.toggle();ready.flushScroll()
+check(ready.home() and #ready.stats().connections==0 and ready.sent==1,"Expired Gear Ready kept the old page active")
+ready.destroy()
+fresh.card('Shop')
 check(fresh.modal.Visible and fresh.sent==1 and #fresh.priceJobs()==4,'Moving to Shop missed its refresh')
 fresh.activateTab('Shop')
 check(not fresh.modal.Visible and fresh.sent==1 and #fresh.stats().views==0,'Tapping selected Shop failed to close and clear views')
 fresh.toggle()
-check(fresh.modal.Visible and fresh.selected()=='Shop' and fresh.sent==2,'Reopening did not respect the last tab')
+check(fresh.home() and fresh.sent==1 and #fresh.stats().views==0,'Menu reopened Store and issued a hidden refresh')
+fresh.card('Shop')
+check(fresh.modal.Visible and fresh.selected()=='Shop' and fresh.sent==2 and #fresh.stats().views==4,'Explicit Store entry lost refresh or views')
 check(fresh.redrawFocus('gamepad'),'Redrawing a focused card jumped to a different tab')
 check(not fresh.redrawFocus('other tab'),'Redraw stole intentional focus on another tab')
 check(not fresh.redrawFocus('mouse'),'Redraw forced controller focus in mouse mode')
@@ -381,7 +406,8 @@ else:
  if a.negative_controls:
   callback_guard='if clientDestroyed or not modal.Visible then return end\n  toggleTab(name)'
   mutants=[(callback_guard, 'toggleTab(name)', 'Hidden tab callback rebuilt subscriptions or changed selection: Shop'),(callback_guard, 'if not modal.Visible then return end; toggleTab(name)', 'Destroyed tab callback rebuilt subscriptions'),('elseif k==Enum.KeyCode.B then buttonFeedback.play();toggle()','elseif k==Enum.KeyCode.B then do end','Close wiring retained views: keyB'),(next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')),next(line for line in client.splitlines() if line.startswith('button(modal,"Close","X"')).replace('closeMenu()','modal.Visible=false'),'Close wiring retained views: closeX'),('if modal.Visible then closeMenu()\n elseif academy.starterGearReady','if modal.Visible then modal.Visible=false\n elseif academy.starterGearReady','Close wiring retained views: toggle'),('if not opening then closeMenu();return end','if not opening then modal.Visible=false;return end','Close wiring retained views: sameTab'),('cancelCapture();closeMenu();if devPanel','cancelCapture();modal.Visible=false;if devPanel','Close wiring retained views: closeConversation'),('renderedMenuKey=nil;renderRevision+=1','renderRevision+=1','Unchanged key reopen lost subscriptions'),('renderedMenuKey=nil;renderRevision+=1','renderedMenuKey=nil','Pending scroll survived close'),('ownClient(function() modal.Visible=false;renderedMenuKey=nil;renderRevision+=1 end)','ownClient(function() modal.Visible=false;renderedMenuKey=nil end)','Pending scroll survived close: destroy'),
-   ('local selected="Style";local render','local selected="Shop";local render','Fresh menu did not open earned gear first'),
+   ('else toggleTab("Home",true) end','else toggleTab(selected,true) end','Menu did not reopen Home after Screams'),
+   ('elseif academy.starterGearReady then toggleTab("Style",true)','elseif academy.starterGearReady then toggleTab("Home",true)','Gear Ready lost priority over Home or restored Store'),
    (callback_guard, 'if clientDestroyed or not modal.Visible then return end; selected=name;render()', 'Visible selected tab did not close: Screams'),
    (callback_guard, 'if clientDestroyed or not modal.Visible then return end; if selected~=name then toggleTab(name) end','Visible selected tab did not close: Screams'),
    ('   GuiService.SelectedObject=tabs[selected]\n','',

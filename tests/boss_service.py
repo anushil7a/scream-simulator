@@ -143,6 +143,10 @@ for _,b in ipairs(service.bosses) do
   and service:RewardDeadlines(800)==nil,"reward deadlines are stable, private, and in the synced epoch")
  check(rewards[#rewards].coins+rewards[#rewards-1].coins<=b.spec.coins,"bounded coin pot")
  check(rewards[#rewards].xp+rewards[#rewards-1].xp<=b.spec.xp,"bounded XP pot")
+ local shares={}
+ for i=before+1,#rewards do shares[rewards[i].id]=rewards[i].xp end
+ check(shares[p.UserId]==math.floor(b.spec.xp*.6) and shares[q.UserId]==math.floor(b.spec.xp*.4),
+  "XP must follow damage even when the smaller contributor finishes")
  check(service:Hit(b,p,100,4)==0 and #rewards==before+2,"no duplicate KO")
  local respawn=4+Catalog.Respawn
  service:Step(respawn);check(b.health==hp,"respawn")
@@ -165,6 +169,7 @@ for _,b in ipairs(service.bosses) do
  check(not deadlines or deadlines[b.spec.id]==nil,"expired reward deadline retained")
  service:Hit(b,p,hp,expiry)
  check(#rewards==before+4 and rewards[#rewards].id==p.UserId and #cooldowns==noticesBefore+1,"repeat defeat must not extend reward cooldown")
+ check(rewards[#rewards].xp==b.spec.xp,"first eligible solo repeat must pay the full XP pot")
  local testPlayer=player(88,b)
  contexts[88].practice=true
  service:Step(expiry+Catalog.Respawn+1)
@@ -332,6 +337,9 @@ local function checkTopWarning(boss)
   check(marker.Name=="Hazard" and not marker.CanCollide and not marker.CanTouch and not marker.CanQuery
    and marker.Position.X==boss.center.X+shape.x and marker.Position.Z==boss.center.Z+shape.z,
    label.." changed marker placement or physics")
+  local flatDeck=boss.spec.id=="typhon" or boss.spec.id=="conductor"
+  check(math.abs(marker.Position.Y-boss.center.Y-(flatDeck and .03 or .5))<.0001,
+   label.." raised the inlay through the player or buried a warning")
   if disk then
    check(marker.Shape==Enum.PartType.Cylinder and marker.Size.X==.12
     and marker.Size.Y==shape.radius*2 and marker.Size.Z==shape.radius*2
@@ -748,7 +756,8 @@ do
 end
 local captain=byId.leviathan.spec
 check(captain.name=="Seagull Siren Captain" and captain.level==70,"captain public name and exact level")
-check(captain.coins==95 and captain.xp==340,"captain unchanged reward pool")
+check(captain.coins==95 and captain.xp==1200,"captain reward pool")
+check(byId.conductor.spec.coins==110 and byId.conductor.spec.xp==1600,"conductor reward pool")
 check(captain.x==420 and captain.y==0 and captain.z==420 and captain.radius==38,"captain existing pier arena")
 for _,angle in ipairs({0,math.pi/4,math.pi/2,math.pi}) do
  local dx,dz=math.sin(angle),math.cos(angle)
@@ -994,6 +1003,8 @@ def run_service(source, expected=None, pattern_source=patterns):
 
 run_service(service)
 if '--negative-controls' in sys.argv:
+    run_service(service.replace('math.min(1,entry.damage/b.spec.health)', '.5'),
+                'XP must follow damage even when the smaller contributor finishes')
     run_service(service.replace('if committed and b.strike.characters[id]~=p.Character then committed[id]=nil end',''),
                 'Replacement avatar took an unwarned party hit')
     run_service(service.replace('\n  resetIdle(b,now)\n  local actual=', '\n  local actual='),

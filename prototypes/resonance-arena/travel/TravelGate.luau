@@ -180,8 +180,16 @@ local function requestTravel(player,prompt)
   attempt.dispatched=true
   setTravelStatus(player,"Opening the other world...")
   task.delay(6,function()
+   if pending[player]==attempt and player.Parent==players and not attempt.stalled then
+    setTravelStatus(player,"Portal is still connecting. Please wait.")
+   end
+  end)
+  -- A timeout cannot tell us whether Roblox accepted this transfer.
+  -- Keep the checkpoint locked until a matching failure or departure.
+  task.delay(20,function()
    if pending[player]==attempt and player.Parent==players then
-    setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")
+    attempt.stalled=true
+    setTravelStatus(player,"Travel stalled. Leave and rejoin the game.")
    end
   end)
   local ok=pcall(function()

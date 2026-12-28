@@ -1157,3 +1157,74 @@ for old,new,message in cut_controls:
  result=run(s.replace(old,new),CUTS)
  assert result.returncode and message in result.stderr,(old,result.stdout+result.stderr)
 print(f'PASS {len(cut_controls)} tapered edge negative controls')
+
+# Exercise real packet widths and compare all samples on one reused rig. No
+# hit event is sent, so movement can never be mistaken for contact feedback.
+WAKES=r'''
+local combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
+local r=Visuals.Create()
+local function render(tier,age,reduced,crowded)
+ local level=math.max(1,tier*10)
+ local width=combat.Stats(level,1,false).width
+ Visuals.Update(r,Vector3.zero,Vector3.zAxis,30,width,color,level,false)
+ Visuals.Animate(r,r.born+age,vec(40,0,15),reduced,false,false,crowded,false,nil,true)
+ assert(#r.contact.parts==0 and r.shaft.body.Width1==width,"Wake changed gameplay readout")
+ return r.shaft.body.Transparency
+end
+local signatures={}
+for tier=0,10 do
+ local signature={}
+ local low,high=math.huge,0
+ for i=0,44 do
+  local keys=render(tier,i/30,false,false).Keypoints
+  assert(#keys==15 and keys[1].Value==1 and keys[15].Value==1,"Unfeathered current")
+  for j=2,14 do
+   assert(keys[j].Value>=.37 and keys[j].Value<1,"Flash or absent crest")
+   table.insert(signature,keys[j].Value)
+  end
+  if tier==0 then
+   assert(r.used==15 and r.parts[6].Shape==Enum.PartType.Block,"Starter wake lost pooled strokes")
+   local nose=r.parts[6].CFrame.Position*2-r.parts[6].CFrame.Target
+   local other=r.parts[11].CFrame.Position*2-r.parts[11].CFrame.Target
+   assert((nose-other).Magnitude<.0001 and nose.Z<=30,"Starter wake overshot")
+   low,high=math.min(low,nose.Z),math.max(high,nose.Z)
+  elseif tier==5 then
+   local point=r.vfx.edges[2].Attachment0.Position
+   local radius=math.sqrt(point.X^2+point.Y^2)
+   if i>4 then low,high=math.min(low,radius),math.max(high,radius) end
+  end
+ end
+ if tier==0 then assert(high-low>20,"Starter wake stopped moving") end
+ if tier==5 then assert(high>low*1.65,"Nova bloom flattened") end
+ for _,other in ipairs(signatures) do
+  local delta=0
+  for i,v in ipairs(signature)do delta+=math.abs(v-other[i]) end
+  assert(delta/#signature>.065,"Moving tiers share the same current")
+ end
+ table.insert(signatures,signature)
+ local still=render(tier,.55,true,false)
+ assert(render(tier,.91,true,false)==still and r.used<=4,"Reduced wake moved")
+ if tier==0 then
+  render(tier,.4,false,true)
+  assert(r.used==5,"Starter crowded the fight")
+ end
+end
+Visuals.Destroy(r)
+Visuals.Clear()
+print("PASS 495 mocked cast frames, moving crest identities, dart, bloom and quiet treatment")
+'''
+result=run(s,WAKES)
+assert result.returncode==0,result.stdout+result.stderr
+print(result.stdout.strip())
+for old,new,reason in [
+    ('(age*.96)%1','.4','Starter wake stopped moving'),
+    ('.54+.46*bloom','1','Nova bloom flattened'),
+    ('flow(phase,tier) end','flow(phase,0) end','Moving tiers share the same current'),
+]:
+ assert s.count(old)==1
+ mutated=s.replace(old,new)
+ if reason.startswith('Moving tiers'):
+  mutated=mutated.replace('local phase=age*tide[1]%1','local phase=age*tides[0][1]%1')
+ result=run(mutated,WAKES)
+ assert result.returncode and reason in result.stderr,result.stderr
+print("PASS 3 wake negative controls")

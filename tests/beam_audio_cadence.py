@@ -73,11 +73,13 @@ do
  local test=make();test.seed()
  academy.zoneBossCue='Leave the sweep lane'
  for i=1,5 do test.frame(.016) end
- check(test.handles[1].volume<.25 and test.handles[1].volume>.12,'Boss warning leaves no room in beam mix')
+ check(test.handles[1].volume<.18 and test.handles[1].volume>.12,'Boss warning leaves no room in beam mix')
  local low=test.handles[1].volume
  academy.zoneBossCue=nil
  test.frame(.016);check(test.handles[1].volume<=low+.001,'Beam rebounded on strike')
- for i=1,24 do test.mix:Pulse(1,test.time(),{},false,10);test.frame(.016) end
+ for i=1,14 do test.mix:Pulse(1,test.time(),{},false,10);test.frame(.016) end
+ check(test.handles[1].volume<=low+.001,'Beam rose over the impact transient')
+ for i=1,10 do test.mix:Pulse(1,test.time(),{},false,10);test.frame(.016) end
  check(test.handles[1].volume>low and test.handles[1].volume<.4,'Warning recovery missing or too abrupt')
 end
 f=make();f.seed();f.mix:SetLevel('OFF');local n=f.counts();f.frame(.01);check(f.mix.count==0 and f.handles[1].dead,'OFF changed under cadence correction')

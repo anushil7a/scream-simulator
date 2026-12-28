@@ -119,6 +119,18 @@ for _,n in ipairs({'RouteEmblems','AimFeedback','BeamAccents','BeamFinisher','Me
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
+-- The deck is owned by the modal, not a separately retired service.
+-- Exercise its launcher through a real registered client button. The full
+-- menu artwork, routes and callbacks are covered by lune/festival_menu.
+scriptParent.FestivalMenu=object("FestivalMenu",scriptParent)
+modules.FestivalMenu={new=function(modal,button,open)
+ local root=object("Backstage",modal)
+ root.Visible=false
+ local gear=button(root,"OpenStyle","GEAR",UDim2.new(),UDim2.new(),function()
+  if modal.Visible and root.Visible then open("Style",true) end
+ end)
+ return {root=root,first=gear,Progress=function()end}
+end}
 modules.DailyRewards.Launcher=function()return {}end
 modules.TestBeamTools=RealTestBeamTools
 modules.DodgeVisuals={Destroy=function()end,Play=function()end}
@@ -197,7 +209,10 @@ if (pauseAt==0 and not string.find(variant,'late-',1,true)) or INVALIDATE=='repa
    if o.Name=='Menu' then modal=o elseif o.Name=='ShopToggle' then launcher=o end
   end
   assert(modal and launcher)
-  if variant=='used-style' then launcher.Activated:Fire()
+  if variant=='used-style' then
+   launcher.Activated:Fire()
+   assert(modal.Backstage.Visible and renders==0,'Home either failed to open or rendered Store early')
+   modal.Backstage.OpenStyle.Activated:Fire()
   else modal.Visible=true;modal.Shop.Activated:Fire() end
   assert(renders==1,'Actual registered tab did not use Shop module')
   if variant=='used-shop-switch' then modal.Style.Activated:Fire();assert(renders==2 and singletonClears.ShopUI==1,'Ordinary render Clear changed')end
@@ -245,7 +260,7 @@ if __name__=='__main__':
    expected[remote_boundary:remote_boundary]=['wait:ScreamRemotes/State','wait:ScreamRemotes/Effect']
   if not args.baseline:
    insert=expected.index('require:VoiceReactor')+1
-   expected[insert:insert]=[label for n in ('SoccerGuide','AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher','MenuFeedback','QuickSlots','GearPreview') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
+   expected[insert:insert]=[label for n in ('SoccerGuide','AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher','MenuFeedback','FestivalMenu','QuickSlots','GearPreview') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
    insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:Shared/RouteEmblems','require:RouteEmblems','wait:PlayerScripts/BeamCollection','require:BeamCollection','wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
    insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']

@@ -131,9 +131,9 @@ function Mix:Step(now,dt,voiceActive,calibrating,threat)
  -- Only a live warning for the listener opens this space. Hold through the
  -- impact and recover between attacks, independently of microphone ducking.
  if threat or self.warningGain then
-  self.warningHold=threat and .21 or math.max(0,(self.warningHold or 0)-dt)
+  self.warningHold=threat and .30 or math.max(0,(self.warningHold or 0)-dt)
   local warning=self.warningHold>0
-  local targetGain=warning and .49 or 1
+  local targetGain=warning and .39 or 1
   local gain=self.warningGain or 1
   gain+=(targetGain-gain)*(1-math.exp(-dt*(warning and 33 or 4)))
   self.warningGain=if not warning and gain>.999 then nil else gain

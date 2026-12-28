@@ -108,8 +108,8 @@ local function portrait(rig,head,torso,key)
  local v,cf,turn,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
  local soft,round=Enum.PartType.Ball,Enum.PartType.Cylinder
  local metal,satin=Enum.Material.Metal,Enum.Material.SmoothPlastic
- local navy,cream,brass=rgb(28,44,63),rgb(255,239,201),rgb(232,167,58)
- local sea,red,hair=rgb(34,169,158),rgb(206,68,51),rgb(69,39,33)
+ local navy,cream,brass=rgb(27,39,71),rgb(255,241,203),rgb(255,183,62)
+ local sea,red,hair=rgb(24,175,161),rgb(225,69,58),rgb(69,39,33)
  local function cap(name,size,frame,tint,shape,material)
   -- Full-scale fabric grain swallows the colour of sub-stud hair and trim.
   tailored(folder,head,name,size,frame,tint,material or satin,shape)
@@ -169,8 +169,8 @@ local function portrait(rig,head,torso,key)
   cap("Side curl",v(.33,.64,.35),cf(-.49,.08,-.25)*turn(-.18,.15,-.14),rgb(103,57,38),soft)
   cap("Swept lock",v(.85,.27,.34),cf(-.16,.47,-.43)*turn(0,-.22,.22),hair,soft)
   band(sea,.53)
-  cap("Cafe beret",v(1.49,.56,1.36),cf(.075,.75,.04)*turn(.12,0,.16),cream,soft)
-  cap("Beret button",v(.19,.14,.19),cf(.04,1.01,.01),sea,soft)
+  cap("Cafe beret",v(1.68,.62,1.46),cf(.075,.75,.04)*turn(.12,0,.16),cream,soft)
+  cap("Beret button",v(.23,.14,.23),cf(.04,1.06,.01),sea,soft)
   cap("Cafe rosette",v(.09,.33,.33),cf(.47,.72,-.52)*turn(0,-.37,0)*facing,sea,round)
   cap("Rosette stud",v(.085,.14,.14),cf(.50,.72,-.565)*turn(0,-.37,0)*facing,brass,round,metal)
   scarf(red,-.60)
@@ -208,7 +208,8 @@ local function portrait(rig,head,torso,key)
   end
  elseif key=="Gardener" then
   crop(hair)
-  cap("Field brim",v(.11,1.92,1.98),cf(0,.49,0)*flat,rgb(218,175,95),round)
+  cap("Field brim",v(.11,2.17,2.21),cf(0,.49,0)*flat,rgb(218,175,95),round)
+  cap("Bound brim",v(.065,2.22,2.26),cf(0,.454,0)*flat,sea,round)
   cap("Field crown",v(.51,1.29,1.35),cf(0,.72,0)*flat,rgb(231,195,126),round)
   cap("Field ribbon",v(.17,1.34,1.40),cf(0,.66,0)*flat,sea,round)
   for i=0,4 do
@@ -218,7 +219,8 @@ local function portrait(rig,head,torso,key)
   cap("Flower center",v(.18,.18,.14),cf(.33,.69,-.68),brass,soft)
  elseif key=="Busker" then
   crop(navy,rgb(72,60,75))
-  cap("Pompadour",v(1.23,.64,1.04),cf(-.07,.73,-.065)*turn(-.24,-.18,-.18),navy,soft)
+  cap("Pompadour",v(1.43,.69,1.19),cf(-.07,.73,-.065)*turn(-.24,-.18,-.18),navy,soft)
+  cap("Swept curl",v(.99,.32,.65),cf(-.18,.92,-.24)*turn(-.24,-.18,-.21),rgb(78,65,104),soft)
   cap("Tour bridge",v(.22,.065,.09),cf(0,.13,-.565),brass,nil,metal)
   for _,side in {-1,1} do
    cap("Tour glasses",v(.14,.46,.46),cf(.26*side,.12,-.51)*facing,brass,round,metal)
@@ -233,8 +235,10 @@ local function portrait(rig,head,torso,key)
  elseif key=="Vendor" then
   crop(hair)
   visor(rgb(30,87,91))
-  cap("Market cap",v(1.37,.61,1.37),cf(0,.59,0),sea,soft)
-  cap("Delivery stamp",v(.28,.28,.08),cf(0,.60,-.665)*turn(0,0,.785),cream)
+  cap("Market cap",v(1.58,.63,1.50),cf(0,.59,0),sea,soft)
+  cap("Delivery stamp",v(.31,.31,.08),cf(0,.60,-.743)*turn(0,0,.785),cream)
+  cap("Citrus",v(.22,.22,.09),cf(0,.60,-.779),brass,soft)
+  cap("Citrus leaf",v(.18,.095,.07),cf(.079,.716,-.778)*turn(0,0,.48),sea,soft)
   scarf(navy,-.615)
  elseif key=="Commuter" or key=="BeachWorker" then
   crop(hair)
@@ -254,9 +258,10 @@ local function portrait(rig,head,torso,key)
   for _,side in {-1,1} do
    cap("Ear pad",v(.28,.65,.76),cf(side*.55,.12,-.04),red,soft)
    cap("Guard boss",v(.082,.36,.36),cf(side*.68,.125,-.04),navy,round,satin)
-   cap("Guard seam",v(.085,.34,.13),cf(side*.57,.18,-.34),cream)
   end
-  cap("Padded brow",v(.97,.23,.24),cf(0,.37,-.56),red)
+  cap("Padded brow",v(1.10,.25,.26),cf(0,.37,-.56),red)
+  cap("Brow badge",v(.24,.24,.09),cf(0,.39,-.69)*turn(0,0,.785),brass,nil,metal)
+  cap("Guard ridge",v(.39,.45,1.27),cf(0,.56,.036),red,soft)
  elseif key=="elite" then
   crop(navy)
   cap("Crest shell",v(1.33,.76,1.38),cf(0,.43,.04),navy,soft,satin)
@@ -265,7 +270,7 @@ local function portrait(rig,head,torso,key)
    cap("Temple notch",v(.14,.17,.73),cf(side*.60,.14,.16)*turn(-.47,0,0),cream)
    cap("Gold brow",v(.62,.16,.14),cf(side*.26,.36,-.54)*turn(0,-side*.32,side*.39),brass,nil,metal)
   end
-  cap("Helmet plume",v(.31,.72,1.01),cf(0,.82,.11)*turn(-.38,0,0),red,soft)
+  cap("Helmet plume",v(.42,.64,1.27),cf(0,.82,.11)*turn(-.33,0,0),red,soft)
  elseif key=="tide" then
   crop(navy,rgb(48,123,156));band(sea,.36)
   for _,side in {-1,1} do
@@ -277,7 +282,7 @@ local function portrait(rig,head,torso,key)
   crop(hair,rgb(137,78,44));band(sea,.37)
   cap("Tie knot",v(.29,.30,.27),cf(.52,.32,.31)*turn(.3,0,.41),sea)
   for i=1,2 do
-   cap("Tie tail",v(.18,.13,.69),cf(.49+i*.092,.10*i,.63)*turn(.42*i,0,0),sea)
+   cap("Tie tail",v(.23,.15,.86),cf(.49+i*.092,.10*i,.68)*turn(.42*i,0,0),i==1 and sea or cream)
   end
  else
   crop(hair)
@@ -340,6 +345,7 @@ local function dress(rig,torso,role,tier,concept,seed)
  local ink,linen,gold=rgb(31,48,67),rgb(241,231,202),rgb(224,163,64)
  local accent=if tier=="rookie" then rgb(71,180,168) elseif tier=="brawler" then rgb(224,89,64)
   elseif tier=="elite" then gold elseif seed%2==0 then linen else ink
+ local coral,lagoon=rgb(228,72,54),rgb(19,149,144)
  for _,side in {-1,1} do
   local arm=side<0 and left or right
   local leg=side<0 and leftLeg or rightLeg
@@ -351,13 +357,13 @@ local function dress(rig,torso,role,tier,concept,seed)
    if tier=="rookie" then
     add(arm,"Hand tape",v(1.09,.11,1.09),cf(0,-.81,0),linen)
     add(arm,"Boxing cuff",v(1.09,.15,1.09),cf(0,-.38,0),ink)
-    add(arm,"Club stripe",v(.085,.72,.24),cf(side*.52,.56,0),accent)
+    add(arm,"Club stripe",v(.12,.86,.67),cf(side*.52,.53,0)*turn(-.38,0,0),accent)
    elseif tier=="brawler" then
     add(arm,"Glove knuckles",v(1.14,.55,.29),cf(0,-.62,-.59),ink)
     add(arm,"Glove piping",v(1.25,.12,1.21),cf(0,-.13,0),linen)
-    add(arm,"Shoulder pad",v(.29,.76,1.11),cf(side*.56,.58,0)*turn(0,0,-side*.14),accent)
+    add(arm,"Shoulder pad",v(.42,.89,1.17),cf(side*.60,.58,0)*turn(0,0,-side*.23),accent)
    else
-    add(arm,"Shoulder wing",v(.35,.73,1.10),cf(side*.53,.83,0)*turn(0,0,-side*.31),gold,metal)
+    add(arm,"Shoulder wing",v(.38,.96,1.12),cf(side*.61,.83,0)*turn(0,0,-side*.46),gold,metal)
     add(arm,"Bracer",v(.26,.82,.88),cf(side*.51,-.41,0),ink,metal)
     add(arm,"Bracer point",v(.09,.41,.41),cf(side*.64,-.38,0)*turn(math.pi/4,0,0),gold,metal)
    end
@@ -370,6 +376,11 @@ local function dress(rig,torso,role,tier,concept,seed)
   add(torso,"Academy crest",v(.78,.78,.085),cf(0,.11,.68)*turn(0,0,math.pi/4),ink)
   add(torso,"Rank enamel",v(.42,.42,.075),cf(0,.11,.75)*turn(0,0,math.pi/4),accent,metal)
  elseif concept=="NPC-05" then
+  -- The DJ's gold-edged club sash sits above the mixing deck.
+  for _,side in {-1,1} do
+   add(torso,"Mixer lapel",v(.29,.91,.14),cf(side*.40,.44,-.568)*turn(0,0,side*.37),ink)
+  end
+  add(torso,"Mixer clasp",v(.35,.35,.10),cf(0,.54,-.545)*turn(0,0,.785),gold,metal)
   for i=-2,2 do
    add(torso,"Level tick",v(.23,.08,.19),cf(i*.36,-.68,-1.65),i==2 and gold or linen,metal)
   end
@@ -382,9 +393,17 @@ local function dress(rig,torso,role,tier,concept,seed)
    add(arm,"Glove stitch",v(.62,.034,.088),cf(0,-1.012,-.21),linen,Enum.Material.SmoothPlastic)
   end
  elseif concept=="NPC-08" then
+  for _,side in {-1,1} do
+   add(torso,"Safety webbing",v(.10,.68,.061),cf(side*.70,.33,-.854),linen)
+   add(torso,"Safety buckle",v(.24,.22,.086),cf(side*.70,.08,-.878),gold,metal)
+  end
   add(torso,"Rescue band",v(.83,.36,.53),cf(0,.55,.85),linen)
   add(torso,"Rescue band",v(.83,.36,.53),cf(0,-.55,.85),linen)
  elseif concept=="NPC-09" then
+  for _,side in {-1,1} do
+   add(torso,"Scholar stole",v(.32,1.64,.12),cf(side*.55,.08,-.54)*turn(0,0,side*.078),ink)
+   add(torso,"Stole edging",v(.30,.14,.05),cf(side*.50,-.58,-.619)*turn(0,0,side*.078),gold,metal)
+  end
   add(left,"Book spine",v(.16,1.14,.36),cf(-.42,-.70,-.65),ink)
   add(left,"Page marker",v(.12,.43,.07),cf(.23,-1.16,-.72),rgb(202,71,70))
  elseif role=="Tourist" then
@@ -398,6 +417,10 @@ local function dress(rig,torso,role,tier,concept,seed)
   add(torso,"Courier flap",v(1.22,.39,.1),cf(.4,-.23,-.91),rgb(151,96,58))
   add(torso,"Courier clasp",v(.22,.22,.08),cf(.4,-.4,-.99),gold,metal)
  elseif role=="Busker" then
+  for _,side in {-1,1} do
+   add(torso,"Concert collar",v(.25,.74,.13),cf(side*.39,.61,-.56)*turn(0,0,side*.56),linen)
+  end
+  add(torso,"Ribbon tie",v(.28,.28,.12),cf(0,.43,-.56)*turn(0,0,.785),gold,metal)
   local neck,bridge=model:FindFirstChild("GuitarNeck"),model:FindFirstChild("WorkerFinishGuitarBridge")
   if neck and bridge then
    -- Use the neck's own frame so the tuning nut and both strings follow
@@ -415,7 +438,15 @@ local function dress(rig,torso,role,tier,concept,seed)
    add(torso,"Apron strap",v(.15,.62,.12),cf(side*.58,.74,-.56)*turn(0,0,side*.18),rgb(109,75,53))
    add(torso,"Apron stud",v(.14,.14,.085),cf(side*.60,.56,-.65),gold,metal)
   end
-  if role=="CafeWorker" then
+  if role=="Gardener" then
+   add(torso,"Seed pocket",v(.88,.56,.09),cf(.19,-.31,-.66),lagoon)
+   for _,side in {-1,1} do
+    add(torso,"Sprout",v(.14,.30,.065),cf(.19+side*.10,-.32,-.729)*turn(0,0,-side*.72),linen)
+   end
+  elseif role=="Vendor" then
+   add(torso,"Market sash",v(1.72,.33,.12),cf(0,-.48,-.603),coral)
+   add(torso,"Market knot",v(.32,.32,.16),cf(.52,-.48,-.69)*turn(0,0,.70),gold,metal)
+  elseif role=="CafeWorker" then
    add(torso,"Pocket cup",v(.28,.14,.05),cf(-.035,-.516,-.727),rgb(19,96,91),Enum.Material.SmoothPlastic)
    add(torso,"Pocket handle",v(.09,.08,.055),cf(.126,-.50,-.73),gold,metal)
    add(torso,"Apron cord",v(.89,.065,.082),cf(.38,-.15,-.65)*turn(0,0,.04),linen,Enum.Material.SmoothPlastic)
@@ -423,6 +454,21 @@ local function dress(rig,torso,role,tier,concept,seed)
  elseif role=="Soccer" then
   add(torso,"Team band",v(1.81,.17,.08),cf(0,.51,.52),linen)
   add(left,"Captain band",v(1.06,.35,1.06),cf(0,.56,0),gold)
+  for _,side in {-1,1} do
+   local shin=side<0 and leftLeg or rightLeg
+   add(shin,"Team sock",v(1.02,.64,1.02),cf(0,-.21,0),linen)
+   add(shin,"Sock cuff",v(1.04,.17,1.04),cf(0,.10,0),coral)
+  end
+  add(torso,"Squad number",v(.93,.93,.089),cf(0,-.19,.52),linen)
+  add(torso,"Squad zero",v(.42,.67,.069),cf(0,-.19,.58),ink)
+  add(torso,"Number counter",v(.17,.43,.045),cf(0,-.19,.626),linen)
+ elseif role=="Sanitation" then
+  for _,side in {-1,1} do
+   add(torso,"Hi-vis stripe",v(.19,1.48,.09),cf(side*.59,0,-.654),linen)
+   add(torso,"Reflector",v(.19,1.61,.09),cf(side*.44,.08,.527)*turn(0,0,side*.34),gold)
+  end
+  add(torso,"Utility belt",v(1.83,.19,.12),cf(0,-.728,-.684),ink)
+  add(torso,"Belt clasp",v(.42,.29,.10),cf(0,-.728,-.764),gold,metal)
  else
   local trim=if seed%3==0 then rgb(206,87,59) elseif seed%3==1 then rgb(44,116,123) else rgb(119,76,114)
   add(torso,"Raised collar",v(1.31,.20,1.12),cf(0,.90,0),trim)
@@ -644,6 +690,13 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   local clock=(now-(workStart or 0))/period+animationSeed*.37
   local beat=quiet and .32 or reach(clock%1)
   local echo=quiet and .24 or reach((clock-.23)%1)
+  -- Let the eyes arrive first. Idle focus holds for a moment before the
+  -- shoulders follow, with a longer pause between shifts than during speech.
+  local listening=not quiet and alive and closeIdle and not (seated or working or talking or applauding or carriage or tier)
+  local focus=if listening and distance<100 then (now/7.3+animationSeed*.17)%1 else nil
+  local glanceLead=focus and reach(focus*2) or 0
+  local follow=focus and reach((focus-.047)*2) or 0
+  local facing=animationSeed%2==0 and -1 or 1
   local rest=if quiet or not closeIdle or not alive or seated then 0 else math.sin(now*1.56+animationSeed)
   local guardPulse=if quiet or not tier then 0 else math.sin(now*2.5+animationSeed)
   local routine=model:GetAttribute("PracticeRoutine") or "Miss"
@@ -660,9 +713,9 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     elseif acting and role~="Soccer" then .026+.075*beat else 0
    local turn=if carriage then 0 elseif talking and not quiet then -.13+.09*beat
     elseif acting and role=="Busker" then .08*math.sin(time*3)
-    elseif acting and role~="Soccer" then .11*(beat-echo) else gaitYaw+.035*rest
+    elseif acting and role~="Soccer" then .11*(beat-echo) else gaitYaw+.035*rest+.12*facing*follow
    local lean=if carriage then 0 else -.65*stumble-workLean-.045*rig.blend
-   local shift=if acting and role~="Soccer" then .065*(beat-echo) else -.058*balance+.021*rest
+   local shift=if acting and role~="Soccer" then .065*(beat-echo) else -.058*balance+.021*rest-.078*facing*follow
    local dip=quiet and 0 or .076*rig.blend*math.abs(math.cos(cycle))
    local roll=if carriage or quiet then 0 else math.sin(workAge*8)*.12*stumble-.027*balance+.022*rest
    local pose=CFrame.new(shift,breath-dip,0)*CFrame.Angles(lean,turn,roll)
@@ -679,9 +732,9 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   rig.neck=rig.neck and rig.neck.Parent and rig.neck or torso:FindFirstChild("Neck")
   if rig.neck then
    local idle=not moving and not working and not seated and not gesturing
-   local glance=idle and distance<100 and math.sin(now*.55+animationSeed)*.13 or 0
+   local glance=idle and (.32*facing*glanceLead-.075*facing*follow) or 0
    local gaze=reading==true and -.22 or working and -.06 or 0
-   if talking and not quiet then gaze=-.08+.09*math.cos(now*4.2);glance=.10
+   if talking and not quiet then gaze=-.035-.15*beat+.085*echo;glance=.11+.075*(beat-echo)
    elseif acting and concept=="NPC-08" then glance=math.sin(time*1.25)*.48;gaze=.06
    elseif acting and concept=="NPC-09" then gaze=-.26;glance=.16
    elseif acting and (concept=="NPC-07" or role=="CafeWorker" or role=="Vendor") then
@@ -733,8 +786,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
       elseif routine=="Miss" and workAge>=1.5 and workAge<3 and i<=2 then angle=-2.5
       elseif routine=="Miss" and workAge>=3 and workAge<4.8 and i==2 then angle=-2.1 end
      elseif role=="Gardener" and i==2 then angle=-1.54+math.sin(time*1.6)*.04
-     elseif role=="Artist" and i==2 then angle=-1.2+math.sin(time*3)*.18
-     elseif role=="Artist" and i==1 then angle=-.7 end
+     elseif role=="Artist" and i==2 then angle=-1.04-.43*beat-.12*beat*math.sin(time*7)
+     elseif role=="Artist" and i==1 then angle=-.64-.14*echo end
     end
    end
    if seated then
@@ -791,7 +844,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     -- A relaxed asymmetrical stance flows into the opposite arm swing.
     local side=i==1 and -1 or 1
     local shoulder=(side*animationSeed)%3==1 and .14 or .065
-    local pose=CFrame.Angles(-angle+shoulder*(1-rig.blend)+rest*side*.055,-side*gaitYaw,.074*side)
+    local settle=if side==facing then .16*follow else -.058*follow
+    local pose=CFrame.Angles(-angle+shoulder*(1-rig.blend)+rest*side*.055+settle,-side*gaitYaw,side*(.074+.035*follow))
     joint.Transform=joint.Transform:Lerp(pose,poseAlpha)
    elseif i>=3 and not seated and rig.rootJoint and joint.Part1 and distance<110 and not (working and role=="Soccer") then
     -- Root lean while pouring, tuning or chatting must not lift a boot.

@@ -133,7 +133,7 @@ end
 -- A continuous, high-passed rush stays at the basin as the nearest
 -- spillway changes. Only sparse, much quieter details follow the player.
 local nextDrop, nextCreak = random:NextNumber(1, 2), random:NextNumber(.5, 1.6)
-local function flow(slot, dt, distance)
+local function flow(slot, dt, distance, duck)
 	local sound = slot.sound
 	local reach = slot.bed and 61 or 44
 	local proximity = math.clamp((reach - distance) / (reach - 22), 0, 1)
@@ -145,7 +145,7 @@ local function flow(slot, dt, distance)
 			sound:Play()
 			slot.started = true
 		end
-		sound.Volume += (.115 * proximity - sound.Volume) * (1 - math.exp(-dt * 6))
+		sound.Volume += (.08 * proximity * duck - sound.Volume) * (1 - math.exp(-dt * 6))
 		return
 	end
 	slot.age += dt
@@ -159,7 +159,7 @@ local function flow(slot, dt, distance)
 		nextDrop = random:NextNumber(1.8, 4.7)
 	end
 	local blend = math.clamp(math.min(slot.age / .13, (.55 - slot.age) / .28), 0, 1)
-	sound.Volume = .011 * proximity * blend * blend * (3 - 2 * blend)
+	sound.Volume = .008 * proximity * duck * blend * blend * (3 - 2 * blend)
 end
 
 local elapsed = 0
@@ -198,7 +198,7 @@ heartbeat = run.Heartbeat:Connect(function(dt)
 			continue
 		end
 		if slot.water or slot.bed then
-			flow(slot, dt, (part.Position - root.Position).Magnitude)
+			flow(slot, dt, (part.Position - root.Position).Magnitude, duck)
 			continue
 		end
 		local gain = hall and .13 * duck or .04

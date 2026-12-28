@@ -23,6 +23,20 @@ local function database()
  end
  return store
 end
+-- Every transform returns a fresh, validated v1 ledger or cancels the write.
+-- A successful call with a missing, truncated or unrelated value is not proof
+-- that the final transform committed (including its deduplication markers).
+local function confirmed(expected,result)
+ if not expected or type(result)~="table" then return false end
+ for section in pairs(result) do if not expected[section] then return false end end
+ for section,entries in pairs(expected) do
+  local actual=result[section]
+  if type(actual)~="table" then return false end
+  for key,value in pairs(entries) do if actual[key]~=value then return false end end
+  for key in pairs(actual) do if entries[key]==nil then return false end end
+ end
+ return true
+end
 local function transact(player,transform)
  if not live(player) or not allowed(player) then return false end
  local db=database();if not db then return false end
@@ -34,27 +48,41 @@ local function transact(player,transform)
  -- A leave, unavailable profile or test command may have happened while waiting.
  if not live(player) or not allowed(player) then return false end
  locks[id]=true
- local success,result
+ local success,result,expected,unchanged
+ local function update(raw)
+  expected=transform(raw)
+  -- An empty inventory or capacity refusal on exactly the last confirmed
+  -- snapshot must not interrupt an unrelated paid timer. Never trust a new
+  -- snapshot through this path, even when it appears to be well formed.
+  unchanged=not expected and confirmed(cache[player],raw)
+  return expected
+ end
  for attempt=1,3 do
   if shutdownDeadline and os.clock()>=shutdownDeadline then break end
-  success,result=pcall(function() return db:UpdateAsync("Player_"..id,transform) end)
+  expected,unchanged=nil,false
+  success,result=pcall(function() return db:UpdateAsync("Player_"..id,update) end)
   if success or attempt==3 then break end
   local delay=shutdownDeadline and math.min(attempt,shutdownDeadline-os.clock()) or attempt
   if delay<=0 then break end
   task.wait(delay)
  end
- if success and result then
-  if live(player) and not shutdownDeadline then cache[player]=Ledger.Normalize(result) end
- elseif not success then cache[player]=nil end -- never grant from an ambiguous write
+ local ok=success and confirmed(expected,result)
+ if ok then
+  if live(player) and not shutdownDeadline then cache[player]=expected end
+ elseif not (success and unchanged and result==nil) then
+  cache[player]=nil -- never grant from an ambiguous write or incompatible read
+ end
  locks[id]=nil
- return success and result~=nil
+ return ok
 end
 function Commerce.Load(player)
  if not live(player) or not allowed(player) or not database() then return end
  if os.clock()<(loadAt[player] or 0) or locks[player.UserId] then return end
  loadAt[player]=os.clock()+15
  local ok=transact(player,Ledger.Normalize)
- if ok and live(player) then changed(player) end
+ if live(player) then
+  if ok then changed(player) else changed(player,"Boost data unavailable. Please try again later.",nil,true) end
+ end
 end
 local function permanentXP(player)
  return live(player) and Entitlements.HasDoubleXP and Entitlements.HasDoubleXP(player) or false
@@ -98,7 +126,7 @@ function Commerce.Activate(player,kind)
    -- A lost reply may already have committed this operation. Reconcile it
    -- without consuming another token or starting a newly ineligible timer.
    local existing=Ledger.Normalize(raw)
-   return existing.operations[operation] and existing or nil
+   return existing and existing.operations[operation] and existing or nil
   end
   local data=Ledger.Activate(raw,kind,operation,started,os.time())
   return data -- UpdateAsync's second return is user IDs, not a status string.

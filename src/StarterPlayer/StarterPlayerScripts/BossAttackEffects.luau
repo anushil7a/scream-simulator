@@ -1,9 +1,32 @@
 -- Bounded local accents over actual server warning markers, never damage geometry.
 local Effects={MaxParts=24,Distance=140,Lifetime=.45}
 local colors={aurelia=Color3.fromRGB(255,188,62),typhon=Color3.fromRGB(199,117,250),metronome=Color3.fromRGB(70,230,225),golem=Color3.fromRGB(194,153,98),ignis=Color3.fromRGB(70,175,255),leviathan=Color3.fromRGB(100,225,235),seagull=Color3.fromRGB(100,225,235),conductor=Color3.fromRGB(190,130,255)}
+-- Violet warning fields can disappear against the Stage and Eclipse floors.
+-- Keep the original colored band and true outer edge. The inner face shares
+-- the server's depth-tested canvas, so it never draws over a player or a gap.
+local function insetFace(marker)
+ local length=marker.size.Z
+ local width=marker.disk and length or marker.size.X
+ -- Top-face canvas Y spans the lane width. Leave room for the server rim.
+ local inset=math.min(.78,width*.18)
+ local face=Instance.new("Frame")
+ face.Name="WarningInset";face.Active=false;face.ZIndex=2;face.BorderSizePixel=0
+ face.BackgroundColor3=Color3.fromRGB(21,14,35);face.BackgroundTransparency=.06
+ face.AnchorPoint=Vector2.new(.5,.5);face.Position=UDim2.fromScale(.5,.5)
+ face.Size=UDim2.fromScale(1-2*inset/length,1-2*inset/width)
+ if marker.disk then
+  local corner=Instance.new("UICorner")
+  corner.CornerRadius=UDim.new(.5,0);corner.Parent=face
+ end
+ face.Parent=marker.surface
+ return face
+end
 function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
  local folder=Instance.new("Folder");folder.Name="BossAttackAccents";folder.Parent=parent
  local pieces={}
+ local faces={}
+ local onInset=false
+ local enamel=id=="typhon" and Color3.fromRGB(255,227,185) or Color3.fromRGB(206,247,255)
  local ink=Color3.fromRGB(30,24,44)
  local marked=style and not impact
  local group=1
@@ -19,7 +42,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
   if flat then p.Material=Enum.Material.SmoothPlastic;p.Transparency=.1 end
   if marked then
    p.Material=Enum.Material.SmoothPlastic
-   p.Color=typhonWindup and Color3.fromRGB(80,36,121) or ink
+   p.Color=onInset and enamel or ink
    p.Transparency=.16
   end
   p.Parent=folder;table.insert(pieces,{part=p,frame=frame,group=group})
@@ -31,6 +54,8 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
   local width=marker.size and marker.size.X or 1
   local length=marker.size and marker.size.Z or 4
   group=i
+  onInset=marked and (id=="typhon" or id=="conductor") and marker.surface
+  if onInset then table.insert(faces,insetFace(marker)) end
   if sweepOrigin and not impact and id=="metronome" and marker.frame and width>=5 and length>=10 then
    -- Bracket the viewer once along the committed lane. Both tips point out
    -- across the short axis, including on the alternate sideways sweep.
@@ -83,7 +108,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    elseif style=="DrumRoll" then
     for j=1,6 do
      local a=j*math.pi/3
-     line(math.sin(a)*2,math.cos(a)*2,2.3,.46,a)
+     line(math.sin(a)*1.93,math.cos(a)*1.93,2.24,.62,a)
     end
     continue
    elseif style=="CinderTrail" then
@@ -102,14 +127,14 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
     for _,endSign in {-1,1} do
      for j=1,4 do
       local a=j*math.pi*.5+math.pi*.25
-      line(math.sin(a)*.85,endSign*length*.3+math.cos(a)*.85,1.7,.33,a)
+      line(math.sin(a)*.68,endSign*length*.3+math.cos(a)*.68,1.36,.36,a)
      end
     end
     continue
    elseif marker.disk then
     local count=style=="WooferSlam" and 16 or style=="Backdraft" and 8 or 4
     -- A four-sided bell mark needs diagonal clearance inside the disk.
-    local r=length*(style=="BellCascade" and .30 or .38)
+    local r=length*(style=="BellCascade" and .26 or .38)
     for j=1,count do
      local a=(j-1)*2*math.pi/count
      group=style=="BellCascade" and math.ceil(i/2) or j
@@ -117,7 +142,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
      if style=="WooferSlam" then
       line(x,z,2*r*math.tan(math.pi/count),.5,a)
      elseif style=="BellCascade" then
-      line(x,z,2*r,.32,a)
+      line(x,z,2*r,.55,a)
      elseif style=="Backdraft" then
       line(x,z,.52,length*.17,a+.46)
      else
@@ -218,7 +243,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    end
   end
  end
- local self={folder=folder,pieces=pieces}
+ local self={folder=folder,pieces=pieces,faces=faces}
  -- One-way contrast steps, never a flashing light or a moving hit boundary.
  -- Reduced motion simply retains the original, fully drawn glyph.
  function self:Warn(beat,remaining,rhythm)
@@ -242,7 +267,11 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    entry.part.CFrame=entry.frame+rise
   end
  end
- function self:Destroy()self.folder:Destroy();table.clear(self.pieces)end
+ function self:Destroy()
+  self.folder:Destroy();table.clear(self.pieces)
+  for _,face in self.faces do face:Destroy() end
+  table.clear(self.faces)
+ end
  return self
 end
 return Effects

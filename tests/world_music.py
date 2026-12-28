@@ -174,14 +174,18 @@ for _,hall in {false,true} do
  end
  local warning=hall and "HallCombatLock" or "BossCombatHint"
  f.attrs[warning]=hall or "Move"
- tick(.05);check(t.Volume>.067 and t.Volume<.10,"Attack failed to make space gradually")
+ local score=hall and .0672 or .0528
+ tick(.05);check(t.Volume>score and t.Volume<.10,"Attack failed to make space gradually")
  for _=1,12 do tick(.05) end
- check(math.abs(t.Volume-.0672)<.0001,"Combat score gain")
+ check(math.abs(t.Volume-score)<.0001,"Combat score gain")
  f.attrs.MusicVoiceActive=true;tick(.01)
- check(math.abs(t.Volume-.036)<.0001,"Voice priority in combat")
- f.attrs.MusicVoiceActive=false
+ check(math.abs(t.Volume-(hall and .036 or .0252))<.0001,"Voice priority in combat")
+ f.attrs.MusicVoiceActive=false;f.attrs.SustainedActive=true
+ for _=1,12 do tick(.05) end
+ check(math.abs(t.Volume-(hall and .036 or .0252))<.0001,"Beam and music masked the boss")
+ f.attrs.SustainedActive=false
  for _=1,32 do tick(.1) end
- check(math.abs(t.Volume-.0672)<.0001,"Recovery ignored combat")
+ check(math.abs(t.Volume-score)<.0001,"Recovery ignored combat")
  f.attrs[warning]=nil
  for _=1,6 do tick(.1);check(t.Volume<.068,"Lost attack impact hold") end
  for _=1,36 do tick(.1) end

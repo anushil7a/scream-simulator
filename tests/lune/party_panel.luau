@@ -102,6 +102,16 @@ open:Fire();expect("Sync")
 assert(gui.PartyOpen and screen.Enabled and selection.SelectedObject==get("Close"))
 assert(get("accept2") and not get("accept1") and not get("invite3") and not get("invite2"))
 assert(get("Terms").Text:find("damage") and get("Terms").Text:find("PvP"))
+-- A hidden third-party invitation must not swallow the visible Join result.
+tap("accept2");expect("accept",2)
+local why="Everyone must land outside PvP before joining."
+sync(why)
+local shown=get("Status").Text
+sync()
+local retainedWhy=get("Status").Text
+assert(shown==why and retainedWhy==why,"Lost Join reason alongside blocked invitation: "..shown.." / "..retainedWhy)
+clock+=5;tick()
+assert(get("Status").Text~=why,"Stale action result")
 for _,size in ipairs({{800,350},{320,540},{390,771},{600,300},{1024,760},{1920,1080}}) do
  screen.AbsoluteSize=rb.Vector2.new(size[1],size[2]);screen.resize:Fire()
  local w=get("Panel").Size.X.Offset;local h=get("Panel").Size.Y.Offset
@@ -128,11 +138,24 @@ assert(get("Status").Text:find("blocked") and get("leave1"),"Missing local block
 assert(not get("Player2") and not get("kick2") and #calls==0,"Block disclosed or mutated party")
 sync("Wait until combat ends.")
 assert(get("Status").Text=="Wait until combat ends." and not get("Player2"))
+local disengage="Finish the fight or stop attacking for 20s, then leave."
+sync(disengage);sync();screen.resize:Fire()
+assert(get("Status").Text==disengage and not get("Player2") and #calls==0,"Leave retry guidance lost during roster refresh")
+clock+=5;tick()
+assert(get("Status").Text:find("blocked") and get("leave1"),"Block notice missing after Leave feedback")
 blocked={3};core.PlayerUnblockedEvent.Event:Fire(2)
 assert(get("Player2") and not get("Status").Text:find("blocked") and #calls==0)
 tap("leave1");assert(#calls==0 and get("leave1").Text=="Confirm")
 clock+=5;tick();assert(get("leave1").Text=="Leave")
 tap("leave1");tap("leave1");expect("leave");act(me,"leave");sync()
+sync("Left the party.");sync()
+assert(get("Status").Text=="Left the party.","Dirty broadcast erased the Leave result")
+me.PartyExitLock=true;tick()
+assert(get("Status").Text:find("land outside PvP",1,true),"Missing protected exit directions")
+clock+=6;tick()
+assert(get("Status").Text:find("land outside PvP",1,true),"Exit lock directions expired early")
+me.PartyExitLock=false;tick()
+assert(not get("Status").Text:find("land outside PvP",1,true),"Stale exit lock")
 -- Don't let already grouped players crowd the first usable Invite below
 -- the fold. Preserve mute actions even when a person can't be invited.
 p2.PartySize=2

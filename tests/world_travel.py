@@ -135,13 +135,21 @@ check(p.TravelStatus==slowStatus,"Defeated player refreshed a pending notice")
 human.Health=100;activate(p)
 check(p.TravelStatus~=slowStatus and p.TravelStatus:find("still connecting",1,true) and #attempts==1,
  "Repeated hold during a slow transfer had no acknowledgement or attempted another teleport")
+advance(.8)
+check(not p.TravelStatus:find("rejoin"),"Recovery notice cut into a slow transfer")
+advance(.2)
+local stalled=p.TravelStatus
+check(stalled:match("^%d+|Travel stalled%. Leave and rejoin the game%.$"),"No actionable recovery on a stalled portal")
+activate(p)
+check(p.TravelStatus~=stalled and p.TravelStatus:find("rejoin") and #attempts==1,
+ "Stalled portal failed to repeat recovery advice safely")
 events.emit(p,nil,nil,30,first);check(p.TravelStatus:find("failed"),"Matching delayed failure did not restore retry")
 activate(p);events.emit(p,nil,nil,30,first);activate(p)
 check(#attempts==2,"Stale failure unlocked a newer pending attempt")
 players.PlayerRemoving.emit(p);p.Parent=nil;activate(p)
 check(#attempts==2 and root.Position.x==8,"Departed character reused the source prompt")
 local departingStatus=p.TravelStatus
-advance(7)
+advance(21)
 check(p.TravelStatus==departingStatus,"Delayed guidance wrote after departure")
 local paused=actor(7)
 activate(paused)
@@ -153,7 +161,7 @@ activate(paused)
 advance(4.1)
 check(paused.TravelStatus:match("^%d+|(.+)$")=="Opening the other world...","Stale timer changed the newer transfer")
 events.emit(paused,nil,nil,30,attempts[#attempts].options)
-advance(3)
+advance(22)
 check(paused.TravelStatus:find("failed"),"Delayed status overwrote the failed result")
 mode="throw"
 local repeatedFailure=actor(8)
@@ -408,6 +416,14 @@ check(saveCalls==2 and #attempts==0 and not session.portalTransfer and player.Tr
 advance(10);saveMode="ok";request()
 check(savedProfile==session.data,"Normal travel saved the wrong profile")
 check(saveCalls==3 and #attempts==1 and session.portalTransfer and attempts[1].id==30,"Successful checkpoint did not lock combat and start the configured transfer")
+-- Both notice timers can wake in one frame after a hitch. The latest stage wins.
+advance(25)
+check(player.TravelStatus:find("rejoin") and session.portalTransfer,"Stalled dispatch lost guidance or released the profile")
+events.emit(player,nil,nil,30,nil)
+events.emit(player,nil,nil,30,Instance.new("TeleportOptions"))
+request()
+check(saveCalls==3 and #attempts==1 and session.portalTransfer and player.TravelStatus:find("rejoin"),
+ "Unconfirmed dispatch allowed another checkpoint or transfer")
 events.emit(player,nil,nil,99,attempts[1].options)
 check(session.portalTransfer,"Unrelated teleport failure reopened combat")
 events.emit(player,nil,nil,30,attempts[1].options)
@@ -426,6 +442,8 @@ advance(.51);saveMode="ok";request()
 check(saveCalls==6 and savedProfile==session.testBaseline and #attempts==2 and session.portalTransfer and attempts[2].id==30,"Test travel did not use the legitimate profile")
 events.emit(player,nil,nil,30,attempts[2].options)
 check(not session.portalTransfer and session.testBaseline.level==7 and session.data.level==100,"Failed teleport lost the protected baseline")
+advance(30)
+check(player.TravelStatus:find("failed") and not session.portalTransfer,"Stale stall guidance replaced a recoverable error")
 print("PASS "..count.." actual combat and profile preparation assertions")
 '''
 
@@ -798,7 +816,7 @@ refresh(phone);assert(tagged.CityTravelPortal[1].UIOffset==offset,"City gamepad 
 print("PASS City and Hall prompt orientation, tagged updates and hybrid input checks")
 '''
 
-guide_start = client.index('function academy.resolveGuide(')
+guide_start = client.index('academy.residentStops={')
 guide = client[guide_start:client.index('academy.refreshGuide=function()', guide_start)]
 cards_start = client.index('  local routes={}',client.index('  title.Text="OVERWORLD"'))
 cards = client[cards_start:client.index('  local height=300', cards_start)]
@@ -1328,8 +1346,12 @@ if '--negative-controls' in sys.argv:
     run(GATE.replace('  if not ready() then return end\n', '').replace('  serial+=1', '  if not ready() then return end\n  serial+=1'),
         'Distant player refreshed a pending notice')
     run(GATE.replace('if type(data)=="table" and data.travelAttempt==attempt.id then', 'if type(data)=="table" then'), 'Stale failure unlocked a newer pending attempt')
-    run(GATE.replace('setTravelStatus(player,"Portal is still connecting. If it fails, use the portal again.")', ''),
+    run(GATE.replace('setTravelStatus(player,"Portal is still connecting. Please wait.")', ''),
         'A slow portal gave no feedback or started a second transfer')
+    run(GATE.replace('setTravelStatus(player,"Travel stalled. Leave and rejoin the game.")', ''),
+        'No actionable recovery on a stalled portal')
+    run(GATE.replace('attempt.stalled=true', 'attempt.stalled=true;clearPending(player,attempt)'),
+        'Stalled portal failed to repeat recovery advice safely')
     run(GATE.replace('pending[player]==attempt and player.Parent==players','pending[player] and player.Parent==players'),
         'Stale timer changed the newer transfer')
     run(GATE.replace('assert(studio~=clientTest and (','assert(('), 'Travel gate accepted live context')

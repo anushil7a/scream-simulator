@@ -76,4 +76,24 @@ end
 local legacyFull={inventory={xp=1000000}}
 local notInventory=L.GrantActive(legacyFull,"auto","xp",100)
 check(notInventory.inventory.xp==1000000 and notInventory.ends.xp==1900,"Legacy inventory cap blocked automatic purchase")
+for _,bad in ipairs({
+ false,0,"unknown",{}, {version=2,receipts={paid=true}}, {inventory={gems=1}},
+ {inventory={coins=1000001}}, {inventory={xp=-1}}, {inventory={coins=1.1}},
+ {ends={xp=0/0}}, {ends={coins=math.huge}}, {ends={coins=L.MaxExpiry+1}},
+ {ends={coins="2"}}, {ends=false}, {receipts="unknown"}, {receipts={paid=false}},
+ {receipts={paid=1}}, {receipts={true}}, {receipts={[""]=true}},
+ {receipts={[string.rep("a",129)]=true}}, {receipts={[string.char(255)]=true}},
+ {operations={old=0/0}}, {operations={old=-1}}, {operations={old="invalid"}}, {operations={[""]=100}},
+}) do
+ check(L.Normalize(bad)==nil,"Unsupported purchase data was normalized")
+ check(L.Grant(bad,"paid","coins")==nil and L.GrantActive(bad,"paid","xp",100)==nil,
+  "Unsupported purchase data permitted receipt delivery")
+ check(L.Activate(bad,"xp","op",100,100)==nil,"Unsupported purchase data permitted spending")
+end
+local sparse={inventory={coins=4},ends={xp=75},receipts={saved=true},operations={prior=120}}
+local copy=L.Normalize(sparse)
+check(copy.inventory.coins==4 and copy.ends.xp==75 and copy.receipts.saved and copy.operations.prior==120
+ and copy.inventory.xp==0 and copy.ends.coins==0,"Valid sparse history dropped")
+copy.receipts.saved=nil;copy.operations.prior=nil
+check(sparse.receipts.saved and sparse.operations.prior==120 and sparse.inventory.xp==nil,"History aliased input")
 print("PASS "..n.." pure boost receipt, activation, offline expiry and capacity checks")

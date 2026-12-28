@@ -29,6 +29,7 @@ local function fixture(seed)
   if result then f.raw=result end
   if f.leave then f.leave=false;f.removing(player);player.Parent=false;f.live=nil end
   if f.lost>0 then f.lost-=1;error('committed response lost') end
+  if f.reply then return f.reply(result) end
   return result
  end}
  local services={MarketplaceService=market,Players={GetPlayerByUserId=function()return f.live end,PlayerRemoving={Connect=function(_,fn)f.removing=fn end}},RunService={IsStudio=function()return f.studio end},HttpService={GenerateGUID=function()f.guid+=1;return 'operation-'..f.guid end},DataStoreService={GetDataStore=function()return db end}}
@@ -131,6 +132,51 @@ do
  check(edge.raw.receipts.prior and next(edge.raw.operations)==nil,'Failed activation altered receipt or operation history')
 end
 check(f.deliver('legacy2')=='granted' and f.raw.inventory.xp==1 and f.raw.ends.xp==3700,'Old receipt restored consumed inventory')
+-- Unreadable or unfamiliar data is left in place. Neither receipt path nor
+-- Load may rebuild it, even if a previously healthy cache is available.
+do
+ local valid=Ledger.GrantActive(nil,'prior','xp',100)
+ local denied=fixture(valid);denied.load();denied.commerce.Activate(denied.player,'coins')
+ check(denied.urgent and denied.commerce.Multiplier(denied.player,'xp')==2 and denied.raw.ends.xp==1900,
+  'Clean refusal interrupted an existing paid timer')
+ for _,bad in ipairs({false,'unknown',{}, {receipts={prior=1}}, {version=2,receipts={prior=true}},
+                      {ends={xp=2000},operations={old='unsupported'}}}) do
+  local q=fixture(valid);q.load();q.raw=bad;q.load()
+  check(q.raw==bad and q.calls==2 and q.urgent and not q.commerce.Status(q.player).ready,
+   'Incompatible refresh replaced data or left checkout ready')
+  check(q.commerce.Multiplier(q.player,'xp')==1 and not q.commerce.Busy(q.player),'Invalid read retained a grant or lock')
+  check(q.deliver('prior')=='pending' and q.deliver('fresh',102)=='pending' and q.raw==bad,'Quarantined receipt acknowledged')
+  q.xpPending=true
+  check(q.deliver('saved')=='pending' and q.raw==bad,'Quarantined token granted')
+  q.commerce.Prompt(q.player,'Coins');check(q.prompts==0,'Quarantine opened a checkout')
+  q.raw=valid;q.xpPending=false
+  check(q.deliver('prior')=='granted' and q.raw.ends.xp==1900,'Repair replayed prior receipt')
+  check(q.deliver('fresh',102)=='granted' and q.deliver('fresh',102)=='granted' and q.raw.ends.coins==1900,
+   'Repair lost or duplicated deferred receipt')
+ end
+ local q=fixture(valid);q.load();q.fail=true;q.load()
+ check(q.raw.ends.xp==1900 and not q.commerce.Status(q.player).ready and q.commerce.Multiplier(q.player,'xp')==1,
+  'Failed refresh kept granting from stale cache')
+ local future={inventory={xp=1},receipts={prior=true},version=2}
+ q=fixture(valid);q.load();q.conflict=function()return future end
+ check(q.deliver('new')=='pending' and q.raw==future and not future.receipts.new and not q.commerce.Status(q.player).ready,
+  'Later incompatible transform lost a race')
+ for _,pending in ipairs({false,true}) do
+  q=fixture(Ledger.Grant(nil,'prior','xp'));q.load()
+  q.conflict=function()q.xpPending=pending;return future end
+  q.commerce.Activate(q.player,'xp')
+  check(q.calls==2 and q.raw==future and future.inventory.xp==1 and not future.operations and q.urgent
+   and not q.commerce.Status(q.player).ready,'Activation spent or retried against incompatible history')
+ end
+ for _,reply in ipairs({function()return nil end,function()return false end,function()return 'invalid' end,
+                        function()return valid end,function()return {receipts={fresh=true}} end}) do
+  q=fixture(valid);q.load();q.reply=reply
+  check(q.deliver('fresh')=='pending' and q.raw.ends.xp==3700 and not q.commerce.Status(q.player).ready,
+   'Unconfirmed returned ledger acknowledged')
+  q.reply=nil
+  check(q.deliver('fresh')=='granted' and q.raw.ends.xp==3700,'Ambiguous response replay extended timer')
+ end
+end
 -- Fail-closed malformed/unknown receipt and configured-product ambiguity.
 f=fixture();check(f.deliver(nil)=='pending' and f.raw==nil,'Missing purchase ID acknowledged')
 check(f.deliver('')=='pending' and f.raw==nil,'Empty purchase ID acknowledged')
@@ -339,7 +385,9 @@ if __name__=='__main__':
   mutation="local original=Ledger.GrantActive;Ledger.GrantActive=function(raw,id,kind,now)local d=Ledger.Normalize(raw);if id then d.receipts[id]=nil end;return original(d,id,kind,now)end"
   run(code.replace('-- MUTATION_INSERT',mutation),'Single lost response extended activation')
   run(code.replace('if not ok then return Enum.ProductPurchaseDecision.NotProcessedYet end','if false then return Enum.ProductPurchaseDecision.NotProcessedYet end'),'Precommit failure acknowledged')
-  run(code.replace('elseif not success then cache[player]=nil end','elseif not success then end'),'Ambiguous failure retained an unconfirmed cache')
+  run(code.replace('cache[player]=nil -- never grant','-- never grant'),'Ambiguous failure retained an unconfirmed cache')
+  run(code.replace('success and confirmed(expected,result)','success and expected~=nil and result~=nil'),'Unconfirmed returned ledger acknowledged')
+  run(code.replace('transact(player,Ledger.Normalize)','transact(player,function(raw)return Ledger.Normalize(raw) or Ledger.Normalize(nil) end)'),'Incompatible refresh replaced data or left checkout ready')
   run(code.replace('-- MUTATION_INSERT',"Ledger.Multiplier=function(d,kind,now)return d and d.ends and (d.ends[kind] or 0)>0 and 2 or 1 end"),'Independent expiry boundary failed')
   run(code.replace('local id=Catalog.SaleId(item,Config.MovementPassId)',
                    'local id=item.key=="Movement" and Config.MovementPassId or Catalog.SaleId(item,Config.MovementPassId); if id and id<=0 then id=nil end'),

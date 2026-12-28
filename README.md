@@ -2,7 +2,7 @@
 
 **[Restore on another PC](rehearsal/README.md)** · [Original sound bank](assets/audio/sound-bank/README.md) · [Release handoff](docs/RELEASE_HANDOFF.md)
 
-Start the current local build in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The two places are a matched pair. The hosted Private Dec 14 game still runs the earlier Hall-first version.
+Start in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The [festival playtest and launch review](docs/FESTIVAL_REVIEW.md) covers the new presentation, controls and public launch blockers. This matched rehearsal pair is newer than the confirmed Private Dec 14 sound build.
 
 
 **Combat progression:** health / full-power DPS at levels 1, 25, 50, 75 and 100 are **100/15, 150/23, 225/34, 325/49 and 450/68**, interpolated between levels. Large level gaps intentionally favor the stronger player; equal-level perfect-aim simulations take two attacks. Healing restores 20% after 12 seconds without dealing or taking damage, then every 12 quiet seconds. [Balance evidence](tests/evidence/level-progression-2026-11-09.json).

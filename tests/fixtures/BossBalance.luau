@@ -2,6 +2,8 @@ local Catalog=require('../src/ReplicatedStorage/Shared/BossCatalog')
 local Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local Attack=require('../src/ReplicatedStorage/Shared/SustainedAttack')
 local Rules=require('../src/ReplicatedStorage/Shared/BossRules')
+local Progression=require('../src/ReplicatedStorage/Shared/Progression')
+local Training=require('../src/ReplicatedStorage/Shared/TrainingRules')
 local POSITIVE=1e-6
 
 local function simulate(spec,power,contactPeriod,dodgePeriod,missFirst,missLast,durationPulse)
@@ -52,9 +54,10 @@ end
 
 assert(Attack.MaxDuration==4 and Attack.Cooldown==5 and Attack.TickInterval==.2,"keep game cadence")
 assert(Catalog.ResetAfter==20 and Catalog.CreditExpiry==20,"keep reset and reward credit timeout")
+assert(Catalog.Respawn==90 and Catalog.RewardCooldown==300,"keep personal boss lockouts")
 local previous
 local expectedRewards={
- metronome={35,100},aurelia={50,150},golem={65,200},typhon={75,235},ignis={80,270},leviathan={95,340},conductor={110,420},
+ metronome={35,100},aurelia={50,150},golem={65,200},typhon={75,235},ignis={80,270},leviathan={95,1200},conductor={110,1600},
 }
 for _,b in ipairs(Catalog.Entries) do
  if previous then
@@ -79,6 +82,20 @@ for _,b in ipairs(Catalog.Entries) do
  assert(b.windup>=1.5 and b.interval-b.windup>=2,"sufficient warning/recovery")
  assert(b.radius==(b.id=="conductor" and 25 or b.id=="typhon" and 33 or 38) and b.engageHeight==12,"explicit engagement limits")
  local reward=expectedRewards[b.id]
+ if b.id=="leviathan" or b.id=="conductor" then
+  -- Compare an eligible solo clear to sustained training at the same
+  -- level, including the average bonus from the renewable fighter goal.
+  local tier=Training.Recommended(b.level)
+  local bonus=0
+  local counters={}
+  for _=1,3 do bonus+=Progression.Advance(counters,"fighters",b.level) end
+  local elite=tier.xp+bonus/3
+  local fraction=b.xp/Progression.XPToNext(b.level)
+  assert(tier.id=="elite" and b.xp>=2.4*elite and b.xp<=3.4*elite,"late boss payout outside Elite budget")
+  assert(fraction>=.10 and fraction<=.20,"late clear skips too much or too little of the unlock level")
+  print(string.format("%s reward: %d XP, %.1f%% of unlock level, %.2f Elite wins, %.0f XP/min during steady fight",
+   b.id,b.xp,100*fraction,b.xp/elite,60*b.xp/steady))
+ end
  assert(reward and b.coins==reward[1] and b.xp==reward[2],"fixed reward pots")
  -- Pure model, not guaranteed player outcomes. Estimate incoming strike
  -- opportunities beginning after first hit; phases vary with cadence/spacing.

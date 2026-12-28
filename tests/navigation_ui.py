@@ -24,7 +24,12 @@ local academy={guidePanel={Visible=false},guide={
 local retry=false;local retries=0
 academy.canRetryNick=function()return retry end
 academy.retryNick=function()retries+=1 end
+local Enum={KeyCode={DPadRight='right'}}
+local tracked,modal,devPanel,conversationPanel={Visible=true},{},{},{}
 '''
+pad_start=s.index('  if k==Enum.KeyCode.DPadRight and not data.echoBoardPass')
+pad_action=s[pad_start:s.index('  if k==Enum.KeyCode.DPadUp',pad_start)]
+f+='\nlocal function shortcut(k)\n'+pad_action+'\nend\n'
 checks=r'''
 check(academy.guideSelection==nil and sets==0,'Auto-selected at startup')
 academy.refreshGuide();check(sets==0 and clears==0,'Sync selected a destination')
@@ -67,18 +72,18 @@ local center={Position=position(-460)}
 target={position=center.Position,label="Gardens"}
 academy.selectGuide("mar","gardens")
 check(academy.guideTarget.label=="Mar's work area" and not throttled,'Missing honest initial work-area destination')
-academy.refreshMarGuide(center,{mar})
+academy.refreshResidentGuide(center,{mar})
 check(academy.guideTarget.label=="Mar Soler" and academy.guideTarget.position==r.Position and throttled,'Nearby Mar did not replace work-area waypoint')
 local saved=academy.guideTarget;local before=sets
-r.Position=position(-491);academy.refreshMarGuide(center,{mar})
+r.Position=position(-491);academy.refreshResidentGuide(center,{mar})
 check(academy.guideTarget==saved and sets==before,'Small resident movement rebuilt the route')
-r.Position=position(-428);academy.refreshMarGuide(center,{mar})
+r.Position=position(-428);academy.refreshResidentGuide(center,{mar})
 check(academy.guideTarget.position==r.Position and sets==before+1,'Route stayed at the old flowerbed')
-h.Health=0;academy.refreshMarGuide(center,{mar})
+h.Health=0;academy.refreshResidentGuide(center,{mar})
 check(academy.guideTarget.label=="Mar's work area" and academy.guideTarget.position==center.Position,'Unavailable resident retained stale destination')
-h.Health=100;academy.refreshMarGuide({Position=position(-200)},{mar})
+h.Health=100;academy.refreshResidentGuide({Position=position(-200)},{mar})
 check(academy.guideTarget.label=="Mar's work area",'Distant motion replaced stable work-area destination')
-click();academy.refreshMarGuide(center,{mar})
+click();academy.refreshResidentGuide(center,{mar})
 check(not academy.guideSelection and not academy.guideTarget,'Refresh restarted a cleared guide')
 data.voiceEligible=true;mic.eligible=true
 check(not academy.idleChoice(),'Loading mic should not divert training')
@@ -94,12 +99,43 @@ academy.idleOffer='garden';guideTraining()
 check(opened and opened[1]=='Quests' and opened[2] and opened[3]=='garden','Wrong quest focus')
 data.quests={garden={claimed=true}};data.availableQuests.beach=true
 check(academy.idleChoice()=='beach','Second quest not offered')
-data.quests.beach={claimed=true};check(not academy.idleChoice(),'Completed quest still offered')
+data.quests.beach={claimed=true}
+for _,case in ipairs({{"delivery","pau","Pau Vidal","Market · find Pau"},{"sprint","runner","Boardwalk runner","Coast · find runner"}})do
+ local id,kind,name,area=table.unpack(case)
+ academy.idleOffer=academy.idleChoice()
+ check(academy.idleOffer==kind and not academy.guideSelection,'Missing optional resident after Mar')
+ guideTraining()
+ check(academy.guideTarget.label==area,'Wrong landmark before the resident streamed in')
+ local npc=table.clone(mar)
+ npc.GetAttribute=function(_,key)if key=="DisplayName" then return name end end
+ academy.refreshResidentGuide(center,{mar,npc})
+ check(academy.guideTarget.label==name and academy.guideTarget.position==r.Position,'Did not track '..name)
+ academy.refreshResidentGuide(center,{mar})
+ check(academy.guideTarget.label==area,'Lost resident kept a stale waypoint')
+ click()
+ data.availableQuests[id]=true
+ academy.idleOffer=academy.idleChoice()
+ guideTraining()
+ check(opened[3]==id and not academy.guideSelection,'Wrong unlocked solo task')
+ data.quests[id]={claimed=true}
+end
+academy.idleOffer=academy.idleChoice();guideTraining()
+check(academy.idleOffer=='setup' and opened[1]=='Settings' and not academy.guideSelection,'Finished solo player sent back to combat')
 data.quests={};data.activeQuest='sprint';check(not academy.idleChoice(),'Active quest displaced')
 data.activeQuest=nil;data.testSession=true;check(not academy.idleChoice(),'Test tools displaced')
 data.testSession=false;mic.missingInput=false;mic.ready=true;check(not academy.idleChoice(),'Recovered mic stuck')
+mic.ready=false;mic.input={Parent={},Active=false};mic.inactiveSince=os.clock()
+check(not academy.idleChoice(),'Rerouted during mic warm-up')
+mic.inactiveSince-=3
+check(academy.idleChoice()=='garden','Inactive input left the player on voice training')
+mic.input.Active=true
+check(not academy.idleChoice(),'Reconnected input retained the inactive route')
 mic.ready=false;mic.signalUnavailable=true;mic.input={Parent={},Muted=true}
-check(not academy.idleChoice(),'Muted mic incorrectly diverted to Mar')
+check(academy.idleChoice()=='garden' and not academy.guideSelection,'Muted player lost voluntary quest')
+data.activeQuest='sprint';check(not academy.idleChoice(),'Muted input overrode a timed task')
+data.activeQuest=nil;mic.ready=true
+check(academy.idleChoice()=='garden','Ready but muted input hid solo tasks')
+mic.ready=false
 mic.input.Muted=false
 check(academy.idleChoice()=='garden','Lost signal omitted alternative')
 mic.ready=true;data.voiceStatus='denied';data.voiceEligible=false
@@ -108,6 +144,21 @@ Config.ResonanceLayout=true;check(not academy.idleChoice(),'Garden in Hall')
 Config.ResonanceLayout=nil;retry=true;academy.idleOffer=academy.idleChoice()
 guideTraining();check(retries==1 and not academy.guideSelection,'Retry directed to Rookie')
 retry=false;guideTraining();check(retries==1 and not academy.guideSelection,'Expired retry changed destination')
+GuiService.SelectedObject=nil
+academy.idleOffer=academy.idleChoice()
+opened=nil
+for _,guard in ipairs({{data,'echoBoardPass',true},{GuiService,'SelectedObject',{}},
+ {tracked,'Visible',false},{academy.trainingGuideButton,'Visible',false},
+ {devPanel,'Visible',true},{modal,'Visible',true},{conversationPanel,'Visible',true},
+ {data,'activeQuest','sprint'}})do
+ local object,key,value=table.unpack(guard)
+ local prior=object[key];object[key]=value
+ shortcut('right')
+ check(not opened and not academy.guideSelection,'Tracker shortcut bypassed '..key)
+ object[key]=prior
+end
+shortcut('right')
+check(opened and opened[1]=='Quests' and opened[3]=='garden','Controller lost the visible quest shortcut')
 print('PASS',n,'actual selection lifecycle checks')
 '''
 def run(fragment):
@@ -127,6 +178,9 @@ if '--negative-controls' in sys.argv:
  result=run(f[:start]+selection.replace(control,''))
  assert result.returncode!=0 and 'Guide left HUD selection active' in result.stderr,result.stdout+result.stderr
  print('PASS guide focus release negative control')
+ result=run(f.replace(' and not data.echoBoardPass and not GuiService.SelectedObject',' and not GuiService.SelectedObject'))
+ assert result.returncode!=0 and 'Tracker shortcut bypassed echoBoardPass' in result.stderr,result.stdout+result.stderr
+ print('PASS controller ownership guard negative control')
 assert s.count('academy.guideSelection={')==1
 assert 'data.activeQuest==q.id and "ACTIVE"' in s and '"TRACKING"' not in s
 for marker in ['"Guide_"..q.id','"GuideBoss_"..boss.id','"GuidePlace_"..place.id','choice("Guide me: "..q.name','choice("Choose a boss or place to guide me to"','academy.guide:GetStatus()','academy.guide:Destroy()']:
@@ -217,7 +271,7 @@ render=visibility_guard+s[s.index(' local guideUsesTracker=false'):s.index('\n t
 arrival=r'''
 local n=0
 local UDim2={fromOffset=function(...)return {...} end}
-local viewport,touch,tracked,devPanel={},true,{Position={Y={Offset=0}}},{Visible=false}
+local viewport,touch,tracked,devPanel={X=844,Y=390},true,{Position={Y={Offset=0}}},{Visible=false}
 local showQuest,gameplayVisible=true,true
 local data={level=9}
 local localFlightTools=false
@@ -452,7 +506,9 @@ print("PASS",n,"actual guide HUD state checks")
 '''
 compact_start=s.index('academy.bossArrivalVoiceText=')
 compact_end=s.index('function academy.refreshMenuCaption(',compact_start)
-compact_source=s[compact_start:compact_end]
+compact_source=(s[s.index('academy.residentStops='):s.index('function academy.resolveGuide(')]
+ +s[s.index('function academy.portraitRail('):s.index('function academy.trackerLayout(')]
+ +s[compact_start:compact_end])
 training_source=s[s.index('function academy.trainingArrival('):compact_start]
 opening_start=s.index('function academy.bossOpeningStatus(')
 opening_source=s[opening_start:s.index('local function bossTargetInfo(',opening_start)]

@@ -425,7 +425,7 @@ end
 local function toggle()
  if modal.Visible then closeMenu()
  elseif academy.starterGearReady then toggleTab("Style",true)
- else toggleTab(selected=="Rewards" and academy.beforeRewards or selected) end
+ else toggleTab("Home",true) end
 end
 local shop=button(top,"ShopToggle","MENU [B]",UDim2.fromOffset(125,36),UDim2.fromOffset(0,0),toggle,gold);shop.TextColor3=dark
 local notifications
@@ -1106,6 +1106,15 @@ do
  local Menu=loadClientDependency(script.Parent,"MenuFeedback");if not clientCheckpoint() then return end
  buttonFeedback.menu=Menu.new(gameplayAudio,mic,GuiService)
  ownClient(function() buttonFeedback.menu:Destroy() end);if not clientCheckpoint() then return end
+do
+ local FestivalMenu=loadClientDependency(script.Parent,"FestivalMenu");if not clientCheckpoint() then return end
+ academy.deck=FestivalMenu.new(modal,button,toggleTab,Config.ResonanceLayout~=nil)
+ academy.homeButton=button(modal,"BackstageHome","‹",UDim2.fromOffset(44,44),UDim2.fromOffset(8,10),function()
+  if modal.Visible and selected~="Home" then toggleTab("Home",true) end
+ end,Color3.fromRGB(29,69,104))
+ academy.homeButton.TextSize=30
+ academy.homeButton.Visible=false
+end
  local Slots=loadClientDependency(script.Parent,"QuickSlots");if not clientCheckpoint() then return end
  academy.quickSlots=Slots.new(gui,aimGui,p,Config.Gear,Config.ResonanceLayout,GuiService,action,function(fromGear)
   if clientDestroyed or not gui.Enabled or not windowFocused or GuiService.MenuIsOpen or UIS:GetFocusedTextBox()
@@ -2688,12 +2697,18 @@ academy.surface(academy.guidePanel)
 academy.guideText=label(academy.guidePanel,"",UDim2.new(1,-86,1,-8),UDim2.fromOffset(6,4),12)
 academy.clearGuide=function(sourceButton)
  if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end
- academy.guideSelection=nil;academy.guideTarget=nil;academy.marPosition=nil;academy.guide:Clear();academy.guidePanel.Visible=false
+ academy.guideSelection=nil;academy.guideTarget=nil;academy.residentPosition=nil;academy.guide:Clear();academy.guidePanel.Visible=false
  renderedMenuKey=nil
 end
 academy.clearGuideButton=button(academy.guidePanel,"ClearGuide","CLEAR",UDim2.fromOffset(72,44),UDim2.new(1,-78,.5,-22),function()
  academy.clearGuide(academy.clearGuideButton)
 end)
+-- Route to a known landmark until the resident actually streams in.
+academy.residentStops={
+ mar={area="gardens",name="Mar Soler",short="Mar",landmark="Mar's work area"},
+ pau={area="market",name="Pau Vidal",short="Pau",landmark="Market · find Pau"},
+ runner={area="coast",name="Boardwalk runner",short="Runner",landmark="Coast · find runner"},
+}
 function academy.resolveGuide(kind,id)
  if kind=="place" and id=="hall_portal" then
   local position=academy.hallPortalPosition
@@ -2702,11 +2717,12 @@ function academy.resolveGuide(kind,id)
   end
   return nil
  end
- if kind~="mar" then return academy.NavigationCatalog.Resolve(kind,id,data) end
- local area=academy.NavigationCatalog.Resolve("place","gardens",data)
+ local stop=academy.residentStops[kind]
+ if not stop then return academy.NavigationCatalog.Resolve(kind,id,data) end
+ local area=academy.NavigationCatalog.Resolve("place",stop.area,data)
  if not area then return nil end
- local position=academy.marPosition
- return {position=position or area.position,label=position and "Mar Soler" or "Mar's work area"}
+ local position=academy.guideSelection and academy.guideSelection.kind==kind and academy.residentPosition
+ return {position=position or area.position,label=position and stop.name or stop.landmark}
 end
 academy.refreshGuide=function()
  local selection=academy.guideSelection
@@ -2714,22 +2730,23 @@ academy.refreshGuide=function()
  local target=academy.resolveGuide(selection.kind,selection.id)
  if not target then academy.clearGuide();return end
  local previous=academy.guideTarget
- local moving=selection.kind=="mar" and previous~=nil
+ local moving=academy.residentStops[selection.kind]~=nil and previous~=nil
  if moving and previous.label==target.label and (previous.position-target.position).Magnitude<3 then return end
  if not previous or previous.position~=target.position or previous.label~=target.label
   or previous.arrivalDistance~=target.arrivalDistance or previous.action~=target.action then
   academy.guideTarget=target;academy.guide:SetTarget(target,moving)
  end
 end
-function academy.refreshMarGuide(playerRoot,residents)
- if not academy.guideSelection or academy.guideSelection.kind~="mar" then return end
- academy.marPosition=nil
+function academy.refreshResidentGuide(playerRoot,residents)
+ local stop=academy.guideSelection and academy.residentStops[academy.guideSelection.kind]
+ if not stop then return end
+ academy.residentPosition=nil
  for _,resident in ipairs(residents) do
-  if resident.Parent and resident:GetAttribute("DisplayName")=="Mar Soler" and resident:GetAttribute("ResidentActive")~=false then
+  if resident.Parent and resident:GetAttribute("DisplayName")==stop.name and resident:GetAttribute("ResidentActive")~=false then
    local root=resident:FindFirstChild("HumanoidRootPart")
    local humanoid=resident:FindFirstChildOfClass("Humanoid")
    if playerRoot and root and humanoid and humanoid.Health>0 and (root.Position-playerRoot.Position).Magnitude<=90 then
-    academy.marPosition=root.Position;break
+    academy.residentPosition=root.Position;break
    end
   end
  end
@@ -2737,14 +2754,22 @@ function academy.refreshMarGuide(playerRoot,residents)
 end
 function academy.refreshTrainingGuide(playerRoot,residents)
  local selection=academy.guideSelection
+ academy.walkupFighter=nil
  academy.trainingGuideFighter=nil
  academy.trainingGuideTarget=nil
  academy.trainingGuideReadiness=nil
  academy.trainingReachSelection=nil
  academy.trainingReachCharacter=nil
- if not selection or selection.kind~="place" or selection.id~="training" then return end
- local tier=academy.TrainingRules.Recommended(data.level).id
  local court=academy.guideTarget and academy.guideTarget.position
+ if not selection then
+  -- Sample only at the recommended pad. This is a local hint, never a route.
+  if not playerRoot or not sustainedControl or academy.idleOffer or data.activeQuest or data.testSession
+   or not Config.CompactCity or Config.ResonanceLayout or not data.micReady then return end
+  local pad=academy.NavigationCatalog.Resolve("place","training",data)
+  if not pad or (playerRoot.Position-pad.position).Magnitude>academy.TrainingRules.Radius+1 then return end
+  court=pad.position
+ elseif selection.kind~="place" or selection.id~="training" then return end
+ local tier=academy.TrainingRules.Recommended(data.level).id
  if typeof(court)~="Vector3" then return end
  for _,resident in ipairs(residents) do
   if resident.Parent and resident:GetAttribute("TrainingTier")==tier then
@@ -2752,6 +2777,13 @@ function academy.refreshTrainingGuide(playerRoot,residents)
    -- allowing for the 0.2 stud offset between the guide and standing rig.
    local home=resident:GetAttribute("TrainingHome")
    if typeof(home)~="Vector3" or (home-court).Magnitude>1 then continue end
+   if not selection then
+    if academy.trainingCourtReadiness(playerRoot,resident)==true then
+     academy.walkupFighter=resident
+     academy.walkupCharacter=p.Character
+    end
+    return
+   end
    academy.trainingGuideFighter=resident
    academy.trainingGuideTarget=academy.guideTarget
    if academy.guide:GetStatus()=="Follow the markers" then
@@ -2770,41 +2802,51 @@ academy.selectGuide=function(kind,id,sourceButton)
  if not academy.resolveGuide(kind,id) then return end
  -- Leaving the HUD selected routes the left stick to UI instead of walking.
  if sourceButton and GuiService.SelectedObject==sourceButton then GuiService.SelectedObject=nil end
- if kind~="mar" then academy.marPosition=nil
- elseif not academy.guideSelection or academy.guideSelection.kind~="mar" then academy.guideTarget=nil end
+ if not academy.guideSelection or academy.guideSelection.kind~=kind then
+  academy.residentPosition=nil
+  if academy.residentStops[kind] then academy.guideTarget=nil end
+ end
  academy.guideSelection={kind=kind,id=id};academy.refreshGuide();renderedMenuKey=nil
 end
 function academy.canGuideTraining()
  return Config.CompactCity==true and not data.activeQuest and not academy.guideSelection
 end
--- Keep the tracker opt-in. A slow initial connection or a muted mic should
--- never send a player away from the training court.
+-- Offers never select a route, accept a quest or change the mic on their own.
+academy.soloTasks={
+ {id="garden",resident="mar",name="Garden"},{id="beach",resident="mar",name="Beach"},
+ {id="delivery",resident="pau",name="Coffee"},{id="sprint",resident="runner",name="Dash"},
+}
+academy.soloLabels={}
+for _,taskInfo in ipairs(academy.soloTasks) do academy.soloLabels[taskInfo.id]=taskInfo.name end
 function academy.idleChoice()
  if Config.ResonanceLayout or not academy.canGuideTraining() then return nil end
  if academy.canRetryNick() then return "retry" end
  if data.testSession or not sustainedControl then return nil end
  local denied=data.voiceStatus=="denied" and not data.voiceEligible
  local input=mic.input
- if not denied and (mic.ready or input and input.Parent and input.Muted) then return nil end
- local missing=data.voiceEligible and (mic.missingInput or mic.signalUnavailable
+ local muted=input and input.Parent and input.Muted
+ if not denied and not muted and mic.ready then return nil end
+ local inactive=input and input.Parent and input.Active==false and mic.inactiveSince and os.clock()-mic.inactiveSince>=2
+ local missing=data.voiceEligible and (muted or inactive or mic.missingInput or mic.signalUnavailable
   or mic.eligible==false and mic.checkPending==false)
  if not denied and not missing then return nil end
  local quests=data.quests
  local available=data.availableQuests
- for _,id in ipairs(academy.firstSoloQuests) do
+ for _,entry in ipairs(academy.soloTasks) do
+  local id=entry.id
   if not (quests and quests[id] and quests[id].claimed) then
-   return available and available[id] and id or "mar"
+   return available and available[id] and id or entry.resident
   end
  end
- return nil
+ return "setup"
 end
-academy.firstSoloQuests={"garden","beach"}
 function academy.useIdleOffer(source)
  local choice=academy.idleOffer
  -- Do not act on a different offer if voice or quest state changed mid-tap.
  if choice~=academy.idleChoice() then return end
  if choice=="retry" then academy.retryNick(source)
- elseif choice=="mar" then academy.selectGuide("mar","gardens",source)
+ elseif academy.residentStops[choice] then academy.selectGuide(choice,academy.residentStops[choice].area,source)
+ elseif choice=="setup" then toggleTab("Settings",true)
  elseif choice then toggleTab("Quests",true,choice)
  else academy.selectGuide("place","training",source) end
 end
@@ -2937,6 +2979,13 @@ function academy.trainingGuideCue(status,short,voiceCooldown,shielded)
   and academy.trainingReachSelection==selection and academy.trainingReachCharacter==p.Character) then return nil end
  return academy.trainingArrival(ready,short,voiceCooldown,shielded)
 end
+function academy.walkupHint(voiceCooldown,shielded)
+ local fighter=academy.walkupFighter
+ if not fighter or academy.guideSelection or data.activeQuest or academy.idleOffer
+  or not data.micReady or not fighter.Parent or academy.walkupCharacter~=p.Character
+  or fighter:GetAttribute("ResidentActive")~=true then return nil end
+ return academy.trainingArrival(true,true,voiceCooldown or 0,shielded)
+end
 academy.bossArrivalVoiceText={
  ["BEAM COOLDOWN"]={"Wait for beam cooldown","Wait","Beam cooldown"},
  ["BEAM UNAVAILABLE"]={"Check the Beams button","Beams","Check Beams"},
@@ -3001,9 +3050,10 @@ function academy.bossGuideArrival(id,serverNow,voiceCooldown,shielded,voiceActiv
  return "Boss unavailable","No boss"
 end
 function academy.questGuideArrival(selection)
- if selection.kind=="mar" then
-  if academy.marPosition then return "Talk to Mar Soler","Talk Mar" end
-  return "Look for Mar Soler","Find Mar"
+ local stop=academy.residentStops[selection.kind]
+ if stop then
+  if academy.residentPosition then return "Talk to "..stop.name,"Talk "..stop.short end
+  return "Look for "..stop.name,"Find "..stop.short
  end
  if selection.kind~="quest" or selection.id~=data.activeQuest then return end
  if selection.id=="garden" then return "Use the Water prompt","Water" end
@@ -3058,7 +3108,7 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
   local _,hold,tight=academy.portalPromptHint()
   return "Clear guide\n"..hold,tight
  end
- if status=="Arrived" and selection.kind=="mar" then
+ if status=="Arrived" and academy.residentStops[selection.kind] then
   local arrival,short=academy.questGuideArrival(selection)
   return "Clear guide\n"..arrival,short
  end
@@ -3069,6 +3119,13 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
  end
  return heading.."\nClear guide"
 end
+academy.shortCues={
+ ["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
+ ["CHECK BEAMS"]="Beams",["QUESTS → MAR"]="Quests",["TAP BEAMS"]="Tap ON",["E · BEAMS"]="E key",["RB/R1 · BEAMS"]="RB/R1",
+ ["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",["FINISH DODGE"]="Dodge",["KNOCKDOWN"]="Down",
+ ["MOVE OR DODGE"]="Dodge",["KEEP AIMING"]="Aim",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer",
+ ["AIM & SPEAK"]="Aim\nSpeak",
+}
 function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielded,voiceActive)
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
@@ -3076,12 +3133,21 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
  if academy.idleOffer then
   if academy.idleOffer=="retry" then
    objective.Text=limited and "RETRY\nNick" or academy.nickRetryText(true)
-  elseif academy.idleOffer=="mar" then
-   objective.Text=limited and "No mic\nGUIDE\nMar" or "No mic\nGUIDE TO MAR"
+  elseif academy.idleOffer=="setup" then
+   objective.Text=limited and "Solo ✓\nMic help" or "Solo tasks done\nVoice settings"
+  elseif academy.residentStops[academy.idleOffer] then
+   local name=academy.residentStops[academy.idleOffer].short
+   objective.Text=limited and "Solo\nGUIDE\n"..name or "Mic optional\nFind "..name
   else
-   local taskName=academy.idleOffer=="garden" and "Garden" or "Beach"
-   objective.Text=limited and "No mic\nQUEST\n"..taskName or "No mic\n"..taskName.." quest"
+   local taskName=academy.soloLabels[academy.idleOffer]
+   objective.Text=limited and "Solo\nQUEST\n"..taskName or "Mic optional\n"..taskName.." quest"
   end
+  return
+ end
+ if academy.walkupCue and not data.activeQuest and not academy.guideSelection then
+  local cue=academy.walkupCue
+  if limited then cue=academy.shortCues[cue] or "Wait" end
+  objective.Text=cue.."\nGUIDE"
   return
  end
  local text,routeShort,questCue=academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
@@ -3089,10 +3155,7 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
  elseif limited and routeShort then text="CLEAR\n"..routeShort
  elseif limited then
   local headline,detail=string.match(text,"([^\n]+)\n(.*)")
-  local shortTitle=({["VIEW QUEST"]="QUEST",["FOLLOW GUIDE"]="GUIDE",["FIGHTER RESTING"]="RESTING",["HIT TO SPAR"]="SPAR",["SPARRING PAD"]="SPAR",
-   ["CHECK BEAMS"]="Beams",["QUESTS → MAR"]="Quests",["TAP BEAMS"]="Tap ON",["E · BEAMS"]="E key",["RB/R1 · BEAMS"]="RB/R1",["SPAWN SHIELD"]="Shield",["COOLDOWN"]="Wait",["GO QUIET"]="Quiet",
-   ["FINISH DODGE"]="Dodge",["KNOCKDOWN"]="Down",["MOVE OR DODGE"]="Dodge",
-   ["KEEP AIMING"]="Aim",["BEAM STARTING"]="Starting",["KEEP SPEAKING"]="Speak",["MOVE CLOSER"]="Closer"})[headline]
+  local shortTitle=academy.shortCues[headline]
   local progress,seconds=detail:match("^(%d+/%d+) · (%d+s)$")
   if headline=="VIEW QUEST" and seconds then text=progress.."\n"..seconds
   elseif academy.guideSelection and (not data.activeQuest or academy.hideQuestHUD or academy.compactMarGuide()) then
@@ -3133,7 +3196,7 @@ end
 function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  local w,h=viewport.X,viewport.Y
  local cross=touch and h>w and aimGui and aimGui.AbsolutePosition and aimGui.AbsolutePosition.Y+aimGui.AbsoluteSize.Y*.5-gui.AbsolutePosition.Y
- local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160,cross)
+ local x,y,width,height,canShare,centerTracker=academy.trackerLayout(viewport,touch,trackerY or 160,cross,data.activeQuest~=nil)
  -- Keep the shoulder lane clear without wrapping the longest quest step (243 px + padding).
  local phoneTracker=touch and w>=640 and w>h and not centerTracker and Config.CompactCity
  if phoneTracker and data.activeQuest and h<540 then
@@ -3187,11 +3250,12 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
 end
 academy.guideMenu=function(compact)
  local selection=academy.guideSelection
+ if not selection or not academy.guideTarget then return end
  local revision=renderRevision
  local c=card(compact and 60 or 110)
  if compact then c.LayoutOrder=-2 end
  local target=academy.guideTarget
- local heading=label(c,target and ((compact and "GUIDING\n" or "GUIDING: ")..target.label) or "Choose a guide below. Nothing is selected automatically.",
+ local heading=label(c,(compact and "GUIDING\n" or "GUIDING: ")..target.label,
   UDim2.new(1,compact and -104 or -28,0,48),UDim2.fromOffset(14,6),14,gold)
  if compact then heading.TextTruncate=Enum.TextTruncate.AtEnd end
  button(c,"ClearGuide",compact and "CLEAR" or "CLEAR GUIDE",UDim2.fromOffset(compact and 76 or 140,44),
@@ -3201,8 +3265,16 @@ academy.guideMenu=function(compact)
   end)
 end
 -- On landscape phones the left rail may have no room above touch controls.
-function academy.trackerLayout(viewport,touch,defaultY,cross)
+function academy.portraitRail(w,h,touch)
+ return touch and w>=310 and w<388 and h>=500
+end
+function academy.trackerLayout(viewport,touch,defaultY,cross,active)
  local w,h=viewport.X,viewport.Y
+ -- One column below the 78px status card, one for the 64px shortcuts.
+ -- Keep the centre free for aim even when the tester launcher is visible.
+ if academy.portraitRail(w,h,touch) then
+  return 14,148,math.min(w-100,242),active and 56 or 50,true
+ end
  -- Reserve the 24px reticle, two pixels of clearance and a compact
  -- two-line target card above the portrait action cluster.
  if cross and defaultY<cross+14 and defaultY+50>cross-14 and math.ceil(cross+14)+50+38<=h-195 then
@@ -3279,6 +3351,7 @@ function academy.starterCoinAction(data)
 end
 local function menuKey()
  local fields
+ if selected=="Home" then return "Home:"..tostring(data.level)..":"..tostring(data.xp)..":"..tostring(data.coins)..":"..tostring(data.sound) end
  if selected=="Screams" then fields={level=data.level,sound=data.sound,amplifier=data.amplifierEquipped,megaphone=data.megaphoneEquipped,signalDeck=data.signalDeckPass,gear=data.gearMultiplier,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,short=gui.AbsoluteSize.Y<440}
  elseif selected=="Quests" then fields={quests=data.quests,active=data.activeQuest,attempt=data.questAttempt,available=data.availableQuests,navigation=data.questNavigation,challenges=data.combatChallenges,level=data.level}
  elseif selected=="Rewards" then fields={day=math.floor(workspace:GetServerTimeNow()/86400),claim=p:GetAttribute("StagedDailySignalDay"),streak=p:GetAttribute("DailySignalStreak"),level=data.level,capXP=data.level==Config.MaxLevel-1 and data.xp or nil,testing=data.testSession,height=gui.AbsoluteSize.Y,width=gui.AbsoluteSize.X,mode=remotes:GetAttribute("DailySignalMode"),coins=data.coins,saving=data.savingAvailable,delayed=data.savingDelayed}
@@ -3330,6 +3403,21 @@ render=function()
  end
  for _,c in ipairs(content:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
  for name,b in pairs(tabs) do b.BackgroundColor3=name==selected and Color3.fromRGB(38,93,200) or Color3.fromRGB(30,48,80) end
+ if academy.deck then
+  local home=selected=="Home"
+  academy.deck.root.Visible=home
+  content.Visible=not home
+  academy.homeButton.Visible=not home and selected~="Rewards"
+  for _,tab in pairs(tabs) do tab.Visible=not home and selected~="Rewards" end
+  if home then
+   title.Text=Config.ResonanceLayout and "RESONANCE HALL" or "NEXUS CITY"
+   subtitle.Text="Choose your next move"
+   academy.deck:Progress(data,Config)
+   if not sameTab then academy.deck.root.CanvasPosition=Vector2.zero end
+   if academy.gamepad and not sameTab then GuiService.SelectedObject=academy.deck.first end
+   return
+  end
+ end
  if selected=="Shop" then
   title.Text="PASS SHOP";subtitle.Text="Permanent unlocks and 30-minute boosts"
   local function jump(to,source)
@@ -4035,7 +4123,8 @@ function conversationView.layout(viewport)
 end
 showConversation=function(info)
  academy.testLauncherBlocked=true;if academy.hideMiniMapForMenu then academy.hideMiniMapForMenu() end;academy.refreshTestLauncher();cancelCapture();closeMenu();if devPanel then devPanel.Visible=false end
- if info.name=="Mar Soler" and academy.guideSelection and academy.guideSelection.kind=="mar" then academy.clearGuide() end
+ local guidedResident=academy.guideSelection and academy.residentStops[academy.guideSelection.kind]
+ if guidedResident and info.name==guidedResident.name then academy.clearGuide() end
  conversationRevision+=1;local revision=conversationRevision
  conversationNPC=info.npc;conversationUntil=os.clock()+20;conversationName.Text=info.name
  for _,child in ipairs(conversationList:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
@@ -4401,6 +4490,14 @@ connectClient(UIS.InputBegan,function(input,processed)
  end
  if inputType and string.match(inputType.Name,"^Gamepad%d+$") then
   if not windowFocused then return end
+  -- Right stays reserved for an owned board. Never steal navigation from a
+  -- focused control or act on a hidden or stale tracker.
+  if k==Enum.KeyCode.DPadRight and not data.echoBoardPass and not GuiService.SelectedObject
+   and tracked.Visible and academy.trainingGuideButton.Visible and academy.canGuideTraining()
+   and not modal.Visible and not devPanel.Visible and not conversationPanel.Visible then
+   academy.useIdleOffer(academy.trainingGuideButton)
+   return
+  end
   if k==Enum.KeyCode.DPadUp and academy.gift and academy.gift.Visible and not GuiService.SelectedObject then buttonFeedback.play("DailyGift");academy.openDaily()
   elseif k==Enum.KeyCode.DPadDown and academy.invite and academy.invite.Visible and not GuiService.SelectedObject then
    buttonFeedback.play("InviteFriend");academy.openInvite()
@@ -4547,6 +4644,7 @@ do
     GuiService.SelectedObject=visibleSelection(preview,active) and preview or commands.XP
    elseif active==modal then
     local tab=selected=="Rewards" and content:FindFirstChild("ClaimDailySignal",true) or tabs[selected]
+    if selected=="Home" then tab=academy.deck.first end
     GuiService.SelectedObject=visibleSelection(tab,active) and tab or modal.Close
    else
     GuiService.SelectedObject=conversationView.close
@@ -4924,10 +5022,12 @@ connectClient(Run.RenderStepped,function(dt)
  local shortTabletStatusRail=academy.shortTabletStatusRail(viewport,touch)
  local routeWidth=touch and viewport.X>=640 and viewport.X>viewport.Y and not trainingTop and academy.guideTarget~=nil
  local layoutChanged=academy.dailyLayout~=(selected=="Rewards") or viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
+  or academy.homeLayout~=(selected=="Home")
   or academy.routeWidthLayout~=routeWidth or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
   or academy.shortTabletStatusLayout~=shortTabletStatusRail or academy.hiddenMiniMapLayout~=(academy.hideHUDMap==true)
  if layoutChanged then
   academy.dailyLayout=selected=="Rewards"
+  academy.homeLayout=selected=="Home"
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
   academy.routeWidthLayout=routeWidth
   academy.trainingTopLayout=trainingTop
@@ -4995,24 +5095,29 @@ connectClient(Run.RenderStepped,function(dt)
 
  updateTouchControls(UIS.TouchEnabled and not gameplayVisible)
  academy.idleOffer=academy.idleChoice()
+ academy.walkupCue=academy.walkupHint(voiceCooldown,protectionRemaining>0)
+ local trackerAction="GUIDE"
  if academy.idleOffer=="retry" then
   tracked.Text=academy.nickRetryText(false)
-  academy.trainingGuideButton.Text=UIS.PreferredInput==Enum.PreferredInput.KeyboardAndMouse and "RETRY [R]" or "RETRY"
+  trackerAction=UIS.PreferredInput==Enum.PreferredInput.KeyboardAndMouse and "RETRY [R]" or "RETRY"
+ elseif academy.idleOffer=="setup" then
+  tracked.Text="Solo tasks done\nVoice settings"
+  trackerAction="SETUP"
  elseif academy.idleOffer then
-  local meet=academy.idleOffer=="mar"
-  local goal=meet and "Find Mar" or academy.idleOffer=="garden" and "Water flowers" or "Clean beach"
+  local meet=academy.residentStops[academy.idleOffer]
+  local goal=meet and "Find "..meet.short or academy.soloLabels[academy.idleOffer].." quest"
   tracked.Text="Mic optional\n"..goal
-  academy.trainingGuideButton.Text=meet and "GUIDE" or "QUEST"
+  trackerAction=meet and "GUIDE" or "QUEST"
  else
-  tracked.Text=trackedQuestText
-  academy.trainingGuideButton.Text="GUIDE"
+  tracked.Text=academy.walkupCue and ((data.training or "Rookie").." training\n"..academy.walkupCue) or trackedQuestText
  end
+ academy.trainingGuideButton.Text=academy.gamepad and not data.echoBoardPass and (trackerAction.."\nD-pad →") or trackerAction
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  if os.clock()>=nextResidentUi then
   nextResidentUi=os.clock()+.1
   local residents=game:GetService("CollectionService"):GetTagged("CityResident")
   talkTarget=refreshResidentLabels(root,workspace.CurrentCamera,residents)
-  academy.refreshMarGuide(root,residents)
+  academy.refreshResidentGuide(root,residents)
   academy.refreshTrainingGuide(root,residents)
  end
  local confirmed=hitFeedback:Read(os.clock())
@@ -5195,6 +5300,19 @@ connectClient(Run.RenderStepped,function(dt)
   content.Position=UDim2.fromOffset(20,tabY+rows*50+4);content.Size=UDim2.new(1,-40,1,-(tabY+rows*50+18))
  end
  for _,tab in pairs(tabs) do tab.Visible=not academy.dailyLayout end
+ if academy.deck then
+  local home=selected=="Home"
+  local inset=(home or academy.dailyLayout) and 22 or 60
+  title.Position=UDim2.fromOffset(inset,shortLandscape and 4 or 15)
+  title.Size=UDim2.new(1,-inset-64,0,36)
+  academy.homeButton.Position=UDim2.fromOffset(8,shortLandscape and 0 or 10)
+  academy.deck:Layout(width,menuHeight)
+  if home then
+   for _,tab in pairs(tabs) do tab.Visible=false end
+   subtitle.Visible=menuHeight>=470
+   subtitle.Size=UDim2.new(1,-44,0,24)
+  end
+ end
  if academy.dailyLayout then
   local daily=academy.DailyRewards.Metrics(viewport)
   local y=daily.header
@@ -5218,6 +5336,7 @@ connectClient(Run.RenderStepped,function(dt)
  local miniLayout=(academy.hideMap or academy.hideHUDMap) and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
  local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)
  local compactTestWidth=touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)
+ if academy.portraitRail(viewport.X,viewport.Y,touch) then compactTestWidth=64 end
  -- Leave the Rally Point sign visible at spawn. Notices retain the larger reserved lane.
  if touch and academy.hideMap and viewport.X>viewport.Y and viewport.Y<540 then compactTestWidth=48 end
  -- On tester phones stack the two launchers in one narrow column so the
@@ -5249,7 +5368,10 @@ connectClient(Run.RenderStepped,function(dt)
   and (viewport.Y<158 or (viewport.X<530 and viewport.Y<260))
  local touchStatusWidth=academy.phoneBossRail and 242 or academy.packedTouchActions and math.min(218,academy.touchActionRail-14)
  -- Reserve the right column for Daily (64 px, 14 px inset, 8 px gap).
- if viewport.X>=310 and viewport.X<342 then
+ if academy.portraitRail(viewport.X,viewport.Y,touch) then
+  hud.Position=UDim2.fromOffset(14,64)
+  touchStatusWidth=math.min(242,viewport.X-100)
+ elseif viewport.X>=310 and viewport.X<342 then
   touchStatusWidth=math.min(touchStatusWidth or 218,viewport.X-100)
  end
  academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth or (compactDesktop and math.min(218,viewport.X-296) or nil))
@@ -5264,6 +5386,7 @@ connectClient(Run.RenderStepped,function(dt)
  academy.guideMayUseTracker=canShare==true
  tracked.Position=UDim2.fromOffset(trackerX,trackerTop)
  tracked.Size=UDim2.fromOffset(trackerWidth,trackerHeight)
+ tracked.TextSize=trackerHeight==56 and 12 or 13
  local meterWidth,meterHeight=academy.VoiceReactor.Layout(viewport.X,touch,viewport.Y)
  local slimMeter=centerTracker and viewport.Y>=315
  meter.RecentAmplitude.Visible=not slimMeter
@@ -5293,6 +5416,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  end
  academy.placeActions(viewport,touch,gameplayVisible,layoutChanged)
+ if modal.Visible and selected=="Home" then academy.deck:Step(os.clock(),platformReducedMotion or data.settings.reducedShake) end
  hud.Visible=gameplayVisible;controls.Visible=gameplayVisible
  -- Keep the fight readable without hiding a running quest deadline.
  local combatQuest=data.activeQuest=="arena" or data.activeQuest=="dodge" or data.activeQuest=="crowd" or data.activeQuest=="practice_beams" or data.activeQuest=="arena_assist"
@@ -5307,6 +5431,7 @@ connectClient(Run.RenderStepped,function(dt)
  local guideUsesTracker=false
  do
   local x,y,w,h,compact=academy.guideLayout(viewport,touch,tracked.Position.Y.Offset)
+  if not data.activeQuest and academy.portraitRail(viewport.X,viewport.Y,touch) then x=nil end
   if not x and academy.guideMayUseTracker and not data.activeQuest and showQuest then
    -- The selected route takes the idle objective's lane only while it needs it.
    x,y=tracked.Position.X.Offset,tracked.Position.Y.Offset
@@ -5359,7 +5484,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  tracked.Visible=not academy.hideQuestHUD and not academy.shortObjective and gameplayVisible and tracked.Text~="" and showQuest and not Config.ResonanceLayout
   and not (guideUsesTracker and academy.guidePanel.Visible)
-  and not (academy.guidePanel.Visible and not data.activeQuest and academy.guideSelection and academy.guideSelection.kind=="mar")
+  and not (academy.guidePanel.Visible and not data.activeQuest and academy.guideSelection and academy.residentStops[academy.guideSelection.kind])
  zone.Visible=gameplayVisible and (not academy.hideSafeStatus or academy.zoneWarning)
  academy.trainingGuideButton.Visible=tracked.Visible and not devPanel.Visible and academy.canGuideTraining()
  local now=workspace:GetServerTimeNow();local protected=math.max(0,(p:GetAttribute("ProtectionEnds") or 0)-now)

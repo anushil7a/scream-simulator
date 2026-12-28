@@ -305,7 +305,10 @@ function Service.new(parent,callbacks)
     local edgeColor=laneEdgeColors[strike.style]
     local fillAlpha=strike.kind=="Melee" and .27 or .45
     for ordinal,shape in ipairs(strike.shapes) do
-     local pos=b.center+Vector3.new(shape.x,.5,shape.z)
+     -- These two flat stages end at center.Y. Seat their opaque warning
+     -- inlays 0.09 studs above the deck so they don't cut through boots.
+     local flatDeck=b.spec.id=="typhon" or b.spec.id=="conductor"
+     local pos=b.center+Vector3.new(shape.x,flatDeck and .03 or .5,shape.z)
      local size=shape.kind=="disk" and Vector3.new(.12,shape.radius*2,shape.radius*2) or Vector3.new(shape.width,.12,shape.length)
      local marker=part(warning,"Hazard",size,pos,Color3.fromRGB(table.unpack(b.spec.color)))
      marker:SetAttribute("BossMarkerIndex",ordinal)

@@ -481,8 +481,8 @@ local function syncVfx(rig,origin,finish,dir,length,width,distance,spec,suppress
 end
 -- A blade is two tapered, untextured ribbons sharing a shoulder. Coordinates
 -- are (fraction along the cast, radius in beam widths, angle in degrees).
--- The tips meet the shaft at different depths, so a side view reads the same
--- attack as a firing view. The first tier has only the needle-like core.
+-- The tips meet the shaft at different depths. The starter spends its ten
+-- existing pulse strokes on a split wake instead of adding any blade ribbons.
 local function blade(a,b,c,reach,angle,sweep,weight)
  return {start=a,peak=b,tip=c,reach=reach,angle=math.rad(angle),sweep=math.rad(sweep),weight=weight}
 end
@@ -490,14 +490,14 @@ local plumes={
  -- Phase speed, axial travel, roll, then the blades in firing order.
  [0]={speed=5,travel=0,roll=0},
  -- Echo: one lifted, trailing barb. Harmonics: two offset rising beats.
- {speed=4,travel=.11,roll=.12,blade(.19,.38,.51,.29,90,0,.082)},
- {speed=6,travel=.07,roll=.17,blade(.12,.23,.39,.30,69,-22,.076),blade(.45,.56,.72,.30,109,22,.076)},
+ {speed=4,travel=.15,roll=.54,blade(.13,.43,.64,.28,94,-47,.104)},
+ {speed=6,travel=.09,roll=.27,blade(.10,.27,.42,.31,65,-32,.082),blade(.41,.62,.79,.29,116,42,.106)},
  -- Quake opens into two outstretched prongs with swept-back points.
  {speed=4.6,travel=.048,roll=.14,blade(.19,.65,.46,.38,45,-23,.135),blade(.19,.65,.46,.38,225,23,.135)},
  -- Storm: an asymmetric zig-zag. The second spear comes back against the first.
  {speed=8,travel=.065,roll=.19,blade(.14,.41,.34,.36,70,35,.098),blade(.36,.58,.85,.34,-100,-32,.135)},
  -- Nova: the three edges of a star open from one neck toward the impact.
- {speed=3.7,travel=.052,roll=.34,blade(.34,.76,.59,.40,90,11,.146),blade(.34,.76,.59,.40,210,11,.146),blade(.34,.76,.59,.40,330,11,.146)},
+ {speed=3.7,travel=.084,roll=.38,blade(.23,.75,.54,.40,90,37,.146),blade(.29,.70,.52,.38,210,29,.128),blade(.26,.80,.63,.40,330,44,.136)},
  -- Solar: a scythe and its shorter, counterweighted return.
  {speed=4.5,travel=.055,roll=.31,blade(.10,.42,.86,.38,120,-85,.16),blade(.23,.58,.82,.33,-54,70,.08)},
  -- Prism: three skew facets wind round a hollow triangular cross section.
@@ -515,11 +515,13 @@ local plumes={
 -- Confirmed damage only. Change the shape of the eight existing paired marks,
 -- never their lifetime, contact plane or the open space inside the reticle.
 local strikes={
- {points=1,axis=1.57,turn=.09}, {points=2,axis=.9,turn=-.16},
- {points=2,axis=0,turn=.32}, {points=2,axis=-.75,turn=-.42},
- {points=3,axis=1.57,turn=.19}, {points=1,axis=2.5,turn=-.53},
- {points=3,axis=.3,turn=.58}, {points=4,axis=.4,turn=-.41},
- {points=3,axis=1.57,turn=-.25}, {points=4,axis=0,turn=.65},
+ -- A short paired split, swept echo, then a pair of crossing beats.
+ [0]={points=2,axis=1.57,turn=.12,split=true},
+ {points=1,axis=1.57,turn=.33}, {points=2,axis=.9,turn=-.27,split=true},
+ {points=2,axis=0,turn=.42}, {points=2,axis=-.75,turn=-.46,split=true},
+ {points=3,axis=1.57,turn=.29}, {points=1,axis=2.5,turn=-.53},
+ {points=3,axis=.3,turn=.58}, {points=4,axis=.4,turn=-.41,split=true},
+ {points=3,axis=1.57,turn=-.25}, {points=4,axis=0,turn=.65,split=true},
 }
 local function newEdge(anchor)
  local a,b=Instance.new("Attachment"),Instance.new("Attachment")
@@ -578,15 +580,33 @@ local function syncPlume(vfx,tier,length,width,age,tint,visible,spread,sideView)
  -- Coordinate in the start anchor. Negative Z follows the accepted ray.
  for i,cut in ipairs(spec) do
   local phase=time-cut.peak*9
-  local flex=.92+.08*math.sin(phase)
+  -- Flash down one flank, then fan out. Keep a stable hinge and slide
+  -- the tapered return along the ray instead of scaling a rigid outline.
+  local stroke=.5+.5*math.sin(phase)
+  local flex=.84+.16*stroke
   local shift=spec.travel*math.sin(phase)
   local direction=(spec.spin or 0)*age*(i>2 and -1 or 1)+cut.angle+spec.roll*wave
+  if tier==5 then
+   -- Nova: three staggered petals close, then snap open together.
+   local bloom=(.5+.5*math.sin(time-.23*i))^3
+   flex=.54+.46*bloom
+   direction+=.64*(1-bloom)
+   shift=spec.travel*(2*bloom-1)
+  elseif tier==9 then
+   -- The central tine stays tall while the outer two sweep apart.
+   if i==2 then flex=.93+.07*stroke
+   elseif i==1 or i==3 then direction+=(i==1 and 1 or -1)*.39*stroke end
+  elseif tier==10 then
+   -- Keep the opposed winding directions, pass weight between them.
+   flex=.90+.1*math.cos(phase+(i>2 and math.pi or 0))
+  end
   local radius=reach*cut.reach*flex
   local corner=Vector3.new(math.cos(direction)*radius,math.sin(direction)*radius,-length*(cut.peak+shift))
-  local heel=direction-cut.sweep
+  local heel=direction-cut.sweep*(.74+.26*math.cos(phase))
   local foot=Vector3.new(math.cos(heel),math.sin(heel),0)*(radius*math.abs(cut.sweep)*.27)
    +Vector3.new(0,0,-length*(cut.start+shift*.5))
-  local tip=Vector3.new(0,0,-length*(cut.tip+shift*.6))
+  local pinch=.052*math.sin(phase-1.4)*(cut.tip>cut.peak and 1 or -1)
+  local tip=Vector3.new(0,0,-length*math.clamp(cut.tip+shift*.6+pinch,.06,.975))
   local back,front=edges[i*2],edges[i*2+1]
   local weight=thickness*cut.weight*(.57+.43*spread)*flex
   back.Attachment0.Position=corner;back.Attachment1.Position=foot;back.Width0=weight
@@ -650,6 +670,32 @@ local function line(rig,a,b,thickness,color,alpha,material,kind,shape)
  local direction=delta/length
  draw(rig,shape or Enum.PartType.Cylinder,Vector3.new(length,thickness,thickness),
   CFrame.lookAt((a+b)*.5,b,math.abs(direction.Y)>.98 and Vector3.zAxis or Vector3.yAxis)*CFrame.Angles(0,math.pi/2,0),color,alpha,material,kind)
+end
+-- A dart peeling backwards into two swept ink strokes. The forward point
+-- travels down the shaft. Its broken tails turn through the firing view.
+local function starterWake(rig,origin,dir,right,up,length,width,age,color)
+ local travel=(age*.96)%1
+ local open=math.sin(travel*math.pi)
+ local depth=math.min(length*.26,width*1.35)
+ local reach=math.min(width*.197,length*.072)
+ local nose=origin+dir*(depth+travel*(length-depth)*.96)
+ local roll=.87+.56*math.sin(age*3.15)
+ local lift=right*math.cos(roll)+up*math.sin(roll)
+ local drift=up*math.cos(roll)-right*math.sin(roll)
+ for sign=-1,1,2 do
+  local side=lift*(reach*sign*(sign==1 and 1 or .69))
+  local previous=nose
+  for i=1,5 do
+   local u=i*.2
+   local point=nose-dir*(depth*u*(sign==1 and 1 or .77))
+    +side*(if i<=2 then u*2.5 else 1.42-u*1.05)
+    +drift*(reach*.35*math.sin(age*5+u*4)*u)
+   local taper=1-math.abs(i-2)*.25
+   local thickness=math.min(.136,reach*.21)*taper
+   line(rig,previous,point,thickness,color,1-open*(.32+.46*taper),Enum.Material.Neon,nil,Enum.PartType.Block)
+   previous=point
+  end
+ end
 end
 local function sonicCollar(rig,origin,dir,right,up,length,width,age,color,spec)
  -- Single and paired open waves use the early tiers' collar and filament slots.
@@ -886,22 +932,35 @@ local function newShaft(anchor)
  shaft.body.Segments=14
  return shaft
 end
--- Cache a moving pair of crests. The first and last keys soften the muzzle
--- and the point where the core narrows, even with motion turned off.
+-- Each unlock has its own moving current, independent of imported textures.
+-- Profile columns: speed, spacing, focus, trailing echo, internal taper sweep.
+-- Contrasts include a single dart, a syncopated double, serrated fork,
+-- close triplet, rolling wave, and a late counter-current for the finale.
+local tides={
+ [0]={1.42,1.06,5,0,.22}, {1.12,1.35,4,.48,.18}, {1.62,2.12,3,.30,.23},
+ {1.83,2.65,5,.40,.14}, {2.23,3.22,5,.16,.21}, {1.38,1.68,2,.54,.24},
+ {1.13,1.21,2,0,.19}, {1.95,2.8,3,.28,.18}, {1.18,2.04,2,.45,.21},
+ {1.78,3.08,4,.12,.23}, {1.58,1.86,3,.62,.25},
+}
 local currents={}
-local function flow(phase)
+local function flow(phase,tier)
  local frame=math.floor(phase*24)
- if not currents[frame] then
+ local key=frame+24*tier
+ if not currents[key] then
+  local tide=tides[tier]
   local keys={}
   for i=0,14 do
    local f=i/14
-   local crest=.5+.5*math.cos((f*2.15-frame/24)*math.pi*2)
-   local opacity=(.035+.59*crest^3)*math.min(1,f*6.1,(1-f)*4.1)
+   local theta=(f*tide[2]-frame/24)*math.pi*2
+   local main=(.5+.5*math.cos(theta))^tide[3]
+   local echo=if tier==10 then f*14+frame/24*math.pi*2 else theta+2.5
+   local crest=math.max(main,tide[4]*(.5+.5*math.cos(echo))^4)
+   local opacity=(.035+.59*crest)*math.min(1,f*6.1,(1-f)*4.1)
    keys[i+1]=NumberSequenceKeypoint.new(f,1-opacity)
   end
-  currents[frame]=NumberSequence.new(keys)
+  currents[key]=NumberSequence.new(keys)
  end
- return currents[frame]
+ return currents[key]
 end
 local function syncShaft(rig,origin,dir,length,age,quiet,thin,viewer)
  local shaft=rig.shaft
@@ -920,10 +979,13 @@ local function syncShaft(rig,origin,dir,length,age,quiet,thin,viewer)
  local offset=viewer-origin
  local headOn=offset:Dot(offset)-offset:Dot(dir)^2<(diameter*1.35)^2
  local moving=not (quiet or thin or headOn) and length>diameter*1.5
- local phase=age*(1.3+Style.Tier(rig.level)*.044)%1
+ local tier=Style.Tier(rig.level)
+ local tide=tides[tier]
+ local phase=age*tide[1]%1
  local alpha=if headOn then .71 elseif moving then .53 else .46
- if shaft.alpha~=alpha then
-  if not moving then shaft.body.Transparency=flow(.35) end
+ if shaft.alpha~=alpha or shaft.tier~=tier then
+  shaft.tier=tier
+  if not moving then shaft.body.Transparency=flow(.35,tier) end
   shaft.tip.Transparency=NumberSequence.new(.985,.94)
   -- Roblox can sort the two translucent ribbons on opposite sides of
   -- the lightning. Hide both cut edges inside a feathered overlap.
@@ -944,9 +1006,9 @@ local function syncShaft(rig,origin,dir,length,age,quiet,thin,viewer)
  shaft.tip.Attachment1.WorldPosition=origin+dir*length
  -- The bright body is a pair of intersecting tapers. Its widest point
  -- sweeps along the shot. Only narrow wave crests light up the full edge.
- if moving then shaft.body.Transparency=flow(phase) end
- local rhythm=if moving then math.sin(age*(5.1+Style.Tier(rig.level)*.21)) else 0
- local peak=.46+.18*rhythm
+ if moving then shaft.body.Transparency=flow(phase,tier) end
+ local rhythm=if moving then -math.cos(phase*math.pi*2) else 0
+ local peak=.46+tide[5]*rhythm
  local hot=diameter*(.87+.11*rhythm)
  local blend=.09
  shaft.flare.Attachment0.WorldPosition=origin+dir*(length*(peak-blend))
@@ -1124,7 +1186,12 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     sonicFork(rig,origin,dir,right,up,length,width,launchScale,age,color,spec)
     semanticCollarEnd=rig.used
    end
-   for ring=1,spec.waveSegments and 0 or spec.rings do
+   local dart=tier==0 and ownCast and length>=width*1.5
+   if dart then
+    starterWake(rig,origin,dir,right,up,length,width,age,color)
+    semanticCollarEnd=rig.used
+   end
+   for ring=1,(spec.waveSegments or dart) and 0 or spec.rings do
     local travel=(age*(.6+tier*.025)+ring/spec.rings)%1
     local lead=math.min(length*.18,width*.72)
     local tail=math.min(length*.10,width*.46)
@@ -1292,8 +1359,20 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
     local from=center+radial*inner;local to=center+radial*extent
     if strike then
      local curl=strike.turn*(1-.6*ease)
-     if tier==10 and i%2==0 then curl=-curl end
-     local reach=.74+.26*math.cos((angle-strike.axis)*strike.points)
+     if strike.split and i%2==0 then curl=-curl end
+     local ray=math.cos((angle-strike.axis)*strike.points)
+     local reach=.64+.36*ray
+     -- A three-ray breakout at 50, a high central plume at 90, and
+     -- opposing hooks at 100. Keep the damage centre open throughout.
+     if tier==5 then
+      reach=if i==2 or i==5 or i==8 then 1 else .32
+      curl*=reach
+     elseif tier==9 then
+      reach=if i==2 or i==3 then 1 elseif i==1 or i==4 then .62 else .3
+      curl*=if i<=2 or i>=7 then 1 else -1
+     elseif tier==10 then
+      reach=if i%2==0 then .55+.35*ease else 1
+     end
      local tip=angle+curl
      to=center+(contactRight*math.cos(tip)+contactUp*math.sin(tip))*(inner+(extent-inner)*reach)
     end

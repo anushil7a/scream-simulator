@@ -150,14 +150,20 @@ local function scenario(hall,delay)
    for _,v in water do
     assert(v.SoundGroup==group and v.Parent.Position==vector.zero and not v.Parent.dead and v.Volume>=0)
    end
-   assert(bed.plays==1 and bed.Volume<=.115001 and drops.Volume<=.011001,"water budget")
-   if i>60 then assert(bed.Volume>.114,"pulsing bed") end
+   assert(bed.plays==1 and bed.Volume<=.080001 and drops.Volume<=.008001,"water budget")
+   if i>60 then assert(bed.Volume>.079,"pulsing bed") end
    if drops.plays~=plays then
     assert(i-last>=108,"periodic splash pulse")
     last=i;plays=drops.plays
    end
   end
   assert(plays>=3 and plays<=9,"water details stalled")
+  player.BossAudioVoiceActive=true
+  for i=1,24 do step(.05) end
+  assert(bed.Volume<.034 and drops.Volume<=.0034,"spillways masked speech")
+  player.BossAudioVoiceActive=false
+  for i=1,42 do step(.05) end
+  assert(bed.Volume>.079 and bed.plays==1,"fountain failed to recover")
   for x=1,63 do
    local before=bed.Volume
    player.Character.HumanoidRootPart.Position=pool+vector.create(-x,0,0)

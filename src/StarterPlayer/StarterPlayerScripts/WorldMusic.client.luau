@@ -81,10 +81,14 @@ clock=run.Heartbeat:Connect(function(dt)
  local muted=mode=="OFF" or player:GetAttribute("BossAudioSuppressed")~=false
  if muted then track.Volume=0;return end
  local ceiling=mode=="NORMAL" and .12 or .055
- local target=ceiling*(speechHold>0 and .30 or combatHold>0 and .56 or 1)
+ -- A firing beam and a personal tell used to compete at the same score
+ -- level as a lone beam. Reserve space for the taps through the impact.
+ local boss=key=="Overworld" and combatHold>0
+ local underVoice=boss and .21 or .30
+ local target=ceiling*(speechHold>0 and underVoice or boss and .44 or combatHold>0 and .56 or 1)
  -- Clamp immediately for speech and quieter user choices. Shape the
  -- combat attack separately so the first warning has room without a cut.
  local rate=track.Volume>target and 16 or 2.2
- local limit=ceiling*(speechHold>0 and .30 or 1)
+ local limit=ceiling*(speechHold>0 and underVoice or 1)
  track.Volume=math.min(limit,track.Volume+(target-track.Volume)*(1-math.exp(-elapsed*rate)))
 end)

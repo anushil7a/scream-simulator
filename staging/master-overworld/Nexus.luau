@@ -442,6 +442,18 @@ local function finishPavilions(world)
 			trim("Bracket ferrule",v(3.4,.78,3.4),cf*CFrame.new(0,column.Size.Y/2-5.5,0),patina,mat.Metal)
 		end
 		local face=roof.Size.Z/2
+		-- A scalloped fabric valance hangs beneath each court's front beam.
+		-- Keep the open sparring floor and the gable silhouettes intact.
+		local cloth = index%2==0 and rgb(182,66,54) or rgb(16,115,119)
+		local span = roof.Size.X*.72
+		local front = roof.CFrame*CFrame.new(0,-roof.Size.Y/2,face-1.8)
+		trim("Festival rail",v(span+1,.42,.62),front,brass,mat.Metal)
+		for j=-2,2 do
+			local h = j==0 and 5.8 or math.abs(j)==2 and 4.7 or 3.5
+			local flag=front*CFrame.new(j*span/5,-h/2,0)
+			trim("Court valance",v(span/5-.16,h,.18),flag,cloth,mat.Fabric)
+			trim("Gilt hem",v(span/5-.16,.31,.23),flag*CFrame.new(0,.45-h/2,0),brass,mat.Metal)
+		end
 		local deck=roof.CFrame.Position+v(0,roof.Size.Y/2,0)
 		local base=CFrame.new(deck)
 		-- Intersect the lower plane of the pitched roof with the ridge axis.
@@ -468,6 +480,131 @@ local function finishPavilions(world)
 	end
 end
 
+-- The festival spans the planted pockets. The centre stays open for the
+-- crystal, the Rookie sign and the two permanent route emblems at the fork.
+local function festival(root, world)
+	local stage = root.Parent
+	local landmark = world.Map10Finishing.Landmark
+	local north = world.Map10Finishing.North
+	local spine = world.AcademySpine
+	local brass, jade, coral = rgb(231,168,76),rgb(13,104,109),rgb(207,67,58)
+	local saffron, leaf = rgb(255,186,74),rgb(34,113,86)
+	local _,tile = lot(root,"FestivalPaving",-300,-300)
+	local function floor(name,size,position,tint,material,cf)
+		local p=tile(name,size,position,tint,material,false,cf)
+		p.CastShadow=false
+		return p
+	end
+	local function round(name,x,z,d,top,tint,material)
+		local p=floor(name,v(.055,d,d),v(x,top-.0275,z),tint,material,CFrame.Angles(0,0,math.pi/2))
+		p.Shape=Enum.PartType.Cylinder
+	end
+	-- Retain the original plate and all walkable heights. Underlay only:
+	-- the marble and brass stop below the existing mosaic and training paint.
+	world.AcademyPlateau0.Color=rgb(165,158,142)
+	spine.Color=rgb(207,185,146)
+	landmark.LandmarkMosaicField.Color=rgb(56,111,112)
+	landmark.LandmarkMosaicBedding.Color=brass
+	round("Plaza outer rim",0,0,72.2,.108,ink,mat.Slate)
+	round("Plaza band",0,0,71,.153,jade,mat.SmoothPlastic)
+	for i=0,15 do
+		landmark["LandmarkMosaicBorder"..i].Color=brass
+		if i%2==1 then
+			local turn=CFrame.Angles(0,i*math.pi/8,0)
+			floor("Beat stone",v(1.48,.048,1.48),turn*v(0,.302,26.8),ivory,mat.Marble,
+				turn*CFrame.Angles(0,math.pi/4,0))
+		end
+	end
+	-- Leave open seams at both alleys, the Rookie turn and Hall threshold.
+	for _,span in {{-157,-53,1},{-45,-13,1},{15,142,1},{-157,-40,-1},{40,142,-1}} do
+		local x,w,side=(span[1]+span[2])/2,span[2]-span[1],span[3]
+		floor("Promenade edging",v(w,.04,1.2),v(x,.244,40+side*12.36),jade,mat.Slate)
+		floor("Promenade brass",v(w,.04,.24),v(x,.243,40+side*11.43),brass,mat.Metal)
+	end
+	local masts={}
+	for _,side in {-1,1} do
+		local name=side<0 and "West" or "East"
+		local garden=stage[name.." listening garden"]
+		local soil=garden.Underplanting
+		local x,z=soil.Position.X,soil.Position.Z
+		local y=soil.Position.Y+soil.Size.Y/2-32
+		local _,part=lot(root,name.." festival standard",x,z)
+		local cloth=side<0 and coral or jade
+		local trim=side<0 and jade or coral
+		round("Garden apron",x+300,z+300,29,.046,ink,mat.Slate)
+		round("Apron band",x+300,z+300,27.8,.091,brass,mat.Metal)
+		round("Garden paving",x+300,z+300,26.8,.137,rgb(184,160,128),mat.Limestone)
+		local pole=v(-side*3.42,y,6.81)
+		masts[#masts+1]=v(x,32,z)+pole+v(0,27,0)
+		part("Foot",v(1.62,1.1,1.62),pole+v(0,.54,0),ink,mat.Slate,false)
+		part("Festival mast",v(.47,27.35,.47),pole+v(0,13.65,0),cedar,mat.Wood,false)
+		for _,at in {1.16,8.1,24.2,27.12} do
+			part("Ferrule",v(.72,.52,.72),pole+v(0,at,0),brass,mat.Metal,false)
+		end
+		local bar=pole+v(-side*2.61,22,0)
+		part("Banner spar",v(7.8,.42,.52),bar,ink,mat.Wood,false)
+		-- Pleated cloth, split hem and a five-bar concert emblem, facing spawn.
+		for j=-2,2 do
+			local length=12+math.abs(j)*.98
+			local a=bar+v(j*1.04-side*.5,0,0)
+			local shade=cloth:Lerp(ink,j%2*.14)
+			part("Woven panel",v(1.04,length,.12),a+v(0,-length/2,.02),shade,mat.Fabric,false)
+			part("Banner hem",v(1.04,.28,.17),a+v(0,.57-length,.02),brass,mat.Metal,false)
+			local h=({1.8,3.4,6,4.2,2.35})[j+3]
+			part("Rhythm embroidery",v(.49,h,.16),a+v(0,-6,.05),j==0 and saffron or ivory,mat.Fabric,false)
+		end
+		-- Accent the planted corners, leaving the bench and tree trunk clear.
+		for _,sign in {-1,1} do
+			local cluster=v(side*2.7,y,sign*5.7)
+			for j=0,4 do
+				local turn=CFrame.Angles(0,j*2.4+sign,0)
+				local h=1.54+(j%3)*.48
+				local axis=turn*CFrame.Angles(.53,0,0)
+				local base=cluster+turn*v(0,-.16,.34)
+				part("Agave blade",v(.79,h,.57),base+axis*v(0,h/2,0),j%2==0 and leaf or rgb(114,152,70),
+					mat.SmoothPlastic,false,axis,"WedgePart")
+				if j%2==0 then
+					part("Fire lily",v(.82,.96,.82),base+axis*v(0,h-.12,0),j==2 and saffron or coral,
+						mat.SmoothPlastic,false,axis*CFrame.Angles(0,.7,.72))
+				end
+			end
+		end
+	end
+	local _,hang=lot(root,"Festival garland",0,0)
+	local function knot(i)
+		local t=i/14
+		return masts[1]:Lerp(masts[2],t)-v(0,4*t*(1-t)*4.9+32,0)
+	end
+	for i=1,14 do
+		local a,b=knot(i-1),knot(i)
+		local mid=(a+b)/2
+		local frame=CFrame.lookAt(mid,b)
+		local cord=hang("Tension line",v(.13,.13,(b-a).Magnitude+.04),mid,ink,mat.SmoothPlastic,false,frame.Rotation)
+		cord.CastShadow=false
+		if i>=6 and i<=9 then continue end
+		local tint=({jade,coral,brass,coral,jade})[(i-1)%5+1]
+		local length=i%2==0 and 3.72 or 3.04
+		for _,sign in {-1,1} do
+			local tip=frame*v(0,-length/2,sign*.97)
+			hang("Festival pennant",v(.095,length,1.94),tip,tint,mat.Fabric,false,
+				frame.Rotation*CFrame.Angles(0,sign==1 and math.pi or 0,math.pi),"WedgePart")
+		end
+	end
+	local _,light=lot(root,"Plaza lantern",north.NorthPylonCore.Position.X,north.NorthPylonCore.Position.Z)
+	local cy=north.NorthPylonCore.Position.Y-32
+	north.NorthPylonCore.Color=rgb(255,178,81)
+	north.NorthPylonShaft.Color=jade
+	north.NorthPylonFin.Color=coral
+	for _,sign in {-1,1} do
+		light("Lamp bezel",v(1.46,.20,1.46),v(0,cy+sign*.76,0),brass,mat.Metal,false)
+		for _,other in {-1,1} do
+			light("Lamp guard",v(.13,1.62,.13),v(sign*.51,cy,other*.51),ink,mat.Metal,false)
+		end
+	end
+	light("Lantern hood",v(2,.23,2),v(0,cy+1.2,0),jade,mat.Metal,false)
+	light("Lantern jewel",v(.66,.66,.66),v(0,cy+1.57,0),brass,mat.Metal,false,CFrame.Angles(0,0,math.pi/4))
+end
+
 local function fountainCrown(root, world)
 	local basin = world:FindFirstChild("FountainBasin")
 	local pedestal = world:FindFirstChild("FountainPedestal")
@@ -483,14 +620,14 @@ local function fountainCrown(root, world)
 		local ray = landmark and landmark:FindFirstChild("LandmarkMosaicRay"..index)
 		if not ray then continue end
 		local major = index%4==0
-		ray.Color = major and teal or bronze
+		ray.Color = major and rgb(245,187,87) or ivory
 		ray.Material = mat.SmoothPlastic
 		ray.Size = v(.92,.07,major and 7.6 or 4.8)
 		for _,side in {-1,1} do
 			for column = 1,major and 2 or 1 do
 				local length = major and (column==1 and 4.8 or 2.25) or 2.3
 				local bar = part("Wave inlay",v(.72,.07,length),v(0,0,0),
-					column==1 and bronze or teal,mat.SmoothPlastic,false)
+					column==1 and ivory or rgb(229,119,74),mat.SmoothPlastic,false)
 				bar.CFrame = ray.CFrame*CFrame.new(side*column*1.4,0,0)
 				bar.CastShadow = false
 			end
@@ -940,6 +1077,7 @@ return function(parent)
 	routeInlays(root,parent.Parent)
 	fountainCrown(root,parent.Parent)
 	fountainWater(root,parent.Parent)
+	festival(root,parent.Parent)
 	arcade(root,"BeamAtelier","BEAM ATELIER","Screams",-233,-215,3,copper)
 	arcade(root,"ColourHouse","COLOR HOUSE","Style",-315,-193,2,rgb(112,151,140))
 	arcade(root,"QuestExchange","QUEST EXCHANGE","Quests",-366,-190,1,rgb(162,100,73))
