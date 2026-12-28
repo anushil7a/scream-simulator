@@ -42,7 +42,7 @@ do
  modal.Visible=true;selected="Shop";ready=nil;update()
  check(calls==3,"Music event refreshed closed or unrelated menu")
 end
-local function scenario(hall,id,failures,stopAt)
+local function scenario(hall,id,failures,stopAt,fallback)
  local f={tries=0,waits=0,attrs={}}
  local function signal()
   local s={}
@@ -78,7 +78,10 @@ local function scenario(hall,id,failures,stopAt)
   point("require"..name)
   if name=="Config" then return {ResonanceLayout=hall and {} or nil} end
   assert(name=="WorldMusicConfig")
-  local ids={Overworld=123,Hall=234}
+  local ids={Overworld=123,Hall=234,Fallback=fallback}
+  if fallback==true then ids=(function()
+   -- INCLUDE CATALOG
+  end)() end
   if id~=nil then ids[hall and "Hall" or "Overworld"]=id end
   return ids
  end
@@ -109,6 +112,24 @@ local function scenario(hall,id,failures,stopAt)
  return f
 end
 for _,hall in {false,true} do
+ local visit=scenario(hall,nil,0,nil,true)
+ check(visit.attrs.WorldMusicReady and visit.track.SoundId=="rbxassetid://15675051846","Published fallback missing")
+ visit.attrs.BossAudioSuppressed=false
+ for i=1,120 do visit.clock.fn(.05) end
+ check(visit.track.Volume>0 and visit.track.Looped and visit.track.plays==1,"No continuous score without a stage or character")
+ visit.change();visit.change();visit.clock.fn(.1)
+ check(visit.track.Volume==0 and visit.attrs.WorldMusicReady,"Mute did not silence world fallback")
+ visit.stop()
+ local rescue=scenario(hall,nil,3,nil,15675051846)
+ check(rescue.tries==4 and rescue.track.SoundId=="rbxassetid://15675051846" and rescue.track.plays==1,"World fallback did not recover after failed approved ID")
+ rescue.stop()
+ local first=scenario(hall,nil,0,nil,15675051846)
+ check(first.tries==1 and first.track.SoundId==(hall and "rbxassetid://234" or "rbxassetid://123"),"Fallback replaced approved music")
+ first.stop()
+ local failed=scenario(hall,0,100,nil,15675051846)
+ check(not failed.read and failed.tries==3 and not failed.attrs.WorldMusicReady and failed.track.disposed==1,"Broken fallback looped retries or leaked")
+ local malformed=scenario(hall,0,0,nil,-1)
+ check(not malformed.track and malformed.tries==0,"Invalid fallback allocated an emitter")
  for _,id in {0,-1,"12",true,12.5,0/0,math.huge,2^53} do
   local f=scenario(hall,id,0)
   check(not f.track and not f.read and not f.clock.fn,"Unconfigured score allocated")
@@ -147,8 +168,24 @@ for _,hall in {false,true} do
   f.attrs[key]=true
   tick(.01);check(t.Volume<=.036001,"Duck late on "..key)
   f.attrs[key]=false
-  tick(.02);check(t.Volume>.036 and t.Volume<.06,"Release abrupt")
+  for _=1,12 do tick(.02);check(t.Volume<=.036001,"Pumped between syllables") end
+  tick(.05);check(t.Volume>.036 and t.Volume<.06,"Release abrupt")
+  for _=1,24 do tick(.1) end
  end
+ local warning=hall and "HallCombatLock" or "BossCombatHint"
+ f.attrs[warning]=hall or "Move"
+ tick(.05);check(t.Volume>.067 and t.Volume<.10,"Attack failed to make space gradually")
+ for _=1,12 do tick(.05) end
+ check(math.abs(t.Volume-.0672)<.0001,"Combat score gain")
+ f.attrs.MusicVoiceActive=true;tick(.01)
+ check(math.abs(t.Volume-.036)<.0001,"Voice priority in combat")
+ f.attrs.MusicVoiceActive=false
+ for _=1,32 do tick(.1) end
+ check(math.abs(t.Volume-.0672)<.0001,"Recovery ignored combat")
+ f.attrs[warning]=nil
+ for _=1,6 do tick(.1);check(t.Volume<.068,"Lost attack impact hold") end
+ for _=1,36 do tick(.1) end
+ check(t.Volume>.119 and t.plays==1,"Did not recover exploration score")
  f.attrs.BossAudioSuppressed=true
  tick(.01);check(t.Volume==0,"Calibration bleed")
  f.attrs.BossAudioSuppressed=false
@@ -159,7 +196,7 @@ for _,hall in {false,true} do
 end
 print("PASS "..count.." world music checks, simulated service and menu inputs")
 '''
-source = fixture.replace('-- INCLUDE SCRIPT', script).replace('-- INCLUDE CONTROL', control)
+source = fixture.replace('-- INCLUDE CATALOG', (root / 'src/ReplicatedStorage/Shared/WorldMusicConfig.luau').read_text(encoding='utf8')).replace('-- INCLUDE SCRIPT', script).replace('-- INCLUDE CONTROL', control)
 source = source.replace('-- INCLUDE CACHE', cache).replace('-- INCLUDE REFRESH', refresh)
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / 'music.luau'

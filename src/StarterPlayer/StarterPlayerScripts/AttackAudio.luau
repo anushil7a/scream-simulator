@@ -12,32 +12,60 @@ local openingPulseWindow=.3 -- allow jitter around the 200 ms automatic cast upd
 local contours={
  [1]={.8,.08,0,0,-2,{1}},
  [10]={.34,.24,-5,0,0,{1}},
- [20]={.52,.32,0,-1,-3,{1,.5}},
+ [20]={.47,.38,-5,-1,-1,{1,.54}}, -- quick rising double
  [30]={.48,.49,-3,0,-2,{1,1,0,0}}, -- paired fractures
- [40]={.60,.42,0,-2,-6,{1,.32,0}},
+ [40]={.74,.38,0,-2,-7,{1,.24,0}}, -- heavy low recoil
  [50]={.42,.42,-7,-1,0,{1,.68,.34,0}}, -- decaying spray
- [60]={.56,.39,-4,0,-1,{.5,1,0,1}},
+ [60]={.56,.33,-1,-4,-8,{.5,1,0,1}},
  [70]={.58,.55,-4,0,-2,{1,1,1,0,0}}, -- three cuts, then clear sustain
  [80]={.91,.52,0,-2,-8,{1}}, -- slow undertow
  [90]={.35,.46,-8,0,-1,{1,.48,1}}, -- uneven flutter
  [100]={.78,.58,0,-1,-6,{1,.65,.3,.3,.65,1,0}}, -- converging sweeps
 }
-local function applyContour(handle,age,fading)
+-- Charge opens the low band, then the body falls back from its launch crest
+-- to make room for confirmed hits. No synthetic hit is played on a miss.
+local function pressure(charge,decay,body,shade,trim)
+ return {charge=charge,decay=decay,body=body,shade=shade,trim=trim or 1}
+end
+local profiles={
+ [1]=pressure(.108,.43,.76,3.4),
+ [10]=pressure(.132,.32,.72,3.7),
+ [20]=pressure(.177,.48,.77,3.5),
+ [30]=pressure(.102,.24,.69,4.1),
+ [40]=pressure(.119,.54,.72,5.2),
+ [50]=pressure(.156,.41,.74,4.4),
+ [60]=pressure(.181,.35,.68,5.4,.78),
+ [70]=pressure(.096,.31,.75,4.8),
+ [80]=pressure(.225,.64,.80,5.1),
+ [90]=pressure(.126,.38,.72,4.6),
+ [100]=pressure(.202,.58,.76,5.3,.91),
+}
+local function smooth(t)
+ t=math.clamp(t,0,1)
+ return t*t*(3-2*t)
+end
+local function applyContour(handle,age,fading,distance,voiceActive)
  if fading then return handle.bodyGain or 1 end
  local c=handle.contour
+ local profile=handle.pressure
+ local charge=smooth(age/profile.charge)
+ local settle=smooth((age-profile.charge)/profile.decay)
+ local soften=smooth((age-.9)/1.9)
+ local far=smooth(((distance or 0)-Settings.RemoteKnee)/(Settings.Range-Settings.RemoteKnee))
  local crests=c[6]
  local phase=(age%c[1])/c[1]*#crests
  local crest=crests[math.floor(phase)%#crests+1]
- local wave=crest*(.5-.5*math.cos(phase*2*math.pi))
+ local wave=crest*(.5-.5*math.cos(phase*2*math.pi))*(.40+.60*settle)
  local eq=handle.tone
- eq.LowGain=c[3]*(1-wave)
- eq.MidGain=c[4]
- eq.HighGain=c[5]*(1-wave)-wave*2
+ eq.LowGain=c[3]*(1-wave)-6*(1-charge)
+ eq.MidGain=c[4]-(voiceActive and 2 or 0)
+ eq.HighGain=c[5]*(1-.52*wave)-wave*2-profile.shade*settle-2*soften-5*far
  -- Only a loaded, playing onset can duck its own matching voice.
  local onset=handle.onset
  local dip=onset and onset.sound.IsPlaying and onset.envelope or 0
  local depth=handle.usingFallback and .55 or 1
- handle.bodyGain=(1-c[2]*depth*wave)*(1-.55*dip)
+ local envelope=(.66+.34*charge)*(1-(1-profile.body)*settle)*(1-.14*soften)
+ handle.bodyGain=profile.trim*envelope*(1-c[2]*depth*wave)*(1-.55*dip)
  return handle.bodyGain
 end
 function Audio.new()
@@ -57,9 +85,9 @@ function Audio.new()
   sound.SoundGroup=group;sound.Parent=anchor
   return {anchor=anchor,sound=sound,fallback=fallback,usingFallback=not asset}
  end
- local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age,distance)
+ local mix=Mix.new(Settings,create,function(handle,position,volume,pitch,fading,age,distance,voiceActive)
   local sound=handle.sound
-  if handle.contour then volume*=applyContour(handle,age,fading) end
+  if handle.contour then volume*=applyContour(handle,age,fading,distance,voiceActive) end
   if handle.usingFallback then
    local cue=handle.fallback
    local elapsed=age-(handle.playedAge or age)
@@ -73,8 +101,9 @@ function Audio.new()
     -- A short upward rip resolves into a falling, irregular electric rasp.
     -- A tail after an equipped recording joins at sustain, without a second attack.
     local t=handle.sustaining and elapsed+1 or elapsed
-    local rise=math.min(1,t/.078)
-    local bend=math.exp(-math.max(0,t-.078)*3/cue.SweepTime)
+    local lift=handle.pressure and handle.pressure.charge*.66 or .078
+    local rise=smooth(t/lift)
+    local bend=math.exp(-math.max(0,t-lift)*3/cue.SweepTime)
     local wave=math.sin(2*math.pi*(cue.PulseRate*t+.3*math.sin(6*t)))
     local ripple=math.sin(2*math.pi*(14*t+.12*math.sin(11*t)))
     pitch=(cue.EndSpeed+(cue.PeakSpeed-cue.EndSpeed)*bend)*(.48+.52*rise)
@@ -100,7 +129,7 @@ function Audio.new()
     sound.TimePosition=cue.LoopStart
     sound.Looped=true
     local flange=Instance.new("FlangeSoundEffect")
-    flange.Depth=.68;flange.Mix=.57;flange.Rate=cue.FlangeRate;flange.Parent=sound
+    flange.Depth=.48;flange.Mix=.36;flange.Rate=cue.FlangeRate;flange.Parent=sound
    else
     -- Never start audio from a callback. The mixer must still admit the cast.
     sound.Ended:Once(function() handle.completed=true end)
@@ -148,6 +177,7 @@ function Audio.new()
   if handle.contour then return end
   handle.fallback=Settings.FallbackForLevel(tier)
   handle.contour=contours[tier]
+  handle.pressure=profiles[tier]
   handle.tone=Instance.new("EqualizerSoundEffect")
   handle.tone.Parent=handle.sound
   handle.onset=onset

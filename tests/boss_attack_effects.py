@@ -117,9 +117,10 @@ local timing=require('../src/ReplicatedStorage/Shared/BossAudioConfig')
 local patterns=require('../src/ReplicatedStorage/Shared/BossPatterns')
 local expected={WooferSlam=16,FaultLine=12,Backdraft=8,OrganFlames=24,TremorSlam=8,TremorCross=8,
  TridentThrust=3,AnthemLanes=18,PendulumSweep=8,ResonanceKick=4,CutlassBroadside=6,TwinSirens=24,
- BellCascade=24,BatonSweep=7}
+ BellCascade=24,BatonSweep=7,
+ Syncopation=16,GoldenFan=18,QuarryBreak=18,DrumRoll=24,CinderTrail=20,Riptide=16,EclipseChord=24}
 for id in timing.Themes do
- for turn=1,2 do
+ for _,turn in {1,2,5} do
   local pattern=patterns.Build(id,turn,4,7,38,4)
   local style=pattern.style
   local rhythm=timing.Rhythm(id,style)
@@ -130,16 +131,16 @@ for id in timing.Themes do
    local pose=frame();pose.Rotation=frame();pose.PointToObjectSpace=function(_,p)return p end
    table.insert(markers,{position=v(shape.x,0,shape.z),size=size,disk=disk,frame=pose})
   end
-  local effect=Effects.Build({},id,markers,false,id=='metronome' and v() or nil,style)
+  local effect=Effects.Build({},id,markers,false,style=='PendulumSweep' and v() or nil,style)
   assert(#effect.pieces==expected[style] and #effect.pieces<=24,style..' silhouette')
   local coverage={}
   for index,stroke in effect.pieces do
    local p=stroke.part
    check(not p.CanCollide and not p.CanQuery and not p.CanTouch and p.Transparency<.25)
-   if style=='OrganFlames' or style=='BellCascade' then
+   if turn==5 or style=='OrganFlames' or style=='BellCascade' then
     -- Check each rotated tip in its marker's own ground plane. Counts alone
     -- miss a clipped third lane or a corner crossing the clear side of a rim.
-    local slot=style=='OrganFlames' and stroke.group or math.ceil(index/4)
+    local slot=style=='BellCascade' and math.ceil(index/4) or stroke.group
     local marker=markers[slot]
     coverage[slot]=(coverage[slot] or 0)+1
     local yaw=stroke.frame.yaw or 0
@@ -148,14 +149,16 @@ for id in timing.Themes do
      local x=stroke.frame.Position.X-marker.position.X+a*math.cos(yaw)+b*math.sin(yaw)
      local z=stroke.frame.Position.Z-marker.position.Z-a*math.sin(yaw)+b*math.cos(yaw)
      if marker.disk then
-      assert(x*x+z*z<(marker.size.Z/2)^2,'Bell mark leaks into safe floor')
+      assert(x*x+z*z<(marker.size.Z/2)^2,style..' mark leaks into safe floor')
      else
-      assert(math.abs(x)<marker.size.X/2 and math.abs(z)<marker.size.Z/2,'Flame leaves committed lane')
+      assert(math.abs(x)<marker.size.X/2 and math.abs(z)<marker.size.Z/2,style..' leaves committed lane')
      end
     end end
    end
   end
-  if style=='OrganFlames' then
+  if turn==5 then
+   for slot=1,#markers do assert(coverage[slot]==expected[style]/#markers,style..' uneven warning coverage') end
+  elseif style=='OrganFlames' then
    for lane=1,3 do assert(coverage[lane]==8,'Uneven organ flame lane '..lane) end
   end
   effect:Warn(0,2,rhythm)
@@ -182,7 +185,7 @@ for id in timing.Themes do
  end
 end
 assert(not next(expected))
-print('PASS all 14 committed warning silhouettes, synchronized accents and fixed poses')
+print('PASS all 21 committed warning silhouettes, synchronized accents and fixed poses')
 print('PASS '..count..' actual VFX budget/physics/fade/cleanup assertions (doubles)')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -211,7 +214,9 @@ end})
 local typeof=function(value)return value==center and 'Vector3' or type(value)end
 local origin
 local updates=0
+local latestMarkers
 local FX={Distance=140,Lifetime=.45,Build=function(_,id,markers,impact,sweepOrigin)
+ latestMarkers=markers
  origin=sweepOrigin
  built+=1;lastMarkerCount=#markers;return {Destroy=function()cleared+=1 end,Step=function()end,Warn=function()updates+=1 end}
 end}
@@ -233,8 +238,18 @@ local children={marker, marker}
 local expected,warningSerial,hint=2,1,nil
 local hintRange=30
 local hintHeight=12
+local order
 local function newWarning()
- return {GetChildren=function()return children end,GetAttribute=function(_,key)
+ return {GetChildren=function()
+  local result={}
+  for i,child in children do
+   local marker=table.clone(child)
+   local index=order and order[i] or i
+   marker.GetAttribute=function(_,key)if key=='BossMarkerIndex' then return index end end
+   table.insert(result,marker)
+  end
+  return result
+ end,GetAttribute=function(_,key)
   if key=='BossMarkerCount' then return expected end
   if key=='BossAttackSerial' then return warningSerial end
   if key=='BossAttackHint' then return hint end
@@ -409,8 +424,21 @@ callback(.05);now+=.4;callback(.05)
 assert(built==19 and cleared==18 and previous==updates,'Reduced motion must retain a static, silent-readable marker')
 a.BossAttackImpactSerial=13;a.BossAttackImpactAt=now
 callback(.05);assert(built==19 and cleared==19,'Reduced motion spawned a burst')
-destroy();check(cleared==19 and disconnected and not attrs.BossCombatHint)
-callback(.05);check(built==19)
+-- Replicated child order is not the authored pulse sequence. Partial and
+-- malformed indices must not start the synchronized buildup.
+Gui.ReducedMotionEnabled=false
+model.Name='ignis';face='CinderTrailTop';a.BossAttackStyle='CinderTrail'
+expected=5;warningSerial=14;a.BossAttackSerial=14;a.BossAttackAt=now+1.75
+children={}
+for i=1,5 do
+ local m=table.clone(marker);m.Position={X=6-i};table.insert(children,m)
+end
+order={5,4,3,2,2};callback(.05);check(built==19)
+order={5,4,3,2,0};callback(.05);check(built==19)
+order={5,4,3,2,1};callback(.05);check(built==20)
+for i=1,5 do check(latestMarkers[i].position.X==i) end
+destroy();check(cleared==20 and disconnected and not attrs.BossCombatHint)
+callback(.05);check(built==20)
 print('PASS '..n..' actual client warning/impact/cancel/reduced/respawn/teardown checks')
 '''
 with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) as f:
@@ -418,6 +446,7 @@ with tempfile.NamedTemporaryFile('w',dir=R/'tests',suffix='.luau',delete=False) 
 try:subprocess.run(['luau',str(p)],check=True,cwd=R)
 finally:p.unlink()
 for name,source in [
+ ('reversed marker order',pre2+client.replace('markers[ordinal]=','markers[#markers+1]=')+post2),
  ('truncated third flame lane',pre+module.replace('for j=1,2 do\n     local z=(j-1.5)*length*.42','for j=1,3 do\n     local z=(j-2)*length*.31')+post),
  ('bell corners outside warning',pre+module.replace('and .30 or .38','and .38 or .38')+post),
  ('inward chevrons',pre+module.replace('-arm*side*.69','arm*side*.69')+post),
@@ -433,7 +462,7 @@ for name,source in [
  ('expired initial warning accent',pre2+client.replace('BossRules.WarningTimeOpen(deadline,now) and deadline-now<=4','deadline-now<=4')+post2),
  ('confirmed impact with delayed timestamp',pre2+client.replace(' or impact==serial or not BossRules.WarningTimeOpen', ' or not BossRules.WarningTimeOpen')+post2),
  ('confirmation accepted past the wait window',pre2+client.replace('s.mode=="awaiting" and now<=s.untilAt','s.mode=="awaiting"')+post2),
- ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if #markers==expected then','if #markers>0 then')+post2),
+ ('partial warning admission',pre2+client.replace('if #children==expected then','if #children>0 then').replace('if received==expected then','if received>0 then')+post2),
  ('stale warning folder',pre2+client.replace('warning:GetAttribute("BossAttackSerial")==serial and ','')+post2),
  ('stale-warning admission',pre2+client.replace('and model:GetAttribute("BossState")=="Windup"','')+post2),
  ('always shows the escape action',pre2+client.replace('BossRules.DodgeHint(hint,children,root.Position)','hint')+post2),

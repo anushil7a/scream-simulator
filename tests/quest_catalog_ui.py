@@ -68,7 +68,7 @@ local function equal(a,b)
  for k in pairs(b)do if a[k]==nil then return false end end
  return true
 end
-local expected={nick={1,1800,1200},garden={3,130,80},beach={6,100,50},delivery={1,120,60},crowd={1,100,40},sprint={1,120,50},dodge={3,160,70},arena={1,180,80},practice_beams={3,60,25},arena_assist={1,120,50}}
+local expected={nick={1,1800,1200},garden={3,130,80},beach={6,130,60},delivery={1,120,60},crowd={1,100,40},sprint={1,120,50},dodge={3,160,70},arena={1,180,80},practice_beams={3,60,25},arena_assist={1,120,50}}
 check(#Config.Quests==10,'City quest definitions unexpectedly changed')
 if Config.HasGardenPvp() then
  check(Config.GetQuest('beach').description:find('lower Garden terraces',1,true)~=nil,'Beach quest hid the Garden route warning')
@@ -155,6 +155,10 @@ for _,isNarrow in ipairs({false,true})do
  for _,q in ipairs(Config.Quests)do if not q.retired then
   local b=buttons[q.id];check(b and b.text=='ACCEPT','Discovered quest cannot be accepted')
   check(b.card.labels[2]==q.description,'Discovered objective still has lock text or changed description')
+  if q.id=='beach' then
+   local text=table.concat(b.card.labels,'|')
+   check(text:find('+130 XP',1,true) and text:find('+60 coins',1,true),'Old beach reward advertised')
+  end
   local old=#calls;b.call();check(#calls==old+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==q.id,'Accept command changed')
  end end
  value.questNavigation={beach={label='Talk to Mar Soler'}}

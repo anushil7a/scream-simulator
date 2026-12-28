@@ -47,7 +47,7 @@ function Events.new(play,cancel)
     local remaining=deadline-now
     while entry.nextBeat<=#rhythm and remaining<=rhythm[entry.nextBeat]+.000001 do
      if rhythm[entry.nextBeat]-remaining<=.10 then
-      play(id,'tell',current,position,now,rhythm)
+      play(id,'tell',current,position,now,rhythm,entry.nextBeat)
      end
      entry.nextBeat+=1
     end

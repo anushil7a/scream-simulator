@@ -101,7 +101,7 @@ function Mix:Stop(id,now,sequence)
   entry.stopped=entry.stopped or math.min(now,entry.deadline,entry.lastPulse+self.settings.Timeout)
  end
 end
-function Mix:Step(now,dt,voiceActive,calibrating)
+function Mix:Step(now,dt,voiceActive,calibrating,threat)
  if self.destroyed then return end
  dt=math.clamp(dt,0,.25)
  for id,retired in pairs(self.retired) do
@@ -128,23 +128,60 @@ function Mix:Step(now,dt,voiceActive,calibrating)
  local budget=self.level=="LOW" and self.settings.LowVolume or self.settings.TotalVolume
  -- Louder listening must not raise the old voice-active feedback ceiling.
  if voiceActive then budget=math.min(budget,self.settings.LowVolume) end
- local audible=0
+ -- Only a live warning for the listener opens this space. Hold through the
+ -- impact and recover between attacks, independently of microphone ducking.
+ if threat or self.warningGain then
+  self.warningHold=threat and .21 or math.max(0,(self.warningHold or 0)-dt)
+  local warning=self.warningHold>0
+  local targetGain=warning and .49 or 1
+  local gain=self.warningGain or 1
+  gain+=(targetGain-gain)*(1-math.exp(-dt*(warning and 33 or 4)))
+  self.warningGain=if not warning and gain>.999 then nil else gain
+  budget*=gain
+ end
+ local own=false
  for _,entry in pairs(self.entries) do
   entry.audible=(not entry.distance or entry.distance<=self.settings.Range)
    and (not self.canMix or self.canMix(entry.sound,entry.stopped~=nil,math.max(0,now-entry.started),
     entry.lastPulse,now-entry.lastPulse))
-  if entry.audible then audible+=1 end
+  if entry.audible and entry.isLocal then own=true end
+ end
+ -- Roblox still handles spatial attenuation. Share the scarce mix budget
+ -- by proximity so a distant cast won't halve a nearby attacker's sound.
+ local audible=0
+ for _,entry in pairs(self.entries) do
+  local weight=entry.audible and 1 or 0
+  if entry.audible and entry.sequence~=nil and not entry.isLocal then
+   local knee=self.settings.RemoteKnee
+   local t=math.clamp(((entry.distance or 0)-knee)/(self.settings.Range-knee),0,1)
+   weight=(1-(1-self.settings.RemoteFloor)*t*t*(3-2*t))*(own and self.settings.RemoteWithLocal or 1)
+  end
+  entry.weight=weight
+  audible+=weight
  end
  local gain=calibrating and 0 or budget/math.max(1,audible)*self.duck
+ local restore=1-math.exp(-dt/self.settings.ShareRecovery)
  for _,entry in pairs(self.entries) do
   local age=math.max(0,now-entry.started)
   local envelope=math.clamp(age/self.settings.FadeIn,0,1)
   local pitch=1 -- preserve the supplied recording's pitch and timing
+  local share=gain*entry.weight
+  if entry.sequence~=nil and entry.share and entry.share>0 and share>entry.share then
+   share=entry.share+(share-entry.share)*restore
+  end
+  entry.share=share
+  local volume=share*envelope*(entry.isLocal and self.settings.LocalMultiplier or 1)
   if entry.stopped then
    local release=math.clamp((now-entry.stopped)/self.settings.FadeOut,0,1)
-   envelope*=1-release
+   -- An early stop must not keep charging or rebound after a nearby cast
+   -- ends. Fade from the last submitted level, even during a budget change.
+   if entry.sequence~=nil then
+    entry.release=entry.release or entry.lastVolume or 0
+    volume=math.min(volume,entry.release*(1-release),entry.lastVolume or 0)
+   else volume*=1-release end
   end
-  self.update(entry.sound,entry.position,(entry.audible and gain or 0)*envelope*(entry.isLocal and self.settings.LocalMultiplier or 1),pitch,entry.stopped~=nil,age,entry.distance)
+  entry.lastVolume=volume
+  self.update(entry.sound,entry.position,volume,pitch,entry.stopped~=nil,age,entry.distance,voiceActive)
  end
 end
 function Mix:Destroy()

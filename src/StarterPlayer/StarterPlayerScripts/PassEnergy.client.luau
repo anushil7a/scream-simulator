@@ -9,7 +9,8 @@ local shared=storage:WaitForChild("Shared")
 local config=require(shared:WaitForChild("Config"))
 local style=require(shared:WaitForChild("BeamStyle"))
 local effect=storage:WaitForChild("ScreamRemotes"):WaitForChild("Effect")
-local timeout=require(script.Parent:WaitForChild("SustainedBeams")).Timeout
+local Beams=require(script.Parent:WaitForChild("SustainedBeams"))
+local timeout=Beams.Timeout
 local black,white=Color3.new(0,0,0),Color3.new(1,1,1)
 local cast,finish={},{}
 local focused=true
@@ -79,6 +80,7 @@ end
 local function hide(slot)
  if slot.root then slot.root.Parent=nil end
  slot.born=nil
+ slot.character=nil
 end
 -- Local -Z follows the accepted segment. Leave the mouth, taper and impact clear.
 local function shaft(age)
@@ -132,32 +134,90 @@ local function shaft(age)
  draw(cast)
 end
 
--- Frame the existing tier insignia instead of covering it with a second burst.
-local lifetime=.49
+-- One confirmed outcome, one pool. Use six curved segments per ribbon
+-- rather than more objects or overlaid additive flashes. The grade holds a
+-- dark outer edge against stone while the original beam tint marks the cut.
+local lifetime=.88
+local function grade(start,heart,tip)
+ local k=ColorSequenceKeypoint.new
+ return ColorSequence.new({k(0,start),k(.36,heart),k(1,tip)})
+end
+local rgb=Color3.fromRGB
+local accents={
+ {grade(rgb(255,214,84),rgb(253,79,21),rgb(146,21,67)),
+  grade(rgb(255,248,203),rgb(255,202,53),rgb(251,89,12))},
+ {grade(rgb(65,230,255),rgb(105,49,242),rgb(45,15,100)),
+  grade(rgb(217,252,255),rgb(26,221,249),rgb(56,78,255))},
+}
+local glass=NumberSequence.new(.09,.23)
 local function flourish(t)
  finish.used=0
  local scale=finish.scale
- local function at(x,y) return Vector3.new(x*scale,y*scale,0) end
+ local function at(x,y,z)
+  -- Draw up from the contact. Never send the lower wings through the
+  -- pavement when a short enemy falls, even with the camera angled down.
+  return Vector3.new(x*scale,math.max(-.24,y)*scale,z*scale)
+ end
+ local function slash(a,b,width,face,axis,bow)
+  stroke(finish,a,b,width*scale,1)
+  local beam=finish.lines[finish.used]
+  if finish.refresh then
+   beam.Color=if face==3 then finish.colors[1] else accents[finish.kind][face]
+   beam.Transparency=glass
+   beam.Segments=6
+  end
+  beam.Attachment0.Axis=axis
+  beam.Attachment1.Axis=axis
+  beam.CurveSize0=scale*bow
+  beam.CurveSize1=-scale*bow*.67
+ end
  if finish.kind==1 then
-  -- Starfall. Five staggered slivers drop past the perimeter and burn out.
+  -- Starfall. The descending meteors hit at staggered offsets. A brief
+  -- five-point impact star opens out into a fan of folded fire plumes.
   for i=-2,2 do
-   local u=math.clamp((t-math.abs(i)*.075)*1.18,0,1)
-   local x=i*.57+.14-u*.23
-   local y=1.56-.115*math.abs(i)-(.41+.2*i*i)*u*u
-   local size=scale*math.sin(u*math.pi)
-   stroke(finish,at(x,y),at(x+.16,y+.55),size*.13,1)
-   stroke(finish,at(x,y),at(x-.09,y-.2),size*.17,2)
+   local hit=.195+.019*math.abs(i)+i*.008
+   local fall=math.min(1,t/hit)^2
+   local age=math.max(0,(t-hit)/(1-hit))
+   local fan=1-(1-age)^3
+   local burst=math.sin(math.pi*math.min(1,age*2.55))
+   local theta=1.57-i*.69+age*.31
+   local dx,dy=math.cos(theta),math.sin(theta)
+   local reach=.09+fan*1.46
+   local x=i*.38*(1-fall)+dx*reach+.17*(1-fall)
+   local y=1.04-.94*fall+dy*reach-.26*age*age
+   local z=.09*math.sin(i*2)-fan*(.42+.15*i)
+   local tip=at(x,y,z)
+   local heat=(.58+.42*fall+.19*burst)*(1-age*age)^2
+   local shaft=1-fan
+   local tail=at(x+.22*shaft-dx*fan*1.24,y+.90*shaft-dy*fan*1.18,z+.16*shaft+fan*.27)
+   local curl=Vector3.new(dy,math.abs(dx)*.61,.18).Unit
+   slash(tip,tail,.47*heat,1,curl,.31+.32*burst)
+   -- The second stroke points through the leading edge of each plume.
+   local spike=at(x+dx*(.34+.29*burst)-.08*shaft,y+dy*(.34+.29*burst)-.51*shaft,z-.22)
+   slash(tip,spike,.34*heat,i==0 and 3 or 2,curl,.064+.10*burst)
   end
  else
-  -- Rift. Interlocking teeth split sideways, then narrow to broken edges.
+  -- Rift. An oblique tear splits into two curved crescent blades. The
+  -- opposing hooks and jagged forward teeth form a broken eclipse.
+  local split=1-(1-math.min(t/.40,1))^3
+  local drift=math.max(0,(t-.29)/.71)
+  local sweep=math.sin(drift*math.pi*.5)
+  local heat=(.75+.25*split)*(1-drift*drift)^2
   for _,side in {-1,1} do
-   local gap=side*(.77+.52*(1-(1-t)^4))
-   local function fault(i)
-    return at(gap+(i%2==0 and -.105 or .105)+.07*(i-2),i*.44-.88)
-   end
-   for i=0,3 do
-    stroke(finish,fault(i),fault(i+1),scale*(1-t*t)*.16,i%2==0 and 3 or 2)
-   end
+   local gap=.16+.82*split+.50*sweep
+   local high=side*.20
+   local curl=Vector3.new(side,.16,-side*.21).Unit
+   local hinge=at(side*gap,.58+high,-side*.21)
+   local upper=at(side*(gap-.69*split)+.48,1.38+high+.35*split-.22*sweep,-.34)
+   local lower=at(side*(gap-.93*split)-.38,-.23+high+.21*sweep,.04)
+   slash(hinge,upper,.53*heat,1,curl,.25+.46*split)
+   slash(hinge,lower,.48*heat,1,curl,.48+.15*sweep)
+   local cut=at(side*(gap-.18),.52+high,-side*.21-.14)
+   slash(cut,upper,.28*heat,2,curl,.26+.41*split)
+   slash(cut,lower,.24*heat,2,curl,.37+.31*sweep)
+   local spark=math.sin(math.pi*math.min(1,t*1.73))
+   slash(hinge,at(side*(gap+.52+.21*spark),.60+side*(.37+.33*split),-.65),
+    heat*(.21+.21*spark),3,Vector3.yAxis,.20)
   end
  end
  draw(finish)
@@ -222,9 +282,20 @@ local function visible(pos)
  local distance=(workspace.CurrentCamera.CFrame.Position-pos).Magnitude
  return distance>=5 and distance<=style.DrawDistance,distance
 end
-local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence,sender,identified)
+local function poseCast()
+ local origin,axis,length=cast.origin,cast.axis,cast.reach
+ if cast.character then
+  origin,axis,length=Beams.Mouth(player,cast.character,origin,axis,length)
+  if not origin then hide(cast);return false end
+ end
+ cast.length=length
+ cast.root.CFrame=CFrame.lookAt(origin,origin+axis,math.abs(axis.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
+ return true
+end
+local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence,sender,identified,castCharacter)
  if kind=="SustainedBeamEnd" and length==true and dir~=player then return end
  if kind=="SustainedBeam" and identified==true and sender~=player then return end
+ if kind=="SustainedBeam" and identified==true and (not castCharacter or castCharacter~=player.Character) then return end
  if kind=="SustainedBeam" or kind=="SustainedBeamEnd" then
   local seq=if kind=="SustainedBeamEnd" then tint else sequence
   if type(seq)~="number" or seq<1 or seq>2^31 or seq%1~=0 then return end
@@ -275,9 +346,9 @@ local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence,sende
  if first or not cast.born then cast.born=now end
  if cast.pattern~=pattern or cast.kind~=variant then cast.refresh=true end
  cast.pattern,cast.kind=pattern,variant
- cast.length,cast.width=math.min(length,110),math.clamp(width,.01,7)
- local axis=dir.Unit
- cast.root.CFrame=CFrame.lookAt(pos,pos+axis,math.abs(axis.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
+ cast.reach,cast.width=math.min(length,110),math.clamp(width,.01,7)
+ cast.origin,cast.axis,cast.character=pos,dir.Unit,castCharacter
+ if not poseCast() then return end
  cast.expires=math.min(now+timeout,deadline)
  cast.nextFrame=now+style.Step
  shaft(now-cast.born)
@@ -290,7 +361,7 @@ local function step()
  if cast.born then
   if now>=cast.expires or cast.kind~=choice("KitStyle") or cast.pattern~=choice("KitPattern") then
    hide(cast)
-  elseif now>=cast.nextFrame then
+  elseif now>=cast.nextFrame and poseCast() then
    shaft(now-cast.born)
    cast.nextFrame=now+style.Step
   end

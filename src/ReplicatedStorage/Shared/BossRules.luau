@@ -38,6 +38,7 @@ function Rules.CanHit(b,spec,level,distance,now)
 end
 function Rules.Reset(b,spec,now)
  b.health=spec.health;b.credit={};b.lastHit=now;b.strike=nil;b.nextAttack=now+2
+ b.rangedAttacks=0
 end
 function Rules.Hit(b,spec,id,identity,damage,now,level)
  if not Rules.ValidLevel(level) or b.health<=0 or type(damage)~="number" or damage~=damage or damage<=0 or damage==math.huge then return 0 end
@@ -74,6 +75,7 @@ function Rules.BodyHit(model,origin,direction,length,width)
  if state=="Windup" or state=="Recovery" then
   attack={style=model:GetAttribute("BossAttackStyle"),serial=model:GetAttribute("BossAttackSerial"),
    startAt=model:GetAttribute("BossAttackStartAt"),attackAt=model:GetAttribute("BossAttackAt"),
+   approachAt=model:GetAttribute("BossApproachAt"),
    impactSerial=model:GetAttribute("BossAttackImpactSerial"),impactAt=model:GetAttribute("BossAttackImpactAt"),
    recovery=spec.recovery}
  end

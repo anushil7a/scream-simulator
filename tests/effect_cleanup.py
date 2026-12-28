@@ -17,6 +17,7 @@ V.__div=function(a,b)return a*(1/b)end
 V.__unm=function(a)return vec(-a.X,-a.Y,-a.Z)end
 V.__index=function(a,k)
  if k=='Magnitude'then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z)
+ elseif k=='Dot'then return function(v,w)return v.X*w.X+v.Y*w.Y+v.Z*w.Z end
  elseif k=='Unit'then return a/a.Magnitude end
 end
 local function cross(a,b)return vec(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X)end
@@ -35,6 +36,7 @@ local Color3={fromRGB=function(r,g,b)return {R=r/255,G=g/255,B=b/255}end}
 local Instance={new=function()local p={Destroy=function(self)self.destroyed=true;self.Parent=nil end};table.insert(created,p);return p end}
 local Tween={Create=function(_,part,info,goal)local t={part=part,info=info,goal=goal,Play=function(self)self.played=true end,Cancel=function(self)self.canceled=true end};table.insert(tweens,t);return t end}
 local game={GetService=function()return Tween end};local workspace={}
+local script={Parent={SustainedBeams='../src/StarterPlayer/StarterPlayerScripts/SustainedBeams'}}
 local task={delay=function(_,fn)table.insert(queue,fn)end}
 local Enum={PartType={Block='block'},Material={Neon='neon'},EasingStyle={Quad='quad'},EasingDirection={Out='out'}}
 local TweenInfo={new=function(lifetime)return {lifetime=lifetime}end}
@@ -139,6 +141,20 @@ check(cap.core==64 and cap.detail==144 and cap.coreLimit==64 and cap.detailLimit
 Effects.Clear()
 local cleared=Effects.Budget()
 check(cleared.core==0 and cleared.detail==0 and cleared.cachedCore==0 and cleared.cachedDetail==0,'Final Effects.Clear did not reset budgets')
+local head={Position=Vector3.zero,Size=vec(2,1,1),CFrame={LookVector=Vector3.zAxis,UpVector=Vector3.yAxis},IsA=function()return true end}
+local actor={Character={Parent=workspace,FindFirstChild=function()return head end}}
+Effects.Render('Echo',Vector3.zero,Vector3.zAxis,40,4,tint,true,3,actor,actor.Character)
+head.Position=vec(3,1,2)
+Effects.Step()
+for _,core in {created[#created],created[#created-1]} do
+ local delta=core.CFrame.LookVector*(core.Size.Z*.5)
+ check((core.CFrame.Position-delta-vec(3,.85,2.48)).Magnitude<.001,'Legacy core lost moving mouth')
+ check((core.CFrame.Position+delta-vec(0,0,40)).Magnitude<.001,'Legacy core overran clipping plane')
+end
+actor.Character=nil
+Effects.Step()
+check(not created[#created].Parent and not created[#created-1].Parent,'Legacy cast outlived avatar')
+Effects.Clear()
 
 print('PASS '..checks..' actual effect pool cleanup and render checks with mocked tweens')
 '''

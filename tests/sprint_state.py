@@ -44,6 +44,18 @@ handler(stranger,'Sprint',true);check(sessions[stranger]==nil,'Unknown player ga
 for i=1,50 do request(s,true) end
 request(s,false) -- idempotent stop must survive the common flood cap
 check(not tick(s,201,1) and s.sprintRequested==false and s.sprintCharge==9,'Flooded release did not stop and bill granted interval')
+local infinite=session();infinite.sprintRequested=true;infinite.infiniteStamina=true
+tick(infinite,210,0);tick(infinite,211,1)
+check(infinite.sprintCharge==9,'Unauthenticated flag bypassed stamina drain')
+infinite.testBaseline={};infinite.sprintLockedUntil=219;infinite.sprintCharge=0
+for i=1,300 do
+ check(tick(infinite,211+i*.1,.1) and infinite.sprintCharge==10 and infinite.sprintLockedUntil==0,'Infinite stamina failed to clear exhaustion or hold')
+end
+infinite.knockedUntil=245;check(not tick(infinite,242,1),'Infinite stamina bypassed knockback')
+infinite.sprintRequested=false;check(not tick(infinite,246,1),'Infinite stamina forced movement')
+infinite.infiniteStamina=false;infinite.sprintRequested=true
+tick(infinite,247,1);tick(infinite,248,1)
+check(infinite.sprintCharge==9,'Stamina drain failed to resume')
 for i=1,100 do check(not tick(s,201+i*.1,.1),'Released sprint auto-restarted after recovery') end
 -- A delayed server loop must bill real elapsed time, not give cheap sprint after stalls.
 s=session();s.sprintRequested=true;tick(s,300,0);tick(s,303,3)

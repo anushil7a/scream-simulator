@@ -12,7 +12,7 @@ local entries={
  DoubleXP={"2× experience","Base XP","Base XP","100 base XP becomes 200. No extra coins or direct damage. Timed XP does not stack."},
  Loadouts={"Extra loadouts","Four presets","Four presets","Save and recall four cosmetic combinations. Each effect still requires its own pass."},
  AuraCollection={"Aura collection","Solar","Frost","Choose an aura in either world. Only you see it. City Glow owners have access."},
- Afterimage={"Custom dodge effects","Lightning","Ember","Choose a trail for each dodge. Travel distance and immunity stay the same."},
+ Afterimage={"Afterimage trails","Lightning","Ember","Sprint to see your trail. Nearby players see it when you dodge. Cosmetic only."},
  Finishers={"Finisher effects","Starfall","Rift","A brief flourish and sound on confirmed victories. Only you see and hear it."},
 }
 local function box(parent,name,x,y,w,h,col)

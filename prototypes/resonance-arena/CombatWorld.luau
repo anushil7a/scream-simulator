@@ -15,6 +15,9 @@ local World={Bots={},SafeSpawn=CFrame.lookAt(Vector3.new(entry.x,3.8,entry.z),Ve
 World.SafeSpawnLabel=hasPractice and "the training landing portal" or "the overworld portal"
 local rally=Layout.Rally
 World.TestArenaSpawn=CFrame.lookAt(Vector3.new(rally.x,3.8,rally.z),Vector3.new(rally.x,3.8,Layout.Desk.z))
+
+if travelGate then World.EnforceApron=Layout.EnforceApron end
+
 function World.FallRescue(position)
  if hasPractice and position.Z>=gapMiddle then return practiceSpawn,"Rescued · back on the training landing" end
 end

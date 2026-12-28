@@ -91,7 +91,7 @@ local function exercise(r15,upgraded,fps)
  for _,side in {"Left","Right"} do
   local basis=if r15 then C.identity else C.Angles(0,side=="Left" and -math.pi/2 or math.pi/2,0)
   for _,name in {"Shoulder","Hip"} do joint(side..(r15 and "" or " ")..name,basis) end
-  if r15 then for _,name in {"Elbow","Wrist","Knee"} do joint(side..name,basis) end end
+  if r15 then for _,name in {"Elbow","Wrist","Knee","Ankle"} do joint(side..name,basis) end end
  end
  function rig:GetDescendants()return all end
  luau.load(source,{environment={CFrame=C,Vector3=V,Enum=rb.Enum,game=game,workspace=workspace,script=script,
@@ -102,14 +102,18 @@ local function exercise(r15,upgraded,fps)
   return j.C0*j.Transform*j.C0:Inverse()
  end
  local function arm(side)return offset(side..(r15 and "" or " ").."Shoulder") end
+ local competitor,previousSwing
  local function tick(seconds)
   for _=1,math.max(1,math.round(seconds*fps)) do
    now+=dt
    run.PreAnimation:fire()
    for _,j in all do
-    check(distance(C.identity,j.Transform)<.003,"Pose leaked to Animator frame at "..j.Name)
-    j.Transform=C.identity
+    local hand=j.Name=="RightShoulder" or j.Name=="Right Shoulder"
+    local expected=hand and previousSwing or C.identity
+    check(distance(expected,j.Transform)<.003,"Pose leaked to Animator frame at "..j.Name)
+    j.Transform=hand and competitor or C.identity
    end
+   previousSwing=competitor
    run.PreSimulation:fire(dt)
   end
  end
@@ -118,6 +122,13 @@ local function exercise(r15,upgraded,fps)
  end
  tick(.1)
  neutral()
+ tick(1.78)
+ local relaxed=arm("Left")
+ tick(.77)
+ check(distance(arm("Left"),relaxed)>.014,"Idle breathing stayed frozen")
+ attrs.BossReducedEffects=true;tick(.1)
+ neutral()
+ attrs.BossReducedEffects=false
  attrs.SustainedActive=true
  tick(.08)
  local wind=arm("Left")
@@ -191,6 +202,17 @@ local function exercise(r15,upgraded,fps)
  rig.ProgressionGear={GetAttribute=function(_,name)if name=="MountKind" then return "hand" end end}
  tick(.3)
  local carried=arm("Right")
+ local function gearClear()
+  -- Model the two limb segments separately. Check grip location as well
+  -- as the rotation of the speaker, with a hostile stock arm swing.
+  local upper=arm("Right")
+  local lower=r15 and upper*offset("RightElbow") or upper
+  local palm=r15 and lower*offset("RightWrist") or lower
+  local hand=upper*V.new(0,-.84,0)+lower*V.new(0,-.86,0)
+  check(hand.Z<-.56 and hand.X>.34,"Hand gear grazes thigh")
+  check(-palm.LookVector.Z>.72 and math.abs(palm.LookVector.Y)<(r15 and .33 or .58),"Carry points out of control")
+ end
+ gearClear()
  check(-carried.UpVector.X>.15 and -carried.UpVector.X<.35,"Hand gear not carried clear of the hip")
  check(carried.LookVector.X>.16 and carried.LookVector.X<.3,"Carried housing points into the torso")
  attrs.BossReducedEffects=true
@@ -205,6 +227,22 @@ local function exercise(r15,upgraded,fps)
  tick(.65)
  check(distance(arm("Right"),carried)<.004,"Release did not recover the carry pose")
  attrs.BossReducedEffects=false
+ attrs.Sprinting=true;root.AssemblyLinearVelocity=V.new(0,0,-35)
+ for i=1,fps do
+  competitor=C.Angles(math.sin(i*14*dt)*1.14,0,0)
+  tick(dt);gearClear()
+ end
+ competitor=nil
+ check(rig.SprintAnimationBlend>.95,"Run did not settle")
+ attrs.Sprinting=false
+ attrs.DodgeStarted=now;attrs.DodgeEnds=now+.3
+ tick(.12);gearClear()
+ check(offset(r15 and "Root" or "RootJoint").UpVector.Y>.82,"Dodge became a roll")
+ tick(.20)
+ attrs.Sprinting=true;tick(dt)
+ check(rig.SprintAnimationBlend>.65,"Held sprint lost stride through dodge")
+ attrs.Sprinting=false;root.AssemblyLinearVelocity=V.zero;tick(.7)
+ check(distance(carried,arm("Right"))<.004,"Sprint recovery left gear arm swinging")
  rig.ProgressionGear={GetAttribute=function()return "back" end}
  tick(.08)
  neutral()
@@ -229,18 +267,59 @@ local function exercise(r15,upgraded,fps)
  root.AssemblyLinearVelocity=V.new(0,0,-84)
  attrs.EchoBoardRiding=true
  tick(.3)
- check(boardModel.Parent==workspace and math.abs(boardModel.frame.Y+2.34)<.001,"Deck alignment")
+ local function above(y)
+  local clearance=boardModel.frame.Y-y
+  check(clearance>=.659 and clearance<=1.06,"Deck hover escaped clearance envelope")
+ end
+ check(boardModel.Parent==workspace,"Board not visible")
+ above(-3)
  check(#wake==2 and wake[1].Enabled and #panels==22,"Board reallocated or wake missing")
  for _,part in panels do
   check(part.Anchored and not part.CanTouch and not part.CanCollide and not part.CanQuery,"Ride collision proxy")
  end
  check(offset(r15 and "LeftHip" or "Left Hip").Position.Z<-.3,"Lost front stance")
  check(offset(r15 and "Root" or "RootJoint").Position.Y>.75,"Feet buried in deck")
- for _,n in {V.new(0,1,0),V.new(0,1,.3).Unit,V.new(-.31,1,.12).Unit} do
-  sample={Position=V.new(0,-2.8,0),Normal=n}
-  tick(.05)
-  check(math.abs(boardModel.frame.Y+2.14)<.001,"Ground sample ignored")
-  check(boardModel.frame.UpVector:Dot(n)>.999,"Deck not aligned with slope")
+ local low,high=math.huge,-math.huge
+ for i=1,fps do
+  tick(dt)
+  above(-3)
+  low=math.min(low,boardModel.frame.Y);high=math.max(high,boardModel.frame.Y)
+  local lift=offset(r15 and "Root" or "RootJoint").Position.Y
+  check(math.abs(lift-(3+boardModel.frame.Y+.10))<.002,"Deck bob detached the rider")
+ end
+ check(high-low>.053,"Straight travel lost the hover cycle")
+ local straightArm=arm("Left")
+ if r15 then check(distance(offset("LeftKnee"),C.identity)>.20,"Board stance has stiff knees") end
+ local function turn(direction)
+  local start=root.CFrame
+  for i=1,math.round(fps*.4) do
+   root.CFrame=start*C.Angles(0,direction*i*3/fps,0)
+   root.AssemblyLinearVelocity=root.CFrame.LookVector*84
+   tick(dt)
+   above(-3)
+  end
+  local bank=root.CFrame:ToObjectSpace(boardModel.frame)
+  check(bank.UpVector.X*direction<-.09 and math.abs(bank.UpVector.X)<.21,"Deck did not carve into turn")
+  check(distance(arm("Left"),straightArm)>.14,"Rider did not counterbalance")
+  check(math.abs(wake[1].Lifetime-wake[2].Lifetime)>.025,"Jet wash did not respond to the turn")
+ end
+ turn(1);turn(-1)
+ root.CFrame=C.identity;root.AssemblyLinearVelocity=V.new(0,0,-84)
+ tick(.65)
+ check(boardModel.frame.UpVector:Dot(V.yAxis)>.999,"Straightening left a bank behind")
+ root.AssemblyLinearVelocity=V.zero
+ tick(.07)
+ check(boardModel.frame.LookVector.Y<-.018,"No braking compression")
+ tick(.8)
+ check(not wake[1].Enabled and math.abs(boardModel.frame.LookVector.Y)<.002,"Board never settled at rest")
+ rig.MicroSpeakerAccessory={}
+ root.AssemblyLinearVelocity=V.new(0,0,-84)
+ tick(.07)
+ check(boardModel.frame.LookVector.Y>.018,"No launch lift")
+ check(distance(arm("Right"),carried)<.004,"Carving pose stole hand gear")
+ rig.MicroSpeakerAccessory=nil
+ tick(.8)
+ local function clearGround(n)
   for _,part in panels do
    local world=boardModel.frame*part.CFrame
    local clearance=(world.Position-sample.Position):Dot(n)
@@ -249,11 +328,34 @@ local function exercise(r15,upgraded,fps)
    check(clearance-support>.30,"Board panel below decorative paving: "..part.Name)
   end
  end
+ for _,n in {V.new(0,1,0),V.new(0,1,.3).Unit,V.new(-.31,1,.12).Unit} do
+  sample={Position=V.new(0,-2.8,0),Normal=n}
+  tick(.05)
+  above(-2.8)
+  check(boardModel.frame.UpVector:Dot(n)>.999,"Deck not aligned with slope")
+  clearGround(n)
+ end
  check(offset(r15 and "LeftHip" or "Left Hip").Y<0 and offset(r15 and "RightHip" or "Right Hip").Y>0,"Boot heights ignored slope")
+ -- Camera-relative strafe with a stationary facing, then brake mid-carve.
+ root.AssemblyLinearVelocity=V.new(-84,0,0)
+ tick(.2)
+ check(boardModel.frame.UpVector.X<sample.Normal.X-.07,"Locked camera prevented a carve")
+ clearGround(sample.Normal)
+ root.AssemblyLinearVelocity=V.zero
+ tick(.08)
+ clearGround(sample.Normal)
+ root.AssemblyLinearVelocity=V.new(0,0,-84)
+ tick(.08)
+ clearGround(sample.Normal)
  sample=nil
  gui.ReducedMotionEnabled=true
  tick(.1)
  check(not wake[1].Enabled and wake[2].cleared,"Reduced motion retained trail")
+ local heldDeck=boardModel.frame
+ local heldArm=arm("Left")
+ tick(.42)
+ check(distance(arm("Left"),heldArm)<.004 and boardModel.frame==heldDeck,"Reduced motion did not freeze the rider")
+ check(math.abs(boardModel.frame.Y+2.34)<.001 and #panels==22 and #wake==2,"Quiet board changed clearance or released pool")
  attrs.EchoBoardRiding=false
  gui.ReducedMotionEnabled=false
  root.AssemblyLinearVelocity=V.zero

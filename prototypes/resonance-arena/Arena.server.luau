@@ -55,6 +55,7 @@ end
 local function disk(parent,name,position,diameter,height,color)
  local part=block(parent,name,Vector3.new(height,diameter,diameter),CFrame.new(position)*CFrame.Angles(0,0,math.pi/2),color,false)
  part.Shape=Enum.PartType.Cylinder
+ return part
 end
 
 local function stageBar(parent,name,from,to,height,depth,color)
@@ -151,6 +152,39 @@ end
 
 local violet=Color3.fromRGB(168,131,248)
 local ice=Color3.fromRGB(79,195,237)
+local midnight=Color3.fromRGB(17,22,49)
+local brass=Color3.fromRGB(202,151,82)
+-- Fixed artwork only. Use the enclosures and records as their own canvas
+-- instead of floating geometry, real lights or per-frame animation.
+local function brushed(frame,tint,angle)
+ local k=ColorSequenceKeypoint.new
+ local wash=Instance.new("UIGradient")
+ wash.Color=ColorSequence.new({
+  k(0,midnight),k(.08,tint:Lerp(slate,.5)),k(.23,tint),k(.32,tint:Lerp(paper,.44)),
+  k(.41,tint),k(.78,tint:Lerp(midnight,.58)),k(.93,slate),k(1,midnight),
+ })
+ wash.Rotation=angle
+ wash.Parent=frame
+end
+local function circle(paint,w,h,color,role,stroke)
+ local area=paint(.5-w/2,.5-h/2,w,h,color,role)
+ Instance.new("UICorner",area).CornerRadius=UDim.new(.5,0)
+ if stroke then
+  area.BackgroundTransparency=1
+  local edge=Instance.new("UIStroke")
+  edge.Thickness=stroke;edge.Color=color;edge.Parent=area
+ end
+ return area
+end
+local function driver(cap,face,tint)
+ -- The cylinder axis points along -Z. Draw the diaphragm on the outward
+ -- end only and leave the edge clear of the exposed luminous surround.
+ local paint=panel(cap,face>0 and Enum.NormalId.Left or Enum.NormalId.Right,96,96,"DriverFace")
+ cap.DriverFace.MaxDistance=110
+ brushed(circle(paint,.9,.9,paper,"VoiceCoil"),tint,51)
+ circle(paint,.72,.72,midnight,"Surround")
+ brushed(circle(paint,.49,.49,paper,"Dome"),trim,125)
+end
 -- The inner cabinets face away from the desk. Bake their rear vents into
 -- one matte panel per speaker, keeping the existing cover silhouette.
 local function cabinetVent(cabinet,face,tint)
@@ -175,7 +209,7 @@ local function cabinetVent(cabinet,face,tint)
 end
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
- local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true)
+ local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,outerBay and slate or cabinetBlue,true,Enum.Material.Metal)
  if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
  if math.abs(x)==27 and math.abs(z)==24 then
   cabinetVent(cabinet,face>0 and Enum.NormalId.Front or Enum.NormalId.Back,x<0 and violet or ice)
@@ -188,8 +222,16 @@ local function speaker(parent,x,z,face,spec,outerBay)
   -- A full panel in front of the cones can hide them at oblique angles.
   if face<0 then meter(.045,.09,.91,.86,ink) end
   for _,side in {-1,1} do
+   -- Recesses, rails and driver surrounds give the close cabinets depth.
+   local frameX=.44+side*.31
+   local tray=meter(frameX-.022,.168,.164,.746,midnight,"FaderWell")
+   Instance.new("UICorner",tray).CornerRadius=UDim.new(.1,0)
+   local rim=Instance.new("UIStroke")
+   rim.Color=trim;rim.Thickness=1.5;rim.Parent=tray
+   brushed(meter(.49+side*.458,.11,.02,.82,paper,"EdgeRail"),brass,90)
    for i=0,6 do
-    meter(.44+side*.31,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint,"MeterSegment")
+    local light=meter(frameX,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint:Lerp(ink,.05*i),"MeterSegment")
+    light.ZIndex=2
    end
   end
   if face<0 then
@@ -208,9 +250,11 @@ local function speaker(parent,x,z,face,spec,outerBay)
   local center=block(parent,"DustCap",Vector3.new(.19,height*.2,height*.2),
    CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
   center.Shape=Enum.PartType.Cylinder
+  center.Material=Enum.Material.Metal
+  if math.abs(x)==27 or math.abs(x)==28 then driver(center,face,x<0 and violet or ice) end
  end
  -- Trace the silhouette from every approach, above the return arrows.
- box(parent,"SpeakerHeader",x,height-.4,z,width+.16,.36,depth+.4,gold,false)
+ box(parent,"SpeakerHeader",x,height-.4,z,width+.16,.36,depth+.4,gold,false,Enum.Material.Metal)
 end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
@@ -332,13 +376,15 @@ box(stage,"Canopy",0,98,stageZ-28,167,6,54,shell,false)
 local brow=box(stage,"CanopyFascia",0,100,stageZ-1.5,166,4,3,fascia,false)
 local browLight=panel(brow,Enum.NormalId.Back,512,16)
 Instance.new("UIGradient",browLight(0,0,1,1,paper)).Color=ColorSequence.new(violet,ice)
--- Consolidating the speaker stacks leaves room for seven pipes above the canopy.
-for i,h in {24,43,72,96,64,46,19} do
+-- The canopy carries a stepped organ. The lower register sits forward,
+-- framing a taller gold pipe. Keep every base flush with the original roof.
+for i,h in {29,53,79,108,72,56,27} do
  local x=(i-4)*19
- local pipe=box(stage,"Resonator",x,101+h/2,stageZ-29,16,h,14,ink,false)
- local light=panel(pipe,Enum.NormalId.Back,64,256)
- local tint=violet:Lerp(ice,(i-1)/6)
- local wash=Instance.new("UIGradient",light(.08,0,.84,1,paper))
+ local rank=math.abs(i-4)
+ local pipe=box(stage,"Resonator",x,101+h/2,stageZ-33+rank*5,17.5-rank,h,15,midnight,false,Enum.Material.Metal)
+ local light=panel(pipe,Enum.NormalId.Back,96,256)
+ local tint=i==4 and gold or violet:Lerp(ice,(i-1)/6)
+ local wash=Instance.new("UIGradient",light(.04,0,.92,1,paper))
  wash.Rotation=90
  -- Bake the cap and reveal into the wash to avoid a second draw per pipe.
  wash.Color=ColorSequence.new({
@@ -349,11 +395,44 @@ for i,h in {24,43,72,96,64,46,19} do
   ColorSequenceKeypoint.new(4.2/h,tint),
   ColorSequenceKeypoint.new(1,slate),
  })
+ local flute=light(.14,5/h,.72,1-5/h,paper,"Fluting")
+ flute.ZIndex=2
+ brushed(flute,tint,0)
+ local mouth=light(.24,6/h,.52,math.min(.18,7/h),midnight,"PipeMouth")
+ mouth.ZIndex=3
+ local lip=light(.24,6/h+.018,.52,.016,brass,"PipeLip")
+ lip.ZIndex=4
 end
 -- Seat the display against the stage wall while keeping the front screen
 -- in its original plane so the illuminated waveform stays flush.
 box(stage,"DisplayCabinet",0,55,stageZ-44.25,142,53,7.5,slate,false)
-box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,ink,false)
+local screen=box(stage,"DisplayFace",0,55,stageZ-40,133,44,1,midnight,false)
+do
+ -- A tuned dial behind the live-looking gold pulse. Animate nothing here:
+ -- the fast, bright cues on the play floor exclusively belong to combat.
+ local paint=panel(screen,Enum.NormalId.Back,798,264,"StageDial")
+ local rim=Color3.fromRGB(126,119,193)
+ circle(paint,.312,.945,rim,"Halo",6)
+ circle(paint,.276,.835,brass,"Trim",3)
+ -- Leave the centre clear. In Studio a filled dial can sort ahead of the
+ -- real zigzag even though that geometry sits proud of the panel.
+ for _,side in {-1,1} do
+  local tint=side<0 and violet or ice
+  for i=1,5 do
+   local h=.85-i*.123
+   local x=.49+side*(.158+i*.052)
+   local v=paint(x,.5-h*.5,.021,h,tint:Lerp(midnight,.22+.094*i),"WaveEcho")
+   v.BackgroundTransparency=.58
+   v.Rotation=side*16
+  end
+  -- Brass meter ticks like those on the cabinet faces below.
+  for i=-3,3 do
+   local a=i*.35
+   local tick=paint(.49+side*.138*math.cos(a),.487+.417*math.sin(a),.02,.026,i==0 and paper or brass,"DialTick")
+   tick.Rotation=side*math.deg(a)
+  end
+ end
+end
 for _,side in {-1,1} do
  local front=stageZ-5
  local low=Vector3.new(side*139,20,front)
@@ -365,9 +444,11 @@ for _,side in {-1,1} do
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
- box(stage,"LineArrayCabinet",side*97,51,stageZ-18,17,24,8,ink,false)
+ box(stage,"LineArrayCabinet",side*97,51,stageZ-18,17,24,8,midnight,false,Enum.Material.Metal)
  for i=-1,1 do
-  box(stage,"LineArrayGrille",side*97,51+i*7,stageZ-13.8,14,4,.4,trim,false)
+  local grill=box(stage,"LineArrayGrille",side*97,51+i*7,stageZ-13.8,14,4,.4,
+   i==0 and brass or side<0 and violet or ice,false,Enum.Material.DiamondPlate)
+  grill.CFrame*=CFrame.Angles(0,0,side*.085)
  end
 end
 
@@ -444,7 +525,7 @@ local wave={Vector2.new(-52,55),Vector2.new(-26,63),Vector2.new(-16,47),
 for i=2,#wave do
  local from,to=wave[i-1],wave[i]
  stageBar(stage,"WaveDisplay",Vector3.new(from.X,from.Y,stageZ-39.4),
-  Vector3.new(to.X,to.Y,stageZ-39.4),3.5,.4,gold).Material=neon
+  Vector3.new(to.X,to.Y,stageZ-39.4),3.15,.4,Color3.fromRGB(233,150,59)).Material=neon
 end
 
 local function seats(tier,side,row)
@@ -454,7 +535,7 @@ local function seats(tier,side,row)
  surface.Face=side<0 and Enum.NormalId.Right or Enum.NormalId.Left
  surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
  surface.CanvasSize=Vector2.new(tier.Size.Z*4,28)
- surface.LightInfluence=.65
+ surface.LightInfluence=.24
  surface.Active=false
  local gaps={NumberSequenceKeypoint.new(0,0)}
  for i=1,5 do
@@ -466,23 +547,49 @@ local function seats(tier,side,row)
  table.insert(gaps,NumberSequenceKeypoint.new(1,0))
  local spacing=NumberSequence.new(gaps)
  local accent=side<0 and Color3.fromRGB(219,164,81) or Color3.fromRGB(76,184,202)
+ -- Six head silhouettes cut from one strip. The same mask repeats with
+ -- each bank, preserving the gaps in the aisles and avoiding animated NPCs.
+ local crowd={NumberSequenceKeypoint.new(0,1)}
+ for j=1,6 do
+  local x=(j-.5)/6
+  table.insert(crowd,NumberSequenceKeypoint.new(x-.042,1))
+  table.insert(crowd,NumberSequenceKeypoint.new(x,0))
+  table.insert(crowd,NumberSequenceKeypoint.new(x+.042,1))
+ end
+ table.insert(crowd,NumberSequenceKeypoint.new(1,1))
+ local silhouettes=NumberSequence.new(crowd)
  for i=-3,3 do
   local back=Instance.new("Frame")
   back.Name="Bank"
   back.BorderSizePixel=0
-  back.Position=UDim2.new(.5,i*156-68,0,2)
-  back.Size=UDim2.fromOffset(136,13)
+  back.Position=UDim2.new(.5,i*156-68,0,9)
+  back.Size=UDim2.fromOffset(136,10)
   back.BackgroundColor3=Color3.new(1,1,1)
   local band=Instance.new("UIGradient")
   band.Transparency=spacing
-  band.Color=ColorSequence.new((i+row)%3==0 and accent or Color3.fromRGB(85,108,145))
+  band.Color=ColorSequence.new((i+row)%3==0 and accent or Color3.fromRGB(85,108,145),midnight)
+  band.Rotation=0
   band.Parent=back
   local pan=back:Clone()
   pan.Name="SeatEdge"
-  pan.Position=back.Position+UDim2.fromOffset(0,15)
-  pan.Size=UDim2.fromOffset(136,5)
-  pan.BackgroundColor3=Color3.new(.6,.68,.75)
+  pan.Position=back.Position+UDim2.fromOffset(0,11)
+  pan.Size=UDim2.fromOffset(136,4)
+  pan.BackgroundColor3=accent
   pan.Parent=surface
+  local heads=Instance.new("Frame")
+  heads.Name="Audience";heads.BorderSizePixel=0
+  heads.Size=UDim2.fromOffset(136,10)
+  heads.Position=UDim2.fromOffset(0,-8)
+  heads.BackgroundColor3=(row+i)%2==0 and trim or accent
+  local silhouettesMask=Instance.new("UIGradient")
+  silhouettesMask.Transparency=silhouettes;silhouettesMask.Parent=heads
+  heads.Parent=back
+  local wand=Instance.new("Frame")
+  wand.Name="GlowStick";wand.BorderSizePixel=0
+  wand.BackgroundColor3=(i+row)%3==0 and paper or side<0 and violet or ice
+  wand.Position=UDim2.fromOffset(19+((i*3+row*2)%5)*23,-7)
+  wand.Size=UDim2.fromOffset(3,12);wand.Rotation=17*side*((i+row)%2==0 and -1 or 1)
+  wand.ZIndex=2;wand.Parent=back
   back.Parent=surface
  end
  surface.Parent=tier
@@ -625,8 +732,20 @@ for _,bay in ipairs(Layout.Bays) do
  -- Keep the record stack above the crossing lane tops (y=.065).
  disk(group,"RecordOuter",Vector3.new(bay.x,.075,bay.z),67,.06,ink)
  disk(group,"RecordGroove",Vector3.new(bay.x,.107,bay.z),55,.06,bay.x<0 and violet or ice)
- disk(group,"RecordInner",Vector3.new(bay.x,.139,bay.z),53.5,.06,slate)
- disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,bay.x==0 and amber or deck)
+ local vinyl=disk(group,"RecordInner",Vector3.new(bay.x,.139,bay.z),53.5,.06,Color3.fromRGB(33,43,68))
+ local label=disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,bay.x==0 and amber or deck)
+ label.Material=Enum.Material.Metal
+ -- The top of these cylinders is +X. Leave the separate centre label
+ -- clear and lay the grooves on a single occluded print on each record.
+ local paint=panel(vinyl,Enum.NormalId.Right,320,320,"DeckGrooves")
+ vinyl.DeckGrooves.MaxDistance=145
+ vinyl.DeckGrooves.LightInfluence=.38
+ local tint=bay.x<0 and violet or bay.x>0 and ice or amber
+ for _,diameter in {.47,.51,.71,.76,.81,.92} do
+  local band=diameter==.51 or diameter==.81
+  local colour=band and tint:Lerp(slate,.49) or slate:Lerp(trim,.32)
+  circle(paint,diameter,diameter,colour,"PressedGroove",band and 2.8 or 1.5)
+ end
 end
 for _,cover in ipairs(Layout.Speakers) do
  local nearest,distance
@@ -655,7 +774,7 @@ for _,side in {-1,1} do
  for _,x in {37,43} do
   local lamp=point(x,28.2-(x-36)*3/13)
   box(rigs,"FloodHousing",lamp.X,lamp.Y,lamp.Z,3.6,1.9,3.1,ink,false)
-  box(rigs,"FloodLens",lamp.X,lamp.Y-.16,lamp.Z+1.61,2.65,.79,.14,gold,false,neon)
+  box(rigs,"FloodLens",lamp.X,lamp.Y-.16,lamp.Z+1.61,2.65,.79,.14,Color3.fromRGB(248,157,76),false,neon)
  end
 end
 

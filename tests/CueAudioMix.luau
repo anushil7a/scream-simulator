@@ -68,7 +68,7 @@ local interaction=new(settings)
 check(interaction:Play("Hit",0),"Warm combat cue was unavailable")
 interaction:SetContext(false,false,true)
 check(#interaction.entries==0 and not interaction:Play("Hit",1),"Mic loss kept combat cues active")
-check(interaction:Play("MenuClick",1),"Missing mic silenced navigation")
+check(not interaction:Play("MenuClick",1),"Retired navigation cue played")
 check(not interaction:Play("MenuClick",1.01),"Rapid activation doubled the click")
 check(not interaction:ObserveReceipt("questClaim","Ready to claim",1),"Claim reminder played a reward cue")
 check(not interaction:ObserveReceipt("questReceipt",nil,1),"Absent receipt played a cue")
@@ -90,11 +90,11 @@ check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6,true),"O
 check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6.7),"Repeated state replayed a receipt already covered by level-up")
 interaction:Destroy()
 local stalled=new(settings)
-for _,kind in {"BeamUnlock","Dodge","Break","MenuTab","Sprint","Hit"} do
+for _,kind in {"BeamUnlock","Dodge","Break","LevelUp","Sprint","Hit"} do
  check(stalled:Play(kind,20,12),"Failed to fill live mix before frame stall")
 end
-check(not stalled:Play("DailyOpen",20.01),"Ordinary cue exceeded the six-source cap")
-check(stalled:Play("DailyOpen",20.10),"Expired tab swallowed Daily between two frames")
+check(not stalled:Play("DailyClaim",20.01),"Ordinary cue exceeded the six-source cap")
+check(stalled:Play("DailyClaim",20.18),"Expired sprint swallowed Daily between two frames")
 check(#stalled.entries==settings.Limit and stalled.entries[1].handle.kind=="BeamUnlock","Frame stall damaged live mix")
 stalled:Destroy()
 local crowdedSettings=table.clone(settings);crowdedSettings.Cues={}
@@ -111,11 +111,11 @@ crowded:Step(11,1);check(#crowded.entries==0,"Dense cues leaked")
 -- before deciding whether a fresh local action has to steal any live one.
 check(crowded:Play("BeamUnlock",12),"Unlock unavailable")
 local unlock=crowded.entries[1].handle
-for _=2,config.Limit do check(crowded:Play("MenuClick",12),"Click unavailable") end
-check(crowded:Play("DailyOpen",12.1),"Expired voices blocked the Daily cue")
+for _=2,config.Limit do check(crowded:Play("Sprint",12),"Sprint unavailable") end
+check(crowded:Play("DailyClaim",12.18),"Expired voices blocked the Daily cue")
 check(crowded.entries[1].handle==unlock and #crowded.entries==2,"Dropped unlock or kept expired notices")
-for _=3,config.Limit do check(crowded:Play("MenuClick",12.1),"Click unavailable") end
-check(crowded:Play("SelfDodge",12.2) and not unlock.destroyed,"Dodge stole the live unlock over expired clicks")
+for _=3,config.Limit do check(crowded:Play("Sprint",12.18),"Sprint unavailable") end
+check(crowded:Play("SelfDodge",12.36) and not unlock.destroyed,"Dodge stole the live unlock over expired sprint cues")
 crowded:Clear()
 mix:Clear();mix:Clear();mix:Destroy();mix:Destroy();mix:SetEnabled(true)
 check(not mix:Play("Hit",20),"Destroyed mixer recreated audio")

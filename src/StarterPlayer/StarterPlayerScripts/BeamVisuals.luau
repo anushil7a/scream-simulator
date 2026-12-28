@@ -960,6 +960,18 @@ local function releaseShaft(rig)
  for _,item in ipairs(rig.shaft.instances) do item:Destroy() end
  rig.shaft=nil
 end
+-- Keep the mouth attached even on frames between the 30 Hz detail pass.
+-- The body and charge tail share the same first attachment.
+function Visuals.MoveMouth(rig,origin,dir,length)
+ if not live[rig] then return end
+ rig.origin,rig.direction,rig.length=origin,dir,length
+ local shaft=rig.shaft
+ if shaft then
+  shaft.body.Attachment0.WorldPosition=origin
+  shaft.body.Attachment1.WorldPosition=origin+dir*(length*.88)
+  shaft.tip.Attachment1.WorldPosition=origin+dir*length
+ end
+end
 function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,suppressSecondary,guardCamera,avatar,ownCast)
  if not live[rig] or not rig.origin then return end
  local distance=(viewer-rig.origin).Magnitude

@@ -65,9 +65,9 @@ attrs.DodgeEnds=11;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(not ready and string.find(text,'PROTECTED',1,true),'Roll hid protection')
 attrs.ProtectionEnds=10;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(not ready and string.find(text,'DODGING',1,true),'Roll not displayed at protection expiry')
-attrs.RollOnly=true;text,ready=playerTargetInfo(target,h,true,true,false,10)
-check(ready and not string.find(text,'DODGING',1,true),'Movement-only roll hid an eligible target')
-attrs.RollOnly=nil
+attrs.DodgeEnds=12;text,ready=playerTargetInfo(target,h,true,true,false,11)
+check(not ready and string.find(text,'DODGING',1,true),'Second dodge looked attackable')
+
 attrs.DodgeEnds=10;text,ready=playerTargetInfo(target,h,true,true,true,10)
 check(not ready and string.find(text,'OUT OF MAX RANGE',1,true),'Distant target labeled reachable')
 text,ready=playerTargetInfo(target,h,true,true,false,10)

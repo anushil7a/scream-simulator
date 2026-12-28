@@ -65,7 +65,51 @@ local function build(before)
         assert(math.abs(result.reachable4x4/343434.7825-.7)<.001,"Second Hall size target missed")
     end
     local inventory,towers,lights,vents={},{},0,0
+    local inlays,drivers,heads,torches,pipeFaces,stageFaces,tiers=0,0,0,0,0,0,0
+    local surfaces,decor=0,0
     for _,part in world.Hall:GetDescendants() do
+        if not before then
+            if part:IsA("SurfaceGui") then surfaces+=1 end
+            if part:IsA("GuiObject") or part:IsA("UIComponent") then decor+=1 end
+            if part.Name=="DeckGrooves" then
+                local disc=part.Parent
+                assert(disc.Name=="RecordInner" and part.Face==rb.Enum.NormalId.Right)
+                assert(disc.CFrame.RightVector.Y>.999 and not part.Active and not part.AlwaysOnTop)
+                assert(part.MaxDistance<=150 and #part:GetChildren()==6)
+                inlays+=1
+            elseif part.Name=="DriverFace" then
+                local cap=part.Parent
+                assert(cap.Name=="DustCap" and not cap.CanQuery and not cap.CanCollide)
+                assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=120)
+                assert((cap.CFrame.Position.Z>0)==(part.Face==rb.Enum.NormalId.Left),"Driver faces turned into cabinets")
+                drivers+=1
+            elseif part.Name=="Audience" then
+                assert(part.Parent.Name=="Bank" and part:FindFirstChildOfClass("UIGradient"),"Missing masked crowd")
+                heads+=1
+            elseif part.Name=="GlowStick" then
+                torches+=1
+            elseif part.Name=="Fluting" then
+                assert(part.Parent.Parent.Name=="Resonator" and part:FindFirstChildOfClass("UIGradient"))
+                local pipe,roof=part.Parent.Parent,world.Hall.ConcertStage.Canopy
+                local d=pipe.CFrame.Position-roof.CFrame.Position
+                assert(math.abs(d.Y-(pipe.Size.Y+roof.Size.Y)*.5)<.001,"Pipe detached from canopy")
+                assert(math.abs(d.X)*2+pipe.Size.X<=roof.Size.X and math.abs(d.Z)*2+pipe.Size.Z<=roof.Size.Z,
+                    "Acoustic pipe extends past canopy")
+                assert(not pipe.CanCollide and not pipe.CanTouch and not pipe.CanQuery and pipe.Anchored)
+                pipeFaces+=1
+            elseif part.Name=="StageDial" then
+                assert(part.Face==rb.Enum.NormalId.Back and not part.Active and not part.AlwaysOnTop)
+                assert(part.Parent.Name=="DisplayFace" and part:FindFirstChild("Halo"))
+                assert(not part:FindFirstChild("Membrane"),"A filled dial buries the waveform")
+                for _,item in part:GetChildren() do
+                    if item.Name=="WaveEcho" then assert(item.BackgroundTransparency>=.5) end
+                end
+                stageFaces+=1
+            elseif part.Name=="Seating" then
+                assert(#part:GetChildren()==14)
+                tiers+=1
+            end
+        end
         if part:IsA("BasePart") then
             inventory[part.Name]=(inventory[part.Name] or 0)+1
         end
@@ -87,7 +131,16 @@ local function build(before)
             end
         end
     end
-    if not before then assert(vents==4,"Expected four mixing desk cabinet vents") end
+    if not before then
+        assert(vents==4,"Expected four mixing desk cabinet vents")
+        assert(pipeFaces==7 and stageFaces==1,"Missing organ fluting or waveform stage")
+        assert(heads==28 and torches==28 and tiers==4,"Incomplete audience")
+        assert(inlays==9 and drivers==12,"Missing deck or foreground driver finish")
+        -- The pre-art Hall had 73 faces. Only the new stage graphic draws
+        -- across the arena. The 21 additional close details are range culled.
+        assert(surfaces<=95 and decor<=1130,"Static artwork grew beyond its measured budget")
+        print("Static Hall budget",surfaces,"surfaces",decor,"GUI objects and components")
+    end
     assert(lights<=440 and #towers==22,"Hall skyline budget changed")
     for i,tower in towers do
         local function center(p) return rb.Vector2.new(p.CFrame.Position.X,p.CFrame.Position.Z) end

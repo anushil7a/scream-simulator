@@ -654,11 +654,13 @@ check(sustainedBeams.entries[p.UserId]==crowdedOwn and #crowdedOwn.visual.contac
  'Incoming admission hid the local beam or confirmed hit')
 do
  sustainedBeams:Clear()
- local old={UserId=8}
+ local head={Position=Vector3.zero,Size=vec(2,1,1),CFrame={LookVector=Vector3.zAxis,UpVector=Vector3.yAxis},IsA=function(_,t)return t=="BasePart"end}
+ local function spawn()return {Parent=workspace,FindFirstChild=function(_,n)if n=='Head' then return head end end}end
+ local old={UserId=8,Character=spawn()}
  local current=old
  Players.GetPlayerByUserId=function(_,id)return id==7 and p or id==8 and current or nil end
  local function packet(kind,owner,sequence,range)
-  send(kind,Vector3.zero,owner.UserId,'Gold',Vector3.zAxis,range or 40,7,nil,100,sequence,owner,true)
+  send(kind,Vector3.zero,owner.UserId,'Gold',Vector3.zAxis,range or 40,7,nil,100,sequence,owner,true,owner.Character)
  end
  for _,kind in {'SustainedBeam','TestBeam'} do
   local key=kind=='TestBeam' and 'test:8' or 8
@@ -679,13 +681,32 @@ do
   old=current;current=nil
   packet(kind,old,11)
   check(not sustainedBeams.casts[key],'Departure recreated cast history')
-  current={UserId=8}
+  current={UserId=8,Character=spawn()}
   packet(kind,current,1)
   local joined=sustainedBeams.entries[key]
   packet(kind,old,12)
   send(kind..'End',nil,8,12,old,true)
   send(kind..'End',nil,8,12,nil,true)
   check(joined and sustainedBeams.entries[key]==joined and sustainedBeams.casts[key].sequence==1,'Rejoined player inherited old packets')
+  local rig=joined.visual
+  local deadline=joined.expires
+  for _,dt in {1/30,1/120,1/60,1/30} do
+   head.Position+=vec(1,.25,0)
+   frame(dt)
+   check((rig.origin-head.Position-vec(0,-.15,.48)).Magnitude<.0001,'Moving beam detached from current mouth')
+   check((rig.origin+rig.direction*rig.length-vec(0,0,40)).Magnitude<.0001 and rig.width==7 and joined.expires==deadline,'Following mouth moved accepted endpoint, changed width or kept cast alive')
+  end
+  local previous=current.Character
+  current.Character=spawn();frame(1/120)
+  check(not sustainedBeams.entries[key],'Replaced avatar inherited old beam')
+  send(kind,Vector3.zero,8,'Gold',Vector3.zAxis,40,7,nil,100,2,current,true,previous)
+  check(not sustainedBeams.entries[key],'Late update reattached to a replacement avatar')
+  head.Position=Vector3.zero
+  packet(kind,current,2,.3);frame(1/30)
+  check(not sustainedBeams.entries[key],'Mouth behind wall rendered a backward ray')
+  packet(kind,current,3);head.Position=vec(64,0,0);frame(1/30)
+  check(not sustainedBeams.entries[key],'Teleport left an energy tether')
+  head.Position=Vector3.zero
  end
  local clears=screenClears
  local prev=sustainedControl.attack
@@ -741,7 +762,8 @@ def main():
     for mode in ('TestBeam', 'SustainedBeam'):
         for event_name, verb in [(mode,'FireClient(viewer,'),(mode+'End','FireAllClients(')]:
             matches = [line.strip() for line in server.splitlines() if ('effect:'+verb+'"'+event_name+'",') in line]
-            assert len(matches)==1 and matches[0].endswith(',p,true)'), (event_name, matches)
+            suffix=',p,true)' if event_name.endswith('End') else ',p,true,p.Character)'
+            assert len(matches)==1 and matches[0].endswith(suffix), (event_name, matches)
     visual = support.VISUAL.read_text(encoding='utf-8-sig')
     run(client, visual)
     if args.negative_controls:
@@ -806,7 +828,10 @@ def main():
             (hud, 'or covered and "BODY BLOCK" or "LOW HP"', 'or covered and not academy.lowHealth and "BODY BLOCK" or "LOW HP"', 'Critical cue masked cover'),
             (hud, 'local hit=now<(academy.defenderHitUntil or 0)', 'local hit=academy.defenderHitUntil~=nil', 'Threat bearing extended hit lifetime'),
             (event, 'character:FindFirstChildOfClass("Humanoid")==pos', 'true', 'Foreign humanoid injected a threat bearing'),
-            (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  local style=', 'Explicit Color3 lost its override'),
+            (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'Explicit Color3 lost its override'),
+            (event, 'sustainedBeams:Track(id,sender,castCharacter)', '', 'Moving beam detached from current mouth'),
+            (event, 'sustainedBeams:Track(key,sender,castCharacter)', '', 'Moving beam detached from current mouth'),
+            (event, 'not ended and (not castCharacter or castCharacter~=sender.Character)', 'not ended and not castCharacter', 'Late update reattached to a replacement avatar'),
             (hud, 'if protectionRemaining>0 then academy.defenderHitUntil=nil;academy.defenderDodgeUntil=nil;academy.defenderCoverUntil=nil;academy.defenderHitBearing=nil end', '', 'Spawn protection retained a threat bearing'),
             (event, 'and id.Y==0', '', 'Invalid threat bearing was displayed or carried over'),
             (event, 'kind=="SustainedDamageTaken" and typeof(id)=="Vector3"', 'false and typeof(id)=="Vector3"', 'Confirmed rear hit lost its bearing'),

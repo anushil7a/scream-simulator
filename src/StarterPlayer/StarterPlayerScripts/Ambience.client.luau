@@ -1,5 +1,4 @@
 -- Location-bound scenery audio. Roblox handles live voice independently.
-local Collection=game:GetService("CollectionService")
 local Run=game:GetService("RunService")
 local SoundService=game:GetService("SoundService")
 local Content=game:GetService("ContentProvider")
@@ -15,6 +14,7 @@ local baseVolume=.55
 local surfReady=false
 -- Keep the speech envelope independent of settings packets, even while muted.
 local duckGain=1
+local quietHold,warningHold=0,0
 local function cityVolume()
  local player=Players.LocalPlayer
  if not surfReady or not player or player:GetAttribute("BossAudioSuppressed")~=false then return 0 end
@@ -35,6 +35,13 @@ local surfPositions=Config.CompactCity and Config.CityLayout.Ambience.surfPositi
 -- Calm water has no breaking waves. Use a soft air bed on the open coast.
 local surf=source("CoastalBreeze",surfPositions[1],"rbxasset://sounds/action_falling.ogg",0,26,138)
 surf.PlaybackSpeed=.84
+-- Keep the open-air texture on the promenade. As the player moves inland
+-- let the high end recede first so it won't read as surf from the streets.
+local air=Instance.new("EqualizerSoundEffect")
+air.LowGain=-8
+air.MidGain=-2
+air.HighGain=-14
+air.Parent=surf
 local function closestShore(point)
  local nearest,distance=nil,math.huge
  for i=2,#surfPositions do
@@ -66,11 +73,12 @@ local function updateSurf(dt)
   return
  end
  surf.Parent.Position=shore
+ local exposure=math.clamp((104-distance)/70,0,1)
+ air.HighGain+=(-14+15*exposure-air.HighGain)*(1-math.exp(-dt*3))
  -- City volume and speech duck remain on the group.
  surf.Volume+=(.032*proximity-surf.Volume)*math.min(dt*5,1)
 end
-local stage=Config.CompactCity and Config.CityLayout.Ambience.buskerPosition or Vector3.new(150,5,426)
-local guitar=source("BuskerGuitar",stage,"rbxassetid://15675051846",0,8,70)
+-- The former stage loop now belongs exclusively to WorldMusic.
 -- Load each shared asset once, then start its emitters together. A transient
 -- CDN failure gets two retries; failed ambience never blocks gameplay or loops
 -- requests forever. A pending load cannot restart audio after cleanup.
@@ -90,27 +98,15 @@ for _,sounds in pairs(assets) do
   end
  end)
 end
-local performing=false;local elapsed=0
 local heartbeat=Run.Heartbeat:Connect(function(dt)
  if destroyed then return end
- elapsed+=dt
- if elapsed>=.5 then
-  elapsed=0;performing=false
-  for _,model in Collection:GetTagged("CityResident") do
-   local root=model:FindFirstChild("HumanoidRootPart");local humanoid=model:FindFirstChildOfClass("Humanoid")
-   if model:IsDescendantOf(workspace) and model:GetAttribute("ResidentActive")~=false and model:GetAttribute("Role")=="Busker" and model:GetAttribute("Working") and root and humanoid and humanoid.Health>0 and (root.Position-stage).Magnitude<35 then performing=true;break end
-  end
- end
- if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("WorldMusicReady") then
-  guitar.Volume=0
- else
-  guitar.Volume+=((performing and .2 or 0)-guitar.Volume)*math.min(dt*3,1)
- end
  if Players.LocalPlayer then
   local lp=Players.LocalPlayer
   local duck=lp:GetAttribute("SustainedActive")==true or lp:GetAttribute("BossAudioVoiceActive")==true
-  local target=duck and .42 or 1
-  duckGain+=(target-duckGain)*math.min(dt*6,1)
+  quietHold=duck and .24 or math.max(0,quietHold-dt)
+  warningHold=lp:GetAttribute("BossCombatHint")~=nil and .65 or math.max(0,warningHold-dt)
+  local target=warningHold>0 and .30 or quietHold>0 and .42 or 1
+  duckGain+=(target-duckGain)*math.min(dt*(target<duckGain and 15 or 2.8),1)
  end
  group.Volume=cityVolume()
  updateSurf(dt)

@@ -1,0 +1,23 @@
+{
+  "mode": "local-rehearsal",
+  "universeId": 0,
+  "rootPlaceId": 0,
+  "persistentProfiles": false,
+  "sourceSha256": "d934a9f526fe49c4371051448d407efbbf63439366518bd8e6228fb139ab4a7b",
+  "places": [
+    {
+      "role": "Hall",
+      "file": "ResonanceHall-LocalRehearsal.rbxl",
+      "placeId": 0,
+      "destinationPlaceId": 0,
+      "sha256": "28bdd69351bbac8922880941c249ad91b96f7a9721979ba0899ab4c11eccdc6f"
+    },
+    {
+      "role": "Overworld",
+      "file": "MasterOverworld-LocalRehearsal.rbxl",
+      "placeId": 0,
+      "destinationPlaceId": 0,
+      "sha256": "2cee8104f2112259baa9bcd4abcf5e191ca946c371e4aa459ecca639b727a4ac"
+    }
+  ]
+}

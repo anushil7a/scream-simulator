@@ -21,8 +21,8 @@ def fixture(directory, universe, place, peer, *, hall=False, isolated=False):
 
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
-    overworld, bootstrap = fixture(work / "qa-overworld", 10787608691, 140676738075387, 113152333117169, isolated=True)
-    hall, hall_bootstrap = fixture(work / "qa-hall", 10787608691, 113152333117169, 140676738075387, hall=True, isolated=True)
+    overworld, bootstrap = fixture(work / "qa-overworld", 10787608691, 113152333117169, 140676738075387, isolated=True)
+    hall, hall_bootstrap = fixture(work / "qa-hall", 10787608691, 140676738075387, 113152333117169, hall=True, isolated=True)
     rollback, production = fixture(work / "release", UNIVERSE_ID, 115277690549844, HALL_ID)
     release_hall, production_hall = fixture(work / "release-hall", UNIVERSE_ID, HALL_ID, 115277690549844, hall=True)
     local_profiles, local = fixture(work / "studio", 0, 0, 0)

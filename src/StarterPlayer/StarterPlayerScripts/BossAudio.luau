@@ -13,7 +13,7 @@ function Audio.new(player)
   local emitter=emitters[Settings.Asset(kind)]
   if emitter and not emitter.busy and emitter.sound.IsLoaded then return emitter end
  end
- local pulse
+ local pulse,ordinal
  local function create(kind,position)
   local emitter=available(kind)
   if not emitter then return nil end
@@ -21,14 +21,22 @@ function Audio.new(player)
   local sound=emitter.sound
   sound.Name="Boss"..kind;sound.PlaybackSpeed=Settings.Speed(kind)
   if pulse then sound.PlaybackSpeed*=pulse.rate or 1 end
-  sound.TimePosition=0
+  local trim=Settings.Trim(kind)
+  local filter=emitter.filter
+  if trim then
+   filter.LowGain=trim.eq[1];filter.MidGain=trim.eq[2];filter.HighGain=trim.eq[3]
+   filter.Enabled=true
+  end
+  sound.TimePosition=if trim and trim.skip and sound.TimeLength>trim.skip+.14 then trim.skip else 0
+  local strength=pulse and pulse.accents and pulse.accents[ordinal] or 1
   return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=not pulse and Settings.BeatInterval(kind),beat=-1,
-   trim=Settings.Trim(kind),impact=kind:find("_impact_",1,true)~=nil}
+   trim=trim,strength=strength,impact=kind:find("_impact_",1,true)~=nil,baseSpeed=sound.PlaybackSpeed}
  end
  local function release(handle)
   local sound=handle.sound
   sound.Volume=0;sound:Stop();sound.TimePosition=0
   sound.Name="BossCuePreload"
+  handle.emitter.filter.Enabled=false
   handle.emitter.busy=false
  end
  local function dispose(emitter)
@@ -62,7 +70,19 @@ function Audio.new(player)
   end
   local trim=handle.trim
   if trim then
-   volume*=trim.gain
+   volume*=trim.gain*handle.strength
+   -- Preserve the attack, then pitch the body down into a shorter tail.
+   -- No extra voices or inferred hits. Reused emitters reset in create().
+   if trim.drop and age>.06 then
+    local t=math.clamp((age-.06)/.18,0,1)
+    local fall=t*(2-t)
+    if handle.fall~=fall then
+     handle.fall=fall
+     handle.sound.PlaybackSpeed=handle.baseSpeed*(1-trim.drop*fall)
+     handle.emitter.filter.HighGain=trim.eq[3]-trim.damp*fall
+    end
+    volume*=1-.24*t
+   end
    if trim.fade then volume*=math.clamp((trim.hold-age)/trim.fade,0,1) end
   end
   handle.sound.Volume=volume
@@ -84,7 +104,7 @@ function Audio.new(player)
   end
  end
  local basePlay=mix.Play
- function mix:Play(kind,now,position,rhythm)
+ function mix:Play(kind,now,position,rhythm,index)
   local cue=Settings.Cues[kind]
   if not self.destroyed and self.enabled and not self.suppressed and cue and position and available(kind)
    and finite(now)
@@ -97,9 +117,9 @@ function Audio.new(player)
   end
   -- Mix creates and starts one handle synchronously. A deadline-driven tap
   -- takes a short lease with the normal fade and cannot start a second clock.
-  pulse=rhythm
+  pulse,ordinal=rhythm,index
   local accepted=basePlay(self,kind,now,position)
-  pulse=nil
+  pulse,ordinal=nil,nil
   if accepted then
    local entry=self.entries[#self.entries]
    local trim=entry.handle.trim
@@ -144,7 +164,9 @@ function Audio.new(player)
   sound.RollOffMode=Enum.RollOffMode.InverseTapered
   sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
   sound.SoundGroup=group;sound.Parent=parent
-  local emitter={sound=sound,anchor=anchor,busy=true}
+  local filter=Instance.new("EqualizerSoundEffect")
+  filter.Enabled=false;filter.Parent=sound
+  local emitter={sound=sound,anchor=anchor,busy=true,filter=filter}
   emitters[asset]=emitter
   for attempt=1,3 do
    if destroyed then return end

@@ -64,7 +64,14 @@ for tier=0,10 do
   local owned=#objects
   f:Step(.18,quiet)
   check((start==first())==quiet,'Incorrect motion mode')
-  f:Step(.26,true)
+  if not quiet then
+   local lit=slot.edges[1]
+   check(math.abs(lit.Attachment1.Position.Z-lit.Attachment0.Position.Z)>.015,'Victory fold has no depth')
+   local width=lit.Width0
+   f:Step(.38,false)
+   check(lit.Width0<width*.6 and lit.Width0>0,'Victory did not shed its outer folds')
+  end
+  f:Step(.40,true)
   local paused=first()
   f:Step(.44,false)
   check(first()==paused,'Comfort switch resumed motion')

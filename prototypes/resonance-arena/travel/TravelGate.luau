@@ -15,8 +15,6 @@ local statusSerial=0
 local combat=settings.combat==true
 local Travel={}
 local prepare,blocked
-local CHANNEL_SECONDS=5
-local MOVEMENT_TOLERANCE=2.5
 
 function Travel.SetPreparation(callback,check)
  assert(combat and not prepare and type(callback)=="function" and type(check)=="function","Unexpected playable portal setup")
@@ -153,28 +151,16 @@ local function requestTravel(player,prompt)
    local reason,remaining,combatAt=blocked(player,character)
    if remaining then showRetry(player,character,remaining,combatAt);return end
    if reason then setTravelStatus(player,reason);return end
-   local origin,health=root.Position,human.Health
+   -- No artificial channel. Saving may yield, so recheck the original
+   -- character, combat tag, damage and physical prompt range afterwards.
+   local health=human.Health
    local function interrupted()
-    if pending[player]~=attempt or not ready() or (root.Position-origin).Magnitude>MOVEMENT_TOLERANCE or human.Health<health then
-     return "Travel cancelled. Stay still and safe to travel."
+    if pending[player]~=attempt or not ready() or human.Health<health then
+     return "Travel cancelled. Try again from a safe spot."
     end
-    health=human.Health
     return blocked(player,character)
    end
    pending[player]=attempt
-   local deadline=os.clock()+CHANNEL_SECONDS
-   local lastTick
-   repeat
-    local remaining=deadline-os.clock()
-    local tick=math.ceil(remaining)
-    if tick>0 and tick~=lastTick then
-     lastTick=tick
-     setTravelStatus(player,("Teleport in %ds · Stay still"):format(tick))
-    end
-    task.wait(math.clamp(remaining,0,.1))
-    reason=interrupted()
-    if reason then failed(player,attempt,reason);return end
-   until os.clock()>=deadline
    setTravelStatus(player,"Preparing travel...")
    local ok,prepared,detail=pcall(prepare,player,character,settings.persistent==true,not rehearsal)
    if ok and prepared then attempt.release=detail end

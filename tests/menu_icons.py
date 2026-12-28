@@ -12,7 +12,7 @@ def build(c, hall=False, hall_travel=True):
  mode=f'\nConfig.ResonanceLayout={{}};Config.ResonanceTravel={str(hall_travel).lower()}\n' if hall else '\n'
  map_availability=next(line for line in c.splitlines() if line.startswith('academy.hideMap='))
  city_audio_start=c.index('\n  end)\n',c.index('  setting("GameplayAudio"'))+len('\n  end)\n')
- city_audio=c[city_audio_start:c.index('  section("DisplaySettings"',city_audio_start)]
+ city_audio=c[city_audio_start:c.index('  setting("MenuClicks"',city_audio_start)]
  rules_start=c.index(' elseif selected=="Quests" and Config.ResonanceLayout then\n')+len(' elseif selected=="Quests" and Config.ResonanceLayout then\n')
  rules=c[rules_start:c.index(' elseif selected=="Quests" then',rules_start)]
  map_start=c.index(' elseif selected=="Map" then\n')+len(' elseif selected=="Map" then\n')
@@ -218,7 +218,7 @@ AUDIO_CHECKS=r'''
 if Config.ResonanceLayout then
  check(not volume and not help,"Hall exposed City Audio")
 else
- check(volume and volume.text=="55%" and help=="Breeze and street music","City lost its audio control")
+ check(volume and volume.text=="55%" and help=="Breeze, pier and fountain","City lost its audio control")
  volume.callback()
  check(math.abs(nextVolume-.8)<.00001,"City volume did not update")
 end
@@ -249,7 +249,7 @@ for _,rehearsal in ipairs({false,true})do
  local combat,portal=(cards[1] or ""):match("^(.-)\n\n(.*)$")
  if rehearsal then
   portal,combat=(cards[1] or ""):match("^(.*)\n([^\n]+)$")
-  check(portal and portal:find("behind spawn",1,true) and portal:find("10s",1,true) and portal:find("5s",1,true),"Missing travel timing or location")
+  check(portal and portal:find("behind spawn",1,true) and portal:find("10s",1,true) and not portal:find("5s",1,true),"Missing combat gate or obsolete channel text")
  end
  check(title.Text==(rehearsal and "TELEPORT" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
@@ -362,7 +362,8 @@ if __name__=='__main__':
   assert out.returncode and 'Hall exposed City Audio' in out.stderr,out.stderr
   rules_mutations=[
    ('and (Config.ResonanceTravel and "TELEPORT" or "RULES")','and "RULES"','Hall tab label did not match travel availability'),
-   ('behind spawn','nearby','Missing travel timing or location'),
+   ('behind spawn','nearby','Missing combat gate or obsolete channel text'),
+   ('unlock 10s after combat','unlock 5s after combat','Missing combat gate or obsolete channel text'),
    ('Rookie Training sign','marker','Missing solo training landmark'),
    ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
    ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
@@ -370,7 +371,7 @@ if __name__=='__main__':
    ('tab.NextSelectionDown=control','tab.NextSelectionDown=nil','Rules direction misses travel'),
    ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Rules direction misses travel'),
    ('if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end\n mapDot=nil','mapDot=nil','Redraw retained old travel link'),
-   ('local function closeMenu()\n if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end', 'local function closeMenu()', 'Close retained travel link'),
+   ('if academy.clearWorldTravelFocus then academy.clearWorldTravelFocus() end\n academy.beamIllustration=nil','academy.beamIllustration=nil', 'Close retained travel link'),
   ]
   for old,new,message in rules_mutations:
    assert old in source,old

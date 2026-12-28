@@ -134,21 +134,25 @@ function Presentation.Boss(model,board,label,shortTitle)
   if workspace:Blockcast(eye.Rotation+(far-travel),size,travel,filter) then return nil end
   return far-travel
  end
- local function fit(camera)
+ local function fit(camera,rewardHint)
   if board.SizeOffset~=ownedOffset or board.StudsOffsetWorldSpace~=ownedWorld or board.Adornee~=ownedAdornee then return end
   -- A two-line title can clip on short screens even at the maximum safe drop.
   local viewport=camera.ViewportSize
   local short=shortTitle~=nil and (viewport.X<=500 or viewport.Y<=500)
   local targetWidth=short and math.clamp(math.floor(viewport.X*.5)-32,136,178) or originalSize.X.Offset
-  if (short~=compact or width~=targetWidth) and board.Size==ownedSize and label.Text==ownedTitle
+  -- Reuse the title slot before entry. Never cover combat HP, respawn or
+  -- an independently managed title with a second overlay.
+  local hint=lastVisible and rewardHint
+  local title=hint or (short and shortTitle or fullTitle)
+  if (short~=compact or width~=targetWidth or title~=ownedTitle) and board.Size==ownedSize and label.Text==ownedTitle
    and label.Size==ownedLabelSize and label.TextScaled==ownedScaled then
    compact=short
    width=targetWidth
-   local rowY=compact and 32 or nameplateHeight
+   local rowY=compact and (hint and 44 or 32) or nameplateHeight
    height=rowY+14
    ownedSize=UDim2.new(originalSize.X.Scale,width,originalSize.Y.Scale,height)
-   ownedTitle=compact and shortTitle or fullTitle
-   ownedLabelSize=compact and UDim2.new(1,-16,0,24) or fullLabelSize
+   ownedTitle=title
+   ownedLabelSize=compact and UDim2.new(1,-16,0,rowY-8) or fullLabelSize
    label.Size=ownedLabelSize;label.Text=ownedTitle
    -- A fixed font can wrap just the level digits below the 24px phone title.
    ownedScaled=compact or fullScaled

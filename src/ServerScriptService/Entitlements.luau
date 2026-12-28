@@ -12,6 +12,26 @@ local attributePasses={"Encore","Afterimage","CityGlow","SignalDeck","CityCrest"
  "PremiumBeam","DoubleXP","Loadouts","Finishers","AuraCollection","DoubleSpeed","EchoBoard"}
 -- Removal may precede Parent becoming nil; queued refreshes must stay invalid.
 local departed=setmetatable({},{__mode="k"})
+-- A private playtest changes effective benefits only. Marketplace replies
+-- continue to update the real cache, even while the owner is testing.
+local passTests={}
+function Entitlements.CanTestPasses(player)
+ if departed[player] or player.Parent~=Players then return false end
+ if game:GetService("RunService"):IsStudio() then
+  return game.PlaceId==0 and game.GameId==0 and workspace:GetAttribute("LocalSustainedPrototype")==true
+ end
+ return game.GameId==10787608691 and (game.PlaceId==113152333117169 or game.PlaceId==140676738075387)
+  and game.CreatorType==Enum.CreatorType.User and game.CreatorId==218290636 and player.UserId==game.CreatorId
+end
+function Entitlements.TestingPasses(player)
+ return passTests[player]==true
+end
+function Entitlements.SetTestPasses(player,session,enabled)
+ if not Entitlements.CanTestPasses(player) or type(session.testBaseline)~="table" or type(enabled)~="boolean" then return false end
+ passTests[player]=enabled or nil
+ player:SetAttribute("TestingPasses",enabled)
+ return true
+end
 function Entitlements.SetStudioMovement(player,enabled)
  if not game:GetService("RunService"):IsStudio() then return false end
  testOwned[player]=enabled==true
@@ -82,6 +102,7 @@ function Entitlements.HasEchoBoard(player) return not departed[player] and playe
 -- Recheck against the latest completed negative for this exact offer. A failed
 -- or superseded request cannot reopen checkout for an existing owner.
 function Entitlements.CanBuyTravelPass(player,key)
+ if passTests[player] then return false end
  if key~="DoubleSpeed" and key~="EchoBoard" then return false end
  local identity=refreshIdentity[player]
  return identity~=nil and identity[key]~=nil and identity[key]==Catalog.Get(key).id
@@ -110,6 +131,15 @@ end
 function Entitlements.CanUseMovement(player,_position)
  return Entitlements.HasMovement(player)
 end
+-- Exclude retired offers, legacy bundles and consumables. Never use the
+-- replicated cosmetic flag as evidence of a server entitlement.
+for _,key in {"Spectrum","Encore","Afterimage","PremiumBeam","Movement","DoubleXP",
+ "DoubleSpeed","EchoBoard","Loadouts","Finishers","AuraCollection"} do
+ local actual=Entitlements["Has"..key]
+ Entitlements["Has"..key]=function(player)
+  return passTests[player]==true or actual(player)
+ end
+end
 Marketplace.PromptGamePassPurchaseFinished:Connect(function(player,id,purchased)
  local pass=Catalog.Pass(id,Config.MovementPassId)
  if purchased and pass then task.spawn(Entitlements.Refresh,player) end
@@ -120,5 +150,5 @@ Marketplace.PromptGamePassPurchaseFinished:Connect(function(player,id,purchased)
   Entitlements.OnDoubleXPPromptClosed(player,id)
  end
 end)
-Players.PlayerRemoving:Connect(function(player) departed[player]=true;refreshIdentity[player]=nil;owned[player]=nil;testOwned[player]=nil;spectrum[player]=nil end)
+Players.PlayerRemoving:Connect(function(player) departed[player]=true;refreshIdentity[player]=nil;owned[player]=nil;testOwned[player]=nil;spectrum[player]=nil;passTests[player]=nil end)
 return Entitlements

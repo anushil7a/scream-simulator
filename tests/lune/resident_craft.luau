@@ -144,6 +144,17 @@ local function trainerSweep(m,tier)
             clear(glove,size,C(),V(2,2,1),tier.." glove/torso")
             clear(glove,size,C(d*.48,.12,-.58),V(.73,1.28,.18),tier.." glove/plate")
             clear(arm*C(0,.58,0),V(1.03,.9,1.03),head,V(1.1,1.1,1.1),tier.." sleeve/head")
+            local profile=m:FindFirstChild("ResidentProfile")
+            if profile then
+                for _,part in profile:GetChildren() do
+                    local body=part:FindFirstChildOfClass("WeldConstraint").Part0
+                    local pose=(body==m.Head and head or C())*body.CFrame:ToObjectSpace(part.CFrame)
+                    clear(glove,size,pose,part.Size,tier.." glove/"..part.Name)
+                    if body==m.Head then
+                        clear(arm*C(0,.58,0),V(1.03,.9,1.03),pose,part.Size,tier.." shoulder/"..part.Name)
+                    end
+                end
+            end
             local hip=t[d<0 and "Left Hip" or "Right Hip"].Transform
             local shoe=C(0,3,0)*t.RootJoint.Transform*C(.5*d,-1,0)*hip*C(0,-1.78,-.1)
             local bottom=math.huge
@@ -200,6 +211,19 @@ for _,p in busker.ResidentTailoring:GetChildren() do
     check(seated(busker.ResidentTailoring["Guitar nut"],p.CFrame*V(0,p.Size.Y/2,0)),"String end misses nut")
 end
 check(strings==2,"Missing guitar string")
+for sample=1,360 do
+    local interrupted=sample>180 and sample%30>=8 and sample%30<18
+    busker:SetAttribute("Working",not interrupted or sample>270)
+    busker:SetAttribute("Gesturing",interrupted and sample>270)
+    tick(1)
+    for _,side in {-1,1} do
+        local arm=armPose(busker.Torso,side)
+        local wrist=arm*C(0,-.72,0)
+        local size=V(1,.56,1)
+        clear(wrist,size,C(),V(2,2,1),"Busker hand/chest")
+        clear(wrist,size,C(.2,-.35,-.9),V(1.5,1.7,.5),"Busker hand/soundboard")
+    end
+end
 remove.fire(busker)
 for _,spec in {{"NPC-05","Level tick"},{"NPC-07","Speaker cage"},{"NPC-08","Rescue band"},{"NPC-09","Book spine"}} do
     local m=actor("Local",nil,spec[1])
@@ -216,6 +240,9 @@ for _,spec in {{"NPC-05","Level tick"},{"NPC-07","Speaker cage"},{"NPC-08","Resc
                 clear(wrist,size,C(d*.8,-.5,-1),V(.6,.1,.65),"Marina/pad")
             elseif spec[1]=="NPC-07" then
                 clear(wrist,size,C(d*.66,-.72,-.69),V(.55,.6,.3),"Sparks/pouch")
+                local glove=arm*C(0,-.685,0)
+                clear(glove,V(1.025,.65,1.025),C(d*.66,-.72,-.69),V(.55,.6,.3),"Workshop glove/pouch")
+                clear(glove,V(1.025,.65,1.025),C(0,.25,-.55),V(.42,.42,.13),"Workshop glove/dial")
             elseif spec[1]=="NPC-08" then
                 clear(arm,V(1,2,1),C(0,0,-.6),V(2.12,1.6,.2),"Kai/vest")
             elseif d==-1 then
@@ -232,14 +259,174 @@ for _,spec in {{"NPC-05","Level tick"},{"NPC-07","Speaker cage"},{"NPC-08","Resc
     end
     local right=m.Torso["Right Shoulder"]
     local prior=right.Transform.LookVector
-    tick(12)
-    check((prior-right.Transform.LookVector).Magnitude>.01,"Frozen work motion")
+    local span=0
+    for _=1,120 do
+        tick(1)
+        span=math.max(span,(prior-right.Transform.LookVector).Magnitude)
+    end
+    check(span>.01,"Frozen work motion "..spec[1])
     reduced=true
     tick(24)
     prior=right.Transform.LookVector
     tick(15)
     check((prior-right.Transform.LookVector).Magnitude<.0001,"Reduced work motion changed")
     reduced=false;remove.fire(m)
+end
+-- Close portraits stay on the client. Their welded headpieces replace
+-- only generic layers and must relinquish them on stream-out or teardown.
+local function portrait(role,tier,concept,name)
+    local m=actor(role,tier,concept)
+    m:SetAttribute("DisplayName",name)
+    m:SetAttribute("WorkUniform",not concept and not tier)
+    local head=rb.Instance.new("Part")
+    head.Name="Head";head.CFrame=C(0,4.5,0)*rb.CFrame.Angles(.06,.14,0);head.Parent=m
+    local old=rb.Instance.new("Part")
+    old.Name="Hair";old.LocalTransparencyModifier=.125;old.Parent=m
+    return m,head,old
+end
+for _,spec in {
+    {"Vendor",nil,"NPC-07","Tinker Sparks","Brass loupe"},
+    {"Local",nil,"NPC-05","DJ Marina","Monitor cup"},
+    {"Local",nil,"NPC-08","Lifeguard Kai","Rescue lens"},
+    {"Local",nil,"NPC-09","Archivist Lyra","Quill"},
+    {"CafeWorker",nil,nil,"Julia Ferrer","Cafe rosette"},
+    {"Vendor",nil,nil,"Pau Vidal","Delivery stamp"},
+    {"Gardener",nil,nil,"Mar Soler","Petal"},
+    {"Soccer",nil,nil,"Nick Booty","Captain stripe"},
+    {"Busker",nil,nil,"Eric Sol","Tour glasses"},
+    {"Fighter",nil,nil,"Arena coach","Whistle"},
+    {"Sanitation",nil,nil,"Biel Roca","Helmet rib"},
+    {"BeachWorker",nil,nil,"Nora","Sun stripe"},
+    {"Artist",nil,nil,"Laia","Studio beret"},
+    {"Commuter",nil,nil,"Boardwalk runner","Visor peak"},
+    {"Fighter","rookie",nil,"Rookie · Lv 1","Tie tail"},
+    {"Fighter","rookie",nil,"Tidekeeper apprentice · Lv 1","Wave fin"},
+    {"Fighter","brawler",nil,"Brawler · Lv 25","Ear pad"},
+    {"Fighter","elite",nil,"Elite · Lv 60","Temple wing"},
+} do
+    local m,head,old=portrait(spec[1],spec[2],spec[3],spec[4])
+    tick(4)
+    local items=assert(m:FindFirstChild("ResidentProfile"),spec[4].." missing fitted costume")
+    check(items:FindFirstChild(spec[5]),"No unique detail: "..spec[4])
+    check(#items:GetChildren()<=18,"Portrait detail budget: "..spec[4])
+    check(old.LocalTransparencyModifier==1,"Original hair clips hat")
+    if spec[3]=="NPC-07" then
+        local crown=items["Copper crown"]
+        for _,name in {"Cropped hair","Nape","Copper crest","Sparks quiff"} do
+            -- Require a common interior point in both ellipsoids, not
+            -- just touching the crown's conservative bounding box.
+            local lock=items[name]
+            local midpoint=(crown.CFrame.Position+lock.CFrame.Position)*.5
+            for _,piece in {crown,lock} do
+                local offset=piece.CFrame:PointToObjectSpace(midpoint)
+                check((offset/(piece.Size*.5)).Magnitude<.93,"Detached Tinker hair: "..name)
+            end
+        end
+        check(m.ResidentTailoring:FindFirstChild("Workshop glove"),"Missing work glove")
+    end
+    if spec[2] then
+        check(items:FindFirstChild("Club enamel"),"No academy badge")
+        trainerSweep(m,spec[2])
+    end
+    for _,p in items:GetChildren() do
+        local weld=assert(p:FindFirstChildOfClass("WeldConstraint"))
+        check(weld.Part0.Parent==m and weld.Part1==p,"Portrait not attached")
+        check(not p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery
+            and not p.CastShadow and p.Massless,"Decoration changed movement")
+        local frame=weld.Part0.CFrame:ToObjectSpace(p.CFrame)
+        for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
+            local tip=frame*(p.Size*V(x,y,z)*.5)
+            if weld.Part0==head then
+                check(tip.Y<1.39 and tip.Y>=-.5 and math.abs(tip.X)<1.28,
+                    "Headwear reached shoulders or nameplate: "..spec[4].." "..p.Name)
+            elseif weld.Part0==m.Torso then
+                check(math.abs(tip.X)<=1.01 and tip.Y<1.03 and tip.Y> -1.05,"Collar crossed joint: "..p.Name)
+            end
+        end end end
+    end
+    tick(5)
+    check(m:FindFirstChild("ResidentProfile")==items,"Near costume rebuilt every frame")
+    camera.CFrame=C(0,3,79);tick(5)
+    check(not m:FindFirstChild("ResidentProfile") and old.LocalTransparencyModifier==.125,"LOD failed to restore originals")
+    camera.CFrame=C(0,3,10);tick(5)
+    check(m:FindFirstChild("ResidentProfile") and old.LocalTransparencyModifier==1,"Return to close range lost model")
+    m:SetAttribute("ResidentActive",false);tick(1)
+    check(not m:FindFirstChild("ResidentProfile") and old.LocalTransparencyModifier==.125,"Inactive profile retained")
+    remove.fire(m)
+end
+do
+    local group={}
+    for i=1,8 do group[i]=portrait("Fighter","rookie",nil,"Rookie") end
+    tick(12)
+    local fitted=0
+    for _,m in group do if m:FindFirstChild("ResidentProfile") then fitted+=1 end end
+    check(fitted==4,"Portrait budget")
+    for _,m in group do remove.fire(m) end
+end
+-- The two front captures had both arms out in parallel. Exercise the
+-- complete role cycles, including carried vs free hands and interruptions.
+local function armAngles(m)
+    local t=m.Torso
+    return t["Left Shoulder"].Transform.LookVector.Y,t["Right Shoulder"].Transform.LookVector.Y
+end
+local function footContact(m,standing)
+    local t=m.Torso
+    local lowest=math.huge
+    for _,side in {-1,1} do
+        local joint=t[side<0 and "Left Hip" or "Right Hip"]
+        local heel=C(0,3,0)*t.RootJoint.Transform*C(side*.5,-1,0)*joint.Transform*C(0,-1.78,-.1)
+        local bottom=heel.Position.Y-.525*math.abs(heel.RightVector.Y)
+            -.215*math.abs(heel.UpVector.Y)-.61*math.abs(heel.LookVector.Y)
+        check(bottom>-.0001,"Shoe entered the floor")
+        if standing then check(bottom<.0001,"Working stance lost shoe contact") end
+        lowest=math.min(lowest,bottom)
+    end
+    check(lowest<.0001,"Both feet floated")
+end
+for _,case in {{"Vendor","NPC-07"},{"CafeWorker"},{"Vendor"},{"Fighter"},{"Busker"}} do
+    local m=actor(case[1],nil,case[2])
+    local name=case[2] or case[1]
+    m:SetAttribute("WorkStarted",clock)
+    m:SetAttribute("Working",false)
+    tick(23)
+    local left,right=armAngles(m)
+    check(math.min(left,right)<.4,name.." no resting hand")
+    m:SetAttribute("Working",true)
+    local low,high,asymmetric=1,-1,0
+    for sample=1,160 do
+        tick(1)
+        footContact(m,true)
+        left,right=armAngles(m)
+        if math.abs(left-right)>.18 then asymmetric+=1 end
+        low,high=math.min(low,right),math.max(high,right)
+        if case[2]=="NPC-07" or case[1]=="CafeWorker" then
+            check(math.min(left,right)<.7,name.." parallel raised arms")
+        end
+    end
+    check(high-low>.21 and asymmetric>25,name.." missing deliberate work cycle")
+    if case[1]=="CafeWorker" then
+        m:SetAttribute("WorkStep",2)
+        m.HumanoidRootPart.AssemblyLinearVelocity=V(0,0,-9)
+        tick(24)
+        for _=1,48 do
+            tick(1)
+            footContact(m,false)
+            local tray=m.Torso.RootJoint.Transform*armPose(m.Torso,-1)*C(0,-1,-.6)*rb.CFrame.Angles(-.8,0,0)
+            check(tray.UpVector.Y>.99999,"Tray rocked while walking")
+            local l,r=armAngles(m)
+            check(l>.69 and r<.50,"Carry hand or counterbalance lost")
+        end
+    end
+    m.HumanoidRootPart.AssemblyLinearVelocity=V(0,0,0)
+    m:SetAttribute("Working",false);m:SetAttribute("WorkStep",1)
+    m:SetAttribute("Gesturing",true);tick(20)
+    left,right=armAngles(m)
+    check(math.abs(left-right)>.20,name.." missed the conversation")
+    m:SetAttribute("Gesturing",false);tick(20)
+    m.Humanoid.Health=0;tick(20)
+    left,right=armAngles(m)
+    check(math.max(math.abs(left),math.abs(right))<.005,name.." kept posing on defeat")
+    remove.fire(m)
 end
 local crowd={}
 for i=1,12 do crowd[i]=actor("Tourist") end

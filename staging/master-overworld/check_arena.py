@@ -23,7 +23,8 @@ def run():
         client = staged / "StarterPlayer/StarterPlayerScripts"
         map_ui = (client / "CityMap.luau").read_text()
         for source in (shared / "CompactLayout.luau", shared / "Config.luau", client / "CityMap.luau",
-                       client / "Client.client.luau", server / "Arena.luau", server / "CompactCity.luau"):
+                       client / "Client.client.luau", server / "Arena.luau", server / "CompactCity.luau",
+                       server / "Market.luau"):
             subprocess.run(["luau-compile", str(source)], stdout=subprocess.DEVNULL, check=True)
         config = (shared / "Config.luau").read_text()
         dialogue = (server / "Bootstrap.server.luau").read_text(encoding="utf-8")
@@ -38,6 +39,7 @@ def run():
         deck = re.search(r'"Tide-school sparring deck",Vector3\.new\(([^)]+)\),CFrame\.new\(([^)]+)\)', expedition)
         assert deck, "Missing Tide-school collision deck"
         art = (server / "Map10FinishGeometry.luau").read_text()
+        assert 'require(script.Parent.Market)(stage)' in dialogue and "NorthCafe" not in art, "Staged market trim is missing or duplicated"
         city = (server / "CompactCity.luau").read_text()
         jobs = city[city.index("local function station("):city.index(" return {walk=walk,activities=activities")]
         rules = (server / "CombatRules.luau").read_text().split("local Rules={}", 1)[1]
@@ -146,6 +148,12 @@ do
    checked+=1
   end
  end
+ -- The route to the coast can route across a shelf lip. Require the
+ -- walkable corner to remain flush from the west aisle to the boardwalk.
+ local bend={position=vector.create(-338,0,288.5),size=vector.create(44,0,21)}
+ local support=0
+ for _,shelf in shelves do support+=overlap(bend,shelf) end
+ assert(support==44*21,'arena exit drops onto cliff facets')
  local lawn=specs.FootballLawn
  for _,id in {'SportsApproach','SportsApproachNorth'} do
   local pad=assert(specs[id],id)
@@ -175,6 +183,34 @@ do
    'promenade crosses the stadium seats')
  assert(specs.StallCanopy3.position.X+specs.StallCanopy3.size.X/2<specs.GardenWest.position.X-specs.GardenWest.size.X/2,
    'fruit stand covers west garden walk')
+ -- The market keeps its old map and quest anchors. Measure the real colliders,
+ -- including the two supports, instead of inferring height from decorative trim.
+ for i,site in ipairs({{-182,150,0},{-122,150,0},{-62,150,0},{-215,-20,1}}) do
+  local prefix=tostring(i-1)
+  local counter,canopy=specs["StallCounter"..prefix],specs["StallCanopy"..prefix]
+  local ground=specs["CentralGardenTerrace"..site[3]]
+  local base=ground.position.Y+ground.size.Y/2
+  local center=counter.position
+  assert(counter.collidable and center.X==site[1] and center.Z==site[2]
+   and math.abs(center.Y-counter.size.Y/2-base)<.001
+   and counter.size.Y>=2.5 and counter.size.Y<=3 and counter.size.X<=12 and counter.size.Z<=5,
+   "Counter is not at avatar service height: "..prefix)
+  assert(canopy.collidable and canopy.position.X==center.X and canopy.position.Z==center.Z
+   and math.abs(center.X-ground.position.X)+canopy.size.X/2<ground.size.X/2
+   and math.abs(center.Z-ground.position.Z)+4.5<ground.size.Z/2
+   and canopy.size.X<=14 and canopy.position.Y-base<9 and canopy.position.Y-base>7,
+   "Canopy is oversized or misplaced: "..prefix)
+  for _,side in {-1,1} do
+   local post=specs["StallPost"..prefix..tostring(side*12)]
+   assert(post.collidable and post.position.Z==center.Z
+    and math.abs((post.position.X-center.X)*side-(counter.size.X+post.size.X)/2)<.001
+    and math.abs(post.position.Y-post.size.Y/2-base)<.001
+    and math.abs(post.position.Y+post.size.Y/2-(canopy.position.Y-canopy.size.Y/2))<.001,
+    "Unsupported market awning: "..prefix)
+  end
+ end
+ assert(CompactLayout.CafePickup==vector.create(-122,18,116),"The coffee pickup moved")
+ print("PASS four player-scale market stalls, eight supports and unchanged pickup")
  print('PASS dry foundations for '..checked..' staged terraces, paths and sports surfaces')
 end
 local function at(id,x,z)
@@ -337,12 +373,16 @@ print('PASS actual staged zone HUD uses the existing Arena, Garden and safe labe
         script.write_text(harness, encoding="utf-8")
         subprocess.run(["luau", str(script)], check=True)
         for original, changed, expected in (
+            ("local center=counter.position", "counter.size=vector.create(22,8,10);local center=counter.position", "Counter is not at avatar service height"),
+            ("local post=specs[\"StallPost\"", "specs.StallPost012.position+=vector.create(0,.2,0);local post=specs[\"StallPost\"", "Unsupported market awning"),
+            ("Layout.CafePickup=V(-122,18,116)", "Layout.CafePickup=V(-40,18,116)", "The coffee pickup moved"),
             ("deck.x,0,deck.z-5.5", "162,0,637", "apprentice missing the sparring deck"),
             ("local lawn=specs.FootballLawn", "specs.SportsApproach.size=vector.create(30,.2,132);local lawn=specs.FootballLawn", "paving crosses the football lawn"),
             ('name="SportsApproach",x=144,z=255', 'name="SportsApproach",x=144,z=192', "coastal map diverges at SportsApproach"),
             ('name="PierLanding",x=-273,z=280', 'name="PierLanding",x=-273,z=270', "coastal map diverges at PierLanding"),
             ("station(-258,0,261,-268,276", "station(-268,0,261,-268,276", "Boardwalk runner overlaps ArenaTier41"),
             ("table.insert(shelves,p)", "if id~='IslandCoreBoardwalk' then table.insert(shelves,p) end", "unsupported footprint: CoastalWalk"),
+            ("table.insert(shelves,p)", "if id~='IslandCoreArenaExit' then table.insert(shelves,p) end", "arena exit drops onto cliff facets"),
             (" or Config.InGardenPvp(p)", "", "legacy northwest Garden grass lost PvP"),
             (' or part.id=="GardenNorth"', "", "north walk or coach approach exposed to PvP"),
             ("\n CityMap.GardenPvp(map,compact)\n", "\n", "missing staged PvP fill"),

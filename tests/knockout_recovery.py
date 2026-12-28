@@ -28,14 +28,14 @@ function root:SetNetworkOwnershipAuto()self.auto=true end
 local character={FindFirstChild=function()return root end,PivotTo=function(self,cf)self.position=cf end}
 local p={Character=character,attributes={}}
 function p:SetAttribute(k,v)self.attributes[k]=v end
-local s={data={level=100},dodgingUntil=60,knockedUntil=61,premiumRoll=true,sprintRequested=true,nextDodge=64,sprintCharge=3}
+local s={data={level=100},dodgingUntil=60,knockedUntil=61,jumpOriginY=99,sprintRequested=true,nextDodge=64,sprintCharge=3}
 sessions[p]=s
 local h={Health=1,PlatformStand=true,AutoRotate=false}
 eject(p,h)
 check(h.Health==135 and character.position=='hub','KO did not restore health/eject')
 check(root.AssemblyLinearVelocity=='zero' and root.AssemblyAngularVelocity=='zero','KO carried attack/car momentum into hub')
 check(not h.PlatformStand and h.AutoRotate and root.auto,'KO retained ragdoll/server ownership')
-check(s.dodgingUntil==0 and s.knockedUntil==0 and not s.premiumRoll and not s.sprintRequested,'KO retained movement state')
+check(s.dodgingUntil==0 and s.knockedUntil==0 and not s.jumpOriginY and not s.sprintRequested,'KO retained movement state')
 check(p.attributes.DodgeEnds==0 and p.attributes.DodgeStarted==0 and p.attributes.KnockdownEnds==0 and p.attributes.Sprinting==false,'KO retained animation attributes')
 check(s.nextDodge==64 and s.sprintCharge==3,'KO reset movement budgets')
 check(protected==1 and s.protectedUntil==55 and s.nextHeal==60 and messages==1,'KO protection/heal/status changed')
@@ -72,11 +72,11 @@ local saveWarning='Saving is unavailable. Rejoin before continuing progression.'
 notices:Push(saveWarning,true,'save')
 check(notices:Step(1/60,true)==saveWarning,'Hall knockout outranked a save warning')
 World.SafeSpawn='hub';World.SafeSpawnLabel=nil;Config.ResonanceLayout=nil
-h.Health=42;s.dodgingUntil=70;s.knockedUntil=71;s.sprintRequested=true;s.premiumRoll=true
+h.Health=42;s.dodgingUntil=70;s.knockedUntil=71;s.sprintRequested=true;s.jumpOriginY=99
 root.AssemblyLinearVelocity='falling';root.AssemblyAngularVelocity='spinning';h.PlatformStand=true;h.AutoRotate=false
 resetMovement(p,s,h,root)
 check(h.Health==42 and s.nextDodge==64 and s.sprintCharge==3,'Rescue reset healed or reset movement budgets')
-check(s.dodgingUntil==0 and s.knockedUntil==0 and not s.sprintRequested and not s.premiumRoll,'Rescue retained active movement state')
+check(s.dodgingUntil==0 and s.knockedUntil==0 and not s.sprintRequested and not s.jumpOriginY,'Rescue retained active movement state')
 check(root.AssemblyLinearVelocity=='zero' and root.AssemblyAngularVelocity=='zero' and h.AutoRotate and not h.PlatformStand,'Rescue retained falling/ragdoll motion')
 local function weld(name,owned)
  local w={Name=name,Part1={IsDescendantOf=function(_,model)return owned and model==character end},destroyed=false}

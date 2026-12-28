@@ -404,6 +404,48 @@ assert(not commerce.Busy(player) and not commerce.HasTransactions() and dbCalls=
     assert [(p["placeId"], p["destinationPlaceId"]) for p in result["places"]] == [(hall, world), (world, hall)]
 print("PASS isolated target rejection, both role guards, QA profile store and inert marketplace")
 
+# Dec 14 retains its actual root ID. The executable guards and portal peers
+# must be generated for the new roles, not swapped after packaging.
+with tempfile.TemporaryDirectory() as directory:
+    destination = Path(directory)
+    membership = destination / "dec14.json"
+    start_id, child_id = 113152333117169, 140676738075387
+    membership.write_text(json.dumps({"universeId":10787608691, "rootPlaceId":start_id,
+                                      "placeIds":[child_id, start_id]}))
+    seen = set()
+    def inspect_entry(command, **options):
+        if command[0] != "rojo":
+            return
+        src = Path(command[2]).parent / "src"
+        server = src / "ServerScriptService"
+        hall_build = (server / "Arena.server.luau").exists()
+        here, peer = (child_id, start_id) if hall_build else (start_id, child_id)
+        assert (server / "CityPortal.luau").exists() != hall_build
+        assert f"source={here},destination={peer}" in (server / "TravelSettings.luau").read_text(), "Wrong Dec 14 portal"
+        assert builder.QA_STORE in (server / "Profiles.luau").read_text()
+        assert "allowed=function() return false end" in (server / "Commerce.luau").read_text()
+        scripts = [s for s in src.rglob("*.luau") if s.name.endswith((".server.luau",".client.luau"))]
+        assert scripts and all(f"game.GameId~=10787608691 or game.PlaceId~={here} then return end" in
+                               s.read_text(encoding="utf-8").splitlines()[1] for s in scripts)
+        seen.add(here)
+        Path(command[-1]).write_bytes(str(here).encode())
+    with patch.object(builder.subprocess, "run", side_effect=inspect_entry):
+        folder = builder.build_pair(destination, child_id, membership, isolated=True)
+    record = json.loads((folder / "pair.json").read_text())
+    assert seen == {start_id, child_id}
+    assert record["startRole"] == "Overworld" and record["rootPlaceId"] == start_id
+    assert {p["role"]:p["placeId"] for p in record["places"]} == {"Overworld":start_id,"Hall":child_id}
+    membership.write_text(json.dumps({"universeId":10787608691, "rootPlaceId":child_id,
+                                      "placeIds":[child_id, start_id]}))
+    expect_error(lambda: builder.build_pair(destination, start_id, membership, isolated=True), "Dec 14")
+    membership.write_text(json.dumps({"universeId":99100001, "rootPlaceId":99100002,
+                                      "placeIds":[99100002,99100003,child_id]}))
+    expect_error(lambda: builder.isolated_targets(99100003, membership), "Dec 14")
+    membership.write_text(json.dumps({"universeId":builder.UNIVERSE_ID,"rootPlaceId":builder.HALL_ID,
+                                      "placeIds":[builder.HALL_ID,child_id]}))
+    expect_error(lambda: builder.confirmed_overworld(child_id, membership), "distinct child")
+print("PASS Dec 14 Overworld start, Hall child, all executable guards, checkout isolation and reciprocal travel")
+
 # A role overlay can change the final policy even when the source checkout passes.
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)

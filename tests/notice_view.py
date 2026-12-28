@@ -577,7 +577,7 @@ do
    viewport=Vector2.new(size[1],size[2]);talkTarget=nil
    hud=rect(14,64,242,size[2]<300 and 78 or 94)
    notifications=Queue.new()
-   notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+   notifications:Push("Recent combat. Retry in 4s",false,"travel");frame()
    local card=noticeView.layout
    check(noticeView.visible and card.x==14 and card.x+card.width<=256
     and card.y>=64+hud.AbsoluteSize.Y+4 and card.y+card.height<=size[2]-98
@@ -590,11 +590,11 @@ do
    for _,hall in {false,true} do
     academy.hideMap=hall
     notifications=Queue.new()
-    notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+    notifications:Push("Recent combat. Retry in 4s",false,"travel");frame()
     local card=noticeView.layout
     check(noticeView.visible and card.x>=272 and card.x+card.width<=size[1]-134 and card.y+card.height<=46,
      "Travel card covers portal hold target")
-    notifications:Push("Travel cancelled. Stay still and safe to travel.",false,"travel");frame()
+    notifications:Push("Travel cancelled. Try again from a safe spot.",false,"travel");frame()
     check(noticeView.visible and noticeView.layout.y+noticeView.layout.height<=46,"Cancellation covered retry")
     notifications:Push("Save warning",true,"save");frame()
     check(noticeView.visible and noticeView.message=="Save warning" and noticeView.layout.y>=66,"Travel slot displaced priority warning")
@@ -636,7 +636,7 @@ do
   academy.phoneBossRail=false;hud=rect(14,64,242,94)
   viewport=Vector2.new(831,369);notifications=Queue.new()
   saveNotice=rect(290.5,40,250,28)
-  notifications:Push("Teleport in 4s · Stay still",false,"travel");frame()
+  notifications:Push("Recent combat. Retry in 4s",false,"travel");frame()
   check(saveNotice.Visible and noticeView.visible and noticeView.layout.y+noticeView.layout.height<=38,"Travel obscured temporary save warning")
   saveNotice=rect(35,40,250,28)
   viewport=Vector2.new(749,330)

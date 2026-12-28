@@ -247,7 +247,7 @@ do
  blocker=instance('Part',b.Character);noCue('defender character')
  blocker=body
  ts.dodgingUntil=6;noCue('dodge')
- ts.dodgingUntil=0;ts.premiumRoll=nil
+ ts.dodgingUntil=0
  ts.protectedUntil=6;noCue('spawn protection');ts.protectedUntil=0
  ts.testBaseline={};noCue('different combat mode');ts.testBaseline=nil
  ts.flight=true;noCue('flight');ts.flight=nil
@@ -255,12 +255,12 @@ do
  b.root.Position=v(Config.ZoneMax.X+1,3,z);noCue('safe area')
  b.root.Position=v(x+19,3,z+12);noCue('outside target volume')
  b.root.Position=pos
- ts.dodgingUntil=6;ts.premiumRoll=true;resolve(a,5)
- check(#bodyCues==3,'Movement-only roll suppressed real body cover')
+ ts.dodgingUntil=5;resolve(a,5)
+ check(#bodyCues==3,'Expired dodge suppressed real body cover')
  blocker=nil
  ids,targets,packet=resolve(a,5)
  check(#bodyCues==3 and #ids==2 and targets['player:2'].humanoid==b.h and packet.length==54.75,'Unblocked beam changed damage eligibility or emitted cover')
- ts.dodgingUntil=0;ts.premiumRoll=nil
+ ts.dodgingUntil=0
  -- A shielded front avatar still blocks the far player's sight ray.
  local shooter=sessions[a]
  shooter.micReady=true;shooter.voiceEligibility=true;shooter.data={level=1};shooter.sustained=sustained.New()
@@ -328,8 +328,8 @@ if '--negative-controls' in sys.argv:
  for old,new,message in [
   ('effect:FireClient(p,"BeamBodyBlocked",h)','effect:FireClient(ctx.player,"BeamBodyBlocked",h)','Eligible body cover did not send one private defender cue'),
   ('ts.nextBeamBodyBlockCueAt=now+1','ts.nextBeamBodyBlockCueAt=now','Different beam bypassed defender cooldown'),
-  ('elseif hit and h and (now>=ts.dodgingUntil or ts.premiumRoll) then','elseif hit and h then','Body cover cue leaked to dodge'),
-  ('elseif hit and h and (now>=ts.dodgingUntil or ts.premiumRoll) then','elseif hit and h and now>=ts.dodgingUntil then','Movement-only roll suppressed real body cover'),
+  ('elseif hit and h and now>=ts.dodgingUntil then','elseif hit and h then','Body cover cue leaked to dodge'),
+  ('elseif hit and h and now>=ts.dodgingUntil then','elseif hit and h and now>ts.dodgingUntil then','Expired dodge suppressed real body cover'),
   ('if blocker and blocker~=p and blocker~=ctx.player and blocker.Character==ancestor then','if ancestor:IsA("Model") then','Body cover cue leaked to geometry or NPC'),
  ]:
   assert old in code

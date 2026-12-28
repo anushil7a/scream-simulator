@@ -33,9 +33,13 @@ local function polar(angle,r) return point(math.cos(angle)*r,math.sin(angle)*r) 
 local function pose(slot,t)
  local tier=slot.tier
  local open=1-(1-math.min(t*4,1))^3
+ -- Snap open, settle into the tier insignia, then throw the folds apart.
+ -- Quiet mode still gets the complete original glyph without the accent.
+ local hit=slot.quiet and 0 or math.sin(math.pi*math.min(t*2,1))^2
+ local split=slot.quiet and 0 or math.max(0,(t-.36)/.64)
  local drift=t*t
- local reach=slot.scale*(.48+.52*open+.18*drift)
- local weight=slot.scale*(.72+.28*open)*(1-drift)^2
+ local reach=slot.scale*(.48+.52*open+.09*hit+.18*drift)
+ local weight=slot.scale*(.72+.28*open+.43*hit)*(1-drift)^2
  local used=0
  local function edge(a,b,width,shade)
   used+=1
@@ -50,6 +54,14 @@ local function pose(slot,t)
   end
  end
  local function blade(heel,corner,tip,width)
+  if not slot.quiet then
+   local side=used%4==0 and 1 or -1
+   local crease=Vector3.new(-.11*side*hit,.08*hit,.25*side*hit)
+   local scatter=Vector3.new(corner.X*.32+side*.12,corner.Y*.23+.10,side*.44)*split
+   corner+=crease+scatter
+   heel+=scatter-crease*.38
+   tip+=scatter+crease*.44
+  end
   edge(corner,heel,width,true)
   edge(corner,tip,width*.78,false)
  end

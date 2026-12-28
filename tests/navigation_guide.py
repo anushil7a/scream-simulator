@@ -103,7 +103,7 @@ wall=true;g:Step(root,1.6,true);check(g.points==nil and g.dots[1].Transparency==
 g:Step(root,2,true);check(#tasks==0,'retry throttle');g:Step(root,3,true);check(#tasks==1,'retry after throttle')
 g:SetTarget({position=Vector3.new(0,0,100)});flush();check(g.points==nil,'old goal result ignored')
 g:Step(root,3.2,true);fail=true;flush();check(g.status=='Route unavailable' and g.points==nil,'failure never produces straight trail')
-check(g.distance>100,'distance preserved');local _,_,bearing=g:GetStatus();check(bearing=='S','honest fallback bearing');fail=false
+check(g.distance>100,'distance preserved');local _,_,bearing=g:GetStatus();check(bearing==nil,'Failure pointed straight through the scenery');fail=false
 g:Step(root,7,true);g:Clear();flush();check(g.target==nil and g.points==nil,'clear during asynchronous work')
 g:SetTarget({position=Vector3.new(100,0,0)});g:Step(root,8,true);local root2={Position=Vector3.new(5,2.5,0),Parent={}}
 g:Step(root2,8.2,true);flush();check(g.points==nil,'respawn discards old result');g:Step(root2,8.4,true);flush()
@@ -111,7 +111,10 @@ check(g.points~=nil,'respawn re-routes');g:Step(root2,8.6,true);local p=g.path
 p.Blocked.fn(2);check(g.points==nil and p.destroyed,'blocked cleanup')
 g:Step(root2,12,true);flush();ground=false;g:Step(root2,12.2,true)
 check(g.dots[1].Transparency==1 and g.status=='Route unavailable','unstreamed ground omitted');ground=true
-root2.Position=Vector3.new(100,2.5,0);g:Step(root2,12.4,true);check(g.status=='Arrived' and g.target~=nil,'arrival preserves choice')
+g:_request(root2,15)
+check(g.points==nil and g.path==nil,'missing first step kept obsolete path and blocked alternate solve')
+flush()
+root2.Position=Vector3.new(100,2.5,0);g:Step(root2,15.2,true);check(g.status=='Arrived' and g.target~=nil,'arrival preserves choice')
 check(#objects==53,'reused route allocated more strokes')
 g:SetTarget({position=Vector3.new(0/0,0,0)});check(g.target==nil,'reject NaN')
 g:SetTarget({position=Vector3.new(math.huge,0,0)});check(g.target==nil,'reject infinity')
@@ -309,6 +312,7 @@ local bend=Guide.new(nil);local bendRoot={Position=Vector3.new(0,2.5,0),Parent={
 corner={{Position=Vector3.new(0,0,0)},{Position=Vector3.new(5,0,0)},{Position=Vector3.new(5,0,-15)}}
 bend:SetTarget({position=Vector3.new(5,0,-15)});bend:Step(bendRoot,0,true);flush()
 bend:Step(bendRoot,.2,true);check(bend.cursor==2,'nearby corner skipped');check(bend.dots[1].Position.X==5 and bend.dots[1].Position.Z==0,'route cut corner')
+check(select(3,bend:GetStatus())=="E","Compass skipped the first checked junction")
 check(bend.dots[1].CFrame.LookVector.Z<-.99,'Turn arrow continued beyond the corner')
 check(bend.dots[4].Size.X==bend.dots[4].Size.Z and bend.dots[4].Size.X>=1 and bend.marks[4].left.Transparency<1,
  'Destination diamond and brackets missing')
@@ -415,6 +419,101 @@ world.Terrain.Color={R=1,G=1,B=1};world.Terrain.Transparency=0
 floorPart=world.Terrain;route:Step(slowRoot,3.8,true,false)
 check(route.dots[1].Color==goldColor,'Terrain inherited tint from an unrelated part color')
 floorPart=ordinaryFloor;route:Destroy()
+do
+ local v=Vector3.new
+ local layout={MapRoads={{name="North gate",x=-330,z=-7.5},{name="West gate",x=-464,z=120,width=88}},
+  Teleports={Beach=v(-268,4,276)}}
+ local spawn=v(-330,3,214)
+ local beach=v(-228,1.9,311)
+ local avatar={Parent={},Position=spawn}
+ local make=service.CreatePath
+ local originalRay=world.Raycast
+ local choice="radius"
+ function service:CreatePath(options)
+  local path=make(self,options)
+  function path:ComputeAsync(a,b)
+   assert(options.AgentCanJump==false and options.Costs.Water==math.huge)
+   self.start=a;self.goal=b
+   self.Status=(choice=="radius" and options.AgentRadius==2 and options.AgentHeight==5
+    or choice=="junction" and b.X==-430 and b.Z>120 and b.Z<200) and Enum.PathStatus.Success or 0
+   if choice=="stale" then avatar.Position=spawn+v(50,0,0) end
+  end
+  return path
+ end
+ local function start()
+  local guide=Guide.new(nil,nil,nil,true,layout)
+  guide:SetTarget({label="Collect bottle",position=beach})
+  guide:Step(avatar,0,true);flush();guide:Step(avatar,.2,true)
+  return guide
+ end
+ local n=#paths
+ local compact=start()
+ check(#paths==n+2 and paths[n+1].destroyed and compact.visibleDots>0 and compact.path.goal==beach,
+  "Walk-only fallback failed on a tight route")
+ compact:Destroy()
+ -- A blocked event beyond a safe turn leaves those checked dots, without
+ -- the last arrow inviting the player into the obstacle.
+ corner={{Position=spawn},{Position=v(-335,0,214)},{Position=v(-340,0,214)},
+  {Position=v(-345,0,214)},{Position=beach}}
+ local partial=start()
+ partial.path.Blocked.fn(4)
+ check(partial.visibleDots==2 and partial.marks[2].left.Transparency==1 and partial.target.position==beach,
+  "Blocked event dropped safe prefix or kept its outgoing arrow")
+ partial:Step(avatar,.4,true)
+ check(partial.visibleDots==2 and partial.marks[2].right.Transparency==1,"Blocked prefix redrew into the wall")
+ partial:Step(avatar,3.3,true);flush();partial:Step(avatar,3.5,true)
+ check(partial.visibleDots>2 and not partial.junction,"Full route did not resume after obstruction cleared")
+ partial:Destroy();corner=nil
+ choice="junction";n=#paths
+ local aisle=start()
+ check(aisle.path and aisle.path.goal.X==-430 and aisle.target.position==beach and #paths<=n+3,
+  "Unreachable beach skipped the surveyed coastal aisle or replaced its map pin")
+ check(aisle.visibleDots>0 and select(3,aisle:GetStatus())=="NW","Junction cue pointed through the south stands")
+ avatar.Position=aisle.path.goal
+ aisle:Step(avatar,.45,true)
+ check(aisle.status~="Arrived" and aisle.visibleDots==0,"A junction was mistaken for a bottle")
+ aisle:Destroy()
+ avatar.Position=v(-154,3,301);choice="coast"
+ local first=#paths
+ local boardwalk=start()
+ local status,_,heading,hint=boardwalk:GetStatus(true)
+ check(#paths-first==3 and status=="Route unavailable" and not heading and hint=="Boardwalk",
+  "Beach failure kept a blind bearing or omitted the next junction")
+ boardwalk:Destroy();avatar.Position=spawn
+ avatar.Position=spawn;choice="stale"
+ local stale=start()
+ check(not stale.points and stale.visibleDots==0,"Delayed fallback guided from an obsolete origin")
+ stale:Destroy()
+ avatar.Position=v(-330,9,238)
+ choice="stairs"
+ local tier={Name="ArenaTier10",Color=floorPart.Color,Transparency=0}
+ local terrain="stairs"
+ function world:Raycast(origin,direction,params)
+  if direction.Y==-9 then
+   local z=origin.Z
+   local y=z>=235 and 6 or z>=228 and 3 or 0
+   if terrain=="gap" and z<238 then return nil end
+   if terrain=="cliff" and z<238 then y=0 end
+   return {Position=v(origin.X,y,z),Normal=v(0,1,0),Instance=y~=0 and tier or floorPart,
+    Material=terrain=="water" and Enum.Material.Water or Enum.Material.SmoothPlastic}
+  end
+  if terrain=="wall" then return {Normal=v(1,0,0)} end
+ end
+ local stairs=start()
+ check(stairs.visibleDots>=2 and stairs.dots[1].Position.Z<238 and stairs.dots[1].Position.Y<6,
+  "Guide did not step down the stands to the court")
+ check(stairs.target.position==beach and stairs.status=="Follow the markers","Step route lost the final target")
+ stairs:Destroy()
+ for _,condition in {"wall","gap","water","cliff"} do
+  terrain=condition
+  local failed=start()
+  local status,_,bearing,cue=failed:GetStatus(true)
+  check(failed.visibleDots==0 and not bearing and cue and status=="Route unavailable",
+   "Unverified or silent route across "..condition)
+  failed:Destroy()
+ end
+ service.CreatePath=make;world.Raycast=originalRay
+end
 print('PASS '..count..' NavigationGuide mocked lifecycle checks; native pathfinding/streaming unverified')
 '''
 def run(module):
@@ -432,6 +531,10 @@ if parser.parse_args().negative_controls:
  for old,new,message in (
   ('if self.avoidWater then options.Costs={Water=math.huge} end','','Mainland path allows swimming'),
   ('if self.avoidWater then options.Costs','if self.shrine then options.Costs','Non-shrine guide permits lethal water'),
+  ('route=compute(destination,2)','route=nil','Walk-only fallback failed on a tight route'),
+  ('route=escapeStands(self,root.Position)','route=nil','Guide did not step down the stands to the court'),
+  ('start.Y-last.Position.Y>3.2','false','Unverified or silent route across cliff'),
+  ('if index>self.cursor and index<=#self.points','if false and index<=#self.points','Blocked event dropped safe prefix or kept its outgoing arrow'),
   ('if hit and hit.Material==Enum.Material.Water then return nil end','','A guide marker invited walking onto water'),
   ('if leg=="chain" then','if false then','Chain entry claimed arrival or left walking dots'),
   ('if pos.Y>=route.center.Y and','if false and','Island landing did not resume boss route'),
@@ -467,8 +570,8 @@ if parser.parse_args().negative_controls:
    'Leaving the arrival radius kept stale instructions during retry'),
   ('if keepThrottle and valid and self.target and self.target.label==label then','if false then','Small moving target update cleared a compatible route'),
   ('if self.points and ((self.pathGoal-target.position).Magnitude>MAX_TARGET_DRIFT\n   or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then','if false then','A large move kept a stale route'),
-  ('or (self.target.position-destination).Magnitude>MAX_TARGET_DRIFT then','then','A large move admitted an old in-flight route'),
-  ('or (points[#points].Position-self.target.position).Magnitude>MAX_TARGET_DRIFT then','then','A replacement endpoint too far from live Mar was accepted'),
+  ('and (self.target.position-destination).Magnitude<=MAX_TARGET_DRIFT','','A large move admitted an old in-flight route'),
+  ('or (not via and (points[#points].Position-self.target.position).Magnitude>MAX_TARGET_DRIFT) then','then','A replacement endpoint too far from live Mar was accepted'),
   ('or (self.points[#self.points].Position-target.position).Magnitude>MAX_TARGET_DRIFT) then',') then','A retained endpoint too far from live Mar was left visible'),
   ('if count>0 then break end','', 'A later obstacle hid the checked-clear path or showed a dot past it'),
   ('local recovered=lowHit and floorClearance(raycast,from,point,lowHit,previousGround)','local recovered=nil','Walkable descent lost to the waypoint chord'),

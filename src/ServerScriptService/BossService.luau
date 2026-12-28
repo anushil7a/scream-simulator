@@ -35,6 +35,7 @@ local function part(parent,name,size,position,color)
 end
 local aureliaLaneEdge=Color3.fromRGB(72,49,33)
 local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+for _,style in {"Syncopation","GoldenFan","QuarryBreak","Riptide","EclipseChord"} do insetWarningStyles[style]=true end
 local insetWarningColor=Color3.fromRGB(42,31,34)
 -- Preserve the dark physical boundary while lighting the inner quarry seam.
 local faultRim=Color3.fromRGB(255,228,145)
@@ -56,6 +57,8 @@ local laneEdgeColors={
  TremorCross=Color3.fromRGB(230,194,255),
 }
 local escapeHints={
+ Syncopation="Step between beats",GoldenFan="Move between rays",QuarryBreak="Leave the slabs",
+ DrumRoll="Sidestep the drums",CinderTrail="Leave the embers",Riptide="Clear the X",EclipseChord="Slip between spokes",
  PendulumSweep="Leave the sweep lane",
  ResonanceKick="Avoid the kick zone",
  TridentThrust="Step back or aside",
@@ -279,6 +282,8 @@ function Service.new(parent,callbacks)
      if character then character:SetAttribute(targetAttribute,strike.serial) end
     end
     local startAt=workspace:GetServerTimeNow()
+    -- Save the outgoing patrol epoch before the windup replaces BossStateAt.
+    b.model:SetAttribute("BossApproachAt",b.phase=="Moving" and b.model:GetAttribute("BossStateAt") or nil)
     b.model:SetAttribute("BossAttackKind",strike.kind)
     b.model:SetAttribute("BossAttackStyle",strike.style)
     b.model:SetAttribute("BossAttackStartAt",startAt)
@@ -299,10 +304,11 @@ function Service.new(parent,callbacks)
     end
     local edgeColor=laneEdgeColors[strike.style]
     local fillAlpha=strike.kind=="Melee" and .27 or .45
-    for _,shape in ipairs(strike.shapes) do
+    for ordinal,shape in ipairs(strike.shapes) do
      local pos=b.center+Vector3.new(shape.x,.5,shape.z)
      local size=shape.kind=="disk" and Vector3.new(.12,shape.radius*2,shape.radius*2) or Vector3.new(shape.width,.12,shape.length)
      local marker=part(warning,"Hazard",size,pos,Color3.fromRGB(table.unpack(b.spec.color)))
+     marker:SetAttribute("BossMarkerIndex",ordinal)
      if shape.kind=="disk" then marker.Shape=Enum.PartType.Cylinder;marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2)
      else marker.CFrame=CFrame.new(pos)*CFrame.Angles(0,shape.angle,0) end
      -- A horizontal surface keeps the fill out of a camera below the warning.
@@ -341,6 +347,7 @@ function Service.new(parent,callbacks)
      fill.Parent=surface;surface.Parent=marker
      if edgeColor then markLaneEdges(marker,edgeColor) end
      if strike.style=="BellCascade" then markWarningRim(marker,"BellRim",.28) end
+     if strike.style=="DrumRoll" or strike.style=="CinderTrail" then markWarningRim(marker,"PulseRim",.28) end
      if strike.style=="TremorSlam" then markWarningRim(marker,"TremorRim",.4) end
      if strike.style=="WooferSlam" then markWarningRim(marker,"WooferRim",.4) end
      if strike.style=="Backdraft" then markWarningRim(marker,"BackdraftRim",.4) end

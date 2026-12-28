@@ -88,6 +88,22 @@ applyThirdPerson()
 connectClient(p.CharacterAdded,applyThirdPerson)
 local shared=RS:WaitForChild("Shared");if not clientCheckpoint() then return end
 local Config=loadClientDependency(shared,"Config");if not clientCheckpoint() then return end
+-- Resolve locally before drawing or replicating a movement frame. A wall
+-- Part here would also obstruct aim rays through the open portal approach.
+if Config.ResonanceTravel and Config.ResonanceLayout then
+ local motion={}
+ connectClient(Run.PostSimulation,function()
+  local character=p.Character
+  local root=character and character:FindFirstChild("HumanoidRootPart")
+  if character~=motion.character or not root then
+   motion.character=character;motion.apronPrevious=nil
+  end
+  if not root then return end
+  local locked=p:GetAttribute("HallCombatLock")==true and not p:GetAttribute("TestFlight")
+   and workspace:GetServerTimeNow()>=(p:GetAttribute("ProtectionEnds") or 0)
+  Config.ResonanceLayout.EnforceApron(motion,root,locked,true)
+ end)
+end
 local InteractionRules=loadClientDependency(RS.Shared,"InteractionRules");if not clientCheckpoint() then return end
 local mic=loadClientDependency(script.Parent,"Microphone");if not clientCheckpoint() then return end
 mic=mic.new()
@@ -132,7 +148,10 @@ for _,attribute in {"TestFlight","EchoBoardRiding"} do
   local nextActive=p:GetAttribute(attribute)==true
   if active==nextActive then return end
   active=nextActive
-  if p.Character then playGameplayCue(active and "Takeoff" or "Touchdown") end
+  if p.Character then
+   if attribute=="EchoBoardRiding" then playGameplayCue(active and "BoardMount" or "BoardStow")
+   else playGameplayCue(active and "Takeoff" or "Touchdown") end
+  end
  end)
 end
 
@@ -221,10 +240,11 @@ function buttonFeedback.show(button)
  buttonFeedback.fade:Play()
 end
 function buttonFeedback.play(name)
- if name=="Dodge" or name=="Sprint" then return end
+ -- The claim sound still needs a confirmed server day change.
  if name=="ClaimDailySignal" then buttonFeedback.awaitDailyUntil=os.clock()+5 end
- if name~="GameplayAudio" then
-  pcall(playGameplayCue,buttonFeedback.menuCue and buttonFeedback.menuCue(name) or "MenuClick")
+ local menu=buttonFeedback.menu
+ if menu and not clientDestroyed then
+  pcall(menu.Play,menu,name,buttonFeedback.closing(name),os.clock())
  end
 end
 local function button(parent,name,text,size,pos,callback,color)
@@ -357,20 +377,9 @@ local content=Instance.new("ScrollingFrame");content.Name="Content";content.Size
 content.ScrollBarImageColor3=Color3.fromRGB(110,221,255)
 do local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,10);list.SortOrder=Enum.SortOrder.LayoutOrder;list.Parent=content end
 local selected="Style";local render;local tabs={};local mapDot;local devPanel;local narrow=false;local lastLayoutWidth=0
-function buttonFeedback.menuCue(name)
- if name=="DailyGift" then return "DailyOpen" end
- if name=="Close" then return "MenuClose" end
- if name=="TestToggle" then return devPanel and devPanel.Visible and "MenuClose" or "MenuOpen" end
- if not name or name=="ShopToggle" then return modal.Visible and "MenuClose" or "MenuOpen" end
- if name=="MiniMap" then name="Map" end
- if name=="QuestsToggle" then name="Quests" end
- if name=="PassesToggle" then name="Shop" end
- if name=="OpenBeamGear" then name="Style" end
- if tabs[name] then
-  if not modal.Visible then return "MenuOpen" end
-  return selected==name and "MenuClose" or "MenuTab"
- end
- return "MenuClick"
+function buttonFeedback.closing(name)
+ if name=="TestToggle" then return devPanel and devPanel.Visible or false end
+ return modal.Visible and (not name or name=="ShopToggle" or name=="MiniMap" and selected=="Map")
 end
 academy.hideMap=Config.ResonanceLayout~=nil
 academy.partyWorld=Config.CompactCity==true and not Config.ResonanceLayout
@@ -780,6 +789,28 @@ local function blocked()
  local now=workspace:GetServerTimeNow()
  return GuiService.MenuIsOpen or UIS:GetFocusedTextBox()~=nil or (conversationPanel and conversationPanel.Visible) or modal.Visible or (devPanel and devPanel.Visible) or now<(p:GetAttribute("ProtectionEnds") or 0) or now<(p:GetAttribute("DodgeEnds") or 0) or now<(p:GetAttribute("KnockdownEnds") or 0)
 end
+-- Nick's retry reuses the ordinary acceptance path. No guide is silently
+-- replaced, and an old offer carries only the failed attempt's identity.
+function academy.canRetryNick()
+ local retry=data.nickRetry
+ if not retry or Config.ResonanceLayout or data.activeQuest or academy.guideSelection or not windowFocused
+  or not data.availableQuests or not data.availableQuests.nick or p:GetAttribute("TestFlight") or blocked() then return false end
+ local progress=data.quests and data.quests.nick
+ local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+ if not root or not progress or progress.claimed or progress.progress>=Config.GetQuest("nick").goal then return false end
+ local center=Config.CompactCity and Config.CityLayout.Soccer.center or Vector3.new(647,4,547)
+ return (root.Position-center).Magnitude<=90
+end
+function academy.nickRetryText(short)
+ local retry=data.nickRetry
+ if not retry then return "" end
+ return (short and "RETRY" or retry.reason).."\n"..retry.score
+end
+function academy.retryNick(button)
+ if not academy.canRetryNick() then return end
+ if button and GuiService.SelectedObject==button then GuiService.SelectedObject=nil end
+ action:FireServer("AcceptQuest",{id="nick",retryAttempt=data.nickRetry.attempt})
+end
 local function beamBlocked()
  return not mic.ready or data.voiceEligible~=true or p:GetAttribute("TestFlight")==true or blocked()
 end
@@ -933,7 +964,8 @@ local function toggleVoice(input)
    academy.missingNoticePending=true
    hint="Check your Roblox mic controls and selected microphone."
    if Config.CompactCity and not Config.ResonanceLayout then
-    hint=hint.." Visit residents for quests with Beams off."
+    hint=hint..(academy.idleOffer=="mar" and " Choose Guide to meet Mar. Her quests need no mic."
+     or " Visit residents for quests with Beams off.")
    end
    notify(hint,true,"micMissing");return
   elseif not hint and windowFocused and data.micReady~=true and not beamBlocked() then
@@ -1041,6 +1073,11 @@ end)
 
 academy.VoiceReactor=loadClientDependency(script.Parent,"VoiceReactor");if not clientCheckpoint() then return end
 academy.reactor=academy.VoiceReactor.new(gui)
+do
+ local SoccerGuide=loadClientDependency(script.Parent,"SoccerGuide");if not clientCheckpoint() then return end
+ academy.soccerGuide=SoccerGuide.new(p,academy.reactor.track,Config)
+ ownClient(function() academy.soccerGuide:Destroy() end);if not clientCheckpoint() then return end
+end
 local meter=academy.reactor.root
 local meterText=academy.reactor.text
 local meterFill=academy.reactor.fill
@@ -1066,6 +1103,20 @@ do
  local Finisher=loadClientDependency(script.Parent,"BeamFinisher");if not clientCheckpoint() then return end
  academy.finisher=Finisher.new()
  ownClient(function() academy.finisher:Destroy() end);if not clientCheckpoint() then return end
+ local Menu=loadClientDependency(script.Parent,"MenuFeedback");if not clientCheckpoint() then return end
+ buttonFeedback.menu=Menu.new(gameplayAudio,mic,GuiService)
+ ownClient(function() buttonFeedback.menu:Destroy() end);if not clientCheckpoint() then return end
+ local Slots=loadClientDependency(script.Parent,"QuickSlots");if not clientCheckpoint() then return end
+ academy.quickSlots=Slots.new(gui,aimGui,p,Config.Gear,Config.ResonanceLayout,GuiService,action,function(fromGear)
+  if clientDestroyed or not gui.Enabled or not windowFocused or GuiService.MenuIsOpen or UIS:GetFocusedTextBox()
+   or academy.partyOpen or p:GetAttribute("TestFlight") or devPanel and devPanel.Visible then return false end
+  if fromGear then return modal.Visible and selected=="Style" end
+  return not blocked()
+ end,button,label,academy.surface,gold)
+ ownClient(function() academy.quickSlots:Destroy() end);if not clientCheckpoint() then return end
+ local Preview=loadClientDependency(script.Parent,"GearPreview");if not clientCheckpoint() then return end
+ academy.gearPreview=Preview.new(Config.VoiceCombat,sustainedRules)
+ ownClient(function() academy.gearPreview:Destroy() end);if not clientCheckpoint() then return end
  connectClient(p.CharacterRemoving,function()
   academy.aimFeedback:Reset()
   academy.finisher:Clear()
@@ -1387,7 +1438,7 @@ end
 local function playerTargetInfo(target,humanoid,inPvp,targetInPvp,far,now,currentFar,covered,localShielded,movement,voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,offCenter,interrupted)
  if humanoid.Health<=0 then return nil,false end
  local protection=math.max(0,(target:GetAttribute("ProtectionEnds") or 0)-now)
- local rolling=now<(target:GetAttribute("DodgeEnds") or 0) and target:GetAttribute("RollOnly")~=true
+ local rolling=now<(target:GetAttribute("DodgeEnds") or 0)
  local voiceStatus=academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)
  local status=not inPvp and (targetInPvp and "YOU ARE OUTSIDE PvP" or "BOTH OUTSIDE PvP")
   or not targetInPvp and "TARGET OUTSIDE PvP"
@@ -2063,22 +2114,47 @@ do
   if not Config.ResonanceLayout then table.insert(testCommands,{"Beach","Beach"}) end
   table.insert(testCommands,{"ResetQuests","Reset quests"})
   table.insert(testCommands,1,{"Fly","Fly on / off"})
+  table.insert(testCommands,2,{"InfiniteStamina","Stamina"})
   if Run:IsStudio() then table.insert(testCommands,{"ResetBots","Reset bots"});table.insert(testCommands,{"StudioMovement","Test movement"}) end
   academy.testCommandButtons={}
   for _,item in ipairs(testCommands) do
    local b=button(testContent,item[1],item[2],UDim2.new(.5,-6,0,44),UDim2.new(),function()
     if item[1]=="Fly" and not academy.testToolsAllowed() then return end
+    if item[1]=="InfiniteStamina" and (not devPanel.Visible or GuiService.MenuIsOpen or not academy.testToolsAllowed()) then return end
     action:FireServer("DevCommand",item[1])
    end)
    if item[1]=="Fly" then b.Visible=false end
+   if item[1]=="InfiniteStamina" then b.Visible=false;b.TextSize=12;b.TextWrapped=true end
    table.insert(academy.testCommandButtons,{button=b,id=item[1]})
   end
+  -- This requests temporary server-side effects. No purchase or ownership
+  -- change is performed here, and only confirmed State changes the label.
+  local passTest=button(testContent,"TestPasses","",UDim2.new(1,-6,0,48),UDim2.fromOffset(0,164),function()
+   if not devPanel.Visible or GuiService.MenuIsOpen or data.canTestPasses~=true or not academy.testToolsAllowed() then return end
+   action:FireServer("DevCommand","TestPasses")
+  end)
+  passTest.Visible=false;passTest.TextSize=12;passTest.TextWrapped=true
   function academy.layoutTestCommands(allowed)
-   if academy.testerToolsVisible==allowed then return end
+   local showPasses=allowed and data.canTestPasses==true
+   local active=showPasses and data.testingPasses==true
+   local infinite=data.infiniteStamina==true
+   if academy.testerToolsVisible==allowed and passTest.Visible==showPasses and academy.passPreviewActive==active and academy.staminaTest==infinite then return end
+   academy.staminaTest=infinite
    academy.testerToolsVisible=allowed
+   academy.passPreviewActive=active
+   passTest.Visible=showPasses
+   if showPasses then
+    passTest.Text=(active and "TEST 11 PASSES · ON" or "TEST 11 PASSES · OFF").."\nTemporary · No purchase"
+    passTest.BackgroundColor3=active and Color3.fromRGB(18,91,79) or Color3.fromRGB(37,70,123)
+   end
    local index=0;local beamOffset=allowed and 164 or 0
+   if showPasses then beamOffset+=56 end
    for _,entry in ipairs(academy.testCommandButtons) do
-    local visible=entry.id~="Fly" or allowed
+    local visible=(entry.id~="Fly" and entry.id~="InfiniteStamina") or allowed
+    if entry.id=="InfiniteStamina" then
+     entry.button.Text=infinite and "Infinite\nstamina ON" or "Infinite\nstamina OFF"
+     entry.button.BackgroundColor3=infinite and Color3.fromRGB(18,91,79) or Color3.fromRGB(37,70,123)
+    end
     entry.button.Visible=visible
     if visible then
      entry.button.Position=UDim2.new((index%2)*.5,0,0,beamOffset+math.floor(index/2)*47);index+=1
@@ -2605,7 +2681,7 @@ academy.guide=academy.NavigationGuide.new(gui,function(ground)
  return not Config.ResonanceLayout and Config.InArena(ground+Vector3.new(0,3,0))
 end,function(ground)
  return not Config.InArena(ground+Vector3.new(0,3,0))
-end,academy.NavigationCatalog.AvoidWater)
+end,academy.NavigationCatalog.AvoidWater,Config.CityLayout)
 ownClient(function() academy.guide:Destroy() end);if not clientCheckpoint() then return end
 academy.guidePanel=frame(gui,"SelectedGuide",UDim2.fromOffset(290,62),UDim2.fromOffset(16,120));academy.guidePanel.Visible=false
 academy.surface(academy.guidePanel)
@@ -2701,8 +2777,39 @@ end
 function academy.canGuideTraining()
  return Config.CompactCity==true and not data.activeQuest and not academy.guideSelection
 end
+-- Keep the tracker opt-in. A slow initial connection or a muted mic should
+-- never send a player away from the training court.
+function academy.idleChoice()
+ if Config.ResonanceLayout or not academy.canGuideTraining() then return nil end
+ if academy.canRetryNick() then return "retry" end
+ if data.testSession or not sustainedControl then return nil end
+ local denied=data.voiceStatus=="denied" and not data.voiceEligible
+ local input=mic.input
+ if not denied and (mic.ready or input and input.Parent and input.Muted) then return nil end
+ local missing=data.voiceEligible and (mic.missingInput or mic.signalUnavailable
+  or mic.eligible==false and mic.checkPending==false)
+ if not denied and not missing then return nil end
+ local quests=data.quests
+ local available=data.availableQuests
+ for _,id in ipairs(academy.firstSoloQuests) do
+  if not (quests and quests[id] and quests[id].claimed) then
+   return available and available[id] and id or "mar"
+  end
+ end
+ return nil
+end
+academy.firstSoloQuests={"garden","beach"}
+function academy.useIdleOffer(source)
+ local choice=academy.idleOffer
+ -- Do not act on a different offer if voice or quest state changed mid-tap.
+ if choice~=academy.idleChoice() then return end
+ if choice=="retry" then academy.retryNick(source)
+ elseif choice=="mar" then academy.selectGuide("mar","gardens",source)
+ elseif choice then toggleTab("Quests",true,choice)
+ else academy.selectGuide("place","training",source) end
+end
 academy.trainingGuideButton=button(tracked,"GuideTraining","GUIDE",UDim2.fromOffset(78,44),UDim2.new(1,-78,.5,-22),function()
- if academy.trainingGuideButton.Visible and academy.canGuideTraining() then academy.selectGuide("place","training",academy.trainingGuideButton) end
+ if academy.trainingGuideButton.Visible and academy.canGuideTraining() then academy.useIdleOffer(academy.trainingGuideButton) end
 end)
 academy.trainingGuideButton.TextColor3=gold
 academy.trainingGuideButton.Visible=false
@@ -2711,7 +2818,7 @@ academy.compactObjective=button(top,"CompactObjective","",UDim2.fromOffset(104,4
   or GuiService.MenuIsOpen or modal.Visible or devPanel.Visible or conversationPanel.Visible then return end
  if data.activeQuest and not academy.hideQuestHUD and not academy.compactMarGuide() then toggleTab("Quests",true,data.activeQuest)
  elseif academy.guideSelection then academy.clearGuide(academy.compactObjective)
- elseif academy.canGuideTraining() then academy.selectGuide("place","training",academy.compactObjective) end
+ elseif academy.canGuideTraining() then academy.useIdleOffer(academy.compactObjective) end
 end)
 academy.compactObjective.Visible=false
 academy.compactObjective.TextSize=12
@@ -2955,7 +3062,7 @@ function academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActi
   local arrival,short=academy.questGuideArrival(selection)
   return "Clear guide\n"..arrival,short
  end
- local heading=status=="Route unavailable" and "NO ROUTE" or status=="Arrived" and "ARRIVED" or stepCue or "FOLLOW GUIDE"
+ local heading=status=="Route unavailable" and (stepCue or "NO ROUTE") or status=="Arrived" and "ARRIVED" or stepCue or "FOLLOW GUIDE"
  if selection.kind=="place" and selection.id=="training" then
   heading=academy.trainingGuideCue(status,true,voiceCooldown,shielded) or heading
   return heading.."\n"..count.."/3 · Clear"
@@ -2966,6 +3073,17 @@ function academy.refreshCompactObjective(limited,voiceCooldown,serverNow,shielde
  local objective=academy.compactObjective
  objective.Size=UDim2.fromOffset(limited and 52 or 104,46)
  objective.TextSize=limited and 11 or 12
+ if academy.idleOffer then
+  if academy.idleOffer=="retry" then
+   objective.Text=limited and "RETRY\nNick" or academy.nickRetryText(true)
+  elseif academy.idleOffer=="mar" then
+   objective.Text=limited and "No mic\nGUIDE\nMar" or "No mic\nGUIDE TO MAR"
+  else
+   local taskName=academy.idleOffer=="garden" and "Garden" or "Beach"
+   objective.Text=limited and "No mic\nQUEST\n"..taskName or "No mic\n"..taskName.." quest"
+  end
+  return
+ end
  local text,routeShort,questCue=academy.compactObjectiveText(voiceCooldown,serverNow,shielded,voiceActive)
  if questCue then text=(limited and "QUEST" or "VIEW QUEST").."\n"..questCue.."\n"..text
  elseif limited and routeShort then text="CLEAR\n"..routeShort
@@ -3166,8 +3284,8 @@ local function menuKey()
  elseif selected=="Rewards" then fields={day=math.floor(workspace:GetServerTimeNow()/86400),claim=p:GetAttribute("StagedDailySignalDay"),streak=p:GetAttribute("DailySignalStreak"),level=data.level,capXP=data.level==Config.MaxLevel-1 and data.xp or nil,testing=data.testSession,height=gui.AbsoluteSize.Y,width=gui.AbsoluteSize.X,mode=remotes:GetAttribute("DailySignalMode"),coins=data.coins,saving=data.savingAvailable,delayed=data.savingDelayed}
  elseif selected=="Style" then
   local starterAction,starterQuest=academy.starterCoinAction(data)
-  fields={gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
- elseif selected=="Shop" then fields={speed=data.doubleSpeedPass,board=data.echoBoardPass,canBuySpeed=data.shop and data.shop.canBuyDoubleSpeed,canBuyBoard=data.shop and data.shop.canBuyEchoBoard,canBuyAura=data.shop and data.shop.canBuyAuraCollection,canBuyXP=data.shop and data.shop.canBuyDoubleXP,canUseXP=data.shop and data.shop.canSpendTimedXP,permanentXP=data.shop and data.shop.permanentXP,kit=data.styleKit,styles=data.premiumBeamPass,permanent=data.doubleXPPass,presets=data.loadoutsPass,finishers=data.finishersPass,auras=data.auraCollectionPass,maxLevel=data.level and data.level>=Config.MaxLevel,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),spectrum=data.spectrumPass,movement=data.movementPass,encore=data.encorePass,afterimage=data.afterimagePass,cityGlow=data.cityGlowPass,signalDeck=data.signalDeckPass,cityCrest=data.cityCrestPass,pulseFrame=data.pulseFramePass,routeLights=data.routeLightsPass,harborBadge=data.harborBadgePass,sprintRibbon=data.sprintRibbonPass,inventory=data.shop and data.shop.inventory,ends=data.shop and data.shop.ends,ready=data.shop and data.shop.ready,saving=data.savingAvailable}
+  fields={board=data.echoBoardPass,gearOwned=data.gearOwned,gearEquipped=data.gearEquipped,level=data.level,coins=data.coins,aura=data.aura,custom=data.customColor,customEquipped=data.useCustomColor,pass=data.spectrumPass,owned=data.amplifierOwned,equipped=data.amplifierEquipped,megaphoneOwned=data.megaphoneOwned,megaphoneEquipped=data.megaphoneEquipped,starterAction=starterAction,starterQuest=starterQuest}
+ elseif selected=="Shop" then fields={testingPasses=data.testingPasses,speed=data.doubleSpeedPass,board=data.echoBoardPass,canBuySpeed=data.shop and data.shop.canBuyDoubleSpeed,canBuyBoard=data.shop and data.shop.canBuyEchoBoard,canBuyAura=data.shop and data.shop.canBuyAuraCollection,canBuyXP=data.shop and data.shop.canBuyDoubleXP,canUseXP=data.shop and data.shop.canSpendTimedXP,permanentXP=data.shop and data.shop.permanentXP,kit=data.styleKit,styles=data.premiumBeamPass,permanent=data.doubleXPPass,presets=data.loadoutsPass,finishers=data.finishersPass,auras=data.auraCollectionPass,maxLevel=data.level and data.level>=Config.MaxLevel,featureLayout=ShopUI.FeatureLayout(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),spectrum=data.spectrumPass,movement=data.movementPass,encore=data.encorePass,afterimage=data.afterimagePass,cityGlow=data.cityGlowPass,signalDeck=data.signalDeckPass,cityCrest=data.cityCrestPass,pulseFrame=data.pulseFramePass,routeLights=data.routeLightsPass,harborBadge=data.harborBadgePass,sprintRibbon=data.sprintRibbonPass,inventory=data.shop and data.shop.inventory,ends=data.shop and data.shop.ends,ready=data.shop and data.shop.ready,saving=data.savingAvailable}
  elseif selected=="Settings" and academy.askCode then fields={prompt=true}
  elseif selected=="Settings" then fields={music=p:GetAttribute("WorldMusicReady")==true,invites=academy.partyInvites,code=data.testCodeAvailable and not data.devAccess,short=gui.AbsoluteSize.Y<360,input=UIS.PreferredInput.Name,settings=data.settings,micStatus=mic.status,micEligible=mic.eligible,micPending=mic.checkPending}
  elseif selected=="Map" then fields={level=data.level,height=gui.AbsoluteSize.Y,cityCrest=data.cityCrestPass,hallPortal=typeof(academy.hallPortalPosition)=="Vector3"}
@@ -3305,14 +3423,14 @@ render=function()
   local combat="Fight past the safe apron once your spawn shield ends."
   if Config.ResonanceTravel then
    academy.worldTravelButton(button,tabs.Quests)
-   local route="Use the cyan portal behind spawn · Wait 10s after combat, then stand still for 5s."
+   local route="Use the portal behind spawn. The cyan zone and travel unlock 10s after combat."
    local mode=Config.ResonanceTravelLinked and "" or " This preview stays in the Hall."
    info("OVERWORLD · Solo? Follow the Rookie Training sign."..mode.."\n"..route.."\n"..combat,70)
   else
    info(combat.."\n\nTRAINING LANDING\nFollow the cyan portal signs. Use the return portal to come back.",92)
   end
  elseif selected=="Quests" then
-  title.Text="QUESTS & COMBAT";subtitle.Text="Beam combat first. One active task."
+  title.Text="QUESTS & COMBAT";subtitle.Text="One task at a time. No mic needed for gardening."
   local current=Config.GetQuest(data.activeQuest)
   local fromAttempt=data.questAttempt
   local reward=academy.questReward(data)
@@ -3409,12 +3527,7 @@ render=function()
   local selectedGear=Config.Gear.Selected(data)
   local sidebarGear=academy.sidebarMenu==true
   local compactGear=not sidebarGear and narrow and gui.AbsoluteSize.X>=500
-  -- Compare a steady, clear shot at the same level and input. Gear replaces rather than stacks.
-  local function gearResult(multiplier)
-   local stats=Config.VoiceCombat.Stats(data.level,.5,false,false,multiplier)
-   return string.format("%.1f DPS · %.2f studs",sustainedRules.ContactDps(stats.maxDps,stats.power),stats.range)
-  end
-  local current=sustainedRules and gearResult(Config.Gear.Multiplier(data))
+  if sustainedRules then academy.gearPreview:Begin(data.level,Config.Gear.Multiplier(data)) end
   local function gearCard(item,starter)
    local owned=Config.Gear.Owned(data,item.id)
    local locked=data.level<item.level
@@ -3458,20 +3571,24 @@ render=function()
     local after=equipped and 1 or 1+item.bonus
     local accent=(equipped or lower) and Color3.fromRGB(255,184,116) or Color3.fromRGB(99,244,201)
     local band=frame(c,"GearComparison",UDim2.new(1,-20,0,stacked and 74 or 46),UDim2.fromOffset(10,header),Color3.fromRGB(11,23,48))
-    label(band,stacked and "50% MIC · CLEAR SHOT" or "50% MIC\nCLEAR SHOT",UDim2.new(stacked and 1 or 0,stacked and -20 or 80,0,stacked and 21 or 46),UDim2.fromOffset(10,0),11,Color3.fromRGB(140,196,255)).Font=Enum.Font.GothamBold
-    local function column(second,caption,value,color)
+    local meter=label(band,"",UDim2.new(stacked and 1 or 0,stacked and -20 or 84,0,stacked and 21 or 46),UDim2.fromOffset(6,0),11,Color3.fromRGB(140,196,255))
+    meter.Font=Enum.Font.GothamBold
+    local function column(second,color)
      local y=second and 47 or 21
      local x=second and .5 or 0
      local inset=second and 42 or 92
-     local key=label(band,caption,stacked and UDim2.fromOffset(64,26) or UDim2.new(.5,-54,0,18),
+     local key=label(band,"",stacked and UDim2.fromOffset(64,26) or UDim2.new(.5,-54,0,18),
       stacked and UDim2.fromOffset(10,y) or UDim2.new(x,inset,0,4),11,color)
      key.Font=Enum.Font.GothamBold
-     local stat=label(band,value,stacked and UDim2.new(1,-81,0,26) or UDim2.new(.5,-48,0,23),
+     local stat=label(band,"",stacked and UDim2.new(1,-81,0,26) or UDim2.new(.5,-48,0,23),
       stacked and UDim2.fromOffset(74,y) or UDim2.new(x,inset,0,19),stacked and (sidebarGear and 10 or 12) or 14,color)
      stat.Font=second and Enum.Font.GothamBold or Enum.Font.GothamMedium
+     return key,stat
     end
-    column(false,"NOW",current,Color3.fromRGB(213,225,255))
-    column(true,equipped and "WITHOUT" or lower and "LOWER" or "WITH ITEM",gearResult(after),accent)
+    local now,stats=column(false,Color3.fromRGB(213,225,255))
+    local result,estimate=column(true,accent)
+    academy.gearPreview:Bind({meter=meter,stacked=stacked,now=now,stats=stats,result=result,estimate=estimate,
+     multiplier=after,caption=equipped and "WITHOUT" or lower and "LOWER" or "WITH"})
    end
    local buttonWidth=sidebarGear and 112 or 135
    local control
@@ -3518,8 +3635,9 @@ render=function()
   local nextUpgrade=academy.nextGearUpgrade
   if nextUpgrade then gearCard(nextUpgrade,false) end
   if starter then gearCard(starter,true) end
+  if academy.quickSlots then academy.quickSlots:Draw(card,button,label) end
   if sustainedRules then
-   info("Equipped: "..(selectedGear and selectedGear.name or "None").."\nGear boosts power after your voice starts the attack. Power caps at 100%.",76)
+   info("Equipped: "..(selectedGear and selectedGear.name or "None").."\nGear boosts power after your voice starts the attack. Power caps at 100%.\nDamage assumes 4s of clear contact. LAST uses recent voice. DEMO uses 50%.",narrow and 142 or 96)
   end
   shopUsed=true;ShopUI.ColorMixer(data,{card=card,frame=frame,label=label,button=button},action)
   if not sustainedRules then
@@ -3528,7 +3646,7 @@ render=function()
   for _,item in ipairs(Config.Gear.Items) do
    if item~=starter and item~=nextUpgrade then gearCard(item,false) end
   end
-  info("Freerunner: chain jumps and rolls anywhere. Jump limit: 24 studs. Extra rolls grant no immunity."..(Config.MovementPassId==0 and " Purchase unavailable." or ""),70)
+  info("Freerunner: one extra jump per landing and one extra dodge. Each dodge recharges in 4s."..(Config.MovementPassId==0 and " Purchase unavailable." or ""),70)
   local base=card(76)
   label(base,"YELLOW BASE",UDim2.new(1,-158,0,48),UDim2.fromOffset(15,10),17,Config.Auras.Gold)
   button(base,"BaseColor",data.aura=="Gold" and not data.useCustomColor and "EQUIPPED" or "USE YELLOW",UDim2.fromOffset(126,44),UDim2.new(1,-140,0,16),function() action:FireServer("SetAura","Gold") end)
@@ -3723,13 +3841,17 @@ render=function()
   end)
   setting("GameplayAudio","Game sounds","Launches, boss cues, clicks and rewards · This visit",function() return gameplayAudio.enabled and "LOW" or "OFF" end,function()
    gameplayAudio:SetEnabled(not gameplayAudio.enabled);cueContext()
+   if not gameplayAudio.enabled and buttonFeedback and buttonFeedback.menu then buttonFeedback.menu:Clear() end
    if attackAudio.accents then attackAudio.accents:Step(os.clock()) end
   end)
   if not Config.ResonanceLayout then
-   setting("Volume","City audio",p:GetAttribute("WorldMusicReady") and "Breeze and pier sounds" or "Breeze and street music",function() return math.floor(data.settings.volume*100).."%" end,function()
+   setting("Volume","City audio","Breeze, pier and fountain",function() return math.floor(data.settings.volume*100).."%" end,function()
     action:FireServer("SetSettings",{volume=data.settings.volume>=.99 and 0 or math.min(1,data.settings.volume+.25)})
    end)
   end
+  setting("MenuClicks","Menu clicks","This visit · Game sounds OFF also mutes clicks",function()
+   return buttonFeedback.menu.enabled and "ON" or "OFF"
+  end,function() buttonFeedback.menu:SetEnabled(not buttonFeedback.menu.enabled) end)
   section("DisplaySettings","DISPLAY","Combat warnings stay visible",gold)
   setting("ReducedFX","Reduced effects","Less camera shake and lighter beam effects",function() return data.settings.reducedShake and "ON" or "OFF" end,function()
    action:FireServer("SetSettings",{reducedShake=not data.settings.reducedShake})
@@ -3778,13 +3900,13 @@ render=function()
   local hallPortal=Config.ResonanceTravel and "overworld portal" or "training portal"
   local hallReturn=Config.ResonanceLayout and not Config.ResonanceTravel and "\nTraining Landing: use Return to arena." or ""
   if gamepad then
-   help(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge every %.0fs. Extra rolls move only.\nHold L3 to sprint for %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
+   help(string.format("Left stick: walk · Right stick: aim the beam\nLB/L1: dodge every %.0fs. Freerunner adds a dodge.\nHold L3 to sprint for %.0fs. Rest %.0fs when empty. Refill starts after %.0fs without sprint.",Config.DodgeCooldown,Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),110)
    local worldHelp=Config.ResonanceLayout and ("Follow the cyan signs and use the "..hallPortal.." prompt.") or "LT/L2: talk near a resident. Follow the quest prompts."
    help(worldHelp..hallReturn.."\nY/Triangle: menu · B/Circle: close",80)
    help("HEADSET SETUP\nUse an age-checked 13+ Roblox account in a supported region. In Roblox’s in-experience Settings, turn on Voice Chat or choose Join Voice if shown. Unmute in Roblox and on your headset, then turn Beams on.",90)
   else
    local direction=touch and "move to choose a direction" or "W/A/S/D"
-   help(string.format("Third-person camera\n%s: dodge (%s) every %.0fs. Extra rolls move only.\n%s: %.0fs sprint, %.0fs rest when empty. Refill begins after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
+   help(string.format("Third-person camera\n%s: dodge (%s) every %.0fs. Freerunner adds a dodge.\n%s: %.0fs sprint, %.0fs rest when empty. Refill begins after %.0fs without sprint.",touch and "DODGE" or "Q / DODGE",direction,Config.DodgeCooldown,touch and "SPRINT" or "Shift / SPRINT",Config.SprintDuration,Config.SprintRecovery,Config.SprintRegenDelay),touch and 130 or 110)
    if Config.ResonanceLayout then
     help((touch and ("Touch and hold the "..hallPortal.." prompt. Follow the cyan signs around the Hall.")
      or ("F: hold at the "..hallPortal.." · B: toggle menu"))..hallReturn,touch and 80 or 54)
@@ -4157,7 +4279,25 @@ connectClient(remotes.State.OnClientEvent,function(nextData)
  else
   pcall(gameplayAudio.ObserveReceipt,gameplayAudio,nextData.messageKey,nextData.message,cueTime,levelCuePlayed)
  end
+ -- A fast collection can finish before the first instruction is visible.
+ -- Retire only the old court's notices, including those behind receipts.
+ if data and data.nickPhase and (data.nickPhase~=nextData.nickPhase
+  or data.questAttempt~=nextData.questAttempt or nextData.activeQuest~="nick") then
+  notifications:Remove("nickInstruction")
+ end
+ if nextData.activeQuest=="nick" and (not data or data.questAttempt~=nextData.questAttempt) then
+  notifications:Remove("welcome")
+ end
+ if nextData.nickRetry then
+  if not data or not data.nickRetry or data.nickRetry.attempt~=nextData.nickRetry.attempt then
+   notify(nextData.nickRetry.notice,true,"nickRetry")
+  end
+ elseif data and data.nickRetry then notifications:Remove("nickRetry") end
+ if nextData.nickInstruction and nextData.nickPhase and nextData.activeQuest=="nick" then
+  notify(nextData.nickInstruction,false,"nickInstruction")
+ end
  data=nextData
+ if academy.quickSlots then academy.quickSlots:Sync(data) end
  if data.testCodeWait then academy.retryCodeAt=os.clock()+data.testCodeWait end
  if academy.askCode and data.devAccess==true then
   closeMenu()
@@ -4253,6 +4393,8 @@ connectClient(UIS.InputBegan,function(input,processed)
   end
   return
  end
+ if k==Enum.KeyCode.R and academy.idleOffer=="retry" then academy.retryNick();return end
+ if academy.quickSlots and academy.quickSlots:Input(k) then return end
  if data.echoBoardPass and not Config.ResonanceLayout and windowFocused and not blocked()
   and (k==Enum.KeyCode.G or k==Enum.KeyCode.DPadRight and not GuiService.SelectedObject) then
   action:FireServer("EchoBoard");return
@@ -4458,7 +4600,8 @@ if sustainedControl then
  connectClient(Players.PlayerRemoving,function(leaving) attackAudio.accents:Remove(leaving.UserId) end)
 
 end
-connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified)
+connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified,castCharacter)
+ if kind=="ExtraJump" then return end -- consumed by the owner motion listener
  -- Scope the lifetime check to current server packets. Legacy local probes
  -- have no sender. Reject stale updates before touching visuals or audio.
  if kind=="SustainedBeam" or kind=="TestBeam" or kind=="SustainedBeamEnd" or kind=="TestBeamEnd" then
@@ -4466,6 +4609,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   if ended then sender=direction;identified=length end
   if identified==true then
    if not sender or sender~=Players:GetPlayerByUserId(id) or not sustainedBeams then return end
+   if not ended and (not castCharacter or castCharacter~=sender.Character) then return end
    local key=(kind=="TestBeam" or kind=="TestBeamEnd") and ("test:"..tostring(id)) or id
    if not sustainedBeams:Admit(key,if ended then aura else audioSequence,ended,os.clock()) then return end
   end
@@ -4507,6 +4651,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   end
   local color=typeof(aura)=="Color3" and aura or Config.Auras[aura] or Config.Auras.Gold
   sustainedBeams:Update(key,now,pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
+  if identified==true then sustainedBeams:Track(key,sender,castCharacter) end
   if id==p.UserId and type(attackLevel)=="number" and type(audioSequence)=="number" then
    -- Audition the temporary level locally without changing the equipped sound.
    local tier=academy.testBeamAudioTier(attackLevel)
@@ -4597,6 +4742,7 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
   end
   local color=typeof(aura)=="Color3" and aura or Config.Auras[aura] or Config.Auras.Gold
   sustainedBeams:Update(id,os.clock(),pos,direction,length,beamWidth,color,attackLevel or 1,data.settings.reducedShake)
+  if identified==true then sustainedBeams:Track(id,sender,castCharacter) end
   local style=distance<=attackAudioSettings.Range and type(audioStyleId)=="string" and Config.GetSound(audioStyleId)
   attackAudio:Pulse(id,os.clock(),pos,id==p.UserId,style and style.level,distance,audioSequence)
   if attackAudio.accents then attackAudio.accents:Pulse(id,os.clock(),pos,id==p.UserId,attackLevel,distance,audioSequence) end
@@ -4618,7 +4764,8 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
  local s=Config.GetSound(id);if not s then return end
  -- Actual voice stays on Roblox proximity audio. Owner-selected SFX are separate.
  direction=direction or Vector3.new(0,0,-1);length=length or Config.VoiceCombat.Stats(data.level,1,false).range
- screamEffectsUsed=true;ScreamEffects.Render(s.effect,pos,direction,length,beamWidth or 4,color,data.settings.reducedShake,s.variant)
+ if identified==true and (not sender or not castCharacter or castCharacter~=sender.Character) then return end
+ screamEffectsUsed=true;ScreamEffects.Render(s.effect,pos,direction,length,beamWidth or 4,color,data.settings.reducedShake,s.variant,sender,castCharacter)
 end)
 local elapsed=0
 local lastViewport,lastTouch,lastDevAccess
@@ -4819,6 +4966,8 @@ connectClient(Run.RenderStepped,function(dt)
  local beamFloorReady=not Config.ResonanceLayout or arenaActive
  if sustainedControl then
   if data.voiceStatus=="denied" or data.voiceStatus=="unavailable" then voiceAccessInterrupted=true end
+  academy.gearPreview:Step(os.clock(),modal.Visible and selected=="Style",
+   windowFocused and mic.ready==true and not mic.phase and data.voiceEligible==true,mic.power,sustainedControl.gate.OnPower)
   sustainedControl:ObserveAvailability(alive and mic.ready and data.voiceEligible==true,false)
   voiceCooldown=math.max(0,(p:GetAttribute("SustainedReadyAt") or 0)-workspace:GetServerTimeNow())
   voiceActive=p:GetAttribute("SustainedActive")==true
@@ -4845,7 +4994,19 @@ connectClient(Run.RenderStepped,function(dt)
  end
 
  updateTouchControls(UIS.TouchEnabled and not gameplayVisible)
- tracked.Text=trackedQuestText
+ academy.idleOffer=academy.idleChoice()
+ if academy.idleOffer=="retry" then
+  tracked.Text=academy.nickRetryText(false)
+  academy.trainingGuideButton.Text=UIS.PreferredInput==Enum.PreferredInput.KeyboardAndMouse and "RETRY [R]" or "RETRY"
+ elseif academy.idleOffer then
+  local meet=academy.idleOffer=="mar"
+  local goal=meet and "Find Mar" or academy.idleOffer=="garden" and "Water flowers" or "Clean beach"
+  tracked.Text="Mic optional\n"..goal
+  academy.trainingGuideButton.Text=meet and "GUIDE" or "QUEST"
+ else
+  tracked.Text=trackedQuestText
+  academy.trainingGuideButton.Text="GUIDE"
+ end
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  if os.clock()>=nextResidentUi then
   nextResidentUi=os.clock()+.1
@@ -4954,6 +5115,8 @@ connectClient(Run.RenderStepped,function(dt)
  end
  local power=academy.VoiceReactor.Power(captureSource and mic:CapturePower() or mic.power)
  academy.reactor:Step(power,dt,data.settings.reducedShake or platformReducedMotion,mic.ready)
+ academy.soccerGuide:Step(dt,data,power,aimVisible and not devPanel.Visible,
+  sustainedControl and sustainedControl.gate.OnPower or Config.VoiceCombat.MinimumPower)
  if academy.beamIllustration then
   academy.beamIllustration=academy.BeamCollection.Step(academy.beamIllustration,data.settings.reducedShake or platformReducedMotion)
  end
@@ -4964,7 +5127,7 @@ connectClient(Run.RenderStepped,function(dt)
    or not windowFocused and (compactVoice and "Attack paused" or "Window inactive • attack paused")
    or protectionRemaining>0 and string.format(compactVoice and "Protected %.1fs" or "Spawn protection • %.1fs",protectionRemaining)
    or (knocked or humanoid.PlatformStand) and (compactVoice and "Recovering" or "Recovering • attack unavailable")
-   or rolling and (compactVoice and "Rolling" or "Rolling • attack cancelled")
+   or rolling and (compactVoice and "Dodging" or "Dodging • attack cancelled")
    or UIS:GetFocusedTextBox()~=nil and (compactVoice and "Typing · paused" or "Typing • attack paused")
    or testFlying and "Turn Fly off"
    or compactVoice and devPanel.Visible and "Close Test Tools"
@@ -5184,7 +5347,7 @@ connectClient(Run.RenderStepped,function(dt)
     status=academy.bossGuideArrival(selection.id,serverNow,voiceCooldown,protectionRemaining>0,voiceActive)
     distance=nil
    end
-   if compact and status=="Route unavailable" then status="No route" end
+   if status=="Route unavailable" then status=stepCue or (compact and "No route" or status) end
    if status=="Follow the markers" and distance then
     status=stepCue or "Follow markers"
     if stepCue then bearing=nil end
@@ -5196,6 +5359,7 @@ connectClient(Run.RenderStepped,function(dt)
  end
  tracked.Visible=not academy.hideQuestHUD and not academy.shortObjective and gameplayVisible and tracked.Text~="" and showQuest and not Config.ResonanceLayout
   and not (guideUsesTracker and academy.guidePanel.Visible)
+  and not (academy.guidePanel.Visible and not data.activeQuest and academy.guideSelection and academy.guideSelection.kind=="mar")
  zone.Visible=gameplayVisible and (not academy.hideSafeStatus or academy.zoneWarning)
  academy.trainingGuideButton.Visible=tracked.Visible and not devPanel.Visible and academy.canGuideTraining()
  local now=workspace:GetServerTimeNow();local protected=math.max(0,(p:GetAttribute("ProtectionEnds") or 0)-now)
@@ -5255,6 +5419,9 @@ connectClient(Run.RenderStepped,function(dt)
   castButton.BackgroundColor3=protected>0 and muted or gold
  end
  local cd=math.max(0,(p:GetAttribute("DodgeReady") or 0)-now)
+ local extraCD=data.movementPass and math.max(0,(p:GetAttribute("ExtraDodgeReady") or 0)-now)
+ local charges=extraCD and cd<=0 and extraCD<=0 and 2 or 1
+ if extraCD then cd=math.min(cd,extraCD) end
  local dodgeStatus
  local dodgeWaiting=not alive or not root or root.Anchored or rolling or knocked or humanoid.PlatformStand or humanoid.Sit or humanoid.SeatPart
  local narrowActions=academy.narrowTouchActions
@@ -5268,8 +5435,9 @@ connectClient(Run.RenderStepped,function(dt)
  local dodgeCaption
  if dodgeStatus then dodgeCaption="DODGE\n"..(narrowActions and dodgeStatus=="LAND FIRST" and "LAND" or dodgeStatus)
  elseif cd>0 then dodgeCaption=string.format(narrowActions and "DODGE\n%.1fs" or "DODGE %.1fs",cd)
- elseif now<(p:GetAttribute("EvasionReady") or 0) then
-  dodgeCaption=string.format("ROLL\nDodge %.1fs",p:GetAttribute("EvasionReady")-now)
+ elseif data.movementPass then
+  local hint=(touch or narrowActions) and "" or academy.gamepad and " [LB/L1]" or " [Q]"
+  dodgeCaption="DODGE ×"..charges..hint
  else dodgeCaption=academy.gamepad and not narrowActions and "DODGE [LB/L1]" or touch and "DODGE" or "DODGE [Q]" end
  if dodgeCaption~=academy.dodgeCaption then
   dodgeButton.Text=dodgeCaption
@@ -5280,6 +5448,8 @@ connectClient(Run.RenderStepped,function(dt)
  local sprintCaption
  if p:GetAttribute("EchoBoardRiding")==true then
   sprintCaption=narrowActions and "DISMOUNT" or academy.gamepad and "DISMOUNT [L3]" or touch and "DISMOUNT" or "DISMOUNT [G]"
+ elseif data.infiniteStamina==true then
+  sprintCaption=narrowActions and "SPRINT\n∞" or "SPRINT ∞"..(academy.gamepad and " [L3]" or touch and "" or " [SHIFT]")
  elseif narrowActions then
   sprintCaption=string.format(rest>0 and "REST\n%.1fs" or "SPRINT\n%.1fs",rest>0 and rest or charge)
  else
@@ -5298,8 +5468,9 @@ connectClient(Run.RenderStepped,function(dt)
  elseif layoutChanged then
   academy.updateAimedBossPlate(academy.hiddenBossPlate and academy.hiddenBossPlate.Parent,viewport,touch)
  end
+ if screamEffectsUsed then ScreamEffects.Step() end
  if sustainedBeams then
-  local now=os.clock();sustainedBeams:Expire(now)
+  local now=os.clock();sustainedBeams:Expire(now,BeamVisuals.MoveMouth)
   beamFrame+=dt
   if beamFrame>=1/30 then
    beamFrame%=1/30
@@ -5421,13 +5592,19 @@ connectClient(Run.RenderStepped,function(dt)
  if academy.damageReadout.phase then
   academy.stepDamageReadout(noticeNow,dt,gameplayVisible and windowFocused and alive and not devPanel.Visible)
  end
+ if academy.quickSlots then
+  academy.quickSlots:Step(gameplayVisible and windowFocused and alive and not devPanel.Visible and not p:GetAttribute("TestFlight"),
+   touch,academy.gamepad,os.clock())
+ end
  beamScreenFeedback:Step(os.clock(),screenFeedbackAllowed(),data.settings.reducedShake or platformReducedMotion)
  cueContext();gameplayAudio:Step(os.clock(),dt)
+ gameplayAudio:ObserveMotion(alive and windowFocused and not knocked and character or nil,humanoid,root,
+  p:GetAttribute("EchoBoardRiding")==true,testFlying,os.clock())
  if Config.ResonanceLayout then
   gameplayAudio:ObserveHall(alive and windowFocused and character or nil,arenaActive,hallApron,os.clock())
  end
  -- Audio consumes frame dt; keep ducking/calibration/fades outside the slow HUD gate.
- attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil)
+ attackAudio:Step(os.clock(),dt,mic.ready and mic.power>.12,mic.phase~=nil,gameplayAudio.bossEnabled and academy.zoneBossCue~=nil)
  if attackAudio.accents then attackAudio.accents:Step(os.clock()) end
  if academy.aimedBossWarning and aimVisible and aimInfo.Visible and protectionRemaining<=0 and not p:GetAttribute("TestFlight")
   and (data.testSession~=true or localFlightTools or data.testBeamDamageAvailable==true) then academy.refreshVisibleBossCue() end
@@ -5589,6 +5766,13 @@ end)
 
 -- JumpRequest supports the built-in keyboard, controller and touch jump controls.
 connectClient(UIS.JumpRequest,function()
+ -- Roblox can repeat JumpRequest while a key, stick button or touch is
+ -- held. Spend the airborne jump only after a fresh press. The server
+ -- independently enforces one use until the next grounded sample.
+ local now=os.clock()
+ local repeated=now-(academy.lastJumpRequest or -math.huge)<.10
+ academy.lastJumpRequest=now
+ if repeated then return end
  local character=p.Character;local h=character and character:FindFirstChildOfClass("Humanoid")
  if h and h.FloorMaterial==Enum.Material.Air and data.movementPass and not blocked() then action:FireServer("ExtraJump") end
 end)

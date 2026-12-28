@@ -63,6 +63,12 @@ local function run(record)
         evaluate(functionText)
     end
     env.parts=function(p)return p.Character,p.root,p.h end
+    env.effect={FireClient=function(_,p,kind,origin,id,impulse,ceiling,started,character)
+        check(kind=="ExtraJump" and id==p.UserId and character==p.Character and started==clock+500,"Wrong jump recipient")
+        check(ceiling>origin.Y and impulse>0 and impulse<=45,"Invalid server jump grant")
+        local v=p.root.AssemblyLinearVelocity
+        p.root.AssemblyLinearVelocity=V(v.X,impulse,v.Z)
+    end}
     env.cancelSustained=function() end
     env.VoiceCombat={Cancel=function()end}
     local function serverFn(name)
@@ -76,7 +82,7 @@ local function run(record)
     local tick=evaluate("return function(p,s,r,h,now,dt) local running=stepSprint(s,r,h,now,dt)\n"
         ..between(src,"h.WalkSpeed=now<(s.knockedUntil","h.JumpPower=s.jumpPower")
         ..assert(src:match('p:SetAttribute%("SprintCharge",s.sprintCharge%);p:SetAttribute%("SprintCooldown"[^\n]+')).."\nend")
-    local roll=evaluate(between(src,"local function dodge(p,sideIntent)","local direction,side,front=").."return true end return dodge")
+    local dodge=evaluate(between(src,"local function dodge(p,sideIntent)","local direction,side,front=").."return true end return dodge")
     local extra=evaluate("return function(p,s,now) "..between(src,'elseif verb=="ExtraJump" then','elseif verb=="Sprint" then')
         :gsub('elseif verb=="ExtraJump" then','').." end")
     local function player(id)
@@ -154,17 +160,20 @@ local function run(record)
             clock+=15
             tick(b,sb,b.root,b.h,clock,5)
             check(b.SprintCharge==10 and b.Sprinting,"Sprint recovery")
-            check(roll(b) and not b.RollOnly and b.DodgeReady==clock+500+(paid and .6 or 4),"First roll")
-            check(b.EvasionReady==clock+504,"Wrong evasion deadline")
+            check(dodge(b) and b.DodgeReady==clock+504,"First dodge")
+            check(math.abs(b.ExtraDodgeReady-clock-500-.6)<1e-5,"Wrong charge deadline")
             local n,evade=cast(a,b)
-            check(n==0 and evade==1,"First roll should evade")
+            check(n==0 and evade==1,"First dodge should evade")
             tick(b,sb,b.root,b.h,clock,0)
-            check(b.h.WalkSpeed==0 and not b.Sprinting,"Roll stacked extra speed")
+            check(b.h.WalkSpeed==0 and not b.Sprinting,"Dodge stacked extra speed")
             clock+=.61
-            check((roll(b)==true)==paid and b.RollOnly==paid,"Extra roll eligibility")
-            check(cast(a,b)==1,"Extra roll granted immunity")
-            clock+=3.39
-            check(roll(b) and not b.RollOnly and cast(a,b)==0,"Four-second evasion")
+            check((dodge(b)==true)==paid,"Extra dodge eligibility")
+            local hit,secondEvade=cast(a,b)
+            check(hit==(paid and 0 or 1) and secondEvade==(paid and 1 or 0),"Extra dodge did not match entitlement")
+            clock+=.61
+            check(not dodge(b) and cast(a,b)==1,"Third dodge bypassed charge budget")
+            clock+=2.79
+            check(dodge(b) and cast(a,b)==0,"Four-second evasion")
             clock+=5
             sb.sprintRunning=false;sb.sprintCharge=cfg.SprintDuration
             b.h.FloorMaterial=rb.Enum.Material.Air
@@ -172,9 +181,12 @@ local function run(record)
             b.root.AssemblyLinearVelocity=V(0,0,0)
             extra(b,sb,clock)
             check(b.root.AssemblyLinearVelocity.Y==(paid and 45 or 0),"Extra jump ownership")
+            b.root.AssemblyLinearVelocity=V(0,0,0)
+            extra(b,sb,clock+.5)
+            check(b.root.AssemblyLinearVelocity.Y==0,"Repeated extra jump")
             b.h.FloorMaterial=rb.Enum.Material.Grass
         end
-        print("PASS",name,"both directions, 11 tiers, speed and roll timers")
+        print("PASS",name,"both directions, 11 tiers, speed and dodge timers")
     end
     local start=if hall then zones.Hall[2] else zones.Garden[2]
     b.h.FloorMaterial=rb.Enum.Material.Air

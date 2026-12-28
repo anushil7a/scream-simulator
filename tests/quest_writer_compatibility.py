@@ -32,7 +32,17 @@ local n=0;local function check(ok,message)assert(ok,message);n+=1 end
 local ids={nick=true,garden=true,beach=true,delivery=true,crowd=true,sprint=true,dodge=true,arena=true}
 local legacyCount=0
 for _,q in ipairs(oldConfig.Quests)do
- if ids[q.id] then local current=Config.GetQuest(q.id);check(current.goal==q.goal and current.xp==q.xp and current.coins==q.coins and current.event==q.event,'Legacy reward/catalog parity changed');legacyCount+=1 end
+ if ids[q.id] then
+  local current=Config.GetQuest(q.id)
+  check(current.goal==q.goal and current.event==q.event,'Legacy quest progress semantics changed')
+  if q.id=='beach' then
+   check(q.goal==6 and q.xp==100 and q.coins==50 and current.xp==130 and current.coins==60,
+    'Unexpected change to historic or current bottle payout')
+  else
+   check(current.xp==q.xp and current.coins==q.coins,'Legacy reward/catalog parity changed')
+  end
+  legacyCount+=1
+ end
 end
 check(legacyCount==8,'Historical catalog lost original IDs')
 local function moduleFor(old) return old and oldProfileFactory() or loadProfiles() end
@@ -80,6 +90,22 @@ for _,id in ipairs({'practice_beams','arena_assist'})do
  release(nextCandidate,nextData)
  check(durable.coins==2*q.coins and durable.quests.garden.claimed,'Mixed writer replay not durably demonstrated')
  print('REPRO',id,'historical acquisition erases claim; coins',q.coins,'->',durable.coins,'XP callback total',earned)
+end
+-- A prior writer may have already settled the former price. Preserve it
+-- without a second payout. Only an outstanding claim gets today's amount.
+for _,settled in {false,true} do
+ durable=P.Default();durable.availableQuests.beach=true
+ durable.quests.beach={progress=6,claimed=settled}
+ durable.coins=settled and 50 or 0
+ earned=0
+ local old=moduleFor(true);release(old,acquire(old))
+ local current=moduleFor(false);local data=acquire(current)
+ local session=attach(data);claim(p,session,'beach');claim(p,session,'beach')
+ check(data.coins==(settled and 50 or 60) and earned==(settled and 0 or 130) and data.quests.beach.claimed,
+  'Repricing replayed or lost the bottle quest')
+ release(current,data)
+ old=moduleFor(true);release(old,acquire(old))
+ check(durable.quests.beach.claimed and durable.coins==data.coins,'Prior writer forgot the settled bottle claim')
 end
 print('PASS',n,'writer compatibility assertions; exact pinned historical persistence/catalog, fake store and reward callbacks; not full historical server or deployment safety')
 """

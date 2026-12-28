@@ -151,6 +151,14 @@ for _,context in ipairs({{false,true,0,0},{true,false,0,0},{true,true,9,0},{true
  local test=fresh(owner,1);dev(owner,'Fly');check(test.flight==nil and test.testBaseline==nil,'Nonlocal Fly mutated session')
 end
 studio=true;localFixture=true;game.GameId=0;game.PlaceId=0
+local staminaSession=fresh(owner,1)
+staminaSession.grouped=true;dev(owner,'InfiniteStamina')
+check(not staminaSession.testBaseline and not staminaSession.infiniteStamina,'Grouped stamina testing changed protected state')
+staminaSession.grouped=false;dev(owner,'InfiniteStamina')
+check(staminaSession.testBaseline and staminaSession.infiniteStamina and staminaSession.sprintLockedUntil==0,'Stamina test did not protect normal save')
+local staminaBase=staminaSession.testBaseline
+dev(owner,'InfiniteStamina')
+check(not staminaSession.infiniteStamina and staminaSession.testBaseline==staminaBase,'Stamina off lost saved baseline')
 local flightSession=fresh(owner,1);flightSession.activeQuest='garden'
 dev(owner,'Fly');check(flightStarts==1 and flightSession.flight and flightSession.testBaseline.coins==123,'First Fly did not isolate before activation')
 check(flightSession.activeQuest=='garden','Flight erased active quest identity')
@@ -200,10 +208,10 @@ for _,context in ipairs({
  {'Missing place',10776634121,nil,Enum.CreatorType.User,218290636,pairOwner,false},
  {'String place',10776634121,'129633453937072',Enum.CreatorType.User,218290636,pairOwner,false},
  {'Archived City Preview',10769005350,90337242377543,Enum.CreatorType.User,218290636,pairOwner,false},
- {'Dec14 Hall',10787608691,113152333117169,Enum.CreatorType.User,218290636,pairOwner,true},
- {'Dec14 Overworld',10787608691,140676738075387,Enum.CreatorType.User,218290636,pairOwner,true},
- {'Dec14 visitor Hall',10787608691,113152333117169,Enum.CreatorType.User,218290636,ordinary,false},
- {'Dec14 visitor Overworld',10787608691,140676738075387,Enum.CreatorType.User,218290636,ordinary,false},
+ {'Dec14 Hall',10787608691,140676738075387,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'Dec14 Overworld',10787608691,113152333117169,Enum.CreatorType.User,218290636,pairOwner,true},
+ {'Dec14 visitor Hall',10787608691,140676738075387,Enum.CreatorType.User,218290636,ordinary,false},
+ {'Dec14 visitor Overworld',10787608691,113152333117169,Enum.CreatorType.User,218290636,ordinary,false},
  {'Dec14 mismatch',10787608691,92579552592229,Enum.CreatorType.User,218290636,pairOwner,false},
  {'Dec14 foreign creator',10787608691,113152333117169,Enum.CreatorType.User,99,pairOwner,false},
 }) do

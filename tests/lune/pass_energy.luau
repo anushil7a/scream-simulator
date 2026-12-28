@@ -80,6 +80,29 @@ end
 local function victory(who)
  event.cb("BeamVictory",V.new(0,2,-14),90,tint,who or player.Character)
 end
+local function burst()
+ local parent=assert(rig("KitFinisher"))
+ local depth,width,span,height,n=0,0,0,0,0
+ local hot,cold,curves,segments=0,0,0,0
+ for _,line in parent:GetChildren() do
+  if line:IsA("Beam") and line.Enabled then
+   local p,q=line.Attachment0.Position,line.Attachment1.Position
+   assert(math.max(p.Magnitude,q.Magnitude)<8.6 and line.Width1==0,"Victory blocked the view or lost its taper")
+   assert(math.min(p.Y,q.Y)>-1.1,"Ground-level victory buried the lower half")
+   segments+=line.Segments
+   if line.Segments>=4 and math.abs(line.CurveSize0)>.08 then curves+=1 end
+   for _,stop in line.Color.Keypoints do
+    local c=stop.Value
+    if c.R>.65 and c.B<.30 then hot+=1 end
+    if c.B>.71 and c.R<.54 then cold+=1 end
+   end
+   width+=line.Width0;depth=math.max(depth,math.abs(p.Z),math.abs(q.Z))
+   span+=math.abs(p.X);height+=p.Y;n+=1
+  end
+ end
+ assert(segments<=60 and curves>=4,"Finisher lost curled silhouette or exceeded segment budget")
+ return {depth=depth,width=width,x=span/n,y=height/n,hot=hot,cold=cold}
+end
 local function strokes(part,length,width)
  assert(part.Anchored and not (part.CanCollide or part.CanTouch or part.CanQuery))
  local n,total=0,0
@@ -133,7 +156,18 @@ player.BossAudioSuppressed=true;step(.01)
 assert(not sound.active and sound.Volume==0)
 pulse(4);victory()
 assert(starts==2 and strokes(rig("KitFinisher"))==10)
-player.BossAudioSuppressed=false;step(.51)
+local start=burst()
+assert(start.hot>=5,"Starfall lost flame accent on blue beam")
+assert(start.width>0 and start.depth>.1,"Starfall was invisible or flat at contact")
+step(.20)
+local strike=burst()
+assert(strike.y<start.y-1 and strike.width>start.width,"Starfall did not gather before impact")
+step(.22)
+local spray=burst()
+assert(spray.x>strike.x+.65 and spray.depth>.5,"Starfall missed the outward spray")
+step(.32)
+assert(burst().width<spray.width*.4,"Starfall did not dissolve")
+player.BossAudioSuppressed=false;step(.21)
 assert(not rig() and not rig("KitFinisher"))
 pulse(4);assert(starts==2,"Replayed attack after dropout")
 player.KitAttackMix="OFF";pulse(5);assert(starts==2)
@@ -147,9 +181,14 @@ player.BossAudioEnabled=true;player.BossAudioVoiceActive=false
 equip(0,0,2);step(.01)
 assert(not rig() and not rig("KitFinisher"))
 victory();step(.12)
-assert(starts==4 and strokes(rig("KitFinisher"))==8)
+assert(starts==4 and strokes(rig("KitFinisher"))==10)
 victory();assert(starts==4,"Stacking victory audio")
+local split=burst()
+assert(split.cold>=10,"Rift lost its cool plasma edges")
 step(.25);assert(not sound.active)
+local wide=burst()
+assert(wide.x>split.x+1 and wide.depth>.5,"Rift halves did not split in depth")
+step(.20);assert(burst().x>wide.x,"Rift shards did not fan away")
 equip(2,1,1)
 gui.ReducedMotionEnabled=true;step(.01)
 pulse(7);victory()
@@ -201,6 +240,40 @@ pulse(seq+2);assert(rig(),"Missing player reference suppressed fresh cast")
 step(4.3);pulse(seq+2);assert(rig(),"Valid same-cast return suppressed")
 step(.21);assert(not rig(),"Old pulse extended the original maximum")
 pulse(seq+2);assert(not rig(),"Expired cast was replayed")
+local actor=player.Character
+local head=rb.Instance.new("Part")
+head.Size=V.new(2,1,1)
+head.Position=origin
+head.CFrame=rb.CFrame.new(origin)
+actor.Parent=env.workspace
+actor.FindFirstChild=function(_,name) return if name=="Head" then head else root end
+event.cb("SustainedBeam",origin,41,"Gold",aim,60,4,"starter",90,seq+3,player,true,actor)
+head.Position=origin+V.xAxis*4
+step(.04)
+local mouth=head.Position-V.zAxis*.48-V.yAxis*.15
+assert((rig().CFrame.Position-mouth).Magnitude<.001,"Paid layer stayed at old head")
+assert((rig().CFrame.LookVector-(origin+aim*60-mouth).Unit).Magnitude<.001,"Paid layer lost endpoint")
+player.Character={}
+step(.04)
+assert(not rig(),"Paid layer followed a replacement avatar")
+player.Character=actor
+-- Sample every full-rate visual frame, including both palette changes with
+-- the same source tint. Keep the inner cut tied to the equipped colour.
+for _,kind in {2,1} do
+ equip(0,0,kind)
+ victory()
+ for i=1,26 do
+  step(1/30)
+  local phase=burst()
+  assert(phase.width>0 and (kind==1 and phase.hot>=5 or kind==2 and phase.cold>=10))
+  local cut=false
+  for _,edge in rig("KitFinisher"):GetChildren() do
+   if edge:IsA("Beam") and edge.Color.Keypoints[1].Value==tint then cut=true end
+  end
+  assert(cut and count==2+3*24,"Finisher lost tint or allocated another pool")
+ end
+ step(.04);assert(not rig("KitFinisher"),"Burst outlived defeat")
+end
 env.script.Destroying.cb()
 assert(not heartbeat.cb and not event.cb and sound.destroyed and not sound.active)
 assert(not rig() and not rig("KitFinisher"))

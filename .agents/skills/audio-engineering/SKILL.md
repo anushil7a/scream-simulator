@@ -5,6 +5,8 @@ description: "Diagnose Scream Beam Simulator mix levels, voice ducking, calibrat
 
 # Audio Engineering
 
+Start with [rbx-audio-mixing](../rbx-audio-mixing/SKILL.md) and the vault note “Audio authoring and mix checks”. Use the audio check for tool verification and matched gameplay recordings for mix decisions. A clean offline render cannot establish voice intelligibility during a fight.
+
 Use the relevant section of [Visual and Audio Development](../../../docs/VISUAL_AUDIO.md) for shared direction and [Art Review](../../../docs/ART_REVIEW.md) for acceptance checks.
 
 Trace [beam mixing](../../../src/StarterPlayer/StarterPlayerScripts/BeamAudioMix.luau), [game cues](../../../src/StarterPlayer/StarterPlayerScripts/CueAudioMix.luau) and [ambience](../../../src/StarterPlayer/StarterPlayerScripts/Ambience.client.luau) separately. Preserve the independent category controls and calibration gates. Test near, far and offscreen emitters with concurrent local and remote casts.

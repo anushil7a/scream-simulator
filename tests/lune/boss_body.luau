@@ -95,7 +95,7 @@ local function animate(spec,anatomy,accessories,frame,case,now)
 end
 local function cases(spec)
     local out={{state="Idle",age=.42,yaw=0},{state="Moving",age=.36,yaw=1.23}}
-    for turn=1,2 do
+    for _,turn in {1,2,5} do
         local style=assert(patterns.Build(spec.id,turn,3,5,spec.radius,spec.moveLeash).style)
         local timing={style=style,startAt=10,attackAt=12,recovery=.6,serial=turn,impactSerial=turn,impactAt=12}
         table.insert(out,{state="Windup",age=1.63,yaw=-.8*turn,attack=timing})
@@ -268,5 +268,5 @@ for _,spec in roster do
 end
 assert(errors==0,tostring(errors).." geometric failures")
 assert(edges==82 and tierRays==isolated*11)
-print("PASS 7 bosses, 14 attacks",rays,"four-side rays",tierRays,"tier rays",isolated,"isolated contacts",rest,"reduced-motion contacts",
+print("PASS 7 bosses, 21 attacks",rays,"four-side rays",tierRays,"tier rays",isolated,"isolated contacts",rest,"reduced-motion contacts",
     props,"excluded accessory probes",edges,"boundary checks",misses,"background, range, invalid input and defeat controls. Offline Lune only.")

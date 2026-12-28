@@ -1,5 +1,13 @@
 # Boss attack audio
 
+## Strike emphasis and the third variant
+
+Each of the seven bosses now has three distinct warning rhythms. The seven new styles use two to five pulses in sync with their ground marks. A missed or cancelled warning does not replay and the strike still requires a fresh server impact. Existing access, range and mute settings stay in force.
+
+The current group volume is 3. Four concurrent voices share 0.08 before the group, with an aggregate ceiling of 0.24 or 0.06 while ducked. To make the last hit clearer, the clock and drum setups are quieter. Each fallback strike keeps its attack for the first 60 ms, then drops in pitch and gain over 180 ms. The short drum and gong excerpts still end before a second hit can play. Approved custom recordings keep their original playback envelope.
+
+The regression test uses peaks and the strongest 50 ms windows from the earlier local Studio comparison at `49665c7f7035` to estimate the relative change. It checks a margin of at least 4 dB after adjusting for each source's gain. This estimate excludes pitch changes, camera attenuation and concurrent attacks. Listen again on the target hardware before judging the perceived balance.
+
 ## December 17 boss volume
 
 The owner selected 8 times the original boss gain overall. Only QuietBossAttacks changed, from 0.5 to 4. Four simultaneous cues still share 0.08 before the group. The combined nominal gain is 0.32, or 0.08 while speaking or when the microphone state is unknown. Gameplay SFX off and calibration still silence attacks. Distances, timing, assets, EQ and other sound groups are unchanged.

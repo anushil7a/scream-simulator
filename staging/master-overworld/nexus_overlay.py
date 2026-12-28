@@ -107,12 +107,12 @@ return Layout""")
         replace_once(
             geometry,
             f'{{"NorthAcademyMarqueePost{side}",Vector3.new({old_x},39,-277),Vector3.new(0.8,14.4,0.8),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
-            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},37.75,-284.16),Vector3.new(0.6,11.9,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
+            f'{{"NorthAcademyMarqueePost{side}",Vector3.new({new_x},36.75,-284.16),Vector3.new(0.6,9.9,0.6),Color3.fromRGB(154,119,73),Vector3.new(0,0,0),"Metal","Block",true}},',
         )
     finish = server / "Map10Finish.luau"
     mount_anchor = "  if names[id] then mark(p,names[id],nil,encounters[encounterSignIds[id]])"
     replace_once(finish, mount_anchor,
-                 '  if id=="NorthAcademyMarqueePostL" then p:SetAttribute("ArenaDirectionOffset",Vector3.new(3.6,5.25,.315)) end\n' + mount_anchor)
+                 '  if id=="NorthAcademyMarqueePostL" then p:SetAttribute("TrainingDirectoryOnly",true) end\n' + mount_anchor)
     replace_once(finish, '{"AcademyPlateau","Sandstone",Color3.fromRGB(200,174,132)}',
                  '{"AcademyPlateau","Limestone",Color3.fromRGB(187,181,161)}')
     replace_once(finish, 'local Finish={}', 'local Finish={}\nlocal plantShrub=require(script.Parent.CivicPlanting)')
@@ -140,7 +140,7 @@ return Layout""")
     if source.count(ANCHOR) != 1 or HOOK in source:
         raise ValueError("Expected the original client menu controller")
     path.write_text(source.replace(ANCHOR, HOOK + ANCHOR), encoding="utf-8")
-    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified)"
+    effect = "connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,length,beamWidth,audioStyleId,attackLevel,audioSequence,sender,identified,castCharacter)"
     replace_once(path, effect, effect + '''
  if kind=="SurveyBossGuide" then
   if type(id)=="string" and not modal.Visible and not GuiService.MenuIsOpen then

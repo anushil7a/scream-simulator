@@ -12,7 +12,7 @@ ray.FilterType=Enum.RaycastFilterType.Include
 ray.FilterDescendantsInstances={terrain}
 local function ground(x,z)
     ray.IgnoreWater=true
-    return workspace:Raycast(v(x,140,z),v(0,-156,0),ray)
+    return workspace:Raycast(v(x,200,z),v(0,-216,0),ray)
 end
 local function tide(x,z)
     ray.IgnoreWater=false
@@ -30,17 +30,23 @@ for _,spec in {
 } do
     local name,x0,z0,x1,z1,cx,cz,dx,dz=table.unpack(spec)
     local peak,count,setback,clearance=0,0,math.huge,math.huge
+    local cap=0
     for x=x0+2,x1-2,8 do
         for z=z0+2,z1-2,8 do
             local hit=ground(x,z)
             if not hit or hit.Position.Y< -4 then continue end
             count+=1
             peak=math.max(peak,hit.Position.Y)
+            if hit.Material==Enum.Material.Limestone and hit.Position.Y>24 then cap+=1 end
             setback=math.min(setback,x-x0,x1-x,z-z0,z1-z)
             clearance=math.min(clearance,math.max(min.X-x,x-max.X,min.Z-z))
         end
     end
-    assert(count>1000 and peak>65 and peak<115,name.." skyline missing or oversized")
+    -- Match the approved terrain floor of 112, with a tighter upper bound
+    -- than the packaging fixture. The eastern spines stay taller than the bay.
+    assert(count>1000 and peak>(name=="East" and 140 or 118) and peak<(name=="East" and 155 or 138),
+        name.." skyline missing or oversized")
+    assert(cap==0,name.." has a pale summit")
     assert(setback>=36 and clearance>=116,name.." clipped or too close to the map")
     for i=0,50 do tide(cx+i*dx,cz+i*dz) end
     result[name]={peak=math.round(peak),samples=count,edge=setback,clearance=clearance,tide=51}
@@ -71,4 +77,23 @@ local distinct=0
 for _ in widths do distinct+=1 end
 assert(dry>200 and wet>500 and distinct>=4,"East waterline is missing or uniformly straight")
 result.coast={dry=dry,wet=wet,highest=highest,widths=distinct,tide=150}
+
+-- The offline terrain fixture intentionally has no CSG templates. Check
+-- streamed scenery on the server only after the terrain task has completed.
+local grove=assert(workspace:FindFirstChild("DistantHeadlands"),"Wait for headlands to finish")
+local crowns=grove:GetChildren()
+assert(#crowns>0 and #crowns<=99,"Missing or duplicated headland planting")
+local worstError=0
+for _,crown in crowns do
+    assert(crown:IsA("BasePart") and crown.Anchored and not crown.CanCollide
+        and not crown.CanTouch and not crown.CanQuery and not crown.CastShadow,"Interactive backdrop")
+    local c=crown.Position
+    local hit=assert(ground(c.X,c.Z),"Offshore tree has no supporting terrain")
+    local base=hit.Position
+    local errorY=math.abs(c.Y-base.Y-crown.Size.Y*.19)
+    worstError=math.max(worstError,errorY)
+    assert(base.Y>5 and errorY<.5 and math.max(min.X-c.X,c.X-max.X,min.Z-c.Z)>=116,
+        "Offshore tree detached from slope or in a shipping channel")
+end
+result.woodland={crowns=#crowns,worstError=worstError}
 return result

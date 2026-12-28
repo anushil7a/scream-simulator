@@ -21,8 +21,10 @@ SOURCE = Path("tools/bosses/fidelity.py")
 TABLE = Path("src/ReplicatedStorage/Shared/BossVisualData.luau")
 # Reviewed boundary-bearing wedge descriptors in BossVisualData. All remaining
 # objects must be watertight. A damaged primitive cannot become a "panel".
-PANEL_COUNTS = {"metronome":1, "golem":4, "ignis":13, "leviathan":19,
-                "conductor":17, "aurelia":37, "typhon":18}
+# Back door, jaw facets, furnace fins, eclipse lapels, lyre and wing panels,
+# plated tassets and helmet fins are additional open wedge descriptions.
+PANEL_COUNTS = {"metronome":4, "golem":8, "ignis":23, "leviathan":19,
+                "conductor":27, "aurelia":52, "typhon":28}
 
 
 def build(tmp):

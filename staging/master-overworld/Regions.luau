@@ -136,12 +136,9 @@ local function titan(m,o)
 	end
 end
 
-local function calderaSummit(region,peak)
-	local summit=Instance.new("Model")
-	summit.Name="Caldera summit"
-	local function face(name,a,b,c,color,hot)
-		-- Split at the altitude to the longest edge. Both halves share a face
-		-- with the authored triangle, so the visible basalt is also the hit surface.
+local function basaltFaces(summit,peak,solid)
+	return function(name,a,b,c,color,hot)
+		-- Two halves share an altitude. Only the climbable summit owns collision.
 		local ab,ac,bc=b-a,c-a,c-b
 		if ab.Magnitude>=ac.Magnitude and ab.Magnitude>=bc.Magnitude then a,c=c,a
 		elseif ac.Magnitude>=bc.Magnitude then a,b=b,a end
@@ -155,10 +152,68 @@ local function calderaSummit(region,peak)
 			local length=math.abs((corner-a):Dot(back))
 			if length>.025 then
 				piece(summit,name,V(hot and .10 or .5,height,length),peak*CFrame.fromMatrix((a+corner)/2,half[2],up,half[3]),
-					color,hot and glow or Enum.Material.Basalt,not hot,"Wedge")
+					color,hot and glow or Enum.Material.Basalt,solid and not hot,"Wedge")
 			end
 		end
 	end
+end
+
+-- Preserve the authored cover and walkable ramp cutout. The near caldera
+-- used to read as a row of unbroken rectangles from the market and pitch.
+-- Quarter turns put each broken face toward its principal approach.
+local function calderaShoulders(parent)
+	local world=parent.Parent
+	local landmark=world.Map10Finishing.Landmark
+	local ash=Color3.fromRGB(93,83,85)
+	local iron=Color3.fromRGB(121,84,68)
+	local cooled=Color3.fromRGB(71,65,74)
+	local mica=Color3.fromRGB(103,87,84)
+	for _,spec in {
+		-- ridge, turn, left and right crest rises, seam offset, dip
+		{0,3,7,4,  4,-.16}, {1,2,4,9,-5,.22}, {2,3,9,5, 1,-.12}, {3,2,4,6, 3,.17},
+		{6,2,8,3, -3,.21}, {7,1,5,9, 4,-.19}, {8,0,6,4, -6,.14}, {9,0,3,7, 1,-.25},
+	} do
+		local id,turn,riseA,riseB,offset,dip=table.unpack(spec)
+		local ridge=world["VolcanicRidge"..id]
+		local outcrop=Instance.new("Model")
+		outcrop.Name="Cinder shoulder "..id
+		outcrop.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+		local frame=ridge.CFrame*A(0,turn*pi/2,0)
+		local face=basaltFaces(outcrop,frame,false)
+		local h=ridge.Size.Y/2
+		local a,b=V(-19.9,h-.31,-19.9),V(19.9,h-.31,-19.9)
+		local c,d=V(19.9,h-.31,19.9),V(-19.9,h-.31,19.9)
+		local left,right=V(-11+offset,h+riseA,offset-4),V(9+offset,h+riseB,offset+4)
+		face("Crown",a,b,left,cooled)
+		face("Crown",b,right,left,ash)
+		face("Crown",b,c,right,mica)
+		face("Crown",c,d,right,cooled)
+		face("Crown",d,left,right,iron)
+		face("Crown",d,a,left,ash)
+		-- Recover the existing two embedded wedges as opposing, shallow
+		-- layers. Both broad bases sit in the cliff and project <3 studs.
+		local fault=frame*CF(0,h*.45,20)*A(0,0,dip)
+		for _,side in {-1,1} do
+			local long=side==-1
+			local wedge=landmark["LandmarkBasalt"..id..(long and "Long" or "Cut")]
+			wedge.Size=V(long and 15 or 11,long and 3 or 2,h*(long and .88 or .70))
+			wedge.CFrame=fault*CF(side*(wedge.Size.X/2+.92),0,wedge.Size.Y/2-.31)
+				*A(pi/2,long and 0 or pi,0)
+			wedge.Color=long and ash or mica
+		end
+		-- Warm cores shrink toward the foot of the cooling fracture. No
+		-- lights, decorative floor hazards, extra colliders or exposed ends.
+		local joint=V(.34,1,-.09)
+		rod(outcrop,"Iron seam",fault,V(-.29,h*.38,-.09),joint,.96,Color3.fromRGB(226,108,45),glow)
+		rod(outcrop,"Iron seam",fault,joint,V(-.52,-h*.28,-.09),.62,Color3.fromRGB(160,74,43),glow)
+		outcrop.Parent=parent
+	end
+end
+
+local function calderaSummit(region,peak)
+	local summit=Instance.new("Model")
+	summit.Name="Caldera summit"
+	local face=basaltFaces(summit,peak,true)
 
 	-- A breached southern lip and staggered spurs give the mountain an
 	-- asymmetric profile without horizontal steps. All neighbors share vertices.
@@ -636,6 +691,7 @@ local sites={
 return function(parent)
 	surfaceFinishes(parent.Parent)
 	groundCalderaRim(parent.Parent)
+	calderaShoulders(parent)
 	chainCrossing(parent)
 	for _,boss in ipairs(Catalog.Entries) do
 		local site=sites[boss.id]

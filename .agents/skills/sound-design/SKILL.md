@@ -5,6 +5,8 @@ description: "Create original nonmusical Scream Beam Simulator sound effects, fo
 
 # Sound Design
 
+Start with [rbx-sound-design](../rbx-sound-design/SKILL.md) and the vault note “Audio authoring and mix checks”. Use the kit’s pinned instrument for synthesized layers and the existing effects host for processing. Preserve the chosen source and avoid arbitrary plug-in discovery.
+
 Use the relevant section of [Visual and Audio Development](../../../docs/VISUAL_AUDIO.md) for shared direction and [Art Review](../../../docs/ART_REVIEW.md) for acceptance checks.
 
 Map each sound to an actual event and a useful decision. Inventory the [equipped scream recordings](../../../src/ReplicatedStorage/Shared/AttackAudioConfig.luau), [boss cues](../../../src/ReplicatedStorage/Shared/BossAudioConfig.luau) and [gameplay slots](../../../src/ReplicatedStorage/Shared/GameplayAudioConfig.luau) before adding layers. Preserve owner selections and intentionally empty IDs.

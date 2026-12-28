@@ -7,7 +7,17 @@ from tempfile import TemporaryDirectory
 
 client = Path(__file__).resolve().parents[1] / 'src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 source = client.read_text(encoding='utf-8')
-assert not re.search(r'\b(?:LockOn|LockTarget|LockedTarget|lockContext|lockController|toggleLock|resolveLock|ButtonR3|KeyCode\.R)\b', source), 'Target lock returned'
+# R is now scoped to the on-court retry. Keep rejecting every other R binding,
+# including one that tries to acquire a combat target outside that branch.
+retry = ' if k==Enum.KeyCode.R and academy.idleOffer=="retry" then academy.retryNick();return end'
+def has_lock(text):
+    other = '\n'.join(line for line in text.splitlines() if line != retry)
+    return re.search(r'\b(?:LockOn|LockTarget|LockedTarget|lockContext|lockController|toggleLock|resolveLock|ButtonR3|KeyCode\.R)\b', other)
+assert source.splitlines().count(retry) == 1
+assert not has_lock(source), 'Target lock returned'
+assert has_lock(source + '\nif k==Enum.KeyCode.R then acquire() end')
+assert has_lock(source.replace(retry, retry.replace('retryNick()', 'acquire()')))
+assert has_lock(source + '\ntoggleLock()')
 reticle_visibility = next(line.strip().split('reticle.Visible=',1)[1] for line in source.splitlines() if 'reticle.Visible=' in line and 'usesCenterAim() and aimVisible' in line)
 target_visibility = next(line.strip().split('=',1)[1] for line in source.splitlines() if line.strip().startswith('aimInfo.Visible=aimShown'))
 aim_gate = next(line.strip() for line in source.splitlines() if line.strip().startswith('local aimVisible='))

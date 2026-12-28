@@ -37,6 +37,7 @@ function Motion.Group(id,name,x,y)
  if id=="conductor" and string.sub(name,1,5)=="Baton" then return right end
  if arms[name] then return x<0 and left or right end
  if id=="metronome" and (name=="Pendulum" or name=="PendulumTip") then return "pendulum" end
+ if id=="metronome" and name=="TimeHand" then return "dial" end
  if id=="golem" and name=="ChestSubwoofer" then return "woofer" end
  if id=="ignis" then
   if name=="FlameCore" or (name=="AzureFlame" and math.abs(x)>1) then return x<0 and left or right end
@@ -61,20 +62,43 @@ local actors={
  leviathan={shoulderX=1.8,shoulderY=5.9,hip=2.7,beat=.93,stride=.33,lift=.27,swing=.17,sway=.060,default="TwinSirens"},
  conductor={shoulderX=.90,shoulderY=5.9,hip=3.3,beat=.84,stride=.29,lift=.20,swing=.17,sway=.048,default="BellCascade"},
 }
--- Period, left/right lift in degrees, outward roll and hip compression.
+-- Period, left/right lift in degrees, roll, hip compression, ankle and final draw.
 -- The shield braces, the baton counts time and the broad fists hang low.
 local gestures={
- metronome={period=1.58,l=3,r=6,roll=2,load=.085},
- aurelia={period=2.65,l=2,r=7,roll=3,load=.075},
- typhon={period=2.8,l=5,r=5,roll=2,load=.145},
- golem={period=3.1,l=4,r=4,roll=3,load=.16},
- ignis={period=1.84,l=6,r=5,roll=3,load=.105},
- leviathan={period=2.25,l=4,r=7,roll=2,load=.09},
- conductor={period=1.34,l=5,r=12,roll=4,load=.07},
+ metronome={period=1.58,l=3,r=6,roll=2,load=.085,ankle=1,draw=6},
+ aurelia={period=2.65,l=2,r=7,roll=3,load=.075,ankle=0.83,draw=5},
+ typhon={period=2.8,l=5,r=5,roll=2,load=.145,ankle=1.04,draw=9},
+ golem={period=3.1,l=4,r=4,roll=3,load=.16,ankle=1.05,draw=5},
+ ignis={period=1.84,l=6,r=5,roll=3,load=.105,ankle=0.73,draw=7},
+ leviathan={period=2.25,l=4,r=7,roll=2,load=.09,ankle=0.72,draw=6},
+ conductor={period=1.34,l=5,r=12,roll=4,load=.07,ankle=0.43,draw=10},
 }
 -- Keyframes are assemblies, not cosmetic hitboxes. Rotations in degrees, followed by optional
 -- xyz offsets. Each attack has a clear held anticipation and its own contact/settle silhouette.
 local actions={
+ -- The third ranged commitment has its own lead limb and weight transfer.
+ -- Keep all movement on the shared rig so body hits follow the visible pose.
+ Syncopation={id="metronome",
+  tell={body={7,-16,4},armL={28,10,-22},armR={78,-15,22},pendulum={0,0,36}},
+  hit={body={-13,12,-4},armL={34,22,-15},armR={18,10,17},pendulum={0,0,-39}}},
+ GoldenFan={id="aurelia",
+  tell={body={4,-5,-4},armL={46,-34,-16},armR={58,16,29}},
+  hit={body={-11,13,4},armL={74,24,-24},armR={23,-12,39}}},
+ QuarryBreak={id="golem",
+  tell={body={8,12,0,0,-.28,0},armL={42,0,-25},armR={86,0,24},woofer={0,0,0,0,0,.11}},
+  hit={body={-20,-13,0,0,-.38,0},armL={20,6,-23},armR={33,-7,13}}},
+ DrumRoll={id="typhon",
+  tell={body={8,-12,-3},armL={103,0,-17},armR={29,16,23}},
+  hit={body={-17,9,4,0,-.4,0},armL={28,8,-13},armR={62,-12,30}}},
+ CinderTrail={id="ignis",
+  tell={body={8,14,2},armL={78,11,-22},armR={16,-14,19},flame={0,0,-8,0,.13,0}},
+  hit={body={-12,-18,-3},armL={35,18,-15},armR={62,21,18},flame={0,0,10,0,.2,-.08}}},
+ Riptide={id="leviathan",
+  tell={body={8,-14,3},armL={21,-14,-18},armR={68,18,21},sirens={9,0,0}},
+  hit={body={-9,14,-3},armL={37,31,-17},armR={30,-27,12},sirens={-7,0,0,0,0,.08}}},
+ EclipseChord={id="conductor",
+  tell={body={6,15,4},armL={74,12,-17},armR={94,-14,24}},
+  hit={body={-15,-14,-4},armL={17,-12,-31},armR={45,18,23}}},
  PendulumSweep={id="metronome",
   tell={body={5,15,-5},armL={-24,-35,-15},armR={23,0,11},pendulum={0,0,-38}},
   hit={body={-9,-18,3},armL={54,38,-9},armR={-19,0,15},pendulum={0,0,38}}},
@@ -133,6 +157,13 @@ end
 local function finite(x)
  return type(x)=="number" and x==x and math.abs(x)<math.huge
 end
+-- A final draw preserves the held silhouette and resolves to the original
+-- keyed pose with zero velocity at the committed deadline.
+local function gather(fraction)
+ if fraction<=.72 or fraction>=1 then return 0 end
+ local phase=(fraction-.72)/.28
+ return 16*phase*phase*(1-phase)*(1-phase)
+end
 local function attackTimes(state,now,stateAt,attack,recovery)
  local age=finite(stateAt) and math.max(0,now-stateAt) or 1
  if state=="Windup" then
@@ -143,7 +174,8 @@ local function attackTimes(state,now,stateAt,attack,recovery)
   if attack and finite(attack.startAt) and finite(attack.attackAt) and attack.attackAt>attack.startAt then
    -- A new state may arrive before all of its attributes replicate. Don't apply an old cast.
    if math.abs(stateAt-attack.startAt)>.15 then return age,0,0 end
-   progress=ease((now-attack.startAt)/(.72*(attack.attackAt-attack.startAt)))
+   local fraction=(now-attack.startAt)/(attack.attackAt-attack.startAt)
+   return age,ease(fraction/.72),0,gather(fraction)
   end
   return age,progress,0
  end
@@ -163,7 +195,7 @@ local function attackTimes(state,now,stateAt,attack,recovery)
    local settle=1-ease((elapsed-drive)/(duration-drive))
    return age,(1-follow)*settle,follow*settle
   end
-  local prepared=1
+  local prepared,draw=1,0
   if timed and finite(stateAt) then
    -- When Recovery arrives alone, hold the pose observed at the transition
    -- briefly, then relax from that pose even if the new epoch never arrives.
@@ -171,13 +203,17 @@ local function attackTimes(state,now,stateAt,attack,recovery)
    local preparedAt=pending and recovery.preparedAt or stateAt
    local releaseAt=pending and recovery.observedAt+.08 or stateAt
    age=math.max(0,now-releaseAt)
-   prepared=ease((preparedAt-attack.startAt)/(.72*(attack.attackAt-attack.startAt)))
+   local fraction=(preparedAt-attack.startAt)/(attack.attackAt-attack.startAt)
+   prepared=ease(fraction/.72)
+   draw=gather(fraction)
   end
-  return age,prepared*(1-ease(age/math.min(duration,.32))),0
+  local relax=1-ease(age/math.min(duration,.32))
+  return age,prepared*relax,0,draw*relax
  end
  return age,0,0
 end
-local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
+local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
+ draw=draw or 0
  local trident=group=="trident"
  if trident then group=left end
  local a=action.tell[group] or zero
@@ -202,10 +238,16 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
   local offset=cycle<.5 and 1+4*cycle-4*ease(cycle*2) or 4*cycle-3
   local rise=math.max(0,step)*lift*math.abs(step)*scale*gait
   local stride=CFrame.new(x,y+rise,z+offset*travel*gait)
+  -- Turn a free toe around its own ankle and back to parallel before
+  -- contact. The Captain's peg has a smaller arc than the boot.
+  if rise>0 then
+   return stride*around(side*gesture.ankle*scale,0,0,0,-side*rise/scale*.52,0)
+  end
   -- An authored kick pitches the boot and greave together around the hip.
   if rx~=0 then return stride*around(side*scale,actor.hip*scale,0,rx,0,0) end
   return stride
  elseif group=="body" then
+  y-=draw*gesture.load*.54*scale
   if gait>0 then
    local swing=math.sin(age/actor.beat*2*math.pi)
    local weight=1-swing*swing
@@ -231,11 +273,12 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
  elseif group=="skirt" or group=="tabard" or group=="cape" or group=="fringe" then
   -- Swing cloth away from planted knees as the upper body folds about
   -- its hip. Keep the embroidery on the same hinge as the cloth panel.
-  local step=math.abs(math.sin(age/actor.beat*2*math.pi))*gait
-  if group=="skirt" then return around(0,4.1*scale,-.45*scale,.22*tell+.35*hit+.08*step,0,0) end
-  if group=="fringe" then return around(0,3.6*scale,-.76*scale,.32*hit+.19*step,0,0) end
-  if group=="tabard" then return around(0,4.18*scale,-.76*scale,.11+.13*tell+.24*hit+.07*step,0,0) end
-  return around(0,5.65*scale,.82*scale,-.12-.19*tell-.12*hit-.05*step,0,0)
+  local step=math.abs(math.sin(age/actor.beat*2*math.pi-.32))*gait
+  local drag=hit*(1-hit)*.17+draw*.036
+  if group=="skirt" then return around(0,4.1*scale,-.45*scale,.22*tell+.35*hit+.08*step+drag,0,0) end
+  if group=="fringe" then return around(0,3.6*scale,-.76*scale,.32*hit+.19*step+drag,0,0) end
+  if group=="tabard" then return around(0,4.18*scale,-.76*scale,.11+.13*tell+.24*hit+.07*step+drag,0,0) end
+  return around(0,5.65*scale,.82*scale,-.12-.19*tell-.12*hit-.05*step-drag,0,0)
  elseif group==left or group==right then
   if state=="Idle" or state=="Moving" then
    -- Patrol starts just after spawn, so carry a quieter version of the
@@ -244,6 +287,37 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
    local weight=ease(age/.35)*(1-.4*gait)
    rx+=(side<0 and gesture.l or gesture.r)*radians*(.6+.65*math.sin(phase))*weight
    rz+=side*gesture.roll*radians*(.5+.5*math.sin(phase-.8))*weight
+   -- Distinct guard cycles, with tools rigid in each hand.
+   local beat=.5-.5*math.cos(phase)
+   local sweep=math.sin(phase-.42)
+   ry+=side*(.044+.076*sweep)*weight
+   if id=="metronome" then
+    rx+=(side<0 and .074 or .24)*ease((beat-.52)/.42)*weight
+    rz+=side*.064*weight
+   elseif id=="aurelia" then
+    if side>0 then
+     rx+=(.11+.24*beat*beat)*weight
+     ry-=.22*beat*weight
+    else rz-=.055*weight end
+   elseif id=="typhon" then
+    -- Alternate the two maces, letting each hang low between beats.
+    local accent=(.5+.5*math.sin(phase+side*.96))^3
+    rx+=.34*accent*weight;rz+=side*(.035+.095*accent)*weight
+   elseif id=="golem" then
+    rx+=.15*beat*beat*weight;rz+=side*.041*beat*weight
+   elseif id=="ignis" then
+    -- Draw the mic inward while the instrument arm opens.
+    if side>0 then rx+=(.12+.44*beat)*weight;ry+=.24*beat*weight
+    else rz-=.132*beat*weight end
+   elseif id=="leviathan" then
+    if side<0 then
+     rx+=(.12+.23*beat)*weight;ry-=.22*beat*weight;rz-=.11*weight
+    else rx+=.19*(1-beat)*weight end
+   elseif id=="conductor" then
+    -- Mark the downbeat, then sweep the baton outward.
+    rx+=(side>0 and .29 or .12)*beat*weight
+    rz+=side*(.07+.115*sweep)*weight
+   end
    if gait>0 then rx+=math.cos(age/actor.beat*2*math.pi-.22)*side*actor.swing*gait end
    if id=="leviathan" and group==left then rz-=.09*gait end
   elseif hit==0 and tell>0 and tell<1 then
@@ -255,17 +329,28 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
    rx+=b[1]*radians*lag
    rz+=b[3]*radians*lag
   end
+  -- The spear already rides a second hinge. Brace the shield without
+  -- pulling the tines behind the helmet during the last warning beat.
+  if id~="aurelia" or side>0 then
+   rx+=draw*gesture.draw*radians*(side>0 and 1 or .68)
+   rz+=side*draw*.032
+  end
   local arm=around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,rx,ry,rz)
   if x~=0 or y~=0 or z~=0 then arm=CFrame.new(x,y,z)*arm end
   if trident and action==actions.TridentThrust and hit>0 then
    -- The upright shaft would swing backward as the hand comes forward.
    -- Pitch around the grip so the blade drives into the committed lane.
    return arm*around(-2.17*scale,4.13*scale,-.55*scale,-150*hit*radians,0,-54*hit*radians)
-  elseif trident and action==actions.AnthemLanes and tell+hit>0 then
+  elseif trident and (action==actions.AnthemLanes or action==actions.GoldenFan) and tell+hit>0 then
    -- Raise the tines outside the helmet, then conduct forward over the three lanes.
    return arm*around(-2.17*scale,4.13*scale,-.55*scale,(-85*tell-130*hit)*radians,0,42*tell*radians)
   end
   return arm
+ elseif group=="dial" then
+  -- Tick once per second on the shared clock, including late joins.
+  local t=now%12
+  local tick=math.floor(t)+ease((t%1)/.18)
+  return around(0,5.58*scale,1.05*scale,0,0,-tick*math.pi/6)
  elseif group=="pendulum" then
   return around(0,4.35*scale,-1.49*scale,rx,ry,rz+math.sin(now*3.6)*.23*idle)
  elseif group=="earL" or group=="earR" then
@@ -277,15 +362,22 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
   -- Rotate around the bases so the crests don't float off the body.
   return CFrame.new(x,y,z)*around(0,7.55*scale,0,rx,ry,rz+math.sin(now*3)*.045*idle)
  elseif group=="woofer" then
+  if state=="Idle" or state=="Moving" then
+   local beat=.5-.5*math.cos(age*math.pi*4/gesture.period)
+   z+=.085*beat*beat*scale
+  end
   return CFrame.new(x,y,z)
  elseif group=="sirens" then
+  if state=="Idle" or state=="Moving" then
+   rx+=math.sin(age*math.pi*2/gesture.period)*.061
+  end
   return CFrame.new(x,y,z)*around(0,6.25*scale,.05*scale,rx,ry,rz)
  elseif string.sub(group,1,4)=="bell" then
   local index=tonumber(string.sub(group,5));local row=math.ceil(index/2)
   local s=index%2==1 and -1 or 1
   local bellX=row==1 and 2.05 or row==2 and 2.65 or 2.8
   local bellY=7.8-(row-1)*1.45
-  local chord=action==actions.BellCascade
+  local chord=action==actions.BellCascade or action==actions.EclipseChord
   local clearance=not chord and row==3 and hit*.5 or 0
   return CFrame.new(s*(tell*(chord and .44 or .09)+hit*.12+clearance)*scale,
    (.11*math.sin(now*2.2+index*.85)*idle+tell*(chord and .44+(3-row)*.11 or .15)-hit*.17)*scale,0)
@@ -293,6 +385,20 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action)
     .11*math.sin(now*2.2+index*.85)*idle+s*(tell*.24-hit*.33))
  end
  return CFrame.identity
+end
+-- Preserve the outgoing gait in rig space. Both renderer and contact tests
+-- reconstruct this from replicated clocks, including for a late observer.
+-- Never interpolate the committed root heading or postpone the warning.
+local function approach(id,actor,group,now,state,stateAt,age,tell,hit,scale,action,draw,attack)
+ local pose=sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
+ if not attack or (state~="Windup" and state~="Recovery") then return pose end
+ local from,start=attack.approachAt,attack.startAt
+ if not finite(from) or not finite(start) or from>start or not finite(stateAt)
+  or state=="Windup" and math.abs(start-stateAt)>.15 or stateAt<start-.15 then return pose end
+ local elapsed=now-start
+ if elapsed<0 or elapsed>=.22 then return pose end
+ local previous=sample(id,actor,group,start,"Moving",start-from,0,0,scale,action)
+ return previous:Lerp(pose,ease(elapsed/.22))
 end
 local function choose(id,actor,style)
  local action=actions[style]
@@ -302,11 +408,11 @@ function Motion.Pose(id,group,now,state,age,scale,reduced,attack)
  local actor=actors[id]
  if reduced or state=="Defeated" or not actor then return CFrame.identity end
  local sAt=now-age
- local _,tell,hit=attackTimes(state,now,sAt,attack)
+ local _,tell,hit,draw=attackTimes(state,now,sAt,attack)
  local action=choose(id,actor,attack and attack.style)
- local pose=sample(id,actor,group,now,state,age,tell,hit,scale,action)
+ local pose=approach(id,actor,group,now,state,sAt,age,tell,hit,scale,action,draw,attack)
  if group=="body" or group=="legL" or group=="legR" then return pose end
- return sample(id,actor,"body",now,state,age,tell,hit,scale,action)*pose
+ return approach(id,actor,"body",now,state,sAt,age,tell,hit,scale,action,draw,attack)*pose
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
@@ -368,15 +474,15 @@ function Motion.new(model,id,center,scale,bulkMove)
    self.recovery=nil
   end
   if state~="Windup" then self.windupStart,self.windupAt=nil,nil end
-  local age,tell,hit=attackTimes(poseState,now,stateAt,attack,self.recovery)
+  local age,tell,hit,draw=attackTimes(poseState,now,stateAt,attack,self.recovery)
   local action=choose(self.id,actor,attack and attack.style)
-  local body=quiet and CFrame.identity or sample(self.id,actor,"body",now,state,age,tell,hit,self.scale,action)
+  local body=quiet and CFrame.identity or approach(self.id,actor,"body",now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack)
   local parts,frames=self.parts,self.frames
   local lastGroupFrames,pendingGroupFrames=self.lastGroupFrames,self.pendingGroupFrames
   table.clear(parts);table.clear(frames)
   table.clear(pendingGroupFrames)
   for key,entries in pairs(self.groups) do
-   local pose=key=="body" and body or quiet and CFrame.identity or sample(self.id,actor,key,now,state,age,tell,hit,self.scale,action)
+   local pose=key=="body" and body or quiet and CFrame.identity or approach(self.id,actor,key,now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack)
    if not quiet and key~="body" and key~="legL" and key~="legR" then pose=body*pose end
    local world=self.frame*pose
    -- Skip exact repeats without reducing the sampling rate or blending time.

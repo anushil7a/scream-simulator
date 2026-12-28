@@ -33,9 +33,34 @@ function Beams:Remove(id)
  self.count-=1
  self.destroy(entry.visual)
 end
-function Beams:Expire(now)
+-- Cosmetic only. The server keeps its validated head-centre ray and clipped
+-- endpoint. Rebuild the visible segment from the animated face, NEVER from
+-- last frame's adjusted ray. Do not bridge a warp or a replacement rig.
+function Beams.Mouth(player,character,origin,direction,length)
+ if not character or player.Character~=character or not character.Parent then return end
+ local head=character:FindFirstChild("Head")
+ if not head or not head:IsA("BasePart") or (head.Position-origin).Magnitude>32 then return end
+ local cf,size=head.CFrame,head.Size
+ local mouth=head.Position+cf.LookVector*(size.Z*.48)-cf.UpVector*(size.Y*.15)
+ local segment=origin+direction*length-mouth
+ -- A wall between the sampled head centre and the lips can leave no beam.
+ if not (segment:Dot(direction)>.01) then return end
+ return mouth,segment.Unit,segment.Magnitude
+end
+function Beams:Track(id,player,character)
+ local entry=self.entries[id]
+ if not entry then return end
+ local rig=entry.visual
+ entry.player,entry.character=player,character
+ entry.origin,entry.direction,entry.length=rig.origin,rig.direction,rig.length
+end
+function Beams:Expire(now,move)
  for id,entry in pairs(self.entries) do
-  if now>=entry.expires then self:Remove(id) end
+  if now>=entry.expires then self:Remove(id)
+  elseif move and entry.player then
+   local origin,dir,length=Beams.Mouth(entry.player,entry.character,entry.origin,entry.direction,entry.length)
+   if origin then move(entry.visual,origin,dir,length) else self:Remove(id) end
+  end
  end
 end
 -- Match actorHit's torso span and tapered core for both admission and

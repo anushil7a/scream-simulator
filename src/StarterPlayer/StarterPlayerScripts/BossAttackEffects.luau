@@ -54,7 +54,59 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    local function line(x,z,w,d,yaw)
     stroke(anchor*CFrame.new(x,.02,z)*CFrame.Angles(0,yaw or 0,0),Vector3.new(w,.07,d),ink,true)
    end
-   if marker.disk then
+   -- Each new pattern lights one complete glyph per beat. Keep every
+   -- stroke inside its own marker, even on the shortest arena chords.
+   if style=="Syncopation" then
+    for j=1,4 do
+     local z=(j-2.5)*length*.22
+     line(0,z,2.45,.36)
+     line(0,z+length*.04,1.45,.22)
+    end
+    continue
+   elseif style=="GoldenFan" then
+    for _,side in {-1,1} do
+     local z=side*length*.23
+     line(0,z,.30,length*.23)
+     for _,tip in {-1,1} do
+      line(tip*.47,z+length*.05,.32,1.8,-tip*.52)
+     end
+    end
+    continue
+   elseif style=="QuarryBreak" then
+    -- Split stone, connected by a jagged seam.
+    for j=1,6 do
+     local run=length*.13
+     local across=width*.33
+     line(0,(j-3.5)*run,.43,math.sqrt(run*run+across*across),math.atan2(j%2==1 and across or -across,run))
+    end
+    continue
+   elseif style=="DrumRoll" then
+    for j=1,6 do
+     local a=j*math.pi/3
+     line(math.sin(a)*2,math.cos(a)*2,2.3,.46,a)
+    end
+    continue
+   elseif style=="CinderTrail" then
+    line(0,.4,.6,3.8)
+    for _,side in {-1,1} do line(side*1.12,-.2,.45,2.9,side*.42) end
+    line(0,-2.35,1.1,.72)
+    continue
+   elseif style=="Riptide" then
+    -- Opposing currents. All four crests follow the committed local axis.
+    for j=1,4 do
+     local z=(j-2.5)*length*.22
+     for _,side in {-1,1} do line(side*.67,z,1.7,.39,side*(i==1 and .6 or -.6)) end
+    end
+    continue
+   elseif style=="EclipseChord" then
+    for _,endSign in {-1,1} do
+     for j=1,4 do
+      local a=j*math.pi*.5+math.pi*.25
+      line(math.sin(a)*.85,endSign*length*.3+math.cos(a)*.85,1.7,.33,a)
+     end
+    end
+    continue
+   elseif marker.disk then
     local count=style=="WooferSlam" and 16 or style=="Backdraft" and 8 or 4
     -- A four-sided bell mark needs diagonal clearance inside the disk.
     local r=length*(style=="BellCascade" and .30 or .38)

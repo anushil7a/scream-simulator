@@ -116,7 +116,48 @@ end
 check(coatCount==2 and sleeveCount==2 and vestCount==1 and bellCount==6 and lipCount==6,
  "Conductor coat or bell assembly count changed")
 local materials={}
+-- Preserve the readable rear silhouette seen when circling a moving boss.
+-- Catch detached emblems, lost costume layers and hidden generator overruns.
+local signatures={
+ metronome={"EnamelDoor","TimeDial","HourMark","TimeHand"},
+ golem={"ReactorCase","ReactorLouvre","ReactorCoil","EarVent"},
+ ignis={"Firebox","FurnaceFin","Vane","FinRidge"},
+ leviathan={"AnchorRing","RearBraid","SirenBack"},
+ conductor={"Corona","EclipseUmbra","NightSilk","EveningStar"},
+ aurelia={"LyreField","LyreStrut","TridentSpine","HelmetWing"},
+ typhon={"TremorTasset","TassetRim","HelmetFin","SpinalClasp"},
+}
 for id,entries in pairs(Data) do
+ local names,budget={},0
+ for _,e in ipairs(entries) do
+  names[e.name]=true
+  budget+=if e.kind=="Surface" then 2*#e.triangles else 1
+  if e.name=="LyreField" then
+   for _,point in ipairs(e.vertices) do
+    local y=point[2]
+    local back=y>=4.42 and .56+.13*(y-4.42)/1.14 or .68-.12*(y-3.12)/1.30
+    local gap=point[3]-back
+    check(gap>.01 and gap<.03,"Lyre plate separated from the cuirass")
+   end
+  end
+ end
+ for _,key in ipairs(signatures[id]) do check(names[key],"Missing fitted costume "..key) end
+ check(budget<=(id=="leviathan" and 435 or 450),"Worst-case native part cap "..id)
+ if id=="leviathan" then
+  local cheeks={};local overlap=false
+  for _,entry in ipairs(entries) do
+   if entry.name=="CheekFeather" then
+    local v=entry.vertices[1];local side=v[1]<0 and -1 or 1
+    if cheeks[side] then
+     check(math.abs(cheeks[side]-v[3])>.015,"Captain cheek feathers are coplanar")
+    end
+    cheeks[side]=v[3]
+   elseif entry.name=="GullRuff" then
+    overlap=entry.vertices[1][2]>6.86 and entry.vertices[#entry.vertices][2]>6.86
+   end
+  end
+  check(cheeks[-1] and cheeks[1] and overlap,"Captain cheek seam opened")
+ end
  created={};local pauses=0
  local parent=model()
  local ok,n=Appearance.Build(parent,id,Vector3.new(0,32,0),function()return true end,function()pauses+=1 end)
@@ -297,6 +338,18 @@ def run(body, expected=None):
   assert result.returncode==0,result.stdout+result.stderr
   print(result.stdout.strip())
 run(code)
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.aurelia) do
+ if piece.name=="LyreField" then piece.vertices[1][3]+=.1 end
+end
+local Controller=(function()""",1),'Lyre plate separated from the cuirass')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.leviathan) do
+ if piece.name=="SirenBack" then piece.name="Detached" end
+end
+local Controller=(function()""",1),'Missing fitted costume SirenBack')
+run(code.replace('local Controller=(function()',"""for _,piece in ipairs(Data.leviathan) do
+ if piece.name=="CheekFeather" then piece.vertices[1][3]=-.7 end
+end
+local Controller=(function()""",1),'Captain cheek feathers are coplanar')
 for old,new,message in [
  ('local SWITCH_ADVANTAGE=16','local SWITCH_ADVANTAGE=0','Small midpoint crossings rebuilt nearby bosses'),
  ('local SWITCH_ADVANTAGE=16','local SWITCH_ADVANTAGE=64','Boss failed to switch after a clear approach'),

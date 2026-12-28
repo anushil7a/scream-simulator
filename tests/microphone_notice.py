@@ -47,6 +47,7 @@ local data={settings={volume=.5,reducedShake=false}}
 local attackAudio={level='NORMAL',SetLevel=function(self,v)self.level=v end}
 local p={GetAttribute=function(_,key)return key=="WorldMusicReady" and true or nil end}
 local gameplayAudio={enabled=true,SetEnabled=function(self,v)self.enabled=v end};local gameplayAudioSettings={Ready=function()return true end}
+local buttonFeedback={menu={enabled=true,SetEnabled=function(self,v)self.enabled=v end,Clear=function()end}}
 
 -- Passive tab decoration is exercised by menu_icons.py; retain real tab callbacks here.
 local academy={damageReadout={available=false},tabIcons={},tabIcon=function()return {},{} end}
@@ -80,7 +81,7 @@ for _,automatic in ipairs({false,true})do
    for i,c in ipairs(cards)do if c.labels[1] and string.find(c.labels[1].Text,'VOICE SAFETY',1,true) then check(not safety,'Duplicate safety card');safety=c;found=i end end
    check(safety~=nil,'VoiceSafety card missing');check(found>1 and cards[found-1].labels[1].Text:find(automatic and 'Beams start OFF' or 'Hold',1,true),'Voice safety not directly after attack help')
    check(cards[1].Name=='AudioSettings' and cards[2].Name=='DisplaySettings','Controls hidden behind help')
-   check(buttons.AttackAudio.parent==cards[1] and buttons.GameplayAudio.parent==cards[1] and buttons.Volume.parent==cards[1],'Audio controls split up')
+   check(buttons.AttackAudio.parent==cards[1] and buttons.GameplayAudio.parent==cards[1] and buttons.Volume.parent==cards[1] and buttons.MenuClicks.parent==cards[1],'Audio controls split up')
    for name,b in pairs(buttons) do check(b.size.Y.Offset>=44,'Undersized setting '..name) end
    local fx=buttons.ReducedFX
    check(fx.parent==cards[2] and fx.Text=='OFF','Display state incorrect')

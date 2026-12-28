@@ -1,5 +1,15 @@
 # Scream Simulator release handoff
 
+## Private Dec 14 · Overworld first
+
+The next authorized update for universe `10787608691` puts the Overworld at the existing start place `113152333117169` and Resonance Hall at child `140676738075387`. This gives players a direct Nexus City spawn. The previous deployment has the opposite assignment. [Roblox start-place guidance](https://create.roblox.com/docs/production/publishing/publish-games-and-places#change-start-place) explains why the root ID stays in place.
+
+Reconfirm the owner's universe membership and preserve both current place versions and settings first. With the kit environment active, build a fresh pair using `python tools/build_world_pair.py --isolated-test 140676738075387 --verified-places build/publish-check/Dec14-places.json --output build/publish-check`. Require `startRole=Overworld`, matching root ID, correct per-role guards, reciprocal destinations, owner-only test commands, isolated profile storage and disabled checkout. Keep the Hall-first file list order independent of the start role. Older files embed the old guards and cannot be reused in reverse.
+
+With separate deployment approval, use a quiet private window with no players in either place. Update the child Hall first and the root Overworld second. Mixed servers can route to another copy of the same world during the transition. Verify both version readbacks before testing a fresh join, both portal directions, saved progress, and a second join. Any server shutdown or rollback needs separate approval. Never apply a single-place rollback across the role change.
+
+## Historical targets and other configurations
+
 Updated December 9, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
 ## Optional early tester panel
@@ -107,7 +117,7 @@ python tools/build_world_pair.py
 python tools/build_world_pair.py --release 115277690549844 --verified-places tools/private-world-places.json
 ```
 
-Open the files under `build/world-pair/local-rehearsal-*` individually for Studio practice. The Hall starts on the protected apron with the cyan return arch behind you. **Menu → Rules → Travel to Overworld** also works away from the arch. In the Overworld, the marked arch is 14 studs from Nexus spawn. **Menu → Map → Travel to PvP Arena** uses the same server checks as the physical portal. A recent attack or hit blocks travel for ten seconds. Moving more than 2.5 studs from the start of the five-second channel, taking damage, or losing your character cancels it. A linked departure requires a successful save. The zero-ID rehearsal shows the result in place and uses temporary profiles. The `private-release-*` pair is bound to the two Roblox place IDs and is intended for a separately approved upload.
+Open the files under `build/world-pair/local-rehearsal-*` individually for Studio practice. The Hall starts on the protected apron with the cyan return arch behind you. **Menu → Rules → Travel to Overworld** also works away from the arch. In the Overworld, the marked arch is 14 studs from Nexus spawn. **Menu → Map → Travel to PvP Arena** uses the same server checks as the physical portal. A recent attack or hit blocks travel for ten seconds. Combatants cannot enter the cyan apron until the lock expires. Once clear, the prompt or menu can request immediate travel. The server rechecks recent combat, avatar readiness and physical prompt distance after preparing the save. A linked departure requires a successful save. The zero-ID rehearsal shows the result in place and uses temporary profiles. The `private-release-*` pair is bound to the two Roblox place IDs and is intended for a separately approved upload.
 
 At 11:24 UTC on December 2, Studio's `MarketplaceService:GetProductInfoAsync` returned all eleven configured passes as off sale with no price. Roblox's public listing agreed on every ID, name, sale flag and price. The amounts in `ShopCatalog.luau` are design values. [Native lookup results](../tests/evidence/private-pass-metadata-2026-12-02.json) · [Roblox pass list](https://apis.roblox.com/game-passes/v1/universes/10776634121/game-passes?passView=Full&pageSize=100)
 

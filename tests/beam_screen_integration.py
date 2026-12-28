@@ -56,7 +56,7 @@ local Config={Auras={Gold=gold,Mint=mint},GetSound=function()return nil end}
 local worldUpdates,worldRemoves,audioStops,cues=0,0,0,0
 local sustainedBeams={Update=function()worldUpdates+=1 end,Remove=function()worldRemoves+=1 end}
 local attackAudioSettings={Range=100};local attackAudio={Stop=function()audioStops+=1 end,Remove=function()end,Pulse=function()end,Step=function()end}
-local gameplayAudio={Step=function()end};local function cueContext()end;local function playGameplayCue()cues+=1 end
+local gameplayAudio={Step=function()end,ObserveMotion=function()end};local function cueContext()end;local function playGameplayCue()cues+=1 end
 '''
 CHECKS=r'''
 local send=callbacks[remotes.Effect.OnClientEvent]

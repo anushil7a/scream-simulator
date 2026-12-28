@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Ambience.client.luau').read_text()
 startup=s[:s.index('local assets={}')]
 volume_init=startup[startup.index('local baseVolume='):]
-heartbeat=s[s.index('local performing=false'):s.index('local connection\n')]
+heartbeat=s[s.index('local heartbeat=Run.Heartbeat'):s.index('local connection\n')]
 s=s[s.index('local remotes=game:GetService("ReplicatedStorage")'):]
 setup='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
@@ -45,22 +45,9 @@ activity_setup="""
 destroyed=false
 local step
 local Run={Heartbeat={Connect=function(_,fn)step=fn;return {}end}}
-local stage={};local workspace={}
-local position=setmetatable({},{__sub=function()return {Magnitude=5}end})
-local bot={active=true,inside=true,working=true,health=100}
-function bot:GetAttribute(key)if key=='Role' then return 'Busker' elseif key=='Working' then return self.working elseif key=='ResidentActive' then return self.active end end
-function bot:IsDescendantOf()return self.inside end
-function bot:FindFirstChild()return {Position=position}end
-function bot:FindFirstChildOfClass()return {Health=self.health}end
-local Collection={GetTagged=function()return {bot}end}
-local guitar={Volume=0}
 local function updateSurf()end -- full emitter path covered by compact_ambience.py
 """
 activity_checks="""
-step(.5);check(guitar.Volume==.2,'Active busker did not perform')
-bot.active=false;step(.5);check(guitar.Volume==0,'Inactive busker kept performing')
-bot.active=true;bot.inside=false;step(.5);check(guitar.Volume==0,'Removed busker kept performing')
-bot.inside=true;step(.5);check(guitar.Volume==.2,'Returned active busker failed to resume')
 local function settings(volume)connection.fn({settings={volume=volume}})end
 for _,key in {'SustainedActive','BossAudioVoiceActive'} do
  settings(.55)
@@ -79,14 +66,29 @@ for _,key in {'SustainedActive','BossAudioVoiceActive'} do
  settings(.8)
  check(math.abs(group.Volume-.8*.42)<.00001,'Unmute bypassed active voice duck')
  flags[key]=false
- step(1/60)
+ for _=1,13 do
+  step(1/60)
+  check(math.abs(group.Volume-.8*.42)<1e-6,'Pumped in a short speech gap')
+ end
+ step(.04)
  local rising=group.Volume
  settings(.8)
  check(rising>.8*.42 and rising<.8 and group.Volume==rising,'Repeated state changed ambience recovery')
  step(.5)
  check(math.abs(group.Volume-.8)<1e-6,'Ambience did not recover to selected volume')
 end
-destroyed=true;bot.working=false;step(.5);check(guitar.Volume==.2,'Queued heartbeat changed destroyed audio')
+flags.BossCombatHint='Dodge'
+for _=1,24 do step(1/60) end
+check(math.abs(group.Volume-.8*.30)<.001,'Local danger did not clear the mix')
+flags.BossCombatHint=nil
+for _=1,36 do
+ step(1/60)
+ check(math.abs(group.Volume-.8*.30)<.001,'Ambience covered the boss impact')
+end
+for _=1,80 do step(.1) end
+check(math.abs(group.Volume-.8)<1e-6,'Combat reduction stuck')
+local atDestroy=group.Volume
+destroyed=true;flags.SustainedActive=true;step(.5);check(group.Volume==atDestroy,'Queued heartbeat changed destroyed audio')
 print('PASS '..checks..' total mocked ambience startup/activity checks; no audio playback evidence')
 """
 world_setup="""

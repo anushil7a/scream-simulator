@@ -80,15 +80,22 @@ connection=Run.Heartbeat:Connect(function(dt)
      if warning:GetAttribute("BossAttackSerial")==serial and type(expected)=="number" and expected>=1 and expected<=16 then
       local children=warning:GetChildren()
       if #children==expected then
-       local markers={}
+       local markers=table.create(expected)
+       local received=0
        for _,p in ipairs(children) do
         -- A style attribute may still belong to the previous attack. Do not
         -- draw its glyph on a newly replicated, differently shaped marker.
         if p:IsA("Part") and p.Name=="Hazard" and (not rhythm or p:FindFirstChild(style.."Top")) then
-         table.insert(markers,{position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder})
+         -- Cinder Trail and Drum Roll travel in authored beat order.
+         -- GetChildren() can return a different order on every viewer.
+         local ordinal=p:GetAttribute("BossMarkerIndex")
+         if type(ordinal)=="number" and ordinal%1==0 and ordinal>=1 and ordinal<=expected and not markers[ordinal] then
+          markers[ordinal]={position=p.Position,frame=p.CFrame,size=p.Size,disk=p.Shape==Enum.PartType.Cylinder}
+          received+=1
+         end
         end
        end
-       if #markers==expected then
+       if received==expected then
         s={serial=serial,markers=markers,mode="warning",sweepTarget=sweepTarget,rhythm=rhythm,moving=moving,
          effect=Effects.Build(workspace,model.Name,markers,false,sweepTarget and root.Position,rhythm and style)};states[model]=s
        end

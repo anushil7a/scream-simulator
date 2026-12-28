@@ -48,6 +48,7 @@ controller=Controller.new({
    attack.style=source:GetAttribute("BossAttackStyle")
    attack.serial=source:GetAttribute("BossAttackSerial")
    attack.startAt=source:GetAttribute("BossAttackStartAt") or (state=="Windup" and stateAt)
+   attack.approachAt=source:GetAttribute("BossApproachAt")
    attack.attackAt=source:GetAttribute("BossAttackAt")
    attack.impactSerial=source:GetAttribute("BossAttackImpactSerial")
    attack.impactAt=source:GetAttribute("BossAttackImpactAt")

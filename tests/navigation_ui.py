@@ -7,6 +7,9 @@ f=s[s.index('academy.clearGuide=function('):s.index('academy.compactObjective=bu
 setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local data={};local Config={CompactCity=true};local target=nil;local sets,clears=0,0
+local mic={};local sustainedControl={}
+local opened
+local function toggleTab(tab,reset,id)opened={tab,reset,id}end
 local throttled
 local renderedMenuKey='old';local UDim2={fromOffset=function()end,new=function()end}
 local GuiService={}
@@ -18,6 +21,9 @@ end
 local academy={guidePanel={Visible=false},guide={
  Clear=function()clears+=1 end, SetTarget=function(_,v,keepThrottle)sets+=1;throttled=keepThrottle end},
  NavigationCatalog={Resolve=function(kind,id,state)check(state==data,'Wrong state');return target end}}
+local retry=false;local retries=0
+academy.canRetryNick=function()return retry end
+academy.retryNick=function()retries+=1 end
 '''
 checks=r'''
 check(academy.guideSelection==nil and sets==0,'Auto-selected at startup')
@@ -74,6 +80,34 @@ h.Health=100;academy.refreshMarGuide({Position=position(-200)},{mar})
 check(academy.guideTarget.label=="Mar's work area",'Distant motion replaced stable work-area destination')
 click();academy.refreshMarGuide(center,{mar})
 check(not academy.guideSelection and not academy.guideTarget,'Refresh restarted a cleared guide')
+data.voiceEligible=true;mic.eligible=true
+check(not academy.idleChoice(),'Loading mic should not divert training')
+mic.missingInput=true
+check(academy.idleChoice()=='mar' and not academy.guideSelection,'Missing microphone must offer an optional path')
+academy.idleOffer='mar';guideTraining()
+check(academy.guideSelection.kind=='mar' and not academy.idleChoice(),'Mar route not respected')
+click()
+data.availableQuests={garden=true}
+check(academy.idleChoice()=='garden','Met Mar but did not offer garden')
+guideTraining();check(not opened and not academy.guideSelection,'Stale button performed a new intent')
+academy.idleOffer='garden';guideTraining()
+check(opened and opened[1]=='Quests' and opened[2] and opened[3]=='garden','Wrong quest focus')
+data.quests={garden={claimed=true}};data.availableQuests.beach=true
+check(academy.idleChoice()=='beach','Second quest not offered')
+data.quests.beach={claimed=true};check(not academy.idleChoice(),'Completed quest still offered')
+data.quests={};data.activeQuest='sprint';check(not academy.idleChoice(),'Active quest displaced')
+data.activeQuest=nil;data.testSession=true;check(not academy.idleChoice(),'Test tools displaced')
+data.testSession=false;mic.missingInput=false;mic.ready=true;check(not academy.idleChoice(),'Recovered mic stuck')
+mic.ready=false;mic.signalUnavailable=true;mic.input={Parent={},Muted=true}
+check(not academy.idleChoice(),'Muted mic incorrectly diverted to Mar')
+mic.input.Muted=false
+check(academy.idleChoice()=='garden','Lost signal omitted alternative')
+mic.ready=true;data.voiceStatus='denied';data.voiceEligible=false
+check(academy.idleChoice()=='garden','Denied account given a combat prompt')
+Config.ResonanceLayout=true;check(not academy.idleChoice(),'Garden in Hall')
+Config.ResonanceLayout=nil;retry=true;academy.idleOffer=academy.idleChoice()
+guideTraining();check(retries==1 and not academy.guideSelection,'Retry directed to Rookie')
+retry=false;guideTraining();check(retries==1 and not academy.guideSelection,'Expired retry changed destination')
 print('PASS',n,'actual selection lifecycle checks')
 '''
 def run(fragment):

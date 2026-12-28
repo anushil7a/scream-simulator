@@ -74,7 +74,7 @@ function Config.HasGardenPvp() return Config.CompactCity and CompactLayout.MapId
 Config.Quests={
  {id="nick",name="The Worst Striker’s Best Assist",hidden=true,giver="Nick Booty · hidden coastal court",description="Find 3 balls (120s), steer through 4 gates (90s), then hit 5 targets (120s). The last 2 move. Nick’s assist drifts right. Use soft mic shots. Retry at his court.",goal=1,xp=1800,coins=1200,event="Soccer"},
  {id="garden",name="A Little More Color",description="Help Mar Soler water the three raised flowerbeds in Rambla Gardens. Use the interaction prompt beside each bed.",giver="Mar Soler · Rambla Gardens",goal=3,xp=130,coins=80,event="Garden"},
- {id="beach",name="Leave Only Footprints",description="Collect 6 washed-up bottles on the beach. Use the interaction prompt beside each bottle.",goal=6,xp=100,coins=50,event="Litter"},
+ {id="beach",name="Leave Only Footprints",description="Collect 6 washed-up bottles on the beach. Use the interaction prompt beside each bottle.",goal=6,xp=130,coins=60,event="Litter"},
  {id="delivery",name="Coffee on the Coast",description="Collect a café order, then deliver it to your assigned waterfront stop within 90 seconds. Check your objective for the recipient.",goal=1,xp=120,coins=60,event="Delivery"},
  {id="crowd",name="Three's a Crowd",description="Hit 3 different NPCs (residents or training fighters) during one beam. They do not need to be hit at the same instant.",goal=1,xp=100,coins=40,event="Crowd"},
  {id="sprint",name="Boardwalk Dash",description="Start beside the lifeguard tower and follow the promenade east to the finish in 25 seconds.",goal=1,xp=120,coins=50,event="Race"},

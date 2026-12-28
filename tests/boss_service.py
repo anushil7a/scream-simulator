@@ -241,6 +241,7 @@ for _,b in ipairs(service.bosses) do
   check(b.strike.kind==style and (b.strike.push~=nil)==(i==2),"one melee and one ranged mode per boss: "..b.spec.id)
   check(b.model:GetAttribute("BossAttackKind")==style and b.model:GetAttribute("BossAttackStyle")==b.strike.style,"server animation cue semantics")
   check(b.model:GetAttribute("BossAttackStartAt")==b.model:GetAttribute("BossStateAt"),"shared server start clock")
+  check(type(b.model:GetAttribute("BossApproachAt"))=="number" and b.model:GetAttribute("BossApproachAt")<=b.model:GetAttribute("BossAttackStartAt"),"Missing outgoing patrol epoch")
   local before=#damage
   local impactShape=b.strike.shapes[1]
   local retreat=contexts[20].position
@@ -313,6 +314,7 @@ for index,mode in ipairs({"outside","protected","knocked","uncached character","
 end
 Rules.Reset(b,b.spec,0);b.readyAt=0;service.nextStep=0
 local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
+for _,style in {"Syncopation","GoldenFan","QuarryBreak","Riptide","EclipseChord"} do insetWarningStyles[style]=true end
 local function checkTopWarning(boss)
  local strike=boss.strike
  local legacy=strike.style=="PendulumSweep"
@@ -323,6 +325,7 @@ local function checkTopWarning(boss)
   if marker.Parent~=boss.warning then continue end
   count+=1
   local shape=strike.shapes[count]
+  check(marker:GetAttribute("BossMarkerIndex")==count,"Warning marker order not committed")
   local disk=shape.kind=="disk"
   local label=strike.style..(disk and " disk" or " bar")
   local rotation=marker.CFrame.Rotation
@@ -647,7 +650,7 @@ end
 -- casts still hit a stationary contributor and offer reachable escape gaps.
 do
  local spec=byId.ignis.spec
- for _,turn in ipairs({1,3,5}) do
+ for _,turn in ipairs({1,3,7}) do
   for _,offset in ipairs({2.6,-2.6}) do
    local x,z=-offset,23
    local pattern=Patterns.Build("ignis",turn,x,z,spec.radius,spec.moveLeash)
@@ -827,7 +830,7 @@ for _,id in ipairs({"metronome","conductor"}) do
  local boss
  for _,candidate in ipairs(isolated.bosses) do if candidate.spec.id==id then boss=candidate;break end end
  local challenger=player(610,boss)
- for turn,variant in ipairs({0,1,0,-1,1}) do
+ for turn,variant in ipairs({0,1,2,-1,1}) do
   local now=960+(turn-1)*boss.spec.interval
   local ctx=contexts[610]
   local close=variant==-1
@@ -838,6 +841,9 @@ for _,id in ipairs({"metronome","conductor"}) do
   check(strike and strike.serial==turn and boss.turn==turn,"Fallback changed the encounter cadence or serial: "..id)
   if close then
    check(strike.kind=="Melee","A reachable melee turn was skipped: "..id)
+  elseif variant==2 then
+   local style=id=="metronome" and "Syncopation" or "EclipseChord"
+   check(strike.kind=="Ranged" and strike.style==style,"Ranged fallback repeated a warning variant: "..id.." turn "..turn)
   else
    local shape=strike.shapes[1]
    local offset=id=="metronome" and shape.angle-math.atan2(strike.aimX,strike.aimZ)
@@ -884,6 +890,91 @@ for index,boss in ipairs(service.bosses) do
  service:Step(nextHit+.2)
  check(not boss.strike and #boss.targets==1 and boss.targets[1].player==newcomer,"Fresh participant inherited a strike")
 end
+-- Third ranged turn. Commit one telegraph per shape and charge only once,
+-- even when a stationary player is inside overlapping hazards.
+do
+ local variants={
+  metronome={"Syncopation",2,"Step between beats"},aurelia={"GoldenFan",3,"Move between rays"},
+  golem={"QuarryBreak",3,"Leave the slabs"},typhon={"DrumRoll",4,"Sidestep the drums"},
+  ignis={"CinderTrail",5,"Leave the embers"},leviathan={"Riptide",2,"Clear the X"},
+  conductor={"EclipseChord",3,"Slip between spokes"},
+ }
+ local n=0
+ for _,spec in Catalog.Entries do
+  local style,count,hint=table.unpack(variants[spec.id])
+  local room=spec.radius-spec.moveLeash-.5
+  check(Patterns.Build(spec.id,5,4,8,18,4).style~=style,"Unsuitable custom preview used oversized variant")
+  for _,radius in {22,spec.radius} do
+   local room=radius-spec.moveLeash-.5
+   for _,distance in {0,3,10,room*.7,room-2,radius+spec.moveLeash} do
+    for heading=1,12 do
+     local a=heading*math.pi/6
+     local x,z=math.sin(a)*distance,math.cos(a)*distance
+     local attack=Patterns.Build(spec.id,5,x,z,radius,spec.moveLeash)
+     check(attack.style==style and #attack.shapes==count,"Missing third ranged pattern: "..spec.id)
+     check(attack.kind=="Ranged" and not attack.push,"Variant altered damage or push class")
+     check(Patterns.Build(spec.id,11,x,z,radius,spec.moveLeash).style==style,"Variant did not recur")
+     if distance<=room-2 then
+      check(Patterns.Hits(attack,x,z),"Variant missed stationary player: "..style)
+      -- At most eight studs (0.5s of unboosted walking). Require a full
+      -- stud past the danger edge, with no need to exit the combat ring.
+      local safe=false
+      for index=0,32*8-1 do
+       local t=index%32*math.pi/16
+       local steps=math.floor(index/32)+1
+       local tx,tz=x+math.sin(t)*steps,z+math.cos(t)*steps
+       if tx^2+tz^2>room^2 then continue end
+       local clear=true
+       for _,shape in attack.shapes do
+        local larger=table.clone(shape)
+        if larger.kind=="disk" then larger.radius+=1 else larger.length+=2;larger.width+=2 end
+        if Patterns.Contains(larger,tx,tz) then clear=false;break end
+       end
+       if clear then safe=true;break end
+      end
+      check(safe,"No walking escape for "..style.." at "..distance)
+     end
+     for _,shape in attack.shapes do
+      if shape.kind=="disk" then
+       check(shape.radius>0 and math.sqrt(shape.x^2+shape.z^2)+shape.radius<=room+.001,"Disk escaped: "..style)
+      else
+       check(shape.length>0 and shape.width>0,"Empty bar")
+       for _,sx in {-1,1} do for _,sz in {-1,1} do
+        local dx,dz=sx*shape.width*.5,sz*shape.length*.5
+        local tx=shape.x+math.cos(shape.angle)*dx+math.sin(shape.angle)*dz
+        local tz=shape.z-math.sin(shape.angle)*dx+math.cos(shape.angle)*dz
+        check(tx*tx+tz*tz<=room*room+.001,"Corner escaped: "..style)
+       end end
+      end
+     end
+    end
+   end
+  end
+  local battle=Service.new({},service.callbacks)
+  local boss
+  for _,candidate in battle.bosses do if candidate.spec.id==spec.id then boss=candidate end end
+  local attacker=player(930,boss)
+  for turn=1,3 do
+   local now=100+spec.interval*(turn-1)
+   contexts[930].position=boss.center+Vector3.new(0,3,math.min(18,room-3))
+   battle:Hit(boss,attacker,1,now);battle:Step(now)
+   local strike=boss.strike
+   check(strike and strike.kind=="Ranged" and (strike.style==style)==(turn==3),"Wrong attack sequence: "..spec.id)
+   if turn==3 then
+    checkTopWarning(boss)
+    check(boss.warning:GetAttribute("BossAttackHint")==hint and boss.warning:GetAttribute("BossMarkerCount")==count,"Variant lost escape cue")
+    check(boss.model:GetAttribute("BossAttackStyle")==style and strike.at==now+spec.windup,"Variant desynced from tell")
+   end
+   local previous=#damage
+   battle:Step(now+spec.windup+.05)
+   if turn==3 then
+    check(#damage==previous+1 and damage[#damage].amount==spec.damage and not boss.warning,"Variant impact must hit once and clean up")
+   end
+  end
+  n+=1
+ end
+ check(n==7,"Missing boss variant")
+end
 print("Boss service: "..checks.." assertions passed (mocked)")
 '''
 def run_service(source, expected=None, pattern_source=patterns):
@@ -915,6 +1006,9 @@ if '--negative-controls' in sys.argv:
                 'Under-level hit earned reward credit')
     run_service(service, 'Metronome sweep missed its stationary target on turn 2',
                 patterns.replace('lane(offset,5,a+(across and math.pi/2 or 0))','lane(0,5,a+(across and math.pi/2 or 0))'))
+    run_service(service, 'Variant missed stationary player: Riptide',
+                patterns.replace('lane(-depth*math.sin(angle),4,a+angle)','lane(depth*math.sin(angle),4,a+angle)'))
+    run_service(service.replace('QuarryBreak="Leave the slabs"', 'QuarryBreak="Wrong hint"'), 'Variant lost escape cue')
     golem_lane='lane(math.clamp(x,-maxOffset,maxOffset),6,0)'
     assert patterns.count(golem_lane)==1
     run_service(service, 'Golem Fault-line missed the stationary diagonal challenger',
@@ -1168,7 +1262,7 @@ if '--negative-controls' in sys.argv:
     assert block.count(dodge_cue)==1
     run_adapter(block.replace(dodge_cue,''),'Effective boss dodge missed its private cue or changed combat')
     cover_gate='   if not audible(c,boss.root.Position,r.Position,boss.model) then return end\n'
-    dodge_gate='   if now<s.dodgingUntil and not s.premiumRoll then\n'+dodge_cue+'    return\n   end\n'
+    dodge_gate='   if now<s.dodgingUntil then\n'+dodge_cue+'    return\n   end\n'
     assert block.count(cover_gate+dodge_gate)==1
     run_adapter(block.replace(cover_gate+dodge_gate,dodge_gate+cover_gate),'Taking cover during a roll showed a false boss dodge')
     early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')
@@ -1180,10 +1274,10 @@ assert 'bosses:Hit(boss,p,sound.damage,now)' in server
 assert 'if bosses then bosses:Step(now) end' in server
 print('Boss sustained/legacy/heartbeat wiring source contracts passed')
 
-dodge=(root/'src/ServerScriptService/DodgeMotion.luau').read_text()
+dodge=(root/'src/ReplicatedStorage/Shared/DodgeMotion.luau').read_text()
 shove=(root/'src/ServerScriptService/BossKnockback.luau').read_text()
 motion_setup=r'''
-local script={Parent={DodgeMotion="DodgeMotion"}}
+local game={GetService=function(_,name)assert(name=="ReplicatedStorage");return {Shared={DodgeMotion="DodgeMotion"}}end}
 local function require(name)assert(name=="DodgeMotion");return DodgeMotion end
 '''
 motion_tests=r'''

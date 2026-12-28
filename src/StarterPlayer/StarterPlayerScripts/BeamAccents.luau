@@ -1,29 +1,30 @@
--- A sharp pitch bend at launch and a quieter harmonic edge on a held starter.
--- The short grain omits the menu sound's initial transient and decay.
+-- An air sweep at launch, using a zero-crossing region in the same bundled
+-- noise tail as the starter. No button sample or initial impact transient.
 local SoundService=game:GetService("SoundService")
 local project=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Accents={}
 Accents.__index=Accents
 local RANGE=48
-local GRAIN=NumberRange.new(.0265417,.0955833)
+local GRAIN=NumberRange.new(.5090930,.6034921)
 local function arc(peak,settle,rise,fall,flutter,windows)
  return {first=peak*.62,peak=peak,last=settle,rise=rise,fall=fall,flutter=flutter,
-  low=-6,mid=0,high=-7,offset=GRAIN.Min,windows=windows,life=windows[#windows][2]}
+  low=settle>.85 and -5 or -1,mid=-3,high=peak>2.7 and -12 or -8,
+  offset=GRAIN.Min,windows=windows,life=windows[#windows][2]}
 end
 local profiles={
  [1]=arc(2.35,.84,.056,4.75,12,{{0,.24,.22}}),
  [10]=arc(2.60,.78,.080,6.5,9,{{0,.26,.31}}),
- [20]=arc(2.14,1.01,.090,5,8,{{0,.18,.35},{.12,.26,.34}}),
+ [20]=arc(2.62,1.28,.145,5,7,{{0,.164,.71},{.14,.28,.46,.56}}),
  [30]=arc(2.97,.72,.045,9,17,{{0,.10,.34},{.112,.238,.20}}),
- [40]=arc(2.06,.55,.064,6.6,10,{{0,.10,.25},{.06,.26,.38}}),
+ [40]=arc(1.74,.54,.052,9,6,{{0,.245,.21},{.184,.28,.46,.23}}),
  [50]=arc(3.22,1.25,.055,4.5,14,{{0,.14,.28},{.08,.27,.30,.7}}),
- [60]=arc(2.68,.72,.106,8.5,11,{{0,.182,.56},{.178,.277,.24,.68}}),
+ [60]=arc(1.94,.67,.093,6.8,8,{{0,.182,.56,.74},{.178,.277,.32,.45}}),
  [70]=arc(2.64,.64,.040,7.2,19,{{0,.075,.31},{.085,.16,.31},{.17,.27,.19}}),
  [80]=arc(2.35,.44,.185,9,6,{{0,.284,.77}}),
  [90]=arc(3.46,1.12,.048,6,18,{{0,.165,.22},{.096,.28,.38,.66}}),
  [100]=arc(2.88,.52,.082,4.6,13,{{0,.29,.3}}),
 }
-local counter=arc(3.15,1.53,.216,8,7,{{0,.29,.68}})
+local counter=arc(1.96,.87,.216,8,7,{{.035,.29,.68,.7}})
 -- Cover and dodge are short, separate gameplay confirmations.
 local function tap(offset,first,last,low,mid,high,window)
  return {offset=offset,first=first,last=last,low=low,mid=mid,high=high,windows={window},life=window[2]}
@@ -38,13 +39,13 @@ local function voice(feedback)
  if feedback then
   sound.SoundId="rbxasset://sounds/impact_explosion_03.mp3"
  else
-  sound.SoundId="rbxasset://sounds/volume_slider.ogg"
+  sound.SoundId="rbxasset://sounds/impact_explosion_03.mp3"
   sound.PlaybackRegionsEnabled=true
   sound.PlaybackRegion=GRAIN;sound.LoopRegion=GRAIN;sound.Looped=true
   local grit=Instance.new("DistortionSoundEffect")
-  grit.Level=.13;grit.Parent=sound
+  grit.Level=.055;grit.Parent=sound
   local phase=Instance.new("FlangeSoundEffect")
-  phase.Depth=.68;phase.Mix=.57;phase.Rate=2.3;phase.Parent=sound
+  phase.Depth=.47;phase.Mix=.32;phase.Rate=2.3;phase.Parent=sound
  end
  sound.RollOffMode=Enum.RollOffMode.InverseTapered
  sound.RollOffMinDistance=7
@@ -113,6 +114,7 @@ local function render(v,now,gain)
   if t>=0 and t<1 then
    local peak=window[3]
    local amp=t<peak and t/peak or (1-t)/(1-peak)
+   if p.peak then amp=amp*amp*(3-2*amp) end
    envelope=math.max(envelope,amp*(window[4] or 1))
   end
  end
@@ -125,7 +127,8 @@ local function render(v,now,gain)
   v.sound.PlaybackSpeed=(p.last+(p.peak-p.last)*drop)*(.62+.38*rise)
    *(1+.014*ripple-.016*drift-.019*math.sin(13*age))
   if held then
-   envelope=math.max(envelope,.84*math.min(1,age/.05)*(.92+.08*ripple))
+   local air=.34+.38*math.exp(-age*2.4)
+   envelope=math.max(envelope,air*math.min(1,age/.067)*(.94+.06*ripple))
   end
  else
   v.sound.PlaybackSpeed=p.first+(p.last-p.first)*(age/p.life)
@@ -197,6 +200,7 @@ function Accents:Step(now)
  for _,v in self.voices do if v.profile then active+=1 end end
  local quiet=self.gameplay.voiceActive or self.beam.voiceHeld
  local gain=(quiet or self.beam.level=="LOW") and .026 or .044
+ gain*=self.beam.warningGain or 1
  if quiet then gain*=.4 end
  if not self.beam.enabled or self.gameplay.suppressed then gain=0 end
  for _,v in self.voices do

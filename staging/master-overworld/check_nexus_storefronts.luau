@@ -243,14 +243,75 @@ local crown=sculpture["Bowl crown"]
 local bowl=world.FountainBowl
 local water=world.Map10Finishing.North.NorthFountainUpperWater
 local top=crown.Position.Y+crown.Size.X/2
-assert(top>bowl.Position.Y+bowl.Size.X/2+.04 and top<water.Position.Y+water.Size.X/2-.04
-	and top-crown.Size.X<bowl.Position.Y+bowl.Size.X/2,"Bowl rim must clear the bowl and leave the water visible")
+assert(top>bowl.Position.Y+bowl.Size.X/2+.04 and top-crown.Size.X<bowl.Position.Y+bowl.Size.X/2,
+	"Bowl crown must meet the original stonework")
+for _,anchor in {water,world.FountainWater} do
+	assert(anchor.Transparency==1 and not anchor.CastShadow and not anchor.CanCollide,"Visible substitute water disc")
+end
 local foot=sculpture["Pool footing"]
 assert(math.abs(foot.Position.Y-foot.Size.X/2-fieldY)<.03 and foot.Size.Y>basin.Size.Y,"Detached fountain footing")
 assert(not nexus:FindFirstChild("Medallion border",true) and not nexus:FindFirstChild("Medallion paving",true),
 	"Extra discs would sit underneath the existing mosaic")
 assert(basin.CanCollide and basin.Position==Vector3.new(-300,33,-300) and basin.Size==Vector3.new(2,38,38))
 assert(not world.FountainWater.CanCollide and world.FountainWater.Size==Vector3.new(.2,32,32))
+do
+	local probe=RaycastParams.new()
+	probe.FilterType=Enum.RaycastFilterType.Include
+	probe.FilterDescendantsInstances={workspace.Terrain}
+	probe.IgnoreWater=false
+	local function sample(position)
+		local from=Vector3.new(position.X,38,position.Z)
+		return workspace:Raycast(from,Vector3.new(0,-6,0),probe)
+	end
+	local caps=0
+	for _,p in nexus.AcademySpillways:GetChildren() do
+		if p.Name~="Upper coping" then continue end
+		caps+=1
+		local radial=Vector3.new(p.Position.X+300,0,p.Position.Z+300).Unit
+		local hit=workspace:Raycast(bowl.Position+radial*4+Vector3.new(0,6,0),Vector3.new(0,-6,0),probe)
+		assert(hit and hit.Material==Enum.Material.Water and hit.Position.Y>top+.18
+			and hit.Position.Y<p.Position.Y+p.Size.Y/2+.04,"Missing upper water or overtopped rim")
+		assert(p.CanCollide and p.CanQuery and not p.CanTouch and math.abs(p.Position.Y-p.Size.Y/2-41)<.01,
+			"Upper coping detached")
+		assert(not workspace:Raycast(bowl.Position+radial*10+Vector3.new(0,6,0),Vector3.new(0,-8,0),probe),
+			"Leak outside upper spillways")
+	end
+	assert(caps==12,"Missing upper pool stonework")
+	local air=workspace.Terrain:ReadVoxelChannels(Region3.new(Vector3.new(-308,36,-308),
+		Vector3.new(-292,40,-292)),4,{"LiquidOccupancy"}).LiquidOccupancy
+	for x=1,4 do
+		for z=1,4 do
+			if x==2 or x==3 or z==2 or z==3 then
+				assert(air[x][1][z]==0,"Upper water merged into basin through pedestal")
+			else
+				assert(air[x][1][z]>.95,"Spillway missing native liquid column")
+			end
+		end
+	end
+	local lining=world.FountainWater
+	assert(lining.Transparency==1 and not nexus.AcademySpillways:FindFirstChild("Wetted spillway channel"),"Blue placeholder survived")
+	local floorY=lining.Position.Y+lining.Size.X/2
+	local landings,blocks=0,0
+	for _,p in nexus.AcademySpillways:GetChildren() do
+		if p.Name=="Water landing ripple" then
+			local hit=sample(p.Position)
+			assert(hit and hit.Material==Enum.Material.Water and hit.Position.Y>floorY+.15
+				and hit.Position.Y<=36.1,"Spillway must reach shallow exposed terrain water")
+			assert(math.abs(hit.Position.Y-p.Position.Y)<.18,"Detached splash")
+			landings+=1
+		elseif p.Name=="Basin coping" then
+			assert(p.CanCollide and not p.CanTouch and p.CanQuery,"Feet sink into the raised rim")
+			assert(p.Position.Y+p.Size.Y/2<36 and math.abs(p.Position.Y-p.Size.Y/2-34)<.01,"Basin rim must sit flush on its foundation")
+			local radial=Vector3.new(p.Position.X+300,0,p.Position.Z+300).Unit
+			local inner=sample(basin.Position+radial*13)
+			assert(inner and inner.Material==Enum.Material.Water and inner.Position.Y>floorY+.15
+				and inner.Position.Y<p.Position.Y+p.Size.Y/2,"Basin empty or overtopped")
+			assert(not sample(basin.Position+radial*19.2),"Fountain leaked onto plaza")
+			blocks+=1
+		end
+	end
+	assert(blocks==32 and landings==4,"Broken basin enclosure")
+end
 print("PASS resonator silhouette, decor collision flags and fountain basin and water extents")
 
 -- The two listening gardens sit outside the mosaic and leave the training and arrival lanes open.
@@ -473,15 +534,11 @@ assert(rightEdge(previous,rookie.Size)>1005,"Old board should reproduce the cove
 -- The standalone art stage has the same directory but no linked Hall.
 if game:GetService("ServerScriptService"):FindFirstChild("CityPortal") then
 	local portal=assert(world:FindFirstChild("HallGateway"))
-	local arena=assert(portal:FindFirstChild("ArenaDirection"))
-	local header=assert(portal:FindFirstChild("Destination"))
-	assert(rightEdge(header.CFrame,header.Size)<=1005-6,"Hall destination behind tablet map")
-	assert(math.abs(header.Position.X-arena.Position.X)<.01 and math.abs(header.Position.Z-arena.Position.Z)<.01)
-	assert(math.abs(header.Position.Y-header.Size.Y/2-arena.Position.Y-arena.Size.Y/2)<.01,"Hall title detached from directory")
-	local oldHall=CFrame.lookAt(Vector3.new(-287.55,40.52,-260),Vector3.new(-288.55,40.52,-259))
-	assert(rightEdge(oldHall,Vector3.new(5.3,1.55,.18))>1005,"Old Hall title should reach the tablet HUD")
-	assert(math.abs(arena.Position.X-rookie.Position.X)<.02 and math.abs(arena.Position.Z-rookie.Position.Z)<.2)
-	assert(arena.Position.Y-arena.Size.Y/2>rookie.Position.Y+rookie.Size.Y/2)
+	assert(not portal:FindFirstChild("ArenaDirection") and not portal:FindFirstChild("Destination"),
+		"Portal duplicates directions on the training sign")
+	assert(portal.HallPortalAnchor:FindFirstChildOfClass("ProximityPrompt").ObjectText=="Resonance Hall")
+	assert(math.abs(finish.NorthAcademyMarqueePostL.Position.Y+finish.NorthAcademyMarqueePostL.Size.Y/2
+		-(rookie.Position.Y+rookie.Size.Y/2))<.3,"Post protrudes above training blade")
 end
 assert(rookie.Position.Y-rookie.Size.Y/2>city.Position.Y+city.Size.Y/2)
 for _,post in {finish.NorthAcademyMarqueePostL,finish.NorthAcademyMarqueePostR} do

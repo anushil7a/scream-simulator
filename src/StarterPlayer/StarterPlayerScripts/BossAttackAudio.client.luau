@@ -14,8 +14,8 @@ local Settings=require(shared:WaitForChild('BossAudioConfig'));if stopped then r
 local player=game:GetService('Players').LocalPlayer
 local Run=game:GetService('RunService')
 audio=Adapter.new(player);if stopped then audio:Destroy();return end
-local function play(id,stage,serial,position,now,rhythm)
- local key=Settings.Key(id,stage,serial);if key then audio:Play(key,now,position,rhythm)end
+local function play(id,stage,serial,position,now,rhythm,index)
+ local key=Settings.Key(id,stage,serial);if key then audio:Play(key,now,position,rhythm,index)end
 end
 events=Gates.new(play,function(id,all)audio:CancelTell(id,all)end)
 local elapsed=0

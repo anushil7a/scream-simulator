@@ -117,6 +117,37 @@ local checks=0
 local function check(v,m)assert(v,m);checks+=1 end
 local function near(a,b)return math.abs(a-b)<.00001 end
 local manager=B.new(Visuals.Create,Visuals.Update,Visuals.Destroy)
+-- Simulate a 120 Hz head pose between 30 Hz geometry updates. The muzzle
+-- must follow without waiting for the next remote or rerendering the plume.
+do
+ local head={Position=Vector3.zero,Size=vec(2,1,1),CFrame={LookVector=Vector3.zAxis,UpVector=Vector3.yAxis},IsA=function()return true end}
+ local actor={Character={Parent=workspace,FindFirstChild=function()return head end}}
+ local tip=vec(0,0,40)
+ for _,id in {11,"test:11",22,"test:22"} do
+  for tier=0,10 do
+   for _,quiet in {false,true} do
+    local level=math.max(1,tier*10)
+    manager:Update(id,0,Vector3.zero,Vector3.zAxis,40,4,color,level,quiet)
+    manager:Track(id,actor,actor.Character)
+    local rig=manager.entries[id].visual
+    manager:Expire(.01,Visuals.MoveMouth)
+    Visuals.Animate(rig,rig.born+.3,vec(0,0,-6),quiet,false,false,false,false,nil,id==11 or id=="test:11")
+    local used=#objects
+    for frame=1,3 do
+     head.Position=vec(frame*.8,frame*.24,frame*.25)
+     manager:Expire(.01+frame/120,Visuals.MoveMouth)
+     local mouth=head.Position+vec(0,-.15,.48)
+     check((rig.shaft.body.Attachment0.WorldPosition-mouth).Magnitude<.0001,'Shaft mouth waited for the next animation tick')
+     check((rig.shaft.tip.Attachment1.WorldPosition-tip).Magnitude<.0001,'Following mouth moved wall endpoint')
+    end
+    check(#objects==used,'Renderer allocated instances on pose-only frames')
+    manager:Remove(id)
+    head.Position=Vector3.zero
+   end
+  end
+ end
+ Visuals.Clear()
+end
 -- Sweep the old decorative envelope independently of the core width tests below.
 do
  local rig=Visuals.Create()

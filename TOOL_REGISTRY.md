@@ -1,5 +1,13 @@
 # Scream Beam Simulator tool registry
 
+## Local audio authoring · reviewed December 28, 2026
+
+The Windows kit includes [Pedalboard](https://github.com/spotify/pedalboard) for offline processing and [Surge XT](https://github.com/surge-synthesizer/surge) for synthesis. Both are GPL-3.0 projects. These optional authoring tools run outside the Roblox game. From the checkout use `call "..\Audio Check.cmd" --quiet` in cmd.exe where the kit is present. See the kit’s `Audio-Setup.md` and the vault note “Audio authoring and mix checks” for the local verification record. Do not assume other workstations have this setup.
+
+[DawDreamer](https://github.com/DBraun/DawDreamer) duplicates VST3 hosting for the current workflow. Reassess for a specific Faust or graph-rendering need. Use [Creator Hub](https://create.roblox.com/docs/llms.txt) and the vault note “Roblox Creator Docs on demand” for online documentation.
+
+## Previous inventory
+
 Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identifies the upstream owner. The installation column describes what was found in the inspected development environments. “Future,” “defer,” and “redundant” indicate no verified project installation. A cached package, example or MCP wrapper is separate from an operational upstream tool.
 
 [Maintenance, installation surfaces, rights and public vulnerability evidence](docs/TOOL_UPSTREAM_AUDIT.md) · [Pinned installation and smoke checks](docs/TOOL_INSTALLATION.md). The private host inventory is in the enclosing Codex workspace under `outputs/ToolAudit/TOOL_ENVIRONMENT.md`. Host-specific package inventories stay outside this game repository.

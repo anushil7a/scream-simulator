@@ -230,7 +230,9 @@ initial.CharacterAdded:Fire(initial.Character)
 current=rigs[initial]
 tracked("TestBeam",6,.8)
 check(not current.beamUntil,"Previous life animated the replacement body")
-tracked("TestBeam",7,.4)
+effect.OnClientEvent:Fire("TestBeam",nil,7,nil,direction(.9),30,1,nil,10,8,initial,true,first)
+check(not current.beamUntil,"Late first packet animated the replacement body")
+effect.OnClientEvent:Fire("TestBeam",nil,7,nil,direction(.4),30,1,nil,10,7,initial,true,initial.Character)
 check(current.beamUntil==105.5,"Respawn blocked a fresh pose")
 workspace.GetServerTimeNow=clock
 players.PlayerAdded:Fire(initial)
@@ -427,6 +429,7 @@ for name,checks in [('RunAnimation.client.luau',player_checks),('Residents.clien
                 ('cast and cast.deadline or math.huge','math.huge','Pulse extended the server pose lease'),
                 ('if now>=cast.deadline then return end','','Expired pose restarted without a new sequence'),
                 ('if links.TestBeam then links.TestBeam.closed=true end','','Previous life animated the replacement body'),
+                ('not castCharacter or castCharacter~=player.Character','not castCharacter','Late first packet animated the replacement body'),
             ):
                 assert source.count(before)==1
                 path.write_text(setup+source.replace(before,after)+checks,encoding='utf8')

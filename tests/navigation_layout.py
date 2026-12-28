@@ -286,6 +286,7 @@ local UDim2={fromOffset=function(x,y)return {x=x,y=y}end,new=function()return {}
 academy.surface=function()end
 academy.canGuideTraining=function()return not data.activeQuest and not academy.guideSelection end
 academy.selectGuide=function(kind,id)check(kind=='place' and id=='training','Compact Guide picked the wrong route');academy.guideSelection={kind=kind,id=id}end
+academy.useIdleOffer=function() academy.selectGuide('place','training') end
 local status='Follow the markers'
 local guideClears=0
 academy.guidePanel={Visible=true}
@@ -312,6 +313,23 @@ check(top.Position.x+questsToggle.Position.x+questsToggle.Size.x<=232
 
 
 refresh(true);check(b.Visible and b.Text=='ROOKIE GUIDE\n1/3 fighters','Compact idle objective lost the first-spar goal')
+do
+ local clicked
+ local defaultAction=academy.useIdleOffer
+ academy.useIdleOffer=function(source)check(source==b,'Wrong compact offer source');clicked=academy.idleOffer end
+ academy.nickRetryText=function()return 'RETRY\n1/4 gates' end
+ for _,offer in ipairs({'mar','garden','beach','retry'}) do
+  academy.idleOffer=offer
+  for _,tight in ipairs({false,true}) do
+   academy.refreshCompactObjective(tight)
+   local expected=({mar='Mar',garden='Garden',beach='Beach',retry='RETRY'})[offer]
+   check(b.Text:lower():find(expected:lower(),1,true) and not b.Text:find('Rookie'),'Compact helper missing '..offer)
+   clicked=nil;b.Activated();check(clicked==offer,'Compact offer not clickable')
+  end
+ end
+ academy.useIdleOffer=defaultAction
+ academy.idleOffer=nil;academy.refreshCompactObjective(false)
+end
 for _,name in ipairs({'Rookie','Brawler','Elite'})do
  data.training=name;academy.refreshCompactObjective(true)
  check(b.Text==name..'\nGUIDE\n1/3' and b.Size.x==52 and b.Size.y==46,

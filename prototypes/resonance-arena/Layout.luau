@@ -53,4 +53,60 @@ end
 function Layout.IsSafeApron(position)
  return position.Z>=Layout.Apron.startZ and position.Z<=Layout.Combat.maxZ and math.abs(position.X)<=Layout.Apron.halfWidth
 end
+function Layout.AtApronEdge(position)
+ -- Include the local prediction margin and allow for movement quantization.
+ return position.Z>=Layout.Apron.startZ-1.75 and position.Z<=Layout.Combat.maxZ
+  and math.abs(position.X)<=Layout.Apron.halfWidth+1.75 and not Layout.IsSafeApron(position)
+end
+-- The back edge is a solid wall. Sweep the three cyan edges so a sprint,
+-- dodge or knockback cannot skip the strip between two server samples.
+-- A spawn or KO starts inside and may leave normally. No common collision
+-- barrier: the adjacent player may already be clear to travel.
+function Layout.EnforceApron(s,root,locked,predict)
+ local a,b=s.apronPrevious,root.Position
+ s.apronPrevious=b
+ if not locked or not a or s.flight then return false end
+ local front,side,back=Layout.Apron.startZ,Layout.Apron.halfWidth,Layout.Combat.maxZ
+ -- The owner stops short of the true edge before replication. Leave the
+ -- authoritative line exact, including if already touching an edge.
+ local stopFront,stopSide=front-1.5,side+1.5
+ if predict and (a.Z<=stopFront or math.abs(a.X)>=stopSide) then
+  front,side=stopFront,stopSide
+ end
+ if math.max(a.Z,b.Z)<front or math.min(a.X,b.X)>side or math.max(a.X,b.X)<-side then return false end
+ if Layout.IsSafeApron(a) then return false end
+ local dx,dz=b.X-a.X,b.Z-a.Z
+ local normal,delta
+ if dz>0 and a.Z<=front and b.Z>=front then
+  local x=a.X+dx*((front-a.Z)/dz)
+  if math.abs(x)<=side then
+   normal=Vector3.new(0,0,-1)
+   delta=Vector3.new(predict and 0 or x-b.X,0,stopFront-b.Z)
+  end
+ end
+ if not normal and dx~=0 and math.abs(a.X)>=side then
+  local sign=math.sign(a.X)
+  if b.X*sign<=side then
+   local z=a.Z+dz*((sign*side-a.X)/dx)
+   if z>=front and z<=back then
+    normal=Vector3.new(sign,0,0)
+    delta=Vector3.new(sign*stopSide-b.X,0,predict and 0 or z-b.Z)
+   end
+  end
+ end
+ -- An airborne player can clear the back wall. Return a rear entry to
+ -- the nearer playable side, never into the wall or beyond the deck.
+ if not normal and a.Z>back and Layout.IsSafeApron(b) then
+  local sign=if b.X<0 then -1 else 1
+  normal=Vector3.new(sign,0,0)
+  delta=Vector3.new(sign*stopSide-b.X,0,back-3-b.Z)
+ end
+ if not normal then return false end
+ local velocity=root.AssemblyLinearVelocity
+ root.CFrame+=delta
+ root.AssemblyLinearVelocity=velocity-normal*math.min(0,velocity.X*normal.X+velocity.Z*normal.Z)
+ s.apronPrevious=b+delta
+ return true
+end
+
 return Layout

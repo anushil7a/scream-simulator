@@ -184,7 +184,7 @@ do
   for _,name in {'EarSpeaker','EarDriver','EarCone','EarPilot','SpeakerRail'} do
    check(Motion.Group('golem',name,side,7)==group,'Split speaker cabinet: '..name)
   end
-  for _,style in moves.golem do
+  for _,style in {'FaultLine','WooferSlam','QuarryBreak'} do
    local cast={style=style,startAt=100,attackAt=102,serial=3,impactAt=102,impactSerial=3,recovery=.6}
    for frame=0,120 do
     local state=frame<60 and 'Windup' or 'Recovery'
@@ -250,8 +250,13 @@ for id,period in pairs(beats) do
   local toe=motion(leg,'Moving',plant+.9*period).Position
   check(heel.Y>0 and toe.Y>0 and heel.Z>toe.Z,id..' swing moved backward')
   check(same(motion(leg,'Moving',plant),motion(leg,'Moving',plant+period)),id..' stride loop jumped')
+  local swing=motion(leg,'Moving',plant+.75*period)
+  check(math.abs(swing.r.Z)>.02,id..' advancing foot never turned outward')
+  check(math.abs(motion(leg,'Moving',plant+.25*period).r.Z)<.00001,id..' rotating foot during planted stance')
+  local a,b=motion(arm,'Idle',.72),motion(arm,'Idle',1.17)
+  check(math.abs(a.b.X)+math.abs(b.b.X)>.005,id..' idle guard missing a second axis')
  end
- for _,style in {moves[id][1],moves[id][2]} do
+ for _,style in {moves[id][1],moves[id][2],Patterns.Build(id,5,0,10,38,4).style} do
   local cast={style=style,startAt=100,attackAt=102,serial=3,impactAt=102,impactSerial=3,recovery=.6}
   local base=Motion.Pose(id,'body',100.72,'Windup',.72,2.8,false,cast)
   local hip=({metronome=3.5,aurelia=3.1,typhon=3.1,golem=3.45,ignis=3.1,leviathan=2.7,conductor=3.3})[id]*2.8
@@ -263,6 +268,22 @@ for id,period in pairs(beats) do
 end
 -- Verify timing, canceled casts and distinct anticipation and contact silhouettes with actual source.
 for id,move in pairs(moves) do
+ for _,strideAge in {.5,.916667,1.43333,1.68333,1.716667,1.73333,2.6} do
+  local cast={style=move[1],startAt=100,attackAt=102,approachAt=100-strideAge,serial=5,impactSerial=4,recovery=.6}
+  for _,group in {"body","armL","armR","legL","legR",move[3],move[4]} do
+   local arriving=Motion.Pose(id,group,100,"Moving",strideAge,2.8,false)
+   local function tell(t)
+    return Motion.Pose(id,group,100+t,"Windup",t,2.8,false,cast)
+   end
+   check(same(arriving,tell(0)),id.." snapped at patrol to windup "..group)
+   check(same(tell(.07),Motion.Pose(id,group,100.07,"Recovery",0,2.8,false,cast)),id.." canceled into a different pose")
+   check(same(Motion.Pose(id,group,100,"Windup",0,2.8,true,cast),CFrame.identity),"Reduced approach retained stride")
+   local settled=tell(.32)
+   cast.approachAt=nil
+   check(same(settled,tell(.32)),id.." prior motion overran the warning")
+   cast.approachAt=100-strideAge
+  end
+ end
  local function attack(style,serial)
   return {style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=serial,recovery=.66}
  end
@@ -270,9 +291,16 @@ for id,move in pairs(moves) do
  local function get(group,now,state,age,data)
   return Motion.Pose(id,group,now,state,age,1.4,false,data)
  end
- for i,cast in ipairs({range,melee}) do
-  local key=move[i+2]
+ local variant=attack(Patterns.Build(id,5,0,10,38,4).style,3)
+ for i,cast in ipairs({range,melee,variant}) do
+  local key=i==3 and 'armR' or move[i+2]
   local ready=get(key,102,'Windup',2,cast)
+  local drawn=get('armR',101.72,'Windup',1.72,cast)
+  check(not same(drawn,get('armR',102,'Windup',2,cast)),id..' froze during the final anticipation beat')
+  local canceled=attack(cast.style,2)
+  check(same(drawn,get('armR',101.72,'Recovery',0,canceled)),id..' late cancel lost the gathered pose')
+  check(same(drawn,get('armR',101.72,'Windup',1.72,cast)),id..' readiness relies on client frame history')
+  check(same(Motion.Pose(id,'armR',101.72,'Windup',1.72,1.4,true,cast),CFrame.identity),'Quiet guard moved')
   check(not same(get(key,100,'Windup',0,cast),ready),id..' windup silhouette static '..cast.style)
   check(same(ready,get(key,102,'Recovery',0,cast)),id..' pose jumps at state seam')
   check(not same(ready,get(key,102.105,'Recovery',.105,cast)),id..' confirm delivered no follow-through')
@@ -281,6 +309,10 @@ for id,move in pairs(moves) do
   check(same(get('body',100.65,'Recovery',.35,attack(cast.style,2)),CFrame.identity),id..' canceled cast does not settle')
  end
  check(not same(get('body',101.8,'Windup',1.8,range),get('body',101.8,'Windup',1.8,melee)),id..' both attacks use same body animation')
+ for _,prior in {range,melee} do
+  check(not same(get('body',101.8,'Windup',1.8,variant),get('body',101.8,'Windup',1.8,prior)),id..' variant reused a tell')
+  check(not same(get('body',102.105,'Recovery',.105,variant),get('body',102.105,'Recovery',.105,prior)),id..' variant reused an impact')
+ end
  local early=attack(move[2],2)
  check(same(get('body',100.3,'Windup',.3,early),get('body',100.3,'Recovery',0,early)),id..' early canceled cast jumps through full tell')
 end
@@ -721,7 +753,7 @@ local function poseTop(id,groups)
   sample(90+i/10,'Idle',i/10)
   sample(90+i/10,'Moving',i/10)
  end
- for _,style in ipairs({moves[id][1],moves[id][2]}) do
+ for _,style in ipairs({moves[id][1],moves[id][2],Patterns.Build(id,5,0,10,38,4).style}) do
   local cast={style=style,serial=3,startAt=100,attackAt=102,impactAt=102,impactSerial=3,recovery=.6}
   for i=0,60 do
    sample(100+i/30,'Windup',i/30,cast)

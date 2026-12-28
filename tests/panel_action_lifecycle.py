@@ -74,8 +74,10 @@ local function cancelCapture()effects.cancel+=1 end
 local function setSprint()effects.sprint+=1 end
 local mic={status="unavailable",eligible=false,checkPending=false,Check=function()effects.retry+=1 end,Calibrate=function()effects.calibrate+=1 end}
 local sustainedControl={SetArmed=function()effects.disarm+=1 end};local sustainedRules=require("../src/ReplicatedStorage/Shared/SustainedAttack")
+academy.gearPreview=require("../src/StarterPlayer/StarterPlayerScripts/GearPreview").new(Config.VoiceCombat,sustainedRules)
 local UIS={TouchEnabled=false,PreferredInput=Enum.PreferredInput.KeyboardAndMouse};Config.DodgeCooldown=3;Config.SprintDuration=4;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 local attackAudio={level='NORMAL'};local gameplayAudio={enabled=true};local gameplayAudioSettings={Ready=function()return false end}
+local buttonFeedback={menu={enabled=true,SetEnabled=function(self,on)self.enabled=on end,Clear=function()end}}
 '''
 def assemble(client,server):
  shop_lifecycle=client[client.index('local shopUsed=false'):client.index('ownClient(clearShop)')] if 'local shopUsed=false' in client else ''

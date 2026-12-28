@@ -19,6 +19,11 @@ local function configured()
 end
 if not localFixture and not configured() then return end
 
+-- Presentation only. The server owns the playtest switch and actual pass cache.
+local function activePass(player,key)
+ return player:GetAttribute(key) == true or player:GetAttribute("TestingPasses")==true
+end
+
 local localPlayer=Players.LocalPlayer
 local gui=localPlayer:WaitForChild("PlayerGui")
 local effect=Storage:WaitForChild("ScreamRemotes"):WaitForChild("Effect")
@@ -73,21 +78,24 @@ local function destroyTrail(record)
  record.trail:Destroy();record.bottom:Destroy();record.top:Destroy()
 end
 
-local function clearTrail(player)
- local record=trails[player]
- if not record then return end
+local function destroyWake(record)
  if record.tail then destroyTrail(record.tail) end
  removeGroup(record.forks)
- destroyTrail(record);trails[player]=nil
+ destroyTrail(record)
+end
+
+local function clearTrail(player)
+ if trails[player] then destroyWake(trails[player]);trails[player]=nil end
 end
 
 local function makeTrail(root,name,startColor,endColor,lifetime)
  local bottom=Instance.new("Attachment");bottom.Name=name.."Bottom";bottom.Position=Vector3.new(0,-.7,.55);bottom.Parent=root
  local top=Instance.new("Attachment");top.Name=name.."Top";top.Position=Vector3.new(0,.7,.55);top.Parent=root
  local trail=Instance.new("Trail");trail.Name=name.."PassTrail";trail.Attachment0=bottom;trail.Attachment1=top
- trail.Color=ColorSequence.new(startColor,endColor);trail.Lifetime=lifetime;trail.LightEmission=.45;trail.FaceCamera=true
- trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.38),NumberSequenceKeypoint.new(1,1)})
- trail.WidthScale=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,0)})
+ trail.Color=ColorSequence.new(startColor,endColor);trail.Lifetime=lifetime;trail.LightEmission=.64;trail.FaceCamera=true
+ trail.MinLength=.12;trail.MaxLength=12
+ trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.16),NumberSequenceKeypoint.new(.5,.38),NumberSequenceKeypoint.new(1,1)})
+ trail.WidthScale=NumberSequence.new({NumberSequenceKeypoint.new(0,.6),NumberSequenceKeypoint.new(.14,1),NumberSequenceKeypoint.new(1,0)})
  trail.Parent=root
  return {trail=trail,top=top,bottom=bottom,root=root}
 end
@@ -130,9 +138,8 @@ local function addTitle(player,head)
 end
 
 -- A segmented gold diadem stays legible when the viewer opts out of motion.
--- Soft spotlights are translucent ribbons behind the avatar, never actual lights.
-local function addPremium(player,head,root,quiet)
- local group={root=root,quiet=quiet}
+local function addPremium(player,head,root)
+ local group={root=root}
  premium[player]=group
  local first,last
  local y=head.Size.Y*.5+.36
@@ -146,46 +153,65 @@ local function addPremium(player,head,root,quiet)
   last=base
  end
  stroke(group,"VIPBand",last,first,amber,gold,.13,.13,.06)
- if quiet then return end
- for _,side in {-1,1} do
-  local top=point(group,root,"StageLens",V(side*.85,3.35,.86))
-  local foot=point(group,root,"StagePool",V(side*1.65,-2.65,.7))
-  local beam=stroke(group,"VIPStage",top,foot,pearl,gold,.055,1.24,.82)
-  beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),
-   NumberSequenceKeypoint.new(.28,.88),NumberSequenceKeypoint.new(.85,.71),NumberSequenceKeypoint.new(1,1)})
-  beam.Segments=6
- end
 end
 
 local function dodgeVariant(player)
  local v=player:GetAttribute("KitDodge")
  return (v==1 or v==2) and v or 0
 end
-local function themedDodge(root,variant)
- if variant==0 then return makeTrail(root,"Afterimage",mint,violet,.18) end
- if variant==1 then
-  local record=makeTrail(root,"Afterimage",pearl,ice,.14)
-  record.trail.WidthScale=NumberSequence.new({NumberSequenceKeypoint.new(0,.52),
-   NumberSequenceKeypoint.new(.27,.1),NumberSequenceKeypoint.new(.42,.36),NumberSequenceKeypoint.new(1,0)})
-  local forks={}
-  record.forks=forks
-  for _,side in {-1,1} do
-   local a=point(forks,root,"BoltStart",V(side*.54,.94,.5))
-   local b=point(forks,root,"BoltBreak",V(side*1.34,.08,.86))
-   local c=point(forks,root,"BoltKink",V(side*.93,.21,.97))
-   local d=point(forks,root,"BoltTip",V(side*1.44,-.8,1.24))
-   stroke(forks,"LightningFork",a,b,ice,mint,.025,.14,.12)
-   stroke(forks,"LightningFork",b,c,mint,pearl,.14,.09,.12)
-   stroke(forks,"LightningFork",c,d,pearl,ice,.13,.012,.12)
-  end
-  return record
+-- Two narrow, separated wakes keep the torso and floor visible. Small
+-- chevrons at the leading edge read even on the first frame/late replication,
+-- before Trail has any motion history. Neither wake projects past the avatar.
+local function driftWake(record,now)
+ local position=record.root.Position
+ if record.last and (position-record.last).Magnitude>14 then
+  record.trail:Clear();record.tail.trail:Clear()
  end
- -- Two asymmetric, ankle-height streamers peel away at different rates.
- local record=makeTrail(root,"Afterimage",gold,flame,.18)
- record.bottom.Position=V(-.54,-2,.4);record.top.Position=V(-.34,-.65,.66)
- local tail=makeTrail(root,"EmberTail",pearl,flame,.115)
- tail.bottom.Position=V(.56,-2.12,.24);tail.top.Position=V(.34,-1.21,.51)
- record.tail=tail
+ record.last=position
+ if now<record.nextFrame then return end
+ record.nextFrame=now+1/24
+ local fire=record.variant==2
+ local t=now*(fire and 7 or 11)
+ local wave=math.sin(t)
+ local reach=record.sprint and .78 or 1
+ local y=fire and -1.55 or -.56
+ local rise=fire and .35 or .17
+ local span=fire and .6 or .36
+ local x=reach*(1.04+.16*wave)
+ record.bottom.Position=V(-x,y-rise*wave-span,.47)
+ record.top.Position=V(-x-.18,y-rise*wave+span,.66)
+ local offset=math.sin(t+2)
+ x=reach*(1.02+.14*offset)
+ record.tail.bottom.Position=V(x,y-rise*offset-span,.48)
+ record.tail.top.Position=V(x+.23,y-rise*offset+span,.71)
+end
+local function makeWake(root,variant,sprint,now)
+ local bolt,fire=variant==1,variant==2
+ local first=fire and gold or bolt and pearl or mint
+ local last=fire and flame or bolt and ice or violet
+ local record=makeTrail(root,sprint and "SprintRibbon" or "Afterimage",first,last,sprint and .27 or .23)
+ local tail=makeTrail(root,fire and "EmberTail" or "EchoTail",fire and pearl or mint,last,sprint and .19 or .17)
+ record.tail=tail;record.sprint=sprint;record.variant=variant;record.nextFrame=0
+ driftWake(record,now)
+ if bolt then
+  local arc=NumberSequence.new({NumberSequenceKeypoint.new(0,.68),NumberSequenceKeypoint.new(.16,1),
+   NumberSequenceKeypoint.new(.31,.16),NumberSequenceKeypoint.new(.51,.64),NumberSequenceKeypoint.new(1,0)})
+  record.trail.WidthScale=arc;tail.trail.WidthScale=arc
+ end
+ local forks={}
+ record.forks=forks
+ for _,side in {-1,1} do
+  local y=fire and -1.58 or -.54
+  local x=side*(sprint and .8 or 1.06)
+  local a=point(forks,root,"WakeStart",V(x*.74,y-.24,.24))
+  local b=point(forks,root,"WakeBreak",V(x*1.52,y+.14,.72))
+  local c=point(forks,root,"WakeKink",V(x*.95,y+.12,1.14))
+  local d=point(forks,root,"WakeTip",V(x*1.47,y+(bolt and -.47 or fire and 1.09 or .47),1.75))
+  local name=bolt and "LightningFork" or fire and "EmberTongue" or "EchoWing"
+  stroke(forks,name,a,b,last,first,.03,.19,.16)
+  stroke(forks,name,b,c,first,pearl,.17,.1,.1)
+  stroke(forks,name,c,d,first,last,.17,.012,.18)
+ end
  return record
 end
 
@@ -193,32 +219,66 @@ local effectConnection=effect.OnClientEvent:Connect(function(kind,origin,userId)
  if kind~="Dodge" or typeof(origin)~="Vector3" or type(userId)~="number" then return end
  if reduced() then return end
  local player=Players:GetPlayerByUserId(userId)
- if not player or player:GetAttribute("AfterimagePass")~=true then return end
+ if not player or not activePass(player,"AfterimagePass") then return end
  local root,viewer=livingRoot(player),livingRoot(localPlayer)
  if not root or not viewer or (viewer.Position-origin).Magnitude>55 or (viewer.Position-root.Position).Magnitude>60 then return end
  clearTrail(player)
- local variant=dodgeVariant(player)
- local record=themedDodge(root,variant);record.variant=variant
- local now=os.clock();record.stopAt=now+.25;record.endAt=now+.44;trails[player]=record
+ if player~=localPlayer then
+  local nearby=0
+  for other in pairs(trails) do if other~=localPlayer then nearby+=1 end end
+  if nearby>=3 then return end
+ elseif sprintRibbon then
+  destroyWake(sprintRibbon);sprintRibbon=nil
+ end
+ local now=os.clock()
+ local record=makeWake(root,dodgeVariant(player),false,now)
+ record.stopAt=now+Config.DodgeDuration
+ record.endAt=record.stopAt+record.trail.Lifetime
+ trails[player]=record
 end)
 
 -- One owner-only effect. Refresh attachment positions at 24 Hz, without
 -- allocating per-frame effects or sending anything over the network.
 local aura,glowVariant
+-- Reuse short gradients across every orbit. The hot edge travels up the
+-- flame and catches the ice facets in sequence, never a full-screen pulse.
+local solarRamp,frostRamp={},{}
+for phase=0,15 do
+ local u=(.5+.5*math.cos(phase*math.pi/8))^2
+ local v=(.5+.5*math.cos((phase-2)*math.pi/8))^2
+ solarRamp[phase]=ColorSequence.new(Color3.fromRGB(255,48+154*u,18+23*u),Color3.fromRGB(255,95+138*v,12+86*v))
+ frostRamp[phase]=ColorSequence.new(Color3.fromRGB(34+34*u,80+152*u,255),Color3.fromRGB(42+180*v,191+62*v,255))
+end
+local scarlet=Color3.fromRGB(224,39,25)
+local cobalt=Color3.fromRGB(44,48,188)
 local function makeAura(root,variant)
  local group={root=root,variant=variant,nextFrame=0,shapes={}}
  local solar=variant==1
- for i=1,(solar and 3 or 5) do
-  local a=point(group,root,"AuraBase",V(0,0,0))
-  local b=point(group,root,"AuraCore",V(0,0,0))
-  local c=point(group,root,"AuraTip",V(0,0,0))
-  table.insert(group.shapes,{a,b,c})
+ -- Three sweeping fire ribbons or six cut crystals. Exactly 24 strokes
+ -- in either silhouette, built once and carried by the moving root.
+ for i=1,(solar and 3 or 6) do
+  local shape={edges={}}
+  table.insert(group.shapes,shape)
+  for j=1,(solar and 9 or 4) do
+   shape[j]=point(group,root,"AuraPoint",V(0,0,0))
+  end
   if solar then
-   stroke(group,"SolarTail",a,b,flame,gold,.015,.17,.25)
-   stroke(group,"SolarFlare",b,c,gold,pearl,.2,.025,.1)
+   -- A broad tapered curl with a brighter folded edge and a loose ember.
+   local widths={.01,.18,.34,.45,.25,.012}
+   for j=1,5 do
+    local beam=stroke(group,j==4 and "SolarFlare" or "SolarSpiral",shape[j],shape[j+1],
+     scarlet,gold,widths[j],widths[j+1],.16)
+    beam.LightEmission=.13
+    shape.edges[j]=beam
+   end
+   stroke(group,"SolarHeart",shape[2],shape[7],gold,pearl,.015,.14,.08)
+   stroke(group,"SolarRim",shape[7],shape[5],pearl,gold,.13,.01,.14)
+   stroke(group,"SolarEmber",shape[8],shape[9],gold,flame,.15,.01,.14)
   else
-   stroke(group,"FrostFacet",a,b,ice,mint,.012,.21,.28)
-   stroke(group,"FrostSpire",b,c,mint,pearl,.21,.006,.12)
+   shape.edges[1]=stroke(group,"FrostFacet",shape[1],shape[2],ice,mint,.018,.36,.15)
+   shape.edges[2]=stroke(group,"FrostSpire",shape[2],shape[3],mint,pearl,.30,.012,.05)
+   stroke(group,"FrostShadow",shape[1],shape[4],cobalt,ice,.02,.28,.25).LightEmission=.06
+   stroke(group,"FrostEdge",shape[4],shape[3],cobalt,mint,.20,.018,.10).LightEmission=.14
   end
  end
  return group
@@ -227,27 +287,51 @@ local function drift(group,now)
  if now<group.nextFrame then return end
  group.nextFrame=now+1/24
  local solar=group.variant==1
+ local phase=math.floor(now*8)%16
+ local palette=solar and solarRamp or frostRamp
  for i,shape in ipairs(group.shapes) do
-  local t=i*math.pi*2/#group.shapes+now*(solar and 1.58 or -.42)
-  local y=-1.1+math.sin(t*2+now)*.36
-  local x,z=math.sin(t),math.cos(t)
+  if phase~=group.phase then
+   for j,beam in ipairs(shape.edges) do
+    beam.Color=palette[(phase+i*5-j*2)%16]
+   end
+  end
+  local t=i*math.pi*2/#group.shapes+now*(solar and 1.55 or -.34)
+  local pulse=math.sin(now*3+i*2.3)
   if solar then
-   shape[1].Position=V(1.52*math.sin(t-.96),y-.42,1.52*math.cos(t-.96))
-   shape[2].Position=V(1.72*x,y,1.72*z)
-   shape[3].Position=V(1.84*math.sin(t+.26),y+.57,1.84*math.cos(t+.26))
+   -- Overlapping turns climb from ankle to shoulder height. Shorten
+   -- the turns crossing the centreline, keeping the aim and face clear.
+   local turn=2.24+.24*pulse
+   local rise=2.59+1.35*math.abs(math.sin(t))+.27*pulse
+   for j=1,6 do
+    local f=(j-1)/5
+    local theta=t-turn*(1-f)
+    local radius=1.32+.76*math.sin(f*2.38)
+    shape[j].Position=V(radius*math.sin(theta),-2.42+rise*f^1.45,radius*math.cos(theta))
+   end
+   shape[7].Position=V(2.32*math.sin(t-turn*.46),-1.92+rise*.48,2.32*math.cos(t-turn*.46))
+   local spark=(now*1.26+i*.37)%1
+   local r=2.12+.36*spark
+   local x,z=math.sin(t-.37),math.cos(t-.37)
+   shape[8].Position=V(r*x,-1.76+2.64*spark,r*z)
+   shape[9].Position=V(r*x+.15*z,-1.42+2.64*spark,r*z-.15*x)
   else
-   shape[1].Position=V(1.47*x,y-.44,1.47*z)
-   shape[2].Position=V(1.61*x,y-.1,1.61*z)
-   shape[3].Position=V(1.79*x,y+.48+(i%2)*.31,1.79*z)
+   local x,z=math.sin(t),math.cos(t)
+   local y=-1.04+.22*pulse
+   local height=.13+.86*(i%2)+.72*math.abs(x)+.25*pulse
+   shape[1].Position=V(1.27*x,-2.33,1.27*z)
+   shape[2].Position=V(1.72*x-.36*z,y,1.72*z+.36*x)
+   shape[3].Position=V(2.39*x+.15*z,height,2.39*z-.15*x)
+   shape[4].Position=V(2.09*x+.36*z,y+.41,2.09*z-.36*x)
   end
  end
+ group.phase=phase
 end
 
 local function updateGlow(viewer,now,quiet)
  local legacy=viewer and localPlayer:GetAttribute("CityGlowPass")==true
  local choice=localPlayer:GetAttribute("KitAura")
  local variant=(choice==1 or choice==2) and choice or 0
- local character=viewer and (legacy or (variant>0 and localPlayer:GetAttribute("AuraCollectionPass")==true)) and localPlayer.Character
+ local character=viewer and (legacy or (variant>0 and activePass(localPlayer,"AuraCollectionPass"))) and localPlayer.Character
  local active=character and variant>0 and not quiet
  if aura and (not active or aura.root~=viewer or aura.variant~=variant) then removeGroup(aura);aura=nil end
  if active then
@@ -288,10 +372,20 @@ local function updatePersonalExtras(viewer)
   local corners=Instance.new("UICorner");corners.CornerRadius=UDim.new(0,8);corners.Parent=label
   plate.Parent=gui;harborBadge=plate
  end
- local ribbonRoot=viewer and not reduced()
-  and localPlayer:GetAttribute("SprintRibbonPass")==true and localPlayer:GetAttribute("Sprinting")==true and viewer
- if sprintRibbon and sprintRibbon.root~=ribbonRoot then destroyTrail(sprintRibbon);sprintRibbon=nil end
- if ribbonRoot and not sprintRibbon then sprintRibbon=makeTrail(ribbonRoot,"SprintRibbon",amber,mint,.24) end
+ -- The current offer is Afterimage. Preserve old Sprint Ribbon access
+ -- separately without unlocking those players' paid dodge effects.
+ local afterimage=activePass(localPlayer,"AfterimagePass")
+ local variant=afterimage and dodgeVariant(localPlayer) or 0
+ local ribbonRoot=viewer and not reduced() and not trails[localPlayer]
+  and (afterimage or localPlayer:GetAttribute("SprintRibbonPass")==true) and localPlayer:GetAttribute("Sprinting")==true and viewer
+ if sprintRibbon and (sprintRibbon.root~=ribbonRoot or sprintRibbon.variant~=variant) then
+  destroyWake(sprintRibbon);sprintRibbon=nil
+ end
+ if ribbonRoot then
+  local now=os.clock()
+  sprintRibbon=sprintRibbon or makeWake(ribbonRoot,variant,true,now)
+  driftWake(sprintRibbon,now)
+ end
 end
 
 local nextTitleUpdate,nextShine=0,0
@@ -302,9 +396,11 @@ local heartbeat=RunService.Heartbeat:Connect(function()
  local viewer=titleViewer
  updateGlow(viewer,now,quiet);updatePersonalExtras(viewer)
  for player,record in pairs(trails) do
-  if not viewer or quiet or livingRoot(player)~=record.root or player:GetAttribute("AfterimagePass")~=true
+  if not viewer or quiet or livingRoot(player)~=record.root or (viewer.Position-record.root.Position).Magnitude>60 or not activePass(player,"AfterimagePass")
     or record.variant~=dodgeVariant(player) or now>=record.endAt then clearTrail(player)
-  elseif now>=record.stopAt and record.trail.Enabled then
+  elseif now<record.stopAt then
+   driftWake(record,now)
+  elseif record.trail.Enabled then
    record.trail.Enabled=false
    if record.tail then record.tail.trail.Enabled=false end
    removeGroup(record.forks);record.forks=nil
@@ -316,11 +412,11 @@ local heartbeat=RunService.Heartbeat:Connect(function()
  end
  local premiumCount=0
  for player,plate in pairs(titles) do
-  local root=player:GetAttribute("EncorePass")==true and livingRoot(player)
+  local root=activePass(player,"EncorePass") and livingRoot(player)
   local group=premium[player]
   if not root or player.Character:FindFirstChild("Head")~=plate.Adornee then clearTitle(player)
   elseif group then
-   if not viewer or group.quiet~=quiet or group.root~=root
+   if not viewer or group.root~=root
     or player:GetAttribute("KitVIP")~=true or (viewer.Position-root.Position).Magnitude>34 then
     removeGroup(group);premium[player]=nil
    elseif player~=localPlayer then premiumCount+=1 end
@@ -337,14 +433,14 @@ local heartbeat=RunService.Heartbeat:Connect(function()
  if now<nextTitleUpdate then return end
  nextTitleUpdate=now+.15
  for _,player in ipairs(Players:GetPlayers()) do
-  local root=player:GetAttribute("EncorePass")==true and livingRoot(player)
+  local root=activePass(player,"EncorePass") and livingRoot(player)
   local head=root and (root.Position-titleViewer.Position).Magnitude<=42 and player.Character:FindFirstChild("Head")
   if not head then clearTitle(player)
   elseif not titles[player] or titles[player].Adornee~=head then clearTitle(player);addTitle(player,head) end
   if viewer and head and not premium[player] and (player==localPlayer or premiumCount<3)
     and player:GetAttribute("KitVIP")==true
     and (viewer.Position-root.Position).Magnitude<=32 then
-   addPremium(player,head,root,quiet)
+   addPremium(player,head,root)
    if player~=localPlayer then premiumCount+=1 end
   end
  end

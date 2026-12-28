@@ -167,6 +167,10 @@ local game={GetService=function(_,name)
 end}
 local workspace=world
 players.LocalPlayer=localPlayer
+local localRig=localPlayer.Character
+local walker=node('BasePart','HumanoidRootPart')
+localRig.FindFirstChild=function(_,key)if key=='HumanoidRootPart' then return walker end end
+localPlayer.GetAttribute=function(self,name)if name=='ScreamLevel' then return self.level end end
 local require=function(module)return module=='BossCatalog' and catalog or P end
 '''
 CLIENT_POST=r'''
@@ -304,6 +308,32 @@ world.CurrentCamera.ViewportSize=Vector2.new(1024,768);render:Fire()
 check(bossName.TextScaled==false,'Desktop retained phone scaling')
 check(bossName.Size==fullNameSize and bossName.Text==fullText and bossBoard.Size[4]==fullSize[4]
  and visibleRow.Position[2]==52 and statusLabel.Position[4]==52,'Full title or layout failed to restore')
+do
+ local spec=catalog.Entries[1]
+ local function walk(distance,level)
+  walker.Position=vector.create(spec.x+distance,(spec.y or 0)+3,spec.z)
+  localPlayer.level=level;render:Fire()
+ end
+ local hint='Metronome\nRewards Lv 10+'
+ walk(spec.radius+16,4)
+ check(bossName.Text==hint and visibleRow.Visible,'No reward threshold before the ring')
+ walk(spec.radius+16,10)
+ check(bossName.Text==fullText,'Eligible player retained reward hint')
+ walk(spec.radius,4)
+ check(bossName.Text==fullText,'Combat title replaced inside ring')
+ walk(spec.radius+1,4)
+ check(bossName.Text==hint,'Missed the last stud before the ring')
+ boss:SetAttribute('BossState','Defeated');render:Fire()
+ check(bossName.Text==fullText and statusLabel.Visible,'Threshold masked respawn countdown')
+ boss:SetAttribute('BossState','Idle')
+ world.CurrentCamera.ViewportSize=Vector2.new(317,568);render:Fire()
+ check(bossName.Text==hint and bossName.TextScaled and bossName.Size[4]>=34
+  and visibleRow.Position[2]>=bossName.Size[4]+4,'Narrow reward hint does not fit above HP')
+ localPlayer.Character=nil;render:Fire()
+ check(bossName.Text=='Metronome · Lv 10','Missing avatar retained reward hint')
+ localPlayer.Character=localRig;walk(spec.radius+16,nil)
+ check(bossName.Text=='Metronome · Lv 10','Assumed player level before replication')
+end
 phone();render:Fire()
 local initial=initialNodes
 folder.ChildAdded:Fire(boss);check(#created==initial+4,'Repeated boss discovery duplicated GUI')
@@ -321,7 +351,9 @@ remove(scene,folder);check(created[initial+9].destroyed,'Folder replacement reta
 add(scene,folder);check(#created==initial+16,'Late encounter folder not attached')
 remove(world,scene);check(created[initial+13].destroyed,'World replacement retained bar')
 add(world,scene);check(#created==initial+20,'New world not attached')
-for _,id in ipairs({"aurelia","typhon"}) do
+for _,spec in ipairs(catalog.Entries) do
+ local id=spec.id
+ if id=="metronome" then continue end
  local arenaBoss=node('Model',id);local arenaCore=node('Part','Core');add(arenaBoss,arenaCore)
  local arenaBoard=node('BillboardGui','BossNameplate')
  arenaBoard.Size={X={Scale=0,Offset=228},Y={Scale=0,Offset=52}};arenaBoard.MaxDistance=90
@@ -332,6 +364,17 @@ for _,id in ipairs({"aurelia","typhon"}) do
  add(folder,arenaBoss)
  check(#created==before+4 and created[before+1].Visible and created[before+3].Size[1]==.5,
    "Arena boss missing its actual health bar: "..id)
+ localPlayer.level=spec.level-1
+ walker.Position=vector.create(spec.x,(spec.y or 0)+3,spec.z-spec.radius-8)
+ render:Fire()
+ check(arenaName.Text==spec.shortName..'\nRewards Lv '..spec.level..'+','Wrong approach threshold for '..id)
+ localPlayer.level=spec.level;render:Fire()
+ check(arenaName.Text==spec.shortName..' · Lv '..spec.level,'Leveled avatar retained hint for '..id)
+ localPlayer.level=1
+ walker.Position=vector.create(spec.x,(spec.y or 0)+34,spec.z-spec.radius-8)
+ render:Fire()
+ check(arenaName.Text==spec.shortName..' · Lv '..spec.level,'Hint leaked to another elevation for '..id)
+ localPlayer.level=nil
  remove(folder,arenaBoss)
  check(created[before+1].destroyed,'Arena boss removal retained health bar')
 end
@@ -360,7 +403,10 @@ def run(source,negative=False,client=CLIENT,expected=None):
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');a=p.parse_args();s=SOURCE.read_text();run(s)
  if a.negative_controls:
-  run(s,True,CLIENT.replace('record.view.Fit(camera)',''),expected='Clipped boss name was not pulled into view')
+  run(s,True,CLIENT.replace('record.view.Fit(camera,rewardHint(record.approach,position,level))',''),expected='Clipped boss name was not pulled into view')
+  run(s,True,CLIENT.replace('level>=spec.level','level>spec.level'),expected='Eligible player retained reward hint')
+  run(s,True,CLIENT.replace('squared>spec.radius^2','squared>=spec.radius^2'),expected='Combat title replaced inside ring')
+  run(s.replace('hint and 44 or 32','32'),True,expected='Narrow reward hint does not fit above HP')
   run(s.replace('math.max(0,gap*.115-5)','gap*.5'),True,expected='Desktop plate crosses the Captain hat')
   run(s.replace('    if visible then','    if true then'),True,expected='Offscreen boss pinned to viewport')
   run(s,True,CLIENT.replace('bossTitles[spec.id]=(', 'bossTitles[spec.id]=spec.id~="aurelia" and (',1),

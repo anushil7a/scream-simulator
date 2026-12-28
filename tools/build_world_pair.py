@@ -21,25 +21,31 @@ HALL_ID = 129633453937072
 ARCHIVED_PLACE_IDS = {90337242377543, 122465114514497}
 PROTECTED_IDS = ARCHIVED_PLACE_IDS | {UNIVERSE_ID, HALL_ID, 115277690549844, 10769005350, 10767534975}
 QA_STORE = "ScreamSimulator_IsolatedQA_v1"
+DEC14_UNIVERSE = 10787608691
+DEC14_START = 113152333117169
+DEC14_CHILD = 140676738075387
 
 
 def isolated_targets(child, verification):
     record = json.loads(verification.read_text(encoding="utf-8-sig"))
     if not isinstance(record, dict):
         raise ValueError("Expected an isolated universe membership record.")
-    universe, hall, places = (record.get(key) for key in ("universeId", "rootPlaceId", "placeIds"))
+    universe, start, places = (record.get(key) for key in ("universeId", "rootPlaceId", "placeIds"))
     if not isinstance(places, list) or not all(type(n) is int and 0 < n < 2**53
-                                              for n in (universe, hall, child, *places)):
+                                              for n in (universe, start, child, *places)):
         raise ValueError("Isolated targets and all listed places must be positive integer IDs.")
-    if PROTECTED_IDS.intersection((universe, hall, child, *places)):
+    if PROTECTED_IDS.intersection((universe, start, child, *places)):
         raise ValueError("Isolated verification contains a protected universe or place ID.")
-    if hall == child or universe in places or not {hall, child} <= set(places):
+    if start == child or universe in places or not {start, child} <= set(places):
         raise ValueError("Isolated verification must list distinct Hall and Overworld places.")
-    return universe, hall
+    if universe == DEC14_UNIVERSE or {start, child, *places} & {DEC14_START, DEC14_CHILD}:
+        if (universe, start, child) != (DEC14_UNIVERSE, DEC14_START, DEC14_CHILD):
+            raise ValueError("Private Dec 14 requires its verified root and child in that order.")
+    return universe, start
 
 
 def confirmed_overworld(place_id, verification_path):
-    if type(place_id) is not int or not 0 < place_id < 2**53 or place_id in ARCHIVED_PLACE_IDS | {HALL_ID}:
+    if type(place_id) is not int or not 0 < place_id < 2**53 or place_id in ARCHIVED_PLACE_IDS | {HALL_ID, DEC14_START, DEC14_CHILD}:
         raise ValueError("Use the distinct child Overworld place ID in the approved private universe.")
     record = json.loads(verification_path.read_text(encoding="utf-8-sig"))
     if not isinstance(record, dict) or record.get("universeId") != UNIVERSE_ID or record.get("rootPlaceId") != HALL_ID:
@@ -181,20 +187,24 @@ def matches_fields(record, expected):
     )
 
 
-def build_pair(output, overworld_id=None, verification=None, *, isolated=False, tester_code_file=None):
-    if (overworld_id is None) != (verification is None):
-        raise ValueError("A release requires the Overworld place ID and saved universe verification.")
-    release = overworld_id is not None
+def build_pair(output, child_id=None, verification=None, *, isolated=False, tester_code_file=None):
+    if (child_id is None) != (verification is None):
+        raise ValueError("A release requires the child place ID and saved universe verification.")
+    release = child_id is not None
     if isolated:
         if not release:
             raise ValueError("An isolated test requires the child place ID and saved universe verification.")
-        universe, hall_id = isolated_targets(overworld_id, verification)
+        universe, start_id = isolated_targets(child_id, verification)
         mode, suffix = "isolated-test", "IsolatedTest"
     else:
-        overworld_id = confirmed_overworld(overworld_id, verification) if release else 0
-        universe, hall_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
+        child_id = confirmed_overworld(child_id, verification) if release else 0
+        universe, start_id = (UNIVERSE_ID, HALL_ID) if release else (0, 0)
         mode = "private-release" if release else "local-rehearsal"
         suffix = "PrivateRelease" if release else "LocalRehearsal"
+    # The platform loads the root place directly. Assign roles before staging
+    # so every executable guard and both travel destinations agree at join.
+    overworld_first = universe == DEC14_UNIVERSE
+    hall_id, overworld_id = (child_id, start_id) if overworld_first else (start_id, child_id)
     code = None
     if tester_code_file is not None:
         if (universe, hall_id, overworld_id) not in (
@@ -233,8 +243,10 @@ def build_pair(output, overworld_id=None, verification=None, *, isolated=False, 
 
         sha = source_digest(snapshot)
         destination = output / f"{mode}-{sha[:12]}"
-        header = {"mode": mode, "universeId": universe, "rootPlaceId": hall_id,
+        header = {"mode": mode, "universeId": universe, "rootPlaceId": start_id,
                   "persistentProfiles": release, "sourceSha256": sha}
+        if overworld_first:
+            header["startRole"] = "Overworld"
         if destination.exists():
             manifest = json.loads((destination / "pair.json").read_text(encoding="utf-8"))
             if not matches_fields(manifest, header):
@@ -267,7 +279,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--release", type=int, metavar="OVERWORLD_PLACE_ID")
-    target.add_argument("--isolated-test", type=int, metavar="OVERWORLD_PLACE_ID")
+    target.add_argument("--isolated-test", type=int, metavar="CHILD_PLACE_ID",
+                        help="Verified child place. Private Dec 14 starts in the Overworld and uses the Hall as its child.")
     parser.add_argument("--verified-places", type=Path, help="Saved verified universeId, rootPlaceId and placeIds JSON")
     parser.add_argument("--output", type=Path, default=ROOT / "build/world-pair")
     parser.add_argument("--tester-code-file", type=Path, help="Opt in to tester access with a private code outside Git")

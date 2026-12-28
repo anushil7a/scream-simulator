@@ -201,6 +201,50 @@ local claimFactory=luau.load(fs.readFile("staging/master-overworld/DailySignalCl
  end},require=function(ref) assert(ref==daily);return ref end},
 })()
 local claim=claimFactory(sessions,function()return false end,function()end,xp,true)
+-- Replay the same free account events from the first Overworld visit.
+-- Keep purchase order fixed even when the second item becomes affordable early.
+local function firstVisit(beach)
+ local p,d=player(false,false,false)
+ p.SetAttribute=function()end
+ sessions[p].canSave=true
+ claim(p,1)
+ local rookie=training.Tiers[1]
+ local function win(at)
+  local life={}
+  p.time=at
+  record(life,p,rookie.health,rookie.health,at)
+  ko(life,p,rookie.level,rookie.health,rookie.xp,at,nil,rookie)
+ end
+ local function reward(q) coins(p,q.coins);xp(p,q.xp) end
+ win(191)
+ assert(d.coins==35 and d.coins+beach.coins<gear.Get("Megaphone").price)
+ reward(config.GetQuest("garden"))
+ assert(d.coins==115 and gear.Act(d,"Megaphone","buy"))
+ for _,at in {410,444,562} do win(at) end
+ assert(d.level==5 and d.xp==23 and d.coins==30)
+ reward(beach)
+ local beachXP,beachCoins=d.xp,d.coins
+ reward(config.GetQuest("sprint"))
+ coins(p,50) -- Nick discovery only. The observed challenge timed out.
+ local affordable,unlock
+ for i,at in {1240,1352,1589,1670,1739,1816,1851,1924} do
+  win(at)
+  if d.coins>=gear.Get("MicroSpeaker").price then affordable=affordable or i+4 end
+  if i==4 then assert(gear.Act(d,"MicroSpeaker","buy")) end
+  if d.level>=10 then unlock=unlock or i+4 end
+ end
+ assert(d.level>=10,"Metronome reward unavailable")
+ reward(roster[1])
+ print("First visit beach XP and wallet, second item KO, L10 KO, final level/XP/coins",
+  beachXP,beachCoins,affordable,unlock,d.level,d.xp,d.coins)
+ return affordable,unlock,d
+end
+local oldBuy,oldTier,oldProfile=firstVisit({xp=100,coins=50})
+assert(oldBuy==8 and oldTier==12 and oldProfile.level==10 and oldProfile.xp==163 and oldProfile.coins==55)
+local buy,tier,firstProfile=firstVisit(config.GetQuest("beach"))
+assert(buy==6 and tier==oldTier and firstProfile.coins==65,"First-run beach payout drift")
+assert(firstProfile.level==11 and firstProfile.xp==1,"Changed unlock or downstream challenge payout")
+
 -- Uninterrupted open ground with full charge at departure. Walk during
 -- sprint recovery. Board only for land trips after a break from combat.
 local function travel(studs,offer)

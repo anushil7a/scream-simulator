@@ -1,5 +1,41 @@
 # Scream Simulator development roadmap
 
+### December 28 · Sound design and Academy water
+
+Rehearsal `d934a9f526fe` adds level-specific beam envelopes, distance weighting, softer movement and navigation cues, board and landing detail, foreground boss warnings and revised spatial ambience. Menu clicks can be toggled per visit. [Action cues](FEEDBACK_AUDIO.md) and [boss audio](BOSS_AUDIO_REVIEW.md) use existing assets by default. New offline WAVs are for temporary Studio audition only. No upload or publication.
+
+The Academy now uses native terrain water in both bowls and four diagonal outlets. Both earlier colored discs are invisible. The raised limestone rim supports the player. The server probe checked water, foam clearance and dry edges. The game passed full verification and the 19 additional offline suites. Studio audio review included scripted casts and boss timings plus real local input. Test listening on phones and headphones with real voice and multiplayer before release.
+
+### December 28 · Offline audio tools
+
+The [tool registry](../TOOL_REGISTRY.md) and project audio skills now route local sound work through the verified kit and live Roblox documentation. The isolated instrument, silent control and processing chain passed a 48 kHz stereo check. The next game-audio pass needs actual Studio listening and matched captures. No game audio, places or service settings changed during setup.
+
+### December 28 · First-visit follow-up
+
+Local pair `629e67104d34`. Missing or denied microphone input offers an optional Mar guide. Muting, a normal connection delay and live quest choices keep their own state. Gear previews compare the last usable input or a labeled demo against the power cap. Walk-up boss labels show the level for rewards. Nick's gates have a scoring outline, soft-shot target and cone guidance. Retry at the court using the tracker or R. It starts the entire task again. Beach cleanup now awards 130 XP and 60 coins on its one claim.
+
+A Studio walk down the arena stands exposed a second drop at (−346, 279). The staged island now supports a 44 × 21 stud turn onto the boardwalk. The rebuilt Overworld reached the first bottle from the top tier in 33 seconds with an automated walker. Input and reward checks use simulations. Next compare the optional quest route, court shots and rewards with first-time human players using physical mics, phones and controllers. Private Dec 14 is unchanged.
+
+### December 28 · Overworld entry, movement, equipment and encounters
+
+Local rehearsal `a8b23149dad7` and the offline Dec 14 package `a73cd36e5bca` build on `a7496fa` plus the owner trial work. The [new role assignment](RELEASE_HANDOFF.md#private-dec-14--overworld-first) starts in Nexus City. The private Roblox game still runs the previous Hall-first version. Both owner toggles preserve the original save. Do not interchange package files from earlier releases.
+
+* Sprint movement carries through the dodge. Freerunner adds one extra dodge charge and one airborne jump per landing. Check pursuit across real connections before balancing paid mobility. The Hall blocks entry to the cyan apron while in combat. The portal has no channel countdown after combat clears.
+* The first three quick slots hold owned gear and the Echo Board for the current visit. Use 1–3, tap an available slot or select with D-pad left. Change assignments under Gear. The Hall does not allow boarding.
+* Animated-mouth tracking preserves the server endpoint. Seven new boss patterns bring the total to 21. Revised [boss audio](BOSS_AUDIO_REVIEW.md) accompanies the new windups. Menu clicks are silent. Both maps play the same existing backup track until the original per-world audio IDs are available.
+* Four scaled market kiosks, moving spillways, coastal ridges, stage and gallery dressing, seven boss models, six equipment designs and resident profiles were reviewed in local Studio. Weathering, movement silhouettes and bright effects still need physical-device performance and accessibility checks.
+* Verification passed 371 commands against 644 unchanged inputs, plus 19 Lune suites. Local Studio used scripted inputs and a simulated mic signal. No hosted play, deployment, purchase or push in this pass. Next review the first-visit pacing, objective guidance and real-client round trip.
+
+#### First visit following the changes
+
+A fresh zero-ID Studio profile with simulated voice, no owner or pass benefits and ordinary earned coins reached Echo Pop at level 10 after three quests and twelve Rookie wins. Whispering Metronome fell in four casts with 26 HP remaining. The server paid 100 XP and 35 coins. The run included six training knockouts and a timeout on Nick’s gates. Review the opening without a mic, fallback wayfinding at the arena, shot guidance and the coin gap between short tasks and combat before adjusting the economy. Session time includes automation delays. This is one scripted run.
+
+### December 27 · Private Dec 14 deployment
+
+Published both private places from `a7496fa` plus the temporary pass testing changes, isolated pair `c2e67149dcf0`. The hosted script checksums matched on reopen. Both destinations, owner-only Test Tools, isolated progress and disabled checkout were verified. Studio automatically migrated legacy lighting. Permission warnings referenced the unused legacy fountain template.
+
+In a solo visit with flight off, open Test Tools and switch **Test 11 Passes** on. Open Passes to select effects. Turning the switch off restores actual entitlements. Rejoin to resume normal saves. Start a new trial after changing worlds. Studio rehearsal `4c156a09d324` confirmed 11 effective benefits on and zero simulated benefits off in both places. The full suite passed 367 commands. Next verify player arrival in both directions and real ownership in a fresh Roblox client.
+
 ### December 27 · Specialist review of both worlds
 
 Reviewed all 33 areas in [development skills](DEVELOPMENT_SKILLS.md) with the 19 supporting guides. Local rehearsal `1508c1cf34e2` builds on `16fdf8d`. Both worlds ran in Studio. Verification passed 367 commands with 635 unchanged inputs. [The optional Lune runner](../tests/verify_lune.py) also passed 18 suites against the matching zero-ID pair. Run it with `python -I -B tests/verify_lune.py --pair <local-rehearsal-directory>` after building both worlds.

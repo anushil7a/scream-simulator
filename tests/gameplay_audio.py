@@ -94,6 +94,16 @@ local suppressed=Audio.new();suppressed:SetContext(false,true);before=#nodes;loa
 check(#nodes==before and not suppressed:Play("Hit",30),"Late preload played during calibration")
 suppressed:SetContext(false,false);check(suppressed:Play("Hit",31),"Calibrated preload could not serve a fresh request")
 suppressed:Destroy()
+local custom=Audio.new()
+loadJobs()
+for i,kind in {"BoardMount","BoardStow","Rise","Land","Sprint","SelfDodge","Receipt","DailyClaim","LevelUp","DoubleJump"} do
+ local count=#nodes
+ check(custom:Play(kind,31+i),"Custom action unavailable: "..kind)
+ custom:Step(31+i+.11,.11)
+ local s=nodes[#nodes]
+ check(#nodes==count+1 and s.SoundId=="rbxassetid://123" and s.PlaybackSpeed==1 and s.TimePosition==nil,"Fallback treatment leaked to uploaded "..kind)
+end
+custom:Destroy()
 settings.Asset=function(kind)
  if kind=="Hit" then return settings.Fallbacks.Hit.Asset end
 end
@@ -121,37 +131,16 @@ check(not ignition:Play("Launch",52),"Muted ignition played")
 ignition:Destroy()
 local interaction=Audio.new()
 interaction:SetContext(true,false,true)
-check(interaction:Play("MenuClick",60),"Packaged menu cue did not play without a mic")
-local click=nodes[#nodes]
-check(click.SoundId==settings.Fallbacks.MenuClick.Asset and click.SoundGroup and click.Parent==soundService
- and click.PlaybackSpeed==1.46 and click.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.17,"Menu cue escaped the quiet local mix")
+local liveNodes=#nodes
+for _,kind in {"MenuClick","MenuOpen","MenuClose","MenuTab","DailyOpen"} do
+ check(not settings.Cues[kind] and not settings.Fallbacks[kind] and not interaction:Play(kind,60) and #nodes==liveNodes,"Retired UI sound still available: "..kind)
+end
 check(interaction:ObserveReceipt("bossReceipt","Boss reward",60.02),"Confirmed receipt did not play")
 local receipt=nodes[#nodes]
 check(receipt.PlaybackSpeed==.88 and receipt.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,"Receipt was indistinct or escaped the shared mix")
 interaction:SetEnabled(false)
-check(click.stops==1 and receipt.stops==1,"Gameplay mute left an interaction cue playing")
+check(receipt.stops==1,"Gameplay mute left an interaction cue playing")
 interaction:SetEnabled(true)
-local pitches={[click.PlaybackSpeed]=true}
-for i,kind in ipairs({"MenuOpen","MenuClose","MenuTab"}) do
- local now=61+i
- check(interaction:Play(kind,now),"Missing navigation sound "..kind)
- local sound=nodes[#nodes]
- check(not pitches[sound.PlaybackSpeed] and sound.SoundId==click.SoundId and sound.volumeAtPlay>0 and sound.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*.21,"Navigation sound repeated or exceeded voice budget")
- local pitch=sound.PlaybackSpeed
- pitches[pitch]=true
- interaction:Step(now+.05,.05)
- check((kind=="MenuOpen" and sound.PlaybackSpeed>pitch or kind~="MenuOpen" and sound.PlaybackSpeed<pitch) and sound.plays==1,"Directional pitch bend missing")
- check(not interaction:Play("MenuClick",now+.03),"Shared navigation cooldown bypassed")
- interaction:Step(now+.25,.25)
- check(sound.stops==1,"Navigation tail outlived cooldown")
-end
-check(interaction:Play("MenuOpen",65),"Opening cue unavailable")
-check(not interaction:Play("MenuTab",65.03),"Rapid tab bypassed opening cooldown")
-check(interaction:Play("MenuTab",65.23),"Tab did not recover after opening cooldown")
-check(interaction:Play("DailyOpen",65.24),"Recent click swallowed Daily")
-local gift=nodes[#nodes]
-interaction:Step(65.35,.11)
-check(gift.PlaybackSpeed==1.79 and gift.plays==1 and gift.Volume>0,"Daily lost its soft rising cue")
 check(interaction:Play("DailyClaim",66),"Daily confirmation silent without microphone")
 check(interaction:Play("Dodge",66,12),"Remote roll suppressed without microphone")
 check(interaction:Play("SelfDodge",66.01),"Other player swallowed my dodge")
@@ -168,6 +157,39 @@ interaction:SetContext(false,false,true)
 interaction:SetEnabled(false)
 check(not interaction:Play("MenuClose",67) and not interaction:Play("DailyOpen",67) and not interaction:Play("SelfDodge",67),"Mute allowed feedback")
 interaction:Destroy()
+local tactile=Audio.new()
+tactile:SetContext(false,false,true)
+check(tactile:Play("BoardMount",80),"Missing mount")
+local mount,accent=nodes[#nodes],nodes[#nodes-1]
+check(accent.Name=="GameplayBoardMountAccent" and accent.plays==0 and mount.TimePosition==1.23,"Unexpected mount onset")
+tactile:Step(80.085,.085)
+check(mount.PlaybackSpeed>.58 and accent.plays==1 and accent.SoundGroup==mount.SoundGroup,"Mount layers lost sweep or offset")
+check(accent.totalAtPlay<=settings.TotalVolume+.00001,"Layer exceeded gain ceiling")
+for _,kind in {"Sprint","LandSoft","BoardCruise","Dodge","DoubleJump"} do
+ check(tactile:Play(kind,80.09,11),"Layer blocked "..kind)
+end
+check(accent.destroys==1 and accent.stops==1 and #tactile.entries==6,"Accent occupied a required slot")
+local function voiceCount()
+ local count,sum=0,0
+ for _,node in nodes do if node.playing then count+=1;sum+=node.Volume end end
+ return count,sum
+end
+local n,total=voiceCount()
+check(n==settings.Limit and total<=settings.TotalVolume+.00001,"Six-source gain or concurrency violated")
+tactile:SetContext(true,false,true)
+tactile:Step(80.1,.01)
+n,total=voiceCount()
+check(n==settings.Limit and total<=settings.TotalVolume*settings.VoiceDuck+.00001,"Crowded actions masked speech")
+tactile:SetContext(false,true,true)
+check(voiceCount()==0,"Muted mount or accent still playing")
+tactile:SetContext(false,false,false)
+check(tactile:Play("Hit",81),"Hit missing")
+local pitch=nodes[#nodes].PlaybackSpeed
+check(tactile:Play("Hit",81.25) and pitch~=nodes[#nodes].PlaybackSpeed,"Hit repeated identically")
+local body=nodes[#nodes-1]
+tactile:Step(81.38,.13)
+check(body.plays==0 and body.destroys==1,"Stalled frame replayed stale impact")
+tactile:Destroy()
 local tier=Audio.new()
 tier:SetContext(false,false,true)
 check(not tier:ObserveLevel(9,false,70),'Profile played an unlock')
@@ -254,7 +276,7 @@ change("Sprinting",true);change("Sprinting",false)
 for _,key in {"TestFlight","EchoBoardRiding"} do
  change(key,true);change(key,true);change(key,false)
 end
-assert(table.concat(heard,",")=="Sprint,Takeoff,Touchdown,Takeoff,Touchdown","Incorrect movement cue dispatch")
+assert(table.concat(heard,",")=="Sprint,Takeoff,Touchdown,BoardMount,BoardStow","Incorrect movement cue dispatch")
 table.clear(heard)
 buttonFeedback.play("ClaimDailySignal")
 change("StagedDailySignalDay",39)
@@ -262,10 +284,70 @@ buttonFeedback.play("ClaimDailySignal")
 now+=6;change("StagedDailySignalDay",40)
 buttonFeedback.play("ClaimDailySignal")
 change("StagedDailySignalDay",40);change("StagedDailySignalDay",40)
-assert(table.concat(heard,",")=="MenuClick,MenuClick,MenuClick,DailyClaim","Stale or duplicate daily confirmation")
+assert(table.concat(heard,",")=="DailyClaim","Stale or duplicate daily confirmation")
 print("PASS simulated action and claim transitions, no login or stale claim cues")
 '''
 with tempfile.TemporaryDirectory() as directory:
     path=Path(directory)/'actual_events.luau'
     path.write_text(events,encoding='utf-8')
+    subprocess.run(['luau',str(path)],cwd=root,check=True)
+
+# No hardware or Roblox audio. Simulated kinematics and native sound state.
+assert 'gameplayAudio:ObserveMotion(' in client
+assert 'root:SetAttribute("ExtraJumpAt",started)' in (root/'src/StarterPlayer/StarterPlayerScripts/DodgeDrive.client.luau').read_text()
+observer=(root/'src/StarterPlayer/StarterPlayerScripts/CueAudioMix.luau').read_text()
+movement=r'''
+local Enum={Material={Air=0,Grass=1,Sand=2,Ground=3}}
+local Mix=(function()
+'''+observer+r'''
+end)()
+local heard,now,board,flight={},0,false,false
+local m=Mix.new({},nil,nil,nil)
+function m:Play(kind,time)assert(time==now);table.insert(heard,kind);return true end
+local actor,h={},{}
+local native={IsPlaying=false,IsA=function(_,kind)return kind=="AudioPlayer" end}
+local root={GetAttribute=function(self,k)assert(k=="ExtraJumpAt");return self.bonus end,
+ FindFirstChild=function(_,k)assert(k=="Landing");return native end}
+local function step(dt,floor,vy,vx)
+ now+=dt;h.FloorMaterial=floor;root.AssemblyLinearVelocity={X=vx or 0,Y=vy,Z=0}
+ m:ObserveMotion(actor,h,root,board,flight,now)
+end
+local n=0
+local function expect(value)
+ local result=table.concat(heard,",")
+ assert(result==value,"Expected "..value.." got "..result)
+ table.clear(heard);n+=1
+end
+step(.02,0,-57);step(.18,4,0);step(.016,4,0)
+expect("") -- joining while descending
+local function jump(material,fall,extra)
+ step(.02,0,48);step(.08,0,32)
+ if extra then root.bonus=now;step(.04,0,45);step(.02,0,43) end
+ step(.15,0,-3);step(.12,0,-fall);step(.05,material,0);step(.02,material,0)
+end
+jump(4,43,true);expect("Rise,DoubleJump,Land")
+jump(1,37);expect("Rise,LandSoft")
+jump(2,37);expect("Rise,LandSoft")
+jump(4,75);expect("Rise,LandHard")
+native.IsPlaying=true;jump(4,75);expect("Rise")
+native.IsPlaying=false;jump(4,12);expect("Rise")
+step(.02,0,-8);step(.06,4,0);step(.02,4,0);expect("")
+step(.02,0,-44);step(.18,4,0);step(.2,4,0);expect("")
+step(.02,0,38);actor={};step(.1,0,21);step(.1,4,0);expect("")
+board=true;step(.02,4,0,42)
+for i=1,60 do step(.02,4,0,64+(i%3)) end
+expect("BoardCruise")
+step(.1,4,0,22);step(.1,4,0,69);expect("BoardCruise")
+board=false;flight=true;jump(4,76,true);expect("")
+m:SetEnabled(false);flight=false;jump(4,76,true);expect("")
+m:SetEnabled(true);step(.02,4,0);expect("")
+m:SetContext(false,true);jump(4,76);expect("")
+m:SetContext(false,false);step(.02,4,0)
+step(.02,0,-13);step(.15,0,-56);step(.02,4,0);step(.02,4,0);expect("Land")
+m:Destroy();jump(4,75);expect("")
+print("PASS",n,"actual movement and board transitions with synthetic timing")
+'''
+with tempfile.TemporaryDirectory() as directory:
+    path=Path(directory)/'movement_events.luau'
+    path.write_text(movement,encoding='utf-8')
     subprocess.run(['luau',str(path)],cwd=root,check=True)

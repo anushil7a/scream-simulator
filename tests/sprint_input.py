@@ -172,13 +172,13 @@ GuiService.SelectedObject=nil
 
 press(keys.ButtonY);press(keys.ButtonR1);press(keys.ButtonL1);press(keys.ButtonL2)
 check(table.concat(actions,',')=='menu,voice,dodge,talk','Controller actions were not dispatched')
-check(menuCues==1,'Controller menu did not request a single cue')
+check(menuCues==0,'Controller menu played a click')
 press(keys.B,keyboard);press(keys.M,keyboard)
-check(menuCues==3 and actions[#actions-1]=='menu' and actions[#actions]=='Map','Keyboard navigation missed its menu cues')
+check(menuCues==0 and actions[#actions-1]=='menu' and actions[#actions]=='Map','Keyboard navigation failed or played a click')
 academy.hideMap=true;press(keys.M,keyboard);academy.hideMap=false
-check(menuCues==3,'Unavailable map shortcut played navigation feedback')
+check(menuCues==0,'Unavailable map shortcut played navigation feedback')
 failMenuCue=true;press(keys.B,keyboard);failMenuCue=false
-check(menuCues==3 and actions[#actions]=='menu','Missing audio broke keyboard navigation')
+check(menuCues==0 and actions[#actions]=='menu','Missing audio broke keyboard navigation')
 check(sustainedControl.armed,'Controller did not arm the voice double')
 disconnected(secondary);check(sustainedControl.armed,'An unrelated controller disarmed voice')
 disconnected(primary);check(not sustainedControl.armed,'Arming controller disconnect left voice armed')

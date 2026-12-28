@@ -12,17 +12,19 @@ task.spawn(function()
   check(Entitlements.HasStudioMovement(p) and Entitlements.HasMovement(p),"Test entitlement missing")
   check(Entitlements.CanUseMovement(p,Vector3.new(-600,4,210)),"Safe movement unavailable")
   check(Entitlements.CanUseMovement(p,Vector3.new(0,4,0)),"Premium movement missing in arena")
-  dev(p,"Hub");s.nextDodge=0;s.nextEvasion=0
+  dev(p,"Hub");s.nextDodge=0;s.baseDodgeReady=0;s.extraDodgeReady=0
   task.wait(.4)
   -- Same-tick injection: the real client correctly reports its unavailable mic.
   s.micReady=true;dodge(p)
-  check(not s.premiumRoll and math.abs(s.nextDodge-s.lastDodge-Config.DodgeDuration)<.001,"First dodge lost evasion or quick recovery")
-  local deadline=s.nextEvasion
+  check(math.abs(s.nextDodge-s.lastDodge-Config.DodgeDuration)<.001,"First dodge lost evasion or quick recovery")
+  local deadline=s.baseDodgeReady
   task.wait(Config.DodgeDuration+.1)
   dev(p,"Arena");task.wait(.35)
   dodge(p)
-  check(s.premiumRoll and math.abs(s.nextDodge-s.lastDodge-Config.DodgeDuration)<.001,"Fast roll unavailable in arena")
-  check(s.nextEvasion==deadline and deadline>os.clock(),"Roll added extra evasion")
+  check(s.extraDodgeReady==s.lastDodge+Config.DodgeCooldown and s.nextDodge==deadline,"Second dodge unavailable in arena")
+  check(s.baseDodgeReady==deadline and deadline>os.clock() and s.dodgingUntil>os.clock(),"Second dodge missed its evade")
+  local started=s.lastDodge;task.wait(Config.DodgeDuration+.1);dodge(p)
+  check(s.lastDodge==started,"Third dodge available too early")
   dev(p,"StudioMovement")
   check(not Entitlements.HasMovement(p),"Test entitlement did not clear")
  end,debug.traceback)

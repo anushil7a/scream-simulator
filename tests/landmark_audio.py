@@ -28,7 +28,14 @@ local function scenario(hall,delay)
  local Instance={}
  function Instance.new(kind)
   local obj={ClassName=kind,IsLoaded=true,plays=0}
-  function obj:Play() assert(not self.Parent.dead);self.plays+=1 end
+  function obj:Play()
+   assert(not self.Parent.dead);self.plays+=1
+   if self.Name=="SpillwayDrops" then
+    assert(self.Volume==0 and self.TimePosition>=1.02 and self.TimePosition<=1.16,"splash transient escaped")
+    assert(self.PlaybackSpeed>=1.05 and self.PlaybackSpeed<=1.38,"water tail speed")
+   end
+  end
+  function obj:Stop() assert(self.Volume==0,"hard cut") end
   function obj:Destroy()self.dead=true;self.Parent=nil end
   table.insert(objects,obj)
   return obj
@@ -80,7 +87,7 @@ local function scenario(hall,delay)
  step(.2)
  local first=live()[1]
  assert(first.Parent.Parent==near and first.Parent.Position.Y==(hall and 0 or 15))
- assert(first.RollOffMode=="3d" and first.RollOffMinDistance==10 and first.RollOffMaxDistance==(hall and 37 or 48))
+ assert(first.RollOffMode=="3d" and first.RollOffMinDistance==(hall and 20 or 10) and first.RollOffMaxDistance==(hall and 64 or 48))
  if hall then
   assert(first.SoundId=="rbxasset://sounds/action_falling.ogg" and first.Looped and first.plays==1)
   local base=first.Volume
@@ -88,8 +95,18 @@ local function scenario(hall,delay)
   assert(math.abs(first.Volume-base*.42)<1e-5,"voice duck")
   player.BossAudioVoiceActive=false;player.SustainedActive=true;step(.25)
   assert(math.abs(first.Volume-base*.42)<1e-5,"sustained duck")
-  player.SustainedActive=false;step(.25)
-  assert(first.Volume==base and first.plays==1,"loop restarted")
+  player.SustainedActive=false;step(.18)
+  assert(math.abs(first.Volume-base*.42)<1e-5,"voice gap pumping")
+  player.HallCombatLock=true;step(.25)
+  assert(math.abs(first.Volume-base*.24)<1e-5,"combat cabinet gain")
+  player.HallCombatLock=false
+  for _=1,50 do step(.1) end
+  assert(math.abs(first.Volume-base)<1e-5 and first.plays==1,"loop restarted")
+  near.Position=vector.create(28,5,layout.HallEntry.z-27)
+  player.Character.HumanoidRootPart.Position=vector.create(0,3,layout.HallEntry.z)
+  step(.2);assert(live()[1]==first,"Hall entry cabinet unavailable")
+  player.Character.HumanoidRootPart.Position=vector.zero
+  near.Position=vector.create(5,0,0)
   add(19,3);add(12,6);step(.2)
   local current=live()
   assert(#current==2 and current[2].Parent.Parent.Position.X==12,"wrong nearest pair")
@@ -102,10 +119,57 @@ local function scenario(hall,delay)
   add(8,3);step(.2)
   local pair=live()
   assert(#pair==2 and pair[1].Volume+pair[2].Volume<=.08,"stacking mooring voices")
+  local creaks=pair[1].plays+pair[2].plays
+  for _=1,36 do step(.1) end
+  assert(pair[1].plays+pair[2].plays==creaks,"paired moorings sound too close together")
   group.Volume=0;step(.02);assert(#live()==0 and group.Volume==0,"city mute")
   group.Volume=.32;step(.2);assert(live()[1].SoundGroup==group)
   audio.CityAmbience=nil;step(.02);assert(#live()==0,"orphaned city mixer")
   audio.CityAmbience=group;step(.2)
+  -- The working fountain owns a continuous bed and one quiet detail.
+  local pool=vector.create(-300,34,-300)
+  local function waterPart(x)
+   local p={Name="Water landing ripple",Position=pool+vector.create(x,0,0)}
+   p.IsA=near.IsA;p.IsDescendantOf=near.IsDescendantOf
+   return p
+  end
+  local outlets={waterPart(8),waterPart(-8),waterPart(12),waterPart(-12)}
+  world.FountainWater=waterPart(0)
+  world.FountainWater.Name="FountainWater"
+  player.Character.HumanoidRootPart.Position=pool
+  step(.2);assert(#live()==0,"water sound without spillways")
+  world.MasterOverworld={FindFirstChild=find,NexusCity={FindFirstChild=find,AcademySpillways={GetChildren=function()return outlets end}}}
+  step(.2)
+  local water=live();assert(#water==2,"missing fountain")
+  local bed,drops=water[1],water[2]
+  assert(bed.Name=="FountainFlow" and bed.Looped and bed.SoundId=="rbxasset://sounds/action_falling.ogg")
+  assert(drops.Name=="SpillwayDrops" and not drops.Looped and drops.SoundId=="rbxasset://sounds/impact_water.mp3")
+  local plays,last=0,-1000
+  for i=1,900 do
+   step(1/60)
+   for _,v in water do
+    assert(v.SoundGroup==group and v.Parent.Position==vector.zero and not v.Parent.dead and v.Volume>=0)
+   end
+   assert(bed.plays==1 and bed.Volume<=.115001 and drops.Volume<=.011001,"water budget")
+   if i>60 then assert(bed.Volume>.114,"pulsing bed") end
+   if drops.plays~=plays then
+    assert(i-last>=108,"periodic splash pulse")
+    last=i;plays=drops.plays
+   end
+  end
+  assert(plays>=3 and plays<=9,"water details stalled")
+  for x=1,63 do
+   local before=bed.Volume
+   player.Character.HumanoidRootPart.Position=pool+vector.create(-x,0,0)
+   step(.05)
+   assert(not bed.Parent.dead and bed.plays==1 and math.abs(before-bed.Volume)<.006,"abrupt basin edge")
+  end
+  assert(bed.Volume<.005,"basin leak")
+  player.Character.HumanoidRootPart.Position=pool;step(.2)
+  player.BossAudioSuppressed=true;step(.01);assert(#live()==0,"water leaked during calibration")
+  player.BossAudioSuppressed=false;step(.2);assert(#live()==2)
+  world.MasterOverworld=nil;step(.2);assert(#live()==0,"water orphaned")
+  player.Character.HumanoidRootPart.Position=vector.zero;step(.2)
  end
  near.gone=true;world[near.Name]=nil;table.remove(parts,1);step(.02)
  for _,s in live()do assert(s.Parent.Parent~=near,"stale streamed object")end
@@ -127,14 +191,15 @@ end
 scenario(true,false)
 scenario(false,false)
 scenario(true,true)
-print("PASS landmark audio for Hall and dock with simulated services. No playback verified.")
+print("PASS landmark audio for Hall, spillways and dock with simulated services. No playback verified.")
 """
 
 
 if __name__ == "__main__":
     source = CLIENT.read_text(encoding="utf-8").replace(
         "(part.Position + offset - origin).Magnitude", "vector.magnitude(part.Position + offset - origin)"
-    )
+    ).replace("(pool.Position - origin).Magnitude", "vector.magnitude(pool.Position - origin)").replace(
+        "(part.Position - root.Position).Magnitude", "vector.magnitude(part.Position - root.Position)")
     layout = LAYOUT.read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as folder:
         script = Path(folder) / "landmarks.luau"

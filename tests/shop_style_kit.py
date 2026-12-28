@@ -107,6 +107,23 @@ for _,layout in ipairs({{true,'short',208},{true,false,284},{false,'compact',488
  d.finishersPass=true;d.afterimagePass=true;d.doubleXPPass=true;d.loadoutsPass=true
  d.styleKit={pattern=1,style=2,aura=0,finisher=1,dodge=0,vip=true,slots={}}
  d.shop.permanentXP=true;d.shop.canSpendTimedXP=false;d.shop.canBuyDoubleXP=false;d.shop.inventory.xp=2
+ d.testingPasses=true;d.movementPass=true;d.doubleSpeedPass=true;d.echoBoardPass=true
+ d.shop.inventory.coins=1
+ for _,hall in {false,true} do
+  f.config.ResonanceLayout=hall and {} or nil
+  f.labels={}
+  b=draw()
+  for key in pairs(keys)do
+   check(b['Buy'..key].Text=='TESTING' and not b['Buy'..key].Interactable,key..' test mode claimed ownership')
+  end
+  check(b.BuyMovement.Text=='TESTING' and b.ToggleDoubleSpeed.Text:find('TEST',1,true),'Movement preview unlabeled')
+  check(hall and b.BuyEchoBoard.Text=='TESTING' or not hall and b.ToggleEchoBoard.Text:find('TEST',1,true),'Test board unlabeled')
+  check(not f.labels.OWNED and not f.labels['Permanent 2× XP'] and f.labels.TESTING,'Test collection claimed ownership')
+  b.BuyXP.callback();b.BuyCoins.callback();b.ActivateCoins.callback()
+  check(b.BuyXP.Text=='TEST MODE' and not b.ActivateCoins.Interactable and #f.actions==0,'Test mode spent a purchase or boost')
+ end
+ d.testingPasses=false;d.movementPass=nil;d.doubleSpeedPass=nil;d.echoBoardPass=nil
+ d.shop.inventory.coins=nil;f.config.ResonanceLayout=nil
  b=draw()
  guest();check(#f.previews==0,'stale preview')
  for key,field in pairs(keys)do

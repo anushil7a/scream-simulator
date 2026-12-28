@@ -7,6 +7,7 @@ setup=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assi
 setup=setup.replace('GameplayAudioConfig','BossAudioConfig').replace('settings.Asset=function(kind)return settings.Cues[kind] and "rbxassetid://123" end','')
 setup=setup.replace('local nodes={}', 'local nodes={};local invalidProbe=false')
 setup=setup.replace('class=class,plays=0', 'class=class,IsLoaded=false,plays=0')
+setup=setup.replace('IsLoaded=false,plays=0','IsLoaded=false,TimeLength=1.6,plays=0')
 setup=setup.replace('nil;fn() end', 'nil;fn(assets[1]) end')
 setup=setup.replace(' callback(assets[1],failAll and "Failure" or "Success")', '''
  local probe=assets[1]
@@ -79,9 +80,10 @@ local function bossGain()
  end
  return gain
 end
-check(math.abs(bossGain()-.24)<.000001,'Boss mix exceeded shared budget')
+local warningGain=bossGain()
+check(warningGain>.12 and warningGain<=.240001,'Boss mix exceeded shared budget')
 a:SetContext(true,false);a:Step(1,.1)
-check(math.abs(bossGain()-.06)<.000001,'Voice duck missing')
+check(math.abs(bossGain()-warningGain*.25)<.000001,'Voice duck missing')
 a:CancelTell('golem');check(#a.entries==3,'Canceled tell retained')
 a:SetEnabled(false);check(#a.entries==0 and not a:Play('conductor_tell_1',2,42),'Mute did not stop/reject')
 a:SetEnabled(true);a:SetContext(false,true);check(not a:Play('conductor_tell_1',2,42),'Calibration allowed playback')
@@ -152,6 +154,8 @@ local original=authored.entries[1].handle.sound
 for _,age in ipairs({.08,.16,.24,.32,.34,.42,.50,.58,.66,.68})do authored:Step(40+age,.04) end
 check(original.SoundId=='rbxassetid://4444' and original.PlaybackSpeed==1.06 and original.plays==1,
  'Original override changed pitch or added generated ticks')
+check(original.TimePosition==0 and not authored.entries[1].handle.emitter.filter.Enabled,
+ 'Original owner recording inherited fallback processing')
 authored:Destroy();custom.AssetId=''
 do
  local origin=vector.create(0,2,0)
@@ -208,7 +212,7 @@ do
    check(trial:Play(id..'_impact_'..variant,t,42),'Missing trimmed impact')
    local s=trial.entries[1].handle.sound
    local start=s.Volume
-   check(start>0 and start*3<.017,'Impact duck ceiling exceeded')
+   check(start>0 and start*3<.027,'Impact duck ceiling exceeded')
    trial:SetContext(false,false);trial:Step(t+.11,.11)
    check(s.Volume<=start,'Impact swelled after speech')
    trial:Step(t+.27,.16)
@@ -219,6 +223,61 @@ do
  end
  trial:Destroy()
 end
+-- Recorded Studio peaks and strongest 50ms RMS in the earlier local no-music run.
+-- A relative gain check with historical data is not fresh playback evidence.
+local baselines={
+ metronome={1,1,-31.78,-31.03,-53.77,-51.76},aurelia={1,.24,-64.77,-26.84,-78.15,-38.61},
+ golem={1,.21,-28.78,-23.12,-42.86,-34.02},typhon={.16,.27,-25.75,-31.94,-38.44,-42.51},
+ ignis={1,.48,-32.09,-23.89,-44.96,-32.07},leviathan={1,1,-59.72,-33.12,-71.83,-45.35},
+ conductor={1,.22,-45.68,-31.64,-55.25,-41.75},
+}
+local hits=Audio.new();loadJobs()
+local now=100
+local signatures={}
+for id,v in baselines do
+ for turn=1,2 do
+  local key=settings.Key(id,'impact',turn)
+  local alert=settings.Key(id,'tell',turn)
+  now+=3
+  check(hits:Play(alert,now,42),'Missing setup')
+  local alertHandle=hits.entries[1].handle
+  local tone=alertHandle.emitter.filter
+  check(tone and tone.Enabled and tone.Parent==alertHandle.sound,'Warning lost its local equalizer')
+  check(tone.LowGain<=0 and tone.MidGain<=0 and tone.HighGain<=0,'Warning gained unbudgeted headroom')
+  if id=='aurelia' or id=='leviathan' then
+   check(alertHandle.sound.TimePosition>=.2,'Quiet warning still starts in the almost silent head')
+  end
+  if id=='typhon' then check(tone.LowGain<=-9,'Drum taps mask the final strike') end
+  local warning=hits.entries[1].handle.sound.Volume/settings.TotalVolume
+  hits:CancelTell(id)
+  check(not tone.Enabled,'Released filter still active')
+  now+=2
+  check(hits:Play(key,now,42),'Missing final stroke')
+  local sound=hits.entries[1].handle.sound
+  local filter=hits.entries[1].handle.emitter.filter
+  check(filter and filter.Enabled and filter.Parent==sound,'Strike filter missing')
+  check(filter.LowGain<=0 and filter.MidGain<=0 and filter.HighGain<=0,'Strike gained unbudgeted headroom')
+  if id=='ignis' then check(sound.TimePosition>=.19,'Fire transient still late') end
+  if turn==1 then
+   local signature=table.concat({tone.LowGain,tone.MidGain,tone.HighGain,filter.LowGain,filter.MidGain,filter.HighGain},',')
+   check(not signatures[signature],'Two bosses share their full spectral profile')
+   signatures[signature]=true
+  end
+  local high=filter.HighGain
+  local initial=sound.Volume/settings.TotalVolume
+  local shift=20*math.log10(initial*v[1]/(warning*v[2]))
+  check(v[4]-v[3]+shift>=4 and v[6]-v[5]+shift>=4,'Strike lost its prominence: '..id)
+  check(initial<=1 and initial>0 and warning>.05,'Muted setup or unbounded strike')
+  local speed=sound.PlaybackSpeed
+  hits:Step(now+.05,.05)
+  check(sound.Volume>=settings.TotalVolume*initial-.000001 and speed==sound.PlaybackSpeed,'Attack transient cut short')
+  hits:Step(now+.22,.17)
+  check(filter.HighGain<high,'Strike lost its spectral release')
+  check(sound.Volume<settings.TotalVolume*initial and sound.PlaybackSpeed<speed and sound.plays>0,'Impact lost its decaying body')
+  hits:Clear()
+ end
+end
+hits:Destroy()
 print('PASS '..n..' actual boss adapter bounded-loading/mix checks')
 '''
 def run(text, expected=None):
@@ -242,10 +301,15 @@ loadJobs()
 local styles,taps=0,0
 local unique={}
 for id in settings.Themes do
- for turn=1,2 do
-  local style=Patterns.Build(id,turn,6,8,38,4).style
+ for _,turn in {1,2,5} do
+  local attack=Patterns.Build(id,turn,6,8,38,4)
+  local style=attack.style
   local rhythm=assert(settings.TellRhythm(id,style,turn),style)
   local key=settings.Key(id,'tell',turn)
+  if turn==5 then
+   local counts={Syncopation=2,GoldenFan=3,QuarryBreak=3,DrumRoll=4,CinderTrail=5,Riptide=2,EclipseChord=3}
+   assert(#rhythm==counts[style],style..' cue count does not match the warning pattern')
+  end
   local signature=table.concat(rhythm,',')
   assert(not unique[signature],style..' duplicates another attack')
   unique[signature]=true
@@ -254,13 +318,17 @@ for id in settings.Themes do
   local deadline=clock+2
   local count=0
   local source={}
-  local gate=Events.new(function(boss,stage,serial,pos,now,seq)
+  local gate=Events.new(function(boss,stage,serial,pos,now,seq,index)
    assert(seq==rhythm and stage=='tell' and boss==id and serial==turn)
    count+=1
    local remaining=deadline-now
    assert(settings.Beat(seq,remaining)==count and seq[count]-remaining<.06,style..' drift')
-   assert(a:Play(key,now,pos,seq),style..' dropped a scheduled beat')
+   assert(index==count,style..' lost the committed beat number')
+   assert(a:Play(key,now,pos,seq,index),style..' dropped a scheduled beat')
    local entry=a.entries[1]
+   local weight=seq.accents[index]
+   assert(weight>=.55 and weight<=1 and (#seq==1 or index~=#seq or weight==1),'Warning accents out of range')
+   assert(entry.handle.strength==weight and (#seq==1 or index~=1 or weight<1),'Missing contrast on opening tap')
    assert(entry.handle.sound.playing and not entry.handle.interval)
    assert(math.abs(entry.handle.sound.PlaybackSpeed-settings.Speed(key)*(seq.rate or 1))<.00001)
    assert(entry.expires<deadline)
@@ -275,7 +343,29 @@ for id in settings.Themes do
   assert(count==#rhythm and #a.entries==0,style..' lost or extended tap')
  end
 end
-assert(styles==14 and #settings.Rhythm('golem','WooferSlam')==1 and #settings.Rhythm('golem','FaultLine')==2)
+assert(styles==21 and #settings.Rhythm('golem','WooferSlam')==1 and #settings.Rhythm('golem','FaultLine')==2)
+-- A legitimate late warning followed by an on-time beat must survive
+-- the duplicate filter. Both samples are within the gate's 100 ms window.
+for id in settings.Themes do
+ for _,turn in {1,2,5} do
+  local style=Patterns.Build(id,turn,6,8,38,4).style
+  local rhythm=settings.TellRhythm(id,style,turn)
+  local source,deadline,count={},300+turn*5,0
+  local gate=Events.new(function(boss,stage,serial,pos,now,seq)
+   assert(a:Play(settings.Key(boss,stage,serial),now,pos,seq),style..' lost an eligible beat after jitter')
+   count+=1
+  end,function(boss,all) a:CancelTell(boss,all) end)
+  gate:Step(source,id,0,0,0,0,'Idle',deadline-2.1,42,true)
+  gate:Step(source,id,turn,deadline,0,0,'Windup',deadline-2,42,true,rhythm)
+  for i,lead in ipairs(rhythm) do
+   local now=deadline-lead+(i%2==1 and .09 or 0)
+   a:Step(now,.05)
+   gate:Step(source,id,turn,deadline,0,0,'Windup',now,42,true,rhythm)
+  end
+  assert(count==#rhythm)
+  a:Clear()
+ end
+end
 local calls=0
 local gate=Events.new(function()calls+=1 end,function()end)
 local model={}
@@ -303,6 +393,9 @@ if '--negative-controls' in sys.argv:
   ('local sound=emitter.sound\n  sound.Name', 'local sound=Instance.new("Sound")\n  sound.Name', 'Cached metronome failed to play its first tick'),
   (' and not emitter.busy', '', 'Busy asset accepted a second lease or moved'),
   (' and emitter.sound.IsLoaded', '', 'Unloaded sound was queued for late playback'),
+  ('handle.emitter.filter.Enabled=false','handle.emitter.filter.Enabled=true','Released filter still active'),
+  ('trim.eq[3]-trim.damp*fall','trim.eq[3]','Strike lost its spectral release'),
+  ('then trim.skip else 0','then 0 else 0','Quiet warning still starts in the almost silent head'),
   ('#self.entries>=Settings.Limit', '#self.entries>Settings.Limit', 'Warning did not replace decorative impact'),
  ):
   assert old in source,old
@@ -317,7 +410,8 @@ if '--negative-controls' in sys.argv:
   ('NearDistance=38','NearDistance=8','Boss cue range misses combat ring'),
   ('typhon={tell=9125514674', 'omitted={tell=9125514674', 'Missing or incorrect themed boss asset: typhon'),
   (' and not original(cue) and cue.BeatInterval', ' and cue.BeatInterval', 'Original override changed pitch or added generated ticks'),
-  ('typhon_tell={gain=.16}', 'typhon_tell={gain=1}', 'Tremor warning too loud'),
+  ('typhon_tell={gain=.075,', 'typhon_tell={gain=1,', 'Tremor warning too loud'),
+  ('eq={-10,-3,-1}','eq={0,-3,-1}','Drum taps mask the final strike'),
  ):
   assert old in config and require in setup,old
   mutated=setup.replace(require,'local original=(function()\n'+config.replace(old,new,1)+'\nend)()')

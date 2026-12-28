@@ -534,6 +534,84 @@ local function fountainCrown(root, world)
 	end
 end
 
+local function fillBasin(pool, part)
+	-- Two voxel layers sealed inside the existing solid Academy foundation.
+	-- The collision deck stays at y=34, well above the lethal sea at -4.
+	-- Keep the full 4-stud cells under the coping, even on the diagonals.
+	local center = v(pool.Position.X,32,pool.Position.Z)
+	local terrain = workspace.Terrain
+	local region = Region3.new(center-v(16,4,16),center+v(16,4,16))
+	local cells = terrain:ReadVoxelChannels(region,4,{"SolidMaterial","SolidOccupancy","LiquidOccupancy"})
+	for x = 1,8 do
+		for z = 1,8 do
+			if (4*x-18)^2+(4*z-18)^2 <= 16^2 then
+				cells.LiquidOccupancy[x][1][z] = 1
+				cells.LiquidOccupancy[x][2][z] = .8
+			end
+		end
+	end
+	terrain:WriteVoxelChannels(region,4,{LiquidOccupancy=cells.LiquidOccupancy,
+		SolidMaterial=cells.SolidMaterial,SolidOccupancy=cells.SolidOccupancy})
+	local filter = RaycastParams.new()
+	filter.FilterType = Enum.RaycastFilterType.Include
+	filter.FilterDescendantsInstances = {terrain}
+	filter.IgnoreWater = false
+	local hit = workspace:Raycast(center+v(8,8,8),v(0,-8,0),filter)
+	local surface = hit and hit.Material == mat.Water and hit.Position.Y-32 or 3.2
+	-- Keep the old disc solely as the positional audio anchor.
+	pool.Transparency = 1
+	pool.CastShadow = false
+	local top = math.max(2.45,surface+.23)
+	for i = 0,31 do
+		local turn = CFrame.Angles(0,i*math.pi/16,0)
+		-- Small differences in block height keep the radial joints distinct.
+		local height = top-2+i%2*.018
+		local edge = part("Basin coping",v(3.73,height,4.5),
+			turn*v(0,2+height/2,16.55),i%4==0 and rgb(202,190,151) or ivory,mat.Limestone,true,turn)
+		edge.CastShadow = false
+	end
+	return surface
+end
+
+local function fillBowl(upper, part)
+	upper.Transparency = 1
+	upper.CastShadow = false
+	local center = v(upper.Position.X,40,upper.Position.Z)
+	local terrain = workspace.Terrain
+	local region = Region3.new(center-v(8,4,8),center+v(8,4,8))
+	local cells = terrain:ReadVoxelChannels(region,4,{"SolidMaterial","SolidOccupancy","LiquidOccupancy"})
+	for x = 1,4 do
+		for z = 1,4 do
+			-- Only the diagonal outlets connect the two pools. The central
+			-- cross stays dry under the stone bowl and around the pedestal.
+			if (x==1 or x==4) and (z==1 or z==4) then
+				cells.LiquidOccupancy[x][1][z] = 1
+			end
+			cells.LiquidOccupancy[x][2][z] = .65
+		end
+	end
+	terrain:WriteVoxelChannels(region,4,{LiquidOccupancy=cells.LiquidOccupancy,
+		SolidMaterial=cells.SolidMaterial,SolidOccupancy=cells.SolidOccupancy})
+	local filter = RaycastParams.new()
+	filter.FilterType = Enum.RaycastFilterType.Include
+	filter.FilterDescendantsInstances = {terrain}
+	filter.IgnoreWater = false
+	local hit = workspace:Raycast(center+v(4,6,0),v(0,-6,0),filter)
+	local surface = hit and hit.Material == mat.Water and hit.Position.Y-32 or 10.6
+	-- Cap the cardinal sides of the upper bowl. Open diagonal bays allow
+	-- the four broad native currents to clear the rim without intersection.
+	for quarter = 0,3 do
+		for i = -1,1 do
+			local turn = CFrame.Angles(0,quarter*math.pi/2+i*math.pi/12,0)
+			local height = math.max(.25,surface-9+.16+math.abs(i)*.018)
+			local cap = part("Upper coping",v(2.38,height,3.65),
+				turn*v(0,9+height/2,7.21),i==0 and rgb(202,190,151) or ivory,mat.Limestone,true,turn)
+			cap.CastShadow = false
+		end
+	end
+	return surface
+end
+
 local function fountainWater(root, world)
 	local finishing = world:FindFirstChild("Map10Finishing")
 	local north = finishing and finishing:FindFirstChild("North")
@@ -542,23 +620,37 @@ local function fountainWater(root, world)
 	local rim = world:FindFirstChild("FountainBowl")
 	if not (upper and upper:IsA("BasePart") and not upper.CanCollide
 		and pool and pool:IsA("BasePart") and not pool.CanCollide and rim and rim:IsA("BasePart")) then return end
-	pool.Color = rgb(61,132,137)
-	upper.Color = rgb(81,154,154)
 
-	local _, part = lot(root,"AcademySpillways",pool.Position.X,pool.Position.Z)
-	local poolY = pool.Position.Y+pool.Size.X/2-32
-	local upperY = upper.Position.Y+upper.Size.X/2-32
+	local waterworks, part = lot(root,"AcademySpillways",pool.Position.X,pool.Position.Z)
+	local poolY = fillBasin(pool, part)
+	local upperY = fillBowl(upper, part)
+	local probe = RaycastParams.new()
+	probe.FilterType = Enum.RaycastFilterType.Include
+	probe.FilterDescendantsInstances = {workspace.Terrain}
+	probe.IgnoreWater = false
+	local function waterHeight(at, fallback)
+		local wet = workspace:Raycast(at+v(0,46,0),v(0,-14,0),probe)
+		return wet and wet.Material==mat.Water and wet.Position.Y-32 or fallback
+	end
 	local rimRadius = rim.Size.Y/2
 	for quarter = 0,3 do
 		local turn = CFrame.Angles(0,math.rad(45+quarter*90),0)
 		local radial = turn.ZVector
-		local outlet = part("Limestone spillway",v(1.55,.24,2.05),
-			radial*(rimRadius-.58)+v(0,upperY-.075,0),ivory,mat.Limestone,false,turn)
-		local channel = part("Wetted spillway channel",v(.68,.035,1.91),
-			radial*(rimRadius-.53)+v(0,upperY+.054,0),rgb(106,174,173),mat.SmoothPlastic,false,turn)
-		channel.CastShadow = false
+		local center = v(pool.Position.X,0,pool.Position.Z)
+		local outletY = waterHeight(center+radial*rimRadius,upperY-1.5)
+		-- The diagonal voxels curve down before the rim. During the first
+		-- frame the terrain ray can still miss. At radius 13 the four
+		-- contacts are 0.38–0.42 studs below the centre surface.
+		local splashY = waterHeight(center+radial*13,poolY-.4)
+		local outlet = part("Limestone spillway",v(2.28,.24,2.05),
+			radial*(rimRadius-.58)+v(0,8.93,0),ivory,mat.Limestone,false,turn)
+		for _,side in {-1,1} do
+			part("Bronze flume rail",v(.21,.28,2.09),
+				radial*(rimRadius-.58)+turn.XVector*(side*.94)+v(0,9.17,0),
+				copper,mat.Metal,false,turn)
+		end
 		local landing = part("Water landing ripple",v(.024,.65,.65),
-			radial*(rimRadius+2.65)+v(0,poolY+.03,0),rgb(181,221,213),mat.SmoothPlastic,false,
+			radial*13+v(0,splashY+.03,0),ivory,mat.SmoothPlastic,false,
 			CFrame.Angles(0,0,math.pi/2))
 		landing.Shape = Enum.PartType.Cylinder
 		landing.Transparency = 1
@@ -567,22 +659,55 @@ local function fountainWater(root, world)
 		local lip = Instance.new("Attachment")
 		lip.Name = "Water outlet"
 		lip.Parent = outlet
-		lip.WorldCFrame = CFrame.fromMatrix(channel.Position+radial*.89+v(0,.028,0),radial,Vector3.yAxis)
+		lip.WorldCFrame = CFrame.fromMatrix(center+radial*rimRadius+v(0,32+outletY+.035,0),radial,turn.XVector)
 		local splash = Instance.new("Attachment")
 		splash.Name = "Water landing"
 		splash.Parent = landing
-		splash.WorldCFrame = CFrame.fromMatrix(landing.Position,-Vector3.yAxis,radial)
+		-- Parameterize the sheet by flight time. Both control handles are
+		-- derivatives of the same parabola as the gravity-driven droplets.
+		local span = landing.Position-lip.WorldPosition
+		local reach, drop = span:Dot(radial), -span.Y
+		local tangent = radial*reach-Vector3.yAxis*(2*drop)
+		splash.WorldCFrame = CFrame.fromMatrix(landing.Position,tangent.Unit,turn.XVector)
 
 		local flow = Instance.new("Beam")
 		flow.Name = "Falling water"
 		flow.Attachment0, flow.Attachment1 = lip, splash
-		flow.Width0, flow.Width1 = .58, .46
-		flow.CurveSize0, flow.CurveSize1 = 1.38, 2.85
-		flow.Segments, flow.FaceCamera = 12, true
-		flow.Color = ColorSequence.new(rgb(199,235,230),rgb(123,192,190))
-		flow.Transparency = NumberSequence.new(.28,.42)
-		flow.LightInfluence = .57
+		flow.Width0, flow.Width1 = 1.64, 1.28
+		flow.CurveSize0, flow.CurveSize1 = reach/3,tangent.Magnitude/3
+		flow.Segments, flow.FaceCamera = 14, false
+		-- The volume is Terrain water. Only the light foam moves over it.
+		flow.Color = ColorSequence.new(rgb(224,243,240))
+		flow.Transparency = NumberSequence.new(.83,.94)
+		flow.LightInfluence = .45
 		flow.Parent = outlet
+
+		-- Catch light at a grazing view, where the sheet is edge-on.
+		local stream = flow:Clone()
+		stream.Name = "Aerated current"
+		stream.FaceCamera = true
+		stream.Width0,stream.Width1 = .56,.89
+		stream.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		stream.TextureMode = Enum.TextureMode.Wrap
+		stream.TextureLength,stream.TextureSpeed = 1.9,4.7
+		stream.Color = ColorSequence.new(rgb(231,255,255))
+		stream.Transparency = NumberSequence.new(.06,.28)
+		stream.Parent = outlet
+
+		local flight = .62
+		local drops = Instance.new("ParticleEmitter")
+		drops.Name = "Spillway droplets"
+		drops.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		drops.Color = ColorSequence.new(rgb(205,250,255))
+		drops.EmissionDirection = Enum.NormalId.Right
+		drops.SpreadAngle = Vector2.new(5,8)
+		drops.Speed = NumberRange.new(reach/flight*.94,reach/flight*1.06)
+		drops.Acceleration = v(0,-2*drop/flight^2,0)
+		drops.Lifetime = NumberRange.new(flight*.92,flight)
+		drops.Rate = 12
+		drops.Size = NumberSequence.new(.22,.46)
+		drops.LightInfluence = .3
+		drops.Parent = lip
 
 		-- Emission along the cylinder's upward axis keeps the expanding foam parallel to the pool.
 		local foam = Instance.new("ParticleEmitter")
@@ -603,7 +728,17 @@ local function fountainWater(root, world)
 		})
 		foam.LightInfluence = .62
 		foam.Parent = landing
+		local spray = drops:Clone()
+		spray.Name = "Pool spray"
+		spray.EmissionDirection = Enum.NormalId.Right
+		spray.SpreadAngle = Vector2.new(50,50)
+		spray.Speed = NumberRange.new(4,8)
+		spray.Rate = 15
+		spray.Lifetime = NumberRange.new(.22,.38)
+		spray.Size = NumberSequence.new(.47,.08)
+		spray.Parent = landing
 	end
+	waterworks:AddTag("NexusWater")
 end
 
 local function rankings(root)

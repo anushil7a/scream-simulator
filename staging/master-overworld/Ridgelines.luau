@@ -1,42 +1,50 @@
 -- Distant ridges grow up from the sea floor. Every tile samples world space so
 -- adjacent chunks meet at identical elevation without repeated cliff meshes.
 local Terrain = workspace.Terrain
--- Rotate and bend each headland independently. The smooth shoulders let
--- neighboring knolls meet below a shared saddle instead of a row of cones.
+-- A long ridge behind a lower, interrupted foreground shelf. Blend the
+-- shoulders near a saddle so the two slopes meet without a hard crease.
 local function sample(wx,wz,peaks,rock)
-    local warp=math.noise(wx/86,wz/86,.31)
-    local x=wx+25*warp
-    local z=wz+31*math.noise(wx/104,wz/104,2.6)
+    local warp=math.noise(wx/113,wz/121,.31)
+    local bend=math.noise(wx/131,wz/117,2.6)
+    local x,z=wx+16*warp,wz+19*bend
     local h,slope=-16,0
     for _,p in ipairs(peaks) do
         local dx,dz=x-p[1],z-p[2]
         local u=(dx+dz*p[6])/p[3]
         local v=(dz-dx*p[6])/p[4]
-        local t=math.max(0,1-u*u-v*v)
-        local height=-16+p[5]*t*t*(1.1-.1*t)
-        if height>h then
-            h=height
-            -- Grade the vegetation against the underlying hillside, without
-            -- making an isolated patch of bare rock for each noise sample.
-            slope=p[5]*t*(4.4-.6*t)*math.sqrt((1+p[6]^2)*((u/p[3])^2+(v/p[4])^2))
+        local t=1-u*u-v*v
+        if t<=0 then continue end
+        local height=-16+p[5]*t*t
+        if height<=h-24 then continue end
+        local grade=4*p[5]*t*math.sqrt((1+p[6]^2)*((u/p[3])^2+(v/p[4])^2))
+        -- Soft union in the top 24 studs of a junction. Keep the sea floor
+        -- exactly flat where the edge of a single bank meets open water.
+        local blend=math.min(24,h+16,height+16)
+        if blend>0 and math.abs(height-h)<blend then
+            local w=.5+.5*(height-h)/blend
+            slope+=(grade-slope)*w
+            h+=(height-h)*w+blend*w*(1-w)
+        elseif height>h then
+            h,slope=height,grade
         end
     end
-    local strata=math.noise(wx/39,wz/54,1.7)
-    -- Erode broad spurs into the high ground. Keep the surf line continuous
-    -- and taper before the edge of the tile set to avoid sliced-off cliffs.
-    local crest=math.clamp((h+4)/80,0,1)
-    local spur=math.abs(math.noise((wx+wz*.45)/94,wz/147,.8))
-    h+=math.clamp((h+16)/20,0,1)*(6*warp+4*strata)
-        +crest*(18-56*spur+14*strata+4*math.noise(wx/22,wz/33,.6))
-    local band=.55*strata+warp
+    -- Long folds are visible across the water. Fine variation belongs to
+    -- the material boundary, rather than cutting teeth into the silhouette.
+    local strata=math.noise(wx/47,wz/68,1.7)
+    local fold=math.noise((wx+wz*.35)/126,wz/149,.8)
+    h+=math.clamp((h+16)/20,0,1)*(7*warp+4*bend+2*strata)
+        +math.clamp((h-16)/96,0,1)*12*fold
+    local band=.7*strata+.6*warp+.3*bend
     local surface=rock
-    if h<2+band*4 and slope<.56 then
+    -- Carry the island's warm sandstone down to the tide. A narrow pale
+    -- ledge on exposed sea cliffs replaces the old bright summit caps.
+    if h<3+band*5 and slope<1.12 then
         surface=Enum.Material.Sandstone
-    elseif h>7+band*8 and h<92+band*24 and slope<.94+band*.25 then
-        surface=Enum.Material.Grass
-    elseif h>108+band*32 and slope<.8 then
+    elseif h<12+band*6 and h>3+band*5 and slope>.79 and band>-.08 then
         surface=Enum.Material.Limestone
-    elseif h<15+band*12 or slope>1.42+band*.3 then
+    elseif h>5+band*7 and slope<.83+.28*band then
+        surface=Enum.Material.Grass
+    elseif h<19+band*9 or slope>1.15+band*.28 then
         surface=Enum.Material.Slate
     end
     -- Carry the rocky foot below the ocean as the visible slope rolls off.
@@ -58,8 +66,15 @@ local function ridge(x0,z0,nx,nz,peaks,rock)
                     local h,surface=sample(wx,wz,peaks,rock)
                     local coast=math.min(wx-x0,wz-z0,x0+4*nx-wx,z0+4*nz-wz)-40
                     local channel=math.max(-600-wx,wx-304,-536-wz)-120
-                    local edge=math.clamp(math.min(coast,channel)/60,0,1)
-                    h=-40+(h+40)*edge*edge*(3-2*edge)
+                    -- A multiplicative edge fade cut tall summits into steep,
+                    -- ruler-straight walls. Limit the bank grade instead and
+                    -- round the last 28 studs of contact with the headland.
+                    local cap=bottom+1.52*math.max(0,math.min(coast,channel))
+                    if h>cap-40 then
+                        cap+=10*math.noise(wx/81,wz/79,1.4)
+                        if h>cap then surface=rock end
+                        h=math.max(bottom,math.min(h,cap)-math.max(0,28-math.abs(h-cap))^2/112)
+                    end
                     heights[x][z],surfaces[x][z]=h,surface
                     maxHeight=math.max(h,maxHeight)
                 end
@@ -98,7 +113,8 @@ end
 local function woodedHeadlands()
     local trees=script.Parent:FindFirstChild("CivicTrees")
     local pine=trees and trees:FindFirstChild("Overlook")
-    if not pine then return end
+    local template=pine and pine:FindFirstChild("Crown")
+    if not template then return end
     local grove=Instance.new("Model")
     grove.Name="DistantHeadlands"
     -- Stream individual canopies with nearby terrain. A persistent group
@@ -110,29 +126,36 @@ local function woodedHeadlands()
     ray.IgnoreWater=true
     local rng=Random.new(703)
     local n=0
+    local seats={}
+    local function clear(point)
+        for _,other in seats do
+            if (point-other).Magnitude<14 then return false end
+        end
+        return true
+    end
     for _,bank in {
-        {557,-138,10,16},{611,-65,9,9},{663,17,7,12},{697,99,9,8},
-        {-767,-248,6,13},{-733,-108,4,16},{-822,169,8,11},
-        {-355,-778,16,-5},{-147,-752,15,3},
+        {564,-141,8,15},{593,74,14,3},{706,-84,8,-16},{759,104,14,-6},
+        {-809,-228,5,16},{-820,-20,8,13},{-835,174,9,-12},
+        {-391,-828,17,-3},{85,-781,16,6},
     } do
         for i=-5,5 do
             local x,z=bank[1]+bank[3]*i+rng:NextNumber(-23,23),bank[2]+bank[4]*i+rng:NextNumber(-21,21)
             local hit=workspace:Raycast(Vector3.new(x,220,z),Vector3.new(0,-220,0),ray)
-            if hit and hit.Position.Y>5 and hit.Position.Y<88 and hit.Normal.Y>.68 then
-                local tree=pine:Clone()
-                tree.WorldPivot=CFrame.identity
-                tree:ScaleTo(rng:NextNumber(1.8,3.7))
-                tree:PivotTo(CFrame.new(hit.Position)*CFrame.Angles(0,rng:NextNumber(0,6.28),0))
-                local crown=tree.Crown
-                crown.Position=hit.Position+Vector3.yAxis*crown.Size.Y*.11
+            if hit and hit.Material==Enum.Material.Grass and hit.Position.Y>6 and hit.Position.Y<94
+                and hit.Normal.Y>.76 and clear(hit.Position) then
+                table.insert(seats,hit.Position)
+                -- Only clone the silhouette, not a whole trunk assembly.
+                local crown=template:Clone()
+                crown.Size=template.Size*rng:NextNumber(1.8,3.2)
+                crown.CFrame=CFrame.new(hit.Position+Vector3.yAxis*crown.Size.Y*.19)
+                    *CFrame.Angles(0,rng:NextNumber(0,6.28),0)*template.CFrame.Rotation
                 crown.CanCollide=false
                 crown.CanTouch=false
                 crown.CanQuery=false
                 crown.CastShadow=false
                 crown.UsePartColor=true
-                crown.Color=Color3.fromRGB(35,78,70):Lerp(Color3.fromRGB(85,119,78),rng:NextNumber())
+                crown.Color=Color3.fromRGB(50,93,68):Lerp(Color3.fromRGB(104,131,77),rng:NextNumber())
                 crown.Parent=grove
-                tree:Destroy()
                 n+=1
                 if n%15==0 then task.wait() end
             end
@@ -152,22 +175,22 @@ return function()
     -- Sheltered west bay, northern saddle, volcanic east. Leave an open
     -- horizon on the pier side and water between every ridge and the map.
     ridge(-1112,-516,118,225,{
-        {-938,-291,146,203,149,.42},{-860,-168,158,244,82,.32},
-        {-799,-28,117,195,64,-.6},{-931,96,140,234,125,-.65},
-        {-856,209,111,161,62,.25},{-759,191,74,94,34,.45}
+        {-945,-275,158,225,139,.31},{-877,-173,164,243,104,.24},
+        {-824,-22,126,156,58,-.41},{-956,116,152,220,95,-.32},
+        {-873,194,127,163,66,.08},{-793,189,90,109,37,.42}
     },Enum.Material.Rock)
     ridge(-628,-1072,252,118,{
-        {-416,-850,208,132,72,-.48},{-250,-905,222,140,164,.12},
-        {-146,-810,161,137,86,.36},{-22,-855,153,148,110,.67},
-        {121,-798,178,112,63,.16},{249,-826,121,95,43,-.44}
+        {-421,-854,194,154,82,-.29},{-273,-896,234,164,149,.12},
+        {-145,-847,189,152,116,.31},{-21,-888,142,138,71,.4},
+        {92,-803,186,125,76,.16},{239,-835,138,107,39,-.29}
     },Enum.Material.Rock)
     ridge(436,-704,136,236,{
-        {648,-492,181,210,83,-.48},{758,-393,173,254,178,-.24},
-        {707,-225,154,253,107,.6},{609,-133,134,172,58,.86},
-        {785,-57,162,242,74,-.16},{835,31,109,150,128,-.38},
-        {756,97,131,139,59,.28},{662,155,85,74,31,.64},
-        {545,74,42,48,56,.35},{576,104,44,48,38,.3},
-        {825,151,32,37,52,.25}
+        {645,-481,176,198,84,-.24},{752,-378,195,265,163,-.15},
+        {731,-239,157,223,119,.31},{604,-142,138,207,73,.42},
+        {741,-52,176,213,84,-.21},{800,58,130,163,99,-.23},
+        {746,102,122,128,67,.13},{650,120,113,105,46,.51},
+        {552,59,83,102,36,.21},{589,87,104,118,53,.29},
+        {824,134,71,73,32,.13}
     },Enum.Material.Basalt)
     woodedHeadlands()
 end

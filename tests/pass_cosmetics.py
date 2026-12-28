@@ -27,6 +27,7 @@ local Instance={new=function(kind)
   rawset(self,k,v)
  end})
  function obj:Destroy()self.destroyed=true;self.Parent=nil end
+ function obj:Clear()assert(self.ClassName=='Trail');self.clears=(self.clears or 0)+1 end
  table.insert(nodes,obj);return obj
 end}
 local function alive(name)
@@ -52,7 +53,7 @@ local storage={WaitForChild=function(_,key)return key=='Shared' and shared or re
 local guiService={ReducedMotionEnabled=false}
 local services={Players=players,RunService=run,ReplicatedStorage=storage,GuiService=guiService}
 local game={PlaceId=1,GameId=1,GetService=function(_,name)return services[name]end}
-local Config={CompactCity=true,InArena=function(v)return v.X>=0 end}
+local Config={CompactCity=true,DodgeDuration=.6,InArena=function(v)return v.X>=0 end}
 local Catalog={Get=function()return {id=1}end}
 local function require(key)return key=='Config' and Config or Catalog end
 local script={Destroying=signal()}
@@ -84,13 +85,14 @@ check(plate.Title.GoldSweep.Offset[1]==0,'VIP sweep ignored reduced motion')
 guiService.ReducedMotionEnabled=false
 dodge(-12,2);check(not alive('AfterimagePassTrail'),'Non-owner move got a trail')
 dodge(2);check(alive('AfterimagePassTrail'),'PvP origin lost a trail')
-step(.5)
+step(1)
 guiService.ReducedMotionEnabled=true;dodge(-12)
 check(not alive('AfterimagePassTrail') and alive('EncorePassTitle'),'Reduced motion did not suppress only the trail')
 guiService.ReducedMotionEnabled=false
 dodge(-12);local trail=alive('AfterimagePassTrail');check(trail and trail.Parent==root,'Owned safe dodge missed trail')
-step(.30);check(trail.Parent and not trail.Enabled,'Trail kept emitting after the move')
-step(.20);check(not alive('AfterimagePassTrail') and not alive('AfterimageBottom'),'Trail or attachments leaked after expiry')
+step(.35);check(trail.Parent and trail.Enabled,'Dodge trail vanished mid-move')
+step(.28);check(trail.Parent and not trail.Enabled,'Trail kept emitting after the move')
+step(.30);check(not alive('AfterimagePassTrail') and not alive('AfterimageBottom'),'Trail or attachments leaked after expiry')
 dodge(-12);root.Position=Vector3.new(1,0,0);step(.2)
 check(alive('AfterimagePassTrail') and alive('EncorePassTitle'),'Entering combat stripped owned effects')
 root.Position=Vector3.new(-12,0,0);step(1);dodge(-12);settings.AfterimagePass=false;step(.01)
@@ -163,6 +165,98 @@ def run(code, expected=None):
         print(result.stdout.strip())
 
 run(setup + source + checks)
+# Reproduce active Dec 14 trial and Afterimage-only ownership with no
+# retired SprintRibbon or CityGlow offer. Use both independent purchase
+# attributes and the temporary presentation flag.
+wake_setup=setup.replace("Catalog={Get=function()return {id=1}end}",
+                         "Catalog={Get=function(key)return {id=key=='Afterimage' and 2133667768 or 0}end}")
+wake_checks=r'''
+end
+local function step(dt)elapsed+=dt;run.Heartbeat:Fire()end
+local function active(kind)
+ local count=0
+ for _,o in nodes do if o.ClassName==kind and not o.destroyed then count+=1 end end
+ return count
+end
+local function dodge(p)effect.OnClientEvent:Fire('Dodge',root.Position,p.UserId)end
+viewerSettings.Sprinting=true;viewerSettings.KitDodge=1;step(.1)
+assert(active('Trail')==0,'A saved style alone granted a trail')
+viewerSettings.AfterimagePass=true;step(.1)
+local bolt=assert(alive('SprintRibbonPassTrail'),'Current Afterimage offer cannot sprint')
+local edge=assert(alive('EchoTailPassTrail'),'Missing second edge')
+assert(active('Trail')==2 and alive('LightningFork') and bolt.MaxLength==12,'Lightning sprint missing')
+local before=bolt.Attachment0.Position
+local pool=#nodes
+for i=1,120 do step(1/60) end
+assert(#nodes==pool and bolt.Attachment0.Position~=before,'Sprint geometry stalled or recreated')
+root.Position=Vector3.new(30,0,0);step(.01)
+assert(bolt.clears==1 and edge.clears==1,'Warp streak left on sprint trail')
+viewerSettings.KitDodge=2;step(.1)
+assert(bolt.destroyed and edge.destroyed and not alive('LightningFork') and alive('EmberTongue'),'Live trail switch kept old effects')
+assert(active('Trail')==2 and alive('EmberTailPassTrail'),'Ember streamer missing')
+dodge(viewer)
+assert(active('Trail')==2 and not alive('SprintRibbonPassTrail'),'Double trail budget on dodge event')
+step(.01)
+assert(active('Trail')==2 and alive('AfterimagePassTrail') and not alive('SprintRibbonPassTrail'),'Dodge doubled sprint ribbons')
+step(1);step(.02);assert(active('Trail')==2 and alive('SprintRibbonPassTrail'),'Held sprint did not resume')
+viewerSettings.AfterimagePass=false;step(.1)
+assert(active('Trail')==0 and active('Beam')==0,'Revocation retained a wake')
+viewerSettings.TestingPasses=true;step(.1)
+assert(active('Trail')==2 and alive('EmberTongue'),'Owner trial did not light sprint')
+viewerSettings.TestingPasses=false;step(.1)
+assert(active('Trail')==0 and active('Beam')==0,'Owner trial left a wake')
+viewerSettings.SprintRibbonPass=true;step(.1);dodge(viewer)
+assert(alive('SprintRibbonPassTrail') and not alive('AfterimagePassTrail') and not alive('EmberTongue'),'Legacy access changed')
+viewerSettings.Sprinting=false;viewerSettings.SprintRibbonPass=false;step(.1)
+viewerSettings.AuraCollectionPass=true
+for i,name in {'SolarEmber','FrostShadow'} do
+ viewerSettings.KitAura=i;step(.1)
+ assert(alive(name) and active('Beam')==24,'Aura identity or beam budget drifted')
+ local edge=assert(alive(i==1 and 'SolarFlare' or 'FrostSpire'))
+ local first=edge.Color
+ if i==1 then
+  assert(alive('SolarSpiral') and not alive('FrostFacet'),'Solar lost the curved rising ribbon')
+ else
+  assert(alive('FrostFacet') and not alive('SolarSpiral'),'Frost lost its split crystal silhouette')
+ end
+ viewerSettings.AfterimagePass=true;viewerSettings.KitDodge=i;viewerSettings.Sprinting=true;step(.05)
+ assert(active('Trail')==2 and active('Beam')==30,'Sprint and aura exceeded the combined budget')
+ local pool=#nodes
+ for j=1,90 do
+  root.Position=Vector3.new(root.Position.X+70/60,0,0);step(1/60)
+  assert(alive(name) and alive('SprintRibbonPassTrail') and not alive('SprintRibbonPassTrail').clears,'Sprint lost its aura or cleared a valid trail')
+  if j==24 then assert(edge.Color~=first,'Aura highlight never travelled') end
+ end
+ assert(#nodes==pool,'Aura allocated during steady state')
+ viewerSettings.Sprinting=false;viewerSettings.AfterimagePass=false;step(.1)
+ assert(active('Beam')==24 and active('Trail')==0,'Sprint end removed aura or retained trails')
+end
+viewerSettings.KitAura=0;step(.1)
+local others={}
+players.GetPlayerByUserId=function(_,id)return id==2 and viewer or others[id]end
+for id=3,10 do
+ local p={Character=character,UserId=id,GetAttribute=function(_,key)return key=='AfterimagePass' end}
+ others[id]=p;dodge(p)
+end
+assert(active('Trail')==6,'Exceeded three observer wake slots')
+viewerSettings.AfterimagePass=true;dodge(viewer)
+assert(active('Trail')==8,'Remote wakes suppressed local dodge')
+step(1);script.Destroying:Fire()
+assert(active('Trail')+active('Beam')+active('Attachment')==0,'Wake lifecycle leak')
+print('PASS Afterimage-only sprint, transition, trial, warp, observer cap and 24-stroke aura budgets')
+'''
+run(wake_setup+source+wake_checks)
+if '--negative-controls' in sys.argv:
+    for old,new,message in (
+        ('local afterimage=activePass(localPlayer,"AfterimagePass")','local afterimage=false','Current Afterimage offer cannot sprint'),
+        ('record.trail:Clear();record.tail.trail:Clear()','','Warp streak left on sprint trail'),
+        ('nearby>=3','nearby>=4','Exceeded three observer wake slots'),
+        ('elseif sprintRibbon then','elseif false then','Double trail budget on dodge event'),
+        ('local phase=math.floor(now*8)%16','local phase=0','Aura highlight never travelled'),
+        ('solar and 3 or 6','solar and 4 or 6','Aura identity or beam budget drifted'),
+    ):
+        assert source.count(old)==1
+        run(wake_setup+source.replace(old,new)+wake_checks,message)
 kit_checks=r'''
 end
 local function step(dt)elapsed+=dt;run.Heartbeat:Fire()end
@@ -174,6 +268,9 @@ local function absent()
 end
 viewerSettings.KitAura=1;settings.KitVIP=true;settings.KitDodge=1
 step(.2);dodge();absent()
+viewerSettings.TestingPasses=true;settings.TestingPasses=true;step(.2);dodge()
+assert(alive('SolarFlare') and alive('VIPCrown') and alive('AfterimagePassTrail'),'Pass trial missed cosmetics')
+viewerSettings.TestingPasses=false;settings.TestingPasses=false;step(.2);absent()
 viewerSettings.AuraCollectionPass=true;viewerSettings.KitAura=0;step(.2)
 assert(not alive('CityGlowPassOutline'),'New collection silently enabled legacy outline')
 absent()
@@ -188,15 +285,15 @@ viewerSettings.KitAura=77;step(.2);absent()
 viewerSettings.AuraCollectionPass=false;settings.CityGlowPass=true;viewerSettings.KitAura=1;step(.2)
 assert(alive('SolarFlare'),'Legacy glow cannot equip themes')
 settings.EncorePass=true;settings.AfterimagePass=true;step(.2);dodge()
-assert(alive('EncorePassTitle') and alive('VIPCrown') and alive('VIPStage'),'VIP stage or crown missing')
+assert(alive('EncorePassTitle') and alive('VIPCrown') and alive('VIPBand') and not alive('VIPStage'),'Missing crown or unwanted spotlight')
 assert(alive('LightningFork') and alive('AfterimagePassTrail'),'Lightning dodge missing fork')
 settings.KitVIP=false;step(.01)
 assert(alive('EncorePassTitle') and not alive('VIPCrown') and not alive('VIPStage'),'Premium toggle removed title or kept crown')
 settings.KitVIP=true;step(.2)
 settings.KitDodge=2;dodge()
 assert(not alive('LightningFork') and alive('EmberTailPassTrail'),'Ember dodge did not replace lightning')
-step(.3);assert(not alive('EmberTailPassTrail').Enabled,'Ember emission overran dodge')
-step(.25);assert(not alive('EmberTailPassTrail'),'Ember trail survived expiry')
+step(.61);assert(not alive('EmberTailPassTrail').Enabled,'Ember emission overran dodge')
+step(.3);assert(not alive('EmberTailPassTrail'),'Ember trail survived expiry')
 viewerSettings.BossReducedEffects=true;step(.2);dodge()
 assert(not alive('AfterimagePassTrail') and not alive('VIPStage') and not alive('SolarFlare'),'Reduced setting leaked effects')
 assert(alive('EncorePassTitle') and alive('VIPCrown') and alive('CityGlowPassOutline'),'Static cues disappeared in reduced mode')
@@ -225,7 +322,7 @@ print('PASS themed cosmetics gates, switching, motion settings, PvP and cleanup'
 run(setup+source+kit_checks)
 if '--negative-controls' in sys.argv:
     for old,new,expected in (
-        ('localPlayer:GetAttribute("AuraCollectionPass")==true','true','Leaked SolarFlare'),
+        ('activePass(localPlayer,"AuraCollectionPass")','true','Leaked SolarFlare'),
         ('localPlayer:GetAttribute("BossReducedEffects")==true','false','Reduced setting leaked effects'),
         ('player:GetAttribute("KitVIP")~=true','false','Premium toggle removed title or kept crown'),
         ('record.tail.trail.Enabled=false','record.tail.trail.Enabled=true','Ember emission overran dodge'),
@@ -240,7 +337,7 @@ settings.EncorePass=true;settings.AfterimagePass=true;settings.CityGlowPass=true
 viewerSettings.KitAura=2;viewerSettings.AuraCollectionPass=true;settings.KitDodge=1
 run.Heartbeat:Fire()
 assert(alive('EncorePassTitle') and alive('CityGlowPassOutline'),'Hall spawn VIP and glow')
-assert(alive('VIPCrown') and alive('VIPStage') and alive('FrostSpire'),'Hall missing owned cosmetics')
+assert(alive('VIPCrown') and not alive('VIPStage') and alive('FrostSpire'),'Hall missing owned cosmetics')
 effect.OnClientEvent:Fire('Dodge',root.Position,1)
 assert(alive('AfterimagePassTrail'),'Hall missing owned trail')
 root.Position=Vector3.new(2,0,0);elapsed+=1;run.Heartbeat:Fire()

@@ -11,10 +11,24 @@ local now=10;local os={clock=function()return now end}
 local Config={WalkSpeed=16,SprintSpeed=35,EchoBoardSpeed=84,SprintDuration=10,SprintRecovery=5,SprintRegenDelay=1,DodgeDuration=.4,DodgeCooldown=3,HealthForLevel=function()return 100 end}
 local Enum={Material={Air='Air'}};local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local workspace={Gravity=196.2,GetServerTimeNow=function()return now end}
+local duringWait
+local RunService={Heartbeat={Wait=function()
+ now+=.01
+ if duringWait then duringWait() end
+end}}
 local premium=true;local arena=false;local twice,board=false,false
 local Entitlements={CanUseMovement=function()return premium end,HasDoubleSpeed=function()return twice end,HasEchoBoard=function()return board end}
 local function state()end
 local s,r,h,c;local attrs,writes={},{};local p={SetAttribute=function(_,k,v)attrs[k]=v;writes[k]=(writes[k] or 0)+1 end}
+p.UserId=23
+-- Simulate delivery to this character. The owner listener and fresh roof
+-- clamp are tested separately in sideways_dodge.py.
+local effect={FireClient=function(_,who,kind,origin,id,impulse,ceiling,time,character,requestedAt)
+ check(requestedAt<=time and time-requestedAt<.22,'Jump was queued too long')
+ check(who==p and id==p.UserId and kind=="ExtraJump" and character==p.Character and origin==r.Position and time==now,'Jump grant targeted wrong owner')
+ check(s.jumpOriginY==nil and ceiling>origin.Y and impulse>0 and impulse<=45,'Jump grant exceeded budget')
+ r.AssemblyLinearVelocity.Y=impulse
+end}
 Config.InArena=function()return arena end
 Config.ZoneMax={Y=16};Config.CityLayout={GardenPvpMaxY=30}
 Config.InGardenPvp=function()return true end
@@ -43,7 +57,8 @@ def assemble(src):
  end=src.index('   if s.sustained and s.sustained.protocol.active then stepSustained(',begin) if not a.baseline else 0
  arena_dodge='local function updateBoard(dt)\n'+src[begin:end]+'end\n'
  spawn=next(line for line in src.splitlines()if 'h.MaxHealth=Config.HealthForLevel(s.data.level);h.Health=h.MaxHealth;h.WalkSpeed=' in line)
- return setup+parts+sprint+dodge+handler+apply+arena_dodge+'local function spawnSpeed()\n'+spawn+'\nend\n'
+ landing=next((line for line in src.splitlines()if 'then s.jumpOriginY=r.Position.Y end' in line),'')
+ return setup+parts+sprint+dodge+handler+apply+arena_dodge+'local function land()\n'+landing+'\nend\nlocal function spawnSpeed()\n'+spawn+'\nend\n'
 checks=r'''
 reset();spawnSpeed();check(h.WalkSpeed==16,'Unready spawn immobilized')
 applyMovement(false);check(h.WalkSpeed==16 and h.JumpPower==47 and h.JumpHeight==6.5 and h.Jump,'Unready walking/jumping immobilized')
@@ -51,9 +66,12 @@ for _,ready in ipairs({false,true})do
  reset();s.micReady=ready;handler(p,'Sprint',true);check(stepSprint(s,r,h,now,0),'Unready sprint rejected');applyMovement(true);check(h.WalkSpeed==35,'Sprint speed wrong')
  handler(p,'Sprint',false);now+=.1;check(not stepSprint(s,r,h,now,.1) and math.abs(s.sprintCharge-9.9)<1e-6,'Released interval not billed')
  reset();s.micReady=ready;handler(p,'Dodge');check(s.nextDodge==10.4 and s.dodgingUntil==10.4,'Unready dodge rejected');applyMovement(false);check(h.WalkSpeed==0,'Rolling allowed walk speed')
- reset();s.micReady=ready;arena=true;handler(p,'Dodge');check(s.nextDodge==10.4 and not s.premiumRoll,'Arena dodge entitlement lost')
+ reset();s.micReady=ready;arena=true;handler(p,'Dodge');check(s.nextDodge==10.4 and s.baseDodgeReady==13,'Arena dodge entitlement lost')
  reset();s.micReady=ready;h.FloorMaterial='Air';handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==45 and s.nextExtraJump==10.25,'Unready extra jump rejected')
  now=10.1;r.AssemblyLinearVelocity.Y=0;handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==0,'Extra jump cooldown bypass')
+ now=10.45;handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==0,'Second midair jump granted')
+ h.FloorMaterial='Ground';land();h.FloorMaterial='Air';handler(p,'ExtraJump')
+ check(r.AssemblyLinearVelocity.Y==45,'Landing failed to refill exactly one jump')
 end
 for _,mode in ipairs({'dead','missing','anchored','seated','seat','ragdoll','knock','cooldown','air'})do
  reset();h.Health=mode=='dead' and 0 or 100;if mode=='missing'then p.Character=nil end
@@ -63,10 +81,52 @@ end
 reset();arena=true;premium=false;handler(p,'Dodge')
 check(attrs.DodgeReady==13 and writes.DodgeReady==1,'Dodge did not publish initial deadline')
 now=12.9;handler(p,'Dodge');check(writes.DodgeReady==1,'Nonowner evaded twice')
-reset();handler(p,'Dodge');arena=true;now=10.5;handler(p,'Dodge')
-check(writes.DodgeReady==2 and s.premiumRoll and attrs.RollOnly==true and s.nextEvasion==13,'Repeat roll evaded damage')
-now=13;handler(p,'Dodge');check(not s.premiumRoll and attrs.RollOnly==false and s.nextEvasion==16,'Normal evasion did not recover')
+premium=true;handler(p,'Dodge')
+check(writes.DodgeReady==2 and s.dodgingUntil==13.3 and s.nextDodge==13.3,'Newly enabled second dodge unavailable')
+now=13;handler(p,'Dodge');check(writes.DodgeReady==2,'Refill overlapped prior dodge')
+reset();handler(p,'Dodge');arena=true;now=10.1;handler(p,'Dodge')
+check(writes.DodgeReady==1 and s.dodgingUntil==10.4,'Overlapping dodges stacked')
+now=10.5;premium=false;handler(p,'Dodge');check(writes.DodgeReady==1,'Revoked pass allowed a dodge')
+premium=true;handler(p,'Dodge')
+check(writes.DodgeReady==2 and s.dodgingUntil==10.9 and s.nextDodge==13 and s.extraDodgeReady==13.5,'Extra dodge did not spend one charge')
+now=11;local before=cancel;handler(p,'Dodge');check(writes.DodgeReady==2 and cancel==before,'Third dodge or illegal interruption')
+now=13;handler(p,'Dodge');check(s.baseDodgeReady==16 and s.nextDodge==13.5,'Normal evasion did not recover')
+now=13.4;handler(p,'Dodge');check(writes.DodgeReady==3,'Extra dodge refilled early')
+now=13.5;handler(p,'Dodge');check(writes.DodgeReady==4 and s.nextDodge==16,'Separate dodge recharge failed')
 h.FloorMaterial='Air';now=14;handler(p,'ExtraJump');check(r.AssemblyLinearVelocity.Y==45,'Arena jump denied')
+reset();h.FloorMaterial='Air';handler(p,'ExtraJump',{height=1000})
+check(s.jumpOriginY==0 and r.AssemblyLinearVelocity.Y==0,'Client supplied jump settings accepted')
+for _,delay in {.04,.09,.12,.17,.26} do
+ reset()
+ local first=true
+ duringWait=function()
+  if first then
+   first=false;handler(p,'ExtraJump')
+   check(s.jumpPending==true,'Repeated request replaced pending grant')
+  end
+  if now>=10+delay then h.FloorMaterial='Air' end
+ end
+ handler(p,'ExtraJump');duringWait=nil
+ check(not s.jumpPending and r.AssemblyLinearVelocity.Y==(delay<.22 and 45 or 0),'Initial airborne input buffer failed')
+end
+for _,cancelled in {'avatar','seat','flight','test','transfer','pass','session','dodge','knockdown','reset'} do
+ reset()
+ duringWait=function()
+  if cancelled=='avatar' then p.Character=nil
+  elseif cancelled=='seat' then h.Sit=true
+  elseif cancelled=='flight' then s.flight={}
+  elseif cancelled=='test' then s.testBeam={}
+  elseif cancelled=='transfer' then s.portalTransfer=true
+  elseif cancelled=='pass' then premium=false
+  elseif cancelled=='session' then sessions[p]={}
+  elseif cancelled=='dodge' then s.dodgingUntil=12
+  elseif cancelled=='knockdown' then s.knockedUntil=12
+  else s.jumpOriginY=nil end
+  h.FloorMaterial='Air'
+ end
+ handler(p,'ExtraJump');duringWait=nil
+ check(not s.jumpPending and r.AssemblyLinearVelocity.Y==0,'Buffered jump survived '..cancelled)
+end
 for _,mode in ipairs({'dead','missing','anchored','seated','seat','ragdoll','knock','cooldown','ground','height','noPremium','rolling'})do
  reset();h.FloorMaterial='Air';h.Health=mode=='dead' and 0 or 100;if mode=='missing'then p.Character=nil end
  r.Anchored=mode=='anchored';h.Sit=mode=='seated';h.SeatPart=mode=='seat' and {} or nil;h.PlatformStand=mode=='ragdoll';s.knockedUntil=mode=='knock' and 11 or 0;s.nextExtraJump=mode=='cooldown' and 11 or 0
@@ -92,6 +152,10 @@ for _,area in {'Hall','Garden','Bowl','Outdoor'}do
  end
 end
 reset();s.knockedUntil=11;applyMovement(false);check(h.WalkSpeed==0,'Knockdown speed restored early')
+reset();s.dodgingUntil=10.4;s.dodgeStride=true;s.sprintRequested=true;s.sprintRunning=true
+check(stepSprint(s,r,h,now,.1) and math.abs(s.sprintCharge-9.9)<.001,'Unbilled sprint carry')
+applyMovement(true);check(h.WalkSpeed==35,'Sprint carry stopped walking')
+handler(p,'Sprint',false);check(not stepSprint(s,r,h,now+.1,.1),'Release ignored while dodging')
 reset();s.sprintRequested=true;stepSprint(s,r,h,10,0);now=20;check(not stepSprint(s,r,h,now,10) and s.sprintCharge==0 and s.sprintLockedUntil==25,'Unready sprint exhaustion bypass')
 handler(p,'Sprint',false);now=25;stepSprint(s,r,h,now,5);check(s.sprintCharge==10 and not s.sprintRunning,'Recovery auto-started or failed')
 reset();for _,bad in ipairs({{},1,'true'})do handler(p,'Sprint',bad);check(not s.sprintRequested,'Malformed sprint accepted')end
@@ -158,12 +222,17 @@ else:
    ('not Entitlements.HasEchoBoard(p) then return false end','false then return false end','Stale ride: expired'),
    ('s.echoBoard and s.echoBoard.speed','s.echoBoard and 84','No acceleration'),
    ('Entitlements.HasDoubleSpeed(p) and 2 or 1','Entitlements.HasDoubleSpeed(p) and 1 or 1','Walk multiplier wrong'),
-   ('and Entitlements.CanUseMovement(p,root.Position)','and true','ExtraJump safeguard lost: noPremium'),
-   ('root.Position.Y<s.jumpOriginY+24','true','ExtraJump safeguard lost: height'),
+   ('and Entitlements.CanUseMovement(p,root.Position)','and true','Buffered jump survived pass'),
+   ('s.jumpOriginY+24','s.jumpOriginY+25','ExtraJump safeguard lost: height'),
    ('ceiling=math.min(ceiling,roof-1)','ceiling=math.min(ceiling,roof)','Extra jump apex Hall'),
    ('and not (Config.InMeridianBowl and Config.InMeridianBowl(root.Position))','and true','Extra jump apex Bowl'),
    ('s.sprintCharge-dt','s.sprintCharge','Released interval not billed'),
-   ('s.premiumRoll=now<(s.nextEvasion or 0)','s.premiumRoll=false','Repeat roll evaded damage'),
-   ('s.nextEvasion=now+Config.DodgeCooldown','s.nextEvasion=now+Config.DodgeCooldown+1','Repeat roll evaded damage')]
+   ('s.jumpOriginY=nil -- consumed','s.jumpOriginY=0 -- consumed','Jump grant exceeded budget'),
+   ('effect:FireClient(p,"ExtraJump",root.Position,p.UserId','effect:FireClient(p,"ExtraJump",root.Position,1','Jump grant targeted wrong owner'),
+   ('local deadline=now+.22','local deadline=now+.02','Initial airborne input buffer failed'),
+   ('or not s.jumpOriginY or s.flight or s.portalTransfer','or not s.jumpOriginY or s.flight','Buffered jump survived transfer'),
+   ('s.extraDodgeReady=now+Config.DodgeCooldown','s.extraDodgeReady=now','Extra dodge did not spend one charge'),
+   ('not premium or now<(s.extraDodgeReady or 0)','false','Nonowner evaded twice')]
   for old,new,error in mutations:
-   assert s.count(old)==1,old;run(s.replace(old,new),error)
+   count={'s.jumpOriginY+24':2,'Entitlements.HasDoubleSpeed(p) and 2 or 1':3}
+   assert s.count(old)==count.get(old,1),old;run(s.replace(old,new),error)

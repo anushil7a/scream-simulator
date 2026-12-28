@@ -28,6 +28,9 @@ HEADLANDS = {
     "Stadium": (-506, -470, 144, 278),
     "Titan": (-550, -470, 278, 414),
     "Boardwalk": (-316, -236, 278, 326),
+    # Fill the inside bend from the arena aisle to the promenade. Without
+    # this shelf the walkable route drops 3.5 studs onto CliffFacet2_1_510.
+    "ArenaExit": (-360, -316, 278, 299),
 }
 # Living grass, paving and connector notches. South ramp ends exactly at the
 # switchback path to the new promenade. Terrace boundaries drive PvP and HUD.
@@ -108,9 +111,19 @@ def form(name, x, y, z, w, h, d, rx, ry, rz):
         # The top face of a tilted two-stud plank is offset from its center.
         pitch = math.atan2(16, 54)
         return -9, 8-math.cos(pitch), 177-math.sin(pitch), w,h,math.hypot(54,16),math.degrees(pitch),0,0
-    if name.startswith(("Stall","NorthCafe")):
-        # Keep the fourth canopy and both of its posts off the west garden walk.
-        return move(-65 if z<0 else -82, 0)
+    if name.startswith("Stall"):
+        # Preserve each stall's anchor. Shrink only the solid core. The
+        # painted serving shelf and pitched canvas are made by Market.luau.
+        x -= 65 if z < 0 else 82
+        bottom = y-h/2
+        if name.startswith("StallCounter"):
+            return x, bottom+1.35, z, 11.2, 2.7, 4.6, rx,ry,rz
+        if name.startswith("StallPost"):
+            # Undo the original +/-12 stud offset, then meet the new ends.
+            side = -1 if name.endswith("-12") else 1
+            return x-side*6.1, bottom+4.11, z, .6, 8.22, .6, rx,ry,rz
+        if name.startswith("StallCanopy"):
+            return x, 16+8.36, z, 13.44, .28, .72, rx,ry,rz
     if name.startswith(("GardenIsland3","GardenTree3","NorthGarden3")):
         return move(-144, 9)
     if name.startswith("Palm3"):
@@ -197,6 +210,13 @@ def apply(shared, server):
         source, count = ROW.subn(geometry, source)
         if count != expected or count<500:
             raise ValueError(f"Unexpected {path.name} geometry ({count}/{expected})")
+        if path == art:
+            # Retire the high trays and canvas of the four original stalls
+            # only in this disposable build. Check each kit independently.
+            for index in range(4):
+                source, removed = re.subn(r'^\s*\{"NorthCafe'+str(index)+r'[A-Z][^\n]*\n', '', source, flags=re.M)
+                if removed != 12:
+                    raise ValueError(f"Unexpected original market kit {index} ({removed}/12)")
         path.write_text(source,encoding="utf-8")
     # Paving, route data, NPC destinations and signs are derived in the same
     # pass. The spawn-relative Hall gate and three training pads do not move.

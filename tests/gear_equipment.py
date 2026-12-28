@@ -10,7 +10,7 @@ local function cf(_,_,z)return setmetatable({Z=z or 0},mt)end
 local CFrame={new=cf,Angles=function()return cf()end}
 local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local Color3={fromRGB=function(...)return {...}end}
-local Enum={Material={SmoothPlastic=1,Neon=2},PartType={Ball=1,Cylinder=2}}
+local Enum={Material={SmoothPlastic=1,Neon=2,Metal=3},PartType={Ball=1,Cylinder=2}}
 local methods={}
 local function node(class,name)
  return setmetatable({ClassName=class,Name=name or class,children={},attrs={},Size={Y=1,Z=1},CFrame=cf()},{__index=function(n,k)if k=='Parent' then return rawget(n,'_parent') end;return methods[k]end,__newindex=function(n,k,v)
@@ -69,6 +69,22 @@ assert(character:FindFirstChild('ProgressionGear').pivot.Z==-.25,'Untagged gear 
 Equipment.SyncGear(player,nil)
 prepared:Destroy()
 local organ=G.Get('CelestialOrgan')
+local motifs={Megaphone={"BellRib",6},MicroSpeaker={"ReedGuard",2},MosaicMic={"TuningFork",2},
+ StreetBoombox={"WooferBezel",2},SonicCannon={"DishPetal",8},CelestialOrgan={"PipeThroat",5}}
+local function checkKit(model,id,mount)
+ local signature,matches,parts,metal=motifs[id],0,0,0
+ for _,part in ipairs(model.children) do
+  if not part:IsA("BasePart") then continue end
+  parts+=1
+  if part.Name==signature[1] then matches+=1 end
+  if part.Material==Enum.Material.Metal then metal+=1 end
+  local weld=part:FindFirstChild("WeldConstraint")
+  assert(weld and weld.Part0==mount and weld.Part1==part,"Native kit lost mount")
+  assert(not part.CanCollide and not part.CanTouch and not part.CanQuery and part.Massless,"Native kit entered gameplay physics")
+ end
+ assert(matches==signature[2],"Missing signature: "..id)
+ assert(metal>0 and parts<=30,"Native metal trim or part budget: "..id)
+end
 for _,torsoName in ipairs({'UpperTorso','Torso'}) do
  local rig=node('Model')
  local palm=node('Part','RightHand');palm.Parent=rig
@@ -81,6 +97,7 @@ for _,torsoName in ipairs({'UpperTorso','Torso'}) do
  assert(fallback and fallback:GetAttribute('GearId')==organ.id and fallback:GetAttribute('FallbackVisual')
   and fallback:GetAttribute('MountKind')=='back','Organ fallback lost its back mount')
  assert(fallback:FindFirstChild('OrganPipe3'),'Organ fallback lost its pipe silhouette')
+ checkKit(fallback,organ.id,back)
  local pack=fallback:FindFirstChild('OrganCase')
  assert(pack and pack.Size.X<=1.10 and pack.Size.X>=1,'Organ case entered the arm sweep')
  for _,part in ipairs(fallback.children) do
@@ -97,6 +114,7 @@ for _,case in ipairs({{'RightHand',.6275},{'Right Arm',1},{'RightHand',1.5}})do
  local rig=node('Model');local palm=node('Part',case[1]);palm.Size.Z=case[2];palm.Parent=rig;player.Character=rig
  Equipment.SyncGear(player,G.Get('Megaphone'))
  local gear=rig:FindFirstChild('ProgressionGear')
+ checkKit(gear,'Megaphone',palm)
  local rear=gear:FindFirstChild('MouthpieceCollar');local grip=gear:FindFirstChild('Grip')
  local bracket=gear:FindFirstChild('MountBracket')
  assert(rear.CFrame.Z+rear.Size.X/2<=-palm.Size.Z/2-.039,'Megaphone mouthpiece crosses the palm')
@@ -106,6 +124,7 @@ for _,case in ipairs({{'RightHand',.6275},{'Right Arm',1},{'RightHand',1.5}})do
  for _,id in ipairs({'MicroSpeaker','MosaicMic','StreetBoombox','SonicCannon'}) do
   Equipment.SyncGear(player,G.Get(id))
   local speaker=rig:FindFirstChild('ProgressionGear')
+  checkKit(speaker,id,palm)
   local handle=speaker:FindFirstChild('Grip')
   local collar=speaker:FindFirstChild('GuardCollar')
   local enclosure=speaker:FindFirstChild('Enclosure')
@@ -174,6 +193,9 @@ if '--negative-controls' in sys.argv:
   ('template:GetAttribute("PalmSurfaceGrip")==true and (-mount.Size.Z/2+.06) or -.25','-.25','Prepared palm grip does not follow hand depth'),
   ('elseif back then\n  model=Instance.new("Model");model.Name="ProgressionGear"','elseif false then\n  model=Instance.new("Model");model.Name="ProgressionGear"','Organ fallback lost its back mount'),
   ('"OrganCase",Vector3.new(1.10,','"OrganCase",Vector3.new(1.38,','Organ case entered the arm sweep'),
+  ('id=="StreetBoombox" or id=="SonicCannon"','id=="SonicCannon"','Missing signature: StreetBoombox'),
+  ('for i=0,7 do','for i=0,6 do','Missing signature: SonicCannon'),
+  ('housing(.318,1.127,-.133)','housing(.318,1.127,.1)','Speaker body crosses the palm: MicroSpeaker/TunerTip'),
   ('character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))','character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("RightHand"))','Organ mounted before the torso was ready'),
  ]:
   assert code.count(old)==1,old
@@ -193,7 +215,7 @@ menu_tabs=next(line for line in client.splitlines() if line.startswith('academy.
 code=r'''
 local Gear=require('../src/ReplicatedStorage/Shared/GearCatalog')
 local function renderStyle(data,narrow,width,window)
- local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=50},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,event='ArenaAssist',menuAvailable=true},{id='no_reward',goal=1,coins=0}}
+ local catalog={{id='garden',goal=3,coins=80},{id='beach',goal=6,coins=60},{id='delivery',goal=1,coins=60},{id='practice_beams',goal=3,coins=25,retired=true},{id='arena_assist',goal=1,coins=25,event='ArenaAssist',menuAvailable=true},{id='no_reward',goal=1,coins=0}}
  table.insert(catalog,{id='arena',goal=1,coins=80,event='Underdog'})
  table.insert(catalog,{id='dodge',goal=3,coins=70,event='Evade'})
  local quests={}

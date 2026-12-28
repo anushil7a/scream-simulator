@@ -1,6 +1,6 @@
 -- A short server-positioned shove instead of an uncapped physics impulse.
 -- Reuse the dodge ground/headroom/avatar sweep and stop at the first unsafe step.
-local DodgeMotion=require(script.Parent.DodgeMotion)
+local DodgeMotion=require(game:GetService("ReplicatedStorage").Shared.DodgeMotion)
 local Knockback={}
 function Knockback.Target(world,frame,boss,strike,params,humanoid,inWorld)
  local start=frame.Position

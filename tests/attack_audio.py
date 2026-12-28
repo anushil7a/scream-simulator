@@ -542,6 +542,9 @@ assert(plays()==count+3,"Unbounded remote voices")
 fx:Pulse("test:9",69,12,true,100,2,1)
 assert(plays()==count+5,"Remote voices starved local helix")
 local normal=sample(69.09)
+beam.warningGain=.49
+assert(normal>0 and math.abs(sample(69.09)-normal*.49)<1e-6,"Accent masked boss warning")
+beam.warningGain=nil
 beam.level="LOW"
 local low=sample(69.09)
 gameMix.voiceActive=true
@@ -590,8 +593,8 @@ for _,n in nodes do
   if n==fx.feedback.sound then
    assert(n.SoundId=="rbxasset://sounds/impact_explosion_03.mp3" and not n.Looped,"Changed cover feedback")
   else
-   assert(n.SoundId=="rbxasset://sounds/volume_slider.ogg" and n.Looped and n.PlaybackRegionsEnabled
-    and n.LoopRegion.Min>0 and n.LoopRegion.Max<.10,"Launch must use the isolated harmonic grain")
+   assert(n.SoundId=="rbxasset://sounds/impact_explosion_03.mp3" and n.Looped and n.PlaybackRegionsEnabled
+    and n.LoopRegion.Min==.5090930 and n.LoopRegion.Max==.6034921,"Launch must omit both the menu and impact onset")
   end
   assert(n.destroyed,"Leaked accent")
  elseif n.class=="Part" then
@@ -640,6 +643,36 @@ local Accents=(function()
 end)()
 local beam=Audio.new()
 local fx=Accents.new(beam,{enabled=true})
+-- Isolate the held signal from launch accents, so deliberately different
+-- launch weights and sustained colour must come from the body itself.
+local bodies={}
+for i=0,10 do
+ local level=math.max(1,i*10)
+ local peak,late,lateTreble=0,0,0
+ local trace={}
+ for frame=0,216 do
+  local now=frame/60
+  if frame%6==0 then
+   assert(beam:Pulse(83,now,12,true,10,8,i+10))
+   beam:SetBeamTier(83,i+10,level,nil)
+  end
+  beam:Step(now,1/60,false)
+  local h=beam.entries[83].sound
+  if frame>3 and frame<=18 then
+   peak=math.max(peak,h.sound.Volume)
+   if frame%3==0 then table.insert(trace,string.format("%.2f",h.tone.LowGain)) end
+  elseif frame>156 then
+   late+=h.sound.Volume
+   lateTreble+=h.tone.HighGain
+  end
+ end
+ local profile=table.concat(trace,"/")
+ assert(peak>0 and late/60<peak*.79,"Sustained beam never yielded to the launch at level "..level)
+ assert(lateTreble/60< -2.5,"Extended beam stayed too bright at level "..level)
+ assert(not bodies[profile],"Tiers share an identical low-band launch at level "..level)
+ bodies[profile]=true
+ beam:Clear()
+end
 local signatures={}
 local function fire(id,now,tier,sequence)
  assert(beam:Pulse(id,now,12,true,10,8,sequence))

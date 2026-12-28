@@ -20,7 +20,7 @@ LUNE_SHA = "78e4ad166e37f7997954403b0f84e521fa8bc2f20c3823e5f4c2ba67ce942a18"
 # (private persistent places). New files need review before inclusion.
 SUITES = (
     "academy_architecture", "boss_body", "boss_rooms", "core_contact",
-    "economy_review", "guide_chevrons", "hall_feedback", "party_npc_rewards",
+    "economy_review", "equipment_geometry", "guide_chevrons", "hall_feedback", "party_npc_rewards",
     "party_panel", "party_roster", "pass_energy", "player_motion",
     "quest_tracker_routes", "resident_craft", "route_emblems", "soccer_routes",
     "water_contact",

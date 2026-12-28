@@ -98,13 +98,24 @@ local function resource(name)
  local o={name=name,destroyed=0,ready=false,power=0,gate={OnPower=.5},sequence=0}
  function o:Destroy()self.destroyed+=1;table.insert(cleanupOrder,name);if variant=="cleanup-error" and name=="Microphone" then error("fixture cleanup error")end end
  function o:Clear()end
+ if name=='GearPreview' then
+  function o:Begin()end
+  function o:Bind()end
+  function o:Step()end
+ end
+ if name=='QuickSlots' then
+  function o:Sync()end
+  function o:Draw()end
+  function o:Input()return false end
+  function o:Step()end
+ end
  function o:Remove()end
  function o:Cancel()end
  if name=='AttackAudio' then function o:PrepareLocal()end end
  function o:Pulse()end
  if name~='NotificationQueue' and name~='HitFeedback' and name~='DamageNumbers' and name~='VoiceActivation' then table.insert(owned,o)end;if variant=="late-"..name then script.Destroying:Fire()end;return o
 end
-for _,n in ipairs({'RouteEmblems','AimFeedback','BeamAccents','BeamFinisher','BossRewardFeedback','DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','BeamCollection','DailyRewards','DailySignalAmount','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
+for _,n in ipairs({'RouteEmblems','AimFeedback','BeamAccents','BeamFinisher','MenuFeedback','QuickSlots','GearPreview','SoccerGuide','BossRewardFeedback','DodgeVisuals','CityMap','Config','DamageReadout','FirstBeamGuide','InteractionRules','Microphone','AttackAudio','AttackAudioConfig','GameplayAudio','GameplayAudioConfig','ShopUI','ScreamEffects','BeamScreenFeedback','NotificationQueue','NoticeLayout','NoticeView','SustainedAttack','VoiceActivation','SustainedControls','HitFeedback','DamageNumbers','BeamVisuals','SustainedBeams','VoiceReactor','NavigationCatalog','BeamCollection','DailyRewards','DailySignalAmount','TrainingRules','BossCatalog','BossRules','NavigationGuide','TestBeamTools'})do
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
@@ -234,7 +245,7 @@ if __name__=='__main__':
    expected[remote_boundary:remote_boundary]=['wait:ScreamRemotes/State','wait:ScreamRemotes/Effect']
   if not args.baseline:
    insert=expected.index('require:VoiceReactor')+1
-   expected[insert:insert]=[label for n in ('AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
+   expected[insert:insert]=[label for n in ('SoccerGuide','AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher','MenuFeedback','QuickSlots','GearPreview') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
    insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:Shared/RouteEmblems','require:RouteEmblems','wait:PlayerScripts/BeamCollection','require:BeamCollection','wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
    insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
@@ -251,9 +262,9 @@ if __name__=='__main__':
  print(f'PASS {total} whole-script boundary scenarios; '+('historical continuation reproduced' if args.baseline else 'terminal cleanup and in-DataModel reparent controls'))
 
  if not args.baseline:
-  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide','late-AimFeedback','late-BossRewardFeedback','late-BeamAccents','late-BeamFinisher']:
+  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide','late-AimFeedback','late-BossRewardFeedback','late-BeamAccents','late-BeamFinisher','late-MenuFeedback','late-QuickSlots','late-GearPreview','late-SoccerGuide']:
    r=run(source,True,fixed=True,variant=variant);assert r.returncode==0,variant+'\n'+r.stdout+r.stderr
-  print('PASS 19 actual ownership/late-constructor/Controls cancellation scenarios')
+  print('PASS actual ownership/late-constructor/Controls cancellation scenarios')
   if args.negative_controls:
    mutations=[('table.insert(clientConnections,script.Destroying:Connect(retireClient))','',1,'destroy','normal'),('if not clientDestroyed and not script:IsDescendantOf(game) then retireClient() end','',1,'ancestor','normal'),('if clientDestroyed then attemptClientCleanup(cleanup) else table.insert(clientCleanups,cleanup) end','if not clientDestroyed then table.insert(clientCleanups,cleanup) end',0,'destroy','late-Microphone'),('if shopUsed then ShopUI.Clear() end','ShopUI.Clear()',0,'destroy','normal'),('if screamEffectsUsed then ScreamEffects.Clear() end','ScreamEffects.Clear()',0,'destroy','normal'),('if beamVisualsUsed then BeamVisuals.Clear() end','BeamVisuals.Clear()',0,'destroy','normal')]
    mutations += [('screamEffectsUsed=true;ScreamEffects.Render(', 'ScreamEffects.Render(',0,'destroy','used-effects'),('if verb=="SustainedStop" or not clientDestroyed then','if not clientDestroyed then',0,'destroy','active-stop'),('local ok=pcall(callback)','callback();local ok=true',0,'destroy','cleanup-error')]

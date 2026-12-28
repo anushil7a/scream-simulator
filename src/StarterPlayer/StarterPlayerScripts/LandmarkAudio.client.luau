@@ -41,14 +41,23 @@ if hall then
 	end
 end
 local piles = {"DockPile0", "DockPile3", "DockPile6", "DockPile9", "DockPile12"}
-local range = hall and 37 or 48
-local offset = hall and Vector3.zero or Vector3.new(0, 15, 0)
+-- At the Hall entry the flanking cabinets are 39 studs away. Leave room
+-- for the third-person listener behind the avatar, then fade to silence.
+local range = hall and 64 or 48
+local pileOffset = Vector3.new(0, 15, 0)
+local function isRipple(part)
+	return part.Name == "Water landing ripple"
+end
 local function selectSources(origin)
 	local first, second
 	local d1, d2 = range, range
 	local function consider(part)
 		if not part or not part:IsA("BasePart") then return end
+		local offset = (hall or isRipple(part)) and Vector3.zero or pileOffset
 		local distance = (part.Position + offset - origin).Magnitude
+		if distance >= range then return end
+		-- Don't swap two playing voices back and forth at a bisector.
+		if active[part] then distance -= 2 end
 		if distance < d1 then
 			second, d2 = first, d1
 			first, d1 = part, distance
@@ -71,39 +80,90 @@ local function selectSources(origin)
 		end
 	elseif world then
 		for _, name in piles do consider(world:FindFirstChild(name)) end
+		local pool = world:FindFirstChild("FountainWater")
+		if pool and pool:IsA("BasePart") and (pool.Position - origin).Magnitude < 65 then
+			local stage = world:FindFirstChild("MasterOverworld")
+			local nexus = stage and stage:FindFirstChild("NexusCity")
+			local outlets = nexus and nexus:FindFirstChild("AcademySpillways")
+			if outlets then
+				local visible = false
+				for _, part in outlets:GetChildren() do
+					if isRipple(part) and part:IsA("BasePart") then
+						visible = true
+						consider(part)
+					end
+				end
+				if visible then return pool, first end
+			end
+		end
 	end
 	return first, second
 end
 
 local function start(part, group)
+	local water = isRipple(part)
+	local bed = part.Name == "FountainWater"
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "LocalLandmarkAudio"
-	anchor.Position = offset
+	anchor.Position = (hall or water or bed) and Vector3.zero or pileOffset
 	anchor.Parent = part
 	local sound = Instance.new("Sound")
-	sound.Name = hall and "CabinetAir" or "MooringStrain"
+	sound.Name = hall and "CabinetAir" or bed and "FountainFlow" or water and "SpillwayDrops" or "MooringStrain"
 	-- Slow the bundled wind bed to a fan rumble. A separate, stretched
 	-- friction transient with irregular rests suggests tension on a line.
-	sound.SoundId = hall and "rbxasset://sounds/action_falling.ogg" or "rbxasset://sounds/action_get_up.mp3"
-	sound.PlaybackSpeed = hall and random:NextNumber(.42, .48) or random:NextNumber(.52, .67)
-	sound.Looped = hall ~= nil
+	sound.SoundId = (hall or bed) and "rbxasset://sounds/action_falling.ogg"
+		or water and "rbxasset://sounds/impact_water.mp3" or "rbxasset://sounds/action_get_up.mp3"
+	sound.PlaybackSpeed = hall and random:NextNumber(.48, .57) or bed and 1.43 or 1
+	sound.Looped = hall ~= nil or bed
 	sound.PlayOnRemove = false
 	sound.Volume = 0
 	sound.SoundGroup = group
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 10
-	sound.RollOffMaxDistance = range
+	sound.RollOffMinDistance = hall and 20 or bed and 21 or 10
+	sound.RollOffMaxDistance = bed and 78 or range
 	local tone = Instance.new("EqualizerSoundEffect")
-	tone.LowGain = hall and 2 or -8
-	tone.MidGain = hall and -9 or -2
-	tone.HighGain = hall and -28 or -15
+	tone.LowGain = hall and 3 or bed and -22 or water and -14 or -8
+	tone.MidGain = hall and -4 or bed and 1 or -2
+	tone.HighGain = hall and -20 or bed and 4 or water and -6 or -15
 	tone.Parent = sound
 	sound.Parent = anchor
-	active[part] = {anchor = anchor, sound = sound, delay = hall and 0 or random:NextNumber(.5, 1.6)}
+	active[part] = {anchor = anchor, sound = sound, water = water, bed = bed, age = math.huge, delay = 0}
+end
+
+-- A continuous, high-passed rush stays at the basin as the nearest
+-- spillway changes. Only sparse, much quieter details follow the player.
+local nextDrop, nextCreak = random:NextNumber(1, 2), random:NextNumber(.5, 1.6)
+local function flow(slot, dt, distance)
+	local sound = slot.sound
+	local reach = slot.bed and 61 or 44
+	local proximity = math.clamp((reach - distance) / (reach - 22), 0, 1)
+	proximity = proximity * proximity * (3 - 2 * proximity)
+	if slot.bed then
+		if not sound.IsLoaded then return end
+		if not slot.started then
+			sound.TimePosition = random:NextNumber(0, 7)
+			sound:Play()
+			slot.started = true
+		end
+		sound.Volume += (.115 * proximity - sound.Volume) * (1 - math.exp(-dt * 6))
+		return
+	end
+	slot.age += dt
+	if nextDrop <= 0 and proximity > .1 and sound.IsLoaded then
+		sound.Volume = 0
+		sound:Stop()
+		sound.PlaybackSpeed = random:NextNumber(1.05, 1.38)
+		sound.TimePosition = random:NextNumber(1.02, 1.16)
+		sound:Play()
+		slot.age = 0
+		nextDrop = random:NextNumber(1.8, 4.7)
+	end
+	local blend = math.clamp(math.min(slot.age / .13, (.55 - slot.age) / .28), 0, 1)
+	sound.Volume = .011 * proximity * blend * blend * (3 - 2 * blend)
 end
 
 local elapsed = 0
-local duck = 1
+local duck, hold = 1, 0
 heartbeat = run.Heartbeat:Connect(function(dt)
 	if stopped then return end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -116,7 +176,11 @@ heartbeat = run.Heartbeat:Connect(function(dt)
 		return
 	end
 	local quiet = player:GetAttribute("SustainedActive") or player:GetAttribute("BossAudioVoiceActive")
-	duck += ((quiet and .42 or 1) - duck) * math.min(dt * 6, 1)
+	hold = quiet and .24 or math.max(0, hold - dt)
+	local target = player:GetAttribute("HallCombatLock") and .24 or hold > 0 and .42 or 1
+	duck += (target - duck) * math.min(dt * (target < duck and 15 or 2.8), 1)
+	nextDrop -= dt
+	nextCreak -= dt
 	elapsed += dt
 	if elapsed >= .15 then
 		elapsed = 0
@@ -133,12 +197,23 @@ heartbeat = run.Heartbeat:Connect(function(dt)
 			discard(part, slot)
 			continue
 		end
+		if slot.water or slot.bed then
+			flow(slot, dt, (part.Position - root.Position).Magnitude)
+			continue
+		end
 		local gain = hall and .13 * duck or .04
 		sound.Volume += (gain - sound.Volume) * math.min(5 * dt, 1)
 		slot.delay -= dt
-		if slot.delay <= 0 and sound.IsLoaded then
+		if slot.delay <= 0 and sound.IsLoaded and (hall or nextCreak <= 0) then
+			if hall then
+				sound.TimePosition = random:NextNumber(0, 7)
+				slot.delay = math.huge
+			else
+				sound.PlaybackSpeed = random:NextNumber(.52, .67)
+				slot.delay = random:NextNumber(6, 11)
+				nextCreak = random:NextNumber(4.5, 7)
+			end
 			sound:Play()
-			slot.delay = hall and math.huge or random:NextNumber(6, 11)
 		end
 	end
 end)

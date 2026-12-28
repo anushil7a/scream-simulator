@@ -112,6 +112,7 @@ local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
    local set=ui.player:GetAttribute(attribute)==true
    if board then b.Text=set and "DISMOUNT" or "RIDE BOARD"
    else b.Text=set and "USE 2× SPEED" or "USE 1× SPEED" end
+   if data.testingPasses==true then b.Text="TEST · "..b.Text end
   end
   b=ui.button(parent,"Toggle"..item.key,"",size,pos,function()
    if revision==generation and b.Parent then action:FireServer(item.key) end
@@ -139,6 +140,7 @@ local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
    locked=shop.canSpendTimedXP and "USE BOOSTS FIRST" or "CHECKING"
   end
  end
+ if data.testingPasses==true then locked=owned and "TESTING" or "TEST MODE" end
  local text=locked or not configured and "UNAVAILABLE" or "CHECKING PRICE…"
  local available=false;local revision=generation
  local b
@@ -272,6 +274,7 @@ local function passControls(card,y,key,owned,tint,kit,ui,action)
 end
 function Shop.Render(data,ui,action)
  Shop.Clear()
+ local testing=data.testingPasses==true
  local narrow=ui.narrow
  local revision=generation
  local function shortcut(parent,name,text,size,position,target,tint)
@@ -309,13 +312,13 @@ function Shop.Render(data,ui,action)
  if short then
   local heading=ui.label(hero,"SPECTRUM",UDim2.fromOffset(120,26),UDim2.fromOffset(16,5),19)
   heading.Font=Enum.Font.GothamBlack
-  heroLabel("Permanent color pass · More ↓",22,84,12,soft)
+  heroLabel(testing and "Test mode · No purchase" or "Permanent color pass · More ↓",22,84,12,soft)
  else
-  heroLabel("PERMANENT PASS · BEAM COLOR",18,compact and 6 or 10,12,accent)
+  heroLabel(testing and "TEST MODE · NO PURCHASE" or "PERMANENT PASS · BEAM COLOR",18,compact and 6 or 10,12,accent)
   local heading=heroLabel("SPECTRUM",compact and 28 or 34,compact and 22 or 28,compact and 24 or 28)
   heading.Font=Enum.Font.GothamBlack
-  heroLabel("One pass. Choose your beam hue.",compact and 16 or 21,compact and 50 or 62,compact and 12 or 14)
-  if not compact then heroLabel("Yellow base. Saved colors are kept.",22,83,13,soft) end
+  heroLabel(testing and "Temporary pass effects" or "One pass. Choose your beam hue.",compact and 16 or 21,compact and 50 or 62,compact and 12 or 14)
+  if not compact then heroLabel(testing and "Test changes are not saved." or "Yellow base. Saved colors are kept.",22,83,13,soft) end
  end
  local beam=ui.frame(hero,"SpectrumBeam",UDim2.new(split and .52 or 1,short and -162 or -48,0,12),
   UDim2.new(split and .48 or 0,short and 146 or 24,0,short and 12 or split and 29 or 117),Color3.new(1,1,1))
@@ -411,7 +414,11 @@ function Shop.Render(data,ui,action)
   end
   local heading=ui.label(c,item.name,UDim2.new(1,narrow and -72 or -244,0,narrow and 42 or 26),UDim2.fromOffset(64,narrow and 6 or 10),narrow and 15 or 18,pass.tint)
   heading.Font=Enum.Font.GothamBlack
-  ui.label(c,pass.detail or item.description,UDim2.new(1,narrow and -28 or -244,0,narrow and 46 or 42),UDim2.fromOffset(narrow and 14 or 64,narrow and 50 or 36),narrow and ui.preview and 13 or 14,soft)
+  local description=pass.detail or item.description
+  if testing and pass.key=="DoubleSpeed" then description="Test 2× walk and sprint in both worlds."
+  elseif testing and pass.key=="DoubleXP" and (not data.level or data.level<Config.MaxLevel) then description="Test 2× base XP. No timed stacking."
+  elseif testing and pass.key=="Loadouts" then description="Try four presets for this visit." end
+  ui.label(c,description,UDim2.new(1,narrow and -28 or -244,0,narrow and 46 or 42),UDim2.fromOffset(narrow and 14 or 64,narrow and 50 or 36),narrow and ui.preview and 13 or 14,soft)
   purchaseButton(item,c,pass.owned,data,ui,action,narrow and UDim2.new(1,-28,0,44) or UDim2.fromOffset(152,44),
    narrow and UDim2.fromOffset(14,100) or UDim2.new(1,-166,0,24))
   if extra>0 then passControls(c,height,pass.key,pass.owned,pass.tint,kit,ui,action) end
@@ -427,7 +434,7 @@ function Shop.Render(data,ui,action)
   local capped=key=="XP" and data.level and data.level>=Config.MaxLevel
   local shop=data.shop or {};local inventory=shop.inventory or {};local ends=shop.ends or {}
   local permanent=key=="XP" and (shop.permanentXP or data.doubleXPPass)
-  local blocked=capped or permanent or key=="XP" and shop.canSpendTimedXP==false
+  local blocked=testing or capped or permanent or key=="XP" and shop.canSpendTimedXP==false
   local detail=capped and "XP stops at max level. Saved boosts stay in your inventory." or permanent and "Timed XP cannot stack. Saved boosts stay in your inventory." or item.description.." Starts automatically on confirmed delivery."
   ui.label(c,detail,UDim2.new(1,-32,0,narrow and 56 or 40),UDim2.fromOffset(16,80),14,soft)
   -- A passive status band separates the live countdown from purchase actions.
@@ -435,7 +442,7 @@ function Shop.Render(data,ui,action)
   band.Active=false;band.Selectable=false;band.Interactable=false
   local indicator=ui.frame(band,"StateIndicator",UDim2.fromOffset(3,18),UDim2.fromOffset(8,11),soft)
   indicator.Active=false;indicator.Selectable=false;indicator.Interactable=false
-  local message=permanent and (capped and "Max level" or "Permanent 2× XP")
+  local message=testing and "Test mode · Boosts locked" or permanent and (capped and "Max level" or "Permanent 2× XP")
   local status=ui.label(band,message or shop.ready==true and "Not active" or "Boost status unavailable",UDim2.new(1,-32,1,0),UDim2.fromOffset(20,0),14,soft)
   status.Name="BoostStatusText";status.Font=Enum.Font.GothamBold
   table.insert(timers,{label=status,band=band,indicator=indicator,message=message,ready=shop.ready==true,ends=ends[item.boost] or 0,serverNow=shop.serverNow or os.time(),received=shop.receivedAt or os.clock()})
@@ -467,7 +474,7 @@ function Shop.Render(data,ui,action)
  for index,pass in ipairs(legacyPasses) do
   if not pass.owned then continue end
   if not hasCollection then
-   section("OwnedSection","YOUR COLLECTION","Previously unlocked cosmetics",gold,80)
+   section("OwnedSection",testing and "TEST MODE" or "YOUR COLLECTION",testing and "Temporary effects" or "Previously unlocked cosmetics",gold,80)
    hasCollection=true
   end
   local item=Catalog.Get(pass.key)
@@ -479,7 +486,7 @@ function Shop.Render(data,ui,action)
   trim.Active=false;trim.Interactable=false;trim.Selectable=false
   local name=ui.label(c,item.name,UDim2.new(1,-32,0,26),UDim2.fromOffset(16,10),18)
   name.Font=Enum.Font.GothamBlack
-  ui.label(c,"OWNED",UDim2.fromOffset(62,18),UDim2.fromOffset(16,36),12,pass.tint)
+  ui.label(c,testing and "TESTING" or "OWNED",UDim2.fromOffset(62,18),UDim2.fromOffset(16,36),12,pass.tint)
   ui.label(c,item.description,UDim2.new(1,-32,0,narrow and 56 or 48),UDim2.fromOffset(16,55),14,soft)
  end
  Shop.Tick()
