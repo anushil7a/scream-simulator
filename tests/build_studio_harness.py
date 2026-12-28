@@ -28,6 +28,23 @@ def inline(path):
             raise RuntimeError(f"Unknown dependency {name} in {path}")
         return 'modules.'+name
     text=path.read_text()
+    if path.resolve()==(client/'GameplayAudio.luau').resolve():
+        binding='local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")'
+        if text.count(binding)!=1:
+            raise RuntimeError('Unrecognized GameplayAudio Shared binding')
+        text=text.replace(binding,'',1)
+        for name in ('GameplayAudioConfig','SoundBank'):
+            source=f'require(Shared:WaitForChild("{name}"))'
+            if text.count(source)!=1 or MODULES[name].parent!=shared:
+                raise RuntimeError('Unrecognized gameplay audio dependency')
+            text=text.replace(source,'modules.'+name,1)
+    if path.resolve()==(client/'BeamAccents.luau').resolve():
+        binding=(' local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")\n'
+                 ' local module=shared:WaitForChild("SoundBank",5)\n'
+                 ' if module then bank=require(module) end')
+        if text.count(binding)!=1 or MODULES['SoundBank'].parent!=shared:
+            raise RuntimeError('Unrecognized BeamAccents bank binding')
+        text=text.replace(binding,' bank=modules.SoundBank',1)
     if 'require(travelModule)' in text and path.resolve() == (server/'Bootstrap.server.luau').resolve():
         # The standalone harness has no paired-place modules or travel settings.
         binding = (' local travelModule=script.Parent:FindFirstChild("TravelGate")\n'

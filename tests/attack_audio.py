@@ -636,6 +636,104 @@ print("PASS live client source slices with mocked mixer and events")
 result=run(mix,audio_source=accent_source,cases=accent_checks)
 assert result.returncode == 0,result.stderr
 print(result.stdout.strip())
+bank_env=r'''
+local platformType=typeof
+local function typeof(x) return if x==game then "Instance" else platformType(x) end
+local shared={WaitForChild=function(_,name)assert(name=="SoundBank");return "bank"end}
+local services=game.GetService
+game.GetService=function(self,name)
+ if name=="ReplicatedStorage" then return {WaitForChild=function(_,n)assert(n=="Shared");return shared end} end
+ return services(self,name)
+end
+local function require(name)
+ assert(name=="bank")
+ return {asset=function(key)
+  assert(key:match("^beam%d%d%d$"))
+  return "rbxassetid://9000"..key:sub(-3)
+ end}
+end
+'''
+bank_tests=r'''
+end)()
+local beam={enabled=true,level="NORMAL"}
+local gameMix={enabled=true}
+local fx=Audio.new(beam,gameMix)
+local function step(t)
+ fx:Step(t)
+ local audible,total=0,0
+ for _,sound in nodes do
+  if sound.IsPlaying then audible+=1;total+=sound.Volume end
+ end
+ assert(audible<=3 and total<=.044001,"Authored launch bypassed shared budget")
+ return total
+end
+for i=0,10 do
+ local level=math.max(1,i*10)
+ local source=fx.samples[level]
+ assert(source.SoundId==string.format("rbxassetid://9000%03d",level),"Incorrect beam key")
+ assert(source.Parent==soundService and source.Volume==0 and source.plays==0)
+ source.TimeLength=.32+.05*i
+ local now=i*6
+ fx:Pulse(10,now,12,true,level,7,i)
+ local v=fx.voices[1]
+ assert(v.sound==source and v.fallback and not v.fallback.IsPlaying)
+ assert(source.Parent==v.anchor and source.PlaybackSpeed==1 and source.TimePosition==0 and not source.Looped and not source.PlaybackRegionsEnabled)
+ assert(source.plays==1 and step(now+.06)>.04399,"Dry sample missing or competing with another layer")
+ fx:Pulse(10,now+.1,13,true,level,7,i)
+ assert(source.plays==1 and source.Parent.Position==13,"Pulse replayed or failed to spatialize")
+ local tail=step(now+source.TimeLength-.025)
+ assert(tail>.020 and tail<.024,"Sample cut off at procedural life or missing release")
+ assert(step(now+source.TimeLength+.005)==0 and not source.IsPlaying and source.Parent==soundService)
+ fx:Pulse(10,now+.98,14,true,level,7,i)
+ assert(source.plays==1,"Expired sample played late")
+end
+local cold=fx.samples[20]
+cold.IsLoaded=false
+fx:Pulse(11,90,12,true,20,8,1)
+local fallback=fx.voices[1].sound
+assert(fallback.SoundId=="rbxasset://sounds/impact_explosion_03.mp3" and step(90.06)>0)
+cold.IsLoaded=true
+fx:Pulse(11,90.08,12,true,20,8,1)
+assert(fx.voices[1].sound==fallback and not cold.IsPlaying,"Late clip replaced active fallback")
+fx:Stop(11,90.09,1)
+fx:Pulse(11,91,12,true,20,8,2)
+assert(cold.IsPlaying and not fallback.IsPlaying)
+fx:Pulse(12,91,12,false,20,8,1)
+assert(fx.voices[2].sound~=cold and cold.Parent==fx.voices[1].anchor,"Remote stole local clip")
+fx:Pulse(13,91,12,false,70,8,1)
+assert(step(91.08)>0)
+beam.level="LOW"
+assert(step(91.09)<=.026001)
+gameMix.voiceActive=true
+assert(step(91.10)<=.010401)
+beam.warningGain=.5
+assert(step(91.11)<=.005201)
+gameMix.suppressed=true
+assert(step(91.12)==0 and not cold.IsPlaying)
+gameMix.suppressed=false
+fx:Pulse(11,92,12,true,20,8,3)
+assert(cold.IsPlaying)
+fx:Stop(11,92.05,3)
+assert(not cold.IsPlaying and cold.Parent==soundService)
+fx:Pulse(11,93,12,true,20,8,4)
+fx:Remove(11)
+assert(not cold.IsPlaying and cold.Volume==0)
+fx.samples[40].TimeLength=0
+fx:Pulse(12,94,12,true,40,8,2)
+assert(fx.voices[1].sound==fallback,"Denied clip did not fall back")
+fx:Clear()
+fx:Pulse(11,95,12,true,20,8,5)
+beam.enabled=false
+assert(step(95.05)==0 and not cold.IsPlaying)
+fx:Destroy()
+for _,obj in nodes do
+ if obj.class=="Part" or obj.class=="Sound" then assert(obj.destroyed and not obj.IsPlaying,"Leaked prepared launch") end
+end
+print("PASS 11 original beam keys, release tails, denials, cold fallback, shared budget, speech, warning, mute and teardown")
+'''
+result=run(mix,audio_source=bank_env+accent_source,cases=bank_tests)
+assert result.returncode==0,result.stderr
+print(result.stdout.strip())
 contour_checks='''
 end)()
 local Accents=(function()

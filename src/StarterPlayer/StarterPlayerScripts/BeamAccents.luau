@@ -1,6 +1,12 @@
 -- An air sweep at launch, using a zero-crossing region in the same bundled
 -- noise tail as the starter. No button sample or initial impact transient.
 local SoundService=game:GetService("SoundService")
+local bank
+if typeof(game)=="Instance" then
+ local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+ local module=shared:WaitForChild("SoundBank",5)
+ if module then bank=require(module) end
+end
 local project=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Accents={}
 Accents.__index=Accents
@@ -25,6 +31,24 @@ local profiles={
  [100]=arc(2.88,.52,.082,4.6,13,{{0,.29,.3}}),
 }
 local counter=arc(1.96,.87,.216,8,7,{{.035,.29,.68,.7}})
+-- One dry, silent source per mapped tier. Only a live slot may borrow it.
+-- Never queue Play on a pending asset or start from an asynchronous callback.
+local function prepare()
+ local slots={}
+ if not bank then return slots end
+ for level in profiles do
+  local uri=bank.asset(string.format("beam%03d",level))
+  if uri then
+   local sound=Instance.new("Sound")
+   sound.Name="PreparedBeamAccent";sound.Volume=0;sound.Looped=false;sound.PlayOnRemove=false
+   sound.RollOffMode=Enum.RollOffMode.InverseTapered
+   sound.RollOffMinDistance=7;sound.RollOffMaxDistance=RANGE
+   sound.SoundId=uri;sound.Parent=SoundService
+   slots[level]=sound
+  end
+ end
+ return slots
+end
 -- Cover and dodge are short, separate gameplay confirmations.
 local function tap(offset,first,last,low,mid,high,window)
  return {offset=offset,first=first,last=last,low=low,mid=mid,high=high,windows={window},life=window[2]}
@@ -60,15 +84,18 @@ local function silence(v)
   if v.onset then v.onset.envelope=0;v.onset=nil end
   v.sound.Volume=0
   v.sound:Stop()
+  if v.fallback then
+   v.sound.Parent=SoundService
+   v.sound=v.fallback;v.fallback=nil
+  end
   v.held=nil
   v.release=nil
   v.profile=nil
   v.id=nil
  end
 end
-local function start(v,id,sequence,now,profile,position,localCast)
+local function start(v,id,sequence,now,profile,position,localCast,sample)
  silence(v)
- if not v.sound.IsLoaded then return end -- skip cold misses, never queue a late transient
  if position and not v.anchor then
   local anchor=Instance.new("Part")
   anchor.Name="LocalAccent"
@@ -85,17 +112,32 @@ local function start(v,id,sequence,now,profile,position,localCast)
   v.sound.Parent=anchor
  end
  if position then v.anchor.Position=position end
+ if sample and sample.Parent==SoundService and sample.IsLoaded and sample.TimeLength>0 then
+  sample.Parent=v.anchor
+  if sample.IsLoaded then
+   v.fallback=v.sound;v.sound=sample
+  else sample.Parent=SoundService end
+ end
+ if not v.sound.IsLoaded then return end
  v.id,v.sequence,v.started,v.profile,v.localCast=id,sequence,now,profile,localCast
- v.eq.LowGain,v.eq.MidGain,v.eq.HighGain=profile.low,profile.mid,profile.high
- v.sound.PlaybackSpeed=profile.first
+ if not v.fallback then v.eq.LowGain,v.eq.MidGain,v.eq.HighGain=profile.low,profile.mid,profile.high end
+ v.sound.PlaybackSpeed=v.fallback and 1 or profile.first
  v.sound.Volume=0
- v.sound.TimePosition=profile.offset
+ v.sound.TimePosition=v.fallback and 0 or profile.offset
  v.sound:Play()
 end
 local function render(v,now,gain)
  local p=v.profile
  if not p then return end
  local age=now-v.started
+ if v.fallback then
+  local remaining=v.sound.TimeLength-age
+  if age<0 or remaining<=0 or gain<=0 or not v.sound.IsPlaying then silence(v);return end
+  local envelope=math.clamp(math.min(age/.012,remaining/.05),0,1)
+  v.sound.Volume=gain*envelope
+  if v.onset then v.onset.envelope=envelope*math.max(0,1-age/.18) end
+  return
+ end
  if v.release then
   local left=1-(now-v.release)/.065
   if left<=0 or gain<=0 then silence(v);return end
@@ -138,7 +180,7 @@ end
 function Accents.new(beam,gameplay)
  -- Three positional voices shared by all casts and one reserved feedback cue.
  return setmetatable({beam=beam,gameplay=gameplay,voices={voice(),voice(),voice()},
-  feedback=voice(true),seen={},interruptions={}},Accents)
+  feedback=voice(true),seen={},interruptions={},samples=prepare()},Accents)
 end
 function Accents:Pulse(id,now,pos,localCast,level,distance,sequence)
  if self.destroyed or not id or type(sequence)~="number" or type(level)~="number"
@@ -171,17 +213,19 @@ function Accents:Pulse(id,now,pos,localCast,level,distance,sequence)
  for layer=1,count do
   local slot
   for _,v in self.voices do
-   if not v.profile or v.release or (not v.held or not v.held.sound.usingFallback) and now-v.started>=v.profile.life then slot=v;break end
+   if not v.profile or v.release or (v.fallback and now-v.started>=v.sound.TimeLength)
+    or not v.fallback and (not v.held or not v.held.sound.usingFallback) and now-v.started>=v.profile.life then slot=v;break end
    if localCast and not v.localCast then slot=v end
   end
   if not slot then break end
-  start(slot,id,sequence,now,layer==1 and profiles[tier] or counter,origin,localCast)
+  start(slot,id,sequence,now,layer==1 and profiles[tier] or counter,origin,localCast,layer==1 and self.samples[tier])
   if layer==1 and slot.profile then
    -- One signal per cast. Reusing a pooled voice must never duck an old beam.
    onset={sound=slot.sound,envelope=0}
    slot.onset=onset
    local entry=self.beam.entries and self.beam.entries[id]
    if entry and entry.sequence==sequence then slot.held=entry end
+   if slot.fallback then break end -- the authored launch already contains its full stack
   end
  end
  if self.beam.SetBeamTier then self.beam:SetBeamTier(id,sequence,tier,onset) end
@@ -213,7 +257,7 @@ end
 function Accents:Stop(id,now,sequence)
  for _,v in self.voices do
   if v.id==id and v.sequence==sequence and not v.release then
-   if v.held and v.held.sound.usingFallback and v.sound.Volume>0 then
+   if not v.fallback and v.held and v.held.sound.usingFallback and v.sound.Volume>0 then
     v.release=now;v.releaseSpeed=v.sound.PlaybackSpeed;v.releaseGain=v.sound.Volume
    else silence(v) end
   end
@@ -238,5 +282,7 @@ function Accents:Destroy()
   if v.anchor then v.anchor:Destroy() end
  end
  self.feedback.sound:Destroy()
+ for _,sample in self.samples do sample:Destroy() end
+ table.clear(self.samples)
 end
 return Accents

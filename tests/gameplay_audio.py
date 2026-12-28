@@ -21,10 +21,14 @@ local Instance={new=function(class)
 end}
 local soundService={};local workspace={}
 local jobs={};local waits=0;local attempts=0;local failAll=false;local duringLoad
+local bank={}
 local task={spawn=function(fn)table.insert(jobs,fn)end,wait=function()waits+=1 end}
 local content={PreloadAsync=function(_,assets,callback)
  attempts+=1
  if duringLoad then local fn=duringLoad;duringLoad=nil;fn() end
+ if type(assets[1])=="table" then
+  assets[1].IsLoaded=not failAll;assets[1].TimeLength=failAll and 0 or .25
+ end
  callback(assets[1],failAll and "Failure" or "Success")
 end}
 local function loadJobs()
@@ -34,11 +38,14 @@ end
 local game={GetService=function(_,name)
  if name=="SoundService" then return soundService end
  if name=="ContentProvider" then return content end
- local shared={GameplayAudioConfig="settings",WaitForChild=function(self,key)return assert(self[key],key) end}
+ local shared={GameplayAudioConfig="settings",SoundBank="bank",WaitForChild=function(self,key)return assert(self[key],key) end}
  return {Shared=shared,WaitForChild=function(self,key)return assert(self[key],key) end}
 end}
 local script={Parent={WaitForChild=function()return "mix" end}}
-local require=function(name)return name=="settings" and settings or RealMix end
+local require=function(name)
+ if name=="bank" then return {asset=function(k)return bank[k]end} end
+ return name=="settings" and settings or RealMix
+end
 local Enum={RollOffMode={InverseTapered="tapered"},AssetFetchStatus={Success="Success"}}
 local Vector3={one={}}
 local originalTypeof=typeof
@@ -219,6 +226,66 @@ tier:SetContext(false,true)
 check(not tier:ObserveLevel(30,false,75),'Unlock played during calibration')
 tier:SetContext(false,false);check(not tier:ObserveLevel(30,false,76),'Suppressed unlock replayed')
 tier:Destroy()
+local keys={SelfDodge="dodge",Sprint="sprint",Rise="jump",Land="landing",BoardMount="board",
+ BoardStow="board_off",DailyClaim="daily",GearReceipt="gear"}
+local number=541
+for kind,key in keys do
+ check(settings.BankKeys[kind]==key,"Wrong authored cue mapping: "..kind)
+ number+=1;bank[key]="rbxassetid://"..number
+end
+local count=0;for _ in settings.BankKeys do count+=1 end
+check(count==8,"Unexpected bank cue")
+local mapped=Audio.new()
+check(mapped:Play("SelfDodge",100),"Cold bank lost immediate fallback")
+local cold=mapped.entries[1].handle
+loadJobs()
+check(cold.sound.SoundId==settings.Fallbacks.SelfDodge.Asset and cold.sound.plays==1,"Late asset replaced an active fallback")
+local clock=101
+for kind,key in keys do
+ local ok
+ if kind=="GearReceipt" then ok=mapped:ObserveReceipt("gearReceipt","Micro-speaker",clock,false)
+ else ok=mapped:Play(kind,clock) end
+ check(ok,"Loaded bank sample missing: "..kind)
+ local handle=mapped.entries[1].handle
+ local voice=handle.sound
+ check(voice.SoundId==bank[key] and voice.IsLoaded and voice.plays==1,"Wrong bank asset: "..kind)
+ check(voice.PlaybackSpeed==1 and voice.TimePosition==0 and not handle.shape and not handle.accent,"Stock treatment leaked: "..kind)
+ check(voice.volumeAtPlay>0 and voice.totalAtPlay<=settings.TotalVolume+.000001,"Authored gain exceeded budget")
+ mapped:Step(clock+.6,.6)
+ check(not voice.playing and voice.destroys==0,"Prepared voice not recycled")
+ clock+=2
+end
+check(mapped:ObserveReceipt("questReceipt","Quest completed",clock,false),"Quest confirmation unavailable")
+check(mapped.entries[1].handle.sound.SoundId==settings.Fallbacks.Receipt.Asset,"Gear cue played for a quest")
+check(not mapped:ObserveReceipt("gearReceipt","Another item",clock+.1,false),"Shared receipt cooldown lost")
+check(mapped:Play("BoardMount",clock+1),"Authored board failed on reuse")
+local board=mapped.entries[1].handle.sound
+check(board.plays==2,"Board sample reallocated")
+board.IsLoaded=false
+check(mapped:Play("BoardMount",clock+2) and mapped.entries[1].handle.sound.SoundId==settings.Fallbacks.BoardMount.Asset,"Evicted sample had no immediate fallback")
+mapped:Destroy()
+check(board.destroys==1,"Authored sample leaked")
+failAll=true
+local denied=Audio.new()
+local attemptsBefore=attempts
+loadJobs()
+check(attempts-attemptsBefore==24,"Unbounded bank retries")
+check(denied:Play("DailyClaim",100) and denied.entries[1].handle.sound.SoundId==settings.Fallbacks.DailyClaim.Asset,"Denied daily sample blocked feedback")
+denied:Destroy();failAll=false
+local oldAsset=settings.Asset
+settings.Cues.BoardMount.AssetId="1234"
+settings.Asset=function(kind)if kind=="BoardMount" then return "rbxassetid://1234" end;return oldAsset(kind)end
+local manual=Audio.new();loadJobs()
+check(manual:Play("BoardMount",200) and manual.entries[1].handle.sound.SoundId=="rbxassetid://1234","Explicit ID lost precedence")
+manual:Destroy()
+settings.Asset=oldAsset;settings.Cues.BoardMount.AssetId=""
+local interruptedBank=Audio.new()
+duringLoad=function()interruptedBank:Destroy()end
+loadJobs()
+check(not interruptedBank:Play("Rise",202),"Destroyed bank revived")
+for _,node in nodes do
+ if node.class=="Sound" then check(not node.playing,"Playback escaped cleanup") end
+end
 print("PASS "..checks.." actual gameplay audio adapter checks with mocked instances")
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.gameplay_audio_',dir=root/'tests',delete=False) as f:

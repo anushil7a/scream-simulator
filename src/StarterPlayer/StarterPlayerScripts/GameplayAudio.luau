@@ -1,6 +1,8 @@
 local SoundService=game:GetService("SoundService")
 local Content=game:GetService("ContentProvider")
-local Settings=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GameplayAudioConfig"))
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Settings=require(Shared:WaitForChild("GameplayAudioConfig"))
+local SoundBank=require(Shared:WaitForChild("SoundBank"))
 local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
 local isRoblox=typeof(game)=="Instance"
 local Audio={}
@@ -17,6 +19,7 @@ local unlockPitches={.9,1.134,1.35,1.8,1.35,2.27,1.8}
 local unlockTimes={0,.13,.26,.39,.67,.80,.95}
 function Audio.new()
  local destroyed=false;local ready={}
+ local prepared={}
  local group=Instance.new("SoundGroup");group.Name="QuietGameplayEffects";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-2;eq.HighGain=-3;eq.Parent=group
  local live,accentOwner,cycle=0,nil,{}
@@ -28,6 +31,17 @@ function Audio.new()
  local function create(kind,position)
   local asset=Settings.Asset(kind)
   if not asset or not ready[kind] then return nil end
+  local cached=prepared[kind]
+  local sound
+  if cached then
+   if cached.ready and not cached.busy and cached.sound.IsLoaded and cached.sound.TimeLength>0 then
+    sound=cached.sound;cached.busy=true
+    asset=sound.SoundId;sound.TimePosition=0
+   else
+    -- A denied, evicted or still-busy sample must never delay a cue.
+    asset=Settings.Fallbacks[kind].Asset
+   end
+  end
   local parent=SoundService;local anchor
   if Settings.Cues[kind].Spatial then
    anchor=Instance.new("Part");anchor.Name="LocalGameplayAudio"
@@ -52,7 +66,10 @@ function Audio.new()
    handle.accent={sound=accent,cut=cut};accentOwner=handle
   end
   live+=1
-  local sound=Instance.new("Sound");sound.Name="Gameplay"..kind;sound.SoundId=asset
+  if sound then handle.cached=cached
+  else
+   sound=Instance.new("Sound");sound.Name="Gameplay"..kind;sound.SoundId=asset
+  end
   sound.Looped=false;sound.Volume=0;sound.PlaybackSpeed=stock and fallback.Speed or 1;sound.PlayOnRemove=false
   sound.RollOffMode=Enum.RollOffMode.InverseTapered
   sound.RollOffMinDistance=Settings.NearDistance;sound.RollOffMaxDistance=Settings.Range
@@ -95,17 +112,56 @@ function Audio.new()
   function(handle)
    if accentOwner==handle then dropAccent() end
    live-=1
-   handle.sound:Stop();if handle.anchor then handle.anchor:Destroy() else handle.sound:Destroy() end
+   handle.sound:Stop()
+   if handle.cached then handle.cached.busy=false;handle.sound.Volume=0
+   elseif handle.anchor then handle.anchor:Destroy() else handle.sound:Destroy() end
   end)
  local destroy=mix.Destroy
  function mix:Destroy()
   if self.destroyed then return end
-  destroyed=true;destroy(self);group:Destroy()
+  destroyed=true;destroy(self)
+  for _,entry in prepared do entry.sound:Destroy() end
+  table.clear(prepared);group:Destroy()
  end
  -- Preload once per configured cue with bounded retries. No short-lived emitter
  -- is allocated until cached; slow/failed loads never stall gameplay or play late.
  for kind in pairs(Settings.Cues) do
   local cueKind=kind;local asset=Settings.Asset(kind)
+  local bankKey=Settings.BankKeys[kind]
+  if bankKey and asset and isRoblox then
+   local fallback=Settings.Fallbacks[kind].Asset
+   -- Explicit IDs win. Keep Studio's temporary-file preview independent.
+   local uri
+   if asset==fallback then uri=SoundBank.asset(bankKey)
+   elseif asset=="rbxassetid://"..(Settings.Cues[kind].AssetId or "")
+    or kind=="GearReceipt" and asset=="rbxassetid://"..(Settings.Cues.Receipt.AssetId or "") then
+    uri=asset
+   end
+   if uri and uri:match("^rbxassetid://[1-9]%d*$") then
+    -- Preload the exact instance used for playback, not just the URL.
+    -- This work never starts playback or changes an active fallback.
+    local sound=Instance.new("Sound")
+    sound.Name="Gameplay"..kind;sound.Volume=0;sound.Looped=false;sound.PlayOnRemove=false
+    sound.SoundGroup=group;sound.SoundId=uri;sound.Parent=SoundService
+    local entry={sound=sound}
+    prepared[kind]=entry
+    task.spawn(function()
+     for attempt=1,3 do
+      if destroyed then return end
+      local success=false
+      local ok=pcall(function()
+       Content:PreloadAsync({sound},function(_,status)
+        if status==Enum.AssetFetchStatus.Success then success=true end
+       end)
+      end)
+      if destroyed then return end
+      if ok and success and sound.IsLoaded and sound.TimeLength>0 then entry.ready=true;return end
+      if attempt<3 then task.wait(attempt) end
+     end
+    end)
+    asset=fallback
+   end
+  end
   if asset then
    if isRoblox and asset:sub(1,11)=="rbxasset://" then
     ready[cueKind]=true

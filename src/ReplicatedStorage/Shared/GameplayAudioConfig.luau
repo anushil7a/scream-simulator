@@ -8,6 +8,8 @@ local Config = {
  Range = 50,
  NearDistance = 5,
  FadeOut = .035,
+ BankKeys = {SelfDodge="dodge", Sprint="sprint", Rise="jump", Land="landing",
+  BoardMount="board", BoardStow="board_off", DailyClaim="daily", GearReceipt="gear"},
  Cues = {
   Launch = {Cooldown = .16, Lifetime = .35, Spatial = false},
   Hit = {AssetId = "", Cooldown = .16, Lifetime = .20, Spatial = false},
@@ -20,7 +22,7 @@ local Config = {
   Touchdown = {Cooldown = .5, Lifetime = .21, MicOptional = true, Gain = .62},
   Rise = {AssetId="", Cooldown=.33, Lifetime=.21, MicOptional=true, Gain=.32},
   DoubleJump = {AssetId="", Cooldown=.32, Lifetime=.24, MicOptional=true, Gain=.47},
-  Land = {AssetId="", Cooldown=.22, Lifetime=.23, MicOptional=true, Gain=.63},
+  Land = {AssetId="", Cooldown=.22, Lifetime=.25, MicOptional=true, Gain=.63},
   LandSoft = {Cooldown=.22, CooldownKey="Land", Lifetime=.21, MicOptional=true, Gain=.46},
   LandHard = {Cooldown=.22, CooldownKey="Land", Lifetime=.28, MicOptional=true, Gain=.70},
   BoardMount = {AssetId="", Cooldown=.44, Lifetime=.41, MicOptional=true, Gain=.43},
@@ -72,10 +74,15 @@ local Config = {
   DailyClaim={Asset="rbxasset://sounds/volume_slider.ogg", Offset=.016, Speed=1.52, Finish=1.82, Sweep=.13, Delay=.086, Attack=.013, Release=.14, Share=.40},
  },
 }
+Config.Cues.GearReceipt=table.clone(Config.Cues.Receipt)
+Config.Cues.GearReceipt.CooldownKey="Receipt"
+Config.Fallbacks.GearReceipt=Config.Fallbacks.Receipt
+Config.Accents.GearReceipt=Config.Accents.Receipt
 function Config.Asset(kind)
  local cue=Config.Cues[kind]
  local id=cue and cue.AssetId
  if type(id)=="string" and id:match("^[1-9]%d*$") then return "rbxassetid://"..id end
+ if kind=="GearReceipt" then return Config.Asset("Receipt") end
  local fb=typeof(game)=="Instance" and Config.Fallbacks[kind]
  return fb and fb.Asset or nil
 end

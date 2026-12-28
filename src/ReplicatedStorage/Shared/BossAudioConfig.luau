@@ -62,6 +62,19 @@ function Settings.Asset(key)
  if original(cue) then return 'rbxassetid://'..cue.AssetId end
  return cue.Fallback
 end
+-- Optional authored impacts only. Keep the stock profile available while
+-- loading and never replace an owner override or a temporary Studio preview.
+Settings.BankTrim={gain=.87,eq={0,0,0}}
+function Settings.BankImpact(key,bank)
+ local cue=Settings.Cues[key]
+ if not cue or Settings.Asset(key)~=cue.Fallback or original(cue) then return nil end
+ local id=key:match('^([a-z]+)_impact_[12]$')
+ if not id or type(bank)~='table' or type(bank.asset)~='function' then return nil end
+ local ok,asset=pcall(bank.asset,id)
+ if ok and type(asset)=='string' and asset:match('^rbxassetid://[1-9]%d*$') and asset~=cue.Fallback then
+  return asset
+ end
+end
 function Settings.BeatInterval(key)
  local cue=Settings.Cues[key]
  return cue and not original(cue) and cue.BeatInterval or nil

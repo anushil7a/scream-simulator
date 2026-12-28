@@ -6,7 +6,7 @@
 * Seven boss strikes are named for the internal boss IDs. The original warning patterns remain tied to the encounter.
 * Ten action sounds cover jump, landing, sprint, dodge, board mount and stow, menu select and back, Daily confirmation and gear feedback.
 
-For a preview at this initial checkpoint, duplicate the Overworld file as `MixLab-d934a9f526fe.rbxl`. Inspect [StudioPreview.luau](StudioPreview.luau), run it from the Command Bar in that disposable copy in Edit mode, and select the 28 WAVs. Wait for the ready message and press Play. Close the copy without saving. Temporary Studio IDs expire and must never be published.
+The integrated build uses [SoundBank.luau](../../../src/ReplicatedStorage/Shared/SoundBank.luau) to play the 28 Roblox audio assets. With network access and asset permissions, the rehearsal files use them directly. Do not re-upload the WAVs. The [temporary preview script](StudioPreview.luau) is archived for the earlier `d934a9f526fe` checkpoint only.
 
 ## Optional offline authoring
 

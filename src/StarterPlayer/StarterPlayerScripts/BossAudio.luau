@@ -1,27 +1,37 @@
 local SoundService=game:GetService("SoundService")
 local Content=game:GetService("ContentProvider")
 local Settings=require(game:GetService("ReplicatedStorage").Shared.BossAudioConfig)
+local hasBank,bank=pcall(function()return require(game:GetService("ReplicatedStorage").Shared.SoundBank)end)
 local Mix=require(script.Parent:WaitForChild("CueAudioMix"))
 local audioPosition=require(script.Parent:WaitForChild("CombatAudioPosition"))
 local Audio={}
 local function finite(n)return type(n)=="number" and n==n and math.abs(n)<math.huge end
 function Audio.new(player)
  local destroyed=false;local emitters={}
+ local bankAssets={}
  local group=Instance.new("SoundGroup");group.Name="QuietBossAttacks";group.Volume=Settings.GroupVolume;group.Parent=SoundService
  local eq=Instance.new("EqualizerSoundEffect");eq.LowGain=-3;eq.MidGain=-2;eq.HighGain=-3;eq.Parent=group
  local function available(kind)
   local emitter=emitters[Settings.Asset(kind)]
+  local preferred=emitters[bankAssets[kind]]
+  -- Preload both independently. A late load may only affect the next
+  -- attack, and neither source may overlap a lease on its counterpart.
+  if preferred then
+   if preferred.leased or (emitter and emitter.leased) then return end
+   if not preferred.busy and preferred.sound.IsLoaded and preferred.sound.TimeLength>0 then return preferred,true end
+  end
   if emitter and not emitter.busy and emitter.sound.IsLoaded then return emitter end
  end
  local pulse,ordinal
  local function create(kind,position)
-  local emitter=available(kind)
+  local emitter,authored=available(kind)
   if not emitter then return nil end
-  emitter.busy=true
+  emitter.busy=true;emitter.leased=true
   local sound=emitter.sound
-  sound.Name="Boss"..kind;sound.PlaybackSpeed=Settings.Speed(kind)
+  sound.Name="Boss"..kind
+  sound.PlaybackSpeed=if authored then (if kind:sub(-1)=="2" then 1.04 else 1) else Settings.Speed(kind)
   if pulse then sound.PlaybackSpeed*=pulse.rate or 1 end
-  local trim=Settings.Trim(kind)
+  local trim=if authored then Settings.BankTrim else Settings.Trim(kind)
   local filter=emitter.filter
   if trim then
    filter.LowGain=trim.eq[1];filter.MidGain=trim.eq[2];filter.HighGain=trim.eq[3]
@@ -29,7 +39,7 @@ function Audio.new(player)
   end
   sound.TimePosition=if trim and trim.skip and sound.TimeLength>trim.skip+.14 then trim.skip else 0
   local strength=pulse and pulse.accents and pulse.accents[ordinal] or 1
-  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=not pulse and Settings.BeatInterval(kind),beat=-1,
+  return {emitter=emitter,anchor=emitter.anchor,position=position,sound=sound,kind=kind,interval=not authored and not pulse and Settings.BeatInterval(kind),beat=-1,
    trim=trim,strength=strength,impact=kind:find("_impact_",1,true)~=nil,baseSpeed=sound.PlaybackSpeed}
  end
  local function release(handle)
@@ -37,7 +47,7 @@ function Audio.new(player)
   sound.Volume=0;sound:Stop();sound.TimePosition=0
   sound.Name="BossCuePreload"
   handle.emitter.filter.Enabled=false
-  handle.emitter.busy=false
+  handle.emitter.busy=false;handle.emitter.leased=false
  end
  local function dispose(emitter)
   emitter.sound:Destroy()
@@ -149,6 +159,8 @@ function Audio.new(player)
  for kind,cue in pairs(Settings.Cues)do
   local asset=Settings.Asset(kind)
   if asset then assets[asset]=cue end
+  local preferred=hasBank and Settings.BankImpact(kind,bank)
+  if preferred then bankAssets[kind]=preferred;assets[preferred]=cue end
  end
  for asset,cue in pairs(assets)do task.spawn(function()
   if destroyed then return end
@@ -168,11 +180,15 @@ function Audio.new(player)
   filter.Enabled=false;filter.Parent=sound
   local emitter={sound=sound,anchor=anchor,busy=true,filter=filter}
   emitters[asset]=emitter
+  if sound.IsLoaded and sound.TimeLength>0 then emitter.busy=false;return end
   for attempt=1,3 do
    if destroyed then return end
-   if not sound.IsLoaded then pcall(function() Content:PreloadAsync({sound}) end) end
+   local success=false
+   local ok=pcall(function()
+    Content:PreloadAsync({sound},function(_,status) success=status==Enum.AssetFetchStatus.Success end)
+   end)
    if destroyed then return end
-   if sound.IsLoaded then emitter.busy=false;return end
+   if ok and success and sound.IsLoaded and sound.TimeLength>0 then emitter.busy=false;return end
    if attempt<3 then task.wait(attempt)end
   end
   emitters[asset]=nil;dispose(emitter)

@@ -138,7 +138,7 @@ function Mix:ObserveReceipt(key,message,now,levelCuePlayed)
  if receipt and receipt.message==message and now-receipt.time<1.5 then return false end
  self.receipts[key]={message=message,time=now}
  if levelCuePlayed then return false end
- return self:Play("Receipt",now)
+ return self:Play(key=="gearReceipt" and "GearReceipt" or "Receipt",now)
 end
 function Mix:ObserveLevel(level,temporary,now)
  if not finite(level) or level%1~=0 or level<1 or level>100 then return false end

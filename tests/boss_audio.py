@@ -13,7 +13,7 @@ setup=setup.replace(' callback(assets[1],failAll and "Failure" or "Success")', '
  local probe=assets[1]
  if not (#assets==1 and type(probe)=='table' and probe.class=='Sound' and probe.Name=='BossCuePreload'
   and (probe.Parent==soundService or (probe.Parent and probe.Parent.Parent==workspace)) and probe.Volume==0 and not probe.PlayOnRemove and probe.plays==0) then invalidProbe=true;return end
- probe.IsLoaded=not failAll
+ probe.IsLoaded=not failAll;probe.TimeLength=if failAll then 0 else 1.6
  if callback then callback(probe.SoundId,failAll and "Failure" or "Success") end''')
 source=(R/'src/StarterPlayer/StarterPlayerScripts/BossAudio.luau').read_text()
 position_source=(R/'src/StarterPlayer/StarterPlayerScripts/CombatAudioPosition.luau').read_text()
@@ -291,6 +291,99 @@ def run(text, expected=None):
    subprocess.run(['luau',str(p)],cwd=R,check=True)
  finally:p.unlink()
 run(setup+source+checks)
+# Mock the optional module and native loading separately. Exercise both
+# playback paths with production config and the real mix/adapter.
+bank_setup=setup.replace(' if callback then callback(probe.SoundId,', ''' if probe.SoundId=="rbxassetid://7001" then error("denied") end
+ if probe.SoundId=="rbxassetid://7002" then callback(probe.SoundId,"Failure");return end
+ if callback then callback(probe.SoundId,''')
+bank_checks=r'''
+end)()
+local ids=bank
+local count=0
+local function check(v,m)assert(v,m);count+=1 end
+local function findSound(uri)
+ for i=#nodes,1,-1 do
+  local node=nodes[i]
+  if node.class=="Sound" and node.SoundId==uri and node.Parent then return node end
+ end
+end
+local nextId=8000
+for id in settings.Themes do nextId+=1;ids[id]="rbxassetid://"..nextId end
+local mixer=Audio.new();loadJobs()
+check(attempts==21 and not invalidProbe,"Expected 14 stock and 7 bank preloads")
+local now=1
+for id,uri in ids do
+ for variant=1,2 do
+  local key=settings.Key(id,"impact",variant)
+  local tell=settings.Key(id,"tell",variant)
+  check(mixer:Play(tell,now,42) and mixer.entries[1].handle.sound.SoundId==settings.Asset(tell),"Bank replaced a warning")
+  mixer:CancelTell(id)
+  check(mixer:Play(key,now+1,42),"Authored hit not ready")
+  local h=mixer.entries[1].handle
+  local s=h.sound
+  check(s.SoundId==uri and s.TimePosition==0 and s.PlaybackSpeed==(if variant==1 then 1 else 1.04),"Bank impact lost authored onset or pitch")
+  check(math.abs(s.Volume-.87*settings.TotalVolume)<.000001 and not h.interval,"Bank impact gain or clock changed")
+  local f=h.emitter.filter
+  check(f.LowGain==0 and f.MidGain==0 and f.HighGain==0,"Bank impact inherited stock EQ")
+  local speed,plays=s.PlaybackSpeed,s.plays
+  mixer:Step(now+1.36,.36)
+  check(s.PlaybackSpeed==speed and f.HighGain==0 and s.plays==plays,"Bank impact inherited a stock tail or repeated")
+  check(not mixer:Play(settings.Key(id,"impact",3-variant),now+1.4,42),"Busy bank hit escaped to stock")
+  mixer:Clear()
+  now+=3
+ end
+end
+local uri=ids.ignis
+local wav=findSound(uri)
+local key="ignis_impact_1"
+for _,state in {"unloaded","empty"} do
+ wav.IsLoaded=state~="unloaded";wav.TimeLength=if state=="empty" then 0 else 1.5
+ check(mixer:Play(key,now,42),"Unready bank impact suppressed stock")
+ local h=mixer.entries[1].handle
+ check(h.sound.SoundId==settings.Asset(key) and h.sound.TimePosition==.211 and h.trim.drop,"Fallback missed stock profile")
+ wav.IsLoaded=true;wav.TimeLength=1.5
+ local plays=wav.plays
+ mixer:Step(now+.33,.33)
+ check(wav.plays==plays and not mixer:Play("ignis_impact_2",now+.35,42),"Late bank load doubled live fallback")
+ mixer:Clear()
+ now+=1
+end
+mixer:SetContext(true,false)
+check(mixer:Play(key,now,42) and mixer.entries[1].handle.sound==wav,"Restored bank recording ignored")
+check(math.abs(wav.Volume-.87*settings.TotalVolume*settings.VoiceDuck)<.000001,"Bank recording ignored speech")
+mixer:SetEnabled(false)
+check(not wav.playing and not mixer:Play(key,now+1,42),"Muted bank recording survived")
+mixer:Destroy()
+check(not findSound(uri),"Leaked custom preload")
+ids.metronome="rbxassetid://7001";ids.aurelia="";ids.leviathan="rbxassetid://0";ids.typhon=nil
+ids.conductor="rbxassetid://7002"
+settings.Cues.golem_impact_1.AssetId="12345"
+local fallback=Audio.new();loadJobs()
+for _,id in {"metronome","aurelia","leviathan","typhon","golem","conductor"} do
+ local kind=settings.Key(id,"impact",1)
+ check(fallback:Play(kind,now,42),"Unavailable recording suppressed attack")
+ local h=fallback.entries[1].handle
+ check(h.sound.SoundId==settings.Asset(kind),"Missing or denied recording did not fall back")
+ if id=="golem" then
+  check(h.sound.SoundId=="rbxassetid://12345" and not h.trim and h.sound.PlaybackSpeed==1,"Bank overrode owner recording")
+ end
+ fallback:Clear()
+end
+fallback:Destroy()
+print("PASS "..count.." optional bank, unready/denied fallback, owner priority, lease and duck checks (doubles)")
+'''
+run(bank_setup+source+bank_checks)
+missing_bank=setup.replace('local require=function(name)', '''local require=function(name)
+ if name=="bank" then error("optional module unavailable") end''')
+assert missing_bank!=setup
+run(missing_bank+source+r'''
+end)()
+local mixer=Audio.new();loadJobs()
+assert(attempts==14 and mixer:Play("ignis_impact_1",2,42))
+assert(mixer.entries[1].handle.sound.SoundId==settings.Asset("ignis_impact_1"))
+mixer:Destroy()
+print("PASS missing bank still loads stock boss cues")
+''')
 run("""
 local Events=require('../src/StarterPlayer/StarterPlayerScripts/BossAudioEvents')
 local Patterns=require('../src/ReplicatedStorage/Shared/BossPatterns')
@@ -382,6 +475,14 @@ a:Destroy()
 print('PASS '..styles..' actual patterns, '..taps..' deadline-synchronized taps, no muted or late replay (audio doubles)')
 """)
 if '--negative-controls' in sys.argv:
+ for old,new,expected in (
+  (' and preferred.sound.TimeLength>0','','Fallback missed stock profile'),
+  ('if preferred.leased or (emitter and emitter.leased)','if false','Busy bank hit escaped to stock'),
+  ('ok and success and sound.IsLoaded','ok and sound.IsLoaded','Missing or denied recording did not fall back'),
+  ('then 1.04 else 1','then 1.06 else 1','Bank impact lost authored onset or pitch'),
+ ):
+  assert old in source,old
+  run(bank_setup+source.replace(old,new,1)+bank_checks,expected)
  for old,new,expected in (
   ('handle.anchor.Position=audioPosition(workspace.CurrentCamera,handle.position,distance,Settings.Range)',
    'handle.anchor.Position=handle.position','Boss cue lost zoom bearing or player distance'),

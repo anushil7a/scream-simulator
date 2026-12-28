@@ -161,7 +161,21 @@ local now=2
 local os={clock=function()return now end}
 '''
 audio_setup=r'''
-local game={GetService=function(_,name)assert(name=="SoundService");return {}end}
+local shared={WaitForChild=function(_,name)assert(name=="SoundBank");return name end}
+local storage={WaitForChild=function(_,name)assert(name=="Shared");return shared end}
+local game={GetService=function(_,name)
+ if name=="ReplicatedStorage" then return storage end
+ assert(name=="SoundService");return {}
+end}
+local function require(name)
+ assert(name=="SoundBank")
+ return {asset=function(key)
+  assert(key=="back" or key=="choose")
+  if mode=="empty" then return nil end
+  if mode=="partial" and key=="back" then return "" end
+  return key=="choose" and "rbxassetid://101" or "rbxassetid://102"
+ end}
+end
 local NumberRange={new=function(a,b)return {Min=a,Max=b}end}
 local original=Instance.new
 local shots={}
@@ -178,7 +192,7 @@ function Instance.new(class)
    for _,s in voices do assert(not s.running,'Overlapping menu voices') end
    assert(not self.Looped and not self.PlayOnRemove and self.SoundGroup==group,'Bad click routing')
    self.running=true
-   table.insert(shots,{self.Name,self.Volume,self.PlaybackSpeed})
+   table.insert(shots,{self.Name,self.Volume,self.PlaybackSpeed,self.SoundId,self.TimePosition})
   end
  end
  return obj
@@ -199,10 +213,16 @@ local function play(name,delay)
  now+=delay or .5
  buttonFeedback.play(name)
 end
-assert(#voices==3 and #shots==0,"Click played on initialization")
+local stock="rbxasset://sounds/action_footsteps_plastic.mp3"
+local configured=mode~="empty"
+local poolSize=mode=="empty" and 3 or mode=="partial" and 4 or 5
+assert(#voices==poolSize and #shots==0,"Unexpected pool or playback on initialization")
+if configured then assert(adapter.originals.Action==adapter.originals.Navigate,"Choose sample was not pooled") end
 for _,sound in voices do
- if injected then
-  assert(sound.SoundId:find("studio%-fixture") and not sound.PlaybackRegionsEnabled,'Preview routed as fallback')
+ if sound.SoundId~=stock then
+  assert(not sound.PlaybackRegionsEnabled,"Custom sound cropped like a stock slice")
+  if mode=="preview" then assert(sound.SoundId:find("studio%-fixture"),"Studio override ignored") end
+  if mode=="cold" or mode=="denied" then sound.IsLoaded=false end
  else
   local clip=sound.PlaybackRegion
   assert(sound.PlaybackRegionsEnabled and clip.Min>0 and clip.Max-clip.Min<=.137,'Fallback not cropped')
@@ -211,21 +231,28 @@ end
 local calls=0
 local tab=button(gui,'Style','Gear',{},{},function()calls+=1 end)
 tab.Activated.fire({},1)
-assert(calls==1 and #shots==1 and shots[1][1]=='MenuNavigate','Tab click missing')
+local choose=if mode=="preview" then "studio-fixture-choose" elseif mode=="ready" or mode=="partial" then "rbxassetid://101" else stock
+assert(calls==1 and #shots==1 and shots[1][4]==choose,'Tab click missing')
+if mode=="cold" then
+ adapter.originals.Navigate.IsLoaded=true
+ assert(#shots==1 and adapter.current==adapter.voices.Navigate,"Late choose replayed")
+ choose="rbxassetid://101"
+end
 tab.Activated.fire({},2);play("Close",.08)
 assert(calls==2 and #shots==1,'Burst limiter missed')
 play('Style',.13)
 assert(#shots==1,'Same control repeated')
 play('EquipGear')
-assert(#shots==2 and shots[2][1]=='MenuAction' and shots[2][3]>shots[1][3],'Action not distinct')
+assert(#shots==2 and shots[2][4]==choose and shots[2][3]==(choose==stock and 1.68 or 1.07),'Action not distinct')
 play('Close')
-assert(#shots==3 and shots[3][1]=='MenuBack','Close classified as action')
+local backId=if mode=="preview" then "studio-fixture-back" elseif mode=="ready" then "rbxassetid://102" else stock
+assert(#shots==3 and shots[3][4]==backId and shots[3][5]==(backId==stock and .129 or 0),'Close classified as action')
 modal.Visible=true;play()
-assert(shots[4][1]=='MenuBack','Closing shortcut wrong')
+assert(shots[4][4]==backId and shots[4][1]==shots[3][1],'Closing shortcut wrong')
 modal.Visible=false;play()
-assert(shots[5][1]=='MenuNavigate','Opening shortcut wrong')
+assert(shots[5][4]==choose and shots[5][3]==(choose==stock and 1.36 or 1),'Opening shortcut wrong')
 mic.power=.3;play('DailyGift')
-assert(shots[6][2]>0 and shots[6][2]<shots[1][2]*.4,'Speech duck missing')
+assert(shots[6][2]>0 and shots[6][2]<shots[5][2]*.4,'Speech duck missing')
 mic.phase="quiet";play('Style');mic.phase=nil
 gameplay.enabled=false;play('Style');gameplay.enabled=true
 core.MenuIsOpen=true;play('Close');core.MenuIsOpen=false
@@ -234,17 +261,19 @@ assert(#shots==6,'Ignored game mute, calibration, combat or receipt exclusion')
 toggle()
 assert(not adapter.enabled and not adapter.current,'Click mute did not stop playback')
 play("Style")
-toggle();adapter.voices.Navigate.IsLoaded=false;play('Style');adapter.voices.Navigate.IsLoaded=true
+toggle();adapter.voices.Navigate.IsLoaded=false
+if adapter.originals.Navigate then adapter.originals.Navigate.IsLoaded=false end
+play('Style');adapter.voices.Navigate.IsLoaded=true
 assert(#shots==6,'Muted or loading cue was queued')
 tab.Interactable=false;tab.Activated.fire({},1)
 assert(#shots==6 and calls==2,'Disabled tab made sound')
 adapter:Destroy();adapter:Destroy();play('Style')
 for _,s in voices do assert(s.destroyed and not s.running,'Leaked Sound') end
-assert(group.destroyed and #shots==6 and #voices==3,'Click teardown failed')
-print("PASS local menu actions, routing, cooldowns, speech duck, mute, and teardown",injected and "preview" or "fallback")
+assert(group.destroyed and #shots==6 and #voices==poolSize,'Click teardown failed')
+print("PASS local menu actions, routing, cooldowns, speech duck, mute, and teardown",mode)
 '''
-def exercise(module,reason=None,injected=False):
-    body=setup+audio_clock+factory+closing+audio_setup+module+'\nend)()\nlocal injected='+str(injected).lower()+'\n'+audio_checks.replace('__SETTING__',setting)
+def exercise(module,reason=None,mode='empty'):
+    body=setup+audio_clock+factory+closing+f'\nlocal mode="{mode}"\n'+audio_setup+module+'\nend)()\n'+audio_checks.replace('__SETTING__',setting)
     with tempfile.TemporaryDirectory() as directory:
         script=Path(directory)/'menu.luau'
         script.write_text(body, encoding='utf-8')
@@ -255,9 +284,12 @@ def exercise(module,reason=None,injected=False):
     else:
         assert result.returncode==0,result.stderr
         print(result.stdout.strip())
-exercise(adapter)
-exercise(adapter.replace('Navigate="",Action="",Back=""','Navigate="studio-fixture-choose",Action="studio-fixture-choose",Back="studio-fixture-back"'),injected=True)
+for mode in ('empty','ready','cold','denied','partial'):
+    exercise(adapter,mode=mode)
+exercise(adapter.replace('Navigate="",Action="",Back=""','Navigate="studio-fixture-choose",Action="studio-fixture-choose",Back="studio-fixture-back"'),mode='preview')
 if args.negative_controls:
+    exercise(adapter.replace('original and original.IsLoaded','original~=nil'),'Tab click missing',mode='denied')
+    exercise(adapter.replace('then backAsset else choose','then choose else choose'),'Unexpected pool',mode='ready')
     for old,new,reason in [
         ('now-self.lastAt<.135','false','Burst limiter missed'),
         ('now-self.lastAt<.32','false','Same control repeated'),

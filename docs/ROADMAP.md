@@ -1,5 +1,11 @@
 # Scream Simulator development roadmap
 
+### December 28 · Integrated sound bank
+
+Rehearsal `9486a9af601d` uses the 28 uploaded [original effects](../assets/audio/sound-bank/README.md). [Restore either snapshot](../rehearsal/README.md) with its matching pair of places. The previous build `d934a9f526fe` predates the asset bindings.
+
+Build and verification passed with 377 commands and 19 additional offline suites. Studio played all 28 effects in the Overworld using local input and scripted cues. Resonance Hall loaded its 21 applicable effects. These checks cover local rehearsals. Hosted playback, multiplayer and device listening remain separate release checks. No game publication.
+
 ### December 28 · Sound design and Academy water
 
 Rehearsal `d934a9f526fe` adds level-specific beam envelopes, distance weighting, softer movement and navigation cues, board and landing detail, foreground boss warnings and revised spatial ambience. Menu clicks can be toggled per visit. [Action cues](FEEDBACK_AUDIO.md) and [boss audio](BOSS_AUDIO_REVIEW.md) use existing assets by default. New offline WAVs are for temporary Studio audition only. No upload or publication.
