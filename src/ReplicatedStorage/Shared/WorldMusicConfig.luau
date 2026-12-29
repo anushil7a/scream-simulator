@@ -34,11 +34,11 @@ local function hallFrame(seconds)
  return bass,low,note,brass*1.16,accent,bar<.25 and 1 or 3.6
 end
 
--- Positive, approved Roblox audio asset IDs only. Keep zero until an owner
--- grants this experience permission for the matching original loop.
+-- Original masters and upload IDs are paired in assets/audio/world-scores.json.
+-- If access or loading fails, each world retains its own fallback.
 return {
- Overworld = 0,
- Hall = 0,
+ Overworld = 104478664675299,
+ Hall = 111367284002036,
  -- Overworld only. The Hall can play a reduced version offline.
  Fallback = 15675051846,
  HallFallback = {

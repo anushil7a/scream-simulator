@@ -1,10 +1,16 @@
 # Scream Simulator development roadmap
 
+### December 29 · World soundtrack integration
+
+Rehearsal `05f7c8fbc017` uses the original [Overworld and Hall recordings](../assets/audio/world-scores.json). The owner authorized uploading both and pushing the development branch. In separate disposable Studio copies, the assigned asset loaded, advanced and crossed the loop point in each world. The 458 focused music checks and 29 offline suites passed. Keep the fallbacks for devices that cannot load a master.
+
+Next, verify private-server playback at the next authorized deployment. This update does not publish either place, change access or clear the schema 5 rollout gates.
+
 ### December 29 · First session, combat and replay
 
 [Local build 6bfe95429a9a](PLAYABLE_UPDATE.md) brings the 16 recommendations together. Keep the clean skyline and interactive HUD. The cabinet teaches beam contact, Hold gives solo players a no-mic route, and the new drills lead into seven bosses. The coast supports cooperative Mic Volley and timed rematches. Use Hall → Teleport for opt-in level 30 duels.
 
-Studio rehearsal 1e252450bf75 verified 21 staged warning, impact and removal sequences. A level-10 Hold cast took Metronome from 265 to 237 HP. A scripted rematch with a seeded quest claim finished in 20.41 seconds and the next countdown restored 20 trail segments. Hall surface checks passed. The final portrait adjustment puts the short aim instruction in the objective card on a simulated 374 × 666 phone. Human voice, real multiplayer, physical devices, transfers, saves and hosted analytics remain untested. Before any release, clear all writer and rollback checks for schema 5. Full original score IDs still need separate upload approval.
+Studio rehearsal 1e252450bf75 verified 21 staged warning, impact and removal sequences. A level-10 Hold cast took Metronome from 265 to 237 HP. A scripted rematch with a seeded quest claim finished in 20.41 seconds and the next countdown restored 20 trail segments. Hall surface checks passed. The final portrait adjustment puts the short aim instruction in the objective card on a simulated 374 × 666 phone. Human voice, real multiplayer, physical devices, transfers, saves and hosted analytics remain untested. Before any release, clear all writer and rollback checks for schema 5.
 
 ### December 28 · Clear the Nexus skyline
 

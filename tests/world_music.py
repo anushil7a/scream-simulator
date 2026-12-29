@@ -2,6 +2,7 @@
 from pathlib import Path
 from hashlib import sha256
 import json
+import re
 import subprocess
 import tempfile
 import wave
@@ -10,7 +11,10 @@ root = Path(__file__).resolve().parents[1]
 audio = root / 'assets/audio'
 scores = json.loads((audio / 'world-scores.json').read_text(encoding='utf8'))['scores']
 assert set(scores)=={'Overworld','Hall'}
+catalog = (root / 'src/ReplicatedStorage/Shared/WorldMusicConfig.luau').read_text(encoding='utf8')
 for world, score in scores.items():
+    ids = re.findall(rf'^\s*{world}\s*=\s*(\d+),', catalog, re.MULTILINE)
+    assert ids == [score['robloxAssetId']] and int(ids[0]) > 0, f'{world} score does not match the uploaded master'
     master = audio / score['master']
     assert master.name==world+'.wav' and sha256(master.read_bytes()).hexdigest()==score['sha256']
     with wave.open(str(master)) as wav:
@@ -288,7 +292,7 @@ hall.stop()
 for _,voice in hall.voices do check(voice.disposed==1 and voice.plays==1,"Unexpected stem retrigger or leak") end
 print("PASS "..count.." world music checks, simulated service and menu inputs")
 '''
-source = fixture.replace('-- INCLUDE CATALOG', (root / 'src/ReplicatedStorage/Shared/WorldMusicConfig.luau').read_text(encoding='utf8')).replace('-- INCLUDE SCRIPT', script).replace('-- INCLUDE CONTROL', control)
+source = fixture.replace('-- INCLUDE CATALOG', catalog).replace('-- INCLUDE SCRIPT', script).replace('-- INCLUDE CONTROL', control)
 source = source.replace('-- INCLUDE CACHE', cache).replace('-- INCLUDE REFRESH', refresh)
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / 'music.luau'

@@ -1,6 +1,6 @@
 # Restore the game on another PC
 
-For local build `6bfe95429a9a` use the two files in this folder and the [playtest guide](../docs/PLAYABLE_UPDATE.md). A remote download includes this revision only after it has been pushed. Match the source fingerprint in [pair.json](pair.json).
+For local build `05f7c8fbc017` use the two files in this folder and the [playtest guide](../docs/PLAYABLE_UPDATE.md). The two original music tracks stream from Roblox. Match the source fingerprint in [pair.json](pair.json).
 
 This revision includes the interactive buttons and matching Hall speakers. Tap your health panel or press **H** to condense health and objectives. **Menu → Settings → Compact HUD** changes the same option. Each visit begins with the full panel.
 

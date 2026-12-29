@@ -1,3 +1,12 @@
+## World scores
+
+| Rehearsal 05f7c8fbc017 | Original | Roblox asset | Loaded seconds | Studio playback |
+|---|---|---|---:|---|
+| Overworld | [Overworld.wav](Overworld.wav) | [104478664675299](https://create.roblox.com/dashboard/creations/store/104478664675299/configure) | 42.666708 | 11.029 → 12.203 s |
+| Resonance Hall | [Hall.wav](Hall.wav) | [111367284002036](https://create.roblox.com/dashboard/creations/store/111367284002036/configure) | 55.969688 | 3.648 → 4.800 s |
+
+On December 29, 2026, both zero-ID Studio clients reported an active, loaded, looping LocalWorldMusic sound at the expected ID. Seeking to 0.4 seconds before the end produced one DidLoop event and playback continued in both. These checks were made as the owner. They do not establish playback for other users in hosted servers. The [manifest](world-scores.json) records file hashes and the fallback for each world.
+
 # Owner-selected attack audio
 
 The owner supplied these Roblox audio IDs on November 9, 2026 for the corresponding equipped scream tiers. `Shared/AttackAudioConfig.AssetsByLevel` is the runtime mapping. Level 1 uses a shaped cue built from a Roblox client sound. The other ten tiers have their own client-bundled cues when the selected recording is slow to load or unavailable.

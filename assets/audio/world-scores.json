@@ -7,6 +7,7 @@
     "Overworld": {
       "source": "music-64s-708e579bf854.wav",
       "master": "Overworld.wav",
+      "robloxAssetId": "104478664675299",
       "sha256": "ceed0849a25f07d9fa7f78cbcf423eaece556afa00472a354708389295a0bb7e",
       "preview": "Overworld.mp3",
       "seconds": 42.666708,
@@ -18,6 +19,7 @@
     "Hall": {
       "source": "music-64s-3a7d0a4dc14e.wav",
       "master": "Hall.wav",
+      "robloxAssetId": "111367284002036",
       "sha256": "2d25c53d6435b5ece3f3ebb1de1fccaa1abbe0b74ae5d5fde344dd6f39dd7611",
       "preview": "Hall.mp3",
       "seconds": 55.969687,

@@ -1,6 +1,6 @@
 # First session, combat and replay
 
-Local candidate `6bfe95429a9a` on `feature/standout-vertical-slice`. Open the [Overworld](../rehearsal/MasterOverworld-LocalRehearsal.rbxl) and [Hall](../rehearsal/ResonanceHall-LocalRehearsal.rbxl) separately. Both are temporary, zero-ID games. Real travel, receipts, hosted saves and analytics delivery are outside this rehearsal. Keep owner Test Beam results separate from ordinary voice and Hold controls.
+Local candidate `05f7c8fbc017` on `feature/standout-vertical-slice`. Open the [Overworld](../rehearsal/MasterOverworld-LocalRehearsal.rbxl) and [Hall](../rehearsal/ResonanceHall-LocalRehearsal.rbxl) separately. Both are temporary, zero-ID games. Real travel, receipts, hosted saves and analytics delivery are outside this rehearsal. Keep owner Test Beam results separate from ordinary voice and Hold controls.
 
 ## What to try
 
@@ -13,7 +13,7 @@ Local candidate `6bfe95429a9a` on `feature/standout-vertical-slice`. Open the [O
 | 5 | Train against Rookie, Brawler and Elite. | Track Rookie through recovery, sidestep the locked lane, find the open gap between Elite strikes. |
 | 6 | Watch the weapon before each attack. | All seven bosses have three readable attack poses and recovery. Captain raises the cutlass, Typhon lifts his drums and Conductor draws in and turns the baton. Impacts stay tied to the server serial. |
 | 7 | Cross a warning with three nearby advanced beams. | Less remote decoration and shorter victory effects, visible striking cores, motion and taper retained. Violet hazard insets have a light edge. |
-| 8 | Move around either world, then trigger a warning and try the music slider. | Music covers the world and ducks while important sounds play. Overworld uses its existing fallback and Hall plays a local three-voice interpretation of the original. Full [masters](../assets/audio/world-scores.json) need approved IDs. Never upload bundled samples. |
+| 8 | Move around either world, then trigger a warning and try the music slider. | Music covers the world and ducks while important sounds play. Both worlds use their own [uploaded master](../assets/audio/world-scores.json). The original Overworld fallback and reduced Hall arrangement are retained for load failures. Never upload bundled samples. |
 | 9 | Leave the cyan apron and compare the middle with either wing. | Gold points forward, blue marks the return. Direct line 186 studs, flanks 326.7. Longest modeled exposed section drops from 177 to 45 at level 1 and 36.9 at 100. |
 | 10 | In Boss Party propose a boss, check eligibility and reward lock. | Ready and Follow are separate choices. Decline keeps the existing guide. No forced travel, shared PvP or reward split changes. |
 | 11 | Find Mic Volley via the map. Select Duo and trade three returns. | Landing cue follows the actual flight. Duo hang time accommodates alternating normal casts. No combat reset or currency. |
@@ -35,6 +35,6 @@ Schema 5 adds bounded mastery and journey fields. The prior guarded v4 writer re
 
 Eight workers handled onboarding, controls, trainers and bosses, stances and VFX, audio, Hall, parties and mastery, and the coast. The lead integrated, added journey events, reviewed and ran Studio. Cross-review caught a device reconnect canceling Hold, a duel availability failure, stale notices, course timing and late trail data, mixed-schema risk, contradictory starter guidance and low-contrast warnings. Targeted tests cover the corrections.
 
-Run `..\Build.cmd --quiet`, `..\Verify.cmd --quiet` and in the kit environment `python tests/verify_lune.py --pair ../Play/local-rehearsal-6bfe95429a9a`. These cover source, compilation, simulated services and offline geometry. They cannot establish production multiplayer, real microphone transport or physical-device performance.
+Run `..\Build.cmd --quiet`, `..\Verify.cmd --quiet` and in the kit environment `python tests/verify_lune.py --pair ../Play/local-rehearsal-05f7c8fbc017`. These cover source, compilation, simulated services and offline geometry. They cannot establish production multiplayer, real microphone transport or physical-device performance.
 
 Human playtest priorities remain first-minute success unaided, comfortable voice and reconnect behavior, phone and controller reach, identifying each dodge while muted, three high-tier beams across a boss warning, two people completing a rally, four-person routing, mobility parity and duel restoration. Compare both full music masters with warnings on phones and headphones before a hosted release.
