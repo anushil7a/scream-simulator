@@ -1,5 +1,7 @@
 # Restore the game on another PC
 
+This revision includes the interactive buttons and matching Hall speakers. Tap your health panel or press **H** to condense health and objectives. **Menu → Settings → Compact HUD** changes the same option. Each visit begins with the full panel.
+
 This is a playable, local two-place snapshot. The branch also contains its game source and the [28 original sound files](../assets/audio/sound-bank/README.md). No login credentials, paid tools or local kit paths are needed to open these two files.
 
 1. Download the [current development ZIP](https://github.com/anushil7a/scream-simulator/archive/refs/heads/feature/standout-vertical-slice.zip) for the festival update, [original sound integration](https://github.com/anushil7a/scream-simulator/archive/refs/heads/sbs-audio-20261228.zip) or [earlier checkpoint](https://github.com/anushil7a/scream-simulator/archive/refs/heads/sbs-before-audio-20261228.zip). Extract the ZIP and open the `rehearsal` folder. Alternatively, use one clone command below.

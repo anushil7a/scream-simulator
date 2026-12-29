@@ -92,6 +92,9 @@ for _,s in {{1280,720},{1024,680},{749,330},{666,316},{390,740},{318,567},{320,5
   end
  end
 end
+local tiny=item(213,46,96,96)
+view.Position(gift,point(323,241),nil,item(245,2,64,44,323),true,false,remotes,nil,invite,origin,tiny)
+check(not gift.Visible and not invite.Visible,"A social or reward shortcut blocked Dodge on tiny landscape")
 local cast=item(430,85,260,96)
 view.Position(gift,point(705,280),nil,nil,true,false,remotes,cast.Position,invite,origin,cast)
 check(invite.Visible and invite.Position.Y.Offset+48<85 and invite.Position.X.Offset+64<gift.Position.X.Offset,"Emergency row overlaps Cast")

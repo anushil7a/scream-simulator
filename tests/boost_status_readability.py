@@ -35,6 +35,7 @@ UI = r'''
  local clientDestroyed=false;local dark=Color3.fromRGB(8,14,28);local white=Color3.new(1,1,1);local panel=Color3.fromRGB(18,28,46)
  local platformReducedMotion=true;local gameplayAudio={enabled=false}
  local content=node('Frame')
+ local FestivalButtons={Style=function() end} -- layout only, no native UI events
 CLIENT_HELPERS
 CLIENT_CARD
  local ui={card=function(h)local p=card(h);table.insert(f.cards,p);return p end,frame=frame,label=label}

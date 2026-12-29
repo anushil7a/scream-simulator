@@ -13,6 +13,8 @@ for name,b in raw.items():
  (OUT/(name+'.luau')).write_text(s.replace(line,provider,1),encoding='utf8')
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf8')
 helpers=client[client.index('local function frame(parent,'):client.index('-- Presentation only: no subscriptions')]
+skin=(R/P).with_name('FestivalButtons.luau').read_text(encoding='utf8')
+helpers='local FestivalButtons=(function()\n'+skin+'\nend)()\n'+helpers
 card=client[client.index('local function card(height)'):client.index('local function info(',client.index('local function card(height)'))]
 palette=next(line for line in client.splitlines() if line.startswith('local dark=Color3.fromRGB'))
 prefix=r'''

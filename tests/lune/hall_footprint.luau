@@ -67,9 +67,21 @@ local function build(before)
     local inventory,towers,lights,vents={},{},0,0
     local inlays,drivers,heads,torches,pipeFaces,stageFaces,tiers=0,0,0,0,0,0,0
     local surfaces,decor=0,0
+    local panels,cabinets,arrays,localArt={},0,0,0
     for _,part in world.Hall:GetDescendants() do
         if not before then
-            if part:IsA("SurfaceGui") then surfaces+=1 end
+            if part:IsA("SurfaceGui") then
+                surfaces+=1
+                local body=part.Parent
+                if body.Name=="SpeakerCover" or body.Name=="DustCap" or part.Name=="DeckGrooves" then
+                    assert(part.MaxDistance>0 and part.MaxDistance<=160 and not part.AlwaysOnTop and not part.Active)
+                    local sign=(part.Face==rb.Enum.NormalId.Back or part.Face==rb.Enum.NormalId.Left) and 1 or -1
+                    if part.Name=="DeckGrooves" then sign=0 end
+                    localArt+=#part:GetDescendants()
+                    table.insert(panels,{x=body.CFrame.Position.X,z=body.CFrame.Position.Z,sign=sign,
+                        range=part.MaxDistance,children=#part:GetDescendants()})
+                end
+            end
             if part:IsA("GuiObject") or part:IsA("UIComponent") then decor+=1 end
             if part.Name=="DeckGrooves" then
                 local disc=part.Parent
@@ -81,8 +93,45 @@ local function build(before)
                 local cap=part.Parent
                 assert(cap.Name=="DustCap" and not cap.CanQuery and not cap.CanCollide)
                 assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=120)
-                assert((cap.CFrame.Position.Z>0)==(part.Face==rb.Enum.NormalId.Left),"Driver faces turned into cabinets")
+                assert(part.VoiceCoil and part.Surround and part.Dome)
                 drivers+=1
+            elseif part.Name=="SpeakerCover" then
+                cabinets+=1
+                local cones,forward=0,nil
+                for _,p in part.Parent:GetChildren() do
+                    if p.Name~="DustCap" then continue end
+                    local d=p.CFrame.Position-part.CFrame.Position
+                    if math.abs(d.X)>.001 or math.abs(math.abs(d.Z)-part.Size.Z/2-.17)>.001 then continue end
+                    local sign=math.sign(d.Z)
+                    assert(not forward or forward==sign)
+                    forward=sign;cones+=1
+                    assert(p.DriverFace.Face==(sign>0 and rb.Enum.NormalId.Left or rb.Enum.NormalId.Right))
+                end
+                assert(cones==2)
+                local front,rear
+                for _,gui in part:GetChildren() do
+                    if not gui:IsA("SurfaceGui") then continue end
+                    if gui.Face==(forward>0 and rb.Enum.NormalId.Back or rb.Enum.NormalId.Front) then front=gui
+                    elseif gui.Face==(forward>0 and rb.Enum.NormalId.Front or rb.Enum.NormalId.Back) then rear=gui end
+                end
+                assert(front and rear and (rear.Name=="PortalGuide" or rear.Name=="CabinetVent" or rear:FindFirstChild("FaderWell")))
+                local wells,rails,segments=0,0,0
+                for _,item in front:GetChildren() do
+                    assert(item.Position.X.Scale+item.Size.X.Scale<.35 or item.Position.X.Scale>.65,"Meter obscures cone")
+                    if item.Name=="FaderWell" then wells+=1;assert(item:FindFirstChildOfClass("UIStroke")) end
+                    if item.Name=="EdgeRail" then rails+=1 end
+                    if item.Name=="MeterSegment" then segments+=1 end
+                    if item.Name=="MeterPrint" then
+                        local gradient=item:FindFirstChildOfClass("UIGradient")
+                        assert(gradient.Color.Keypoints[1].Value==rb.Color3.fromRGB(255,203,99))
+                        assert(#gradient.Color.Keypoints==20 and #gradient.Transparency.Keypoints==14)
+                        segments+=7
+                    end
+                end
+                assert(wells==2 and rails==2 and segments==14)
+            elseif part.Name=="LineArrayCabinet" then
+                assert(part.ArrayMeters.MeterPrint and part.ArrayMeters.FaderWell)
+                arrays+=1
             elseif part.Name=="Audience" then
                 assert(part.Parent.Name=="Bank" and part:FindFirstChildOfClass("UIGradient"),"Missing masked crowd")
                 heads+=1
@@ -116,13 +165,11 @@ local function build(before)
         if part.Name=="SoundTower" then table.insert(towers,part) end
         if part.Name=="CabinetVent" then
             local body=part.Parent
-            local position=body.CFrame.Position
-            assert(body.Name=="SpeakerCover" and math.abs(position.X)==27 and math.abs(position.Z)==24)
-            assert(part.Face==(position.Z>0 and rb.Enum.NormalId.Front or rb.Enum.NormalId.Back),"Vents hide drivers")
+            assert(body.Name=="SpeakerCover")
             assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=130)
-            assert(#part:GetChildren()==1 and part.Louvers:FindFirstChildOfClass("UIGradient"))
+            assert(#part:GetChildren()==(before and 1 or 5) and part.Louvers:FindFirstChildOfClass("UIGradient"))
             vents+=1
-            lights+=#part:GetChildren()
+            if before then lights+=#part:GetChildren() end
         end
         if part:IsA("SurfaceGui") and part.Name=="Marquee" then
             local owner=part.Parent.Name
@@ -155,14 +202,28 @@ local function build(before)
             stacks+=1
         end
         assert(stacks==8,"Incomplete perimeter sound system")
-        assert(vents==4,"Expected four mixing desk cabinet vents")
+        assert(vents==40 and cabinets==46 and arrays==2,"Incomplete venue system")
         assert(pipeFaces==7 and stageFaces==1,"Missing organ fluting or waveform stage")
         assert(heads==28 and torches==28 and tiers==4,"Incomplete audience")
-        assert(inlays==9 and drivers==12,"Missing deck or foreground driver finish")
-        -- The pre-art Hall had 73 faces. Only the new stage graphic draws
-        -- across the arena. The 21 additional close details are range culled.
-        assert(surfaces<=95 and decor<=1130,"Static artwork grew beyond its measured budget")
+        assert(inlays==9 and drivers==92,"Missing deck or foreground driver finish")
+        -- Count even occluded faces, including those within one half-cell of a
+        -- sample. Ignore vertical distance. Bound distant and close art separately.
+        local peak,components=0,0
+        for x=-240,240,8 do for z=-288,288,8 do
+            local n,c=0,0
+            for _,face in panels do
+                local dx,dz=x-face.x,z-face.z
+                if dz*face.sign>=-4 and dx*dx+dz*dz<=(face.range+10)^2 then
+                    n+=1;c+=face.children
+                end
+            end
+            peak=math.max(peak,n);components=math.max(components,c)
+        end end
+        print("Speaker and record peak",peak,components,"including occluded panels")
+        print("All static plus range peak",surfaces-#panels+peak,decor-localArt+components)
         print("Static Hall budget",surfaces,"surfaces",decor,"GUI objects and components")
+        assert(#panels==193 and surfaces<=257 and decor<=2480)
+        assert(surfaces-#panels+peak<=95 and decor-localArt+components<=1130)
     end
     assert(lights<=440 and #towers==22,"Hall skyline budget changed")
     for i,tower in towers do

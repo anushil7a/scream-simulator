@@ -35,6 +35,8 @@ if not clientCheckpoint() then return end
 local CityMap=loadClientDependency(script.Parent,"CityMap");if not clientCheckpoint() then return end
 local DodgeVisuals=loadClientDependency(script.Parent,"DodgeVisuals");if not clientCheckpoint() then return end
 ownClient(function() DodgeVisuals.Destroy() end)
+local FestivalButtons=loadClientDependency(script.Parent,"FestivalButtons");if not clientCheckpoint() then return end
+local HudFold=loadClientDependency(script.Parent,"HudFold");if not clientCheckpoint() then return end
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -206,8 +208,15 @@ local function label(parent,text,size,pos,fontSize,color)
  local l=Instance.new("TextLabel");l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=text;l.TextSize=fontSize or 15;l.Font=Enum.Font.GothamMedium;l.TextColor3=color or white;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextWrapped=true;l.Parent=parent;return l
 end
 local buttonFeedback={}
+function buttonFeedback.reduced()
+ return platformReducedMotion or data.settings.reducedShake
+end
+function buttonFeedback.focus(name)
+ if clientDestroyed or not buttonFeedback.menu then return end
+ buttonFeedback.menu:Focus(name,os.clock())
+end
 function buttonFeedback.show(button)
- if platformReducedMotion or data.settings.reducedShake then return end
+ if buttonFeedback.reduced() then return end
  local center=button.AbsolutePosition+button.AbsoluteSize/2-gui.AbsolutePosition
  local bounds=gui.AbsoluteSize
  if center.X<0 or center.Y<0 or center.X>bounds.X or center.Y>bounds.Y then return end
@@ -250,6 +259,7 @@ end
 local function button(parent,name,text,size,pos,callback,color)
  local b=Instance.new("TextButton");b.Name=name;b.Size=size;b.Position=pos;b.BackgroundColor3=color or panel;b.TextColor3=white;b.Text=text;b.TextSize=14;b.Font=Enum.Font.GothamBold;b.AutoButtonColor=true;b.BorderSizePixel=0;b.Parent=parent
  local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,8);c.Parent=b
+ FestivalButtons.Style(b,buttonFeedback)
  local function activate(...)
   if clientDestroyed or not b.Visible or not b.Active or not b.Interactable then return end
   pcall(buttonFeedback.show,b)
@@ -513,7 +523,7 @@ local function refreshHealth()
  hf.Size=UDim2.fromScale(current/maximum,1)
 end
 local xpText=label(hud,"0 / 103 XP",UDim2.new(1,-38,0,19),UDim2.fromOffset(26,61),12,Color3.fromRGB(202,221,255))
-xpText.TextScaled=true
+xpText.Name="Experience";xpText.TextScaled=true
 do local xpScale=Instance.new("UITextSizeConstraint");xpScale.Name="XPTextScale";xpScale.MaxTextSize=12;xpScale.MinTextSize=9;xpScale.Parent=xpText end
 local xf=frame(frame(hud,"XPTrack",UDim2.fromOffset(218,4),UDim2.fromOffset(12,82),panel),"Fill",UDim2.fromScale(0,1),UDim2.new(),gold)
 academy.progressMark=academy.mark(hud,"progress",UDim2.fromOffset(12,64),10,gold)
@@ -1115,6 +1125,12 @@ do
  academy.homeButton.TextSize=30
  academy.homeButton.Visible=false
 end
+ academy.folded=false
+ academy.fold=HudFold.new(hud,button,function(input)
+  if not hud.Visible or modal.Visible or academy.partyOpen or GuiService.MenuIsOpen then return end
+  if input then academy.releaseActionFocus(input,academy.fold.button) end
+  academy.folded=not academy.folded
+ end);if not clientCheckpoint() then return end
  local Slots=loadClientDependency(script.Parent,"QuickSlots");if not clientCheckpoint() then return end
  academy.quickSlots=Slots.new(gui,aimGui,p,Config.Gear,Config.ResonanceLayout,GuiService,action,function(fromGear)
   if clientDestroyed or not gui.Enabled or not windowFocused or GuiService.MenuIsOpen or UIS:GetFocusedTextBox()
@@ -1820,7 +1836,7 @@ function academy.layoutActions(viewport,touch,shortLandscape,phoneWidth)
  local compact=touch and shortLandscape and viewport.X>=448 and viewport.Y>=150
  -- Short safe areas need a column beside Jump; an extra row above it gets clipped.
  local stacked=compact and viewport.Y<239
- local landscapeRow=touch and viewport.X>=320 and viewport.X>viewport.Y and viewport.Y>=239
+ local landscapeRow=touch and viewport.X>=310 and viewport.X>viewport.Y and viewport.Y>=239
  local packed=landscapeRow and viewport.X<540
  local width=phoneWidth or stacked and math.min(140,viewport.X-346) or compact and math.min(196,viewport.X-264)
   or packed and math.clamp(viewport.X-254,96,196) or 260
@@ -3216,7 +3232,7 @@ function academy.layoutObjectiveNav(viewport,touch,stacked,gamepad,trackerY)
  -- clearance below the HUD nor enough width beside combat or stock controls.
  local shortDesktop=not touch and w>=480 and w<820 and h>=150
   and (h<210 or w<580 and h<228 or w<510 and h<312)
- local shortTouch=touch and w>=448 and w<512 and h>=239 and h<346 and w>h
+ local shortTouch=touch and (w>=448 and w<512 and h<346 or w>=310 and w<448 and h<294) and h>=239 and w>h
  local compact=stacked or shortDesktop or shortTouch or academy.phoneBossRail
  -- If neither lower lane can show route status and Clear, keep them in the top objective.
  local topFits=touch and w>=448 and w>h and h>=239 or not touch and w>=480 and w<820 and h>=150
@@ -3954,6 +3970,11 @@ render=function()
     academy[key]=not academy[key]
    end)
   end
+  if academy.fold then
+   setting("CompactHUDMode","Compact HUD","Tap health or press H · This visit",function()
+    return academy.folded and "ON" or "OFF"
+   end,function() academy.folded=not academy.folded end)
+  end
   if not academy.hideMap then
    hud("hideQuestHUD","Quest tracker","Current objective and progress")
    hud("hideHUDMap","Minimap","Full map stays in Menu")
@@ -4483,6 +4504,11 @@ connectClient(UIS.InputBegan,function(input,processed)
   return
  end
  if k==Enum.KeyCode.R and academy.idleOffer=="retry" then academy.retryNick();return end
+ if k==Enum.KeyCode.H and windowFocused and not modal.Visible and not devPanel.Visible
+  and not conversationPanel.Visible and inputType==Enum.UserInputType.Keyboard then
+  academy.folded=not academy.folded
+  return
+ end
  if academy.quickSlots and academy.quickSlots:Input(k) then return end
  if data.echoBoardPass and not Config.ResonanceLayout and windowFocused and not blocked()
   and (k==Enum.KeyCode.G or k==Enum.KeyCode.DPadRight and not GuiService.SelectedObject) then
@@ -5023,11 +5049,13 @@ connectClient(Run.RenderStepped,function(dt)
  local routeWidth=touch and viewport.X>=640 and viewport.X>viewport.Y and not trainingTop and academy.guideTarget~=nil
  local layoutChanged=academy.dailyLayout~=(selected=="Rewards") or viewport~=lastViewport or touch~=lastTouch or data.devAccess~=lastDevAccess
   or academy.homeLayout~=(selected=="Home")
+  or academy.foldedLayout~=academy.folded
   or academy.routeWidthLayout~=routeWidth or academy.questLayoutActive~=(data.activeQuest~=nil) or academy.trainingTopLayout~=trainingTop
   or academy.shortTabletStatusLayout~=shortTabletStatusRail or academy.hiddenMiniMapLayout~=(academy.hideHUDMap==true)
  if layoutChanged then
   academy.dailyLayout=selected=="Rewards"
   academy.homeLayout=selected=="Home"
+  academy.foldedLayout=academy.folded
   lastViewport=viewport;lastTouch=touch;lastDevAccess=data.devAccess;academy.questLayoutActive=data.activeQuest~=nil
   academy.routeWidthLayout=routeWidth
   academy.trainingTopLayout=trainingTop
@@ -5336,7 +5364,7 @@ connectClient(Run.RenderStepped,function(dt)
  local miniLayout=(academy.hideMap or academy.hideHUDMap) and academy.noMiniMapLayout or CityMap.MiniLayout(viewport,touch,data.devAccess==true)
  local toolsBesideMap=not touch and NoticeLayout.DesktopTestBesideMap(viewport.X,viewport.Y,miniLayout)
  local compactTestWidth=touch and NoticeLayout.CompactTouchTestWidth(viewport.X,viewport.Y,miniLayout)
- if academy.portraitRail(viewport.X,viewport.Y,touch) then compactTestWidth=64 end
+ if academy.portraitRail(viewport.X,viewport.Y,touch) or touch and viewport.X>=310 and viewport.X<356 and viewport.X>viewport.Y then compactTestWidth=64 end
  -- Leave the Rally Point sign visible at spawn. Notices retain the larger reserved lane.
  if touch and academy.hideMap and viewport.X>viewport.Y and viewport.Y<540 then compactTestWidth=48 end
  -- On tester phones stack the two launchers in one narrow column so the
@@ -5367,6 +5395,9 @@ connectClient(Run.RenderStepped,function(dt)
  local compactDesktop=not touch and viewport.X>=480 and viewport.X<820 and viewport.Y>=150
   and (viewport.Y<158 or (viewport.X<530 and viewport.Y<260))
  local touchStatusWidth=academy.phoneBossRail and 242 or academy.packedTouchActions and math.min(218,academy.touchActionRail-14)
+ if touch and viewport.X>=310 and viewport.X<356 and viewport.X>viewport.Y then
+  hud.Position=UDim2.fromOffset(14,64)
+ end
  -- Reserve the right column for Daily (64 px, 14 px inset, 8 px gap).
  if academy.portraitRail(viewport.X,viewport.Y,touch) then
   hud.Position=UDim2.fromOffset(14,64)
@@ -5375,6 +5406,8 @@ connectClient(Run.RenderStepped,function(dt)
   touchStatusWidth=math.min(touchStatusWidth or 218,viewport.X-100)
  end
  academy.layoutStatusCard(touch and shortLandscape,touchStatusWidth or (compactDesktop and math.min(218,viewport.X-296) or nil))
+ academy.fold:Layout(academy.folded,viewport,touch)
+ academy.foldNext=0
  local trackerY=(touch or viewport.X<820) and math.max(data.devAccess==true and viewport.X<356 and miniLayout.height+170 or 160,data.devAccess==true and viewport.X<406 and miniLayout.height+74 or 0) or 64
  -- At 388 px the full tracker clears the right column. Below that, reserve
  -- both shortcuts below Map and Test before placing the active objective.
@@ -5425,6 +5458,7 @@ connectClient(Run.RenderStepped,function(dt)
  local guideVisible=academy.guideTarget~=nil and (not academy.hideQuestHUD
   or academy.guideSelection~=nil and academy.guideSelection.kind~="quest")
  academy.compactObjective.Visible=academy.shortObjective and gameplayVisible
+  and not academy.folded
   and (not academy.hideQuestHUD or guideVisible)
   and (showQuest or not data.activeQuest and academy.guideTarget and academy.guideTarget.minimumLevel and academy.guide:GetStatus()=="Arrived")
   and not devPanel.Visible and (tracked.Text~="" or academy.guideTarget~=nil)
@@ -5438,7 +5472,7 @@ connectClient(Run.RenderStepped,function(dt)
    w,h=tracked.Size.X.Offset,tracked.Size.Y.Offset
    guideUsesTracker=true
   end
-  academy.guidePanel.Visible=not academy.shortObjective and x~=nil and gameplayVisible and not devPanel.Visible and guideVisible
+  academy.guidePanel.Visible=not academy.shortObjective and x~=nil and gameplayVisible and not devPanel.Visible and guideVisible and not academy.folded
   if academy.guidePanel.Visible then
    academy.guidePanel.Position=UDim2.fromOffset(x,y);academy.guidePanel.Size=UDim2.fromOffset(w,h)
    local status,distance,bearing,stepCue,leg=academy.guide:GetStatus(true)
@@ -5483,10 +5517,17 @@ connectClient(Run.RenderStepped,function(dt)
   end
  end
  tracked.Visible=not academy.hideQuestHUD and not academy.shortObjective and gameplayVisible and tracked.Text~="" and showQuest and not Config.ResonanceLayout
+  and not academy.folded
   and not (guideUsesTracker and academy.guidePanel.Visible)
   and not (academy.guidePanel.Visible and not data.activeQuest and academy.guideSelection and academy.residentStops[academy.guideSelection.kind])
  zone.Visible=gameplayVisible and (not academy.hideSafeStatus or academy.zoneWarning)
  academy.trainingGuideButton.Visible=tracked.Visible and not devPanel.Visible and academy.canGuideTraining()
+ if academy.folded and gameplayVisible and (os.clock()>=academy.foldNext or academy.foldHit~=academy.incomingHit.Visible) then
+  academy.foldHit=academy.incomingHit.Visible
+  academy.foldNext=os.clock()+.1
+  local risk=data.testSession or data.recoveryWarning or data.savingAvailable==false or data.savingDelayed
+  academy.fold:Step(HudFold.Objective(data,Config,academy,tracked.Text),viewport.X<820 and risk and progress or nil)
+ end
  local now=workspace:GetServerTimeNow();local protected=math.max(0,(p:GetAttribute("ProtectionEnds") or 0)-now)
  local castCaption
  if sustainedControl then

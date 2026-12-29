@@ -17,6 +17,9 @@ check('loadClientDependency' not in bundled and 'require(dependency)' not in bun
 check('script:IsDescendantOf(game)' in bundled and 'if not clientCheckpoint() then return end' in bundled,'Real-script lifetime check removed')
 check('local mic=modules.Microphone;' in bundled and 'mic=mic.new()' in bundled,'Constructor order changed')
 check('local shared=RS:WaitForChild("Shared")' not in bundled,'Standalone bundle waits for external Shared')
+for helper in ('FestivalButtons','HudFold'):
+ check(f'local {helper}=modules.{helper};if not clientCheckpoint() then return end' in bundled,
+       f'{helper} binding or startup guard missing from standalone harness')
 read=Path.read_text
 mutations=[
  ('local value=require(dependency)','local value=require(otherDependency)'),
@@ -26,6 +29,8 @@ mutations=[
  ('loadClientDependency(RS.Shared,"AttackAudioConfig",true)','loadClientDependency(RS.Shared,"AttackAudioConfig")'),
  ('loadClientDependency(script.Parent,"Microphone")','loadClientDependency(script.Parent,"Microphone",true)'),
  ('loadClientDependency(script.Parent,"Microphone")','loadClientDependency(somewhere,"Microphone")'),
+ ('loadClientDependency(script.Parent,"FestivalButtons")','loadClientDependency(RS.Shared,"FestivalButtons")'),
+ ('loadClientDependency(script.Parent,"HudFold")','loadClientDependency(script.Parent,"HudFold",true)'),
  ('local shared=RS:WaitForChild("Shared");if not clientCheckpoint() then return end','local shared=RS.Shared'),
 ]
 for old,new in mutations:
@@ -53,19 +58,19 @@ except AssertionError:check(True,'Changed callback rejected')
 else:raise AssertionError('Guard change silently accepted')
 factory=original.split('local function button(parent,name,text,size,pos,callback,color)',1)[1]
 activation=factory[factory.index(' local function activate('):factory.index(old)]
-code="""local clientDestroyed=false;local fixtureCallbacks={};local registered;local calls=0;local sum=0
+code="""local clientDestroyed=false;local modules={fixtureCallbacks={}};local registered;local calls=0;local sum=0
 local buttonFeedback={show=function() end,play=function() end}
 local name='Test';local b={Active=true,Visible=true,Interactable=true,Activated={Connect=function(_,fn)registered=fn end}}
 local callback=function(a,b)calls+=1;sum+=a+b end
 local function build()
 """+activation+new+"""
 end
-build();assert(registered==fixtureCallbacks.Test.callback,'Fixture bypasses registered guard')
-registered(2,3);fixtureCallbacks.Test.callback(4,5);assert(calls==2 and sum==14,'Live forwarding changed')
-clientDestroyed=true;registered(10,20);fixtureCallbacks.Test.callback(10,20);assert(calls==2,'Captured fixture callback bypasses teardown')
+build();assert(registered==modules.fixtureCallbacks.Test.callback,'Fixture bypasses registered guard')
+registered(2,3);modules.fixtureCallbacks.Test.callback(4,5);assert(calls==2 and sum==14,'Live forwarding changed')
+clientDestroyed=true;registered(10,20);modules.fixtureCallbacks.Test.callback(10,20);assert(calls==2,'Captured fixture callback bypasses teardown')
 """
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',prefix='.startup-builder-',dir=R/'tests',delete=False) as f:f.write(code);temp=Path(f.name)
 try:subprocess.run(['luau',str(temp)],check=True,cwd=R)
 finally:temp.unlink()
 check(True,'Registered and captured callback use same terminal guard')
-print('PASS',count,'exact startup builder contracts; eight rejected dependency mutations, no native execution')
+print('PASS',count,'exact startup builder contracts;',len(mutations),'rejected dependency mutations, no native execution')

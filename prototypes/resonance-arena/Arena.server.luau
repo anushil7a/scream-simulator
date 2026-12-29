@@ -106,6 +106,7 @@ end
 local function returnBaffle(cabinet,side)
  local gui=signFace(cabinet,Enum.NormalId.Front)
  gui.Name="PortalGuide"
+ gui.Active=false
  gui.MaxDistance=125
  local function strip(x,y,w,h,angle,color)
   local bar=Instance.new("Frame")
@@ -178,21 +179,49 @@ local function circle(paint,w,h,color,role,stroke)
  end
  return area
 end
-local function driver(cap,face,tint)
+-- Print seven square-ended lamps on one strip. A single ColorSequence
+-- has too few keys for six hard gaps. Cut the upper three in alpha and
+-- paint the remaining three in the recessed well's own color.
+local function meterPrint(paint,x,y,w,h,tint)
+ local strip=paint(x,y,w,h,paper,"MeterPrint")
+ strip.ZIndex=2
+ local fill=Instance.new("UIGradient")
+ fill.Rotation=90
+ local alpha,key=NumberSequenceKeypoint.new,ColorSequenceKeypoint.new
+ local mask={alpha(0,0)}
+ local colors={key(0,gold)}
+ local period=.094/.616
+ for i=1,6 do
+  local nextTop=i*period
+  local endBar=nextTop-.042/.616
+  local previous=if i==1 then gold elseif i==2 then deck else tint:Lerp(ink,.05*(7-i))
+  local nextColor=if i==1 then deck else tint:Lerp(ink,.05*(6-i))
+  if i<=3 then
+   table.insert(mask,alpha(endBar,0));table.insert(mask,alpha(endBar+.005,1))
+   table.insert(mask,alpha(nextTop-.005,1));table.insert(mask,alpha(nextTop,0))
+  else
+   table.insert(colors,key(endBar,previous));table.insert(colors,key(endBar+.005,midnight))
+   table.insert(colors,key(nextTop-.005,midnight))
+  end
+  if i<=3 then table.insert(colors,key(endBar,previous)) end
+  table.insert(colors,key(nextTop,nextColor))
+ end
+ table.insert(mask,alpha(1,0));table.insert(colors,key(1,tint))
+ fill.Transparency=NumberSequence.new(mask)
+ fill.Color=ColorSequence.new(colors)
+ fill.Parent=strip
+end
+local function driver(cap,face,tint,approach)
  -- The cylinder axis points along -Z. Draw the diaphragm on the outward
  -- end only and leave the edge clear of the exposed luminous surround.
  local paint=panel(cap,face>0 and Enum.NormalId.Left or Enum.NormalId.Right,96,96,"DriverFace")
- cap.DriverFace.MaxDistance=110
+ cap.DriverFace.MaxDistance=approach and 110 or 65
  brushed(circle(paint,.9,.9,paper,"VoiceCoil"),tint,51)
  circle(paint,.72,.72,midnight,"Surround")
  brushed(circle(paint,.49,.49,paper,"Dome"),trim,125)
 end
--- The inner cabinets face away from the desk. Bake their rear vents into
--- one matte panel per speaker, keeping the existing cover silhouette.
-local function cabinetVent(cabinet,face,tint)
- local paint=panel(cabinet,face,192,144,"CabinetVent")
- cabinet.CabinetVent.MaxDistance=130
- local grille=paint(.17,.28,.66,.44,paper,"Louvers")
+local function louvers(paint,tint,x,width)
+ local grille=paint(x,.28,width,.44,paper,"Louvers")
  local wash=Instance.new("UIGradient")
  wash.Rotation=90
  local edge=deck:Lerp(tint,.4)
@@ -209,38 +238,52 @@ local function cabinetVent(cabinet,face,tint)
  wash.Color=ColorSequence.new(bands)
  wash.Parent=grille
 end
+local function meterBank(cabinet,face,tint,reactive,rear)
+ local name=reactive and "Marquee" or "SpeakerMeter"
+ local meter=panel(cabinet,face,256,192,name)
+ cabinet[name].MaxDistance=reactive and 160 or 90
+ -- Keep clear of the physical driver pair at every oblique angle.
+ if rear then meter(.045,.09,.91,.86,ink) end
+ for _,side in {-1,1} do
+  local x=.44+side*.31
+  local tray=meter(x-.022,.168,.164,.746,midnight,"FaderWell")
+  Instance.new("UICorner",tray).CornerRadius=UDim.new(.1,0)
+  local rim=Instance.new("UIStroke")
+  rim.Color=trim;rim.Thickness=1.5;rim.Parent=tray
+  brushed(meter(.49+side*.458,.11,.02,.82,paper,"EdgeRail"),brass,90)
+  if reactive then
+   -- HallFeedback owns these six existing banks. Keep their live response
+   -- without multiplying per-cast writes across the rest of the venue.
+   for i=0,6 do
+    local light=meter(x,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint:Lerp(ink,.05*i),"MeterSegment")
+    light.ZIndex=2
+   end
+  else
+   meterPrint(meter,x,.236,.12,.616,tint)
+  end
+ end
+ if rear then
+  for i,h in { .22,.44,.65,.38,.14 } do meter(.305+i*.056,.53-h/2,.042,h,trim) end
+ end
+end
 local function speaker(parent,x,z,face,spec,outerBay)
  local width,height,depth=spec.width,spec.height,spec.depth
  local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,
   outerBay and (x<0 and Color3.fromRGB(62,51,88) or Color3.fromRGB(39,69,88)) or cabinetBlue,true,Enum.Material.Metal)
- if z==Layout.Hall.depth/2-54 then returnBaffle(cabinet,math.sign(x)) end
- if math.abs(x)==27 and math.abs(z)==24 then
-  cabinetVent(cabinet,face>0 and Enum.NormalId.Front or Enum.NormalId.Back,x<0 and violet or ice)
- end
- -- Meter strips flank the drivers on the approach. Leave the reverse arrows clear.
- if z>=Layout.ApproachZ-42 and math.abs(x)<60 then
-  local meter=panel(cabinet,Enum.NormalId.Back,256,192)
-  cabinet.Marquee.MaxDistance=160
-  local tint=x<0 and violet or ice
-  -- A full panel in front of the cones can hide them at oblique angles.
-  if face<0 then meter(.045,.09,.91,.86,ink) end
+ local approach=z>=Layout.ApproachZ-42 and math.abs(x)<60
+ local tint=x<0 and violet or ice
+ meterBank(cabinet,face>0 and Enum.NormalId.Back or Enum.NormalId.Front,tint,approach and face>0,false)
+ if z==Layout.Hall.depth/2-54 then
+  returnBaffle(cabinet,math.sign(x))
+ elseif approach then
+  meterBank(cabinet,face<0 and Enum.NormalId.Back or Enum.NormalId.Front,tint,face<0,true)
+ else
+  local paint=panel(cabinet,face>0 and Enum.NormalId.Front or Enum.NormalId.Back,192,144,"CabinetVent")
+  cabinet.CabinetVent.MaxDistance=72
+  louvers(paint,tint,.17,.66)
   for _,side in {-1,1} do
-   -- Recesses, rails and driver surrounds give the close cabinets depth.
-   local frameX=.44+side*.31
-   local tray=meter(frameX-.022,.168,.164,.746,midnight,"FaderWell")
-   Instance.new("UICorner",tray).CornerRadius=UDim.new(.1,0)
-   local rim=Instance.new("UIStroke")
-   rim.Color=trim;rim.Thickness=1.5;rim.Parent=tray
-   brushed(meter(.49+side*.458,.11,.02,.82,paper,"EdgeRail"),brass,90)
-   for i=0,6 do
-    local light=meter(frameX,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint:Lerp(ink,.05*i),"MeterSegment")
-    light.ZIndex=2
-   end
-  end
-  if face<0 then
-   for i,h in { .22,.44,.65,.38,.14 } do
-    meter(.305+i*.056,.53-h/2,.042,h,trim)
-   end
+   brushed(paint(.485+side*.41,.12,.03,.76,paper,"EdgeRail"),brass,90)
+   meterPrint(paint,.48+side*.367,.20,.04,.60,tint)
   end
  end
  -- Both styles use the solid cabinet as the baffle.
@@ -254,7 +297,7 @@ local function speaker(parent,x,z,face,spec,outerBay)
    CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
   center.Shape=Enum.PartType.Cylinder
   center.Material=Enum.Material.Metal
-  if math.abs(x)==27 or math.abs(x)==28 then driver(center,face,x<0 and violet or ice) end
+  driver(center,face,tint,approach)
  end
  -- Trace the silhouette from every approach, above the return arrows.
  box(parent,"SpeakerHeader",x,height-.40,z,width+.16,.52,depth+.4,
@@ -454,7 +497,12 @@ for _,side in {-1,1} do
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
- box(stage,"LineArrayCabinet",side*97,43,stageZ-18,29,42,8,ink,false,Enum.Material.Metal)
+ local array=box(stage,"LineArrayCabinet",side*97,43,stageZ-18,29,42,8,ink,false,Enum.Material.Metal)
+ local scale=panel(array,Enum.NormalId.Back,116,168,"ArrayMeters")
+ for _,x in {.012,.944} do
+  scale(x,.063,.044,.874,midnight,"FaderWell")
+  meterPrint(scale,x+.005,.094,.034,.812,tint)
+ end
  for i=-1,1 do
   local grill=box(stage,"LineArrayGrille",side*97,43+i*12,stageZ-13.8,24,7,.4,
    i==0 and brass or tint,false,Enum.Material.DiamondPlate)
@@ -483,7 +531,10 @@ local function wallStack(body,paint,accent)
  end
  paint(.045,.01,.91,.56,ink,"Baffle")
  paint(.055,.012,.89,.015,accent,"Crown")
- for _,x in {.075,.9} do paint(x,.047,.025,.42,accent:Lerp(ink,.36),"Rail") end
+ for _,x in {.063,.888} do
+  paint(x,.047,.049,.445,midnight,"FaderWell")
+  meterPrint(paint,x+.006,.06,.037,.415,accent)
+ end
  cone(.045+.29*ratio,.58)
  cone(.69*ratio+.045+.36*ratio,.72)
  paint(.17,.055+1.41*ratio,.66,.008,brass,"BassPort")

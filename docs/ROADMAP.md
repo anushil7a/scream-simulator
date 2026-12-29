@@ -1,5 +1,15 @@
 # Scream Simulator development roadmap
 
+### December 28 · Button feedback, compact HUD and Hall speakers
+
+Local rehearsal `ffc415a28ebb` keeps the existing colors and the 28 original sound assets. Tap the health card, press **H**, or switch **Menu → Settings → Compact HUD** to fold the two displays together for the current visit. Tap again for full guidance, quest actions, level, wallet and XP. The short view retains live health, incoming hit cues, quest progress and timers. Temporary or delayed saves still show a warning. When a very short landscape viewport has no safe shortcut space, combat controls take priority over Daily and Invite.
+
+The menu now differentiates navigation focus, press, activation and back. The highlight and key labels stay within the original buttons. Reduced motion skips the artwork animation. Menu clicks and Game sounds mute the UI cues. Design references checked December 28 include [Roblox’s Laser Tag selection example](https://create.roblox.com/docs/tutorials/curriculums/user-interface-design/implement-designs-in-studio), [Roblox 2D feedback](https://create.roblox.com/docs/tutorials/use-case-tutorials/audio/add-2D-audio) and [the Apex Legends sound team's interview](https://www.asoundeffect.com/apex-legends-sound/). No third-party sound files were added.
+
+All 46 Hall floor cabinets now have paired side meters and layered drivers. Finished backs preserve the return directions. Eight towers and two stage arrays echo the same meter treatment. Hall geometry remains at 533 parts. Static SurfaceGui count increased from 95 to 257. The distance-based estimate of 93 eligible displays is an offline model. Profile actual memory and frame times on phones before release.
+
+Build and full verification passed with 380 commands and 657 unchanged inputs. All 22 offline Lune suites passed. Zero-ID Studio checks covered both places, health folding, 138 speaker mounts, 72 sightlines, two return arrows, phone-sized controls and menu interaction. Xbox simulation demonstrated focus and settings navigation. Physical controller, device performance, live voice mixing, party play and hosted travel remain open. The [public release blockers](FESTIVAL_REVIEW.md) still apply. No new Roblox publication.
+
 ### December 28 · Festival rehearsal and public readiness
 
 [Festival review and launch plan](FESTIVAL_REVIEW.md) · [Rehearsal pair](../rehearsal/pair.json). Build `102859d47503` revises Nexus and Hall, seven boss costumes, resident and player animation, equipment, all eleven beam effects, combat mix and illustrated menu navigation. The new-sounds bank is unchanged. Studio review covered both maps, phone layouts and scripted attacks. All 378 verification commands and 20 additional offline suites passed. Run an invited two-player voice and device pass next. Keep public access closed pending production target, save continuity, daily, owner tools and rollback checks.

@@ -14,9 +14,14 @@ local quiet={Cast=true,Dodge=true,Sprint=true,FlightUp=true,FlightDown=true,
  TestBeam=true,Talk=true,GameplayAudio=true,MenuClicks=true,WorldMusic=true,
  AttackAudio=true,Volume=true,ClaimDailySignal=true}
 local navigation={ShopToggle=true,PassesToggle=true,QuestsToggle=true,DailyGift=true,
- MiniMap=true,TestToggle=true,Style=true,Quests=true,Screams=true,Shop=true,Map=true,
- Settings=true,Rewards=true,OpenBeamGear=true,OpenParty=true}
-local back={Close=true,CancelTester=true,ClearGuide=true,ActiveQuestAction=true}
+ MiniMap=true,TestToggle=true,Rewards=true,OpenBeamGear=true,OpenParty=true}
+local back={Close=true,BackstageHome=true,CancelTester=true,ClearGuide=true,ActiveQuestAction=true}
+local soft={HudSize=true,CompactHUDMode=true}
+-- The dashboard tile and the resulting tab represent one destination.
+local destinations={}
+for _,tab in {"Style","Quests","Screams","Map","Shop","Settings"} do
+ destinations[tab]=tab;destinations["Open"..tab]=tab
+end
 local Menu={}
 Menu.__index=Menu
 
@@ -58,16 +63,48 @@ end
 
 function Menu:Clear()
  if self.current then self.current:Stop();self.current=nil end
+ self.focusing=false
 end
 function Menu:SetEnabled(on)
  self.enabled=on==true
  if not self.enabled then self:Clear() end
 end
+local function muted(self)
+ return self.destroyed or not self.enabled or not self.gameplay.enabled or self.gameplay.suppressed
+  or self.gui.MenuIsOpen or self.mic.phase~=nil
+end
+function Menu:Focus(name,now)
+ local target=destinations[name]
+ if not target or muted(self) or self.gameplay.voiceActive or self.mic.ready and self.mic.power>.12 then return end
+ -- Leading edge only. Sweeping through several tiles extends the quiet
+ -- window without queuing a sound, starting a timer or debouncing Play.
+ local gap=now-(self.lastHover or -math.huge)
+ self.lastHover=now
+ if gap<.28 or now-(self.lastInput or -math.huge)<.28
+  or self.focusTarget==target and now-self.focusAt<.75 then return end
+ local cues=self.gameplay.settings and self.gameplay.settings.Cues
+ if cues and self.gameplay.entries then
+  for _,entry in self.gameplay.entries do
+   if entry.cue==cues.DailyClaim or entry.cue==cues.Receipt or entry.cue==cues.GearReceipt
+    or entry.cue==cues.BeamUnlock or entry.cue==cues.LevelUp then return end
+  end
+ end
+ -- A shorter, lighter ceramic touch from the pooled recording. Skip
+ -- missing/late samples rather than using a footstep as a hover sound.
+ local sound=self.originals.Navigate
+ if not sound or not sound.IsLoaded or sound.TimeLength<=0 or sound.TimeLength>.18 then return end
+ self:Clear()
+ self.focusTarget=target;self.focusAt=now;self.focusing=true
+ sound.PlaybackSpeed=1.24;sound.TimePosition=0;sound.Volume=.012
+ self.current=sound;sound:Play()
+end
 function Menu:Play(name,closing,now)
+ if self.destroyed then return end
+ self.lastInput=now
+ if self.focusing then self:Clear() end
  name=name or "ShopToggle"
- if self.destroyed or not self.enabled or not self.gameplay.enabled
-  or self.gui.MenuIsOpen or self.mic.phase~=nil or quiet[name] or name:sub(1,9)=="QuickSlot" then return end
- local kind=(closing or back[name]) and "Back" or navigation[name] and "Navigate" or "Action"
+ if muted(self) or quiet[name] or name:sub(1,9)=="QuickSlot" then return end
+ local kind=(closing or back[name]) and "Back" or (navigation[name] or destinations[name]) and "Navigate" or "Action"
  -- No deferred playback. A late load must never sound like a later input.
  local original=self.originals[kind]
  local custom=original and original.IsLoaded
@@ -75,10 +112,11 @@ function Menu:Play(name,closing,now)
  if not sound.IsLoaded or now-self.lastAt<.135 or self.lastName==name and now-self.lastAt<.32 then return end
  self:Clear()
  local clip=clips[kind]
- if custom then sound.PlaybackSpeed=clip[5] end
+ local gentle=kind=="Action" and soft[name]
+ if custom then sound.PlaybackSpeed=gentle and .94 or clip[5] end
  sound.TimePosition=custom and 0 or clip[1]
  local speech=self.mic.ready and self.mic.power>.12
- sound.Volume=(custom and .052 or clip[4])*(speech and .32 or 1)
+ sound.Volume=(custom and .052 or clip[4])*(speech and .32 or 1)*(gentle and .64 or 1)
  self.current=sound
  self.lastName=name;self.lastAt=now
  sound:Play()

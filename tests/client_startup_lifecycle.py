@@ -119,6 +119,25 @@ for _,n in ipairs({'RouteEmblems','AimFeedback','BeamAccents','BeamFinisher','Me
  local node=object(n,shared);shared[n]=node;scriptParent[n]=node
  modules[n]={new=function(...)return resource(n)end,Clear=function()singletonClears[n]=(singletonClears[n] or 0)+1;table.insert(cleanupOrder,n)end}
 end
+-- Both UI helpers live under the existing GUI. Use the production factory
+-- and its actual Activated callback so teardown checks include the HUD control.
+local styled,foldButton,afterFoldTeardown={},nil,nil
+scriptParent.FestivalButtons=object("FestivalButtons",scriptParent)
+modules.FestivalButtons={Style=function(b)
+ assert(b.ClassName=="TextButton" and not b.dead,"Unexpected button style target")
+ styled[b]=true
+end}
+scriptParent.HudFold=object("HudFold",scriptParent)
+modules.HudFold={
+ Objective=function()return nil end,
+ new=function(hud,button,toggle)
+  assert(not foldButton and hud.Name=="CompactHUD" and type(toggle)=="function","Unexpected HUD constructor")
+  foldButton=button(hud,"HudSize","",UDim2.fromScale(1,1),UDim2.new(),toggle)
+  assert(styled[foldButton] and foldButton.Parent==hud,"HUD bypassed styled button factory")
+  if variant=="late-HudFold" then script.Destroying:Fire() end
+  return {hud=hud,button=foldButton,Layout=function()end,Step=function()end}
+ end,
+}
 -- The deck is owned by the modal, not a separately retired service.
 -- Exercise its launcher through a real registered client button. The full
 -- menu artwork, routes and callbacks are covered by lune/festival_menu.
@@ -133,7 +152,7 @@ modules.FestivalMenu={new=function(modal,button,open)
 end}
 modules.DailyRewards.Launcher=function()return {}end
 modules.TestBeamTools=RealTestBeamTools
-modules.DodgeVisuals={Destroy=function()end,Play=function()end}
+modules.DodgeVisuals={Destroy=function()singletonClears.DodgeVisuals=(singletonClears.DodgeVisuals or 0)+1 end,Play=function()end}
 modules.Config={Gear=require("../src/ReplicatedStorage/Shared/GearCatalog"),VoiceCombat=require("../src/ReplicatedStorage/Shared/VoiceCombat"),MaxLevel=100,MicroSpeakerPrice=200,MovementPassId=0,XPToNext=function()return 100 end,Auras={Gold={}}}
 modules.SustainedAttack=require("../src/ReplicatedStorage/Shared/SustainedAttack")
 modules.Config.Quests={}
@@ -169,6 +188,10 @@ modules.SustainedControls.new=function(gate,send,getAim,changed)
 end
 local function require(node)boundary('require:'..node.Name);assert(modules[node.Name]);return modules[node.Name]end
 local function assertRetired()
+ if foldButton then assert(foldButton.dead and not foldButton.Parent,"HUD button not retired") end
+ if table.find(boundaries,"wait:PlayerScripts/FestivalButtons") then
+  assert(singletonClears.DodgeVisuals==1,"Singleton cleanup ownership wrong: DodgeVisuals")
+ end
  for _,o in ipairs(owned)do assert((o.destroyCount or o.destroyed)==1,'Owned resource not retired exactly once: '..o.name..' '..tostring(o.destroyCount or o.destroyed))end
  for _,o in ipairs(objects)do if o.ClassName=='ScreenGui' then assert(o.dead and not o.Parent,'GUI not retired')end end
  for _,sig in ipairs(signals)do if not string.find(sig.name,'Client.',1,true)then assert(sig:Count()==0,'Connection survived: '..sig.name)end end
@@ -191,6 +214,7 @@ if pauseAt>0 then
  local beforeObjects,beforeResources,beforeCommands=#objects,#owned,#commands
  ok,err=coroutine.resume(co);if expectFixed or mode=="reparent" then assert(ok,err)elseif not ok then print("BASELINE_ERROR "..tostring(err))end
  if expectFixed and mode~='reparent' then
+  assert(#boundaries==pauseAt,'Post-terminal dependency work')
   assert(#objects==beforeObjects and #owned==beforeResources,'Post-terminal construction')
   assert(#commands==beforeCommands,'Post-terminal command')
   assertRetired()
@@ -203,6 +227,10 @@ local frames=services.RunService.RenderStepped:Count()
 local sync=0;for _,verb in ipairs(commands)do if verb=='Sync'then sync+=1 end end
 if (pauseAt==0 and not string.find(variant,'late-',1,true)) or INVALIDATE=='reparent' then
  assert(frames==1 and sync==1,'Normal startup did not reach EOF exactly once')
+ if expectFixed then
+  assert(foldButton and foldButton:IsDescendantOf(player.PlayerGui) and foldButton.Activated:Count()==1,
+   'HUD control missing or registered twice')
+ end
  if variant=='used-shop' or variant=='used-style' or variant=='used-shop-switch' then
   local modal,launcher
   for _,o in ipairs(objects)do
@@ -227,6 +255,7 @@ if (pauseAt==0 and not string.find(variant,'late-',1,true)) or INVALIDATE=='repa
  end
  if variant=='replacement' then player.CameraMode='replacement';player.CameraMinZoomDistance=9;player.CameraMaxZoomDistance=25;services.GuiService.TouchControlsEnabled=false end
  script.Destroying:Fire();if expectFixed then assertRetired();script.Destroying:Fire();assertRetired()end
+ if afterFoldTeardown then afterFoldTeardown() end
  for _,fn in ipairs(jobs)do local thread=coroutine.create(fn);assert(coroutine.resume(thread));if coroutine.status(thread)=='suspended'then assert(coroutine.resume(thread))end end
 elseif expectFixed then assert(frames==0 and sync==0,'Terminal startup reached Sync/frame');assertRetired()end
 if expectFixed then
@@ -237,6 +266,23 @@ end
 print('END frames='..frames..' sync='..sync..' objects='..#objects..' resources='..#owned)
 '''
 def run(source,automatic=True,pause=0,mode='destroy',fixed=False,variant='normal'):
+ if variant=='used-hud':
+  source+="""
+assert(academy.fold.button==foldButton and not academy.folded,'HUD did not start expanded')
+hud.Visible=true;modal.Visible=false
+local activate=foldButton.Activated.connections[1].fn
+GuiService.SelectedObject=foldButton
+foldButton.Activated:Fire({UserInputType=Enum.UserInputType.Gamepad1})
+assert(academy.folded,'Live HUD button did not toggle')
+assert(GuiService.SelectedObject==nil,'HUD toggle trapped controller focus')
+modal.Visible=true;foldButton.Activated:Fire()
+assert(academy.folded,'HUD button toggled under modal')
+modal.Visible=false
+afterFoldTeardown=function()
+ activate()
+ assert(academy.folded,'Post-terminal HUD callback')
+end
+"""
  # Exercise the production touch helper before retiring the client.
  if variant in ('touch-owned','touch-replacement'):
   source+='\nupdateTouchControls(true)\n'
@@ -253,9 +299,11 @@ if __name__=='__main__':
  for auto in [False,True]:
   r=run(source,auto,fixed=not args.baseline);assert r.returncode==0,r.stdout+r.stderr
   boundaries=re.findall(r'^BOUNDARY (\d+) (.+)$',r.stdout,re.M)
-  expected=([name for name in EXPECTED_COMMON if args.baseline or name not in ('wait:Shared/FirstBeamGuide','require:FirstBeamGuide')])+(EXPECTED_AUTO if auto else [])+([name for name in EXPECTED_TAIL if not args.baseline or not any(module in name for module in ("VoiceReactor","NavigationCatalog","TrainingRules","BossCatalog","BossRules","NavigationGuide"))])+(['wait:PlayerScripts/SustainedBeams','require:SustainedBeams'] if auto else [])
+  # Pinned 76ded0b predates DamageNumbers as well as the other HUD helpers.
+  tail=['wait:PlayerScripts/HitFeedback','require:HitFeedback','wait:PlayerScripts/BeamVisuals','require:BeamVisuals'] if args.baseline else EXPECTED_TAIL
+  expected=([name for name in EXPECTED_COMMON if args.baseline or name not in ('wait:Shared/FirstBeamGuide','require:FirstBeamGuide')])+(EXPECTED_AUTO if auto else [])+tail+(['wait:PlayerScripts/SustainedBeams','require:SustainedBeams'] if auto else [])
   if not args.baseline:
-   expected[2:2]=['wait:PlayerScripts/DodgeVisuals','require:DodgeVisuals']
+   expected[2:2]=[label for n in ('DodgeVisuals','FestivalButtons','HudFold') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
    remote_boundary=expected.index('wait:Player/PlayerGui')
    expected[remote_boundary:remote_boundary]=['wait:ScreamRemotes/State','wait:ScreamRemotes/Effect']
   if not args.baseline:
@@ -277,7 +325,7 @@ if __name__=='__main__':
  print(f'PASS {total} whole-script boundary scenarios; '+('historical continuation reproduced' if args.baseline else 'terminal cleanup and in-DataModel reparent controls'))
 
  if not args.baseline:
-  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide','late-AimFeedback','late-BossRewardFeedback','late-BeamAccents','late-BeamFinisher','late-MenuFeedback','late-QuickSlots','late-GearPreview','late-SoccerGuide']:
+  for variant in ['touch-owned','touch-replacement','used-shop','used-style','used-shop-switch','used-effects','used-beams','active-stop','cleanup-error','replacement','late-gui','late-Microphone','late-AttackAudio','late-GameplayAudio','late-BeamScreenFeedback','late-DamageNumbers','late-NoticeView','late-SustainedControls','late-SustainedBeams','late-NavigationGuide','late-AimFeedback','late-BossRewardFeedback','late-BeamAccents','late-BeamFinisher','late-MenuFeedback','late-QuickSlots','late-GearPreview','late-SoccerGuide','late-HudFold','used-hud']:
    r=run(source,True,fixed=True,variant=variant);assert r.returncode==0,variant+'\n'+r.stdout+r.stderr
   print('PASS actual ownership/late-constructor/Controls cancellation scenarios')
   if args.negative_controls:
@@ -288,8 +336,10 @@ if __name__=='__main__':
    revoke='elseif touchControlsClaim and GuiService.TouchControlsEnabled then\n   touchControlsClaim=false'
    mutations += [(release,'',0,'destroy','touch-owned'),
                  (revoke,'elseif false then',0,'destroy','touch-replacement')]
+   mutations += [('ownClient(function() DodgeVisuals.Destroy() end)','',expected.index('require:HudFold')+1,'destroy','normal'),
+                 ('FestivalButtons.Style(b,buttonFeedback)','',0,'destroy','normal')]
    for old,new,pause,mode,variant in mutations:
     assert source.count(old)==1,old
     r=run(source.replace(old,new),True,pause,mode,True,variant)
-    assert r.returncode and any(x in r.stderr for x in ['Post-terminal','Owned resource not retired','Singleton cleanup ownership wrong','Actual Controls Stop not exactly once','fixture cleanup error','Touch control replacement/restoration incorrect']),r.stdout+r.stderr
-   print('PASS 12 ownership/startup negative controls')
+    assert r.returncode and any(x in r.stderr for x in ['Post-terminal','Owned resource not retired','Singleton cleanup ownership wrong','Actual Controls Stop not exactly once','fixture cleanup error','Touch control replacement/restoration incorrect','HUD bypassed styled button factory']),r.stdout+r.stderr
+   print(f'PASS {len(mutations)} ownership/startup negative controls')

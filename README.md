@@ -2,6 +2,8 @@
 
 **[Restore on another PC](rehearsal/README.md)** · [Original sound bank](assets/audio/sound-bank/README.md) · [Release handoff](docs/RELEASE_HANDOFF.md)
 
+**Compact HUD** · Tap the health card or press **H** to fold health and objectives together. Use the same control to restore the full panels. Controller users can toggle **Compact HUD** in Settings.
+
 Start in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The [festival playtest and launch review](docs/FESTIVAL_REVIEW.md) covers the new presentation, controls and public launch blockers. This matched rehearsal pair is newer than the confirmed Private Dec 14 sound build.
 
 

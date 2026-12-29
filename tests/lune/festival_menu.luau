@@ -52,6 +52,7 @@ local renderedTab,renderedMenuKey,render
 local clientDestroyed=false
 local function closeMenu()modal.Visible=false end
 local buttonFeedback={show=function()end,play=function()end}
+local FestivalButtons={Style=function()end}
 local action={FireServer=function(_,kind)assert(kind=="ShopRefresh");academy.shopOpened=true end}
 ]]..slice(client,"local function button(parent,name,text,size,pos,callback,color)","\nend").."\nend\n"
  ..slice(client,"local function toggleTab(","local shop=button(")..[[

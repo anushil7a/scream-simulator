@@ -294,15 +294,41 @@ for _,gui in arena.MixingDesk:GetChildren() do
     end
 end
 assert(faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back],"Missing desk face")
-local lights,vents=0,0
+local lights,vents,drivers,fronts=0,0,0,0
 for _,gui in arena:GetDescendants() do
+    if gui.Name=="DriverFace" then
+        local cap=gui.Parent
+        local outward=cap.CFrame:VectorToWorldSpace(Vector3.FromNormalId(gui.Face))
+        local hit=workspace:Raycast(cap.Position,-outward*1.2,params)
+        assert(hit and hit.Instance.Name=="SpeakerCover","Driver face points into cover")
+        assert(gui.MaxDistance<=110 and not gui.Active and not gui.AlwaysOnTop)
+        assert(gui.VoiceCoil and gui.Surround and gui.Dome)
+        drivers+=1
+    end
+    if gui.Name=="SpeakerCover" then
+        local found=false
+        for _,face in gui:GetChildren() do
+            if not face:IsA("SurfaceGui") or not face:FindFirstChild("FaderWell") then continue end
+            -- A meter on the reverse may share the orientation of an entrance
+            -- meter. Only count the face on the actual diaphragm side.
+            local dir=gui.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face.Face))
+            for _,part in gui.Parent:GetChildren() do
+                if part.Name~="DustCap" then continue end
+                local delta=part.Position-gui.Position
+                if math.abs(delta.X)>.01 or math.abs(delta:Dot(dir)-gui.Size.Z/2-.17)>.01 then continue end
+                assert(face.EdgeRail and (face:FindFirstChild("MeterPrint") or face:FindFirstChild("MeterSegment")))
+                assert(face.MaxDistance<=160 and not face.Active and not face.AlwaysOnTop)
+                found=true;break
+            end
+        end
+        assert(found,"Missing driver-side meter")
+        fronts+=1
+    end
     if gui.Name=="CabinetVent" then
         local body=gui.Parent
-        assert(body.Name=="SpeakerCover" and math.abs(body.Position.X)==27 and math.abs(body.Position.Z)==24)
-        assert(gui.Face==(body.Position.Z>0 and Enum.NormalId.Front or Enum.NormalId.Back),"Vent covers a driver")
-        assert(not gui.Active and not gui.AlwaysOnTop and gui.MaxDistance<=130)
-        assert(#gui:GetChildren()==1 and gui.Louvers:FindFirstChildOfClass("UIGradient"))
-        lights+=#gui:GetChildren()
+        assert(body.Name=="SpeakerCover" and gui.Face~=body.SpeakerMeter.Face,"Vent covers a driver")
+        assert(not gui.Active and not gui.AlwaysOnTop and gui.MaxDistance<=72)
+        assert(#gui:GetChildren()==5 and gui.Louvers:FindFirstChildOfClass("UIGradient") and gui.MeterPrint)
         vents+=1
     end
     if not gui:IsA("SurfaceGui") or gui.Name~="Marquee" then continue end
@@ -312,7 +338,7 @@ for _,gui in arena:GetDescendants() do
         lights+=#gui:GetChildren()
     end
 end
-assert(vents==4,"Missing mixing desk artwork")
+assert(vents==40 and fronts==46 and drivers==92,"Missing venue artwork")
 assert(lights<=440,"Venue light budget exceeded")
 local spectrum=arena.TrainingReturnMarquee.Marquee
 assert(spectrum.Face==Enum.NormalId.Front and #spectrum:GetChildren()==17,"Missing desk spectrum")

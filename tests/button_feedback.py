@@ -10,6 +10,7 @@ source = CLIENT.read_text(encoding="utf-8")
 factory = source[source.index("local buttonFeedback={}"):source.index("-- Presentation only: no subscriptions,")]
 
 setup = r'''
+local FestivalButtons={Style=function() end}
 local clientDestroyed, platformReducedMotion = false, false
 local data={settings={reducedShake=false}}
 local Vector2={}
@@ -187,6 +188,7 @@ function Instance.new(class)
  if class=="Sound" then
   table.insert(voices,obj)
   obj.IsLoaded=true
+  obj.TimeLength=.094
   function obj:Stop()self.running=false end
   function obj:Play()
    for _,s in voices do assert(not s.running,'Overlapping menu voices') end
@@ -267,10 +269,60 @@ play('Style');adapter.voices.Navigate.IsLoaded=true
 assert(#shots==6,'Muted or loading cue was queued')
 tab.Interactable=false;tab.Activated.fire({},1)
 assert(#shots==6 and calls==2,'Disabled tab made sound')
+mic.power=0
+local function focus(name,delay)
+ now+=delay or 1
+ adapter:Focus(name,now)
+end
+local function last()return shots[#shots]end
+focus('Style')
+assert(#shots==6,'Focus borrowed a stock or loading sound')
+if choose~=stock then
+ adapter.originals.Navigate.IsLoaded=true
+ assert(#shots==6,'Deferred focus playback')
+ for _,name in {'OpenStyle','OpenShop','OpenMap','OpenScreams','OpenQuests','OpenSettings','Map','Shop','Style','Settings','Screams','Quests'} do
+  local before=#shots
+  focus(name)
+  assert(#shots==before+1 and last()[4]==choose and last()[2]>0 and last()[2]<.015 and last()[3]>1.15,'Focus tone lost')
+ end
+ local n=#shots
+ focus('OpenQuests',.4)
+ for i=1,18 do focus(i%2==0 and 'Style' or 'Map',.13) end
+ assert(#shots==n,'Repeated selection or pointer sweep spammed focus')
+ focus('OpenMap',.5)
+ play('OpenMap',.005)
+ assert(#shots==n+2 and last()[4]==choose and last()[3]==1 and last()[2]==.052,'Focus stole or retuned the next click')
+ play('ShopToggle')
+ focus('Settings',.19)
+ assert(#shots==n+3,'Focus stepped on menu activation')
+ play('BackstageHome')
+ assert(last()[4]==backId,'Home failed to use the back cue')
+ n=#shots;focus('OpenShop',.22)
+ play('ClaimDailySignal');focus('Map',.18)
+ assert(#shots==n,'Close or claim overlapped focus')
+ for _,name in {'Close','OpenRewards','Rewards','ClaimDailySignal','QuickSlot1','BuyPass','MenuClicks','HudSize','CompactHUDMode'} do focus(name) end
+ mic.power=.3;focus('Shop');mic.power=0
+ gameplay.voiceActive=true;focus('Map');gameplay.voiceActive=false
+ mic.phase='quiet';focus('Style');mic.phase=nil
+ gameplay.enabled=false;focus('Settings');gameplay.enabled=true
+ gameplay.suppressed=true;focus('OpenStyle');gameplay.suppressed=false
+ core.MenuIsOpen=true;focus('OpenMap');core.MenuIsOpen=false
+ toggle();focus('Style');toggle()
+ gameplay.settings={Cues={DailyClaim={}}};gameplay.entries={{cue=gameplay.settings.Cues.DailyClaim}}
+ focus('Quests');gameplay.entries={}
+ assert(#shots==n,'Focus escaped its allowlist, speech, reward, or mute gates')
+ for _,name in {'HudSize','CompactHUDMode'} do
+  play(name)
+  assert(last()[4]==choose and last()[2]>.015 and last()[2]<.043 and last()[3]<1,'HUD control is not a soft action')
+ end
+ assert(#shots==n+2,'Soft action missing')
+end
+local final=#shots
 adapter:Destroy();adapter:Destroy();play('Style')
+focus('OpenStyle')
 for _,s in voices do assert(s.destroyed and not s.running,'Leaked Sound') end
-assert(group.destroyed and #shots==6 and #voices==poolSize,'Click teardown failed')
-print("PASS local menu actions, routing, cooldowns, speech duck, mute, and teardown",mode)
+assert(group.destroyed and #shots==final and #voices==poolSize,'Click teardown failed')
+print("PASS local menu actions, focus, cooldowns, speech duck, mute, and teardown",mode)
 '''
 def exercise(module,reason=None,mode='empty'):
     body=setup+audio_clock+factory+closing+f'\nlocal mode="{mode}"\n'+audio_setup+module+'\nend)()\n'+audio_checks.replace('__SETTING__',setting)
@@ -290,6 +342,16 @@ exercise(adapter.replace('Navigate="",Action="",Back=""','Navigate="studio-fixtu
 if args.negative_controls:
     exercise(adapter.replace('original and original.IsLoaded','original~=nil'),'Tab click missing',mode='denied')
     exercise(adapter.replace('then backAsset else choose','then choose else choose'),'Unexpected pool',mode='ready')
+    for old,new,reason in [
+        ('gap<.28','false','pointer sweep spammed focus'),
+        ('self.focusTarget==target','false','Repeated selection'),
+        ('self.focusAt=now','self.focusAt=now;self.lastAt=now','Focus stole or retuned the next click'),
+        ('self.lastInput=now','self.lastInput=-math.huge','Focus stepped on menu activation'),
+        ('self.gameplay.voiceActive','false','Focus escaped'),
+        ('entry.cue==cues.DailyClaim','false','Focus escaped'),
+        ('gentle and .64','gentle and 1','HUD control is not a soft action')]:
+        assert old in adapter
+        exercise(adapter.replace(old,new),reason,mode='ready')
     for old,new,reason in [
         ('now-self.lastAt<.135','false','Burst limiter missed'),
         ('now-self.lastAt<.32','false','Same control repeated'),

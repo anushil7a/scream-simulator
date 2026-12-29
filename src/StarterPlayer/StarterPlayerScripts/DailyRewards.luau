@@ -96,13 +96,17 @@ function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions,invit
  if x<272 or (actionTop and size.X>size.Y and size.Y<540 and bottom+52+8<=actionTop) then
   x=size.X-78;y=bottom
  end
- if y+52>size.Y then gift.Visible=false end
+ -- In a very short landscape viewport the command cluster can move up
+ -- beside the health card. Never put a reward shortcut over a combat input.
+ local avoid={map,test,...}
+ if y+52>size.Y or (origin and size.X<448 and size.X>size.Y and not free(x,y,size,origin,avoid)) then
+  gift.Visible=false
+ end
  if gift.Visible then
   gift.Position=UDim2.fromOffset(x,y)
   gift.Caption.Text=pad and "UP DAILY" or "DAILY"
  end
  if not invite then return end
- local avoid={map,test,...}
  local ix,iy=x,gift.Visible and y+60 or y
  if not free(ix,iy,size,origin,avoid) then
   -- On short screens a second row can cover Jump or Cast. Keep the
