@@ -234,8 +234,12 @@ function Service.new(parent,callbacks)
      local damage=strike.kind=="Melee" and b.spec.meleeDamage or b.spec.damage
      for _,t in ipairs(targets) do
       local d=t.context.position-b.center
-      if strike.participants[t.player.UserId]==t.context.identity and Patterns.Hits(strike,d.X,d.Z) then
-       self.callbacks.damage(t.player,damage,now,b,strike)
+      if strike.participants[t.player.UserId]==t.context.identity then
+       local inside=Patterns.Hits(strike,d.X,d.Z)
+       if self.counter and strike.marked and strike.marked[t.player.UserId] then
+        self.counter(t.player,b,strike,now,d,inside)
+       end
+       if inside then self.callbacks.damage(t.player,damage,now,b,strike) end
       end
      end
     end
@@ -274,7 +278,10 @@ function Service.new(parent,callbacks)
     strike.x=m.x;strike.z=m.z;strike.participants={};strike.characters={}
     b.attackSerial=(b.attackSerial or 0)+1;strike.serial=b.attackSerial
     local targetAttribute=Rules.WarningTargetAttribute(b.spec.id)
+    strike.marked={}
     for _,target in ipairs(targets) do
+     local delta=target.context.position-b.center
+     if self.counter and Patterns.Hits(strike,delta.X,delta.Z) then strike.marked[target.player.UserId]=true end
      strike.participants[target.player.UserId]=target.context.identity
      -- The current character and serial scope this hint to one committed strike.
      local character=target.player.Character

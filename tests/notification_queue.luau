@@ -2,6 +2,12 @@ local Queue=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue
 local checks=0
 local function check(ok,message)assert(ok,message);checks+=1 end
 local q=Queue.new()
+q:Push("Level 8",false,"levelStats")
+q:Push("Reward",false,"questReceipt")
+q:Push("Level 9",false,"levelStats")
+q:Push("Echo Pop",false,"beamUnlock")
+check(q.active.text=="Echo Pop" and #q.pending==1 and q.pending[1].text=="Reward","Stale stats or lost receipt during unlock")
+q=Queue.new()
 local function frame(dt,visible)return q:Step(dt or 1/60,visible~=false)end
 local function hold(text,seconds)
  for _=1,math.floor(seconds*60) do check(frame()==text,'Notice overwritten before readable dwell: '..text) end

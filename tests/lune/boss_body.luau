@@ -98,8 +98,10 @@ local function cases(spec)
     for _,turn in {1,2,5} do
         local style=assert(patterns.Build(spec.id,turn,3,5,spec.radius,spec.moveLeash).style)
         local timing={style=style,startAt=10,attackAt=12,recovery=.6,serial=turn,impactSerial=turn,impactAt=12}
+        table.insert(out,{state="Windup",age=.68,yaw=.6*turn,attack=timing})
         table.insert(out,{state="Windup",age=1.63,yaw=-.8*turn,attack=timing})
         table.insert(out,{state="Recovery",age=.105,yaw=1.45*turn,attack=timing})
+        table.insert(out,{state="Recovery",age=.35,yaw=-.36*turn,attack=timing})
     end
     return out
 end
@@ -112,6 +114,89 @@ local function check(ok,...)
     end
 end
 assert(#roster==7)
+-- Compare the actual motion against the same rig without its secondary keys.
+-- Pose cancellation must drop the pickup quietly and never invent a stroke.
+do
+    local source=fs.readFile("src/ReplicatedStorage/Shared/BossPose.luau")
+    local neutral,count=source:gsub("local phrase=phrasing%[action%]","local phrase=nil")
+    assert(count==1)
+    local flat=luau.load(neutral,{environment=env})()
+    for _,spec in roster do
+        for _,turn in {1,2,5} do
+            local id=spec.id
+            local style=patterns.Build(id,turn,3,5,spec.radius,spec.moveLeash).style
+            local cast={style=style,startAt=10,attackAt=10+spec.windup,recovery=.6,
+                serial=turn,impactSerial=turn,impactAt=10+spec.windup}
+            local function sample(rig,group,phase,t)
+                local epoch=phase=="Windup" and cast.startAt or cast.impactAt
+                return rig.Pose(id,group,epoch+t,phase,t,1,false,cast)
+            end
+            local function change(phase,t)
+                local delta=0
+                for _,group in {"armL","armR"} do
+                    local a=sample(motion,group,phase,t)
+                    local b=sample(flat,group,phase,t)
+                    delta=math.max(delta,(a.UpVector-b.UpVector).Magnitude)
+                end
+                return delta
+            end
+            assert(change("Windup",spec.windup*.34)>.09,style.." missing its early silhouette")
+            assert(change("Recovery",.35)>.05,style.." missing its recovery")
+            assert(change("Windup",spec.windup)<1e-5 and change("Recovery",.105)<1e-5,style.." changed contact timing")
+            if id=="conductor" then
+                local grip,tip
+                for _,part in appearance[id] do
+                    if part.name=="BatonGrip" then grip=V.new(table.unpack(part.position)) end
+                    if part.name=="BatonTip" then tip=V.new(table.unpack(part.position)) end
+                end
+                for step=0,120 do
+                    local phase=step<80 and "Windup" or "Recovery"
+                    local t=step<80 and spec.windup*step/80 or (step-80)*.015
+                    local hand=sample(motion,"armR",phase,t)
+                    local p=hand*grip
+                    local shaft=hand*tip-p
+                    for row=1,3 do
+                        local bell=sample(motion,"bell"..(row*2),phase,t)
+                        local center=bell*V.new(({2.05,2.65,2.8})[row],7.8-(row-1)*1.45,.3)
+                        local closest=p+shaft*math.clamp((center-p):Dot(shaft)/shaft:Dot(shaft),0,1)
+                        assert((closest-center).Magnitude>.75,style.." baton entered a bell")
+                    end
+                end
+            end
+            local mid=spec.windup*.34
+            for _,group in {"armL","armR"} do
+                local first=sample(motion,group,"Windup",mid)
+                local canceled=motion.Pose(id,group,10+mid,"Recovery",0,1,false,cast)
+                assert((first.Position-canceled.Position).Magnitude<1e-4,style.." cancellation snapped out of its pickup")
+            end
+            if style=="Riptide" then
+                for _,part in appearance[id] do
+                    if part.name=="CutlassBlade" then
+                        local tip=V.new(table.unpack(part.vertices[#part.vertices]))
+                        local p=sample(motion,"armL","Windup",spec.windup)*tip
+                        assert(p.Y>8 and p.X< -1.5 and p.Z< -2,"Captain did not clear his hat with the raised blade")
+                    end
+                end
+            elseif style=="DrumRoll" then
+                local function height(side,fraction)
+                    local pose=sample(motion,side<0 and "armL" or "armR","Windup",spec.windup*fraction)
+                    return (pose*V.new(side*3.05,2.2,-1.39)).Y
+                end
+                assert(height(1,.34)>height(-1,.34)+2 and height(-1,1)>height(1,1)+2,"Drum roll did not alternate mallets")
+            elseif style=="EclipseChord" then
+                for _,part in appearance[id] do
+                    if part.name=="BatonTip" then
+                        local tip=V.new(table.unpack(part.position))
+                        local lifted=sample(motion,"armR","Windup",spec.windup)*tip
+                        local out=sample(motion,"armR","Windup",mid)*tip
+                        assert(out.X>lifted.X+.8 and lifted.Y>out.Y+1.5,"Baton skipped the outward pickup")
+                    end
+                end
+            end
+        end
+    end
+    print("PASS pickup, committed pose and recovery across 21 styles at authored windups")
+end
 for _,spec in roster do
     local id=spec.id
     local entries=assert(appearance[id])

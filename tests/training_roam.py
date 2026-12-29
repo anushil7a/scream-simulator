@@ -56,6 +56,13 @@ check(b.humanoid.WalkSpeed==7,'Trainer speed changed')
 local target=b.humanoid.moves[#b.humanoid.moves]
 check(Vector3.new(target.X-b.start.X,0,target.Z-b.start.Z).Magnitude<=18.00001,'Roam target outside bounded radius')
 check(target.Y==b.start.Y,'Roam target vertical drift')
+do
+ local rookie=make(true);rookie.training.id='rookie';rookie.trainingTarget={}
+ rookie.trackingPoint=Vector3.new(0,4,14)
+ World.StepTrainingRoam(rookie,0)
+ local step=rookie.trainingDestination-rookie.start
+ check(math.abs(step.X)==9 and step.Z==0 and rookie.trackingPoint==nil,'Rookie did not strafe across the last line of fire')
+end
 local count=#b.humanoid.moves;local tick=b.trainingStepAt;World.StepTrainingRoam(b,.01);check(#b.humanoid.moves==count and b.trainingStepAt==tick,'Roam tick throttle missing')
 World.StepTrainingRoam(b,6);check(#b.humanoid.moves>count,'Stuck trainer never retargeted')
 check(b.health==80 and b.credit.owner==12 and #b.model.pivots==0,'Roam changed rewards or teleported healthy trainer')

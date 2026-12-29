@@ -67,6 +67,21 @@ local function cast(position,kind)
 end
 local deck=hall.TrainingPortalDeck
 local badge=deck.HallBoundary
+local rim=hall.ArenaFloor.VinylInlays["DuelRing_0_"..layout.ApproachZ]:FindFirstChildOfClass("UIStroke")
+local original=rim.Color
+player.DuelCentre=rb.Vector3.new(0,3.8,layout.ApproachZ)
+root.Position=player.DuelCentre
+step(.11)
+assert(rim.Color==rb.Color3.fromRGB(255,203,99) and rim.Thickness==2)
+player.BossReducedEffects=true
+root.Position+=rb.Vector3.xAxis*45
+step(.11)
+assert(rim.Color==rb.Color3.fromRGB(255,128,93) and rim.Thickness==3)
+player.DuelCentre=nil
+player.BossReducedEffects=false
+root.Position=rb.Vector3.new(0,3,layout.HallEntry.z)
+step(.11)
+assert(rim.Color==original and rim.Thickness==1)
 -- Bound the rotated stroke rectangles on the surface's longitudinal axis.
 for _,line in badge:GetDescendants() do
  if line:IsA("Frame") and line.Size.X.Offset>0 then

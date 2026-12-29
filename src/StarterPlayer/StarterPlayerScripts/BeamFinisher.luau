@@ -8,6 +8,7 @@ local white,black=Color3.fromRGB(255,249,226),Color3.fromRGB(0,0,0)
 local alpha=NumberSequence.new(.13)
 local matte=NumberSequence.new(.27)
 local calm=NumberSequence.new(.42)
+local subdued=NumberSequence.new(.68)
 local function newSlot()
  local root=Instance.new("Part")
  root.Name="BeamVictory"
@@ -50,7 +51,7 @@ local function pose(slot,t)
   if slot.refresh then
    e.Enabled=true
    e.Color=shade and slot.shade or used%4==0 and slot.light or slot.gold
-   e.Transparency=slot.quiet and calm or shade and matte or alpha
+   e.Transparency=slot.subdued and subdued or slot.quiet and calm or shade and matte or alpha
   end
  end
  local function blade(heel,corner,tip,width)
@@ -142,7 +143,7 @@ local function visible(position)
  local distance=(position-camera.CFrame.Position).Magnitude
  return distance>=5 and distance<=Style.DrawDistance
 end
-function Finisher:Play(position,level,color,now,reduced)
+function Finisher:Play(position,level,color,now,reduced,priority)
  if self.dead or typeof(position)~="Vector3" or typeof(color)~="Color3" or not visible(position) then return false end
  local slot=self.slots[1]
  if slot and slot.born then
@@ -157,17 +158,23 @@ function Finisher:Play(position,level,color,now,reduced)
  slot.shade=ColorSequence.new(color:Lerp(black,.35))
  -- Freeze the plane at birth, including for reduced motion.
  slot.root.CFrame=CFrame.lookAt(position,workspace.CurrentCamera.CFrame.Position,workspace.CurrentCamera.CFrame.UpVector)
- slot.quiet=reduced;slot.refresh=true
+ slot.subdued=not not priority
+ slot.quiet=reduced or slot.subdued;slot.refresh=true
  slot.scale=math.min(2.2+slot.tier*.16,(position-workspace.CurrentCamera.CFrame.Position).Magnitude*.16)
- pose(slot,reduced and .34 or 0)
+ if slot.subdued then slot.scale*=.62 end
+ pose(slot,slot.quiet and .34 or 0)
  slot.root.Parent=workspace
  return true
 end
-function Finisher:Step(now,reduced)
+function Finisher:Step(now,reduced,priority)
  for _,slot in ipairs(self.slots) do
   if slot.born then
    if now>=slot.born+lifetime or not visible(slot.position) then
     slot.root.Parent=nil;slot.born=nil
+   elseif priority and not slot.subdued then
+    -- Do not reopen an expanding burst after the warning clears.
+    slot.subdued=true;slot.quiet=true;slot.refresh=true;slot.scale*=.62
+    pose(slot,.34)
    elseif reduced and not slot.quiet then
     slot.quiet=true;slot.refresh=true
     pose(slot,.34)

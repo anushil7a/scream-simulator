@@ -4,6 +4,13 @@
 local Attack={MaxDuration=4,Cooldown=5,TickInterval=.2,InputTimeout=.5,
  MinPulseInterval=.1,MinimumPower=.08,MaxDps=110,MaxTargets=128,MaxStep=.25}
 local EPS=1e-7
+-- One downbeat per second. Rise quickly, then ease back to conversational
+-- power. The server samples this clock itself, even between input packets.
+function Attack.HoldPower(elapsed)
+ local beat=math.max(0,elapsed)%1
+ local pressure=math.min(beat*4,(1-beat)/.75)
+ return .53+.25*pressure*pressure*(3-2*pressure)
+end
 function Attack.ContactDps(maxDps,power)
  return maxDps*(.45+.55*power)
 end
@@ -17,7 +24,7 @@ local function finish(s,now,reason)
  local a=s.active;if not a then return nil end
  local ended=math.min(now,deadline(a))
  s.active=nil;s.nextStart=ended+Attack.Cooldown
- return {sequence=a.sequence,endedAt=ended,nextStart=s.nextStart,reason=reason}
+ return {sequence=a.sequence,endedAt=ended,nextStart=s.nextStart,reason=reason,holdPvE=a.holdPvE}
 end
 local function expire(s,now)
  local a=s.active
@@ -99,6 +106,12 @@ function Attack.Step(s,now,allowed,targets)
   local dt=math.min(untilTime-previous,Attack.MaxStep)
   a.lastTick=untilTime
   local damageBudget=Attack.ContactDps(a.maxDps,a.power)*dt
+  -- Only the server's deduplicated PvE resolver can request a shared tick.
+  -- Carry fractional shares in the existing per-target ledger so contact
+  -- with many actors cannot multiply a stance's total damage.
+  if type(targets)=="table" and targets.sharedBudget==true then
+   damageBudget/=math.max(1,#targets)
+  end
   local seen={};local visited=0
   for _,id in ipairs(type(targets)=="table" and targets or {}) do
    visited+=1;if visited>Attack.MaxTargets then break end

@@ -23,7 +23,8 @@ SUITES = (
     "economy_review", "equipment_geometry", "festival_menu", "guide_chevrons", "hall_feedback", "hud_fold", "party_npc_rewards",
     "party_panel", "party_roster", "pass_energy", "player_motion",
     "quest_tracker_routes", "resident_craft", "route_emblems", "soccer_routes",
-    "water_contact",
+    "water_contact", "boss_mastery", "coastal_activities", "hall_lanes", "hold_pve",
+    "journey", "sound_check", "hall_duels",
 )
 PVP = "pvp_pair_balance"
 
@@ -110,7 +111,7 @@ def main():
             for name in selected:
                 print("RUN", name, flush=True)
                 args = [exe, "run", f"tests/lune/{name}.luau"]
-                if name == PVP:
+                if name == PVP or (name == "coastal_activities" and options.pair):
                     args.append(fresh.as_posix())
                 output = command(args)
                 if not re.search(r"^PASS\b", output, re.MULTILINE):

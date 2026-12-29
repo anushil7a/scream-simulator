@@ -1,5 +1,6 @@
 -- One authoritative simulation per solo player or party. No group key ever crosses the network.
 local Service=require(script.Parent.BossService)
+local Mastery=require(script.Parent.BossMastery)
 local Roster=require(script.Parent.PartyRoster)
 local Rewards=require(script.Parent.PartyNpcRewards)
 local Config=require(game:GetService("ReplicatedStorage").Shared.Config)
@@ -39,6 +40,11 @@ local function makeRoom(self)
  local service=Service.new(nil,self.callbacks)
  service.sharedCooldowns=true
  service.cooldowns=self.cooldowns
+ service.counter=function(player,boss,strike,now,position,inside)
+  if self.callbacks.canCounter and self.callbacks.canCounter(player,boss) then
+   Mastery.Evade(self.sessions[player],player,boss,strike,now,position,inside)
+  end
+ end
  local room={service=service,channels={},connections={},count=0}
  for _,b in service.bosses do
   b.views={}
@@ -92,7 +98,16 @@ end
 
 function Rooms:Hit(b,p,damage,now)
  if not b.owner or self.byPlayer[p]~=b.owner then return 0 end
- return b.owner.service:Hit(b,p,damage,now)
+ local entry=b.credit[p.UserId]
+ local actual=b.owner.service:Hit(b,p,damage,now)
+ -- The service clears its ledger on defeat. The last valid return shot
+ -- still belongs to that ledger entry, including a finishing tick.
+ if actual>0 and entry and entry.counter and entry.at==now then
+  local award=Mastery.Hit(self.sessions[p],p,b.spec,entry,now,self.catalog,workspace:GetServerTimeNow())
+  if award then self:Push(p,nil,award) end
+ end
+ if actual>0 and b.health<=0 then b.owner.update=true end
+ return actual
 end
 
 function Rooms:RewardDeadlines(id)
@@ -199,16 +214,48 @@ function Rooms:Busy(p,joining)
  end
 end
 
-function Rooms:Push(p,message)
+function Rooms:Push(p,message,award,full)
  if self.sessions[p] and self.roster:Group(p) then
-  self.remote:FireClient(p,self.roster:View(p,workspace:GetServerTimeNow()),message)
+  local view=self.roster:View(p,workspace:GetServerTimeNow())
+  local members=self.roster:Members(p)
+  local data=self.sessions[p].data
+  -- A roster refresh from an unrelated invitation must not broadcast
+  -- hundreds of lines of unchanged private journal data to every client.
+  if data and (full or award) then
+   view.mastery=Mastery.View(data,self.catalog,workspace:GetServerTimeNow())
+   view.mastery.award=award
+   view.mastery.practice=self.sessions[p].testBaseline~=nil
+   view.mastery.temporary=self.sessions[p].canSave~=true
+  end
+  if not view.mastery and not view.rally and (#members<2 or members[1]~=p) then
+   self.remote:FireClient(p,view,message)
+   return
+  end
+  view.destinations={}
+  for _,b in self:List(p) do
+   local spec=b.spec
+   local cd=self.cooldowns[spec.id..":"..p.UserId]
+   local target={id=spec.id,name=spec.shortName or spec.name,level=spec.level,
+    lock=cd and cd.displayUntil,eligible=data and data.level>=spec.level,
+    respawn=b.model:GetAttribute("BossRespawnAt")}
+   table.insert(view.destinations,target)
+   if view.rally and view.rally.boss==spec.id then
+    for index,member in members do
+     local info=self.sessions[member] and self.sessions[member].data
+     local lock=self.cooldowns[spec.id..":"..member.UserId]
+     view.members[index].eligible=info and info.level>=spec.level
+     view.members[index].lock=lock and lock.displayUntil
+    end
+   end
+  end
+  self.remote:FireClient(p,view,message)
  end
 end
 
 function Rooms:Add(p)
  if not self.roster:Add(p) then return end
  self:Bind(p)
- self:Push(p)
+ self:Push(p,nil,nil,true)
 end
 
 function Rooms:Remove(p)
@@ -224,7 +271,7 @@ function Rooms:Handle(p,verb,arg)
  local now=os.clock()
  if now<(self.nextAction[p] or 0) then return end
  self.nextAction[p]=now+.15
- if verb=="Sync" then self:Push(p);return end
+ if verb=="Sync" then self:Push(p,nil,nil,true);return end
  local reason
  local actor=self.sessions[p]
  -- A teammate must not be able to extend someone else's combat lock forever.
@@ -242,7 +289,7 @@ function Rooms:Handle(p,verb,arg)
   end
   reason=self:Busy(member,verb=="accept")
   return reason==nil
- end)
+ end,self.catalog,self.alive)
  if not ok and reason and verb=="leave" and actor and not independent then
   actor.partyLeaveAfter=actor.partyLeaveAfter or now+20
   reason="Finish the fight or stop attacking for 20s, then leave."
@@ -251,7 +298,11 @@ function Rooms:Handle(p,verb,arg)
   if verb=="accept" or verb=="leave" or verb=="kick" then
    for member in self.sessions do self:Bind(member) end
   end
-  self.dirty=true
+  if verb=="propose" or verb=="ready" or verb=="wait" or verb=="pass" or verb=="endVote" then
+   self.byPlayer[p].update=true
+  else
+   self.dirty=true
+  end
  end
  self:Push(p,reason or message)
 end
@@ -266,7 +317,27 @@ function Rooms:Step(now)
  end
  -- Replace a lost PlayerGui before movement can signal its stale private view.
  for p,room in self.byPlayer do attach(room,p) end
- for _,room in self.groups do room.service:Step(now) end
+ for _,room in self.groups do
+  room.service:Step(now)
+  room.flush=nil
+ end
+ if now>=(self.pollAt or 0) then
+  self.pollAt=now+.5
+  local serverTime=workspace:GetServerTimeNow()
+  for p,room in self.byPlayer do
+   if room.count<2 then continue end
+   local s=self.sessions[p]
+   if s and s.data and s.rallyLevel~=s.data.level then
+    s.rallyLevel=s.data.level
+    room.update=true
+   end
+   if room.polledAt~=now then
+    room.polledAt=now
+    if self.roster:PollRally(p,serverTime,self.alive) then room.update=true end
+   end
+   if room.update then room.update=nil;room.flush=true end
+  end
+ end
  local flush=self.dirty and now>=self.nextSync
  if flush then self.nextSync=now+.35;self.dirty=false end
  for p in self.byPlayer do
@@ -277,7 +348,7 @@ function Rooms:Step(now)
     p:SetAttribute("PartyExitLock",false)
    end
   end
-  if flush then self:Push(p) end
+  if flush or self.byPlayer[p].flush then self:Push(p) end
  end
 end
 
@@ -285,6 +356,10 @@ function Rooms.new(remote,sessions,parts,callbacks)
  local self=setmetatable({
   remote=remote,callbacks=callbacks,parts=parts,sessions=sessions,
   roster=Roster.new(),byPlayer={},groups={},nextAction={},cooldowns={},respawns={},nextSync=0,
+  alive=function(p)
+   local _,_,h=parts(p)
+   return h~=nil and h.Health>0
+  end,
   catalog=require(game:GetService("ReplicatedStorage").Shared.BossCatalog).Entries,
  },Rooms)
  for p in sessions do self:Add(p) end

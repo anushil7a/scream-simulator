@@ -1,6 +1,6 @@
-# Scream Beam Simulator · Festival playtest and public launch review
+# Scream Beam Simulator · Playtest and public launch review
 
-**Decision on December 28, 2026 — run an invited playtest before opening to the public.** The festival revision builds on the 28-effect sound bank in `cc3c602`. [Open both local worlds](../rehearsal/README.md) from this revision. The last confirmed hosted build is the earlier private sound release `c00620abf812`.
+**Decision on December 28, 2026 — run an invited playtest before opening to the public.** This revision builds on the 28-effect sound bank in `cc3c602`. [Open both local worlds](../rehearsal/README.md) from this revision. The last confirmed hosted build is the earlier private sound release `c00620abf812`.
 
 ## What a new player should experience
 
@@ -8,7 +8,7 @@ A player should understand how to make a beam, land a shot and see the next unlo
 
 The new Home menu opens with the equipped beam, current level, coins and next unlock. Its illustrated tiles lead to Beams, Quests, Gear, Map, Settings and Store. Hall substitutes travel for quests and omits the city map. A ready first gear upgrade can still open Gear directly. Players without microphone input can follow four solo tasks through the garden, beach, coffee route and dash. These tasks do not unlock a substitute fire button. Voice is still required for normal combat.
 
-The strongest new visual beats are the festival plaza, the Hall's paired concert towers and the moving boss costumes. The next map pass should connect the areas between those landmarks. Inspect the back of the sign at the plaza fork, background tree placement, and route transitions from walking height. Keep the silhouettes of quest givers distinct in crowds. For small phones, check guidance near Daily and Invite during active combat before adding any more HUD.
+The strongest new visual beats are the fountain plaza, the Hall's paired concert towers and the moving boss costumes. The next map pass should connect the areas between those landmarks. Inspect the back of the sign at the plaza fork, background tree placement, and route transitions from walking height. Keep the silhouettes of quest givers distinct in crowds. For small phones, check guidance near Daily and Invite during active combat before adding any more HUD.
 
 ## What must happen before opening
 

@@ -219,7 +219,7 @@ local vinyl=arena.ArenaFloor.VinylInlays
 assert(not vinyl.Active and not vinyl.AlwaysOnTop and vinyl.Face==Enum.NormalId.Top)
 local floor=arena.ArenaFloor
 assert(vinyl.CanvasSize==Vector2.new(floor.Size.Z,floor.Size.X),"Top canvas axes reversed")
-local rings,ticks={},0
+local rings,ticks,cuts={},0,{WingCut=0,HomeCut=0,PushCut=0}
 local approachZ=0
 for _,bay in layout.Bays do
     if bay.x==0 and bay.z>approachZ then approachZ=bay.z end
@@ -227,7 +227,11 @@ end
 for _,marking in vinyl:GetChildren() do
     local x=marking.Position.Y.Offset-floor.Size.X/2
     local z=floor.Size.Z/2-marking.Position.X.Offset
-    if marking.Name=="FaderTick" then
+    if cuts[marking.Name] then
+        cuts[marking.Name]+=1
+        assert(math.abs(x)<floor.Size.X/2-4 and math.abs(z)<floor.Size.Z/2-4)
+        assert(not workspace:Raycast(Vector3.new(x,16,z), Vector3.new(0,-15,0),params),"Covered lane arrow")
+    elseif marking.Name=="FaderTick" then
         assert(math.abs(x)-marking.Size.Y.Offset/2>19 and z>approachZ+52 and z<approachZ+76,"Fader crosses route or groove")
         ticks+=1
     else
@@ -236,7 +240,8 @@ for _,marking in vinyl:GetChildren() do
         rings[key]=(rings[key] or 0)+1
     end
 end
-assert(ticks==10 and #vinyl:GetChildren()==2*#layout.Bays+ticks)
+assert(cuts.WingCut==4 and cuts.HomeCut==8 and cuts.PushCut==4)
+assert(ticks==10 and #vinyl:GetChildren()==2*#layout.Bays+ticks+16)
 for _,bay in layout.Bays do
     assert(rings[bay.x..","..bay.z]==2,"Grooves off record center")
 end

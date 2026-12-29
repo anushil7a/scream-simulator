@@ -7,6 +7,17 @@ local gui=game:GetService("GuiService")
 local dead=false
 local connections,banks={},{}
 local crest,shield,crossed,fill
+local ring
+local function restoreRing()
+ if not ring then return end
+ local mark=ring.mark
+ if mark.Parent then
+  mark.Color=ring.color
+  mark.Transparency=ring.transparency
+  mark.Thickness=ring.thickness
+ end
+ ring=nil
+end
 local function connect(signal,fn)
  table.insert(connections,signal:Connect(fn))
 end
@@ -36,6 +47,7 @@ local function close()
  for _,connection in ipairs(connections) do connection:Disconnect() end
  for _,bank in pairs(banks) do reset(bank) end
  clearCrest(false)
+ restoreRing()
 end
 connect(script.Destroying,close)
 local shared=storage:WaitForChild("Shared")
@@ -164,6 +176,30 @@ end
 local function reduced()
  return player:GetAttribute("BossReducedEffects")~=false or gui.ReducedMotionEnabled
 end
+-- Locally brighten the existing outer groove. No replicated geometry,
+-- always-on-top masks or extra transparent planes on the combat floor.
+local warning=Color3.fromRGB(255,128,93)
+local function showRing(root)
+ local centre=root and player:GetAttribute("DuelCentre")
+ if ring and (centre~=ring.centre or not ring.mark:IsDescendantOf(hall)) then restoreRing() end
+ if not centre then return end
+ if not ring then
+  local floor=hall:FindFirstChild("ArenaFloor")
+  local printFace=floor and floor:FindFirstChild("VinylInlays")
+  local rim=printFace and printFace:FindFirstChild(("DuelRing_%d_%d"):format(centre.X,centre.Z))
+  local mark=rim and rim:FindFirstChildOfClass("UIStroke")
+  if not mark then return end
+  ring={centre=centre,mark=mark,color=mark.Color,thickness=mark.Thickness,transparency=mark.Transparency}
+ end
+ local delta=root.Position-centre
+ local near=delta.X^2+delta.Z^2>(config.ResonanceLayout.OuterGroove-14)^2
+ if ring.near~=near then
+  ring.near=near
+  ring.mark.Color=near and warning or gold
+  ring.mark.Thickness=near and 3 or 2
+  ring.mark.Transparency=.06
+ end
+end
 local function viewer()
  local character=player.Character
  return character and character:FindFirstChild("HumanoidRootPart")
@@ -215,6 +251,7 @@ connect(run.Heartbeat,function()
  nextFloor=now+.05
  local root=viewer()
  boundary(root)
+ showRing(root)
  if awake and now>=nextMeters then
   nextMeters=now+.1
   update(now,root)

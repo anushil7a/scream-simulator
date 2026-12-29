@@ -231,6 +231,18 @@ root.Position=Vector3.new(4.1,20,110);academy.refreshZone();check(zone.Text=='SA
 check(academy.trainingWarning==false,'Training arrival retained the strike outside its radius')
 root.Position=Vector3.new(0,23.01,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Ground warning retained above the damage band')
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Crossing back into the circle missed the warning')
+attributes.TrainingStrikeTier='brawler';attributes.TrainingStrikeHome=root.Position
+attributes.TrainingStrikeOrigin=Vector3.new(0,20,96)
+academy.refreshZone();check(zone.Text=='SIDESTEP' and academy.trainingDrill=='SIDESTEP','Lane warning lost its instruction')
+root.Position=Vector3.new(3,20,110);academy.refreshZone()
+check(not academy.trainingWarning and not academy.trainingDrill,'Old round warning leaked into a sidestep lane')
+attributes.TrainingStrikeTier='elite'
+root.Position=Vector3.new(9,20,110);academy.refreshZone()
+check(zone.Text=='FIND THE GAP' and academy.trainingWarning,'Outer fan ray did not warn')
+root.Position=Vector3.new(4,20,110);academy.refreshZone()
+check(not academy.trainingWarning and not academy.trainingDrill,'Gap between rays still shows a dodge warning')
+attributes.TrainingStrikeTier=nil;attributes.TrainingStrikeHome=nil;attributes.TrainingStrikeOrigin=nil
+root.Position=Vector3.new(0,20,110)
 humanoid.Health=0;academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Dead character retained the training cue')
 humanoid.Health=100
 bossHint='Step off the circles';academy.refreshZone();check(zone.Text==bossHint,'Training cue displaced the boss cue')

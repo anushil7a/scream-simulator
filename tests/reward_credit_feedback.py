@@ -15,11 +15,11 @@ def build(s, *, include_boss):
     a=s.index('  if target.player then',s.index('local dealt=0'));b=s.index('  elseif target.object then',a)
     pvp='local function hitPlayer(p,target,damage,now) local s=sessions[p];local dealt=0;local hit={damage=damage};local intent={level=s.data.level}\n'+s[a:b]+'\n end\nend\n'
     a=s.index('   local bot=target.bot',s.index('local function stepSustained'));b=s.index('   if not bot.training then',a)
-    bot='local function hitBot(p,bot,damage,now) local target={bot=bot};local hit={damage=damage,firstHit=false};local dealt=0;local context={};local World={UpdateBot=function()end,ReactToScream=function()end};local function knockOutBot()end\n'+s[a:b]+'\nend\n'
+    bot='local function hitBot(p,bot,damage,now,hold) local intent={holdPvE=hold};local s=sessions[p];local target={bot=bot};local hit={damage=damage,firstHit=false};local dealt=0;local context={};local World={UpdateBot=function()end,ReactToScream=function()end};local function knockOutBot()end\n'+s[a:b]+'\nend\n'
     boss=''
     if include_boss:
         a=s.index('  reward=function(p,spec,share)')
-        boss='local '+s[a:s.index('  damage=function(',a)].strip().removesuffix(',')+'\n'
+        boss='local '+s[a:s.index('\n  end,',a)+len('\n  end')]+'\n'
     return SETUP+helpers+pvp+bot+boss+'\nlocal function claim(p,s,arg)\n'+claim+'\nend\nlocal function nick(p) local s=sessions[p];local b={name="Nick Booty"};local message="hello"\n'+nick+'\nreturn message end\n'+CHECKS+(BOSS_CHECKS if include_boss else '')+"\nprint('PASS '..checks..' actual reward credit assertions')\n"
 SETUP=r'''
 local Progression=require('../src/ReplicatedStorage/Shared/Progression')
@@ -142,7 +142,8 @@ h={Health=100,MaxHealth=100};target={player=victim,humanoid=h,session=sessions[v
 check(observed[1]==0 and s.data.xp==0 and s.data.coins==0,'Full history payout changed')
 check(rewardHistory.pairs['1:2']==nil,'Full history created extra pair')
 check(notices[#notices]=='KO · no reward awarded','Full history new pair falsely labeled repeat-limited')
-s=fresh();bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900)
+s=fresh();bot={health=80,maxHealth=80,training=rookie,credit={}};hitBot(p,bot,80,900,true)
+check(s.holdTrainerUntil==900+TrainingRules.ResetAfter,"Hold failed to permit trainer responses")
 check(s.data.xp==48 and s.data.coins==5 and notices[#notices]=='Rookie defeated · +48 XP · +5 coins\nFighters 1/3 · Bonus XP at 3','First Rookie win omitted credited reward or challenge progress')
 check(messageKey=='trainingReceipt','Rewarded training win omitted the receipt category')
 check(s.canSave==false and s.testBaseline==nil,'Keep Playing ordinary session changed')

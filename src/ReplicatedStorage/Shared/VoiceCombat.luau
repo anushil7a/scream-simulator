@@ -111,6 +111,30 @@ function VoiceCombat.Stats(level, power, amplifier, megaphone, gearMultiplier)
   cooldown = VoiceCombat.Cooldown,
  }
 end
+-- PvE sidegrades reshape a fresh server/preview sample. Never change power,
+-- contact DPS or the 88% terminal taper. Only the server elects a stance.
+local function diameter(base,stance)
+ if stance=="Focus" then return base*.68 end
+ if stance=="Sweep" then return math.min(7,base*1.35+.85) end
+ return base
+end
+function VoiceCombat.WithStance(stats,stance)
+ if stance=="Focus" or stance=="Sweep" then
+  local scale=stance=="Focus" and 1.24 or .76
+  stats.range*=scale
+  stats.maxRange*=scale
+  stats.width=diameter(stats.width,stance)
+ end
+ return stats
+end
+-- Observers can derive the current treatment from the actual wire diameter,
+-- including across a zone change. No second animation packet or local choice.
+function VoiceCombat.ReadStance(level,width)
+ if not VoiceCombat.IsFinite(width) then return nil end
+ local base=diameters[math.floor(VoiceCombat.Level(level)/10)]
+ if math.abs(diameter(base,"Focus")-width)<.0001 then return "Focus" end
+ if math.abs(diameter(base,"Sweep")-width)<.0001 then return "Sweep" end
+end
 function VoiceCombat.New()
  return {lastSequence = 0, nextCast = 0, capture = nil}
 end

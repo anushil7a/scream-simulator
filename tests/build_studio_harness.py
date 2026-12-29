@@ -52,6 +52,13 @@ def inline(path):
         if text.count(binding) != 1 or "TravelGate" in MODULES:
             raise RuntimeError("Review the standalone harness travel binding")
         text = text.replace(binding, " local travel=nil\n if travel then", 1)
+    if 'require(source)' in text and path.resolve() == (server/'Journey.luau').resolve():
+        # No routing information or event submissions in the stand-alone harness.
+        binding = ('    local source = script.Parent:FindFirstChild("TravelSettings")\n'
+                   '    if not source then return end\n    local pair = require(source)')
+        if text.count(binding) != 1 or "TravelSettings" in MODULES:
+            raise RuntimeError("Review the standalone journey binding")
+        text = text.replace(binding, "    local pair = nil\n    if not pair then return end", 1)
     # Accept the audited startup alias chain and bind it to bundled modules.
     if path.resolve()==(client/'Residents.client.luau').resolve() and 'require(configModule)' in text:
         binding='\n'.join([

@@ -89,6 +89,15 @@ data.voiceEligible=true;mic.eligible=true
 check(not academy.idleChoice(),'Loading mic should not divert training')
 mic.missingInput=true
 check(academy.idleChoice()=='mar' and not academy.guideSelection,'Missing microphone must offer an optional path')
+academy.check={near=true};local oldLevel=data.level;data.level=1
+check(academy.idleChoice()=='speaker','Plaza sent a novice away from sound check')
+data.activeQuest='sprint'
+check(not academy.idleChoice(),'Speaker displaced an active quest')
+data.activeQuest=nil;academy.idleOffer='speaker';guideTraining()
+check(academy.check.skipped and academy.idleChoice()=='mar' and not academy.guideSelection,'Skip forced a route')
+academy.check.skipped=nil;academy.soundCheckPassed=true;sustainedControl.holdSelected=true
+check(not academy.idleChoice(),'Completion sent hold player to Mar instead of training')
+academy.soundCheckPassed=nil;sustainedControl.holdSelected=nil;academy.check=nil;data.level=oldLevel
 academy.idleOffer='mar';guideTraining()
 check(academy.guideSelection.kind=='mar' and not academy.idleChoice(),'Mar route not respected')
 click()
@@ -186,7 +195,13 @@ assert 'data.activeQuest==q.id and "ACTIVE"' in s and '"TRACKING"' not in s
 for marker in ['"Guide_"..q.id','"GuideBoss_"..boss.id','"GuidePlace_"..place.id','choice("Guide me: "..q.name','choice("Choose a boss or place to guide me to"','academy.guide:GetStatus()','academy.guide:Destroy()']:
  assert marker in s,marker
 state=s[s.index('connectClient(remotes.State.OnClientEvent'):s.index('local BeamVisuals=')]
-assert 'selectGuide' not in state and 'academy.refreshGuide()' in state
+# This span includes input handlers. Only explicit Follow may select a new
+# party route and only the still-owned selection can restore a prior guide.
+rally=state[state.index(' function academy.partyGuide()'):state.index(' function academy.partySignal()')]
+assert 'academy.guideSelection==academy.rallySelection' in rally
+assert rally.count('selectGuide')==2 and 'academy.selectGuide("boss",boss)' in rally and 'academy.selectGuide(previous.kind,previous.id)' in rally
+assert 'connectClient(playerGui:GetAttributeChangedSignal("PartyGuidePress"),academy.partyGuide)' in state
+assert 'selectGuide' not in state.replace(rally,'') and 'academy.refreshGuide()' in state
 assert 'academy.guide:Step' in s
 print('PASS explicit-only wiring, stage refresh, ownership and HUD source contracts')
 

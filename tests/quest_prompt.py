@@ -191,7 +191,15 @@ local function bottleVisual(part)
 end
 local bottlePieces=bottleVisual(bottle)
 local race,racePrompt=marker("RaceStart","RaceStart",folder)
+function racePrompt:SetAttribute(key,value) self[key]=value end
 folder.children={bed,otherBed,bottle,race}
+refreshQuestObjects()
+check(racePrompt.VisitRematch==false,"Unclaimed course advertised a replay")
+local savedQuests=data.quests
+data.quests={sprint={claimed=true}}
+refreshQuestObjects()
+check(racePrompt.VisitRematch and racePrompt.Enabled,"Claimed course lost the local rematch prompt")
+data.quests=savedQuests
 refreshQuestObjects()
 check(bedPrompt.Enabled and otherPrompt.Enabled and bottlePrompt.Enabled,"Initial prompts became unavailable")
 check(not bedStatus.Enabled and bedCaption.Text=="","Garden sign displayed before the first state packet")

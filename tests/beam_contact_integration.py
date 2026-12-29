@@ -111,6 +111,14 @@ check(appearance('SustainedBeam','Mint',7)==legacy,'Saved legacy color was dropp
 check(appearance('SustainedBeam','Gold',7)==base,'Base Gold was replaced by a different hue')
 check(appearance('SustainedBeam','Unknown',7)==base,'Unknown palette name did not fall back to base Gold')
 check(appearance('TestBeam',legacy,'test:7')==legacy,'Test Beam dropped its selected color')
+academy.check={look=10}
+beam(7)
+check(sustainedBeams.entries[7].visual.level==10 and sustainedBeams.entries[7].visual.width==7,'Trial look changed striking core or lost the selected motif')
+beam(8)
+check(sustainedBeams.entries[8].visual.level==100,'Trial look concealed another player’s tier')
+send('SustainedBeam',Vector3.zero,7,'Gold',Vector3.zAxis,40,.52,nil,1)
+check(sustainedBeams.entries[7].visual.level==1,'Trial preference exposed locked motifs after a level reset')
+academy.check=nil
 local anchor=vec(2,1,24)
 local function make(ack)
  sustainedBeams:Clear();BeamVisuals.Clear();hitFeedback=Hits.new();sustainedControl:Cancel();sustainedControl:SetArmed(true)
@@ -828,7 +836,8 @@ def main():
             (hud, 'or covered and "BODY BLOCK" or "LOW HP"', 'or covered and not academy.lowHealth and "BODY BLOCK" or "LOW HP"', 'Critical cue masked cover'),
             (hud, 'local hit=now<(academy.defenderHitUntil or 0)', 'local hit=academy.defenderHitUntil~=nil', 'Threat bearing extended hit lifetime'),
             (event, 'character:FindFirstChildOfClass("Humanoid")==pos', 'true', 'Foreign humanoid injected a threat bearing'),
-            (event, 'beamWidth,color,attackLevel or 1,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'beamWidth,Config.Auras.Gold,attackLevel or 1,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'Explicit Color3 lost its override'),
+            (event, 'beamWidth,color,appearance,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'beamWidth,Config.Auras.Gold,appearance,data.settings.reducedShake)\n  if identified==true then sustainedBeams:Track(id,', 'Explicit Color3 lost its override'),
+            (event, 'local look=id==p.UserId and academy.check', 'local look=academy.check', 'Trial look concealed another player’s tier'),
             (event, 'sustainedBeams:Track(id,sender,castCharacter)', '', 'Moving beam detached from current mouth'),
             (event, 'sustainedBeams:Track(key,sender,castCharacter)', '', 'Moving beam detached from current mouth'),
             (event, 'not ended and (not castCharacter or castCharacter~=sender.Character)', 'not ended and not castCharacter', 'Late update reattached to a replacement avatar'),

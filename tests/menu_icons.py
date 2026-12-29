@@ -17,7 +17,7 @@ def build(c, hall=False, hall_travel=True):
  rules=c[rules_start:c.index(' elseif selected=="Quests" then',rules_start)]
  map_start=c.index(' elseif selected=="Map" then\n')+len(' elseif selected=="Map" then\n')
  map_travel=c[map_start:c.index('  local routeOnTop=',map_start)]
- travel_start=c.index('function academy.worldTravelButton(')
+ travel_start=c.index('function academy.hallDuelCard(')
  travel_button=c[travel_start:c.index('ownClient(',travel_start)]
  focus_state=c[c.index('local renderedMenuKey,renderedTab'):c.index('button(modal,"Close","X"')]
  redraw_cleanup=c[c.index(' end,color)\n end\n',c.index('render=function()'))+len(' end,color)\n end\n'):c.index(' mapDot=nil',c.index('render=function()'))]
@@ -45,7 +45,8 @@ local n=0;local function check(v,m)assert(v,m);n+=1 end
 TRAVEL_SETUP=r'''
 local academy={}
 local remote,remoteCalls,closeCalls,lastButton=nil,0,0,nil
-local remotes={FindFirstChild=function(_,name) assert(name=="PortalTravelRequest");return remote end}
+local duelRemote
+local remotes={FindFirstChild=function(_,name) if name=="HallDuel" then return duelRemote end;assert(name=="PortalTravelRequest");return remote end}
 local function closeMenu() closeCalls+=1 end
 local function card() return {} end
 function academy.surface(control) lastButton=control end
@@ -282,6 +283,29 @@ previous=live
 renderRules()
 check(not live and not tab.NextSelectionDown and not previous.NextSelectionUp,"Unavailable remote retained travel link")
 print("PASS Hall rules, down/up directions, redraw, close, and missing remote")
+Config.ResonanceLayout.Duel={level=30,duration=60}
+local commands={}
+duelRemote={Parent=remotes,FireServer=function(_,command,token)table.insert(commands,{command,token})end}
+remote={Parent=remotes}
+renderRules()
+local travel=tab.NextSelectionDown
+check(travel.Name=="WorldTravel" and travel.NextSelectionDown==live and live.Name=="FindDuel","Duel stole the travel slot")
+live.callback()
+check(#commands==1 and commands[1][1]=="join" and not commands[1][2],"Initial match request")
+data.hallCard={phase="offer",token=42,opponent="Partner"}
+renderRules()
+local ready=tab.NextSelectionDown.NextSelectionDown
+check(ready.Name=="AcceptDuel" and ready.NextSelectionDown==live and live.Name=="LeaveDuel","Duel consent focus")
+ready.callback()
+check(#commands==2 and commands[2][1]=="ready" and commands[2][2]==42,"Duel consent token")
+data.hallCard={phase="live",token=43,active=true,opponent="Partner",score=0,other=0}
+ready.callback()
+check(#commands==2,"Stale consent reached server")
+renderRules()
+check(tab.NextSelectionDown.NextSelectionDown==live and live.Name=="LeaveDuel","Active duel lacks exit")
+live.callback()
+check(#commands==3 and commands[3][1]=="leave" and commands[3][2]==43,"Duel exit token")
+print("PASS Hall duel menu, focus, consent, stale action and early exit")
 '''
 MAP_RENDER=r'''
 local function renderMap()

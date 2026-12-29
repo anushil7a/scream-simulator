@@ -16,11 +16,15 @@ function Mix:SetEnabled(enabled)
  self.enabled=enabled==true
  if not self.enabled then self:Clear() end
 end
-function Mix:SetContext(voiceActive,suppressed,micUnavailable)
+function Mix:SetContext(voiceActive,suppressed,micUnavailable,warning)
  if self.destroyed then return end
  local lostMic=micUnavailable==true and not self.micUnavailable
  self.voiceActive=voiceActive==true;self.suppressed=suppressed==true
  self.micUnavailable=micUnavailable==true
+ -- Only the local gameplay bus passes this flag. Boss tells and the
+ -- listener's own dodge keep their relative priority during a windup.
+ self.warning=warning==true
+ if self.warning then self.warningHold=.32 end
  if self.voiceActive then self.duck=self.settings.VoiceDuck end
  if self.suppressed then
   self:Clear()
@@ -153,12 +157,18 @@ function Mix:Step(now,dt)
  if self.suppressed then self:Clear();return end
  if not self.voiceActive then self.duck+=(1-self.duck)*(1-math.exp(-math.clamp(dt,0,.25)*5)) end
  expire(self,now)
+ if not self.warning and self.warningHold then
+  self.warningHold-=math.clamp(dt,0,.25)
+  if self.warningHold<=0 then self.warningHold=nil end
+ end
  -- Budget actual cue weights, not the number of sources. A fading tail
  -- cannot cut a fresh impact in half. Recover headroom gradually.
  local weight=0
  for _,entry in ipairs(self.entries) do
   local envelope=math.clamp((entry.expires-now)/self.settings.FadeOut,0,1)
-  entry.weight=envelope*(entry.cue.Gain or 1)
+  -- Don't swell a receipt or jump tail when the warning ends mid-cue.
+  if self.warningHold and not entry.cue.Priority then entry.underTell=true end
+  entry.weight=envelope*(entry.cue.Gain or 1)*(entry.underTell and .28 or 1)
   weight+=entry.weight
  end
  local target=1/math.max(1,weight)

@@ -88,6 +88,7 @@ local shared={
     BossPatterns=require("../../src/ReplicatedStorage/Shared/BossPatterns"),
 }
 local modules={PartyRoster=require("../../src/ServerScriptService/PartyRoster"),PartyNpcRewards={}}
+modules.BossMastery=require("../../src/ServerScriptService/BossMastery")
 local env=table.clone(rb)
 env.Instance={new=node}
 env.script={Parent=modules}
@@ -299,5 +300,64 @@ for _,order in {"worldFirst","folderFirst","alreadyPresent"} do
     local last=node("Folder","BossEncounters",final)
     scriptNode:Destroy()
     check(last.destroyed and not world.BossEncounters,"Script teardown leaked presentation")
+end
+do
+    local f=fixture()
+    local a,b,c=f.add(1),f.add(2),f.add(3)
+    f.sessions[a].data={level=95}
+    f.sessions[b].data={level=1}
+    b.humanoid.Health=100
+    f.act(a,"propose",spec.id)
+    check(not a.snapshot.rally,"Solo ballot")
+    f.act(b,"accept",f.invite(a,b))
+    f.act(b,"propose",spec.id)
+    f.act(a,"propose","free text")
+    check(not a.snapshot.rally and not b.snapshot.rally,"Unauthorized proposal")
+    f.rooms.cooldowns[spec.id..":1"]={expiresAt=clock+60,displayUntil=workspace:GetServerTimeNow()+60}
+    f.act(a,"propose",spec.id);f.step(1)
+    local id=a.snapshot.rally.id
+    check(b.snapshot.rally.id==id and not c.snapshot.rally,"Wrong party")
+    check(b.snapshot.members[1].eligible and b.snapshot.members[1].lock and not b.snapshot.members[2].eligible,"Eligibility")
+    f.act(b,"ready",id-1);f.act(b,"endVote",id)
+    check(b.snapshot.members[2].reply=="Waiting","Stale ballot or member cancellation")
+    f.act(b,"ready",id);f.step(1)
+    check(a.snapshot.members[2].reply=="Ready" and b.root.Position==outside,"Ready changed position")
+    b.humanoid.Health=0;f.step(1)
+    f.act(b,"ready",id)
+    check(a.snapshot.members[2].reply=="Waiting" and b.snapshot.members[2].reply=="Waiting","Death")
+    b.humanoid.Health=100;f.act(b,"pass",id)
+    check(b.snapshot.members[2].reply=="Pass","Decline")
+    f.step(181);f.act(b,"ready",id)
+    check(not b.snapshot.rally and not a.snapshot.rally,"Expired signal")
+    f.act(a,"propose",spec.id)
+    check(a.snapshot.rally.id~=id,"Reused serial")
+    f.act(c,"accept",f.invite(a,c));f.step(1)
+    check(not a.snapshot.rally and not b.snapshot.rally,"New member inherited vote")
+    f.step(16);f.act(a,"propose",spec.id);f.remove(a);f.step(1)
+    check(not b.snapshot.rally and not c.snapshot.rally,"Leader disconnect")
+end
+do
+    -- Real commit, impact, return, and lethal contribution in the private room.
+    local f=fixture()
+    local a=f.add(1)
+    local s=f.sessions[a]
+    s.data={level=95};s.acceptedCasts=1;s.rewardIdentity=s.token
+    f.rooms.callbacks.canCounter=function()return true end
+    local boss=f.boss(a)
+    f.rooms:Hit(boss,a,7,clock);f.step()
+    check(boss.strike and boss.strike.marked[a.UserId],"Participant not marked")
+    a.root.Position=rb.Vector3.new(10,2,3)
+    f.step(1.6)
+    check(boss.credit[a.UserId].counter and not s.data.bossMastery,"No setup or premature award")
+    f.rooms:Hit(boss,a,3,clock)
+    check(not s.data.bossMastery,"Ongoing cast consumed the counter")
+    f.step(5)
+    s.acceptedCasts=2
+    f.rooms:Hit(boss,a,90,clock)
+    check(s.data.bossMastery.medals.metronome and a.snapshot.mastery.award=="Offbeat","Final tick medal lost")
+    check(a.snapshot.mastery.temporary,"Temporary medal missing no-save warning")
+    s.canSave=true;f.act(a,"Sync")
+    check(not a.snapshot.mastery.temporary,"Persistent medal mislabeled temporary")
+    check(f.paid[a]==1 and boss.health==0,"Medal changed payout")
 end
 print("PASS",n,"boss room and delivery checks with mocked players, clocks and replication")

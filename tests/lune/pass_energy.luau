@@ -172,15 +172,21 @@ assert(not rig() and not rig("KitFinisher"))
 pulse(4);assert(starts==2,"Replayed attack after dropout")
 player.KitAttackMix="OFF";pulse(5);assert(starts==2)
 player.KitAttackMix="LOW";player.BossAudioVoiceActive=true
+player.BossCombatHint="Step aside"
 pulse(6);step(.016)
-assert(starts==3 and sound.Volume>0 and sound.Volume<=.011*.35)
+assert(starts==3 and sound.Volume>0 and sound.Volume<=.011*.35*.2)
+player.BossCombatHint=nil;step(.022)
+assert(sound.Volume>0 and sound.Volume<=.011*.35*.2,"Cosmetic tail rebounded over the impact")
 player.BossAudioEnabled=false;step(.01)
 assert(not sound.active)
 victory();assert(starts==3)
 player.BossAudioEnabled=true;player.BossAudioVoiceActive=false
 equip(0,0,2);step(.01)
 assert(not rig() and not rig("KitFinisher"))
+player.BossCombatHint="Move"
 victory();step(.12)
+assert(sound.Volume>0 and sound.Volume<=.024*.2,"Finisher masked the boss")
+player.BossCombatHint=nil
 assert(starts==4 and strokes(rig("KitFinisher"))==10)
 victory();assert(starts==4,"Stacking victory audio")
 local split=burst()

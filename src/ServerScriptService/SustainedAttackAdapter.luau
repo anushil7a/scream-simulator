@@ -18,7 +18,8 @@ function Adapter.new(Attack, Combat, directionFor)
  function api.Begin(s,now,request,context)
   if type(request)~="table" then return false,"request" end
   local direction=context and directionFor(context.origin,request.aim)
-  local power=validPower(request.power) and request.power or nil
+  local hold=context and context.holdPvE==true
+  local power=hold and Attack.HoldPower(0) or validPower(request.power) and request.power or nil
   local level=context and Combat.Level(context.level) or 1
   local amplifier=context~=nil and context.amplifier==true
   local megaphone=context~=nil and context.megaphone==true
@@ -29,7 +30,8 @@ function Adapter.new(Attack, Combat, directionFor)
    context~=nil and context.character~=nil and direction~=nil)
   if not s.protocol.active then clear(s) end
   if ok then
-   s.intent={character=context.character,level=level,gearMultiplier=gearMultiplier,amplifier=amplifier,megaphone=megaphone,aim=request.aim,sample=0}
+   s.intent={character=context.character,level=level,gearMultiplier=gearMultiplier,amplifier=amplifier,megaphone=megaphone,aim=request.aim,sample=0,holdPvE=hold}
+   s.protocol.active.holdPvE=hold
   end
   return ok,reason,ended
  end
@@ -39,9 +41,10 @@ function Adapter.new(Attack, Combat, directionFor)
   if not sampleIndex(request.sample) or request.sample<=intent.sample then return false,"sample" end
   -- Consume even rate-rejected samples so delayed/replayed packets cannot revive input.
   intent.sample=request.sample
-  local allowed=context~=nil and context.character==intent.character
+  local allowed=context~=nil and context.character==intent.character and (context.holdPvE==true)==intent.holdPvE
    and directionFor(context.origin,request.aim)~=nil
-  local power=validPower(request.power) and Combat.Stats(intent.level,request.power,intent.amplifier,intent.megaphone,intent.gearMultiplier).power or nil
+  local raw=intent.holdPvE and Attack.HoldPower(now-active.started) or request.power
+  local power=validPower(raw) and Combat.Stats(intent.level,raw,intent.amplifier,intent.megaphone,intent.gearMultiplier).power or nil
   local ok,reason,ended=Attack.Pulse(s.protocol,now,request.sequence,power,allowed)
   if ok then intent.aim=request.aim end
   if not s.protocol.active then clear(s) end
@@ -60,10 +63,14 @@ function Adapter.new(Attack, Combat, directionFor)
  function api.Step(s,now,context,resolve)
   local a=s.protocol.active;local intent=s.intent
   if not a then return {} end
-  local allowed=intent~=nil and context~=nil and context.character==intent.character
+  local allowed=intent~=nil and context~=nil and context.character==intent.character and (context.holdPvE==true)==intent.holdPvE
   local direction=allowed and directionFor(context.origin,intent.aim)
   local ids,details,beam
   if direction and Attack.NeedsTargets(s.protocol,now) then
+   if intent.holdPvE then
+    a.power=Combat.Stats(intent.level,Attack.HoldPower(math.min(now-a.started,Attack.MaxDuration)),
+     intent.amplifier,intent.megaphone,intent.gearMultiplier).power
+   end
    -- Power was already amplified when accepted; do not amplify a second time.
    local stats=Combat.Stats(intent.level,a.power,false)
    ids,details,beam=resolve(context,direction,stats,now)

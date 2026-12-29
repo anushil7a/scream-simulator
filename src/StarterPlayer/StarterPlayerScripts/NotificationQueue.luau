@@ -12,6 +12,8 @@ end
 function Queue:Push(text,urgent,key)
  if type(text)~="string" or text=="" then return end
  urgent=urgent==true
+ -- A milestone supersedes any older numeric readout, even during menu pauses.
+ if key=="beamUnlock" then self:Remove("levelStats") end
  local receipt=key=="questReceipt" or key=="trainingReceipt" or key=="bossReceipt" or key=="gearReceipt"
  -- Each confirmed transaction or reward is a separate event, even if the amounts match.
  if not receipt then

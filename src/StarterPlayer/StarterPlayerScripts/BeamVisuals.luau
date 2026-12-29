@@ -982,6 +982,11 @@ local function syncShaft(rig,origin,dir,length,age,quiet,thin,viewer)
  local tier=Style.Tier(rig.level)
  local tide=tides[tier]
  local phase=age*tide[1]%1
+ -- Focus fires a tightly spaced current towards the tip. Sweep rolls the
+ -- charge back towards the player in a slower, broader wave. Same silhouette
+ -- budget, same color rights and the exact server diameter in both modes.
+ if rig.stance=="Focus" then phase=(age*tide[1]*1.5)%1
+ elseif rig.stance=="Sweep" then phase=(-age*tide[1]*.72)%1 end
  local alpha=if headOn then .71 elseif moving then .53 else .46
  if shaft.alpha~=alpha or shaft.tier~=tier then
   shaft.tier=tier
@@ -1010,6 +1015,11 @@ local function syncShaft(rig,origin,dir,length,age,quiet,thin,viewer)
  local rhythm=if moving then -math.cos(phase*math.pi*2) else 0
  local peak=.46+tide[5]*rhythm
  local hot=diameter*(.87+.11*rhythm)
+ if moving and rig.stance=="Focus" then
+  peak=.59+.18*rhythm;hot=diameter*(.64+.16*rhythm)
+ elseif moving and rig.stance=="Sweep" then
+  peak=.38+.24*rhythm;hot=diameter*(.94+.06*rhythm)
+ end
  local blend=.09
  shaft.flare.Attachment0.WorldPosition=origin+dir*(length*(peak-blend))
  shaft.tail.Attachment1.WorldPosition=origin+dir*(length*(peak+blend))
@@ -1075,6 +1085,11 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
   local high=tier>=8
   local quietCollar=quiet and high and distance<=Style.FarDistance
   local crowdedHigh=isRoblox and detailed and high and suppressSecondary and not ownCast
+  -- Keep the physical tapered shaft and the five animated identification
+  -- strokes. Drop the duplicate imported column where a projected dodge
+  -- lane or several crossing casts would otherwise pile up over a player.
+  local lane=suppressSecondary and not ownCast and (rig.lanePriority or
+   (avatar and nearRenderedSegment(rig,avatar,14+rig.width*.5)))
   local crowdedSignature=crowdedHigh and length>=1
   local launchCollar=quietCollar or (crowdedHigh and length<1)
   local casterProfile=ownCast and tier>0 and distance<=Style.FarDistance and length>=1
@@ -1384,7 +1399,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
    syncShaft(rig,origin,dir,length,age,quiet,suppressSecondary or not detailed,viewer)
    local styleSpec=Style.StyleForLevel(rig.level)
    local accent=color:Lerp(white,.32)
-   if quiet then
+   if quiet or lane then
     if rig.vfx and rig.vfx.particles then
      -- Detaching the template alone retains the previous column during a
      -- brief camera crossing. Resume on fresh particles at the new aim.
@@ -1403,7 +1418,7 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      syncPlume(rig.vfx,tier,length,width,age,color,detailed and not suppressSecondary,spread,sideView)
     end
    end
-   local hasVfx=not quiet and rig.vfx~=nil
+   local hasVfx=not quiet and not lane and rig.vfx~=nil
    -- Keep a glint for the fallback, but let the pointed ribbon finish the
    -- shot. The old fire-beam spine left a rounded end behind the tip.
    local tapered=hasVfx and (rig.vfx.edgeCount or 0)>0
@@ -1437,6 +1452,10 @@ function Visuals.Animate(rig,now,viewer,reduced,contactAllowed,contactReduced,su
      p.Color=accent;p.LocalTransparencyModifier=if fineTip then .94 else .2
     elseif i==5 then
      p.Color=color;p.LocalTransparencyModifier=.2
+    end
+    if lane then
+     -- Fade peripheral strokes, never the continuous centre filament.
+     if i~=3 then p.LocalTransparencyModifier=math.max(p.LocalTransparencyModifier,rig.lanePriority and .68 or .44) end
     end
    end
    local contactTint=rig.contact.used>0 and color:Lerp(white,.45)

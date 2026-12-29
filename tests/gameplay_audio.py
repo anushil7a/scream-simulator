@@ -97,6 +97,19 @@ local muted=Audio.new();muted:SetEnabled(false);before=#nodes;loadJobs()
 check(#nodes==before and not muted:Play("Hit",20),"Late preload played despite mute")
 muted:SetEnabled(true);check(muted:Play("Hit",21),"Muted preload could not serve a fresh request")
 muted:Destroy()
+local busy=Audio.new();loadJobs()
+busy:SetContext(false,false,true,true)
+check(busy:Play("Receipt",30) and busy:Play("SelfDodge",30),"No-mic warning dropped critical actions")
+local receipt,dodge=busy.entries[1],busy.entries[2]
+check(math.abs(receipt.weight-settings.Cues.Receipt.Gain*.28)<.0001,"Reward covered personal warning")
+check(dodge.weight==settings.Cues.SelfDodge.Gain,"Local dodge lost priority")
+busy:SetContext(false,false,true,false)
+busy:Step(30.21,.21)
+check(busy:Play("Sprint",30.21) and busy.entries[3].underTell,"Impact gap lost priority")
+busy:Step(30.5,.25)
+check(busy:Play("SelfDodge",30.5) and not busy.entries[1].underTell,"Self dodge lost after warning")
+check(busy:Play("Receipt",30.5) and not busy.entries[2].underTell,"Post-warning feedback never recovered")
+busy:Destroy()
 local suppressed=Audio.new();suppressed:SetContext(false,true);before=#nodes;loadJobs()
 check(#nodes==before and not suppressed:Play("Hit",30),"Late preload played during calibration")
 suppressed:SetContext(false,false);check(suppressed:Play("Hit",31),"Calibrated preload could not serve a fresh request")
@@ -255,7 +268,7 @@ for kind,key in keys do
  check(not voice.playing and voice.destroys==0,"Prepared voice not recycled")
  clock+=2
 end
-for _,variant in {{"DoubleJump","jump",true},{"LandHard","landing",false},{"LandSoft","landing",true},{"BoardCruise","board",true}} do
+for _,variant in {{"DoubleJump","jump",true},{"LandHard","landing",false},{"LandSoft","landing",true},{"BoardCruise","board",true},{"SoundCheck","gear",true}} do
  local kind,key,rising=table.unpack(variant)
  check(mapped:Play(kind,clock),"Variant rejected "..kind)
  local h=mapped.entries[1].handle
@@ -266,6 +279,15 @@ for _,variant in {{"DoubleJump","jump",true},{"LandHard","landing",false},{"Land
  mapped:Step(clock+.5,.4)
  clock+=1
 end
+mapped:SetContext(false,false,true)
+check(mapped:Play("GearReceipt",clock),"Gear receipt not available without microphone")
+check(mapped:Play("SoundCheck",clock) and mapped.entries[2].handle.sound.SoundId==settings.Fallbacks.SoundCheck.Asset,"Check stole busy gear sample")
+check(not mapped:Play("SoundCheck",clock+.1),"Check repeated for consecutive server ticks")
+mapped:Step(clock+.6,.6)
+mapped:SetContext(false,true,true)
+check(not mapped:Play("SoundCheck",clock+1),"Sound check leaked into mic calibration")
+mapped:SetContext(false,false,false)
+clock+=2
 check(mapped:Play("Rise",clock) and mapped.entries[1].handle.sound.PlaybackSpeed==1,"Variant leaked onto normal jump")
 check(mapped:Play("DoubleJump",clock+.08) and mapped.entries[2].handle.sound.SoundId==settings.Fallbacks.DoubleJump.Asset,"Busy rise voice stolen")
 clock+=1

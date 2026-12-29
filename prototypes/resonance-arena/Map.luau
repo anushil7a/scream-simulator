@@ -7,7 +7,7 @@ local Map={
  aspectRatio=1.2,
  MiniLayout=Base.MiniLayout,
  mapHelp="Gold arrow: you. Gold disc: rally. Cyan: portals.",
- legend=travel and "RESONANCE HALL · red shows the PvP floor." or "RESONANCE HALL · red shows the PvP floor.\nTRAINING LANDING · local practice preview.",
+ legend=travel and "Red · PvP   /   Gold · open push\nFlank behind speakers. Follow blue home." or "RESONANCE HALL · red shows the PvP floor.\nTRAINING LANDING · local practice preview.",
  legendHeight=66,
  activityHelp=Config.ResonanceTravelLinked and "Use the cyan portal to enter the overworld."
   or travel and "Use the cyan overworld portal to rehearse. This preview stays in the current Studio file."
@@ -65,6 +65,10 @@ function Map.create(parent,compact)
   end
   for _,bay in ipairs(Layout.Bays) do disc("BayRecord",bay,67,slate) end
   disc("RallyPoint",Layout.Rally,24,gold)
+  for _,side in {-1,1} do
+   footprint(map,hall,"OpenPush",side*Layout.InnerLane,0,3,Layout.Hall.depth-78,gold)
+   footprint(map,hall,"HomeLane",side*Layout.OuterLane,0,4,Layout.HallEntry.z*2,cyan)
+  end
  end
  local apron=Layout.ApronFootprint()
  footprint(map,hall,"SafeApron",apron.x,apron.z,apron.width,apron.depth,slate)

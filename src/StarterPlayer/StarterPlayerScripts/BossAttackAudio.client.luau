@@ -19,10 +19,16 @@ local function play(id,stage,serial,position,now,rhythm,index)
 end
 events=Gates.new(play,function(id,all)audio:CancelTell(id,all)end)
 local elapsed=0
+local personalHold=0
 heartbeat=Run.Heartbeat:Connect(function(dt)
  local enabled=player:GetAttribute('BossAudioEnabled')==true
  local suppressed=player:GetAttribute('BossAudioSuppressed')~=false
- audio:SetEnabled(enabled);audio:SetContext(player:GetAttribute('BossAudioVoiceActive')==true,suppressed)
+ -- A guest with no mic normally gets a quiet spectator mix. When the
+ -- boss targets them, leave the taps up unless speech is actually present.
+ personalHold=player:GetAttribute('BossCombatHint') and .42 or math.max(0,personalHold-dt)
+ local quiet=player:GetAttribute('BossAudioVoiceActive')==true
+ if personalHold>0 and player:GetAttribute('MusicVoiceActive')==false then quiet=false end
+ audio:SetEnabled(enabled);audio:SetContext(quiet,suppressed)
  local now=workspace:GetServerTimeNow();audio:Step(now,dt)
  elapsed+=dt;if elapsed<.05 then return end;elapsed=0
  local character=player.Character;local root=character and character:FindFirstChild('HumanoidRootPart')

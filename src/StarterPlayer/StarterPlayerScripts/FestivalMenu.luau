@@ -1,5 +1,4 @@
--- The academy's stage pass. Passive artwork, six native button hitboxes and
--- a single shared animation clock owned by the main client.
+-- Passive artwork, native button hitboxes and one client animation clock.
 local Menu={}
 Menu.__index=Menu
 local rgb=Color3.fromRGB
@@ -41,7 +40,7 @@ local function wash(parent,a,b,tilt)
  local g=Instance.new("UIGradient")
  g.Color=ColorSequence.new(a,b);g.Rotation=tilt;g.Parent=parent
 end
-local function illustration(parent,id,tint)
+local function illustration(parent,id,tint,hall)
  local art=block(parent,.5,.5,1,1,white)
  art.BackgroundTransparency=1;art.Name="Illustration"
  local function mark(...) return block(art,...) end
@@ -59,11 +58,20 @@ local function illustration(parent,id,tint)
   for i=0,2 do mark(.43,.6+(i-1)*.12,.76-i*.06,.076,tint,-27,.5) end
   mark(.45,.59,.84,.047,white,-27,.5)
   for i=1,3 do mark(.69,.45,.07,.71-i*.05,i==1 and gold or white,12+i*55) end
- elseif id=="Quests" then -- pennant
-  mark(.42,.52,.062,.78,white,14,.4)
-  mark(.62,.36,.39,.28,tint,14,.1)
-  mark(.61,.36,.12,.12,ink,59)
-  mark(.34,.82,.37,.063,gold,0,.4)
+ elseif id=="Quests" then
+  if hall then -- Return through the portal.
+   mark(.54,.50,.44,.65,tint,0,.5)
+   mark(.54,.50,.34,.53,ink,0,.5)
+   mark(.41,.50,.46,.074,white)
+   mark(.28,.415,.24,.076,white,-45)
+   mark(.28,.585,.24,.076,white,45)
+  else -- Completed objective.
+   mark(.5,.52,.46,.58,tint,0,.12)
+   mark(.5,.52,.37,.49,ink,0,.09)
+   mark(.5,.24,.24,.095,gold,0,.25)
+   mark(.43,.56,.16,.06,white,45)
+   mark(.565,.51,.28,.06,white,-45)
+  end
  elseif id=="Map" then
   mark(.5,.5,.56,.56,tint,45,.12)
   mark(.5,.5,.42,.42,ink,45,.12)
@@ -121,9 +129,9 @@ function Menu.new(modal,button,open,hall)
   end,Color3.new(1,1,1))
   wash(b,item[4],ink,113)
   local stripe=block(b,.09,.02,.12,.027,item[3],0,.5)
-  local art=illustration(b,id,item[3])
+  local art=illustration(b,id,item[3],hall)
   local name=caption(b,"Section",hall and id=="Quests" and "TRAVEL" or item[1],18,white)
-  local detail=caption(b,"Hint",hall and id=="Quests" and "Return to Nexus" or item[2],13,item[3])
+  local detail=caption(b,"Hint",hall and id=="Quests" and "Duels & return" or item[2],13,item[3])
   detail.Font=Enum.Font.GothamBold
   local row={button=b,art=art,name=name,detail=detail,stripe=stripe}
   local function light(on)

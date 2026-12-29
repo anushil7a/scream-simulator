@@ -317,67 +317,53 @@ print("PASS resonator silhouette, decor collision flags and fountain basin and w
 -- The two listening gardens sit outside the mosaic and leave the training and arrival lanes open.
 local V=Vector3.new
 local stage=world.MasterOverworld
--- Festival art is cosmetic. Never introduce camera blockers, hidden walls,
--- projected route lights, audio, or extra physics into the arrival corridor.
+-- Leave a clear skyline and retain the original nonphysical plaza finishes.
 do
-	local count,flags,lines,panels,flowers,beats,canopies=0,0,0,0,0,0,0
-	local function inspect(p)
-		assert(p:IsA("BasePart") and p.Anchored and not (p.CanCollide or p.CanTouch or p.CanQuery),
-			"Interactive festival decoration: "..p.Name)
-		assert(p.Material~=Enum.Material.Neon and #p:GetChildren()==0,"Unexpected festival effect")
-		count+=1
+	local excluded={
+		["Festival garland"]=true,["Festival mast"]=true,["Festival pennant"]=true,
+		["Tension line"]=true,["Banner spar"]=true,["Woven panel"]=true,["Banner hem"]=true,
+		["Rhythm embroidery"]=true,["Court valance"]=true,["Gilt hem"]=true,["Festival rail"]=true,
+		Bunting=true,["Woven pennant"]=true,["Anthem standard"]=true,["Pennant point"]=true,
+		["Pitch fork"]=true,["Fork bridge"]=true,FestivalString=true,FestivalPennant=true,
+	}
+	local masts,lenses=0,0
+	for _,p in world:GetDescendants() do
+		assert(not excluded[p.Name],"Unexpected hanging decoration: "..p:GetFullName())
+		if p.Name=="Floodlight mast" then
+			assert(p.Anchored and p.CanCollide and p.CanQuery)
+			masts+=1
+		elseif p.Name=="Floodlight lens" then
+			assert(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch)
+			lenses+=1
+		end
 	end
-	for _,name in {"FestivalPaving","West festival standard","East festival standard","Festival garland","Plaza lantern"} do
+	assert(masts==4 and lenses==4,"Arena light mounts missing")
+	local count,flowers,beats=0,0,0
+	for _,name in {"Plaza paving","West garden planting","East garden planting","Plaza lantern"} do
 		local model=assert(nexus:FindFirstChild(name),name)
-		assert(model.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,"Festival must stream in complete sections")
+		assert(model.ModelStreamingMode==Enum.ModelStreamingMode.Atomic,"Plaza sections must stream together")
 		for _,p in model:GetChildren() do
-			inspect(p)
+			assert(p:IsA("BasePart") and p.Anchored and not (p.CanCollide or p.CanTouch or p.CanQuery),
+				"Interactive plaza decoration: "..p.Name)
+			assert(p.Material~=Enum.Material.Neon and #p:GetChildren()==0,"Unexpected plaza effect")
+			count+=1
 			local at=p.CFrame.Position
-			if name=="FestivalPaving" then
+			if name=="Plaza paving" then
 				assert(at.Y>32 and at.Y<32.35 and not p.CastShadow,"Paving above guide markings")
 				if p.Name=="Beat stone" then
 					assert(math.abs((at-V(-300,at.Y,-300)).Magnitude-26.8)<.02 and at.Y>32.28)
 					beats+=1
 				end
-			elseif name=="Festival garland" then
-				assert(at.Y>50.5,"Garland obscures the Rookie direction")
-				if p.Name=="Festival pennant" then
-					assert(math.abs(at.X+300)>11 and p:IsA("WedgePart"),"Pennant hangs over the crystal")
-					flags+=1
-				else
-					assert(p.Name=="Tension line")
-					lines+=1
-				end
-			elseif name~="Plaza lantern" then
+			elseif p.Name=="Fire lily" then
 				local soil=stage[name:match("^(%w+)").." listening garden"].Underplanting
-				if p.Name=="Foot" then
-					local localFoot=soil.CFrame:PointToObjectSpace(at)
-					assert(math.abs(localFoot.X)+p.Size.X/2<soil.Size.X/2
-						and math.abs(localFoot.Z)+p.Size.Z/2<soil.Size.Z/2
-						and math.abs(localFoot.Y-p.Size.Y/2-soil.Size.Y/2)<.02,"Standard not planted in bed")
-				elseif p.Name=="Fire lily" then
-					flowers+=1
-				elseif p.Name=="Woven panel" then
-					assert(at.Y-p.Size.Y/2>41 and p.Material==Enum.Material.Fabric,"Banner too low")
-					panels+=1
-				end
+				local offset=soil.CFrame:PointToObjectSpace(at)
+				assert(math.abs(offset.X)<soil.Size.X/2 and math.abs(offset.Z)<soil.Size.Z/2,"Flower outside bed")
+				flowers+=1
 			end
 		end
 	end
-	for i=0,3 do
-		local hall=world["AcademyPavilion"..i]
-		for _,p in hall:GetChildren() do
-			if p.Name=="Court valance" or p.Name=="Gilt hem" or p.Name=="Festival rail" then
-				inspect(p)
-				assert(p.Position.Y-p.Size.Y/2>51,"Court banner encroaches on training")
-				if p.Name=="Court valance" then canopies+=1 end
-			end
-		end
-	end
-	assert(flags==20 and lines==14 and panels==10 and flowers==12 and beats==8 and canopies==20,
-		"Missing concert plaza details")
-	assert(count<=200,"Arrival decoration budget exceeded")
-	print("PASS festival sightlines, bed anchors, valances and nonphysical art budget",count)
+	assert(flowers==12 and beats==8 and count<=72,"Plaza detail or budget regression")
+	print("PASS plaza sightlines, planting and nonphysical art budget",count)
 end
 local forum=nexus.NexusForum
 for _,board in {forum.Header,forum.RankingBoard} do

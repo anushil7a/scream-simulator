@@ -215,7 +215,7 @@ local function driver(cap,face,tint,approach)
  -- The cylinder axis points along -Z. Draw the diaphragm on the outward
  -- end only and leave the edge clear of the exposed luminous surround.
  local paint=panel(cap,face>0 and Enum.NormalId.Left or Enum.NormalId.Right,96,96,"DriverFace")
- cap.DriverFace.MaxDistance=approach and 110 or 65
+ cap.DriverFace.MaxDistance=approach and 110 or 59
  brushed(circle(paint,.9,.9,paper,"VoiceCoil"),tint,51)
  circle(paint,.72,.72,midnight,"Surround")
  brushed(circle(paint,.49,.49,paper,"Dome"),trim,125)
@@ -241,7 +241,7 @@ end
 local function meterBank(cabinet,face,tint,reactive,rear)
  local name=reactive and "Marquee" or "SpeakerMeter"
  local meter=panel(cabinet,face,256,192,name)
- cabinet[name].MaxDistance=reactive and 160 or 90
+ cabinet[name].MaxDistance=reactive and 160 or 82
  -- Keep clear of the physical driver pair at every oblique angle.
  if rear then meter(.045,.09,.91,.86,ink) end
  for _,side in {-1,1} do
@@ -384,8 +384,8 @@ local hall=Layout.Hall
 box(arena,"ArenaFloor",hall.x,-1.5,hall.z,hall.width,3,hall.depth,deck,true,Enum.Material.Concrete)
 local edgeX,edgeZ=hall.width/2,hall.depth/2
 local routeTurn=Layout.HallEntry.z
-local stripeWidth,innerLane=2,18
-local outerLane=edgeX-30
+local stripeWidth,innerLane=2,Layout.InnerLane
+local outerLane=Layout.OuterLane
 local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
  box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
@@ -399,7 +399,7 @@ for _,side in ipairs({-1,1}) do
   -- Retain the desk opening and stage setback. Join the south leg to the entry.
   local startZ,endZ=-edgeZ+39,-11
   if z>0 then startZ,endZ=11,routeTurn-stripeWidth/2 end
-  box(arena,"CenterLane",side*innerLane,.035,(startZ+endZ)/2,stripeWidth,.06,endZ-startZ,routeBlue,false)
+  box(arena,"CenterLane",side*innerLane,.035,(startZ+endZ)/2,stripeWidth,.06,endZ-startZ,gold:Lerp(deck,.28),false)
   box(arena,"BayCrossing",side*(innerLane+outerLane)/2,.035,z,
    outerLane-innerLane-stripeWidth,.06,stripeWidth,routeBlue,false)
  end
@@ -797,6 +797,7 @@ for _,bay in ipairs(Layout.Bays) do
  -- records keep their full 67-stud diameter and original four layers.
  for i,radius in {48,Layout.OuterGroove} do
   local ring=Instance.new("Frame")
+  if radius==Layout.OuterGroove then ring.Name=("DuelRing_%d_%d"):format(bay.x,bay.z) end
   ring.AnchorPoint=Vector2.new(.5,.5)
   ring.BackgroundTransparency=1
   ring.Position=UDim2.fromOffset(hall.depth/2-bay.z,hall.width/2+bay.x)
@@ -823,6 +824,28 @@ for _,side in {-1,1} do
   tick.Parent=score
  end
 end
+-- Directional cuts printed into the deck. Gold points up the open axis,
+-- the two meter colours peel towards cover and blue leads back to spawn.
+-- World +X is canvas down and world -Z is canvas right.
+local function laneArrow(x,z,angle,tint,kind)
+ for _,side in {-1,1} do
+  local arm=Instance.new("Frame")
+  arm.Name=kind
+  arm.AnchorPoint=Vector2.new(.5,.5)
+  arm.Position=UDim2.fromOffset(hall.depth/2-z-side*3*math.sin(math.rad(angle)),
+    hall.width/2+x+side*3*math.cos(math.rad(angle)))
+  arm.Size=UDim2.fromOffset(9,2)
+  arm.Rotation=angle-side*45
+  arm.BorderSizePixel=0
+  arm.BackgroundColor3=tint
+  arm.Parent=score
+ end
+end
+for _,side in {-1,1} do
+ laneArrow(side*40,202,side*50,side<0 and violet or ice,"WingCut")
+ for _,z in {-126,124} do laneArrow(side*(outerLane+7),z,180,routeBlue,"HomeCut") end
+ laneArrow(0,Layout.CrossingZ*side,0,gold,"PushCut")
+end
 local bays={}
 for _,bay in ipairs(Layout.Bays) do
  local group=Instance.new("Model")
@@ -839,7 +862,7 @@ for _,bay in ipairs(Layout.Bays) do
  -- The top of these cylinders is +X. Leave the separate centre label
  -- clear and lay the grooves on a single occluded print on each record.
  local paint=panel(vinyl,Enum.NormalId.Right,320,320,"DeckGrooves")
- vinyl.DeckGrooves.MaxDistance=145
+ vinyl.DeckGrooves.MaxDistance=122
  vinyl.DeckGrooves.LightInfluence=.38
  local tint=bay.x<0 and violet or bay.x>0 and ice or amber
  for _,diameter in {.47,.51,.71,.76,.81,.92} do
@@ -854,7 +877,11 @@ for _,cover in ipairs(Layout.Speakers) do
   local d=(cover.x-bay.x)^2+(cover.z-bay.z)^2
   if not distance or d<distance then nearest,distance=bay,d end
  end
- speaker(bays[nearest],cover.x,cover.z,cover.z>=nearest.z and 1 or -1,cover,nearest.x~=0 and cover.width==16)
+ -- The flank's visible drivers point home so newcomers see both cover
+ -- choices on approach. The opposing bank faces the stage.
+ local face=cover.z>=nearest.z and 1 or -1
+ if cover.wing then face=math.sign(cover.z) end
+ speaker(bays[nearest],cover.x,cover.z,face,cover,nearest.x~=0 and cover.width==16)
 end
 
 -- The two entrance cabinets carry lighting booms over the first combat bay.

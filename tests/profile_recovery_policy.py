@@ -265,7 +265,7 @@ yieldWait=false;step(co);step(duplicate)
 check(write29 and back29.coins==100 and not duplicate29[2] and not A.Save(29,d,true),'Concurrent cached admission created duplicate or stale writer')
 -- Loading an unreadable value is not permission to initialize a new record.
 for i,raw in ipairs({'legacy payload',false,93,{schemaVersion='4'},{schemaVersion=4.1},{schemaVersion=-1},
-                     {schemaVersion=5,coins=340,extraOwned={token=true}}}) do
+                     {schemaVersion=6,coins=340,extraOwned={token=true}}}) do
  local id=50+i;local key='Player_'..id
  records[key]=raw
  local view,writable,warning=A.Load(id,true)
@@ -277,13 +277,13 @@ for i,raw in ipairs({'legacy payload',false,93,{schemaVersion='4'},{schemaVersio
 end
 -- A retry may observe a new schema even with the same lease token.
 local current=load(A,60)
-retryHook=function() records.Player_60.schemaVersion=5;records.Player_60.extraOwned={token=true} end
+retryHook=function() records.Player_60.schemaVersion=6;records.Player_60.extraOwned={token=true} end
 current.coins=700
 local published,reason=A.Save(60,current)
-check(not published and reason=='ownership' and records.Player_60.schemaVersion==5 and records.Player_60.extraOwned.token
+check(not published and reason=='ownership' and records.Player_60.schemaVersion==6 and records.Player_60.extraOwned.token
  and records.Player_60.coins==100,'Unknown schema overwritten on commit retry')
 check(not A.Save(60,current,true),'Rejected writer retained ownership')
-local upgraded={schemaVersion=5,coins=98}
+local upgraded={schemaVersion=6,coins=98}
 retryHook=function() records.Player_61=upgraded end
 local _,allowed=A.Load(61)
 check(not allowed and records.Player_61==upgraded,'Unknown schema overwritten on acquisition retry')
@@ -308,9 +308,48 @@ def run(payload,expected=None):
             result.check_returncode()
     finally:path.unlink()
 payload=setup.replace('__LEASE__',lease)+source+checks
+
+def mixed_writers(previous):
+    """Drive the v4 and v5 gates against one cloned store, including retries."""
+    old_loader = setup[setup.index('local function loadModule(job)'):].replace('loadModule(job)', 'oldModule(job)')
+    return setup.replace('__LEASE__',lease)+source+'\nend\n'+old_loader+previous+r'''
+end
+local old=oldModule('before')
+local city,hall=loadModule('city'),loadModule('hall')
+records.Player_70={schemaVersion=4,level=10,coins=91,legacyProgress={level=230,xp=19,sound='TinyAah'}}
+local prior,writable=old.Load(70)
+assert(writable and prior.schemaVersion==4 and old.Save(70,prior,true),'v4 control failed')
+local acquired,allowed=city.Load(70)
+assert(allowed and acquired.schemaVersion==5 and records.Player_70.schemaVersion==5,'Acquisition did not promote to v5')
+acquired.bossMastery={medals={typhon=true},weekly={typhon=true},week=42,crowns=7}
+acquired.journey={entry=true,route='Hold',success=true}
+assert(city.Save(70,acquired,true))
+local durable=records.Player_70
+local view,permit=old.Load(70,true)
+assert(not permit and records.Player_70==durable and not old.Save(70,view,true),'v4 re-acquired v5')
+local nextData,ok=hall.Load(70,true)
+assert(ok and nextData.coins==91 and nextData.legacyProgress.level==230)
+assert(nextData.bossMastery.crowns==7 and nextData.bossMastery.weekly.typhon)
+assert(nextData.journey.route=='Hold' and nextData.journey.success)
+nextData.journey.hall=true
+assert(hall.Save(70,nextData,true))
+local back,admitted=city.Load(70,true)
+assert(admitted and back.journey.hall and back.bossMastery.medals.typhon and city.Save(70,back,true))
+-- Even a stale commit with a matching token cannot project an upgraded record.
+local stale=old.Load(71)
+retryHook=function() records.Player_71.schemaVersion=5;records.Player_71.journey={route='Voice'} end
+assert(not old.Save(71,stale,true) and records.Player_71.journey.route=='Voice','v4 retry overwrote v5')
+print('PASS guarded v4 refusal, v5 City/Hall mastery and journey, stale commit rejection (simulated)')
+'''
+
 if __name__=='__main__':
     run(payload)
+    # Model an older ceiling offline. No Git dependency on the build machine.
+    previous=source.replace('local CURRENT_SCHEMA=5','local CURRENT_SCHEMA=4')
+    run(mixed_writers(previous))
     if '--negative-controls' in sys.argv:
+        run(mixed_writers(previous.replace('incompatible=not compatibleRecord(raw)','incompatible=false')),'v4 re-acquired v5')
+        run(mixed_writers(previous.replace('if not compatibleRecord(raw) then return nil end','-- missing ceiling')),'v4 retry overwrote v5')
         for old,new,expected in [
             ('incompatible=not compatibleRecord(raw)','incompatible=false','Unsupported record overwritten on acquire'),
             ('if not compatibleRecord(raw) then return nil end','-- no schema guard','Unknown schema overwritten on commit retry'),

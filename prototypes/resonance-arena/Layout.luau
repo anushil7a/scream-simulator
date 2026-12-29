@@ -8,6 +8,8 @@ local Layout={
  Hall=hall,
  ApproachZ=approachZ,
  GalleryZ=-40,
+ InnerLane=18,
+ OuterLane=halfWidth-30,
  CrossingZ=68,
  OuterGroove=54,
  Practice={x=0,z=halfDepth+172,width=72,depth=48,railHeight=12},
@@ -15,6 +17,7 @@ local Layout={
  Combat={minX=-halfWidth+2,maxX=halfWidth-2,minZ=-halfDepth+2,maxZ=halfDepth-2,minY=0,maxY=16},
  Apron={halfWidth=16,startZ=halfDepth-36},
  Desk={x=0,z=0,width=28,depth=8},
+ Duel={level=30,startOffset=12,countdown=5,duration=60,search=60,confirm=20,rematch=30},
  HallPortal={x=0,z=halfDepth-15},
  HallEntry={x=0,z=halfDepth-27},
  PracticePortal={x=0,z=halfDepth+189},
@@ -22,8 +25,8 @@ local Layout={
  Bays={},
 }
 Layout.Rally={x=hall.x,z=Layout.Apron.startZ-24}
-local function cover(x,z,width,height,depth)
- table.insert(Layout.Speakers,{x=x,z=z,width=width,height=height,depth=depth})
+local function cover(x,z,width,height,depth,wing)
+ table.insert(Layout.Speakers,{x=x,z=z,width=width,height=height,depth=depth,wing=wing})
 end
 -- Full-size cover from the original center bay. Four staggered cabinets per
 -- surrounding bay leave cross routes clear and give short beams useful cover.
@@ -33,7 +36,12 @@ for _,x in {-133,0,133} do
   table.insert(Layout.Bays,{x=x,z=z})
   for _,side in {-1,1} do
    for _,endSide in {-1,1} do
-    cover(x+side*53,z+endSide*42,16,12,7)
+    -- Inboard wing pairs sit a step past the gold stacks. Cut across
+    -- their backs for cover, then reverse the cut at the crossing.
+    local wing=x*side<0
+    local reach=wing and 63 or 53
+    local offset=wing and z==0 and 55 or 42
+    cover(x+side*reach,z+endSide*offset,16,12,7,wing)
     if x==0 and z==0 then cover(side*27,endSide*24,13,10,5) end
    end
   end
@@ -41,7 +49,9 @@ for _,x in {-133,0,133} do
 end
 for _,side in {-1,1} do
  cover(side*28,halfDepth-54,13,10,5)
- for _,z in {-86,86} do cover(side*(halfWidth-61),z,13,10,5) end
+ -- Guard the entrances to the two cross aisles. Neither blocks the
+ -- sightline down the short middle lanes or the long blue route home.
+ for _,z in {-83,83} do cover(side*65,z,13,10,5,true) end
 end
 function Layout.Contains(deck,position)
  return math.abs(position.X-deck.x)<=deck.width/2 and math.abs(position.Z-deck.z)<=deck.depth/2

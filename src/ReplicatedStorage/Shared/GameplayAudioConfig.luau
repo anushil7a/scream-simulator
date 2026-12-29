@@ -30,6 +30,7 @@ local Config = {
   BoardCruise = {Cooldown=2.5, Lifetime=.37, MicOptional=true, Gain=.26},
   Break = {AssetId = "", Cooldown = .12, Lifetime = .55, Spatial = true, MicOptional = true},
   BeamUnlock = {Cooldown = 1, Lifetime = 1.47, MicOptional = true},
+  SoundCheck = {Cooldown = 1, Lifetime = .34, MicOptional = true, Gain = .73},
   LevelUp = {AssetId = "", Cooldown = 1, Lifetime = .35, Spatial = false, MicOptional = true, Gain = .45},
   DailyClaim = {Cooldown = 1, Lifetime = .32, MicOptional = true, Gain = .35},
   HallEnter = {Cooldown = 1.25, Lifetime = .38, MicOptional = true, Gain = .85},
@@ -55,6 +56,7 @@ local Config = {
   Touchdown = {Asset = "rbxasset://sounds/action_jump_land.mp3", Speed = .97},
   Break = {Asset = "rbxasset://sounds/impact_explosion_03.mp3", Speed = 0.96},
   BeamUnlock = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = .9},
+  SoundCheck = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed=.83, Finish=1.26, Sweep=.11, Attack=.009, Release=.16},
   LevelUp = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.08, Finish=1.61, Sweep=.117, Attack=.01, Release=.16},
   DailyClaim = {Asset = "rbxasset://sounds/volume_slider.ogg", Speed = 1.06, Finish = 1.38, Sweep = .095, Attack=.014, Release = .18},
   HallEnter = {Asset = "rbxasset://sounds/action_jump_land.mp3", Speed = .72},
@@ -71,6 +73,7 @@ local Config = {
   BoardMount={Asset="rbxasset://sounds/volume_slider.ogg", Offset=.018, Speed=.64, Finish=1.52, Sweep=.16, Delay=.072, Attack=.018, Release=.22, Share=.29},
   BoardStow={Asset="rbxasset://sounds/action_jump_land.mp3", Offset=.031, Speed=1.12, Finish=.88, Sweep=.14, Delay=.086, Attack=.008, Release=.13, Share=.43},
   Receipt={Asset="rbxasset://sounds/volume_slider.ogg", Offset=.023, Speed=1.34, Finish=1.52, Sweep=.12, Delay=.078, Attack=.012, Release=.16, Share=.39},
+  SoundCheck={Asset="rbxasset://sounds/volume_slider.ogg", Offset=.022, Speed=1.52, Finish=1.71, Sweep=.085, Delay=.108, Attack=.009, Release=.14, Share=.41},
   DailyClaim={Asset="rbxasset://sounds/volume_slider.ogg", Offset=.016, Speed=1.52, Finish=1.82, Sweep=.13, Delay=.086, Attack=.013, Release=.14, Share=.40},
  },
 }

@@ -956,7 +956,7 @@ cases = [
 
     (' if selection.id=="crowd" then return "Hit 3 NPCs in one beam","3 NPCs" end', '',
      'Active crowd arrival lacks its interaction'),
-    (' if academy.trainingWarning then return short and "MOVE OR DODGE" or "Move or dodge" end', '',
+    (' if academy.trainingWarning then return academy.trainingDrill or (short and "MOVE OR DODGE" or "Move or dodge") end', '',
      'Regular guide did not reflect automatic beam availability: Move or dodge'),
     ('if cue then return progress,nil,cue end', 'if false then return progress,nil,cue end',
      'Compact Garden arrival hid the Water prompt cue'),

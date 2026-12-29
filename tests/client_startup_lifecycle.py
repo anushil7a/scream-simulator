@@ -122,6 +122,8 @@ end
 -- Both UI helpers live under the existing GUI. Use the production factory
 -- and its actual Activated callback so teardown checks include the HUD control.
 local styled,foldButton,afterFoldTeardown={},nil,nil
+scriptParent.SoundCheckView=object("SoundCheckView",scriptParent)
+modules.SoundCheckView={Destroy=function()end}
 scriptParent.FestivalButtons=object("FestivalButtons",scriptParent)
 modules.FestivalButtons={Style=function(b)
  assert(b.ClassName=="TextButton" and not b.dead,"Unexpected button style target")
@@ -310,6 +312,7 @@ if __name__=='__main__':
    insert=expected.index('require:VoiceReactor')+1
    expected[insert:insert]=[label for n in ('SoccerGuide','AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher','MenuFeedback','FestivalMenu','QuickSlots','GearPreview') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
    insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:Shared/RouteEmblems','require:RouteEmblems','wait:PlayerScripts/BeamCollection','require:BeamCollection','wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
+   insert=expected.index('require:BeamCollection')+1;expected[insert:insert]=['wait:PlayerScripts/SoundCheckView','require:SoundCheckView']
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
    insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
   assert [name for _,name in boundaries]==expected,'Startup dependency boundary coverage changed'

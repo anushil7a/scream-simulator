@@ -112,8 +112,12 @@ return function(parent)
 			local rib = face*CFrame.new(side*9,10.45,rear+.72)*CFrame.Angles(math.rad(-23),0,0)
 			piece(gallery,"Bronze cantilever rib",v(.8,6.45,1.05),rib,bronze,Enum.Material.Metal,false)
 		end
-		piece(gallery,"Broadcast standard",v(.45,15,.45),face*CFrame.new(9,12.6,rear+1),bronze,Enum.Material.Metal,true)
-		piece(gallery,"Woven pennant",v(4.5,3,.16),face*CFrame.new(6.53,18.4,rear+1),accent,Enum.Material.Fabric,false)
+		-- Keep the original solid support. A hooded stadium light faces the field.
+		local mast=face*CFrame.new(9,12.6,rear+1)
+		piece(gallery,"Floodlight mast",v(.45,15,.45),mast,bronze,Enum.Material.Metal,true)
+		local head=mast*CFrame.new(0,7.82,0)*CFrame.Angles(math.rad(-22),0,0)
+		piece(gallery,"Floodlight hood",v(3.2,1.28,1.14),head,ink,Enum.Material.Metal,false)
+		piece(gallery,"Floodlight lens",v(2.83,.91,.09),head*CFrame.new(0,0,-.59),ivory,Enum.Material.SmoothPlastic,false)
 
 		-- The same stand number faces the seats and the approach.
 		local board=piece(gallery,"Gallery crest",v(6,3.28,.42),face*CFrame.new(0,12.65,rear-4.38),ink,Enum.Material.Metal,false)

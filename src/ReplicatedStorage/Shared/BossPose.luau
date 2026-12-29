@@ -96,10 +96,11 @@ local actions={
   tell={body={8,14,2},armL={78,11,-22},armR={16,-14,19},flame={0,0,-8,0,.13,0}},
   hit={body={-12,-18,-3},armL={35,18,-15},armR={62,21,18},flame={0,0,10,0,.2,-.08}}},
  Riptide={id="leviathan",
-  tell={body={8,-14,3},armL={21,-14,-18},armR={68,18,21},sirens={9,0,0}},
+  -- Draw the entire cutlass up outside the tricorn before the crossing cut.
+  tell={body={8,-14,3},armL={109,-8,-28},armR={68,18,21},sirens={9,0,0}},
   hit={body={-9,14,-3},armL={37,31,-17},armR={30,-27,12},sirens={-7,0,0,0,0,.08}}},
  EclipseChord={id="conductor",
-  tell={body={6,15,4},armL={74,12,-17},armR={94,-14,24}},
+  tell={body={11,15,4,0,.064,0},armL={74,12,-17},armR={94,-14,24}},
   hit={body={-15,-14,-4},armL={17,-12,-31},armR={45,18,23}}},
  PendulumSweep={id="metronome",
   tell={body={5,15,-5},armL={-24,-35,-15},armR={23,0,11},pendulum={0,0,-38}},
@@ -148,6 +149,49 @@ local actions={
   -- Lean over the committed lane and sweep at avatar height with the feet planted.
   hit={body={-46,21,-5},armL={-14,0,-19},armR={-14,34,8}}},
 }
+-- Countermovement before the tell and a trailing gesture after impact.
+-- Each row describes the *additional* swing at the shoulder/hip, in degrees.
+-- A windup never plays a hit key, even if its deadline passes over the network.
+-- Keep the lead and counterweight opposite so the silhouette reads from behind.
+local phrasing={
+ [actions.Syncopation]={
+  load={armL={37,0,-6},armR={-15,0,9},pendulum={0,0,-38}},
+  settle={armR={-9,0,9},pendulum={0,0,24}}},
+ [actions.PendulumSweep]={load={armR={25,0,10},armL={8,20,-14}},settle={armR={14,0,2}}},
+ [actions.ResonanceKick]={load={armL={18,-8,-20},armR={14,6,12}},settle={armL={12,0,-7}}},
+ [actions.GoldenFan]={
+  load={armL={-12,10,-19},armR={31,-8,-5}},
+  settle={armR={15,8,-4},armL={-6,4,-4}}},
+ [actions.AnthemLanes]={load={armR={21,-11,9}},settle={armR={13,0,0}}},
+ [actions.TridentThrust]={load={armR={18,7,17}},settle={armR={-7,9,2}}},
+ [actions.QuarryBreak]={
+  load={armL={26,0,-13},armR={-21,0,0},body={0,-12,0}},
+  settle={armL={14,0,-5},armR={-8,0,7}}},
+ [actions.FaultLine]={load={armL={-12,0,-10},armR={-12,0,10}},settle={armL={14,0,4},armR={14,0,-4}}},
+ [actions.WooferSlam]={load={armL={17,0,-7},armR={17,0,7}},settle={armL={4,0,-2},armR={4,0,2}}},
+ -- A right-hand pickup, then raise the opposite mallet for the marching roll.
+ [actions.DrumRoll]={
+  load={armR={68,0,9},armL={-29,0,-4},body={0,11,6}},
+  settle={armL={20,0,-7},armR={-19,0,6}}},
+ [actions.TremorCross]={load={armL={18,10,-11},armR={18,-10,11}},settle={armL={8,0,-7},armR={8,0,7}}},
+ [actions.TremorSlam]={load={armL={-20,0,-19},armR={-20,0,19}},settle={armL={8,0,-4},armR={8,0,4}}},
+ [actions.CinderTrail]={
+  load={armR={47,15,13},armL={-16,0,-10},body={0,-17,-5}},
+  settle={armR={-14,-9,12},armL={13,0,-3}}},
+ [actions.OrganFlames]={load={armL={31,-18,-9},armR={-15,0,0}},settle={armL={9,0,-8}}},
+ [actions.Backdraft]={load={armL={26,10,-11},armR={14,0,11}},settle={armR={19,0,7}}},
+ [actions.Riptide]={
+  load={armL={-17,-14,-21},armR={31,0,14},body={0,13,3}},
+  settle={armL={8,13,-12},armR={17,0,4}}},
+ [actions.CutlassBroadside]={load={armR={38,0,17}},settle={armR={12,0,10}}},
+ [actions.TwinSirens]={load={armL={29,0,-16},armR={-16,0,14}},settle={armL={12,0,-6}}},
+ -- Turn the baton with the glove, sweeping out before the raised downbeat.
+ [actions.EclipseChord]={
+  load={body={-5,-14,-4},armL={-26,0,-13},armR={16,-31,22}},
+  settle={armR={14,18,7},armL={15,-7,-4}}},
+ [actions.BatonSweep]={load={armL={41,0,-8},armR={-12,13,3}},settle={armL={18,0,-6}}},
+ [actions.BellCascade]={load={armL={-25,0,-9},armR={30,0,11}},settle={armL={19,0,-8},armR={-9,0,7}}},
+}
 local radians=math.pi/180
 local zero={0,0,0}
 local function ease(x)
@@ -166,6 +210,10 @@ local function gather(fraction)
  local phase=(fraction-.72)/.28
  return 16*phase*phase*(1-phase)*(1-phase)
 end
+local function pickup(fraction)
+ if fraction<=0 or fraction>=.68 then return 0 end
+ return ease(1-math.abs(fraction-.34)/.34)
+end
 local function attackTimes(state,now,stateAt,attack,recovery)
  local age=finite(stateAt) and math.max(0,now-stateAt) or 1
  if state=="Windup" then
@@ -177,7 +225,7 @@ local function attackTimes(state,now,stateAt,attack,recovery)
    -- A new state may arrive before all of its attributes replicate. Don't apply an old cast.
    if math.abs(stateAt-attack.startAt)>.15 then return age,0,0 end
    local fraction=(now-attack.startAt)/(attack.attackAt-attack.startAt)
-   return age,ease(fraction/.72),0,gather(fraction)
+   return age,ease(fraction/.72),0,gather(fraction),pickup(fraction)
   end
   return age,progress,0
  end
@@ -197,7 +245,7 @@ local function attackTimes(state,now,stateAt,attack,recovery)
    local settle=1-ease((elapsed-drive)/(duration-drive))
    return age,(1-follow)*settle,follow*settle
   end
-  local prepared,draw=1,0
+  local prepared,draw,lead=1,0,0
   if timed and finite(stateAt) then
    -- When Recovery arrives alone, hold the pose observed at the transition
    -- briefly, then relax from that pose even if the new epoch never arrives.
@@ -208,9 +256,10 @@ local function attackTimes(state,now,stateAt,attack,recovery)
    local fraction=(preparedAt-attack.startAt)/(attack.attackAt-attack.startAt)
    prepared=ease(fraction/.72)
    draw=gather(fraction)
+   lead=pickup(fraction)
   end
   local relax=1-ease(age/math.min(duration,.32))
-  return age,prepared*relax,0,draw*relax
+  return age,prepared*relax,0,draw*relax,lead*relax
  end
  return age,0,0
 end
@@ -256,13 +305,25 @@ local function mantle(id,side,now,gait,tell,hit,draw,idle,scale)
  end
  return around(side*.82*scale,5.7*scale,1.6*scale,pitch,-side*yaw,side*roll)
 end
-local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
+local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw,lead)
  draw=draw or 0
  local trident=group=="trident"
  if trident then group=left end
  local a=action.tell[group] or zero
  local b=action.hit[group] or zero
  local rx,ry,rz=(a[1]*tell+b[1]*hit)*radians,(a[2]*tell+b[2]*hit)*radians,(a[3]*tell+b[3]*hit)*radians
+ local phrase=phrasing[action]
+ if phrase then
+  local offset,weight
+  if lead and lead>0 then
+   offset=phrase.load[group];weight=lead
+  elseif tell==0 and hit>0 and hit<1 then
+   offset=phrase.settle[group];weight=16*hit*hit*(1-hit)*(1-hit)
+  end
+  if offset then
+   rx+=offset[1]*weight*radians;ry+=offset[2]*weight*radians;rz+=offset[3]*weight*radians
+  end
+ end
  local x=((a[4] or 0)*tell+(b[4] or 0)*hit)*scale
  local y=((a[5] or 0)*tell+(b[5] or 0)*hit)*scale
  local z=((a[6] or 0)*tell+(b[6] or 0)*hit)*scale
@@ -425,8 +486,11 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
   local bellY=7.8-(row-1)*1.45
   local chord=action==actions.BellCascade or action==actions.EclipseChord
   local clearance=not chord and row==3 and hit*.5 or 0
+  -- Pull the orbit behind the raised baton, then let the brass drift
+  -- forward again after the stroke. Never animate the clapper separately.
+  local retreat=.38*tell+.22*(lead or 0)+.16*hit
   return CFrame.new(s*(tell*(chord and .44 or .09)+hit*.12+clearance)*scale,
-   (.11*math.sin(now*2.2+index*.85)*idle+tell*(chord and .44+(3-row)*.11 or .15)-hit*.17)*scale,0)
+   (.11*math.sin(now*2.2+index*.85)*idle+tell*(chord and .44+(3-row)*.11 or .15)-hit*.17)*scale,retreat*scale)
    *around(s*bellX*scale,bellY*scale,.3*scale,0,0,
     .11*math.sin(now*2.2+index*.85)*idle+s*(tell*.24-hit*.33))
  end
@@ -435,8 +499,8 @@ end
 -- Preserve the outgoing gait in rig space. Both renderer and contact tests
 -- reconstruct this from replicated clocks, including for a late observer.
 -- Never interpolate the committed root heading or postpone the warning.
-local function approach(id,actor,group,now,state,stateAt,age,tell,hit,scale,action,draw,attack)
- local pose=sample(id,actor,group,now,state,age,tell,hit,scale,action,draw)
+local function approach(id,actor,group,now,state,stateAt,age,tell,hit,scale,action,draw,attack,lead)
+ local pose=sample(id,actor,group,now,state,age,tell,hit,scale,action,draw,lead)
  if not attack or (state~="Windup" and state~="Recovery") then return pose end
  local from,start=attack.approachAt,attack.startAt
  if not finite(from) or not finite(start) or from>start or not finite(stateAt)
@@ -454,11 +518,11 @@ function Motion.Pose(id,group,now,state,age,scale,reduced,attack)
  local actor=actors[id]
  if reduced or state=="Defeated" or not actor then return CFrame.identity end
  local sAt=now-age
- local _,tell,hit,draw=attackTimes(state,now,sAt,attack)
+ local _,tell,hit,draw,lead=attackTimes(state,now,sAt,attack)
  local action=choose(id,actor,attack and attack.style)
- local pose=approach(id,actor,group,now,state,sAt,age,tell,hit,scale,action,draw,attack)
+ local pose=approach(id,actor,group,now,state,sAt,age,tell,hit,scale,action,draw,attack,lead)
  if group=="body" or group=="legL" or group=="legR" then return pose end
- return approach(id,actor,"body",now,state,sAt,age,tell,hit,scale,action,draw,attack)*pose
+ return approach(id,actor,"body",now,state,sAt,age,tell,hit,scale,action,draw,attack,lead)*pose
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
@@ -520,15 +584,15 @@ function Motion.new(model,id,center,scale,bulkMove)
    self.recovery=nil
   end
   if state~="Windup" then self.windupStart,self.windupAt=nil,nil end
-  local age,tell,hit,draw=attackTimes(poseState,now,stateAt,attack,self.recovery)
+  local age,tell,hit,draw,lead=attackTimes(poseState,now,stateAt,attack,self.recovery)
   local action=choose(self.id,actor,attack and attack.style)
-  local body=quiet and CFrame.identity or approach(self.id,actor,"body",now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack)
+  local body=quiet and CFrame.identity or approach(self.id,actor,"body",now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack,lead)
   local parts,frames=self.parts,self.frames
   local lastGroupFrames,pendingGroupFrames=self.lastGroupFrames,self.pendingGroupFrames
   table.clear(parts);table.clear(frames)
   table.clear(pendingGroupFrames)
   for key,entries in pairs(self.groups) do
-   local pose=key=="body" and body or quiet and CFrame.identity or approach(self.id,actor,key,now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack)
+   local pose=key=="body" and body or quiet and CFrame.identity or approach(self.id,actor,key,now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack,lead)
    if not quiet and key~="body" and key~="legL" and key~="legR" then pose=body*pose end
    local world=self.frame*pose
    -- Skip exact repeats without reducing the sampling rate or blending time.

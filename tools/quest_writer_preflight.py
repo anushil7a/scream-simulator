@@ -151,7 +151,7 @@ def main():
                           'observedAtUtc': inventory['observedAtUtc'],
                           'limits': release_gate()['limits']}, indent=2))
         if not all(row['compatibleInSimulation'] for row in results):
-            raise ValueError('At least one declared writer loses candidate quest or gear state')
+            raise ValueError('At least one declared writer cannot safely round-trip v5 quests, gear, mastery or journey state')
         print('PASS declared-writer simulation only. Reverify actual serving/drain/rollback evidence before release; this is not publication approval.')
         return 0
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:

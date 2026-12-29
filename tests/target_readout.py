@@ -966,7 +966,7 @@ if '--negative-controls' in sys.argv:
     for old,new,expected in [
         ('or movement or voiceStatus','or movement','Unavailable mic left an in-range fighter ready'),
         ('and not movement and not voiceStatus','and not movement','Unavailable mic left an in-range fighter ready'),
-        ('incoming and "MOVE OR DODGE" or ', '', 'Incoming strike left the aimed fighter looking ready'),
+        ('incoming and (academy.trainingDrill or "MOVE OR DODGE") or ', '', 'Incoming strike left the aimed fighter looking ready'),
         ('local available=not incoming and not outsidePad', 'local available=not outsidePad', 'Incoming strike left the aimed fighter looking ready'),
         ('local incoming=training and academy.trainingWarning', 'local incoming=academy.trainingWarning', 'Warning changed the ordinary resident card'),
         ('and not trainingShielded and not movement\n local status=incoming', 'and not trainingShielded\n local status=incoming', 'Warning urged another dodge while rolling'),

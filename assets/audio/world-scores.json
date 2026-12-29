@@ -1,0 +1,30 @@
+{
+  "origin": "Project-original instrumentals, documented by the development kit in Dec27.md, Music and sales. Edited local masters with aligned crossfades, copied byte-for-byte from the kit.",
+  "scope": "Scream Beam Simulator. Master checksums identify the supplied local files. They do not establish Roblox moderation or experience access. Never redistribute Roblox client sounds.",
+  "format": "48 kHz stereo PCM16, full-file loop",
+  "meter": "FFmpeg ebur128, integrated LUFS and true peak dBFS before playback gains",
+  "scores": {
+    "Overworld": {
+      "source": "music-64s-708e579bf854.wav",
+      "master": "Overworld.wav",
+      "sha256": "ceed0849a25f07d9fa7f78cbcf423eaece556afa00472a354708389295a0bb7e",
+      "preview": "Overworld.mp3",
+      "seconds": 42.666708,
+      "integrated": -21.9,
+      "truePeak": -6.5,
+      "identity": "Electric piano, plucked replies and soft hand percussion",
+      "fallback": "The existing Creator Store guitar loop"
+    },
+    "Hall": {
+      "source": "music-64s-3a7d0a4dc14e.wav",
+      "master": "Hall.wav",
+      "sha256": "2d25c53d6435b5ece3f3ebb1de1fccaa1abbe0b74ae5d5fde344dd6f39dd7611",
+      "preview": "Hall.mp3",
+      "seconds": 55.969687,
+      "integrated": -22.6,
+      "truePeak": -5.8,
+      "identity": "Low strings, brass replies and dry percussion",
+      "fallback": "Reduced 56-second playback of the bass, reply and offbeat contour using three looped regions from bundled client effects. No remote fetch."
+    }
+  }
+}

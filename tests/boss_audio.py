@@ -631,7 +631,8 @@ local function scenario(hall,cancelAt)
  local destroy,poll
  local loaded,started,cleaned,scans=0,0,0,0
  local config={ResonanceLayout=hall and {} or nil}
- local player={GetAttribute=function()return false end}
+ local player={GetAttribute=function(self,name)return self[name] end}
+ local duck,suppress
  local function cancel(name) if cancelAt==name then destroy() end end
  local deps={WaitForChild=function(_,name) cancel(name);return name end}
  local script={Parent=deps,Destroying={Connect=function(_,f)destroy=f end}}
@@ -652,7 +653,7 @@ local function scenario(hall,cancelAt)
   assert(name=='BossAudio')
   return {new=function(p)
    assert(p==player);started+=1
-   return {SetEnabled=noop,SetContext=noop,Step=noop,Clear=noop,Destroy=function()cleaned+=1 end}
+   return {SetEnabled=noop,SetContext=function(_,voice,muted)duck,suppress=voice,muted end,Step=noop,Clear=noop,Destroy=function()cleaned+=1 end}
   end}
  end
  local function start()
@@ -666,6 +667,15 @@ listener_checks=r'''
   assert(started==1 and poll,'Overworld did not start boss audio')
   poll(.05)
   assert(scans==1,'Overworld stopped checking boss encounters')
+  assert(suppress,'Unknown calibration should mute boss audio')
+  player.BossAudioEnabled=true;player.BossAudioSuppressed=false
+  player.BossAudioVoiceActive=true;player.MusicVoiceActive=false
+  poll(.05);assert(duck and not suppress,'No-mic spectator mix lost its quiet level')
+  player.BossCombatHint='Dodge';poll(.05);assert(not duck,'No-mic target lost personal warning')
+  player.MusicVoiceActive=true;poll(.05);assert(duck,'Personal warning bypassed voice duck')
+  player.MusicVoiceActive=false;player.BossCombatHint=nil
+  poll(.20);assert(not duck,'Impact lost priority')
+  poll(.24);assert(duck,'Failed to return to spectator mix')
  end
  destroy()
  assert(not poll and cleaned==started,'Boss listener leaked on teardown')
@@ -683,8 +693,8 @@ if '--negative-controls' in sys.argv:
 client=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 a=client.index('local function cueContext()');b=client.index('local function playGameplayCue(',a)
 run(r'''
-local attrs={};local writes=0;local p={SetAttribute=function(_,k,v)attrs[k]=v;writes+=1 end}
-local calibrating,micUnavailable;local gameplayAudio={enabled=true,SetContext=function(_,voice,suppressed,unavailable)calibrating=suppressed;micUnavailable=unavailable end}
+local attrs={};local writes=0;local p={SetAttribute=function(_,k,v)attrs[k]=v;writes+=1 end,GetAttribute=function(_,k)return attrs[k]end}
+local calibrating,micUnavailable,underTell;local gameplayAudio={enabled=true,SetContext=function(_,voice,suppressed,unavailable,warning)calibrating=suppressed;micUnavailable=unavailable;underTell=warning end}
 local mic={ready=false,power=0}
 ''' +client[a:b]+r'''
 cueContext();assert(writes==4 and attrs.MusicVoiceActive==false and attrs.BossAudioEnabled and attrs.BossAudioVoiceActive and attrs.BossAudioSuppressed==false,'No-mic listener missing quiet cues')
@@ -693,6 +703,8 @@ cueContext();assert(writes==4,'Unchanged frame rewrote attributes')
 mic.phase='quiet';cueContext();assert(attrs.BossAudioSuppressed and writes==5 and calibrating,'Calibration not silent')
 mic.phase=nil;mic.ready=true;cueContext();assert(not attrs.BossAudioVoiceActive and not attrs.BossAudioSuppressed and not calibrating and not micUnavailable,'Ready quiet mix stale')
 mic.power=.5;cueContext();assert(attrs.MusicVoiceActive,'Actual speech did not duck music')
+attrs.BossCombatHint='Step aside';cueContext();assert(underTell,'Missing gameplay cue warning flag')
 gameplayAudio.enabled=false;cueContext();assert(attrs.BossAudioEnabled==false,'Gameplay mute not forwarded')
+assert(not underTell,'Disabled effects kept cue warning')
 print('PASS actual boss preference no-mic/calibration/mute/change-only attribute checks')
 ''')

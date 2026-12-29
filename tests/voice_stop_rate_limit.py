@@ -230,7 +230,7 @@ if __name__=='__main__':
    print('PASS negative control:',label)
   hall_gate='if context and Config.ResonanceLayout and not Config.InArena(context.position) then context=nil end'
   assert current.count(hall_gate)==1
-  pulse='local _,_,ended=sustained.Pulse(s.sustained,now,arg,sustainedContext(p,s,now))'
+  pulse='local _,_,ended=sustained.Pulse(s.sustained,now,arg,sustainedContext(p,s,now,verb=="HoldPulse"))'
   assert current.count(pulse)==1
   for old,new,expected in (
    (hall_gate,'','Hall apron begin consumed the cast'),

@@ -71,7 +71,7 @@ list.ScrollingDirection=Enum.ScrollingDirection.Y
 local layout=Instance.new("UIListLayout")
 layout.SortOrder=Enum.SortOrder.LayoutOrder;layout.Padding=UDim.new(0,8);layout.Parent=list
 local opener=Instance.new("BindableEvent");opener.Name="OpenParty"
-local view,confirmation
+local view,confirmation,showMedals
 local revision=0
 local clocks={}
 local hint,feedback,feedbackUntil
@@ -156,12 +156,38 @@ local function active(request,incoming)
  end
  return true
 end
+local choosing,following=false,nil
+local function ballot()
+ if not view or not view.rally or view.rally.expiresAt<=workspace:GetServerTimeNow() then return end
+ local mine,ready=nil,0
+ for _,member in ipairs(view.members) do
+  if member.userId~=me.UserId and not visible(member.userId) then return end
+  if member.userId==me.UserId then mine=member end
+  if member.reply=="Ready" then ready+=1 end
+ end
+ for _,boss in ipairs(view.destinations or {}) do
+  if mine and boss.id==view.rally.boss then return view.rally,boss,mine,ready end
+ end
+end
 local function counters()
  local count=0
  if view then
   for _,request in ipairs(view.incoming) do if active(request,true) then count+=1 end end
  end
  if playerGui:GetAttribute("PartyInviteCount")~=count then playerGui:SetAttribute("PartyInviteCount",count) end
+ local vote,boss,mine=ballot()
+ if following and (not vote or following~=vote.id or mine.reply=="Pass") then
+  following=nil
+  playerGui:SetAttribute("PartyGuide",nil)
+ end
+ local signal=vote and mine.reply=="Waiting" and view.leaderId~=me.UserId and boss.name or nil
+ if playerGui:GetAttribute("RallyRequest")~=signal then playerGui:SetAttribute("RallyRequest",signal) end
+ if vote or not view or #view.members<2 then choosing=false end
+end
+local function reward(entry,level)
+ local lock=math.ceil((entry.lock or 0)-workspace:GetServerTimeNow())
+ if not entry.eligible then return "Needs Lv "..level end
+ return lock>0 and ("Locked "..lock.."s") or "Eligible"
 end
 local function draw(message)
  if not screen.Enabled then return end
@@ -210,6 +236,68 @@ local function draw(message)
   local holder=row("Heading",24);holder.BackgroundTransparency=1
   label(holder,"Section",text,UDim2.new(1,-8,1,0),offset(4,0),13,color,true)
  end
+ local function medalButton()
+  local holder=row("MedalBook",60)
+  local page=view.mastery
+  local text=showMedals and "Back to party" or "Boss mastery  ·  "..page.earned.."/7  ·  Week "..page.completed.."/3"
+  local b=button(holder,"ShowMedals",text,124,offset(8,8),blue,white,function()
+   showMedals=not showMedals
+   list.CanvasPosition=Vector2.zero
+   draw()
+   focus(list:FindFirstChild("ShowMedals",true))
+  end)
+  b.Size=UDim2.new(1,-16,0,44)
+ end
+ if showMedals and view.mastery then
+  local page=view.mastery
+  title.Text=width<352 and "MEDALS" or "BOSS MASTERY"
+  capacity.Text=page.earned.."/7 medals"
+  toggle.Visible=false
+  for _,seat in ipairs(seats) do seat.Visible=false end
+  medalButton()
+  local summary=row("WeeklyTrio",narrow and 126 or 94)
+  label(summary,"Crown","WEEKLY TRIO   "..page.completed.."/3    ·    "..page.crowns.." crowns",
+   UDim2.new(1,-20,0,24),offset(10,6),14,gold,true)
+  local rules="Clear the marked attack, then hit the boss with your next cast. Meet its level and deal 5% damage. Earn all three weekly marks for a crown."
+  local details=label(summary,"HowTo",rules,UDim2.new(1,-20,1,-38),offset(10,30),13,white,false)
+  details.TextWrapped=true;summary.Selectable=true
+  for _,weekly in ipairs({true,false}) do
+   heading(weekly and "THIS WEEK" or "COLLECTION",weekly and gold or mint)
+   for _,dest in ipairs(view.destinations) do
+    local slot=page.slots[dest.id]
+    if not slot or (slot.weekly==true)~=weekly then continue end
+    local holder=row("Medal"..dest.id,narrow and 104 or 80)
+    holder.Selectable=true
+    local x=12
+    local accent=slot.done and gold or slot.earned and mint or blue
+    local medal=box(holder,"Facet",offset(24,24),offset(x+5,20),accent,4)
+    medal.Rotation=45
+    local core=box(medal,"Inset",offset(16,16),offset(4,4),navy,3)
+    if slot.earned then box(core,"Gem",offset(8,8),offset(4,4),accent,2) end
+    label(holder,"Title",slot.title,UDim2.new(1,-62,0,22),offset(54,6),15,slot.earned and accent or white,true)
+    local progress=slot.done and "Weekly clear" or slot.earned and "Earned" or "Unclaimed"
+    label(holder,"Boss",dest.name.."  ·  Lv "..dest.level.."  ·  "..progress,UDim2.new(1,-62,0,20),offset(54,28),12,soft,true)
+    local help=label(holder,"Drill",slot.hint,UDim2.new(1,-24,1,-52),offset(12,46),13,white,false)
+    help.TextWrapped=true
+   end
+  end
+  local function countdown()
+   local remaining=page.endsAt-workspace:GetServerTimeNow()
+   if remaining<=0 then
+    if (page.retryAt or 0)<=os.clock() then page.retryAt=os.clock()+3;remote:FireServer("Sync") end
+    hint="Updating weekly trio…"
+   else
+    hint=page.practice and "Practice · test sessions do not earn medals."
+     or string.format("%s  ·  New trio in %dd %dh %dm",page.temporary and "Medals won't save" or "Cosmetic only",
+      remaining//86400,(remaining//3600)%24,(remaining//60)%60)
+   end
+   return true
+  end
+  countdown();table.insert(clocks,countdown)
+  feedback=nil;refreshStatus();list.CanvasPosition=scroll
+  if target then focus(list:FindFirstChild(target,true)) end
+  return
+ end
  local function terms()
   local notice=row("PartyRules",narrow and 104 or 64)
   local rules="Boss rewards require the listed level and 5% damage.\nFor PvP, leave the party and exit the zone first."
@@ -227,6 +315,17 @@ local function draw(message)
   if entry.userId==me.UserId then name="You" end
   label(holder,"Name",name,UDim2.new(1,-26-space,0,23),offset(16,10),16,white,true)
   local sub=label(holder,"Account",role.."  ·  @"..entry.name,UDim2.new(1,-26-space,0,19),offset(16,33),13,soft,false)
+  if entry.reply then
+   local vote,boss=ballot()
+   if vote then
+    local function showReply()
+     sub.Text=entry.reply.."  ·  "..reward(entry,boss.level)
+     sub.TextColor3=entry.reply=="Ready" and mint or soft
+     return true
+    end
+    showReply();table.insert(clocks,showReply)
+   end
+  end
   if request then
    local function countdown()
     local remaining=math.ceil(request.expiresAt-workspace:GetServerTimeNow())
@@ -272,6 +371,65 @@ local function draw(message)
     roster.TextWrapped=true;preview.Selectable=true
    end
    person(invite,"Incoming",{{"decline",invite.id,"Decline"},{"accept",invite.id,"Join",mint}},invite)
+  end
+ end
+ local vote,boss,mine,ready=ballot()
+ if vote then
+  local holder=row("Rally",116)
+  local titleLine=label(holder,"Destination",boss.name.."  ·  Lv "..boss.level,UDim2.new(1,leader and -104 or -20,0,24),offset(10,5),16,gold,true)
+  local detail=label(holder,"RallyTime","",titleLine.Size,offset(10,28),13,soft,false)
+  local function countdown()
+   local remaining=math.ceil(vote.expiresAt-workspace:GetServerTimeNow())
+   detail.Text=ready.."/"..members.." ready  ·  "..remaining.."s"
+   return remaining>0
+  end
+  countdown();table.insert(clocks,countdown)
+  if leader then
+   button(holder,"EndRally","End rally",82,UDim2.new(1,-90,0,8),blue,white,function(b)send(b,"endVote",vote.id)end)
+  end
+  local w=math.floor((width-58)/3)
+  local function action(index,name,text,tint,callback)
+   button(holder,name,text,w,offset(8+(w+8)*(index-1),62),tint,tint==blue and white or navy,function(b)
+    if revision==version and ballot()==vote then callback(b) end
+   end)
+  end
+  local isReady=mine.reply=="Ready"
+  local declined=mine.reply=="Pass"
+  action(1,"RallyGuide",declined and "Rejoin" or "Follow",mint,function(b)
+   if declined then send(b,"wait",vote.id);return end
+   following=vote.id
+   playerGui:SetAttribute("PartyGuide",boss.id)
+   playerGui:SetAttribute("PartyGuidePress",revision)
+   close()
+  end)
+  action(2,"RallyReady",isReady and "Unready" or "Ready",isReady and blue or gold,function(b)
+   send(b,isReady and "wait" or "ready",vote.id)
+  end)
+  action(3,"RallyPass",declined and "Passed" or "Decline",declined and rose or blue,function(b)
+   if not declined then send(b,"pass",vote.id) end
+  end)
+  hint="Follow sets a guide. Ready signals your party. No teleport."
+ elseif leader and members>1 and view.destinations and #view.destinations>0 then
+  local holder=row("Proposals",60)
+  local choose=button(holder,"ChooseBoss",choosing and "Close boss list" or "Propose a boss",124,offset(8,8),mint,navy,function()
+   choosing=not choosing;draw()
+  end)
+  choose.Size=UDim2.new(1,-16,0,44)
+  if choosing then
+   for _,dest in ipairs(view.destinations) do
+    local item=row("Boss"..dest.id,62)
+    label(item,"Boss",dest.name.."  ·  Lv "..dest.level,UDim2.new(1,-108,0,22),offset(10,8),14,white,true)
+    local state=label(item,"Lock","",UDim2.new(1,-108,0,20),offset(10,31),13,soft,false)
+    local function refresh()
+     local respawn=math.ceil((dest.respawn or 0)-workspace:GetServerTimeNow())
+     state.Text=reward(dest,dest.level)..(respawn>0 and " · Back "..respawn.."s" or "")
+     return true
+    end
+    refresh();table.insert(clocks,refresh)
+    button(item,"Propose"..dest.id,"Propose",82,UDim2.new(1,-90,0,9),blue,white,function(b)
+     if revision==version then send(b,"propose",dest.id) end
+    end)
+   end
   end
  end
  if members>1 then heading("YOUR PARTY",mint) end
@@ -332,6 +490,7 @@ local function draw(message)
  if not incoming and pending==0 and members==1 and not (peers[1] and peers[1].invite) then
   hint=platformBlocks and "Solo is fine. Close and use Invite to ask a friend to play." or "Checking invite privacy…"
  end
+ if view.mastery then medalButton() end
  refreshStatus()
  list.CanvasPosition=scroll
  if target then focus(list:FindFirstChild(target,true)) end
@@ -382,15 +541,25 @@ local function bindPrivacy()
  end
 end
 -- Only the menu can request an open. Sync also repairs a snapshot missed during startup.
-connect(opener.Event,function()
+connect(opener.Event,function(medals)
  if screen.Enabled then close();return end
  if Gui.MenuIsOpen or Input:GetFocusedTextBox() then return end
+ showMedals=medals==true
  screen.Enabled=true;playerGui:SetAttribute("PartyOpen",true)
  list.CanvasPosition=Vector2.zero
  draw();focus(exit);remote:FireServer("Sync")
 end)
 connect(remote.OnClientEvent,function(snapshot,message)
- if type(snapshot)=="table" then view=snapshot end
+ if type(snapshot)=="table" then
+  -- Compact membership updates omit the unchanged local collection.
+  local award=snapshot.mastery and snapshot.mastery.award
+  if view and view.mastery then
+   snapshot.mastery=snapshot.mastery or view.mastery
+   snapshot.destinations=snapshot.destinations or view.destinations
+  end
+  view=snapshot
+  if award then playerGui:SetAttribute("BossMedal",award) end
+ end
  counters();draw(message)
 end)
 connect(Input.InputBegan,function(input,processed)
@@ -407,6 +576,7 @@ connect(script.Destroying,function()
  retired=true
  for _,connection in ipairs(connections) do connection:Disconnect() end
  close();playerGui:SetAttribute("PartyInviteCount",nil)
+ playerGui:SetAttribute("RallyRequest",nil);playerGui:SetAttribute("PartyGuide",nil)
  opener:Destroy();screen:Destroy()
 end)
 opener.Parent=playerGui

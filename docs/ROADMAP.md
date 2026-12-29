@@ -1,5 +1,17 @@
 # Scream Simulator development roadmap
 
+### December 29 · First session, combat and replay
+
+[Local build 6bfe95429a9a](PLAYABLE_UPDATE.md) brings the 16 recommendations together. Keep the clean skyline and interactive HUD. The cabinet teaches beam contact, Hold gives solo players a no-mic route, and the new drills lead into seven bosses. The coast supports cooperative Mic Volley and timed rematches. Use Hall → Teleport for opt-in level 30 duels.
+
+Studio rehearsal 1e252450bf75 verified 21 staged warning, impact and removal sequences. A level-10 Hold cast took Metronome from 265 to 237 HP. A scripted rematch with a seeded quest claim finished in 20.41 seconds and the next countdown restored 20 trail segments. Hall surface checks passed. The final portrait adjustment puts the short aim instruction in the objective card on a simulated 374 × 666 phone. Human voice, real multiplayer, physical devices, transfers, saves and hosted analytics remain untested. Before any release, clear all writer and rollback checks for schema 5. Full original score IDs still need separate upload approval.
+
+### December 28 · Clear the Nexus skyline
+
+Rehearsal `6a90d737ef81` removes the event decorations at spawn, the courts, stadium and pier. The fountain, training signs and route emblems remain the primary landmarks. Quests and Hall travel now have separate checklist and portal icons. Keep the current controls and the speaker finishes.
+
+Zero-ID Studio comparison against `ffc415a28ebb` found 6,533 Overworld parts, down from 6,733, with 1,434 collidable parts in each. Storefront, approach, fountain and plaza checks passed. The spawn view passed independent review. For the next playtest, check how easily a first-time player can find the training court. No hosted changes.
+
 ### December 28 · Button feedback, compact HUD and Hall speakers
 
 Local rehearsal `ffc415a28ebb` keeps the existing colors and the 28 original sound assets. Tap the health card, press **H**, or switch **Menu → Settings → Compact HUD** to fold the two displays together for the current visit. Tap again for full guidance, quest actions, level, wallet and XP. The short view retains live health, incoming hit cues, quest progress and timers. Temporary or delayed saves still show a warning. When a very short landscape viewport has no safe shortcut space, combat controls take priority over Daily and Invite.

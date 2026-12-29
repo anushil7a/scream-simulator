@@ -248,6 +248,10 @@ local function gain(slot)
  local mix=player:GetAttribute("KitAttackMix")
  if slot==cast and mix~="NORMAL" and mix~="LOW" then return 0 end
  local level=slot==finish and .024 or mix=="LOW" and .011 or .019
+ -- Keep the warning and strike above both premium overlays. Hold this
+ -- reduction through the current flourish, even if the hint disappears.
+ if player:GetAttribute("BossCombatHint")~=nil then slot.quietAt=slot.born end
+ if slot.born and slot.quietAt==slot.born then level*=.2 end
  return player:GetAttribute("BossAudioVoiceActive")==false and level or level*.35
 end
 local function start(slot,now)

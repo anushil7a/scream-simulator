@@ -133,6 +133,25 @@ local stale=get("accept2")
 sync();stale.Activated:Fire();assert(#calls==0)
 tap("accept2");expect("accept",2);act(me,"accept",2);sync()
 assert(get("Terms") and not get("invite4") and not get("kick2"))
+do
+ local v=party:View(me,clock)
+ v.destinations={{id="typhon",name="Typhon",level=40}}
+ v.rally={id=21,boss="typhon",expiresAt=clock+15}
+ v.members[1].reply="Ready";v.members[2].reply="Waiting"
+ remote.OnClientEvent:Fire(v)
+ assert(gui.RallyRequest=="Typhon" and gui.PartyGuide==nil)
+ for _,x in ipairs({320,390,600,1920}) do
+  screen.AbsoluteSize=rb.Vector2.new(x,320);screen.resize:Fire()
+  local guide,yes,no=get("RallyGuide"),get("RallyReady"),get("RallyPass")
+  assert(guide.Size.X.Offset>=44 and yes.Position.X.Offset>=guide.Position.X.Offset+guide.Size.X.Offset+8)
+  assert(no.Position.X.Offset+no.Size.X.Offset<=get("Panel").Size.X.Offset-26)
+ end
+ tap("RallyReady");expect("ready",21);assert(not gui.PartyGuide)
+ tap("RallyPass");expect("pass",21);assert(not gui.PartyGuide)
+ tap("RallyGuide");assert(gui.PartyGuide=="typhon" and not screen.Enabled and #calls==0)
+ clock+=16;tick();assert(not gui.PartyGuide and not gui.RallyRequest)
+ open:Fire();expect("Sync");sync()
+end
 core.PlayerBlockedEvent.Event:Fire(2)
 assert(get("Status").Text:find("blocked") and get("leave1"),"Missing local block notice")
 assert(not get("Player2") and not get("kick2") and #calls==0,"Block disclosed or mutated party")
@@ -269,6 +288,23 @@ open:Fire();expect("Sync");selection.MenuIsOpen=true
 input.InputBegan:Fire({KeyCode=rb.Enum.KeyCode.Escape},true)
 assert(not gui.PartyOpen and not screen.Enabled)
 selection.MenuIsOpen=false
+do
+ local view=party:View(me,clock)
+ view.mastery={earned=1,completed=1,crowns=0,endsAt=clock+400,
+  slots={typhon={title="Thunder Reply",hint="Dodge",earned=true,weekly=true,done=true}}}
+ view.destinations={{id="typhon",name="Typhon",level=40}}
+ remote.OnClientEvent:Fire(view)
+ open:Fire(true);expect("Sync")
+ assert(get("WeeklyTrio") and get("Medaltyphon") and not get("ToggleInvites").Visible)
+ assert(get("Status").Text:find("Cosmetic only"))
+ view.mastery.temporary=true;remote.OnClientEvent:Fire(view)
+ assert(get("Status").Text:find("Medals won't save") and get("Status").Text:find("New trio"))
+ view.mastery.practice=true;remote.OnClientEvent:Fire(view)
+ assert(get("Status").Text:find("do not earn medals"))
+ tap("ShowMedals")
+ assert(not get("WeeklyTrio") and get("ToggleInvites").Visible)
+ tap("Close")
+end
 open:Fire();expect("Sync");env.script.Destroying:Fire()
 assert(not gui.PartyOpen and not screen.Parent and not remote.OnClientEvent.cb and not open.cb)
 print("PASS PartyPanel + PartyRoster callbacks, privacy, expiry, confirmations, controller focus and 6 modeled sizes. No native UI test.")

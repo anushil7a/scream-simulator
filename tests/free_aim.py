@@ -129,6 +129,11 @@ p.PartySize=1;p.PartyExitLock=true;aimRay()
 assert(#cast.params.FilterDescendantsInstances==4,'Exit lock aim stopped on a solo player')
 academy.partyWorld=false;aimRay()
 assert(#cast.params.FilterDescendantsInstances==1,'Hall inherited party filters')
+academy.hallWorld=true;grouped.DuelRing=77;locked.DuelRing=77
+aimRay()
+assert(#cast.params.FilterDescendantsInstances==3 and not table.find(cast.params.FilterDescendantsInstances,solo.Character),'Duel screened normal play')
+p.DuelRing=77;locked.DuelRing=78;aimRay()
+assert(#cast.params.FilterDescendantsInstances==3 and not table.find(cast.params.FilterDescendantsInstances,grouped.Character),'Duel screened by other ring')
 print('PASS free aim across mouse, touch and gamepad with camera guards, cover, hit and miss')
 """
 def run(implementation, expected=None, preamble=setup, verify=checks):

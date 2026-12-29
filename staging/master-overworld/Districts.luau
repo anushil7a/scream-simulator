@@ -223,7 +223,6 @@ local function anthemColosseum(parent)
     local stadium=world.Map10Finishing.Stadium
     local mat=Enum.Material
     local gold=Color3.fromRGB(222,172,85)
-    local wine=Color3.fromRGB(120,40,65)
     local teal=Color3.fromRGB(43,85,95)
     -- A diagonal tier reaches a straight garden retaining wall. Cut the
     -- invisible length under the terrace, preserving the full walkable tip
@@ -309,16 +308,6 @@ local function anthemColosseum(parent)
         if side==1 or side==3 then continue end -- Open garden approach, no arch.
         local crown=stadium["StadiumCrown"..side.."Stone3"]
         crown.Color=brass
-        for _,sign in {-1,1} do
-            local frame=crown.CFrame*V(sign*17,-10,0)
-            block(bank,"Anthem standard",frame,vec(8,14,.25),wine,mat.Fabric,false)
-            block(bank,"Pennant point",frame*V(0,-7,0)*CF(0,0,math.pi/4),vec(5.65,5.65,.2),wine,mat.Fabric,false)
-            block(bank,"Gilt hem",frame*V(0,-6.5,0),vec(8,.55,.39),gold,mat.Metal,false)
-            for stem=-1,1 do
-                block(bank,"Pitch fork",frame*V(stem*2,0,0),vec(.72,stem==0 and 9 or 5,.43),gold,mat.Metal,false)
-            end
-            block(bank,"Fork bridge",frame*V(0,-2.2,0),vec(4.7,.72,.4),gold,mat.Metal,false)
-        end
     end
 
     -- Keep the haunches under the gallery without a low bar across the west camera path.
@@ -1311,10 +1300,6 @@ local function signalPier(parent)
         local roof=dock(199,18.8,610+side*7)*CF(side*.24,0,0)
         block(m,"Canopy",roof,vec(8,.7,14.45),teal,mat.Metal,true)
         block(m,"Cornice",roof*V(0,-.54,0),vec(7.9,.38,14.38),chalk,mat.Wood,false)
-        for i=1,3 do
-            local z=610+side*(3+i*1.86)
-            triangle(m,"Bunting",({red,chalk,gold})[i],dock(198,16,z-.87).Position,dock(198,16,z+.87).Position,dock(198,13.8,z).Position,true)
-        end
     end
     block(m,"Lintel",dock(199,16.55,610),vec(2.5,.9,26),ink,mat.Wood,true)
     block(m,"Ridge",dock(199,20.68,610),vec(8.35,.7,.85),gold,mat.Metal,false)

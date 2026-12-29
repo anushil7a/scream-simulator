@@ -11,6 +11,9 @@ local variations={1,.957,1.035,.98,1.054}
 -- through the attack, while a landing settles according to speed and floor.
 -- Board cruise uses just the airy acceleration after the mounting transient.
 local motionCuts={
+ -- Reuse the gear pluck only while free. A rising answer belongs to
+ -- the confirmed sound check, never to a meter tick or a payment.
+ SoundCheck={Source="GearReceipt",Speed=.87,Finish=1.38,Sweep=.14,Release=.095},
  DoubleJump={Source="Rise",Speed=.96,Finish=1.42,Sweep=.115,Release=.065},
  LandSoft={Source="Land",Speed=1.08,Finish=1.21,Sweep=.08,Offset=.038,Attack=.014,Release=.10},
  LandHard={Source="Land",Speed=.94,Finish=.78,Sweep=.095,Release=.09},

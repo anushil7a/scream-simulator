@@ -188,6 +188,16 @@ for _,mode in {'sprint','expired','air','combat','rolling','manual'} do
  elseif mode=='combat' then s.lastTravelCombatAt=now elseif mode=='rolling' then s.dodgingUntil=now+1 else handler(p,'EchoBoard') end
  updateBoard(.1);check(not s.echoBoard and not attrs.EchoBoardRiding,'Stale ride: '..mode)
 end
+reset();twice=true;premium=true;arena=true;s.hallDuel={}
+applyMovement(true);check(h.WalkSpeed==35,'Duel sprint stacked with pass')
+applyMovement(false);check(h.WalkSpeed==16,'Duel walk stacked with pass')
+handler(p,'DoubleSpeed');check(not s.doubleSpeedOff,'Duel changed paid speed preference')
+handler(p,'Dodge');check(s.baseDodgeReady==13,'Duel blocked base dodge')
+now=10.6;handler(p,'Dodge');check(not s.extraDodgeReady,'Duel granted bonus dodge')
+h.FloorMaterial='Air';handler(p,'ExtraJump');check(s.jumpOriginY==0,'Duel granted bonus jump')
+s.hallDuel=nil
+applyMovement(false);check(h.WalkSpeed==32,'Duel did not restore pass speed')
+handler(p,'ExtraJump');check(s.jumpOriginY==nil,'Duel did not restore bonus jump')
 print('PASS',n,'actual server movement source assertions; mocked avatar/dispatcher, no physics/network')
 '''
 def run(src,error=None):
@@ -208,7 +218,7 @@ else:
  capture=s[s.index('local function canCapture('):s.index('local function attackOrigin(')]
  training=s[s.index('local function stepTraining('):s.index('local function stepSprint(')]
  assert 's.micReady and VoiceEligibility.Allowed' in capture, 'Beam readiness/eligibility gate changed'
- assert 'not strike and (not s.micReady or not audible(' in training, 'New training strike lost its microphone readiness gate'
+ assert 'not strike and ((not s.micReady and now>=(s.holdTrainerUntil or 0)) or not audible(' in training, 'New training strike lost its microphone or legal held-beam readiness gate'
  print('PASS two source contracts: beam eligibility/readiness and trainer gate retained')
  if a.negative_controls:
   mutations=[

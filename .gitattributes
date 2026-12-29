@@ -1,5 +1,8 @@
 # Keep generated audio and its provenance reproducible across Windows checkouts.
 assets/audio/sound-bank/Sounds/*.wav binary
+assets/audio/Overworld.wav binary
+assets/audio/Hall.wav binary
+assets/audio/world-scores.json text eol=lf
 assets/audio/sound-bank/*.json text eol=lf
 assets/audio/sound-bank/*.py text eol=lf
 rehearsal/*.rbxl binary

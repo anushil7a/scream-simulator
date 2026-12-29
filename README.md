@@ -4,7 +4,7 @@
 
 **Compact HUD** · Tap the health card or press **H** to fold health and objectives together. Use the same control to restore the full panels. Controller users can toggle **Compact HUD** in Settings.
 
-Start in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The [festival playtest and launch review](docs/FESTIVAL_REVIEW.md) covers the new presentation, controls and public launch blockers. This matched rehearsal pair is newer than the confirmed Private Dec 14 sound build.
+Start in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The [playtest and launch review](docs/FESTIVAL_REVIEW.md) covers the new presentation, controls and public launch blockers. This matched rehearsal pair is newer than the confirmed Private Dec 14 sound build.
 
 
 **Combat progression:** health / full-power DPS at levels 1, 25, 50, 75 and 100 are **100/15, 150/23, 225/34, 325/49 and 450/68**, interpolated between levels. Large level gaps intentionally favor the stronger player; equal-level perfect-aim simulations take two attacks. Healing restores 20% after 12 seconds without dealing or taking damage, then every 12 quiet seconds. [Balance evidence](tests/evidence/level-progression-2026-11-09.json).

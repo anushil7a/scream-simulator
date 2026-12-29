@@ -85,7 +85,8 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  trainingBillboard({},tier)
  local words=instances[first+2]
  check(words.ClassName=='TextLabel' and not words.Text:find('[E]',1,true),'Training sign gives keyboard-only instructions')
- check(words.Text:find('Hit with a beam to start sparring',1,true) and words.Text:find('Move out of red rings',1,true),'Training sign omits how to start or avoid a strike')
+ local drill={rookie='Leave the ring, then track the strafe',brawler='Sidestep the red lane',elite='Slip between the three rays'}
+ check(words.Text:find('Hit with a beam to start sparring',1,true) and words.Text:find(drill[tier.id],1,true),'Training sign omits how to start or avoid a strike')
  if tier.id=='rookie' then continue end
  local placed=table.clone(tier);placed.x=tier.id=='brawler' and -300 or -180;placed.y=32;placed.z=-400
  first=#instances+1
@@ -115,7 +116,7 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
     [tier.name:upper()..'  ·  RECOMMENDED LV '..tier.level]=true,
     [tier.health..' HP  ·  '..tier.xp..' base XP']=true,
     ['Hit with a beam to start sparring']=true,
-    ['Move out of red rings']=true,
+    [drill[tier.id]]=true,
    }
    check(valid[item.Text],'Training board has stale or missing instruction copy')
    labels+=1

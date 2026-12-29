@@ -1,9 +1,21 @@
 """Exercise actual world-score LocalScript and menu control with local service doubles."""
 from pathlib import Path
+from hashlib import sha256
+import json
 import subprocess
 import tempfile
+import wave
 
 root = Path(__file__).resolve().parents[1]
+audio = root / 'assets/audio'
+scores = json.loads((audio / 'world-scores.json').read_text(encoding='utf8'))['scores']
+assert set(scores)=={'Overworld','Hall'}
+for world, score in scores.items():
+    master = audio / score['master']
+    assert master.name==world+'.wav' and sha256(master.read_bytes()).hexdigest()==score['sha256']
+    with wave.open(str(master)) as wav:
+        assert (wav.getnchannels(),wav.getframerate(),wav.getsampwidth())==(2,48000,2)
+        assert abs(wav.getnframes()/48000-score['seconds'])<1e-6
 client = root / 'src/StarterPlayer/StarterPlayerScripts'
 script = (client / 'WorldMusic.client.luau').read_text(encoding='utf8')
 menu = (client / 'Client.client.luau').read_text(encoding='utf8')
@@ -42,8 +54,11 @@ do
  modal.Visible=true;selected="Shop";ready=nil;update()
  check(calls==3,"Music event refreshed closed or unrelated menu")
 end
+local function catalog()
+ -- INCLUDE CATALOG
+end
 local function scenario(hall,id,failures,stopAt,fallback)
- local f={tries=0,waits=0,attrs={}}
+ local f={tries=0,waits=0,attrs={},voices={}}
  local function signal()
   local s={}
   function s:Connect(fn)
@@ -65,7 +80,8 @@ local function scenario(hall,id,failures,stopAt,fallback)
  local run={Heartbeat=signal()}
  local content={PreloadAsync=function(_,objects)
   f.tries+=1
-  objects[1].IsLoaded=f.tries>failures
+  for _,source in objects do source.IsLoaded=f.tries>failures and not (stopAt=="missingRoom" and source.Name=="HallAir") end
+  if #objects==2 then point("stems") end
   point("loading")
  end}
  local storage={WaitForChild=function()
@@ -79,24 +95,41 @@ local function scenario(hall,id,failures,stopAt,fallback)
   if name=="Config" then return {ResonanceLayout=hall and {} or nil} end
   assert(name=="WorldMusicConfig")
   local ids={Overworld=123,Hall=234,Fallback=fallback}
-  if fallback==true then ids=(function()
-   -- INCLUDE CATALOG
-  end)() end
+  if fallback==true then ids=catalog() end
   if id~=nil then ids[hall and "Hall" or "Overworld"]=id end
   return ids
  end
  local task={wait=function() f.waits+=1;point("retry") end}
+ local NumberRange={new=function(a,b)assert(a<b);return {Min=a,Max=b} end}
  local Instance={new=function(class)
-  assert(class=="Sound" and f.track==nil)
-  f.track={plays=0,stops=0,disposed=0}
-  function f.track:Play()
-   assert(self.Volume==0 and self.Parent==service and self.IsLoaded)
+  if class=="EqualizerSoundEffect" then
+   assert(f.track and f.track.IsLoaded and not f.tone)
+   f.tone={}
+   return f.tone
+  end
+  if class=="SoundGroup" then
+   assert(not f.group)
+   f.group={disposed=0}
+   function f.group:Destroy()
+    self.disposed+=1
+    for _,child in f.voices do
+     if child.Parent==self then child:Destroy() end
+    end
+   end
+   return f.group
+  end
+  assert(class=="Sound" and #f.voices<3)
+  local voice={plays=0,stops=0,disposed=0,PlaybackSpeed=1}
+  if not f.track then f.track=voice end
+  table.insert(f.voices,voice)
+  function voice:Play()
+   assert(self.Volume==0 and self.Parent==(f.group or service) and self.IsLoaded)
    self.plays+=1
    point("playing")
   end
-  function f.track:Stop() self.stops+=1 end
-  function f.track:Destroy() self.disposed+=1 end
-  return f.track
+  function voice:Stop() self.stops+=1 end
+  function voice:Destroy() self.disposed+=1;self.Parent=nil end
+  return voice
  end}
  local function setting(name,_,_,read,change)
   assert(name=="WorldMusic")
@@ -111,20 +144,30 @@ local function scenario(hall,id,failures,stopAt,fallback)
  f.clock=run.Heartbeat
  return f
 end
+local tracks=catalog()
+check(tracks.Fallback==15675051846,"Changed authorized fallback")
+check(tracks.Hall==0 or tracks.Hall~=tracks.Overworld,"Both worlds use the same score")
 for _,hall in {false,true} do
+ local id=hall and tracks.Hall or tracks.Overworld
+ check(type(id)=="number" and id%1==0 and id>=0 and id<2^53 and id~=tracks.Fallback,"Invalid original track ID")
  local visit=scenario(hall,nil,0,nil,true)
- check(visit.attrs.WorldMusicReady and visit.track.SoundId=="rbxassetid://15675051846","Published fallback missing")
+ local expected=hall and id==0 and tracks.HallFallback.tone or "rbxassetid://"..string.format("%.0f",id==0 and tracks.Fallback or id)
+ check(visit.attrs.WorldMusicReady and visit.track.SoundId==expected,"Configured score missing")
+ local bus=visit.group or visit.track
+ check(visit.tone.Parent==bus and visit.tone.Name=="ScoreFocus","Wrong insert ownership")
  visit.attrs.BossAudioSuppressed=false
  for i=1,120 do visit.clock.fn(.05) end
- check(visit.track.Volume>0 and visit.track.Looped and visit.track.plays==1,"No continuous score without a stage or character")
+ check(bus.Volume>0 and visit.track.Looped and visit.track.plays==1,"No continuous score without a stage or character")
  visit.change();visit.change();visit.clock.fn(.1)
- check(visit.track.Volume==0 and visit.attrs.WorldMusicReady,"Mute did not silence world fallback")
+ check(bus.Volume==0 and visit.attrs.WorldMusicReady,"Mute did not silence world fallback")
  visit.stop()
  local rescue=scenario(hall,nil,3,nil,15675051846)
  check(rescue.tries==4 and rescue.track.SoundId=="rbxassetid://15675051846" and rescue.track.plays==1,"World fallback did not recover after failed approved ID")
+ check(rescue.track.PlaybackSpeed==1 and rescue.tone.HighGain==0,"Injected fallback altered")
  rescue.stop()
  local first=scenario(hall,nil,0,nil,15675051846)
  check(first.tries==1 and first.track.SoundId==(hall and "rbxassetid://234" or "rbxassetid://123"),"Fallback replaced approved music")
+ check(first.track.PlaybackSpeed==1 and first.tone.HighGain==0,"Emergency treatment leaked onto an original")
  first.stop()
  local failed=scenario(hall,0,100,nil,15675051846)
  check(not failed.read and failed.tries==3 and not failed.attrs.WorldMusicReady and failed.track.disposed==1,"Broken fallback looped retries or leaked")
@@ -178,6 +221,7 @@ for _,hall in {false,true} do
  tick(.05);check(t.Volume>score and t.Volume<.10,"Attack failed to make space gradually")
  for _=1,12 do tick(.05) end
  check(math.abs(t.Volume-score)<.0001,"Combat score gain")
+ check(math.abs(f.tone.MidGain-(hall and -2.9 or -5))<.001 and f.tone.HighGain<0,"Midrange still masks personal warning")
  f.attrs.MusicVoiceActive=true;tick(.01)
  check(math.abs(t.Volume-(hall and .036 or .0252))<.0001,"Voice priority in combat")
  f.attrs.MusicVoiceActive=false;f.attrs.SustainedActive=true
@@ -188,8 +232,15 @@ for _,hall in {false,true} do
  check(math.abs(t.Volume-score)<.0001,"Recovery ignored combat")
  f.attrs[warning]=nil
  for _=1,6 do tick(.1);check(t.Volume<.068,"Lost attack impact hold") end
+ check(f.tone.MidGain<-2.85,"Attack gap brought brass or keys back early")
  for _=1,36 do tick(.1) end
  check(t.Volume>.119 and t.plays==1,"Did not recover exploration score")
+ check(f.tone.MidGain==0 and f.tone.HighGain==0,"Restoring timbre skipped on exit")
+ for i=1,120 do
+  f.attrs[warning]=i%2==1 and "Dodge" or nil
+  tick(.016)
+  check(f.tone.MidGain>=-5 and f.tone.MidGain<=0 and t.plays==1 and t.Volume<=.12,"Rapid threat transitions exceeded score budget")
+ end
  f.attrs.BossAudioSuppressed=true
  tick(.01);check(t.Volume==0,"Calibration bleed")
  f.attrs.BossAudioSuppressed=false
@@ -198,6 +249,43 @@ for _,hall in {false,true} do
  f.stop();f.stop();tick(.05)
  check(not f.attrs.WorldMusicReady and not f.clock.fn and t.stops==1 and t.disposed==1,"Teardown failed")
 end
+for _,phase in {"stems","ready","playing","missingRoom"} do
+ local interrupted=scenario(true,0,0,phase,true)
+ check(interrupted.group.disposed==1 and not interrupted.clock.fn and not interrupted.attrs.WorldMusicReady,"Leaked group after "..phase)
+ for _,voice in interrupted.voices do check(voice.disposed==1,"Orphaned stem") end
+end
+local full=scenario(true,777,0,nil,true)
+check(not full.group and full.track.SoundId=="rbxassetid://777" and #full.voices==1,"Fallback displaced full Hall master")
+full.stop()
+local hall=scenario(true,777,3,nil,true)
+local _,_,_,swell=tracks.HallFallback.frame(1.375)
+local _,_,_,reply=tracks.HallFallback.frame(3.57)
+local _,_,_,release=tracks.HallFallback.frame(3.9999)
+check(swell>.4 and reply>.35 and release<.001,"Bowed reply or release missing")
+check(hall.group and #hall.voices==3 and hall.tries==5,"Denied Hall asset did not enter local playback")
+hall.attrs.BossAudioSuppressed=false
+local bass,brass,air=table.unpack(hall.voices)
+for _,v in hall.voices do
+ check(v.SoundGroup==hall.group and v.PlaybackRegionsEnabled and v.PlaybackRegion==v.LoopRegion and v.TimePosition==v.LoopRegion.Min,"Unbounded stem")
+ check(v.SoundId:sub(1,11)=="rbxasset://","Local voice requires remote asset")
+end
+hall.clock.fn(.11)
+local root=bass.PlaybackSpeed
+hall.clock.fn(16)
+check(bass.PlaybackSpeed<root and brass.PlaybackSpeed>root,"Missed phrase change after hitch")
+hall.clock.fn(40)
+check(bass.PlaybackSpeed==root,"Fallback drift across loop point")
+for i=1,3360 do
+ hall.clock.fn(1/60)
+ assert(bass.Volume>=0 and bass.Volume<=1.76 and brass.Volume>=0 and brass.Volume<=.69 and air.Volume>=0 and air.Volume<=.24)
+ assert(air.PlaybackSpeed==1 or air.PlaybackSpeed==3.6)
+end
+hall.attrs.MusicVoiceActive=true;hall.clock.fn(.02)
+check(hall.group.Volume<=.055*.30,"Hall fallback fought speech")
+hall.attrs.BossAudioSuppressed=true;hall.clock.fn(.02)
+check(hall.group.Volume==0,"Hall fallback leaked during calibration")
+hall.stop()
+for _,voice in hall.voices do check(voice.disposed==1 and voice.plays==1,"Unexpected stem retrigger or leak") end
 print("PASS "..count.." world music checks, simulated service and menu inputs")
 '''
 source = fixture.replace('-- INCLUDE CATALOG', (root / 'src/ReplicatedStorage/Shared/WorldMusicConfig.luau').read_text(encoding='utf8')).replace('-- INCLUDE SCRIPT', script).replace('-- INCLUDE CONTROL', control)

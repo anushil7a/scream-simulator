@@ -401,6 +401,21 @@ do
  playerGui.PartyOpen=false;pending.PartyOpen()
  playerGui.PartyInviteCount=0;pending.PartyInviteCount()
  check(academy.partyInvites==0 and not notices.partyInvite,'Expired party invite left badge')
+ local oldSelect,oldResolve,oldClear=academy.selectGuide,academy.resolveGuide,academy.clearGuide
+ academy.selectGuide=function(kind,id)academy.guideSelection={kind=kind,id=id}end
+ academy.clearGuide=function()academy.guideSelection=nil end
+ academy.resolveGuide=function(_,id)return id=='typhon' end
+ academy.selectGuide('place','mar')
+ playerGui.PartyGuide='typhon';pending.PartyGuidePress()
+ check(academy.guideSelection.id=='typhon','Party guide lost')
+ playerGui.PartyGuide=nil;pending.PartyGuide()
+ check(academy.guideSelection.id=='mar','Party expiry lost personal guide')
+ playerGui.PartyGuide='typhon';pending.PartyGuidePress()
+ academy.selectGuide('place','coast')
+ playerGui.PartyGuide=nil;pending.PartyGuide()
+ check(academy.guideSelection.id=='coast','Party overrode newer guide')
+ academy.selectGuide,academy.resolveGuide,academy.clearGuide=oldSelect,oldResolve,oldClear
+ academy.guideSelection=nil
  academy.partyWorld=false;GuiService.SelectedObject=nil
 end
 for _,panel in ipairs({modal,conversationPanel}) do

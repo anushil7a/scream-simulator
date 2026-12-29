@@ -119,6 +119,10 @@ end,FireAllClients=function(_,...)log('all-effect',...)end}
 DAMAGE_HELPER
 contacts.victories={}
 if case=='fatal-player'then h.Health=2
+elseif case=='duel-fatal' or case=='duel-contact' then
+ s.hallDuel={Point=function(_,who)check(who==p,'Duel point assigned to wrong attacker');log('point')end}
+ defender.hallDuel=s.hallDuel
+ if case=='duel-fatal' then h.Health=2 end
 elseif case=='bot'then queuedHits={{id='bot',damage=4,firstHit=true}}
 elseif case=='fatal-bot'then bot.health=2;queuedHits={{id='bot',damage=4,firstHit=true}}
 elseif case=='resident'then bot.training=nil;s.sustained.intent.crowdHits=2;queuedHits={{id='bot',damage=4,firstHit=true}}
@@ -236,6 +240,17 @@ do
  check(#numbers==1 and numbers[1].model.id=='my-view' and models[1]==numbers[1].model
   and serial(contacts[1])==serial(vector(6,10,11)),'Private boss view lost or server model exposed')
 end
+for _,case in ipairs({'duel-fatal','duel-contact'}) do
+ local state,contacts,cues,_,_,_,_,numbers=newStep(case)
+ local points=0
+ for _,call in ipairs(state.calls) do
+  if call[1]=='point' then points+=1 end
+  check(not ({award=true,eject=true,credit=true,xp=true,coins=true})[call[1]],'Duel leaked normal KO or rewards')
+ end
+ local fatal=case=='duel-fatal'
+ check(points==(fatal and 1 or 0) and state.health==(fatal and 2 or 97),'Duel damage did not resolve once')
+ check(not state.defender.credit and #contacts==1 and #numbers==2,'Duel feedback or ledger changed')
+end
 for _,case in ipairs({'pve-source','pve-defender'}) do
  local state,contacts,cues,_,_,_,_,numbers=newStep(case)
  check(state.health==100 and state.intent.damageTotal==7 and not state.defender.credit
@@ -298,6 +313,23 @@ if __name__=='__main__':
  stamp='   if actual>0 then ts.lastTravelCombatAt=now end\n'
  assert new.count(stamp)==1
  new=new.replace(stamp,'')
+ # Counter eligibility for a hold-input trainer is exercised by movement tests.
+ hold_stamp='    if intent.holdPvE then s.holdTrainerUntil=now+TrainingRules.ResetAfter end\n'
+ assert new.count(hold_stamp)==1
+ new=new.replace(hold_stamp,'',1)
+ # The two unmodified duel cases above exercise both sides of the reward guard.
+ duel_dispatch='''   if not s.hallDuel then
+    ts.credit=ts.credit or {};recordCredit(ts.credit,p,actual,h.MaxHealth,now)
+   end
+   ts.nextHeal=now+Config.HealQuietSeconds
+   if s.hallDuel and h.Health<=hit.damage then
+    s.hallDuel:Point(p)
+   elseif h.Health<=hit.damage then'''
+ ordinary_dispatch='''   ts.credit=ts.credit or {};recordCredit(ts.credit,p,actual,h.MaxHealth,now)
+   ts.nextHeal=now+Config.HealQuietSeconds
+   if h.Health<=hit.damage then'''
+ assert new.count(duel_dispatch)==1 and old.count(ordinary_dispatch)==1
+ new=new.replace(duel_dispatch,ordinary_dispatch,1)
  # PvP payout tests cover the new presentation-only finisher argument.
  assert new.count('eject(target.player,h,p.DisplayName)')==1
  new=new.replace('eject(target.player,h,p.DisplayName)','eject(target.player,h)',1)
@@ -318,8 +350,10 @@ if __name__=='__main__':
   mutations=[('"SustainedHit",contactPosition,','"SustainedHit",nil,','Wrong/pre-eject contact'),('dealt>dealtBefore and not contactChosen','true','Wrong/pre-eject contact'),('not contactChosen','true','Wrong/pre-eject contact'),('contactPosition=target.bossContact or position','contactPosition=targetRoot and targetRoot.Position','Wrong/pre-eject contact'),(' or not VoiceCombat.IsFinite(position.Y) or not VoiceCombat.IsFinite(position.Z) then position=nil end',' or not VoiceCombat.IsFinite(position.Z) then position=nil end', 'Malformed/object first contact'),('effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+.5),contactModel)','effect:FireClient(p,"SustainedHit",contactPosition,p:GetAttribute("SustainedSequence"),math.floor(intent.damageTotal+1.5),contactModel)','Damage/state/call order differs')]
   mutations.append(('contactModel=(target.bot or target.boss) and targetModel or nil', 'contactModel=nil', 'Hit flash lost its exact trainer'))
   mutations.extend([
+   ('if not s.hallDuel then\n    ts.credit=', 'if true then\n    ts.credit=', 'Duel leaked normal KO or rewards'),
+   ('s.hallDuel:Point(p)','s.hallDuel:Point(p);s.hallDuel:Point(p)','Duel damage did not resolve once'),
    ('if target.boss and target.boss.views then targetModel=target.boss.views[p] end','','Private boss view lost'),
-   ('if target.player and (s.pveOnly or target.session.pveOnly) then continue end','','PvE-only session took part in PvP'),
+   ('if target.player and (intent.holdPvE or s.pveOnly or target.session.pveOnly) then continue end','','PvE-only session took part in PvP'),
    ('bosses:ResidentHit(bot,p,dealt-dealtBefore,','bosses:ResidentHit(bot,p,dealt,','Incorrect per-resident damage'),
    ('bosses:ResidentHit(bot,p,dealt-dealtBefore,','coins(p,rewardCoins);bosses:ResidentHit(bot,p,dealt-dealtBefore,','Resident paid directly as well as through rooms'),
    ('intent.rewardedBots and intent.rewardedBots[bot.id]~=nil,rewardCoins,rewardXP)','true,rewardCoins,rewardXP)','Incorrect per-resident damage'),

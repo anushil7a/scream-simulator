@@ -35,7 +35,7 @@ function Microphone:Interrupt()
  self.interruptionEpoch+=1;self.ready=false;self.power=0;self:CancelCalibration();self:Cancel()
 end
 function Microphone:CancelCalibration()
- self.phase=nil;self.phaseStarted=nil;self.quiet={};self.spoken={}
+ self.phase=nil;self.phaseStarted=nil;self.quiet={};self.spoken={};self.calibrationMessage=nil
 end
 local function connectAnalyzer(input,analyzer)
  local wire=Instance.new('Wire');wire.SourceInstance=input;wire.TargetInstance=analyzer;wire.Parent=analyzer
@@ -105,7 +105,7 @@ function Microphone:Calibrate()
  if input.Active==false then self:HandleInactive();return end
  if not self:WireReady() then return end
  -- A new attempt supersedes the previous calibration, including failed retries.
- self:Cancel();self.model=Power.new();self.power=0;self.ready=false;self.phase='quiet';self.phaseStarted=os.clock();self.quiet={};self.spoken={}
+ self:Cancel();self:CancelCalibration();self.model=Power.new();self.power=0;self.ready=false;self.phase='quiet';self.phaseStarted=os.clock()
  self.status='Calibration 1/2: stay quiet for two seconds.'
 end
 function Microphone:Cancel()
@@ -190,8 +190,13 @@ function Microphone:Step(dt)
  if self.phase then
   table.insert(self.phase=='quiet' and self.quiet or self.spoken,rms)
   if os.clock()-self.phaseStarted>=2 then
-   if self.phase=='quiet' then self.phase='voice';self.phaseStarted=os.clock();self.status='Calibration 2/2: use a comfortable strong voice for two seconds.'
-   else local ok,message=self.model:Calibrate(self.quiet,self.spoken);self.phase=nil;self.ready=ok;self.status=ok and 'Calibration complete. Follow the voice meter to attack.' or message end
+   if self.phase=='quiet' then self.phase='voice';self.phaseStarted=os.clock();self.status='Speak comfortably for two seconds.'
+   else
+    local ok,message=self.model:Calibrate(self.quiet,self.spoken)
+    self:CancelCalibration() -- Discard the local volume samples immediately.
+    self.ready=ok;self.calibrationMessage=ok and '3 / 3   Aim, turn beams on, then speak.' or message
+    self.status=self.calibrationMessage
+   end
   end
  else self.ready=true;self.status='Microphone ready • live input detected' end
  if self.captureStarted and os.clock()-self.captureStarted<=1.25 then self.model:Capture(self.power) end

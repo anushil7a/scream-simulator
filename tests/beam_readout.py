@@ -63,6 +63,11 @@ for _,level in ipairs({1,10,50,100}) do
   end
  end
 end
+for _,stance in {"Focus","Sweep"} do
+ draw({level=1,sound="one",pveStance=stance},true,Attack)
+ local text=table.concat(messages," ")
+ check(text:find("STANDARD · 30.00 studs",1,true) and text:find(stance=="Focus" and "FOCUS · 37.20 studs in PvE" or "SWEEP · 22.80 studs in PvE",1,true),"Collection confused PvP and stance range")
+end
 for _,style in ipairs(Config.Sounds) do
  draw({level=100,sound=style.id},false,nil)
  local text=table.concat(messages,' ')

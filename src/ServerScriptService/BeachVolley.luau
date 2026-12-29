@@ -3,6 +3,7 @@
 local Run=game:GetService("RunService")
 local Rules=require(script.Parent.CombatRules)
 local Config=require(game:GetService("ReplicatedStorage").Shared.Config)
+local Coast=require(game:GetService("ReplicatedStorage").Shared.CoastRules)
 local compact=Config.CompactCity and Config.CityLayout.Volley
 local Volley={}
 local V=Vector3.new
@@ -18,18 +19,42 @@ local netMaxX=compact and compact.netMaxX or -30
 local minimumCrossingHeight=compact and compact.minimumCrossingHeight or 10.2
 local floorBallY=compact and compact.floorBallY or 2.1
 local gameState
+local cyan,amber,deep=Color3.fromRGB(73,239,223),Color3.fromRGB(255,191,63),Color3.fromRGB(17,40,64)
+local function landingRing(model)
+ local pad=Instance.new("Part")
+ pad.Name="PredictedLanding";pad.Anchored=true;pad.Transparency=1;pad.Size=V(5,.05,5)
+ pad.CanCollide=false;pad.CanTouch=false;pad.CanQuery=false;pad.Parent=model
+ local surface=Instance.new("SurfaceGui")
+ surface.Name="Landing";surface.Face=Enum.NormalId.Top;surface.CanvasSize=Vector2.new(128,128)
+ surface.Active=false;surface.LightInfluence=0;surface.Enabled=false;surface.Parent=pad
+ for index,width in {118,110,96,87,23,14} do
+  local circle=Instance.new("Frame");circle.Name="Ring"..index
+  circle.AnchorPoint=Vector2.new(.5,.5);circle.Position=UDim2.fromScale(.5,.5)
+  circle.Size=UDim2.fromOffset(width,width);circle.BackgroundTransparency=1
+  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(.5,0);corner.Parent=circle
+  local edge=Instance.new("UIStroke");edge.Thickness=index==2 and 10 or 6
+  edge.Color=index==2 and cyan or index==6 and amber or deep;edge.Parent=circle
+  circle.Parent=surface
+ end
+ return pad,surface
+end
 local function label(state,text)
  state.label.Text=text
  state.model:SetAttribute("Rally",state.rally)
  state.model:SetAttribute("BestRally",state.best)
  state.model:SetAttribute("Phase",state.phase)
+ state.model:SetAttribute("DuoReturns",state.duo and math.max(0,state.rally-1) or nil)
 end
 local function reset(state)
  state.position=serve;state.velocity=V(0,0,0);state.phase="Ready";state.rally=0;state.crossed=false
+ state.duo=nil;state.first=nil;state.second=nil;state.last=nil
+ state.prompt.Enabled=compact~=nil;state.ring.Enabled=false
+ state.label.BackgroundColor3=deep;state.ball.Color=amber
  state.ball.Position=serve
- label(state,"MIC VOLLEY · BEST "..state.best.."\nAim a beam at the ball to serve\nTrade returns across the net")
+ label(state,"MIC VOLLEY   /   BEST "..state.best.."\nBeam the ball for free play\nOr select Duo, then serve")
 end
 local function fault(state,reason)
+ state.ring.Enabled=false
  state.phase="Resetting";state.resetAt=os.clock()+3;state.velocity=V(0,0,0)
  label(state,reason.." · RALLY "..state.rally.."\nBest "..state.best.." · next serve in 3s")
 end
@@ -45,15 +70,29 @@ function Volley.Start(parent)
  local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundColor3=Color3.fromRGB(25,48,51);text.BackgroundTransparency=.12;text.TextColor3=Color3.fromRGB(255,239,205);text.TextSize=13;text.Font=Enum.Font.GothamMedium;text.TextWrapped=true;text.Parent=gui
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=text
  local stroke=Instance.new("UIStroke");stroke.Name="ReadoutStroke";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(235,190,105);stroke.Thickness=1;stroke.Transparency=.4;stroke.Parent=text
- local state={model=model,ball=ball,label=text,best=0};gameState=state;reset(state)
+ gui.MaxDistance=72;gui.StudsOffsetWorldSpace=V(0,4,0)
+ local pad,ring=landingRing(model)
+ local prompt=Instance.new("ProximityPrompt")
+ prompt.ActionText="Duo · 3 returns";prompt.ObjectText="Mic Volley · serve next"
+ prompt.MaxActivationDistance=10;prompt.RequiresLineOfSight=false;prompt.HoldDuration=.25
+ prompt.Parent=board
+ local state={model=model,ball=ball,label=text,best=0,pad=pad,ring=ring,prompt=prompt}
+ gameState=state;reset(state)
+ -- Arming is local to the next serve by that player and never reserves
+ -- the shared court. A partner joins by returning from the opposite side.
+ prompt.Triggered:Connect(function(player)
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not compact or state.phase~="Ready" or not root or (root.Position-board.Position).Magnitude>11 then return end
+  player.Character:SetAttribute("VolleyDuoUntil",workspace:GetServerTimeNow()+25)
+ end)
  state.connection=Run.Heartbeat:Connect(function(dt)
   if not model.Parent then state.connection:Disconnect();return end
   if state.phase=="Resetting" then if os.clock()>=state.resetAt then reset(state) end;return end
   if state.phase~="Playing" then return end
   dt=math.min(dt,.1)
   local old=state.position
-  local position=old+state.velocity*dt+V(0,-6*dt*dt,0)
-  state.velocity+=V(0,-12*dt,0)
+  local position=old+state.velocity*dt+V(0,-.5*state.gravity*dt*dt,0)
+  state.velocity+=V(0,-state.gravity*dt,0)
   local crossed=(old.Z<netZ and position.Z>=netZ) or (old.Z>netZ and position.Z<=netZ)
   if crossed then
    local alpha=(netZ-old.Z)/(position.Z-old.Z)
@@ -64,7 +103,13 @@ function Volley.Start(parent)
     fault(state,"Net hit")
    elseif not state.crossed then
     state.crossed=true;state.rally+=1;state.best=math.max(state.best,state.rally)
-    label(state,"MIC VOLLEY · RALLY "..state.rally.."\nReturn the ball with an aimed beam\nSofter shots are easier to control")
+    if state.duo and state.rally==4 then
+     fault(state,"DUO CLEARED · 3/3")
+     text.BackgroundColor3=Color3.fromRGB(11,96,79)
+    else
+     label(state,(state.duo and "DUO   /   "..(state.rally-1).." OF 3 RETURNS" or "MIC VOLLEY · RALLY "..state.rally)
+      .."\nAim at the descending ball\nSoft = short   /   Strong = deep")
+    end
    end
   end
   if state.phase=="Playing" then
@@ -87,9 +132,25 @@ function Volley.Hit(player,origin,direction,length,width,power)
  if not Rules.InBeam(origin,direction,state.position,length,width,1.1) then return false end
  local flat=V(direction.X,0,direction.Z)
  if flat.Magnitude<.05 then return false end
- state.velocity=flat.Unit*(9+math.clamp(power,0,1)*6)+V(0,22,0)
+ local id=player.UserId
+ if state.phase=="Ready" and (character:GetAttribute("VolleyDuoUntil") or 0)>workspace:GetServerTimeNow() and direction.Z>0 and root.Position.Z<netZ then
+  state.duo=id;character:SetAttribute("VolleyDuoUntil",nil)
+ end
+ if not Coast.CanReturn(state,id,root.Position.Z,direction.Z,netZ) then return false end
+ if state.duo then
+  if not state.first then state.first=id elseif not state.second then state.second=id end
+  state.last=id
+  state.ball.Color=id==state.first and cyan or amber
+ end
+ local landing
+ state.velocity,state.gravity,landing=Coast.Shot(state.position,flat,power,netZ,floorBallY,state.duo)
+ state.prompt.Enabled=false
+ local inside=landing.X>=minimum.X and landing.X<=maximum.X and landing.Z>=minimum.Z and landing.Z<=maximum.Z
+ state.ring.Enabled=inside
+ if inside then state.pad.Position=V(landing.X,floorBallY-.81,landing.Z) end
  state.phase="Playing";state.crossed=false
- label(state,"MIC VOLLEY · RALLY "..state.rally.."\nGet across the net for the return\nSofter shots are easier to control")
+ label(state,(state.duo and "DUO   /   "..math.max(0,state.rally-1).." OF 3 RETURNS" or "MIC VOLLEY · RALLY "..state.rally)
+  ..(inside and "\nMove behind the ring" or "\nHeading out · return early").."\nAim back across the net")
  return true
 end
 return Volley

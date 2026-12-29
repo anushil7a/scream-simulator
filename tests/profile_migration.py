@@ -59,7 +59,7 @@ for _,level in ipairs({1,5,9,10,25,50,99,100,101,150,299,300}) do
   amplifierOwned=true,amplifierEquipped=true,achievements={FoundNick=true},
   availableQuests={garden=true},quests={garden={progress=2,claimed=false}},settings={volume=.4}}
  local a=P.Sanitize(raw)
- check(a.schemaVersion==4 and a.level==math.min(100,level),"Migration cap")
+ check(a.schemaVersion==5 and a.level==math.min(100,level),"Migration cap")
  check(a.legacyProgress.level==level and a.legacyProgress.xp==17 and a.legacyProgress.sound==raw.sound,"Legacy progress lost")
  check(a.coins==243 and a.amplifierOwned and a.amplifierEquipped and a.achievements.FoundNick,"Unrelated ownership lost")
  check(a.quests.garden.progress==2 and a.availableQuests.garden and a.settings.volume==.4,"Unrelated task/settings lost")
@@ -71,7 +71,30 @@ for _,level in ipairs({1,5,9,10,25,50,99,100,101,150,299,300}) do
  check(c.coins==253 and c.level==a.level and c.sound==a.sound,"Repeated sanitize changed live data")
  check(c.legacyProgress~=b.legacyProgress,"Archive retained mutable reference")
 end
+for version=0,5 do
+ local raw={schemaVersion=version,level=32,xp=5,coins=241}
+ local promoted=P.Sanitize(raw)
+ check(promoted.schemaVersion==5 and promoted.level==32 and promoted.xp==5 and promoted.coins==241,"Schema promotion lost progress")
+ check((promoted.legacyProgress~=nil)==(version<4),"Archive cutoff followed writer schema")
+ raw.legacyProgress={level=249,xp=107,sound="VoiceStyle300"}
+ local archive=P.Sanitize(P.Sanitize(raw)).legacyProgress
+ check(archive.level==249 and archive.xp==107 and archive.sound=="VoiceStyle300","Pre-cap archive replaced")
+end
+local unstamped=P.Sanitize({level=290,xp=20})
+check(unstamped.schemaVersion==5 and unstamped.legacyProgress.level==290,"Unstamped pre-cap progress lost")
 local completed=P.Sanitize({schemaVersion=4,achievements={FirstBeam=true}})
+local book=P.Sanitize({schemaVersion=4,bossMastery={medals={typhon=true,unknown=true},weekly={typhon=true,ignis=true},week=2960,crowns=3}})
+local copy=P.Sanitize(book).bossMastery
+book.bossMastery.medals.typhon=false
+check(copy.medals.typhon==true and copy.weekly.typhon and copy.week==2960 and copy.crowns==3,"Medals lost on reload")
+check(copy.medals.unknown==nil and copy.weekly.ignis==nil,"Invalid weekly progress retained")
+local marks=P.Sanitize({schemaVersion=5,journey={route="Hold",entry=true,started=true,won=false,extra="pii",home="true"}})
+local rejoined=P.Sanitize(marks).journey
+marks.journey.entry=nil
+check(rejoined.route=="Hold" and rejoined.entry and rejoined.started and not rejoined.won,"Journey lost on reload")
+check(rejoined.extra==nil and rejoined.home==nil,"Unknown journey data retained")
+local damaged=P.Sanitize({bossMastery={medals=1,weekly={},week=0/0,crowns=math.huge}}).bossMastery
+check(not damaged.week and not next(damaged.medals) and damaged.crowns==0,"Malformed medal progress")
 check(P.Sanitize(completed).achievements.FirstBeam==true,"First beam completion lost on reload")
 check(P.Sanitize({achievements={FirstBeam="true"}}).achievements.FirstBeam==nil,"Invalid first beam flag accepted")
 local objectives=P.Sanitize({schemaVersion=4,level=50,xp=12,combatChallenges={fighters=2,elite=99,cover=0/0,unknown=7}})

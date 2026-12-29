@@ -14,6 +14,12 @@ local function insetFace(marker)
  face.BackgroundColor3=Color3.fromRGB(21,14,35);face.BackgroundTransparency=.06
  face.AnchorPoint=Vector2.new(.5,.5);face.Position=UDim2.fromScale(.5,.5)
  face.Size=UDim2.fromScale(1-2*inset/length,1-2*inset/width)
+ -- A continuous pale edge stays legible on both violet floors, including
+ -- between beat accents. The inset leaves the original outer boundary clear.
+ local keyline=Instance.new("UIStroke")
+ keyline.Color=Color3.fromRGB(214,241,255)
+ keyline.Thickness=marker.disk and 2 or 4
+ keyline.Parent=face
  if marker.disk then
   local corner=Instance.new("UICorner")
   corner.CornerRadius=UDim.new(.5,0);corner.Parent=face
@@ -146,8 +152,10 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
      elseif style=="Backdraft" then
       line(x,z,.52,length*.17,a+.46)
      else
-      line(x,z,3.6,.6,a)
-      line(x*.82,z*.82,2.3,.42,a)
+      -- Point out of the slam instead of implying a safe center.
+      for _,side in {-1,1} do
+       line(x+side*math.cos(a)*1.12,z-side*math.sin(a)*1.12,2.92,.62,a+side*.62)
+      end
      end
     end
     continue

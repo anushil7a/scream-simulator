@@ -14,7 +14,11 @@ local RECOVERY_WINDOW=12
 local MIN_ADMISSION_LIFETIME=120
 local RECOVERY_NOTICE="Loaded the last confirmed save. Recent progress may be missing."
 local Profiles = {}
-local CURRENT_SCHEMA=4
+-- Both worlds write v5 at acquisition, before mastery or journey can change.
+-- A v4 server with the compatibility guard must refuse that record even on
+-- retries. Older unguarded builds remain unsafe serving or rollback writers.
+local CURRENT_SCHEMA=5
+local LEVEL_CAP_SCHEMA=4
 -- Sanitize projects known data into this writer's schema. Never let an
 -- incompatible value pass through that lossy projection inside UpdateAsync.
 local function compatibleRecord(raw)
@@ -52,7 +56,8 @@ function Profiles.Sanitize(raw)
     local data=Profiles.Default()
     if type(raw)~="table" then return data end
     -- Archive pre-cap progress once; never apply it to active level-100 combat.
-    local legacy=type(raw.legacyProgress)=="table" and raw.legacyProgress or raw.schemaVersion~=4 and raw or nil
+    local preCap=raw.schemaVersion==nil or (type(raw.schemaVersion)=="number" and raw.schemaVersion<LEVEL_CAP_SCHEMA)
+    local legacy=type(raw.legacyProgress)=="table" and raw.legacyProgress or preCap and raw or nil
     if legacy then
         data.legacyProgress={level=wholeNumber(legacy.level,1,1,300),xp=wholeNumber(legacy.xp,0,0,1000000000)}
         if Config.GetSound(legacy.sound) then data.legacyProgress.sound=legacy.sound end
@@ -64,6 +69,19 @@ function Profiles.Sanitize(raw)
     if type(raw.achievements)=="table" then
         for _,id in ipairs({"FoundNick","NickChampion","FirstBeam"}) do if raw.achievements[id]==true then data.achievements[id]=true end end
     end
+    local journal=raw.bossMastery
+    if type(journal)=="table" then
+        local book={medals={},weekly={},crowns=wholeNumber(journal.crowns,0,0,100000)}
+        local week=journal.week
+        if type(week)=="number" and week>=0 and week<=100000 and week%1==0 then book.week=week end
+        for _,id in ipairs({"metronome","aurelia","golem","typhon","ignis","leviathan","conductor"}) do
+            if type(journal.medals)=="table" and journal.medals[id]==true then
+                book.medals[id]=true
+                if book.week and type(journal.weekly)=="table" and journal.weekly[id]==true then book.weekly[id]=true end
+            end
+        end
+        data.bossMastery=book
+    end
     data.coins=wholeNumber(raw.coins,0,0,1000000000)
     local day=raw.dailySignalDay
     if type(day)=="number" and day>=0 and day<=100000 and day%1==0 then
@@ -74,6 +92,15 @@ function Profiles.Sanitize(raw)
     data.level,data.xp=Config.Progression.Normalize(raw.level,raw.xp)
     Config.Gear.Sanitize(data,raw)
     data.styleKit=Config.StyleKit.Normalize(raw.styleKit)
+    if type(raw.journey)=="table" then
+        local route=raw.journey.route
+        local marks={}
+        if route=="Hold" or route=="Voice" or route=="Solo" then marks.route=route end
+        for _,key in ipairs({"entry","started","success","earned","ten","boss","won","hall","home"}) do
+            if raw.journey[key]==true then marks[key]=true end
+        end
+        data.journey=marks
+    end
     if type(raw.combatChallenges)=="table" then
         -- Keep retired counters dormant under their original IDs. No conversion
         -- into another objective or reward; repeated save/load preserves history.

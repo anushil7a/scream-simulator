@@ -28,6 +28,7 @@ local Instance={new=function(kind)
  return setmetatable({}, {__index=fields,__newindex=function(_,key,value)
   if key=='Transparency' or key=='CFrame' then poseWrites+=1 end
   if key=='Parent' and kind=='UICorner' then value.rounding=fields.CornerRadius end
+  if key=='Parent' and kind=='UIStroke' then value.keyline=fields end
   fields[key]=value
  end})
 end}
@@ -145,6 +146,8 @@ for id in timing.Themes do
    check(face.Parent==marker.surface and face.ZIndex>1 and not face.Active and face.BorderSizePixel==0)
    check(face.AnchorPoint[1]==.5 and face.AnchorPoint[2]==.5 and face.Position[1]==.5 and face.Position[2]==.5)
    check(math.max(table.unpack(face.BackgroundColor3))<=40 and face.BackgroundTransparency<.15)
+   check(face.keyline and math.min(table.unpack(face.keyline.Color))>=210)
+   check(face.keyline.Thickness==(marker.disk and 2 or 4))
    check((face.rounding and face.rounding[1]==.5 or false)==marker.disk)
    local w=marker.disk and marker.size.Z or marker.size.X
    local insetX=(1-face.Size[1])*marker.size.Z*.5
@@ -481,6 +484,7 @@ for name,source in [
  ('reversed marker order',pre2+client.replace('markers[ordinal]=','markers[#markers+1]=')+post2),
  ('truncated third flame lane',pre+module.replace('for j=1,2 do\n     local z=(j-1.5)*length*.42','for j=1,3 do\n     local z=(j-2)*length*.31')+post),
  ('missing warning disk mask',pre+module.replace('corner.Parent=face','corner.Parent={} ')+post),
+ ('warning keyline missing',pre+module.replace('keyline.Parent=face','keyline.Parent={} ')+post),
  ('unreadable violet warning',pre+module.replace('onInset and enamel or ink','ink')+post),
  ('inset leaks on teardown',pre+module.replace('face:Destroy()','do end')+post),
  ('bell corners outside warning',pre+module.replace('and .26 or .38','and .38 or .38')+post),

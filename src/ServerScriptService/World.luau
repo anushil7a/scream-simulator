@@ -92,10 +92,15 @@ local function nameplate(parent, words)
     return text,health,track,fill,panel
 end
 
+local function trainingInstruction(tier)
+    if tier.id=="elite" then return "Slip between the three rays" end
+    if tier.id=="brawler" then return "Sidestep the red lane" end
+    return "Leave the ring, then track the strafe"
+end
 local function trainingBillboard(parent, tier)
     local sign = part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false)
     sign.Transparency = 1
-    local words = billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\nMove out of red rings",Vector3.zero,280)
+    local words = billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\n"..trainingInstruction(tier),Vector3.zero,280)
     words.Parent.Size = UDim2.fromOffset(280,76)
     words.Parent.MaxDistance = 100
 end
@@ -121,7 +126,7 @@ local function trainingCourtSign(parent, tier)
         {tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,accent},
         {tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
         {"Hit with a beam to start sparring",.56,.17,ivory},
-        {"Move out of red rings",.76,.17,Color3.fromRGB(234,185,151)},
+        {trainingInstruction(tier),.76,.17,Color3.fromRGB(234,185,151)},
     }
     for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
         local screen = Instance.new("SurfaceGui")
@@ -415,7 +420,10 @@ local function stopWalking(bot)
     bot.model:SetAttribute("Applauding",false)
     releaseSeat(bot)
     bot.pathVersion=(bot.pathVersion or 0)+1
-    if bot.training then bot.trainingDestination=nil;bot.trainingNextMove=nil;bot.trainingStepAt=nil;bot.trainingMoveUntil=nil end
+    if bot.training then
+        bot.trainingDestination=nil;bot.trainingNextMove=nil;bot.trainingStepAt=nil;bot.trainingMoveUntil=nil
+        bot.trackingPoint=nil
+    end
     bot.humanoid:MoveTo(bot.root.Position)
     bot.working=false
     bot.model:SetAttribute("Working",false)
@@ -1046,6 +1054,18 @@ function World.StepTrainingRoam(bot,now)
     local angle=bot.trainingRoamStep*2.399963229728653
     local radius=TrainingRules.RoamRadius*(.65+.175*(bot.trainingRoamStep%3))
     local destination=bot.start+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+    -- After the ring resolves, give the learner one short lateral tracking
+    -- pass. Use the position at release, never steer toward a moving player.
+    if bot.trackingPoint and bot.trainingTarget and bot.training.id=="rookie" then
+        local aim=bot.trackingPoint-position
+        local heading=math.atan2(aim.X,aim.Z)
+        local across=Vector3.new(math.cos(heading),0,-math.sin(heading))
+        local side=delta.X*across.X+delta.Z*across.Z
+        local offset=delta+across*(side>0 and -9 or 9)
+        offset=Vector3.new(offset.X,0,offset.Z)
+        destination=bot.start+offset*(TrainingRules.RoamRadius/math.max(TrainingRules.RoamRadius,offset.Magnitude))
+    end
+    bot.trackingPoint=nil
     bot.trainingDestination=destination;bot.trainingMoveUntil=now+5
     bot.humanoid.WalkSpeed=TrainingRules.RoamSpeed
     bot.humanoid:MoveTo(destination)

@@ -58,10 +58,16 @@ PREDICATE_SETUP=r"""
 local Rules={CanTarget=function()return true end,InBeam=function()return true end}
 local function audible()return true end
 local function actorHit()return true end
+local holdProbe,trainerProbe
 local function predicateVars(actor,targetPlayer)
  local root={Position=0};local bot={alive=true,root={Parent=true,Position=0},model={}}
+ local position=0
+ if trainerProbe then
+  bot.training=TrainingRules.Tiers[1];bot.start={}
+  position=setmetatable({},{__sub=function()return {Magnitude=10}end})
+ end
  -- sustained p is target, legacy p is actor: wrapper substitutes identifiers below.
- return targetPlayer,targetPlayer,{player=actor,position=0,origin=0,character={}},sessions[actor],sessions[targetPlayer],root,root,{},{},{},{},bot,{range=30,width=4},{range=30,width=4},0,1,30,100
+ return targetPlayer,targetPlayer,{player=actor,holdPvE=holdProbe,position=position,origin=0,character={}},sessions[actor],sessions[targetPlayer],root,root,{},{},{},{},bot,{range=30,width=4},{range=30,width=4},0,1,30,100
 end
 """
 FIXED=r"""
@@ -112,6 +118,11 @@ for _,fn in ipairs({sustainedBot,legacyBot})do
  check(not fn(owner,ordinary) and fn(ordinary,third),'Actual NPC predicate allows test damage')
  localFixture=true;check(not fn(owner,ordinary) and fn(ordinary,third),'Local fixture shared practice with normal attacks');localFixture=false
 end
+holdProbe=true
+check(not sustainedBot(ordinary,third),'Hold hit a resident')
+trainerProbe=true
+check(not sustainedBot(owner,ordinary) and sustainedBot(ordinary,third),'Hold test mode escaped isolation')
+holdProbe,trainerProbe=nil,nil
 studio=true;check(not canDamageBots(victim),'Ordinary Studio bypassed NPC isolation');studio=false
 Access.PrelaunchAllTesters=false -- retained owner-only policy
 local old=helper.data.level;dev(third,'MaxLevel');check(helper.data.level==old and helper.testBaseline==nil,'Ordinary player granted test tools')
@@ -212,6 +223,7 @@ if __name__=='__main__':
    ('sustained player wiring','p~=ctx.player and sameCombatMode(sessions[ctx.player],ts) and','p~=ctx.player and','Actual target predicate allows mixed PvP'),
    ('legacy player wiring','target~=p and sameCombatMode(s,ts) and','target~=p and','Actual target predicate allows mixed PvP'),
    ('sustained bot wiring','canDamageBots(sessions[ctx.player]) and bot.alive','bot.alive','Actual NPC predicate allows test damage'),
+   ('hold target scope','and (not ctx.holdPvE or bot.training)','', 'Hold hit a resident'),
    ('legacy bot wiring','canDamageBots(s) and bot.alive','bot.alive','Actual NPC predicate allows test damage'),
    ('ResetBots guard','if command=="ResetBots" and not localFixture then','if false then','Rejected ResetBots froze real save'),
    ('first entry cancellation','cancelSustained(p,s,os.clock());VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0);s.credit={}','','Test transition retained attack')])

@@ -1,5 +1,5 @@
--- Read the existing local meter only. No recording, capture, remotes or
--- purchase state. Keep the last useful percentage briefly for quiet menus.
+-- Meter readings remain local. Stance controls send only the requested name.
+-- Keep the last useful percentage briefly for quiet menus.
 local Preview={}
 Preview.__index=Preview
 
@@ -12,8 +12,9 @@ local function percent(power)
  return power>=1 and 100 or math.min(99,math.floor(power*100+.5))
 end
 
-local function describe(self,multiplier)
+local function describe(self,multiplier,stance)
  local stats=self.combat.Stats(self.level,self.input,false,false,multiplier)
+ if stance then self.combat.WithStance(stats,stance) end
  local dps=self.rules.ContactDps(stats.maxDps,stats.power)
  -- The protocol floors accumulated damage, not each tick's budget.
  local total=math.floor(dps*self.rules.MaxDuration+1e-7)
@@ -28,7 +29,7 @@ end
 
 local function paint(self,row)
  local before=self.current
- local after=describe(self,row.multiplier)
+ local after=describe(self,row.multiplier,row.starter and self.stance)
  local delta=after.total-before.total
  local gain=if before.cap and after.cap then "AT CAP"
   elseif delta==0 then "Same dmg"
@@ -43,11 +44,30 @@ local function paint(self,row)
  set(row.estimate,after.stat)
 end
 
-function Preview:Begin(level,multiplier)
+function Preview:Begin(level,multiplier,stance)
  table.clear(self.rows)
  self.level=level
  self.multiplier=multiplier
- self.current=describe(self,multiplier)
+ self.stance=stance
+ self.current=describe(self,multiplier,self.stance)
+end
+
+-- A choice for this visit only. Use the existing scroll stack and the
+-- panel's own activation guard so an old card can't send a stale choice.
+function Preview:Stances(card,button,label,action,narrow)
+ local tile=card(narrow and 178 or 142)
+ local title=label(tile,"PvE STANCE  ·  "..string.upper(self.stance),UDim2.new(1,-22,0,28),UDim2.fromOffset(11,4),14,Color3.fromRGB(250,208,104))
+ title.Font=Enum.Font.GothamBold
+ local help="Focus reaches 24% farther with a thin core. Sweep is 24% shorter with a wide core. Both split damage across targets. PvP stays standard."
+ label(tile,help,UDim2.new(1,-22,0,narrow and 90 or 54),UDim2.fromOffset(11,30),narrow and 12 or 14)
+ for index,name in ipairs({"Standard","Focus","Sweep"}) do
+  local current=self.stance==name
+  local control=button(tile,"Stance"..name,string.upper(name),UDim2.new(1/3,-10,0,44),
+   UDim2.new((index-1)/3,5,1,-52),function()
+    if not current then action:FireServer("PvEStance",name) end
+   end,current and Color3.fromRGB(18,104,100) or nil)
+  control.TextSize=narrow and 11 or 13
+ end
 end
 
 function Preview:Bind(row)
@@ -74,7 +94,7 @@ function Preview:Step(now,visible,available,power,threshold)
  self.input=input
  self.source=source
  if visible and #self.rows>0 then
-  self.current=describe(self,self.multiplier)
+  self.current=describe(self,self.multiplier,self.stance)
   for _,row in self.rows do paint(self,row) end
  end
 end
