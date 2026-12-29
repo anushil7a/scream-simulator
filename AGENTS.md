@@ -25,3 +25,7 @@ Check `TOOL_REGISTRY.md` before adding a dependency. Astra leads and reviews cha
 # Specialist development skills
 
 For each owner-authorized task, read [the Roblox development skill index](docs/DEVELOPMENT_SKILLS.md) and load only the relevant project skills from `.agents/skills/`. Use existing swarm roles, tools, scope and release gates. The skill library never overrides the roadmap, current owner directions or existing authorization limits.
+
+## Project handoff
+
+Read [the status instructions](.agents/skills/project-status/SKILL.md) and [STATUS.md](STATUS.md) before starting. When work changes the focus, a milestone or a blocker, update the high-level summary and checklist in the same change. Keep the generated Recent commits markers intact. Put implementation details in the existing project docs or change log. Keep private information out of summaries and commit titles.
