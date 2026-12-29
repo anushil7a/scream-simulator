@@ -135,15 +135,55 @@ end)()
 local view=Preview.new(VoiceCombat,Attack)
 for _,narrow in {false,true} do
  local buttons={}
- local function button(_,key,_,size,_,fn)buttons[key]=fn;check(size[4]>=44,"Tiny button");return {} end
- local function frame()return {}end
+ local function button(_,key,_,size,_,fn)buttons[key]=fn;check((size[4] or size[2])>=44,"Tiny button");return {} end
+ local function frame()return {Parent=true}end
  local selected
  view:Begin(1,1,"Focus")
  view:Stances(frame,button,frame,{FireServer=function(_,verb,name)selected=verb..name end},narrow)
+ local lines=view.demo.lines
+ check(lines[1].caption.Text=="30 studs  ·  1 × 15 DPS" and lines[2].caption.Text=="37.2 studs  ·  1 × 15 DPS" and lines[3].caption.Text=="22.8 studs  ·  3 × 5 DPS","Near group preview hid damage split")
+ buttons.StanceTargets()
+ check(not selected and lines[1].caption.Text:find("Miss") and lines[3].caption.Text:find("Miss") and lines[2].caption.Text:find("1 × 15 DPS",1,true),"Distant target lost Focus benefit or sent an action")
+ buttons.StanceTargets()
  buttons.StanceFocus();check(not selected,"Repeated stance sent an action")
  buttons.StanceSweep();check(selected=="PvEStanceSweep","Selection mismatch")
  buttons.StanceStandard();check(selected=="PvEStanceStandard","Cannot restore standard")
  check(view.current.stat:find("26.04 studs",1,true),"Preview differs from server")
+ view:Step(1,true,false,0,.3,false)
+ local x=lines[1].current.Position[1]
+ view:Step(1.2,true,false,0,.3,false)
+ check(lines[1].current.Position[1]~=x,"Missing stance animation")
+ view:Step(1.3,true,false,0,.3,true)
+ local frozen=lines[1].current.Position
+ view:Step(1.6,true,false,0,.3,true)
+ check(lines[1].current.Position==frozen,"Motion despite reduced mode")
+ view:Step(2,false,false,0,.3,false)
+ check(not view.demo,"Stale preview references after close")
+ for _,width in {244,320,540,800} do
+  for tier=0,10 do
+   local level=math.max(1,tier*10)
+   view:Begin(level,1.06,"Standard")
+   view:Stances(frame,button,frame,{},narrow,width)
+   local sample=view.demo
+   for _,line in ipairs(sample.lines) do
+    local stats=VoiceCombat.WithStance(VoiceCombat.Stats(level,1),line.name)
+    local plane=line.current.Parent
+    check(plane.Size[1]==sample.scale*stats.range and line.current.Size[2]==stats.width*sample.scale*.72,"Core scale differs by row")
+    check(plane.Size[1]<=width-130 and plane.Size[1]>0,"Range diagram escaped bounds")
+    for _,trainer in ipairs(line.targets) do
+     local position=trainer.Position
+     check(position[2]>=0 and position[2]+trainer.Size[2]<=44 and position[1]+trainer.Size[1]<=width-130,"Trainer mark clipped")
+    end
+    check(line.caption.Text:find(line.name=="Sweep" and "3 ×" or "1 ×",1,true),"Group comparison lost a legal hit")
+   end
+   buttons.StanceTargets()
+   for _,line in ipairs(sample.lines) do
+    check(not line.targets[2].Visible and not line.targets[3].Visible,"Group markers left visible")
+    check(line.caption.Text:find(line.name=="Focus" and "1 ×" or "Miss",1,true),"Reach comparison changed")
+   end
+   buttons.StanceTargets()
+  end
+ end
 end
 print("PASS",n,"stance checks with synthetic casts, mocked scene and UI")
 '''
@@ -164,6 +204,8 @@ for old, new, expected in [
     ("ids.sharedBudget=true", "ids.sharedBudget=false", "Multiplied or lost shared budget"),
     ("intent.pveStance=nil;", "", "Zone exit rearmed stance"),
     ("Config.Gear.Stance(s.data,s.pveStance)", "s.pveStance", "Stacked on high gear"),
+    ("dps/=count", "dps/=1", "Near group preview hid damage split"),
+    ("scale*stats.range,44", "scale*stats.range*.9,44", "Core scale differs by row"),
 ]:
     result = run(code.replace(old, new))
     assert result.returncode and expected in result.stderr, (old, result.stdout, result.stderr)

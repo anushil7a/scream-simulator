@@ -56,7 +56,7 @@ local academy={tabIcons={},tabIcon=function()return {},{} end,refreshTestLaunche
 academy.starterCoinAction=function()end
 -- The deck has its own Lune coverage. Keep the real Home visibility and
 -- teardown paths here, with a passive deck shell and no product requests.
-academy.deck={root={Visible=false},first={},Progress=function()end}
+academy.deck={root={Visible=false},first={},cards={},Progress=function()end}
 academy.homeButton={}
 local tabs={};local panel={};local title={};local subtitle={};local mapDot;local narrow=false
 local devPanel={Visible=false};local data={level=1,xp=0,xpNext=100,savingAvailable=true,settings={},quests={},aura='Gold',shop={ready=true,inventory={},ends={},serverNow=100}}

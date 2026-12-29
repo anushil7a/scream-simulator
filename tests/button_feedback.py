@@ -171,8 +171,9 @@ end}
 local function require(name)
  assert(name=="SoundBank")
  return {asset=function(key)
-  assert(key=="back" or key=="choose")
+  assert(key=="back" or key=="choose" or key=="gear")
   if mode=="empty" then return nil end
+  if key=="gear" then return mode=="preview" and "studio-fixture-gear" or "rbxassetid://103" end
   if mode=="partial" and key=="back" then return "" end
   return key=="choose" and "rbxassetid://101" or "rbxassetid://102"
  end}
@@ -217,7 +218,7 @@ local function play(name,delay)
 end
 local stock="rbxasset://sounds/action_footsteps_plastic.mp3"
 local configured=mode~="empty"
-local poolSize=mode=="empty" and 3 or mode=="partial" and 4 or 5
+local poolSize=mode=="empty" and 3 or mode=="partial" and 5 or 6
 assert(#voices==poolSize and #shots==0,"Unexpected pool or playback on initialization")
 if configured then assert(adapter.originals.Action==adapter.originals.Navigate,"Choose sample was not pooled") end
 for _,sound in voices do
@@ -291,7 +292,7 @@ if choose~=stock then
  assert(#shots==n,'Repeated selection or pointer sweep spammed focus')
  focus('OpenMap',.5)
  play('OpenMap',.005)
- assert(#shots==n+2 and last()[4]==choose and last()[3]==1 and last()[2]==.052,'Focus stole or retuned the next click')
+ assert(#shots==n+2 and last()[4]==choose and last()[3]==1 and last()[2]==.029,'Focus stole or retuned the next click')
  play('ShopToggle')
  focus('Settings',.19)
  assert(#shots==n+3,'Focus stepped on menu activation')
@@ -316,6 +317,22 @@ if choose~=stock then
   assert(last()[4]==choose and last()[2]>.015 and last()[2]<.043 and last()[3]<1,'HUD control is not a soft action')
  end
  assert(#shots==n+2,'Soft action missing')
+end
+if mode=="ready" then
+ local before=#shots
+ local function answer(kind,delay)
+  now+=delay or 1;adapter:Respond(kind,now)
+ end
+ answer("Equip");assert(#shots==before+1 and last()[4]=="rbxassetid://103" and last()[3]>1.2 and last()[2]>.045,"Equip acknowledgement missing")
+ answer("Equip",.04);answer("Ready",.22);assert(#shots==before+1,"Overlapping UI answers")
+ answer("Error");assert(#shots==before+2 and last()[4]==backId and last()[3]<1,"Error response wrong")
+ answer("Ready");assert(#shots==before+3 and last()[2]<.025,"Ready too loud")
+ gameplay.warningHold=.1;answer("Ready");answer("Equip");focus("Map");play("OpenStyle");gameplay.warningHold=nil
+ gameplay.entries={{}};answer("Ready");gameplay.entries={}
+ mic.phase="voice";answer("Equip");mic.phase=nil
+ mic.power=.7;answer("Error");mic.power=0
+ toggle();answer("Error");toggle()
+ assert(#shots==before+3,"Status sounds masked a warning, claim or microphone")
 end
 local final=#shots
 adapter:Destroy();adapter:Destroy();play('Style')

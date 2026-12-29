@@ -157,6 +157,8 @@ local function mount(b,feedback)
   end
  end
  local selected=false
+ local face=icon and icon.Parent
+ local shade=target:FindFirstChild("FaceShade")
  local animation
  local scale
  local artTween
@@ -176,7 +178,7 @@ local function mount(b,feedback)
   local prior=last;last=mode
   local down=mode=="down"
   local lit=down or mode=="hover" or mode=="focus"
-  local thickness=down and 2.5 or lit and 2 or weight
+  local thickness=down and 2.5 or mode=="focus" and 3 or lit and 2 or weight
   local alpha=blocked and .96 or lit and 0 or base
   if not cast then edge.Color=down and gold or mode=="focus" and white or accent end
   if animation then animation:Cancel();animation=nil end
@@ -188,6 +190,11 @@ local function mount(b,feedback)
    animation:Play()
   end
   if icon then icon.Rotation=not still and down and -9 or 0 end
+  -- Light travels over the bevel. Keep the attached face inside the
+  -- original hit rectangle, including when a controller stays focused.
+  local depth=not still and not blocked and (down and 1 or lit and -1) or 0
+  if face then face.Position=UDim2.fromOffset(0,depth) end
+  if shade then shade.Offset=Vector2.new(0,-depth*.055) end
   -- Enlarge only the artwork. Moving the hitbox under a stationary cursor
   -- can cause repeated hover sounds and interfere with scrolling on touch.
   if scale then
@@ -215,5 +222,162 @@ end
 function Buttons.Style(b,feedback)
  -- Let the factory finish installing the individual art and state owners first.
  task.defer(mount,b,feedback)
+end
+
+-- A single passive strip uses the existing render clock. Its nine segments
+-- become an underline, waveform or coins depending on the confirmed event.
+local Response={}
+Response.__index=Response
+local mint=rgb(94,248,210)
+local stop=rgb(255,144,129)
+local lifetime={Pending=2,Equip=.42,Error=.48,Unlock=.87,Reward=.68,Ready=.38}
+function Buttons.Responses(gui,feedback,modal,title,coins,cast,stats,notice)
+ return setmetatable({gui=gui,feedback=feedback,modal=modal,title=title,coins=coins,cast=cast,stats=stats,notice=notice},Response)
+end
+function Response:Begin(kind,t)
+ self.kind=kind;self.start=t
+ if kind=="Equip" or kind=="Ready" or kind=="Error" then
+  self.feedback.menu:Respond(kind,t)
+ end
+end
+function Response:Press(b,t,balance)
+ if not self.modal.Visible then return end
+ local text=b.Text
+ if text:match("^LEVEL %d+$") or text:match("^NEED %d+ COINS$") or text=="LOCKED" then
+  self.request=nil
+  self:Begin("Error",t)
+ elseif text=="EQUIP" or text=="UNEQUIP" or text=="USE YELLOW" or text=="CLAIM"
+  or text:match("^BUY & EQUIP") or b.Name=="ClaimDailySignal" or b.Name:match("^Stance%a+$") and text:match("USE$") then
+  self.request=b.Name
+  if b.Name=="ClaimDailySignal" then self.wallet=balance;self.daily=nil end
+  self:Begin("Pending",t)
+ end
+end
+function Response:Daily(t,balance)
+ if not self.wallet then return end
+ if balance>self.wallet then
+  if self.kind=="Unlock" then self.credit=self.start else self:Begin("Reward",t) end
+  self.wallet=nil
+ else self.daily=t end
+end
+function Response:Observe(previous,data,t)
+ -- Never animate restored balances, test grants, a sign-in snapshot or
+ -- an ordinary redraw. Boss payouts already own a separate pair of tokens.
+ local first=not self.received
+ self.received=true
+ if first or not previous then return end
+ local practice=data.testSession or previous.testSession
+ local key=data.messageKey
+ local reward=(key=="questReceipt" or key=="trainingReceipt") and data.message and data.message~=""
+ local raised=type(previous.coins)=="number" and type(data.coins)=="number" and data.coins>previous.coins
+ -- An XP level-up can emit a balance snapshot immediately before the
+ -- quest receipt. The receipt is still required to release the visual.
+ local sameBatch=self.balanceAt and t-self.balanceAt<.45 and data.coins==previous.coins
+ self.balanceAt=not practice and key=="levelStats" and raised and t or nil
+ local credit=reward and (raised or sameBatch)
+ if self.daily and self.wallet and data.coins then
+  if t-self.daily<1 and data.coins>self.wallet then credit=true end
+  self.daily=nil;self.wallet=nil
+ end
+ local unlock=previous.level and data.level and math.floor(data.level/10)>math.floor(previous.level/10)
+ local id=self.request
+ if self.kind=="Pending" and id and self.modal.Visible and t-self.start<lifetime.Pending then
+  local gear=data.gearEquipped~=previous.gearEquipped and (id==data.gearEquipped or id==previous.gearEquipped)
+  local stance=id=="Stance"..(data.pveStance or "Standard") and data.pveStance~=previous.pveStance
+  local beam=id==data.sound and previous.sound~=data.sound
+  local color=id=="BaseColor" and not data.useCustomColor and data.aura=="Gold" and
+   (previous.useCustomColor or previous.aura~="Gold")
+  if gear or stance or beam or color then
+   -- Coin purchases have an existing receipt sound. Give them the same
+   -- visual sweep without layering an extra chime on top.
+   if key=="gearReceipt" then self.kind="Equip";self.start=t
+   else self:Begin("Equip",t) end
+  elseif data.messageUrgent and data.message and not key then self:Begin("Error",t) end
+ end
+ if practice then return end
+ if unlock then self:Begin("Unlock",t)
+ elseif reward and self.kind=="Pending" then self.kind=nil end
+ if credit then
+  if self.kind=="Unlock" then self.credit=self.start else self:Begin("Reward",t) end
+ end
+end
+function Response:Cooldown(character,deadline,remaining,eligible,t)
+ remaining=remaining or 0
+ local ready=eligible and character and self.character==character and self.deadline==deadline and remaining<=0
+ self.character=character
+ self.deadline=remaining>0 and deadline>0 and deadline or nil
+ if ready and not self.kind then self:Begin("Ready",t) end
+end
+function Response:Step(t,visible)
+ local kind=self.kind
+ if kind and t-self.start>=lifetime[kind] then
+  self.kind=nil
+  if kind=="Unlock" and self.credit==self.start then self:Begin("Reward",t) end
+  kind=self.kind
+ end
+ if not kind or not visible then
+  if self.strip then self.strip.Visible=false end
+  if not visible then self.kind=nil end
+  return
+ end
+ local modal=self.modal.Visible
+ if (kind=="Equip" or kind=="Error" or kind=="Pending") and not modal or kind=="Ready" and modal then
+  self.kind=nil
+  if self.strip then self.strip.Visible=false end
+  return
+ end
+ local target=modal and self.title or kind=="Ready" and self.cast or kind=="Unlock" and self.stats or self.coins
+ local notice=self.notice
+ if notice and notice.visible and (modal and not self.title.Visible or kind=="Unlock" and notice.banner and notice.banner.Visible) then
+  target=notice.root
+ end
+ if not target.Visible or (not notice or target~=notice.root) and not target.Parent.Visible or target.AbsoluteSize.X<36 then
+  if self.strip then self.strip.Visible=false end
+  return
+ end
+ if not self.strip then
+  local strip=passive(Instance.new("Frame"))
+  strip.Name="ActionResponse";strip.BackgroundTransparency=1;strip.ZIndex=85
+  strip.AnchorPoint=Vector2.new(.5,.5);strip.Parent=self.gui
+  self.strip=strip;self.bars={}
+  for i=1,9 do
+   local bar=passive(Instance.new("Frame"))
+   bar.Name="Signal";bar.AnchorPoint=Vector2.new(.5,.5);bar.Parent=strip
+   local rounded=Instance.new("UICorner");rounded.CornerRadius=UDim.new(.5,0);rounded.Parent=bar
+   self.bars[i]=bar
+  end
+ end
+ local u=math.clamp((t-self.start)/lifetime[kind],0,1)
+ local still=self.feedback.reduced()
+ local progress=still and .55 or u
+ local size=target.AbsoluteSize
+ local width=math.min(size.X-10,112)
+ local x=modal and width/2+3 or kind=="Reward" and size.X-width/2-4 or size.X/2
+ local pos=target.AbsolutePosition-self.gui.AbsolutePosition
+ self.strip.Position=UDim2.fromOffset(pos.X+x,pos.Y+size.Y-2)
+ self.strip.Size=UDim2.fromOffset(width,8)
+ self.strip.Visible=true
+ for i,bar in self.bars do
+  local f=(i-.5)/9
+  local emphasis=math.max(0,1-math.abs(progress*1.4-.2-f)*3)
+  local y,w,h,color=0,width/10,2,mint
+  if kind=="Reward" then
+   bar.Visible=i<=3
+   local arc=still and .93 or math.clamp((progress*1.5-(i-1)*.12),0,1)
+   f=.16+.77*(1-(1-arc)^2)-(i-1)*.09
+   y=still and 0 or 3-8*math.sin(arc*math.pi)
+   w=4;h=6;color=gold
+  else
+   bar.Visible=true
+   if kind=="Unlock" then h=2+7*emphasis;w=4;color=i>5 and gold or cyan
+   elseif kind=="Pending" then h=2;w=4;color=gold;y=-2*emphasis
+   elseif kind=="Error" then h=3;w=width/13;color=stop;y=i%2==0 and 1 or -1
+   else h=2+2*emphasis;color=emphasis>.52 and white or mint end
+  end
+  bar.BackgroundColor3=color
+  bar.BackgroundTransparency=still and .05 or math.max(0,(u-.68)/.32)
+  bar.Position=UDim2.new(f,0,.5,y)
+  bar.Size=UDim2.fromOffset(w,h)
+ end
 end
 return Buttons

@@ -136,7 +136,7 @@ local function make(ack)
 end
 local function hit(id,total,pos)send('SustainedHit',pos,id,total);hud()end
 local function retained(total)
- check(cues==1 and screenHits==1 and hitFeedback:Read(clock)==total and hitText.Visible and hitText.Text==total..' DAMAGE','Accepted hit lost retained sound/HUD')
+ check(cues==1 and screenHits==1 and hitFeedback:Read(clock)==total and hitText.Visible and hitText.Text=='✓ HIT','Accepted hit lost retained sound/HUD')
 end
 local _,coverId=make()
 send('SustainedCover',nil,coverId+1);hud()
@@ -179,20 +179,20 @@ attrs.SustainedActive=false;hud()
 check(not hitText.Visible,'Inactive cast showed cover')
 attrs.SustainedActive=true
 hit(coverId,3,anchor)
-check(hitText.Visible and hitText.Text=='3 DAMAGE','Cover hid confirmed damage')
+check(hitText.Visible and hitText.Text=='✓ HIT','Cover hid confirmed damage')
 clock+=.75;send('SustainedCover',nil,coverId);hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 local _,freshCoverId=make()
 hit(freshCoverId,6,anchor)
 clock+=.4;send('SustainedCover',nil,freshCoverId,6);hud()
-check(hitText.Visible and hitText.Text=='6 DAMAGE · COVER','Fresh cover did not appear alongside confirmed damage')
+check(hitText.Visible and hitText.Text=='BEAM HIT COVER','Fresh cover did not replace the hit tick')
 local coverWrites=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==coverWrites,'Steady mixed cover feedback repeated writes')
 clock+=.35;hud()
 check(hitText.Visible and hitText.Text=='BEAM HIT COVER','Fresh cover after damage was discarded')
 hit(freshCoverId,9,anchor);hud()
-check(hitText.Text=='9 DAMAGE','Restored contact kept the previous cover cue')
+check(hitText.Text=='✓ HIT','Restored contact kept the previous cover cue')
 clock+=.75;hud()
 check(not hitText.Visible,'Old cover resurfaced after damage')
 send('SustainedCover',nil,freshCoverId,6);hud()
@@ -200,7 +200,7 @@ check(not hitText.Visible,'Cover tagged with older damage showed after a new hit
 local _,midcastDodgeId=make()
 hit(midcastDodgeId,6,anchor)
 clock+=.4;send('SustainedEvaded',nil,midcastDodgeId,6);hud()
-check(hitText.Visible and hitText.Text=='6 DAMAGE · DODGED','Dodge did not appear alongside confirmed damage')
+check(hitText.Visible and hitText.Text=='OPPONENT DODGED','Dodge did not replace the hit tick')
 clock+=.35;hud()
 check(hitText.Visible and hitText.Text=='OPPONENT DODGED','Fresh dodge after damage was discarded')
 hit(midcastDodgeId,8,anchor);clock+=.75;hud()
@@ -213,7 +213,7 @@ local before=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==before,'Steady damage badge repeated writes')
 send('SustainedEvaded',nil,stableId,6);hud()
-check(hitText.Text=='6 DAMAGE · DODGED' and badgeWrites==before+1,'Dodge transition did not make exactly one badge write')
+check(hitText.Text=='OPPONENT DODGED' and badgeWrites==before+1,'Dodge transition did not make exactly one badge write')
 before=badgeWrites
 for _=1,60 do hud()end
 check(badgeWrites==before,'Steady mixed feedback repeated writes')
@@ -227,15 +227,15 @@ hit(boundedId,32768,anchor)
 send('SustainedEvaded',nil,boundedId,32768)
 touch=true;viewport={X=391,Y=315}
 topbar={Min={X=164,Y=-48},Max={X=312,Y=0},Width=148,Height=48};hud()
-check(hitText.Text=='32768 DMG · DODGED' and hitText.TextSize==12,'Tight topbar badge overflowed with mixed feedback')
+check(hitText.Text=='DODGED' and hitText.TextSize==12,'Tight topbar badge overflowed with mixed feedback')
 topbar={Min={X=164,Y=-48},Max={X=332,Y=0},Width=168,Height=48};hud()
-check(hitText.Text=='32768 DMG · DODGED','Topbar dropped the abbreviation before wide digits fit')
+check(hitText.Text=='DODGED','Topbar dropped the abbreviation before wide digits fit')
 topbar={Min={X=164,Y=-48},Max={X=352,Y=0},Width=188,Height=48};hud()
-check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==14,'Wider topbar did not restore full damage text at a safe size')
+check(hitText.Text=='OPPONENT DODGED' and hitText.TextSize==14,'Wider topbar did not restore full interruption text at a safe size')
 topbar={Min={X=164,Y=-48},Max={X=374,Y=0},Width=210,Height=48};hud()
 check(hitText.TextSize==14,'Topbar enlarged the badge before wide digits fit')
 touch=false;hud()
-check(hitText.Text=='32768 DAMAGE · DODGED' and hitText.TextSize==16,'Normal badge did not restore its text size')
+check(hitText.Text=='OPPONENT DODGED' and hitText.TextSize==16,'Normal badge did not restore its text size')
 local _,openId=make()
 send('SustainedNoHit',nil,openId+1);hud()
 check(not hitText.Visible,'Stale open cue appeared')
@@ -251,7 +251,7 @@ send('SustainedNoHit',nil,evadeId);hud()
 send('SustainedEvaded',nil,evadeId);hud()
 check(hitText.Visible and hitText.Text=='OPPONENT DODGED' and cues==0 and screenHits==0,'Opponent dodge cue missing or played a hit effect')
 hit(evadeId,4,anchor)
-check(hitText.Visible and hitText.Text=='4 DAMAGE','Opponent dodge cue hid confirmed damage')
+check(hitText.Visible and hitText.Text=='✓ HIT','Opponent dodge cue hid confirmed damage')
 clock+=.75;send('SustainedEvaded',nil,evadeId);send('SustainedNoHit',nil,evadeId);hud()
 check(not hitText.Visible,'Old dodge resurfaced after damage')
 make()
@@ -413,11 +413,11 @@ hit(id,10,anchor);send('SustainedDamageTaken',h);hud();retained(10);frame(1/30)
 check(academy.incomingHit.Visible and hitText.Visible,'Outgoing damage replaced defender cue')
 check(rig.contactPosition==anchor and rig.contactSequence==id and #rig.contact.parts==16,'Current accepted hit missing contact')
 local born=rig.contactBorn;clock+=.1;hit(id,11,vec(3,2,25));frame(1/30)
-check(cues==2 and hitText.Text=='11 DAMAGE' and rig.contactBorn==born and rig.contactPosition==anchor,'Increasing total extended contact cooldown')
+check(cues==2 and hitText.Text=='✓ HIT' and rig.contactBorn==born and rig.contactPosition==anchor,'Increasing total extended contact cooldown')
 clock=born+.4;beam();frame(1/30);check(#rig.contact.parts==0,'Expired pulse remained')
 for _,total in ipairs({11,10,1})do hit(id,total,anchor);frame(1/30);check(cues==2 and #rig.contact.parts==0,'Duplicate/backward total replayed contact')end
 hit(id-1,20,anchor);check(cues==2 and not rig.contactPosition,'Stale accepted history replayed contact')
-hit(id,12,anchor);frame(1/30);check(cues==3 and #rig.contact.parts==16 and hitText.Text=='12 DAMAGE','Increasing confirmed total after cooldown rejected')
+hit(id,12,anchor);frame(1/30);check(cues==3 and #rig.contact.parts==16 and hitText.Text=='✓ HIT','Increasing confirmed total after cooldown rejected')
 -- A monotonic HitFeedback result alone cannot decorate a newer current rig.
 for _,case in ipairs({
  {'stale sequence',function(n)return n-1 end},
@@ -789,7 +789,7 @@ def main():
             (damage_layout, 'useTopbar and topbar.Width<174 and "DMG" or "DAMAGE"', '"DAMAGE"', 'Tight topbar badge overflowed with mixed feedback'),
             (damage_layout, 'topbar.Width<174','topbar.Width<168','Topbar dropped the abbreviation before wide digits fit'),
             (damage_layout, 'topbar.Width>=218','topbar.Width>=210','Topbar enlarged the badge before wide digits fit'),
-            (hud, ' or unit~=academy.badgeUnit', '', 'Wider topbar did not restore full damage text at a safe size'),
+            (hud, ' or unit~=academy.badgeUnit', '', 'Wider topbar did not restore full interruption text at a safe size'),
             (damage_layout, 'topbar.Width>=148', 'true', 'Cue adopted a topbar lane too narrow for its label'),
             (event, 'if hitFeedback:Accept(id,aura,os.clock()) then', 'if (function()hitFeedback:Accept(id,aura,os.clock());return true end)() then', 'Duplicate/backward total replayed'),
             (event, 'attack and attack.acknowledged and attack.sequence==id', 'attack and attack.sequence==id', 'Ineligible hit decorated new rig: no acknowledgement'),
@@ -801,10 +801,10 @@ def main():
             (event, 'and windowFocused and not beamBlocked()', '', 'Blocked hit created contact'),
             (event, 'playGameplayCue("Hit");', '', 'Accepted hit lost retained sound/HUD'),
             (event, ' and id==p:GetAttribute("SustainedSequence")', '', 'Stale sequence showed cover'),
-            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover did not appear alongside confirmed damage'),
-            (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not appear alongside confirmed damage'),
-            (hud, 'academy.attackCueKind=="SustainedEvaded" and " · DODGED"', 'false', 'Dodge did not appear alongside confirmed damage'),
-            (hud, 'or academy.attackCueKind=="SustainedCover" and " · COVER"', '', 'Fresh cover did not appear alongside confirmed damage'),
+            (event, 'aura==hitFeedback.total', 'false', 'Fresh cover did not replace the hit tick'),
+            (event, '(kind=="SustainedCover" or kind=="SustainedEvaded") and aura', 'kind=="SustainedCover" and aura', 'Dodge did not replace the hit tick'),
+            (hud, 'suffix=="SustainedEvaded"', 'false', 'Dodge did not replace the hit tick'),
+            (hud, 'suffix=="SustainedCover"', 'false', 'Fresh cover did not replace the hit tick'),
             (event, '   if id==academy.attackCueSequence then academy.attackCueUntil=nil end', '', 'Cover hid confirmed damage'),
             (event, '"OPPONENT DODGED" or "BEAM HIT COVER"', '"BEAM HIT COVER" or "BEAM HIT COVER"', 'Fresh dodge after damage was discarded'),
             (event, '"NO HIT YET" or kind', '"BEAM HIT COVER" or kind', 'Open advisory missing or played a hit effect'),

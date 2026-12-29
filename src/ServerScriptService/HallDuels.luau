@@ -33,19 +33,34 @@ function Duels.new(env)
   sessions[p].hallCard=card
   env.state(p,message)
  end
- local function available(p,now,rematch)
+ -- The panel and the actual join/ready guard use the same first blocker.
+ local function blocker(p,now,rematch)
   local s=sessions[p]
-  if not s or not s.sustained or s.testBeam or s.testBaseline or s.flight or s.portalTransfer or s.jumpPending
-   or s.grouped or s.pveOnly or s.echoBoard or s.hallDuel or s.voice.capture or s.sustained.protocol.active
-   or now<s.dodgingUntil or now<(s.knockedUntil or 0) then return false end
+  if not s or not s.sustained then return "Waiting for your character" end
+  if s.testBeam or s.testBaseline or s.flight then return "Rejoin outside Test mode" end
+  if s.portalTransfer then return "Travel in progress" end
+  if s.grouped or s.pveOnly then return "Leave your party first" end
+  if s.hallDuel then return "Duel in progress" end
+  if s.voice.capture or s.sustained.protocol.active then return "Finish your attack" end
+  if s.jumpPending or s.echoBoard or now<s.dodgingUntil or now<(s.knockedUntil or 0) then return "Finish moving" end
   -- A rematch starts with a full beam cooldown in the same Hall. The
   -- separate outbound travel timer is never cleared by a duel.
   if not rematch and (now<(s.sustained.protocol.nextStart or 0)
-   or now<(s.lastTravelCombatAt or -math.huge)+10) then return false end
+   or now<(s.lastTravelCombatAt or -math.huge)+10) then return "Wait for combat to clear" end
   local c,r,h=env.parts(p)
-  return c and c==s.character and not r.Anchored and not h.Sit and not h.SeatPart and not h.PlatformStand
-   and r.Position.Y>=layout.Combat.minY and r.Position.Y<=layout.Combat.maxY
-   and layout.IsSafeApron(r.Position) and env.eligible(s,now)
+  if not c or c~=s.character or r.Anchored or h.Sit or h.SeatPart or h.PlatformStand then return "Stand at safe spawn" end
+  if r.Position.Y<layout.Combat.minY or r.Position.Y>layout.Combat.maxY or not layout.IsSafeApron(r.Position) then
+   return "Return to cyan spawn"
+  end
+  if not env.eligible(s,now) then return "Mic and voice access needed" end
+  return nil
+ end
+ local function available(p,now,rematch)
+  return blocker(p,now,rematch)==nil
+ end
+ function api:Requirement(p,now)
+  local m=pairsByPlayer[p]
+  return blocker(p,now,m and m.phase=="result")
  end
  local function cardFor(m,i)
   local p,q=m.players[i],m.players[3-i]
@@ -102,7 +117,7 @@ function Duels.new(env)
    local caption=message
    if offer then
     local result=view.score==view.other and "Draw" or view.score>view.other and "You win" or "Match lost"
-    caption=("%s  %d–%d · Rematch in Teleport"):format(result,view.score,view.other)
+    caption=("%s  %d–%d · Rematch in Duels & Travel"):format(result,view.score,view.other)
    end
    send(p,view,caption)
   end
@@ -186,8 +201,9 @@ function Duels.new(env)
   if now<(s.nextDuelRequest or 0) then return end
   s.nextDuelRequest=now+.25
   if command=="join" and not m and token==nil and not waiting[p] then
-   if not available(p,now) then
-    send(p,nil,"Use voice at safe spawn, out of combat and outside Test mode.")
+   local reason=blocker(p,now)
+   if reason then
+    send(p,nil,reason)
     return
    end
    local oldest,other
@@ -207,11 +223,12 @@ function Duels.new(env)
     level=rules.level,radius=layout.OuterGroove,ceiling=layout.Combat.maxY},Match)
    pairsByPlayer[other],pairsByPlayer[p]=m,m
    deadline(m,now,rules.confirm)
-   show(m,"Match found · confirm in Teleport.")
+   show(m,"Match found · confirm in Duels & Travel.")
   elseif command=="ready" and m and token==m.token and not m.ready[p]
    and now<m.deadline and (m.phase=="offer" or m.phase=="result") then
-   if not available(p,now,m.phase=="result") then
-    env.state(p,"Wait at safe spawn until combat clears.")
+   local reason=blocker(p,now,m.phase=="result")
+   if reason then
+    env.state(p,reason)
     return
    end
    m.ready[p]=true

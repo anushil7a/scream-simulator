@@ -1,0 +1,142 @@
+-- Real map model, catalog, renderer and button callbacks. No native input or hosted actions.
+local fs=require("@lune/fs")
+local rb=require("@lune/roblox")
+local luau=require("@lune/luau")
+local shared="ReplicatedStorage/Shared/"
+local modules={}
+local function load(path,native)
+ local env=table.clone(rb)
+ env.script={Parent=modules}
+ env.require=function(value) return value end
+ env.workspace={GetServerTimeNow=function() return 100 end}
+ if native then
+  env.game={GetService=function() return {WaitForChild=function() return modules end} end}
+ else env.Instance={new=function() return {CanvasPosition=rb.Vector2.zero} end} end
+ return luau.load(fs.readFile("src/"..path..".luau"),{environment=env,debugName=path})()
+end
+function modules:WaitForChild(key) return self[key] end
+local map=load("StarterPlayer/StarterPlayerScripts/RouteBoard")
+local layout=load(shared.."CompactLayout")
+modules.CompactLayout=layout
+modules.BossCatalog=load(shared.."BossCatalog")
+modules.TrainingRules=load(shared.."TrainingRules")
+modules.Config={CompactCity=true,CityLayout=layout,MapMin=layout.BoundsMin,MapMax=layout.BoundsMax,
+ ZoneMin=layout.ZoneMin,ZoneMax=layout.ZoneMax,GetQuest=function()return {id="garden",goal=3,menuAvailable=true}end}
+local chart=load("StarterPlayer/StarterPlayerScripts/CityMap",true)
+local mapView=chart.create(rb.Instance.new("Frame"),true)
+chart.Chart(mapView,350,370)
+for _,boss in modules.BossCatalog.Entries do
+ local ring=mapView.map:FindFirstChild("Ring_"..boss.id)
+ assert(ring and ring.Position==chart.Project(boss.x,boss.z))
+end
+assert(not chart.create(rb.Instance.new("Frame"),true).map:FindFirstChild("Ring_typhon"),"HUD inherited full chart")
+local nav=load(shared.."NavigationCatalog")
+local api={partyWorld=true,BossCatalog=modules.BossCatalog}
+local data={level=1}
+local pos=layout.Spawn
+local gateway
+function api.resolveGuide(kind,id)
+ if id=="hall_portal" then return gateway end
+ if kind=="speaker" or kind=="mar" then return {position=pos,label="Speaker"} end
+ return nav.Resolve(kind,id,data)
+end
+local groups,current=map.Groups(api,data,100)
+assert(current.id=="training" and #groups.Training==2 and #groups.Travel==2)
+assert(nav.Resolve("place","pitch",data).position==layout.Soccer.center)
+for _,boss in modules.BossCatalog.Entries do
+ data.level=boss.level
+ local _,best=map.Groups(api,data,100)
+ assert(best.id==boss.id)
+end
+data.bossRewardDeadlines={conductor=102}
+local _,available=map.Groups(api,data,100)
+assert(available.id=="leviathan")
+data.activeQuest="garden";data.questNavigation={garden={position=pos,label="Water"}}
+local _,goal=map.Groups(api,data,100)
+assert(goal.id=="garden")
+api.guideSelection={kind="mar",id="gardens"}
+local emergency,person=map.Groups(api,data,100)
+assert(person.kind=="mar" and #emergency.Activities==9)
+api.guideSelection=nil;data.activeQuest=nil
+gateway={position=pos,label="Portal"}
+local signals={}
+local function signal()
+ local self={}
+ function self:Connect(fn) self.call=fn;return {Disconnect=function() self.call=nil end} end
+ return self
+end
+local function object(parent,id,text,size,position)
+ local obj={Parent=parent,Name=id,Text=text,Size=size,Position=position,Visible=true,SelectionGained=signal(),Destroying=signal()}
+ signals[id]=obj
+ function obj:Destroy() self.Parent=nil;if self.Destroying.call then self.Destroying.call() end end
+ return obj
+end
+local ui={
+ frame=function(p,n,s,x)return object(p,n,"",s,x)end,
+ card=function(h)return object(true,"Board","",rb.UDim2.fromOffset(0,h))end,
+ label=function(p,t,s,x)return object(p,"Label",t,s,x)end,
+ button=function(p,n,t,s,x,call)local b=object(p,n,t,s,x);b.call=call;return b end,
+ alive=function()return true end,tab={},gui={},playerGui={},
+}
+local weekly=signal()
+function ui.playerGui:GetAttributeChangedSignal()return weekly end
+function ui.playerGui:GetAttribute()return 2 end
+local closed,cleared,opened,travelled=0,0,0,0
+function ui.close() closed+=1 end
+function ui.redraw() end
+function api.selectGuide(kind,id)api.guideSelection={kind=kind,id=id}end
+function api.clearGuide() cleared+=1;api.guideSelection=nil end
+function api.openParty(medals)assert(medals);opened+=1 end
+local city={create=function()return {dot={},map={}} end}
+function city.Project(x,z)return rb.UDim2.fromScale((x+600)/1200,(z+600)/1260) end
+local count=0
+for _,size in {{260,484},{294,540},{320,580},{610,220},{470,160},{770,425},{792,700}} do
+ local width,height=table.unpack(size)
+ local L=assert(map.Layout(width,height,904/1072))
+ assert(L.lh>=44 and L.mw>=135 and L.my+L.mh<=height and L.ly+L.lh<=height)
+ local used,locations={},{}
+ for i=1,9 do
+  local x,y=map.Place(L.mw,L.mh,used,0,0)
+  assert(x>=22 and x<=L.mw-22 and y>=22 and y<=L.mh-22)
+  for _,other in locations do assert(math.abs(x-other[1])>=44 or math.abs(y-other[2])>=44) end
+  table.insert(locations,{x,y})
+ end
+ ui.height=height
+ local travel=ui.card(62)
+ local jump=ui.button(travel,"WorldTravel","",nil,nil,function()travelled+=1 end)
+ function travel:FindFirstChild()return jump end
+ data.level=1;api.routeBrowse=nil
+ map.Draw(api,data,city,ui,L,travel)
+ assert(signals.RouteRow_training and not jump.Visible and not signals.MasteryBook.Visible)
+ local batches=map.Groups(api,data,100)
+ for _,id in {"Activities","Bosses","Training","Travel"} do
+  signals["RouteFilter_"..id].call()
+  assert(jump.Visible==(id=="Travel") and signals.MasteryBook.Visible==(id=="Bosses"))
+  if id=="Bosses" then
+   assert(signals.MasteryBook.Text:find("2/3"))
+   signals.MasteryBook.call()
+  end
+  for _,entry in batches[id] do
+   local row=signals["RouteRow_"..entry.id]
+   local pin=signals["RoutePin_"..entry.id]
+   assert(row.Size.Y.Offset>=44 and pin.Size.X.Offset==44 and pin.Size.Y.Offset==44)
+   pin.call()
+   assert(jump.Visible==(entry.id=="hall_portal"))
+   assert(api.routeBrowse.id==entry.id and not api.guideSelection)
+   assert(signals.RouteGuide.NextSelectionUp==row)
+   row.SelectionGained.call()
+   assert(api.routeBrowse.id==entry.id and not api.guideSelection)
+   signals.RouteGuide.call()
+   assert(api.guideSelection.kind==entry.kind and api.guideSelection.id==entry.id)
+   local _,remember=map.Groups(api,data,100)
+   assert(remember.id==entry.id and remember.group==id)
+   row.call()
+   assert(signals.RouteGuide.Text=="CLEAR")
+   signals.RouteGuide.call()
+   assert(not api.guideSelection and travelled==0)
+   count+=1
+  end
+ end
+end
+assert(count==closed and count==cleared and opened==7)
+print("PASS",count,"map pin, focus, route, clear, category and travel separation cases across 7 sizes")

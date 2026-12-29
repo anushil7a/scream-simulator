@@ -63,13 +63,19 @@ for _,key in {"testBeam","testBaseline","flight","portalTransfer","grouped","jum
  sa[key]=nil;tick(.3)
 end
 sa.micReady=false
+assert(duel:Requirement(a,now)=="Mic and voice access needed")
 request(a,"join");assert(not sa.hallCard);tick(.3)
 sa.micReady=true
 a.r.Position=V(0,-2,layout.HallEntry.z)
 request(a,"join");assert(not sa.hallCard);tick(.3)
 a.r.Position=V(0,3,layout.Rally.z)
+assert(duel:Requirement(a,now)=="Return to cyan spawn")
+sa.lastTravelCombatAt=now
+assert(duel:Requirement(a,now)=="Wait for combat to clear")
+sa.lastTravelCombatAt=nil
 request(a,"join");assert(not sa.hallCard);tick(.3)
 a.r.Position=spawn.Position
+assert(not duel:Requirement(a,now))
 request(a,"join");assert(sa.hallCard.phase=="queue");tick(layout.Duel.search)
 assert(not sa.hallCard)
 local function pair()
@@ -135,6 +141,7 @@ end
 restored()
 assert(sb.hallCard.phase=="result" and sb.hallCard.score==2 and sb.hallCard.other==1)
 local rematch=sa.hallCard.token
+assert(not duel:Requirement(a,now) and not duel:Requirement(b,now))
 sa.baseDodgeReady,sa.extraDodgeReady,sa.nextDodge=now+2,now+3,now+2
 a.DodgeReady,a.ExtraDodgeReady=now+2,now+3
 m=ready(rematch)
@@ -166,3 +173,70 @@ a.h.Health=0
 tick(.1)
 assert(not a.r.Anchored and not b.r.Anchored and not sb.hallDuel and not sa.hallDuel and b.h.MaxHealth==cfg.HealthForLevel(100))
 print("PASS Hall duels: L1 vs L100, queue, bilateral consent, stale actions, shield, side swap, timeout, rematch, ring, leave, disconnect, death and restoration")
+
+-- Execute the actual Hall illustration with Roblox datatypes. Font metrics
+-- and physical control focus remain native Studio checks.
+local client=fs.readFile("src/StarterPlayer/StarterPlayerScripts/Client.client.luau"):gsub("\r","")
+local begin=assert(client:find("function academy.hallDuelHeader(",1,true))
+local finish=assert(client:find("\nfunction academy.hallDuelCard(",begin,true))
+local panel
+local ui=table.clone(rb)
+ui.academy={}
+ui.white=rb.Color3.new(1,1,1)
+ui.card=function(height)
+ panel=rb.Instance.new("Frame")
+ panel.Size=rb.UDim2.fromOffset(0,height)
+ return panel
+end
+ui.label=function(parent,text,size,pos,font,color)
+ local t=rb.Instance.new("TextLabel")
+ t.Text=text;t.Size=size;t.Position=pos;t.TextSize=font;t.TextColor3=color
+ t.Parent=parent
+ return t
+end
+compile(client:sub(begin,finish),ui)
+for _,case in {false,{phase="queue"},{phase="offer",opponent="Another player",ready=false},
+ {phase="live",active=true,round=2,score=1,other=0,opponent="Rival"},
+ {phase="result",score=1,other=2,opponent="Victor"}} do
+ for _,size in {{792,606},{318,536},{300,572},{502,475},{597,236}} do
+  local w,room=size[1],size[2]
+  panel=nil
+  local duel=case or nil
+  ui.academy.hallDuelHeader(duel,30,w,room)
+  if room==236 then assert(not panel,"Short controls displaced");continue end
+  assert(panel and panel.LayoutOrder<0,"Artwork missing above controls")
+  local h=panel.Size.Y.Offset
+  assert(h>=116 and h+(duel and 306 or 174)<=room)
+  local won,open,blue,amber=0,0,0,0
+  for _,v in panel:GetChildren() do
+   if not v:IsA("GuiObject") then continue end
+   assert(not v.Interactable and not v.Active and not v.Selectable)
+   local x,y=v.Position.X.Offset,v.Position.Y.Offset
+   local dx,dy=v.Size.X.Offset/2,v.Size.Y.Offset/2
+   local angle=math.rad(v.Rotation)
+   local c,s=math.abs(math.cos(angle)),math.abs(math.sin(angle))
+   local rx,ry=dx*c+dy*s,dx*s+dy*c
+   assert(x>=rx and x+rx<=w and y>=ry and y+ry<=h,"Clipped "..v.Name)
+   if v.Name=="RoundWon" then won+=1
+   elseif v.Name=="RoundOpen" then open+=1
+   elseif v.Name=="Core" then
+    if x<w/2 then blue+=1 else amber+=1 end
+   end
+  end
+  assert(blue==1 and amber==1 and won+open==6)
+  assert(won==(duel and duel.score or 0)+(duel and duel.other or 0))
+  assert(panel.Clash.Text=="VS" and panel.Challenger.Text==(duel and duel.opponent or "RIVAL"))
+  if duel and duel.phase=="result" then assert(panel.DuelStatus.Text=="DEFEAT") end
+  local beat=ui.academy.duelBeat
+  beat(1,false)
+  local first=panel.Surge.Position
+  beat(1.5,false)
+  assert(panel.Surge.Position~=first,"Faceoff stuck")
+  beat(2,true)
+  first=panel.Surge.Position
+  beat(8,true)
+  assert(panel.Surge.Position==first,"Reduced motion ignored")
+  panel:Destroy()
+ end
+end
+print("PASS Hall illustration at five sizes and five session states, score pips, angular bounds, animation and reduced motion")

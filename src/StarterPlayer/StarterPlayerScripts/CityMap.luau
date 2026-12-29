@@ -183,6 +183,46 @@ function CityMap.create(parent,compact)
  if not compact then arrow=text(dot,'▲',14,Color3.fromRGB(19,32,40));arrow.ZIndex=6 end
  return {map=map,dot=dot,arrow=arrow}
 end
+-- The route browser can afford more contrast and landmarks than the HUD.
+-- These layers share the existing world projection, including arena bounds.
+function CityMap.Chart(view,width,height)
+ local map=view.map
+ local rgb=Color3.fromRGB
+ map.BackgroundColor3=rgb(16,58,87)
+ local water=Instance.new("UIGradient")
+ water.Rotation=70;water.Color=ColorSequence.new(rgb(97,179,230),rgb(218,255,244));water.Parent=map
+ local palette={Academy=rgb(198,167,112),Music=rgb(109,91,155),Volcano=rgb(99,64,79),
+  Gardens=rgb(59,125,90),Stadium=rgb(141,153,151),Coast=rgb(222,186,126),
+  Sports=rgb(68,140,115),Shrine=rgb(156,113,198)}
+ for _,area in ipairs(map:GetChildren()) do
+  local id=area.Name:match("^Region_(.+)")
+  if id and palette[id] then
+   area.BackgroundColor3=palette[id]
+   local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,5);corner.Parent=area
+   local outline=Instance.new("UIStroke")
+   outline.Color=cream;outline.Thickness=1;outline.Transparency=.7;outline.Parent=area
+  elseif area.Name:match("^Route_") then area.BackgroundColor3=rgb(249,228,171) end
+ end
+ if width>=220 then
+  for _,boss in ipairs(bosses) do
+   local pos=position(boss.x,boss.z)
+   local arena=box(map,"Ring_"..boss.id,pos.X.Scale,pos.Y.Scale,
+    2*boss.radius/(Config.MapMax.X-Config.MapMin.X),2*boss.radius/(Config.MapMax.Z-Config.MapMin.Z),rgb(37,28,69))
+   arena.AnchorPoint=Vector2.new(.5,.5);arena.BackgroundTransparency=.55
+   local rim=Instance.new("UIStroke");rim.Color=rgb(240,217,255);rim.Transparency=.23;rim.Parent=arena
+   local round=Instance.new("UICorner");round.CornerRadius=UDim.new(.5,0);round.Parent=arena
+  end
+  local size=math.max(width,height)
+  for step=1,math.floor(size/48) do
+   local coord=step*48/size
+   if coord>=1 then break end
+   local v=box(map,"Grid",coord,0,0,1,cream);v.Size=UDim2.new(0,1,1,0);v.BackgroundTransparency=.91;v.ZIndex=2
+   local h=box(map,"Grid",0,coord,1,0,cream);h.Size=UDim2.new(1,0,0,1);h.BackgroundTransparency=.91;h.ZIndex=2
+  end
+ end
+ view.dot.Size=UDim2.fromOffset(13,13)
+ view.arrow=text(view.dot,'▲',11,rgb(19,32,40));view.arrow.ZIndex=11
+end
 function CityMap.overview(parent)
  local view=CityMap.create(parent,true)
  for _,boss in ipairs(bosses) do
@@ -194,6 +234,7 @@ function CityMap.overview(parent)
 end
 function CityMap.update(view,root)
  if not view or not view.map.Parent then return end
+ if view.refreshRoute then view.refreshRoute() end
  view.dot.Visible=root~=nil and root.Parent~=nil
  if view.overview then view.overview.Visible=view.dot.Visible end
  if not view.dot.Visible then return end

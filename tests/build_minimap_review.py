@@ -36,12 +36,22 @@ for _,view in ipairs({{320,568,true},{360,800,true},{390,844,true},{430,844,true
  check(not miniMapView.map:FindFirstChild("Landmark1") and not miniMapView.map:FindFirstChild("North") and not miniMapView.arrow,"Compact map decorations remain")
  table.insert(rows,{viewport=tostring(gui.AbsoluteSize),expanded=miniMapHolder.Visible,size=tostring(miniMapButton.AbsoluteSize),position=tostring(miniMapButton.AbsolutePosition)})
  toggleTab("Map");settle();check(modal.Visible and not miniMapButton.Visible,"Map menu did not replace minimap")
- check(mapDot~=nil and mapDot~=miniMapView and mapDot.map:FindFirstChild("Landmark7"),"Full map lost landmarks or shared HUD state")
+ check(mapDot~=nil and mapDot~=miniMapView,"Full map missing or shared HUD state")
  local firstMap=mapDot.overview and mapDot.overview.Parent or mapDot.map
  local travel=content:FindFirstChild("WorldTravel",true)
  local size=tostring(gui.AbsoluteSize)
  check(fits(firstMap),"Map cropped on entry at "..size)
- check(travel and fits(travel) and not overlaps(firstMap,travel),"Travel missing or obscured at "..size)
+ local filter=content:FindFirstChild("RouteFilter_Travel",true)
+ if filter then
+  check(fits(filter) and filter.AbsoluteSize.Y>=44 and not overlaps(firstMap,filter),"Travel filter inaccessible at "..size)
+  check(mapDot.map:FindFirstChild("Pins") and content:FindFirstChild("RouteList",true),"Missing interactive map or linked list")
+  local guide=content:FindFirstChild("RouteGuide",true)
+  check(guide and fits(guide) and not overlaps(firstMap,guide) and guide.AbsoluteSize.Y>=44,"Guide inaccessible at "..size)
+  check(travel and (not travel.Visible or fits(travel) and not overlaps(firstMap,travel)),"Travel action overlapped chart at "..size)
+ else
+  check(mapDot.map:FindFirstChild("Landmark7"),"Linear layout lost landmarks at "..size)
+  check(travel and fits(travel) and not overlaps(firstMap,travel),"Travel missing or obscured at "..size)
+ end
  check((content:FindFirstChild("CityCrestMap",true)~=nil)==data.cityCrestPass,"Map skin inconsistent at "..size)
  toggleTab("Map");settle();check(miniMapButton.Visible and miniMapView.map==miniIdentity,"Closing map lost HUD map")
  data.devAccess=true;receiver(data);settle();check(miniMapButton.Visible and testButton.Visible,"Authorized tester lost minimap/tools")

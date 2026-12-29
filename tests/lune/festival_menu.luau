@@ -43,6 +43,7 @@ luau.load(slice(config,"Config.Sounds = {","Config.Auras=")
 local wiring=[[
 local modal,content,title,subtitle={Visible=false},{},{},{}
 local GuiService={MenuIsOpen=false}
+local function label()return {} end
 local data={level=1,xp=2,xpNext=10,sound="TinyAah",coins=13}
 local academy={gamepad=true,hideMap=Config.ResonanceLayout~=nil,gearUpgrade=function()end}
 local tabs={Style={},Screams={},Quests={},Shop={},Settings={}}
@@ -90,7 +91,7 @@ local function routes(hall,code)
   local b=row.button
   assert(b.Name=="Open"..id and b.Parent==deck.root and b.Visible and b.Active and b.Selectable and b.Interactable)
   assert(not row.art.Selectable and not row.name.Interactable and not row.detail.Active)
-  if id=="Quests" then assert(row.name.Text==(hall and "TRAVEL" or "QUESTS")) end
+  if id=="Quests" then assert(row.name.Text==(hall and "DUELS & TRAVEL" or "QUESTS")) end
   local rest=row.stripe.Size.X.Scale
   for _,events in ipairs({{"SelectionGained","SelectionLost"},{"MouseEnter","MouseLeave"}}) do
    b[events[1]]:Fire()
@@ -105,6 +106,8 @@ local function routes(hall,code)
   b.MouseLeave:Fire()
   assert(row.stripe.Size.X.Scale==rest,"Highlight survived both inputs")
   for _,tab in pairs(app.tabs)do assert(not tab.Visible,"Home showed covered tabs") end
+  local saved=rb.Vector2.new(0,24*i)
+  deck.root.CanvasPosition=saved
   b.Activated:Fire()
   assert(app.selected()==id and not deck.root.Visible and app.content.Visible and home.Visible,"Wrong page "..id)
   deck.first.Activated:Fire()
@@ -112,7 +115,7 @@ local function routes(hall,code)
   assert(home.Size.X.Offset>=44 and home.Size.Y.Offset>=44)
   deck.root.CanvasPosition=rb.Vector2.new(0,48)
   home.Activated:Fire()
-  assert(app.selected()=="Home" and deck.root.CanvasPosition==rb.Vector2.zero and app.gui.SelectedObject==deck.first)
+  assert(app.selected()=="Home" and deck.root.CanvasPosition==saved and app.gui.SelectedObject==b,"Back lost the activating tile or scroll position")
  end
  assert(app.academy.shopOpened,"Store did not request its normal refresh")
  app.tab("Rewards",true)
@@ -151,12 +154,18 @@ local function geometry(deck,w,h)
  if w==502 and h==325 then
   assert(deck.hero.Visible and deck.hero.Size.Y.Offset==76,"Missing short progress panel")
  end
+ if w==840 and h==760 then
+  assert(deck.songFit.MaxTextSize==30 and deck.levelFit.MaxTextSize>=17,"Wide hero text undersized")
+  assert(deck.cards[1].nameFit.MaxTextSize==25 and deck.cards[1].detailFit.MaxTextSize==18,"Spare tile space ignored")
+ end
  local boxes={}
  for _,row in ipairs(deck.cards)do
   local b=row.button
   local x,y=b.Position.X.Offset,b.Position.Y.Offset
   local tw,th=b.Size.X.Offset,b.Size.Y.Offset
   assert(tw>=44 and th>=44,"Small touch target")
+  assert(row.detail.Visible and row.detail.Size.X.Offset>=100,"Short tile lost action hint")
+  assert(row.detail.Position.Y.Offset>=row.name.Position.Y.Offset+row.name.Size.Y.Offset,"Hint overlaps title")
   assert(x>=0 and y>=0 and x+tw<=width and y+th<=canvas,"Unreachable tile")
   assert(not deck.hero.Visible or y>=deck.hero.Size.Y.Offset+8,"Tile covered progress")
   for _,r in ipairs(boxes)do
@@ -169,6 +178,19 @@ local function geometry(deck,w,h)
  return table.concat({width,height,canvas,boxes[1].x2,boxes[1].y2},":")
 end
 local function progress(deck)
+ local data={level=2,coins=70,pveStance="Focus",quests={first={progress=1}}}
+ local cfg=table.clone(catalog)
+ cfg.Quests={{id="first",goal=1}}
+ deck:Progress(data,cfg,true)
+ assert(deck.cards[1].detail.Text=="Next · Echo Pop","Expected next beam on short tile")
+ if not deck.hall then
+  assert(deck.cards[2].detail.Text=="Claim reward" and deck.cards[3].detail.Text=="Focus equipped")
+  data.quests.first.claimed=true;data.activeQuest="other"
+  deck:Progress(data,cfg,false)
+  assert(deck.cards[2].detail.Text=="Continue task" and deck.cards[4].detail.Text=="Find objective")
+ else
+  assert(deck.cards[2].detail.Text=="Duel or return" and deck.cards[3].detail.Text~="Focus equipped")
+ end
  for level=1,100 do
   local equipped=catalog.SoundForLevel(level)
   deck:Progress({level=level,xp=48,xpNext=120,coins=135,sound=equipped.id},catalog)
@@ -214,6 +236,7 @@ for _,hall in ipairs({false,true})do
  routes(hall,source)
  local deck=mount(hall,source).academy.deck
  local first=geometry(deck,296,239)
+ geometry(deck,840,760)
  for _,size in ipairs(sizes)do geometry(deck,size[1],size[2]) end
  assert(geometry(deck,296,239)==first,"Resize failed to restore layout")
  progress(deck)

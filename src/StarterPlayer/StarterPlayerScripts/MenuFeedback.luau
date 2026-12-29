@@ -1,4 +1,4 @@
--- Private, nonspatial UI voice. No purchase, claim or gameplay acknowledgement.
+-- One local UI voice. UI inputs and confirmed outcomes have distinct envelopes.
 -- Overrides are full content URIs for verified short one-shots only.
 local overrides={Navigate="",Action="",Back=""}
 local bank=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoundBank"))
@@ -49,6 +49,11 @@ function Menu.new(gameplay,mic,gui)
  -- Retain each stock slice while the original resolves. The two forward
  -- actions use one pooled choose sample at different playback speeds.
  local choose,backAsset=bank.asset("choose"),bank.asset("back")
+ local fit=bank.asset("gear")
+ if type(fit)=="string" and fit~="" then
+  self.sources[fit]=voice("Fit",fit)
+  self.originals.Equip=self.sources[fit]
+ end
  for kind,clip in clips do
   self.voices[kind]=voice(kind,fallback,clip)
   local asset=if kind=="Back" then backAsset else choose
@@ -71,7 +76,27 @@ function Menu:SetEnabled(on)
 end
 local function muted(self)
  return self.destroyed or not self.enabled or not self.gameplay.enabled or self.gameplay.suppressed
-  or self.gui.MenuIsOpen or self.mic.phase~=nil
+  or self.gui.MenuIsOpen or self.mic.phase~=nil or self.gameplay.warningHold
+end
+-- A downward rejection, a light ready tick and a brighter gear answer.
+-- All three share the same single playback slot. No deferred playback.
+local answers={
+ Equip={"Equip",1.22,.048,.32},
+ Error={"Back",.67,.034,.75},
+ Ready={"Navigate",1.73,.023,.7},
+}
+function Menu:Respond(kind,now)
+ local recipe=answers[kind]
+ if not recipe or muted(self) or self.gameplay.voiceActive or self.mic.ready and self.mic.power>.12 then return end
+ if self.lastAnswer==kind and now-self.answerAt<recipe[4] then return end
+ if kind=="Ready" and (now-self.lastAt<.48 or self.gameplay.entries and #self.gameplay.entries>0) then return end
+ local sound=self.originals[recipe[1]]
+ if not sound or not sound.IsLoaded or sound.TimeLength<=0 or sound.TimeLength>.32 then return end
+ self:Clear()
+ self.lastAnswer=kind;self.answerAt=now;self.lastInput=now;self.lastAt=now
+ self.current=sound
+ sound.TimePosition=0;sound.PlaybackSpeed=recipe[2];sound.Volume=recipe[3]
+ sound:Play()
 end
 function Menu:Focus(name,now)
  local target=destinations[name]
@@ -98,7 +123,7 @@ function Menu:Focus(name,now)
  sound.PlaybackSpeed=1.24;sound.TimePosition=0;sound.Volume=.012
  self.current=sound;sound:Play()
 end
-function Menu:Play(name,closing,now)
+function Menu:Play(name,closing,now,pending)
  if self.destroyed then return end
  self.lastInput=now
  if self.focusing then self:Clear() end
@@ -116,7 +141,8 @@ function Menu:Play(name,closing,now)
  if custom then sound.PlaybackSpeed=gentle and .94 or clip[5] end
  sound.TimePosition=custom and 0 or clip[1]
  local speech=self.mic.ready and self.mic.power>.12
- sound.Volume=(custom and .052 or clip[4])*(speech and .32 or 1)*(gentle and .64 or 1)
+ local gain=pending and .024 or kind=="Navigate" and .029 or kind=="Back" and .030 or .044
+ sound.Volume=(custom and gain or clip[4]*.69)*(speech and .32 or 1)*(gentle and .64 or 1)
  self.current=sound
  self.lastName=name;self.lastAt=now
  sound:Play()

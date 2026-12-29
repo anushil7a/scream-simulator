@@ -134,7 +134,7 @@ function Slots:Hide()
  self.nextLayout=0
 end
 
-function Slots:Step(show,touch,gamepad,now)
+function Slots:Step(show,touch,gamepad,now,nativeRegions)
  if not show or #self.choices==0 then
   if self.shown then self:Hide();self.shown=false end
   return
@@ -142,7 +142,8 @@ function Slots:Step(show,touch,gamepad,now)
  local view=self.gui.AbsoluteSize
  local w,h=view.X,view.Y
  self.shown=true
- if self.nextLayout>now and self.view==view and self.touch==touch and self.gamepad==gamepad then return end
+ if self.nextLayout>now and self.view==view and self.touch==touch and self.gamepad==gamepad and self.nativeRegions==nativeRegions then return end
+ self.nativeRegions=nativeRegions
  self.view=view;self.touch=touch;self.gamepad=gamepad;self.nextLayout=now+.12
  local origin=self.gui.AbsolutePosition
  local boxes=self.boxes
@@ -159,6 +160,11 @@ function Slots:Step(show,touch,gamepad,now)
  local cross=self.aim.AbsolutePosition+self.aim.AbsoluteSize*.5-origin
  table.insert(boxes,{x=cross.X-34,y=cross.Y-28,w=68,h=56})
  if touch then
+  if nativeRegions then
+   for _,r in nativeRegions do
+    table.insert(boxes,{x=r.x-4,y=r.y-4,w=r.w+8,h=r.h+8})
+   end
+  end
   table.insert(boxes,{x=0,y=h-math.min(180,h*.45),w=w*.4,h=180})
   table.insert(boxes,{x=w-128,y=h-174,w=128,h=174})
  end

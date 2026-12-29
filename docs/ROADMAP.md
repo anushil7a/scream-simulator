@@ -1,5 +1,15 @@
 # Scream Simulator development roadmap
 
+### December 29 · Interface and combat readability
+
+Local rehearsal [4fff23c050fb](../rehearsal/pair.json) implements [all 15 interface changes](UI_UPDATE.md). The final build passed 392 verification commands and 31 fingerprint-matched offline suites. Studio checks in both worlds covered the speaker, normal Hold damage, quest and map actions, touch spacing and Hall controller captions. The earlier staged 21-attack check is documented separately from Hold. Next, run human voice, controller, multi-touch, party and duel sessions using the linked checklist. This development snapshot does not change the published Roblox places.
+
+### December 29 · Development tool research
+
+The [specialist index](DEVELOPMENT_SKILLS.md) and [project instructions](../AGENTS.md) now cover all 33 specialist routes and handoff fallbacks. Use the [portable tool guide](GAME_DEVELOPMENT_TOOLS.md) when the kit or project vault is absent.
+
+The project vault’s “Game development tool workflows” note and local ToolStudy evidence document a Studio Hold check on rehearsal `4fff23c050fb`, a matched paired rebuild, offline boss geometry, a Blender export round trip, audio processing and capture analysis. The [registry](../TOOL_REGISTRY.md) remains the starting point for dependencies. Next, verify live sync, connected design access or physical inputs only when the task needs them. The UI human playtest remains open.
+
 ### December 29 · World soundtrack integration
 
 Rehearsal `05f7c8fbc017` uses the original [Overworld and Hall recordings](../assets/audio/world-scores.json). The owner authorized uploading both and pushing the development branch. In separate disposable Studio copies, the assigned asset loaded, advanced and crossed the loop point in each world. The 458 focused music checks and 29 offline suites passed. Keep the fallbacks for devices that cannot load a master.

@@ -197,7 +197,7 @@ for marker in ['"Guide_"..q.id','"GuideBoss_"..boss.id','"GuidePlace_"..place.id
 state=s[s.index('connectClient(remotes.State.OnClientEvent'):s.index('local BeamVisuals=')]
 # This span includes input handlers. Only explicit Follow may select a new
 # party route and only the still-owned selection can restore a prior guide.
-rally=state[state.index(' function academy.partyGuide()'):state.index(' function academy.partySignal()')]
+rally=state[state.index(' function academy.partyGuide(medal,hint)'):state.index(' function academy.partySignal()')]
 assert 'academy.guideSelection==academy.rallySelection' in rally
 assert rally.count('selectGuide')==2 and 'academy.selectGuide("boss",boss)' in rally and 'academy.selectGuide(previous.kind,previous.id)' in rally
 assert 'connectClient(playerGui:GetAttributeChangedSignal("PartyGuidePress"),academy.partyGuide)' in state
@@ -289,6 +289,11 @@ local UDim2={fromOffset=function(...)return {...} end}
 local viewport,touch,tracked,devPanel={X=844,Y=390},true,{Position={Y={Offset=0}}},{Visible=false}
 local showQuest,gameplayVisible=true,true
 local data={level=9}
+local reminders=0
+local function notify(text,urgent,key)
+ assert(not urgent and key=="masteryCounter" and text:find("Pendulum"))
+ reminders+=1
+end
 local localFlightTools=false
 local Config={GetQuest=function()return nil end}
 local mode,compact,distance='Arrived',true,8
@@ -339,6 +344,9 @@ local function check(text)
  n+=1
 end
 check("Hit boss to join")
+academy.masteryReminder={selection=academy.guideSelection,hint="Pendulum"}
+check("Hit boss to join")
+assert(reminders==0,"Under-level mastery reminder")
 academy.refreshCompactObjective(false,0,serverNow)
 assert(academy.compactObjective.Text=="Hit boss to join\nClear guide","Compact boss guide blocked an early fight")
 academy.refreshCompactObjective(true,0,serverNow)
@@ -353,7 +361,10 @@ check("Hit boss to join")
 data.testSession=false
 localFlightTools=false
 data.level=10
+academy.masteryReminder={selection=academy.guideSelection,hint="Pendulum"}
 check("Hit boss to join")
+check("Hit boss to join")
+assert(reminders==1 and not academy.masteryReminder,"Arrival reminder not consumed exactly once")
 academy.refreshCompactObjective(true,0,serverNow)
 assert(academy.compactObjective.Text=="CLEAR\nHit boss","Tight boss guide lost the action to join")
 compact=false

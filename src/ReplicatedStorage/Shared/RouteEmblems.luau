@@ -60,6 +60,8 @@ local function emblem(parent, id, position, size, z)
 	return tile
 end
 
+Emblems.icon = emblem
+
 function Emblems.card(card, label, id)
 	emblem(card, id, UDim2.fromOffset(25, 30), UDim2.fromOffset(28, 28), label.ZIndex)
 	label.Position += UDim2.fromOffset(32, 0)
@@ -120,6 +122,114 @@ function Emblems.inlay(parent, id, point, heading, width, turn)
 	end
 	face.Parent = stone
 	stone.Parent = parent
+end
+
+-- Quest stamps share the road signs' 32-unit grid and passive hit behavior.
+-- Keep the mission visible under a small status mark in the lower corner.
+local mint=Color3.fromRGB(111,236,201)
+local amber=colors.training
+local rose=Color3.fromRGB(255,142,130)
+local sky=Color3.fromRGB(128,201,255)
+local blue=Color3.fromRGB(13,30,53)
+
+function Emblems.quest(parent,id,state,x,y,size)
+	if id=="training" then
+		return emblem(parent,id,UDim2.fromOffset(x,y),UDim2.fromOffset(size,size),parent.ZIndex)
+	end
+	local tile=shape(parent,"QuestIcon_"..id,0,0,32,32,blue,.29)
+	tile.AnchorPoint=Vector2.new(.5,.5)
+	tile.Position=UDim2.fromOffset(x,y)
+	tile.Size=UDim2.fromOffset(size,size)
+	local function mark(name,cx,cy,w,h,tint,tilt,round)
+		local p=shape(tile,name,cx-w/2,cy-h/2,w,h,tint,round or .18)
+		p.Rotation=tilt or 0
+	end
+	local function disk(name,cx,cy,d,tint) mark(name,cx,cy,d,d,tint,0,.5) end
+	local function figure(cx,cy,tint)
+		mark("Shoulders",cx,cy+4,9,6,tint,0,.4)
+		disk("Head",cx,cy-3,6,tint)
+	end
+	if id=="garden" then
+		mark("Stem",15,20,2,12,mint,6)
+		mark("Leaf",19,22,9,4,mint,-33,.48)
+		for i=1,5 do
+			local a=math.pi*2*i/5
+			disk("Petal",15+5*math.sin(a),13-5*math.cos(a),7,rose)
+		end
+		disk("Pollen",15,13,6,amber)
+	elseif id=="beach" then
+		for i=1,2 do
+			local cx,cy=7*i+5,i==1 and 18 or 12
+			mark("Sole",cx,cy,6,8,ivory,18,.47)
+			disk("Heel",cx-2,cy+6,4,ivory)
+		end
+		mark("Surf",21,22,11,2,sky,-27)
+		mark("Foam",20,25,6,2,mint,-27)
+	elseif id=="delivery" then
+		mark("Handle",21,17,9,8,ivory,0,.48)
+		mark("Inset",21,17,5,4,blue)
+		mark("Cup",14,18,14,11,ivory,0,.35)
+		mark("Coffee",14,14,12,3,amber)
+		mark("Saucer",15,25,19,2,sky)
+		for i=1,2 do mark("Steam",7+5*i,8,2,6,ivory,16) end
+	elseif id=="sprint" then
+		mark("Pole",8,16,2,21,amber)
+		for i=0,3 do
+			for j=0,2 do
+				mark("Check",11+4*i,8+4*j,4,4,(i+j)%2==0 and ivory or sky,0,0)
+			end
+		end
+		mark("Dash",17,22,9,2,mint,-10)
+	elseif id=="nick" then
+		disk("Ball",15,15,21,ivory)
+		mark("Panel",15,15,7,7,ink,30,.3)
+		for i=1,4 do
+			local a=math.pi*.5*i
+			disk("Stud",15+8*math.cos(a),15+8*math.sin(a),4,ink)
+		end
+	elseif id=="crowd" or id=="arena_assist" then
+		figure(9,14,sky);figure(21,14,id=="crowd" and sky or mint)
+		if id=="crowd" then figure(15,18,ivory)
+		else mark("Link",15,23,13,3,amber,-15) end
+	elseif id=="dodge" then
+		for i=0,1 do
+			for side=-1,1,2 do mark("Dash",10+9*i,15+4*side,12,4,i==0 and sky or ivory,-side*46) end
+		end
+	elseif id=="arena" then
+		for side=-1,1,2 do
+			mark("Blade",15+side*3,13,4,19,side>0 and ivory or sky,side*42)
+			mark("Guard",15-side*4,21,9,3,amber,side*42)
+		end
+	else
+		for i=0,2 do mark("Beam",14,10+5*i,18,3,i==1 and ivory or amber,-25) end
+	end
+	if state then
+		disk("Status",26,26,12,state=="locked" and Color3.fromRGB(157,176,200) or state=="ready" and amber or mint)
+		if state=="locked" then
+			disk("Handle",26,25,5,ink);disk("Slot",26,25,2,ivory)
+			mark("Lock",26,27,6,4,ink)
+		elseif state=="active" then
+			mark("Pointer",26,26,5,5,ink,45)
+		else
+			mark("Check",24,27,4,2,ink,45);mark("Check",28,26,6,2,ink,-50)
+		end
+	end
+	return tile
+end
+
+function Emblems.fitTitle(label)
+	local clamp=Instance.new("UITextSizeConstraint")
+	clamp.MinTextSize=12;clamp.MaxTextSize=label.TextSize;clamp.Parent=label
+	label.TextScaled=true
+end
+
+function Emblems.reward(label,coins)
+	label.Font=Enum.Font.GothamBold
+	label.TextXAlignment=Enum.TextXAlignment.Center
+	label.BackgroundTransparency=.07
+	label.BackgroundColor3=coins and Color3.fromRGB(74,52,33) or Color3.fromRGB(15,63,78)
+	label.TextColor3=coins and amber or mint
+	local edge=Instance.new("UICorner");edge.CornerRadius=UDim.new(0,7);edge.Parent=label
 end
 
 return Emblems

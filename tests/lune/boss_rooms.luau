@@ -101,7 +101,9 @@ local Rooms=load("ServerScriptService/BossRooms",env)
 local outside,inside=rb.Vector3.new(0,2,4),rb.Vector3.new(101,2,4)
 local function fixture()
     local f={actors={},sessions={},paid={},denied={}}
-    local remote={OnServerEvent=signal(),FireClient=function(_,p,view) p.snapshot=view end}
+    local remote={OnServerEvent=signal(),FireClient=function(_,p,view,_,vitals)
+        if vitals then p.vitals=vitals else p.snapshot=view end
+    end}
     local function parts(p)return p.Character,p.root,p.humanoid end
     f.rooms=Rooms.new(remote,f.sessions,parts,{
         player=function(id)return f.actors[id] end,
@@ -317,6 +319,9 @@ do
     f.act(a,"propose",spec.id);f.step(1)
     local id=a.snapshot.rally.id
     check(b.snapshot.rally.id==id and not c.snapshot.rally,"Wrong party")
+    check(a.vitals["2"]==100 and not c.vitals and not a.vitals["3"],"Health updates crossed a party boundary")
+    b.humanoid.MaxHealth=200;b.humanoid.Health=90;f.step(.6)
+    check(a.vitals["2"]==45 and b.vitals["2"]==45,"Lost health change")
     check(b.snapshot.members[1].eligible and b.snapshot.members[1].lock and not b.snapshot.members[2].eligible,"Eligibility")
     f.act(b,"ready",id-1);f.act(b,"endVote",id)
     check(b.snapshot.members[2].reply=="Waiting","Stale ballot or member cancellation")
@@ -355,6 +360,7 @@ do
     s.acceptedCasts=2
     f.rooms:Hit(boss,a,90,clock)
     check(s.data.bossMastery.medals.metronome and a.snapshot.mastery.award=="Offbeat","Final tick medal lost")
+    check(a.snapshot.mastery.awardId=="metronome","Counter award lost the boss portrait")
     check(a.snapshot.mastery.temporary,"Temporary medal missing no-save warning")
     s.canSave=true;f.act(a,"Sync")
     check(not a.snapshot.mastery.temporary,"Persistent medal mislabeled temporary")

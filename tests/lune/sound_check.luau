@@ -160,8 +160,28 @@ check(view.Pocket(phone,true,nil,0,"Hold PvE on the ring")=="Gold ring · 1s\nAi
 check(view.Pocket(phone,true,nil,3,"Move closer to the grille")=="Speaker  3/5\nMove closer","Portrait range")
 check(not view.Pocket(phone,false,nil,1,"Hold") and not view.Pocket(phone,true,{},1,"Hold"),"Fold or trial lost its cue")
 check(not view.Pocket({X=666,Y=374},true,nil,0,"Hold"),"Landscape lost its sign")
+local widePhone={X=666,Y=374}
+check(view.Pocket(widePhone,true,nil,0,"Hold PvE on the ring",true,true)=="Gold ring · 1s\nHold PvE","Skip overlaps hold instruction")
+local tablet={X=819,Y=1180}
+for _,x in {38,780} do
+ local edge=view.SignClips(v(x,465,1),tablet,194)
+ check(edge and view.Pocket(tablet,true,nil,0,"Hold PvE on the ring",edge)=="Gold ring · 1s\nAim + hold PvE","Tablet edge clipping")
+end
+check(not view.SignClips(v(410,465,1),tablet,194),"Visible tablet sign was hidden")
 check(not mic.phase and not state.calibrate.Interactable,"Hold mode kept sampling mic")
 controls.holdSelected=false
+mic.ready=false;mic.checkPending=true
+view.RefreshCalibration(state,mic,controls)
+check(not state.calibrate.Interactable and state.calibrate.Text=="CHECKING VOICE","Pending check reported as unavailable")
+mic.checkPending=false;mic.eligible=true;mic.input={Parent=true,Muted=true}
+view.RefreshCalibration(state,mic,controls)
+check(not state.calibrate.Interactable and state.calibrate.Text=="MUTED IN ROBLOX","Muted reported as unavailable")
+mic.input.Muted=false
+view.RefreshCalibration(state,mic,controls)
+check(state.calibrate.Text=="CONNECTING MIC","Mic connection reported as unavailable")
+mic.missingInput=true
+view.RefreshCalibration(state,mic,controls)
+check(not state.calibrate.Interactable and state.calibrate.Text=="MIC UNAVAILABLE","Missing mic did not show unavailable")
 for _,entry in styles do entry.name="Tier "..entry.level end
 local avatar=rb.Instance.new("Model")
 local head=rb.Instance.new("Part");head.Name="Head";head.Parent=avatar
@@ -172,6 +192,42 @@ local reviews,closed=0,0
 local camera={WorldToViewportPoint=function()return nil,true end,CFrame=head.CFrame}
 local target=body
 env.workspace.CurrentCamera=camera
+-- Inset-adjusted landscape repro. The original health rectangle covers the
+-- speaker at (212,173). Folding it must not make the overlap alternate.
+local vec=rb.Vector2.new
+local aim={AbsoluteSize=vec(666,374),AbsolutePosition=vec(0,-60)}
+local hud={AbsolutePosition=vec(14,64),AbsoluteSize=vec(242,94)}
+local tracker={AbsolutePosition=vec(14,160),AbsoluteSize=vec(190,50),Visible=true}
+local projected=v(212,173,1)
+body.Parent.Cone6.Position=body.Parent.Cone6.CFrame.Position
+local focus={body=body,ticks=0,tick={}}
+camera.WorldToViewportPoint=function()return projected,projected.Z>0 end
+check(view.Focus(focus,true,aim,hud,tracker,true),"Did not react to covered speaker")
+check(focus.compact and not focus.trim and focus.tick.Visible,"Wrong landscape fold")
+check(focus.tick.Position.X.Offset<333 and focus.tick.Position.Y.Offset<187,"Direction tick missed upper left")
+hud.AbsoluteSize=vec(164,60)
+check(not view.Focus(focus,true,aim,hud,tracker,true) and focus.compact,"Fold oscillated after exposing target")
+focus.ticks=1
+view.Focus(focus,true,aim,hud,tracker,true)
+check(focus.compact and not focus.tick.Visible,"First contact lost target or kept directional tick")
+focus.ticks=5
+check(view.Focus(focus,true,aim,hud,tracker,true) and not focus.compact and not focus.tick.Visible,"Completion did not restore HUD")
+focus.ticks=0;hud.AbsoluteSize=vec(242,94)
+view.Focus(focus,true,aim,hud,tracker,true);focus.skipped=true
+check(view.Focus(focus,true,aim,hud,tracker,true) and not focus.compact and not focus.tick.Visible,"Skip retained onboarding")
+focus.skipped=nil
+projected=v(140,255,1)
+view.Focus(focus,true,aim,hud,tracker,true)
+check(focus.trim and not focus.compact,"Tracker did not yield to the target")
+aim.AbsoluteSize=vec(374,666);projected=v(-15,208,1)
+view.Focus(focus,true,aim,hud,tracker,true)
+check(focus.tick.Visible and focus.tick.Position.X.Offset<187,"Offscreen portrait tick missing")
+projected=v(187,333,1)
+view.Focus(focus,true,aim,hud,tracker,true)
+check(not focus.tick.Visible,"Bearing obscured an aligned reticle")
+check(view.Direction(v(180,333,-1),vec(187,333))==0,"Rear objective behind camera")
+check((view.Destination(spawn).position-body.Position).Magnitude>6 and
+ (view.Destination(spawn).position-body.Position).Magnitude<20,"Speaker route does not stop at a usable range")
 env.workspace.Raycast=function()return {Instance=target,Position=body.Position} end
 local showcase={BeamCollection=collection,menuContentWidth=function()return 290 end,beamColor=function()return tint end,
  check={body=body,create=function()return {} end,visuals={
@@ -182,9 +238,11 @@ local showcase={BeamCollection=collection,menuContentWidth=function()return 290 
   Animate=function()reviews+=1 end,
   Destroy=function()reviews+=1 end,
  }}}
+local selections={}
+showcase.selectGuide=function(kind,id)table.insert(selections,kind.."/"..id) end
 local function draw(index)
  view.Showcase(showcase,{Sounds=styles,VoiceCombat=combat},{level=styles[index].level},card,label,button,styles[index],
-  styles[index+1],false,player,controls,function()closed+=1 end,function()end)
+  styles[index+1],false,player,controls,function()closed+=1 end,function()end,styles[1])
 end
 for index=2,11 do
  draw(index)
@@ -194,7 +252,13 @@ for index=2,11 do
  check(collection.Step(preview,false)==preview,"Short reveal")
  check(collection.Step(preview,true)==nil,"Reduced-motion reveal continued animating")
 end
-draw(2);callbacks.SwapLook();draw(2);callbacks.TryBeam()
+styles[1].name="Tiny Aah";styles[2].name="Echo Pop";styles[3].name="Panic Chicken"
+draw(2)
+local studio=showcase.check.sample.Parent
+check(studio.LOOKValue.Text:find("Echo Pop") and studio.SOUNDValue.Text=="Tiny Aah" and studio.POWERValue.Text:find("DPS"),"Missing explicit look, sound or power")
+check(studio.CompareLook.Text:find("Panic Chicken") and studio.SwapLook.Text:find("Tiny Aah"),"Look controls omitted tier names")
+check(studio.TryBeam.Text:find("3s"),"Missing trial duration")
+callbacks.SwapLook();draw(2);callbacks.TryBeam()
 check(showcase.check.trial and closed==1,"No speaker rehearsal")
 view.Animate(showcase.check,player,{level=10},true,false)
 target={}
@@ -202,4 +266,9 @@ view.Animate(showcase.check,player,{level=10},true,false)
 check(reviews==2 and not showcase.check.trial,"Occluded rehearsal was not cancelled")
 callbacks.TryBeam()
 check(not showcase.check.trial and closed==1,"Blocked rehearsal started")
+check(showcase.check.sample.Text=="GUIDE TO SPEAKER" and #selections==0,"Stale trial tap changed route")
+callbacks.TryBeam()
+check(closed==2 and #selections==1 and selections[1]=="speaker/sound-check","Explicit route failed")
+target=body;view.RefreshTry(showcase.check,player)
+check(showcase.check.sample.Text:find("3s"),"Returned to speaker but guide did not become trial")
 print("PASS",checks,"sound check, hold and simulated voice, calibration, unlocked appearances and interrupted preview")

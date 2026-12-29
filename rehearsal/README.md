@@ -1,8 +1,8 @@
 # Restore the game on another PC
 
-For local build `05f7c8fbc017` use the two files in this folder and the [playtest guide](../docs/PLAYABLE_UPDATE.md). The two original music tracks stream from Roblox. Match the source fingerprint in [pair.json](pair.json).
+For local build `4fff23c050fb` use the two files in this folder and the [UI playtest guide](../docs/UI_UPDATE.md). The two original music tracks stream from Roblox. Check the downloaded files against [pair.json](pair.json). The [portable development guide](../docs/GAME_DEVELOPMENT_TOOLS.md) covers source builds and optional tools.
 
-This revision includes the interactive buttons and matching Hall speakers. Tap your health panel or press **H** to condense health and objectives. **Menu → Settings → Compact HUD** changes the same option. Each visit begins with the full panel.
+Tap your health panel or press **H** to condense health and objectives. **Menu → Settings → HUD** contains the same option. Try **Input** for Hold or Mic, and **Access** for text and contrast. Each visit begins with the full panel.
 
 This is a playable, local two-place snapshot. The branch also contains its game source and the [28 original sound files](../assets/audio/sound-bank/README.md). No login credentials, paid tools or local kit paths are needed to open these two files.
 

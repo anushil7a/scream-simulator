@@ -364,6 +364,7 @@ do
  local opened=0
  local pending={}
  local playerGui={}
+ function playerGui:SetAttribute(name,value)self[name]=value end
  local launcher={IsA=function(_,kind)return kind=='BindableEvent' end}
  function playerGui:FindFirstChild(name)if name=='OpenParty' then return launcher end end
  function playerGui:GetAttribute(name)return self[name]end
@@ -380,7 +381,10 @@ do
  press(keys.P,keyboard);check(opened==0,'Hall exposed party shortcut')
  academy.partyWorld=true
  -- PARTY IMPLEMENTATION
+ local badge={}
+ academy.invite={FindFirstChild=function(_,name)assert(name=="ReviewBadge");return badge end}
  playerGui.PartyInviteCount=2;pending.PartyInviteCount()
+ check(badge.Visible and badge.Text=="2","Incoming Review count missing")
  check(notices.partyInvite and academy.partyInvites==2 and not academy.partyOpen,'Party invite lost or opened panel')
  press(keys.P,keyboard,true)
  typing=true;press(keys.P,keyboard);typing=false
@@ -401,6 +405,11 @@ do
  playerGui.PartyOpen=false;pending.PartyOpen()
  playerGui.PartyInviteCount=0;pending.PartyInviteCount()
  check(academy.partyInvites==0 and not notices.partyInvite,'Expired party invite left badge')
+ check(not badge.Visible,"Review badge retained after expiry")
+ playerGui.RallyRequest="Typhon";pending.RallyRequest()
+ check(badge.Visible and badge.Text=="1" and notices.partyRally,"Rally Review missing")
+ playerGui.RallyRequest=nil;pending.RallyRequest()
+ academy.invite=nil
  local oldSelect,oldResolve,oldClear=academy.selectGuide,academy.resolveGuide,academy.clearGuide
  academy.selectGuide=function(kind,id)academy.guideSelection={kind=kind,id=id}end
  academy.clearGuide=function()academy.guideSelection=nil end
@@ -414,6 +423,9 @@ do
  academy.selectGuide('place','coast')
  playerGui.PartyGuide=nil;pending.PartyGuide()
  check(academy.guideSelection.id=='coast','Party overrode newer guide')
+ playerGui.MasteryGuide="typhon";playerGui.MasteryHint="Dodge";pending.MasteryGuide()
+ check(academy.guideSelection.id=="typhon" and academy.masteryReminder.selection==academy.guideSelection,"Medal did not select boss route")
+ check(not playerGui.MasteryGuide and not academy.rallySelection,"Medal guide took ownership of party navigation")
  academy.selectGuide,academy.resolveGuide,academy.clearGuide=oldSelect,oldResolve,oldClear
  academy.guideSelection=nil
  academy.partyWorld=false;GuiService.SelectedObject=nil

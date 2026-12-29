@@ -121,6 +121,13 @@ check(tiny.buttons[1].title.Text=="BOARD" and tiny.buttons[1].caption.Text=="RID
 ride.click();check(sent[#sent][1]=="EchoBoard","Phone ride button did not dispatch")
 tiny:Sync(data);tiny:Step(true,true,false,11)
 check(ride.Visible and tiny.ids[1]=="EchoBoard","Owned gear displaced phone board")
+-- A new native reservation must invalidate the layout even inside the
+-- normal throttle interval, before an item can compete with Jump.
+local x,y=ride.Position.x,ride.Position.y
+tiny:Step(true,true,false,11.01,{{x=x,y=y,w=ride.Size.x,h=48}})
+check(not ride.Visible or ride.Position.x~=x or ride.Position.y~=y,"Stale slot over native Jump")
+tiny:Step(true,true,false,11.02,{})
+check(ride.Visible and ride.Position.x==x and ride.Position.y==y,"Shortcuts did not recover after rotation")
 tiny:Destroy()
 table.insert(phone,{x=0,y=330,w=126.8,h=180})
 table.insert(phone,{x=189,y=336,w=128,h=174})
@@ -161,6 +168,7 @@ for original,changed,reason in [
     ('self.equipped==id and "unequip" or "equip"','self.equipped==id and "unequip" or "buy"','Gear action did not equip'),
     ('self.ids[i]=id end','self.ids[i]=nextId end','Swap collided'),
     ('if not show or #self.choices==0','if #self.choices==0','Panel retained focus'),
+    (' and self.nativeRegions==nativeRegions','', 'Stale slot over native Jump'),
     ('and y+52>r.y','and h<=510 and y+52>r.y','Overlapped blocker')]:
     assert original in code,original
     run(code.replace(original,changed),reason)

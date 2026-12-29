@@ -7,8 +7,10 @@ ROOT=Path(__file__).resolve().parents[1]
 CLIENT='src/StarterPlayer/StarterPlayerScripts/Client.client.luau'
 SERVER='src/ServerScriptService/Bootstrap.server.luau'
 def build(client,server):
-    a=client.index('  for _,spec in ipairs(Config.Progression.Challenges) do')
-    loop_end='\n  end\n'
+    marker='for _,spec in ipairs(Config.Progression.Challenges) do'
+    a=client.index(marker)
+    indent=client[client.rindex('\n',0,a)+1:a]
+    loop_end='\n'+indent+'end\n'
     card=client[a:client.index(loop_end,a)+len(loop_end)]
     a=server.index('local function xp(')
     xp=server[a:server.index('\nlocal function ',a+1)]

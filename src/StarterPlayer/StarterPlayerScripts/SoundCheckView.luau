@@ -4,10 +4,85 @@ local amber=Color3.fromRGB(255,208,101)
 local aqua=Color3.fromRGB(112,243,216)
 local cool=Color3.fromRGB(54,86,96)
 
+-- Work in full-viewport pixels (the same space as the crosshair), not
+-- coordinates inset by the top bar. Keep the last expanded rectangles so
+-- a successful fold cannot trigger an expand/fold loop on the next frame.
+local function covers(point,rect,margin)
+ return rect and point.X>=rect.left-margin and point.X<=rect.right+margin
+  and point.Y>=rect.top-margin and point.Y<=rect.bottom+margin
+end
+local function bounds(object,origin)
+ local corner=object.AbsolutePosition-origin
+ return {left=corner.X,top=corner.Y,right=corner.X+object.AbsoluteSize.X,bottom=corner.Y+object.AbsoluteSize.Y}
+end
+
+function View.Direction(point,center)
+ local dx,dy=point.X-center.X,point.Y-center.Y
+ if point.Z<=0 then
+  dx,dy=-dx,-dy
+  if math.abs(dx)+math.abs(dy)<1 then dx=1 end
+ elseif dx*dx+dy*dy<15*15 then return end
+ return math.atan2(dy,dx)
+end
+
+local function pointer(parent)
+ local tick=Instance.new("Frame")
+ tick.Name="SpeakerBearing";tick.Size=UDim2.fromOffset(16,16)
+ tick.AnchorPoint=Vector2.new(.5,.5);tick.BackgroundTransparency=1
+ tick.Active=false;tick.Selectable=false;tick.Interactable=false
+ for _,sign in {-1,1} do
+  local edge=Instance.new("Frame")
+  edge.Name="Tip";edge.Size=UDim2.fromOffset(10,3);edge.BorderSizePixel=0
+  edge.Position=UDim2.fromOffset(3,6.5+sign*3);edge.Rotation=-sign*37
+  edge.BackgroundColor3=amber
+  local stroke=Instance.new("UIStroke");stroke.Thickness=1.5;stroke.Color=Color3.fromRGB(18,28,49)
+  stroke.Parent=edge;edge.Parent=tick
+ end
+ tick.Parent=parent
+ return tick
+end
+
+function View.Focus(state,active,aim,hud,tracked,centerAim,mouse)
+ local previous,trim=state.compact,state.trim
+ local camera=workspace.CurrentCamera
+ local showTick=false
+ state.compact=false;state.trim=false
+ if active and state.body and state.body.Parent and camera and not state.skipped and state.ticks and state.ticks<5 then
+  local cone=state.body.Parent:FindFirstChild("Cone6")
+  local point,visible=camera:WorldToViewportPoint((cone or state.body).Position)
+  if state.viewport~=aim.AbsoluteSize then
+   state.viewport=aim.AbsoluteSize;state.expanded=nil;state.tracker=nil
+  end
+  if not previous then state.expanded=bounds(hud,aim.AbsolutePosition) end
+  if not trim then state.tracker=bounds(tracked,aim.AbsolutePosition) end
+  state.compact=visible and covers(point,state.expanded,previous and 38 or 28)==true
+  state.trim=visible and tracked.Visible and covers(point,state.tracker,trim and 34 or 24)==true
+  local center=centerAim and aim.AbsoluteSize*.5 or mouse
+  -- Once the player finds the ring, remove the bearing. Keep the compact
+  -- layout until all five indicators have lit or the player leaves/skips.
+  local angle=state.ticks==0 and center and View.Direction(point,center)
+  if angle then
+   state.tick=state.tick or pointer(aim)
+   state.tick.Rotation=math.deg(angle)
+   state.tick.Position=UDim2.fromOffset(center.X+math.cos(angle)*24,center.Y+math.sin(angle)*24)
+   showTick=true
+  end
+ end
+ if state.tick and state.tick.Visible~=showTick then state.tick.Visible=showTick end
+ return previous~=state.compact or trim~=state.trim
+end
+
 -- A portrait phone can place the sign under the objective and beyond the
 -- left edge. Reuse the objective's two lines instead of covering the ring.
-function View.Pocket(size,tracked,trial,ticks,hint)
- if not tracked or size.X>=550 or size.X>=size.Y or trial or ticks>=5 then return nil end
+function View.SignClips(point,viewport,width)
+ local edge=width*.5+8
+ -- The sign is anchored above its world point, with a 42px plate.
+ return point.Z<=0 or point.X<edge or point.X>viewport.X-edge
+  or point.Y<50 or point.Y>viewport.Y-8
+end
+
+function View.Pocket(size,tracked,trial,ticks,hint,force,narrow)
+ if not tracked or not force and (size.X>=550 or size.X>=size.Y) or trial or ticks>=5 then return nil end
  local brief={
   ["Aim here after the shield"]="Wait for shield",
   ["Hold PvE on the ring"]="Aim + hold PvE",
@@ -18,7 +93,19 @@ function View.Pocket(size,tracked,trial,ticks,hint)
   ["Move closer to the grille"]="Move closer",
   ["Stay on the grille"]="Keep aiming",
  }
- return (ticks>0 and "Speaker  "..ticks.."/5" or "Gold ring · 1s").."\n"..(brief[hint] or hint)
+ local line=brief[hint] or hint
+ -- On a short rail only 90px remain before Skip. Keep both lines clear of
+ -- its hit target and leave the full wording for larger screens.
+ if narrow then
+  local tiny={
+   ["Wait for shield"]="Shield active",["Aim + hold PvE"]="Hold PvE",
+   ["Aim at gold ring"]="Aim at ring",["Check Settings"]="Check input",
+   ["Clear the path"]="Step aside",["Settings  ›  Input"]="Check input",
+  }
+  line=tiny[line] or line:match("^(Hold .-) on the ring$") or line
+  if line:find("Turn beams on",1,true) then line="Beams on" end
+ end
+ return (ticks>0 and "Speaker  "..ticks.."/5" or "Gold ring · 1s").."\n"..line
 end
 
 function View.Hint(ticks,hint,hold,binding,armed,active,cooldown,ready,low,protected)
@@ -82,7 +169,10 @@ function View.RefreshCalibration(state,mic,controls)
  if not text or not text.Parent then return end
  local held=controls and controls.holdSelected
  local button=state.calibrate
- local live=not held and (mic.phase~=nil or mic.ready==true)
+ local muted=mic.input and mic.input.Parent and mic.input.Muted
+ local pending=mic.checkPending or not mic.ready and mic.eligible and not muted and not mic.signalUnavailable
+  and not mic.missingInput and not (mic.input and mic.input.Active==false)
+ local live=not held and not muted and (mic.phase~=nil or mic.ready==true and not pending)
  button.Interactable=live;button.Selectable=live
  button.BackgroundColor3=live and Color3.fromRGB(28,97,116) or Color3.fromRGB(46,61,81)
  if held then
@@ -91,6 +181,15 @@ function View.RefreshCalibration(state,mic,controls)
  elseif mic.phase then
   text.Text=mic.phase=="quiet" and "1 / 3   Stay quiet. This does not mute voice chat." or "2 / 3   Speak comfortably. No shouting needed."
   button.Text=string.format("CANCEL    •    %.1f s",math.max(0,2-(os.clock()-mic.phaseStarted)))
+ elseif mic.checkPending then
+  text.Text=mic.status
+  button.Text=mic.checkStalled and "VOICE CHECK DELAYED" or "CHECKING VOICE"
+ elseif muted then
+  text.Text="Unmute in Roblox to check your mic. This does not turn beams on."
+  button.Text="MUTED IN ROBLOX"
+ elseif pending then
+  text.Text=mic.status
+  button.Text="CONNECTING MIC"
  else
   text.Text=mic.ready and (mic.calibrationMessage or "Tune your mic to normal speech. Beams turn off. This does not mute Roblox voice chat.") or mic.status
   button.Text=mic.ready and (mic.calibrationMessage and "CHECK AGAIN" or "SOUND CHECK   •   4 s") or "MIC UNAVAILABLE"
@@ -152,8 +251,12 @@ function View.Step(academy,root,player,mic,controls,cooldown,active,visible,sett
   state.quiet and now-state.quiet>5,protected)
  if hold and controls.holdRestriction then hint=controls.holdRestriction end
  if state.trial then title="PREVIEW";hint="No damage" end
- state.pocket=View.Pocket(size,tracked and academy.idleOffer=="speaker",state.trial,ticks,hint)
- if state.pocket then state.gui.Enabled=false end
+ local camera=workspace.CurrentCamera
+ local clipped=camera and View.SignClips(camera:WorldToViewportPoint(body.Position+state.gui.StudsOffsetWorldSpace),
+  camera.ViewportSize,state.gui.Size.X.Offset)
+ state.pocket=View.Pocket(size,tracked and not state.trim and academy.idleOffer=="speaker",state.trial,ticks,hint,
+  state.compact or clipped,state.tracker and state.tracker.right-state.tracker.left<220)
+ if state.pocket or clipped then state.gui.Enabled=false end
  state.title.Text=title;state.title.TextColor3=ticks==5 and aqua or amber
  state.hint.Text=hint
 end
@@ -201,34 +304,69 @@ local function available(body,player)
  return head,params
 end
 
-function View.Showcase(academy,config,data,card,label,button,current,nextStyle,short,player,controls,close,redraw)
+function View.Destination(spawn)
+ -- A walkable spot eleven studs in front of the grille, even before the
+ -- cabinet streams in. Routing to the solid cabinet would obstruct arrival.
+ return {position=spawn+Vector3.new(-3.6,0,-5.6),label="Plaza speaker",arrivalDistance=5}
+end
+
+function View.RefreshTry(state,player)
+ local sample=state.sample
+ if not sample or not sample.Parent then return end
+ local ready=available(state.body,player)~=nil
+ if ready==state.ready then return end
+ state.ready=ready
+ sample.Text=ready and "TRY FOR 3s   ·   NO DAMAGE" or "GUIDE TO SPEAKER"
+ sample.BackgroundColor3=ready and Color3.fromRGB(24,116,114) or Color3.fromRGB(43,80,130)
+ sample.TextColor3=ready and Color3.fromRGB(255,255,255) or amber
+end
+
+function View.Showcase(academy,config,data,card,label,button,current,nextStyle,short,player,controls,close,redraw,sound)
  local state=academy.check
  local width=academy.menuContentWidth()
  local old,now=View.Pair(config.Sounds,data.level,state.look)
  if not old or state.look~=old.level then state.look=nil end
- local compare=old~=nil and (state.compare~=false or not nextStyle)
- academy.beamIllustration=academy.BeamCollection.Draw(card,label,data.level,compare and old or current,
-  compare and now or nextStyle,academy.beamColor(),width,short,compare)
- local row=card(99);row.Name="BeamStudio"
+ local compare=old~=nil and not config.ResonanceLayout and (state.compare~=false or not nextStyle)
  local selected=state.look and old or now
- local note=label(row,"",UDim2.new(1,-20,0,36),UDim2.fromOffset(10,1),12,aqua)
- note.TextXAlignment=Enum.TextXAlignment.Center
- note.Text=string.format("Your view  •  Lv %d this visit\nTry at the plaza speaker  •  No damage",selected.level)
+ academy.beamIllustration=academy.BeamCollection.Draw(card,label,data.level,compare and old or current,
+  compare and now or nextStyle,academy.beamColor(),width,short,compare,selected.level)
+ local row=card(config.ResonanceLayout and 80 or old and 181 or 129);row.Name="BeamStudio"
+ local stats=config.VoiceCombat.Stats(data.level,1,false)
+ local function field(index,name,value,color)
+  local y=(index-1)*21+5
+  label(row,name,UDim2.fromOffset(58,21),UDim2.fromOffset(12,y),12,color).Font=Enum.Font.GothamBold
+  local l=label(row,value,UDim2.new(1,-78,0,21),UDim2.fromOffset(68,y),width<375 and 12 or 14)
+  l.TextXAlignment=Enum.TextXAlignment.Right
+  l.Name=name.."Value"
+  return l
+ end
+ field(1,"LOOK",selected.name.."  ·  LV "..selected.level,amber)
+ field(2,"SOUND",sound and sound.name or "Default",aqua)
+ field(3,"POWER",string.format("Lv %d   ·   %.1f max DPS",data.level,stats.maxDps),aqua)
+ if config.ResonanceLayout then return end
  local swap=old and (state.look and now or old)
- local slot=old and 1/3 or 1
  local function add(name,title,index,callback)
-  local b=button(row,name,title,UDim2.new(slot,-12,0,44),UDim2.new(slot*index,6,0,43),callback)
+  local slot=index and .5 or 1
+  local b=button(row,name,title,UDim2.new(slot,-12,0,44),UDim2.new(slot*(index or 0),6,0,index and 128 or 76),callback)
   b.TextSize=width<410 and 12 or 14;b.TextWrapped=true
   return b
  end
- local sample=add("TryBeam","TRY LV "..selected.level,0,function()
+ state.ready=nil
+ state.sample=add("TryBeam","GUIDE TO SPEAKER",nil,function()
+  if state.ready==nil then return end
+  if state.ready==false then
+   academy.selectGuide("speaker","sound-check")
+   close()
+   return
+  end
   local head,params=available(state.body,player)
   if not head then
-   note.Text="Face the gold speaker by the fountain.\nStand 6–29 studs away."
+   View.RefreshTry(state,player)
    return
   end
   if not controls or controls.attack or data.testBeamActive or player:GetAttribute("SustainedActive") then
-   note.Text="Finish your current beam first."
+   state.sample.Text="FINISH YOUR BEAM FIRST"
+   state.ready=nil
    return
   end
   controls:SetArmed(false)
@@ -239,13 +377,13 @@ function View.Showcase(academy,config,data,card,label,button,current,nextStyle,s
    width=config.VoiceCombat.Stats(data.level,1,false).width,tint=academy.beamColor()}
   close()
  end)
- sample.BackgroundColor3=Color3.fromRGB(24,121,117)
+ View.RefreshTry(state,player)
  if old then
-  add("SwapLook","USE LV "..swap.level,1,function()
+  add("SwapLook","USE LOOK\n"..swap.name,0,function()
    state.look=swap~=now and swap.level or nil
    state.compare=true;redraw()
   end)
-  add("CompareLook",compare and (nextStyle and "NEXT" or "REPLAY") or "COMPARE",2,function()
+  add("CompareLook",compare and (nextStyle and "PREVIEW LV "..nextStyle.level.."\n"..nextStyle.name or "REPLAY") or "COMPARE\n"..now.name,1,function()
    state.compare=not compare or nextStyle==nil;redraw()
   end)
  end
@@ -271,6 +409,7 @@ end
 
 function View.Destroy(state)
  clearTrial(state)
+ if state.tick then state.tick:Destroy();state.tick=nil end
  if state.gui then state.gui:Destroy();state.gui=nil end
 end
 return View

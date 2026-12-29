@@ -43,8 +43,8 @@ for _,width in ipairs({288,328,358,592,672})do
  local top=table.remove(cards,1)
  check((preview~=nil)==automatic,'Burst style incorrectly advertised automatic progression')
  check(top.height==70 and #top.children==3,'Next unlock must share the first card with Gear')
- check(top.children[1].text==(automatic and 'EQUIPPED SOUND' or (level==100 and 'BEAM STYLES' or 'NEXT STYLE')),'Milestone heading was wrong')
- check(top.children[2].text==(automatic and 'First' or (level==100 and 'All unlocked' or 'Cap · Lv 100')),'Next unlock or cap was wrong')
+ check(top.children[1].text==(automatic and 'PvE STANCE' or (level==100 and 'BEAM STYLES' or 'NEXT STYLE')),'Milestone heading was wrong')
+ check(top.children[2].text==(automatic and 'Standard' or (level==100 and 'All unlocked' or 'Cap · Lv 100')),'Next unlock or cap was wrong')
  if automatic then
   check(string.find(cards[1].children[1].text,'NO STYLE SOUND',1,true)==nil,'Playable starter sound was mislabeled')
   check(string.find(cards[2].children[1].text,'NO STYLE SOUND',1,true)==nil,'Configured sound was mislabeled')

@@ -104,7 +104,7 @@ function Rooms:Hit(b,p,damage,now)
  -- still belongs to that ledger entry, including a finishing tick.
  if actual>0 and entry and entry.counter and entry.at==now then
   local award=Mastery.Hit(self.sessions[p],p,b.spec,entry,now,self.catalog,workspace:GetServerTimeNow())
-  if award then self:Push(p,nil,award) end
+  if award then self:Push(p,nil,award,false,b.spec.id) end
  end
  if actual>0 and b.health<=0 then b.owner.update=true end
  return actual
@@ -214,16 +214,27 @@ function Rooms:Busy(p,joining)
  end
 end
 
-function Rooms:Push(p,message,award,full)
+-- Party-only percentages keep distant teammates readable without exposing
+-- their coordinates or relying on character streaming on other clients.
+local function health(self,member)
+ local _,_,h=self.parts(member)
+ if not h or not h.Health or h.Health<=0 then return 0 end
+ return math.clamp(math.ceil(100*h.Health/math.max(h.MaxHealth or 100,1)),1,100)
+end
+function Rooms:Push(p,message,award,full,awardId)
  if self.sessions[p] and self.roster:Group(p) then
   local view=self.roster:View(p,workspace:GetServerTimeNow())
   local members=self.roster:Members(p)
+  if #members>1 then
+   for index,member in members do view.members[index].hp=health(self,member) end
+  end
   local data=self.sessions[p].data
   -- A roster refresh from an unrelated invitation must not broadcast
   -- hundreds of lines of unchanged private journal data to every client.
   if data and (full or award) then
    view.mastery=Mastery.View(data,self.catalog,workspace:GetServerTimeNow())
    view.mastery.award=award
+   view.mastery.awardId=awardId
    view.mastery.practice=self.sessions[p].testBaseline~=nil
    view.mastery.temporary=self.sessions[p].canSave~=true
   end
@@ -334,6 +345,18 @@ function Rooms:Step(now)
    if room.polledAt~=now then
     room.polledAt=now
     if self.roster:PollRally(p,serverTime,self.alive) then room.update=true end
+    local members=self.roster:Members(p)
+    local vitals,changed={},false
+    for _,member in members do
+     local key=tostring(member.UserId)
+     vitals[key]=health(self,member)
+     if not room.vitals or room.vitals[key]~=vitals[key] then changed=true end
+    end
+    if changed then
+     room.vitals=vitals
+     -- Lightweight deltas never rebuild the panel or cancel a press.
+     for _,member in members do self.remote:FireClient(member,nil,nil,vitals) end
+    end
    end
    if room.update then room.update=nil;room.flush=true end
   end

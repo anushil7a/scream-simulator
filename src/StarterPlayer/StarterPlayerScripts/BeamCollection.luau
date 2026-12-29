@@ -97,14 +97,14 @@ local function illustrate(parent,level,tint,scale,gradients,pixels,movers)
  table.insert(gradients,sheen)
 end
 
-function Collection.Draw(card,label,level,current,nextStyle,tint,width,short,compare)
+function Collection.Draw(card,label,level,current,nextStyle,tint,width,short,compare,selected)
  local small=width<440
  local pixels=(width-8)*(nextStyle and .5 or 1)*.88
  short=short and not small
  local height=short and 124 or 162
  local root=card(height);root.Name="BeamProgress";root.BackgroundColor3=Color3.fromRGB(16,26,46)
  local gradients={}
- local movers=compare and {} or nil
+ local movers={}
  local scale=math.min(short and 4 or 5,(short and 15 or 24)/Style.VisualWidth(nextStyle and nextStyle.level or level))
  local function panel(style,left,heading,accent)
   local pane=bar(root,left and "Current" or "Next",nextStyle and (left and .25 or .75) or .5,.5,nextStyle and .5 or 1,height,accent,1)
@@ -117,9 +117,11 @@ function Collection.Draw(card,label,level,current,nextStyle,tint,width,short,com
   local strip=bar(pane,"Preview",.5,short and .55 or .54,.88,short and 37 or 60,tint,1)
   illustrate(strip,style.level,tint,scale,gradients,pixels,movers)
  end
- panel(current,true,compare and ("BEFORE  /  LV "..current.level) or nextStyle and ("NOW  /  LV "..level) or "MASTERED  /  LV "..level,amber)
+ local active=selected==current.level
+ panel(current,true,(active and "LOOK" or compare and "PREVIOUS" or "UNLOCKED").."  /  LV "..current.level,active and amber or ice)
  if nextStyle then
-  panel(nextStyle,false,(compare and "UNLOCKED" or "NEXT").."  /  LV "..nextStyle.level,ice)
+  local picked=selected==nextStyle.level
+  panel(nextStyle,false,(picked and "LOOK" or compare and "UNLOCKED" or "UNLOCK").."  /  LV "..nextStyle.level,picked and amber or ice)
   bar(root,"Rule",.5,.4,0,1,ice,.74).Size=UDim2.fromOffset(1,height*.58)
  end
  local rail=bar(root,"Track",.5,1-14/height,1,5,Color3.fromRGB(53,73,93))
@@ -128,7 +130,7 @@ function Collection.Draw(card,label,level,current,nextStyle,tint,width,short,com
  bar(rail,"Progress",fraction*.5,.5,fraction,5,amber)
  local remaining=nextStyle and nextStyle.level-level
  local caption=remaining and (remaining==1 and "1 level to go" or remaining.." levels to go") or "All beams unlocked"
- if compare then caption="Same damage and reach  •  Pick your look"
+ if compare then caption="Look only  •  This visit"
  elseif short then caption..="   •   Sounds below" end
  local note=label(root,caption,UDim2.new(1,-12,0,16),UDim2.new(0,6,1,-36),12,ice)
  note.TextXAlignment=Enum.TextXAlignment.Center
@@ -136,8 +138,8 @@ function Collection.Draw(card,label,level,current,nextStyle,tint,width,short,com
 end
 
 function Collection.Step(preview,still)
- local t=still and 1 or math.min(1,(os.clock()-preview.start)/(preview.compare and 3 or .85))
- local progress=preview.compare and t<1 and (t*3)%1 or t
+ local t=still and 1 or math.min(1,(os.clock()-preview.start)/3)
+ local progress=t<1 and (t*3)%1 or t
  for _,gradient in preview.gradients do gradient.Offset=Vector2.new(progress*1.3-.65,0) end
  if preview.movers then
   -- Play both silhouettes at the same tempo. The starter holds its collar,

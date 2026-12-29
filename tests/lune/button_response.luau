@@ -186,4 +186,64 @@ assert(scale.Scale==1,"Reduced motion scaled a menu tile")
 menu:Destroy()
 card.SelectionLost:Fire();card.SelectionGained:Fire();dodge.Activated:Fire();flush()
 assert(#focus==2 and clicks==1 and #tweens==count,"Callbacks survived synthetic GUI teardown")
-print("PASS FestivalButtons press, focus, interruption, labels, hit areas, reduced motion and lifecycle (synthetic signals)")
+do
+ local root=instance("Frame");root.AbsolutePosition=V.zero
+ local panel=instance("Frame");panel.Parent=root
+ local function anchor(container)
+  local o=instance("Frame");o.Parent=container;o.AbsoluteSize=V.new(120,30);o.AbsolutePosition=V.new(20,20)
+  return o
+ end
+ local heard={}
+ feedback.menu={Respond=function(_,kind)table.insert(heard,kind)end}
+ local effects=Buttons.Responses(root,feedback,panel,anchor(panel),anchor(root),anchor(root),anchor(root))
+ local profile={coins=100,level=9,sound="TinyAah"}
+ effects:Observe(nil,profile,1)
+ assert(not effects.kind,"Login generated feedback")
+ effects:Press({Name="StanceFocus",Text="FOCUS\nACTIVE"},1.2)
+ assert(not effects.kind,"Current fitting stuck in pending")
+ effects:Press({Name="StanceFocus",Text="FOCUS\nUSE"},1.3)
+ effects:Step(1.4,true)
+ assert(effects.kind=="Pending" and effects.strip.Visible and #heard==0,"Request announced success")
+ assert(not effects.strip.Active and not effects.strip.Selectable and not effects.bars[1].Interactable)
+ local active=table.clone(profile);active.pveStance="Focus"
+ effects:Observe(profile,active,1.5);effects:Observe(active,active,1.55);effects:Step(1.6,true)
+ assert(effects.kind=="Equip" and #heard==1 and heard[1]=="Equip","Equip missing or replayed")
+ effects:Press({Name="Next",Text="LEVEL 20"},2)
+ assert(effects.kind=="Error" and heard[2]=="Error")
+ effects:Step(3,true)
+ local award={messageKey="questReceipt",message="Earned",coins=130,level=10}
+ effects:Observe(profile,award,3);effects:Step(3.1,true)
+ assert(effects.kind=="Unlock" and effects.strip.Visible)
+ effects:Step(3.9,true);assert(effects.kind=="Reward" and not effects.bars[4].Visible)
+ local frozen=effects.bars[1].Position
+ effects:Step(4.1,true);assert(frozen==effects.bars[1].Position,"Reduced motion flew coins")
+ effects:Step(5,true);effects:Observe(award,award,5.1)
+ assert(not effects.kind and not effects.strip.Visible and #heard==2,"Repeated snapshot replayed award")
+ effects:Observe(award,{messageKey="trainingReceipt",message="Test",testSession=true,coins=900},5.2)
+ effects:Observe(award,{coins=230},5.3)
+ assert(not effects.kind,"Unverified coin change triggered a reward")
+ effects:Press({Name="ClaimDailySignal",Text="CLAIM"},5.5,130)
+ effects:Daily(5.6,130);assert(effects.kind=="Pending")
+ effects:Observe(award,{coins=140},5.7);assert(effects.kind=="Reward")
+ panel.Visible=false;reduced=false
+ effects:Step(6,false)
+ effects:Cooldown(1,30,.31,true,6)
+ effects:Cooldown(2,30,0,true,6.1)
+ effects:Cooldown(2,40,.3,true,6.2)
+ effects:Cooldown(2,0,0,true,6.3)
+ assert(not effects.kind,"Respawn or reset played a false ready response")
+ effects:Cooldown(2,50,.1,true,7)
+ effects:Cooldown(2,50,0,true,7.1)
+ effects:Step(7.2,true);effects:Cooldown(2,50,0,true,7.21)
+ assert(effects.kind=="Ready" and #heard==3 and heard[3]=="Ready")
+ effects:Step(8,true);assert(not effects.strip.Visible and #effects.bars==9)
+ effects:Observe(profile,{level=10,coins=130,messageKey="levelStats"},9)
+ assert(effects.kind=="Unlock")
+ effects:Observe({level=10,coins=130},award,9.1)
+ effects:Step(9.4,true);assert(effects.kind=="Unlock")
+ effects:Step(9.9,true);assert(effects.kind=="Reward","Split level and quest snapshots lost currency")
+ effects:Step(11,true)
+ effects:Observe(award,award,11.1)
+ assert(not effects.kind,"Repeated split receipt replayed the reward")
+end
+print("PASS FestivalButtons press, focus, pending, equip, reward, unlock, cooldown, interruption, hit areas, reduced motion and lifecycle (synthetic signals)")

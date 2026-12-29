@@ -44,6 +44,13 @@ function Daily.Launcher(gui,button,frame,label,open,inviteFriend)
  block(invite,"AddVertical",10,-9,3,11,mint,1)
  local caption=center(label(invite,"INVITE",UDim2.new(1,-2,0,16),UDim2.new(0,1,1,-18),12,white))
  caption.Name="Caption"
+ local badge=Instance.new("TextLabel")
+ badge.Name="ReviewBadge";badge.Size=UDim2.fromOffset(17,17)
+ badge.Position=UDim2.new(1,-18,0,1);badge.ZIndex=invite.ZIndex or 1
+ badge.BorderSizePixel=0;badge.BackgroundColor3=gold;badge.TextColor3=dark
+ badge.Font=Enum.Font.GothamBold;badge.TextSize=12;badge.Visible=false
+ local round=Instance.new("UICorner");round.CornerRadius=UDim.new(1,0);round.Parent=badge
+ badge.Parent=invite
  return gift,invite
 end
 -- The permission check yields. Never surprise a player with a prompt after
@@ -116,7 +123,8 @@ function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions,invit
  end
  invite.Visible=true
  invite.Position=UDim2.fromOffset(ix,iy)
- invite.Caption.Text=pad and "↓ INVITE" or "INVITE"
+ local review=invite.ReviewBadge and invite.ReviewBadge.Visible
+ invite.Caption.Text=(pad and "↓ " or "")..(review and "REVIEW" or "INVITE")
 end
 local function payable(rules,tier,index,data,maxLevel)
  local coins,xp=rules.Reward(tier,index,data.level>=maxLevel)

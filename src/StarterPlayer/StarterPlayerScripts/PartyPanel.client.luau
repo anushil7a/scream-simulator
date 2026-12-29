@@ -6,6 +6,7 @@ local Input=game:GetService("UserInputService")
 local StarterGui=game:GetService("StarterGui")
 local config=require(Storage:WaitForChild("Shared"):WaitForChild("Config"))
 if config.ResonanceLayout or not config.CompactCity then return end
+local Portrait=require(script.Parent:WaitForChild("MasteryPortrait"))
 local me=Players.LocalPlayer
 local playerGui=me:WaitForChild("PlayerGui")
 local remote=Storage:WaitForChild("ScreamRemotes"):WaitForChild("Party")
@@ -71,7 +72,11 @@ list.ScrollingDirection=Enum.ScrollingDirection.Y
 local layout=Instance.new("UIListLayout")
 layout.SortOrder=Enum.SortOrder.LayoutOrder;layout.Padding=UDim.new(0,8);layout.Parent=list
 local opener=Instance.new("BindableEvent");opener.Name="OpenParty"
-local view,confirmation,showMedals
+local view,confirmation,showMedals,backToParty
+local gameInvitation={}
+local focused=true
+connect(Input.WindowFocusReleased,function()focused=false end)
+connect(Input.WindowFocused,function()focused=true end)
 local revision=0
 local clocks={}
 local hint,feedback,feedbackUntil
@@ -175,6 +180,8 @@ local function counters()
   for _,request in ipairs(view.incoming) do if active(request,true) then count+=1 end end
  end
  if playerGui:GetAttribute("PartyInviteCount")~=count then playerGui:SetAttribute("PartyInviteCount",count) end
+ local completed=view and view.mastery and view.mastery.completed
+ if playerGui:GetAttribute("MasteryWeekly")~=completed then playerGui:SetAttribute("MasteryWeekly",completed) end
  local vote,boss,mine=ballot()
  if following and (not vote or following~=vote.id or mine.reply=="Pass") then
   following=nil
@@ -203,9 +210,10 @@ local function draw(message)
  local height=math.min(568,screen.AbsoluteSize.Y-16)
  local narrow=width<452
  panel.Size=offset(width,height)
- title.Text=width<352 and "PARTY" or "BOSS PARTY"
+ title.Text=width<352 and "SOCIAL" or "BOSS PARTY"
  title.Size=offset(width-202,26);capacity.Size=offset(width-202,20)
  toggle.Visible=view~=nil
+ if backToParty then backToParty.Visible=false end
  if not view then status.Text="Checking party status…";return end
  local leader=view.leaderId==me.UserId
  local members=#view.members
@@ -239,12 +247,12 @@ local function draw(message)
  local function medalButton()
   local holder=row("MedalBook",60)
   local page=view.mastery
-  local text=showMedals and "Back to party" or "Boss mastery  ·  "..page.earned.."/7  ·  Week "..page.completed.."/3"
+  local text="Boss mastery  ·  "..page.earned.."/7  ·  Week "..page.completed.."/3"
   local b=button(holder,"ShowMedals",text,124,offset(8,8),blue,white,function()
-   showMedals=not showMedals
+   showMedals=true
    list.CanvasPosition=Vector2.zero
    draw()
-   focus(list:FindFirstChild("ShowMedals",true))
+   focus(backToParty)
   end)
   b.Size=UDim2.new(1,-16,0,44)
  end
@@ -254,32 +262,77 @@ local function draw(message)
   capacity.Text=page.earned.."/7 medals"
   toggle.Visible=false
   for _,seat in ipairs(seats) do seat.Visible=false end
-  medalButton()
-  local summary=row("WeeklyTrio",narrow and 126 or 94)
+  if not backToParty then
+   backToParty=button(panel,"BackToParty","Boss Party",98,UDim2.new(1,-180,0,10),blue,white,function()
+    if not showMedals then return end
+    showMedals=false;list.CanvasPosition=Vector2.zero
+    draw();focus(exit)
+   end)
+  end
+  backToParty.Visible=true
+  local compact=height<368
+  local summary=row("WeeklyTrio",compact and (width<552 and 32 or 48) or narrow and 90 or 66)
   label(summary,"Crown","WEEKLY TRIO   "..page.completed.."/3    ·    "..page.crowns.." crowns",
-   UDim2.new(1,-20,0,24),offset(10,6),14,gold,true)
-  local rules="Clear the marked attack, then hit the boss with your next cast. Meet its level and deal 5% damage. Earn all three weekly marks for a crown."
-  local details=label(summary,"HowTo",rules,UDim2.new(1,-20,1,-38),offset(10,30),13,white,false)
-  details.TextWrapped=true;summary.Selectable=true
+   UDim2.new(1,-74,0,24),offset(10,4),13,gold,true)
+  for i=1,3 do
+   box(summary,"WeeklyMark"..i,offset(12,6),UDim2.new(1,-70+i*16,0,13),i<=page.completed and gold or blue,3)
+  end
+  local rules="Match the level, deal 5% damage and counter on your next cast. Clear all three for a crown."
+  if not compact or width>=552 then
+   if compact then rules="Meet the level and deal 5%. Counter on your next cast. Three marks earn a crown." end
+   local details=label(summary,"HowTo",rules,UDim2.new(1,-20,1,-30),offset(10,26),compact and 12 or 13,white,false)
+   details.TextWrapped=true
+  end
+  summary.Selectable=true
   for _,weekly in ipairs({true,false}) do
-   heading(weekly and "THIS WEEK" or "COLLECTION",weekly and gold or mint)
+   if not weekly or not compact then heading(weekly and "THIS WEEK" or "COLLECTION",weekly and gold or mint) end
    for _,dest in ipairs(view.destinations) do
     local slot=page.slots[dest.id]
     if not slot or (slot.weekly==true)~=weekly then continue end
-    local holder=row("Medal"..dest.id,narrow and 104 or 80)
-    holder.Selectable=true
-    local x=12
+    local holder=row("Medal"..dest.id,narrow and 116 or 94)
     local accent=slot.done and gold or slot.earned and mint or blue
-    local medal=box(holder,"Facet",offset(24,24),offset(x+5,20),accent,4)
-    medal.Rotation=45
-    local core=box(medal,"Inset",offset(16,16),offset(4,4),navy,3)
-    if slot.earned then box(core,"Gem",offset(8,8),offset(4,4),accent,2) end
-    label(holder,"Title",slot.title,UDim2.new(1,-62,0,22),offset(54,6),15,slot.earned and accent or white,true)
-    local progress=slot.done and "Weekly clear" or slot.earned and "Earned" or "Unclaimed"
-    label(holder,"Boss",dest.name.."  ·  Lv "..dest.level.."  ·  "..progress,UDim2.new(1,-62,0,20),offset(54,28),12,soft,true)
-    local help=label(holder,"Drill",slot.hint,UDim2.new(1,-24,1,-52),offset(12,46),13,white,false)
+    local portrait=Portrait.Draw(holder,dest.id,slot.earned,slot.done,44)
+    if portrait then portrait.Position=offset(5,4) end
+    label(holder,"Title",slot.title,UDim2.new(1,-132,0,22),offset(54,6),15,slot.earned and accent or white,true)
+    label(holder,"Boss",dest.name.."  ·  Lv "..dest.level,UDim2.new(1,-122,0,20),offset(54,28),12,soft,true)
+    local progress=slot.done and "Earned this week" or slot.earned and (weekly and "Earned · Attempt weekly" or "Earned")
+     or not dest.eligible and "Locked until level "..dest.level or "Attempt · Eligible"
+    local state=label(holder,"Progress",progress,UDim2.new(1,-24,0,18),offset(12,50),12,dest.eligible and mint or gold,true)
+    local function refresh()
+     local lock=math.ceil((dest.lock or 0)-workspace:GetServerTimeNow())
+     state.Text=progress..(lock>0 and "  ·  Loot "..lock.."s" or "")
+     return true
+    end
+    refresh();table.insert(clocks,refresh)
+    local help=label(holder,"Drill",slot.hint,UDim2.new(1,-24,1,-74),offset(12,68),13,white,false)
     help.TextWrapped=true
+    if not narrow then
+     -- Give long counter names the whole line on compact landscape.
+     local fit=Instance.new("UITextSizeConstraint");fit.MinTextSize=12;fit.MaxTextSize=15;fit.Parent=help
+     help.TextScaled=true
+    end
+    local route=button(holder,"GuideMedal"..dest.id,"",68,UDim2.new(),navy,white,function()
+     if revision~=version or not showMedals then return end
+     playerGui:SetAttribute("MasteryHint",slot.hint)
+     playerGui:SetAttribute("MasteryGuide",dest.id)
+     close()
+    end)
+    route.Size=UDim2.fromScale(1,1);route.BackgroundTransparency=1
+    local tag=label(route,"Guide","GUIDE  ›",offset(65,32),UDim2.new(1,-76,0,10),12,navy,true)
+    tag.BackgroundTransparency=0;tag.BackgroundColor3=mint;tag.TextXAlignment=Enum.TextXAlignment.Center
+    local shape=Instance.new("UICorner");shape.CornerRadius=UDim.new(0,8);shape.Parent=tag
+    route.SelectionGained:Connect(function()
+     tag.BackgroundColor3=gold;tag.Text="› GUIDE ‹"
+    end)
+    route.SelectionLost:Connect(function()
+     tag.BackgroundColor3=mint;tag.Text="GUIDE  ›"
+    end)
    end
+  end
+  if compact and width<552 then
+   local terms=row("WeeklyRules",76)
+   local text=label(terms,"HowTo",rules,UDim2.new(1,-20,1,-8),offset(10,4),13,white,false)
+   text.TextWrapped=true;terms.Selectable=true
   end
   local function countdown()
    local remaining=page.endsAt-workspace:GetServerTimeNow()
@@ -299,22 +352,37 @@ local function draw(message)
   return
  end
  local function terms()
-  local notice=row("PartyRules",narrow and 104 or 64)
-  local rules="Boss rewards require the listed level and 5% damage.\nFor PvP, leave the party and exit the zone first."
+  local notice=row("PartyRules",narrow and 78 or 52)
+  local rules="Boss loot needs the listed level and 5% damage.\nFor PvP, leave the party and exit the zone."
   local text=label(notice,"Terms",rules,UDim2.new(1,-24,1,0),offset(12,0),13,white,false)
   text.TextWrapped=true;notice.Selectable=true
  end
  local function person(entry,role,actions,request,peer)
   local stacked=narrow and #actions>0
-  local rowHeight=stacked and 114 or 64
+  local teammate=role=="Leader" or role=="Member"
+  local rowHeight=(stacked and 114 or 64)+(teammate and 20 or 0)
   local holder=row("Player"..entry.userId,rowHeight)
   local space=stacked and 0 or 92*#actions
   local tone=role=="Leader" and gold or mint
   box(holder,"Stripe",offset(3,34),offset(6,15),tone,2)
   local name=entry.displayName
   if entry.userId==me.UserId then name="You" end
+  if role=="Leader" and entry.reply then name..="  ·  Leader" end
   label(holder,"Name",name,UDim2.new(1,-26-space,0,23),offset(16,10),16,white,true)
   local sub=label(holder,"Account",role.."  ·  @"..entry.name,UDim2.new(1,-26-space,0,19),offset(16,33),13,soft,false)
+  if teammate then
+   local bar=box(holder,"Health",UDim2.new(1,-110-space,0,6),offset(16,61),navy,3)
+   local fill=box(bar,"Fill",UDim2.new(),UDim2.new(),mint,3)
+   local text=label(holder,"HP","",offset(76,20),UDim2.new(1,-86-space,0,54),12,soft,true)
+   local function health()
+    local value=entry.hp or 0
+    fill.Size=UDim2.fromScale(value*.01,1)
+    fill.BackgroundColor3=value>40 and mint or value>20 and gold or rose
+    text.Text=value>0 and (value.."% HP") or "Respawning"
+    return true
+   end
+   health();table.insert(clocks,health)
+  end
   if entry.reply then
    local vote,boss=ballot()
    if vote then
@@ -338,7 +406,7 @@ local function draw(message)
   for i,action in ipairs(actions) do
    local verb,arg,text,tint,confirm=table.unpack(action)
    local x=-10-84-92*(#actions-i)
-   button(holder,verb..arg,text,84,UDim2.new(1,x,0,stacked and 60 or 10),tint or blue,tint and navy or white,function(b)
+   button(holder,verb..arg,text,84,UDim2.new(1,x,0,(stacked and 60 or 10)+(teammate and (stacked and 20 or 10) or 0)),tint or blue,tint and navy or white,function(b)
     if revision~=version or request and not active(request,role=="Incoming") then return end
     if verb=="invite" and (not visible(arg) or not peer or teamed(peer)) then return end
     send(b,verb,arg,confirm)
@@ -356,7 +424,7 @@ local function draw(message)
   end
   if active(invite,true) then
    if not incoming then
-    heading("INVITATIONS",gold);incoming=true
+    heading("REVIEW  ·  BOSS PARTY INVITES",gold);incoming=true
     terms()
    end
    if #invite.memberIds>1 then
@@ -432,8 +500,25 @@ local function draw(message)
    end
   end
  end
- if members>1 then heading("YOUR PARTY",mint) end
- if not incoming then terms() end
+ local function inviteToGame()
+  local rowBox=row("InviteActions",60)
+  button(rowBox,"InviteToGame","Invite to game",126,offset(8,8),mint,navy,function(b)
+   local function ready()
+    return not retired and focused and screen.Enabled and not showMedals and not Gui.MenuIsOpen
+     and not Input:GetFocusedTextBox() and revision==version and b:IsDescendantOf(panel)
+   end
+   if not ready() then return end
+   local daily=require(script.Parent:WaitForChild("DailyRewards"))
+   daily.Invite(gameInvitation,me,game:GetService("SocialService"),ready,function(reason)
+    if ready() then feedback=reason;feedbackUntil=os.clock()+4;refreshStatus() end
+   end)
+  end)
+  local copy=label(rowBox,"Explanation",narrow and "Roblox friends" or "Bring a friend here, then invite them to your party.",
+   UDim2.new(1,-157,0,44),offset(145,8),13,soft,false)
+  copy.TextWrapped=true
+ end
+ if members==1 and not incoming then inviteToGame() end
+ if members>1 then heading("YOUR BOSS PARTY",mint) end
  local excluded={}
  for _,member in ipairs(view.members) do
   local id=member.userId
@@ -465,31 +550,38 @@ local function draw(message)
   end
  end
  local peers={}
+ local origin=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
  for _,peer in ipairs(Players:GetPlayers()) do
   local id=peer.UserId
   if id==me.UserId or excluded[id] or not visible(id) then continue end
   local busy=teamed(peer)
   local muted=table.find(view.blocked,id)~=nil
   local canInvite=leader and members+pending<view.max and not muted and not grouped[id] and not busy
-  table.insert(peers,{peer=peer,busy=busy,muted=muted,invite=canInvite})
+  local root=peer.Character and peer.Character:FindFirstChild("HumanoidRootPart")
+  local distance=origin and root and (root.Position-origin.Position).Magnitude or math.huge
+  table.insert(peers,{peer=peer,busy=busy,muted=muted,invite=canInvite,distance=distance})
   -- The replicated attribute may arrive after a roster refresh.
   table.insert(clocks,function() return busy==teamed(peer) end)
  end
  table.sort(peers,function(a,b)
   if a.invite~=b.invite then return a.invite end
+  if a.distance~=b.distance then return a.distance<b.distance end
   return a.peer.Name<b.peer.Name
  end)
- if #peers>0 then heading("IN THIS SERVER  ·  MUTE INVITES",soft) end
+ if members>1 or incoming then inviteToGame() end
+ if #peers>0 then heading(members==1 and "BOSS PARTY  ·  INVITE PLAYERS HERE" or "IN THIS SERVER",soft) end
  for _,entry in ipairs(peers) do
   local peer,muted=entry.peer,entry.muted
   local id=peer.UserId
   local actions={muted and {"unblock",id,"Unmute"} or {"block",id,"Mute"}}
   if entry.invite then table.insert(actions,{"invite",id,"Invite",mint}) end
-  person({name=peer.Name,displayName=peer.DisplayName,userId=id},muted and "Muted" or entry.busy and "In a party" or "Online",actions,nil,peer)
+  local role=muted and "Muted" or entry.busy and "In a party" or entry.distance<=100 and "Nearby" or "Online"
+  person({name=peer.Name,displayName=peer.DisplayName,userId=id},role,actions,nil,peer)
  end
  if not incoming and pending==0 and members==1 and not (peers[1] and peers[1].invite) then
-  hint=platformBlocks and "Solo is fine. Close and use Invite to ask a friend to play." or "Checking invite privacy…"
+  hint=platformBlocks and "Invite to game opens Roblox friends. Add them here after they join." or "Checking invite privacy…"
  end
+ if not incoming then terms() end
  if view.mastery then medalButton() end
  refreshStatus()
  list.CanvasPosition=scroll
@@ -549,16 +641,25 @@ connect(opener.Event,function(medals)
  list.CanvasPosition=Vector2.zero
  draw();focus(exit);remote:FireServer("Sync")
 end)
-connect(remote.OnClientEvent,function(snapshot,message)
+connect(remote.OnClientEvent,function(snapshot,message,vitals)
+ if vitals and view then
+  for _,member in ipairs(view.members) do member.hp=vitals[tostring(member.userId)] or member.hp end
+  return
+ end
  if type(snapshot)=="table" then
   -- Compact membership updates omit the unchanged local collection.
   local award=snapshot.mastery and snapshot.mastery.award
+  local sameBook=showMedals and not snapshot.mastery and not snapshot.destinations
   if view and view.mastery then
    snapshot.mastery=snapshot.mastery or view.mastery
    snapshot.destinations=snapshot.destinations or view.destinations
   end
   view=snapshot
-  if award then playerGui:SetAttribute("BossMedal",award) end
+  if award then
+   playerGui:SetAttribute("BossMedalId",snapshot.mastery.awardId)
+   playerGui:SetAttribute("BossMedal",award)
+  end
+  if sameBook then counters();return end
  end
  counters();draw(message)
 end)
@@ -566,7 +667,12 @@ connect(Input.InputBegan,function(input,processed)
  if not screen.Enabled or Input:GetFocusedTextBox() then return end
  if input.KeyCode==Enum.KeyCode.Escape or not Gui.MenuIsOpen and not processed and input.KeyCode==Enum.KeyCode.ButtonB then close() end
 end)
-connect(Input:GetPropertyChangedSignal("PreferredInput"),function() focus(exit) end)
+connect(Input:GetPropertyChangedSignal("PreferredInput"),function()
+ if Input.PreferredInput~=Enum.PreferredInput.Gamepad and Gui.SelectedObject and Gui.SelectedObject:IsDescendantOf(panel) then
+  Gui.SelectedObject=nil
+ end
+ focus(exit)
+end)
 connect(Gui.MenuClosed,function() focus(exit) end)
 connect(me.CharacterRemoving,close)
 connect(screen:GetPropertyChangedSignal("AbsoluteSize"),function() draw() end)
@@ -577,6 +683,8 @@ connect(script.Destroying,function()
  for _,connection in ipairs(connections) do connection:Disconnect() end
  close();playerGui:SetAttribute("PartyInviteCount",nil)
  playerGui:SetAttribute("RallyRequest",nil);playerGui:SetAttribute("PartyGuide",nil)
+ playerGui:SetAttribute("MasteryWeekly",nil);playerGui:SetAttribute("MasteryGuide",nil);playerGui:SetAttribute("MasteryHint",nil)
+ playerGui:SetAttribute("BossMedalId",nil)
  opener:Destroy();screen:Destroy()
 end)
 opener.Parent=playerGui

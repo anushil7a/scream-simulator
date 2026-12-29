@@ -12,6 +12,7 @@ assert 'game:GetService("SocialService"),academy.inviteReady,notify' in client
 assert "academy.gift,academy.invite=academy.DailyRewards.Launcher" in client
 assert "academy.invite,gui.AbsolutePosition,controls" in client
 tracker = client[client.index(' local trackerY='):client.index(' local trackerX,trackerTop,trackerWidth,trackerHeight')]
+open_invite = client[client.index('function academy.inviteReady()'):client.index('academy.gift,academy.invite=academy.DailyRewards.Launcher')]
 fixture = r'''
 local Color3={fromRGB=function(...)return {...}end}
 local UDim={new=function()return {}end}
@@ -101,6 +102,12 @@ check(invite.Visible and invite.Position.Y.Offset+48<85 and invite.Position.X.Of
 mode=nil
 view.Position(gift,point(1280,720),nil,nil,true,true,remotes,nil,invite,origin)
 check(not gift.Visible and invite.Visible,"Invitations must not depend on daily claims")
+invite.ReviewBadge={Visible=true}
+view.Position(gift,point(1280,720),nil,nil,true,false,remotes,nil,invite,origin)
+check(invite.Caption.Text=="REVIEW","Waiting invitations missing Review action")
+invite.ReviewBadge.Visible=false
+view.Position(gift,point(1280,720),nil,nil,true,false,remotes,nil,invite,origin)
+check(invite.Caption.Text=="INVITE","Review action still present after expiry")
 view.Position(gift,point(1280,720),nil,nil,false,false,remotes,nil,invite,origin)
 check(not invite.Visible and checks==0 and prompts==0,"Unexpected prompt")
 ready=false;send();check(checks==0,"Blocked UI still prompted")
@@ -115,6 +122,25 @@ for _,permission in {false,"error","prompt-failure",true} do
  state.retry=0;allowed=permission;send();send()
 end
 check(checks==5 and prompts==1 and notices==3,"Permission or debounce failed")
+local p={Parent=true}
+local academy={invite={Visible=true},DailyRewards=view,partyWorld=true,invitation={}}
+local opened=0
+function academy.openParty(medals)
+ check(not medals,"Invite opened mastery")
+ opened+=1
+end
+local GuiService,UIS,modal,devPanel,conversationPanel={},{GetFocusedTextBox=function()return nil end},{},{},{}
+local windowFocused=true
+local game={GetService=function(_,name)assert(name=="SocialService");return social end}
+function social:CanSendGameInviteAsync(sender)check(sender==p,"Wrong player")return true end
+function social:PromptGameInvite(sender)check(sender==p,"Wrong player");prompts+=1 end
+''' + open_invite + r'''
+academy.openInvite()
+check(opened==1 and prompts==1,"Overworld bypassed social review")
+academy.partyOpen=true;academy.openInvite()
+check(opened==1 and prompts==1,"Panel opened twice")
+academy.partyOpen=nil;academy.partyWorld=false;academy.openInvite()
+check(opened==1 and prompts==2,"Hall opened a party instead of the Roblox picker")
 print("PASS",n,"invite layout, lifecycle and permission checks with simulated services")
 '''
 with TemporaryDirectory(dir=root / "tests") as folder:

@@ -24,6 +24,7 @@ local players={LocalPlayer=me,GetPlayers=function() return {me,p2,p3,p4} end,Pla
 local nodes={}
 local function node(class)
  local n={ClassName=class,Activated=signal(),Event=signal(),resize=signal(),AbsoluteSize=rb.Vector2.new(800,350)}
+ n.SelectionGained=signal();n.SelectionLost=signal()
  function n:IsDescendantOf(parent)
   local curr=self.Parent
   while curr do if curr==parent then return true end;curr=curr.Parent end
@@ -47,6 +48,7 @@ local remote={OnClientEvent=signal()}
 local calls={}
 function remote:FireServer(verb,arg) table.insert(calls,{verb,arg}) end
 local input=node("Input");input.InputBegan=signal();input.PreferredInput=rb.Enum.PreferredInput.Gamepad
+input.WindowFocusReleased=signal();input.WindowFocused=signal()
 function input:GetFocusedTextBox() return nil end
 local selection={MenuClosed=signal()}
 local blocked
@@ -66,6 +68,12 @@ env.workspace={GetServerTimeNow=function()return clock end}
 env.os={clock=function()return clock end}
 env.game={GetService=function(_,key)return assert(services[key])end}
 env.script={Destroying=signal(),IsDescendantOf=function()return true end}
+local native=0
+services.SocialService={CanSendGameInviteAsync=function(_,p)assert(p==me);return true end,
+ PromptGameInvite=function(_,p)assert(p==me);native+=1 end}
+local portrait=luau.load(fs.readFile("src/StarterPlayer/StarterPlayerScripts/MasteryPortrait.luau"),{environment=env})()
+env.script.Parent=service({MasteryPortrait=portrait,DailyRewards=luau.load(fs.readFile("src/StarterPlayer/StarterPlayerScripts/DailyRewards.luau"),
+ {environment=env})()})
 env.require=function(v)return v end
 local source=fs.readFile("src/StarterPlayer/StarterPlayerScripts/PartyPanel.client.luau")
 local function run() luau.load(source,{environment=env})() end
@@ -138,7 +146,12 @@ do
  v.destinations={{id="typhon",name="Typhon",level=40}}
  v.rally={id=21,boss="typhon",expiresAt=clock+15}
  v.members[1].reply="Ready";v.members[2].reply="Waiting"
+ v.members[1].hp=75;v.members[2].hp=100
  remote.OnClientEvent:Fire(v)
+ local line=get("Player2"):FindFirstChild("HP")
+ assert(line.Text=="75% HP")
+ remote.OnClientEvent:Fire(nil,nil,{["2"]=26});tick()
+ assert(line.Text=="26% HP" and line==get("Player2"):FindFirstChild("HP"),"Vitals redrew party controls")
  assert(gui.RallyRequest=="Typhon" and gui.PartyGuide==nil)
  for _,x in ipairs({320,390,600,1920}) do
   screen.AbsoluteSize=rb.Vector2.new(x,320);screen.resize:Fire()
@@ -196,6 +209,17 @@ tick()
 assert(not get("invite4") and get("Status").Text:find("Invite"),"Solo found no helper for a full server")
 p4.PartySize=1;p2.PartySize=1;tick()
 assert(get("invite4") and get("invite2"),"Replicated departure did not restore invitations")
+do
+ local function avatar(x)
+  return {FindFirstChild=function()return {Position=rb.Vector3.new(x,0,0)}end}
+ end
+ me.Character=avatar(0);p4.Character=avatar(15);p2.Character=avatar(400)
+ sync()
+ assert(get("Player4").LayoutOrder<get("Player2").LayoutOrder,"Nearest invite not shown first")
+ assert(get("Player4"):FindFirstChild("Account").Text:find("Nearby"),"Nearby status missing")
+ p4.Character=nil;p2.Character=nil;me.Character=nil
+ sync()
+end
 tap("ToggleInvites");expect("invites",false);act(me,"invites",false);sync()
 tap("ToggleInvites");expect("invites",true);act(me,"invites",true);sync()
 tap("block4");expect("block",4);act(me,"block",4);sync();assert(not get("invite4"))
@@ -248,7 +272,11 @@ local solo=party:View(me,clock)
 solo.incoming={};solo.outgoing={}
 screen.AbsoluteSize=rb.Vector2.new(750,323)
 remote.OnClientEvent:Fire(solo)
-assert(get("Status").Text:find("use Invite",1,true),"Empty footer lacks the friend invitation route")
+assert(get("Status").Text:find("Invite to game",1,true) and get("InviteToGame"),"Empty footer lacks the friend invitation route")
+assert(native==0,"Opened native picker without explicit activation")
+input.WindowFocusReleased:Fire();tap("InviteToGame");assert(native==0)
+input.WindowFocused:Fire();tap("InviteToGame");tap("InviteToGame")
+assert(native==1 and #calls==0,"Native invite opened twice or sent a party action")
 local height=-8
 for _,child in ipairs(get("Roster"):GetChildren()) do
  if child.ClassName=="Frame" then height+=child.Size.Y.Offset+8 end
@@ -292,18 +320,99 @@ do
  local view=party:View(me,clock)
  view.mastery={earned=1,completed=1,crowns=0,endsAt=clock+400,
   slots={typhon={title="Thunder Reply",hint="Dodge",earned=true,weekly=true,done=true}}}
- view.destinations={{id="typhon",name="Typhon",level=40}}
+ view.destinations={{id="typhon",name="Typhon",level=40,eligible=true}}
  remote.OnClientEvent:Fire(view)
  open:Fire(true);expect("Sync")
  assert(get("WeeklyTrio") and get("Medaltyphon") and not get("ToggleInvites").Visible)
+ assert(get("Portrait_typhon") and get("Plume") and get("Seal"),"Missing earned Typhon illustration")
+ for _,size in ipairs({{666,316},{374,316},{374,650}}) do
+  screen.AbsoluteSize=rb.Vector2.new(size[1],size[2]);screen.resize:Fire()
+  local medal=get("Medaltyphon")
+  local depth=medal.Size.Y.Offset
+  for _,row in ipairs(get("Roster"):GetChildren()) do
+   if row.ClassName=="Frame" and row.LayoutOrder<medal.LayoutOrder then depth+=row.Size.Y.Offset+8 end
+  end
+  assert(depth<=get("Panel").Size.Y.Offset-116,"First mastery counter clipped by footer")
+  local portrait=get("Portrait_typhon")
+  local title=medal:FindFirstChild("Title")
+  assert(portrait.Position.X.Offset+portrait.Size.X.Offset+4<=title.Position.X.Offset)
+  assert(title.Size.X.Offset+title.Position.X.Offset<=get("Guide").Position.X.Offset)
+ end
+ assert(gui.MasteryWeekly==1 and get("Progress").Text=="Earned this week")
+ local previousGuide=get("GuideMedaltyphon")
+ previousGuide.SelectionGained:Fire()
+ assert(get("Guide").Text=="› GUIDE ‹")
+ previousGuide.SelectionLost:Fire();assert(get("Guide").Text=="GUIDE  ›")
+ selection.SelectedObject=previousGuide;input.PreferredInput=rb.Enum.PreferredInput.Touch
+ input.resize:Fire();assert(not selection.SelectedObject,"Controller outline remained on touch")
+ input.PreferredInput=rb.Enum.PreferredInput.Gamepad;input.resize:Fire()
+ remote.OnClientEvent:Fire(party:View(me,clock))
+ assert(previousGuide==get("GuideMedaltyphon"),"Unrelated invitation rebuilt the medal book")
+ local slot=view.mastery.slots.typhon;slot.earned=false;slot.done=false
+ view.destinations[1].eligible=false;remote.OnClientEvent:Fire(view)
+ assert(get("Progress").Text=="Locked until level 40")
+ assert(get("Portrait_typhon") and not get("Seal"),"Locked portrait marked earned")
+ previousGuide.Activated:Fire();assert(not gui.MasteryGuide,"Retired medal set a guide")
+ view.destinations[1].eligible=true;view.destinations[1].lock=clock+30
+ remote.OnClientEvent:Fire(view)
+ assert(get("Progress").Text:find("Attempt") and get("Progress").Text:find("30s"))
+ tap("GuideMedaltyphon")
+ assert(gui.MasteryGuide=="typhon" and gui.MasteryHint=="Dodge" and not gui.PartyOpen and #calls==0)
+ open:Fire(true);expect("Sync")
  assert(get("Status").Text:find("Cosmetic only"))
  view.mastery.temporary=true;remote.OnClientEvent:Fire(view)
  assert(get("Status").Text:find("Medals won't save") and get("Status").Text:find("New trio"))
  view.mastery.practice=true;remote.OnClientEvent:Fire(view)
  assert(get("Status").Text:find("do not earn medals"))
- tap("ShowMedals")
+ tap("BackToParty")
  assert(not get("WeeklyTrio") and get("ToggleInvites").Visible)
+ tap("ShowMedals")
+ assert(get("BackToParty").Visible and get("GuideMedaltyphon").Size.Y.Scale==1)
  tap("Close")
+end
+do
+ -- Check every illustration at actual receipt size and exercise the notice
+ -- viewport with a server award, a higher-priority warning and reduced motion.
+ local emblems={metronome="WindingKey",aurelia="Quill",golem="Tower",typhon="Drum",
+  ignis="Organ",leviathan="Tricorn",conductor="Bells"}
+ for id,emblem in emblems do
+  local art=portrait.Draw(gui,id,true,false,40)
+  assert(art:FindFirstChild(emblem) and art:FindFirstChild("Seal"),id)
+  assert(#art:GetChildren()<=38,"Portrait budget exceeded: "..id)
+  art:Destroy()
+ end
+ local old=env.Instance.new
+ env.Instance.new=function(class)
+  local object=old(class)
+  if class=="ScrollingFrame" then object.MouseEnter=signal();object.MouseLeave=signal();object.InputBegan=signal() end
+  return object
+ end
+ services.TextService={GetTextSize=function()return rb.Vector2.new(96,18)end}
+ env.script.Parent.NoticeLayout={}
+ local Notice=luau.load(fs.readFile("src/StarterPlayer/StarterPlayerScripts/NoticeView.luau"),{environment=env})()
+ local receipt=Notice.new(gui,node("TextLabel"))
+ local layout={x=0,y=0,available=true,width=264,height=64}
+ local accepted={key="bossMastery"}
+ local function show(item,time)
+  receipt:Update("Medal",layout,true,time,14,item,false)
+ end
+ receipt.medalStill=function()return false end
+ show(accepted,0)
+ assert(not receipt.medal,"A message key invented an award")
+ receipt.medalId="leviathan"
+ show(accepted,1);show(accepted,1.15)
+ assert(receipt.medal:FindFirstChild("Tricorn") and receipt.medal:FindFirstChild("Glint").Visible)
+ assert(receipt.text.Position.X.Offset==50 and receipt.text.Size.X.Offset==204,"Medal overlaps receipt text")
+ show({key="save"},1.25)
+ assert(not receipt.medal.Visible and receipt.text.Position.X.Offset==6,"Medal covered a warning")
+ show(accepted,2)
+ assert(receipt.medal.Visible and not receipt.medal:FindFirstChild("Glint") and not receipt.glint)
+ receipt.medalStill=function()return true end
+ receipt.medalId="conductor"
+ show({key="bossMastery"},3)
+ assert(receipt.medal:FindFirstChild("Bells") and not receipt.medal:FindFirstChild("Glint"),"Reduced motion")
+ receipt:Destroy()
+ env.Instance.new=old
 end
 open:Fire();expect("Sync");env.script.Destroying:Fire()
 assert(not gui.PartyOpen and not screen.Parent and not remote.OnClientEvent.cb and not open.cb)

@@ -333,7 +333,8 @@ finally:
     path.unlink()
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 hit=client[client.index(' if kind=="SustainedHit" then'):client.index(' if kind=="SustainedBeamEnd" then')]
-assert ' '.join(hit.split()).startswith('if kind=="SustainedHit" then if hitFeedback:Accept(id,aura,os.clock()) then playGameplayCue("Hit");beamScreenFeedback:Hit(os.clock(),screenFeedbackAllowed())')
+assert ' '.join(hit.split()).startswith('if kind=="SustainedHit" then if hitFeedback:Accept(id,aura,os.clock()) then if academy.damageReadout then academy.damageReadout:Contact(id,aura,os.clock()) end playGameplayCue("Hit");beamScreenFeedback:Hit(os.clock(),screenFeedbackAllowed())')
+assert hit.count('playGameplayCue("Hit")')==1
 assert 'local levelCuePlayed=gameplayAudio:ObserveLevel(nextData.level,nextData.testSession,cueTime)' in client
 assert 'pcall(gameplayAudio.ObserveReceipt,gameplayAudio,nextData.messageKey,nextData.message,cueTime,levelCuePlayed)' in client
 assert 'playGameplayCue("Dodge",pos)' in client and 'playGameplayCue("Break",pos)' in client
@@ -345,7 +346,7 @@ assert 'if windowFocused and not beamBlocked() then playGameplayCue("Launch") en
 keyboard = client[client.index('connectClient(UIS.InputBegan,function(input,processed)'):client.index('connectClient(UIS.InputEnded,function(input)')]
 assert keyboard.index('if processed or GuiService.MenuIsOpen or UIS:GetFocusedTextBox() then return end') < keyboard.index('buttonFeedback.play()')
 assert 'ButtonY then buttonFeedback.play();toggle()' in keyboard
-assert 'if modal.Visible then buttonFeedback.play();closeMenu()' in keyboard
+assert 'if modal.Visible then buttonFeedback.play() if academy.deck and selected~="Home" and selected~="Rewards" then toggleTab("Home",true) else closeMenu() end' in ' '.join(keyboard.split())
 assert 'KeyCode.B then buttonFeedback.play();toggle()' in keyboard
 assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map",true)' in keyboard
 overlay=(root/'staging/master-overworld/nexus_overlay.py').read_text(encoding='utf-8')

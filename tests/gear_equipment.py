@@ -203,7 +203,7 @@ if '--negative-controls' in sys.argv:
 
 client=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
 start=client.index(' elseif selected=="Style" then',client.index('render=function()'))
-style=client[start:client.index(' elseif selected=="Map" then',start)].split('\n',1)[1]
+style=client[start:client.index('\n elseif selected==',start)].split('\n',1)[1]
 coin_action=client[client.index('function academy.questReward('):client.index('local function menuKey()')]
 gear_upgrade=client[client.index('function academy.gearUpgrade('):client.index('local function toggleTab(')]
 toggle=client[client.index('local function toggleTab('):client.index('local function toggle()')]
@@ -496,7 +496,7 @@ local function view(w,h)
  local UDim2={new=function(_,x,_,y)return {x=x,y=y}end,fromOffset=function(x,y)return {x=x,y=y}end}
  local modal,title,subtitle,menuScale,content,tabs={},{},{},{},{Size={X={Offset=-40}}},{}
  modal.Close={}
- local academy={menuWave={},tabIcons={},layoutTab=function()end}
+ local academy={menuScaleRequest=1,menuWave={},tabIcons={},layoutTab=function()end}
 '''+menu_tabs+r'''
  for _,name in ipairs(academy.menuTabs) do tabs[name]={};academy.tabIcons[name]={} end
 '''+short_landscape+'\n'+layout+r'''

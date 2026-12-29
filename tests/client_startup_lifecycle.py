@@ -123,7 +123,11 @@ end
 -- and its actual Activated callback so teardown checks include the HUD control.
 local styled,foldButton,afterFoldTeardown={},nil,nil
 scriptParent.SoundCheckView=object("SoundCheckView",scriptParent)
+scriptParent.RouteBoard=object("RouteBoard",scriptParent)
+modules.RouteBoard={}
 modules.SoundCheckView={Destroy=function()end}
+scriptParent.InterfaceAccess=object("InterfaceAccess",scriptParent)
+modules.InterfaceAccess={new=function() return {Destroy=function()end} end}
 scriptParent.FestivalButtons=object("FestivalButtons",scriptParent)
 modules.FestivalButtons={Style=function(b)
  assert(b.ClassName=="TextButton" and not b.dead,"Unexpected button style target")
@@ -150,7 +154,7 @@ modules.FestivalMenu={new=function(modal,button,open)
  local gear=button(root,"OpenStyle","GEAR",UDim2.new(),UDim2.new(),function()
   if modal.Visible and root.Visible then open("Style",true) end
  end)
- return {root=root,first=gear,Progress=function()end}
+ return {root=root,first=gear,cards={{button=gear}},Progress=function()end}
 end}
 modules.DailyRewards.Launcher=function()return {}end
 modules.TestBeamTools=RealTestBeamTools
@@ -313,6 +317,8 @@ if __name__=='__main__':
    expected[insert:insert]=[label for n in ('SoccerGuide','AimFeedback','BossRewardFeedback','BeamAccents','BeamFinisher','MenuFeedback','FestivalMenu','QuickSlots','GearPreview') for label in ('wait:PlayerScripts/'+n,'require:'+n)]
    insert=expected.index('require:NavigationCatalog')+1;expected[insert:insert]=['wait:Shared/RouteEmblems','require:RouteEmblems','wait:PlayerScripts/BeamCollection','require:BeamCollection','wait:PlayerScripts/DailyRewards','require:DailyRewards','wait:Shared/DailySignalAmount','require:DailySignalAmount']
    insert=expected.index('require:BeamCollection')+1;expected[insert:insert]=['wait:PlayerScripts/SoundCheckView','require:SoundCheckView']
+   insert=expected.index('require:RouteEmblems')+1;expected[insert:insert]=['wait:PlayerScripts/RouteBoard','require:RouteBoard']
+   insert=expected.index('require:SoundCheckView')+1;expected[insert:insert]=['wait:PlayerScripts/InterfaceAccess','require:InterfaceAccess']
    insert=expected.index('require:NoticeView')+1;expected[insert:insert]=['wait:PlayerScripts/DamageReadout','require:DamageReadout']
    insert=expected.index('require:DamageNumbers')+1;expected[insert:insert]=['wait:PlayerScripts/TestBeamTools','require:TestBeamTools']
   assert [name for _,name in boundaries]==expected,'Startup dependency boundary coverage changed'

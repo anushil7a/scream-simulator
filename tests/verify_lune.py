@@ -24,7 +24,7 @@ SUITES = (
     "party_panel", "party_roster", "pass_energy", "player_motion",
     "quest_tracker_routes", "resident_craft", "route_emblems", "soccer_routes",
     "water_contact", "boss_mastery", "coastal_activities", "hall_lanes", "hold_pve",
-    "journey", "sound_check", "hall_duels",
+    "journey", "sound_check", "hall_duels", "interface_access", "route_board",
 )
 PVP = "pvp_pair_balance"
 

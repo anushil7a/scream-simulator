@@ -36,6 +36,12 @@ local function caption(parent,name,text,size,color)
  o.Size=UDim2.new(1,-24,0,size+6);o.ZIndex=3;o.Parent=parent
  return o
 end
+local function fit(label)
+ label.TextScaled=true
+ local bounds=Instance.new("UITextSizeConstraint")
+ bounds.MinTextSize=11;bounds.MaxTextSize=label.TextSize;bounds.Parent=label
+ return bounds
+end
 local function wash(parent,a,b,tilt)
  local g=Instance.new("UIGradient")
  g.Color=ColorSequence.new(a,b);g.Rotation=tilt;g.Parent=parent
@@ -104,7 +110,7 @@ function Menu.Grid(width,height,count)
 end
 
 function Menu.new(modal,button,open,hall)
- local self=setmetatable({cards={},bars={},clock=0},Menu)
+ local self=setmetatable({cards={},bars={},clock=0,hall=hall},Menu)
  local root=Instance.new("ScrollingFrame")
  root.Name="Backstage";root.BackgroundTransparency=1;root.BorderSizePixel=0;root.Visible=false
  root.ScrollBarThickness=3;root.ScrollBarImageColor3=mint;root.Parent=modal
@@ -116,6 +122,7 @@ function Menu.new(modal,button,open,hall)
  self.level=caption(hero,"Level","",13,mint)
  self.song=caption(hero,"Equipped","",26,white)
  self.next=caption(hero,"NextBeam","",14,white);self.next.Font=Enum.Font.GothamMedium
+ self.levelFit=fit(self.level);self.songFit=fit(self.song);self.nextFit=fit(self.next)
  local rail=block(hero,.5,.91,.9,.04,ink,0,.5)
  self.fill=block(rail,0,.5,1,1,gold,0,.5);self.fill.AnchorPoint=Vector2.new(0,.5)
  for i=1,23 do
@@ -130,10 +137,10 @@ function Menu.new(modal,button,open,hall)
   wash(b,item[4],ink,113)
   local stripe=block(b,.09,.02,.12,.027,item[3],0,.5)
   local art=illustration(b,id,item[3],hall)
-  local name=caption(b,"Section",hall and id=="Quests" and "TRAVEL" or item[1],18,white)
+  local name=caption(b,"Section",hall and id=="Quests" and "DUELS & TRAVEL" or item[1],18,white)
   local detail=caption(b,"Hint",hall and id=="Quests" and "Duels & return" or item[2],13,item[3])
   detail.Font=Enum.Font.GothamBold
-  local row={button=b,art=art,name=name,detail=detail,stripe=stripe}
+  local row={id=id,button=b,art=art,name=name,detail=detail,stripe=stripe,nameFit=fit(name),detailFit=fit(detail)}
   local function light(on)
    row.stripe.Size=UDim2.fromScale(on and .27 or .12,.027)
    row.stripe.Position=UDim2.fromScale(on and .165 or .09,.02)
@@ -162,11 +169,15 @@ function Menu:Layout(width,height)
  root.CanvasSize=UDim2.fromOffset(0,top+rows*(th+gap)-gap)
  self.hero.Visible=hero>0;self.hero.Size=UDim2.fromOffset(w,hero)
  local small=hero<105 or w<420
+ local large=hero>=122 and w>=590
+ local labelWidth=w>=420 and .56 or .9
  self.level.Position=UDim2.new(.05,0,.06,0)
- self.song.Position=UDim2.new(.05,0,.31,0);self.song.TextSize=small and 17 or 25
- self.song.Size=UDim2.new(.9,0,0,self.song.TextSize+4)
- self.next.Position=UDim2.new(.05,0,.60,0);self.next.TextSize=small and 12 or 14
- self.next.Size=UDim2.new(.9,0,0,self.next.TextSize+4)
+ self.levelFit.MaxTextSize=large and 17 or 13
+ self.level.Size=UDim2.new(labelWidth,0,0,large and 23 or 19)
+ self.song.Position=UDim2.new(.05,0,.31,0);self.songFit.MaxTextSize=small and 17 or large and 30 or 25
+ self.song.Size=UDim2.new(labelWidth,0,0,self.songFit.MaxTextSize+4)
+ self.next.Position=UDim2.new(.05,0,.60,0);self.nextFit.MaxTextSize=small and 12 or large and 18 or 14
+ self.next.Size=UDim2.new(labelWidth,0,0,self.nextFit.MaxTextSize+4)
  for _,bar in ipairs(self.bars) do bar.Visible=w>=420 end
  for i,row in ipairs(self.cards) do
   local line=math.floor((i-1)/cols)
@@ -175,20 +186,30 @@ function Menu:Layout(width,height)
   row.button.Size=UDim2.fromOffset(tw,th)
   row.button.Position=UDim2.fromOffset((i-1)%cols*(tw+gap),top+line*(th+gap))
   local tall=th>=91
-  local size=tall and math.min(th-44,tw*.54) or math.min(th-10,tw*.32)
+  local room=th>=144 and tw>=196
+  local footer=room and 66 or 46
+  local size=tall and math.min(th-footer-4,tw*.54) or math.min(th-10,tw*.27)
+  local travel=self.hall and row.id=="Quests"
+  row.art.Visible=tall or tw>=(travel and 206 or 176)
+  local left=tall and 6 or 9
+  local area=tw-left-(tall and 6 or row.art.Visible and size+9 or 8)
   row.art.Size=UDim2.fromOffset(size,size)
-  row.art.Position=tall and UDim2.new(.5,0,0,(th-42)*.5) or UDim2.new(1,-size*.5-6,.5,0)
-  row.name.TextSize=tw<145 and 12 or tw<194 and 15 or 18
+  row.art.Position=tall and UDim2.new(.5,0,0,(th-footer+4)*.5) or UDim2.new(1,-size*.5-6,.5,0)
+  row.nameFit.MaxTextSize=room and 25 or 18
   row.name.TextXAlignment=tall and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-  row.name.Position=tall and UDim2.new(0,12,1,-46) or UDim2.new(0,10,.5,-12)
-  row.detail.Visible=tall
-  row.detail.TextSize=tw<155 and 11 or 13
-  row.detail.TextXAlignment=Enum.TextXAlignment.Center
-  row.detail.Position=UDim2.new(0,12,1,-24)
+  row.name.Position=tall and UDim2.new(0,left,1,-footer) or UDim2.new(0,left,.5,-21)
+  row.name.Size=UDim2.fromOffset(area,room and 30 or 22)
+  row.detail.Visible=true
+  row.detailFit.MaxTextSize=room and 18 or 14
+  row.detail.TextXAlignment=row.name.TextXAlignment
+  row.detail.Size=UDim2.fromOffset(area,room and 23 or 17)
+  row.detail.Position=tall and UDim2.new(0,left,1,room and -34 or -23) or UDim2.new(0,left,.5,2)
+  row.compact=area<148
+  row.detail.Text=row.compact and row.short or row.full or row.detail.Text
  end
 end
 
-function Menu:Progress(data,config)
+function Menu:Progress(data,config,hold)
  local level=data.level or 1
  local style=config.GetSound(data.sound) or config.Sounds[1]
  local nextStyle
@@ -197,6 +218,34 @@ function Menu:Progress(data,config)
  self.song.Text=style.name
  self.next.Text=nextStyle and ("Next at "..nextStyle.level.."   /   "..nextStyle.name) or "All beam tiers unlocked"
  self.fill.Size=UDim2.fromScale(not nextStyle and 1 or math.clamp((data.xp or 0)/math.max(data.xpNext or 1,1),0,1),1)
+ local claim=false
+ for _,quest in ipairs(config.Quests or {}) do
+  local state=data.quests and data.quests[quest.id]
+  if state and not state.claimed and (state.progress or 0)>=quest.goal then claim=true;break end
+ end
+ for _,row in self.cards do
+  local id=row.id
+  local full,short=info[id][2],nil
+  if id=="Screams" then
+   full=nextStyle and "Next · "..nextStyle.name or "All beams open"
+   short=nextStyle and (#nextStyle.name<=9 and full or "Next · Lv "..nextStyle.level)
+  elseif id=="Style" then
+   if not self.hall and (data.pveStance=="Focus" or data.pveStance=="Sweep") then
+    full=data.pveStance.." equipped"
+   elseif config.Gear and config.Gear.Selected then
+    local gear=config.Gear.Selected(data)
+    if gear then full=gear.name;short=#gear.name>15 and "Gear equipped" or gear.name end
+   end
+  elseif id=="Quests" then
+   if self.hall then full=data.hallCard and data.hallCard.active and "Duel in progress" or "Duel or return"
+   elseif claim then full="Claim reward"
+   elseif data.activeQuest then full="Continue task" end
+   row.detail.TextColor3=claim and not self.hall and gold or mint
+  elseif id=="Map" and data.activeQuest then full="Find objective"
+  elseif id=="Settings" and hold~=nil then full=hold and "Hold controls" or "Mic controls" end
+  row.full=full;row.short=short or full
+  row.detail.Text=row.compact and row.short or row.full
+ end
 end
 
 function Menu:Step(t,still)

@@ -122,6 +122,8 @@ local function visibility(active,selected,paused,touch,view,selection,routeStatu
  academy.guide={GetStatus=function()return routeStatus or 'Follow the markers',42,'N' end}
  academy.trainingGuideButton={}
  academy.canGuideTraining=function()return not active and not selected end
+ -- The committed counter strip is exercised separately by damage_readout.
+ academy.focusCounter=function()end
  local zone={}
  __SHARED_RAIL__
  return tracked.Visible,academy.guidePanel.Visible,academy.trainingGuideButton.Visible,academy.guideText.Text

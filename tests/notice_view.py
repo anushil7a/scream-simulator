@@ -337,18 +337,29 @@ local savedViewport=viewport
 viewport=Vector2.new(705,280);hallApron=true;academy.hideMap=true
 frame();check(not questsToggle.Visible,"Standalone Hall promised a world transfer")
 Config.ResonanceTravel=true
-frame();check(questsToggle.Visible and questsToggle.Text=="TELEPORT","Hall spawn has no route to solo training")
+frame();check(questsToggle.Visible and questsToggle.Text=="DUELS\n& TRAVEL","Hall spawn has no route to solo training")
 questsToggle.callback()
 check(selected=="Quests" and modal.Visible and not academy.menuNoticeRequested,"Teleport shortcut missed the travel page")
 closeMenu()
 viewport=Vector2.new(455,218);notifications:Push("Saving unavailable",true,"save")
 frame();check(questsToggle.Visible and questsToggle.Text=="NOTICE","Teleport hid a pending warning")
 notifications:Remove("save");frame()
-check(questsToggle.Visible and questsToggle.Text=="TELEPORT","Teleport did not return after the notice")
+check(questsToggle.Visible and questsToggle.Text=="DUELS\n& TRAVEL","Teleport did not return after the notice")
 hallApron=false;arenaActive=true;frame()
 check(not questsToggle.Visible,"Teleport shortcut followed the player onto the PvP floor")
 arenaActive=false;Config.ResonanceTravel=nil;viewport=savedViewport
 -- The narrow Hall header shares a strip with notices. Defer only ambient traffic.
+do
+ local previous=notifications
+ notifications=Queue.new()
+ notifications:Push("Overworld arrival",false,"travelArrival")
+ academy.hideMap=false;academy.compactMenu=true;modal.Visible=true
+ check(academy.deferArrivalNotice(false,false),"Portrait arrival replaced the menu title")
+ academy.menuNoticeRequested=true
+ check(not academy.deferArrivalNotice(false,false),"Explicit arrival was hidden in the city")
+ academy.menuNoticeRequested=nil;academy.compactMenu=nil;modal.Visible=false
+ notifications=previous
+end
 academy.hideMap=true;local viewportBefore=viewport
 for _,size in ipairs({Vector2.new(455,218),Vector2.new(567,241)})do
  viewport=size;notifications=Queue.new();modal.Visible=false;gameplayVisible=true

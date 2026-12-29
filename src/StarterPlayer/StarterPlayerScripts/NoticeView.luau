@@ -81,6 +81,19 @@ function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  self.layout=layout;self.visible=visible==true and layout.available and message~=""
  self.root.Visible=self.visible;self.text.Visible=message~=""
  if not self.visible then self.hover=false;return end
+ -- The same guarded queue controls the portrait and its text. Combat,
+ -- save warnings and level-ups can preempt it without an orphaned popup.
+ local medal=self.medalId and entry and entry.key=="bossMastery" and layout.width>=148 and layout.height>=44
+ if medal then
+  local still=not self.medalStill or self.medalStill()
+  if self.medalEntry~=entry then
+   if self.medal then self.medal:Destroy() end
+   self.medal,self.glint=require(script.Parent.MasteryPortrait).Receipt(self.root,self.medalId,now,still)
+   self.medalEntry=entry
+  end
+  if self.glint and not self.glint(now,still) then self.glint=nil end
+ end
+ if self.medal then self.medal.Visible=medal==true end
  if layout.unlock and entry and entry.key=="beamUnlock" then
   self.key=nil
   self:Celebrate(message,layout,now,fresh or not self.banner or not self.banner.Visible)
@@ -102,24 +115,26 @@ function View:Update(message,layout,visible,now,textSize,entry,gamepad)
  if not fresh and rendered and self.measuredHeight and rendered.Y>self.measuredHeight then self.renderedHeight=rendered.Y;self.key=nil end
  local hintBounds=self.hint.TextBounds
  if not fresh and self.overflow and hintBounds and self.measuredHintHeight and hintBounds.Y>self.measuredHintHeight then self.renderedHintHeight=hintBounds.Y;self.key=nil end
- local key=tostring(layout.width)..":"..layout.height..":"..textSize
+ local inset=medal and self.medal and 44 or 0
+ local key=tostring(layout.width)..":"..layout.height..":"..textSize..":"..inset
  if key~=self.key then
   self.key=key;self.atBottom=false;fresh=true
   self.root.Position=UDim2.fromOffset(layout.x,layout.y);self.root.Size=UDim2.fromOffset(layout.width,layout.height)
   self.text.TextSize=textSize
-  local measured=TextService:GetTextSize(message,textSize,self.text.Font,Vector2.new(layout.width-16,100000)).Y
+  local width=layout.width-16-inset
+  local measured=TextService:GetTextSize(message,textSize,self.text.Font,Vector2.new(width,100000)).Y
   -- UDim offsets use whole pixels; round up so fractional text metrics never clip.
   measured=math.ceil(math.max(measured,self.renderedHeight or 0));self.measuredHeight=measured
   self.textHeight=measured+8;self.panelHeight=math.min(layout.height,math.max(44,self.textHeight));self.overflow=self.textHeight>self.panelHeight
   self.root.Size=UDim2.fromOffset(layout.width,self.panelHeight)
   -- A measured header scrolls with the body; it never covers the last line.
-  local hintHeight=TextService:GetTextSize(self.hint.Text,self.hint.TextSize,self.hint.Font,Vector2.new(layout.width-16,100000)).Y
+  local hintHeight=TextService:GetTextSize(self.hint.Text,self.hint.TextSize,self.hint.Font,Vector2.new(width,100000)).Y
   self.measuredHintHeight=math.ceil(math.max(hintHeight,self.renderedHintHeight or 0))
   self.headerHeight=self.overflow and self.measuredHintHeight+8 or 0
   self.visibleHeight=self.panelHeight;self.contentHeight=self.textHeight+self.headerHeight
   self.scroll.Size=UDim2.new(1,0,0,self.visibleHeight);self.scroll.CanvasSize=UDim2.fromOffset(0,self.contentHeight)
-  self.text.Position=UDim2.fromOffset(6,4+self.headerHeight);self.text.Size=UDim2.fromOffset(layout.width-16,measured)
-  self.hint.Position=UDim2.fromOffset(6,4);self.hint.Size=UDim2.fromOffset(layout.width-16,self.measuredHintHeight);self.hint.Visible=self.overflow
+  self.text.Position=UDim2.fromOffset(6+inset,4+self.headerHeight);self.text.Size=UDim2.fromOffset(width,measured)
+  self.hint.Position=UDim2.fromOffset(6+inset,4);self.hint.Size=UDim2.fromOffset(width,self.measuredHintHeight);self.hint.Visible=self.overflow
  end
  self.layout={x=layout.x,y=layout.y,width=layout.width,height=self.panelHeight}
  if not self.overflow or self.scroll.CanvasPosition.Y+self.visibleHeight>=self.contentHeight-1 then self.atBottom=true end
