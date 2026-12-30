@@ -16,6 +16,7 @@ local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end};Vecto
 V.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 local function typeof(value) return getmetatable(value)==V and 'Vector3' or type(value) end
 local academy={TrainingRules=require('../src/ReplicatedStorage/Shared/TrainingRules')}
+local TrainingRules=academy.TrainingRules
 local UDim2={fromOffset=function(x,y)return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}}end,fromScale=function(x,y)return {X={Scale=x,Offset=0},Y={Scale=y,Offset=0}}end}
 local Vector2={new=function(x,y)return {X=x,Y=y}end};local C={dark={}}
 local UDim={new=function(...)return {...}end};local Color3={fromRGB=function(...)return {...}end}
@@ -31,7 +32,7 @@ function Frame.__mul(a,b)
 end
 local CFrame={new=function(x,y,z)return setmetatable({Position=type(x)=='table' and x or Vector3.new(x,y,z),yaw=0},Frame)end}
 CFrame.Angles=function(_,yaw,_)return setmetatable({Position=Vector3.zero,yaw=yaw},Frame)end
-local Config={BotMaxHealth=80};local TrainingRules={RoamSpeed=7};local World={}
+local Config={BotMaxHealth=80};local World={}
 local function part(parent,name,size,position,color,material,solid)
  local p=Instance.new('Part')
  p.Name,p.Parent,p.Size,p.CFrame,p.CanCollide,p.CanQuery=name,parent,size,position,solid,solid
@@ -85,8 +86,9 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  trainingBillboard({},tier)
  local words=instances[first+2]
  check(words.ClassName=='TextLabel' and not words.Text:find('[E]',1,true),'Training sign gives keyboard-only instructions')
- local drill={rookie='Leave the ring, then track the strafe',brawler='Sidestep the red lane',elite='Slip between the three rays'}
- check(words.Text:find('Hit with a beam to start sparring',1,true) and words.Text:find(drill[tier.id],1,true),'Training sign omits how to start or avoid a strike')
+ local drill={rookie='Step out of the ring',brawler='Sidestep the red lane',elite='Slip between the three rays'}
+ local expected={tier.name:upper()..'  ·  LV '..tier.level,tier.health..' HP  ·  '..tier.xp..' base XP',drill[tier.id]}
+ check(words.Text==table.concat(expected,'\n'),'Training sign needs the level, stats and one relevant counter')
  if tier.id=='rookie' then continue end
  local placed=table.clone(tier);placed.x=tier.id=='brawler' and -300 or -180;placed.y=32;placed.z=-400
  first=#instances+1
@@ -112,13 +114,7 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
    check(item.Parent==board and not item.AlwaysOnTop and not item.Active and item.MaxDistance==85,'Training board is not world-occluded')
    panels[item.Face]=true
   elseif item.ClassName=='TextLabel' then
-   local valid={
-    [tier.name:upper()..'  ·  RECOMMENDED LV '..tier.level]=true,
-    [tier.health..' HP  ·  '..tier.xp..' base XP']=true,
-    ['Hit with a beam to start sparring']=true,
-    [drill[tier.id]]=true,
-   }
-   check(valid[item.Text],'Training board has stale or missing instruction copy')
+   check(item.Text==expected[labels%3+1],'Training board has stale or missing instruction copy')
    labels+=1
   else
    check(item.ClassName~='BillboardGui','Mounted training board created a billboard')
@@ -131,7 +127,7 @@ for _,tier in ipairs(academy.TrainingRules.Tiers) do
  for _,post in ipairs(posts) do
   check(post.CFrame.Position.Y+post.Size.Y/2>panelBottom,'Training board detached from its posts')
  end
- check(labels==8 and panels.front and panels.back,'Training board is unreadable from one direction')
+ check(labels==6 and panels.front and panels.back,'Training board is unreadable from one direction')
 end
 local InteractionRules={CanReachNpc=function(_,bot)return bot.reachable~=false end}
 local cleanup,removed,retire
@@ -241,7 +237,8 @@ if '--negative-controls' in sys.argv:
  cases=[(w.replace('gui.AlwaysOnTop=false;gui.MaxDistance=18','gui.AlwaysOnTop=true;gui.MaxDistance=18'),c,'Visibility property changed'),(w.replace('bot.nameplateHealth.Visible=showHealth','bot.nameplateHealth.Visible=false'),c,'Damaged health/identity incorrect'),(w.replace('bot.label.Text=bot.alive and bot.name or "RECOVERING"','bot.label.Text="UNKNOWN"'),c,'Full health identity wrong'),(w.replace('math.clamp(bot.health/nameplateMaximum,0,1)','bot.health/nameplateMaximum'),c,'Health ratio unclamped'),(w,c.replace('if distance<18 or typeof(home)','if distance<19 or typeof(home)'),'Damaged visibility boundary changed'),(w,c.replace('local nearest,best=nil,13','local nearest,best=nil,14'),'Interaction boundary changed')]
  cases.extend([(w.replace('speech.Parent.SizeOffset=Vector2.new(0,1.25)','speech.Parent.SizeOffset=Vector2.new(0,0)'),c,'Speech size offset lost'),(w.replace('health.TextSize=14','health.TextSize=11'),c,'Readable health lane geometry changed')])
  cases.extend([
-  (w.replace('Hit with a beam to start sparring','[E] Beams'),c,'Training sign gives keyboard-only instructions'),
+  (w.replace('billboard(sign,table.concat','billboard(sign,"[E] "..table.concat'),c,'Training sign gives keyboard-only instructions'),
+  (w.replace('{copy[3],.68','{copy[2],.68'),c,'Training board has stale or missing instruction copy'),
   (w.replace('Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,true','Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,false'),c,'Wrong training board collision'),
   (w.replace('Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,true','Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,false'),c,'Wrong training board collision'),
   (w.replace('local postHeight = 6.12','local postHeight = 4.52'),c,'Training board dropped into avatar eye line'),

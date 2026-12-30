@@ -23,6 +23,61 @@ local function between(source,first,last)
     local b=assert(source:find(last,a+1,true),last)
     return source:sub(a,b-1)
 end
+-- Only the paired modules and their in-memory data projection run here.
+-- Retain each place's own Config, including the Hall's separate quest catalog.
+local writers={}
+local function loadWriter(role,ss,src,requireShared)
+    local services={
+        ReplicatedStorage={Shared={Config="Config",ProfileLease="ProfileLease"}},
+        RunService={IsStudio=function()return true end},
+        HttpService={GenerateGUID=function()return "fixture-"..role end},
+    }
+    local deps={Config=requireShared("Config"),ProfileLease=requireShared("ProfileLease")}
+    local env={
+        game={GameId=0,PlaceId=0,JobId="",GetService=function(_,name)return assert(services[name],name) end},
+        require=function(name)return assert(deps[name],name) end,
+        warn=function(msg)error(msg)end,
+    }
+    local function bound(name)
+        local module=ss:FindFirstChild(name)
+        check(module and module:IsA("ModuleScript") and src:find("local "..name.."=require(script.Parent."..name..")",1,true),
+            role.." missing server binding for "..name)
+        return luau.load(module.Source,{environment=env,debugName=role.."/"..name})()
+    end
+    local profiles,records=bound("Profiles"),bound("PlayerRecords")
+    local fresh=profiles.Default()
+    check(src:find("s.records=PlayerRecords.new(s)",1,true) and fresh.schemaVersion==6 and not next(fresh.records),role.." session defaults")
+    local old=profiles.Sanitize({schemaVersion=5,level=17,coins=59,records={casts=77},journey={route="Voice"}})
+    check(old.schemaVersion==6 and not next(old.records) and not old.legacyProgress and old.coins==59
+        and old.level==17 and old.journey.route=="Voice",role.." v5 migration")
+    writers[role]={profiles=profiles,records=records}
+end
+local function roundTrip()
+    local expected={casts=12,connects=8,damage=313.25,best=47.75,dodges=9,bossWins=3,trainerWins=5,pvpWins=4,
+        assists=2,duels=6,duelWins=2,duelDraws=1,dashStandard=14567,dashBoosted=12345,precision=21,chain=39,tempo=67}
+    local seed=writers.Overworld.profiles.Default()
+    seed.records=table.clone(expected)
+    for step,role in {"Overworld","Hall","Overworld"} do
+        local writer=writers[role]
+        local s={data=writer.profiles.Sanitize(seed)}
+        local tracker=writer.records.new(s)
+        local view=tracker:Snapshot()
+        check(s.data.schemaVersion==6 and s.data.records~=seed.records and not next(view.visit),role.." snapshot isolation")
+        for key,value in expected do
+            check(s.data.records[key]==value and view.career[key]==value,role.." lost "..key)
+        end
+        if step==1 then
+            check(tracker:Time("Standard",12.765),"Overworld dash record")
+            expected.dashStandard=12765
+        elseif step==2 then
+            s.hallDuel={token=1}
+            check(tracker:Duel("win"),"Hall win record")
+            expected.duels+=1;expected.duelWins+=1
+        end
+        seed=writer.profiles.Sanitize(s.data)
+    end
+    print("PASS paired v5 migration and v6 personal records, Overworld -> Hall -> Overworld (in memory)")
+end
 local function run(record)
     local hall=record.role=="Hall"
     assert(record.file==(hall and "ResonanceHall" or "MasterOverworld").."-LocalRehearsal.rbxl")
@@ -45,6 +100,7 @@ local function run(record)
         return modules[name]
     end
     local cfg=env.require("Config")
+    if not baseline then loadWriter(record.role,ss,src,env.require) end
     env.Config=cfg
     env.Rules=evaluate(ss.CombatRules.Source:match("^[^\n]+\n(.*)"))
     local clock=0
@@ -220,4 +276,5 @@ local function run(record)
     world:Destroy()
 end
 for _,record in manifest.places do run(record) end
+if not baseline then roundTrip() end
 print("PASS",total,"paired PvP source checks, no native transport or physics")

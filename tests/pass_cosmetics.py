@@ -345,6 +345,97 @@ assert(alive('EncorePassTitle') and not alive('EncorePassTitle').AlwaysOnTop,'Ha
 print('PASS Hall VIP, aura, glow and dodge effects')
 '''
 run(hall+source+hall_checks)
+
+# Test the production Heartbeat path. Holds and speech share the same
+# accepted server sequence; client-side input and level alone are inert.
+mastery_checks=r'''
+end
+local function rig()
+ root={Position=Vector3.new(4,0,0)}
+ head={Position=Vector3.new(4,2,0),Size=Vector3.new(2,1,1.2),LocalTransparencyModifier=0,
+  IsA=function(_,name)return name=="BasePart"end}
+end
+rig()
+local function inspect(class)
+ local total=0
+ for _,o in ipairs(nodes) do
+  if o.ClassName==class and not o.destroyed and o.Name and o.Name:sub(1,7)=="Mastery" then total+=1 end
+ end
+ return total
+end
+local function step(dt)elapsed+=dt;run.Heartbeat:Fire()end
+local function none(msg)
+ assert(inspect("Beam")==0 and inspect("Attachment")==0,msg)
+end
+local function start(seq,hold)
+ viewerSettings.SustainedActive=true;viewerSettings.HoldPvEActive=hold
+ viewerSettings.SustainedSequence=seq;viewerSettings.SustainedEndsAt=elapsed+4
+end
+viewerSettings.VoiceMasteryReady=true;viewerSettings.VoiceMasteryPass=true
+viewerSettings.TestingPasses=true;settings.VoiceMasteryCosmetic=true
+start(1,true);step(.1);none("Free ability, remote owner or raw trial flag granted charge")
+viewerSettings.TestingPasses=nil
+viewerSettings.VoiceMasteryCosmetic=true;viewerSettings.SustainedActive=false
+step(.2);none("An unaccepted attempt triggered charge")
+start(2,true);viewerSettings.SustainedEndsAt=nil;step(.1);none("Incomplete acceptance ran")
+viewerSettings.KitAura=2
+start(3,true);step(.04)
+local edge=assert(alive("MasteryCharge"),"Accepted Hold lacked charge")
+assert(edge.Attachment1.Parent==head and edge.Attachment0.Parent==root,"Charge detached from rig")
+assert(edge.Width1==0 and edge.LightEmission<.15 and edge.Segments==1)
+local mouth=edge.Attachment1.Position
+assert(math.abs(mouth.Z+.576)<.0001 and math.abs(mouth.Y+.15)<.0001 and math.abs(mouth.X)>.26,"Mouth plane or clearance changed")
+assert(not alive("FrostSpire") and alive("MasteryMantle").Color[1][1]==179,"Unearned aura palette used")
+local count=#nodes
+for i=1,50 do step(.016) end
+assert(math.abs(edge.Attachment1.Position.X)<math.abs(mouth.X)-.20 and #nodes==count,"Charge stalled or reallocated")
+assert(inspect("Beam")==10 and inspect("Attachment")==12)
+viewerSettings.AuraCollectionPass=true;step(.05)
+assert(alive("FrostSpire") and alive("MasteryMantle").Color[1][1]==90,"Owned frost did not coordinate")
+viewerSettings.KitAura=1;step(.05)
+assert(alive("SolarFlare") and alive("MasteryMantle").Color[1][1]==224,"Owned solar did not coordinate")
+viewerSettings.SustainedActive=false;step(.001);none("Stop retained charge")
+assert(alive("SolarFlare") and alive("CityGlowPassOutline"),"Stopping charge removed an existing aura")
+viewerSettings.SustainedActive=true;step(.01);none("Old sequence replayed")
+start(4,false);step(.1);assert(alive("MasteryCharge"),"Accepted mic lacked charge")
+viewerSettings.BossReducedEffects=true;step(.01)
+local still=assert(alive("MasteryMark"))
+local pose=still.Attachment1.Position
+assert(inspect("Beam")==4 and inspect("Attachment")==6 and not alive("MasteryEcho"),"Reduced charge retained aura motion")
+step(.4);assert(pose==still.Attachment1.Position,"Reduced mark moved")
+viewerSettings.BossReducedEffects=false;guiService.ReducedMotionEnabled=true
+step(.01);assert(alive("MasteryMark") and not alive("MasteryCharge"))
+guiService.ReducedMotionEnabled=false;step(.01);assert(alive("MasteryCharge"))
+head.LocalTransparencyModifier=1;step(.01);none("First person masked the camera")
+head.LocalTransparencyModifier=0;step(.01);assert(alive("MasteryCharge"))
+viewerSettings.VoiceMasteryCosmetic=nil;step(.01);none("Expired cosmetic remained")
+viewerSettings.VoiceMasteryCosmetic=true;start(5,true);step(.01);assert(alive("MasteryCharge"))
+rig();step(.01);step(.10);none("Charge followed a replacement avatar")
+start(6,true);step(.01);assert(alive("MasteryCharge"))
+health.Health=0;step(.01);none("Defeated player retained charge")
+health.Health=100;start(7,false);step(.01);assert(alive("MasteryCharge"))
+step(4);none("Expired sequence retained charge")
+start(8,true);step(.01);assert(alive("MasteryCharge"))
+script.Destroying:Fire();step(.2);none("Destroyed controller retained charge")
+print("PASS Voice Mastery gates, Hold and mic states, animated mouth, aura rights, comfort and cleanup")
+'''
+for env in (setup,hall):
+    env=env.replace('local function require(key)return',
+        'local function require(key)if key=="SustainedAttack" then return {MaxDuration=4} end;return')
+    env=env.replace('local Catalog={Get=function()return {id=1}end}',
+                    'local Catalog={Get=function(key)return {id=key=="VoiceMastery" and 1 or 0}end}')
+    env+='\nlocal workspace={GetServerTimeNow=function()return elapsed end,CurrentCamera={CFrame={Position=Vector3.new(14,0,0)}}}\n'
+    run(env+source+mastery_checks)
+if '--negative-controls' in sys.argv:
+    for old,new,message in (
+        ('localPlayer:GetAttribute("VoiceMasteryCosmetic")~=true','false','Free ability, remote owner or raw trial flag granted charge'),
+        ('localPlayer:GetAttribute("SustainedActive")~=true','false','An unaccepted attempt triggered charge'),
+        ('-size.Z*.48','-size.Z*.28','Mouth plane or clearance changed'),
+        ('remaining>0 and remaining<=duration+.25','remaining<=duration+.25','Expired sequence retained charge'),
+        ('head.LocalTransparencyModifier>.75','false','First person masked the camera'),
+    ):
+        assert source.count(old)==1,old
+        run(env+source.replace(old,new)+mastery_checks,message)
 if '--negative-controls' in sys.argv:
     run(hall+source.replace('local titleViewer=livingRoot','local titleViewer=city and livingRoot')+hall_checks,'Hall spawn VIP and glow')
     run(setup+source.replace('local viewer=titleViewer','local viewer=titleViewer and not Config.InArena(titleViewer.Position) and titleViewer')+checks,'Entering combat stripped owned effects')

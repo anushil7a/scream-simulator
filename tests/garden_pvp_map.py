@@ -137,6 +137,11 @@ for x=-320,320,5 do for z=-180,190,5 do
 end end
 local zoneValues={Text='',TextBounds={X=112},Size=UDim2.fromOffset(240,24)};local zoneWrites=0
 local zoneShade={Enabled=true}
+local trainingCues,gameplayAudio=0,{}
+local function playGameplayCue(kind)
+ check(kind=="TrainingWarning","Unexpected warning sound")
+ trainingCues+=1
+end
 local zone=setmetatable({},{__index=zoneValues,__newindex=function(_,key,value)zoneWrites+=1;zoneValues[key]=value end});local white,gold,dark='white','gold','dark';local academy={TrainingRules=TrainingRules,strikeClockRight={Visible=false},strikeClock={Size=UDim2.fromOffset(0,0),Visible=false}};local root={Position=Vector3.new(0,20,0)}
 function zoneValues:FindFirstChild(name)if name=='AcademyDepth' then return zoneShade end end
 local function normalZoneStyle()
@@ -231,6 +236,7 @@ root.Position=Vector3.new(4.1,20,110);academy.refreshZone();check(zone.Text=='SA
 check(academy.trainingWarning==false,'Training arrival retained the strike outside its radius')
 root.Position=Vector3.new(0,23.01,110);academy.refreshZone();check(zone.Text=='SAFE • PvP OFF','Ground warning retained above the damage band')
 root.Position=Vector3.new(0,20,110);academy.refreshZone();check(zone.Text=='MOVE OR DODGE','Crossing back into the circle missed the warning')
+check(trainingCues==1,"Missing warning or repeated sound on re-entry")
 attributes.TrainingStrikeTier='brawler';attributes.TrainingStrikeHome=root.Position
 attributes.TrainingStrikeOrigin=Vector3.new(0,20,96)
 academy.refreshZone();check(zone.Text=='SIDESTEP' and academy.trainingDrill=='SIDESTEP','Lane warning lost its instruction')

@@ -48,6 +48,8 @@ local function fixture(seed)
  function Entitlements.HasLoadouts()return f.Loadouts end
  function Entitlements.HasFinishers()return f.Finishers end
  function Entitlements.CanBuyTravelPass(_,key)return not f[key] and not f.pendingTravel end
+ function Entitlements.HasVoiceMastery()return f.VoiceMastery==true end
+ function Entitlements.CanBuyVoiceMastery()return f.confirmed and not f.VoiceMastery end
  services.ReplicatedStorage={Shared={ShopCatalog=Catalog,BoostLedger=Ledger,Config=Config}}
  local game={GetService=function(_,name)return services[name]end}
  local script={Parent={Entitlements=Entitlements}}
@@ -225,7 +227,7 @@ for key,id in pairs({Spectrum=921,Movement=922,Encore=923,Afterimage=924,Premium
  item.id=0
 end
 
-for _,key in ipairs({'DoubleXP','PremiumBeam','AuraCollection','Loadouts','Finishers','DoubleSpeed','EchoBoard'})do
+for _,key in ipairs({'DoubleXP','PremiumBeam','AuraCollection','Loadouts','Finishers','DoubleSpeed','EchoBoard','VoiceMastery'})do
  local f=fixture();f.load()
  f.commerce.Prompt(f.player,key)
  check(f.prompts==0 and f.urgent,'Unconfigured pass reached checkout')
@@ -346,6 +348,23 @@ do
  check(f.prompts==1,'Disabled row halted unrelated sales')
  Catalog.Get('XP').saleDisabled=nil
 end
+do
+ local f=fixture()
+ local item=Catalog.Get('VoiceMastery')
+ item.id=932
+ f.confirmed=true
+ f.commerce.Prompt(f.player,item.key)
+ check(f.prompts==0 and not f.commerce.Status(f.player).voiceMasteryPass,'ID alone enabled Voice Mastery checkout')
+ item.saleDisabled=false -- synthetic future-sale test only
+ f.confirmed=false
+ f.clock+=4;f.commerce.Prompt(f.player,item.key)
+ check(f.prompts==0,'Unresolved Voice Mastery prompted')
+ f.confirmed=true;f.VoiceMastery=true;f.clock+=4;f.commerce.Prompt(f.player,item.key)
+ check(f.prompts==0 and f.commerce.Status(f.player).voiceMasteryPass,'Owner prompted for Voice Mastery')
+ f.VoiceMastery=false;f.clock+=4;f.commerce.Prompt(f.player,item.key)
+ check(f.prompts==1 and f.passId==item.id,'Synthetic non-owner pass mapping failed')
+ item.id=0;item.saleDisabled=true
+end
 
 -- Fail closed on duplicate pass IDs without mixing the product namespace.
 do
@@ -401,6 +420,7 @@ if __name__=='__main__':
   run(code.replace(route,'item.boost=="xp" and permanentXP(player)'),'Unknown ownership started an XP timer')
   run(code.replace(route,'snapshot').replace('local saved\n','local snapshot='+route+'\n  local saved\n'),'Ownership not sampled on transform retry')
   run(code.replace('not Entitlements.CanBuyAuraCollection(player)','Entitlements.HasAuraCollection(player)'),'Unconfirmed aura ownership allowed checkout')
+  run(code.replace('not Entitlements.CanBuyVoiceMastery(player)','Entitlements.HasVoiceMastery(player)'),'Unresolved Voice Mastery prompted')
   run(code.replace('if kind=="xp" and not canSpendTimedXP(player) then','if false then'),'Unconfirmed ownership permitted XP spending')
   run(code.replace('if permanentXP(player) then changed(player','if false then changed(player').replace('if pendingXP[player] or locks[player.UserId] or not canSpendTimedXP(player) then','if f.xpPending then'),'Permanent XP owner prompted again')
   run(code.replace('if pendingXP[player] or locks[player.UserId]','if locks[player.UserId]'),'Pending timed prompt allowed a conflicting purchase')

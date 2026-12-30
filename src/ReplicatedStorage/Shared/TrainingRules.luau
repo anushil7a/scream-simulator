@@ -4,6 +4,16 @@ Training.Tiers={
  {id="brawler",name="Brawler",level=25,maxLevel=59,health=220,damage=18,xp=180,x=-320,z=545},
  {id="elite",name="Elite",level=60,maxLevel=100,health=420,damage=32,xp=420,x=-200,z=545},
 }
+-- One move per court. The guide already explains how to start sparring.
+local counters={
+ rookie="Step out of the ring",
+ brawler="Sidestep the red lane",
+ elite="Slip between the three rays",
+}
+function Training.Board(tier)
+ return {tier.name:upper().."  ·  LV "..tier.level,
+  tier.health.." HP  ·  "..tier.xp.." base XP",assert(counters[tier.id])}
+end
 function Training.RewardLevel(tier,level)
  return math.clamp(level,tier.level,tier.maxLevel)
 end

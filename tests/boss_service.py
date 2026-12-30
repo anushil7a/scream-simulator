@@ -779,6 +779,8 @@ for i,boss in ipairs(service.bosses) do
  local now=50000+i*(Catalog.Respawn+5)
  local finisher=player(601,boss)
  check(service:Hit(boss,finisher,13,now)==13 and boss.model:GetAttribute("BossHealth")==boss.spec.health-13,"hit replicated")
+ local hitDirection=boss.model:GetAttribute("BossHitDirection")
+ check(boss.model:GetAttribute("BossHitAt")==workspace:GetServerTimeNow() and (not hitDirection or math.abs(hitDirection.Magnitude-1)<.001),"authoritative reaction direction")
  check(service:Hit(boss,finisher,boss.spec.health+77,now+.1)==boss.spec.health-13,"lethal hit clamps overkill")
  check(boss.model:GetAttribute("BossHealth")==0 and boss.model:GetAttribute("BossMaxHealth")==boss.spec.health,"defeat replicated")
  service:Step(now+1+Catalog.Respawn)
@@ -1195,12 +1197,15 @@ sessions[p].knockedUntil=nil
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"protected players unharmed")
 check(#cues==0,"Spawn protection showed a boss result")
 sessions[p].protectedUntil=0;sessions[p].dodgingUntil=10
+local counters={}
+sessions[p].records={Add=function(_,key)counters[key]=(counters[key] or 0)+1 end}
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100,"dodge avoids hazard")
 check(#cues==1 and cues[1][1]==p and cues[1][2]=="BossDodged" and cues[1][3]==p.h
  and shoves==0 and not sessions[p].nextHeal,"Effective boss dodge missed its private cue or changed combat")
 table.clear(cues)
 cover=true;callbacks.damage(p,20,1,boss,melee)
 check(#cues==0,"Taking cover during a roll showed a false boss dodge")
+check(counters.dodges==1,"Cover counted as a successful evade")
 sessions[p].dodgingUntil=0;cover=true
 callbacks.damage(p,20,1,boss,melee);check(p.h.Health==100 and shoves==0,"cover blocks melee damage and shove")
 check(#cues==0,"Blocked, protected or dodged attack showed a hit")
@@ -1226,6 +1231,8 @@ check(#notices==2 and notices[2].message=="Boss defeated · Reward cooldown 2s"
  and notices[2].key==nil and not notices[2].urgent,"cooldown notice states remaining time without reward priority")
 check(rewards.coins==10 and rewards.xp==31,"cooldown notice cannot credit XP or coins")
 sessions[p].testBaseline={}
+callbacks.reward(p,{name="Boss",coins=35,xp=100},.31)
+check(counters.bossWins==1,"Practice or ineligible boss recorded a win")
 callbacks.rewardCoolingDown(p,{name="Boss"},1.25)
 check(#notices==2,"test session must not show the ordinary reward cooldown")
 sessions[p].testBaseline=nil

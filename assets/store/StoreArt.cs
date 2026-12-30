@@ -103,8 +103,29 @@ class StoreArt {
   P(a,0,-41,-38,41,-38,-32,-18,-32,32);
   P(color,9,-31,-111,36,-111,36,-51,-31,-51);P(a,0,-31,-111,36,-111,-21,-99,-31,-75);g.Restore(r);
  }
+ static void voiceMastery(){
+  var r=g.Save();g.TranslateTransform(256,256);g.RotateTransform(-11);g.TranslateTransform(-256,-256);
+  // A gold keycap with a stepped shoulder and deep bevel.
+  P("C7600C",12,77,177,102,143,249,143,278,173,292,332,269,362,94,362,67,336);
+  P("FFAA0C",0,77,177,96,202,109,324,94,362,67,336);
+  P("FFDC33",0,109,324,250,324,269,362,94,362);
+  P("FFEE74",7,102,143,249,143,273,164,273,306,250,329,109,329,87,306,87,163);
+  P(w,0,103,143,244,143,215,154,108,154,87,180,87,163);
+  P("092740",5,117,162,239,162,252,177,252,295,238,310,117,310,105,296,105,176);
+  P("005574",0,117,162,239,162,252,177,252,195,105,278,105,176);
+  text("E",179,232,94,111,w,"80FFF2",7);
+  // The central pulse passes through the cap and leaves a white-hot beam.
+  P("FFC519",9,274,186,326,105,323,163,415,139,347,199);
+  P("FFF597",0,274,186,326,105,310,172,415,139,304,192);
+  P("F39C13",9,281,312,317,398,325,347,393,372,345,299);
+  P("FFE852",0,281,312,317,398,310,331,393,372,333,316);
+  P("03DAD6",10,234,248,282,232,307,181,332,261,353,212,450,234,373,262,328,331,302,250,289,274,236,269);
+  P(w,0,232,255,288,242,305,209,331,289,361,229,448,234,369,248,328,310,303,228,290,261,232,262);
+  g.Restore(r);star(142,159,29);star(403,292,25);
+ }
  static void draw(string key){
   switch(key){
+   case "VoiceMastery":voiceMastery();break;
    case "Spectrum":spectrum();break;
    case "VIP":crown();break;
    case "EchoBoard":board();break;
@@ -134,12 +155,13 @@ class StoreArt {
   }
   star(96,343,14);star(389,353,19);star(194,69,15);
  }
- static void Main(){
- string[] items={"Spectrum 83F6FF 2367CE 073B81","PremiumBeam FF87F9 7736D9 4122AF","VIP FFE568 C46F19 73300B","DoubleXP F2AAFF 8440DF 3A198D","DoubleSpeed 65F9FF 1267D1 00397F","EchoBoard 55F8FA 007BAB 003F69","Freerunner CFFF34 5CB610 24743F","Afterimage 7DFFFF 1685E2 14539E","Aura FFD2FC E22DD7 821EB6","Loadouts 87EDFF 386BD4 3433A3","Finishers FFD539 F44023 A41835","BoostXP 96FAFF 027CEB 084AB8","BoostCoins FFEA67 E5780E C63520"};
+ static void Main(string[] args){
+ string[] items={"Spectrum 83F6FF 2367CE 073B81","PremiumBeam FF87F9 7736D9 4122AF","VIP FFE568 C46F19 73300B","DoubleXP F2AAFF 8440DF 3A198D","DoubleSpeed 65F9FF 1267D1 00397F","EchoBoard 55F8FA 007BAB 003F69","Freerunner CFFF34 5CB610 24743F","Afterimage 7DFFFF 1685E2 14539E","Aura FFD2FC E22DD7 821EB6","Loadouts 87EDFF 386BD4 3433A3","Finishers FFD539 F44023 A41835","BoostXP 96FAFF 027CEB 084AB8","BoostCoins FFEA67 E5780E C63520","VoiceMastery FFE35B 008894 014764"};
  string root="assets/store";Directory.CreateDirectory(root);
  using(var sheet=new Bitmap(1000,900))using(var page=Graphics.FromImage(sheet)){
  page.Clear(col("11162C"));int i=0;
  foreach(string item in items){var data=item.Split(' ');a=data[1];b=data[2];c=data[3];string key=data[0];
+ if(args.Length>0 && args[0]!=key){i++;continue;}
  using(var bm=new Bitmap(1536,1536))using(g=Graphics.FromImage(bm)){
  g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(3,3);baseArt(i);draw(key);
  using(var png=new Bitmap(512,512))using(var paint=Graphics.FromImage(png)){
@@ -148,6 +170,6 @@ class StoreArt {
  page.DrawString(key,new Font("Arial",13,FontStyle.Bold),Brushes.White,x,203+i/5*290,new StringFormat{Alignment=StringAlignment.Center});
  page.DrawImage(png,x-23,y+131,46,46);i++;
  }}}
- sheet.Save(root+"/Preview.png");}
+ if(args.Length==0)sheet.Save(root+"/Preview.png");}
  }
 }

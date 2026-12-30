@@ -939,6 +939,12 @@ end
 beam:Stop(81,82.41,15);fx:Stop(81,82.41,15)
 beam:Step(82.65,.24,false);fx:Step(82.65)
 assert(not beam.voiceHeld and beam.count==0,"Voice hold leaked past the local cast")
+beam:Pulse(81,82.8,12,true,1,5,16)
+beam:Step(82.83,.03,true,false,false,false)
+assert(beam.voiceHeld,"Missing conservative duck before Hold replication")
+local quietDuck=beam.duck
+beam:Step(82.95,.12,false,false,false,true)
+assert(quietDuck<1 and not beam.voiceHeld and beam.duck>quietDuck,"Hold latched speech for the whole cast")
 beam:Clear();fx:Clear()
 -- A slow or short equipped recording must resolve its held texture from
 -- the actual beam. A cold starter may join the existing sweep, never replay it.

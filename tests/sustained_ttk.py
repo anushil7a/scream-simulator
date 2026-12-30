@@ -47,17 +47,17 @@ function Players:GetPlayerFromCharacter(character)
 end
 local workspace={Raycast=function(_,origin,delta,params)
  if sightRay then return sightRay(origin,delta,params) end
- if cover then return {Distance=3,Instance={GetAttribute=function()return nil end}} end
+ if cover then return {Distance=3,Position=V(1,2,3),Normal=V(0,0,-1),Instance={GetAttribute=function()return nil end}} end
 end}
 local VoiceEligibility={Allowed=function(s)return s==true end}
 local sustained=Adapter.new(Attack,VoiceCombat,function(origin,aim)return (aim-origin).Unit end)
 local dodgeCues,coverCues,evadedCues,bodyCues,missCues={},{},{},{},{}
 local visualRecipients,visualColor
 local colorReads=0
-local effect={FireClient=function(_,p,kind,humanoid,sequence,total)
+local effect={FireClient=function(_,p,kind,humanoid,sequence,total,normal)
  if kind=='BeamDodged' then table.insert(dodgeCues,{p,humanoid})
  elseif kind=='BeamBodyBlocked' then table.insert(bodyCues,{p,humanoid,sequence})
- elseif kind=='SustainedCover' then table.insert(coverCues,{p,sequence,clock,total})
+ elseif kind=='SustainedCover' then table.insert(coverCues,{p,sequence,clock,total,humanoid,normal})
  elseif kind=='SustainedEvaded' then table.insert(evadedCues,{p,sequence,clock})
  elseif kind=='SustainedNoHit' then table.insert(missCues,{p,sequence})
  elseif kind=='SustainedBeam' and visualRecipients then table.insert(visualRecipients,{p,total}) end
@@ -160,6 +160,7 @@ local function measure(level,targetLevel,power,kind,tier,phase,quiet,quantum)
  elseif kind=='cover' or kind=='midCover' then
   check(#coverCues==1 and coverCues[1][1]==attacker and coverCues[1][2]==1,'Missing/duplicate or public cover cue')
   check(coverCues[1][3]>=.4,'Cover cue emitted before two blocked ticks')
+  check(coverCues[1][5].Z==3 and coverCues[1][6].Z==-1,'Cover feedback lost wall position or normal')
   if kind=='midCover' then check(coverCues[1][4]==9 and coverCues[1][3]>=1,'Cover cue lost the last confirmed damage') end
  else
   check(#coverCues==0,'Non-cover resolver branch showed cover')
@@ -279,6 +280,7 @@ do
  check(b.h.Health==480 and c.h.Health==480,'Shielded body block allowed damage')
  check(#bodyCues==1 and bodyCues[1][1]==b,'Shielded body block did not preserve private defender feedback')
  check(#coverCues==1 and coverCues[1][1]==a,'Body-blocked attacker did not receive the cover cue')
+ check(not coverCues[1][5] and not coverCues[1][6],'Body block created a wall ricochet')
  check(#missCues==0,'Body-blocked attacker received a generic miss')
  sightRay=nil;roster=nil
 end

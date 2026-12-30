@@ -101,7 +101,7 @@ function Mix:Stop(id,now,sequence)
   entry.stopped=entry.stopped or math.min(now,entry.deadline,entry.lastPulse+self.settings.Timeout)
  end
 end
-function Mix:Step(now,dt,voiceActive,calibrating,threat)
+function Mix:Step(now,dt,voiceActive,calibrating,threat,holdActive)
  if self.destroyed then return end
  dt=math.clamp(dt,0,.25)
  for id,retired in pairs(self.retired) do
@@ -118,7 +118,10 @@ function Mix:Step(now,dt,voiceActive,calibrating,threat)
   -- Only a sequenced cast has an unambiguous end. Legacy one-shots
   -- continue to follow the instantaneous voice setting.
   if entry.isLocal and entry.sequence~=nil and self.entries[id] then
-   if voiceActive then entry.spoken=true end
+   -- Speech during Hold ducks the mix while audible. It cannot end that
+   -- attack, so it does not need the voice cast's end-of-utterance latch.
+   if holdActive then entry.spoken=nil
+   elseif voiceActive then entry.spoken=true end
    if entry.spoken then self.voiceHeld=true end
   end
  end

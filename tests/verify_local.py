@@ -61,6 +61,7 @@ def verify(args, report=None):
     mocked += ('challenge_cap_copy.py', 'sideways_dodge.py', 'dodge_visuals_contract.py', 'dodge_visuals_lifecycle.py')
     mocked += ('hud_readability.py', 'voice_reactor.py')
     mocked += ('pve_stances.py',)
+    mocked += ('gameplay_bank_cuts.py',)
     mocked += ('free_aim.py', 'controller_shoulder_camera.py', 'hud_presentation.py', 'coastal_art.py', 'academy_landmark.py', 'minimap_visuals.py', 'beam_silhouette.py')
     mocked += ('beam_contact_anchor.py', 'beam_contact_visuals.py', 'beam_contact_integration.py', 'beam_native_budget.py', 'beam_milestone_native.py')
     mocked += ('high_tier_clarity.py', 'damage_summary.py', 'damage_readout.py', 'health_bar_presentation.py', 'boss_service.py', 'boss_attack_effects.py', 'typhon_escape.py', 'boss_balance.py', 'boss_aim.py', 'boss_visuals.py', 'boss_visual_scheduler.py', 'boss_pose.py', 'boss_spatial.py', 'navigation_catalog.py', 'navigation_guide.py')

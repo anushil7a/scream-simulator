@@ -40,12 +40,15 @@ def prepare_overworld(work, *, local_review):
     server = work / "src/ServerScriptService"
     shared = work / "src/ReplicatedStorage/Shared"
     client = work / "src/StarterPlayer/StarterPlayerScripts"
-    for name in ("Arena", "Regions", "Nexus", "Market", "Expedition", "Ridgelines", "Districts", "StormbreakCove"):
+    for name in ("Arena", "Regions", "Nexus", "Market", "Expedition", "Ridgelines",
+                 "Districts", "StormbreakCove", "Venues", "CoastalDetail", "Groundworks"):
         shutil.copy2(STAGE / f"{name}.luau", server)
     shutil.copy2(STAGE / "Atmosphere.client.luau", client)
     shutil.copy2(STAGE / "Survey.client.luau", client)
     shutil.copy2(STAGE / "Clockwork.client.luau", client)
     shutil.copy2(STAGE / "FountainFlow.client.luau", client)
+    shutil.copy2(STAGE / "VenueResponse.client.luau", client)
+    shutil.copy2(STAGE / "Retry.client.luau", client)
     shutil.copy2(STAGE / "WaterHazard.luau", server)
     replace_once(server / "Bootstrap.server.luau", "local sessions={}",
                  'local sessions={}\nrequire(script.Parent.WaterHazard)(sessions)')
@@ -59,8 +62,11 @@ stage.Parent = workspace.ScreamSimulatorWorld
 require(script.Parent.Arena)(stage)
 require(script.Parent.Regions)(stage)
 require(script.Parent.Districts)(stage)
+require(script.Parent.Venues)(stage)
+require(script.Parent.CoastalDetail)(stage)
 require(script.Parent.Nexus)(stage)
 require(script.Parent.Market)(stage)
+require(script.Parent.Groundworks)(stage)
 task.spawn(require(script.Parent.Ridgelines))""")
     prepare_daily(server, local_review=local_review)
     replace_once(shared / "CompactLayout.luau", 'name="1 Academy"', 'name="1 Nexus City"')

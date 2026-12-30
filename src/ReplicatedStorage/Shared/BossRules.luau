@@ -78,6 +78,12 @@ function Rules.BodyHit(model,origin,direction,length,width)
    approachAt=model:GetAttribute("BossApproachAt"),
    impactSerial=model:GetAttribute("BossAttackImpactSerial"),impactAt=model:GetAttribute("BossAttackImpactAt"),
    recovery=spec.recovery}
+ elseif state=="Idle" or state=="Moving" then
+  local hp=model:GetAttribute("BossHealth")
+  local at=model:GetAttribute("BossHitAt")
+  if (hp and hp<spec.health*.38) or (at and now-at<.29) then
+   attack={posture=pose.Posture(spec.id,core.CFrame,now,state,spec.scale,hp and hp/spec.health,at,model:GetAttribute("BossHitDirection"))}
+  end
  end
  return body.Hit(spec,visuals[spec.id],pose,core.CFrame,state,now,age,attack,origin,direction,length,width)
 end

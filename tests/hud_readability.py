@@ -666,7 +666,8 @@ def fixture(source, name):
         start = source.index('function academy.layoutActions(')
         layout = source[start:source.index('\nlocal nextResidentUi', start)]
         begin = source.index('  function academy.resizeCast(')
-        shortcut = source[begin:source.index('  academy.inputShortcut=shortcut', begin)]
+        guard = source[source.index('  function academy.holdAvailable('):source.index('  function academy.holdRestriction(')]
+        shortcut = guard + source[begin:source.index('  academy.inputShortcut=shortcut', begin)]
         begin = source.index('  academy.touchFlight=touchFlight')
         flight = source[begin:source.index('  flightUp=false;flightDown=false', begin)]
         aim_start=source.index('function academy.shortAimInset(')

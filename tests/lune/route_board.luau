@@ -3,6 +3,7 @@ local fs=require("@lune/fs")
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
 local shared="ReplicatedStorage/Shared/"
+local staged=require("@lune/process").args[1]
 local modules={}
 local function load(path,native)
  local env=table.clone(rb)
@@ -12,7 +13,7 @@ local function load(path,native)
  if native then
   env.game={GetService=function() return {WaitForChild=function() return modules end} end}
  else env.Instance={new=function() return {CanvasPosition=rb.Vector2.zero} end} end
- return luau.load(fs.readFile("src/"..path..".luau"),{environment=env,debugName=path})()
+ return luau.load(fs.readFile((staged or "src").."/"..path..".luau"),{environment=env,debugName=path})()
 end
 function modules:WaitForChild(key) return self[key] end
 local map=load("StarterPlayer/StarterPlayerScripts/RouteBoard")
@@ -30,8 +31,9 @@ for _,boss in modules.BossCatalog.Entries do
  assert(ring and ring.Position==chart.Project(boss.x,boss.z))
 end
 assert(not chart.create(rb.Instance.new("Frame"),true).map:FindFirstChild("Ring_typhon"),"HUD inherited full chart")
+if staged then modules.SurveySites=load(shared.."SurveySites") end
 local nav=load(shared.."NavigationCatalog")
-local api={partyWorld=true,BossCatalog=modules.BossCatalog}
+local api={partyWorld=true,BossCatalog=modules.BossCatalog,NavigationCatalog=nav}
 local data={level=1}
 local pos=layout.Spawn
 local gateway
@@ -72,6 +74,7 @@ local function object(parent,id,text,size,position)
  return obj
 end
 local ui={
+ player={GetAttribute=function(self,key)return self[key] end},
  frame=function(p,n,s,x)return object(p,n,"",s,x)end,
  card=function(h)return object(true,"Board","",rb.UDim2.fromOffset(0,h))end,
  label=function(p,t,s,x)return object(p,"Label",t,s,x)end,
@@ -87,8 +90,7 @@ function ui.redraw() end
 function api.selectGuide(kind,id)api.guideSelection={kind=kind,id=id}end
 function api.clearGuide() cleared+=1;api.guideSelection=nil end
 function api.openParty(medals)assert(medals);opened+=1 end
-local city={create=function()return {dot={},map={}} end}
-function city.Project(x,z)return rb.UDim2.fromScale((x+600)/1200,(z+600)/1260) end
+local city={create=function()return {dot={},map={}} end,Project=chart.Project}
 local count=0
 for _,size in {{260,484},{294,540},{320,580},{610,220},{470,160},{770,425},{792,700}} do
  local width,height=table.unpack(size)
@@ -106,9 +108,66 @@ for _,size in {{260,484},{294,540},{320,580},{610,220},{470,160},{770,425},{792,
  local jump=ui.button(travel,"WorldTravel","",nil,nil,function()travelled+=1 end)
  function travel:FindFirstChild()return jump end
  data.level=1;api.routeBrowse=nil
- map.Draw(api,data,city,ui,L,travel)
+ local view=map.Draw(api,data,city,ui,L,travel)
  assert(signals.RouteRow_training and not jump.Visible and not signals.MasteryBook.Visible)
  local batches=map.Groups(api,data,100)
+ if not staged then
+  assert(not signals.RouteFilter_Survey and #batches.Survey==0,"Unstaged world advertised surveys")
+ else
+  local filter=signals.RouteFilter_Survey
+  assert(filter.Size.X.Offset>=44 and filter.Size.Y.Offset==44)
+  assert(filter.NextSelectionLeft==signals.RouteFilter_Travel and filter.Text=="Survey\n0/6")
+  api.gamepad=true
+  filter.call()
+  assert(#batches.Survey==7 and ui.gui.SelectedObject==signals.RouteRow_district_metronome)
+  local centers={}
+  for i,entry in ipairs(batches.Survey) do
+   local row=signals["RouteRow_"..entry.id]
+   local pin=signals["RoutePin_"..entry.id]
+   local x,y=pin.Position.X.Offset+22,pin.Position.Y.Offset+22
+   assert(x>=22 and x<=L.mw-22 and y>=22 and y<=L.mh-22)
+   for _,other in centers do assert(math.abs(x-other[1])>=44 or math.abs(y-other[2])>=44) end
+   table.insert(centers,{x,y})
+   row.SelectionGained.call()
+   assert(signals.RouteGuide.NextSelectionUp==row and not api.guideSelection)
+   pin.call()
+   assert(not jump.Visible and api.routeBrowse.id==entry.id)
+   local target=nav.Resolve("place",entry.id,data)
+   if i<=6 then
+    local info=entry.survey
+    local site=modules.SurveySites.Entries[i]
+    assert(info.index==i and info.site==site and entry.id==site.id)
+    assert((entry.position-site.origin-modules.SurveySites.CrystalOffset-modules.SurveySites.ApproachOffset).Magnitude<.01)
+    if site.boss=="conductor" then
+     assert(target.shrine and target.shrine.start==layout.ShrineStart and target.shrine.finish==layout.ShrineEnd)
+    else assert(not target.shrine) end
+    assert(row.Text:find("Find crystal"))
+    ui.player["ClearedSurvey"..i]=true;view.refreshRoute()
+    assert(row.Text:find("Find crystal"),"Unattuned stale clear flag counted")
+    ui.player["ClearedSurvey"..i]=nil
+    ui.player["SeenSurveyedRegion"..i]=true;view.refreshRoute()
+    assert(row.Text:find("Discovered") and filter.Text=="Survey\n"..(i-1).."/6")
+    ui.player["SurveyedRegion"..i]=true;view.refreshRoute()
+    assert(row.Text:find("Attuned") and filter.Text=="Survey\n"..i.."/6")
+    ui.player["ClearedSurvey"..i]=true;view.refreshRoute()
+    assert(row.Text:find(site.boss and "Cleared" or "Attuned"))
+   else
+    assert(entry.id=="timber_spur" and row.Text:find("Landmark") and not target.shrine)
+   end
+   assert(not api.guideSelection and not jump.Visible and travelled==0)
+   row.call();assert(ui.gui.SelectedObject==signals.RouteGuide)
+   signals.RouteGuide.call()
+   assert(api.guideSelection.kind=="place" and api.guideSelection.id==entry.id)
+   local _,saved=map.Groups(api,data,100)
+   assert(saved.group=="Survey" and saved.id==entry.id)
+   row.call();signals.RouteGuide.call();assert(not api.guideSelection)
+   count+=1
+  end
+  assert(filter.Text=="Survey\n6/6")
+  ui.player={GetAttribute=ui.player.GetAttribute};view.refreshRoute()
+  assert(filter.Text=="Survey\n0/6","Carried another player's attunement")
+  api.gamepad=false
+ end
  for _,id in {"Activities","Bosses","Training","Travel"} do
   signals["RouteFilter_"..id].call()
   assert(jump.Visible==(id=="Travel") and signals.MasteryBook.Visible==(id=="Bosses"))

@@ -25,7 +25,8 @@ heartbeat=Run.Heartbeat:Connect(function(dt)
  local suppressed=player:GetAttribute('BossAudioSuppressed')~=false
  -- A guest with no mic normally gets a quiet spectator mix. When the
  -- boss targets them, leave the taps up unless speech is actually present.
- personalHold=player:GetAttribute('BossCombatHint') and .42 or math.max(0,personalHold-dt)
+ local targeted=player:GetAttribute('BossCombatHint') or player:GetAttribute('ArenaBossCombatHint')
+ personalHold=targeted and .42 or math.max(0,personalHold-dt)
  local quiet=player:GetAttribute('BossAudioVoiceActive')==true
  if personalHold>0 and player:GetAttribute('MusicVoiceActive')==false then quiet=false end
  audio:SetEnabled(enabled);audio:SetContext(quiet,suppressed)

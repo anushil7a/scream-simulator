@@ -10,9 +10,60 @@ local blue=Color3.fromRGB(79,98,245)
 local navy=Color3.fromRGB(21,30,62)
 local tau=2*math.pi
 
+-- Only dim the local city ornament while the first speaker asks for aim.
+-- The anchor, portal prompt and travel conditions are never modified.
+local function intro(gate,quiet)
+ if gate.hall or gate.quiet==quiet then return end
+ gate.quiet=quiet
+ if quiet then
+  gate.saved={}
+  for _,node in gate.model:GetDescendants() do
+   if node:IsA("Beam") then
+    gate.saved[node]=node.Transparency
+    node.Transparency=NumberSequence.new(node.Parent==gate.hub and .91 or .48)
+   elseif node.Name=="Well" or node.Name=="Inlay" then
+    gate.saved[node]=node.Transparency
+    node.Transparency=node.Name=="Well" and .66 or .59
+   end
+  end
+  local gateway=gate.model.Parent and gate.model.Parent.Parent
+  if gateway and gateway.Name=="HallGateway" then
+   local stage=gateway.Parent and gateway.Parent:FindFirstChild("MasterOverworld")
+   local city=stage and stage:FindFirstChild("NexusCity")
+   if city then
+    for _,tile in city:GetChildren() do
+     if tile.Name=="Inlay_hall_portal" then
+      for _,layer in tile:GetDescendants() do
+       if layer:IsA("Frame") then
+        gate.saved[layer]=layer.BackgroundColor3
+        layer.BackgroundColor3=layer.BackgroundColor3:Lerp(Color3.fromRGB(176,155,118),.58)
+       end
+      end
+     end
+    end
+   end
+   for _,node in gateway:GetChildren() do
+    if node:IsA("BasePart") and node.Material==Enum.Material.Neon then
+     gate.saved[node]=node.LocalTransparencyModifier
+     node.LocalTransparencyModifier=math.max(node.LocalTransparencyModifier,.67)
+    end
+   end
+  end
+ elseif gate.saved then
+  for node,value in gate.saved do
+   if node.Parent then
+    if node:IsA("Frame") then node.BackgroundColor3=value
+    elseif node.Parent.Name=="HallGateway" then node.LocalTransparencyModifier=value
+    else node.Transparency=value end
+   end
+  end
+  gate.saved=nil
+ end
+end
+
 local function remove(prompt)
  local gate=gates[prompt]
- if gate then gate.model:Destroy();gates[prompt]=nil end
+ if gate then intro(gate,false);gate.model:Destroy();gates[prompt]=nil end
 end
 
 local function add(prompt)
@@ -99,7 +150,7 @@ local function add(prompt)
   arc(hub,angle,angle+1.99,.21,.046,ice,blue)
  end
  model.Parent=anchor
- gates[prompt]={model=model,hub=hub,center=center,radius=radius}
+ gates[prompt]={model=model,hub=hub,center=center,radius=radius,hall=hall}
 end
 
 local connections={}
@@ -126,6 +177,7 @@ table.insert(connections,run.Heartbeat:Connect(function(dt)
  if not camera then return end
  local motion=not gui.ReducedMotionEnabled and player:GetAttribute("BossReducedEffects")~=true
  for _,gate in gates do
+  intro(gate,not gate.hall and player:GetAttribute("PlazaSoundCheck")==true)
   local distance=(camera.CFrame.Position-gate.center.Position).Magnitude
   -- Clear the lens when backing into a portal, including in reduced motion.
   local hidden=distance<gate.radius*(gate.hidden and 1.45 or 1.25) or blocksFocus(gate,camera)
@@ -138,7 +190,7 @@ table.insert(connections,run.Heartbeat:Connect(function(dt)
   end
   if distance>160 then gate.awake=false elseif distance<135 then gate.awake=true end
   local _,visible=camera:WorldToViewportPoint(gate.center.Position)
-  if motion and gate.awake and visible and not hidden then
+  if motion and gate.awake and visible and not hidden and not gate.quiet then
    gate.hub.CFrame=gate.center*CFrame.Angles(0,0,-os.clock()*.92)
   end
  end

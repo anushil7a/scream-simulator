@@ -151,6 +151,111 @@ for _,item in hall:GetDescendants() do
  end
 end
 assert(meters==84 and bars==29)
+-- All nine record calls recur on the same bay's reverse faces and in
+-- both galleries. No overlay is allowed to mask combatants.
+local records,printed,galleries,cabinets={},0,0,{}
+local function checkCode(surface,marks)
+ local code=assert(surface:GetAttribute("BayCode"))
+ local n=0
+ for _,item in marks:GetChildren() do if item.Name=="RowBar" then n+=1 end end
+ assert(marks.BaySymbol and n==tonumber(code:sub(-1)) and n>=1 and n<=3)
+ assert(not surface.Active and not surface.AlwaysOnTop)
+ return code
+end
+for _,item in hall:GetDescendants() do
+ if item.Name=="RecordBadge" then
+  local key=checkCode(item,item.Callout)
+  local centre=item.Parent.Position
+  local column=centre.X<0 and "BASS" or centre.X>0 and "ECHO" or "PULSE"
+  assert(key==column.." "..(centre.Z>0 and 1 or centre.Z<0 and 3 or 2))
+  assert(not records[key]);records[key]=item.Parent.Parent
+ elseif item.Name=="DuelBaffle" or item.Name=="StageAmplifier" or item.Name=="SpeakerCover" then
+  table.insert(cabinets,item)
+ end
+end
+local nr=0;for _ in records do nr+=1 end
+assert(nr==9 and #cabinets==66)
+for _,item in hall:GetDescendants() do
+ if item.Name=="GalleryCallouts" then
+  local seen,n={},0
+  for _,word in item:GetChildren() do
+   if word.Name=="BayName" then
+    assert(records[word.Text] and not seen[word.Text]);seen[word.Text]=true;n+=1
+   end
+  end
+  assert(n==9);galleries+=1
+ elseif item:IsA("SurfaceGui") and item:GetAttribute("BayCode") and item.Name~="RecordBadge" then
+  local code=checkCode(item,item)
+  if item.Name~="ArrayMeters" then
+   assert(records[code]==item.Parent.Parent,"Speaker sends players to another record")
+  end
+  local rims,coils,caps,rails,wells=0,0,0,0,0
+  for _,part in item:GetChildren() do
+   if part.Name=="DriverRim" then
+    rims+=1
+    local size=item.Parent.Size
+    assert(math.abs(part.Size.X.Scale*size.X-part.Size.Y.Scale*size.Y)<.001)
+   elseif part.Name=="VoiceCoil" then coils+=1
+   elseif part.Name=="Dome" then caps+=1;assert(part:FindFirstChildOfClass("UIGradient"))
+   elseif part.Name=="EdgeRail" then rails+=1
+   elseif part.Name=="FaderWell" then wells+=1 end
+  end
+  assert(rims==2 and coils==2 and caps==2 and rails==2 and wells==2)
+  printed+=1
+ end
+end
+assert(printed==88 and galleries==2)
+-- Use one moving virtual camera. Test both directions and a steady view.
+local V=rb.Vector3.new
+local lens={ViewportSize=rb.Vector2.new(1200,720),FieldOfView=70,calls=0}
+local selected
+function lens:WorldToViewportPoint(point)
+ self.calls+=1
+ return point==selected and V(600,360,250) or V(-500,0,250)
+end
+env.workspace.CurrentCamera=lens
+for _,body in cabinets do
+ selected=body.Position
+ for _,side in {-1,1} do
+  lens.CFrame=rb.CFrame.new(selected+V(0,5,side*250))
+  step(.2)
+  local print=assert(body:FindFirstChild("HallDistanceFace"),"Far face missing")
+  assert(print.Face==(side>0 and rb.Enum.NormalId.Back or rb.Enum.NormalId.Front))
+  local lamps,rims,facets=0,0,0
+  for _,part in print:GetChildren() do
+   assert(part:IsA("Frame") and #part:GetChildren()==0,"Distant print has extra render layers")
+   if part.Name=="Facet" then
+    assert(part.Rotation%45==0 and part.Rotation~=0)
+    local ratio=part.Size.Y.Scale*print.CanvasSize.Y/(part.Size.X.Scale*print.CanvasSize.X)
+    assert(math.abs(ratio-(math.sqrt(2)-1))<.001,"Irregular driver facet")
+    facets+=1
+   end
+   if part.Name=="Lamp" then lamps+=1 elseif part.Name=="DriverRim" then rims+=1 end
+  end
+  local expected=body.Name~="SpeakerCover"
+  for _,panel in body:GetChildren() do
+   if panel~=print and panel:IsA("SurfaceGui") then
+    assert(not panel.Enabled)
+    if panel.Face==print.Face and panel:GetAttribute("BayCode") then expected=true end
+   end
+  end
+  assert(rims==(expected and 2 or 0) and lamps==14 and facets==(expected and 18 or 0))
+  assert(#print:GetChildren()<=41)
+  local snapshot=lens.calls
+  step(.25);assert(lens.calls==snapshot and print==body.HallDistanceFace)
+ end
+ lens.CFrame=rb.CFrame.new(selected+V(0,0,-92))
+ step(.2);assert(body:FindFirstChild("HallDistanceFace"),"Early handoff")
+ lens.CFrame=rb.CFrame.new(selected+V(0,0,-87))
+ step(.2);assert(not body:FindFirstChild("HallDistanceFace"),"Missing close art")
+ lens.CFrame=rb.CFrame.new(selected+V(0,0,-92))
+ step(.2);assert(not body:FindFirstChild("HallDistanceFace"),"Camera bob toggled artwork")
+ lens.CFrame=rb.CFrame.new(selected+V(0,3,19))
+ step(.2)
+ assert(not body:FindFirstChild("HallDistanceFace"))
+ for _,face in body:GetChildren() do if face:IsA("SurfaceGui") then assert(face.Enabled) end end
+end
+print("PASS nine records, two gallery callouts, 88 printed faces, 132 simulated distance transitions")
 local tint,size=near.BackgroundColor3,distant.Size
 cast(root.Position,"TestBeam")
 step(.11)
@@ -180,6 +285,10 @@ cast(root.Position)
 step(.11)
 assert(distant.Size~=size)
 env.script.Destroying.cb()
+for _,body in cabinets do
+ assert(not body:FindFirstChild("HallDistanceFace"))
+ for _,face in body:GetChildren() do if face:IsA("SurfaceGui") then assert(face.Enabled) end end
+end
 assert(not event.cb and not heartbeat.cb and not deck:FindFirstChild("HallBoundary") and distant.Size==size)
 config.ResonanceLayout=nil
 launch()

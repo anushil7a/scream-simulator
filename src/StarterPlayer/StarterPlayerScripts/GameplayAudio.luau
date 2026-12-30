@@ -11,6 +11,16 @@ local variations={1,.957,1.035,.98,1.054}
 -- through the attack, while a landing settles according to speed and floor.
 -- Board cruise uses just the airy acceleration after the mounting transient.
 local motionCuts={
+ -- Clip the electronic attack before its long sweep. The landing thump
+ -- stays reserved for actual ground contact.
+ Hit={Source="BoardMount",Speed=2.28,Finish=.94,Sweep=.077,Release=.075,Vary=true},
+ LevelUp={Source="DailyClaim",Speed=.83,Finish=1.29,Sweep=.186,Release=.13},
+ -- Quiet crossings in the 48 kHz originals, in source seconds. Isolate
+ -- the sprint's second breath, the gear latch and the board's closing
+ -- thud, without repeating the movement or purchase feedback up front.
+ EvadeConfirm={Source="Sprint",Offset=.060875,Speed=.77,Finish=1.63,Sweep=.098,Attack=.013,Release=.105},
+ TrainingWarning={Source="GearReceipt",Offset=.0683125,Speed=1.46,Finish=1.13,Sweep=.046,Attack=.008,Release=.08},
+ Hurt={Source="BoardStow",Offset=.0970625,Speed=.93,Finish=.63,Sweep=.09,Attack=.009,Release=.125,Vary=true},
  -- Reuse the gear pluck only while free. A rising answer belongs to
  -- the confirmed sound check, never to a meter tick or a payment.
  SoundCheck={Source="GearReceipt",Speed=.87,Finish=1.38,Sweep=.14,Release=.095},
@@ -44,10 +54,11 @@ function Audio.new()
   local asset=Settings.Asset(kind)
   if not asset or not ready[kind] then return nil end
   local cached=prepared[kind]
-  local motionCut=motionCuts[kind]
-  if motionCut and asset==Settings.Fallbacks[kind].Asset then
-   local source=prepared[motionCut.Source]
-   if source and source.fromBank then cached=source end
+  local recipe=motionCuts[kind]
+  local motionCut
+  if recipe and asset==Settings.Fallbacks[kind].Asset then
+   local source=prepared[recipe.Source]
+   if source and source.fromBank then cached=source;motionCut=recipe end
   end
   local sound
   if cached then
@@ -70,7 +81,7 @@ function Audio.new()
   local stock=fallback and asset==fallback.Asset
   local handle={anchor=anchor,unlock=stock and kind=="BeamUnlock",shape=stock and fallback.Finish and fallback or sound and motionCut,
    lifetime=Settings.Cues[kind].Lifetime,variation=1}
-  if stock and fallback.Vary then
+  if handle.shape and handle.shape.Vary then
    local index=(cycle[kind] or 0)%#variations+1;cycle[kind]=index
    handle.variation=variations[index]
   end

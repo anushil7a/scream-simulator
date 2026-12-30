@@ -1,5 +1,5 @@
--- Session-only, mutually accepted friendly matches. Combat resolution remains
--- in Bootstrap. No profile, inventory, purchase or reward writes in this module.
+-- Mutually accepted, unranked matches. Only completed series report a
+-- personal result. Combat stays in Bootstrap and duels grant no rewards.
 local Duels={}
 local Match={}
 Match.__index=Match
@@ -52,7 +52,12 @@ function Duels.new(env)
   if r.Position.Y<layout.Combat.minY or r.Position.Y>layout.Combat.maxY or not layout.IsSafeApron(r.Position) then
    return "Return to cyan spawn"
   end
-  if not env.eligible(s,now) then return "Mic and voice access needed" end
+  -- Ask about the original server session at every join, ready check and
+  -- rematch. The level-30 duel normalization only applies to combat stats.
+  local voice=type(env.eligible)=="function" and env.eligible(s,now)==true
+  if not voice and (type(env.mastery)~="function" or env.mastery(p,s)~=true) then
+   return "Mic or Voice Mastery needed"
+  end
   return nil
  end
  local function available(p,now,rematch)
@@ -103,6 +108,19 @@ function Duels.new(env)
   end
  end
  local function finish(m,now,message,offer)
+  -- A scoreless, untouched first-round timeout also offers a rematch.
+  -- Only a real best-of-three counts, while both sessions still own its token.
+  if offer and m.bay and (m.round==3 or m.score[m.lastWinner]==2) then
+   local a,b=sessions[m.players[1]],sessions[m.players[2]]
+   if a and b and a.hallDuel==m and b.hallDuel==m
+    and not (a.testBaseline or b.testBaseline or a.testBeam or b.testBeam) then
+    for i,p in m.players do
+     local records=sessions[p].records
+     local mine,theirs=m.score[p],m.score[m.players[3-i]]
+     if records then records:Duel(mine==theirs and "draw" or mine>theirs and "win" or "loss") end
+    end
+   end
+  end
   if m.bay then occupied[m.bay]=nil end
   for _,p in m.players do release(m,p,now) end
   m.bay=nil
@@ -170,20 +188,45 @@ function Duels.new(env)
   end
   show(m)
  end
+ -- Snapshot once on bilateral acceptance. Count the whole projected
+ -- segment so a sprint that passes through the edge also counts. This
+ -- influences selection only, never eligibility, targeting or rewards.
+ local function clearRecord(m)
+  local traffic={}
+  for player,other in sessions do
+   if player==m.players[1] or player==m.players[2] or other.hallDuel then continue end
+   local c,r=env.parts(player)
+   if not r or not c or r.Position.Y<layout.Combat.minY or r.Position.Y>layout.Combat.maxY then continue end
+   local v=r.AssemblyLinearVelocity or Vector3.zero
+   -- Use the full lookahead at 2× sprint speed. Bound extrapolation
+   -- during knockback so one high-velocity body cannot veto every bay.
+   local span=rules.trafficLookahead*math.min(1,2*env.config.SprintSpeed/math.max(1,math.sqrt(v.X^2+v.Z^2)))
+   table.insert(traffic,{x=r.Position.X,z=r.Position.Z,dx=v.X*span,dz=v.Z*span})
+  end
+  local nearest,distance
+  for _,bay in layout.Bays do
+   if occupied[bay] or (bay.x==0 and bay.z==0) then continue end
+   local clear=true
+   for _,motion in traffic do
+    local x,z=bay.x-motion.x,bay.z-motion.z
+    local t=math.clamp((x*motion.dx+z*motion.dz)/math.max(1e-6,motion.dx^2+motion.dz^2),0,1)
+    if (x-motion.dx*t)^2+(z-motion.dz*t)^2<=(m.radius+2)^2 then clear=false;break end
+   end
+   if clear then
+    local d=(bay.x-layout.HallEntry.x)^2+(bay.z-layout.HallEntry.z)^2
+    if not distance or d<distance then nearest,distance=bay,d end
+   end
+  end
+  return nearest
+ end
  local function start(m,now)
   local rematch=m.phase=="result"
   if not (available(m.players[1],now,rematch) and available(m.players[2],now,rematch)) then
-   finish(m,now,"Both players need voice and a clear spawn.",false)
+   finish(m,now,"Both players need a mic or Voice Mastery at safe spawn.",false)
    return
   end
-  local best
-  for _,bay in layout.Bays do
-   if not occupied[bay] and (bay.x~=0 or bay.z~=0) then
-    local distance=bay.x^2+(bay.z-layout.HallEntry.z)^2
-    if not best or distance<best then best=distance;m.bay=bay end
-   end
-  end
-  if not m.bay then finish(m,now,"All records busy · try again soon.",false);return end
+  m.bay=clearRecord(m)
+  if not m.bay then finish(m,now,"No clear record · stay at spawn and try again.",false);return end
   occupied[m.bay]=true
   m.score={[m.players[1]]=0,[m.players[2]]=0}
   m.round,m.lastWinner=0,nil

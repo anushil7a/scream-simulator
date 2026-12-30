@@ -3,13 +3,50 @@ local Board={}
 local rgb,px=Color3.fromRGB,UDim2.fromOffset
 local ink,tile,mint,gold,white=rgb(12,25,48),rgb(31,54,92),rgb(100,232,217),rgb(255,205,106),rgb(239,246,255)
 local filters={"Training","Bosses","Activities","Travel"}
+local expeditionFilters={"Training","Bosses","Activities","Travel","Survey"}
 
 local function matches(route,item)
  return route and route.kind==item.kind and route.id==item.id
 end
 
+local function surveyState(player,info)
+ if info.landmark then return "Landmark" end
+ local key="SurveyedRegion"..info.index
+ if player:GetAttribute(key)==true then
+  if info.site.boss and player:GetAttribute("ClearedSurvey"..info.index)==true then return "Cleared" end
+  return "Attuned"
+ end
+ return player:GetAttribute("Seen"..key)==true and "Discovered" or "Find crystal"
+end
+
+local function updateSurveys(items,player)
+ local changed,attuned,total=false,0,0
+ for _,item in ipairs(items) do
+  local info=item.survey
+  local status=surveyState(player,info)
+  if not info.landmark then total+=1 end
+  local bound=status=="Cleared" or status=="Attuned"
+  if bound then attuned+=1 end
+  if item.status==status then continue end
+  changed=true;item.status=status;item.bound=bound
+  if info.landmark then
+   item.note="Pier path";item.tip="Follow the pier to the spur. Continue along the timber deck to Tideglass Grotto."
+  elseif bound then
+   item.note="Dial open\nat Nexus"
+   item.tip="Use the "..info.site.dial.." dial at Nexus to return this visit."
+   if status=="Attuned" and info.site.boss then item.tip..=" Hold the crystal again for the boss guide." end
+  else
+   local crossing=info.site.boss=="conductor"
+   item.note=crossing and "Jump chains\nAvoid water" or "Hold crystal\nto attune"
+   item.tip=(crossing and "Jump the gold-edged chains. Water is fatal. " or "")
+    .."Hold the crystal to unlock its Nexus return dial for this visit."
+  end
+ end
+ return changed,attuned,total
+end
+
 function Board.Groups(api,data,now)
- local groups={Training={},Bosses={},Activities={},Travel={}}
+ local groups={Training={},Bosses={},Activities={},Travel={},Survey={}}
  local best,active,quest
  local function add(group,kind,id,name,level)
   local target=api.resolveGuide(kind,id)
@@ -34,6 +71,16 @@ function Board.Groups(api,data,now)
  add("Travel","place","hall_portal","Hall portal")
  add("Travel","place","spawn","Spawn")
  add("Travel","place","amphitheatre","Amphitheatre")
+ -- Use the generated, compacted approach positions. No cloned world
+ -- coordinates and no discovery checks here can grant a return route.
+ for _,place in ipairs(api.NavigationCatalog.Places) do
+  local info=place.survey
+  if not info then continue end
+  local item=add("Survey","place",place.id,info.site and info.site.dial or "Timber spur")
+  if item then
+   item.survey=info;item.nameLong=info.site and info.site.name or place.label
+  end
+ end
  local guide=api.guideSelection
  if guide and not active then add("Activities",guide.kind,guide.id,api.guideTarget and api.guideTarget.label) end
  local nextGoal=active or quest or best or training
@@ -152,7 +199,7 @@ local function details(api,ui,c,L,available)
  return function(item)
   refresh(item)
   name.Text=item.nameLong or item.name
-  local text=tips[item.id] or "Follow your guide to the next step of your objective."
+  local text=item.tip or tips[item.id] or "Follow your guide to the next step of your objective."
   if item.level then
    text=string.format("Watch for %s. Rewards require level %d and 5%% of the boss’s health in damage.",item.attack,item.level)
   elseif item.kind~="place" and item.kind~="speaker" then
@@ -169,6 +216,8 @@ end
 function Board.Draw(api,data,city,ui,layout,travel)
  local card,button,label,frame=ui.card,ui.button,ui.label,ui.frame
  local groups,current,recommended=Board.Groups(api,data,workspace:GetServerTimeNow())
+ local surveys=groups.Survey
+ local categories=#surveys>0 and expeditionFilters or filters
  local c=card(ui.height)
  c.Name="RouteBoard"
  if data.cityCrestPass then
@@ -227,11 +276,8 @@ function Board.Draw(api,data,city,ui,layout,travel)
  end
  local key=label(c,"You • Gold\nPvP • Red",px(L.side,44),px(L.x,L.bottom-49),12,gold)
  key.TextXAlignment=Enum.TextXAlignment.Center
- local chips,rows,marks={},{},{}
+ local chips,rows,marks,facets={},{},{},{}
  local layer,panel,show,refresh
- view.refreshRoute=function()
-  if refresh and ui.alive() then refresh(current) end
- end
  local function selectItem(item,bring)
   current=item
   local group=item.group
@@ -252,12 +298,22 @@ function Board.Draw(api,data,city,ui,layout,travel)
   local active=matches(api.guideSelection,item)
   guide.Text=active and "CLEAR" or "GUIDE";guide.BackgroundColor3=active and gold or mint
   local locked=item.deadline and item.deadline>workspace:GetServerTimeNow()
-  local hint=active and "Guiding" or locked and "Reward locked" or item.level and ("Rewards "..item.level.."+") or item==recommended and "Suggested" or "Selected"
+  key.Text=item.note or "You • Gold\nPvP • Red"
+  local hint=item.status or active and "Guiding" or locked and "Reward locked" or item.level and ("Rewards "..item.level.."+") or item==recommended and "Suggested" or "Selected"
   selectedTitle.Text=show and L.wide and string.upper(hint) or item.name.."\n"..hint
   if show then show(item) end
   local chosen=rows[item]
   for entry,row in pairs(rows) do
    local on=entry==item
+   if entry.survey then
+    row.Text=entry.number.."  "..entry.name.."\n"..entry.status
+    local facet=facets[entry]
+    if facet then
+     facet.BackgroundColor3=entry.bound and mint or entry.survey.site.color
+     facet.BackgroundTransparency=entry.bound and 0 or .25
+     facet.Rotation=entry.bound and 0 or 45
+    end
+   end
    row.BackgroundColor3=on and rgb(32,99,117) or tile
    row.TextColor3=on and mint or white
    marks[entry].BackgroundColor3=on and mint or ink
@@ -278,11 +334,22 @@ function Board.Draw(api,data,city,ui,layout,travel)
   end
  end
 
+ local function syncSurveys()
+  local changed,count,total=updateSurveys(surveys,ui.player)
+  if changed then chips.Survey.Text="Survey\n"..count.."/"..total end
+  return changed
+ end
+ view.refreshRoute=function()
+  if not ui.alive() then return end
+  if syncSurveys() and current.group=="Survey" then selectItem(current,false)
+  elseif refresh then refresh(current) end
+ end
+
  local function browse(group,preferred)
   if layer then layer:Destroy() end
   layer=frame(view.map,"Pins",px(L.mw,L.mh),px((L.projection-L.mw)*.5,0));layer.BackgroundTransparency=1;layer.ZIndex=6
   for _,row in pairs(rows) do row:Destroy() end
-  table.clear(rows);table.clear(marks)
+  table.clear(rows);table.clear(marks);table.clear(facets)
   local items=groups[group]
   local used={}
   local cols=L.lw>=270 and (#items>2 or L.lh<150) and 2 or 1
@@ -305,12 +372,19 @@ function Board.Draw(api,data,city,ui,layout,travel)
     anchor.ZIndex=6
    end
    local tag=tostring(index)
+   item.number=tag
    local key=item.kind=="place" or item.kind=="boss" or item.kind=="speaker"
    local suffix=key and item.id or item.kind.."_"..item.id
    local pin=button(layer,"RoutePin_"..suffix,"",px(44,44),px(x-22,y-22),function()
     if rows[item] then selectItem(item,true) end
    end)
    pin.BackgroundTransparency=1;pin.Selectable=false;pin.ZIndex=7
+   if item.survey and item.survey.site then
+    local crystal=Instance.new("Frame")
+    crystal.Name="Shard";crystal.Size=px(26,26);crystal.Position=px(9,9)
+    crystal.BorderSizePixel=0;crystal.ZIndex=6;crystal.Parent=pin
+    facets[item]=crystal
+   end
    local mark=label(pin,tag,px(23,23),px(10,10),13,white)
    mark.Font=Enum.Font.GothamBold;mark.TextXAlignment=Enum.TextXAlignment.Center
    mark.BackgroundTransparency=0;mark.BorderSizePixel=0
@@ -324,7 +398,7 @@ function Board.Draw(api,data,city,ui,layout,travel)
      selectItem(item,false)
      if api.gamepad then ui.gui.SelectedObject=guide end
     end)
-   row.TextSize=span<173 and 12 or 14;row.TextWrapped=true
+   row.TextSize=(span<173 or item.survey) and 12 or 14;row.TextWrapped=true
    row.SelectionGained:Connect(function()
     if rows[item]==row and row.Parent and ui.alive() then selectItem(item,true) end
    end)
@@ -340,21 +414,29 @@ function Board.Draw(api,data,city,ui,layout,travel)
   local suggested=recommended and recommended.group==group and recommended
   selectItem(preferred or suggested or items[1],true)
  end
- local pitch=(L.fw+4)/4
- for index,group in ipairs(filters) do
-  local chip=button(c,"RouteFilter_"..group,group,px(pitch-4,44),px(L.fx+(index-1)*pitch,6),function()
+ local pitch=(L.fw+4)/#categories
+ local short={Training="Train",Bosses="Boss",Activities="Play"}
+ for index,group in ipairs(categories) do
+  local caption=pitch<74 and short[group] or group
+  local chip=button(c,"RouteFilter_"..group,caption,px(pitch-4,44),px(L.fx+(index-1)*pitch,6),function()
    if current.group~=group then browse(group) end
    if api.gamepad then ui.gui.SelectedObject=rows[current] end
   end)
   chip.TextSize=pitch>=94 and 14 or 12
+  if pitch<74 then
+   chip.TextScaled=true
+   local fit=Instance.new("UITextSizeConstraint")
+   fit.MinTextSize=10;fit.MaxTextSize=12;fit.Parent=chip
+  end
   chip.NextSelectionUp=ui.tab
   chips[group]=chip
  end
- for index,group in ipairs(filters) do
+ for index,group in ipairs(categories) do
   local chip=chips[group]
-  chip.NextSelectionLeft=chips[filters[index-1]]
-  chip.NextSelectionRight=chips[filters[index+1]]
+  chip.NextSelectionLeft=chips[categories[index-1]]
+  chip.NextSelectionRight=chips[categories[index+1]]
  end
+ syncSurveys()
  browse(current.group,current)
  return view
 end

@@ -213,7 +213,8 @@ function Access:Mode(card,button,label,controls,switch)
    function() if not active then switch(i==1) end end,active and amber or dim)
   control.TextSize=15;control.TextColor3=active and ink or paper
  end
- local desc=label(row,held and "Solo training and bosses" or "Arm Beams to use your voice",UDim2.new(1,-16,0,26),UDim2.fromOffset(8,56),13,paper)
+ local caption=held and (controls.voiceMastery and "Voice Mastery · Full power" or "Solo training and bosses") or "Arm Beams to use your voice"
+ local desc=label(row,caption,UDim2.new(1,-16,0,26),UDim2.fromOffset(8,56),13,paper)
  desc.TextXAlignment=Enum.TextXAlignment.Center
 end
 

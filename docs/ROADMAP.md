@@ -1,5 +1,50 @@
 # Scream Simulator development roadmap
 
+### December 29 · Personal records and Beam Arcade
+
+[Local pair](../rehearsal/pair.json) `36f0303a983e` includes the earlier map, menu, Voice Mastery, animation, lighting, VFX and sound updates. [Open both worlds locally](../rehearsal/README.md). This handoff is for the development branch. No live deployment or profile writes.
+
+1. **Records** compares this visit with career performance across both worlds. The server counts accepted casts, connected casts, capped damage, best hit, dodges, eligible wins, assists, duel results, separate standard and boosted dash times and three arcade bests. Private to the player. Test sessions pause tracking. Local rehearsals forget progress on exit.
+2. **Beam Arcade** offers Precision (reaction), Chain (memory) and Tempo (timing) from the home menu outside combat and PvP. Keys 1–4, D-pad or taps. The server builds the chart, judges lanes against its clock and records completed scores only. No currency, combat power or public rankings. Test sessions can practice. Exiting a round releases input and does not give credit, even after rapid taps. Tempo uses horizontal timing marks when a short window leaves too little vertical space.
+3. **Design references**. [Roblox core loops](https://create.roblox.com/docs/production/game-design/core-loops) informed immediate feedback and replay. [Personal bests as reference points](https://pubmed.ncbi.nlm.nih.gov/29434043/) informed the choice to compare players with their own previous scores. See also [input](https://create.roblox.com/docs/input), [server validation](https://create.roblox.com/docs/scripting/security/client-server-boundary) and [player data](https://create.roblox.com/docs/cloud-services/data-stores/best-practices). These are design references, not evidence of player outcomes.
+
+**Evidence**. The build, 404 verification commands on unchanged inputs and 48 offline Lune suites passed for the same source fingerprint, including simulated v5 migration, v6 round trips across both places and paired PvP checks. In disposable Studio copies of this pair, scripted lane inputs yielded Precision 1,600/1,600 and Chain 1,800/1,800 in the Overworld and Tempo 2,000/2,000 in Hall. Both Overworld Records tabs reflected the scores. Studio phone emulation preserved Chain through rotation. A separate Hall replay at a forced 400×82 board showed moving timing cues, accepted simulated number keys and returned to the lobby on exit. The prior Records-only rehearsal `ec94a9f65215` registered a level-one assisted Hold hit for 26 and paused record changes during Test Passes. These are local scripted checks. Independent reviews covered code and captures, including cancellation under input load, short-screen cues and save status. Some agents reached usage limits. The lead finished integration and separate reviewers rechecked the fixes.
+
+**Follow-up**. Verify a save failure during an active round. Its result can still show the save status from the start of that round. The server retains the existing save protections.
+
+**Release hold**. Both worlds now write profile schema 6. Verify every writer and drain older servers before allowing new saves. Guarded v5 readers refuse v6 records. A legacy writer without the guard may discard progress. Coordinate rollout and rollback around both places together. Follow [writer compatibility checks](QUEST_WRITER_ROLLOUT_REVIEW.md) and the existing approval gates. No real purchases, live saves, native teleports, human timing, microphone, multiplayer or physical device results are implied. Next, try replay, interruption and records across real devices with human players before release.
+
+### December 29 · Lighting, VFX and SFX
+
+Earlier local pair `a44e4f02ca00` contains all three passes. The earlier animation build was `7f6c13b4232d`. No hosted settings, avatar rules, purchases, damage rates, beam tiers or music assets changed.
+
+1. **Lighting.** Warm light over cool shade in Nexus, gentle haze and tint blending across seven venues and the coast, and blue-hour separation behind Hall cover. Reduced motion switches off the optional glow and halves local color changes. Fixed-camera comparisons and all seven Studio region probes passed. Check low graphics, player contrast and GPU cost on hardware.
+2. **VFX.** Sprint starts, accepted extra jumps, surface-dependent landings, successful evades, wall ricochets and earned levels have distinct visual cues. Keep the shared cast animation and dynamic beam silhouette. Studio playback confirmed movement and physical cover. Tier celebrations used staged receipts. Check earned milestones and multiplayer evades with human players.
+3. **SFX.** Restored Hold launch and contact without a microphone. A shorter electronic hit replaces the earlier rapid footstep-like sound. Training, stadium and boss cues get room in the mix. Confirmed evasion and incoming damage sound different. Reused approved sound-bank material and bundled fallbacks. Local Studio recordings covered the ten-cue audition, Rookie combat and Hall traversal. Check live voice, low-end speakers and simultaneous players before release.
+
+**Verification.** 396 verification commands passed on unchanged inputs, covering 30 pure or synthetic suites, 191 mocked suites, 147 production compiles and build checks. Another 41 offline Lune suites passed. Read-only reviewers checked code, matched lighting, gameplay clips and audio. Specialists ran on the available agent model. One long assisted Rookie rehearsal stopped acknowledging E after repeated repositioning and respawn. Clean respawn checks, including death during an active Hold cast, accepted E again. Retest long keyboard sessions with focus changes before release.
+
+**Reference checks, December 29.** [Roblox global lighting](https://create.roblox.com/docs/environment/lighting), [atmosphere](https://create.roblox.com/docs/environment/atmosphere), [accessibility](https://create.roblox.com/docs/production/publishing/accessibility), [Riot on VFX clarity](https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/), [Roblox sound groups](https://create.roblox.com/docs/sound/groups) and [effects](https://create.roblox.com/docs/sound/dynamic-effects).
+
+### December 29 · Player and boss animation
+
+Rehearsal `7f6c13b4232d` adds one shared casting performance, expressive supported heads, directional movement, acceleration and stops, burst dodges, jumping, idle recovery, Echo Board transitions and animation changes for seven bosses. Keep existing avatars, tier visuals, NPC routines, terrain interaction and environment motion unchanged. No hosted changes.
+
+* **Passed in local Studio** · Overworld arena strafing with Hold, sprint, dodge, extra jump and board playback. The independent visual review caught deck lag and jump compression. The retest showed boots staying on the board at takeoff. Hall dodge and Hold with Test Passes opened the jaw for all 24 sampled active frames and returned to neutral. No physical device or microphone claim.
+* **Earlier animation build 226346a88689** · A level 100 Test Passes Hold defeated Whispering Metronome in Studio. The seven-boss group preview used staged clocks. The final board edits did not change boss logic. Standard code and visual reviewer roles ran on the available agent model.
+* **Passed offline** · 36 suites including simulated joint signals at 30, 60 and 120 Hz, all 21 attack cues, seven defeat poses, directional reaction alignment, and 14,322 boss tier rays. Damage uses shared posture and retains neutral contact. An observer may see an extra-jump grant that arrives too late for its owner to apply.
+* **Next** · Check all fights with players, real voice and remote observers. Compare different heads and equipment, reduced motion with sound off, and mobile and controller playback. Owner approval is needed for any push or deployment.
+
+### December 29 · Voice Mastery
+
+Build `d8bcb1d0919e` supports full-power Hold in both worlds at level 50 or through [Voice Mastery](MONETIZATION.md). The Private Dec 14 pass `2134762111` is on sale for 499 Robux with owner approval. **The published places do not yet grant the benefit.** Keep checkout disabled. Deployment requires separate approval.
+
+392 verification commands and 34 offline suites passed. On disposable zero-ID Studio copies, E was blocked in Overworld PvP at 49 and worked after Test Tools XP reached 50. The unlock notice appeared. Hall rejected level 1, accepted level 51 on the floor and blocked Hold at spawn. Test Passes enabled level 1 Hold and the charge effect in both arenas. Phone layouts were emulated. Party protection, two-player hits and duel normalization were simulated. Next, verify actual ownership on join and after travel, human voice balance, multiplayer and physical controls before release.
+
+### December 29 · Two-world map update
+
+The map build `79db22bd458a` implements the [16 map changes and speaker refresh](MAP_UPDATE.md). Studio checks in both worlds, 392 verification commands and 33 offline suites passed. Next, run the human traversal and multiplayer checklist, especially cover balance, voice, sprint jumps and phone rendering. No hosted changes in that build.
+
 ### December 29 · Interface and combat readability
 
 Local rehearsal [4fff23c050fb](../rehearsal/pair.json) implements [all 15 interface changes](UI_UPDATE.md). The final build passed 392 verification commands and 31 fingerprint-matched offline suites. Studio checks in both worlds covered the speaker, normal Hold damage, quest and map actions, touch spacing and Hall controller captions. The earlier staged 21-attack check is documented separately from Hold. Next, run human voice, controller, multi-touch, party and duel sessions using the linked checklist. This development snapshot does not change the published Roblox places.

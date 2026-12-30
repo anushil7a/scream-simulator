@@ -217,11 +217,13 @@ local function calderaSummit(region,peak)
 
 	-- A breached southern lip and staggered spurs give the mountain an
 	-- asymmetric profile without horizontal steps. All neighbors share vertices.
-	local outer={V(28,-.7,0),V(23,-.7,17),V(9,-.7,28),V(-9,-.7,26),V(-24,-.7,17),
-		V(-30,-.7,0),V(-21,-.7,-15),V(-8,-.7,-28),V(10,-.7,-26),V(24,-.7,-16)}
+	-- Cut the western toe back from the over-shoulder view on the chain
+	-- approach. All adjoining wedges share the same, newly seated vertices.
+	local outer={V(28,-.7,0),V(23,-.7,17),V(9,-.7,28),V(-9,-.7,26),V(-17,-.7,17),
+		V(-21,-.7,0),V(-16,-.7,-15),V(-8,-.7,-28),V(10,-.7,-26),V(24,-.7,-16)}
 	local rim={V(10,39,-1),V(8,37,4),V(4,34,6),V(-1,36,6),V(-5,39,4),
 		V(-7,41,-1),V(-4,43,-6),V(0,42,-8),V(5,40,-8),V(9,40,-5)}
-	local spurs={[1]=V(21,16,2),[2]=V(18,12,14),[4]=V(-8,18,16),[5]=V(-17,18,13),[8]=V(-6,21,-18)}
+	local spurs={[1]=V(21,16,2),[2]=V(18,12,14),[4]=V(-8,18,16),[5]=V(-12,14,11),[8]=V(-6,21,-18)}
 	local palette={Color3.fromRGB(72,65,68),Color3.fromRGB(87,76,75),Color3.fromRGB(64,59,65),
 		Color3.fromRGB(79,70,72),Color3.fromRGB(92,81,77)}
 	local inner=Color3.fromRGB(56,44,47)
@@ -333,9 +335,12 @@ local function chainCrossing(parent)
 	local crossing=Instance.new("Model")
 	crossing.Name="Astral Chains"
 	crossing.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+	crossing:SetAttribute("Shore",layout.ShrineStart+V(0,0,7))
 	local gold=Color3.fromRGB(240,184,84)
 	local steel=Color3.fromRGB(94,94,135)
 	local rail=Color3.fromRGB(54,51,82)
+	local ivory=Color3.fromRGB(255,244,199)
+	local aqua=Color3.fromRGB(102,233,227)
 	local function forge(chain,i,pose,width,depth)
 		for _,side in {-1,1} do
 			local prefix="Chain"..chain.."_"..i
@@ -346,6 +351,8 @@ local function chainCrossing(parent)
 			b.CFrame=pose*CF(0,0,side*(depth-.78)/2)
 			a.Color,b.Color=steel,rail
 			a.Material,b.Material=metal,metal
+			a.CanCollide,a.CanTouch,a.CanQuery=false,false,false
+			b.CanCollide,b.CanTouch,b.CanQuery=false,false,false
 			a.Parent,b.Parent=crossing,crossing
 		end
 	end
@@ -392,37 +399,40 @@ local function chainCrossing(parent)
 		local pad=piece(crossing,"Beat"..i,V(width,.36,depth),pose*CF(0,-.18,0),
 			rest and Color3.fromRGB(102,85,141) or steel,Enum.Material.DiamondPlate,true)
 		pad:SetAttribute("GroundSurface",true)
+		pad:SetAttribute("BeatIndex",i)
 		for _,side in {-1,1} do
-			piece(crossing,"Strike edge",V(width,.055,.34),pose*CF(0,.027,side*(depth/2-.17)),gold,metal,false).CastShadow=false
+			-- A folded gold lip is visible from below the next landing. The
+			-- visible face stays inside the original depth of the jump plate.
+			piece(crossing,"Strike edge",V(width,.085,.41),pose*CF(0,.0425,side*(depth/2-.205)),gold,metal,false).CastShadow=false
+			if rest then
+				piece(crossing,"Rest cuff",V(.32,1.18,depth-.08),pose*CF(side*(width/2+.16),-.53,0),
+					Color3.fromRGB(54,177,176),metal,false).CastShadow=false
+			end
 			piece(crossing,"Chevron",V(.38,.055,1.57),pose*CF(side*.59,.027,0)*A(0,side*.85,0),
-				rest and gold or pale,Enum.Material.SmoothPlastic,false).CastShadow=false
+				rest and aqua or ivory,Enum.Material.SmoothPlastic,false).CastShadow=false
 		end
 	end
 
-	local base=layout.ShrineStart+V(-10,0,4)
-	local face=CF(base)*A(0,rad(-15),0)
-	for _,side in {-1,1} do
-		piece(crossing,"Trail post",V(.62,7,.62),face*CF(side*5,3.5,0),bronze,metal,false)
-	end
-	local board=piece(crossing,"Chain crossing",V(14,5,.55),face*CF(0,5,-.08),basalt,stone,false)
+	-- A single low hazard marker. The plates communicate direction and rest
+	-- points through their edges and shape, without a tutorial placard.
+	local face=CF(layout.ShrineStart+V(-8,0,2))*A(0,rad(-15),0)
+	piece(crossing,"Post",V(.56,3,.56),face*CF(0,1.5,0),bronze,metal,false)
+	local board=piece(crossing,"Water hazard",V(7.4,1.9,.55),face*CF(0,3.25,-.08),basalt,stone,false)
 	local gui=Instance.new("SurfaceGui")
 	gui.Face=Enum.NormalId.Back
-	gui.CanvasSize=Vector2.new(560,200)
+	gui.CanvasSize=Vector2.new(370,95)
 	gui.Active=false
-	gui.MaxDistance=96
+	gui.MaxDistance=55
 	gui.LightInfluence=.23
 	gui.Parent=board
-	for i,line in {"ASTRAL CHAINS","Jump the gold edges","Water is fatal"} do
-		local label=Instance.new("TextLabel")
-		label.Size=UDim2.fromOffset(544,56)
-		label.Position=UDim2.fromOffset(8,9+(i-1)*62)
-		label.BackgroundTransparency=1
-		label.Font=Enum.Font.GothamBold
-		label.TextColor3=if i==1 then gold elseif i==2 then Color3.fromRGB(237,240,255) else Color3.fromRGB(255,149,117)
-		label.TextSize=if i==1 then 46 else 37
-		label.Text=line
-		label.Parent=gui
-	end
+	local label=Instance.new("TextLabel")
+	label.Size=UDim2.fromScale(1,1)
+	label.BackgroundTransparency=1
+	label.Font=Enum.Font.GothamBold
+	label.TextColor3=Color3.fromRGB(255,162,122)
+	label.TextSize=40
+	label.Text="DEADLY WATER"
+	label.Parent=gui
 	crossing.Parent=parent
 end
 

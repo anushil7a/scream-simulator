@@ -11,8 +11,13 @@ local Config = {
  BankKeys = {SelfDodge="dodge", Sprint="sprint", Rise="jump", Land="landing",
   BoardMount="board", BoardStow="board_off", DailyClaim="daily", GearReceipt="gear"},
  Cues = {
-  Launch = {Cooldown = .16, Lifetime = .35, Spatial = false},
-  Hit = {AssetId = "", Cooldown = .16, Lifetime = .20, Spatial = false},
+  -- Keep the ignition behind the tier-specific onset. Hold and Mic use
+  -- the same accepted sequence and the same mix ceiling.
+  Launch = {Cooldown = .16, Lifetime = .22, Spatial = false, Hold = true, Gain = .25},
+  Hit = {AssetId = "", Cooldown = .30, Lifetime = .165, Spatial = false, Hold = true, Gain = .44},
+  TrainingWarning = {Cooldown=.65, Lifetime=.15, MicOptional=true, Priority=true, Gain=.65},
+  EvadeConfirm = {Cooldown=.32, CooldownKey="Defender", Lifetime=.18, MicOptional=true, Priority=true, Gain=.72},
+  Hurt = {Cooldown=.32, CooldownKey="Defender", Lifetime=.24, MicOptional=true, Priority=true, Gain=.48},
   -- A local action should never disappear because the camera is zoomed out,
   -- another player just dodged, or the wearer has no microphone.
   Dodge = {AssetId = "", Cooldown = .15, Lifetime = .26, Spatial = true, MicOptional = true, Gain = .34},
@@ -38,7 +43,10 @@ local Config = {
   Receipt = {Cooldown = .45, Lifetime = .40, MicOptional = true, Gain = .38},
  },
  Fallbacks = {
-  Launch = {Asset = "rbxasset://sounds/action_jump.mp3", Speed = 1.28},
+  Launch = {Asset="rbxasset://sounds/impact_water.mp3", Offset=.58, Speed=1.28, Finish=2.08, Sweep=.084, Attack=.014, Release=.12},
+  TrainingWarning = {Asset="rbxasset://sounds/action_get_up.mp3", Offset=.159, Speed=1.65, Finish=1.02, Sweep=.066, Attack=.009, Release=.072},
+  EvadeConfirm = {Asset="rbxasset://sounds/impact_water.mp3", Offset=.62, Speed=1.26, Finish=2.48, Sweep=.11, Attack=.012, Release=.094},
+  Hurt = {Asset="rbxasset://sounds/action_jump_land.mp3", Offset=.033, Speed=.91, Finish=.60, Sweep=.1, Attack=.008, Release=.146, Vary=true},
   Hit = {Asset="rbxasset://sounds/action_jump_land.mp3", Offset=.041, Speed=1.22, Finish=.87, Sweep=.078, Release=.09, Vary=true},
   -- Skip the splash. Use only the airy tail, with an independent low accent.
   Dodge = {Asset = "rbxasset://sounds/impact_water.mp3", Offset = .55, Speed = 1.64, Finish = .63, Sweep = .25, Attack = .035, Release = .15},

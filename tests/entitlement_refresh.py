@@ -155,7 +155,7 @@ check(f.E.HasCityGlow(p),'Stale refresh cleared confirmed glow')
 check(f.E.HasAuraCollection(p),'Existing City Glow owner lost aura access')
 co=f.start(p);f.resume(co,false)
 check(not f.E.HasCityGlow(p) and not f.E.HasAuraCollection(p),'Glow did not revoke after confirmed ownership loss')
-for i,key in ipairs({'SignalDeck','CityCrest','PulseFrame','RouteLights','HarborBadge','SprintRibbon','PremiumBeam','DoubleXP','Loadouts','Finishers','AuraCollection','DoubleSpeed','EchoBoard'})do
+for i,key in ipairs({'SignalDeck','CityCrest','PulseFrame','RouteLights','HarborBadge','SprintRibbon','PremiumBeam','DoubleXP','Loadouts','Finishers','AuraCollection','DoubleSpeed','EchoBoard','VoiceMastery'})do
  local id=55+i
  local f=fixture(0,0,0,0,0,{[key]=id})
  local p={UserId=7,Parent={}}
@@ -175,6 +175,10 @@ for i,key in ipairs({'SignalDeck','CityCrest','PulseFrame','RouteLights','Harbor
  check(has(p),'Theme API error cleared confirmed ownership')
  local revoke=f.start(p);f.resume(revoke,false)
  check(not has(p) and p[key..'Pass']==false,'Theme did not revoke after confirmed ownership loss')
+ if key=='VoiceMastery' then
+  p.VoiceMasteryReady=true
+  check(not has(p) and not f.E.CanBuyVoiceMastery(p),'Free unlock granted a paid cosmetic or enabled disabled checkout')
+ end
  if travel then
   check(f.E.CanBuyTravelPass(p,key),'Travel checkout refused for confirmed non-owner')
   local retry=f.start(p)
@@ -252,6 +256,27 @@ do
  f=fixture(55,0,0,0,55,{AuraCollection=77})
  f.resume(f.start(p),false)
  check(not buy(),'Ambiguous legacy ID allowed replacement checkout')
+end
+do
+ -- The real catalog stays off sale. Toggle only this local catalog instance
+ -- to check that a future offer still needs a current server-side negative.
+ local f=fixture(0,0,0,0,0,{VoiceMastery=87})
+ local p={UserId=99,Parent={}}
+ local offer=require('../src/ReplicatedStorage/Shared/ShopCatalog').Get('VoiceMastery')
+ local function buy()return f.E.CanBuyVoiceMastery(p) end
+ f.resume(f.start(p),false)
+ check(not buy(),'Ownership mapping overrode Voice Mastery sale pause')
+ offer.saleDisabled=false
+ check(buy() and not f.E.CanBuyTravelPass(p,'VoiceMastery'),'Voice Mastery offer routed as travel')
+ offer.id=88
+ check(not buy(),'Stale Voice Mastery ID enabled checkout')
+ local retry=f.start(p)
+ check(not buy(),'Unconfirmed Voice Mastery enabled checkout')
+ f.resume(retry,'error')
+ check(not buy(),'Failed Voice Mastery check enabled checkout')
+ f.resume(f.runRetry(),true)
+ check(not buy() and f.E.HasVoiceMastery(p),'Confirmed owner could purchase twice')
+ offer.saleDisabled=true
 end
 -- Two kinds of pass-ID collision; an unrelated valid offer still refreshes.
 do

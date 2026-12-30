@@ -263,6 +263,24 @@ local function attackTimes(state,now,stateAt,attack,recovery)
  end
  return age,0,0
 end
+-- Lead with the side that will swing. A high pair signals a slam, a
+-- horizontal spread warns of lanes, and a tilted pair reads as a sweep.
+-- Degrees of outward roll per hinge, followed by a common pitch. The
+-- outer silhouette remains legible when the player disables motion.
+local signals={
+ [actions.PendulumSweep]={-22,16,4},[actions.ResonanceKick]={19,-15,9},[actions.Syncopation]={-13,23,-7},
+ [actions.AnthemLanes]={-15,-15,-8},[actions.TridentThrust]={15,-24,12},[actions.GoldenFan]={13,13,-3},
+ [actions.TremorCross]={-17,-17,6},[actions.TremorSlam]={18,18,-6},[actions.DrumRoll]={12,-19,9},
+ [actions.FaultLine]={-14,-14,8},[actions.WooferSlam]={17,17,0},[actions.QuarryBreak]={-16,22,-4},
+ [actions.OrganFlames]={-14,16,-4},[actions.Backdraft]={13,13,11},[actions.CinderTrail]={17,-13,6},
+ [actions.TwinSirens]={-17,-17,4},[actions.CutlassBroadside]={-24,14,-4},[actions.Riptide]={16,-11,10},
+ [actions.BellCascade]={16,16,6},[actions.BatonSweep]={-19,14,-8},[actions.EclipseChord]={-17,-17,12},
+}
+local function signal(action,side,scale,weight)
+ local mark=signals[action]
+ local roll=mark[side<0 and 1 or 2]*radians*side
+ return around(side*.82*scale,5.7*scale,1.6*scale,mark[3]*radians*weight,0,roll*weight)
+end
 -- The costume has two rear hinges on the shoulders. These parts exist
 -- only in BossAppearance, never in the server's authored contact boxes.
 -- Canceled windups relax without the recoil of a committed strike.
@@ -332,7 +350,10 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw,le
  local idle=1-math.min(1,tell+hit)
  local gesture=gestures[id]
  if group=="mantleL" or group=="mantleR" then
-  return mantle(id,group=="mantleL" and -1 or 1,now,gait,tell,hit,draw,idle,scale)
+  local hand=group=="mantleL" and -1 or 1
+  local hinge=mantle(id,hand,now,gait,tell,hit,draw,idle,scale)
+  if tell>0 then return hinge*signal(action,hand,scale,tell) end
+  return hinge
  elseif group=="legL" or group=="legR" then
   if gait==0 and rx==0 and x==0 and y==0 and z==0 then return CFrame.identity end
   local cycle=(age/actor.beat+(side<0 and .5 or 0))%1
@@ -355,6 +376,37 @@ local function sample(id,actor,group,now,state,age,tell,hit,scale,action,draw,le
   return stride
  elseif group=="body" then
   y-=draw*gesture.load*.54*scale
+  -- Carry a characteristic rhythm in the torso as well as in the hands.
+  -- Both the visible assembly and the server anatomy sample this same sway.
+  -- Never move the feet or add root travel to communicate weight.
+  if state=="Idle" or state=="Moving" then
+   local phase=age*math.pi*2/gesture.period
+   local amount=ease(age/.45)
+   local beat=math.sin(phase)*amount
+   local lift=(1-math.cos(phase))*.5*amount
+   if id=="metronome" then
+    -- Measured escapement with two short holds.
+    rz+=.053*math.clamp(beat*2,-amount,amount)
+   elseif id=="aurelia" then
+    -- Set the shield before turning the spear toward the opponent.
+    ry+=.105*lift;rx-=.04*lift*gait
+   elseif id=="typhon" then
+    -- Double drum pickup. The second accent is heavier.
+    local accent=(.45+.55*lift)*beat
+    rz+=.058*accent;rx-=.071*accent*accent
+   elseif id=="golem" then
+    -- The cabinet settles into each footfall like a piston.
+    y-=.082*scale*lift*lift;rx-=.067*(lift+.28*gait)
+   elseif id=="ignis" then
+    ry-=.091*beat;rz+=.034*lift
+   elseif id=="leviathan" then
+    -- List toward the peg. The two halves of the stride feel unequal.
+    rz-=.064*lift;ry+=.062*beat
+   elseif id=="conductor" then
+    -- A breath and a held upbeat before the baton opens.
+    rx+=.043*beat;ry-=.126*lift*lift
+   end
+  end
   if gait>0 then
    local swing=math.sin(age/actor.beat*2*math.pi)
    local weight=1-swing*swing
@@ -514,20 +566,143 @@ local function choose(id,actor,style)
  local action=actions[style]
  return action and action.id==id and action or actions[actor.default]
 end
+local function stillSignal(id,state,stateAt,attack)
+ if state~="Windup" or not attack or not finite(stateAt) or not finite(attack.startAt)
+  or math.abs(attack.startAt-stateAt)>.15 or not finite(attack.attackAt) or attack.attackAt<=attack.startAt then return end
+ local action=actions[attack.style]
+ if action and action.id==id then return action end
+end
+-- Add a guarded slump and a short shoulder recoil above planted hips.
+-- The server samples this same offset once per ray, before its per-part tests.
+function Motion.Posture(id,frame,now,state,scale,hp,hitAt,direction)
+ local actor=actors[id]
+ if not actor or (state~="Idle" and state~="Moving") then return CFrame.identity end
+ local fatigue=finite(hp) and ease((.38-hp)/.32) or 0
+ local since=finite(hitAt) and now-hitAt
+ local pitch,yaw,roll=0,0,0
+ if fatigue>0 then
+  local breath=math.sin(now*3*math.pi/gestures[id].period)
+  pitch=-(.107+.036*breath)*fatigue
+  roll=.036*fatigue
+ end
+ if since and since>=0 and since<.29 and typeof(direction)=="Vector3" then
+  local away=frame:VectorToObjectSpace(-direction)
+  local pulse=ease(since/.065)*(1-ease((since-.065)/.225))
+  pitch+=away.Z*pulse*.103
+  yaw+=away.X*pulse*.072
+  roll-=away.X*pulse*.095
+ end
+ if pitch==0 and roll==0 and yaw==0 then return CFrame.identity end
+ return around(0,actor.hip*scale,0,pitch,yaw,roll)
+end
 function Motion.Pose(id,group,now,state,age,scale,reduced,attack)
  local actor=actors[id]
+ if reduced and (group=="mantleL" or group=="mantleR") then
+  local mark=stillSignal(id,state,now-age,attack)
+  if mark then return signal(mark,group=="mantleL" and -1 or 1,scale,1) end
+ end
  if reduced or state=="Defeated" or not actor then return CFrame.identity end
  local sAt=now-age
  local _,tell,hit,draw,lead=attackTimes(state,now,sAt,attack)
  local action=choose(id,actor,attack and attack.style)
  local pose=approach(id,actor,group,now,state,sAt,age,tell,hit,scale,action,draw,attack,lead)
- if group=="body" or group=="legL" or group=="legR" then return pose end
- return approach(id,actor,"body",now,state,sAt,age,tell,hit,scale,action,draw,attack,lead)*pose
+ if group=="legL" or group=="legR" then return pose end
+ local posture=attack and attack.posture or CFrame.identity
+ if group=="body" then return posture*pose end
+ return posture*approach(id,actor,"body",now,state,sAt,age,tell,hit,scale,action,draw,attack,lead)*pose
+end
+
+-- Follow through on the client-side stage ornaments. A
+-- confirmed attack tell overrides a flinch, even during sustained fire.
+local function conditionPose(side,frame,now,scale,condition,id)
+ local hp=condition.healthFraction
+ local fatigue=finite(hp) and ease((.38-hp)/.32) or 0
+ local pitch,yaw,roll=0,0,0
+ if fatigue>0 then
+  local breath=.5+.5*math.sin(now*math.pi*3/gestures[id].period)
+  roll=-side*fatigue*(.19+.08*breath)
+  pitch=-(.08+.08*breath)*fatigue
+ end
+ local since=finite(condition.hitAt) and now-condition.hitAt
+ if since and since>=0 and since<.29 and typeof(condition.direction)=="Vector3" then
+  local localSource=frame:VectorToObjectSpace(condition.direction)
+  local horizontal=math.sqrt(localSource.X^2+localSource.Z^2)
+  if finite(horizontal) and horizontal>.05 then
+   local x,z=localSource.X/horizontal,localSource.Z/horizontal
+   local recoil=ease(since/.065)*(1-ease((since-.065)/.225))
+   local push=recoil*(.7+.3*side*x)
+   pitch-=z*push*.23
+   yaw-=x*push*.29
+   roll+=x*push*.19
+  end
+ end
+ if pitch==0 and yaw==0 and roll==0 then return CFrame.identity end
+ return around(side*.82*scale,5.7*scale,1.6*scale,pitch,yaw,roll)
+end
+
+-- Each defeat settles from the last displayed pose. The fight is already
+-- over; never advance an attack, play a contact or move the gameplay root.
+-- Hip pitch, yaw, roll, shoulder drop L/R and mantle fold in degrees.
+local exits={
+ metronome={-15,-13,17,22,-8,-32}, -- mechanism winds down off balance
+ aurelia={-19,12,-7,5,52,-22}, -- shield comes to rest across the chest
+ typhon={-28,0,0,22,22,-18}, -- sink into a symmetrical bow
+ golem={-18,-4,3,8,9,-31}, -- cabinet folds shut
+ ignis={-11,21,-12,33,6,-19}, -- turn away from the microphone
+ leviathan={-16,-18,11,7,42,-29}, -- lower the cutlass, brace with the hook
+ conductor={-26,7,-6,42,14,-16}, -- a final bow with the baton lowered
+}
+local function curtain(self,actor,now,stateAt)
+ if not self.exitFrames and not self.lastGroupFrames.body then return end
+ local previous=self.exitFrames
+ if not previous then
+  previous=table.clone(self.lastGroupFrames);self.exitFrames=previous
+ end
+ local duration=.28
+ local t=math.clamp((now-stateAt)/duration,0,1)
+ if t==0 or self.exitAt and self.exitAt>=t then return end
+ local scale=self.scale
+ local key=exits[self.id]
+ local fall=ease(t/.86)
+ local arms=ease((t-.08)/.92)
+ local chest=self.frame*around(0,actor.hip*scale,0,key[1]*radians,key[2]*radians,key[3]*radians)
+ local torso=previous.body:Lerp(chest,fall)
+ local parts,frames=self.parts,self.frames
+ table.clear(parts);table.clear(frames)
+ for group,entries in pairs(self.groups) do
+  local start=previous[group] or previous.body
+  local pose=torso
+  if group=="legL" or group=="legR" then
+   pose=start:Lerp(self.frame,fall)
+  elseif group~="body" then
+   local localStart=previous.body:ToObjectSpace(start)
+   local rest=CFrame.identity
+   if group==left or group==right or group=="trident" then
+    local side=group==right and 1 or -1
+    rest=around(side*actor.shoulderX*scale,actor.shoulderY*scale,0,
+     key[side<0 and 4 or 5]*radians,0,side*.22)
+   elseif group=="mantleL" or group=="mantleR" then
+    local side=group=="mantleL" and -1 or 1
+    rest=around(side*.82*scale,5.7*scale,1.6*scale,-.16,0,side*key[6]*radians)
+   end
+   pose=torso*localStart:Lerp(rest,arms)
+  end
+  self.lastGroupFrames[group]=nil
+  for _,entry in ipairs(entries) do
+   if entry.part.Parent then
+    if self.move then table.insert(parts,entry.part);table.insert(frames,pose*entry.base)
+    else entry.part.CFrame=pose*entry.base end
+   end
+  end
+ end
+ if self.move and #parts>0 then self.move(parts,frames) end
+ self.exitAt=t
 end
 function Motion.new(model,id,center,scale,bulkMove)
  local anchor=CFrame.new(center)
  local self={model=model,id=id,scale=scale or 1,frame=anchor,defeatFade=0,groups={},lastGroupFrames={},pendingGroupFrames={},stopped=false,parts={},frames={}}
  model.WorldPivot=anchor
+ self.move=bulkMove
  for _,part in ipairs(model:GetDescendants()) do
   if part:IsA("BasePart") then
    local base=anchor:ToObjectSpace(part.CFrame)
@@ -537,7 +712,7 @@ function Motion.new(model,id,center,scale,bulkMove)
    table.insert(group,{part=part,base=base})
   end
  end
- function self:Step(target,state,now,dt,reduced,stateAt,attack)
+ function self:Step(target,state,now,dt,reduced,stateAt,attack,condition)
   if self.stopped or not self.model.Parent then return false end
   local actor=actors[self.id]
   if not actor then return false end
@@ -554,9 +729,12 @@ function Motion.new(model,id,center,scale,bulkMove)
     end
    end
   end
-  -- Hold the last pose during the fade and skip posing the hidden rig.
+  if defeated and fade<1 then curtain(self,actor,now,stateAt) end
   if defeated then self.quietTarget=nil;return true,fade==1 end
+  self.exitFrames=nil;self.exitAt=nil
   -- A reduced, stationary rig only needs a pose when the root or effects mode changes.
+  local mark=reduced and stillSignal(self.id,state,stateAt,attack) or nil
+  if self.quietMark~=mark then self.quietTarget=nil;self.quietMark=mark end
   local quietTarget=reduced and state~="Moving" and target or nil
   if quietTarget and self.quietTarget==quietTarget then return true end
   self.quietTarget=nil
@@ -587,12 +765,22 @@ function Motion.new(model,id,center,scale,bulkMove)
   local age,tell,hit,draw,lead=attackTimes(poseState,now,stateAt,attack,self.recovery)
   local action=choose(self.id,actor,attack and attack.style)
   local body=quiet and CFrame.identity or approach(self.id,actor,"body",now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack,lead)
+  if not quiet and condition and (poseState=="Idle" or poseState=="Moving") then
+   body=Motion.Posture(self.id,self.frame,now,poseState,self.scale,condition.healthFraction,condition.hitAt,condition.direction)*body
+  end
   local parts,frames=self.parts,self.frames
   local lastGroupFrames,pendingGroupFrames=self.lastGroupFrames,self.pendingGroupFrames
   table.clear(parts);table.clear(frames)
   table.clear(pendingGroupFrames)
   for key,entries in pairs(self.groups) do
    local pose=key=="body" and body or quiet and CFrame.identity or approach(self.id,actor,key,now,poseState,stateAt,age,tell,hit,self.scale,action,draw,attack,lead)
+   if key=="mantleL" or key=="mantleR" then
+    local side=key=="mantleL" and -1 or 1
+    if mark then pose=signal(mark,side,self.scale,1)
+    elseif not quiet and condition and (poseState=="Idle" or poseState=="Moving") then
+     pose=pose*conditionPose(side,self.frame,now,self.scale,condition,self.id)
+    end
+   end
    if not quiet and key~="body" and key~="legL" and key~="legR" then pose=body*pose end
    local world=self.frame*pose
    -- Skip exact repeats without reducing the sampling rate or blending time.
@@ -617,6 +805,7 @@ function Motion.new(model,id,center,scale,bulkMove)
   return true
  end
  function self:Destroy()
+  self.exitFrames=nil;self.move=nil
   self.stopped=true;table.clear(self.groups);table.clear(self.lastGroupFrames);table.clear(self.pendingGroupFrames)
   table.clear(self.parts);table.clear(self.frames)
  end

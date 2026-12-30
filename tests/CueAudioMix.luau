@@ -90,7 +90,8 @@ check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6,true),"O
 check(not interaction:ObserveReceipt("bossReceipt","Level and reward",6.7),"Repeated state replayed a receipt already covered by level-up")
 interaction:Destroy()
 local stalled=new(settings)
-for _,kind in {"BeamUnlock","Dodge","Break","LevelUp","Sprint","Hit"} do
+-- Only Sprint expires in the simulated stall. Hit now ends even sooner.
+for _,kind in {"BeamUnlock","Dodge","Break","LevelUp","Sprint","Rise"} do
  check(stalled:Play(kind,20,12),"Failed to fill live mix before frame stall")
 end
 check(not stalled:Play("DailyClaim",20.01),"Ordinary cue exceeded the six-source cap")

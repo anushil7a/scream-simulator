@@ -103,7 +103,14 @@ function Rooms:Hit(b,p,damage,now)
  -- The service clears its ledger on defeat. The last valid return shot
  -- still belongs to that ledger entry, including a finishing tick.
  if actual>0 and entry and entry.counter and entry.at==now then
-  local award=Mastery.Hit(self.sessions[p],p,b.spec,entry,now,self.catalog,workspace:GetServerTimeNow())
+  local at=workspace:GetServerTimeNow()
+  local award=Mastery.Hit(self.sessions[p],p,b.spec,entry,now,self.catalog,at)
+  -- Only a confirmed return consumes the mark, including repeat successes.
+  -- Stamp the player's own replica, never the shared model or another view.
+  local view=b.views[p]
+  if not entry.counter and view and view.Parent and (b.spec.id=="aurelia" or b.spec.id=="typhon") then
+   view:SetAttribute("VenueCounterAt",at)
+  end
   if award then self:Push(p,nil,award,false,b.spec.id) end
  end
  if actual>0 and b.health<=0 then b.owner.update=true end

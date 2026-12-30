@@ -8,6 +8,7 @@ local floor=hall.ArenaFloor
 local baseline=floor.Size.X==790 and floor.Size.Z==760
 local obstacles={}
 local speakers,parts,walls=0,0,0
+local baffles,amplifiers=0,0
 for _,part in hall:GetDescendants() do
     if not part:IsA("BasePart") then continue end
     parts+=1
@@ -31,10 +32,17 @@ for _,part in hall:GetDescendants() do
             assert(math.abs(d.X)>=half.X or math.abs(d.Z)>=half.Z,"Floor obstacles overlap")
         end
         if part.Name=="SpeakerCover" then speakers+=1 end
+        if part.Name=="DuelBaffle" or part.Name=="StageAmplifier" then
+            assert(part.CanQuery and part.Anchored and not part.CanTouch and part.Transparency==0)
+            assert(math.abs(part.CFrame.Position.Y-part.Size.Y/2)<.001,"Floating speaker body")
+            if part.Name=="DuelBaffle" then baffles+=1 else amplifiers+=1 end
+        end
         table.insert(obstacles,part)
     end
 end
-assert(walls==4 and speakers==46 and #obstacles==50,"Unexpected collision inventory")
+local extension=baffles+amplifiers
+assert(extension==0 or baffles==16 and amplifiers==4,"Missing tactical cover")
+assert(walls==4 and speakers==46 and #obstacles==50+extension,"Unexpected collision inventory")
 local spawn=hall.ProtectedHallSpawn.CFrame.Position
 local function measure(pad)
     local ex,ez=floor.Size.X/2-2-pad,floor.Size.Z/2-2-pad
@@ -102,4 +110,5 @@ local target=if baseline then 1 elseif firstCut then .6 else .7
 assert(math.abs(area/reference-target)<.01 and math.abs(pointArea/pointReference-target)<.01,
     "Connected Hall footprint outside target")
 return {parts=parts, floorWidth=floor.Size.X, floorDepth=floor.Size.Z, interiorObstacles=#obstacles,
+    duelBaffles=baffles,stageAmplifiers=amplifiers,
     reachable4x4=area, reachablePoint=pointArea}

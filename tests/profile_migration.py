@@ -59,7 +59,7 @@ for _,level in ipairs({1,5,9,10,25,50,99,100,101,150,299,300}) do
   amplifierOwned=true,amplifierEquipped=true,achievements={FoundNick=true},
   availableQuests={garden=true},quests={garden={progress=2,claimed=false}},settings={volume=.4}}
  local a=P.Sanitize(raw)
- check(a.schemaVersion==5 and a.level==math.min(100,level),"Migration cap")
+ check(a.schemaVersion==6 and a.level==math.min(100,level),"Migration cap")
  check(a.legacyProgress.level==level and a.legacyProgress.xp==17 and a.legacyProgress.sound==raw.sound,"Legacy progress lost")
  check(a.coins==243 and a.amplifierOwned and a.amplifierEquipped and a.achievements.FoundNick,"Unrelated ownership lost")
  check(a.quests.garden.progress==2 and a.availableQuests.garden and a.settings.volume==.4,"Unrelated task/settings lost")
@@ -72,16 +72,41 @@ for _,level in ipairs({1,5,9,10,25,50,99,100,101,150,299,300}) do
  check(c.legacyProgress~=b.legacyProgress,"Archive retained mutable reference")
 end
 for version=0,5 do
- local raw={schemaVersion=version,level=32,xp=5,coins=241}
+ local raw={schemaVersion=version,level=32,xp=5,coins=241,records={casts=84}}
  local promoted=P.Sanitize(raw)
- check(promoted.schemaVersion==5 and promoted.level==32 and promoted.xp==5 and promoted.coins==241,"Schema promotion lost progress")
+ check(promoted.schemaVersion==6 and promoted.level==32 and promoted.xp==5 and promoted.coins==241,"Schema promotion lost progress")
+ check(next(promoted.records)==nil,"Pre-v6 field became personal records")
  check((promoted.legacyProgress~=nil)==(version<4),"Archive cutoff followed writer schema")
  raw.legacyProgress={level=249,xp=107,sound="VoiceStyle300"}
  local archive=P.Sanitize(P.Sanitize(raw)).legacyProgress
  check(archive.level==249 and archive.xp==107 and archive.sound=="VoiceStyle300","Pre-cap archive replaced")
 end
-local unstamped=P.Sanitize({level=290,xp=20})
-check(unstamped.schemaVersion==5 and unstamped.legacyProgress.level==290,"Unstamped pre-cap progress lost")
+local unstamped=P.Sanitize({level=290,xp=20,records={casts=3}})
+check(unstamped.schemaVersion==6 and unstamped.legacyProgress.level==290 and not next(unstamped.records),"Unstamped migration failed")
+local fresh=P.Default()
+check(fresh.schemaVersion==6 and not next(fresh.records) and fresh.records~=P.Default().records,"New records shared or populated")
+local totals={casts=12,connects=9,damage=640.25,best=90.75,dodges=1e12,bossWins=1,trainerWins=4,pvpWins=5,
+ assists=7,duels=3,duelWins=2,duelDraws=1,dashStandard=12732,dashBoosted=8103,precision=2,chain=4,tempo=6}
+fresh.records=totals
+local saved=P.Sanitize(fresh)
+local restoredRecords=P.Sanitize(saved).records
+check(saved.records~=totals and restoredRecords~=saved.records,"Mutable record snapshot")
+for key,value in pairs(totals) do
+ check(restoredRecords[key]==value,"Record lost on migration: "..key)
+ for _,bad in ipairs({0,-1,1e12+1,0/0,math.huge,-math.huge,false,"1",{}}) do
+  local malformed=table.clone(totals);malformed[key]=bad
+  check(P.Sanitize({schemaVersion=6,records=malformed}).records[key]==nil,"Invalid record accepted: "..key)
+ end
+ if key~="damage" and key~="best" then
+  local fractional=table.clone(totals);fractional[key]=0.5
+  check(P.Sanitize({schemaVersion=6,records=fractional}).records[key]==nil,"Fractional count or time: "..key)
+ end
+end
+local function recordsOf(value) return P.Sanitize({schemaVersion=6,records=value}).records end
+check(not next(recordsOf(false)) and not next(recordsOf({owner=1,connects=3,best=4,duelWins=1,duelDraws=1})),"Unsupported or orphaned records")
+local invalid=recordsOf({casts=1,connects=2,damage=5,best=6,duels=2,duelWins=2,duelDraws=1,dashStandard=4012})
+check(invalid.casts==1 and invalid.damage==5 and invalid.duels==2 and invalid.dashStandard==4012,"Conflict erased valid sibling records")
+check(not invalid.connects and not invalid.best and (invalid.duelWins or 0)+(invalid.duelDraws or 0)<=2,"Impossible personal records survived")
 local completed=P.Sanitize({schemaVersion=4,achievements={FirstBeam=true}})
 local book=P.Sanitize({schemaVersion=4,bossMastery={medals={typhon=true,unknown=true},weekly={typhon=true,ignis=true},week=2960,crowns=3}})
 local copy=P.Sanitize(book).bossMastery

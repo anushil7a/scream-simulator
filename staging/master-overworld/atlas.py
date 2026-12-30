@@ -20,16 +20,17 @@ if layout.ShrineStart and layout.ShrineEnd then
     shrine = {start=layout.ShrineStart, finish=layout.ShrineEnd,
         center=Vector3.new(home.x,home.y,home.z), radius=68}
 end
-for _, site in ipairs(surveys.Entries) do
+for index, site in ipairs(surveys.Entries) do
     if site.boss then districts[site.boss] = site.name end
     table.insert(Catalog.Places, {
         id=site.id, label=site.name.." crystal",
+        survey={site=site, index=index},
         position=site.origin+surveys.CrystalOffset+surveys.ApproachOffset,
         arrivalDistance=surveys.ArrivalDistance,
         shrine=site.boss=="conductor" and shrine or nil,
     })
 end
-table.insert(Catalog.Places,{id="timber_spur",label="Timber pier spur",position=Vector3.new(106,3,621)})
+table.insert(Catalog.Places,{id="timber_spur",label="Timber pier spur",position=Vector3.new(106,3,621),survey={landmark=true}})
 local function eligible(q,data)""")
     replace_once(path, "    if place.position then return target(place.position,place.label) end", """    if place.position then
      return {position=place.position,label=place.label,arrivalDistance=place.arrivalDistance,shrine=place.shrine}

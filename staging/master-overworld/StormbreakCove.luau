@@ -106,6 +106,18 @@ local function harborBeach(x,z)
 	return math.max(bottom,-10+(y+10)*span),dune>4.4 and Enum.Material.Rock or material
 end
 
+-- The lower edge of the beach is darker where the last waves reached.
+-- Colour the apron by elevation, so it wraps the dunes and their gullies
+-- without moving the playable bed, the return paths or the lethal tide.
+local function strand(x,z,surface,material)
+	if material~=Enum.Material.Sand then return material end
+	-- The east beach has a compressed top voxel, so its exposed strip is narrower.
+	local reach=(1.5+.85*math.noise(x/18,z/11,.8)+.32*math.sin((x+z)/7))
+		*(1-.65*smooth((x-262)/12))
+	if surface<=tide+reach then return Enum.Material.Sandstone end
+	return material
+end
+
 local function writeShore(terrain,minX,minZ,maxX,maxZ,top,profile)
 	local solidMaterial, solidOccupancy, liquidOccupancy = {}, {}, {}
 	for x=1,(maxX-minX)/cell do
@@ -117,7 +129,7 @@ local function writeShore(terrain,minX,minZ,maxX,maxZ,top,profile)
 		for z=1,(maxZ-minZ)/cell do
 			local worldZ = minZ+(z-.5)*cell
 			local surface,material = profile(worldX,worldZ)
-			material = material or topMaterial(worldX,worldZ)
+			material = strand(worldX,worldZ,surface,material or topMaterial(worldX,worldZ))
 			for y=1,(top-bottom)/cell do
 				local baseY = bottom+(y-1)*cell
 				local fill = math.clamp((surface-baseY)/cell,0,1)

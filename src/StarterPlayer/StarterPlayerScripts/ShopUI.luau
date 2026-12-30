@@ -127,7 +127,10 @@ local function purchaseButton(item,parent,owned,data,ui,action,size,pos)
  local shop=data.shop or {}
  local xp=item.key=="XP" or item.key=="DoubleXP"
  local locked=owned and "OWNED"
- if travel and configured and not owned and shop["canBuy"..item.key]~=true then locked="CHECKING" end
+ if item.key=="VoiceMastery" and not owned and not configured and Catalog.OfferId(item,Config.MovementPassId) then
+  locked="IN-GAME SALES OFF"
+ end
+ if (travel or item.key=="VoiceMastery") and configured and not owned and shop["canBuy"..item.key]~=true then locked="CHECKING" end
  -- Both the new pass and the retired City Glow grant must resolve before checkout.
  if item.key=="AuraCollection" and configured and not owned and shop.canBuyAuraCollection~=true then
   locked="CHECKING"
@@ -188,7 +191,7 @@ local styles={
 }
 local presetPitch=72
 local function controlsHeight(key,owned)
- if key=="Movement" or key=="DoubleSpeed" or key=="EchoBoard" then return 0 end
+ if key=="Movement" or key=="DoubleSpeed" or key=="EchoBoard" or key=="VoiceMastery" then return 0 end
  if owned and styles[key] then return 152 end
  if owned and key=="Loadouts" then return 76+4*presetPitch end
  return 80
@@ -353,12 +356,18 @@ function Shop.Render(data,ui,action)
   table.insert(passes,{key="Finishers",owned=data.finishersPass,tint=Color3.fromRGB(255,150,141)})
   table.insert(passes,{key="Loadouts",owned=data.loadoutsPass,tint=violet,detail="Save four looks with your unlocked styles and colors."})
   local shop=data.shop or {}
+  local level=Config.VoiceMasteryLevel or 50
+  local unlocked=data.level and data.level>=level
+  local benefit=unlocked and ("You already have full-power Hold for free at level "..level..". This pass adds only a signature charge effect and aura.")
+   or ("Full-power Hold in PvP, solo and party PvE, and duels. Free at level "..level.." or early with this pass. Basic solo Hold stays free. Pass-only charge effect and aura.")
+  table.insert(passes,5,{key="VoiceMastery",owned=shop.voiceMasteryPass,tint=Color3.fromRGB(145,226,251),detail=benefit})
   table.insert(passes,{key="DoubleXP",owned=data.doubleXPPass or shop.permanentXP,tint=gold,
    detail=data.level and data.level>=Config.MaxLevel and "XP stops at max level." or "Permanent 2× base XP. Does not stack with timed XP."})
  end
  for index,pass in ipairs(passes) do
   local item=Catalog.Get(pass.key)
-  local height=narrow and 156 or 92
+  local mastery=pass.key=="VoiceMastery"
+  local height=mastery and (narrow and 252 or 166) or (narrow and 156 or 92)
   local extra=ui.preview and controlsHeight(pass.key,pass.owned) or 0
   local c=ui.card(height+extra);c.Name=pass.key.."Feature";c.LayoutOrder=10+index*(ui.preview and 3 or 10)
   c.BackgroundColor3=Color3.new(1,1,1)
@@ -373,6 +382,11 @@ function Shop.Render(data,ui,action)
     prong.Rotation=i*20
    end
    ui.frame(badge,"Band",UDim2.fromOffset(22,4),UDim2.fromOffset(9,27),gold)
+  elseif mastery then
+   for i=-2,2 do
+    local h=28-9*math.abs(i)
+    ui.frame(badge,"Wave",UDim2.fromOffset(4,h),UDim2.fromOffset(18+i*7,20-h/2),i==0 and gold or pass.tint)
+   end
   elseif pass.key=="DoubleSpeed" then
    for i=0,1 do
     for _,side in {-1,1} do
@@ -418,9 +432,10 @@ function Shop.Render(data,ui,action)
   if testing and pass.key=="DoubleSpeed" then description="Test 2× walk and sprint in both worlds."
   elseif testing and pass.key=="DoubleXP" and (not data.level or data.level<Config.MaxLevel) then description="Test 2× base XP. No timed stacking."
   elseif testing and pass.key=="Loadouts" then description="Try four presets for this visit." end
-  ui.label(c,description,UDim2.new(1,narrow and -28 or -244,0,narrow and 46 or 42),UDim2.fromOffset(narrow and 14 or 64,narrow and 50 or 36),narrow and ui.preview and 13 or 14,soft)
+  local detailHeight=mastery and (narrow and 142 or 116) or (narrow and 46 or 42)
+  ui.label(c,description,UDim2.new(1,narrow and -28 or -244,0,detailHeight),UDim2.fromOffset(narrow and 14 or 64,narrow and 50 or 36),narrow and ui.preview and 13 or 14,soft)
   purchaseButton(item,c,pass.owned,data,ui,action,narrow and UDim2.new(1,-28,0,44) or UDim2.fromOffset(152,44),
-   narrow and UDim2.fromOffset(14,100) or UDim2.new(1,-166,0,24))
+   narrow and UDim2.fromOffset(14,height-56) or UDim2.new(1,-166,0,(height-44)/2))
   if extra>0 then passControls(c,height,pass.key,pass.owned,pass.tint,kit,ui,action) end
  end
  section("BoostsSection","TIMED BOOSTS","30 min · Counts down offline",violet,45,"PASSES ↑","SpectrumFeature")

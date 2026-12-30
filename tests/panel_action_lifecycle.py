@@ -292,7 +292,8 @@ print('PASS',n,'registered panel callbacks with actual quest/style server helper
 '''
 def run(client,error=None,case=None,server=server):
  code=assemble(client,server).replace('return buttons.Choice.callback','return buttons.QuestChoice.callback')
- refresh=client[client.index(' if data.conversation then showConversation(data.conversation)'):client.index(' if modal.Visible then render() end\nend)',client.index(' if data.conversation then showConversation(data.conversation)'))] if ' if data.conversation then showConversation(data.conversation)' in client else ''
+ start=client.index(' if data.conversation then showConversation(data.conversation)')
+ refresh=client[start:client.index(' if academy.arcadeOpen then academy.arcade:Sync(data)',start)]
  code=code.replace('__VENDOR_STATE_REFRESH__',refresh)
  if not a.baseline:
   choice_start=client.index(' local function choice(text,callback)')

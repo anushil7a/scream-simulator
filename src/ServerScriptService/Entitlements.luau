@@ -9,7 +9,7 @@ local owned={}
 local testOwned={}
 local refreshIdentity={}
 local attributePasses={"Encore","Afterimage","CityGlow","SignalDeck","CityCrest","PulseFrame","RouteLights","HarborBadge","SprintRibbon",
- "PremiumBeam","DoubleXP","Loadouts","Finishers","AuraCollection","DoubleSpeed","EchoBoard"}
+ "PremiumBeam","DoubleXP","Loadouts","Finishers","AuraCollection","DoubleSpeed","EchoBoard","VoiceMastery"}
 -- Removal may precede Parent becoming nil; queued refreshes must stay invalid.
 local departed=setmetatable({},{__mode="k"})
 -- A private playtest changes effective benefits only. Marketplace replies
@@ -67,7 +67,7 @@ function Entitlements.Refresh(player)
    if key=="DoubleXP" and passId then identity.canSpendXP=not value end
    if key=="CityGlow" and passId then identity.noCityGlow=not value end
    if key=="AuraCollection" and passId then identity.noAuraCollection=not value end
-   if (key=="DoubleSpeed" or key=="EchoBoard") and passId then identity[key]=not value and passId or nil end
+   if (key=="DoubleSpeed" or key=="EchoBoard" or key=="VoiceMastery") and passId then identity[key]=not value and passId or nil end
    player:SetAttribute(key.."Pass",value)
   end) then return false end
  end
@@ -99,14 +99,21 @@ function Entitlements.HasPremiumBeam(player) return not departed[player] and pla
 function Entitlements.HasDoubleXP(player) return not departed[player] and player:GetAttribute("DoubleXPPass")==true end
 function Entitlements.HasDoubleSpeed(player) return not departed[player] and player:GetAttribute("DoubleSpeedPass")==true end
 function Entitlements.HasEchoBoard(player) return not departed[player] and player:GetAttribute("EchoBoardPass")==true end
+-- Level-based access belongs to combat. It never grants pass cosmetics.
+function Entitlements.HasVoiceMastery(player) return not departed[player] and player:GetAttribute("VoiceMasteryPass")==true end
 -- Recheck against the latest completed negative for this exact offer. A failed
 -- or superseded request cannot reopen checkout for an existing owner.
-function Entitlements.CanBuyTravelPass(player,key)
+local function confirmedNonOwner(player,key)
  if passTests[player] then return false end
- if key~="DoubleSpeed" and key~="EchoBoard" then return false end
  local identity=refreshIdentity[player]
  return identity~=nil and identity[key]~=nil and identity[key]==Catalog.Get(key).id
   and player:GetAttribute(key.."Pass")==false
+end
+function Entitlements.CanBuyTravelPass(player,key)
+ return (key=="DoubleSpeed" or key=="EchoBoard") and confirmedNonOwner(player,key)
+end
+function Entitlements.CanBuyVoiceMastery(player)
+ return confirmedNonOwner(player,"VoiceMastery") and Catalog.SaleId(Catalog.Get("VoiceMastery"),Config.MovementPassId)~=nil
 end
 function Entitlements.HasLoadouts(player) return not departed[player] and player:GetAttribute("LoadoutsPass")==true end
 function Entitlements.HasFinishers(player) return not departed[player] and player:GetAttribute("FinishersPass")==true end
@@ -134,7 +141,7 @@ end
 -- Exclude retired offers, legacy bundles and consumables. Never use the
 -- replicated cosmetic flag as evidence of a server entitlement.
 for _,key in {"Spectrum","Encore","Afterimage","PremiumBeam","Movement","DoubleXP",
- "DoubleSpeed","EchoBoard","Loadouts","Finishers","AuraCollection"} do
+ "DoubleSpeed","EchoBoard","Loadouts","Finishers","AuraCollection","VoiceMastery"} do
  local actual=Entitlements["Has"..key]
  Entitlements["Has"..key]=function(player)
   return passTests[player]==true or actual(player)

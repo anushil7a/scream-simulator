@@ -14,10 +14,10 @@ local RECOVERY_WINDOW=12
 local MIN_ADMISSION_LIFETIME=120
 local RECOVERY_NOTICE="Loaded the last confirmed save. Recent progress may be missing."
 local Profiles = {}
--- Both worlds write v5 at acquisition, before mastery or journey can change.
--- A v4 server with the compatibility guard must refuse that record even on
+-- Both worlds write v6 at acquisition, before personal records can change.
+-- A guarded v4 or v5 server must refuse that record even on
 -- retries. Older unguarded builds remain unsafe serving or rollback writers.
-local CURRENT_SCHEMA=5
+local CURRENT_SCHEMA=6
 local LEVEL_CAP_SCHEMA=4
 -- Sanitize projects known data into this writer's schema. Never let an
 -- incompatible value pass through that lossy projection inside UpdateAsync.
@@ -49,12 +49,34 @@ local function wholeNumber(value, fallback, minimum, maximum)
     return math.clamp(math.floor(value), minimum, maximum)
 end
 
+-- Missing means unrecorded. Never floor a malformed time into a faster finish.
+local recordKeys={"casts","connects","damage","best","dodges","bossWins","trainerWins","pvpWins","assists",
+    "duels","duelWins","duelDraws","dashStandard","dashBoosted","precision","chain","tempo"}
+local function copyRecords(target,source)
+    for _,key in ipairs(recordKeys) do
+        local value=source[key]
+        if type(value)=="number" and value>0 and value<=1e12 and (key=="damage" or key=="best" or value%1==0) then
+            target[key]=value
+        end
+    end
+    if (target.connects or 0)>(target.casts or 0) then target.connects=nil end
+    if (target.best or 0)>(target.damage or 0) then target.best=nil end
+    local duels=target.duels or 0
+    if (target.duelWins or 0)>duels then target.duelWins=nil end
+    if (target.duelDraws or 0)>duels then target.duelDraws=nil end
+    if (target.duelWins or 0)+(target.duelDraws or 0)>duels then
+        -- Both plausible alone, no evidence which result to keep.
+        target.duelWins,target.duelDraws=nil,nil
+    end
+end
+
 function Profiles.Default()
-    return {schemaVersion=CURRENT_SCHEMA,styleKit=Config.StyleKit.Normalize(nil),amplifierOwned=false,amplifierEquipped=false,megaphoneOwned=false,megaphoneEquipped=false,achievements={},availableQuests={},coins=0,level=1,xp=0,sound="TinyAah",aura="Gold",quests={},combatChallenges={},settings={volume=0.55,reducedShake=false}}
+    return {schemaVersion=CURRENT_SCHEMA,records={},styleKit=Config.StyleKit.Normalize(nil),amplifierOwned=false,amplifierEquipped=false,megaphoneOwned=false,megaphoneEquipped=false,achievements={},availableQuests={},coins=0,level=1,xp=0,sound="TinyAah",aura="Gold",quests={},combatChallenges={},settings={volume=0.55,reducedShake=false}}
 end
 function Profiles.Sanitize(raw)
     local data=Profiles.Default()
     if type(raw)~="table" then return data end
+    if raw.schemaVersion==6 and type(raw.records)=="table" then copyRecords(data.records,raw.records) end
     -- Archive pre-cap progress once; never apply it to active level-100 combat.
     local preCap=raw.schemaVersion==nil or (type(raw.schemaVersion)=="number" and raw.schemaVersion<LEVEL_CAP_SCHEMA)
     local legacy=type(raw.legacyProgress)=="table" and raw.legacyProgress or preCap and raw or nil

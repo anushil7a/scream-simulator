@@ -357,6 +357,8 @@ local root={}
 local character={FindFirstChild=function() return root end,GetAttribute=function() return nil end}
 local p={Character=character,GetAttribute=function() return nil end}
 local academy={TrainingRules={WarningTimeOpen=function() return false end}}
+local gameplayAudio={}
+local function playGameplayCue()error("Zone samples must not play trainer sounds")end
 local workspace={GetServerTimeNow=function() return 0 end}
 function academy.updateStrikeClock(boss) assert(boss==nil, "Unexpected boss in zone-only check") end
 function academy.refreshZone()""" + hud + """
@@ -364,6 +366,7 @@ end
 for _,sample in ipairs({{inside,'ARENA • PvP ON'},{garden,'GARDEN • PvP ON'},
                         {v(-92,19,-40.5),'SAFE • PvP OFF'},{Layout.CafePickup,'SAFE • PvP OFF'}}) do
  root.Position=sample[1];academy.refreshZone()
+ assert(gameplayAudio.trainingThreat==false,"Zone sample ducked the game mix")
  assert(zone.Text==sample[2], 'staged HUD label changed at '..tostring(root.Position))
  assert(shade.Enabled and zone.Font==Enum.Font.GothamMedium, 'arena or safe status retained the strike style')
 end

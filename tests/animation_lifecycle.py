@@ -61,7 +61,7 @@ player_checks=r'''
 drain()
 check(rigs[initial]~=nil and initial.Character.DescendantAdded:Count()==1,'Initial rig not watched')
 local current=rigs[initial]
-local function direction(yaw)return {X=-math.sin(yaw),Z=-math.cos(yaw)}end
+local function direction(yaw)return {X=-math.sin(yaw),Y=0,Z=-math.cos(yaw)}end
 local function face(rootYaw,time)
  current.root.CFrame={LookVector=direction(rootYaw)}
  return facingOffset(current,time or 100,1/60)

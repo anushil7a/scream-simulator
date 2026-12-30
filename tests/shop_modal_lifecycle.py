@@ -62,7 +62,9 @@ local tabs={};local panel={};local title={};local subtitle={};local mapDot;local
 local devPanel={Visible=false};local data={level=1,xp=0,xpNext=100,savingAvailable=true,settings={},quests={},aura='Gold',shop={ready=true,inventory={},ends={},serverNow=100}}
 local destroyed={};local script={Destroying={Connect=function(_,fn)table.insert(destroyed,fn);return {Disconnect=function()end}end}}
 local Run={Heartbeat={Wait=function()coroutine.yield()end}}
-local oldGet=game.GetService;function game:GetService(name)if name=='HttpService'then return {JSONEncode=function()return 'stable'end}end;return oldGet(self,name)end
+local oldGet=game.GetService;function game:GetService(name)if name=='HttpService'then return {JSONEncode=function(_,fields)
+ return tostring(fields.mastery)..':'..tostring(fields.canBuyMastery)..':'..tostring(fields.masteryLevel)
+end}end;return oldGet(self,name)end
 local function cancelCapture()end;local function setSprint()end;local mic={Calibrate=function()end};local sustainedControl=nil
 local function closeConversation()end
 local openMicSetup;local micSetupOpen=false;local micPanel={Visible=false}
@@ -246,6 +248,10 @@ f.jumpBetweenSections=function(mode)
  return scroll,after==(mode=="unrelated" and tabs.Shop or down)
 end
 f.addSavedBoost=function()data.shop.inventory.xp=1 end
+f.masteryKey=function(level,owns,canBuy)
+ data.level=level;data.shop.voiceMasteryPass=owns;data.shop.canBuyVoiceMastery=canBuy
+ return menuKey()
+end
 f.tick=function()ShopUI.Tick()end
 f.flushScroll=function()for _,job in ipairs(f.jobs)do if #job.args==0 and coroutine.status(job.co)=='suspended'then assert(coroutine.resume(job.co))end end end
 f.priceJobs=function()local out={};for _,job in ipairs(f.jobs)do if #job.args>0 then table.insert(out,job)end end;return out end
@@ -256,6 +262,13 @@ end
  register=registration_start(c)
  return setup+shop+tailSetup+context+owner+'\n'+state+'\n'+open_helper+'\nmodal.Visible=true;(function() '+x+' end)();check(not modal.Visible,"Early X close failed")\n'+key+toggle+'\n'+head+renderbody+tail+'\n'+input_setup+c[c.index('connectClient(UIS.InputBegan,function(input,processed)'):c.index('connectClient(UIS.InputEnded,function(input)')]+'\n'+c[register:c.index('\nlocal conversationNPC',register)]+'\n'+finish
 checks=r'''
+do
+ local f=fixture();f.tab("Shop")
+ local locked=f.masteryKey(49,false,true)
+ check(locked~=f.masteryKey(49,true,true),"Mastery purchase did not invalidate the shop")
+ check(locked~=f.masteryKey(49,false,false),"Mastery eligibility did not invalidate the shop")
+ check(locked~=f.masteryKey(50,false,true),"Level 50 did not invalidate the shop")
+end
 for _,route in ipairs({'closeX','toggle','keyB','sameTab','closeConversation','destroy'})do
  local f=fixture();f.tab('Shop');check(#f.stats().views==4,'Opening did not render Shop')
  f.blockedKeys();check(f.modal.Visible,'Processed/menu/typing B closed modal')
@@ -410,7 +423,7 @@ else:
    ('elseif academy.starterGearReady then toggleTab("Style",true)','elseif academy.starterGearReady then toggleTab("Home",true)','Gear Ready lost priority over Home or restored Store'),
    (callback_guard, 'if clientDestroyed or not modal.Visible then return end; selected=name;render()', 'Visible selected tab did not close: Screams'),
    (callback_guard, 'if clientDestroyed or not modal.Visible then return end; if selected~=name then toggleTab(name) end','Visible selected tab did not close: Screams'),
-   ('   GuiService.SelectedObject=tabs[selected]\n','',
+   ('   GuiService.SelectedObject=academy.compactMenu and selected~="Rewards" and academy.homeButton or tabs[selected]\n','',
     'Redrawing a focused card jumped to a different tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Map"','Gear purchase redraw lost the selected item'),
    ('selected=="Settings" or selected=="Shop" or selected=="Map"','selected=="Settings" or selected=="Map"','Store redraw lost the selected Boosts action'),
@@ -418,7 +431,7 @@ else:
    ('replacement.Selectable=true','do end','Store redraw lost or clipped the reading focus: BoostCoins quoted'),
    ('replacement=replacement.Parent','do end','Store redraw lost or clipped the reading focus: BuyMovement'),
    (' or sameQuestGuide','', 'Quest guide focus: same -> tab'),
-   ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel")','true', 'Quest guide focus: claim -> action'),
+   ('(string.sub(focused.Name,1,6)=="Guide_" or focused.Name=="WorldTravel"\n    or focused.Name=="CreditHelp" or string.sub(focused.Name,-4)=="Duel")','true', 'Quest guide focus: claim -> action'),
    (' or focused.Name=="WorldTravel"','', 'World travel focus: Quests / same -> tab'),
    ('or selected=="Map" or selected=="Style"','or selected=="Style"','World travel focus: Map / same -> tab'),
    ('or selected=="Screams" or selected=="Quests" or (selected=="Map"', 'or selected=="Quests" or (selected=="Map"', 'Beam resize lost the visible sound action'),

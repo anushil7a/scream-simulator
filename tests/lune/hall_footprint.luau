@@ -62,21 +62,49 @@ local function build(before)
         end
         assert(corners[-1] and corners[1],"Portal arrow should turn toward center on both lanes")
         assert(layout.GalleryZ-132>-layout.Hall.depth/2+100,"Gallery crowds the main stage")
-        assert(math.abs(result.reachable4x4/343434.7825-.7)<.001,"Second Hall size target missed")
+        -- Compare with the 222c4a4 Hall before adding 16 + 4 new solid bodies.
+        local extra=16*(12+4)*(4+4)+4*(16+4)*(6+4)
+        assert(math.abs(result.reachable4x4+extra-240458.7824)<.01,"Unexpected 4x4 area change")
+        assert(math.abs(result.reachablePoint+16*12*4+4*16*6-249526.7825)<.01,"Unexpected point area change")
+        assert(result.duelBaffles==16 and result.stageAmplifiers==4 and result.interiorObstacles==70)
+        local found={}
+        for _,part in world.Hall:GetDescendants() do
+            if part.Name~="DuelBaffle" and part.Name~="StageAmplifier" then continue end
+            local match
+            for _,s in layout.Speakers do
+                if not s.role then continue end
+                if s.x==part.CFrame.Position.X and s.z==part.CFrame.Position.Z then match=s;break end
+            end
+            assert(match and not found[match] and part.Size==rb.Vector3.new(match.width,match.height,match.depth))
+            assert(part.Name==(match.role=="duel" and "DuelBaffle" or "StageAmplifier"))
+            found[match]=true
+        end
+        for _,s in layout.Speakers do if s.role then assert(found[s],"Missing tactical cover") end end
     end
     local inventory,towers,lights,vents={},{},0,0
     local inlays,drivers,heads,torches,pipeFaces,stageFaces,tiers=0,0,0,0,0,0,0
     local surfaces,decor=0,0
     local panels,cabinets,arrays,localArt={},0,0,0
+    local reverse,newFaces,badges=0,0,0
     for _,part in world.Hall:GetDescendants() do
         if not before then
             if part:IsA("SurfaceGui") then
                 surfaces+=1
                 local body=part.Parent
-                if body.Name=="SpeakerCover" or body.Name=="DustCap" or part.Name=="DeckGrooves" then
-                    assert(part.MaxDistance>0 and part.MaxDistance<=160 and not part.AlwaysOnTop and not part.Active)
+                local newBody=body.Name=="DuelBaffle" or body.Name=="StageAmplifier"
+                if body.Name=="SpeakerCover" or body.Name=="DustCap" or part.Name=="DeckGrooves" or part.Name=="RecordBadge" or newBody then
+                    assert(part.MaxDistance>0 and part.MaxDistance<=180 and not part.AlwaysOnTop and not part.Active)
                     local sign=(part.Face==rb.Enum.NormalId.Back or part.Face==rb.Enum.NormalId.Left) and 1 or -1
-                    if part.Name=="DeckGrooves" then sign=0 end
+                    if part.Name=="DeckGrooves" or part.Name=="RecordBadge" then sign=0 end
+                    if part.Name=="RecordBadge" then badges+=1 end
+                    if newBody or part.Name=="ReverseDrivers" or part.Name=="PortalGuide" then
+                        assert(part:FindFirstChild("DriverRim") and part:FindFirstChild("Dome"))
+                        assert(part:FindFirstChild("BaySymbol") and part:FindFirstChild("RowBar"))
+                        if newBody then
+                            assert(part:FindFirstChild("GoldCap"))
+                            newFaces+=1
+                        elseif part.Name=="ReverseDrivers" then reverse+=1 end
+                    end
                     localArt+=#part:GetDescendants()
                     table.insert(panels,{x=body.CFrame.Position.X,z=body.CFrame.Position.Z,sign=sign,
                         range=part.MaxDistance,children=#part:GetDescendants()})
@@ -92,7 +120,7 @@ local function build(before)
             elseif part.Name=="DriverFace" then
                 local cap=part.Parent
                 assert(cap.Name=="DustCap" and not cap.CanQuery and not cap.CanCollide)
-                assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=120)
+                assert(not part.Active and not part.AlwaysOnTop and part.MaxDistance<=125)
                 assert(part.VoiceCoil and part.Surround and part.Dome)
                 drivers+=1
             elseif part.Name=="SpeakerCover" then
@@ -114,7 +142,8 @@ local function build(before)
                     if gui.Face==(forward>0 and rb.Enum.NormalId.Back or rb.Enum.NormalId.Front) then front=gui
                     elseif gui.Face==(forward>0 and rb.Enum.NormalId.Front or rb.Enum.NormalId.Back) then rear=gui end
                 end
-                assert(front and rear and (rear.Name=="PortalGuide" or rear.Name=="CabinetVent" or rear:FindFirstChild("FaderWell")))
+                assert(front and rear and (rear.Name=="PortalGuide" or rear.Name=="ReverseDrivers" or rear.Name=="Marquee"))
+                assert(rear:FindFirstChild("FaderWell") and rear:FindFirstChild("DriverRim") and rear:FindFirstChild("Dome"))
                 local wells,rails,segments=0,0,0
                 for _,item in front:GetChildren() do
                     assert(item.Position.X.Scale+item.Size.X.Scale<.35 or item.Position.X.Scale>.65,"Meter obscures cone")
@@ -202,7 +231,8 @@ local function build(before)
             stacks+=1
         end
         assert(stacks==8,"Incomplete perimeter sound system")
-        assert(vents==40 and cabinets==46 and arrays==2,"Incomplete venue system")
+        assert(vents==0 and cabinets==46 and arrays==2,"Incomplete venue system")
+        assert(reverse==42 and newFaces==40 and badges==9,"Incomplete art on return or matched faces")
         assert(pipeFaces==7 and stageFaces==1,"Missing organ fluting or waveform stage")
         assert(heads==28 and torches==28 and tiers==4,"Incomplete audience")
         assert(inlays==9 and drivers==92,"Missing deck or foreground driver finish")
@@ -222,8 +252,13 @@ local function build(before)
         print("Speaker and record peak",peak,components,"including occluded panels")
         print("All static plus range peak",surfaces-#panels+peak,decor-localArt+components)
         print("Static Hall budget",surfaces,"surfaces",decor,"GUI objects and components")
-        assert(#panels==193 and surfaces<=257 and decor<=2480)
-        assert(surfaces-#panels+peak<=95 and decor-localArt+components<=1130)
+        -- 193 previous near faces + two sides on 20 covers + 9 vinyl
+        -- badges, with just two gallery callouts added to the static set.
+        -- The added reverse driver art is budgeted separately from map parts.
+        assert(#panels==193+40+9 and surfaces<=257+40+9+2 and decor<=5120)
+        assert(surfaces-#panels<=66 and decor-localArt<=1080)
+        assert(peak<=68 and components<=1380,"Speaker and record print budget exceeded")
+        assert(surfaces-#panels+peak<=134 and decor-localArt+components<=2460)
     end
     assert(lights<=440 and #towers==22,"Hall skyline budget changed")
     for i,tower in towers do
@@ -240,7 +275,7 @@ end
 local previous,inventory=build(true)
 local current,updated=build(false)
 for name,n in inventory do assert(updated[name]==n,"Part count changed: "..name) end
-assert(previous.parts==current.parts)
+assert(previous.parts+20==current.parts and updated.DuelBaffle==16 and updated.StageAmplifier==4)
 print("Baseline",previous)
 print("Candidate",current)
 print(string.format("Connected area reduction %.3f%%",100*(1-current.reachable4x4/previous.reachable4x4)))

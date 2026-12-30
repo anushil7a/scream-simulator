@@ -307,7 +307,7 @@ width=600
 renderRules()
 local join=academy.homeButton.NextSelectionDown
 check(join.Name=="FindDuel" and join.NextSelectionRight.Name=="WorldTravel" and join.NextSelectionRight.NextSelectionLeft==join,"Horizontal dual action focus")
-for _,blocker in {"Mic and voice access needed","Return to cyan spawn","Wait for combat to clear"} do
+for _,blocker in {"Mic or Voice Mastery needed","Return to cyan spawn","Wait for combat to clear"} do
  data.hallDuelBlocker=blocker
  renderRules()
  check(live.Interactable==false and not live.Selectable and printed[#printed]==blocker,"Missing first duel blocker")

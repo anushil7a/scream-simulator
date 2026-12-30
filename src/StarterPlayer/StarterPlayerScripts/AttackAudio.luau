@@ -175,9 +175,9 @@ function Audio.new()
  -- envelope, including its impact hold. No additional sources or polling.
  local step=mix.Step
  local lastCut=0
- function mix:Step(now,dt,voiceActive,calibrating,threat)
+ function mix:Step(now,dt,voiceActive,calibrating,threat,holdActive)
   if self.destroyed then return end
-  step(self,now,dt,voiceActive,calibrating,threat)
+  step(self,now,dt,voiceActive,calibrating,threat,holdActive)
   local cut=1-(self.warningGain or 1)
   if math.abs(cut-lastCut)>.005 or cut==0 and lastCut~=0 then
    eq.MidGain=-3-4*cut

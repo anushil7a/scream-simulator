@@ -223,7 +223,7 @@ if __name__=='__main__':
    ('sustained player wiring','p~=ctx.player and sameCombatMode(sessions[ctx.player],ts) and','p~=ctx.player and','Actual target predicate allows mixed PvP'),
    ('legacy player wiring','target~=p and sameCombatMode(s,ts) and','target~=p and','Actual target predicate allows mixed PvP'),
    ('sustained bot wiring','canDamageBots(sessions[ctx.player]) and bot.alive','bot.alive','Actual NPC predicate allows test damage'),
-   ('hold target scope','and (not ctx.holdPvE or bot.training)','', 'Hold hit a resident'),
+   ('hold target scope','and (not ctx.holdPvE or ctx.voiceMastery or bot.training)','', 'Hold hit a resident'),
    ('legacy bot wiring','canDamageBots(s) and bot.alive','bot.alive','Actual NPC predicate allows test damage'),
    ('ResetBots guard','if command=="ResetBots" and not localFixture then','if false then','Rejected ResetBots froze real save'),
    ('first entry cancellation','cancelSustained(p,s,os.clock());VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0);s.credit={}','','Test transition retained attack')])

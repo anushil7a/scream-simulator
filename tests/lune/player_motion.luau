@@ -33,6 +33,7 @@ local function exercise(r15,upgraded,fps)
  local attrs={BossReducedEffects=false}
  local human={Health=100,FloorMaterial=rb.Enum.Material.Concrete,Parent=true}
  local root={Parent=true,CFrame=C.identity,Position=V.zero,AssemblyLinearVelocity=V.zero}
+ function root:GetAttribute(k)return self[k] end
  function human:GetState()return rb.Enum.HumanoidStateType.Freefall end
  local rig={Humanoid=human,HumanoidRootPart=root,DescendantAdded=event(),Parent=true}
  function rig:SetAttribute(k,v)self[k]=v end
@@ -43,7 +44,7 @@ local function exercise(r15,upgraded,fps)
  local players={LocalPlayer=player,PlayerAdded=event(),PlayerRemoving=event()}
  function players:GetPlayers()return {player} end
  function players:GetPlayerByUserId(id)return id==9 and player end
- local run={PreAnimation=event(),PreSimulation=event()}
+ local run={PreAnimation=event(),PreSimulation=event(),PostSimulation=event()}
  local effect=event()
  local replicated={}
  function replicated:WaitForChild(k)
@@ -103,7 +104,7 @@ local function exercise(r15,upgraded,fps)
   return j.C0*j.Transform*j.C0:Inverse()
  end
  local function arm(side)return offset(side..(r15 and "" or " ").."Shoulder") end
- local competitor,previousSwing
+ local competitor,previousSwing,defaultLaunch
  local function tick(seconds)
   for _=1,math.max(1,math.round(seconds*fps)) do
    now+=dt
@@ -113,9 +114,11 @@ local function exercise(r15,upgraded,fps)
     local expected=hand and previousSwing or C.identity
     check(distance(expected,j.Transform)<.003,"Pose leaked to Animator frame at "..j.Name)
     j.Transform=hand and competitor or C.identity
+    if defaultLaunch and (j.Name=="Root" or j.Name=="RootJoint") then j.Transform=defaultLaunch end
    end
    previousSwing=competitor
    run.PreSimulation:fire(dt)
+   run.PostSimulation:fire(dt)
   end
  end
  local function neutral()
@@ -295,6 +298,103 @@ local function exercise(r15,upgraded,fps)
  check(distance(arm("Left"),C.identity)>.06,"No landing follow-through")
  tick(.7)
  neutral()
+ -- Direction follows local *velocity*, including another player's rig;
+ -- these cases do not have keyboard events or Humanoid.MoveDirection.
+ do
+  local core=r15 and "Waist" or "RootJoint"
+  local pivot=r15 and "Root" or "RootJoint"
+  local pelvis=r15 and "RightHip" or "Right Hip"
+  local function travel(v,duration)
+   root.AssemblyLinearVelocity=v
+   tick(duration)
+   return offset(core)
+  end
+  local forward,back=V.new(0,0,-16),V.new(0,0,16)
+  local launch=travel(forward,.15)
+  local steady=travel(forward,.62)
+  check(launch.UpVector.Z<steady.UpVector.Z-.006,"Start lacked momentum")
+  check(steady.UpVector.Z<-.028 and travel(back,.55).UpVector.Z>.028,"Backpedal used a forward run")
+  local left=travel(V.new(-16,0,0),.53)
+  local right=travel(V.new(16,0,0),.53)
+  check(left.UpVector.X<-.035 and right.UpVector.X>.035,"Strafe lean did not mirror")
+  local footStart=offset(pelvis)
+  tick(.21)
+  check(distance(footStart,offset(pelvis))>.026,"Side step stayed planted")
+  travel(forward,.55)
+  local bend=0
+  for i=1,math.round(.20*fps) do
+   root.CFrame=C.Angles(0,-i*dt*5,0)
+   local turn=travel(root.CFrame.LookVector*16,dt)
+   bend=math.max(bend,turn.UpVector.X)
+  end
+  check(bend>.037,"Turning at constant speed lost the bank")
+  travel(root.CFrame.LookVector*16,.5)
+  check(math.abs(offset(core).UpVector.X)<.026,"Turn did not settle")
+  travel(V.zero,.083)
+  check(distance(C.identity,arm("Left"))>.05,"Stop snapped to rest")
+  root.CFrame=C.identity
+  tick(.77);neutral()
+
+  config.DodgeDuration=.6
+  local burst={}
+  for _,direction in {{0,1},{0,-1},{-1,0},{1,0}} do
+   attrs.DodgeSide,attrs.DodgeForward=direction[1],direction[2]
+   attrs.DodgeStarted=now;attrs.DodgeEnds=now+.6
+   tick(.23)
+   local shift=offset(pivot)
+   check(shift.UpVector.Y>.82,"Burst became a roll")
+   check(shift.Position.X*direction[1]-shift.Position.Z*direction[2]>.1,"Burst traveled against intent")
+   table.insert(burst,arm("Left"))
+   tick(.46);neutral()
+  end
+  check(distance(burst[1],burst[2])>1 and distance(burst[3],burst[4])>1,"Bursts share a silhouette")
+  attrs.DodgeStarted,attrs.DodgeEnds,attrs.DodgeSide,attrs.DodgeForward=nil,nil,nil,nil
+
+  human.FloorMaterial=rb.Enum.Material.Air
+  travel(V.new(0,38,0),.09)
+  local launchArm=arm("Left")
+  travel(V.zero,.155)
+  check(distance(launchArm,arm("Left"))>.15,"Takeoff and float have the same arms")
+  local floating=offset(pelvis)
+  attrs.ExtraJumpAt=now
+  travel(V.zero,.09)
+  check(distance(offset(pelvis),floating)<.2,"Rejected grant played a local kick")
+  root.ExtraJumpAt=now
+  travel(V.new(0,35,0),.10)
+  local kicked=offset(pelvis)
+  check(distance(kicked,floating)>.58,"Server extra jump did not switch leg lead")
+  tick(.42)
+  check(distance(offset(pelvis),kicked)>.70,"Extra jump persisted past its beat")
+  travel(V.new(0,-42,0),.14)
+  human.FloorMaterial=rb.Enum.Material.Concrete
+  local catch=travel(V.zero,.09)
+  check(catch.UpVector.Z<-.09,"Hard landing lacks weight")
+  tick(.68);neutral()
+  human.FloorMaterial=rb.Enum.Material.Air
+  travel(V.new(0,35,0),.1)
+  check(distance(offset(pelvis),kicked)>.54,"Old extra jump replayed")
+  human.FloorMaterial=rb.Enum.Material.Concrete
+  travel(V.zero,.72);neutral()
+  -- Streamed-out ground on a remote rig must not freeze a runner at apex.
+  players.LocalPlayer={GetAttribute=function()return false end}
+  human.FloorMaterial=rb.Enum.Material.Air
+  attrs.Sprinting=true
+  travel(V.new(0,0,-35),.68)
+  check(rig.SprintAnimationBlend>.94 and offset(core).UpVector.Z<-.055,"Observer never recovered stride")
+  players.LocalPlayer=player
+  attrs.Sprinting=false
+  human.FloorMaterial=rb.Enum.Material.Concrete
+  travel(V.zero,.84);neutral()
+  attrs.SustainedActive=true;tick(.45);attrs.SustainedActive=false
+  tick(2)
+  local recovery=offset(core)
+  tick(.35)
+  check(distance(recovery,offset(core))>.012,"Post-cast breathing frozen")
+  tick(3)
+  check(math.abs(offset("Neck").LookVector.X)>.1,"Settled avatar never looks around")
+  attrs.BossReducedEffects=true;tick(.1);neutral()
+  attrs.BossReducedEffects=false
+ end
  root.Size=V.new(2,2,1)
  human.HipHeight=r15 and 2 or 0
  human.RigType=r15 and rb.Enum.HumanoidRigType.R15 or rb.Enum.HumanoidRigType.R6
@@ -319,7 +419,7 @@ local function exercise(r15,upgraded,fps)
   above(-3)
   low=math.min(low,boardModel.frame.Y);high=math.max(high,boardModel.frame.Y)
   local lift=offset(r15 and "Root" or "RootJoint").Position.Y
-  check(math.abs(lift-(3+boardModel.frame.Y+.10))<.002,"Deck bob detached the rider")
+  check(math.abs(lift-(3+boardModel.frame.Y+.145))<.002,"Deck bob detached the rider")
  end
  check(high-low>.053,"Straight travel lost the hover cycle")
  local straightArm=arm("Left")
@@ -397,7 +497,60 @@ local function exercise(r15,upgraded,fps)
  tick(.1)
  check(boardModel.removed,"Dismount left board behind")
  neutral()
+ -- Echo Board follow-through is cosmetic. Simulate the server ending
+ -- a ride as the feet leave the ground and retaining no ride privilege.
+ attrs.EchoBoardRiding=true
+ root.AssemblyLinearVelocity=V.new(0,0,-70)
+ tick(dt)
+ check(panels[23].LocalTransparencyModifier>.98 and not wake[3].Enabled,"Instant mount or early wake")
+ tick(.105)
+ check(boardModel.frame.LookVector.Y>.05 and panels[23].LocalTransparencyModifier<.75,"Mount did not lift and resolve")
+ tick(.28)
+ check(panels[23].LocalTransparencyModifier==0 and wake[3].Enabled,"Mount did not settle")
+ local cruise=arm("Left")
+ local hopBoard=boardModel
+ rig.MicroSpeakerAccessory={}
+ attrs.EchoBoardRiding=false
+ human.FloorMaterial=rb.Enum.Material.Air
+ root.AssemblyLinearVelocity=V.new(0,46,-70)
+ defaultLaunch=C.new(.07,-.83,.1)
+ tick(.22)
+ defaultLaunch=nil
+ local pelvisAtLaunch=offset(r15 and "Root" or "RootJoint").Position
+ check(math.abs(pelvisAtLaunch.Y-(3+boardModel.frame.Y+.145))<.002 and math.abs(pelvisAtLaunch.X)<.002,"Avatar jump drove boots through deck")
+ check(boardModel==hopBoard and not hopBoard.removed and #panels==44,"Trick changed deck identity")
+ check(math.abs(boardModel.frame.LookVector.X)>.40 and boardModel.frame.LookVector.Y>.09,"Missed airborne snap")
+ local pre=root.CFrame
+ local attached=pre:ToObjectSpace(boardModel.frame)
+ root.CFrame=pre*C.new(.5,-.82,-1.4)*C.Angles(0,.16,0)
+ run.PostSimulation:fire(dt)
+ local after=root.CFrame:ToObjectSpace(boardModel.frame)
+ check((after.Position-attached.Position).Magnitude<.001 and distance(after,attached)<.001,"Deck trailed the feet during physics")
+ root.CFrame=pre
+ run.PostSimulation:fire(dt)
+ check(distance(arm("Left"),cruise)>.35 and distance(arm("Right"),carried)<.004,"Trick hand or gear conflict")
+ root.AssemblyLinearVelocity=V.new(0,-28,-70)
+ tick(.25)
+ check(math.abs(boardModel.frame.LookVector.X)<.04,"Did not square deck before landing")
+ human.FloorMaterial=rb.Enum.Material.Concrete
+ root.AssemblyLinearVelocity=V.new(0,0,-70)
+ tick(.10)
+ check(not hopBoard.removed and boardModel.frame.LookVector.Y<-.022,"Touchdown lost weight")
+ if r15 then check(distance(offset("LeftKnee"),C.identity)>.48,"Touchdown knee too stiff") end
+ check(distance(arm("Right"),carried)<.004,"Landing displaced gear")
+ rig.MicroSpeakerAccessory=nil
+ root.AssemblyLinearVelocity=V.zero
+ tick(.25)
+ check(hopBoard.removed and not wake[3].Enabled and wake[3].cleared,"Landing left a wake or deck")
+ attrs.EchoBoardRiding=true;tick(.3)
+ attrs.EchoBoardRiding=false;tick(.10)
+ check(not boardModel.removed and panels[45].LocalTransparencyModifier>.3,"Manual dismount snapped")
+ tick(.14);check(boardModel.removed,"Manual dismount lingered")
+ attrs.EchoBoardRiding=true;tick(.3)
+ attrs.EchoBoardRiding=false
  attrs.SustainedActive=true
+ tick(dt)
+ check(boardModel.removed and wake[7].cleared,"Combat lost priority to board recovery")
  tick(.2)
  script.Destroying:fire()
  neutral()

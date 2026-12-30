@@ -19,13 +19,18 @@ local function clearFacing(rig)
  resetTravel(rig)
  rig.beamMode=nil;rig.beamUntil=nil;rig.beamYaw=nil;rig.displayYaw=nil;rig.relativeYaw=nil
 end
-local function resetAction(rig)
+local function resetAction(rig,keepStride)
  clearFacing(rig)
  rig.charge=0;rig.blend=0;rig.airborne=false;rig.landing=0
+ rig.effort=nil;rig.elevation=nil;rig.sightPitch=nil
  rig.wasSustained=false;rig.sustainedStart=nil;rig.sustainedEnd=nil
  rig.plant=nil;rig.handoff=nil
  rig.airBlend=0;rig.jumpPitch=0;rig.drop=0;rig.impact=0
  rig.restSince=nil;rig.strideResume=nil
+ rig.liftAt=nil;rig.extraAt=nil
+ if not keepStride then
+  rig.locomotion=nil;rig.exertionAt=nil
+ end
 end
 local function ease(t)
  t=math.clamp(t,0,1)
@@ -56,21 +61,81 @@ end
 
 -- Wait until the player has actually settled before adding a breath. Its
 -- slow weight shift is separate from the fast rhythm of exertion.
+-- R6 has no waist. Limit the torso contribution there, since turning the
+-- chest also moves both legs. Offsets stay in joint space on either rig.
+local function chest(rig,pose,pitch,yaw,roll)
+ if rig.joints.Waist and rig.joints.Waist.Parent then
+  pose("Waist",CFrame.Angles(pitch,yaw,roll))
+ elseif rig.rootJoint then
+  pose(rig.rootJoint,CFrame.Angles(pitch*.57,yaw*.42,roll*.63))
+ end
+end
 local function rest(rig,pose,now,equipped)
  rig.restSince=rig.restSince or now
  local t=now-rig.restSince-1
  if t<=0 then return end
  local mix=ease(t/.56)
- local inhale=math.sin(t*2.35)*mix
- local sway=math.sin(t*1.04)*mix
- local shoulder=CFrame.Angles(.064*inhale,.045*sway,-.04*inhale)
+ local seed=rig.idleSeed or 0
+ local winded=math.clamp(1-(now-(rig.exertionAt or -10))/5,0,1)
+ local inhale=(math.sin(t*2.35+seed)+.88*winded*math.sin(t*5.1))*mix
+ local sway=math.sin(t*1.04+seed)*mix
+ -- Settle onto alternating supporting feet. Eyes lead a brief look over
+ -- the shoulder, the ribcage follows and the raised wrist relaxes last.
+ local beat=(t+seed*2)%12
+ local look=ease((beat-3.2)/.42)*(1-ease((beat-4.4)/.78))
+ local loosen=ease((beat-8.1)/.7)*(1-ease((beat-9.2)/.64))
+ local glance=(look-.64*loosen)*mix*(1-winded)
+ local settle=loosen*mix
+ local shoulder=CFrame.Angles(.073*inhale+.17*settle,.045*sway,-.04*inhale-.105*settle)
  pose("Left Shoulder",shoulder);pose("LeftShoulder",shoulder)
+ pose("LeftElbow",CFrame.Angles(.27*settle+.09*mix*winded,0,0))
+ pose("LeftWrist",CFrame.Angles(-.12*settle,0,-.12*settle))
  if not equipped then
   local right=CFrame.Angles(-.052*inhale,.023*sway,.039*inhale)
   pose("Right Shoulder",right);pose("RightShoulder",right)
  end
- pose("Waist",CFrame.Angles(.032*inhale,.046*sway,.023*sway))
- pose("Neck",CFrame.Angles(-.022*inhale,-.032*sway,-.021*sway))
+ chest(rig,pose,.043*inhale-.08*winded*mix,.055*sway+.078*glance,.039*sway)
+ pose("Neck",CFrame.Angles(-.026*inhale+.042*winded*mix,.23*glance-.032*sway,-.029*sway))
+ pose("LeftKnee",CFrame.Angles(-.058*math.max(0,sway),0,0))
+ pose("RightKnee",CFrame.Angles(-.058*math.max(0,-sway),0,0))
+end
+
+-- Resolve velocity in the character's axes, never the camera or local
+-- input. The observer therefore sees the same backpedal and cross-step.
+-- Direction and speed have different time constants: shoulders trail a
+-- cut, while a braking foot reaches ahead of the stopping torso.
+local function footwork(rig,v,speed,dt)
+ local m=rig.locomotion
+ if not m then
+  m={forward=1,side=0,speed=0,brake=0,lean=0,bank=0}
+  rig.locomotion=m
+ end
+ local blend=1-math.exp(-dt*15)
+ local projected=rig.root.CFrame:VectorToObjectSpace(Vector3.new(v.X,0,v.Z))
+ local front,side=m.forward,m.side
+ local heading=rig.root.CFrame.LookVector
+ local bend=0
+ if speed>.6 then
+  local length=math.max(.01,math.sqrt(projected.X^2+projected.Z^2))
+  front,side=-projected.Z/length,projected.X/length
+  local cross=side*m.forward-front*m.side
+  if m.heading then cross+=(m.heading.X*heading.Z-m.heading.Z*heading.X)/math.max(.1,dt*9) end
+  bend=math.clamp(cross,-1,1)*math.min(1,m.speed/11)
+ end
+ local change=math.clamp((speed-m.speed)/16,-1,1)
+ m.speed+=(math.min(70,speed)-m.speed)*(1-math.exp(-dt*10))
+ m.lean+=(change-m.lean)*blend
+ m.brake+=(math.max(0,-change)-m.brake)*blend
+ m.bank+=(bend-m.bank)*blend
+ m.heading=heading
+ if not m.started and speed>.6 then
+  m.forward,m.side,m.started=front,side,true
+ else
+  m.forward+=(front-m.forward)*blend
+  m.side+=(side-m.side)*blend
+ end
+ if m.speed<.3 then m.started=false end
+ return m
 end
 
 -- Advance the same gait phase across a dodge. The step gets shorter as
@@ -83,33 +148,90 @@ local function stride(rig,pose,dt,speed,weight,free,equipped)
  local contact=math.cos(rig.phase)
  -- A quicker heel return and a delayed forearm swing break up the
  -- straight-arm pendulum without driving feet independently of Animate.
- local step=(swing*.26+.032*math.sin(3*rig.phase))*weight
+ local m=rig.locomotion
+ local side,forward=m and m.side or 0,m and m.forward or 1
+ local drive,turn=m and m.lean or 0,m and m.bank or 0
+ local brake=m and m.brake or 0
+ local reverse=math.max(0,-forward)
+ local step=(swing*.31+.042*math.sin(3*rig.phase))*weight
  local elbow=.16*swing-.082*contact
- local arm=step*free
- local left=CFrame.Angles(arm,0,-.11*weight*free)
+ local arm=(step*forward+.09*side*contact*weight)*free
+ local balance=(.11+.16*math.abs(side)+.13*brake)*weight*free
+ local guard=(.28*reverse+.17*brake)*weight*free
+ local left=CFrame.Angles(arm+guard,-.14*side*weight*free,-balance)
  pose("Left Shoulder",left);pose("LeftShoulder",left)
  pose("LeftElbow",CFrame.Angles((.43+elbow)*weight*free,0,0))
  if not equipped then
-  local right=CFrame.Angles(-arm,0,.11*weight*free)
+  local right=CFrame.Angles(-arm+guard,-.14*side*weight*free,balance)
   pose("Right Shoulder",right);pose("RightShoulder",right)
   pose("RightElbow",CFrame.Angles((.43-elbow)*weight*free,0,0))
  end
- local l,r=CFrame.Angles(-step,0,0),CFrame.Angles(step,0,0)
+ local plant=(.065*math.abs(side)+.14*brake)*weight
+ local reach=step*forward*(1-.34*reverse)
+ local cross=side*step
+ local l=CFrame.Angles(plant-reach,-side*.16*weight,-cross-.125*math.abs(side)*weight)
+ local r=CFrame.Angles(plant+reach,-side*.16*weight,cross+.125*math.abs(side)*weight)
  pose("Left Hip",l);pose("LeftHip",l);pose("Right Hip",r);pose("RightHip",r)
- pose("LeftKnee",CFrame.Angles(-.31*math.max(0,contact)*weight,0,0))
- pose("RightKnee",CFrame.Angles(-.31*math.max(0,-contact)*weight,0,0))
+ pose("LeftKnee",CFrame.Angles(-.36*math.max(0,contact)*weight-plant,0,0))
+ pose("RightKnee",CFrame.Angles(-.36*math.max(0,-contact)*weight-plant,0,0))
  pose("LeftAnkle",CFrame.Angles(.14*math.max(0,contact)*weight,0,0))
  pose("RightAnkle",CFrame.Angles(.14*math.max(0,-contact)*weight,0,0))
- local lean=(.145+.027*math.cos(rig.phase*2))*weight*free
- pose("Waist",CFrame.Angles(-lean,swing*.088*weight*free,contact*.033*weight*free))
- pose("Neck",CFrame.Angles(lean*.72,-swing*.065*weight*free,0))
+ local lean=((.158+.033*math.cos(rig.phase*2))*forward+.34*drive*forward+.085*math.abs(side))*weight*free
+ local bank=(contact*.043-.21*side-.33*turn)*weight*free
+ local twist=(swing*.105*forward-.12*side-.10*turn)*weight*free
+ chest(rig,pose,-lean,twist,bank)
+ pose("Neck",CFrame.Angles(lean*.72,-twist*.74,-bank*.55))
 end
 -- The server has already accepted the shot when the player draws in.
 -- Repeated pulses never reset the anticipation, sweep or breathing cycle.
-local function brace(pose,age,charge,quiet,equipped,plant,waist)
+-- Layer only above the animated expression. Restore our own values before
+-- Animator runs again so an emote or live face never inherits a fixed jaw.
+local function releaseFace(rig)
+ local face=rig.face
+ if not face or not rig.faceBase then return end
+ -- Parent can already be nil when a streamed head detaches.
+ for key,base in rig.faceBase do
+  if math.abs(face[key]-rig.faceWritten[key])<.0001 then face[key]=base end
+ end
+ table.clear(rig.faceBase)
+end
+local function expression(rig,amount,age,quiet)
+ local face=rig.face
+ if not face or not face.Parent or amount<=.002 then return end
+ if not rig.faceBase then rig.faceBase={};rig.faceWritten={} end
+ -- Keep higher existing values from facial animation. The shoulders and
+ -- chest carry the same action on static heads and classic rigs.
+ local effort=rig.effort or .68
+ local accent=quiet and 0 or (1-ease((age-.09)/.24))*.1+math.sin(age*7)*.028
+ local jaw=amount*(.52+.35*effort+accent)
+ local strain=amount*(.26+.46*effort)
+ local function blend(key,minimum)
+  local before=face[key]
+  if before<minimum then
+   rig.faceBase[key]=before
+   rig.faceWritten[key]=minimum
+   face[key]=minimum
+  end
+ end
+ blend("JawDrop",jaw)
+ blend("LeftBrowLowerer",strain)
+ blend("RightBrowLowerer",strain*.87)
+ blend("LeftCheekRaiser",strain*.6)
+ blend("RightCheekRaiser",strain*.68)
+ blend("LeftLipStretcher",strain*.54)
+ blend("RightLipStretcher",strain*.46)
+ blend("LeftLipCornerDown",strain*.91)
+ blend("RightLipCornerDown",strain*.94)
+end
+
+local function brace(pose,age,charge,quiet,equipped,plant,waist,sightPitch)
  -- Open the leading arm first. The rear shoulder and wrists trail the
  -- sternum, then settle into a smaller, slower pulse under sustained load.
+ -- Pull the elbows in during the inhale, spread them on release. All
+ -- timings are cosmetic. No tier, input option or damage window changes.
  local wind=quiet and 0 or 1-ease((age-.055)/.15)
+ local inhale=wind*charge
+ local heave=quiet and 0 or ease(age/.095)*(1-ease((age-.095)/.22))*charge
  local draw=quiet and 0 or 1-ease((age-.115)/.175)
  local extend=quiet and 0 or ease((age-.072)/.11)*(1-ease((age-.182)/.18))
  local snap=quiet and 0 or ease((age-.138)/.12)*(1-ease((age-.258)/.17))
@@ -125,13 +247,26 @@ local function brace(pose,age,charge,quiet,equipped,plant,waist)
   pose("RightWrist",CFrame.Angles(.13-.19*draw+.27*snap,0,.12),false,charge)
  end
  -- Counter the chest's pitch and roll to keep the face on the firing line.
- local lean=(.112-.23*wind+.10*extend+.022*breath)*charge
+ local aim=(sightPitch or 0)*charge
+ local lean=(.112-.23*wind+.10*extend+.022*breath)*charge+.14*inhale-.17*heave
  local bank=(.055-.10*wind+.035*extend)*charge
  if waist and waist.Parent then
   local turn=(.115-.238*wind+.09*extend+.032*breath)*charge
-  local chest=CFrame.Angles(lean,turn,bank)
+  local chest=CFrame.Angles(lean+.34*aim,turn,bank)
   pose("Waist",chest)
-  pose("Neck",chest:Inverse())
+  pose("Neck",chest:Inverse()*CFrame.Angles(aim,0,0))
+ elseif math.abs(aim)>.001 then
+  pose("Neck",CFrame.Angles(aim*.78,0,0))
+ end
+ if not quiet then
+  local drawBack=CFrame.Angles(-.55*inhale+.19*heave,-.22*inhale,.16*inhale-.18*heave)
+  pose("Left Shoulder",drawBack);pose("LeftShoulder",drawBack)
+  pose("LeftElbow",CFrame.Angles(.48*inhale-.18*heave,0,0))
+  if not equipped then
+   local rear=CFrame.Angles(-.49*inhale+.32*heave,.18*inhale,-.19*inhale+.12*heave)
+   pose("Right Shoulder",rear);pose("RightShoulder",rear)
+   pose("RightElbow",CFrame.Angles(.35*inhale,0,0))
+  end
  end
  if plant>.002 then
   -- Load the back leg, settle into the blast and brace against recoil.
@@ -151,7 +286,7 @@ local function heading(direction)
  if direction.X^2+direction.Z^2<.0001 then return nil end
  return math.atan2(-direction.X,-direction.Z)
 end
-local function beamEvent(kind,_position,id,colorOrSequence,direction,length,_width,_audio,_level,sequence,sender,identified,castCharacter)
+local function beamEvent(kind,_position,id,colorOrSequence,direction,length,_width,_audio,_level,sequence,sender,identified,castCharacter,effort)
  if kind~="SustainedBeam" and kind~="TestBeam" and kind~="SustainedBeamEnd" and kind~="TestBeamEnd" then return end
  local player=Players:GetPlayerByUserId(id)
  local rig=player and rigs[player]
@@ -186,6 +321,8 @@ local function beamEvent(kind,_position,id,colorOrSequence,direction,length,_wid
  rig.beamMode=kind
  rig.beamUntil=math.min(workspace:GetServerTimeNow()+.5,cast and cast.deadline or math.huge)
  rig.beamYaw=heading(direction) or rig.beamYaw
+ rig.elevation=math.asin(math.clamp(direction.Y,-.7,.7))
+ rig.effort=if type(effort)=="number" and effort>=0 and effort<=3 then effort/3 else .68
 end
 task.spawn(function()
  local remotes=replicated:WaitForChild("ScreamRemotes",30)
@@ -241,12 +378,14 @@ end
 -- A split tail and a five-band meter frame the rider, leaving the centre clear.
 local function makeBoard()
  local model=Instance.new("Model");model.Name="EchoBoard"
+ local panels={}
  local ink,teal,ice,gold=Color3.fromRGB(19,29,56),Color3.fromRGB(21,103,125),Color3.fromRGB(86,240,241),Color3.fromRGB(255,183,67)
  local function panel(name,color,size,frame,glow)
   local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=frame;p.Color=color
   p.Material=glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
   p.Anchored=true;p.CastShadow=false;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false
   p.Parent=model
+  table.insert(panels,p)
   return p
  end
  local deck=panel("Deck",ink,Vector3.new(2.54,.19,4.12),CFrame.identity)
@@ -281,10 +420,14 @@ local function makeBoard()
  end
  local filter=RaycastParams.new()
  filter.FilterType=Enum.RaycastFilterType.Exclude;filter.RespectCanCollide=true;filter.IgnoreWater=true
- return {model=model,wake=wake,meters=meters,bands=bands,filter=filter}
+ return {model=model,wake=wake,meters=meters,bands=bands,filter=filter,panels=panels}
 end
 local function stow(rig)
- if rig.board then rig.board.model:Destroy();rig.board=nil end
+ if rig.board then
+  rig.board.follow:Disconnect()
+  for _,trail in rig.board.wake do trail.Enabled=false;trail:Clear() end
+  rig.board.model:Destroy();rig.board=nil
+ end
 end
 -- Filter heading and speed changes separately. Replication can deliver a
 -- turn in a single frame, so retain the turn across several visual samples.
@@ -305,6 +448,39 @@ local function boardMotion(board,yaw,speed,quiet,dt,warp)
  board.pitch+=((speed-board.speed)-board.pitch)*spring
  board.counter+=(board.bank-board.counter)*(1-math.exp(-dt*8))
 end
+-- Riding is a server decision. A jump dismount can visually carry the deck
+-- through one short arc, but never grants movement, airtime or immunity.
+local function boardActive(rig,player,grounded,quiet,now,ends)
+ local board=rig.board
+ local mounted=player:GetAttribute("EchoBoardRiding")==true
+ if not mounted and not board then return false end
+ if now<ends or rig.root.Anchored or player:GetAttribute("TestFlight") or player:GetAttribute("SustainedActive")
+  or (player:GetAttribute("CaptureStarted") or 0)>0 or (rig.beamUntil or 0)>now then return false end
+ if not board then return mounted and (grounded or player~=Players.LocalPlayer) end
+ if board.previous and (rig.root.Position-board.previous).Magnitude>24 then return mounted and grounded end
+ if quiet or board.quiet then
+  board.airAt=nil;board.landedAt=nil;board.exitAt=nil
+  return mounted and (grounded or player~=Players.LocalPlayer)
+ end
+ local vertical=rig.root.AssemblyLinearVelocity.Y
+ if not grounded and not board.airAt and vertical>8 and not board.landedAt then
+  board.airAt=now;board.exitAt=nil
+  board.airSide=board.bank<-.08 and -1 or 1
+ end
+ if board.airAt then
+  local age=now-board.airAt
+  if age>.68 then return false end
+  if grounded and age<=.55 then
+   board.airAt=nil;board.landedAt=now;board.exitAt=now+.09
+  else return true end
+ end
+ if mounted and not board.landedAt then board.exitAt=nil;return true end
+ if mounted and board.landedAt and now-board.landedAt>.26 then
+  board.landedAt=nil;board.exitAt=nil;return true
+ end
+ board.exitAt=board.exitAt or now
+ return now-board.exitAt<.18
+end
 local function ride(rig,pose,quiet,equipped,body,phase,dt)
  local root,h=rig.root,rig.humanoid
  local camera=workspace.CurrentCamera
@@ -312,6 +488,14 @@ local function ride(rig,pose,quiet,equipped,body,phase,dt)
  if not rig.board then
   rig.board=makeBoard()
   rig.board.filter.FilterDescendantsInstances={rig.character}
+  local deck=rig.board
+  -- Joint offsets are prepared before physics. Move the cosmetic deck once
+  -- after physics, using the new rider frame, including on a fast descent.
+  deck.follow=Run.PostSimulation:Connect(function()
+   if rig.board~=deck or not deck.relative or not root.Parent then return end
+   deck.model:PivotTo(root.CFrame*deck.relative)
+   if not deck.model.Parent then deck.model.Parent=workspace end
+  end)
  end
  local board=rig.board
  local v=root.AssemblyLinearVelocity
@@ -325,7 +509,7 @@ local function ride(rig,pose,quiet,equipped,body,phase,dt)
  -- the ground plane, not the nominal avatar stance or a light's decal.
  local down=Vector3.new(0,-2.85,0)
  local base=root.Position-Vector3.new(0,height,0)
- local hit=workspace:Raycast(base+Vector3.new(0,1.2,0),down,board.filter)
+ local hit=not board.airAt and workspace:Raycast(base+Vector3.new(0,1.2,0),down,board.filter)
  local normal=Vector3.new(0,1,0)
  if hit and hit.Normal.Y>=.70 and math.abs(hit.Position.Y-base.Y)<.92 then
   normal=hit.Normal
@@ -335,6 +519,27 @@ local function ride(rig,pose,quiet,equipped,body,phase,dt)
  local forward=look-normal*look:Dot(normal)
  if forward.Magnitude<.01 then stow(rig);return end
  local warp=board.previous and (root.Position-board.previous).Magnitude>24
+ if warp then board.airAt=nil;board.landedAt=nil;board.exitAt=nil end
+ board.quiet=quiet
+ board.mountAt=board.mountAt or phase
+ local age=phase-board.mountAt
+ local mount=quiet and 1 or ease(age/.21)
+ local pop=quiet and 0 or math.sin(math.pi*math.min(1,age/.235))
+ local air=board.airAt and phase-board.airAt or 0
+ local exit=board.exitAt and ease((phase-board.exitAt)/.18) or ease((air-.48)/.20)
+ local weight=mount*(1-exit)
+ -- Plant the feet before the deck materializes; release the shoulders
+ -- first on the way out. The same 22 pieces stay pooled throughout.
+ local plant=quiet and 1 or ease(age/.115)*(1-ease((exit-.30)/.70))
+ local fade=math.max(1-ease((age-.045)/.11),ease(exit*2.2))
+ if quiet then fade=0 end
+ if board.fade~=fade then
+  board.fade=fade
+  for _,piece in board.panels do piece.LocalTransparencyModifier=fade end
+ end
+ local tuck=ease(air/.21)*(1-ease((air-.235)/.22))
+ local impact=board.landedAt and math.sin(math.pi*math.min(1,(phase-board.landedAt)/.22)) or 0
+ local whip=(board.airSide or 1)*tuck*.51
  -- Follow actual travel through a carve even with the camera locked to
  -- the body. At very low speed the velocity direction is mostly noise.
  boardMotion(board,heading(speed>.12 and v or look),speed,quiet,dt,warp)
@@ -342,16 +547,16 @@ local function ride(rig,pose,quiet,equipped,body,phase,dt)
  local pulse=quiet and 0 or math.sin(phase*4.9+.45*math.sin(phase*2.45))
  local hover=quiet and 0 or (.075-.026*board.speed)*(1+pulse)
  -- Lift the centre on a carve so the lower rail and kick stay above paving.
- local lift=.66+hover+.16*math.abs(bank)+.13*math.abs(pitch)
+ local lift=.66+hover+.16*math.abs(bank)+.13*math.abs(pitch)+.105*pop+.12*tuck
  local center=base+Vector3.new(0,lift,0)
- local deckFrame=CFrame.lookAt(center,center+forward.Unit,normal)*CFrame.Angles(pitch*.097,0,bank*.174)
- board.model:PivotTo(deckFrame)
- if not board.model.Parent then board.model.Parent=workspace end
+ local tip=.097*pitch+.07*pop+.13*tuck-.044*impact
+ local deckFrame=CFrame.lookAt(center,center+forward.Unit,normal)*CFrame.Angles(tip,whip,bank*.174+.28*whip)
+ board.relative=root.CFrame:ToObjectSpace(deckFrame)
  if warp then
   for _,trail in board.wake do trail:Clear() end
  end
  board.previous=root.Position
- local moving=speed>(board.moving and .09 or .14) and not quiet
+ local moving=speed>(board.moving and .09 or .14) and not quiet and mount>.42 and exit<.03
  if not board.nextMeter or moving and phase>=board.nextMeter or board.moving~=moving then
   board.nextMeter=phase+.07
   for i,bar in board.meters do
@@ -370,41 +575,43 @@ local function ride(rig,pose,quiet,equipped,body,phase,dt)
   board.moving=moving
  end
  -- Suppress the running cycle while riding, leaving the gear arm free.
- local lean=quiet and .06 or .07+.20*board.speed+.085*pitch-.025*pulse
- local carve=bank*.23
+ local compress=.14*pop+.17*tuck+.19*impact
+ local lean=quiet and .06 or .07+.20*board.speed+.085*pitch-.025*pulse+compress
+ local carve=bank*.23+.18*(bank-board.counter)
  local brake=math.max(0,-pitch)
- local bend=quiet and .08 or .09+.11*board.speed+.09*math.abs(bank)-.035*pulse+.18*brake
+ local bend=quiet and .08 or math.min(.50,.09+.11*board.speed+.12*math.abs(bank)-.035*pulse+.18*brake+compress)
  -- Give the animated skeleton (never the physics root) the same clearance.
  -- A slope needs asymmetric hip offsets so neither boot cuts through a rail.
- local relative=root.CFrame:ToObjectSpace(deckFrame)
+ local relative=board.relative
  local up=relative.UpVector
  local tilt=relative.Rotation
- if body then pose(body,CFrame.new(0,height+relative.Y+.10,0),false,1) end
- local rise=(.52*up.X+.33*up.Z)/math.max(.65,up.Y)
+ if body then pose(body,CFrame.new(0,height+relative.Y+.145,0),false,plant,false,true) end
+ local stance=CFrame.Angles(0,whip,0)*Vector3.new(.52,0,.33)
+ local rise=(stance.X*up.X+stance.Z*up.Z)/math.max(.65,up.Y)
  -- On R15 bend both knees in opposition to the hips, absorbing the lost
  -- vertical reach at the hip sockets. Keep rigid R6 legs in a split stance.
  local flex=rig.joints.LeftKnee and rig.joints.RightKnee and bend or 0
  local drop=2*(1-math.cos(flex))
- for _,name in {"Left Hip","LeftHip"} do pose(name,CFrame.new(0,rise-drop,-.33)*CFrame.Angles(.04+flex,.23,-.07),false,1) end
- for _,name in {"Right Hip","RightHip"} do pose(name,CFrame.new(0,-rise-drop,.33)*CFrame.Angles(.04+flex,.23,.07),false,1) end
- for _,name in {"LeftKnee","RightKnee"} do pose(name,CFrame.Angles(-2*flex,0,0),false,1) end
- for _,name in {"LeftAnkle","RightAnkle"} do pose(name,CFrame.Angles(flex,0,0)*tilt,false,1) end
+ for _,name in {"Left Hip","LeftHip"} do pose(name,CFrame.new(.52-stance.X,rise-drop,-stance.Z)*CFrame.Angles(.04+flex,.23+whip,-.07),false,plant) end
+ for _,name in {"Right Hip","RightHip"} do pose(name,CFrame.new(stance.X-.52,-rise-drop,stance.Z)*CFrame.Angles(.04+flex,.23+whip,.07),false,plant) end
+ for _,name in {"LeftKnee","RightKnee"} do pose(name,CFrame.Angles(-2*flex,0,0),false,plant) end
+ for _,name in {"LeftAnkle","RightAnkle"} do pose(name,CFrame.Angles(flex,-whip,0)*tilt,false,plant) end
  -- Hands lag the bank through direction changes. Open both arms to
  -- catch a hard stop, then ease them down at cruising speed.
- local balance=.08*pulse+.29*board.counter
+ local balance=.08*pulse+.29*board.counter+.24*whip
  local reach=quiet and 0 or .23*board.speed+.45*pitch
- local lead=CFrame.Angles(.18+carve-reach,.08*bank,-.68+balance-.28*brake)
- pose("Left Shoulder",lead,false,1);pose("LeftShoulder",lead,false,1)
- pose("LeftElbow",CFrame.Angles(.23+.12*bank+.32*brake,0,0),false,1)
- pose("LeftWrist",CFrame.Angles(-.18*board.counter,0,.18*reach),false,1)
+ local lead=CFrame.Angles(.18+carve-reach+.52*tuck+.28*pop-.26*impact,.08*bank,-.68+balance-.28*brake)
+ pose("Left Shoulder",lead,false,weight);pose("LeftShoulder",lead,false,weight)
+ pose("LeftElbow",CFrame.Angles(.23+.12*bank+.32*brake+.27*tuck,0,0),false,weight)
+ pose("LeftWrist",CFrame.Angles(-.18*board.counter,0,.18*reach),false,weight)
  if not equipped then
-  local rear=CFrame.Angles(-.26-carve-.82*reach,-.08*bank,.54+balance+.28*brake)
-  pose("Right Shoulder",rear,false,1);pose("RightShoulder",rear,false,1)
-  pose("RightElbow",CFrame.Angles(.23-.12*bank,0,0),false,1)
-  pose("RightWrist",CFrame.Angles(.18*board.counter,0,-.18*reach),false,1)
+  local rear=CFrame.Angles(-.26-carve-.82*reach-.29*tuck+.31*impact,-.08*bank,.54+balance+.28*brake)
+  pose("Right Shoulder",rear,false,weight);pose("RightShoulder",rear,false,weight)
+  pose("RightElbow",CFrame.Angles(.23-.12*bank,0,0),false,weight)
+  pose("RightWrist",CFrame.Angles(.18*board.counter,0,-.18*reach),false,weight)
  end
- pose("Waist",CFrame.Angles(-lean,.22+carve*.4,.04+carve),false,1)
- pose("Neck",CFrame.Angles(lean,-.22,-.04-carve*.83),false,1)
+ pose("Waist",CFrame.Angles(-lean,.22+carve*.4-.46*whip,.04+carve),false,weight)
+ pose("Neck",CFrame.Angles(lean,-.22+.32*whip,-.04-carve*.83),false,weight)
 end
 local function clearRig(player)
  local rig=rigs[player]
@@ -414,6 +621,7 @@ local function clearRig(player)
   if links.SustainedBeam then links.SustainedBeam.closed=true end
   if links.TestBeam then links.TestBeam.closed=true end
  end
+ releaseFace(rig)
  stow(rig)
  for _,connection in ipairs(rig.connections) do connection:Disconnect() end
  for joint,offset in pairs(rig.offsets) do
@@ -456,7 +664,12 @@ local function watch(player)
   if destroyed or watchers[player]~=links or not humanoid or not root or player.Character~=character then return end
   clearRig(player)
   local rig={character=character,humanoid=humanoid,root=root,joints={},offsets={},phase=0,blend=0,airborne=false,landing=0,charge=0,connections={}};rigs[player]=rig
+  rig.idleSeed=((player.UserId or 0)%37)*.157
   local function collect(item)
+   if item:IsA("FaceControls") and item.Parent and item.Parent.Name=="Head" then
+    releaseFace(rig)
+    rig.face=item
+   end
    if item:IsA("Motor6D") or item:IsA("AnimationConstraint") then
     rig.joints[item.Name]=item
     if rootLink(item,root) then rig.rootJoint=item end
@@ -476,14 +689,14 @@ table.insert(connections,Players.PlayerAdded:Connect(watch))
 table.insert(connections,Players.PlayerRemoving:Connect(clearPlayer))
 for _,p in ipairs(Players:GetPlayers()) do watch(p) end
 table.insert(connections,Run.PreAnimation:Connect(function()
- for _,rig in pairs(rigs) do for joint,offset in pairs(rig.offsets) do if joint.Parent then joint.Transform=joint.Transform*offset:Inverse() end end;table.clear(rig.offsets) end
+ for _,rig in pairs(rigs) do releaseFace(rig);for joint,offset in pairs(rig.offsets) do if joint.Parent then joint.Transform=joint.Transform*offset:Inverse() end end;table.clear(rig.offsets) end
 end))
 table.insert(connections,Run.PreSimulation:Connect(function(dt)
  -- Comfort is the viewer's preference, including when observing other players.
  local quiet=Players.LocalPlayer:GetAttribute("BossReducedEffects")~=false or Gui.ReducedMotionEnabled
  for player,rig in pairs(rigs) do
   if not rig.character.Parent then stow(rig);continue end
-  local function pose(name,offset,jointSpace,weight,prepend)
+  local function pose(name,offset,jointSpace,weight,prepend,deckRoot)
    local j=if type(name)=="string" then rig.joints[name] else name
    if j and j.Parent then
     if not jointSpace then
@@ -501,7 +714,10 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     end
     if weight then
      local animated=j.Transform
-     offset=animated:ToObjectSpace(animated:Lerp(CFrame.new(animated.Position)*offset,weight))
+     -- The default jump can drop the pelvis by almost a stud at takeoff.
+     -- Blend out that translation only while the board supplies the root pose.
+     local target=if deckRoot then offset else CFrame.new(animated.Position)*offset
+     offset=animated:ToObjectSpace(animated:Lerp(target,weight))
     end
     j.Transform=j.Transform*offset;rig.offsets[j]=(rig.offsets[j] or CFrame.identity)*offset
    end
@@ -521,7 +737,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
    or rig.character:FindFirstChild("MicroSpeakerAccessory")~=nil
    or rig.character:FindFirstChild("AcademyMegaphoneAccessory")~=nil
   if equipped then carryGear(rig,pose) end
-  if (grounded or player~=Players.LocalPlayer) and now>=ends and player:GetAttribute("EchoBoardRiding")==true then
+  if boardActive(rig,player,grounded,quiet,now,ends) then
    resetAction(rig)
    ride(rig,pose,quiet,equipped,rootForPose(rig),now,dt)
    rig.character:SetAttribute("RollAnimationProgress",-1)
@@ -540,8 +756,8 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     handoff={start=started,age=(rig.sustainedEnd or now)-rig.sustainedStart,
      strength=rig.charge,plant=rig.plant or 0}
    end
-   resetAction(rig)
-   rig.blend=incoming
+   resetAction(rig,true)
+   rig.blend=incoming;rig.exertionAt=now
    if incoming>.35 then rig.strideResume=ends+.13 end
    local t=math.clamp((now-started)/Config.DodgeDuration,0,1)
    local strength=quiet and .43 or 1
@@ -551,40 +767,48 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
    local tuck=load*.57+push+catch*.49
    local side=player:GetAttribute("DodgeSide") or 1
    local front=player:GetAttribute("DodgeForward") or 0
+   -- A forward burst drives the arms behind the chest. A retreat pulls
+   -- the guard up and tucks a knee. Lateral cuts lead with the near elbow.
+   local dash=math.max(0,front)*push
+   local retreat=math.max(0,-front)*push
+   local slash=math.abs(side)*push
+   local guard=.57*retreat-.48*dash
    local drive=side-.75*front
    -- Compress, plant the leading foot, then catch the weight on the
    -- trailing foot. Never rotate through the floor or move the root.
    local transfer=push-.32*load-.54*catch
    local rootJoint=rootForPose(rig)
    if rootJoint then
-    local slip=CFrame.new(side*.105*transfer,-.18*tuck,-front*.105*transfer)
-     *CFrame.Angles(-.11*tuck-.22*front*transfer,.095*drive*transfer,-.30*side*transfer)
+    local slip=CFrame.new(side*.16*transfer,-.16*tuck+.085*retreat,-front*.14*transfer)
+     *CFrame.Angles(-.11*tuck-.23*front*transfer+.08*retreat,.095*drive*transfer,-.33*side*transfer)
     local basis=rootJoint:IsA("Motor6D") and rootJoint.C0 or rootJoint.Attachment0 and rootJoint.Attachment0.CFrame or CFrame.identity
     local offset=basis:Inverse()*slip*basis
     pose(rootJoint,offset,true)
    end
-   local left=CFrame.Angles(-.27*tuck+.72*drive*transfer,0,-.31*tuck)
+   local left=CFrame.Angles(-.27*tuck+.72*drive*transfer+guard,.19*retreat,-.31*tuck-.22*slash)
    pose("Left Shoulder",left);pose("LeftShoulder",left)
-   pose("LeftElbow",CFrame.Angles(.62*tuck+.19*load,0,0))
+   pose("LeftElbow",CFrame.Angles(.62*tuck+.19*load+.35*retreat-.18*dash,0,0))
+   pose("LeftWrist",CFrame.Angles(.16*catch-.16*retreat,0,.18*side*push))
    if not equipped then
-    local right=CFrame.Angles(-.27*tuck-.72*drive*transfer,0,.31*tuck)
+    local right=CFrame.Angles(-.27*tuck-.72*drive*transfer+guard,-.19*retreat,.31*tuck+.22*slash)
     pose("Right Shoulder",right);pose("RightShoulder",right)
-    pose("RightElbow",CFrame.Angles(.62*tuck+.19*catch,0,0))
+    pose("RightElbow",CFrame.Angles(.62*tuck+.19*catch+.35*retreat-.18*dash,0,0))
+    pose("RightWrist",CFrame.Angles(.16*catch-.16*retreat,0,.18*side*push))
    end
    pose("Neck",CFrame.Angles(.14*tuck,-.17*drive*transfer,.22*side*transfer))
    -- Reach with the foot on the travel side, then fold that knee as
    -- weight arrives. A backwards slide reverses the sagittal split.
-   local split=side*(.19*push-.12*catch)
-   local lead=CFrame.Angles(.21*tuck-.32*front*transfer,0,-.21*tuck+split)
-   local trail=CFrame.Angles(.21*tuck+.32*front*transfer,0,.21*tuck+split)
+   local split=side*(.28*push-.12*catch)
+   local lead=CFrame.Angles(.21*tuck-.44*front*transfer+.16*retreat,-.12*side*push,-.21*tuck+split)
+   local trail=CFrame.Angles(.21*tuck+.44*front*transfer+.16*dash,-.12*side*push,.21*tuck+split)
    pose("Left Hip",lead);pose("LeftHip",lead)
    pose("Right Hip",trail);pose("RightHip",trail)
-   local fold=.15*drive*transfer-.17*side*catch
+   local fold=.15*drive*transfer-.17*side*catch+.14*(retreat-dash)
    pose("LeftKnee",CFrame.Angles(-.42*tuck-fold,0,0))
    pose("RightKnee",CFrame.Angles(-.42*tuck+fold,0,0))
    pose("LeftAnkle",CFrame.Angles(.2*tuck+.5*fold,0,-split))
    pose("RightAnkle",CFrame.Angles(.2*tuck-.5*fold,0,-split))
-   pose("Waist",CFrame.Angles(-.11*tuck,.095*drive*transfer,0))
+   pose("Waist",CFrame.Angles(-.11*tuck-.09*dash+.13*retreat,.16*drive*transfer,-.09*side*transfer))
    if incoming>.01 then stride(rig,pose,dt,speed,incoming*(1-math.min(1,tuck))*(quiet and .3 or 1),1,equipped) end
    if handoff and handoff.start==started and now-started<.115 then
     rig.handoff=handoff
@@ -600,14 +824,18 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   rig.character:SetAttribute("RollAnimationProgress",-1)
   rig.character:SetAttribute("DodgeAnimationProgress",-1)
   rig.handoff=nil
-  local sprinting=(player:GetAttribute("Sprinting") or now<(rig.strideResume or 0)) and speed>3 and grounded
+  -- Streaming can remove a remote runner's floor. Sustained level travel
+  -- permits a visual stride only, never a landing impulse or input.
+  if grounded and rig.travelSince then resetTravel(rig) end
+  local movingFloor=grounded or remoteStride(rig,player,speed,v.Y,now)
+  local sprinting=(player:GetAttribute("Sprinting") or now<(rig.strideResume or 0)) and speed>3 and movingFloor
+  local motion=footwork(rig,v,speed,dt)
   local lastBlend=rig.blend
   rig.blend+=((sprinting and 1 or 0)-rig.blend)*(1-math.exp(-dt*12))
   -- Both attack modes use accepted server state; movement input never fires attacks.
   -- Sustained attacks hold the existing braced scream pose until cancellation,
   -- then blend back into the default Animator instead of snapping to idle.
   local yaw=facingOffset(rig,now,dt)
-  if grounded and rig.travelSince then resetTravel(rig) end
   if yaw then
    -- A streamed joint can be discovered before its attachments arrive.
    local joint=rootForPose(rig)
@@ -616,7 +844,7 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     local ready=waist and waist.Parent and (waist:IsA("Motor6D") and waist.Part0 and waist.Part1
      or waist:IsA("AnimationConstraint") and waist.Attachment0 and waist.Attachment1)
     -- Anchored assemblies can carry conveyor velocity without moving.
-    local walking=not rig.root.Anchored and (grounded or remoteStride(rig,player,speed,v.Y,now))
+    local walking=not rig.root.Anchored and movingFloor
     local pelvis,twist,hips=strideTurn(yaw,speed,walking,ready)
     pose(joint,CFrame.Angles(0,pelvis,0))
     if twist~=0 then pose("Waist",CFrame.Angles(0,twist,0),false,nil,true) end
@@ -643,8 +871,12 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   rig.wasSustained=sustained
   local capturing=(player:GetAttribute("CaptureStarted") or 0)>0
   local charging=capturing or sustained
+  if charging then rig.exertionAt=now end
   rig.charge+=((charging and 1 or 0)-rig.charge)*(1-math.exp(-dt*14))
-  if not charging and rig.charge<.002 then rig.charge=0;rig.sustainedStart=nil;rig.plant=nil end
+  if not charging and rig.charge<.002 then
+   rig.charge=0;rig.sustainedStart=nil;rig.plant=nil
+   rig.sightPitch=nil;rig.effort=nil;rig.elevation=nil
+  end
   local released=math.max(player:GetAttribute("ScreamReleased") or 0,rig.sustainedEnd or 0)
   local age=now-released
   local recoil=not charging and age>=0 and age<.36 and ease(age/.115)*(1-ease((age-.115)/.245))*(quiet and .25 or 1) or 0
@@ -654,7 +886,11 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
     -- Freeze the last phase during release as the Animator regains control.
     local planted=grounded and 1-ease((speed-.6)/5) or 0
     rig.plant=planted+((rig.plant or planted)-planted)*math.exp(-dt*22)
-    brace(pose,(rig.sustainedEnd or now)-rig.sustainedStart,charge,quiet,equipped,rig.plant,rig.joints.Waist)
+    local aim=if rig.beamUntil and now<rig.beamUntil then rig.elevation or 0 else 0
+    rig.sightPitch=aim+((rig.sightPitch or 0)-aim)*math.exp(-dt*19)
+    local castAge=(rig.sustainedEnd or now)-rig.sustainedStart
+    expression(rig,charge,castAge,quiet)
+    brace(pose,castAge,charge,quiet,equipped,rig.plant,rig.joints.Waist,rig.sightPitch)
    else
     local ready=CFrame.Angles(-.65*charge,0,-.32*charge)
     pose("Left Shoulder",ready);pose("LeftShoulder",ready)
@@ -681,35 +917,54 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   end
   -- Smooth through the apex. A stronger landing needs an actual downward
   -- velocity, so terrain seams and streamed-out floors cannot fake a jolt.
-  local state=not grounded and rig.humanoid:GetState()
+  local state=not movingFloor and rig.humanoid:GetState()
   local jumping=(state==Enum.HumanoidStateType.Jumping or state==Enum.HumanoidStateType.Freefall)
    and not player:GetAttribute("TestFlight")
-  if rig.airborne and grounded then rig.landing=now;rig.impact=rig.drop end
+  if jumping and not rig.airborne then
+   rig.liftAt=v.Y>5 and now or nil
+   rig.extraAt=nil
+  end
+  if jumping then
+   -- Only the owner knows whether a late grant actually applied an impulse.
+   local at=if player==Players.LocalPlayer then rig.root:GetAttribute("ExtraJumpAt") else player:GetAttribute("ExtraJumpAt")
+   if type(at)=="number" and now>=at and now-at<.37 and at>(rig.lastExtraAt or 0) then
+    rig.lastExtraAt=at;rig.extraAt=at;rig.drop=0
+   end
+  elseif rig.airborne and grounded then
+   rig.lastExtraAt=now
+   rig.landing=now;rig.impact=rig.drop;rig.extraAt=nil
+  end
   rig.airborne=jumping
   rig.drop=jumping and math.max(rig.drop or 0,math.clamp((-v.Y-7)/34,0,1)) or 0
   local mix=1-math.exp(-dt*22)
   rig.airBlend=(rig.airBlend or 0)*(1-mix)+(jumping and mix or 0)
   local air=rig.airBlend*(quiet and .34 or 1)
   local elapsed=now-rig.landing
-  local land=grounded and elapsed>=0 and elapsed<.24 and math.sin(elapsed/.24*math.pi)*(rig.impact or 0)*(quiet and .32 or 1) or 0
+  -- A quick weight catch and a longer stand-up, only after real contact.
+  local land=grounded and elapsed>=0 and elapsed<.37 and ease(elapsed/.074)*(1-ease((elapsed-.074)/.296))
+   *(rig.impact or 0)*(quiet and .32 or 1) or 0
   if air>.002 or land>0 then
    rig.jumpPitch=(rig.jumpPitch or 0)*(1-mix)+math.clamp(v.Y/24,-1,1)*mix
    local pitch=rig.jumpPitch
    local apex=air*(1-pitch*pitch)
-   local lead=CFrame.Angles(air*(.27+.31*pitch)+.19*apex+.24*land,0,-.105*air)
-   local rear=CFrame.Angles(air*(-.15-.20*pitch)+.17*land,0,.11*air)
+   local lift=air*(1-ease((now-(rig.liftAt or -1))/.21))
+   local extra=now-(rig.extraAt or -1)
+   local kick=air*ease(extra/.085)*(1-ease((extra-.12)/.245))
+   local lead=CFrame.Angles(air*(.27+.31*pitch)+.28*apex+.32*land-.44*kick,0,-.105*air-.11*kick)
+   local rear=CFrame.Angles(air*(-.15-.20*pitch)+.23*land+1.04*kick,0,.11*air+.12*kick)
    pose("Left Hip",lead);pose("LeftHip",lead)
    pose("Right Hip",rear);pose("RightHip",rear)
-   pose("LeftKnee",CFrame.Angles(-air*(.36+.20*pitch)-.32*apex-.56*land,0,0))
-   pose("RightKnee",CFrame.Angles(-air*(.46-.12*pitch)-.43*land,0,0))
-   pose("LeftAnkle",CFrame.Angles(.24*apex+.22*land,0,0))
-   pose("RightAnkle",CFrame.Angles(.19*air+.21*land,0,0))
-   local bow=(-.21*land-.12*air*pitch)*(1-charge)
-   pose("Waist",CFrame.Angles(bow,0,0))
-   pose("Neck",CFrame.Angles(-bow*.79,0,0))
-   local spread=(air*(.42-.12*pitch)+land*.32)*(1-charge)
-   local left=CFrame.Angles(.23*pitch*spread,0,-spread)
-   local right=CFrame.Angles(-.31*pitch*spread,0,spread)
+   pose("LeftKnee",CFrame.Angles(-air*(.36+.20*pitch)-.32*apex-.64*land-.18*kick,0,0))
+   pose("RightKnee",CFrame.Angles(-air*(.46-.12*pitch)-.52*land+.25*kick,0,0))
+   pose("LeftAnkle",CFrame.Angles(.24*apex+.22*land-.19*lift,0,0))
+   pose("RightAnkle",CFrame.Angles(.19*air+.21*land-.36*kick,0,0))
+   local bow=(-.27*land-.12*air*pitch+.09*kick)*(1-charge)
+   chest(rig,pose,bow,.19*kick*(1-charge),-.08*air*motion.side*(1-charge))
+   pose("Neck",CFrame.Angles(-bow*.79,-.14*kick*(1-charge),0))
+   local spread=(air*(.36-.16*pitch)+land*.29)*(1-charge)
+   local reach=(.58*lift+.2*apex-.31*land)*(1-charge)
+   local left=CFrame.Angles(reach+.27*kick*(1-charge),0,-spread)
+   local right=CFrame.Angles(reach-.32*kick*(1-charge),0,spread)
    pose("Left Shoulder",left);pose("LeftShoulder",left)
    if not equipped then pose("Right Shoulder",right);pose("RightShoulder",right) end
   else
@@ -727,9 +982,9 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   else
    rig.character:SetAttribute("SprintAnimationBlend",rig.blend)
   end
-  local walk=grounded and math.clamp((speed-2)/14,0,1)*.24 or 0
+  local walk=movingFloor and math.max(ease((motion.speed-.5)/14)*.52,motion.brake*.82) or 0
   local gait=(walk+(1-walk)*rig.blend)*(quiet and .30 or 1)*(1-air)
-  if gait>.002 then stride(rig,pose,dt,speed,gait,1-charge,equipped) end
+  if gait>.002 then stride(rig,pose,dt,motion.speed,gait,1-charge,equipped) end
  end
 end))
 script.Destroying:Connect(function()

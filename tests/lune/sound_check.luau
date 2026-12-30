@@ -192,6 +192,58 @@ local reviews,closed=0,0
 local camera={WorldToViewportPoint=function()return nil,true end,CFrame=head.CFrame}
 local target=body
 env.workspace.CurrentCamera=camera
+do
+ local root={Parent=avatar,Position=spawn}
+ local origin=spawn+v(0,1.5,0)
+ local pose=rb.CFrame.lookAt(origin+v(0,2,12),origin)
+ local first={CameraType=rb.Enum.CameraType.Custom,CameraSubject=head,Focus=rb.CFrame.new(origin),CFrame=pose}
+ local function bearing(direction)return math.atan2(-direction.X,-direction.Z) end
+ for _,viewport in {rb.Vector2.new(666,374),rb.Vector2.new(374,666),rb.Vector2.new(1920,1080)} do
+  first.ViewportSize=viewport
+  local frame=assert(view.Opening(first,root,body,spawn))
+  local before,after=pose.LookVector,frame.LookVector
+  check(math.abs(before.Y-after.Y)<.001,"Opening changed pitch")
+  check(math.abs((frame.Position-origin).Magnitude-(pose.Position-origin).Magnitude)<.001,"Opening changed zoom")
+  check(bearing(after)>bearing(before) and bearing(after)<bearing(body.Position-origin),"Ring should sit off the avatar's shoulder")
+  local separation=math.abs(bearing(body.Position-frame.Position)-bearing(after))
+  check(separation>math.rad(5) and separation<math.rad(13),"Ring not clear of the player's shoulder")
+ end
+ first.CameraType=rb.Enum.CameraType.Scriptable
+ check(not view.Opening(first,root,body,spawn),"Scripted camera overridden")
+ first.CameraType=rb.Enum.CameraType.Custom;first.CFrame=pose*rb.CFrame.Angles(0,.5,0)
+ check(not view.Opening(first,root,body,spawn),"Player turn overwritten")
+ first.CFrame=pose;root.Position+=v(8,0,0)
+ check(not view.Opening(first,root,body,spawn),"Departing player turned around")
+ -- Use the same portal-dimming function as live city trim. The travel
+ -- prompt's radius, availability and visibility are entirely independent.
+ local source=fs.readFile(client.."PortalResonance.client.luau")
+ local code=assert(source:match("(local function intro%(.+)local function remove"))
+ local intro=luau.load(code.."return intro",{environment=env})()
+ local gate=rb.Instance.new("Folder");gate.Name="HallGateway"
+ local cityWorld=rb.Instance.new("Folder");gate.Parent=cityWorld
+ local district=rb.Instance.new("Folder");district.Name="MasterOverworld";district.Parent=cityWorld
+ local city=rb.Instance.new("Folder");city.Name="NexusCity";city.Parent=district
+ local tile=rb.Instance.new("Part");tile.Name="Inlay_hall_portal";tile.Parent=city
+ local icon=rb.Instance.new("Frame");icon.BackgroundColor3=rb.Color3.fromRGB(255,248,224);icon.Parent=tile
+ local shade=icon.BackgroundColor3
+ local rail=rb.Instance.new("Part");rail.Material=rb.Enum.Material.Neon;rail.LocalTransparencyModifier=.08;rail.Parent=gate
+ local anchor=rb.Instance.new("Part");anchor.Material=rb.Enum.Material.SmoothPlastic;anchor.Parent=gate
+ local prompt=rb.Instance.new("ProximityPrompt");prompt.Enabled=true;prompt.MaxActivationDistance=10;prompt.Parent=anchor
+ local model=rb.Instance.new("Model");model.Parent=anchor
+ local hub=rb.Instance.new("Part");hub.Parent=model
+ local beam=rb.Instance.new("Beam");beam.Transparency=rb.NumberSequence.new(.52,.06);beam.Enabled=true;beam.Parent=hub
+ local iris={model=model,hub=hub,hall=true}
+ intro(iris,true)
+ check(beam.Transparency.Keypoints[2].Value<.1,"Hall intro dimmed")
+ iris.hall=false;intro(iris,true);intro(iris,true)
+ check(beam.Transparency.Keypoints[2].Value>.85 and rail.LocalTransparencyModifier>.6,"City portal competes with speaker")
+ check(icon.BackgroundColor3.R<shade.R,"Bright floor icon competes with onboarding")
+ check(beam.Enabled and prompt.Enabled and prompt.MaxActivationDistance==10,"Portal disabled during speaker check")
+ intro(iris,false)
+ check(icon.BackgroundColor3==shade,"Floor icon failed to recover")
+ check(math.abs(beam.Transparency.Keypoints[2].Value-.06)<.001 and math.abs(rail.LocalTransparencyModifier-.08)<.001,
+  "Original city signal not restored after first contact")
+end
 -- Inset-adjusted landscape repro. The original health rectangle covers the
 -- speaker at (212,173). Folding it must not make the overlap alternate.
 local vec=rb.Vector2.new

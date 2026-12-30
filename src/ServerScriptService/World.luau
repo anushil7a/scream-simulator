@@ -92,15 +92,10 @@ local function nameplate(parent, words)
     return text,health,track,fill,panel
 end
 
-local function trainingInstruction(tier)
-    if tier.id=="elite" then return "Slip between the three rays" end
-    if tier.id=="brawler" then return "Sidestep the red lane" end
-    return "Leave the ring, then track the strafe"
-end
 local function trainingBillboard(parent, tier)
     local sign = part(parent,"TrainingSign_"..tier.id,Vector3.new(1,1,1),Vector3.new(tier.x+14,(tier.y or 0)+6,tier.z+28),C.gold,nil,false)
     sign.Transparency = 1
-    local words = billboard(sign,tier.name.." · recommended Lv "..tier.level.."\n"..tier.health.." HP · "..tier.xp.." base XP\nHit with a beam to start sparring\n"..trainingInstruction(tier),Vector3.zero,280)
+    local words = billboard(sign,table.concat(TrainingRules.Board(tier),"\n"),Vector3.zero,280)
     words.Parent.Size = UDim2.fromOffset(280,76)
     words.Parent.MaxDistance = 100
 end
@@ -122,11 +117,11 @@ local function trainingCourtSign(parent, tier)
         trim("Training board post",Vector3.new(.46,postHeight,.52),Vector3.new(side*3.6,postHeight/2,0),timber,Enum.Material.Wood,true)
     end
     local board = trim("TrainingSign_"..tier.id,Vector3.new(10.1,4.46,.45),Vector3.new(0,postHeight+1.6,0),copper,Enum.Material.Metal,true)
+    local copy=TrainingRules.Board(tier)
     local rows = {
-        {tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,accent},
-        {tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
-        {"Hit with a beam to start sparring",.56,.17,ivory},
-        {trainingInstruction(tier),.76,.17,Color3.fromRGB(234,185,151)},
+        {copy[1],.075,.28,accent},
+        {copy[2],.38,.21,ivory},
+        {copy[3],.68,.22,Color3.fromRGB(234,185,151)},
     }
     for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
         local screen = Instance.new("SurfaceGui")
@@ -963,23 +958,27 @@ local function atmosphere()
     haze.Haze = 0.3
     haze.Color = Color3.fromRGB(235, 210, 181)
     if Config.CityLayout and Config.CityLayout.MapId == "Map10" then
-        -- Directional late afternoon, cool open shade, no bloom or screen flashes.
-        lighting.ClockTime = 15.25
+        -- Late coastal sun. Preserve texture in the pale paths and keep shade cool
+        -- enough for gold wayfinding and yellow beams to stand apart.
+        lighting.TimeOfDay = "16:10:00"
         lighting.GeographicLatitude = 22
-        lighting.Brightness = 2.45
-        lighting.Ambient = Color3.fromRGB(87, 98, 118)
-        lighting.OutdoorAmbient = Color3.fromRGB(124, 137, 153)
-        lighting.EnvironmentDiffuseScale = 0.58
-        lighting.EnvironmentSpecularScale = 0.42
-        lighting.ShadowSoftness = 0.42
-        grade.Contrast = 0.10
-        grade.Saturation = 0.04
-        grade.TintColor = Color3.fromRGB(255, 250, 240)
+        lighting.Brightness = 2.16
+        lighting.ExposureCompensation = -0.18
+        lighting.Ambient = Color3.fromRGB(86, 98, 129)
+        lighting.OutdoorAmbient = Color3.fromRGB(114, 132, 158)
+        lighting.ColorShift_Top = Color3.fromRGB(32, 17, 3)
+        lighting.ColorShift_Bottom = Color3.fromRGB(7, 14, 22)
+        lighting.EnvironmentDiffuseScale = 0.52
+        lighting.EnvironmentSpecularScale = 0.34
+        lighting.ShadowSoftness = 0.32
+        grade.Contrast = 0.052
+        grade.Saturation = 0.06
+        grade.TintColor = Color3.fromRGB(255, 251, 246)
         haze.Density = 0.17
         haze.Haze = 0.34
-        haze.Glare = 0.12
-        haze.Color = Color3.fromRGB(214, 229, 236)
-        haze.Decay = Color3.fromRGB(132, 149, 174)
+        haze.Glare = 0.08
+        haze.Color = Color3.fromRGB(199, 227, 244)
+        haze.Decay = Color3.fromRGB(135, 151, 187)
     end
 end
 

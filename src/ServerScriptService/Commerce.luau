@@ -106,6 +106,8 @@ function Commerce.Status(player)
   canSpendTimedXP=canSpend,canBuyDoubleXP=canSpend and not hasXPTime(d),
   canBuyDoubleSpeed=live(player) and allowed(player) and Entitlements.CanBuyTravelPass and Entitlements.CanBuyTravelPass(player,"DoubleSpeed") or false,
   canBuyEchoBoard=live(player) and allowed(player) and Entitlements.CanBuyTravelPass and Entitlements.CanBuyTravelPass(player,"EchoBoard") or false,
+  voiceMasteryPass=live(player) and Entitlements.HasVoiceMastery and Entitlements.HasVoiceMastery(player) or false,
+  canBuyVoiceMastery=live(player) and allowed(player) and Entitlements.CanBuyVoiceMastery and Entitlements.CanBuyVoiceMastery(player) or false,
   canBuyAuraCollection=live(player) and Entitlements.CanBuyAuraCollection and Entitlements.CanBuyAuraCollection(player) or false}
 end
 function Commerce.Multiplier(player,kind) return Ledger.Multiplier(live(player) and cache[player] or nil,kind,os.time()) end
@@ -148,6 +150,10 @@ function Commerce.Prompt(player,key)
  promptAt[player]=os.clock()+3
  if (key=="DoubleSpeed" or key=="EchoBoard") and not Entitlements.CanBuyTravelPass(player,key) then
   changed(player,"Check your movement pass ownership before trying again.",nil,true)
+  return
+ end
+ if key=="VoiceMastery" and not Entitlements.CanBuyVoiceMastery(player) then
+  changed(player,"Voice Mastery is already owned or unavailable.",nil,true)
   return
  end
  if (item.kind=="product" or key=="DoubleXP") and not cache[player] then changed(player,"Loading your purchases. Please try again.",nil,true);task.spawn(Commerce.Load,player);return end

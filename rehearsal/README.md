@@ -1,6 +1,14 @@
 # Restore the game on another PC
 
-For local build `4fff23c050fb` use the two files in this folder and the [UI playtest guide](../docs/UI_UPDATE.md). The two original music tracks stream from Roblox. Check the downloaded files against [pair.json](pair.json). The [portable development guide](../docs/GAME_DEVELOPMENT_TOOLS.md) covers source builds and optional tools.
+For local build `36f0303a983e`, use the two files in this folder, the [map review and playtest guide](../docs/MAP_UPDATE.md) and [earlier interface notes](../docs/UI_UPDATE.md). The two original music tracks stream from Roblox. Check the downloaded files against [pair.json](pair.json). The [portable development guide](../docs/GAME_DEVELOPMENT_TOOLS.md) covers source builds and optional tools.
+
+**Records and Arcade** · Start outside PvP with Test Tools off. Press **B** and choose **Arcade**. Try Precision, repeat a Chain pattern, then time a Tempo tap on the gold line. Use 1–4, the D-pad or the four pads. Select **Play again** or **Change mode**. Go back to **Records** to compare your visit and career. In local copies both reset when you stop. Enter a test session and verify that practice leaves your records unchanged. Try both worlds separately.
+
+**Lighting and effects** · Use [the current test checklist](../docs/ROADMAP.md) for this pair. Start a normal local visit for earned level effects. The test-pass switch and level commands deliberately suppress those celebrations. Check trainer strikes and wall contact in Hold. Compare the island lighting with reduced effects enabled, then open Hall separately for the blue-hour PvP floor.
+
+**Animation rehearsal** · Test the same cast on an animated and a static head. Try strafing while casting, sprint into a sideways dodge, then compare a regular and an extra jump. In the Overworld with Test Passes enabled, press 1 to mount the Echo Board and jump out of a turn. Watch the boots during takeoff. Compare a boss windup with reduced effects on and off. Studio previews cannot establish multiplayer timing or device performance.
+
+[Voice Mastery](../docs/MONETIZATION.md) unlocks at level 50 or with the permanent pass. In the local copies open Test Tools, go to Arena and wait for protection to expire. At level 1, turn Test Passes on to try full-power Hold. Switch them off and add 10 levels five times to try the free version. In Settings → Input choose Hold, then hold E, RB/R1 or the touch fire button. Release to stop. Try both worlds separately. No purchase is needed.
 
 Tap your health panel or press **H** to condense health and objectives. **Menu → Settings → HUD** contains the same option. Try **Input** for Hold or Mic, and **Access** for text and contrast. Each visit begins with the full panel.
 

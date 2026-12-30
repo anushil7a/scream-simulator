@@ -152,7 +152,17 @@ function Service.new(parent,callbacks)
   if not c then return 0 end
   resetIdle(b,now)
   local actual=Rules.Hit(b,b.spec,p.UserId,c.identity,damage,now,c.level)
-  if actual>0 then b.model:SetAttribute("BossHealth",b.health) end
+  if actual>0 then
+   b.model:SetAttribute("BossHealth",b.health)
+   -- One visual reaction per burst. Only a validated hit supplies a direction.
+   if b.health>0 and now>=(b.nextFlinch or 0) then
+    b.nextFlinch=now+.55
+    local offset=c.position-b.root.Position
+    local flat=Vector3.new(offset.X,0,offset.Z)
+    b.model:SetAttribute("BossHitDirection",if flat.Magnitude>.05 then flat/flat.Magnitude else nil)
+    b.model:SetAttribute("BossHitAt",workspace:GetServerTimeNow())
+   end
+  end
   if b.health<=0 then
    b.readyAt=now+Catalog.Respawn
    -- Publish the clock-relative deadline in the epoch the client can read.

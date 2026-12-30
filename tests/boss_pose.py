@@ -236,8 +236,11 @@ for id,period in pairs(beats) do
   for _,name in {'CuffTrim','DrumLug','ArmInlay','KnuckleTrim'} do
    check(Motion.Group(id,name,side,4)==arm,name..' lost its arm')
   end
-  check(not same(motion(arm,'Idle',.45),motion(arm,'Idle',1.12)),id..' has a frozen idle gesture')
-  check(not same(motion(arm,'Moving',period),motion(arm,'Moving',period*2)),id..' dropped the gesture during patrol')
+  local function shoulder(state,t)
+   return motion('body',state,t):ToObjectSpace(motion(arm,state,t))
+  end
+  check(not same(shoulder('Idle',.45),shoulder('Idle',1.12)),id..' has a frozen idle gesture')
+  check(not same(shoulder('Moving',period),shoulder('Moving',period*2)),id..' dropped the gesture during patrol')
   check(same(motion(leg,'Idle',1),CFrame.identity),id..' shuffled while stationary')
   local plant=period*(side<0 and 1 or 1.5)
   local planted=motion(leg,'Moving',plant).Position
@@ -843,12 +846,18 @@ for id in pairs(Data)do
  animation:Step(cast,'Windup',105,.033,false,104)
  local finalPose={};for p in pairs(posed)do finalPose[p]=p.CFrame end
  local defeatBatches=batches
+ animation:Step(cast,'Defeated',105,.033,false,105)
+ for part,frame in pairs(finalPose)do check(same(part.CFrame,frame),'defeat reset the last pose') end
  local ok,finished=animation:Step(cast,'Defeated',105.225,.033,false,105)
  check(ok and not finished,'retired rig before its fade finished')
+ local settled=0
  for part,frame in pairs(finalPose)do
-  check(same(part.CFrame,frame),'defeat reset the last pose')
+  if not same(part.CFrame,frame) then settled+=1 end
   check(math.abs((part.LocalTransparencyModifier or 0)-.5)<.00001,'defeat did not fade through midpoint')
  end
+ check(settled>count*.35,'defeat did not settle from the last pose')
+ check(batches==defeatBatches+1,'defeat did not batch the visible settle')
+ defeatBatches=batches
  ok,finished=animation:Step(cast,'Defeated',106,.033,false,105)
  check(ok and finished,'fully faded rig did not signal retirement')
  animation:Step(cast,'Defeated',107,.033,false,105)
@@ -1162,6 +1171,7 @@ run(m=motion.replace('4.13*scale,-.55*scale,-150','4.3*scale,-.55*scale,-150'),e
 run(c=controller.replace('current.id==chosen.id then','current.id==chosen.id and current.center==chosen.center then'),expected='movement rebuilt pending appearance')
 run(m=motion.replace('if reduced or state=="Defeated" or not actor then','if state=="Defeated" or not actor then'),expected='reduced effects retained cosmetic pose')
 run(m=motion.replace('if defeated then self.quietTarget=nil;return true,fade==1 end','if false then return true end'),expected='defeat reset the last pose')
+run(m=motion.replace('if defeated and fade<1 then curtain(self,actor,now,stateAt) end',''),expected='defeat did not settle from the last pose')
 run(m=motion.replace('if quietTarget and self.quietTarget==quietTarget then return true end',''),expected='stationary reduced rig recomputed its root frame')
 run(m=motion.replace('  self.quietTarget=nil','').replace('  self.quietTarget=quietTarget','  self.quietTarget=quietTarget or self.quietTarget'),expected='reducing effects after motion did not reset pose')
 run(m=motion.replace('entry.part.LocalTransparencyModifier=fade','entry.part.LocalTransparencyModifier=0'),expected='defeat did not fade through midpoint')

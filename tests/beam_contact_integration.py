@@ -64,7 +64,11 @@ end
 local attackAudioSettings={Range=100};local stops,pulses,cues,screenHits,screenClears=0,0,0,0,0
 local attackAudio={Stop=function()stops+=1 end,Remove=function()end,Pulse=function()pulses+=1 end}
 local beamScreenFeedback={Hit=function()screenHits+=1 end,Begin=function()end,Clear=function()screenClears+=1 end}
-local function playGameplayCue(kind)check(kind=='Hit','Hit changed sound cue');cues+=1 end
+local defenderSounds={Hurt=0,EvadeConfirm=0}
+local function playGameplayCue(kind)
+ if defenderSounds[kind] then defenderSounds[kind]+=1;return end
+ check(kind=='Hit','Hit changed sound cue');cues+=1
+end
 local beamFrame=0;local gameplayVisible=true
 local protectionRemaining=0;local alive=true
 local badgeWrites=0
@@ -261,10 +265,12 @@ do
  local camera=workspace.CurrentCamera.CFrame
  camera.LookVector=vec(0,0,-1)
  send('SustainedDamageTaken',{},bearing);hud()
+ check(defenderSounds.Hurt==0,'Foreign humanoid triggered damage audio')
  check(not academy.incomingHit.Visible,'Foreign humanoid injected a threat bearing')
  beam(8);hud()
  check(not academy.incomingHit.Visible,'Visual beam packet inferred confirmed threat')
  send('SustainedDamageTaken',h,bearing);hud()
+ check(defenderSounds.Hurt==1,'Confirmed damage missing its own distinct sound')
  check(academy.incomingHit.Text=='HIT: REAR','Confirmed rear hit lost its bearing')
  camera.LookVector=vec(1,0,0);hud()
  check(academy.incomingHit.Text=='HIT: RIGHT','Camera turn did not resolve right bearing')
@@ -281,6 +287,7 @@ do
  windowFocused=false;hud();check(not academy.incomingHit.Visible,'Inactive window exposed a threat bearing')
  windowFocused=true
  send('BeamDodged',h);hud();check(academy.incomingHit.Text=='HIT + DODGE','Bearing replaced the mixed cue')
+ check(defenderSounds.EvadeConfirm==0,'Dodge masked incoming damage')
  clock+=1.41;hud();check(not academy.incomingHit.Visible,'Threat bearing extended hit lifetime')
  for _,invalid in ipairs({vec(0,0,0),vec(0,1,1),vec(0,0,2),vec(0,0,0/0),'not a vector'}) do
   send('SustainedDamageTaken',h,bearing);send('SustainedDamageTaken',h,invalid);hud()
@@ -771,6 +778,8 @@ def main():
         for event_name, verb in [(mode,'FireClient(viewer,'),(mode+'End','FireAllClients(')]:
             matches = [line.strip() for line in server.splitlines() if ('effect:'+verb+'"'+event_name+'",') in line]
             suffix=',p,true)' if event_name.endswith('End') else ',p,true,p.Character)'
+            if event_name=='SustainedBeam':
+                suffix=',p,true,p.Character,math.round(beam.power*3))'
             assert len(matches)==1 and matches[0].endswith(suffix), (event_name, matches)
     visual = support.VISUAL.read_text(encoding='utf-8-sig')
     run(client, visual)

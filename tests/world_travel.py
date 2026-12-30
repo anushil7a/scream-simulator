@@ -1057,8 +1057,8 @@ local function sign(_,_,_,_,_,_,_,_,body)subtitle.Text=body;return {},subtitle e
 '''
 RALLY_CHECKS = r'''
 local a,b,c={},{},{}
-local function solo()assert(subtitle.Text=="SOLO? TRAIN IN OVERWORLD","Solo player lacks training route")end
-local function group()assert(subtitle.Text=="MEET AT THE GOLD PULSE","Group lost meeting cue")end
+local function solo()assert(subtitle.Text=="TRAINING IN OVERWORLD","Solo player lacks training route")end
+local function group()assert(subtitle.Text=="DUELS & TRAVEL","Group lost duel menu cue")end
 solo()
 list={a};players.PlayerAdded.fire(a);solo()
 list={a,b};players.PlayerAdded.fire(b);group()
@@ -1069,7 +1069,7 @@ print("PASS Hall solo training and group rally transitions")
 '''
 run(rally,setup=RALLY_SETUP,checks=RALLY_CHECKS)
 run(rally,setup=RALLY_SETUP.replace('crossPlace=true','crossPlace=false'),
-    checks='assert(subtitle.Text=="MEET AT THE GOLD PULSE" and not players.PlayerAdded.fire);print("PASS standalone rally")')
+    checks='assert(subtitle.Text=="" and not players.PlayerAdded.fire);print("PASS standalone rally")')
 run(GATE)
 start = server.index('do\n local travelModule=script.Parent:FindFirstChild("TravelGate")')
 end = server.index('local function arrivedFromAnotherPlace', start)

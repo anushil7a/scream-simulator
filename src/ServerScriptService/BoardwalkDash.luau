@@ -1,4 +1,5 @@
--- Server-only exhibition race. No quest, wallet, receipt or save writes.
+-- Server-only exhibition race. A valid visit best can improve a personal
+-- time, with no quest, wallet or receipt changes.
 local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local Config=require(game:GetService("ReplicatedStorage").Shared.Config)
@@ -7,7 +8,7 @@ local Dash={}
 local nextGun=0
 local function moving(s,root,h,now)
  return not root or not h or root.Anchored or h.SeatPart or h.Sit or h.PlatformStand
-  or s.flight or s.echoBoard or s.portalTransfer or s.testBaseline
+  or s.flight or s.echoBoard or s.portalTransfer or s.testBaseline or s.testBeam
   or now<(s.dodgingUntil or 0) or now<(s.knockedUntil or 0)
 end
 local function boosted(player,s,entitlements)
@@ -70,7 +71,10 @@ function Dash.Join(player,sessions,parts,entitlements,notify)
    else
     stop()
     local record=not best or value<best.times[Rules.Splits]
-    if record then s.dashBest[category]={times=race.times,line=race.line} end
+    if record then
+     s.dashBest[category]={times=race.times,line=race.line}
+     if s.records then s.records:Time(category,value) end
+    end
     local pb=record and "Visit best!" or string.format("Best %.2fs",best.times[Rules.Splits])
     notify(player,string.format("%s Dash · %.2fs%s\n%s · Rematch at west post",category,value,delta,pb))
    end

@@ -1,60 +1,87 @@
 -- Distant ridges grow up from the sea floor. Every tile samples world space so
 -- adjacent chunks meet at identical elevation without repeated cliff meshes.
 local Terrain = workspace.Terrain
--- A long ridge behind a lower, interrupted foreground shelf. Blend the
--- shoulders near a saddle so the two slopes meet without a hard crease.
-local function sample(wx,wz,peaks,rock)
+local joinWidth = 28
+-- Each spine has a long axis and optional exposed summit. Keep neighbouring
+-- spurs joined at their foot, then let the upper faces separate into crags.
+local function sample(wx,wz,peaks)
     local warp=math.noise(wx/113,wz/121,.31)
     local bend=math.noise(wx/131,wz/117,2.6)
-    local x,z=wx+16*warp,wz+19*bend
-    local h,slope=-16,0
-    for _,p in ipairs(peaks) do
+    local x,z=wx+21*warp,wz+23*bend
+    local h=-16
+    for _,p in peaks do
         local dx,dz=x-p[1],z-p[2]
         local u=(dx+dz*p[6])/p[3]
         local v=(dz-dx*p[6])/p[4]
-        local t=1-u*u-v*v
-        if t<=0 then continue end
-        local height=-16+p[5]*t*t
-        if height<=h-24 then continue end
-        local grade=4*p[5]*t*math.sqrt((1+p[6]^2)*((u/p[3])^2+(v/p[4])^2))
-        -- Soft union in the top 24 studs of a junction. Keep the sea floor
-        -- exactly flat where the edge of a single bank meets open water.
-        local blend=math.min(24,h+16,height+16)
-        if blend>0 and math.abs(height-h)<blend then
-            local w=.5+.5*(height-h)/blend
-            slope+=(grade-slope)*w
-            h+=(height-h)*w+blend*w*(1-w)
-        elseif height>h then
-            h,slope=height,grade
+        local r=u*u+v*v
+        if r>=1 then continue end
+        local height=-16+p[5]*(1-r)^2
+        if height<=h-joinWidth then continue end
+        if p[7] then
+            -- Round the tip over several voxels to avoid one-cell needles.
+            height-=(height+16)*p[7]*(math.sqrt(r+.0225)-.15)
         end
+        local blend=math.min(joinWidth,h+16,height+16)
+        local gap=math.abs(h-height)
+        h=math.max(h,height)
+        if gap<blend then h+=(blend-gap)^2/(4*blend) end
     end
-    -- Long folds are visible across the water. Fine variation belongs to
-    -- the material boundary, rather than cutting teeth into the silhouette.
-    local strata=math.noise(wx/47,wz/68,1.7)
-    local fold=math.noise((wx+wz*.35)/126,wz/149,.8)
-    h+=math.clamp((h+16)/20,0,1)*(7*warp+4*bend+2*strata)
-        +math.clamp((h-16)/96,0,1)*12*fold
-    local band=.7*strata+.6*warp+.3*bend
-    local surface=rock
-    -- Carry the island's warm sandstone down to the tide. A narrow pale
-    -- ledge on exposed sea cliffs replaces the old bright summit caps.
-    if h<3+band*5 and slope<1.12 then
-        surface=Enum.Material.Sandstone
-    elseif h<12+band*6 and h>3+band*5 and slope>.79 and band>-.08 then
-        surface=Enum.Material.Limestone
-    elseif h>5+band*7 and slope<.83+.28*band then
-        surface=Enum.Material.Grass
-    elseif h<19+band*9 or slope>1.15+band*.28 then
-        surface=Enum.Material.Slate
-    end
-    -- Carry the rocky foot below the ocean as the visible slope rolls off.
-    -- The waterline itself stays at -4, including partially submerged cells.
+    if h<=-16 then return -40 end
+    -- Bring the strata up at an angle. The lower folds grow green shelves,
+    -- while flutes cut further into the bare upper slopes.
+    local strata=math.noise(wx/63,wz/82,1.7)
+    local flute=math.noise((x+z*.42)/60,(z-x*.42)/98,3.2)
+    local bedding=11*warp+7*bend+.09*wx-.06*wz
+    local ledge=math.sin((h+bedding)*.145)
+    local erosion=math.sqrt(flute*flute+.018)-.34
+    h+=math.clamp((h+16)/28,0,1)*(7*warp+5*bend+7*strata+1.4*ledge)
+        -math.clamp((h-14)/78,0,1)*18*erosion
     local skirt=math.clamp((-8-h)/8,0,1)
-    return h-24*skirt*skirt,surface
+    return h-24*skirt*skirt
+end
+
+-- Classify the actual finished slope, including capped shores and gullies.
+-- Broad bands survive lower terrain detail without painting grass on cliffs.
+local function material(x,z,h,grade,rock)
+    local band=math.noise(x/64,z/78,1.7)+.6*math.noise(x/103,z/132,2.6)
+    if h<3+band*5 and grade<1.2 then
+        return Enum.Material.Sandstone
+    elseif h<14+band*6 and h>3+band*5 and grade>.84 and band>-.1 then
+        return Enum.Material.Limestone
+    elseif h>5+band*6 and h<95+band*26 and grade<1.0+.23*band then
+        return Enum.Material.Grass
+    elseif h<18+band*9 or (h<98 and grade>1.22+band*.3) then
+        return Enum.Material.Slate
+    end
+    return rock
 end
 
 local function ridge(x0,z0,nx,nz,peaks,rock)
     local bottom=-40
+    -- Cache once per region. Adjacent tiles use the same neighbours for the
+    -- grade test, including the first and last columns of every tile.
+    local field={}
+    for i=1,nx do
+        local row={}
+        field[i]=row
+        for j=1,nz do
+            local wx,wz=x0+4*(i-.5),z0+4*(j-.5)
+            local coast=math.min(wx-x0,wz-z0,x0+4*nx-wx,z0+4*nz-wz)-40
+            local channel=math.max(-600-wx,wx-304,-536-wz)-120
+            -- Leave a submerged rim, also providing both neighbours at every
+            -- exposed column for the slope calculation below.
+            local margin=math.min(coast,channel)
+            if margin<=0 then row[j]=bottom; continue end
+            local h=sample(wx,wz,peaks)
+            local cap=bottom+1.52*margin
+            if h>cap-40 then
+                cap+=10*math.noise(wx/81,wz/79,1.4)
+                h=math.max(bottom,math.min(h,cap)-math.max(0,28-math.abs(h-cap))^2/112)
+            end
+            row[j]=h
+        end
+        if i%32==0 then task.wait() end
+    end
     for bx=0,nx-1,24 do
         for bz=0,nz-1,24 do
             local width,depth=math.min(24,nx-bx),math.min(24,nz-bz)
@@ -63,19 +90,14 @@ local function ridge(x0,z0,nx,nz,peaks,rock)
                 heights[x],surfaces[x]={},{}
                 for z=1,depth do
                     local wx,wz=x0+4*(bx+x-.5),z0+4*(bz+z-.5)
-                    local h,surface=sample(wx,wz,peaks,rock)
-                    local coast=math.min(wx-x0,wz-z0,x0+4*nx-wx,z0+4*nz-wz)-40
-                    local channel=math.max(-600-wx,wx-304,-536-wz)-120
-                    -- A multiplicative edge fade cut tall summits into steep,
-                    -- ruler-straight walls. Limit the bank grade instead and
-                    -- round the last 28 studs of contact with the headland.
-                    local cap=bottom+1.52*math.max(0,math.min(coast,channel))
-                    if h>cap-40 then
-                        cap+=10*math.noise(wx/81,wz/79,1.4)
-                        if h>cap then surface=rock end
-                        h=math.max(bottom,math.min(h,cap)-math.max(0,28-math.abs(h-cap))^2/112)
+                    local i,j=bx+x,bz+z
+                    local h=field[i][j]
+                    heights[x][z]=h
+                    if h>bottom then
+                        local dx=field[i+1][j]-field[i-1][j]
+                        local dz=field[i][j+1]-field[i][j-1]
+                        surfaces[x][z]=material(wx,wz,h,math.sqrt(dx*dx+dz*dz)/8,rock)
                     end
-                    heights[x][z],surfaces[x][z]=h,surface
                     maxHeight=math.max(h,maxHeight)
                 end
             end
@@ -171,26 +193,34 @@ return function()
     Terrain.WaterWaveSpeed = 9
     Terrain:FillBlock(CFrame.new(0,-10,0),Vector3.new(2560,12,2560),Enum.Material.Water)
     require(script.Parent.StormbreakCove)(Terrain)
-    -- Summit X/Z, two radii, height above seabed and axis slope.
-    -- Sheltered west bay, northern saddle, volcanic east. Leave an open
-    -- horizon on the pier side and water between every ridge and the map.
+    -- X/Z, two radii, height above seabed, axis slope, optional summit taper.
+    -- Western staircase: a high back wall, a broken grassy bench and a
+    -- flooded inlet before the paired headlands at the mouth of the bay.
     ridge(-1112,-516,118,225,{
-        {-945,-275,158,225,139,.31},{-877,-173,164,243,104,.24},
-        {-824,-22,126,156,58,-.41},{-956,116,152,220,95,-.32},
-        {-873,194,127,163,66,.08},{-793,189,90,109,37,.42}
+        {-941,-294,150,171,144,.22,.52},{-926,-228,152,143,91,-.35,.26},
+        {-936,-126,142,128,96,.16,.44},{-864,-85,125,139,63,-.28},
+        {-786,-167,83,94,42,.41},{-940,85,126,142,75,.14,.25},
+        {-898,142,137,176,110,-.31,.52},{-811,205,106,121,61,.28},
+        {-932,257,82,92,48,-.38},{-784,67,56,77,36,.41}
     },Enum.Material.Rock)
+    -- Keep the central Academy approach (x=-300) in a low pass. The two
+    -- northern walls frame the roofs; the far east falls away at the shrine.
     ridge(-628,-1072,252,118,{
-        {-421,-854,194,154,82,-.29},{-273,-896,234,164,149,.12},
-        {-145,-847,189,152,116,.31},{-21,-888,142,138,71,.4},
-        {92,-803,186,125,76,.16},{239,-835,138,107,39,-.29}
+        {-455,-859,134,164,88,-.24,.46},{-408,-786,106,101,65,.33},
+        {-319,-847,145,107,47,.1},{-225,-876,127,110,62,-.16,.28},
+        {17,-867,165,158,146,.21,.64},{-97,-831,134,125,80,-.34,.41},
+        {128,-869,106,119,83,.21,.49},{98,-787,148,115,63,.25},
+        {226,-837,112,86,38,-.29}
     },Enum.Material.Rock)
+    -- The single high basalt tooth rises above Ignis. Lower spurs overlap
+    -- in front of it and break down into skerries toward the southern pier.
     ridge(436,-704,136,236,{
-        {645,-481,176,198,84,-.24},{752,-378,195,265,163,-.15},
-        {731,-239,157,223,119,.31},{604,-142,138,207,73,.42},
-        {741,-52,176,213,84,-.21},{800,58,130,163,99,-.23},
-        {746,102,122,128,67,.13},{650,120,113,105,46,.51},
-        {552,59,83,102,36,.21},{589,87,104,118,53,.29},
-        {824,134,71,73,32,.13}
+        {632,-500,155,167,74,-.28,.42},{762,-433,142,165,108,-.18,.46},
+        {732,-277,183,198,162,.12,.85},{651,-214,137,162,108,.38,.45},
+        {620,-107,147,114,63,.29},{749,-126,144,151,87,-.15,.48},
+        {712,-11,147,120,66,.32},{759,64,118,135,93,-.18,.53},
+        {734,111,114,110,51,.26},{578,79,97,106,55,.33},
+        {526,7,57,76,35,.28},{864,128,57,64,32,.2}
     },Enum.Material.Basalt)
     woodedHeadlands()
 end

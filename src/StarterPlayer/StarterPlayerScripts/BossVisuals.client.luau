@@ -55,7 +55,14 @@ controller=Controller.new({
    attack.recovery=specs[current.id].recovery
    timing=attack
   end
-  return current.motion:Step(target,state,now,dt,reduced,stateAt,timing)
+  local condition=current.condition
+  if not condition then condition={};current.condition=condition end
+  local hp=source:GetAttribute("BossHealth")
+  local maximum=specs[current.id].health
+  condition.healthFraction=if hp and maximum and maximum>0 then math.clamp(hp/maximum,0,1) else 1
+  condition.hitAt=source:GetAttribute("BossHitAt")
+  condition.direction=source:GetAttribute("BossHitDirection")
+  return current.motion:Step(target,state,now,dt,reduced,stateAt,timing,condition)
  end,
 })
 local elapsed,cadence=0,0

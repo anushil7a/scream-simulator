@@ -6,6 +6,7 @@ local player=game:GetService("Players").LocalPlayer
 local gui=game:GetService("GuiService")
 local dead=false
 local connections,banks={},{}
+local cabinets,pools,layoutDirty={},{ {},{},{},{},{},{} },true
 local crest,shield,crossed,fill
 local ring
 local function restoreRing()
@@ -46,6 +47,12 @@ local function close()
  dead=true
  for _,connection in ipairs(connections) do connection:Disconnect() end
  for _,bank in pairs(banks) do reset(bank) end
+ for _,slot in pairs(cabinets) do
+  if slot.print then slot.print:Destroy() end
+  for face in pairs(slot.faces) do face.Enabled=true end
+ end
+ for _,pool in pools do for _,print in pool do print:Destroy() end end
+ table.clear(cabinets);table.clear(pools)
  clearCrest(false)
  restoreRing()
 end
@@ -130,7 +137,111 @@ local function emblem(deck)
  surface.Parent=deck
  crest=surface
 end
+-- A distant cabinet can cover only a few pixels. Keep both driver rings,
+-- caps, gold rails and the two lamp ladders. These prints use flat frames,
+-- no strokes, gradients, animation, lights, extra parts or server messages.
+-- Each cabinet can lease at most one camera-facing print. A static camera
+-- does no traversal after the first pass.
+local function compactFace(left,physical,wide)
+ local surface=Instance.new("SurfaceGui")
+ surface.Name="HallDistanceFace"
+ surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+ local aspect=wide and 1.6 or 4/3
+ surface.CanvasSize=Vector2.new(math.round(aspect*120),120)
+ surface.LightInfluence=0;surface.MaxDistance=760
+ surface.Active=false;surface.AlwaysOnTop=false
+ local shade=left and Color3.fromRGB(167,80,242) or Color3.fromRGB(23,195,236)
+ local lamp=left and Color3.fromRGB(148,111,225) or Color3.fromRGB(66,168,211)
+ local function band(x,y,w,h,color,name)
+  local f=Instance.new("Frame")
+  f.Name=name;f.BorderSizePixel=0;f.BackgroundColor3=color
+  f.Size=UDim2.fromScale(w,h);f.Position=UDim2.fromScale(x,y)
+  f.Active=false;f.Parent=surface
+  return f
+ end
+ for _,side in {-1,1} do
+  band(.49+side*.458,.11,.02,.82,gold,"Rail")
+  for i=0,6 do
+   band(.44+side*.31,.8-i*.094,.12,.052,i==6 and gold or i==5 and ash or lamp,"Lamp")
+  end
+ end
+ if not physical then
+  band(.015,.02,.97,.036,Color3.fromRGB(181,139,81),"Crown")
+  for _,y in {.31,.69} do
+   for i,tint in {shade,Color3.fromRGB(15,22,49),ash} do
+    local height=if i==1 then .33 elseif i==2 then .20 else .10
+    -- Four intersecting rectangles trace a regular octagon. Their edges
+    -- meet at 22.5 degrees. Flat bands batch with the lamps and trim.
+    local width=height/aspect
+    local minor=height*(math.sqrt(2)-1)
+    for k=0,3 do
+     local name=if k~=0 then "Facet" elseif i==1 then "DriverRim" else "Cap"
+     local disc=band(.5-width*.5,y-minor*.5,width,minor,tint,name)
+     disc.Rotation=k*45
+    end
+   end
+  end
+ end
+ return surface
+end
+local function releasePrint(slot)
+ local print=slot.print
+ if not print then return end
+ slot.print=nil
+ print.Parent=nil
+ table.insert(slot.pool,print)
+end
+local previousView,nextView=nil,0
+local function cabinetsAtDistance(now)
+ local camera=workspace.CurrentCamera
+ if not camera or now<nextView then return end
+ nextView=now+.12
+ local view=camera.CFrame
+ local size=camera.ViewportSize
+ if previousView and previousView.frame==view and previousView.size==size and previousView.fov==camera.FieldOfView and not layoutDirty then return end
+ previousView={frame=view,size=size,fov=camera.FieldOfView}
+ layoutDirty=false
+ for body,slot in pairs(cabinets) do
+  local offset=view.Position-body.Position
+  local distance=offset.Magnitude
+  local face=offset.Z>0 and Enum.NormalId.Back or Enum.NormalId.Front
+  -- The small overlap prevents repeated switches when the camera bobs.
+  local detailed=distance<=(slot.print and 88 or 96)
+  local visible=not detailed and distance<750 and math.abs(offset.Z)>body.Size.Z*.5
+  if visible then
+   local point=camera:WorldToViewportPoint(body.Position)
+   local pad=math.max(size.Y*.12,size.Y*14/math.max(1,point.Z))
+   visible=point.Z>0 and point.X>=-pad and point.X<=size.X+pad and point.Y>=-pad and point.Y<=size.Y+pad
+  end
+  local compact=visible
+  for panel in pairs(slot.faces) do
+   -- Enable both directions at local combat distances. The renderer
+   -- backface-culls the opposite panel during fast camera turns.
+   if panel.Enabled~=detailed then panel.Enabled=detailed end
+  end
+  local physical=slot.physical==face
+  if not compact or slot.face~=face then releasePrint(slot) end
+  if compact and not slot.print then
+   local wide=body.Name=="StageAmplifier"
+   local key=(body.Position.X<0 and 1 or 2)+(physical and 2 or wide and 4 or 0)
+   local pool=pools[key]
+   local print=table.remove(pool) or compactFace(body.Position.X<0,physical,wide)
+   slot.print,slot.face,slot.pool=print,face,pool
+   print.Face=face;print.Parent=body
+  end
+ end
+end
+local function cabinetPanel(item)
+ if not item:IsA("SurfaceGui") or item.Name=="HallDistanceFace" then return end
+ local body=item.Parent
+ if not body or (body.Name~="SpeakerCover" and body.Name~="StageAmplifier" and body.Name~="DuelBaffle") then return end
+ local slot=cabinets[body] or {faces={}}
+ cabinets[body]=slot;slot.faces[item]=true
+ if body.Name=="SpeakerCover" and not item:GetAttribute("BayCode") then slot.physical=item.Face end
+ layoutDirty=true
+end
 local function add(item)
+ cabinetPanel(item)
  if item.Name=="TrainingPortalDeck" and item.Parent==hall and not crest then
   emblem(item)
  elseif item.Name=="SpectrumBar" or item.Name=="MeterSegment" then
@@ -144,6 +255,16 @@ local function add(item)
  end
 end
 local function remove(item)
+ local slot=cabinets[item]
+ if slot then
+  cabinets[item]=nil
+  for face in pairs(slot.faces) do face.Enabled=true end
+  local old=slot.print
+  if old then old.Enabled=false;task.defer(function() old:Destroy() end) end
+ elseif item.Parent and cabinets[item.Parent] then
+  local current=cabinets[item.Parent]
+  if current.faces[item] then current.faces[item]=nil;layoutDirty=true end
+ end
  if crest and (item==crest.Parent or item==crest) then clearCrest(true) end
  if banks[item] then reset(banks[item]);banks[item]=nil end
  if item.Name=="SpectrumBar" or item.Name=="MeterSegment" then
@@ -252,6 +373,7 @@ connect(run.Heartbeat,function()
  local root=viewer()
  boundary(root)
  showRing(root)
+ cabinetsAtDistance(now)
  if awake and now>=nextMeters then
   nextMeters=now+.1
   update(now,root)

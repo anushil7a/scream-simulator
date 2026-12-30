@@ -11,7 +11,7 @@ if not city and not Config.ResonanceLayout then return end
 local Catalog=require(shared:WaitForChild("ShopCatalog"))
 local localFixture=RunService:IsStudio() and game.PlaceId==0 and game.GameId==0 and workspace:GetAttribute("LocalSustainedPrototype")==true
 local function configured()
- for _,key in {"Encore","Afterimage","CityGlow","AuraCollection","HarborBadge","SprintRibbon"} do
+ for _,key in {"Encore","Afterimage","CityGlow","AuraCollection","HarborBadge","SprintRibbon","VoiceMastery"} do
   local item=Catalog.Get(key)
   if item and item.id>0 then return true end
  end
@@ -388,6 +388,99 @@ local function updatePersonalExtras(viewer)
  end
 end
 
+-- A pair of folded wakes gathers from the ribs toward the mouth on an
+-- accepted cast. Nothing is drawn downrange or at a target. Use the same
+-- head-local lip plane as SustainedBeams.Mouth, leaving its centre open.
+local duration=require(shared:WaitForChild("SustainedAttack")).MaxDuration
+local charge,retired=nil,0
+local function clearCharge(finished)
+ if not charge then return end
+ if finished then retired=math.max(retired,charge.sequence) end
+ removeGroup(charge)
+ charge=nil
+end
+local function buildCharge(root,head,sequence,variant,quiet)
+ local group={root=root,head=head,sequence=sequence,variant=variant,quiet=quiet,wings={},nextFrame=0}
+ -- Choose accents from the already-authorized, visible aura only. A saved
+ -- style number by itself never grants a second pass's appearance.
+ local tint=variant==1 and flame or variant==2 and mint or amber
+ local shadow=variant==1 and scarlet or variant==2 and ice or violet
+ for _,side in {-1,1} do
+  local wing={side=side}
+  table.insert(group.wings,wing)
+  for i=1,quiet and 3 or 6 do
+   wing[i]=point(group,(quiet or i==4) and head or root,"MasteryFold",V(0,0,0))
+  end
+  local function fold(name,i,j,first,last,a,b)
+   local seam=stroke(group,name,wing[i],wing[j],first,last,a,b,quiet and .46 or .21)
+   seam.LightEmission=.08;seam.LightInfluence=0
+  end
+  if quiet then
+   -- A small fixed insignia at each cheek. No orbit, flash or flicker.
+   fold("MasteryMark",1,2,tint,gold,.01,.13)
+   fold("MasteryMark",2,3,gold,pearl,.13,0)
+  else
+   fold("MasteryMantle",1,2,shadow,tint,.01,.26)
+   fold("MasteryPleat",2,3,tint,gold,.23,.08)
+   fold("MasteryCharge",3,4,gold,pearl,.115,0)
+   fold("MasteryEcho",5,2,shadow,tint,0,.09)
+   fold("MasteryEcho",2,6,pearl,gold,.12,0)
+  end
+ end
+ return group
+end
+local function poseCharge(group,age)
+ local size=group.head.Size
+ local y,z=-size.Y*.15,-size.Z*.48
+ for _,wing in group.wings do
+  local side=wing.side
+  local cheek=side*size.X*.5
+  if group.quiet then
+   wing[1].Position=V(cheek*1.05,y-.23,z+.28)
+   wing[2].Position=V(cheek*1.26,y+.04,z+.12)
+   wing[3].Position=V(cheek*.85,y+.17,z)
+  else
+   -- A delayed answering fold runs up the opposite shoulder. The leading
+   -- edge tightens once, then breathes gently inside the avatar silhouette.
+   local gather=1-(1-math.clamp((age-(side>0 and .075 or 0))/.48,0,1))^3
+   local phase=age*5.2+side*.93
+   local beat=math.sin(phase)
+   local curl=math.cos(phase)
+   local reach=2.20-.44*gather+.14*beat
+   local lift=-.35+1.13*gather+.18*curl
+   wing[1].Position=V(side*1.12,-1.43+.28*gather,.57+.26*curl)
+   wing[2].Position=V(side*reach,lift,.16+.53*curl)
+   wing[3].Position=V(side*(1.37+.11*curl),lift+.42,-.22+.27*beat)
+   wing[4].Position=V(cheek*(.78-.42*gather),y,z)
+   wing[5].Position=V(side*(reach+.41),lift-.79+.31*beat,.78)
+   wing[6].Position=V(side*(reach+.53-.21*gather),lift+.47+.28*beat,.29-.21*curl)
+  end
+ end
+end
+local function updateCharge(root,now,quiet)
+ if not root or localPlayer:GetAttribute("VoiceMasteryCosmetic")~=true
+  or localPlayer:GetAttribute("SustainedActive")~=true then clearCharge(true);return end
+ local seq=localPlayer:GetAttribute("SustainedSequence")
+ local deadline=localPlayer:GetAttribute("SustainedEndsAt")
+ local head=localPlayer.Character:FindFirstChild("Head")
+ if type(seq)~="number" or seq%1~=0 or seq<=retired or seq>2^31
+  or type(deadline)~="number" or not head or not head:IsA("BasePart")
+  or charge and (charge.root~=root or charge.head~=head) then clearCharge(true);return end
+ local remaining=deadline-workspace:GetServerTimeNow()
+ if not (remaining>0 and remaining<=duration+.25) then clearCharge(true);return end
+ local camera=workspace.CurrentCamera
+ local distance=camera and (camera.CFrame.Position-head.Position).Magnitude
+ if not distance or distance<3.5 or distance>72 or head.LocalTransparencyModifier>.75 then clearCharge(false);return end
+ if charge and charge.sequence~=seq then clearCharge(true);if seq<=retired then return end end
+ local variant=aura and aura.variant or 0
+ if charge and (charge.quiet~=quiet or charge.variant~=variant) then clearCharge(false) end
+ charge=charge or buildCharge(root,head,seq,variant,quiet)
+ if now>=charge.nextFrame then
+  poseCharge(charge,math.max(0,duration-remaining))
+  charge.nextFrame=quiet and math.huge or now+1/24
+ end
+end
+
 local nextTitleUpdate,nextShine=0,0
 local heartbeat=RunService.Heartbeat:Connect(function()
  local now=os.clock()
@@ -395,6 +488,7 @@ local heartbeat=RunService.Heartbeat:Connect(function()
  local titleViewer=livingRoot(localPlayer)
  local viewer=titleViewer
  updateGlow(viewer,now,quiet);updatePersonalExtras(viewer)
+ updateCharge(viewer,now,quiet)
  for player,record in pairs(trails) do
   if not viewer or quiet or livingRoot(player)~=record.root or (viewer.Position-record.root.Position).Magnitude>60 or not activePass(player,"AfterimagePass")
     or record.variant~=dodgeVariant(player) or now>=record.endAt then clearTrail(player)
@@ -449,6 +543,7 @@ local removing=Players.PlayerRemoving:Connect(function(player) clearTitle(player
 script.Destroying:Connect(function()
  effectConnection:Disconnect();heartbeat:Disconnect();removing:Disconnect()
  updateGlow(nil);updatePersonalExtras(nil)
+ clearCharge(true)
  for player in pairs(titles) do clearTitle(player) end
  for player in pairs(trails) do clearTrail(player) end
 end)

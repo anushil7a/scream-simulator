@@ -22,12 +22,15 @@ local h={Health=72.5,MaxHealth=135};local checks=0
 local function check(v,msg)assert(v,msg);checks+=1 end
 local text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(ready and text=='Test Player · LV 100\\nARENA OPPONENT','Opponent name/level/status text incorrect')
+local hold={holdSelected=true,voiceMastery=true}
 academy.partyWorld=true
 for _,who in {p,attrs} do
  for key,value in {PartySize=2,PartyExitLock=true} do
   who[key]=value
   text,ready=playerTargetInfo(target,h,true,true,false,10)
   check(not ready and text=='Test Player · LV 100\\nPvE ONLY','Party actor appeared attackable')
+  text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+  check(not ready and text:find("PvE ONLY"),"Mastery accepted party PvP")
   who[key]=nil
  end
 end
@@ -122,6 +125,16 @@ text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,be
 check(not ready and text:find('BEAM INTERRUPTED',1,true),'Timed-out beam looked like an ordinary cooldown on the PvP card')
 text,ready=playerTargetInfo(target,h,true,true,false,10,false,true,false,nil,beams,false,true,false,20,false,true)
 check(not ready and text:find('BEHIND COVER',1,true),'Beam interruption hid cover')
+hold.voiceMastery=false
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+check(not ready and text:find("VOICE ONLY IN PvP"),"Free Hold advertised PvP")
+hold.voiceMastery=true
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+check(ready and text:find("ARENA OPPONENT"),"Mastery still needs a microphone")
+hold.holdRestriction="Wait for round"
+text,ready=playerTargetInfo(target,h,true,true,false,10,false,false,false,nil,hold,true)
+check(not ready and text:find("Wait for round"),"Hold advertised an early duel attack")
+hold.holdRestriction=nil
 h.Health=0;text,ready=playerTargetInfo(target,h,true,true,false,10)
 check(text==nil and not ready,'Dead target retained health readout')
 local residentActive=true;local trainingHome,trainingTier
@@ -176,6 +189,13 @@ check(not ready and text=='Gardener\\nYOUR SPAWN SHIELD','Voice cue hid the spaw
 trainingTier=nil
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,1,disarmed,true)
 check(ready and text=='Gardener\\nCITY RESIDENT','Voice cue leaked to an ordinary resident')
+text,ready=residentTargetInfo(resident,h,false,false,false,nil,false,1,hold,true,false)
+check(ready and text:find("CITY RESIDENT"),"Mastery could not target a resident")
+text,ready=residentTargetInfo(resident,h,false,false,false,nil,false,1,hold,true,true)
+check(not ready and text:find("BEAM COOLDOWN"),"Mastery ignored cooldown")
+hold.voiceMastery=false
+text,ready=residentTargetInfo(resident,h,false,false,false,nil,false,1,hold,true,false)
+check(not ready and text:find("PRACTICE ON TRAINERS"),"Free Hold advertised a resident")
 trainingTier='rookie'
 text,ready=residentTargetInfo(resident,h,false,false,false,position(10,5,-8),false,44)
 check(ready and text=='Gardener\\nTRAINING FIGHTER','Last level in the Rookie challenge band was excluded')
@@ -970,7 +990,7 @@ if '--negative-controls' in sys.argv:
         ('local available=not incoming and not outsidePad', 'local available=not outsidePad', 'Incoming strike left the aimed fighter looking ready'),
         ('local incoming=training and academy.trainingWarning', 'local incoming=academy.trainingWarning', 'Warning changed the ordinary resident card'),
         ('and not trainingShielded and not movement\n local status=incoming', 'and not trainingShielded\n local status=incoming', 'Warning urged another dodge while rolling'),
-        ('voiceStatus=training and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
+        ('voiceStatus=showBeam and academy.aimedBeamStatus(','voiceStatus=academy.aimedBeamStatus(','Voice cue leaked to an ordinary resident'),
         ('  or phase=="Windup" and hint and (string.upper(hint)..hpSuffix)\n', '', 'Rolling hid the committed warning or looked attackable'),
         ('  or academy.attackMovementStatus(movement)\n', '', 'Boss idle cue invited a beam mid-dodge'),
         ('or rolling and "DODGING" or academy.attackMovementStatus(movement)', 'or rolling and "DODGING"', 'PvP target looked attackable during the local dodge'),
@@ -1092,11 +1112,11 @@ if '--negative-controls' in sys.argv:
         ('openingStatus=="BEAMS OFF" and "TURN ON BEAMS"', 'openingStatus=="BEAMS OFF" and "AIM & SPEAK"', 'Disarmed voice offered a boss attack'),
         ('(openingStatus or "STRIKE NOW")', '"STRIKE NOW"', 'Recovery hides the off cue'),
         ('or voiceStatus or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"','Disarmed PvP readout left an opponent highlighted'),
-        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
-         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow,interrupted)',
+        ('showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,false,voiceActive,localNow,interrupted)',
          'Cooling beam left Rookie highlighted'),
-        ('training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
-         'training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow,interrupted)',
+        ('showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,true,localNow,interrupted)',
          'Quiet reset left Rookie highlighted'),
         ('or offCenter and "AIM AT CENTER" or "ARENA OPPONENT"', 'or "ARENA OPPONENT"', 'Off-axis opponent still looked attackable'),
         ('and not covered and not voiceStatus and not offCenter', 'and not covered and not voiceStatus', 'Off-axis opponent still looked attackable'),
@@ -1105,8 +1125,8 @@ if '--negative-controls' in sys.argv:
         ('or voiceCooling and (interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN")','', 'PvP cooldown left an opponent highlighted'),
         ('interrupted and "BEAM INTERRUPTED" or "BEAM COOLDOWN"', '"BEAM COOLDOWN"',
          'Timed-out beam looked like an ordinary cooldown on the PvP card'),
-        ('local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
-         'local voiceStatus=training and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
+        ('local voiceStatus=showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow,interrupted)',
+         'local voiceStatus=showBeam and academy.aimedBeamStatus(voiceControl,voiceUnavailable,voiceCooling,voiceActive,localNow)',
          'Timed-out beam looked like an ordinary cooldown on the training card'),
         ('voiceControl.gate.needsQuiet or ', '', 'PvP quiet reset left an opponent highlighted'),
         ('or localNow<(voiceControl.unconfirmedUntil or 0)', '', 'PvP failed acknowledgement left an opponent highlighted'),

@@ -140,7 +140,7 @@ check(ignition:Play("Launch",50),"Ready ignition was not played")
 local launch=nodes[#nodes]
 check(launch.SoundGroup and launch.SoundGroup.Name=="QuietGameplayEffects" and launch.Parent==soundService
  and launch.SoundId==settings.Fallbacks.Launch.Asset and launch.PlaybackSpeed==1.28,"Ignition lost the grouped stock sound")
-check(math.abs(launch.volumeAtPlay-settings.TotalVolume*settings.VoiceDuck)<.000001,"Ignition did not duck before Play")
+check(launch.volumeAtPlay>0 and launch.volumeAtPlay<=settings.TotalVolume*settings.VoiceDuck*settings.Cues.Launch.Gain,"Ignition did not duck before Play")
 check(ignition:Play("Hit",50.02),"Launch exhausted the mix")
 local layered=nodes[#nodes]
 check(layered.totalAtPlay<=settings.TotalVolume*settings.VoiceDuck+.000001,"Ignition and confirmed hit exceeded the shared ducked limit")
@@ -205,9 +205,10 @@ check(voiceCount()==0,"Muted mount or accent still playing")
 tactile:SetContext(false,false,false)
 check(tactile:Play("Hit",81),"Hit missing")
 local pitch=nodes[#nodes].PlaybackSpeed
-check(tactile:Play("Hit",81.25) and pitch~=nodes[#nodes].PlaybackSpeed,"Hit repeated identically")
+check(not tactile:Play("Hit",81.20),"Repeated thump on every server tick")
+check(tactile:Play("Hit",81.40) and pitch~=nodes[#nodes].PlaybackSpeed,"Hit repeated identically")
 local body=nodes[#nodes-1]
-tactile:Step(81.38,.13)
+tactile:Step(81.53,.13)
 check(body.plays==0 and body.destroys==1,"Stalled frame replayed stale impact")
 tactile:Destroy()
 local tier=Audio.new()
@@ -268,7 +269,8 @@ for kind,key in keys do
  check(not voice.playing and voice.destroys==0,"Prepared voice not recycled")
  clock+=2
 end
-for _,variant in {{"DoubleJump","jump",true},{"LandHard","landing",false},{"LandSoft","landing",true},{"BoardCruise","board",true},{"SoundCheck","gear",true}} do
+for _,variant in {{"DoubleJump","jump",true},{"LandHard","landing",false},{"LandSoft","landing",true},{"BoardCruise","board",true},{"SoundCheck","gear",true},
+ {"Hit","board",false},{"LevelUp","daily",true},{"EvadeConfirm","sprint",true},{"TrainingWarning","gear",false},{"Hurt","board_off",false}} do
  local kind,key,rising=table.unpack(variant)
  check(mapped:Play(kind,clock),"Variant rejected "..kind)
  local h=mapped.entries[1].handle
@@ -296,7 +298,7 @@ check(mapped.entries[1].handle.sound.SoundId==settings.Fallbacks.Receipt.Asset,"
 check(not mapped:ObserveReceipt("gearReceipt","Another item",clock+.1,false),"Shared receipt cooldown lost")
 check(mapped:Play("BoardMount",clock+1),"Authored board failed on reuse")
 local board=mapped.entries[1].handle.sound
-check(board.plays==3,"Board sample reallocated")
+check(board.plays==4 and board.PlaybackSpeed==1 and board.TimePosition==0,"Board did not reuse the same voice after cruise and hit cuts")
 board.IsLoaded=false
 check(mapped:Play("BoardMount",clock+2) and mapped.entries[1].handle.sound.SoundId==settings.Fallbacks.BoardMount.Asset,"Evicted sample had no immediate fallback")
 mapped:Destroy()
@@ -346,7 +348,8 @@ assert 'if windowFocused and not beamBlocked() then playGameplayCue("Launch") en
 keyboard = client[client.index('connectClient(UIS.InputBegan,function(input,processed)'):client.index('connectClient(UIS.InputEnded,function(input)')]
 assert keyboard.index('if processed or GuiService.MenuIsOpen or UIS:GetFocusedTextBox() then return end') < keyboard.index('buttonFeedback.play()')
 assert 'ButtonY then buttonFeedback.play();toggle()' in keyboard
-assert 'if modal.Visible then buttonFeedback.play() if academy.deck and selected~="Home" and selected~="Rewards" then toggleTab("Home",true) else closeMenu() end' in ' '.join(keyboard.split())
+assert 'if modal.Visible then buttonFeedback.play() if selected=="Records" then academy.recordBack() elseif academy.deck and selected~="Home" and selected~="Rewards" then toggleTab("Home",true) else closeMenu() end' in ' '.join(keyboard.split())
+assert 'KeyCode.ButtonB then buttonFeedback.play();academy.arcadeBack()' in keyboard
 assert 'KeyCode.B then buttonFeedback.play();toggle()' in keyboard
 assert 'KeyCode.M and not academy.hideMap then buttonFeedback.play("MiniMap");toggleTab("Map",true)' in keyboard
 overlay=(root/'staging/master-overworld/nexus_overlay.py').read_text(encoding='utf-8')

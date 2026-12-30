@@ -23,8 +23,11 @@ SUITES = (
     "economy_review", "equipment_geometry", "festival_menu", "guide_chevrons", "hall_feedback", "hud_fold", "party_npc_rewards",
     "party_panel", "party_roster", "pass_energy", "player_motion",
     "quest_tracker_routes", "resident_craft", "route_emblems", "soccer_routes",
-    "water_contact", "boss_mastery", "coastal_activities", "hall_lanes", "hold_pve",
-    "journey", "sound_check", "hall_duels", "interface_access", "route_board",
+    "water_contact", "astral_retry", "boss_mastery", "coastal_activities", "coastal_detail", "hall_lanes", "hold_pve",
+    "journey", "sound_check", "hall_duels", "interface_access", "route_board", "mastery_adapter",
+    "boss_animation", "cast_expression", "lighting", "combat_accents", "movement_accents", "level_accents",
+    "sfx_confirmation", "player_records", "records_view",
+    "arcade_rules", "arcade_ui", "arcade_service", "arcade_audio", "arcade_controller",
 )
 PVP = "pvp_pair_balance"
 

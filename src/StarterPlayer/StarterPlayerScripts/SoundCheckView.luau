@@ -176,7 +176,8 @@ function View.RefreshCalibration(state,mic,controls)
  button.Interactable=live;button.Selectable=live
  button.BackgroundColor3=live and Color3.fromRGB(28,97,116) or Color3.fromRGB(46,61,81)
  if held then
-  text.Text="HOLD  •  Aim at the plaza speaker and hold for one second. Switch to mic to check voice levels."
+  text.Text=controls.voiceMastery and "HOLD  •  Full power. Switch to Mic to check voice levels."
+   or "HOLD  •  Aim at the plaza speaker and hold for one second. Switch to mic to check voice levels."
   button.Text="HOLD MODE"
  elseif mic.phase then
   text.Text=mic.phase=="quiet" and "1 / 3   Stay quiet. This does not mute voice chat." or "2 / 3   Speak comfortably. No shouting needed."
@@ -194,6 +195,55 @@ function View.RefreshCalibration(state,mic,controls)
   text.Text=mic.ready and (mic.calibrationMessage or "Tune your mic to normal speech. Beams turn off. This does not mute Roblox voice chat.") or mic.status
   button.Text=mic.ready and (mic.calibrationMessage and "CHECK AGAIN" or "SOUND CHECK   •   4 s") or "MIC UNAVAILABLE"
  end
+end
+
+-- Orbit the ordinary spawn camera once, leaving the ring just clear of
+-- the avatar's head. Preserve pitch, zoom, camera mode and control ownership.
+function View.Opening(camera,root,body,spawn)
+ if not camera or camera.CameraType~=Enum.CameraType.Custom or not camera.CameraSubject
+  or camera.CameraSubject.Parent~=root.Parent or (root.Position-spawn).Magnitude>5.5 then return end
+ local look=camera.CFrame.LookVector
+ local flat=Vector3.new(look.X,0,look.Z)
+ if flat.Magnitude<.9 or flat.Unit.Z>-.995 then return end
+ local focus=camera.Focus.Position
+ local zoom=(camera.CFrame.Position-focus).Magnitude
+ if zoom<5.9 or zoom>18 or (focus-root.Position).Magnitude>5 then return end
+ local toward=body.Position-focus
+ local side=camera.ViewportSize.X<camera.ViewportSize.Y and 11 or 19
+ local bearing=math.atan2(-toward.X,-toward.Z)
+ local yaw=math.clamp(bearing-math.rad(side),0,math.rad(23))
+ local orbit=CFrame.Angles(0,yaw,0)*Vector3.new(0,look.Y,-flat.Magnitude)
+ return CFrame.lookAt(focus-orbit*zoom,focus)
+end
+
+local function arrival(state,player,root,body,spawn,active,visible,now)
+ if state.intro~=active or state.introBody~=body then
+  if state.ring and state.ring.Parent then
+   state.ring.Color=state.originalColor;state.ring.Material=state.originalMaterial
+  end
+  state.ring=nil
+  state.intro=active;state.introBody=body;state.owner=player
+  player:SetAttribute("PlazaSoundCheck",active or nil)
+  if active and body then
+   local ring=body.Parent:FindFirstChild("Cone1")
+   if ring then
+    state.ring=ring;state.originalColor=ring.Color;state.originalMaterial=ring.Material
+    ring.Color=Color3.fromRGB(243,171,57);ring.Material=Enum.Material.Neon
+   end
+  end
+ end
+ if state.framed then return end
+ state.entered=state.entered or now
+ if now-state.entered>1.3 then state.framed=true;return end
+ if not root or not body or not visible or not active then return end
+ state.framed=true
+ local input=game:GetService("UserInputService")
+ if game:GetService("GuiService").ReducedMotionEnabled or player:GetAttribute("BossReducedEffects")==true
+  or input.VREnabled or input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+  or root.AssemblyLinearVelocity.Magnitude>2 then return end
+ local camera=workspace.CurrentCamera
+ local cf=View.Opening(camera,root,body,spawn)
+ if cf then camera.CFrame=cf end
 end
 
 local function updateMeter(model,ticks)
@@ -223,6 +273,8 @@ function View.Step(academy,root,player,mic,controls,cooldown,active,visible,sett
  local ticks=player:GetAttribute("SoundCheckTicks") or 0
  local now=os.clock()
  state.near=body and root and (root.Position-body.Position).Magnitude<39
+ arrival(state,player,root,body,config.CityLayout.Spawn,state.near and ticks==0 and not state.skipped
+  and academy.idleOffer=="speaker" and not state.trial or false,visible,now)
  if ticks==5 and not academy.soundCheckPassed then
   academy.soundCheckPassed=true;state.answered=now
   cue("SoundCheck")
@@ -243,7 +295,7 @@ function View.Step(academy,root,player,mic,controls,cooldown,active,visible,sett
  state.gui.Enabled=true
  state.gui.Size=UDim2.fromOffset(size.X<550 and 152 or 194,42)
  local hold=controls.holdSelected
- local bind=academy.gamepad and "RB / R1" or touch and (hold and "PvE" or "BEAMS") or "E"
+ local bind=academy.gamepad and "RB / R1" or touch and (hold and (controls.voiceMastery and "100%" or "PvE") or "BEAMS") or "E"
  local low=not hold and controls.armed and mic.ready and mic.power<controls.gate.OnPower
  state.quiet=low and (state.quiet or now) or nil
  local protected=(player:GetAttribute("ProtectionEnds") or 0)>workspace:GetServerTimeNow()
@@ -409,6 +461,10 @@ end
 
 function View.Destroy(state)
  clearTrial(state)
+ if state.owner then
+  state.framed=true
+  arrival(state,state.owner,nil,nil,nil,false,false,0)
+ end
  if state.tick then state.tick:Destroy();state.tick=nil end
  if state.gui then state.gui:Destroy();state.gui=nil end
 end

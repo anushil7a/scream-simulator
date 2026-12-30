@@ -4,6 +4,14 @@
 
 **Hold new paid acceleration pending equal-playtime PvP review.** In the [offline economy study](ECONOMY_REVIEW.md), one modeled hour put a free player at level 30 with 172 HP and 27.2 maximum DPS. VIP plus permanent Double XP brought a player to level 45 with 223 HP and 36.8 maximum DPS. Both used the same training assumptions. These are simulated stats. Actual match outcomes remain unknown. Preserve existing owner benefits while evaluating the gap.
 
+## Voice Mastery · December 29, 2026
+
+The [Private Dec 14 listing](https://create.roblox.com/dashboard/creations/experiences/10787608691/passes/2134762111/sales) is on sale at 499 Robux with owner approval. Both places still need separate deployment approval. Older versions cannot grant this benefit. In-game checkout remains disabled.
+
+Everyone earns full-power Hold at level 50. The pass grants early access and a signature charge and aura that stay exclusive after level 50. Describe only the remaining cosmetic benefit to players who already earned Hold. Keep the free unlock visible before purchase. Never prompt on microphone failure.
+
+The server checks level or pass ownership on each cast and during use. Hold reaches the same ceiling as a maximum-power voice cast, with the same four-second limit and five-second cooldown. It works in both worlds, including arena PvP and equal-level friendly duels. Parties remain PvE-only. Basic solo Hold stays free for the speaker, training and bosses. Compare accuracy and sustained damage against human microphone players before public release. Ease of holding full power may affect win rates even with identical caps.
+
 ## Offer design
 
 First show the free player what their next unlock looks and sounds like. Then let them compare a cosmetic against that same unlocked beam at the same angle, level, age and lighting. Show who will see the change, where it works and whether it persists across visits. Closing a preview restores the prior choice without a purchase prompt. Never prompt from a defeat, a daily claim, a level-up or microphone setup.

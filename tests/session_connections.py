@@ -22,6 +22,7 @@ local now=0;local os={clock=function()return now end};local closing=false;local 
 local game={GameId=0};local sessions={};local localFixture=false;local sustainedEnabled=false;local stateCalls=0;local cancels=0;local protects=0
 local saveHook;local saves=0;local workers={};local disconnects=0
 local World={}
+local PlayerRecords=require('../src/ServerScriptService/PlayerRecords')
 local task={spawn=function(f,...)
  local co=coroutine.create(f);local ok,err=coroutine.resume(co,...);assert(ok,err)
  if coroutine.status(co)~='dead' then table.insert(workers,co)end

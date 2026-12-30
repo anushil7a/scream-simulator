@@ -123,6 +123,7 @@ clock=run.Heartbeat:Connect(function(dt)
  -- under local warning and impact, even if the player hasn't fired back.
  local duck=player:GetAttribute("SustainedActive")==true or player:GetAttribute("MusicVoiceActive")==true
  local threat=player:GetAttribute("HallCombatLock")==true or player:GetAttribute("BossCombatHint")~=nil
+  or player:GetAttribute("ArenaBossCombatHint")~=nil or player:GetAttribute("TrainingAudioWarning")==true
  speechHold=duck and .26 or math.max(0,speechHold-elapsed)
  combatHold=threat and .7 or math.max(0,combatHold-elapsed)
  local mode=player:GetAttribute("WorldMusicLevel")

@@ -6,6 +6,8 @@ local V,C=rb.Vector3.new,rb.CFrame.new
 local step,casts=nil,0
 local run={PostSimulation={Connect=function(_,cb) assert(not step) step=cb end}}
 local world={Terrain={}}
+-- No generated Overworld or retry remote in this isolated shoreline suite.
+function world:FindFirstChild() return nil end
 function world:Raycast(origin,delta,params)
     casts+=1
     assert(not params.IgnoreWater and params.FilterType==rb.Enum.RaycastFilterType.Include)

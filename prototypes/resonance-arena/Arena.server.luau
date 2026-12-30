@@ -10,16 +10,21 @@ end
 local Layout=require(game:GetService("ReplicatedStorage").Shared.ResonanceLayout)
 local PortalTravel=not crossPlace and require(script.Parent.PortalTravel)
 local Lighting=game:GetService("Lighting")
--- Blue hour with a cool fill. Keep character faces and both markings
--- readable without point lights, bloom or moving beams over the arena.
-Lighting.ClockTime=18.92
-Lighting.Brightness=2
-Lighting.Ambient=Color3.fromRGB(141,145,182)
-Lighting.OutdoorAmbient=Color3.fromRGB(164,173,207)
-Lighting.FogColor=Color3.fromRGB(69,69,135)
-Lighting.FogStart=210
-Lighting.FogEnd=1850
-Lighting.ColorShift_Top=Color3.fromRGB(35,18,29)
+-- Fixed blue hour. Warm the leading edges of metal while keeping a
+-- cool fill on the shaded side of avatars, cabinets and galleries.
+Lighting.TimeOfDay="18:27:00"
+Lighting.Brightness=2.25
+Lighting.Ambient=Color3.fromRGB(146,159,196)
+Lighting.OutdoorAmbient=Color3.fromRGB(171,183,215)
+Lighting.ColorShift_Top=Color3.fromRGB(47,25,13)
+Lighting.ColorShift_Bottom=Color3.fromRGB(8,13,30)
+Lighting.EnvironmentDiffuseScale=.16
+Lighting.EnvironmentSpecularScale=.48
+-- Keep the entire duel diameter and nearby crossings clear. Separate
+-- distant speaker towers from the playable floor without a post effect.
+Lighting.FogColor=Color3.fromRGB(52,71,140)
+Lighting.FogStart=166
+Lighting.FogEnd=1000
 
 local world=Instance.new("Folder")
 world.Name="ResonanceArena"
@@ -102,33 +107,6 @@ local function sign(parent,name,x,y,z,w,h,title,body,accent,face)
  return plate,lettering(plate,title,body,accent,face)
 end
 
--- Two inward-facing chevrons frame the return lane on the cabinet backs.
-local function returnBaffle(cabinet,side)
- local gui=signFace(cabinet,Enum.NormalId.Front)
- gui.Name="PortalGuide"
- gui.Active=false
- gui.MaxDistance=125
- local function strip(x,y,w,h,angle,color)
-  local bar=Instance.new("Frame")
-  bar.AnchorPoint=Vector2.new(.5,.5)
-  bar.Position=UDim2.fromScale(x,y)
-  bar.Size=UDim2.fromScale(w,h)
-  bar.Rotation=angle
-  bar.BorderSizePixel=0
-  bar.BackgroundColor3=color
-  bar.Parent=gui
- end
- strip(.5,.5,.89,.86,0,slate)
- strip(.5,.5,.82,.65,0,ink)
- for i=1,5 do
-  strip(.5-side*.24,.32+i*.06,.19,.018,0,trim)
- end
- for i=0,1 do
-  for _,half in {-1,1} do
-   strip(.5+side*(.04+.18*i),.5+half*.096,.21,.053,-half*side*45,i==0 and routeBlue or blue)
-  end
- end
-end
 
 local cabinetBlue=Color3.fromRGB(43,50,86)
 -- Fixed-size backlit panels add no collision or per-frame updates.
@@ -211,39 +189,73 @@ local function meterPrint(paint,x,y,w,h,tint)
  fill.Color=ColorSequence.new(colors)
  fill.Parent=strip
 end
-local function driver(cap,face,tint,approach)
+local function driver(cap,face,tint)
  -- The cylinder axis points along -Z. Draw the diaphragm on the outward
  -- end only and leave the edge clear of the exposed luminous surround.
  local paint=panel(cap,face>0 and Enum.NormalId.Left or Enum.NormalId.Right,96,96,"DriverFace")
- cap.DriverFace.MaxDistance=approach and 110 or 59
+ cap.DriverFace.MaxDistance=125
  brushed(circle(paint,.9,.9,paper,"VoiceCoil"),tint,51)
  circle(paint,.72,.72,midnight,"Surround")
  brushed(circle(paint,.49,.49,paper,"Dome"),trim,125)
 end
-local function louvers(paint,tint,x,width)
- local grille=paint(x,.28,width,.44,paper,"Louvers")
- local wash=Instance.new("UIGradient")
- wash.Rotation=90
- local edge=deck:Lerp(tint,.4)
- local key=ColorSequenceKeypoint.new
- local bands={key(0,ink)}
- for i=0,3 do
-  local top=.04+i*.23
-  table.insert(bands,key(top,ink))
-  table.insert(bands,key(top+.015,edge))
-  table.insert(bands,key(top+.095,slate))
-  table.insert(bands,key(top+.11,ink))
+-- The same double cone artwork fits flat reverse faces, low baffles,
+-- hanging arrays and tall architectural stacks without adding ray targets.
+local function printCone(paint,cy,span,aspect,tint)
+ local function disc(scale,color,role)
+  local w=span*scale
+  local d=paint(.5-w*.5,cy-w*aspect*.5,w,w*aspect,color,role)
+  Instance.new("UICorner",d).CornerRadius=UDim.new(.5,0)
+  return d
  end
- table.insert(bands,key(1,ink))
- wash.Color=ColorSequence.new(bands)
- wash.Parent=grille
+ disc(1,tint==violet and Color3.fromRGB(173,72,248) or Color3.fromRGB(14,208,248),"DriverRim")
+ disc(.62,midnight,"Recess")
+ brushed(disc(.54,paper,"VoiceCoil"),tint,51)
+ disc(.43,midnight,"Surround")
+ brushed(disc(.30,paper,"Dome"),trim,125)
 end
-local function meterBank(cabinet,face,tint,reactive,rear)
- local name=reactive and "Marquee" or "SpeakerMeter"
- local meter=panel(cabinet,face,256,192,name)
- cabinet[name].MaxDistance=reactive and 160 or 82
- -- Keep clear of the physical driver pair at every oblique angle.
- if rear then meter(.045,.09,.91,.86,ink) end
+
+-- Bass = spindle, Pulse = waveform, Echo = paired angles. Read the
+-- matching tally from the entrance towards the stage, even without color.
+local function symbol(paint,bay,x,y,w,h)
+ local column=bay.x<0 and "BASS" or bay.x>0 and "ECHO" or "PULSE"
+ local row=bay.z>0 and 1 or bay.z<0 and 3 or 2
+ local tint=bay.x<0 and violet or bay.x>0 and ice or gold
+ local function mark(cx,cy,size,height,angle,role,color)
+  local piece=paint(x+(cx-size/2)*w,y+(cy-height/2)*h,size*w,height*h,color or tint,role or "BaySymbol")
+  piece.Rotation=angle or 0
+  return piece
+ end
+ if column=="BASS" then
+  local disc=mark(.23,.5,.39,.91)
+  Instance.new("UICorner",disc).CornerRadius=UDim.new(.5,0)
+  mark(.23,.5,.16,.37,45,nil,midnight)
+ elseif column=="PULSE" then
+  for i,len in {.52,.98,.34} do mark(.23+(i-2)*.14,.5,.085,len,9) end
+ else
+  for i=0,1 do
+   for half=-1,1,2 do mark(.13+i*.19,.50+half*.18,.23,.18,-half*49) end
+  end
+ end
+ for i=1,row do mark(.74+(i-(row+1)/2)*.154,.5,.093,.70,0,"RowBar",paper) end
+ return column.." "..row
+end
+
+local function caption(surface,text,x,y,width,height)
+ local word=Instance.new("TextLabel")
+ word.Name="BayName";word.Text=text;word.TextScaled=true
+ word.Font=Enum.Font.GothamBold;word.TextColor3=paper
+ word.BackgroundTransparency=1;word.Active=false
+ word.Position=UDim2.fromScale(x,y);word.Size=UDim2.fromScale(width,height)
+ word.Parent=surface
+end
+
+local function meterBank(cabinet,face,tint,name,reactive,printed,bay,portal)
+ local ratio=cabinet.Size.X/cabinet.Size.Y
+ local meter=panel(cabinet,face,288,math.round(288/ratio),name)
+ local surface=cabinet[name]
+ surface.MaxDistance=cabinet.Name=="LineArrayCabinet" and 780 or 180
+ -- The two proximity banks on approach and the four adjoining cabinets
+ -- keep their live response. Other meters print all seven lamps in one strip.
  for _,side in {-1,1} do
   local x=.44+side*.31
   local tray=meter(x-.022,.168,.164,.746,midnight,"FaderWell")
@@ -252,8 +264,6 @@ local function meterBank(cabinet,face,tint,reactive,rear)
   rim.Color=trim;rim.Thickness=1.5;rim.Parent=tray
   brushed(meter(.49+side*.458,.11,.02,.82,paper,"EdgeRail"),brass,90)
   if reactive then
-   -- HallFeedback owns these six existing banks. Keep their live response
-   -- without multiplying per-cast writes across the rest of the venue.
    for i=0,6 do
     local light=meter(x,.8-i*.094,.12,.052,i==6 and gold or i==5 and deck or tint:Lerp(ink,.05*i),"MeterSegment")
     light.ZIndex=2
@@ -262,46 +272,52 @@ local function meterBank(cabinet,face,tint,reactive,rear)
    meterPrint(meter,x,.236,.12,.616,tint)
   end
  end
- if rear then
-  for i,h in { .22,.44,.65,.38,.14 } do meter(.305+i*.056,.53-h/2,.042,h,trim) end
- end
-end
-local function speaker(parent,x,z,face,spec,outerBay)
- local width,height,depth=spec.width,spec.height,spec.depth
- local cabinet=box(parent,"SpeakerCover",x,height/2,z,width,height,depth,
-  outerBay and (x<0 and Color3.fromRGB(62,51,88) or Color3.fromRGB(39,69,88)) or cabinetBlue,true,Enum.Material.Metal)
- local approach=z>=Layout.ApproachZ-42 and math.abs(x)<60
- local tint=x<0 and violet or ice
- meterBank(cabinet,face>0 and Enum.NormalId.Back or Enum.NormalId.Front,tint,approach and face>0,false)
- if z==Layout.Hall.depth/2-54 then
-  returnBaffle(cabinet,math.sign(x))
- elseif approach then
-  meterBank(cabinet,face<0 and Enum.NormalId.Back or Enum.NormalId.Front,tint,face<0,true)
- else
-  local paint=panel(cabinet,face>0 and Enum.NormalId.Front or Enum.NormalId.Back,192,144,"CabinetVent")
-  cabinet.CabinetVent.MaxDistance=72
-  louvers(paint,tint,.17,.66)
-  for _,side in {-1,1} do
-   brushed(paint(.485+side*.41,.12,.03,.76,paper,"EdgeRail"),brass,90)
-   meterPrint(paint,.48+side*.367,.20,.04,.60,tint)
+ if printed then
+  for _,y in {.31,.69} do printCone(meter,y,math.min(.414,.33/ratio),ratio,tint) end
+  if cabinet.Name~="SpeakerCover" then
+   brushed(meter(.015,.012,.97,.044,paper,"GoldCap"),brass,0)
+  end
+  local w=.235/ratio
+  local code=symbol(meter,bay,.5-w*.5,.871,w,.103)
+  surface:SetAttribute("BayCode",code)
+  if portal then
+   -- Keep the return chevrons to either side of the cones, clear of both meters.
+   local side=math.sign(cabinet.CFrame.Position.X)
+   for _,cx in {.315,.685} do
+    for half=-1,1,2 do
+     meter(cx-.044,.484+half*.036,.088,.032,blue,"HomeArrow").Rotation=-half*side*42
+    end
+   end
   end
  end
- -- Both styles use the solid cabinet as the baffle.
- local front=z+face*depth/2
+end
+local function speaker(parent,x,z,face,spec,bay)
+ local width,height,depth=spec.width,spec.height,spec.depth
+ local name=spec.role=="duel" and "DuelBaffle" or spec.role=="stage" and "StageAmplifier" or "SpeakerCover"
+ local cabinet=box(parent,name,x,height/2,z,width,height,depth,cabinetBlue,true,Enum.Material.Metal)
+ local approach=not spec.role and z>=Layout.ApproachZ-42 and math.abs(x)<60
+ local tint=x<0 and violet or ice
+ local portal=z==Layout.Hall.depth/2-54
+ local front=face>0 and Enum.NormalId.Back or Enum.NormalId.Front
+ local back=face>0 and Enum.NormalId.Front or Enum.NormalId.Back
+ meterBank(cabinet,front,tint,approach and face>0 and "Marquee" or "SpeakerMeter",approach and face>0,spec.role~=nil,bay)
+ local reverse=portal and "PortalGuide" or approach and face<0 and "Marquee" or "ReverseDrivers"
+ meterBank(cabinet,back,tint,reverse,reverse=="Marquee",true,bay,portal)
+ if spec.role then return end
+ -- Keep the existing three-dimensional surrounds on the approach face.
+ local plane=z+face*depth/2
  local accent=x<0 and Color3.fromRGB(111,70,155) or Color3.fromRGB(37,123,147)
  for _,y in ipairs({height*.31,height*.69}) do
   local cone=block(parent,"SpeakerCone",Vector3.new(.16,height*.33,height*.33),
-   CFrame.new(x,y,front+face*.04)*CFrame.Angles(0,math.pi/2,0),accent,false,neon)
+   CFrame.new(x,y,plane+face*.04)*CFrame.Angles(0,math.pi/2,0),accent,false,neon)
   cone.Shape=Enum.PartType.Cylinder
   local center=block(parent,"DustCap",Vector3.new(.19,height*.2,height*.2),
-   CFrame.new(x,y,front+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
+   CFrame.new(x,y,plane+face*.17)*CFrame.Angles(0,math.pi/2,0),ink,false)
   center.Shape=Enum.PartType.Cylinder
   center.Material=Enum.Material.Metal
-  driver(center,face,tint,approach)
+  driver(center,face,tint)
  end
- -- Trace the silhouette from every approach, above the return arrows.
- box(parent,"SpeakerHeader",x,height-.40,z,width+.16,.52,depth+.4,
-  outerBay and (x<0 and violet or ice) or gold,false,Enum.Material.Metal)
+ box(parent,"SpeakerHeader",x,height-.40,z,width+.16,.52,depth+.4,gold,false,Enum.Material.Metal)
 end
 
 local function portal(parent,name,position,title,body,action,travelTo,apron)
@@ -377,6 +393,49 @@ local function portal(parent,name,position,title,body,action,travelTo,apron)
  end
 end
 
+-- Repeat the three local calls in one fixed print on each existing
+-- gallery wall. The bright horizontal lamp at 12 studs stays unobscured.
+local function galleryCalls(wall,side)
+ local w=wall.Size.Z
+ local paint=panel(wall,side<0 and Enum.NormalId.Right or Enum.NormalId.Left,math.round(w*3),48,"GalleryCallouts")
+ local surface=wall.GalleryCallouts
+ surface.MaxDistance=380
+ for _,bay in Layout.Bays do
+  local row=math.sign(bay.z)
+  local cx=.5+(side*row*157+math.sign(bay.x)*38)/w
+  local tint=bay.x<0 and violet or bay.x>0 and ice or gold
+  paint(cx-17/w,.32,34/w,.57,midnight,"SeatBanner")
+  paint(cx-16/w,.34,32/w,.035,tint,"SeatStripe")
+  local name=symbol(paint,bay,cx-15/w,.455,12/w,.325)
+  caption(surface,name,cx-2/w,.46,17/w,.305)
+ end
+end
+
+-- This cylinder's +X cap is horizontal. Turn the lettering towards spawn.
+-- The central mixing desk covers the middle; use the exposed near arc there.
+local function labelRecord(record,bay)
+ local print=panel(record,Enum.NormalId.Right,160,160,"RecordBadge")
+ local surface=record.RecordBadge
+ surface.MaxDistance=170;surface.LightInfluence=.18
+ local centre=bay.x==0 and bay.z==0
+ local field=print(0,0,1,1,midnight,"Callout")
+ field.BackgroundTransparency=1;field.Rotation=90
+ local function stamp(...)
+  local mark=print(...)
+  mark.Parent=field
+  return mark
+ end
+ local name
+ if centre then
+  name=symbol(stamp,bay,.25,.758,.5,.20)
+  caption(field,name,.28,.10,.44,.115)
+ else
+  name=symbol(stamp,bay,.155,.26,.69,.30)
+  caption(field,name,.155,.61,.69,.155)
+ end
+ surface:SetAttribute("BayCode",name)
+end
+
 local arena=Instance.new("Folder")
 arena.Name="Hall"
 arena.Parent=world
@@ -389,7 +448,8 @@ local outerLane=Layout.OuterLane
 local turnEnd=outerLane-stripeWidth/2
 for _,side in ipairs({-1,1}) do
  box(arena,"BackWall",0,8,side*(edgeZ-1),hall.width,16,2,ink,true)
- box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-4,ink,true)
+ local wall=box(arena,"SideWall",side*(edgeX-1),8,0,2,16,hall.depth-4,ink,true)
+ galleryCalls(wall,side)
  box(arena,"SideTrack",side*(edgeX-15),.035,0,2.25,.06,hall.depth-30,gold,false)
  -- Let each stripe end at its neighbor's edge to avoid coplanar paint.
  box(arena,"TrainingLane",side*outerLane,.035,stripeWidth/4,stripeWidth,.06,routeTurn*2+stripeWidth/2,routeBlue,false)
@@ -497,17 +557,15 @@ for _,side in {-1,1} do
  stageBar(stage,"CanopyRearColumn",low-Vector3.new(0,0,43),high-Vector3.new(0,0,43),10,8,shell)
  box(stage,"ArrayCrossbeam",side*97,76,stageZ-26.5,5,5,43,shell,false)
  box(stage,"ArrayRigging",side*97,71,stageZ-19,4,18,3,trim,false)
- local array=box(stage,"LineArrayCabinet",side*97,43,stageZ-18,29,42,8,ink,false,Enum.Material.Metal)
- local scale=panel(array,Enum.NormalId.Back,116,168,"ArrayMeters")
- for _,x in {.012,.944} do
-  scale(x,.063,.044,.874,midnight,"FaderWell")
-  meterPrint(scale,x+.005,.094,.034,.812,tint)
+ local array=box(stage,"LineArrayCabinet",side*97,43,stageZ-18,29,42,8,cabinetBlue,false,Enum.Material.Metal)
+ meterBank(array,Enum.NormalId.Back,tint,"ArrayMeters",false,true,{x=side,z=-1})
+ -- Reuse the three old grille parts as a recessed frame. Leave both
+ -- diaphragms clear instead of crossing them with solid slats.
+ for _,edge in {-1,1} do
+  box(stage,"LineArrayGrille",side*97+edge*14.14,43,stageZ-13.8,.72,42,.4,
+   brass,false,Enum.Material.Metal)
  end
- for i=-1,1 do
-  local grill=box(stage,"LineArrayGrille",side*97,43+i*12,stageZ-13.8,24,7,.4,
-   i==0 and brass or tint,false,Enum.Material.DiamondPlate)
-  grill.CFrame*=CFrame.Angles(0,0,-side*.22)
- end
+ box(stage,"LineArrayGrille",side*97,22.4,stageZ-13.8,27.56,.8,.4,brass,false,Enum.Material.Metal)
 end
 
 -- Wrap the bowl with a second scale of the same two-driver cabinets used
@@ -518,25 +576,15 @@ local function wallStack(body,paint,accent)
  body.Color=midnight
  local width,height=body.Size.X,body.Size.Y
  local ratio=width/height
- local function cone(top,diameter)
-  local function ring(scale,tint,role)
-   local span=diameter*scale
-   local face=paint(.5-span/2,top-span*ratio/2,span,span*ratio,tint,role)
-   Instance.new("UICorner",face).CornerRadius=UDim.new(.5,0)
-   return face
-  end
-  brushed(ring(1,paper,"DriverRim"),accent,37)
-  ring(.82,midnight,"Recess")
-  brushed(ring(.48,paper,"Coil"),trim,123)
+ paint(.045,.01,.91,.56,cabinetBlue,"Baffle")
+ brushed(paint(.055,.012,.89,.015,paper,"Crown"),brass,90)
+ for _,x in {.064,.868} do
+  paint(x,.047,.068,.445,midnight,"FaderWell")
+  meterPrint(paint,x+.006,.06,.056,.415,accent)
+  brushed(paint(x<.5 and .025 or .943,.04,.032,.52,paper,"EdgeRail"),gold,90)
  end
- paint(.045,.01,.91,.56,ink,"Baffle")
- paint(.055,.012,.89,.015,accent,"Crown")
- for _,x in {.063,.888} do
-  paint(x,.047,.049,.445,midnight,"FaderWell")
-  meterPrint(paint,x+.006,.06,.037,.415,accent)
- end
- cone(.045+.29*ratio,.58)
- cone(.69*ratio+.045+.36*ratio,.72)
+ printCone(paint,.045+.29*ratio,.58,ratio,accent)
+ printCone(paint,.045+1.05*ratio,.72,ratio,accent)
  paint(.17,.055+1.41*ratio,.66,.008,brass,"BassPort")
 end
 local function tower(x,z,y,width,accent,style)
@@ -546,7 +594,7 @@ local function tower(x,z,y,width,accent,style)
  local pixels=style=="stack" and math.round(112*body.Size.Y/width) or 256
  local light=panel(body,Enum.NormalId.Front,style=="stack" and 112 or 128,pixels)
  if style=="stack" then
-  wallStack(body,light,accent)
+  wallStack(body,light,x<0 and violet or ice)
   return
  end
  local dim=Color3.fromRGB(73,91,133)
@@ -859,6 +907,8 @@ for _,bay in ipairs(Layout.Bays) do
  local vinyl=disk(group,"RecordInner",Vector3.new(bay.x,.139,bay.z),53.5,.06,Color3.fromRGB(33,43,68))
  local label=disk(group,"RecordLabel",Vector3.new(bay.x,.171,bay.z),20,.06,bay.x==0 and amber or deck)
  label.Material=Enum.Material.Metal
+ label.Color=midnight
+ labelRecord(label,bay)
  -- The top of these cylinders is +X. Leave the separate centre label
  -- clear and lay the grooves on a single occluded print on each record.
  local paint=panel(vinyl,Enum.NormalId.Right,320,320,"DeckGrooves")
@@ -881,7 +931,7 @@ for _,cover in ipairs(Layout.Speakers) do
  -- choices on approach. The opposing bank faces the stage.
  local face=cover.z>=nearest.z and 1 or -1
  if cover.wing then face=math.sign(cover.z) end
- speaker(bays[nearest],cover.x,cover.z,face,cover,nearest.x~=0 and cover.width==16)
+ speaker(bays[nearest],cover.x,cover.z,face,cover,nearest)
 end
 
 -- The two entrance cabinets carry lighting booms over the first combat bay.
@@ -928,7 +978,7 @@ local signZ=edgeZ-54
 for _,x in {22.5,29.5} do
  box(rally,"SignBracket",x,10.575,signZ,.45,1.15,.6,trim,false)
 end
-local rallyBoard,rallyHint=sign(rally,"RallySign",24.6,13.65,signZ,15.5,5,"RALLY POINT","MEET AT THE GOLD PULSE",gold,Enum.NormalId.Back)
+local rallyBoard,rallyHint=sign(rally,"RallySign",24.6,13.65,signZ,15.5,5,"RALLY POINT","",gold,Enum.NormalId.Back)
 
 -- Paired Halls have no NPC opponents. Keep the existing sign useful between matches.
 if crossPlace then
@@ -938,7 +988,7 @@ if crossPlace then
   for _,player in players:GetPlayers() do
    if player~=leaving then count+=1 end
   end
-  rallyHint.Text=count<2 and "SOLO? TRAIN IN OVERWORLD" or "MEET AT THE GOLD PULSE"
+  rallyHint.Text=count<2 and "TRAINING IN OVERWORLD" or "DUELS & TRAVEL"
  end
  players.PlayerAdded:Connect(function() updateRally() end)
  players.PlayerRemoving:Connect(updateRally)

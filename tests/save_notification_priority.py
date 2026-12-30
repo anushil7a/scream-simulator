@@ -11,7 +11,7 @@ setup=setup.replace('local function notify(message,urgent)table.insert(notices,m
  '''local notifications=require('../src/StarterPlayer/StarterPlayerScripts/NotificationQueue').new()
 local function notify(message,urgent,key)notifications:Push(message,urgent,key)end''')
 receiver=client[client.index('local lastMilestone'):client.index('academy.noticeTriggerDown={}')]
-state=server[server.index('local function state('):server.index('Commerce.Start(')]
+state=server[server.index('local function hasVoiceMastery('):server.index('Commerce.Start(')]
 autosave=server[server.index('local function autosave('):server.index('local function stepAutosaves(now)')]
 speaker=server[server.index('local function gearAction('):server.index('local function vendorPurchase(')]
 progress=server[server.index('local function questProgress('):server.index('local function confirmBeamDodge(')]
@@ -26,6 +26,7 @@ local workspace={GetServerTimeNow=function()return now+1000 end}
 local sessions={[p]=s};p.Parent=true;p.UserId=7
 function p:GetAttribute()return 10 end;function p:SetAttribute()end
 s.data.level=10;s.data.xp=0;s.voice={nextCast=0};s.canSave=true;s.nextDodge=0;s.protectedUntil=0
+Config.VoiceMasteryLevel=50
 Config.XPToNext=function()return 100 end;Config.GetDeliveryStop=function()end
 Config.StyleKit=require('../src/ReplicatedStorage/Shared/StyleKit')
 Config.HealthForLevel=function()return 100 end
@@ -34,6 +35,7 @@ local Soccer={Status=function()end};local QuestGuide={Step=function()end}
 local NavigationCatalog={QuestTargets=function()return {}end};local World={Bots={}}
 local Equipment={SyncGear=function()end};local TrainingRules={Recommended=function()return {name='Rookie'}end}
 local Entitlements={HasSpectrum=function()return false end,HasMovement=function()return false end,
+ HasVoiceMastery=function()return false end,
  HasEncore=function()return true end,HasAfterimage=function()return false end,HasCityGlow=function()return true end,
  HasSignalDeck=function()return false end,HasCityCrest=function()return true end,
  HasPulseFrame=function()return true end,HasRouteLights=function()return false end,

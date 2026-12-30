@@ -10,6 +10,7 @@ Config.AutomaticVoice = true -- next local release; server owns the selected mod
 Config.Progression=Progression
 Config.VoiceCombat=VoiceCombat
 Config.MaxLevel = VoiceCombat.MaxLevel
+Config.VoiceMasteryLevel = 50
 Config.MaxHealth = 100
 Config.MapMin=Config.CompactCity and CompactLayout.BoundsMin or Vector3.new(-720,-20,-600)
 Config.MapMax=Config.CompactCity and CompactLayout.BoundsMax or Vector3.new(720,200,600)

@@ -5,7 +5,7 @@ local luau=require("@lune/luau")
 local layout=require("../../prototypes/resonance-arena/Layout")
 local combat=require("../../src/ReplicatedStorage/Shared/VoiceCombat")
 local V,CF=rb.Vector3.new,rb.CFrame.new
-local cfg={ResonanceLayout=layout,WalkSpeed=16,SprintDuration=8,HealQuietSeconds=12,
+local cfg={ResonanceLayout=layout,WalkSpeed=16,SprintSpeed=35,SprintDuration=8,HealQuietSeconds=12,
  HealthForLevel=function(l) return combat.Stats(l,1).health end,
  GetSound=function() return {level=1} end,
  Gear={Multiplier=function(data)return data.amp end}}
@@ -28,10 +28,11 @@ end
 local context=extract("sustainedContext",{Config=cfg,parts=parts,canCapture=function()return true end,
  attackOrigin=function(_,r)return r.Position end})
 local mode=extract("sameCombatMode",{})
-local duel=service.new({sessions=sessions,config=cfg,parts=parts,spawn=spawn,
+local runtime={sessions=sessions,config=cfg,parts=parts,spawn=spawn,
  reset=function(_,s) s.lastDodge=nil end,protect=function(p)p.protected=true end,
  eligible=function(s)return s.micReady end,cancel=function(_,s)s.sustained.protocol.active=nil end,
- state=function(p,msg)p.message=msg end,clock=function()return now end})
+ state=function(p,msg)p.message=msg end,clock=function()return now end}
+local duel=service.new(runtime)
 local function create(name,level)
  local p={DisplayName=name,Character={},h={},r={Position=spawn.Position,Parent=true},DoubleSpeedPass=level>1}
  p.h.MaxHealth=cfg.HealthForLevel(level)
@@ -55,6 +56,15 @@ end
 local a,sa=create("Solo",1)
 local b,sb=create("Veteran",100)
 local outside,sc=create("Spectator",50)
+local results={}
+for p,s in {[a]=sa,[b]=sb} do
+ results[p]={}
+ s.records={Duel=function(_,result)
+  local m=s.hallDuel
+  assert(m and m.bay and m.token==p.DuelRing,"Reported outside the active series")
+  table.insert(results[p],result)
+ end}
+end
 assert(mode(sa,sb))
 for _,key in {"testBeam","testBaseline","flight","portalTransfer","grouped","jumpPending","pveOnly","echoBoard"} do
  sa[key]=true
@@ -63,7 +73,8 @@ for _,key in {"testBeam","testBaseline","flight","portalTransfer","grouped","jum
  sa[key]=nil;tick(.3)
 end
 sa.micReady=false
-assert(duel:Requirement(a,now)=="Mic and voice access needed")
+local micBlocker="Mic or Voice Mastery needed"
+assert(duel:Requirement(a,now)==micBlocker,"Missing mastery callback failed open")
 request(a,"join");assert(not sa.hallCard);tick(.3)
 sa.micReady=true
 a.r.Position=V(0,-2,layout.HallEntry.z)
@@ -93,6 +104,82 @@ local function ready(key)
  assert(a.r.Anchored and b.r.Anchored and a.h.Health==b.h.Health and a.h.Health==cfg.HealthForLevel(30))
  assert(not mode(sa,sb) and not mode(sa,sc) and not context(a,sa,now))
  return sa.hallDuel
+end
+-- The match service delegates to server eligibility. A client-supplied
+-- claim or non-boolean callback result cannot grant it.
+do
+ local mic=runtime.eligible
+ local grants={}
+ local ownership=fs.readFile("src/ServerScriptService/Entitlements.luau")
+ compile(assert(ownership:match("function Entitlements%.HasVoiceMastery%([^\n]+")),{Entitlements=grants,departed={}})
+ local config=fs.readFile("src/ReplicatedStorage/Shared/Config.luau")
+ cfg.VoiceMasteryLevel=tonumber(config:match("Config%.VoiceMasteryLevel%s*=%s*(%d+)"))
+ assert(cfg.VoiceMasteryLevel==50,"Voice Mastery threshold mismatch")
+ local authorize=extract("hasVoiceMastery",{Config=cfg,Entitlements=grants})
+ local wiring=assert(source:match("World%.Duels=require%(script%.Parent%.HallDuels%).new%(%{(.-)\n %}%)"))
+ assert(wiring:match("mastery%s*=%s*hasVoiceMastery,"),"Duel admission lost the live profile eligibility check")
+ local function mastery(p,s)
+  assert(sessions[p]==s and s.data,"Mastery used a synthetic match profile")
+  return authorize(p,s)
+ end
+ sa.micReady=false;sb.micReady=false
+ sa.data.level=49
+ runtime.eligible=nil
+ runtime.mastery=nil
+ assert(duel:Requirement(a,now)==micBlocker)
+ runtime.mastery=true
+ assert(duel:Requirement(a,now)==micBlocker)
+ runtime.mastery=function()return "yes" end
+ assert(duel:Requirement(a,now)==micBlocker)
+ runtime.mastery=mastery
+ assert(duel:Requirement(a,now)==micBlocker)
+ tick(.3)
+ request(a,"join",{level=100,voiceMastery=true,pass=true})
+ assert(not sa.hallCard,"Client claim entered the queue")
+ sa.data.level=50
+ assert(not duel:Requirement(a,now))
+ assert(not grants.HasVoiceMastery(a),"Earned Hold must not grant pass ownership")
+ runtime.eligible=mic
+ sa.data.level=1
+ a:SetAttribute("VoiceMasteryPass",true)
+ assert(not duel:Requirement(a,now))
+ for _,key in {"testBeam","testBaseline","flight","portalTransfer","grouped","pveOnly"} do
+  sa[key]=true
+  assert(duel:Requirement(a,now),"Mastery bypassed "..key)
+  sa[key]=nil
+ end
+ tick(.4);request(a,"join")
+ assert(sa.hallCard.phase=="queue")
+ a:SetAttribute("VoiceMasteryPass",false);tick(.3)
+ assert(not sa.hallCard,"Revoked entitlement stayed in queue")
+ a:SetAttribute("VoiceMasteryPass",true)
+ local offer=pair()
+ request(a,"ready",offer)
+ assert(sa.hallCard.ready and not sa.hallDuel)
+ a:SetAttribute("VoiceMasteryPass",false)
+ request(b,"ready",offer)
+ assert(not sa.hallDuel and not sb.hallDuel and not sa.hallCard and not sb.hallCard,"Stale authorization at final consent")
+ a:SetAttribute("VoiceMasteryPass",true)
+ local match=ready(pair())
+ assert(sa.data.level==1 and sb.data.level==100 and match.level==30)
+ assert(authorize(a,sa) and authorize(b,sb) and not grants.HasVoiceMastery(b))
+ tick(layout.Duel.countdown)
+ assert(mode(sa,sb) and not mode(sa,sc))
+ local first,second=context(a,sa,now),context(b,sb,now)
+ assert(first.level==30 and second.level==30 and first.gearMultiplier==1 and second.gearMultiplier==1)
+ tick(layout.Duel.duration)
+ local rematch=sa.hallCard.token
+ a:SetAttribute("VoiceMasteryPass",false)
+ request(a,"ready",rematch)
+ assert(not sa.hallCard.ready and not sa.hallDuel,"Rematch kept expired access")
+ sa.micReady=true;tick(.3)
+ local nextMatch=ready(rematch)
+ assert(nextMatch.level==30 and sa.data.level==1 and sb.data.level==100,"Mixed mic and Hold fairness lost")
+ duel:Remove(a,now)
+ assert(not sa.hallDuel and not sb.hallDuel and a.h.MaxHealth==100 and b.h.MaxHealth==480)
+ sb.micReady=true
+ runtime.mastery=nil
+ print("PASS mic and mastery admission, original levels, test exclusion, queue, bilateral ready and rematch rechecks")
 end
 local key=pair()
 request(a,"ready",key-1);request(b,"ready",key+1);request(outside,"ready",key)
@@ -124,6 +211,7 @@ verifyContact()
 a.h.Health-=2
 tick(layout.Duel.duration)
 assert(m.round==3 and sa.hallCard.score==1 and sa.hallCard.other==1)
+assert(#results[a]==0 and #results[b]==0,"Idle, aborted or partial series counted")
 tick(layout.Duel.countdown)
 assert(a.r.Position.X==x)
 m:Point(b)
@@ -140,6 +228,7 @@ local function restored()
 end
 restored()
 assert(sb.hallCard.phase=="result" and sb.hallCard.score==2 and sb.hallCard.other==1)
+assert(results[a][1]=="loss" and results[b][1]=="win")
 local rematch=sa.hallCard.token
 assert(not duel:Requirement(a,now) and not duel:Requirement(b,now))
 sa.baseDodgeReady,sa.extraDodgeReady,sa.nextDodge=now+2,now+3,now+2
@@ -168,6 +257,106 @@ tick(layout.Duel.duration)
 assert(sa.hallCard.phase=="result" and sa.hallCard.score==0)
 tick(layout.Duel.rematch)
 assert(not sa.hallCard and not sb.hallCard)
+assert(#results[a]==1 and #results[b]==1,"Canceled series or idle timeout counted")
+do
+ -- Three contested ties are a real draw. Both players consent again to
+ -- a new series on the same match object, ending in a two-round sweep.
+ local series=ready(pair())
+ local token=series.token
+ for _=1,3 do
+  tick(layout.Duel.countdown)
+  a.h.Health-=2;b.h.Health-=2
+  tick(layout.Duel.duration)
+ end
+ restored()
+ assert(results[a][2]=="draw" and results[b][2]=="draw")
+ local function sweep(match)
+  for _=1,2 do tick(layout.Duel.countdown);match:Point(a);tick(.1) end
+  assert(sa.hallCard.score==2 and sa.hallCard.other==0)
+  duel:Remove(a,now)
+ end
+ assert(ready(sa.hallCard.token)==series and series.token~=token)
+ sweep(series)
+ restored()
+ assert(results[a][3]=="win" and results[b][3]=="loss")
+ local contaminated=ready(pair())
+ sb.testBaseline={}
+ sweep(contaminated)
+ assert(not mode(sa,sb))
+ sb.testBaseline=nil
+ restored()
+ assert(#results[a]==3 and #results[b]==3,"Test opponent affected personal records")
+ local original=sb.records
+ sb.records=nil
+ sweep(ready(pair()))
+ restored()
+ sb.records=original
+ assert(#results[a]==4 and results[a][4]=="win" and #results[b]==3)
+ print("PASS unranked series records, live token, idle and test exclusions, draw, sweep and rematch")
+end
+-- Third-party movement is sampled at acceptance, not when the offer was
+-- first made. The record under a standing opponent must never win on distance.
+local near=V(0,3,layout.ApproachZ)
+for _,test in {
+ {near,V(0,0,0),false},
+ {near+V(54,0,0),V(0,0,0),false},
+ {near+V(69,0,0),V(-16,0,0),false},
+ {near+V(134,0,0),V(-70,0,0),false},
+ {near+V(180,0,0),V(-500,0,0),true},
+ {near+V(69,0,0),V(16,0,0),true},
+ {near+V(69,0,0),V(0,0,16),true},
+ {near+V(0,40,0),V(0,0,0),true},
+} do
+ outside.r.Position=spawn.Position
+ local offer=pair()
+ outside.r.Position=test[1]
+ outside.r.AssemblyLinearVelocity=test[2]
+ m=ready(offer)
+ assert((m.bay.x==0 and m.bay.z==layout.ApproachZ)==test[3],"Incorrect traffic prediction")
+ assert(m.bay.x~=0 or m.bay.z~=0,"Unexpected mixing desk allocation")
+ assert(outside.r.Position==test[1] and not sc.hallDuel,"Remapped bystander")
+ duel:Remove(a,now)
+ restored()
+end
+outside.r.Position=spawn.Position
+local function expectBusy()
+ local ticket=pair()
+ request(a,"ready",ticket);request(b,"ready",ticket)
+ assert(not sa.hallCard and not sb.hallCard and a.message:find("No clear record") and b.message==a.message)
+ assert(not a.r.Anchored and not b.r.Anchored and not a.DuelRing and not b.DuelRing)
+ restored()
+end
+local crowd={}
+for _,bay in layout.Bays do
+ if bay.x==0 and bay.z==0 then continue end
+ local actor=create("Bystander",50)
+ actor.r.Position=V(bay.x,3,bay.z)
+ table.insert(crowd,actor)
+end
+expectBusy()
+for _,actor in crowd do sessions[actor]=nil end
+local matches,reserved={},{}
+for i=1,8 do
+ local u,su=create("One",1)
+ local v,sv=create("Two",100)
+ request(u,"join");request(v,"join")
+ table.insert(matches,{u=u,v=v,su=su,sv=sv,token=su.hallCard.token})
+end
+tick(.3)
+for _,pairing in matches do
+ request(pairing.u,"ready",pairing.token);request(pairing.v,"ready",pairing.token)
+ local match=pairing.su.hallDuel
+ assert(match and pairing.sv.hallDuel==match and not reserved[match.bay],"Double reservation")
+ reserved[match.bay]=true
+end
+expectBusy()
+local released=matches[4].su.hallDuel.bay
+duel:Remove(matches[4].v,now)
+m=ready(pair())
+assert(m.bay==released,"Freed bay did not return to circulation")
+duel:Remove(a,now)
+for _,pairing in matches do duel:Remove(pairing.u,now) end
+print("PASS Hall allocation: stationary and approaching traffic, both all-busy cases, eight concurrent matches and reuse")
 m=ready(pair())
 a.h.Health=0
 tick(.1)

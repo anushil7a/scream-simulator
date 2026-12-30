@@ -353,7 +353,7 @@ if __name__=='__main__':
    ('if not s.hallDuel then\n    ts.credit=', 'if true then\n    ts.credit=', 'Duel leaked normal KO or rewards'),
    ('s.hallDuel:Point(p)','s.hallDuel:Point(p);s.hallDuel:Point(p)','Duel damage did not resolve once'),
    ('if target.boss and target.boss.views then targetModel=target.boss.views[p] end','','Private boss view lost'),
-   ('if target.player and (intent.holdPvE or s.pveOnly or target.session.pveOnly) then continue end','','PvE-only session took part in PvP'),
+   ('if target.player and ((intent.holdPvE and not intent.voiceMastery) or s.pveOnly or target.session.pveOnly) then continue end','','PvE-only session took part in PvP'),
    ('bosses:ResidentHit(bot,p,dealt-dealtBefore,','bosses:ResidentHit(bot,p,dealt,','Incorrect per-resident damage'),
    ('bosses:ResidentHit(bot,p,dealt-dealtBefore,','coins(p,rewardCoins);bosses:ResidentHit(bot,p,dealt-dealtBefore,','Resident paid directly as well as through rooms'),
    ('intent.rewardedBots and intent.rewardedBots[bot.id]~=nil,rewardCoins,rewardXP)','true,rewardCoins,rewardXP)','Incorrect per-resident damage'),

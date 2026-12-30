@@ -17,7 +17,7 @@ local Layout={
  Combat={minX=-halfWidth+2,maxX=halfWidth-2,minZ=-halfDepth+2,maxZ=halfDepth-2,minY=0,maxY=16},
  Apron={halfWidth=16,startZ=halfDepth-36},
  Desk={x=0,z=0,width=28,depth=8},
- Duel={level=30,startOffset=12,countdown=5,duration=60,search=60,confirm=20,rematch=30},
+ Duel={level=30,startOffset=12,countdown=5,duration=60,search=60,confirm=20,rematch=30,trafficLookahead=1.25},
  HallPortal={x=0,z=halfDepth-15},
  HallEntry={x=0,z=halfDepth-27},
  PracticePortal={x=0,z=halfDepth+189},
@@ -25,8 +25,8 @@ local Layout={
  Bays={},
 }
 Layout.Rally={x=hall.x,z=Layout.Apron.startZ-24}
-local function cover(x,z,width,height,depth,wing)
- table.insert(Layout.Speakers,{x=x,z=z,width=width,height=height,depth=depth,wing=wing})
+local function cover(x,z,width,height,depth,wing,role)
+ table.insert(Layout.Speakers,{x=x,z=z,width=width,height=height,depth=depth,wing=wing,role=role})
 end
 -- Full-size cover from the original center bay. Four staggered cabinets per
 -- surrounding bay leave cross routes clear and give short beams useful cover.
@@ -52,6 +52,22 @@ for _,side in {-1,1} do
  -- Guard the entrances to the two cross aisles. Neither blocks the
  -- sightline down the short middle lanes or the long blue route home.
  for _,z in {-83,83} do cover(side*65,z,13,10,5,true) end
+end
+-- A half-turn swaps both players and both baffles. Offset them from the
+-- central gold lanes and keep them off the 67-stud raised vinyl.
+local function duelCover(bay)
+ for _,side in {-1,1} do
+  cover(bay.x+side*28,bay.z+side*30,12,9,4,nil,"duel")
+ end
+end
+for _,bay in Layout.Bays do
+ if bay.x~=0 or bay.z~=0 then duelCover(bay) end
+end
+-- Stage crossing. Sprint straight across at -232, or weave behind
+-- both pairs. Keep the center vista and the outer blue lanes open.
+for _,side in {-1,1} do
+ cover(side*92,-238,16,10,6,nil,"stage")
+ cover(side*146,-258,16,10,6,nil,"stage")
 end
 function Layout.Contains(deck,position)
  return math.abs(position.X-deck.x)<=deck.width/2 and math.abs(position.Z-deck.z)<=deck.depth/2

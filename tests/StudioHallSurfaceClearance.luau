@@ -210,7 +210,9 @@ for _, part in arena:GetDescendants() do
     mounted += 1
 end
 local layout = require(game.ReplicatedStorage.Shared.ResonanceLayout)
-assert(mounted == 3 * #layout.Speakers)
+local originals=0
+for _,item in layout.Speakers do if not item.role then originals+=1 end end
+assert(originals==46 and mounted==3*originals)
 -- Regression: the old mast blocked retreat from just past the line to west cover.
 local approach=Vector3.new(0,3,layout.Apron.startZ-9)
 local pocket=Vector3.new(-28,3,layout.Hall.depth/2-47)
@@ -255,7 +257,7 @@ for _,part in arena:GetDescendants() do
         pipes+=1
     elseif part.Name=="SpeakerCover" and part:FindFirstChild("Marquee") then
         local face=part.Marquee
-        assert(face.Face==Enum.NormalId.Back and not face.Active and not face.AlwaysOnTop and face.MaxDistance==160)
+        assert(face.Face==Enum.NormalId.Back and not face.Active and not face.AlwaysOnTop and face.MaxDistance==180)
         if part.Position.Z>approachZ then
             for _,strip in face:GetChildren() do
                 assert(strip.Position.X.Scale+strip.Size.X.Scale<.35 or strip.Position.X.Scale>.65,"Meter hides driver")
@@ -299,14 +301,14 @@ for _,gui in arena.MixingDesk:GetChildren() do
     end
 end
 assert(faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back],"Missing desk face")
-local lights,vents,drivers,fronts=0,0,0,0
+local lights,printed,drivers,fronts=0,0,0,0
 for _,gui in arena:GetDescendants() do
     if gui.Name=="DriverFace" then
         local cap=gui.Parent
         local outward=cap.CFrame:VectorToWorldSpace(Vector3.FromNormalId(gui.Face))
         local hit=workspace:Raycast(cap.Position,-outward*1.2,params)
         assert(hit and hit.Instance.Name=="SpeakerCover","Driver face points into cover")
-        assert(gui.MaxDistance<=110 and not gui.Active and not gui.AlwaysOnTop)
+        assert(gui.MaxDistance==125 and not gui.Active and not gui.AlwaysOnTop)
         assert(gui.VoiceCoil and gui.Surround and gui.Dome)
         drivers+=1
     end
@@ -322,19 +324,27 @@ for _,gui in arena:GetDescendants() do
                 local delta=part.Position-gui.Position
                 if math.abs(delta.X)>.01 or math.abs(delta:Dot(dir)-gui.Size.Z/2-.17)>.01 then continue end
                 assert(face.EdgeRail and (face:FindFirstChild("MeterPrint") or face:FindFirstChild("MeterSegment")))
-                assert(face.MaxDistance<=160 and not face.Active and not face.AlwaysOnTop)
+                assert(face.MaxDistance==180 and not face.Active and not face.AlwaysOnTop)
                 found=true;break
             end
         end
         assert(found,"Missing driver-side meter")
         fronts+=1
     end
-    if gui.Name=="CabinetVent" then
+    if gui:IsA("SurfaceGui") and gui:GetAttribute("BayCode") and gui.Name~="RecordBadge" and gui.Name~="ArrayMeters" then
         local body=gui.Parent
-        assert(body.Name=="SpeakerCover" and gui.Face~=body.SpeakerMeter.Face,"Vent covers a driver")
-        assert(not gui.Active and not gui.AlwaysOnTop and gui.MaxDistance<=72)
-        assert(#gui:GetChildren()==5 and gui.Louvers:FindFirstChildOfClass("UIGradient") and gui.MeterPrint)
-        vents+=1
+        assert(body.Name=="SpeakerCover" or body.Name=="DuelBaffle" or body.Name=="StageAmplifier")
+        assert(not gui.Active and not gui.AlwaysOnTop and gui.MaxDistance==180)
+        assert(gui.EdgeRail and gui.FaderWell and gui.VoiceCoil and gui.BaySymbol and gui.RowBar)
+        local n=0
+        for _,child in gui:GetChildren() do
+            if child.Name=="DriverRim" then
+                n+=1
+                assert(math.abs(child.Size.X.Scale*body.Size.X-child.Size.Y.Scale*body.Size.Y)<.001,"Stretched driver")
+            end
+        end
+        assert(n==2)
+        printed+=1
     end
     if not gui:IsA("SurfaceGui") or gui.Name~="Marquee" then continue end
     local owner=gui.Parent.Name
@@ -343,7 +353,7 @@ for _,gui in arena:GetDescendants() do
         lights+=#gui:GetChildren()
     end
 end
-assert(vents==40 and fronts==46 and drivers==92,"Missing venue artwork")
+assert(printed==86 and fronts==46 and drivers==92,"Missing venue artwork")
 assert(lights<=440,"Venue light budget exceeded")
 local spectrum=arena.TrainingReturnMarquee.Marquee
 assert(spectrum.Face==Enum.NormalId.Front and #spectrum:GetChildren()==17,"Missing desk spectrum")

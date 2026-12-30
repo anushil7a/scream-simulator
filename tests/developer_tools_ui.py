@@ -93,14 +93,14 @@ for _,hall in ipairs({false,true})do
  end
  data.canTestPasses=true;data.testingPasses=false
  academy.layoutTestCommands(academy.testToolsAllowed())
- check(toggle.Visible and toggle.Text:find('11 PASSES · OFF',1,true) and toggle.Text:find('Temporary · No purchase',1,true),'Test pass offer implies purchase or omits OFF')
+ check(toggle.Visible and toggle.Text:find('12 PASSES · OFF',1,true) and toggle.Text:find('Temporary · No purchase',1,true),'Test pass offer implies purchase or omits OFF')
  check(toggle.size.Y>=44 and toggle.Position.Y>=164 and toggle.size.X<=196
   and buttons.Fly.Position.Y>=toggle.Position.Y+toggle.size.Y+8,'Test passes overlap a command')
  check(testContent.CanvasSize.Y>=ordinary+toggle.size.Y+8,'Test passes clipped commands')
  toggle.call()
  check(#calls==1 and calls[1][1]=='DevCommand' and calls[1][2]=='TestPasses' and toggle.Text:find('OFF',1,true),'Test pass dispatch or premature change')
  data.testingPasses=true;academy.layoutTestCommands(academy.testToolsAllowed())
- check(toggle.Text:find('11 PASSES · ON',1,true) and toggle.Text:find('Temporary · No purchase',1,true),'Missing server ON indication')
+ check(toggle.Text:find('12 PASSES · ON',1,true) and toggle.Text:find('Temporary · No purchase',1,true),'Missing server ON indication')
  toggle.call()
  check(#calls==2 and calls[2][2]=='TestPasses','Toggle back unavailable')
  devPanel.Visible=false;toggle.call();devPanel.Visible=true

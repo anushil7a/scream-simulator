@@ -30,7 +30,7 @@ local function verify(universe,studio,fixture,active)
   if expected then assert(catalog.Pass(id,movement)==offer,key..' reverse lookup incorrect') end
  end
  assert(n==11 and catalog.Get('XP').id==0 and catalog.Get('Coins').id==0)
- for _,key in ipairs({'PremiumBeam','DoubleXP','Loadouts','Finishers','AuraCollection','DoubleSpeed','EchoBoard'}) do
+ for _,key in ipairs({'PremiumBeam','DoubleXP','Loadouts','Finishers','AuraCollection','DoubleSpeed','EchoBoard','VoiceMastery'}) do
   local item=assert(catalog.Get(key),key..' missing')
   assert(item.kind=='pass' and item.id==0 and not catalog.OfferId(item,movement)
    and not catalog.SaleId(item,movement),key..' must stay unconfigured')
@@ -39,7 +39,9 @@ local function verify(universe,studio,fixture,active)
   local item=catalog.Get(key)
   assert(catalog.IsRetired(item) and not catalog.SaleId(item,movement),key..' unretired')
  end
- assert(#catalog.Items==20 and catalog.Pass(0,movement)==nil)
+ local mastery=catalog.Get('VoiceMastery')
+ assert(mastery.suggestedPrice==499 and mastery.saleDisabled==true and not catalog.IsRetired(mastery))
+ assert(#catalog.Items==21 and catalog.Pass(0,movement)==nil)
  for _,key in ipairs({'Spectrum','Movement','Encore','Afterimage'}) do
   assert(catalog.SaleId(catalog.Get(key),movement)==(active and ids[key] or nil))
  end
@@ -62,10 +64,14 @@ c.Get('Encore').id=0;assert(not c.OfferId(c.Get('Encore'),m),'Zero ID accepted')
 c.Get('Encore').id=m;assert(not c.OfferId(c.Get('Movement'),m) and not c.OfferId(c.Get('Encore'),m),'Movement collision accepted')
 local dec14={Finishers=2133757626,Loadouts=2133809323,AuraCollection=2134095130,Afterimage=2133667768,
  Movement=2134272289,EchoBoard=2134184989,DoubleXP=2134095129,Encore=2133629421,
- PremiumBeam=2133803383,Spectrum=2134188927,DoubleSpeed=2133555812}
+ PremiumBeam=2133803383,Spectrum=2134188927,DoubleSpeed=2133555812,VoiceMastery=2134762111}
 local function verifyDec14(universe,place,studio,fixture,active)
  local shop,movement,services,game,run,config=setup(universe,studio,fixture,place)
  if active then assert(shop.SalesEnabled==false,'Dec14 in-game sales enabled') end
+ local mastery=assert(shop.Get('VoiceMastery'))
+ assert(mastery.kind=='pass' and mastery.suggestedPrice==499 and mastery.saleDisabled==true)
+ assert(mastery.id==(active and dec14.VoiceMastery or 0) and not shop.SaleId(mastery,movement))
+ assert(shop.Pass(dec14.VoiceMastery,movement)==(active and mastery or nil) and not shop.Product(dec14.VoiceMastery))
  local expected={}
  for _,item in ipairs(shop.Items) do
   local id=active and dec14[item.key] or nil
@@ -89,6 +95,8 @@ local function verifyDec14(universe,place,studio,fixture,active)
  local p={Parent={},UserId=82,SetAttribute=function(self,k,v)self[k]=v end,GetAttribute=function(self,k)return self[k] end}
  for round=1,2 do
   e.Refresh(p)
+  assert(p.VoiceMasteryPass==(active and round==1) and not e.CanBuyVoiceMastery(p),
+   'Voice Mastery ownership escaped its scope or enabled checkout')
   for key,id in pairs(dec14) do
    assert(e['Has'..key](p)==(active and round==1),key..' incorrect ownership')
    assert(queried[id]==(active and round or nil),key..' incorrect lookup count')
@@ -103,7 +111,7 @@ for _,place in {113152333117169,140676738075387} do
 end
 verifyDec14(10787608691,92579552592229,false,false,false)
 verifyDec14(10787608691,0,false,false,false)
-print('PASS Dec14 two-place ownership-only mappings, eleven server refreshes per visit, revocations and disabled checkout')
+print('PASS Dec14 two-place ownership-only mappings, twelve server checks per refresh, Voice Mastery catalog price, revocations and disabled checkout')
 print('PASS private universe pass mapping, preview/Studio guards, duplicates and zero IDs')
 '''
 def lit(s): return '[====['+s+']====]'

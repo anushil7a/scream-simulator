@@ -16,9 +16,13 @@ function Mix:SetEnabled(enabled)
  self.enabled=enabled==true
  if not self.enabled then self:Clear() end
 end
-function Mix:SetContext(voiceActive,suppressed,micUnavailable,warning)
+local function audible(self,cue)
+ return not self.micUnavailable or cue.MicOptional or (cue.Hold and self.holdSelected)
+end
+function Mix:SetContext(voiceActive,suppressed,micUnavailable,warning,holdSelected)
  if self.destroyed then return end
- local lostMic=micUnavailable==true and not self.micUnavailable
+ local lostInput=micUnavailable==true and (not self.micUnavailable or (self.holdSelected and holdSelected~=true))
+ self.holdSelected=holdSelected==true
  self.voiceActive=voiceActive==true;self.suppressed=suppressed==true
  self.micUnavailable=micUnavailable==true
  -- Only the local gameplay bus passes this flag. Boss tells and the
@@ -28,10 +32,10 @@ function Mix:SetContext(voiceActive,suppressed,micUnavailable,warning)
  if self.voiceActive then self.duck=self.settings.VoiceDuck end
  if self.suppressed then
   self:Clear()
- elseif lostMic then
+ elseif lostInput then
   for i=#self.entries,1,-1 do
    local entry=self.entries[i]
-   if not entry.cue.MicOptional then self.destroy(entry.handle);table.remove(self.entries,i) end
+   if not audible(self,entry.cue) then self.destroy(entry.handle);table.remove(self.entries,i) end
   end
  end
 end
@@ -44,16 +48,24 @@ end
 function Mix:Play(kind,now,position)
  if self.destroyed or not self.enabled or self.suppressed or not finite(now) then return false end
  local cue=self.settings.Cues[kind]
- if not cue or (self.micUnavailable and not cue.MicOptional) or not self.settings.Asset(kind) or (cue.Spatial and not position) then return false end
+ if not cue or not audible(self,cue) or not self.settings.Asset(kind) or (cue.Spatial and not position) then return false end
  local cooldownKey=cue.CooldownKey or kind
  local last=self.lastPlayed[cooldownKey]
- if last and now-last<cue.Cooldown then return false end
+ -- A subsequent confirmed hit supersedes the dodge flourish. Never let
+ -- another confirmation displace a fresh damage cue in the opposite order.
+ local override=kind=="Hurt" and self.lastDefender=="EvadeConfirm"
+ if last and now-last<cue.Cooldown and not override then return false end
  -- Remote and input events can precede the next render step. Expired
  -- entries must not deny a cue or displace a still-playing voice.
  -- Even one expired event can still occupy the shared accent.
  if #self.entries>0 then expire(self,now) end
  local replace
- if #self.entries>=self.settings.Limit then
+ if override then
+  for i,entry in ipairs(self.entries) do
+   if entry.cue==self.settings.Cues.EvadeConfirm then replace=i;break end
+  end
+ end
+ if not replace and #self.entries>=self.settings.Limit then
   if cue.Priority then
    for i,entry in ipairs(self.entries) do
     if not entry.cue.Priority then replace=i;break end
@@ -65,6 +77,7 @@ function Mix:Play(kind,now,position)
  if not handle then return false end
  if replace then self.destroy(table.remove(self.entries,replace).handle) end
  self.lastPlayed[cooldownKey]=now
+ if cooldownKey=="Defender" then self.lastDefender=kind end
  table.insert(self.entries,{handle=handle,cue=cue,started=now,expires=now+cue.Lifetime})
  -- Rebudget older voices before the new handle starts. The original WAVs
  -- have baked onset fades; a frame-driven fade would erase short transients.

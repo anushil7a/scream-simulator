@@ -50,7 +50,7 @@ for _,node in ipairs(all)do
   if node.Name=="BayRecord" then table.insert(records,node) end
  end
 end
-check(#speakers==#layout.Speakers and #speakers==46 and projected.MixingDesk,"Missing speaker or desk footprint")
+check(#speakers==#layout.Speakers and #speakers==66 and projected.MixingDesk,"Missing speaker or desk footprint")
 check(#records==9 and #layout.Bays==9 and projected.RallyPoint,"Missing record or rally landmark")
 -- Compare the wall footprint with the previous 550 x 660 Hall. The
 -- four-stud clearance target is checked separately by StudioHallFootprint.
@@ -67,16 +67,22 @@ local function pin(node,location)
   "Incorrect landmark coordinates")
 end
 pin(projected.RallyPoint,layout.Rally)
+local counts={duel=0,stage=0,cabinet=0}
 for i,s in ipairs(layout.Speakers) do
  pin(speakers[i],s)
- check((s.width==16 and s.height==12 and s.depth==7) or
-  (s.width==13 and s.height==10 and s.depth==5),"Resized speaker")
+ local kind=s.role or "cabinet"
+ counts[kind]+=1
+ check(kind=="cabinet" and ((s.width==16 and s.height==12 and s.depth==7)
+  or (s.width==13 and s.height==10 and s.depth==5))
+  or kind=="duel" and s.width==12 and s.height==9 and s.depth==4
+  or kind=="stage" and s.width==16 and s.height==10 and s.depth==6,"Resized speaker")
  -- Leave the center and perimeter lanes, turn and crossings walkable.
  local x,z=math.abs(s.x),math.abs(s.z)
  check(x-s.width/2>=20 and x+s.width/2<=layout.Hall.width/2-32
-  and z+s.depth/2<=layout.HallEntry.z-2
+  and (s.role=="stage" and s.z<0 and z+s.depth/2<=layout.Combat.maxZ-2 or z+s.depth/2<=layout.HallEntry.z-2)
   and math.abs(z-layout.CrossingZ)>=s.depth/2+2,"Cover blocks a marked route")
 end
+check(counts.duel==16 and counts.stage==4 and counts.cabinet==46,"Wrong cover mix")
 for i,bay in ipairs(layout.Bays) do
  pin(records[i],bay)
  for j=1,i-1 do

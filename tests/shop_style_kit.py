@@ -66,12 +66,22 @@ for _,layout in ipairs({{true,'short',208},{true,false,284},{false,'compact',488
   return buttons(f,layout[3])
  end
  local b=draw()
- for _,k in {'DoubleSpeed','EchoBoard'} do
+ for _,k in {'DoubleSpeed','EchoBoard','VoiceMastery'} do
   local buy=b['Buy'..k]
   check(buy and buy.Text=='UNAVAILABLE' and not buy.Interactable,k..' unavailable')
   buy.callback()
   check(#f.actions==0,k..' activated with zero ID')
  end
+ local function copyHas(text)
+  for label in pairs(f.labels) do if label:find(text,1,true) then return true end end
+ end
+ check(copyHas('Free at level 50') and copyHas('Basic solo Hold stays free.') and copyHas('Pass-only charge effect and aura.'),'Early unlock missing disclosures')
+ check(not b.PreviewVoiceMastery1 and not b.BuyVoiceMastery.Selectable,'Unavailable pass had an active or unrelated control')
+ d.level=50;f.labels={};b=draw()
+ check(copyHas('already have full-power Hold for free') and copyHas('only a signature charge effect and aura.') and b.BuyVoiceMastery.Text=='UNAVAILABLE','Free unlock misrepresented as a purchase')
+ d.shop.voiceMasteryPass=true;b=draw()
+ check(b.BuyVoiceMastery.Text=='OWNED' and not b.BuyVoiceMastery.Interactable,'Mastery owner offer')
+ d.level=20;d.shop.voiceMasteryPass=nil
  d.doubleSpeedPass=true;d.echoBoardPass=true
  b=draw()
  check(b.ToggleDoubleSpeed.Text=='USE 1× SPEED' and b.ToggleEchoBoard.Text=='RIDE BOARD','owned movement controls')
@@ -108,6 +118,7 @@ for _,layout in ipairs({{true,'short',208},{true,false,284},{false,'compact',488
  d.styleKit={pattern=1,style=2,aura=0,finisher=1,dodge=0,vip=true,slots={}}
  d.shop.permanentXP=true;d.shop.canSpendTimedXP=false;d.shop.canBuyDoubleXP=false;d.shop.inventory.xp=2
  d.testingPasses=true;d.movementPass=true;d.doubleSpeedPass=true;d.echoBoardPass=true
+ d.shop.voiceMasteryPass=true
  d.shop.inventory.coins=1
  for _,hall in {false,true} do
   f.config.ResonanceLayout=hall and {} or nil
@@ -117,6 +128,7 @@ for _,layout in ipairs({{true,'short',208},{true,false,284},{false,'compact',488
    check(b['Buy'..key].Text=='TESTING' and not b['Buy'..key].Interactable,key..' test mode claimed ownership')
   end
   check(b.BuyMovement.Text=='TESTING' and b.ToggleDoubleSpeed.Text:find('TEST',1,true),'Movement preview unlabeled')
+  check(b.BuyVoiceMastery.Text=='TESTING' and not b.BuyVoiceMastery.Interactable,'Simulated Voice Mastery appeared owned')
   check(hall and b.BuyEchoBoard.Text=='TESTING' or not hall and b.ToggleEchoBoard.Text:find('TEST',1,true),'Test board unlabeled')
   check(not f.labels.OWNED and not f.labels['Permanent 2× XP'] and f.labels.TESTING,'Test collection claimed ownership')
   b.BuyXP.callback();b.BuyCoins.callback();b.ActivateCoins.callback()
@@ -207,6 +219,17 @@ state.cityGlowPass=true
 check(auraBuy().Text=='OWNED','legacy ownership did not supersede checkout')
 priced.callback()
 check(#aura.actions==0,'stale priced aura callback')
+do
+ local mastery=fixture()
+ for _,item in mastery.items do if item.key=='VoiceMastery' then item.id=131 end end
+ mastery.sync={IsForSale=true,PriceInRobux=499}
+ local state={level=49,savingAvailable=true,shop={ready=true,canBuyVoiceMastery=true}}
+ mastery.render(false,false,state)
+ local buy=buttons(mastery,644).BuyVoiceMastery
+ buy.callback()
+ check(buy.Text=='IN-GAME SALES OFF' and not buy.Interactable and #mastery.jobs==0 and #mastery.actions==0,
+  'A mapped pass bypassed disabled in-game checkout')
+end
 for i,k in {'DoubleSpeed','EchoBoard'} do
  local travel=fixture()
  for _,item in travel.items do if item.key==k then item.id=150+i end end

@@ -20,13 +20,14 @@ local script={Parent={StormbreakCove="Cove",FindFirstChild=function(_,key)
  assert(key=="CivicTrees");return nil
 end}}
 local function require(key)assert(key=="Cove");return function()end end
+local voxels,tiles=0,0
 local regions={
  {name="West",x=-1112,z=-516,right=-640,back=384},
  {name="North",x=-628,z=-1072,right=380,back=-600},
  {name="East",x=436,z=-704,right=980,back=240},
 }
 for _,r in regions do
- r.rows={};r.peak=0;r.samples=0;r.grass=0;r.cap=0;r.sand=0;r.sky={}
+ r.rows={};r.peak=0;r.samples=0;r.grass=0;r.cap=0;r.sand=0;r.sky={};r.outcrop=0
 end
 function terrain:FillBlock(_,size,material)
  assert(size.Y==12 and material==tags.Water)
@@ -38,6 +39,10 @@ function terrain:WriteVoxelChannels(region,step,channels)
   if lo.X>=r.x and lo.Z>=r.z and hi.X<=r.right and hi.Z<=r.back then bank=r end
  end
  assert(bank and step==4 and lo.Y==-40,"Offshore tile left its reserved bounds")
+ local size=hi-lo
+ assert(size.X<=96 and size.Z<=96,"Oversized offshore tile")
+ voxels+=size.X*size.Y*size.Z/(step^3)
+ tiles+=1
  local grid=channels.SolidOccupancy
  for i=1,#grid do
   local x=lo.X+4*i-2
@@ -59,6 +64,9 @@ function terrain:WriteVoxelChannels(region,step,channels)
     row[z]=h
     bank.peak=math.max(bank.peak,h)
     bank.samples+=1
+    if h>95 and material==(if bank.name=="East" then tags.Basalt else tags.Rock) then
+     bank.outcrop+=1
+    end
     if material==tags.Grass then bank.grass+=1 end
     if material==tags.Limestone and h>24 then bank.cap+=1 end
     if material==tags.Sandstone then bank.sand+=1 end
@@ -92,7 +100,30 @@ for _,r in regions do
  assert(r.sand>160 and r.grass>.35*r.samples,"Lost the coastal gradient")
  assert(grade<2.45 and jerk<3.7,"Abrupt ridge or angular peak")
 end
-print("PASS three offshore regions, offline only")
+-- Compare the skyline across windows, not the location of a single vertex.
+-- This is an orthographic profile, not a substitute for a Studio camera check.
+local function crest(bank,a,b)
+ local high=-4
+ for k,h in bank.sky do
+  if k>=a and k<=b then high=math.max(h,high) end
+ end
+ return high
+end
+local west,north,east=table.unpack(regions)
+for _,r in regions do assert(r.outcrop>=100,r.name.." lost its exposed upper rock") end
+for _,x in {-450,-300,-140} do
+ assert(crest(north,x-24,x+24)<80,"Northern crag directly behind a training roof")
+end
+local saddle=crest(north,-344,-256)
+assert(saddle>15 and saddle<40 and crest(north,-40,70)>118,"Lost the low training saddle or its eastern wall")
+assert(crest(west,-340,-260)>118 and crest(west,-160,-90)>65 and crest(west,-8,18)<24
+ and crest(west,86,180)>80,"Lost the stepped western headlands and sheltered inlet")
+assert(crest(east,-360,-230)>140 and crest(east,-600,-395)<110 and crest(east,-200,190)<110,
+ "Ignis needs one dominant basalt peak")
+-- Original offshore volume was 1,661,232 voxels in 142 writes.
+assert(voxels<=1661232 and tiles<=142,"Offshore terrain write cost exceeded the original")
+print(string.format("PASS three offshore regions, training saddle %.1f, %d voxels in %d writes, offline only",
+ saddle,voxels,tiles))
 """
 with tempfile.TemporaryDirectory() as d:
     entry = Path(d) / "ridgelines.luau"

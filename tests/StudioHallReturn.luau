@@ -12,7 +12,8 @@ local guides=0
 for _,item in hall:GetDescendants() do
  if item.Name=="PortalGuide" then
   assert(item:IsA("SurfaceGui") and item.Face==Enum.NormalId.Front and item.Enabled)
-  assert(item.Parent.Name=="SpeakerCover" and item.MaxDistance<=125 and not item.AlwaysOnTop)
+  assert(item.Parent.Name=="SpeakerCover" and item.MaxDistance==180 and not item.AlwaysOnTop)
+  assert(item.HomeArrow and item.DriverRim and item.Dome and item.EdgeRail and item.MeterPrint)
   guides+=1
  end
 end

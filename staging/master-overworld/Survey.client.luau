@@ -55,6 +55,11 @@ prompts.PromptShown:Connect(function(prompt)
     end
     local key = mount:GetAttribute("SurveyKey")
     if not key then return end
+    -- A visible shard counts as found for this visit. Only the authoritative
+    -- hold at the shard grants attunement; seeing a Nexus dial does neither.
+    if not mount:GetAttribute("SurveyDial") then
+        player:SetAttribute("Seen"..key,true)
+    end
     release(prompt)
     local boss = mount:GetAttribute("SurveyBossName")
     local clearKey = mount:GetAttribute("SurveyClearKey")

@@ -403,6 +403,77 @@ local function arcade(root, name, title, tab, x, z, floors, accent)
 	if not theme then part("EaveLight",v(15,.18,.25),v(0,8.14,-9.35),mint,mat.Neon) end
 end
 
+-- The west, centre and east dojos share one joinery kit. Read rank by
+-- the shape against the sky, even when the glazed tile colours disappear.
+local schools={
+	{tile=rgb(32,111,104),edge=rgb(97,206,169),metal=rgb(234,174,75)},
+	{tile=rgb(41,74,119),edge=rgb(103,183,217),metal=rgb(234,145,76)},
+	{tile=rgb(89,48,86),edge=rgb(224,111,121),metal=rgb(248,186,93)},
+}
+local function forkAngles(rank)
+	if rank==1 then return {0} end
+	if rank==2 then return {-29,29} end
+	return {-41,41,0}
+end
+
+local function roofCrest(trim,ridge,rank,school)
+	-- The stone saddle crosses the ridge near the front gable. Both crossed
+	-- handles seat inside the socket and pass on opposite sides of the boss.
+	local foot=ridge.CFrame*CFrame.new(0,ridge.Size.Y*.5,ridge.Size.Z*.5-4)
+	trim("Crest saddle",v(9,1.6,6),foot*CFrame.new(0,.66,0),ink,mat.Slate)
+	trim("Crest rail",v(7,.65,5.5),foot*CFrame.new(0,1.74,0),school.metal,mat.Metal)
+	trim("Crest socket",v(4.8,2.9,4.8),foot*CFrame.new(0,3.25,0),school.tile,mat.Metal)
+	for _,angle in forkAngles(rank) do
+		local s=math.sign(angle)
+		local base=foot*CFrame.new(s*.95,3,s*1.45)*CFrame.Angles(0,0,math.rad(angle))
+		local tall=rank==3 and angle==0
+		local neck=tall and 11.25 or rank==1 and 5.5 or 7.4
+		local length=tall and 10.8 or 9.4
+		local half=rank==1 and 3.3 or 2.55
+		local metal=school.metal
+		trim("Fork stem",v(1.65,neck,1.35),base*CFrame.new(0,neck*.5,0),metal,mat.Metal)
+		trim("Fork heel",v(2*half+1.76,1.76,1.4),base*CFrame.new(0,neck,0),metal,mat.Metal)
+		for _,side in {-1,1} do
+			local x=side*half
+			trim("Fork tine",v(1.76,length,1.4),base*CFrame.new(x,neck+.88+length*.5,0),metal,mat.Metal)
+			trim("Fork enamel",v(1.85,1.8,1.48),base*CFrame.new(x,neck+length-1.32,0),school.tile,mat.Metal)
+			trim("Fork glint",v(.44,length-3,.1),base*CFrame.new(x-side*.43,neck+(length-1)*.5,.74),ivory,mat.SmoothPlastic)
+		end
+	end
+	local jewel=foot*CFrame.new(0,3.34,2.52)*CFrame.Angles(0,0,math.pi/4)
+	trim("Socket bezel",v(3.2,3.2,.48),jewel,school.metal,mat.Metal)
+	trim("Socket heart",v(2.17,2.17,.25),jewel*CFrame.new(0,0,.345),school.edge,mat.SmoothPlastic)
+end
+
+local function roofFinish(trim,roof,slope,side,school)
+	local h=slope.Size.Y/2
+	local w=slope.Size.X
+	local d=slope.Size.Z
+	-- Folded bronze flashing, overlapping courses of green / blue / plum
+	-- ceramic and a dark fascia stepped out beneath each pitched edge.
+	local glint=school.tile:Lerp(ivory,.12)
+	for i=1,3 do
+		local length=(w-2)/3
+		local x=side*(1.25+length*(i-.5)-w*.5)
+		local t=.22+.15*(4-i)
+		trim("Glazed course",v(length+.16,t,d-.12),slope.CFrame*CFrame.new(x,h+t*.5-.025,0),
+			i==2 and glint or school.tile,mat.Slate)
+	end
+	for _,edge in {-1,1} do
+		local fascia=slope.CFrame*CFrame.new(0,.18,edge*(d/2+.34))
+		trim("Bargeboard",v(w,2.62,.76),fascia,ink,mat.Wood)
+		trim("Bronze flashing",v(w,.49,.86),fascia*CFrame.new(0,.72,0),school.metal,mat.Metal)
+	end
+	local edge=roof.CFrame*CFrame.new(side*(roof.Size.X/2-1.8),roof.Size.Y*.5+.19,0)
+	trim("Tile gutter",v(3.6,.46,roof.Size.Z+.8),edge,school.tile,mat.Slate)
+	trim("Gutter return",v(.5,.78,roof.Size.Z+.8),edge*CFrame.new(side*1.62,.06,0),school.edge,mat.Metal)
+	for _,direction in {-1,1} do
+		local bracket=edge*CFrame.new(0,0,direction*(roof.Size.Z/2-.75))*CFrame.Angles(0,0,side*math.rad(21))
+		trim("Corner fin",v(6.6,1.28,2.35),bracket,ink,mat.Wood)
+		trim("Corner cap",v(1.06,1.5,2.46),bracket*CFrame.new(side*2.75,0,0),school.metal,mat.Metal)
+	end
+end
+
 local function finishPavilions(world)
 	local patina=rgb(44,105,107)
 	local brass=rgb(202,157,86)
@@ -429,6 +500,8 @@ local function finishPavilions(world)
 		finish(roof,ink,mat.WoodPlanks)
 		local ridge=model["NorthPavilion"..index.."Ridge"]
 		finish(ridge,brass,mat.Metal)
+		local school=schools[index+1]
+		if school then roofCrest(trim,ridge,index+1,school) end
 		-- End grain and diagonal timber brackets tie the tall columns to
 		-- the canopy without narrowing the walking or sparring lanes.
 		for _,column in model:GetChildren() do
@@ -440,6 +513,14 @@ local function finishPavilions(world)
 			local b=cf*v(sign*(column.Size.X/2+5.5),column.Size.Y/2,0)
 			trim("Timber bracket",v(1,.86,(b-a).Magnitude),CFrame.lookAt((a+b)/2,b),cedar,mat.Wood)
 			trim("Bracket ferrule",v(3.4,.78,3.4),cf*CFrame.new(0,column.Size.Y/2-5.5,0),patina,mat.Metal)
+			if school then
+				local front=math.sign(cf.Position.Z-roof.CFrame.Position.Z)
+				local outward=cf*CFrame.new(0,-.6,front*(column.Size.Z*.5+.1))
+				trim("Lacquered flute",v(1.5,14.6,.23),outward,school.tile,mat.Wood)
+				trim("Column key",v(.26,13.2,.1),outward*CFrame.new(0,0,front*.15),school.metal,mat.Metal)
+				trim("Column shoe",v(3.4,1.52,3.4),cf*CFrame.new(0,-10.5,0),school.tile,mat.Slate)
+				trim("Column braid",v(3.53,.35,3.53),cf*CFrame.new(0,-9.64,0),school.metal,mat.Metal)
+			end
 		end
 		local face=roof.Size.Z/2
 		local deck=roof.CFrame.Position+v(0,roof.Size.Y/2,0)
@@ -448,14 +529,15 @@ local function finishPavilions(world)
 		-- All four halls have the same pitch but three different spans.
 		for _,side in {-1,1} do
 			local slope=model[id.."RoofSlope"..side]
-			finish(slope,patina,mat.Slate)
+			finish(slope,school and school.tile or patina,mat.Slate)
+			if school then roofFinish(trim,roof,slope,side,school) end
 			local n=slope.CFrame.UpVector
 			local rise=((slope.CFrame.Position-deck):Dot(n)-slope.Size.Y/2)/n.Y
 			local run=rise*n.Y/math.abs(n.X)
 			for _,direction in {-1,1} do
 				local center=deck+v(side*run/2,rise/2,direction*(face-.5))
 				local cf=CFrame.fromMatrix(center,v(0,0,side),v(0,1,0),v(-side,0,0))
-				trim("Gable",v(1,rise,run),cf,patina,mat.WoodPlanks,"WedgePart")
+				trim("Gable",v(1,rise,run),cf,school and school.tile or patina,mat.WoodPlanks,"WedgePart")
 			end
 			local endFrame=base*CFrame.new(0,0,side*face)*CFrame.Angles(0,side<0 and math.pi or 0,0)
 			local eye=endFrame*CFrame.new(0,rise*.45,0)*CFrame.Angles(0,math.pi/2,0)
@@ -489,7 +571,8 @@ local function plazaDetails(root, world)
 	-- Retain the original plate and all walkable heights. Underlay only:
 	-- the marble and brass stop below the existing mosaic and training paint.
 	world.AcademyPlateau0.Color=rgb(165,158,142)
-	spine.Color=rgb(207,185,146)
+	-- The shop promenade meets the same limestone paving as the east link.
+	spine.Color,spine.Material=world.GardenNorth.Color,world.GardenNorth.Material
 	landmark.LandmarkMosaicField.Color=rgb(56,111,112)
 	landmark.LandmarkMosaicBedding.Color=brass
 	round("Plaza outer rim",0,0,72.2,.108,ink,mat.Slate)
@@ -929,11 +1012,11 @@ local function rookieCourt(root, world)
 	readable.AlwaysOnTop = false
 	readable.Active = false
 	readable.Parent = board
+	local copy=rules.Board(tier)
 	local rows = {
-		{tier.name:upper().."  ·  RECOMMENDED LV "..tier.level,.065,.27,mint},
-		{tier.health.." HP  ·  "..tier.xp.." base XP",.34,.19,ivory},
-		{"Hit with a beam to start sparring",.56,.17,ivory},
-		{"Move out of red rings",.76,.17,rgb(234,185,151)},
+		{copy[1],.075,.28,mint},
+		{copy[2],.38,.21,ivory},
+		{copy[3],.68,.22,rgb(234,185,151)},
 	}
 	for index, row in ipairs(rows) do
 		local words = Instance.new("TextLabel")
@@ -979,6 +1062,118 @@ local function tempoLanding(root, world)
 	end
 end
 
+-- A flush medallion at a decision point. Local up is the outgoing direction.
+-- Keep the enamel on a single face so there are no colliders or glowing lanes.
+local function compass(parent,kind,point,direction,diameter,rank)
+	local forward=direction.Unit
+	local disk=Instance.new("Part")
+	disk.Name="Junction_"..kind..(rank or "")
+	disk.Anchored=true;disk.CanCollide=false;disk.CanQuery=false;disk.CanTouch=false;disk.CastShadow=false
+	disk.Size=v(diameter,diameter,.05)
+	disk.CFrame=CFrame.fromMatrix(point+v(0,.025,0),forward:Cross(v(0,1,0)),forward,v(0,1,0))
+	disk.Transparency=1
+	local face=Instance.new("SurfaceGui")
+	face.Name="RouteDial";face.Face=Enum.NormalId.Back;face.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+	face.CanvasSize=Vector2.new(200,200);face.LightInfluence=.56;face.MaxDistance=104
+	face.AlwaysOnTop=false;face.Active=false
+	local metal=rank and schools[rank].metal or rgb(210,162,97)
+	local accent=rank and schools[rank].edge or kind=="Drum" and rgb(201,163,241) or mint
+	local function shape(name,x,y,w,h,tint,angle,round)
+		local f=Instance.new("Frame")
+		f.Name=name;f.Position=UDim2.fromOffset(x,y);f.AnchorPoint=Vector2.new(.5,.5)
+		f.Size=UDim2.fromOffset(w,h);f.BackgroundColor3=tint;f.BorderSizePixel=0
+		f.Rotation=angle or 0;f.Active=false;f.Interactable=false;f.Selectable=false
+		if round then
+			local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(.5,0);corner.Parent=f
+		end
+		f.Parent=face
+	end
+	shape("Stone",100,110,177,177,ink,0,true)
+	shape("Bezel",100,110,164,164,metal,0,true)
+	shape("Field",100,110,151,151,ink,0,true)
+	for _,s in {-1,1} do
+		shape("Turn",100+s*26,26,71,26,ink,s*30)
+		shape("Direction",100+s*25,26,65,13,ivory,s*30)
+	end
+	if kind=="Fork" then
+		for _,degrees in forkAngles(rank) do
+			local angle=math.rad(degrees)
+			local scale=rank==1 and 1.16 or rank==3 and degrees~=0 and .83 or 1
+			local function cut(name,x,y,w,h,tint)
+				local dx,dy=x*scale,y*scale
+				shape(name,100+dx*math.cos(angle)+dy*math.sin(angle),156+dx*math.sin(angle)-dy*math.cos(angle),
+					w*scale,h*scale,tint,degrees)
+			end
+			cut("Handle",0,21,10,50,metal)
+			cut("Heel",0,43,39,11,ivory)
+			for _,s in {-1,1} do cut("Tine",s*14.5,65,10,41,ivory) end
+		end
+		shape("Gem",100,155,18,18,accent,45)
+	elseif kind=="Drum" then
+		shape("Shell",100,127,82,42,accent)
+		for _,s in {-1,1} do
+			shape("Lace",100+s*16,127,7,44,ink,s*34)
+			shape("Stick",100+s*14,83,8,59,ivory,s*51)
+			shape("Tip",100-s*7,65,15,15,ivory,0,true)
+			shape("Hoop",100,127+s*23,96,10,metal)
+		end
+	else
+		-- Diamond fountain crown and two falling jets match the plaza.
+		shape("Crown",100,80,35,35,accent,45)
+		for _,s in {-1,1} do
+			shape("Jet",100+s*32,103,45,11,accent,s*24)
+			shape("Cascade",100+s*48,122,10,26,accent)
+			shape("Bowl",100+s*17,124,49,11,ivory,-s*22)
+		end
+		shape("Pedestal",100,141,12,24,ivory)
+		shape("Pool",100,155,77,11,metal)
+	end
+	face.Parent=disk;disk.Parent=parent
+end
+
+local function junctions(root,world)
+	local spine=world.AcademySpine
+	local deck=spine.CFrame.Position+v(0,spine.Size.Y/2,0)
+	local east=v(1,0,0)
+	local north=v(0,0,-1)
+	-- The eastern shop walk and two branches of the vinyl crossing.
+	compass(root,"Fountain",deck+v(61,0,1),-east,7)
+	compass(root,"Drum",deck+v(73,0,1),east,7)
+	local paving=root.TempoLanding.Paving
+	local center=paving.CFrame.Position+v(0,paving.Size.X/2,0)
+	compass(root,"Fountain",center+v(-27,0,26),v(-1,0,.27),8)
+	compass(root,"Drum",center+v(28,0,-24),v(1,0,-.18),8)
+	-- West alley to Rookie, plus homeward answers on the two return walks.
+	compass(root,"Fork",deck+v(-44,0,-3),v(-.34,0,-1),7,1)
+	compass(root,"Fountain",deck+v(-36,0,4),east,6)
+	local middle=world:FindFirstChild("NorthRookiePathStone1",true)
+	if middle then
+		local back=middle.CFrame.LookVector
+		compass(root,"Fountain",middle.CFrame.Position+back*15+v(0,middle.Size.Y/2,0),back,6.3)
+	end
+	local home=world.AcademyTraining
+	local walk=home.CFrame.Position+v(0,home.Size.Y/2,0)
+	compass(root,"Fountain",walk+v(55,0,6),v(-.46,0,1),6.5)
+	for rank=1,3 do
+		local pad=world["TrainingPad"..rank]
+		local top=pad.CFrame.Position+v(0,pad.Size.X/2,0)
+		-- Seat the crest on the threshold between the legacy glove and
+		-- sparring space. The centre is reserved for damage indicators.
+		local opening=top+v(10,0,24.5)
+		compass(root,"Fork",opening,north,6.4,rank)
+		if rank>1 then
+			pad.Material=mat.Slate
+			pad.Color=rank==2 and rgb(115,141,164) or rgb(151,122,148)
+			local _,piece=lot(root,"Academy threshold "..rank,top.X,top.Z)
+			for _,bearing in {44,70,110,136,224,250,290,316} do
+				local turn=CFrame.Angles(0,math.rad(bearing),0)
+				local pos=turn*v(0,top.Y-32+.023,30.74)
+				piece("Border stone",v(10.4,.048,1.26),pos,schools[rank].tile,mat.Slate,false,turn).CastShadow=false
+			end
+		end
+	end
+end
+
 -- Follow the original rookie paving around the fountain. Use the live portal
 -- threshold so a standalone city never advertises an unavailable transfer.
 local function routeInlays(root, world)
@@ -1019,6 +1214,7 @@ return function(parent)
 	finishPavilions(parent.Parent)
 	rookieCourt(root,parent.Parent)
 	tempoLanding(root,parent.Parent)
+	junctions(root,parent.Parent)
 	routeInlays(root,parent.Parent)
 	fountainCrown(root,parent.Parent)
 	fountainWater(root,parent.Parent)

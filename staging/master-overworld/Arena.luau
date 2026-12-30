@@ -210,7 +210,7 @@ return function(parent)
 		title.TextColor3=Color3.fromRGB(245,224,175)
 		title.Font=Enum.Font.GothamBold
 		title.TextSize=51
-		title.Text="MERIDIAN BOWL\nSAFE PROMENADE\nCross coral for PvP"
+		title.Text="MERIDIAN BOWL\nPvP beyond the line"
 		title.Parent=gui
 		gui.Parent=board
 	end

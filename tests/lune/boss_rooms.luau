@@ -365,5 +365,39 @@ do
     s.canSave=true;f.act(a,"Sync")
     check(not a.snapshot.mastery.temporary,"Persistent medal mislabeled temporary")
     check(f.paid[a]==1 and boss.health==0,"Medal changed payout")
+    check(not boss.views[a]:GetAttribute("VenueCounterAt"),"Unrelated boss lit the venue")
+end
+for _,id in {"aurelia","typhon"} do
+    spec.id=id
+    local f=fixture()
+    local a,b=f.add(1),f.add(2)
+    f.act(b,"accept",f.invite(a,b))
+    local boss=f.boss(a)
+    local s=f.sessions[a]
+    s.data={level=95};s.acceptedCasts=1;s.rewardIdentity=s.token
+    local function stamp(p) return boss.views[p]:GetAttribute("VenueCounterAt") end
+    check(f.boss(b)==boss and f.rooms:Hit(boss,a,10,clock)==10 and not stamp(a),"Ordinary hit lit the venue")
+    local strike={at=clock,x=0,z=0,style=id=="typhon" and "DrumRoll" or "AnthemLanes",shapes={{angle=0,length=20}}}
+    local function evade()
+        s.lastDodge=clock
+        check(modules.BossMastery.Evade(s,a,boss,strike,clock,rb.Vector3.new(3,2,0),false),"Failed counter setup")
+    end
+    evade()
+    f.rooms:Hit(boss,a,5,clock)
+    check(not stamp(a),"Evading without a return cast lit the venue")
+    s.acceptedCasts+=1
+    f.rooms:Hit(boss,a,10,clock)
+    local first=stamp(a)
+    check(first==workspace:GetServerTimeNow() and not stamp(b) and not boss.model:GetAttribute("VenueCounterAt"),
+        "Counter stamp missing or leaked outside private delivery")
+    clock+=1
+    f.rooms:Hit(boss,a,5,clock)
+    check(stamp(a)==first,"Additional damage replayed the response")
+    evade()
+    s.acceptedCasts+=1
+    f.rooms:Hit(boss,a,70,clock)
+    check(stamp(a)==workspace:GetServerTimeNow() and not stamp(b) and boss.health==0,
+        "Repeated lethal counter failed without a fresh medal")
+    spec.id="metronome"
 end
 print("PASS",n,"boss room and delivery checks with mocked players, clocks and replication")

@@ -1,5 +1,6 @@
--- Local Studio server, after the staged overworld has finished building.
-assert(game:GetService("RunService"):IsStudio() and game.PlaceId==0 and game.GameId==0)
+-- Solo Studio server, after the staged overworld has finished building.
+local run=game:GetService("RunService")
+assert(run:IsStudio() and run:IsServer() and run:IsRunning() and game.PlaceId==0 and game.GameId==0)
 local world=workspace.ScreamSimulatorWorld
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Include
@@ -59,8 +60,18 @@ end
 local soffit=world.Map10Finishing.Stadium.StadiumWestSoffit
 assert(math.abs(soffit.Position.Z-120)-soffit.Size.X/2>=12.99,"Low lintel over west gate")
 local field=court["Anthem stage"]
+-- BossDelivery.client mounts the folder in Workspace only on the viewer's
+-- client. Inspect that exact private replica at its original server path.
+local players=game:GetService("Players"):GetPlayers()
+assert(#players==1,"Run with one solo viewer")
+local gui=assert(players[1]:FindFirstChildOfClass("PlayerGui"),"Missing viewer PlayerGui")
+local delivery=assert(gui:FindFirstChild("BossDelivery"),"Missing private boss delivery")
+assert(delivery:IsA("ScreenGui") and not delivery.Enabled,"Invalid private delivery channel")
+local encounters=assert(delivery:FindFirstChild("BossEncounters"),"Missing private encounters")
+local aurelia=assert(encounters:FindFirstChild("aurelia"),"Missing private Aurelia replica")
+assert(encounters:IsA("Folder") and aurelia:IsA("Model") and aurelia:FindFirstChild("Core"))
 local markers=0
-for _,p in world.BossEncounters.aurelia:GetChildren() do
+for _,p in aurelia:GetChildren() do
     if p.Name=="Boundary" then
         local offset=p.Position-field.Position
         local radius=v(offset.X,0,offset.Z).Magnitude

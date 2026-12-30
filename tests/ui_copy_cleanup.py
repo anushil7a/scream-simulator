@@ -84,6 +84,11 @@ local function settings(preferredInput,touchSupported,sustainedControl,hall,trav
  Config.ResonanceTravelLinked=linked
  Config.DodgeCooldown=4;Config.SprintDuration=6;Config.SprintRecovery=3;Config.SprintRegenDelay=1
 '''+help+r'''
+if hall and sustainedControl then
+ local hint=table.remove(messages,1)
+ check(string.find(hint,'VOICE MASTERY',1,true) and string.find(hint,'free at level 50',1,true)
+  and string.find(hint,'permanent pass',1,true),'Missing free Hold unlock or pass explanation')
+end
 return messages
 end
 for _,input in ipairs({'gamepad','touch','keyboard'})do

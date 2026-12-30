@@ -37,12 +37,12 @@ check(not Entitlements.HasMovement(player))
 check(not Entitlements.SetStudioMovement(player,true))
 studio=true
 Entitlements.Refresh(player)
-for _,key in ipairs({"PremiumBeam","DoubleXP","Loadouts","Finishers","AuraCollection","DoubleSpeed","EchoBoard"}) do
+for _,key in ipairs({"PremiumBeam","DoubleXP","Loadouts","Finishers","AuraCollection","DoubleSpeed","EchoBoard","VoiceMastery"}) do
  check(player[key.."Pass"]==false and not Entitlements["Has"..key](player))
 end
 handlers.removed(player)
 check(not Entitlements.HasMovement(player))
-local eleven={"Spectrum","Encore","Afterimage","PremiumBeam","Movement","DoubleXP","DoubleSpeed","EchoBoard","Loadouts","Finishers","AuraCollection"}
+local simulated={"Spectrum","Encore","Afterimage","PremiumBeam","Movement","DoubleXP","DoubleSpeed","EchoBoard","Loadouts","Finishers","AuraCollection","VoiceMastery"}
 local owner={UserId=218290636,Parent=services.Players,GetAttribute=player.GetAttribute,SetAttribute=player.SetAttribute}
 local visitor={UserId=3,Parent=services.Players,GetAttribute=player.GetAttribute,SetAttribute=player.SetAttribute}
 local s={testBaseline={}}
@@ -56,14 +56,14 @@ for _,place in {113152333117169,140676738075387} do
  game.CreatorId=123;check(not Entitlements.SetTestPasses(owner,s,true));game.CreatorId=owner.UserId
  check(Entitlements.SetTestPasses(owner,s,true))
  Entitlements.Refresh(owner)
- for _,key in eleven do
+ for _,key in simulated do
   check(Entitlements["Has"..key](owner) and not Entitlements["Has"..key](visitor))
   check(owner[key.."Pass"]~=true)
  end
  check(owner.TestingPasses==true and not Entitlements.HasCityGlow(owner) and not Entitlements.CanSpendTimedXP(owner))
  owner.EncorePass=true
  check(Entitlements.SetTestPasses(owner,s,false) and owner.TestingPasses==false)
- for _,key in eleven do check(Entitlements["Has"..key](owner)==(key=="Encore")) end
+ for _,key in simulated do check(Entitlements["Has"..key](owner)==(key=="Encore")) end
  owner.EncorePass=false
 end
 game.PlaceId=1;check(not Entitlements.SetTestPasses(owner,s,true))
@@ -71,7 +71,8 @@ game.GameId=10776634121;game.PlaceId=113152333117169;check(not Entitlements.SetT
 studio=true;game.GameId=0;game.PlaceId=0
 check(not Entitlements.SetTestPasses(owner,s,true))
 workspace.localTest=true;check(Entitlements.SetTestPasses(owner,s,true))
-handlers.removed(owner);check(not Entitlements.HasDoubleXP(owner) and not Entitlements.SetTestPasses(owner,s,true))
+check(Entitlements.HasVoiceMastery(owner) and not Entitlements.CanBuyVoiceMastery(owner))
+handlers.removed(owner);check(not Entitlements.HasDoubleXP(owner) and not Entitlements.HasVoiceMastery(owner) and not Entitlements.SetTestPasses(owner,s,true))
 print("PASS "..checks.." actual entitlement checks with mocked services")
 '''
 with tempfile.TemporaryDirectory() as directory:

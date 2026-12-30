@@ -189,11 +189,22 @@ local function join(p)
   function(user,message)user.message=message end)
 end
 local a,b=player(),player()
+local reports={}
+sessions[a].records={Time=function(_,category,seconds)
+ assert(sessions[a].dashBest[category].times[4]==seconds)
+ table.insert(reports,{category,seconds})
+end}
 local function race(speed,boost,exhaust)
  for _,p in {a,b} do p.Position=start;p.boost=boost;p.WalkSpeed=boost and 70 or 35;join(p) end
  local at=a.attrs.DashStarts
  assert(at and at==b.attrs.DashStarts and at>clock)
  assert(a.attrs.DashClass==(boost and "Boosted" or "Standard"))
+ local prior=sessions[a].dashBest[a.attrs.DashClass]
+ if prior then
+  assert(#serde.decode("json",a.attrs.DashTrail).line==20,"Lost visit trail")
+ else
+  assert(not a.attrs.DashTrail,"Trail leaked across classes")
+ end
  local steps=math.ceil((exhaust and 10+(440-speed*10)/16 or 440/speed)*30)
  for i=0,steps do
   if exhaust and i>300 then a.WalkSpeed=16;b.WalkSpeed=16 end
@@ -214,13 +225,19 @@ sessions[a].data.quests.sprint.claimed=false;join(a);assert(not a.attrs.DashStar
 sessions[a].data.quests.sprint.claimed=true
 race(25,false);local first=sessions[a].dashBest.Standard
 assert(#first.line==20 and #first.times==4 and math.abs(first.times[4]-17.6)<.01)
+assert(#reports==1 and reports[1][1]=="Standard" and reports[1][2]==first.times[4])
 race(22,false);assert(sessions[a].dashBest.Standard==first)
+assert(#reports==1,"Slower dash reported")
 race(35,false,true);local better=sessions[a].dashBest.Standard
 assert(math.abs(better.times[4]-15.625)<.001 and better.times[4]<first.times[4])
+assert(#reports==2 and reports[2][1]=="Standard" and reports[2][2]==better.times[4])
 race(60,true)
 assert(sessions[a].dashBest.Boosted.times[4]<better.times[4] and sessions[a].dashBest.Standard==better)
+assert(#reports==3 and reports[3][1]=="Boosted" and reports[3][2]==sessions[a].dashBest.Boosted.times[4])
 local function cancel(change)
- local p=player();join(p)
+ local p=player()
+ sessions[p].records={Time=function()error("Interrupted race reported")end}
+ join(p)
  local at=p.attrs.DashStarts
  assert(at)
  change(p,at)
@@ -240,7 +257,9 @@ cancel(function(p,t)p.boost=true;step(t)end)
 cancel(function(p,t)sessions[p].echoBoard={};step(t)end)
 cancel(function(p,t)sessions[p].flight=true;step(t)end)
 cancel(function(p,t)sessions[p].portalTransfer=true;step(t)end)
+cancel(function(p,t)sessions[p].testBaseline={};step(t)end)
+cancel(function(p,t)sessions[p].testBeam={};step(t)end)
 cancel(function(p,t)
  for i=0,110 do p.Position=start+V.new(i,0,math.min(i*.5,13));step(t+i*.05) end
 end)
-print("PASS coastal activities",rallies,"modeled three-return rallies, shared dash start, four splits, category and best isolation, nine interruptions")
+print("PASS coastal activities",rallies,"modeled three-return rallies, shared dash start, four splits, separate visit trails and PB reports, eleven interruptions")

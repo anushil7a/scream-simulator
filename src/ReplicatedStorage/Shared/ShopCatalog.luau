@@ -24,6 +24,7 @@ Catalog.Items={
  {key="AuraCollection",name="AURA COLLECTION",tag="PERMANENT PASS",description="Choose cosmetic auras. City Glow owners already have access.",kind="pass",id=0,suggestedPrice=199},
  {key="DoubleSpeed",name="2× MOVE SPEED",tag="PERMANENT PASS",description="Permanent 2× walk and sprint in both worlds.",kind="pass",id=0},
  {key="EchoBoard",name="ECHO BOARD",tag="PERMANENT PASS",description="Surf over land in the Overworld. No combat on board.",kind="pass",id=0},
+ {key="VoiceMastery",name="VOICE MASTERY",tag="PERMANENT PASS",description="Early full-power Hold for PvP, solo and party PvE, and duels. Includes a signature charge effect and aura.",kind="pass",id=0,saleDisabled=true,suggestedPrice=499},
 }
 function Catalog.Get(key) for _,item in ipairs(Catalog.Items) do if item.key==key then return item end end end
 if game and game.GameId==10776634121 and not game:GetService("RunService"):IsStudio()
@@ -41,7 +42,8 @@ elseif game and game.GameId==10787608691
  Catalog.SalesEnabled=false
  local ids={Spectrum=2134188927,Encore=2133629421,Afterimage=2133667768,
   PremiumBeam=2133803383,DoubleXP=2134095129,Loadouts=2133809323,
-  Finishers=2133757626,AuraCollection=2134095130,DoubleSpeed=2133555812,EchoBoard=2134184989}
+  Finishers=2133757626,AuraCollection=2134095130,DoubleSpeed=2133555812,EchoBoard=2134184989,
+  VoiceMastery=2134762111}
  for key,id in pairs(ids) do Catalog.Get(key).id=id end
 end
 local function effectiveId(item,movementPassId)

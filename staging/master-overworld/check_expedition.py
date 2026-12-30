@@ -172,7 +172,20 @@ end
 local pier=assert(nav.Resolve("place","timber_spur",{}))
 assert(pier.label=="Timber pier spur" and pier.position.X==58 and pier.position.Y==3 and pier.position.Z==477,
  "The Timber pier destination changed")
-assert(selected.tideglass_crystal and #nav.Places==14,"Tideglass crystal is not discoverable beside the stock destinations")
+local expected={spawn=true,training=true,arena=true,gardens=true,market=true,coast=true,
+ amphitheatre=true,pitch=true,volley=true,dash=true,timber_spur=true}
+for id in pairs(selected) do expected[id]=true end
+for _,place in ipairs(nav.Places) do
+ assert(expected[place.id],"Duplicate or unrecognized place "..place.id)
+ expected[place.id]=nil
+ local info=place.survey
+ if selected[place.id] then
+  assert(info.site==sites.Entries[info.index] and info.site.id==place.id,"Wrong survey identity or attunement key")
+ elseif place.id=="timber_spur" then
+  assert(info.landmark and not info.index and not info.site,"Timber spur cannot unlock travel")
+ else assert(not info,"Ordinary place counted as an attunement") end
+end
+assert(selected.tideglass_crystal and not next(expected),"A crystal or stock destination is missing")
 print("PASS six map guide targets within prompt range, separate boss routes and relocated Timber pier")
 print("PASS five named boss opt-ins, first-hold safety, range, cleared-state and no Tideglass boss")
 service.PlayerRemoving.fire(p)
@@ -233,6 +246,10 @@ local workspace={GetServerTimeNow=function()return now end}
 local changed=signal()
 local otherChanged=signal()
 local player={attrs={StagedDailySignalDay=2,DailySignalStreak=7},GetAttribute=function(self,name)return self.attrs[name]end,
+ SetAttribute=function(self,name,value)
+  assert(name:match("^SeenSurveyedRegion%d+$"),"Client tried to grant a survey")
+  self.attrs[name]=value
+ end,
  GetAttributeChangedSignal=function(_,key)
   return key=="StagedDailySignalDay" and changed or otherChanged
  end}
@@ -305,6 +322,7 @@ assert(persistent.ActionText=="Collected today" and wake and wake.at-now<86400,
 prompts.PromptHidden:Fire(persistent)
 local dial=prompt({SurveyKey="SurveyedRegion1",SurveyDial=true,GuidePlaceId="district_metronome"})
 prompts.PromptShown:Fire(dial)
+assert(not player.attrs.SeenSurveyedRegion1,"Seeing the home dial counted as a discovery")
 assert(dial.ActionText=="Guide to crystal","Existing survey status lost")
 player.attrs.SurveyedRegion1=true
 otherChanged:Fire()
@@ -312,6 +330,7 @@ assert(dial.ActionText=="Travel to crystal","Existing survey watch stopped updat
 local shard=prompt({SurveyKey="SurveyedRegion2",SurveyBossName="Decibel Golem",SurveyClearKey="ClearedSurvey2"})
 shard.ObjectText="Titan Stadium"
 prompts.PromptShown:Fire(shard)
+assert(player.attrs.SeenSurveyedRegion2 and not player.attrs.SurveyedRegion2,"Seeing a shard must only mark discovery")
 assert(shard.ActionText=="Attune crystal" and shard.ObjectText=="Titan Stadium","Unattuned crystal advertised a boss guide")
 player.attrs.SurveyedRegion2=true;otherChanged:Fire()
 assert(shard.ActionText=="Guide to boss" and shard.ObjectText=="Decibel Golem","Active crystal did not name its guide")
@@ -415,6 +434,10 @@ if __name__ == "__main__":
         client = (STAGE / "Survey.client.luau").read_text(encoding="utf-8")
         path.write_text(AMOUNT_FIXTURE + CLIENT_PRE + client + CLIENT_CHECK, encoding="utf-8")
         subprocess.run(["luau", str(path)], check=True)
+        # Exercise the emitted positions and survey metadata, including both
+        # compaction passes. The plain source-only board has no crystal tab.
+        subprocess.run(["lune", "run", "tests/lune/route_board.luau", (work / "src").as_posix()],
+                       cwd=STAGE.parents[1], check=True)
         build = (work / "src/ServerScriptService/Bootstrap.server.luau").read_text(encoding="utf-8")
         assert "require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, false)" in build
         hook = (work / "src/ServerScriptService/DailySignalClaim.luau").read_text(encoding="utf-8")
