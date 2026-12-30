@@ -75,10 +75,10 @@ for _,layout in ipairs({{true,'short',208},{true,false,284},{false,'compact',488
  local function copyHas(text)
   for label in pairs(f.labels) do if label:find(text,1,true) then return true end end
  end
- check(copyHas('Free at level 50') and copyHas('Basic solo Hold stays free.') and copyHas('Pass-only charge effect and aura.'),'Early unlock missing disclosures')
+ check(copyHas('Full-power Hold is free at level 50') and copyHas('Get it early for PvE, parties, PvP and duels.') and copyHas('Basic solo Hold is free.') and copyHas('Exclusive charge effect and aura.'),'Early unlock missing disclosures')
  check(not b.PreviewVoiceMastery1 and not b.BuyVoiceMastery.Selectable,'Unavailable pass had an active or unrelated control')
  d.level=50;f.labels={};b=draw()
- check(copyHas('already have full-power Hold for free') and copyHas('only a signature charge effect and aura.') and b.BuyVoiceMastery.Text=='UNAVAILABLE','Free unlock misrepresented as a purchase')
+ check(copyHas('You unlocked full-power Hold at level 50') and copyHas('only the charge effect and aura.') and b.BuyVoiceMastery.Text=='UNAVAILABLE','Free unlock misrepresented as a purchase')
  d.shop.voiceMasteryPass=true;b=draw()
  check(b.BuyVoiceMastery.Text=='OWNED' and not b.BuyVoiceMastery.Interactable,'Mastery owner offer')
  d.level=20;d.shop.voiceMasteryPass=nil

@@ -98,7 +98,7 @@ local function refreshStatus()
  if feedback and os.clock()>=feedbackUntil then feedback=nil end
  local notice=feedback
  if me:GetAttribute("PartyExitLock")==true and (not notice or notice=="Left the party.") then
-  notice="PvE only. Stop firing and land outside PvP to fight players."
+  notice="To unlock PvP, stop firing and land outside PvP."
  end
  status.Text=notice or hint
  status.TextColor3=notice and gold or soft
@@ -224,7 +224,7 @@ local function draw(message)
  end
  toggle.Text=view.invites and "Invites on" or "Invites off"
  toggle.BackgroundColor3=view.invites and mint or blue;toggle.TextColor3=view.invites and navy or white
- hint=members==1 and "Invite up to three players. Join outside PvP." or "PvE only. Parties stay in this server when you travel."
+ hint=members==1 and "Invite up to 3 players outside PvP." or "PvE only · Parties stay in this server."
  -- BossRooms follows direct responses with a server-wide refresh. Keep the
  -- action result readable without replaying it after closing the panel.
  if message then feedback=message;feedbackUntil=os.clock()+4 end
@@ -277,9 +277,9 @@ local function draw(message)
   for i=1,3 do
    box(summary,"WeeklyMark"..i,offset(12,6),UDim2.new(1,-70+i*16,0,13),i<=page.completed and gold or blue,3)
   end
-  local rules="Match the level, deal 5% damage and counter on your next cast. Clear all three for a crown."
+  local rules="Meet the level, deal 5% damage and counter on your next cast. All 3 earn a crown."
   if not compact or width>=552 then
-   if compact then rules="Meet the level and deal 5%. Counter on your next cast. Three marks earn a crown." end
+   if compact then rules="Meet the level · Deal 5% · Counter on your next cast · 3 marks per crown" end
    local details=label(summary,"HowTo",rules,UDim2.new(1,-20,1,-30),offset(10,26),compact and 12 or 13,white,false)
    details.TextWrapped=true
   end
@@ -340,7 +340,7 @@ local function draw(message)
     if (page.retryAt or 0)<=os.clock() then page.retryAt=os.clock()+3;remote:FireServer("Sync") end
     hint="Updating weekly trio…"
    else
-    hint=page.practice and "Practice · test sessions do not earn medals."
+    hint=page.practice and "Test sessions do not earn medals."
      or string.format("%s  ·  New trio in %dd %dh %dm",page.temporary and "Medals won't save" or "Cosmetic only",
       remaining//86400,(remaining//3600)%24,(remaining//60)%60)
    end
@@ -353,7 +353,7 @@ local function draw(message)
  end
  local function terms()
   local notice=row("PartyRules",narrow and 78 or 52)
-  local rules="Boss loot needs the listed level and 5% damage.\nFor PvP, leave the party and exit the zone."
+  local rules="Boss loot · Meet the level and deal 5% damage.\nPvP · Leave the party and exit the zone."
   local text=label(notice,"Terms",rules,UDim2.new(1,-24,1,0),offset(12,0),13,white,false)
   text.TextWrapped=true;notice.Selectable=true
  end
@@ -424,7 +424,7 @@ local function draw(message)
   end
   if active(invite,true) then
    if not incoming then
-    heading("REVIEW  ·  BOSS PARTY INVITES",gold);incoming=true
+    heading("PARTY INVITES",gold);incoming=true
     terms()
    end
    if #invite.memberIds>1 then
@@ -476,7 +476,7 @@ local function draw(message)
   action(3,"RallyPass",declined and "Passed" or "Decline",declined and rose or blue,function(b)
    if not declined then send(b,"pass",vote.id) end
   end)
-  hint="Follow sets a guide. Ready signals your party. No teleport."
+  hint="Follow for directions. Ready signals your party. No teleport."
  elseif leader and members>1 and view.destinations and #view.destinations>0 then
   local holder=row("Proposals",60)
   local choose=button(holder,"ChooseBoss",choosing and "Close boss list" or "Propose a boss",124,offset(8,8),mint,navy,function()
@@ -513,12 +513,12 @@ local function draw(message)
     if ready() then feedback=reason;feedbackUntil=os.clock()+4;refreshStatus() end
    end)
   end)
-  local copy=label(rowBox,"Explanation",narrow and "Roblox friends" or "Bring a friend here, then invite them to your party.",
+  local copy=label(rowBox,"Explanation",narrow and "Roblox friends" or "Add friends to your party once they join.",
    UDim2.new(1,-157,0,44),offset(145,8),13,soft,false)
   copy.TextWrapped=true
  end
  if members==1 and not incoming then inviteToGame() end
- if members>1 then heading("YOUR BOSS PARTY",mint) end
+ if members>1 then heading("MEMBERS",mint) end
  local excluded={}
  for _,member in ipairs(view.members) do
   local id=member.userId
@@ -528,7 +528,7 @@ local function draw(message)
   -- Native blocks are private. A teammate can join via another leader
   -- or be blocked after joining. Never auto-kick or transmit a block list.
   if id~=me.UserId and not visible(id) then
-   hint=platformBlocks and "Someone you blocked is in this party. Select Leave to exit." or "Checking party privacy…"
+   hint=platformBlocks and "A blocked player is here. Select Leave to exit." or "Checking party privacy…"
    if not message and not privateSafe[feedback] then feedback=nil end
    continue
   end
@@ -544,7 +544,7 @@ local function draw(message)
  for _,invite in ipairs(view.outgoing) do
   if active(invite,false) then
    excluded[invite.userId]=true
-   if pending==0 then heading("WAITING FOR REPLIES",gold) end
+   if pending==0 then heading("PENDING INVITES",gold) end
    pending+=1
    person(invite,"Pending",{{"cancel",invite.id,"Cancel"}},invite)
   end
@@ -569,7 +569,7 @@ local function draw(message)
   return a.peer.Name<b.peer.Name
  end)
  if members>1 or incoming then inviteToGame() end
- if #peers>0 then heading(members==1 and "BOSS PARTY  ·  INVITE PLAYERS HERE" or "IN THIS SERVER",soft) end
+ if #peers>0 then heading("IN THIS SERVER",soft) end
  for _,entry in ipairs(peers) do
   local peer,muted=entry.peer,entry.muted
   local id=peer.UserId
@@ -579,7 +579,7 @@ local function draw(message)
   person({name=peer.Name,displayName=peer.DisplayName,userId=id},role,actions,nil,peer)
  end
  if not incoming and pending==0 and members==1 and not (peers[1] and peers[1].invite) then
-  hint=platformBlocks and "Invite to game opens Roblox friends. Add them here after they join." or "Checking invite privacy…"
+  hint=platformBlocks and "No players available. Use Invite to game." or "Checking invite privacy…"
  end
  if not incoming then terms() end
  if view.mastery then medalButton() end

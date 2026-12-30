@@ -136,6 +136,7 @@ for _,view in ipairs({{320,568,true},{390,844,true},{844,390,true},{1280,720,fal
  toggleVoice();settle();check(not sustainedControl.armed and not sustainedControl.attack,"OFF retained attack")
  check(countVerb("SustainedStop")==stops+1,"OFF did not emit exactly one stop");observe("off")
  selected="Settings";modal.Visible=true;render();settle()
+ if not academy.inputHelpOpen then press("InputHelp") end
  if not gameplayAudio.enabled then press("GameplayAudio") end
  observe("settings");checkAudioFits()
  for _,level in ipairs({"LOW","OFF","NORMAL"}) do
@@ -185,7 +186,7 @@ for _,view in ipairs({{390,844,true},{844,390,true},{1280,720,false}}) do
  Run.RenderStepped:Wait();render();Run.RenderStepped:Wait();Run.RenderStepped:Wait()
  local found,clipped=0,{}
  for _,obj in ipairs(content:GetDescendants()) do
-  if obj:IsA("TextLabel") and (obj.Text:find("FULL-POWER LIMITS",1,true) or obj.Text:find("Your beam shape changes automatically",1,true)) then
+  if obj:IsA("TextLabel") and (obj.Text:match("^Level %d+  ·  .- max DPS") or obj.Text:find("Higher-level beams reach farther",1,true)) then
    found+=1;if not obj.TextFits then table.insert(clipped,obj.Text) end
   end
  end

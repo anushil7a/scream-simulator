@@ -367,11 +367,21 @@ local World={}
 local function remote(name)assert(name=="PortalTravelRequest");return button end
 local Commerce={Busy=function()return false end}
 local saveCalls,saveMode,savedProfile=0,"retry",nil
+local saveNotices={}
+local function state(p,message,_,urgent,key)
+ local active=sessions[p]
+ table.insert(saveNotices,{p=p,message=message,urgent=urgent,key=key,canSave=active.canSave,delayed=active.saveDelayed})
+end
 local Profiles={Save=function(id,data,release,deadline)
  savedProfile=data
  check(id==12 and release==false and deadline>clock,"Travel released the profile before confirming departure")
  saveCalls+=1
  if saveMode=="retry" then return false,"retry" end
+ if saveMode=="ownership" or saveMode=="unavailable" then return false,saveMode end
+ if saveMode=="replaced" then
+  sessions[player]=table.clone(session)
+  return false,"ownership"
+ end
  if saveMode=="attack" then session.lastTravelCombatAt=clock end
  return true
 end}
@@ -444,6 +454,26 @@ events.emit(player,nil,nil,30,attempts[2].options)
 check(not session.portalTransfer and session.testBaseline.level==7 and session.data.level==100,"Failed teleport lost the protected baseline")
 advance(30)
 check(player.TravelStatus:find("failed") and not session.portalTransfer,"Stale stall guidance replaced a recoverable error")
+-- A portal checkpoint can be the first write to discover a lost lease.
+session.testBaseline=nil;session.saveDelayed=true;saveMode="retry"
+advance(.51);request()
+check(session.canSave and session.saveDelayed and #saveNotices==0,"Temporary failure stopped future saves")
+for i,reason in {"ownership","unavailable"} do
+ session.canSave=true;session.saveDelayed=true;saveMode=reason
+ advance(.51);request()
+ check(not session.canSave and not session.saveDelayed,"Terminal checkpoint left an automatic retry active")
+ local notice=saveNotices[i]
+ check(notice and notice.p==player and notice.key=="save" and notice.urgent and notice.message:find("rejoin")
+  and not notice.canSave and not notice.delayed,"Terminal checkpoint missed immediate save warning")
+ check(player.TravelStatus:find("rejoin") and not session.portalTransfer and #attempts==2,"Terminal checkpoint invited a portal retry")
+ local priorCalls=saveCalls
+ advance(.51);request()
+ check(saveCalls==priorCalls and #saveNotices==i,"Read-only checkpoint retried a terminal save")
+end
+session.canSave=true;session.saveDelayed=true;saveMode="replaced"
+advance(.51);request()
+check(session.canSave and sessions[player]~=session and sessions[player].canSave and #saveNotices==2 and #attempts==2,
+ "Retired checkpoint published stale ownership loss")
 print("PASS "..count.." actual combat and profile preparation assertions")
 '''
 
@@ -1081,6 +1111,9 @@ if '--negative-controls' in sys.argv:
         ('requireSave and not s.canSave', 'requireSave and (not s.canSave or s.testBaseline)', 'Test travel did not attempt a protected checkpoint'),
         ('s.testBaseline or s.data', 's.data', 'Temporary levels reached the travel save'),
         ('requireSave and not s.canSave', 'requireSave and not s.canSave and not s.testBaseline', 'Test tools bypassed a read-only profile'),
+        ('s.canSave=false;s.saveDelayed=false', 's.canSave=false', 'Terminal checkpoint left an automatic retry active'),
+        ('nil,true,"save")', 'nil,false,"save")', 'Terminal checkpoint missed immediate save warning'),
+        ('sessions[p]~=s or not p.Parent', 'not p.Parent', 'Retired checkpoint published stale ownership loss'),
     ):
         assert prep.count(original) == 1
         run(GATE, reason, checks=prep.replace(original, mutation))
@@ -1328,7 +1361,7 @@ if '--negative-controls' in sys.argv:
     run(welcome.replace('portal behind spawn.', 'portal behind spawn. Hold to travel.'),
         'Hall welcome exceeded its compact copy budget', setup=WELCOME_SETUP, checks=WELCOME_CHECKS)
     run(rally.replace('player~=leaving','true'),'Solo player lacks training route',setup=RALLY_SETUP,checks=RALLY_CHECKS)
-    run(rally.replace('count<2','count<3'),'Group lost meeting cue',setup=RALLY_SETUP,checks=RALLY_CHECKS)
+    run(rally.replace('count<2','count<3'),'Group lost duel menu cue',setup=RALLY_SETUP,checks=RALLY_CHECKS)
     run(peer_arrival.replace('PvP beyond the cyan line', 'PvP nearby'),
         'Hall peer arrival lost the PvP boundary', setup=PEER_SETUP, checks=PEER_CHECKS)
     run(peer_arrival.replace('Overworld portal behind spawn', 'Overworld portal nearby'),

@@ -1,4 +1,4 @@
-"""Compile the local rehearsal or the verified private City/Hall pair without publishing."""
+"""Compile rehearsal, private QA or offline release candidates. Never publish."""
 
 import argparse
 import hashlib
@@ -24,6 +24,26 @@ QA_STORE = "ScreamSimulator_IsolatedQA_v1"
 DEC14_UNIVERSE = 10787608691
 DEC14_START = 113152333117169
 DEC14_CHILD = 140676738075387
+DEC14_OWNER = 218290636
+# This replaces the entire private policy in the staged public pair only.
+# No owner exceptions, shared test codes or Studio bypasses.
+PUBLIC_ACCESS = """local function denied() return false end
+return table.freeze({
+ IsAuthorized=denied, HasPrompt=denied, Unlock=denied,
+ IsCityPreviewTools=denied, IsOnlinePreviewTools=denied,
+})
+"""
+
+
+def public_targets(child, verification):
+    universe, start = isolated_targets(child, verification)
+    record = json.loads(verification.read_text(encoding="utf-8-sig"))
+    if ((universe, start, child) != (DEC14_UNIVERSE, DEC14_START, DEC14_CHILD)
+            or sorted(record["placeIds"]) != sorted([start, child])
+            or type(record.get("creatorTargetId")) is not int
+            or record["creatorTargetId"] != DEC14_OWNER or record.get("creatorType") != "User"):
+        raise ValueError("Public candidate requires the exact Dec 14 owner, Overworld root and Hall child.")
+    return universe, start
 
 
 def isolated_targets(child, verification):
@@ -97,7 +117,10 @@ end
 return Config""")
 
 
-def prepare_world(work, name, universe, source, destination, *, hall, isolated=False):
+def prepare_world(work, name, universe, source, destination, *, hall, isolated=False, public=False):
+    if public and (isolated or universe != DEC14_UNIVERSE or
+                   (source, destination) != ((DEC14_CHILD, DEC14_START) if hall else (DEC14_START, DEC14_CHILD))):
+        raise ValueError("Unexpected public role or scope.")
     release = universe != 0
     server = work / "src/ServerScriptService"
     client = work / "src/StarterPlayer/StarterPlayerScripts"
@@ -106,7 +129,7 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     spec.loader.exec_module(stage)
     if hall:
         prepare_hall(work, release)
-        if not release or isolated:
+        if not release or isolated or public:
             stage.prepare_daily(server, local_review=not release, hall=True)
     else:
         # Its overlay imports other stage modules by name.
@@ -131,10 +154,24 @@ def prepare_world(work, name, universe, source, destination, *, hall, isolated=F
     if isolated:
         rewrite(server / "Profiles.luau", 'RunService:IsStudio() and "ScreamSimulator_Studio_v2" or "ScreamSimulator_v1"',
                 f'"{QA_STORE}"')
+    if public:
+        # Keep ordinary pass ownership. Remove only the temporary pass override.
+        rewrite(server / "Entitlements.luau", """function Entitlements.CanTestPasses(player)
+ if departed[player] or player.Parent~=Players then return false end
+ if game:GetService("RunService"):IsStudio() then
+  return game.PlaceId==0 and game.GameId==0 and workspace:GetAttribute("LocalSustainedPrototype")==true
+ end
+ return game.GameId==10787608691 and (game.PlaceId==113152333117169 or game.PlaceId==140676738075387)
+  and game.CreatorType==Enum.CreatorType.User and game.CreatorId==218290636 and player.UserId==game.CreatorId
+end""", "function Entitlements.CanTestPasses() return false end")
+    if isolated or public:
         bootstrap = server / "Bootstrap.server.luau"
         shutil.copy2(STAGE / "DailySignalClaim.luau", server)
         rewrite(bootstrap, "local claimDailySignal = nil", """local claimDailySignal=require(script.Parent.DailySignalClaim)(sessions, function() return closing end, state, xp, true)
 remotes:SetAttribute("DailySignalMode", "QA")""")
+        if public:
+            rewrite(bootstrap, 'remotes:SetAttribute("DailySignalMode", "QA")',
+                    'remotes:SetAttribute("DailySignalMode", "Public")')
         if not hall:
             rewrite(bootstrap, "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end)",
                     "require(script.Parent.Expedition)(stage, claimDailySignal, function(player, message) state(player, message) end, true)")
@@ -187,11 +224,16 @@ def matches_fields(record, expected):
     )
 
 
-def build_pair(output, child_id=None, verification=None, *, isolated=False, tester_code_file=None):
+def build_pair(output, child_id=None, verification=None, *, isolated=False, tester_code_file=None, public=False):
     if (child_id is None) != (verification is None):
         raise ValueError("A release requires the child place ID and saved universe verification.")
     release = child_id is not None
-    if isolated:
+    if public:
+        if not release or isolated or tester_code_file is not None:
+            raise ValueError("Public candidate requires verified targets and forbids QA and tester codes.")
+        universe, start_id = public_targets(child_id, verification)
+        mode, suffix = "public-candidate", "PublicCandidate"
+    elif isolated:
         if not release:
             raise ValueError("An isolated test requires the child place ID and saved universe verification.")
         universe, start_id = isolated_targets(child_id, verification)
@@ -228,7 +270,8 @@ def build_pair(output, child_id=None, verification=None, *, isolated=False, test
             work = snapshot / role
             name = f"{title}-{suffix}"
             shutil.copytree(source, work / "src")
-            project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall", isolated=isolated)
+            project = prepare_world(work, name, universe, place_id, peer_id, hall=role == "Hall",
+                                    isolated=isolated, public=public)
             if code is not None:
                 storage = project["tree"].setdefault("ServerStorage", {"$className": "ServerStorage"})
                 storage.setdefault("$attributes", {})["EarlyTesterCode"] = code
@@ -239,6 +282,8 @@ def build_pair(output, child_id=None, verification=None, *, isolated=False, test
                 gate = developer_access_gate(access.read_text(encoding="utf-8"))
                 if gate["status"] != "PASS_LOCAL_DISABLED_CONFIG_ONLY":
                     raise ValueError(f"{role} DeveloperAccess gate blocked {mode}: {gate['reason']}")
+                if public:
+                    access.write_text(PUBLIC_ACCESS, encoding="utf-8", newline="\n")
             places.append({"role": role, "file": f"{name}.rbxl", "placeId": place_id, "destinationPlaceId": peer_id})
 
         sha = source_digest(snapshot)
@@ -247,6 +292,9 @@ def build_pair(output, child_id=None, verification=None, *, isolated=False, test
                   "persistentProfiles": release, "sourceSha256": sha}
         if overworld_first:
             header["startRole"] = "Overworld"
+        if public:
+            header.update(creatorTargetId=DEC14_OWNER, creatorType="User", checkout=False, testTools=False,
+                          daily="Public", profileStore="ScreamSimulator_v1")
         if destination.exists():
             manifest = json.loads((destination / "pair.json").read_text(encoding="utf-8"))
             if not matches_fields(manifest, header):
@@ -279,17 +327,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--release", type=int, metavar="OVERWORLD_PLACE_ID")
+    target.add_argument("--public-candidate", type=int, metavar="HALL_PLACE_ID",
+                        help="Offline Dec 14 candidate. No test access, QA progress or in-game checkout.")
     target.add_argument("--isolated-test", type=int, metavar="CHILD_PLACE_ID",
                         help="Verified child place. Private Dec 14 starts in the Overworld and uses the Hall as its child.")
     parser.add_argument("--verified-places", type=Path, help="Saved verified universeId, rootPlaceId and placeIds JSON")
     parser.add_argument("--output", type=Path, default=ROOT / "build/world-pair")
     parser.add_argument("--tester-code-file", type=Path, help="Opt in to tester access with a private code outside Git")
     args = parser.parse_args()
-    place_id = args.release if args.isolated_test is None else args.isolated_test
+    place_id = next((v for v in (args.release, args.isolated_test, args.public_candidate) if v is not None), None)
     if (place_id is None) != (args.verified_places is None):
-        parser.error("Supply --verified-places together with --release or --isolated-test.")
+        parser.error("Supply --verified-places with exactly one target mode.")
     try:
-        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None, tester_code_file=args.tester_code_file))
+        print(build_pair(args.output.resolve(), place_id, args.verified_places, isolated=args.isolated_test is not None,
+                         tester_code_file=args.tester_code_file, public=args.public_candidate is not None))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

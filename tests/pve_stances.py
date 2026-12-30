@@ -141,14 +141,14 @@ for _,narrow in {false,true} do
  view:Begin(1,1,"Focus")
  view:Stances(frame,button,frame,{FireServer=function(_,verb,name)selected=verb..name end},narrow)
  local lines=view.demo.lines
- check(lines[1].caption.Text=="30 studs  ·  1 × 15 DPS" and lines[2].caption.Text=="37.2 studs  ·  1 × 15 DPS" and lines[3].caption.Text=="22.8 studs  ·  3 × 5 DPS","Near group preview hid damage split")
+ check(lines[1].caption.Text=="Balanced  ·  1 × 15 DPS" and lines[2].caption.Text=="Long & narrow  ·  1 × 15 DPS" and lines[3].caption.Text=="Short & wide  ·  3 × 5 DPS","Near group preview hid damage split")
  buttons.StanceTargets()
  check(not selected and lines[1].caption.Text:find("Miss") and lines[3].caption.Text:find("Miss") and lines[2].caption.Text:find("1 × 15 DPS",1,true),"Distant target lost Focus benefit or sent an action")
  buttons.StanceTargets()
  buttons.StanceFocus();check(not selected,"Repeated stance sent an action")
  buttons.StanceSweep();check(selected=="PvEStanceSweep","Selection mismatch")
  buttons.StanceStandard();check(selected=="PvEStanceStandard","Cannot restore standard")
- check(view.current.stat:find("26.04 studs",1,true),"Preview differs from server")
+ check(math.abs(view.current.range-26.04)<.001 and not view.current.stat:find("stud"),"Preview differs from server")
  view:Step(1,true,false,0,.3,false)
  local x=lines[1].current.Position[1]
  view:Step(1.2,true,false,0,.3,false)

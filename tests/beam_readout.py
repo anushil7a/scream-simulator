@@ -51,14 +51,14 @@ for _,level in ipairs({1,10,50,100}) do
    check(preview and preview.current.level==(level==50 and 10 or level) and preview.color==gold,'Beam preview followed equipped sound or lost tint')
    check((preview.nextStyle and preview.nextStyle.level)==(level==1 and 10 or level<100 and 100 or nil),'Next beam preview missed unlock or invented one at cap')
    local text=table.concat(messages,'\\n')
-   check(string.find(text,'CURRENT BEAM · LEVEL '..level,1,true)~=nil,'Missing current-level beam summary')
-   local _,count=string.gsub(text,'FULL%-POWER LIMITS','')
+   check(string.find(text,'Level '..level,1,true)~=nil,'Missing current-level beam summary')
+   local _,count=string.gsub(text,'Higher%-level beams reach farther','')
    check(count==1,'Stats repeated as individual sound properties')
-   check(text:find('beam shape changes automatically every 10 levels',1,true) and text:find('Equipping a sound changes only the audio',1,true),'Sound/level distinction missing')
-   check(text:find('Lower power and cover shorten reach',1,true) and text:find('full power and continuous contact',1,true),'Sustained limits missing')
-   check(string.find(text,'Maximum DPS requires full power',1,true)~=nil,'Readout implies weaker voices deal no sustained damage')
+   check(text:find('New look every 10 levels',1,true) and text:find('Pick any unlocked sound',1,true),'Sound/level distinction missing')
+   check(text:find('Cover blocks beams',1,true) and text:find('steady, full-power hits',1,true) and not text:lower():find('stud',1,true),'Sustained limits missing')
+   check(string.find(text,'Max DPS needs steady, full-power hits',1,true)~=nil,'Readout implies weaker voices deal no sustained damage')
    local stats=Combat.Stats(level,1,false)
-   check(string.find(text,string.format('%.1f DPS · %.2f studs',stats.maxDps,stats.maxRange),1,true)~=nil,'Summary does not match authoritative caps')
+   check(string.find(text,string.format('Level %d  ·  %.1f max DPS',level,stats.maxDps),1,true)~=nil,'Summary does not match authoritative caps')
    check(not string.find(text,'cooldown',1,true) and not string.find(text,'max attack',1,true),'Attack description still includes timing')
   end
  end
@@ -66,16 +66,16 @@ end
 for _,stance in {"Focus","Sweep"} do
  draw({level=1,sound="one",pveStance=stance},true,Attack)
  local text=table.concat(messages," ")
- check(text:find("STANDARD · 30.00 studs",1,true) and text:find(stance=="Focus" and "FOCUS · 37.20 studs in PvE" or "SWEEP · 22.80 studs in PvE",1,true),"Collection confused PvP and stance range")
+ check(not text:lower():find("stud",1,true) and text:find(stance=="Focus" and "Focus · Longer, narrower beam in PvE" or "Sweep · Shorter, wider beam in PvE",1,true),"Collection confused PvP and stance range")
 end
 for _,style in ipairs(Config.Sounds) do
  draw({level=100,sound=style.id},false,nil)
  local text=table.concat(messages,' ')
- check(text:find('equipped style sets the burst effect',1,true) and text:find('level sets maximum damage and range',1,true),'Legacy style or limits missing')
- check(text:find('Lower power reduces both',1,true) and text:find('cover stops the burst',1,true),'Burst conditions missing')
+ check(text:find('Styles only change visuals',1,true) and text:find('Higher-level beams reach farther and hit harder',1,true),'Legacy style or limits missing')
+ check(text:find('Low power reduces both',1,true) and text:find('Cover blocks beams',1,true),'Burst conditions missing')
  check(not text:find('continuous contact',1,true) and not text:find('every 10 levels',1,true),'Legacy burst inherited sustained instructions')
 end
-check(string.find(table.concat(messages,'\\n'),'28 damage',1,true)~=nil,'Legacy damage mislabeled DPS')
+check(string.find(table.concat(messages,'\\n'),'28 max damage',1,true)~=nil,'Legacy damage mislabeled DPS')
 check(not string.find(table.concat(messages,'\\n'),'cooldown',1,true),'Legacy attack description still includes timing')
 -- The fixed half-input Gear example matches a complete server-resolved clear cast.
 for index,multiplier in ipairs({1,1.06}) do
@@ -205,15 +205,15 @@ if __name__=='__main__':
   for old, new, failure in (
    ('level,currentStyle,nextStyle,academy.beamColor()', 'level,equippedStyle,nextStyle,academy.beamColor()', 'Beam preview followed equipped sound'),
    ('level,currentStyle,nextStyle,academy.beamColor()', 'level,currentStyle,nil,academy.beamColor()', 'Next beam preview missed unlock'),
-   ('Your beam shape changes automatically every 10 levels.', 'Equip a sound to change the beam shape.', 'Sound/level distinction missing'),
-   ('Your equipped style sets the burst effect.', 'Equipping a sound changes only the audio.', 'Legacy style or limits missing'),
+   ('New look every 10 levels.', 'Equip a sound to change the beam shape.', 'Sound/level distinction missing'),
+   ('Styles only change visuals.', 'Equipping a sound changes only the audio.', 'Legacy style or limits missing'),
   ):
    assert render.count(old) == 1
    run(setup + render.replace(old, new) + checks + endfn + tail, failure)
-  run(code.replace('FULL-POWER LIMITS: %.1f DPS','5s cooldown FULL-POWER LIMITS: %.1f DPS'),'Attack description still includes timing')
+  run(code.replace('%.1f max DPS','5s cooldown %.1f max DPS'),'Attack description still includes timing')
   run(code.replace('local checks=0','Attack.Cooldown=10\nlocal checks=0',1),'Full attack does not end in five-second cooldown')
   run(code.replace('local checks=0','local originalBegin=Attack.Begin;Attack.Begin=function(s,now,...)s.nextStart=0;return originalBegin(s,now,...)end\nlocal checks=0',1),'Early restart accepted')
-  run(code.replace('maximum.maxRange','maximum.maxRange+1'),'Summary does not match authoritative caps')
+  run(code.replace('maximum.maxDps','maximum.maxDps+1'),'Summary does not match authoritative caps')
   run(code.replace('voiceCooldown/sustainedRules.Cooldown','voiceCooldown/10'),'UI cooldown bar denominator incorrect')
   run(code.replace('ended.reason=="timeout" and ended.sequence or nil','nil'),'Actual timeout did not replicate its sequence')
   run(code.replace('ended.reason=="timeout" and ended.sequence or nil','ended.sequence'),'Normal quiet release showed an interruption')

@@ -274,7 +274,7 @@ local function renderStyle(data,narrow,width,window)
  return cards,buttons,sent,links,subtitle.Text,academy,GuiService,claims
 end
 local hallCards,hallButtons,hallSent,hallLinks,hallSubtitle=renderStyle({hall=true,level=1,coins=0,aura='Gold'},true,666)
-assert(hallSubtitle=='Earn gear with coins from PvP.' and hallCards[1].detail:find('Earn coins from PvP KOs',1,true),'Arena gear points to unavailable training or quests')
+assert(hallSubtitle=='Earn coins in PvP' and hallCards[1].detail:find('Earn coins from PvP KOs',1,true),'Arena gear points to unavailable training or quests')
 assert(not hallButtons.Megaphone.Interactable and hallButtons.Megaphone.text=='NEED 100 COINS','Arena exposes a city quest shortcut')
 hallButtons.Megaphone.press()
 assert(#hallLinks==0 and #hallSent==0,'Unaffordable arena gear action attempted navigation or purchase')
@@ -286,21 +286,21 @@ for _,narrow in ipairs({false,true}) do
  assert(cards[3].text:find('once your voice triggers an attack',1,true),'Gear explanation omitted the activation order')
  local starter=buttons.Megaphone
  assert(starter.size.h>=44 and starter.text=='NEED 20 COINS' and not starter.Interactable,'Starter shortcut displaced an active quest')
- assert(cards[1].detail:find('100 coins · 80 coins in wallet',1,true),'Unaffordable gear obscures the price or balance')
+ assert(cards[1].detail:find('100 coins · Wallet: 80',1,true),'Unaffordable gear obscures the price or balance')
  if narrow then assert(starter.position.y+starter.size.h<=72,'Starter CTA clipped at 568 × 320') end
  starter.press();assert(#sent==0,'Unaffordable gear sent a request')
  buttons.MosaicMic.press();assert(not buttons.MosaicMic.Interactable and #sent==0,'Locked gear sent a request')
  cards,buttons,sent=renderStyle({level=1,coins=1000,aura='Gold'},narrow)
  assert(buttons.Megaphone.text=='BUY & EQUIP\n100 COINS' and buttons.Megaphone.Interactable,'Buy action missing the actual price')
- assert(cards[1].detail:find('1000 coins in wallet',1,true),'Displayed balance differs before purchase')
+ assert(cards[1].detail:find('Wallet: 1000',1,true),'Displayed balance differs before purchase')
  buttons.Megaphone.press();assert(#sent==1 and sent[1][1]=='Gear' and sent[1][2].id=='Megaphone' and sent[1][2].intent=='buy')
  cards,buttons=renderStyle({level=1,coins=900,aura='Gold',megaphoneOwned=true,megaphoneEquipped=true},narrow)
  assert(cards[1].text=='MICRO-SPEAKER' and cards[2].text=='ACADEMY MEGAPHONE' and cards[3].text=='Color Mixer','Next gear upgrade buried below first purchase')
  assert(buttons.Megaphone.text=='UNEQUIP' and buttons.Megaphone.Interactable)
- assert(cards[2].detail:find('Equipped · 900 coins in wallet',1,true) and not cards[2].detail:find('100 coins',1,true),'Equipped gear shows stale price or balance')
+ assert(cards[2].detail:find('Equipped · Wallet: 900',1,true) and not cards[2].detail:find('100 coins',1,true),'Equipped gear shows stale price or balance')
  cards,buttons=renderStyle({level=1,coins=900,aura='Gold',megaphoneOwned=true},narrow)
  assert(buttons.Megaphone.text=='EQUIP' and buttons.Megaphone.Interactable)
- assert(cards[2].detail:find('Owned · 900 coins in wallet',1,true),'Unequipped gear obscures ownership or balance')
+ assert(cards[2].detail:find('Owned · Wallet: 900',1,true),'Unequipped gear obscures ownership or balance')
  cards,buttons=renderStyle({level=35,coins=580,aura='Gold',gearOwned={MosaicMic=true}},narrow)
  assert(cards[1].text=='STREET BOOMBOX' and buttons.StreetBoombox.text=='NEED 20 COINS','Next upgrade ignored a stronger owned item')
  local found=0
@@ -320,7 +320,7 @@ assert(reopened[1].text=='MICRO-SPEAKER','Reopening Gear did not promote the nex
 print('PASS starter gear placement, eligibility and action on narrow and wide layouts; mocked UI')
 local cards,buttons,sent,links=renderStyle({level=1,coins=0,aura='Gold'},true,567)
 assert(buttons.Megaphone.TextColor3~='muted' and buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE TO MAR\nNEED 100 COINS','Fresh player has no route or exact shortfall')
-assert(cards[1].detail:find('100 coins · 0 coins in wallet',1,true),'Guide replaced the price or wallet balance')
+assert(cards[1].detail:find('100 coins · Wallet: 0',1,true),'Guide replaced the price or wallet balance')
 buttons.Megaphone.press()
 assert(#sent==0 and links[1]=='mar:gardens' and links[2]=='close','Guide spent coins or did not route to Mar')
 cards,buttons,sent,links=renderStyle({level=2,coins=5,aura='Gold',activeQuest='garden',availableQuests={garden=true},quests={garden={progress=3}}},true,567)
@@ -420,7 +420,7 @@ end
 local active={level=1,coins=80,aura='Gold',activeQuest='garden',quests={garden={progress=1}},questNavigation={garden=true,beach=true}}
 cards,buttons,sent,links=renderStyle(active,true,567)
 assert(buttons.Megaphone.Interactable and buttons.Megaphone.text=='GUIDE QUEST\nNEED 20 COINS','Active starter quest has no gear shortcut')
-assert(cards[1].detail:find('100 coins · 80 coins in wallet',1,true),'Active shortcut obscures price or balance')
+assert(cards[1].detail:find('100 coins · Wallet: 80',1,true),'Active shortcut obscures price or balance')
 active.activeQuest='beach'
 buttons.Megaphone.press()
 assert(#sent==0 and links[1]=='quest:beach' and links[2]=='close','Shortcut did not route to the current quest')
@@ -544,7 +544,7 @@ if '--negative-controls' in sys.argv:
   ('local coinAction=starterGuidance and', 'local coinAction=starter and', 'Optional weaker gear still sent the player farming'),
   ('if starterGuidance then', 'if starter and not canAct then', 'Weaker gear still advertised a progression objective'),
   ('Config.Gear.BonusLabel(item)','"+6% mic power"','Starter gear described microphone gain instead of capped beam power'),
-  ('The bonus applies once your voice triggers an attack. ','','Gear explanation omitted the activation order'),
+  (' once your voice triggers an attack','','Gear explanation omitted the activation order'),
   ('if nextUpgrade then gearCard(nextUpgrade,false) end','if false then gearCard(nextUpgrade,false) end','Next gear upgrade buried below first purchase'),
   ('local nextUpgrade=academy.nextGearUpgrade','local nextUpgrade=academy.gearUpgrade(data)','An open Gear panel moved a different buy button into the last tapped slot'),
   ('if item~=starter and item~=nextUpgrade then','if item~=starter then','Next upgrade was duplicated'),

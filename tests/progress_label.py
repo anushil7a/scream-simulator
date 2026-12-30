@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text()
-a=s.index('local function progressLabel(');b=s.index('connectClient(remotes.State',a)
+a=s.index('local function progressLabel(');b=s.index('local trackedQuestText=',a)
 checks='''
 local checks=0;local function check(v,msg)assert(v,msg);checks+=1 end
 check(progressLabel(true)=='30 / 103 XP','Normal compact XP missing')

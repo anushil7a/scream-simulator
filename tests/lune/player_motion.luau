@@ -497,8 +497,7 @@ local function exercise(r15,upgraded,fps)
  tick(.1)
  check(boardModel.removed,"Dismount left board behind")
  neutral()
- -- Echo Board follow-through is cosmetic. Simulate the server ending
- -- a ride as the feet leave the ground and retaining no ride privilege.
+ -- The same mounted deck must survive both the trick and touchdown.
  attrs.EchoBoardRiding=true
  root.AssemblyLinearVelocity=V.new(0,0,-70)
  tick(dt)
@@ -510,7 +509,6 @@ local function exercise(r15,upgraded,fps)
  local cruise=arm("Left")
  local hopBoard=boardModel
  rig.MicroSpeakerAccessory={}
- attrs.EchoBoardRiding=false
  human.FloorMaterial=rb.Enum.Material.Air
  root.AssemblyLinearVelocity=V.new(0,46,-70)
  defaultLaunch=C.new(.07,-.83,.1)
@@ -532,6 +530,8 @@ local function exercise(r15,upgraded,fps)
  root.AssemblyLinearVelocity=V.new(0,-28,-70)
  tick(.25)
  check(math.abs(boardModel.frame.LookVector.X)<.04,"Did not square deck before landing")
+ tick(.49)
+ check(boardModel==hopBoard and not hopBoard.removed and panels[23].LocalTransparencyModifier==0,"Long jump hid or replaced deck")
  human.FloorMaterial=rb.Enum.Material.Concrete
  root.AssemblyLinearVelocity=V.new(0,0,-70)
  tick(.10)
@@ -541,7 +541,16 @@ local function exercise(r15,upgraded,fps)
  rig.MicroSpeakerAccessory=nil
  root.AssemblyLinearVelocity=V.zero
  tick(.25)
- check(hopBoard.removed and not wake[3].Enabled and wake[3].cleared,"Landing left a wake or deck")
+ check(boardModel==hopBoard and not hopBoard.removed and panels[23].LocalTransparencyModifier==0,"Landing lost deck")
+ gui.ReducedMotionEnabled=true
+ human.FloorMaterial=rb.Enum.Material.Air
+ tick(.8)
+ check(boardModel==hopBoard and not hopBoard.removed and not wake[3].Enabled,"Quiet jump lost deck")
+ human.FloorMaterial=rb.Enum.Material.Concrete
+ gui.ReducedMotionEnabled=false
+ tick(.25)
+ attrs.EchoBoardRiding=false;tick(.25)
+ check(hopBoard.removed and not wake[3].Enabled and wake[3].cleared,"Dismount left a wake or deck")
  attrs.EchoBoardRiding=true;tick(.3)
  attrs.EchoBoardRiding=false;tick(.10)
  check(not boardModel.removed and panels[45].LocalTransparencyModifier>.3,"Manual dismount snapped")

@@ -145,12 +145,12 @@ local tips={
  arena="Enter the stadium and look for Aurelia. Boss rewards unlock at level 20.",
  amphitheatre="Take the entrance past the speaker towers to Typhon’s arena.",
 }
-local function distance(ui,item)
+local function proximity(ui,item)
  local character=ui.player and ui.player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  if not root then return "" end
  local d=item.position-root.Position
- return string.format("  /  %d studs away",math.round(math.sqrt(d.X*d.X+d.Z*d.Z)))
+ return d.X*d.X+d.Z*d.Z<=100*100 and "  ·  Nearby" or ""
 end
 
 -- Keep a stable inspector alongside the geographic panel. Compact views use
@@ -194,7 +194,7 @@ local function details(api,ui,c,L,available)
   end
  end
  local function refresh(item)
-  header.Text=string.upper(item.group)..distance(ui,item)
+  header.Text=string.upper(item.group)..proximity(ui,item)
  end
  return function(item)
   refresh(item)

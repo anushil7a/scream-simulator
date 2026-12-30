@@ -83,7 +83,7 @@ local function free(x,y,size,origin,avoid)
 end
 function Daily.Position(gift,size,map,test,visible,pad,remotes,hallActions,invite,origin,...)
  local mode=remotes:GetAttribute("DailySignalMode")
- gift.Visible=visible and size.X>=310 and (mode=="local" or mode=="QA")
+ gift.Visible=visible and size.X>=310 and (mode=="local" or mode=="QA" or mode=="Public")
  if not visible or size.X<310 then
   if invite then invite.Visible=false end
   return
@@ -160,7 +160,7 @@ function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,m
  local capped=data.level>=maxLevel
  local coins,xp=payable(rules,tier,index,data,maxLevel)
  local status
- if mode~="local" and mode~="QA" then status="Daily claims are unavailable here."
+ if mode~="local" and mode~="QA" and mode~="Public" then status="Daily claims are unavailable here."
  elseif claimed then
   if p:GetAttribute("StagedDailySignalDay")==day then
    local nextTier,nextIndex=rules.Status(day+1,day,(tier-1)*7+index)
@@ -169,7 +169,7 @@ function Daily.Draw(content,frame,label,button,rules,day,p,remotes,action,data,m
    status="Collected! Next at 00:00 UTC\n"..(nextAmount~="" and nextAmount or "Make room in your coin wallet.")
   else status="Already collected. Waiting for the next daily reset." end
  elseif data.testSession then status="Rejoin without using Test Tools to claim."
- elseif mode=="QA" and (not data.savingAvailable or data.savingDelayed) then status="Waiting for an active save."
+ elseif (mode=="QA" or mode=="Public") and (not data.savingAvailable or data.savingDelayed) then status="Waiting for an active save."
  elseif xp==0 and coins==0 then status="Make room in your coin wallet." end
  local layout=Daily.Metrics(size)
  local narrow,compact=layout.narrow,layout.compact

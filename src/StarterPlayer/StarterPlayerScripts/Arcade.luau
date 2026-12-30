@@ -64,12 +64,12 @@ local function tap(self,lane)
  self.board:Press(lane)
  self.remote:FireServer("Press",m.id,lane)
 end
-local function finish(self)
+local function finish(self,silent)
  local result,m=self.results,self.match
  result.previousBest=m.best
  stop(self)
- self.lobby:Results(m.mode,result,m.chart)
- self.audio:Cue(result.newBest and "record" or "finish",1)
+ self.lobby:Results(m.mode,result,m.chart,self.data)
+ if not silent then self.audio:Cue(result.newBest and "record" or "finish",1) end
  focus(self)
 end
 local function draw(self)
@@ -186,7 +186,10 @@ function Arcade:Open(data)
   self.lobby=Lobby.new(self.host,function(mode)choose(self,mode)end,function()lobby(self)end,rules)
   self.audio=Audio.new()
   local function interrupt()
-   if self.open and (self.match or self.pending) then cancel(self,"Round stopped · try again") end
+   if not self.open then return end
+   -- A Finish receipt is final even during the last verdict animation.
+   if self.match and self.results then finish(self,true)
+   elseif self.match or self.pending then cancel(self,"Round stopped · try again") end
   end
   self.blur=input.WindowFocusReleased:Connect(interrupt)
   self.system=gui.MenuOpened:Connect(interrupt)
@@ -196,11 +199,13 @@ end
 function Arcade:Sync(data)
  local last=self.data
  self.data=data
- if not self.open or self.pending or self.match or self.results then return end
- if last.testSession~=data.testSession or last.savingAvailable~=data.savingAvailable
+ if not self.open or self.pending or self.match then return end
+ local saveChanged=last.savingAvailable~=data.savingAvailable or last.savingDelayed~=data.savingDelayed
+ if self.results then
+  if saveChanged then self.lobby:UpdateStatus(self.results,data) end
+ elseif last.testSession~=data.testSession or saveChanged
   or (last.records and last.records.revision)~=(data.records and data.records.revision) then
   self.lobby:Show(data,self.reason)
-  focus(self)
  end
 end
 function Arcade:Back()

@@ -587,6 +587,13 @@ local function practiceHit(p,s,bot,damage,now)
  end
  local actual=math.min(record.health,damage)
  record.health-=actual
+ -- Practice HP and retaliation belong to this tester. Never claim the
+ -- shared trainer's target, cooldown, animation, reward or credit ledger.
+ if bot.training and record.health>0 and actual>0 and not (s.practiceTrainer and s.practiceTrainer.strike and s.practiceTrainer~=record) then
+  record.source=bot
+  record.lastTrainingHit=now
+  s.practiceTrainer=record
+ end
  if record.health==0 then record.readyAt=now+Config.BotRespawnSeconds end
  effect:FireClient(p,"PracticeHealth",bot.model,record.health,maximum,p.Character)
  return actual,record.health==0
@@ -781,7 +788,10 @@ end
 local function clearTrainingStrike(bot)
  local strike=bot.strike
  bot.strike=nil
- if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end
+ if strike then
+  if bot.source then strike.character:SetAttribute("PracticeWindupEnds",nil)
+  else bot.model:SetAttribute("TrainingWindupEnds",nil) end
+ end
  if strike and strike.warning then strike.warning:Destroy() end
  if strike and strike.cueUntil and strike.character:GetAttribute("TrainingStrikeAt")==strike.cueUntil then
   strike.character:SetAttribute("TrainingStrikeAt",nil)
@@ -1126,7 +1136,7 @@ local function finishDodge(p,s,c,r,h,started,now)
   h.WalkSpeed=speed*(not s.hallDuel and not s.doubleSpeedOff and Entitlements.HasDoubleSpeed(p) and 2 or 1)
  end
 end
-local function dodge(p,sideIntent)
+local function dodge(p)
  local s=sessions[p];local c,r,h=parts(p);local now=os.clock()
  if not s or not r or r.Anchored or h.Sit or h.SeatPart or h.PlatformStand or now<s.nextDodge or now<(s.knockedUntil or 0) or h.FloorMaterial==Enum.Material.Air then return end
  -- A second, independently recharging dodge. Recheck current ownership
@@ -1144,7 +1154,7 @@ local function dodge(p,sideIntent)
  p:SetAttribute("DodgeEnds",synced+Config.DodgeDuration)
  p:SetAttribute("DodgeReady",synced+math.max(Config.DodgeDuration,s.baseDodgeReady-now))
  p:SetAttribute("ExtraDodgeReady",synced+math.max(Config.DodgeDuration,(s.extraDodgeReady or 0)-now))
- local direction,side,front=DodgeMotion.Direction(r.CFrame,h.MoveDirection,sideIntent)
+ local direction,side,front=DodgeMotion.Direction(r.CFrame)
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c};params.RespectCanCollide=true
  local sprint=s.sprintRequested and s.sprintCharge>=Config.DodgeDuration and now>=s.sprintLockedUntil
  local speed=(sprint and Config.SprintSpeed or Config.WalkSpeed)*(not s.hallDuel and not s.doubleSpeedOff and Entitlements.HasDoubleSpeed(p) and 2 or 1)
@@ -1396,8 +1406,16 @@ end
 local function boardAllowed(p,s,r,h,now)
  if Config.ResonanceLayout or not Entitlements.HasEchoBoard(p) then return false end
  if not r or not h or h.Health<=0 or r.Anchored or h.Sit or h.SeatPart or h.PlatformStand
-  or s.flight or s.portalTransfer or s.testBeam or h.FloorMaterial==Enum.Material.Air or h.Jump
+  or s.flight or s.portalTransfer or s.testBeam
   or now<s.dodgingUntil or now<(s.knockedUntil or 0) then return false end
+ -- Mount on land. An existing ride follows the character through a jump,
+ -- including the short gap between the floor and state changes.
+ if not s.echoBoard then
+  if h.FloorMaterial==Enum.Material.Air or h.Jump then return false end
+ elseif h.FloorMaterial==Enum.Material.Air then
+  local motion=h:GetState()
+  if motion==Enum.HumanoidStateType.Swimming or motion==Enum.HumanoidStateType.Climbing then return false end
+ end
  if s.voice.capture or (s.sustained and s.sustained.protocol.active)
   or now<(s.lastTravelCombatAt or -math.huge)+4 then return false end
  return true
@@ -1524,7 +1542,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if VoiceCombat.Begin(s.voice,now,arg,canCapture(p,s,now)) then s.lastTravelCombatAt=now;p:SetAttribute("CaptureStarted",workspace:GetServerTimeNow()) end;return
  elseif verb=="CancelCast" then VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0);return
  elseif verb=="MicReady" then s.micReady=arg==true;if not s.micReady then cancelSustained(p,s,now);VoiceCombat.Cancel(s.voice);p:SetAttribute("CaptureStarted",0) end;return
- elseif verb=="Cast" then cast(p,arg);return elseif verb=="Dodge" then dodge(p,arg);return
+ elseif verb=="Cast" then cast(p,arg);return elseif verb=="Dodge" then dodge(p);return
  elseif verb=="ExtraJump" then
   if s.hallDuel then return end
   if arg~=nil or s.jumpPending then return end
@@ -1577,7 +1595,10 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   s.nextTalkRequest=now+0.15
   talk(p,arg);return
  end
- if now<s.nextAction then return end;s.nextAction=now+0.15
+ -- Accessibility changes shouldn't be dropped by an unrelated menu action.
+ if verb~="SetSettings" then
+  if now<s.nextAction then return end;s.nextAction=now+0.15
+ end
  if verb=="EchoBoard" and arg==nil then
   if s.echoBoard then
    s.echoBoard=nil;p:SetAttribute("EchoBoardRiding",false)
@@ -1586,7 +1607,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    local _,r,h=parts(p)
    if boardAllowed(p,s,r,h,now) then
     s.sprintRequested=false;s.echoBoard={speed=42};p:SetAttribute("EchoBoardRiding",true)
-    state(p,"Echo Board · sprint or jump to dismount.")
+    state(p,"Echo Board · sprint or select the board again to dismount.")
    else state(p,"Stand on land and wait 4s after combat to ride.") end
   end
  elseif verb=="DoubleSpeed" and arg==nil then
@@ -1693,8 +1714,32 @@ action.OnServerEvent:Connect(function(p,verb,arg)
    state(p,"Quest reward · +"..xpCredit.." XP · +"..coinCredit.." coins · "..q.name,nil,false,"questReceipt")
   end
  elseif verb=="SetSettings" and type(arg)=="table" then
-  if type(arg.volume)=="number" and arg.volume==arg.volume then s.data.settings.volume=math.clamp(arg.volume,0,1) end
-  if type(arg.reducedShake)=="boolean" then s.data.settings.reducedShake=arg.reducedShake end;state(p)
+  local settings=s.data.settings
+  local volume=arg.volume
+  local changed=false
+  if type(volume)=="number" and math.abs(volume)<math.huge then
+   volume=math.clamp(volume,0,1)
+   if settings.volume~=volume then settings.volume=volume;changed=true end
+  end
+  if type(arg.reducedShake)=="boolean" and settings.reducedShake~=arg.reducedShake then
+   settings.reducedShake=arg.reducedShake;changed=true
+  end
+  -- Commit immediately for saves and travel. Coalesce only the costly state
+  -- replies, and never carry a delayed notification into another session.
+  if not changed or s.settingsReplyPending then return end
+  local waitTime=(s.nextSettingsReply or 0)-now
+  if waitTime<=0 then
+   s.nextSettingsReply=now+.15
+   state(p)
+  else
+   s.settingsReplyPending=true
+   task.delay(waitTime,function()
+    s.settingsReplyPending=nil
+    if sessions[p]~=s or closing or s.portalTransfer or not p.Parent then return end
+    s.nextSettingsReply=os.clock()+.15
+    state(p)
+   end)
+  end
  end
 end)
 -- Private arcade runs use the same monotonic server clock as the board.
@@ -1779,8 +1824,14 @@ do
    if transferring and s.canSave then
     -- Keep the lease until PlayerRemoving so a failed transfer can resume here.
     local saved,reason=Profiles.Save(p.UserId,s.testBaseline or s.data,false,os.clock()+8)
+    -- The checkpoint yields. Never notify a replacement session of an old lease loss.
+    if sessions[p]~=s or not p.Parent then return false end
     if not saved then
-     if reason=="ownership" or reason=="unavailable" then s.canSave=false end
+     if reason=="ownership" or reason=="unavailable" then
+      s.canSave=false;s.saveDelayed=false
+      state(p,"Saving is unavailable. Progress from here is temporary; rejoin before continuing progression.",nil,true,"save")
+      return false,"Saving is unavailable. Please rejoin before travelling."
+     end
      return false,"Progress could not be saved. Travel cancelled. Please try again."
     end
    end
@@ -1800,6 +1851,9 @@ local function arrivedFromAnotherPlace(p)
  local source=join.SourcePlaceId
  return join.SourceGameId==game.GameId and type(source)=="number" and source>0 and source~=game.PlaceId
 end
+-- PlayerAdded and the startup roster may name the same Player. Reserve
+-- that object before any load yields, without blocking a new Player on rejoin.
+local joiningPlayers={}
 local function joined(p)
  if closing then return end
  task.spawn(Entitlements.Refresh,p)
@@ -1863,10 +1917,12 @@ local function joined(p)
   (localFixture or not loadMessage) and "welcome" or nil)
 end
 local function joinTracked(p)
- if closing then return end
+ if closing or not p.Parent or sessions[p] or joiningPlayers[p] then return end
+ joiningPlayers[p]=true
  joinsInFlight+=1
  local ok,err=pcall(joined,p)
  joinsInFlight-=1
+ joiningPlayers[p]=nil
  if not ok then warn("ScreamSimulator profile join failed",err) end
 end
 Players.PlayerAdded:Connect(joinTracked);for _,p in ipairs(Players:GetPlayers()) do task.spawn(joinTracked,p) end
@@ -1964,9 +2020,7 @@ if Config.CompactCity and not Config.ResonanceLayout then
  })
 end
 local function stepTraining(now)
- for _,bot in ipairs(World.Bots) do
-  if not bot.training or not bot.alive then continue end
-  if now-(bot.lastTrainingHit or now)>TrainingRules.ResetAfter and bot.health<bot.maxHealth then restoreBot(bot) end
+ local function advance(bot,practice)
   -- Hits during a windup select the next target, not the strike already on the ground.
   local strike=bot.strike
   local p=if strike then strike.target else bot.trainingTarget
@@ -1974,18 +2028,22 @@ local function stepTraining(now)
   if p then c,r,h=parts(p) end
   local valid=s and not s.flight and r and not Config.InArena(r.Position) and (r.Position-bot.start).Magnitude<=TrainingRules.Radius
    and now>=s.protectedUntil and now>=(s.knockedUntil or 0)
-  if not valid or (strike and strike.character~=c)
-   or (not strike and ((not s.micReady and now>=(s.holdTrainerUntil or 0)) or not audible(bot.model,bot.root.Position,r.Position,c))) then
+  if not valid or (strike and strike.character~=c) or (not practice and s.testBaseline)
+   or (not strike and ((not practice and not s.micReady and now>=(s.holdTrainerUntil or 0)) or not audible(bot.model,bot.root.Position,r.Position,c))) then
    clearTrainingStrike(bot)
    if bot.trainingTarget==p then bot.trainingTarget=nil end
-   continue
+   return
   end
   if strike then
    if now>=strike.at then
     clearTrainingStrike(bot)
-    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())
+    if practice then
+     c:SetAttribute("PracticeReleaseAt",workspace:GetServerTimeNow())
+    else
+     bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())
+    end
     -- An announced strike resolves against the same character; cover matters at impact.
-    if bot.training.id=="rookie" then bot.trackingPoint=r.Position end
+    if not practice and bot.training.id=="rookie" then bot.trackingPoint=r.Position end
     local inside=if strike.lanes then TrainingRules.InLanes(strike.lanes,strike.position,r.Position)
      else TrainingRules.Hits(strike.position,r.Position,now<s.protectedUntil,false)
     if inside
@@ -1993,7 +2051,7 @@ local function stepTraining(now)
      if now<s.dodgingUntil then
       if s.records then s.records:Add("dodges") end
       effect:FireClient(p,"TrainingDodged",h)
-      continue
+      return
      end
      s.nextHeal=now+Config.HealQuietSeconds
      s.lastTravelCombatAt=now
@@ -2005,7 +2063,7 @@ local function stepTraining(now)
       state(p)
      end
     end
-   else
+   elseif not practice then
     local remaining=math.clamp((strike.at-now)/TrainingRules.Windup,0,1)
     if strike.fills then
      for _,fill in ipairs(strike.fills) do fill.BackgroundTransparency=.24+.41*remaining end
@@ -2015,12 +2073,13 @@ local function stepTraining(now)
    bot.nextStrike=now+TrainingRules.AttackInterval
    -- The first warning part owns the entire committed pattern, so the same
    -- cancellation, knockout and Debris cleanup applies to every prong.
-   local disc=Instance.new("Part");disc.Name="TrainingStrikeWarning";disc.Anchored=true
-   disc.CanCollide=false;disc.CanTouch=false;disc.CanQuery=false;disc.CastShadow=false
    local center=Vector3.new(r.Position.X,bot.trainingSurfaceY,r.Position.Z)
    local tier=bot.training and bot.training.id
    local lanes=tier and TrainingRules.Lanes(tier,center,bot.root.Position,bot.start)
-   local fills
+   local fills,disc
+   if not practice then
+   disc=Instance.new("Part");disc.Name="TrainingStrikeWarning";disc.Anchored=true
+   disc.CanCollide=false;disc.CanTouch=false;disc.CanQuery=false;disc.CastShadow=false
    if lanes then
     fills={}
     for index,lane in ipairs(lanes) do
@@ -2044,8 +2103,6 @@ local function stepTraining(now)
      if tile~=disc then tile.Parent=disc end
      table.insert(fills,fill)
     end
-    c:SetAttribute("TrainingStrikeOrigin",bot.root.Position)
-    c:SetAttribute("TrainingStrikeHome",bot.start)
    else
     local diameter=TrainingRules.StrikeRadius*2
     disc.Shape=Enum.PartType.Cylinder
@@ -2053,13 +2110,43 @@ local function stepTraining(now)
     disc.Color=Color3.fromRGB(255,90,70);disc.Material=Enum.Material.Neon;disc.Transparency=.65
    end
    disc.Parent=workspace
+   game:GetService("Debris"):AddItem(disc,TrainingRules.Windup+.5)
+   end
+   if lanes then
+    c:SetAttribute("TrainingStrikeOrigin",bot.root.Position)
+    c:SetAttribute("TrainingStrikeHome",bot.start)
+   end
    local cueUntil=workspace:GetServerTimeNow()+TrainingRules.Windup
    bot.strike={at=now+TrainingRules.Windup,position=center,warning=disc,target=p,character=c,cueUntil=cueUntil,lanes=lanes,fills=fills}
-   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)
+   if practice then
+    c:SetAttribute("PracticeTrainer",bot.model.Name)
+    c:SetAttribute("PracticeWindupEnds",cueUntil)
+   else
+    bot.model:SetAttribute("TrainingWindupEnds",cueUntil)
+   end
    c:SetAttribute("TrainingStrikeTier",tier)
    c:SetAttribute("TrainingStrikeCenter",bot.strike.position)
    c:SetAttribute("TrainingStrikeAt",cueUntil)
-   game:GetService("Debris"):AddItem(disc,TrainingRules.Windup+.5)
+  end
+ end
+ for _,bot in ipairs(World.Bots) do
+  if not bot.training or not bot.alive then continue end
+  if now-(bot.lastTrainingHit or now)>TrainingRules.ResetAfter and bot.health<bot.maxHealth then restoreBot(bot) end
+  advance(bot,false)
+ end
+ for p,s in pairs(sessions) do
+  local record=s.practiceTrainer
+  if not record then continue end
+  local source=record.source
+  if not privatePve(p,s) or record.health<=0 or not source.alive or not source.root.Parent
+   or not s.practiceBots or s.practiceBots[source]~=record or now-record.lastTrainingHit>TrainingRules.ResetAfter then
+   clearTrainingStrike(record)
+   s.practiceTrainer=nil
+  else
+   record.root,record.model,record.start=source.root,source.model,source.start
+   record.training,record.trainingSurfaceY,record.trainingTarget=source.training,source.trainingSurfaceY,p
+   advance(record,true)
+   if not record.trainingTarget then s.practiceTrainer=nil end
   end
  end
 end
@@ -2124,7 +2211,7 @@ task.spawn(function()
    if s.echoBoard then
     if s.sprintRequested or not boardAllowed(p,s,r,h,now) then
      s.echoBoard=nil;p:SetAttribute("EchoBoardRiding",false)
-    else
+    elseif h.FloorMaterial~=Enum.Material.Air and not h.Jump then
      local v=r.AssemblyLinearVelocity
      s.echoBoard.speed=if v.X*v.X+v.Z*v.Z>4 then math.min(Config.EchoBoardSpeed,s.echoBoard.speed+dt*56) else 42
     end

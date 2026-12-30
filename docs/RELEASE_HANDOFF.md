@@ -1,4 +1,6 @@
-# Scream Simulator release handoff
+# Scream Evolution release handoff
+
+**December 30.** [Public launch checklist and operational holds](PUBLIC_LAUNCH.md). The experience previously named Private Dec 14 is now Scream Evolution and remains private. Confirm universe `10787608691` by ID. Only the isolated branch below is for owner QA. The older `--release` switch targets a different experience.
 
 ## Private Dec 14 · Overworld first
 

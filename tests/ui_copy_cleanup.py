@@ -6,7 +6,8 @@ source=(R/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text
 def build(c):
  a=c.index('  local nextStyle',c.index('title.Text="BEAM COLLECTION"'));collection=c[a:c.index(' elseif selected=="Quests"',a)]
  a=c.index('  local touch=',c.index('title.Text="SETTINGS & CONTROLS"'))
- help=c[a:c.index('  if not mic.eligible and not mic.checkPending then',a)]
+ inputs=c[a:c.index('  if academy.fold then',a)]
+ help=inputs+c[c.index('  local attackHelp',a):c.index('  if not mic.eligible and not mic.checkPending then',a)]
  return r'''
 local Combat=require('../src/ReplicatedStorage/Shared/VoiceCombat')
 local attackAudioSettings=require('../src/ReplicatedStorage/Shared/AttackAudioConfig')
@@ -39,7 +40,7 @@ for _,width in ipairs({288,328,358,592,672})do
  local text=table.concat(messages,'\n')
  check(not string.find(text,'SOUND STYLE',1,true),'Repeated style label')
  check(not string.find(text,'Train at the',1,true),'Repeated training direction')
- check(string.find(text,'CURRENT BEAM',1,true),'Stats removed')
+ check(string.find(text,'Higher-level beams reach farther',1,true) and not text:lower():find('stud',1,true),'Stats removed')
  local top=table.remove(cards,1)
  check((preview~=nil)==automatic,'Burst style incorrectly advertised automatic progression')
  check(top.height==70 and #top.children==3,'Next unlock must share the first card with Gear')
@@ -53,7 +54,7 @@ for _,width in ipairs({288,328,358,592,672})do
  nextTab=nil;top.children[3].callback()
  check(nextTab=='Style','Gear shortcut did not open Gear')
  check(top.children[2].pos[2]+width+top.children[2].size[2]<width+top.children[3].pos[2],'Milestone overlapped the Gear shortcut')
- check(string.find(text,automatic and 'Equipping a sound changes only the audio.' or 'Your equipped style sets the burst effect.',1,true),'Wrong collection explanation')
+ check(string.find(text,automatic and 'Pick any unlocked sound.' or 'Styles only change visuals.',1,true),'Wrong collection explanation')
  for _,c in ipairs(cards)do
   check(c.children[#c.children].size[4]>=44,'Small equip button')
   check(#c.children==(automatic and 2 or 3),'Unexpected description row')
@@ -98,7 +99,7 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
  if input=='gamepad' then
   check(has(1,'RB/R1'),'Controller beam key missing')
   check(has(3,'Left stick') and has(3,'Right stick') and has(3,'LB/L1') and has(3,'L3'),'Controller movement keys missing')
-  check(has(4,'Y/Triangle') and has(4,'B/Circle'),'Controller menu keys missing')
+  check(has(4,'Y/Triangle') and has(4,'B/Circle: back'),'Controller menu keys missing')
   check(hall and has(4,'cyan signs') and has(4,'training portal prompt') or not hall and has(4,'LT/L2'),'Controller world help wrong')
   check(not has(3,'W/A/S/D') and not has(4,'F:'),'Controller help leaked keyboard keys')
  elseif input=='touch' then
@@ -106,6 +107,7 @@ for _,input in ipairs({'gamepad','touch','keyboard'})do
  else
   check(has(1,'E / BEAM') and has(3,'Shift / SPRINT') and has(4,hall and 'F:' or 'T: talk'),'Keyboard help wrong on hybrid device')
  end
+ check(has(#rows-1,'HEADSET SETUP') and has(#rows-1,'Choose Mic'),'Voice setup guidance missing')
  check(rows[#rows]=='MICROPHONE\nMicrophone ready','Microphone status repeats instructions')
  check((string.find(rows[1],'Beams start OFF.',1,true)~=nil)==automatic,'Wrong default OFF mode copy')
  check(has(2,'Stopping attacks does not mute voice.') and has(2,'mic icon to mute yourself')

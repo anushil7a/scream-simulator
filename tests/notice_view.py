@@ -221,6 +221,7 @@ local talkButton=rect(100,66,120,44);local hud=rect(14,118,240,88);local tracked
 local residentTalkTarget={GetAttribute=function()return nil end}
 local hitText={Visible=false};local aimInfo={Visible=false}
 local aimVisible=false
+local alive,screenAttack,platformReducedMotion=true,nil,false
 TRAINER_AIM
 local trainerTalkTarget={GetAttribute=function(_,name)if name=="TrainingTier" then return "rookie" end end}
 local function frame()
@@ -355,6 +356,8 @@ do
  notifications:Push("Overworld arrival",false,"travelArrival")
  academy.hideMap=false;academy.compactMenu=true;modal.Visible=true
  check(academy.deferArrivalNotice(false,false),"Portrait arrival replaced the menu title")
+ notifications:Push("Hold to fire in PvP\nSettings → Input → Hold",false,"voiceMastery")
+ check(academy.deferArrivalNotice(false,false),"Pending discovery released an ambient welcome over the menu")
  academy.menuNoticeRequested=true
  check(not academy.deferArrivalNotice(false,false),"Explicit arrival was hidden in the city")
  academy.menuNoticeRequested=nil;academy.compactMenu=nil;modal.Visible=false
@@ -629,6 +632,127 @@ do
   check(noticeView.layout.x+noticeView.layout.width/2==720 and noticeView.layout.y<=12,"Unlock is not top center")
   notifications:Push("Saving unavailable",true,"save");frame()
   check(not noticeView.banner.Visible and not noticeView.wash.Enabled and noticeView.scroll.Visible,"Banner hid save warning")
+  do
+   -- Exercise the actual placement/queue block. These GUI doubles measure
+   -- containment and dwell, not Roblox font rasterization or TV overscan.
+   local cases={
+    {"voiceMastery","Hold to fire in PvP","Settings → Input → Hold"},
+    {"hallUnlock","Resonance Hall · PvP","Map → Travel → Hall portal"},
+    {"gearReady","Megaphone","250 coins · Menu → Gear"},
+    {"trainingTier","Train with Brawler","Map → Training"},
+   }
+   local function activeBanner()
+    return noticeView.visible and noticeView.root.Visible and noticeView.banner.Visible
+   end
+   local function bounds(item)
+    local w,h=noticeView.root.Size.X.Offset,noticeView.root.Size.Y.Offset
+    local pos,size=item.Position or UDim2.fromOffset(0,0),item.Size
+    local x,y=pos.X.Scale*w+pos.X.Offset,pos.Y.Scale*h+pos.Y.Offset
+    local right=x+size.X.Scale*w+size.X.Offset
+    local bottom=y+size.Y.Scale*h+size.Y.Offset
+    check(x>=0 and x<right and right<=w and y>=0 and y<bottom and bottom<=h,"Discovery row escaped banner")
+    return y,bottom
+   end
+   for _,shape in {{705,280,true},{1440,800,false}} do
+    local w,h,phone=table.unpack(shape)
+    touch=phone;viewport=Vector2.new(w,h)
+    for i,case in cases do
+     local id,name,hint=table.unpack(case)
+     notifications=Queue.new()
+     notifications:Push(name.."\n"..hint,false,id)
+     local entry=notifications.active
+     platformReducedMotion=i%2==0
+     frame()
+     check(entry.discovery and activeBanner() and noticeView.layout.unlock,"Missing discovery banner: "..id)
+     check(not noticeView:CanAdvance(),"First discovery frame charged dwell")
+     local first=noticeView.root.Size.X.Offset
+     now+=.3;frame()
+     local card=noticeView.layout
+     check(noticeView:CanAdvance() and not noticeView.overflow,"Settled discovery cannot advance")
+     check(noticeView.root.Size.X.Offset==card.width and (platformReducedMotion and first==card.width
+      or not platformReducedMotion and first<card.width),"Discovery reveal or motion preference ignored")
+     if phone then
+      check(card.x>=272 and card.x+card.width<=w-134 and card.y>=0 and card.y+card.height<=46,
+       "Discovery covers phone navigation or test controls")
+     else
+      check(math.abs(card.x+card.width/2-w/2)<1 and card.y>=0 and card.y<=12,"Desktop discovery left center")
+     end
+     local title,step=noticeView.banner,noticeView.action
+     check(step.Visible and step.Text==hint and not noticeView.scroll.Visible,"Discovery lost its next action")
+     check(noticeView.subtitle.Visible and noticeView.subtitle.Text~="B E A M   U P G R A D E","Discovery used beam art")
+     check(title.Text==name,"Discovery title changed")
+     local _,kickBottom=bounds(noticeView.subtitle)
+     local titleTop,titleBottom=bounds(title)
+     local stepTop=bounds(step)
+     check(kickBottom<=titleTop and titleBottom<=stepTop,"Discovery rows overlap")
+    end
+   end
+   platformReducedMotion=false
+   do
+    local oldHud,oldTracked,oldGuide=hud,tracked,academy.guidePanel
+    touch=true;viewport=Vector2.new(374,608)
+    hud=rect(14,66,242,80);tracked=rect(14,154,234,50)
+    academy.guidePanel=rect(14,154,234,50)
+    notifications=Queue.new()
+    notifications:Push("Academy Megaphone\n100 coins · Menu → Gear",false,"gearReady")
+    frame()
+    check(activeBanner() and noticeView.layout.y>=212 and hud.Visible and tracked.Visible,
+     "Portrait gear banner hid health or objective")
+    hud,tracked,academy.guidePanel=oldHud,oldTracked,oldGuide
+    touch=false;viewport=Vector2.new(1440,800)
+   end
+   local originalDev=devPanel
+   devPanel=rect(1080,18,290,650);devPanel.Visible=false
+   for _,busy in {"trainer","boss","dead","menu","tools","impact","attack","duel"} do
+    notifications=Queue.new()
+    notifications:Push("Voice Mastery\nSettings → Input",false,"voiceMastery")
+    local entry=notifications.active
+    local remaining=entry.remaining
+    academy.trainingWarning=busy=="trainer";academy.combatFocus=busy=="boss"
+    alive=busy~="dead";modal.Visible=busy=="menu";gameplayVisible=not modal.Visible
+    devPanel.Visible=busy=="tools";hitText.Visible=busy=="impact";screenAttack=busy=="attack" and {} or nil
+    data.hallCard=busy=="duel" and {active=true} or nil
+    for i=1,8 do now+=dt;frame() end
+    check(not activeBanner() and entry.remaining==remaining and notifications.active==entry,"Busy discovery slipped through: "..busy)
+    academy.trainingWarning=nil;academy.combatFocus=nil;alive=true
+    modal.Visible=false;gameplayVisible=true;devPanel.Visible=false;hitText.Visible=false;screenAttack=nil;data.hallCard=nil
+    frame()
+    check(activeBanner() and noticeView.message==entry.text,"Deferred discovery lost: "..busy)
+   end
+   devPanel=originalDev
+   for _,event in {{"trainingReceipt",false},{"knockout",true},{"save",true}} do
+    notifications=Queue.new()
+    notifications:Push("Resonance Hall\nEnter the portal",false,"hallUnlock")
+    frame()
+    local entry=notifications.active
+    academy.trainingWarning=true;frame()
+    notifications:Push("Critical result",event[2],event[1]);frame()
+    check(notifications.active.key==event[1] and noticeView.message=="Critical result"
+     and noticeView.visible and not activeBanner() and noticeView.scroll.Visible and not noticeView.action.Visible,
+     "Discovery obscured priority notice: "..event[1])
+    notifications:Remove(event[1]);academy.trainingWarning=nil;frame()
+    check(notifications.active==entry and activeBanner(),"Preempted discovery failed to resume")
+   end
+   touch=true;viewport=Vector2.new(280,315)
+   notifications=Queue.new()
+   notifications:Push("Brawler training\nFollow Guide",false,"trainingTier");frame()
+   check(not activeBanner() and noticeView.message==notifications.active.text
+    and (noticeView.visible and noticeView.scroll.Visible or not noticeView:CanAdvance()),
+    "Narrow discovery lost fallback or covered controls")
+   viewport=Vector2.new(705,280);frame()
+   check(activeBanner() and noticeView.action.Text=="Follow Guide","Discovery did not recover after rotation")
+   notifications:Push("Coastal Tempest unlocked!",false,"beamUnlock");frame()
+   check(activeBanner() and not noticeView.action.Visible and noticeView.banner.Text=="Coastal Tempest unlocked!",
+    "Discovery broke subsequent beam celebration")
+   -- A beam and a queued discovery share the same box after the reveal.
+   -- Do not reuse the prior art when the promotion frame had to defer.
+   for i=1,110 do
+    now+=dt;frame()
+    if notifications.active and notifications.active.key=="trainingTier" and activeBanner() then break end
+   end
+   check(activeBanner() and noticeView.banner.Text=="Brawler training" and noticeView.action.Visible
+    and noticeView.action.Text=="Follow Guide","Promotion retained the previous banner")
+  end
   academy.phoneBossRail=true
   for _,size in {{705,280},{685,300},{666,316},{749,330},{801,355},{831,369}} do
    viewport=Vector2.new(size[1],size[2]);hud=rect(14,size[2]>=304 and 76 or 64,242,78)
@@ -921,6 +1045,8 @@ def run(layout,view,body=checks,error=None):
  else:assert r.returncode==0,out;print(out.strip())
 run(sources['NoticeLayout'],sources['NoticeView'])
 if a.negative_controls:
+ run(sources['NoticeLayout'],sources['NoticeView'].replace('self.action.Text=action or ""','self.action.Text=""'),error='Discovery lost its next action')
+ run(sources['NoticeLayout'],sources['NoticeView'].replace('self.action.Position=UDim2.fromOffset(5,layout.height-foot)','self.action.Position=UDim2.fromOffset(5,layout.height)'),error='Discovery row escaped banner')
  run(sources['NoticeLayout'],sources['NoticeView'],checks.replace('notifications.active.key=="beamUnlock"','false'),error='Phone hid unlocked beam behind shortcut')
  run(sources['NoticeLayout'].replace('if phoneBossRail and','if false and'),sources['NoticeView'],error='Boss notice obstructed fight or movement')
  run(sources['NoticeLayout'].replace('width>=820 and 36 or 44','44'),sources['NoticeView'],error='Travel obscured temporary save warning')

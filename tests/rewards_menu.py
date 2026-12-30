@@ -56,10 +56,10 @@ local function rect(x,y,w,h)
  return {Visible=true,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)}
 end
 local gift={Caption={}}
-for _,provider in {"absent","unknown","QA","local"} do
+for _,provider in {"absent","unknown","QA","local","Public"} do
  mode=if provider=="absent" then nil else provider
  view.Position(gift,xy(705,280),nil,nil,true,false,remotes)
- assert(gift.Visible==(provider=="QA" or provider=="local"),"Daily launcher must match the server provider")
+ assert(gift.Visible==(provider=="QA" or provider=="local" or provider=="Public"),"Daily launcher must match the server provider")
 end
 local map=rect(-126,14,112,126)
 local test=rect(-126,148,112,44)
@@ -162,6 +162,10 @@ assert(not blocked and wallet.Day2[2]=="FULL","Full wallet promises a positive c
 data.coins=0;assert(draw().Text=="CLAIM  15 COINS")
 mode=nil;assert(not draw())
 mode="QA";data.savingDelayed=true;assert(not draw())
+mode="Public";assert(not draw())
+data.savingDelayed=false;data.savingAvailable=false;assert(not draw())
+data.savingAvailable=true;assert(draw().Text=="CLAIM  15 COINS")
+mode="QA"
 data.savingDelayed=false;data.testSession=true;assert(not draw())
 assert(requests==1)
 print("PASS separate Daily view, seven rewards, chest, rollover, missed day, max level, wallet and QA gates")

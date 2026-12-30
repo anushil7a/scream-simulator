@@ -271,11 +271,13 @@ local function objectives(Fold)
  academy.guideTarget={label="Rookie Training"}
  academy.guide={GetStatus=function(_,compact)assert(compact);return mode,distance,"SE",step end}
  local route=label("Train")
- assert(route:find(step,1,true) and route:find("17",1,true),"Guide direction and distance lost")
+ assert(route==step,"Guide should show only the turn")
+ step=nil
+ assert(label("Train")=="Guide · SE","Missing fallback bearing")
  mode="Jump the chain";assert(label("Train"):find("Water",1,true),"Lost water warning")
  mode="Route unavailable";step=nil
  assert(label("Train"):find("unavailable",1,true),"Failed route advertised as active")
- mode="Arrived";assert(label("Train"):find("Arrived",1,true),"Missing arrival")
+ mode="Arrived";assert(label("Train")=="Guide · Arrived","Arrival retained stale directions")
  academy.hideQuestHUD=true;academy.guideSelection.kind="quest"
  assert(not label("Train"),"Hidden quest route exposed")
  academy.hideQuestHUD=false

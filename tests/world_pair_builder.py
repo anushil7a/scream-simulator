@@ -435,6 +435,39 @@ with tempfile.TemporaryDirectory() as directory:
     assert seen == {start_id, child_id}
     assert record["startRole"] == "Overworld" and record["rootPlaceId"] == start_id
     assert {p["role"]:p["placeId"] for p in record["places"]} == {"Overworld":start_id,"Hall":child_id}
+    # Candidate must explicitly prove owner and exact membership, and cannot
+    # reuse an isolated build or accidentally include an early-tester panel.
+    def candidate(**options):
+        return builder.build_pair(destination, child_id, membership, public=True, **options)
+    expect_error(candidate, "exact Dec 14")
+    public_record = {**json.loads(membership.read_text()), "creatorTargetId":218290636, "creatorType":"User"}
+    for drift in ({"creatorTargetId":1}, {"creatorType":"Group"}, {"placeIds":[start_id,child_id,3]}):
+        membership.write_text(json.dumps({**public_record, **drift}))
+        expect_error(candidate, "exact Dec 14")
+    membership.write_text(json.dumps(public_record))
+    expect_error(lambda: candidate(isolated=True), "forbids QA")
+    expect_error(lambda: candidate(tester_code_file=membership), "forbids QA")
+    seen.clear()
+    def inspect_public(command, **options):
+        if command[0] != "rojo":
+            return
+        src = Path(command[2]).parent / "src"
+        server = src / "ServerScriptService"
+        here = child_id if (server / "Arena.server.luau").exists() else start_id
+        def read(name):
+            return (server / name).read_text(encoding="utf-8")
+        assert read("DeveloperAccess.luau")==builder.PUBLIC_ACCESS
+        assert "function Entitlements.CanTestPasses() return false end" in read("Entitlements.luau")
+        assert 'or "ScreamSimulator_v1"' in read("Profiles.luau") and builder.QA_STORE not in read("Profiles.luau")
+        assert 'remotes:SetAttribute("DailySignalMode", "Public")' in read("Bootstrap.server.luau")
+        assert 'allowed=function() return false end' in read("Commerce.luau")
+        assert "EarlyTesterCode" not in Path(command[2]).read_text(encoding="utf-8")
+        seen.add(here)
+        Path(command[-1]).write_bytes(str(here).encode())
+    with patch.object(builder.subprocess, "run", side_effect=inspect_public):
+        public_dir = candidate()
+    assert public_dir!=folder and seen=={start_id,child_id}
+    assert json.loads((public_dir/"pair.json").read_text())["mode"]=="public-candidate"
     membership.write_text(json.dumps({"universeId":10787608691, "rootPlaceId":child_id,
                                       "placeIds":[child_id, start_id]}))
     expect_error(lambda: builder.build_pair(destination, start_id, membership, isolated=True), "Dec 14")

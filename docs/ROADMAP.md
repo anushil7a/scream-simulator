@@ -1,8 +1,42 @@
-# Scream Simulator development roadmap
+# Scream Evolution development roadmap
+
+### December 30 · Milestone popups
+
+[Local Studio build](../rehearsal/pair.json) `68144588b131`. A first rewarded trainer win invites new PvP players to Resonance Hall. The portal has no tutorial gate. A change to the recommended trainer at 25 or 60 points to Training. Full-power Hold shows its Settings path when the server enables it. Both worlds announce newly affordable coin gear, respecting level, ownership and stronger gear. Multiple upgrades share one notice. No new profile fields, purchases or access changes.
+
+- **Design.** Checked the vault’s Notification and Toast Systems, HUD Design, Responsive UI and Onboarding notes on December 30, 2026. [Roblox onboarding](https://create.roblox.com/docs/production/game-design/onboarding) and [contextual teaching](https://create.roblox.com/docs/production/game-design/onboarding-techniques) informed the timing and one-step instructions. Optional cards wait during attacks, trainer warnings, duels and menus. Saving and earned receipts take priority. Reduced motion skips the reveal.
+- **Studio.** Verified a normal Hold Rookie defeat, receipt and invitation in Overworld. Test Tools crossed 50 in Overworld and reached exactly 50 in Hall. The PS5 simulator showed the Hold instructions, then the Settings page confirmed the route. Simulated state packets exercised coins, merged upgrades and trainer changes on phone, tablet and Xbox layouts. Physical hardware, live profiles and hosted teleports remain untested.
+- **Checks.** Independent code and visual review passed after fixing stale banner reuse, compact-menu deferral and portrait HUD overlap. Build and all 404 commands passed with unchanged inputs, plus 48 offline Lune suites. The separate offline candidate passed 18 negative checks. The same release holds apply.
+
+### December 30 · Simpler menus
+
+Earlier build `ee540116215a` keeps the existing ranges and game rules. Beams explains reach by level. Gear compares reach and spread, and guidance uses directions and proximity. Input shows the selected mode and limits, with setup and safety details under **Controls & voice safety**. Shorter quest, party, duel and store copy keeps reward rules, pass restrictions and timed boost terms visible.
+
+- On a new Overworld character, desktop Input went from about 258 to 75 words and labels with Hold selected. The default page fits without scrolling. Beams went from 167 to 124 and Quests from 368 to 275. Counts include numbers and separators across the selected page.
+- Both zero-ID places ran in Studio. The lead checked Hold, Mic, expanded help, the main menu pages and representative phone, tablet and console layouts in the simulator. Independent review caught the conflicting Mic prompt and verified the correction. Real voice input and physical devices remain untested.
+- Build passed, 404 verification commands passed with unchanged inputs, and 48 offline Lune suites passed. Offline candidate checks included 18 negative controls. No deployment. The [launch holds](PUBLIC_LAUNCH.md) still apply.
+
+### December 30 · Public release preparation
+
+Read the [launch checklist](PUBLIC_LAUNCH.md) before any deployment. Universe `10787608691`, formerly Private Dec 14, is now **Scream Evolution** and remains private. The approved listing, genre and secure child access persisted after reload. No code deployment, price change or asset upload. Earlier build `5a09f4980ed2` included the previous movement and trainer fixes.
+
+- **Player-facing fixes.** Fast volume and reduced-effects changes retain the last choice. Invalid values cannot overwrite saved preferences. Clearer controller and voice help, accurate click mute and menu scale status. Arcade distinguishes save delays, unavailable saves and completed games. Cached VIP references reduce repeated per-frame work.
+- **Reliability.** Duplicate joins can no longer replace an installed or pending session. Terminal portal checkpoint failures clear the automatic retry message. The separate public build path checks both IDs and owner, uses the production store, keeps daily claims and owned passes, closes in-game checkout and disables all tester routes.
+- **QA.** 404 commands passed with unchanged inputs plus 48 matched offline Lune suites. Native zero-ID Studio checks in both places and independent diff, package and screenshot reviews. The lead used the available project specialists in place of named model assignments. Public package checks reject the private QA pair and passed 18 negative controls on the new candidate.
+- **Hold release.** Verify active writers and a compatible rollback across both places, complete the rating and account prompts, and run real app, save, voice and device checks. Any deployment, public access change or purchase still requires approval.
+
+### December 30 · Console access, Echo Board, dodge and trainer retaliation
+
+**Hosted setting**. On Private Dec 14 (10787608691) Console was off in Creator Dashboard. Enabled it and confirmed the checkbox persisted after reload. No audience change. The last published places were Overworld 24 and Hall 19. The fixes below first appeared in local rehearsal `6a8291925358`.
+
+- **Board.** In 36f0303a983e the server ended a ride on takeoff and the cosmetic deck faded away. Ground contact is now required to mount, and acceleration pauses in air. In the new Overworld a moving jump and a stationary jump retained the mounted flag and deck through landing without fading. Entering a swim state still dismounts. Test Tools → Test Passes, then press 1 on land.
+- **Dodge.** All controls request a forward dodge. The server locks horizontal avatar facing at acceptance and ignores legacy directional arguments. With the avatar held facing a fixed direction and A down, Q followed that facing in both Studio worlds. Facing naturally changes if the avatar turns before the request reaches the server.
+- **Training.** The supplied clip shows Rookie taking damage without a counter. A baseline Studio Test Beam hit confirmed the private HP change with no strike. Practice hits now start personal counters without changing shared trainer targets, health or rewards. Local level-one Hold took 8 damage from Rookie in normal play and again with Test Passes. Test Beam triggered one warning lane and 18 damage from Brawler, three lanes and 32 damage from Elite. A lethal hit cleared the lanes. No human mic test.
+- **Verification.** Build passed, with 404 verification commands on unchanged inputs and 48 offline Lune suites matched to the pair. Independent code and capture reviews found no blockers. Studio Xbox and PS5 presets showed gamepad prompts and a selected menu entry in both places. Keyboard injection switched preferred input, so this does not establish physical controller behavior. Next test console joins, TV edges, controller navigation, real multiplayer and warning visibility at close range. Preserve the private release gates.
 
 ### December 29 · Personal records and Beam Arcade
 
-[Local pair](../rehearsal/pair.json) `36f0303a983e` includes the earlier map, menu, Voice Mastery, animation, lighting, VFX and sound updates. [Open both worlds locally](../rehearsal/README.md). This handoff is for the development branch. No live deployment or profile writes.
+Earlier pair `36f0303a983e` includes the earlier map, menu, Voice Mastery, animation, lighting, VFX and sound updates. [Open both worlds locally](../rehearsal/README.md). This handoff is for the development branch. No live deployment or profile writes during that rehearsal.
 
 1. **Records** compares this visit with career performance across both worlds. The server counts accepted casts, connected casts, capped damage, best hit, dodges, eligible wins, assists, duel results, separate standard and boosted dash times and three arcade bests. Private to the player. Test sessions pause tracking. Local rehearsals forget progress on exit.
 2. **Beam Arcade** offers Precision (reaction), Chain (memory) and Tempo (timing) from the home menu outside combat and PvP. Keys 1–4, D-pad or taps. The server builds the chart, judges lanes against its clock and records completed scores only. No currency, combat power or public rankings. Test sessions can practice. Exiting a round releases input and does not give credit, even after rapid taps. Tempo uses horizontal timing marks when a short window leaves too little vertical space.

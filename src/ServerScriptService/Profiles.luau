@@ -148,7 +148,7 @@ function Profiles.Sanitize(raw)
     end
     if type(raw.settings)=="table" then
         local v=raw.settings.volume
-        if type(v)=="number" and v==v then data.settings.volume=math.clamp(v,0,1) end
+        if type(v)=="number" and math.abs(v)<math.huge then data.settings.volume=math.clamp(v,0,1) end
         data.settings.reducedShake=raw.settings.reducedShake==true
     end
     -- Preserve only the in-memory acquisition binding for legitimate baseline

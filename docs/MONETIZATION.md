@@ -6,7 +6,7 @@
 
 ## Voice Mastery · December 29, 2026
 
-The [Private Dec 14 listing](https://create.roblox.com/dashboard/creations/experiences/10787608691/passes/2134762111/sales) is on sale at 499 Robux with owner approval. Both places still need separate deployment approval. Older versions cannot grant this benefit. In-game checkout remains disabled.
+The [Voice Mastery listing](https://create.roblox.com/dashboard/creations/experiences/10787608691/passes/2134762111/sales) was set to 499 Robux with owner approval. The Dec 14 pair was subsequently deployed privately. December 30 Creator Shop inspection showed all twelve passes listed and both consumable boosts unlisted. In-game checkout remains disabled. See [launch checks](PUBLIC_LAUNCH.md) before any deployment.
 
 Everyone earns full-power Hold at level 50. The pass grants early access and a signature charge and aura that stay exclusive after level 50. Describe only the remaining cosmetic benefit to players who already earned Hold. Keep the free unlock visible before purchase. Never prompt on microphone failure.
 

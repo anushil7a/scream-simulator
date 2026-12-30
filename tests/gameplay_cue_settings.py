@@ -4,7 +4,7 @@ import argparse, subprocess, tempfile
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--negative-controls',action='store_true');p.add_argument('--baseline',action='store_true');args=p.parse_args()
 src=(ROOT/'src/StarterPlayer/StarterPlayerScripts/Client.client.luau').read_text(encoding='utf-8')
-a=src.index('  local function setting(name,')
+a=src.index('  local refreshWhen={}')
 fragment=src[a:src.index('  section("AudioSettings"',a)]
 a=src.index('  setting("GameplayAudio"')
 fragment+=src[a:src.index('  if not Config.ResonanceLayout then',a)]

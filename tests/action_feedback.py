@@ -131,8 +131,27 @@ local function waitFor(text)
  return false
 end
 local n=0;local function check(value,message) assert(value,message);n+=1 end
-local hint='Academy Megaphone ready to buy · MENU → GEAR'
+local hint='Academy Megaphone\n100 coins · Menu → Gear'
 Config.CompactCity=true
+local function record(wins,practice,pvp,level,trainer)
+ update(0,{records={career={trainerWins=wins,pvpWins=pvp}},testSession=practice==true,level=level or 1,training=trainer or 'Rookie'})
+end
+reset();record(7);record(8)
+check(frame()=='','Existing fighter saw first-win invitation')
+reset();record(nil);record(nil);record(1)
+check(frame()=='Resonance Hall · PvP\nMap → Travel → Hall portal' and notifications.active.key=='hallUnlock','First trainer win missed the portal route')
+record(2);notifications:Remove('hallUnlock');record(3)
+check(frame()=='','Hall invitation repeated')
+reset();record(nil);record(1,true);record(nil);record(1,false,1)
+check(frame()=='','Practice, restore or experienced PvP player received an invitation')
+reset();record(1,false,0,24);record(1,false,0,25,'Brawler')
+check(frame()=='Train with Brawler\nMap → Training','Missing Brawler invitation')
+record(1,false,0,60,'Elite')
+check(frame()=='Train with Elite\nMap → Training','New training band did not replace old one')
+Config.ResonanceLayout=true
+reset();record(nil);record(1,false,0,60,'Elite')
+check(frame()=='','City trainer tips leaked into Hall')
+Config.ResonanceLayout=false
 reset();update(130)
 check(frame()=='','Existing wallet was mistaken for freshly earned coins')
 check(academy.starterGearReady==true,'Affordable gear missing on a ready wallet')
@@ -140,6 +159,7 @@ reset();update(80);update(99)
 check(frame()=='' and not academy.starterGearReady,'Hint appeared below the catalog price')
 update(100,{savingAvailable=false},'Level 2')
 check(frame()=='Level 2','Gear hint displaced the level notice')
+check(#notifications.pending==0,'Gear competed for a receipt slot')
 check(shop.Text=='MENU [B]\nGEAR READY','Reward queue delayed the Menu gear cue')
 update(100,nil,'Quest reward')
 local seen={}
@@ -169,7 +189,42 @@ update(130)
 check(frame()=='','Leaving test mode was mistaken for an earning event')
 Config.ResonanceLayout=true
 reset();update(80);update(130)
-check(frame()=='' and not academy.starterGearReady,'City guidance leaked into Resonance Hall')
+check(frame()==hint and not academy.starterGearReady,'Hall needs a gear notice without the city shortcut')
+for _,hall in {true,false} do
+ Config.ResonanceLayout=hall
+ Config.CompactCity=not hall
+ for i,item in ipairs(Config.Gear.Items) do
+  local eligible={level=item.level,gearOwned={}}
+  local previous=Config.Gear.Items[i-1]
+  if previous then
+   eligible.gearOwned[previous.id]=true
+   eligible.megaphoneOwned=previous.id=='Megaphone'
+   eligible.amplifierOwned=previous.id=='MicroSpeaker'
+  end
+  reset();update(item.price-1,eligible);update(item.price,eligible)
+  local expected=item.name..'\n'..item.price..' coins · Menu → Gear'
+  check(frame()==expected and notifications.active.key=='gearReady' and notifications.active.priority<0 and notifications.active.discovery,'Catalog threshold failed '..item.id)
+  check((academy.starterGearReady==true)==(not hall and i==1),'Nonstarter hijacked Menu')
+  if item.level>1 then
+   local low=table.clone(eligible);low.level-=1
+   reset();update(item.price,low);update(item.price,eligible)
+   check(frame()==expected,'Level threshold failed '..item.id)
+  end
+ end
+ reset();update(0,{level=90});update(1800,{level=90},'Boss reward');update(1800,{level=90})
+ check(frame()=='Boss reward' and waitFor('6 upgrades available\nMenu → Gear'),'Large reward did not merge upgrades')
+ update(0,{level=90});update(1800,{level=90})
+ check(frame()=='','Merged upgrades repeated')
+ reset();update(0);update(200,nil,'Reward');update(100,{megaphoneOwned=true})
+ check(not waitFor('2 upgrades available\nMenu → Gear') and frame()=='','Stale merged notice survived spending')
+ reset();update(0);update(100,nil,'Reward');update(200)
+ check(waitFor('2 upgrades available\nMenu → Gear'),'Queued upgrades did not merge')
+ update(200,{amplifierOwned=true})
+ check(frame()=='','Stale merged notice survived stronger gear')
+ reset();update(0);update(1800,{level=90,testSession=true});update(1800,{level=90})
+ check(frame()=='','Test wallet triggered catalog alerts')
+end
+reset();update(0)
 academy.refreshMenuCaption(125,false,false);shop.Size.X.Offset=125
 UIS.PreferredInput=Enum.PreferredInput.Gamepad;inputChanged()
 check(shop.Text=='MENU [Y/△]' and shop.Size.X.Offset==125,'Controller menu binding stayed on keyboard until relayout')
@@ -191,14 +246,18 @@ gear_payload = gear_setup + input_caption_setup + '\nlocal frameHint\nlocal func
 run(gear_payload)
 if '--negative-controls' in sys.argv:
     for before, after, expected in (
-        ('starterGear.lastCoins and starterGear.lastCoins<item.price', 'true', 'Existing wallet was mistaken'),
-        ('and not notifications.active then', 'then', 'Gear hint missing after the real notices drained'),
-        ('   starterGear.pending=nil\n   notifications:Remove("starterGear")', '   notifications:Remove("starterGear")', 'Falling below price left a queued hint'),
-        ('   notifications:Remove("starterGear")', '', 'Buying the item left stale affordability text'),
-        ('not starterGear.shown and starterGear.lastCoins', 'starterGear.lastCoins', 'Repeated crossing replayed'),
-        ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'false', 'Stronger legacy gear advertised a downgrade'),
-        ('ownedGear.bonus>item.bonus and Config.Gear.Owned(data,ownedGear.id)', 'ownedGear.id==data.gearEquipped', 'Stronger legacy gear advertised a downgrade'),
-        ('gearReady=ready==true', 'gearReady=ready==true and not notifications.active', 'Reward queue delayed the Menu gear cue'),
+        ('and starterGear.lastCoins\n    and (starterGear.lastCoins<item.price or starterGear.lastLevel<item.level)', '', 'Existing wallet was mistaken'),
+        ('and not notifications.active then', 'then', 'Gear competed for a receipt slot'),
+        ('starterGear.pending[id]=nil', '-- stale', 'Falling below price left a queued hint'),
+        ('notifications:Remove("gearReady")', '', 'Buying the item left stale affordability text'),
+        ('not starterGear.shown[id] and starterGear.lastCoins', 'starterGear.lastCoins', 'Repeated crossing replayed'),
+        ('item.bonus>strongest', 'true', 'Stronger legacy gear advertised a downgrade'),
+        ('Config.Gear.Owned(data,item.id) then strongest', 'data.gearEquipped==item.id then strongest', 'Stronger legacy gear advertised a downgrade'),
+        ('gearReady=ready end', 'gearReady=ready and not notifications.active end', 'Reward queue delayed the Menu gear cue'),
+        ('or starterGear.lastLevel<item.level', '', 'Level threshold failed'),
+        ('Config.CompactCity or Config.ResonanceLayout', 'Config.CompactCity', 'Catalog threshold failed'),
+        ('and not Config.ResonanceLayout then gearReady', 'then gearReady', 'Hall needs a gear notice'),
+        ('count+=1;one=item', 'count=1;one=item', 'Large reward did not merge upgrades'),
         ('  academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled)', '', 'Reward queue delayed the Menu gear cue'),
         (' academy.refreshMenuCaption(shop.Size.X.Offset,UIS.TouchEnabled,academy.gamepad)', '', 'Controller menu binding stayed on keyboard until relayout'),
         ('narrow and "MENU" or gamepad and "MENU [Y/△]" or touch and "MENU" or "MENU [B]"',

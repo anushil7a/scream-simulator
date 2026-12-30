@@ -1,22 +1,15 @@
 -- Shared sweep geometry. Only the server chooses direction, limits and deadlines.
 local M={}
-function M.Direction(frame,move,intent)
- local right=Vector3.new(frame.RightVector.X,0,frame.RightVector.Z)
- right=right.Magnitude>.01 and right.Unit or Vector3.new(1,0,0)
- local forward=Vector3.new(right.Z,0,-right.X)
- local side,front=0,0
- if intent=="Left" or intent==-1 then side=-1
- elseif intent=="Right" or intent==1 then side=1
- elseif intent=="Forward" then front=1
- elseif intent=="Back" then front=-1
- else
-  -- Unknown/malformed payload cannot supply movement magnitude or world vectors.
-  local x,z=move:Dot(right),move:Dot(forward)
-  if math.abs(z)>.1 and math.abs(z)>=math.abs(x) then front=z<0 and -1 or 1
-  elseif math.abs(x)>.1 then side=x<0 and -1 or 1
-  else side=1 end
+function M.Direction(frame)
+ -- Lock the horizontal heading at server acceptance, even while strafing.
+ local look=frame.LookVector
+ local forward=Vector3.new(look.X,0,look.Z)
+ if forward.Magnitude<.001 then
+  -- A near-vertical root has no reliable horizontal look projection.
+  local right=frame.RightVector
+  forward=Vector3.new(right.Z,0,-right.X)
  end
- return right*side+forward*front,side,front
+ return forward.Unit,0,1
 end
 function M.Step(world,frame,direction,distance,params,humanoid)
  -- Small substeps prevent skipping a narrow edge during a long server heartbeat.

@@ -209,7 +209,7 @@ route_menu=s[s.index('academy.guideMenu=function('):s.index('-- On landscape pho
 map_start=s.index('  title.Text="OVERWORLD"')
 map_start_cards=s[map_start:s.index('  for _,id in ipairs({"training","hall_portal"}) do',map_start)]
 map_end_start=s.index('  if Config.CompactCity~=false then',map_start)
-map_end_cards=s[map_end_start:s.index('  info("OPTIONAL DESTINATIONS',map_end_start)]
+map_end_cards=s[map_end_start:s.index('  info("',map_end_start)]
 travel_button=s[s.index('function academy.worldTravelButton('):s.index('ownClient(function() modal.Visible=false')]
 map_toggle=s[s.index('local function toggleTab('):s.index('local function toggle()',s.index('local function toggleTab('))]
 map_setup=r'''
@@ -515,9 +515,9 @@ health,state=0,"Defeated"
 data.level=9
 check("Returns in 1s")
 mode,compact,distance="Follow the markers",true,42
-check("Follow markers · 42 studs")
+check("Follow markers")
 stepCue="Ahead left"
-check("Ahead left · 42 studs")
+check("Ahead left")
 stepCue=nil
 mode,distance="Arrived",nil
 local formerTraining={kind="place",id="training"}

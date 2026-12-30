@@ -204,11 +204,12 @@ local Menu=(function()
 '''
 audio_checks=r'''
 local gameplay,mic,core={enabled=true},{power=0,ready=true},{}
+local gameplayAudio=gameplay
 buttonFeedback.menu=Menu.new(gameplay,mic,core)
 local adapter=buttonFeedback.menu
 local toggle
 local function setting(name,caption,hint,read,change)
- assert(name=='MenuClicks' and read()=='ON' and hint:find('This visit'))
+ assert(name=='MenuClicks' and read()=='ON' and hint:find('This visit') and hint:find('Follows Game sounds',1,true))
  toggle=change
 end
 __SETTING__

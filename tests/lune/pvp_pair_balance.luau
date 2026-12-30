@@ -138,7 +138,7 @@ local function run(record)
     local tick=evaluate("return function(p,s,r,h,now,dt) local running=stepSprint(s,r,h,now,dt)\n"
         ..between(src,"h.WalkSpeed=now<(s.knockedUntil","h.JumpPower=s.jumpPower")
         ..assert(src:match('p:SetAttribute%("SprintCharge",s.sprintCharge%);p:SetAttribute%("SprintCooldown"[^\n]+')).."\nend")
-    local dodge=evaluate(between(src,"local function dodge(p,sideIntent)","local direction,side,front=").."return true end return dodge")
+    local dodge=evaluate(between(src,"local function dodge(p)","local direction,side,front=").."return true end return dodge")
     local extra=evaluate("return function(p,s,now) "..between(src,'elseif verb=="ExtraJump" then','elseif verb=="Sprint" then')
         :gsub('elseif verb=="ExtraJump" then','').." end")
     local function player(id)

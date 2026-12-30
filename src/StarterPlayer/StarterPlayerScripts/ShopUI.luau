@@ -315,13 +315,13 @@ function Shop.Render(data,ui,action)
  if short then
   local heading=ui.label(hero,"SPECTRUM",UDim2.fromOffset(120,26),UDim2.fromOffset(16,5),19)
   heading.Font=Enum.Font.GothamBlack
-  heroLabel(testing and "Test mode · No purchase" or "Permanent color pass · More ↓",22,84,12,soft)
+  heroLabel(testing and "Test mode · No purchase" or "Permanent color pass",22,84,12,soft)
  else
-  heroLabel(testing and "TEST MODE · NO PURCHASE" or "PERMANENT PASS · BEAM COLOR",18,compact and 6 or 10,12,accent)
+  heroLabel(testing and "TEST MODE · NO PURCHASE" or "PERMANENT PASS",18,compact and 6 or 10,12,accent)
   local heading=heroLabel("SPECTRUM",compact and 28 or 34,compact and 22 or 28,compact and 24 or 28)
   heading.Font=Enum.Font.GothamBlack
-  heroLabel(testing and "Temporary pass effects" or "One pass. Choose your beam hue.",compact and 16 or 21,compact and 50 or 62,compact and 12 or 14)
-  if not compact then heroLabel(testing and "Test changes are not saved." or "Yellow base. Saved colors are kept.",22,83,13,soft) end
+  heroLabel(testing and "Temporary effects" or "Pick your beam color.",compact and 16 or 21,compact and 50 or 62,compact and 12 or 14)
+  if not compact then heroLabel(testing and "Changes won’t save." or "Yellow base. Saved colors are kept.",22,83,13,soft) end
  end
  local beam=ui.frame(hero,"SpectrumBeam",UDim2.new(split and .52 or 1,short and -162 or -48,0,12),
   UDim2.new(split and .48 or 0,short and 146 or 24,0,short and 12 or split and 29 or 117),Color3.new(1,1,1))
@@ -352,17 +352,17 @@ function Shop.Render(data,ui,action)
   table.insert(passes,3,{key="DoubleSpeed",owned=data.doubleSpeedPass,tint=Color3.fromRGB(159,239,143)})
   table.insert(passes,4,{key="EchoBoard",owned=data.echoBoardPass,tint=Color3.fromRGB(93,214,255)})
   table.insert(passes,{key="AuraCollection",owned=data.auraCollectionPass or data.cityGlowPass,tint=Color3.fromRGB(104,234,201),
-   detail="Personal aura styles. Included with City Glow."})
+   detail="Equip auras. Included with City Glow."})
   table.insert(passes,{key="Finishers",owned=data.finishersPass,tint=Color3.fromRGB(255,150,141)})
-  table.insert(passes,{key="Loadouts",owned=data.loadoutsPass,tint=violet,detail="Save four looks with your unlocked styles and colors."})
+  table.insert(passes,{key="Loadouts",owned=data.loadoutsPass,tint=violet,detail="Save four looks with unlocked styles."})
   local shop=data.shop or {}
   local level=Config.VoiceMasteryLevel or 50
   local unlocked=data.level and data.level>=level
-  local benefit=unlocked and ("You already have full-power Hold for free at level "..level..". This pass adds only a signature charge effect and aura.")
-   or ("Full-power Hold in PvP, solo and party PvE, and duels. Free at level "..level.." or early with this pass. Basic solo Hold stays free. Pass-only charge effect and aura.")
+  local benefit=unlocked and ("You unlocked full-power Hold at level "..level..". This pass adds only the charge effect and aura.")
+   or ("Full-power Hold is free at level "..level..". Get it early for PvE, parties, PvP and duels. Basic solo Hold is free. Exclusive charge effect and aura.")
   table.insert(passes,5,{key="VoiceMastery",owned=shop.voiceMasteryPass,tint=Color3.fromRGB(145,226,251),detail=benefit})
   table.insert(passes,{key="DoubleXP",owned=data.doubleXPPass or shop.permanentXP,tint=gold,
-   detail=data.level and data.level>=Config.MaxLevel and "XP stops at max level." or "Permanent 2× base XP. Does not stack with timed XP."})
+   detail=data.level and data.level>=Config.MaxLevel and "XP stops at max level." or "2× base XP. No stacking with timed XP."})
  end
  for index,pass in ipairs(passes) do
   local item=Catalog.Get(pass.key)
@@ -429,9 +429,9 @@ function Shop.Render(data,ui,action)
   local heading=ui.label(c,item.name,UDim2.new(1,narrow and -72 or -244,0,narrow and 42 or 26),UDim2.fromOffset(64,narrow and 6 or 10),narrow and 15 or 18,pass.tint)
   heading.Font=Enum.Font.GothamBlack
   local description=pass.detail or item.description
-  if testing and pass.key=="DoubleSpeed" then description="Test 2× walk and sprint in both worlds."
+  if testing and pass.key=="DoubleSpeed" then description="Test 2× walk and sprint. Off in duels."
   elseif testing and pass.key=="DoubleXP" and (not data.level or data.level<Config.MaxLevel) then description="Test 2× base XP. No timed stacking."
-  elseif testing and pass.key=="Loadouts" then description="Try four presets for this visit." end
+  elseif testing and pass.key=="Loadouts" then description="Try four looks this visit." end
   local detailHeight=mastery and (narrow and 142 or 116) or (narrow and 46 or 42)
   ui.label(c,description,UDim2.new(1,narrow and -28 or -244,0,detailHeight),UDim2.fromOffset(narrow and 14 or 64,narrow and 50 or 36),narrow and ui.preview and 13 or 14,soft)
   purchaseButton(item,c,pass.owned,data,ui,action,narrow and UDim2.new(1,-28,0,44) or UDim2.fromOffset(152,44),
@@ -450,7 +450,7 @@ function Shop.Render(data,ui,action)
   local shop=data.shop or {};local inventory=shop.inventory or {};local ends=shop.ends or {}
   local permanent=key=="XP" and (shop.permanentXP or data.doubleXPPass)
   local blocked=testing or capped or permanent or key=="XP" and shop.canSpendTimedXP==false
-  local detail=capped and "XP stops at max level. Saved boosts stay in your inventory." or permanent and "Timed XP cannot stack. Saved boosts stay in your inventory." or item.description.." Starts automatically on confirmed delivery."
+  local detail=capped and "Max level. You keep your saved boosts." or permanent and "XP boosts don’t stack. You keep saved boosts." or item.description.." Starts automatically on confirmed delivery."
   ui.label(c,detail,UDim2.new(1,-32,0,narrow and 56 or 40),UDim2.fromOffset(16,80),14,soft)
   -- A passive status band separates the live countdown from purchase actions.
   local band=ui.frame(c,"BoostStatus",UDim2.new(1,-32,0,40),UDim2.fromOffset(16,narrow and 148 or 128),ink)
@@ -474,7 +474,7 @@ function Shop.Render(data,ui,action)
    b.AutoButtonColor=ready;b.Interactable=ready;b.Selectable=ready
   end
  end
- local footer=ui.info("New boosts activate automatically on confirmed delivery and stack time, not multiplier. Previously saved boosts remain usable.")
+ local footer=ui.info("Extra boosts add time. The multiplier stays at 2×. You can still use saved boosts.")
  if footer then footer.Name="BoostTerms";footer.LayoutOrder=70;footer.Selectable=true end
  local legacyPasses={
   {key="CityGlow",owned=data.cityGlowPass,tint=gold},
@@ -489,7 +489,7 @@ function Shop.Render(data,ui,action)
  for index,pass in ipairs(legacyPasses) do
   if not pass.owned then continue end
   if not hasCollection then
-   section("OwnedSection",testing and "TEST MODE" or "YOUR COLLECTION",testing and "Temporary effects" or "Previously unlocked cosmetics",gold,80)
+   section("OwnedSection",testing and "TEST MODE" or "YOUR COLLECTION",testing and "Temporary effects" or "Unlocked cosmetics",gold,80)
    hasCollection=true
   end
   local item=Catalog.Get(pass.key)
@@ -510,7 +510,7 @@ function Shop.ColorMixer(data,ui,action)
  local revision=generation
  local c=ui.card(292);c.Name="ColorMixer";stroke(c,violet)
  ui.label(c,"SIGNATURE COLOR",UDim2.new(1,-32,0,28),UDim2.fromOffset(16,12),20,violet)
- ui.label(c,data.spectrumPass and "Choose a hue, then equip it. Saved shades stay unchanged until you move the hue control." or "Preview a hue. Spectrum is required to equip it; yellow is the base color.",UDim2.new(1,-32,0,60),UDim2.fromOffset(16,44),14,soft)
+ ui.label(c,data.spectrumPass and "Pick a color and equip it. Your saved shade stays until you edit it." or "Preview any color. Equip with Spectrum. Yellow is free.",UDim2.new(1,-32,0,60),UDim2.fromOffset(16,44),14,soft)
  -- Preserve a saved custom shade exactly until an explicit hue edit.
  local color=data.customColor and Color3.fromHex(data.customColor) or Config.Auras[data.aura] or Config.Auras.Gold
  local hue=color:ToHSV()

@@ -65,12 +65,12 @@ local function livingRoot(player)
  local character=player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
- if root and humanoid and humanoid.Health>0 then return root end
+ if root and humanoid and humanoid.Health>0 then return root,humanoid end
 end
 
 local function clearTitle(player)
- local plate=titles[player]
- if plate then plate:Destroy();titles[player]=nil end
+ local title=titles[player]
+ if title then title.plate:Destroy();titles[player]=nil end
  removeGroup(premium[player]);premium[player]=nil
 end
 
@@ -113,7 +113,8 @@ local function outline(node,width)
  edge.Color=ink;edge.Thickness=width;edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;edge.Parent=node
 end
 
-local function addTitle(player,head)
+local sweepX=0
+local function addTitle(player,head,root,humanoid)
  local plate=Instance.new("BillboardGui")
  plate.Name="EncorePassTitle";plate.Adornee=head;plate.Size=UDim2.fromOffset(104,34)
  plate.StudsOffsetWorldSpace=Vector3.new(0,1.8,0);plate.MaxDistance=42;plate.AlwaysOnTop=false
@@ -124,7 +125,8 @@ local function addTitle(player,head)
  local corners=Instance.new("UICorner");corners.CornerRadius=UDim.new(0,6);corners.Parent=label
  outline(label,2)
  local shine=Instance.new("UIGradient")
- shine.Name="GoldSweep";shine.Color=sheen;shine.Rotation=24;shine.Parent=label
+ shine.Name="GoldSweep";shine.Color=sheen;shine.Rotation=24
+ shine.Offset=Vector2.new(sweepX,0);shine.Parent=label
  for _,side in {-1,1} do
   for i,height in {12,20,8} do
    local bar=Instance.new("Frame")
@@ -134,7 +136,8 @@ local function addTitle(player,head)
    bar.BorderSizePixel=0;bar.Parent=plate;outline(bar,1)
   end
  end
- plate.Parent=gui;titles[player]=plate
+ plate.Parent=gui
+ titles[player]={plate=plate,shine=shine,root=root,humanoid=humanoid,head=head}
 end
 
 -- A segmented gold diadem stays legible when the viewer opts out of motion.
@@ -505,10 +508,15 @@ local heartbeat=RunService.Heartbeat:Connect(function()
   return
  end
  local premiumCount=0
- for player,plate in pairs(titles) do
-  local root=activePass(player,"EncorePass") and livingRoot(player)
+ -- The roster sweep below discovers replacement parts. Between sweeps use
+ -- the existing rig references so a death, stream-out or revocation still
+ -- clears its title immediately without searching every avatar every frame.
+ for player,title in pairs(titles) do
+  local character,root=player.Character,title.root
   local group=premium[player]
-  if not root or player.Character:FindFirstChild("Head")~=plate.Adornee then clearTitle(player)
+  if not character or root.Parent~=character or title.head.Parent~=character
+   or title.humanoid.Parent~=character or title.humanoid.Health<=0
+   or not activePass(player,"EncorePass") then clearTitle(player)
   elseif group then
    if not viewer or group.root~=root
     or player:GetAttribute("KitVIP")~=true or (viewer.Position-root.Position).Magnitude>34 then
@@ -520,17 +528,25 @@ local heartbeat=RunService.Heartbeat:Connect(function()
  if now>=nextShine and next(titles) then
   local phase=now%4
   local moving=not quiet and phase<1
-  local offset=Vector2.new(moving and (phase*2-1) or (quiet and 0 or 1),0)
-  for _,plate in pairs(titles) do plate.Title.GoldSweep.Offset=offset end
+  local x=moving and (phase*2-1) or (quiet and 0 or 1)
+  if x~=sweepX then
+   sweepX=x
+   local offset=Vector2.new(x,0)
+   for _,title in pairs(titles) do title.shine.Offset=offset end
+  end
   nextShine=now+(moving and 1/30 or .1)
  end
  if now<nextTitleUpdate then return end
  nextTitleUpdate=now+.15
  for _,player in ipairs(Players:GetPlayers()) do
-  local root=activePass(player,"EncorePass") and livingRoot(player)
+  local root,humanoid
+  if activePass(player,"EncorePass") then root,humanoid=livingRoot(player) end
   local head=root and (root.Position-titleViewer.Position).Magnitude<=42 and player.Character:FindFirstChild("Head")
+  local title=titles[player]
   if not head then clearTitle(player)
-  elseif not titles[player] or titles[player].Adornee~=head then clearTitle(player);addTitle(player,head) end
+  elseif not title or title.head~=head or title.root~=root or title.humanoid~=humanoid then
+   clearTitle(player);addTitle(player,head,root,humanoid)
+  end
   if viewer and head and not premium[player] and (player==localPlayer or premiumCount<3)
     and player:GetAttribute("KitVIP")==true
     and (viewer.Position-root.Position).Magnitude<=32 then

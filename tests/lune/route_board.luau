@@ -67,9 +67,11 @@ local function signal()
  function self:Connect(fn) self.call=fn;return {Disconnect=function() self.call=nil end} end
  return self
 end
+local region
 local function object(parent,id,text,size,position)
  local obj={Parent=parent,Name=id,Text=text,Size=size,Position=position,Visible=true,SelectionGained=signal(),Destroying=signal()}
  signals[id]=obj
+ if id=="Label" and parent.Name=="Destination" and not region then region=obj end
  function obj:Destroy() self.Parent=nil;if self.Destroying.call then self.Destroying.call() end end
  return obj
 end
@@ -108,9 +110,26 @@ for _,size in {{260,484},{294,540},{320,580},{610,220},{470,160},{770,425},{792,
  local jump=ui.button(travel,"WorldTravel","",nil,nil,function()travelled+=1 end)
  function travel:FindFirstChild()return jump end
  data.level=1;api.routeBrowse=nil
+ region=nil
  local view=map.Draw(api,data,city,ui,L,travel)
  assert(signals.RouteRow_training and not jump.Visible and not signals.MasteryBook.Visible)
  local batches=map.Groups(api,data,100)
+ if region then
+  local item
+  for _,candidate in ipairs(batches[api.routeBrowse.group]) do
+   if candidate.id==api.routeBrowse.id then item=candidate end
+  end
+  local base=string.upper(item.group)
+  assert(region.Text==base)
+  local root={Position=item.position}
+  ui.player.Character={FindFirstChild=function()return root end}
+  view.refreshRoute()
+  assert(region.Text==base.."  ·  Nearby","Missing near cue")
+  root.Position+=rb.Vector3.new(250,0,0)
+  view.refreshRoute()
+  assert(region.Text==base,"Proximity stale or raw distance exposed")
+  ui.player.Character=nil
+ end
  if not staged then
   assert(not signals.RouteFilter_Survey and #batches.Survey==0,"Unstaged world advertised surveys")
  else

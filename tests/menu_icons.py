@@ -198,15 +198,20 @@ print('PASS '..n..' Hall tab registration and reflow checks')
 '''
 AUDIO_SETUP=r'''
 local p={GetAttribute=function()return nil end}
-local volume, nextVolume, help
 local data={settings={volume=.55}}
+do
+local time,queued,refreshed=0,{},0
+local task={delay=function(seconds,f)table.insert(queued,{at=time+seconds,run=f})end}
+local os={clock=function()return time end}
+local selected,modal,render="Settings",{Visible=true},function()refreshed+=1 end
+local volume, nextVolume, help
 local action={FireServer=function(_,name,payload)
  check(name=="SetSettings","City audio action changed");nextVolume=payload.volume
 end}
 local function setting(name,caption,hint,read,callback)
  check(name=="Volume" and caption=="City audio","Unexpected control in City audio section")
  help=hint
- volume={text=read(),callback=callback}
+ volume={text=read(),callback=callback,read=read}
 end
 '''
 AUDIO_CHECKS=r'''
@@ -216,8 +221,19 @@ else
  check(volume and volume.text=="55%" and help=="Breeze, pier and fountain","City lost its audio control")
  volume.callback()
  check(math.abs(nextVolume-.8)<.00001,"City volume did not update")
+ time=.08;volume.callback()
+ check(nextVolume==1 and volume.read()=="100%","Rapid second volume click used stale data")
+ data.settings.volume=.8
+ time=.12;volume.callback()
+ check(nextVolume==0 and volume.read()=="0%","Earlier echo overwrote newer volume choice")
+ check(#queued==1,"Volume click spawned an unbounded timer")
+ time=queued[1].at;queued[1].run()
+ check(#queued==2 and refreshed==0,"Volume expired before the final click settled")
+ time=queued[2].at+.01;queued[2].run()
+ check(refreshed==1 and volume.read()=="80%","Rejected volume did not recover")
 end
 print("PASS world-specific City Audio control")
+end
 '''
 RULES_SETUP=r'''
 local title,subtitle={},{}
@@ -248,9 +264,9 @@ for _,rehearsal in ipairs({false,true})do
  end
  check(title.Text==(rehearsal and "DUELS & TRAVEL" or "RESONANCE HALL"),"Hall menu title did not match travel availability")
  check(#cards==1 and combat and portal,"Hall Rules need a single combat and travel card")
- check(combat:find("safe apron",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
+ check(combat:find("past the cyan line",1,true) and combat:find("spawn shield",1,true),"Hall Rules lack combat guidance")
  if rehearsal then check(portal:find("Rookie Training",1,true),"Missing solo training landmark") end
- check(portal:find("cyan",1,true),"Hall Rules lost portal guidance")
+ check(portal:lower():find("cyan",1,true),"Hall Rules lost portal guidance")
  check((live~=nil)==rehearsal,"Hall travel button in wrong mode")
  check(portal:find(rehearsal and "OVERWORLD" or "TRAINING LANDING",1,true),"Hall Rules misnamed the destination")
  check((portal:find("stays in the Hall",1,true)~=nil)==rehearsal,"Hall Rules describe the wrong travel mode")
@@ -291,6 +307,10 @@ live.callback()
 check(#commands==1 and commands[1][1]=="join" and not commands[1][2],"Initial match request")
 data.hallCard={phase="offer",token=42,opponent="Partner"}
 renderRules()
+local offer=table.concat(cards," ")
+local _,mentions=offer:gsub("Both players","")
+check(mentions==1,"Show duel consent guidance once")
+check(offer:find("Best of 3",1,true) and offer:find("60s rounds",1,true) and offer:find("No boosts or rewards",1,true),"Duel rules missing")
 local ready=tab.NextSelectionDown.NextSelectionDown
 check(ready.Name=="AcceptDuel" and ready.NextSelectionDown==live and live.Name=="LeaveDuel","Duel consent focus")
 ready.callback()
@@ -300,6 +320,7 @@ ready.callback()
 check(#commands==2,"Stale consent reached server")
 renderRules()
 check(tab.NextSelectionDown.NextSelectionDown==live and live.Name=="LeaveDuel","Active duel lacks exit")
+check(not table.concat(cards," "):find("Both players",1,true),"Active duel kept pre-match instructions")
 live.callback()
 check(#commands==3 and commands[3][1]=="leave" and commands[3][2]==43,"Duel exit token")
 data.hallCard=nil;academy.compactMenu=true;academy.homeButton={}
@@ -395,8 +416,8 @@ if __name__=='__main__':
    ('behind spawn','nearby','Missing combat gate or obsolete channel text'),
    ('unlock 10s after combat','unlock 5s after combat','Missing combat gate or obsolete channel text'),
    ('Rookie Training sign','marker','Missing solo training landmark'),
-   ('Fight past the safe apron once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
-   ('or " This preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
+   ('PvP past the cyan line once your spawn shield ends.','Fight on the floor.','Hall Rules lack combat guidance'),
+   ('or " Preview stays in the Hall."','or "Go now."','Hall Rules describe the wrong travel mode'),
    ('academy.worldTravelButton(button,tabs.Quests)', 'nil', 'Hall travel button in wrong mode'),
    ('tab.NextSelectionDown=control','tab.NextSelectionDown=nil','Rules direction misses travel'),
    ('control.NextSelectionUp=tab','control.NextSelectionUp=nil','Rules direction misses travel'),

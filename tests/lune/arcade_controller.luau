@@ -28,8 +28,9 @@ function actions:BindActionAtPriority(key,fn,touch,priority,...)
  self.fn=fn;self.key=key
 end
 function actions:UnbindAction(key)assert(self.fn and self.key==key);self.fn=nil end
-local lobby={Show=function(self,_,msg)self.msg=msg end,Hide=function()end,
- Focus=function()return "first" end,Results=function(self,mode,result)self.result=result;self.mode=mode end,
+local lobby={Show=function(self,data,msg)self.msg=msg;self.data=data end,Hide=function()end,
+ Focus=function()return "first" end,Results=function(self,mode,result,_,data)self.result=result;self.mode=mode;self.data=data end,
+ UpdateStatus=function(self,result,data)assert(result==self.result);self.data=data end,
  Destroy=function(self)self.destroyed=true end}
 local board={Step=function()end,Judge=function(self,l,v)self.judge=v end,Press=function(self,l)self.press=l end,
  Destroy=function(self)self.active=false end}
@@ -44,8 +45,11 @@ local env={Enum=rb.Enum,game={GetService=child,Players={},UserInputService=input
 local Arcade=luau.load(fs.readFile("src/StarterPlayer/StarterPlayerScripts/Arcade.luau"),{environment=env})()
 local a=Arcade.new({Visible=true},storage.ScreamRemotes)
 local receive=wire.OnClientEvent
-a:Open({})
+a:Open({savingAvailable=true})
 assert(a:Focus()=="first" and not a:Back())
+gui.SelectedObject="third"
+a:Sync({savingAvailable=true,savingDelayed=true})
+assert(lobby.data.savingDelayed and gui.SelectedObject=="third","Save warning lost or reset menu focus")
 local function request(id)
  lobby.choose("precision")
  assert(wire.last[1]=="Start" and wire.last[2]=="precision")
@@ -75,18 +79,34 @@ receive:fire("Progress",{id=1,index=9})
 assert(a.match.index==1)
 receive:fire("Progress",{id=2,index=2,score=100,judged=1,verdict="perfect"})
 assert(a.match.score==100 and board.judge=="perfect")
+a:Sync({savingAvailable=false})
+assert(a:Playing() and board.active,"Lost save permission cancelled the game")
 receive:fire("Finish",{id=2,index=17,score=200,newBest=true})
 now+=.4
 run.RenderStepped:fire()
 assert(lobby.result.score==200 and lobby.result.previousBest==10 and audio.last=="record")
+assert(lobby.data and lobby.data.savingAvailable==false,"Result ignored mid-round save failure")
 assert(not actions.fn and not board.active and not run.RenderStepped.fn and not a:Playing())
+gui.SelectedObject="modes"
+a:Sync({savingAvailable=true,savingDelayed=true})
+assert(lobby.data.savingDelayed and gui.SelectedObject=="modes","Visible result missed save retry or reset focus")
+a:Sync({savingAvailable=true})
+assert(not lobby.data.savingDelayed and gui.SelectedObject=="modes","Stale retry warning")
 receive:fire("Start",request(3))
 input.WindowFocusReleased:fire()
 assert(not actions.fn and wire.last[1]=="Quit" and wire.last[2]==3)
 request(4);timeout()
 assert(lobby.msg:find("No response"))
 receive:fire("Start",request(5))
+receive:fire("Finish",{id=5,index=17,score=300,newBest=true})
+a:Sync({savingAvailable=false})
+audio.last=nil
+gui.MenuOpened:fire()
+assert(lobby.result.score==300 and lobby.data.savingAvailable==false and not actions.fn and not audio.last,
+ "A system menu interrupted an already confirmed result")
+assert(a:Back(),"Missing results after system menu")
+receive:fire("Start",request(6))
 a:Destroy();a:Destroy()
 assert(not receive.fn and not gui.MenuOpened.fn and not input.WindowFocusReleased.fn and not actions.fn)
-assert(board.active==false and audio.destroyed and lobby.destroyed and wire.last[2]==5)
-print("PASS arcade controller, delayed start, lane keys, results, timeout, replay and teardown")
+assert(board.active==false and audio.destroyed and lobby.destroyed and wire.last[2]==6)
+print("PASS arcade controller, lane keys, save transitions, focus, interruption, timeout, replay and teardown")

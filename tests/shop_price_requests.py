@@ -46,7 +46,7 @@ checks=r'''
 local unconfigured=HISTORICAL and 'COMING SOON' or 'UNAVAILABLE'
 for _,narrow in ipairs({false,true})do
  local rendered=fixture();for i=1,120 do rendered.render(narrow)end
- check(rendered.labels['Yellow base. Saved colors are kept.'] and rendered.labels['One pass. Choose your beam hue.'],'Spectrum concise copy missing')
+ check(rendered.labels['Yellow base. Saved colors are kept.'] and rendered.labels['Pick your beam color.'],'Spectrum concise copy missing')
  check(not rendered.labels['Unlock the hue picker. Yellow is the base color; saved colors are kept.'],'Repeated hue instruction retained')
  check(#rendered.jobs==4 and #rendered.stats().views==4,'Full Render did not bound four product views/calls')
  rendered.shop.Clear();check(#rendered.stats().views==0,'Full Render clear retained views')

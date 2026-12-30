@@ -513,12 +513,12 @@ local trainingModule=shared:WaitForChild("TrainingRules")
 if destroyed then return end
 local TrainingRules=require(trainingModule)
 if destroyed then return end
-local function trainingPose(model,poses,now)
- local windupEnds=model:GetAttribute("TrainingWindupEnds")
+local function trainingPose(model,poses,now,practice)
+ local windupEnds=if practice then practice:GetAttribute("PracticeWindupEnds") else model:GetAttribute("TrainingWindupEnds")
  if type(windupEnds)=="number" and now>=windupEnds-TrainingRules.Windup and now<windupEnds+.25 then
   return poses.guard,poses.windup,ease(1-(windupEnds-now)/TrainingRules.Windup)
  end
- local releasedAt=model:GetAttribute("TrainingReleaseAt")
+ local releasedAt=if practice then practice:GetAttribute("PracticeReleaseAt") else model:GetAttribute("TrainingReleaseAt")
  if type(releasedAt)=="number" and now>=releasedAt then
   local age=now-releasedAt
   if age<.09 then return poses.windup,poses.release,ease(age/.09) end
@@ -701,9 +701,12 @@ table.insert(connections,Run.PreSimulation:Connect(function(dt)
   local guardPulse=if quiet or not tier then 0 else math.sin(now*2.5+animationSeed)
   local routine=model:GetAttribute("PracticeRoutine") or "Miss"
   local from,to,weight
-  if closeIdle and alive and not seated and role=="Fighter" then
+  local localCharacter=tier and viewer and viewer.Character
+  local practice=localCharacter and localCharacter:GetAttribute("PracticeTrainer")==model.Name
+   and (localCharacter:GetAttribute("PracticeWindupEnds") or now-(localCharacter:GetAttribute("PracticeReleaseAt") or -1)<.38)
+  if (closeIdle or practice) and alive and not seated and role=="Fighter" then
    local poses=trainerPoses[tier]
-   if poses then from,to,weight=trainingPose(model,poses,now) end
+   if poses then from,to,weight=trainingPose(model,poses,now,practice and localCharacter) end
   end
   rig.rootJoint=rig.rootJoint and rig.rootJoint.Parent and rig.rootJoint or torso:FindFirstChild("RootJoint")
   if rig.rootJoint then

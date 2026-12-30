@@ -62,13 +62,13 @@ check(#Config.Quests==10,'Unexpected quest catalog size')
 local dash=Config.GetQuest('sprint')
 local start=realGuide.Step(dash,0)
 check(start=='Use Start 25s dash on the west promenade'
- and dash.description:find(start,1,true)==1,'Compact Boardwalk Dash still pointed away from the start')
+ and dash.description:find('west promenade',1,true) and dash.description:find('25 seconds',1,true),'Compact Boardwalk Dash still pointed away from the start')
 check(realGuide.Step(dash,0,false,true)=='Run east along the promenade!',
  'Running dash lost its finish direction')
 check(realGuide.Step({id='sprint',goal=1},0)=='Start beside the lifeguard tower',
  'Legacy dash guide lost the fallback landmark')
 local crowd=Config.GetQuest('crowd').description
-check(crowd:find('3 different NPCs',1,true) and crowd:find('residents or training fighters',1,true) and crowd:find('during one beam',1,true) and crowd:find('do not need to be hit at the same instant',1,true),'Crowd copy lost distinct-target/non-simultaneous clarification')
+check(crowd:find('3 different',1,true) and crowd:find('residents or training fighters',1,true) and crowd:find('in one beam',1,true) and crowd:find('Successive hits count',1,true),'Crowd copy lost distinct-target/non-simultaneous clarification')
 for _,row in ipairs({{'crowd','Hit 3 different NPCs during one beam'},{'arena_assist','Assist an equal/higher-level player KO'}})do
  local q=Config.GetQuest(row[1]);check(realGuide.Step(q,0)==row[2],'Quest guide objective mismatch')
  check(realGuide.Step(q,q.goal):find('claim in Quests',1,true)~=nil,'Completed quest guide missing claim')

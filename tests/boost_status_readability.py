@@ -142,7 +142,7 @@ local function buttonsByName(buttons)
  return index
 end
 local function trace(old,current)
- check(old.info==current.info,'Unrelated shop footer changed')
+ check(#current.info<#old.info and current.info:find('add time',1,true) and current.info:find('stays at 2×',1,true) and current.info:find('use saved boosts',1,true),'Missing stacking or saved boost details')
  check(old.sent==current.sent and equal(actionCounts(old.actions),actionCounts(current.actions)),'Purchase/activation behavior diverged from baseline')
  check(#old.jobs==#current.jobs and old.stats().flight==current.stats().flight and #old.stats().views==#current.stats().views,'Price API/cache behavior changed')
  local function requests(jobs)

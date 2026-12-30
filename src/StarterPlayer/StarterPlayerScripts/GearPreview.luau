@@ -20,7 +20,7 @@ local function describe(self,multiplier,stance)
  local total=math.floor(dps*self.rules.MaxDuration+1e-7)
  local cap=stats.power>=1
  local power=cap and "100% CAP" or string.format("%d%%",percent(stats.power))
- return {power=power,cap=cap,total=total,stat=string.format("%.1f DPS · %.2f studs",dps,stats.range)}
+ return {power=power,cap=cap,total=total,range=stats.range,stat=string.format("%.1f DPS",dps)}
 end
 
 local function set(label,text)
@@ -41,7 +41,8 @@ local function paint(self,row)
  set(row.now,"NOW"..join..before.power)
  set(row.stats,before.stat)
  set(row.result,row.caption..join..after.power)
- set(row.estimate,after.stat)
+ local reach=if after.range>before.range then " · Farther" elseif after.range<before.range then " · Shorter" else ""
+ set(row.estimate,after.stat..reach)
 end
 
 function Preview:Begin(level,multiplier,stance)
@@ -67,7 +68,7 @@ end
 local function drawTargets(self)
  local demo=self.demo
  local far=self.far
- demo.toggle.Text=far and "FAR TARGET   ›   Try a group" or "NEAR GROUP   ›   Try one far away"
+ demo.toggle.Text=far and "Try a group" or "Try a distant target"
  local base,wide=demo.lines[1].stats,demo.lines[3].stats
  -- The outer pair straddle the Standard core. Stagger their depth to
  -- avoid overlapping bodies. The distant target needs Focus's extra reach.
@@ -91,8 +92,8 @@ local function drawTargets(self)
   local dps=self.rules.ContactDps(stats.maxDps,stats.power)
   if line.name~="Standard" and count>1 then dps/=count end
   local result=if count==0 then "Miss" else string.format("%d × %g DPS",count,math.floor(dps*10+.5)/10)
-  local detail=demo.wide and string.format("  ·  %.2f wide",stats.width) or ""
-  line.caption.Text=string.format("%g studs%s  ·  %s",math.floor(stats.range*100+.5)/100,detail,result)
+  local shape=line.name=="Focus" and "Long & narrow" or line.name=="Sweep" and "Short & wide" or "Balanced"
+  line.caption.Text=shape.."  ·  "..result
  end
 end
 
@@ -101,7 +102,7 @@ function Preview:Stances(card,button,label,action,narrow,width)
  tile.Name="StanceLab";tile.BackgroundColor3=Color3.fromRGB(14,32,58)
  local title=label(tile,"PvE STANCES   ·   Full power",UDim2.new(1,-24,0,28),UDim2.fromOffset(12,3),14,Color3.fromRGB(255,216,121))
  title.Font=Enum.Font.GothamBold
- local demo={tile=tile,lines={},wide=(width or 320)>=480}
+ local demo={tile=tile,lines={}}
  self.demo=demo
  local units=self.combat
  for _,name in ipairs({"Standard","Focus","Sweep"}) do

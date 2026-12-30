@@ -1,4 +1,4 @@
-# Scream Simulator — microphone city redesign
+# Scream Evolution
 
 **[Restore on another PC](rehearsal/README.md)** · [Original sound bank](assets/audio/sound-bank/README.md) · [Release handoff](docs/RELEASE_HANDOFF.md)
 

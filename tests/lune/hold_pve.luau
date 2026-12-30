@@ -404,3 +404,25 @@ local voiceDamage=100-boss.health
 assert(voiceDamage==Combat.Stats(1,1).maxDps*Attack.MaxDuration,"Voice cast lost its closing tick")
 totals(prior.casts+2,prior.connects+1,prior.damage+voiceDamage,math.max(prior.best,voiceDamage))
 print("PASS real PlayerRecords through Bootstrap accepted Hold and voice, full miss, closing tick, overkill, rejection, cancellation, duel and Test isolation (synthetic)")
+
+-- A full-power, non-microphone training cast must also arm retaliation.
+-- Cover both the earned and the paid grants outside the test sandbox.
+rooms.List=function()return {}end
+for _,level in {1,50} do
+ owns=level==1
+ s.data.level=level;s.micReady=false;s.voiceEligibility=false;s.holdTrainerUntil=nil
+ local trainer=bot(3,rules.Tiers[3])
+ trainer.health=420;trainer.maxHealth=420
+ world.Bots={trainer}
+ t+=6
+ request("HoldBegin")
+ assert(s.sustained.intent.voiceMastery and not s.testBaseline)
+ for i=1,4 do
+  t+=.125
+  dispatch(p,"HoldPulse",{sequence=seq,sample=i,aim=aim,power=0})
+  run(p,s,t)
+ end
+ assert(trainer.health<420 and trainer.trainingTarget==p and s.holdTrainerUntil>t and not s.micReady)
+ stop()
+end
+print("PASS paid and earned Voice Mastery arm trainer retaliation without mic or Test Tools (synthetic)")

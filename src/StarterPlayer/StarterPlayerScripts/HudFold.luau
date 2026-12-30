@@ -33,10 +33,11 @@ function Fold.Objective(data,config,academy,trackedText)
   return string.format("%s   %d/%d%s",names[q.id] or "Quest",progress and progress.progress or 0,q.goal,clock)
  end
  if showRoute then
-  local status,distance,_,step=academy.guide:GetStatus(true)
+  local status,_,bearing,step=academy.guide:GetStatus(true)
   if status=="Arrived" then return "Guide · Arrived" end
   if status=="Route unavailable" then return step or "Route unavailable" end
-  return (step or "Guide")..(distance and " · "..math.floor(distance).." studs" or "")
+  if status=="Follow the markers" then return step or (bearing and "Guide · "..bearing) or "Follow markers" end
+  return status~="" and status or "Guide"
  end
  if academy.hideQuestHUD or data.inWarZone or not trackedText or trackedText=="" then return nil end
  if academy.idleOffer=="retry" then return "Retry Nick" end

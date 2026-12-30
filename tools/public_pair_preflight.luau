@@ -1,5 +1,5 @@
 -- From the checkout in the kit shell, review a trusted local pair with:
--- lune run tools/public_pair_preflight.luau build/publish-check/isolated-test-c00620abf812 --daily=on --checkout=off
+-- lune run tools/public_pair_preflight.luau build/publish-check/public-candidate-<hash> --daily=on --checkout=off
 -- Options describe advertised features only. They never change either place.
 -- Exit 1 means blocked, exit 2 means invalid inputs. No publication path.
 local process = require("@lune/process")

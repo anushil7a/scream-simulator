@@ -448,35 +448,28 @@ local function boardMotion(board,yaw,speed,quiet,dt,warp)
  board.pitch+=((speed-board.speed)-board.pitch)*spring
  board.counter+=(board.bank-board.counter)*(1-math.exp(-dt*8))
 end
--- Riding is a server decision. A jump dismount can visually carry the deck
--- through one short arc, but never grants movement, airtime or immunity.
+-- Jump and landing poses follow the server ride flag. Only dismount fades the deck.
 local function boardActive(rig,player,grounded,quiet,now,ends)
  local board=rig.board
  local mounted=player:GetAttribute("EchoBoardRiding")==true
  if not mounted and not board then return false end
  if now<ends or rig.root.Anchored or player:GetAttribute("TestFlight") or player:GetAttribute("SustainedActive")
   or (player:GetAttribute("CaptureStarted") or 0)>0 or (rig.beamUntil or 0)>now then return false end
- if not board then return mounted and (grounded or player~=Players.LocalPlayer) end
- if board.previous and (rig.root.Position-board.previous).Magnitude>24 then return mounted and grounded end
+ if not board then return mounted end
+ if board.previous and (rig.root.Position-board.previous).Magnitude>24 then return mounted end
  if quiet or board.quiet then
   board.airAt=nil;board.landedAt=nil;board.exitAt=nil
-  return mounted and (grounded or player~=Players.LocalPlayer)
+  return mounted
  end
- local vertical=rig.root.AssemblyLinearVelocity.Y
- if not grounded and not board.airAt and vertical>8 and not board.landedAt then
-  board.airAt=now;board.exitAt=nil
-  board.airSide=board.bank<-.08 and -1 or 1
- end
- if board.airAt then
-  local age=now-board.airAt
-  if age>.68 then return false end
-  if grounded and age<=.55 then
-   board.airAt=nil;board.landedAt=now;board.exitAt=now+.09
-  else return true end
- end
- if mounted and not board.landedAt then board.exitAt=nil;return true end
- if mounted and board.landedAt and now-board.landedAt>.26 then
-  board.landedAt=nil;board.exitAt=nil;return true
+ if mounted then
+  board.exitAt=nil
+  if not grounded and not board.airAt and rig.root.AssemblyLinearVelocity.Y>8 then
+   board.airAt=now;board.landedAt=nil
+   board.airSide=board.bank<-.08 and -1 or 1
+  elseif grounded and board.airAt then
+   board.airAt=nil;board.landedAt=now
+  end
+  return true
  end
  board.exitAt=board.exitAt or now
  return now-board.exitAt<.18
@@ -526,7 +519,7 @@ local function ride(rig,pose,quiet,equipped,body,phase,dt)
  local mount=quiet and 1 or ease(age/.21)
  local pop=quiet and 0 or math.sin(math.pi*math.min(1,age/.235))
  local air=board.airAt and phase-board.airAt or 0
- local exit=board.exitAt and ease((phase-board.exitAt)/.18) or ease((air-.48)/.20)
+ local exit=board.exitAt and ease((phase-board.exitAt)/.18) or 0
  local weight=mount*(1-exit)
  -- Plant the feet before the deck materializes; release the shoulders
  -- first on the way out. The same 22 pieces stay pooled throughout.

@@ -236,7 +236,7 @@ for _,small in ipairs({false,true})do
    check(count==#Config.Gear.Items+1 and buttons.BaseColor and buttons.Megaphone and buttons.MicroSpeaker,'Free palette cards remain')
    check(buttons.BaseColor.Text==((aura=='Gold' and not custom) and 'EQUIPPED' or 'USE YELLOW'),'Base selection status incorrect')
    check(d.aura==aura and d.customColor=='123456' and d.useCustomColor==custom,'Style render mutated saved selection')
-   local legacy=false;for _,text in ipairs(infoTexts)do if string.find(text,'Your saved',1,true)then legacy=true end end
+   local legacy=false;for _,text in ipairs(infoTexts)do if string.find(text,'permanently replaces '..aura,1,true)then legacy=true end end
    check(legacy==(aura~='Gold' and not custom),'Legacy current selection notice incorrect')
    buttons.BaseColor.call();check(#actions==1 and actions[1][1]=='SetAura' and actions[1][2]=='Gold','Base card selects wrong aura')
   end
@@ -260,19 +260,19 @@ for _,width in ipairs({390,705,1280}) do
  end
  local join=narrow and '\n' or ' · '
  check(first:find('50% DEMO',1,true) and first:find('+1 dmg / 4s',1,true)
-  and first:find('NOW'..join..'50%\n10.9 DPS · 21.00 studs\nWITH'..join..'53%\n11.1 DPS · 21.54 studs',1,true),'Starter gear preview did not reflect actual range and damage')
- check(table.concat(infoTexts,'\n'):find('after your voice starts the attack',1,true),'Preview implies that gear can start the beam')
+  and first:find('NOW'..join..'50%\n10.9 DPS\nWITH'..join..'53%\n11.1 DPS · Farther',1,true),'Starter gear preview did not reflect actual range and damage')
+ check(table.concat(infoTexts,'\n'):find('boosts active beams up to 100%',1,true),'Preview implies that gear can start the beam')
  check(not preview('MosaicMic'):find('DPS',1,true),'Locked gear previewed unreachable stats')
  renderStyle({level=1,coins=80,aura='Gold',megaphoneOwned=true,megaphoneEquipped=true})
  local nextItem=preview('MicroSpeaker')
- check(nextItem:find('NOW'..join..'53%\n11.1 DPS · 21.54 studs\nWITH'..join..'56%\n11.4 DPS · 22.08 studs',1,true)
+ check(nextItem:find('NOW'..join..'53%\n11.1 DPS\nWITH'..join..'56%\n11.4 DPS · Farther',1,true)
   and not nextItem:find('10.9 DPS',1,true),'Upgrade did not compare equipped gear to the new item')
  local remove=preview('Megaphone')
- check(remove:find('NOW'..join..'53%\n11.1 DPS · 21.54 studs\nWITHOUT'..join..'50%\n10.9 DPS · 21.00 studs',1,true)
+ check(remove:find('NOW'..join..'53%\n11.1 DPS\nWITHOUT'..join..'50%\n10.9 DPS · Shorter',1,true)
   and remove:find('-1 dmg / 4s',1,true),'Removal did not preview unmodified stats')
  renderStyle({level=15,coins=0,aura='Gold',gearOwned={MosaicMic=true},gearEquipped='MosaicMic',amplifierOwned=true})
  local weaker=preview('MicroSpeaker')
- check(weaker:find('NOW'..join..'59%\n15.7 DPS · 25.26 studs\nLOWER'..join..'56%\n15.3 DPS · 24.66 studs',1,true),'Weaker item hid a reduction')
+ check(weaker:find('NOW'..join..'59%\n15.7 DPS\nLOWER'..join..'56%\n15.3 DPS · Shorter',1,true),'Weaker item hid a reduction')
  renderStyle({level=1,coins=100,aura='Gold'})
  local view=academy.gearPreview
  local old=buttons.Megaphone

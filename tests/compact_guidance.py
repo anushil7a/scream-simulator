@@ -72,18 +72,18 @@ check(#Config.Quests==10 and #old.Quests==10,'Quest count changed')
 -- Map10 deliberately changes directions and warns about Garden PvP. Keep
 -- exact copy checks for these variants and parity for every other objective.
 local descriptions={
- sprint="Use Start 25s dash on the west promenade and follow the promenade east to the finish in 25 seconds.",
- beach="Collect 6 washed-up bottles on the beach. Use the interaction prompt beside each bottle. Watch for PvP on the marked lower Garden terraces on the way.",
+ sprint="Race east from the west promenade. Finish in 25 seconds.",
+ beach="Collect 6 bottles on the beach. Watch for PvP on the lower Garden terraces.",
  dodge="Dodge 3 enemy beams in a PvP zone.",
- arena="Knock out a player whose level is at least yours in a PvP zone.",
- arena_assist="Help knock out an equal- or higher-level player in a PvP zone. Deal at least 10% of their max HP without landing the final hit. Credit expires after 25 seconds without a hit. Repeat opponents may not count.",
+ arena="KO a player at or above your level in a PvP zone.",
+ arena_assist="Assist a KO against your level or higher in a PvP zone. Deal 10%+ of max HP without the final hit. Credit expires after 25 seconds without a hit. Repeats may not count.",
 }
 local legacyDescriptions={
  sprint="Start beside the lifeguard tower and follow the promenade east to the finish in 25 seconds.",
- beach="Collect 6 washed-up bottles on the beach. Use the interaction prompt beside each bottle.",
+ beach="Collect 6 bottles on the beach.",
  dodge="Dodge 3 enemy beams in the central arena.",
- arena="Knock out a player whose level is at least yours in the central arena.",
- arena_assist="Help knock out an equal- or higher-level player in the arena. Deal at least 10% of their max HP without landing the final hit. Credit expires after 25 seconds without a hit. Repeat opponents may not count.",
+ arena="KO a player at or above your level in the central arena.",
+ arena_assist="Assist a KO against your level or higher in the arena. Deal 10%+ of max HP without the final hit. Credit expires after 25 seconds without a hit. Repeats may not count.",
 }
 for id,text in pairs(legacyDescriptions)do check(old.GetQuest(id).description==text,'Legacy directions changed:'..id)end
 for _,q in ipairs(Config.Quests) do

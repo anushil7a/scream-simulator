@@ -16,7 +16,7 @@ local function has(source, token)
     return source:find(token, 1, true) ~= nil
 end
 
-local function inspect(world, role, advertised, issue)
+local function inspect(world, role, advertised, issue, public)
     local hall = role == "Hall"
     local peer = hall and "Overworld" or "Hall"
     local route = "universe=" .. universe .. ",source=" .. targets[role] .. ",destination=" .. targets[peer]
@@ -77,11 +77,17 @@ local function inspect(world, role, advertised, issue)
     if storage and storage:GetAttribute("EarlyTesterCode") ~= nil then issue("TESTER_CODE_PRESENT") end
     -- developer_access_preflight.py pins the current owner-only private policy.
     -- A source change is a review event, never automatic proof of safe access.
-    if serde.hash("sha256",access) ~= "872e833692c3b7063cbeb624ede03d6743a4ef2042a8028d0981e2ce4872e1da" then
+    local policy = if public then "f75155c6278093e9f0fa8a6a9bf9e95f093e7e1df4f8d3442a924ba14ae676d0"
+        else "872e833692c3b7063cbeb624ede03d6743a4ef2042a8028d0981e2ce4872e1da"
+    if serde.hash("sha256",access) ~= policy then
         issue("TESTER_ACCESS_UNVERIFIED")
     end
     if has(markerText(access), "WORLD_PAIR_OWNER_TOOLS = true") then issue("OWNER_TEST_TOOLS_REVIEW") end
-    if has(markerText(source("Entitlements")), "return game.GameId==" .. universe) and has(bootstrap, '"TestPasses"') then
+    local entitlements = markerText(source("Entitlements"))
+    if public and not has(entitlements, "function Entitlements.CanTestPasses() return false end") then
+        issue("PASS_TRIAL_NOT_DISABLED")
+    end
+    if has(entitlements, "return game.GameId==" .. universe) and has(bootstrap, '"TestPasses"') then
         issue("OWNER_PASS_TRIAL_REVIEW")
     end
     local commerce = markerText(source("Commerce"))
@@ -97,12 +103,17 @@ local function inspect(world, role, advertised, issue)
     local wired = claim and claim:IsA("ModuleScript") and has(bootstrap, "require(script.Parent.DailySignalClaim)")
         and has(bootstrap, 'verb=="ClaimDailySignal"') and has(daily, 'action:FireServer("ClaimDailySignal")')
     if mode == "QA" or mode == "local" then issue("NONPUBLIC_DAILY_MODE") end
+    if public then
+        if mode~="Public" or not wired or not has(bootstrap,"state, xp, true)") then issue("PUBLIC_DAILY_MISSING") end
+        if not has(storeMarkers,"local CURRENT_SCHEMA=6") then issue("UNREVIEWED_PROFILE_SCHEMA") end
+        if world:GetService("Workspace"):GetAttribute("LocalSustainedPrototype")~=nil then issue("REHEARSAL_ATTRIBUTE") end
+    end
     if advertised.daily and (not wired or not mode or mode == "QA" or mode == "local"
         or not has(daily, 'mode=="' .. mode .. '"')) then issue("DAILY_PUBLIC_CLAIM_UNVERIFIED") end
     if not advertised.daily and (mode or wired) then issue("DAILY_PRESENT_OUTSIDE_PLAN") end
     return {executables=executable, disabledExecutables=disabled, guardFailures=failed, rehearsal=has(travel, "rehearsal=true"),
         checkout=locked and "disabled" or "unverified",
-        daily=if not wired then "unavailable" elseif mode=="QA" then "QA" elseif mode=="local" then "local" else "review",
+        daily=if not wired then "unavailable" else mode or "review",
         writer=serde.hash("sha256",profiles .. "\0" .. lease)}
 end
 
@@ -110,9 +121,15 @@ local function review(manifest, read, advertised)
     local blockers = {WRITER_FLEET_UNVERIFIED=true, TWO_PLACE_ROLLBACK_UNVERIFIED=true}
     local report = {status="BLOCKED", blockers=blockers, places={}, advertised=advertised}
     report.scope = "Static source markers and packaged properties only. No runtime, listing or fleet verification."
-    -- The current builder emits only rehearsal, private and isolated packages.
     local mode = manifest.mode
-    if mode=="local-rehearsal" or mode=="isolated-test" or mode=="private-release"
+    local public = mode=="public-candidate"
+    if public then
+        report.mode=mode
+        if manifest.creatorTargetId~=218290636 or manifest.creatorType~="User" or manifest.checkout~=false
+            or manifest.testTools~=false or manifest.daily~="Public" or manifest.profileStore~="ScreamSimulator_v1" then
+            blockers.PUBLIC_SETTINGS_MISMATCH=true
+        end
+    elseif mode=="local-rehearsal" or mode=="isolated-test" or mode=="private-release"
         or mode=="isolated-test-tester-panel" or mode=="private-release-tester-panel" then
         blockers.NONPUBLIC_PACKAGE = true
         report.mode = mode
@@ -139,7 +156,8 @@ local function review(manifest, read, advertised)
         local bytes = read(record.file)
         local digest = serde.hash("sha256", bytes)
         assert(record.sha256 == digest, role .. " digest mismatch")
-        local result = inspect(rb.deserializePlace(bytes), role, advertised, issue)
+        if public and record.file~=titles[role].."-PublicCandidate.rbxl" then issue("CANDIDATE_NAME") end
+        local result = inspect(rb.deserializePlace(bytes), role, advertised, issue, public)
         result.sha256 = digest
         report.places[role] = result
     end

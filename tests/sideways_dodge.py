@@ -1,4 +1,4 @@
-"""Execute actual four-way server math with synthetic ray/block hits, not native physics."""
+"""Execute actual facing-based dodge math with synthetic ray/block hits, not native physics."""
 from pathlib import Path
 import sys,tempfile,subprocess
 r=Path(__file__).resolve().parents[1]
@@ -23,21 +23,21 @@ local M=(function()
 '''+(r/'src/ReplicatedStorage/Shared/DodgeMotion.luau').read_text()+r'''
 end)()
 local frame={RightVector=Vector3.new(1,0,0),LookVector=Vector3.new(0,0,-1),Position=Vector3.new(0,3,0),Rotation={}}
-for _,case in ipairs({{-1,-1},{1,1},{0,1},{math.huge,1},{'left',1},{0/0,1}})do
- local d,side=M.Direction(frame,Vector3.new(0,0,0),case[1]);check(side==case[2] and d.X==case[2] and d.Y==0 and d.Z==0,'side validation')
+for _,move in ipairs({Vector3.new(0,0,0),Vector3.new(1,0,0),Vector3.new(-1,0,-1),Vector3.new(0,0,1)})do
+ for _,payload in ipairs({'Left','Right','Forward','Back',-1,1,{},true,false,math.huge,0/0,Vector3.new(100,0,100)})do
+  local d,side,front=M.Direction(frame,move,payload)
+  check(d.Z==-1 and d.X==0 and d.Y==0 and side==0 and front==1,'Movement or legacy intent displaced facing')
+ end
 end
-local d,side=M.Direction(frame,Vector3.new(-1,0,0),nil);check(side==-1 and d.X==-1,'movement fallback left')
-for _,case in ipairs({{'Left',-1,0},{'Right',1,0},{'Forward',0,-1},{'Back',0,1}})do
- local d,side,front=M.Direction(frame,Vector3.new(0,0,0),case[1]);check(d.X==case[2] and d.Z==case[3] and d.Magnitude==1,'cardinal authoritative axis')
+for i=0,15 do
+ local theta=i*math.pi/8
+ local forward=Vector3.new(math.sin(theta),0,-math.cos(theta))
+ local rotated={LookVector=forward*.8+Vector3.new(0,.6,0),RightVector=Vector3.new(-forward.Z,0,forward.X)}
+ local d=M.Direction(rotated)
+ check((d-forward).Magnitude<.000001 and d.Y==0,'Dodge lost horizontal avatar facing')
 end
-for _,bad in ipairs({{},true,false,'ForwardLeft',math.huge,0/0,Vector3.new(100,0,100)})do
- local d=M.Direction(frame,Vector3.new(0,0,-1),bad);check(d.Z==-1 and d.Magnitude==1,'malformed payload fallback')
-end
-for _,move in ipairs({Vector3.new(1,0,-1),Vector3.new(-1,0,-1)})do
- local d=M.Direction(frame,move,nil);check(d.Z==-1 and d.X==0,'forward diagonal tie')
-end
-local rotated={RightVector=Vector3.new(0,0,1)}
-local d=M.Direction(rotated,Vector3.new(0,0,0),'Forward');check(d.X==1 and d.Z==0,'server rotated facing')
+local vertical={LookVector=Vector3.new(0,1,0),RightVector=Vector3.new(0,0,1)}
+local d=M.Direction(vertical);check(d.X==1 and d.Z==0,'Vertical facing lost stable yaw')
 local h={MaxSlopeAngle=60};local mode='flat';local rays,blocks=0,0
 local travel=Vector3.new(1,0,0)
 local world={}
@@ -201,27 +201,28 @@ local root={CFrame={RightVector=Vector3.new(1,0,0),LookVector=Vector3.new(0,0,-1
 local h={MoveDirection=move};local c={FindFirstChild=function()return root end,FindFirstChildOfClass=function()return h end}
 local p={Character=c};local UIS={IsKeyDown=function(_,key)return keys[key]end}
 local Enum={KeyCode={A='A',D='D',W='W',S='S'}}
-local action={FireServer=function(_,verb,side)table.insert(calls,{verb,side})end}
+local action={FireServer=function(_,...)table.insert(calls,table.pack(...))end}
 local sustainedControl={}
 local cancels=0;local function cancelCapture()cancels+=1 end
 local function blocked()return blockedNow end
 ''' + fragment + r'''
 for _,case in ipairs({
- {{},0,0,'Right'},{{A=true},0,0,'Left'},{{D=true},0,0,'Right'},
- {{W=true},0,0,'Forward'},{{S=true},0,0,'Back'},
- {{W=true,A=true},0,0,'Forward'},{{S=true,D=true},0,0,'Back'},
- {{W=true,S=true,A=true},0,0,'Left'},{{A=true,D=true,W=true,S=true},0,0,'Right'},
- {{},-1,0,'Left'},{{},1,0,'Right'},{{},0,-1,'Forward'},{{},0,1,'Back'},
- {{},.5,-.5,'Forward'},{{},-.8,.2,'Left'},{{},.02,.03,'Right'}
+ {{},0,0},{{A=true},0,0},{{D=true},0,0},
+ {{W=true},0,0},{{S=true},0,0},
+ {{W=true,A=true},0,0},{{S=true,D=true},0,0},
+ {{W=true,S=true,A=true},0,0},{{A=true,D=true,W=true,S=true},0,0},
+ {{},-1,0},{{},1,0},{{},0,-1},{{},0,1},
+ {{},.5,-.5},{{},-.8,.2},{{},.02,.03}
 })do
+ local before=#calls
  keys=case[1];h.MoveDirection=Vector3.new(case[2],0,case[3]);dodge()
- check(calls[#calls][1]=='Dodge' and calls[#calls][2]==case[4],'desktop/joystick/fallback intent')
+ check(#calls==before+1 and calls[#calls][1]=='Dodge' and calls[#calls].n==1,'Dodge sent client direction')
 end
 local count=#calls;blockedNow=true;dodge();check(#calls==count,'blocked input escaped')
 check(cancels==0,'Automatic Dodge input cancelled capture before server acceptance')
 sustainedControl=nil;blockedNow=false;dodge()
 check(cancels==1 and #calls==count+1,'Legacy Dodge lost immediate capture cancel')
-print('PASS desktop/joystick/default intent using actual client function')
+print('PASS desktop/joystick/default input sends only Dodge using actual client function')
 local function countedButton()
  local inside,writes={},0
  return setmetatable({},{__index=function(_,key)return key=='writes' and writes or inside[key] end,
@@ -321,6 +322,8 @@ assert result.returncode==0,result.stderr
 print(result.stdout.strip())
 if '--negative-controls' in sys.argv:
  for old,new,error in [
+  ('return forward.Unit,0,1','return frame.RightVector,1,0','Movement or legacy intent displaced facing'),
+  ('action:FireServer("Dodge")','action:FireServer("Dodge","Back")','Dodge sent client direction'),
   ('travel+carry*.25','travel','Replication lead throttled sprint'),
   ('granted*math.clamp(along/flat.Magnitude,0,1)','math.min(granted,along)','Ordinary movement stacked dodge distance'),
   ('if current and current>started+.001','if false','Superseded grant accepted'),
@@ -340,9 +343,10 @@ if '--negative-controls' in sys.argv:
   print('PASS control: '+error)
 s=(r/'src/ServerScriptService/Bootstrap.server.luau').read_text()
 assert 'DodgeMotion.Safe(workspace,origin,previous' in s
-dodge=s[s.index('local function dodge(p,sideIntent)'):s.index('local function closeConversation(p)')]
+dodge=s[s.index('local function dodge(p)'):s.index('local function closeConversation(p)')]
 assert 'SetNetworkOwner' not in dodge and dodge.index('DodgeMotion.Safe(')<dodge.index('r.CFrame=previous')
-assert 'then dodge(p,arg);return' in s
+assert 'then dodge(p);return' in s
+assert 'DodgeMotion.Direction(r.CFrame)' in dodge and 'h.MoveDirection' not in dodge
 s=(r/'src/StarterPlayer/StarterPlayerScripts/RunAnimation.client.luau').read_text()
 assert '-math.pi*2*t' not in s and 'DodgeSide' in s
-print('PASS four-way integration contracts')
+print('PASS facing-based dodge integration contracts')

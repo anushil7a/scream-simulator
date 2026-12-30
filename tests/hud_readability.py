@@ -634,7 +634,7 @@ print('PASS',checks,'actual HUD/baseline/data/geometry/passive assertions; mocke
 
 def pieces(source):
     hud = source[source.index('local hud=frame('):source.index('local zone=label(', source.index('local hud=frame('))]
-    progress = source[source.index('local function progressLabel('):source.index('connectClient(remotes.State', source.index('local function progressLabel('))]
+    progress = source[source.index('local function progressLabel('):source.index('local trackedQuestText=', source.index('local function progressLabel('))]
     start = source.index(' refreshQuestObjects();stats.Text=')
     xp_update = source.index(' xpText.Text=progressLabel(', start)
     update = source[start:source.index('\n', xp_update)]

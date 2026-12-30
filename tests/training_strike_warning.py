@@ -303,6 +303,64 @@ end
 print("PASS 8 trainer releases and 6,336 committed lane layouts")
 '''
 
+practice_checks = r'''
+-- A positive private hit by any legal attack starts the trainer's own
+-- bounded counter without setting a target on the shared trainer.
+Config.BotRespawnSeconds=10
+session.testBaseline={};session.holdTrainerUntil=nil;session.micReady=false;session.dodgingUntil=0
+bot.model.Name="LocalTrainer";bot.root.Parent=true;bot.root.Position=Vector3.new(8,35,0)
+bot.trainingTarget=nil;bot.maxHealth=80;bot.health=80;bot.credit={}
+player.Character=playerCharacter
+root.Position=pos
+local sharedStrike,sharedPose,sharedHealth=bot.nextStrike,poseWrites,otherHealth.Health
+local function start(tier,t)
+ health.Health=100
+ bot.training=tier;session.practiceBots=nil
+ local count=#partsCreated
+ assert(practiceHit(player,session,bot,1,t)==1)
+ serverClock=t
+ stepTraining(t)
+ local active=assert(session.practiceTrainer,"Practice hit did not engage trainer")
+ assert(active.strike and active.strike.target==player and not active.strike.warning)
+ assert(playerCharacter:GetAttribute("PracticeWindupEnds")==t+TrainingRules.Windup)
+ assert(playerCharacter:GetAttribute("PracticeTrainer")==bot.model.Name)
+ assert(playerCharacter:GetAttribute("TrainingStrikeTier")==tier.id)
+ assert(not bot.strike and not bot.trainingTarget and bot.health==80 and not next(bot.credit))
+ assert(#partsCreated==count and bot.nextStrike==sharedStrike and poseWrites==sharedPose)
+end
+for i,tier in ipairs(TrainingRules.Tiers) do
+ local t=130+i*10
+ start(tier,t)
+ stepTraining(t+.8);assert(health.Health==100)
+ serverClock=t+1.2
+ stepTraining(t+1.2)
+ assert(health.Health==100-tier.damage and otherHealth.Health==sharedHealth)
+ assert(playerCharacter:GetAttribute("PracticeReleaseAt")==serverClock and not playerCharacter:GetAttribute("PracticeWindupEnds"))
+ assert(not session.practiceTrainer.strike and not playerCharacter:GetAttribute("TrainingStrikeAt"))
+ stepTraining(t+3.9);assert(not session.practiceTrainer.strike)
+ stepTraining(t+4);assert(session.practiceTrainer.strike)
+ session.grouped=true;stepTraining(t+4.2);session.grouped=nil
+ assert(not session.practiceTrainer and not playerCharacter:GetAttribute("TrainingStrikeAt"))
+ assert(bot.nextStrike==sharedStrike and poseWrites==sharedPose)
+end
+start(TrainingRules.Tiers[1],180)
+assert(practiceHit(player,session,bot,1000,180.4)==79)
+stepTraining(181.2)
+assert(not session.practiceTrainer and health.Health==100,"Defeated practice trainer released a strike")
+start(TrainingRules.Tiers[2],190)
+session.practiceBots=nil
+stepTraining(191.2)
+assert(not session.practiceTrainer and health.Health==100,"Stale practice strike survived respawn")
+start(TrainingRules.Tiers[3],200)
+clearSight=false
+stepTraining(201.2)
+assert(health.Health==100,"Practice ignored cover")
+clearSight=true
+stepTraining(226)
+assert(not session.practiceTrainer and health.Health==100,"Practice counter ignored the timeout")
+print("PASS private hit -> windup -> attack across three trainers, sandbox isolation, KO, cover, respawn and timeout")
+'''
+
 
 def run(source, expected=None, historical_rules=None):
     start = source.index('local function stepTraining(')
@@ -317,7 +375,10 @@ def run(source, expected=None, historical_rules=None):
             1,
         )
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', suffix='.luau', dir=ROOT / 'tests', delete=False) as file:
-        file.write(fixture + helper + source[start:end] + checks + (trainer_pose_checks if historical_rules is None else ''))
+        practice = ''
+        if historical_rules is None:
+            practice = 'local function toolAuthorized(p)return p==player end\n' + source[source.index('local function privatePve('):source.index('-- Dedicated sandbox targets.')]
+        file.write(fixture + practice + helper + source[start:end] + checks + (trainer_pose_checks + practice_checks if historical_rules is None else ''))
         path = Path(file.name)
     try:
         result = subprocess.run(['luau', str(path)], text=True, capture_output=True)
@@ -338,6 +399,7 @@ args = parser.parse_args()
 source = (ROOT / SOURCE_PATH).read_text(encoding='utf-8')
 run(source)
 if args.negative_controls:
+    run(source.replace('s.practiceTrainer=record', 's.practiceTrainer=nil'), 'Practice hit did not engage trainer')
     dodge_cue='      effect:FireClient(p,"TrainingDodged",h)\n'
     assert source.count(dodge_cue)==1
     run(source.replace(dodge_cue,''),'An in-range roll did not confirm a trainer dodge')
@@ -373,7 +435,7 @@ if args.negative_controls:
     run(source.replace('or (strike and strike.character~=c)','',1),'Old strike damaged the replacement character')
     run(source.replace('   bot.model:SetAttribute("TrainingWindupEnds",cueUntil)\n',''),
         'Committed strike did not publish the model deadline once')
-    run(source.replace(' if strike then bot.model:SetAttribute("TrainingWindupEnds",nil) end\n',''),
+    run(source.replace('else bot.model:SetAttribute("TrainingWindupEnds",nil) end','end'),
         'Cancelled strike retained a trainer windup or release')
     run(source.replace('    bot.model:SetAttribute("TrainingReleaseAt",workspace:GetServerTimeNow())\n',''),
         'Resolved strike did not release once at actual server time')

@@ -148,11 +148,15 @@ function Lobby.new(host,selectMode,goHome)
  return self
 end
 
+local function saveWarning(data)
+ if data.savingAvailable==false then return "Not saved" end
+ if data.savingDelayed then return "Save delayed" end
+end
 function Lobby:Show(data,reason)
- self.localOnly=data.savingAvailable==false
  self.results.Visible=false;self.root.Visible=true
- self.reason.Text=reason or (data.testSession and "Practice  ·  Records paused" or data.savingAvailable==false and "Choose a game  ·  This visit only" or "Choose a game")
- self.reason.TextColor3=reason and gold or muted
+ local warning=saveWarning(data)
+ self.reason.Text=reason or (data.testSession and "Practice  ·  Records paused" or warning and "Choose a game  ·  "..warning or "Choose a game")
+ self.reason.TextColor3=(reason or warning) and gold or muted
  local career=data.records and data.records.career or {}
  for i,def in modes do
   local n=career[def[1]] or 0
@@ -160,14 +164,18 @@ function Lobby:Show(data,reason)
  end
  layout(self)
 end
-function Lobby:Results(mode,result,chart)
+function Lobby:UpdateStatus(result,data)
+ local name=self.mode
+ for _,def in modes do if def[1]==self.mode then name=def[2] end end
+ local summary=result.newBest and "New best!" or "Complete"
+ local warning=saveWarning(data)
+ if warning then summary=result.newBest and "New best · "..warning or warning end
+ self.status.Text=name.."  ·  "..(result.practice and "Practice" or summary)
+end
+function Lobby:Results(mode,result,chart,data)
  self.mode=mode
  self.root.Visible=false;self.results.Visible=true
- local name=mode
- for _,def in modes do if def[1]==mode then name=def[2] end end
- local summary=result.newBest and "New best!" or "Complete"
- if self.localOnly then summary=result.newBest and "New best · Not saved" or "Not saved" end
- self.status.Text=name.."  ·  "..(result.practice and "Practice" or summary)
+ self:UpdateStatus(result,data)
  self.score.Text=result.score.." / "..chart.maxScore
  self.details.Text=string.format("%d/%d hits   ·   %d perfect   ·   Best streak %d",result.hits,#chart.notes,result.perfect,result.bestStreak)
  self.best.Text=result.practice and "Records paused" or "Personal best   "..result.best

@@ -36,6 +36,7 @@ end
 local settings={EncorePass=false,AfterimagePass=false,CityGlowPass=false}
 local root={Position=Vector3.new(-12,0,0)};local health={Health=100};local head={Size=Vector3.new(2,1,1)}
 local character={FindFirstChild=function(_,key)return key=='Head' and head or root end,FindFirstChildOfClass=function()return health end}
+head.Parent=character;root.Parent=character;health.Parent=character
 local owner={UserId=1,Character=character,GetAttribute=function(_,name)return settings[name] end}
 local viewerSettings={}
 local gui={}
@@ -308,7 +309,7 @@ root.Position=Vector3.new(-12,0,0);step(.2);dodge()
 settings.EncorePass=false;settings.AfterimagePass=false;settings.CityGlowPass=false;step(.01);absent()
 settings.EncorePass=true;settings.AfterimagePass=true;settings.CityGlowPass=true;step(.2);dodge()
 local oldCrown,oldAura,oldTail=alive('VIPCrown'),alive('SolarFlare'),alive('EmberTailPassTrail')
-head={Size=Vector3.new(1,1,1)};root={Position=Vector3.new(-10,0,0)};step(.2)
+head={Size=Vector3.new(1,1,1),Parent=character};root={Position=Vector3.new(-10,0,0),Parent=character};step(.2)
 assert(oldCrown.destroyed and oldAura.destroyed and oldTail.destroyed,'Old rig retained themed visuals')
 assert(alive('VIPCrown').Parent==head and alive('SolarFlare').Parent==root,'Respawn missed new rig')
 settings.KitDodge=1;dodge()
@@ -345,6 +346,94 @@ assert(alive('EncorePassTitle') and not alive('EncorePassTitle').AlwaysOnTop,'Ha
 print('PASS Hall VIP, aura, glow and dodge effects')
 '''
 run(hall+source+hall_checks)
+
+# Count actual rig queries and property assignments, not elapsed Studio time.
+# One local observer and 24 nearby VIPs. Each case runs for 10 simulated seconds.
+crowd_checks=r'''
+end
+local lookups,writes=0,0
+local all={viewer}
+local function rig()
+ local c={}
+ c.Head={Name='Head',Size=Vector3.new(2,1,1),Parent=c}
+ c.root={Name='HumanoidRootPart',Position=Vector3.new(-10,0,0),Parent=c}
+ c.h={Health=100,Parent=c}
+ function c:FindFirstChild(key)
+  lookups+=1
+  return key=='Head' and self.Head or self.root
+ end
+ function c:FindFirstChildOfClass()lookups+=1;return self.h end
+ return c
+end
+for i=1,24 do
+ all[i+1]={Character=rig(),UserId=i+2,GetAttribute=function(_,k)return k=='EncorePass' or k=='KitVIP' end}
+end
+function players:GetPlayers()return all end
+local new=Instance.new
+function Instance.new(kind)
+ local node=new(kind)
+ if kind=='UIGradient' then
+  local mt=getmetatable(node)
+  local set=mt.__newindex
+  function mt.__newindex(self,key,value)
+   if key=='Offset' then writes+=1;rawset(self,'lastOffset',value) else set(self,key,value) end
+  end
+  function mt.__index(self,key)
+   if key=='Offset' then return rawget(self,'lastOffset') end
+  end
+ end
+ return node
+end
+local function plate(head)
+ for _,node in nodes do
+  if node.ClassName=='BillboardGui' and not node.destroyed and node.Adornee==head then return node end
+ end
+end
+local function step(dt)elapsed+=dt;run.Heartbeat:Fire()end
+guiService.ReducedMotionEnabled=quietTest
+step(.2)
+local marker=assert(plate(all[2].Character.Head))
+local total=#nodes
+lookups=0;writes=0
+for i=1,10*hz do step(1/hz) end
+assert(not marker.destroyed and #nodes==total,'Stationary VIP roster churned')
+print('VIP workload',Config.ResonanceLayout and 'Hall' or 'Overworld',hz,quietTest and 'reduced' or 'animated','rig queries',lookups,'gradient writes',writes)
+assert(lookups<=24*3*68,'Unbounded VIP rig polling')
+assert(writes<=(quietTest and 0 or 24*96),'Repeated writes during VIP rest')
+assert(quietTest or writes>=24*30,'VIP sweep no longer animates')
+local old=all[2].Character
+old.Head.Parent=nil
+old.Head=nil
+step(.001)
+assert(marker.destroyed,'Detached head kept a VIP title')
+local fresh=rig()
+all[2].Character=fresh
+step(.2)
+local replacement=assert(plate(fresh.Head),'Fresh avatar missing VIP')
+assert(replacement.Title.GoldSweep.Offset,'Fresh title lacks current sweep')
+fresh.h.Health=0
+step(.001)
+assert(replacement.destroyed,'Stale VIP retained on death')
+all[2].Character=rig()
+step(.2)
+local alivePlate=assert(plate(all[2].Character.Head))
+players.PlayerRemoving:Fire(all[2])
+assert(alivePlate.destroyed,'Removed VIP retained')
+script.Destroying:Fire()
+for _,node in nodes do if node.ClassName=='BillboardGui' then assert(node.destroyed) end end
+'''
+for environment in (setup,hall):
+    for hz in (60,120):
+        for quiet in ('true','false'):
+            run(f'local hz,quietTest={hz},{quiet}\n'+environment+source+crowd_checks)
+if '--negative-controls' in sys.argv:
+    for old,new,reason in (
+        ('nextTitleUpdate=now+.15','nextTitleUpdate=now','Unbounded VIP rig polling'),
+        ('if x~=sweepX then','if true then','Repeated writes during VIP rest'),
+        ('if x~=sweepX then','if false then','VIP sweep no longer animates'),
+    ):
+        assert source.count(old)==1
+        run('local hz,quietTest=60,false\n'+setup+source.replace(old,new)+crowd_checks,reason)
 
 # Test the production Heartbeat path. Holds and speech share the same
 # accepted server sequence; client-side input and level alone are inert.

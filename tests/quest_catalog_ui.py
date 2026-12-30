@@ -86,7 +86,7 @@ end
 local catalog=copy(Config.Quests)
 render=function()renderQuest(data,narrow)end
 local combat={crowd=true,dodge=true,arena=true,practice_beams=true,arena_assist=true,nick=true}
-local soloTitle,voiceTitle='HOLD-FRIENDLY  ·  No mic needed','VOICE & ARENA  ·  Hold off in PvP'
+local soloTitle,voiceTitle='NO MIC NEEDED','COMBAT  ·  Mic required for PvP'
 local function grouped(count)
  local group;local headings={};local seen={};local sequence={}
  for _,entry in ipairs(order)do
@@ -144,7 +144,7 @@ for _,isNarrow in ipairs({false,true})do
  grouped(8)
  for _,q in ipairs(Config.Quests)do if not q.retired and not q.hidden and q.menuAvailable~=true then
   local b=buttons[q.id];local cardText=table.concat(b.card.labels,' | ')
-  check(cardText:find(q.description,1,true) and cardText:find('To unlock:',1,true) and cardText:find(q.giver,1,true),'Locked card lacks objective or discovery instructions')
+  check(cardText:find(q.description,1,true) and cardText:find('Talk to ',1,true) and cardText:find(q.giver,1,true),'Locked card lacks objective or discovery instructions')
   local starter=hasGardens and (q.id=='garden' or q.id=='beach')
   local before,closed=#routes,menuCloses
   check(b.text==(starter and 'GUIDE TO MAR' or 'MEET NPC'),'Wrong undiscovered quest action')
@@ -159,7 +159,7 @@ for _,isNarrow in ipairs({false,true})do
  end end
  for _,id in ipairs({'arena_assist'})do
   local b=buttons[id];check(b and b.text=='ACCEPT','Direct-available combat quest locked')
-  check(not table.concat(b.card.labels,' | '):find('To unlock:',1,true),'Direct quest shows nonexistent giver lock')
+  check(not table.concat(b.card.labels,' | '):find('Talk to ',1,true),'Direct quest shows nonexistent giver lock')
   local before=#calls;b.call();check(#calls==before+1 and calls[#calls][1]=='AcceptQuest' and calls[#calls][2].id==id,'Direct quest acceptance missing')
  end
  calls={}
@@ -357,7 +357,7 @@ check(garden:find(Config.GetQuest('garden').description,1,true) and beach:find(C
   if args.negative_controls:
    run(code.replace('academy.selectGuide("place","training");closeMenu()', 'academy.selectGuide("place","arena");closeMenu()'), 'Training guide changed progress or selected wrong target')
    run(code.replace('if target then academy.selectGuide("quest",activeId) end','if false then return end'), 'Resume restarted or misrouted quest')
-   unwarned=code.replace('lower Garden terraces on the way.','path on the way.')
+   unwarned=code.replace('lower Garden terraces.','path.')
    assert unwarned!=code
    run(unwarned,'Beach quest hid the Garden route warning')
    focus=code.replace('if q.id==academy.menuQuestFocus and not (academy.sidebarMenu and q==reward) then c.LayoutOrder=-1 end','')

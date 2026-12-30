@@ -5,7 +5,7 @@ import sys
 import tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'src/ServerScriptService/Bootstrap.server.luau').read_text()
-a=s.index('local function dodge(p,sideIntent)');a=s.index('\n',a)+1;b=s.index(' if extra then s.extraDodgeReady=',a)
+a=s.index('local function dodge(p)');a=s.index('\n',a)+1;b=s.index(' if extra then s.extraDodgeReady=',a)
 dodge=s[a:b]
 a=s.index(' elseif verb=="ExtraJump" then');a=s.index('  if root and',a);b=s.index(' then',a)
 jump=s[a+5:b]

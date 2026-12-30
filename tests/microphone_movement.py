@@ -9,7 +9,7 @@ setup=r'''
 local n=0;local function check(v,m)assert(v,m);n+=1 end
 local now=10;local os={clock=function()return now end}
 local Config={WalkSpeed=16,SprintSpeed=35,EchoBoardSpeed=84,SprintDuration=10,SprintRecovery=5,SprintRegenDelay=1,DodgeDuration=.4,DodgeCooldown=3,HealthForLevel=function()return 100 end}
-local Enum={Material={Air='Air'}};local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
+local Enum={Material={Air='Air'},HumanoidStateType={Swimming='Swimming',Climbing='Climbing'}};local Vector3={new=function(x,y,z)return {X=x,Y=y,Z=z}end}
 local workspace={Gravity=196.2,GetServerTimeNow=function()return now end}
 local duringWait
 local RunService={Heartbeat={Wait=function()
@@ -178,14 +178,23 @@ for _,mode in {'visitor','air','held','seated','knock','cooldown','beam','test',
  handler(p,'EchoBoard',mode=='malformed' and 84 or nil)
  check(not s.echoBoard and not attrs.EchoBoardRiding,'Invalid ride: '..mode)
 end
-for _,mode in {'sprint','expired','air','combat','rolling','manual'} do
+for _,mode in {'sprint','expired','Swimming','Climbing','combat','rolling','manual'} do
  reset();h.Jump=false;board=true;twice=true;arena=true
  handler(p,'EchoBoard');check(s.echoBoard and attrs.EchoBoardRiding,'Ride unavailable')
  updateBoard(.1);applyMovement(false);check(h.WalkSpeed>42 and h.WalkSpeed<84,'No acceleration')
- updateBoard(2);applyMovement(false);check(h.WalkSpeed==84,'Board stacked with pass or uncapped')
+ local ride=s.echoBoard;local speed=h.WalkSpeed
+ function h:GetState()return self.motion end
+ h.Jump=true;updateBoard(.1)
+ h.FloorMaterial='Air';h.Jump=false
+ for _,motion in {'Jumping','Freefall','Landed'} do
+  h.motion=motion;updateBoard(.4);applyMovement(false)
+  check(s.echoBoard==ride and attrs.EchoBoardRiding and h.WalkSpeed==speed,'Ride lost or accelerated in air')
+ end
+ h.FloorMaterial='Ground';updateBoard(2);applyMovement(false);check(h.WalkSpeed==84,'Board stacked with pass or uncapped')
+ h.FloorMaterial='Air';h.motion=mode
  now+=.2
- if mode=='sprint' then handler(p,'Sprint',true) elseif mode=='expired' then board=false elseif mode=='air' then h.FloorMaterial='Air'
- elseif mode=='combat' then s.lastTravelCombatAt=now elseif mode=='rolling' then s.dodgingUntil=now+1 else handler(p,'EchoBoard') end
+ if mode=='sprint' then handler(p,'Sprint',true) elseif mode=='expired' then board=false
+ elseif mode=='combat' then s.lastTravelCombatAt=now elseif mode=='rolling' then s.dodgingUntil=now+1 elseif mode=='manual' then handler(p,'EchoBoard') end
  updateBoard(.1);check(not s.echoBoard and not attrs.EchoBoardRiding,'Stale ride: '..mode)
 end
 reset();twice=true;premium=true;arena=true;s.hallDuel={}
@@ -218,7 +227,7 @@ else:
  capture=s[s.index('local function canCapture('):s.index('local function attackOrigin(')]
  training=s[s.index('local function stepTraining('):s.index('local function stepSprint(')]
  assert 's.micReady and VoiceEligibility.Allowed' in capture, 'Beam readiness/eligibility gate changed'
- assert 'not strike and ((not s.micReady and now>=(s.holdTrainerUntil or 0)) or not audible(' in training, 'New training strike lost its microphone or legal held-beam readiness gate'
+ assert 'not strike and ((not practice and not s.micReady and now>=(s.holdTrainerUntil or 0)) or not audible(' in training, 'New training strike lost its microphone or legal held-beam readiness gate'
  print('PASS two source contracts: beam eligibility/readiness and trainer gate retained')
  if a.negative_controls:
   mutations=[
