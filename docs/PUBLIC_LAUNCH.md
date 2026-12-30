@@ -25,8 +25,8 @@ Checked December 30, 2026. The [Roblox listing](https://create.roblox.com/dashbo
 
 | Local build | Allowed use | Progress and tools |
 | --- | --- | --- |
-| `68144588b131` | Studio only, open a copy of each place separately | Zero IDs, temporary progress, Studio tools. Never publish. |
-| `isolated-test-a7c561450a9b` | Optional private QA deployment with separate approval | Isolated QA store, owner-only Test Tools and pass trials. Keep private. |
+| `453a0737780c` | Studio only, open a copy of each place separately | Zero IDs, temporary progress, Studio tools. Never publish. |
+| `isolated-test-7588e902b112` | Optional private QA deployment with separate approval | Isolated QA store, owner-only Test Tools and pass trials. Keep private. |
 | `public-candidate-fd44b21371a2` | Offline candidate for a private launch rehearsal after approval | Production profiles, public daily claims, Test Tools disabled for everyone including the owner, in-game checkout disabled. Never use in Studio Play. |
 
 The legacy **--release** command targets a different universe with a different starting world. Do not use it here. Match IDs and both hashes before any approved deployment. Opening the old private game to the public would still point players to the QA store.
@@ -58,7 +58,7 @@ Use the kit environment in cmd.exe. Recheck creator and membership using Roblox 
 ..\Build.cmd --quiet
 ..\Verify.cmd --quiet
 call ..\Tools\Environment.cmd
-python -B tests\verify_lune.py --pair ..\Play\local-rehearsal-68144588b131
+python -B tests\verify_lune.py --pair ..\Play\local-rehearsal-453a0737780c
 python -B tools\build_world_pair.py --public-candidate 140676738075387 --verified-places build\publish-check\Dec14-public-check.json --output build\publish-check
 lune run tests/lune/public_candidate.luau build/publish-check/public-candidate-fd44b21371a2
 lune run tools/public_pair_preflight.luau build/publish-check/public-candidate-fd44b21371a2 --daily=on --checkout=off

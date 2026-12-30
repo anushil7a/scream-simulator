@@ -33,7 +33,7 @@ function View:PageDown(now)
 end
 local unlocks={
  beamUnlock={kicker="B E A M   U P G R A D E",accent=Color3.fromRGB(255,218,87)},
- voiceMastery={kicker="FULL POWER READY",accent=Color3.fromRGB(122,245,210)},
+ voiceMastery={kicker="Voice Mastery available",accent=Color3.fromRGB(122,245,210)},
  hallUnlock={kicker="TRY PVP",accent=Color3.fromRGB(98,215,255)},
  trainingTier={kicker="NEW TRAINER",accent=Color3.fromRGB(218,176,255)},
  gearReady={kicker="GEAR READY",accent=Color3.fromRGB(255,202,97)},
