@@ -12,6 +12,8 @@ The Windows kit includes [Pedalboard](https://github.com/spotify/pedalboard) for
 
 [DawDreamer](https://github.com/DBraun/DawDreamer) duplicates VST3 hosting for the current workflow. Reassess for a specific Faust or graph-rendering need. Use [Creator Hub](https://create.roblox.com/docs/llms.txt) and the vault note “Roblox Creator Docs on demand” for online documentation.
 
+The optional local equivalent pins Pedalboard 0.9.26 and NumPy 2.4.6 in a separate Python 3.13 environment with [Surge XT 1.4.2](https://github.com/surge-synthesizer/surge/releases/tag/v1.4.2) under `../toolchain/audio-1.4.2-pb0.9.26`. The wheel hashes, portable archive checksum and Windows plugin signatures were checked. Pulse can use the local `studio_audio` helper after checking that environment. The first instrument load took about 71 seconds. Reuse it within a batch. See [local Windows equivalents](docs/GAME_DEVELOPMENT_TOOLS.md#local-windows-equivalents) for Blender and capture workflows. Keep binaries, paths specific to a user profile and credentials out of Git.
+
 ## Previous inventory
 
 Reviewed December 1, 2026. GitHub counts are a dated snapshot. Each link identifies the upstream owner. The installation column describes what was found in the inspected development environments. “Future,” “defer,” and “redundant” indicate no verified project installation. A cached package, example or MCP wrapper is separate from an operational upstream tool.

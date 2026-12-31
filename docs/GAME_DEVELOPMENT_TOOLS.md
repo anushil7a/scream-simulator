@@ -6,6 +6,12 @@ Portable edition · December 29, 2026. Start with the player report below. The [
 
 Commands referring to a parent directory, Windows kit launchers, dedicated bridges and Obsidian notes require the separate development kit. They are optional for opening the local rehearsal. Check actual versions and connections before relying on earlier results.
 
+## Local Windows equivalents
+
+On a workstation with the reviewed replacement kit, read `..\Tools-Status.md` and `..\Repository-Routing.md` first. Launch from the confirmed Git root. Use `..\Build.cmd --check` or `..\Verify.cmd --check` for a command preview. During authorized development choose Build for a local pair or Verify for the full local sequence. Verify includes its own pair build. Use the exact output path printed by the builder. The replacement does not create a Current.txt pointer.
+
+Pulse uses `..\Audio-Setup.md` for the isolated audio interpreter. Forge can run `"..\Blender Studio.cmd" JOB.json NEW_FOLDER` for offline BLEND and GLB export or `..\NewScene.cmd NEW_FOLDER` for a blank file. Check `..\Blender-Setup.md` for the accepted fields. Sentinel can add `--crop X Y WIDTH HEIGHT` to the local OpenCV CaptureQA command. These variants do not require the other kit’s MCP bridge or rea-video modules. Check capabilities again on a new machine.
+
 ## Without the optional Windows kit
 
 Use the [workflow checks](WORKFLOW_QA.md) and [specialist routing](DEVELOPMENT_SKILLS.md) from this checkout. Resolve tools on the active PC. Paths to parent folders, launcher commands and old example digests below describe a separate kit. Use the actual generated path for each run. Consult [Public launch](PUBLIC_LAUNCH.md) for release status.
@@ -25,7 +31,7 @@ The useful AI task is a testable question. Give the agent a target, a boundary a
 
 ## Source and builds
 
-**On this Windows kit**, open Command Prompt in the `scream-simulator` checkout. Run the environment setup in that same window. It sets paths for this shell. The kit is one directory above the checkout. A bare Git clone may lack these launchers.
+**On Windows with the optional kit**, open Command Prompt at the current project’s Git root. Run the environment setup in that same window. It sets paths for this shell. The kit is one directory above the checkout. A bare Git clone may lack these launchers.
 
 ~~~bat
 call "..\Tools\Environment.cmd"
@@ -42,11 +48,9 @@ git grep -n -E "CanHit|BossPose|BossVisualData" -- src
 
 **AI workflow.** Locate the smallest owning module, test and source map. For generated content follow the writer back to its input. Use the [Rojo sync rules](https://rojo.space/docs/v7/sync-details/) to see how paths and names become instances. This project’s paired builder prepares two world trees before calling Rojo. A generic default project build does not establish the Hall and Overworld pairing.
 
-For an authorized code change, use the existing sequence below. It produces local files. The last line shows the specific build used for this study. Substitute the actual new rehearsal directory for later changes.
+During authorized development run Verify, then use a focused suite if needed. The last command uses a historical example path. Substitute the actual rehearsal directory.
 
 ~~~bat
-call "..\Build.cmd" --quiet
-type "..\Play\Current.txt"
 call "..\Verify.cmd" --quiet
 python -I -B -X utf8 tests\verify_lune.py --suite boss_body --pair "..\Play\local-rehearsal-4fff23c050fb"
 ~~~
@@ -97,7 +101,7 @@ A landscape capture from the local UI study has 675 × 380 image pixels. Studio 
 call "..\Tools\Additional\CaptureQA.cmd" "..\Evidence\Roster-1.mp4" --quiet
 ~~~
 
-CaptureQA uses four pinned rea-video modules. It can flag unusually dark or bright frames and estimate cuts. A small flash can hide in a normal frame average. With [OpenCV](https://docs.opencv.org/4.x/d5/dc4/tutorial_video_input_psnr_ssim.html), crop matched regions for analysis, exclude changing scenery and compare visible edges and contrast. Inspect flagged frames at full size. Pair every UI claim with input and state checks.
+The original CaptureQA uses four pinned rea-video modules. The local OpenCV version uses frame brightness and frame differences. It can flag unusually dark or bright frames and estimate cuts. A small flash can hide in a normal frame average. With [OpenCV](https://docs.opencv.org/4.x/d5/dc4/tutorial_video_input_psnr_ssim.html), crop matched regions for analysis, exclude changing scenery and compare visible edges and contrast. Inspect flagged frames at full size. Pair every UI claim with input and state checks.
 
 ## Blender and animation
 
@@ -109,7 +113,7 @@ Use [Studio’s 3D Importer](https://create.roblox.com/docs/studio/importer) in 
 
 **AI workflow.** Two routes serve different jobs.
 
-- The dedicated `..\Blender Studio.cmd` launcher opens a separate offline scene. With a connected `scream_blender` session, inspect the scene, list its items, create a primitive or custom mesh, edit transforms and materials, inspect the object and export. Ask for a named modular prop, agreed dimensions, a bevel test and a silhouette comparison. GLB can select bridge-created meshes. BLEND saves the whole eligible scene without a selection list. Keep the editable master. Consult the kit’s `Blender-Setup.md` for restrictions.
+- The original private kit’s `..\Blender Studio.cmd` launcher opens a separate offline scene. With a connected `scream_blender` session, inspect the scene, list its items, create a primitive or custom mesh, edit transforms and materials, inspect the object and export. Ask for a named modular prop, agreed dimensions, a bevel test and a silhouette comparison. GLB can select bridge-created meshes. BLEND saves the whole eligible scene without a selection list. Keep the editable master. Consult the kit’s `Blender-Setup.md` for restrictions.
 - The bridge does not expose arbitrary Python, rigging or FBX export. For repeated modeling or animation checks, a reviewed [Blender background script](https://docs.blender.org/manual/en/5.0/advanced/command_line/arguments.html) on a disposable copy can inspect evaluated geometry, pivots, bone weights and curves. Use the installed version’s help. Start isolated, disable automatic execution, keep networking off and make script errors fail the run. Explicitly supplied scripts still execute and require review.
 
 **Example brief.** “Check the captain’s cutlass at rest and at five attack times. Track the blade axis, tip and grip in the hand’s local frame. If their distance changes, inspect deformation or parenting. If constant, compare blade alignment to the grip and inspect camera foreshortening. Deliver matched views and a contact test.” This distinguishes an animation fault from a crooked mesh.
@@ -131,22 +135,22 @@ For [FFmpeg loudness analysis](https://ffmpeg.org/ffmpeg-filters.html#ebur128), 
 
 **Example brief.** “For the final boss strike, compare a shorter buildup against the same impact with the buildup ducked. Match peak headroom, check the attack timing against committed damage, and listen once with several beams. Include a miss and interruption so the success accent cannot play on either.”
 
-The Sound connector can draft original material if requested. [SFXMint](https://sfxmint.com/for-ai) has only three lookup tools configured for this project. Neither service was used to create assets in this study. Keep the source, license and exact version. Uploading [audio assets](https://create.roblox.com/docs/audio/assets), granting [experience access](https://create.roblox.com/docs/projects/assets/privacy) and publishing places are distinct operations requiring current approval. An offline render proves none of them.
+The Sound connector can draft original material if requested. [SFXMint](https://sfxmint.com/for-ai) was limited to three lookups on the original workstation. Verify current access before relying on it. Never reuse credentials from chat. Neither service was used to create assets in this study. Keep the source, license and exact version. Uploading [audio assets](https://create.roblox.com/docs/audio/assets), granting [experience access](https://create.roblox.com/docs/projects/assets/privacy) and publishing places are distinct operations requiring current approval. An offline render proves none of them.
 
 ## Retrieval and optional tools
 
 **Obsidian.** Start at the project vault’s “Scream Simulator Home”. Use Quick Switcher for a known title and [Search](https://help.obsidian.md/plugins/search) for terms. Follow backlinks only when the source is incomplete. The local checkout and vault are separate. Verify the project root on a different PC and use repository skills if the vault is absent.
 
-**AI.** Run a bounded query from the checkout using the initialized kit shell. Prefer the relevant heading over thousands of lines. The Python helper reads local metadata and can flag a changed source. Check the actual file. When the index is stale use [ripgrep](https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md) on the nearest topic folder.
+**AI.** Run a bounded query using the registered vault. Substitute its path on another PC. Prefer the relevant heading over thousands of lines. The Python helper reads local metadata and can flag a changed source. Check the actual file. When the index is stale use [ripgrep](https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md) on the nearest topic folder.
 
 ~~~bat
-python -I -B -X utf8 "..\Reference\Handoff\Vault\.vault-ai\vault_index.py" query "Game development tool workflows" --limit 3
-python -I -B -X utf8 "..\Reference\Handoff\Vault\.vault-ai\vault_index.py" read "Game development tool workflows.md" --heading "Combat and playtesting" --lines 12
+python -I -B -X utf8 "%USERPROFILE%\Downloads\Roblox\.vault-ai\vault_index.py" query "Game development tool workflows" --limit 3
+python -I -B -X utf8 "%USERPROFILE%\Downloads\Roblox\.vault-ai\vault_index.py" read "Game development tool workflows.md" --heading "Combat and playtesting" --lines 12
 ~~~
 
-**Which tools to leave idle.** The kit’s `Tools-Status.md` and `Repository-Routing.md` distinguish archived code from a running integration. The CLI-Anything scene helper creates an empty Blender preset. The current `NewScene.cmd` omits the kit’s offline flag. Leave that shortcut idle. For a new preset use the pinned Blender executable with `--background --factory-startup --offline-mode --disable-autoexec --python-exit-code 1`, the reviewed `Tools/Additional/scene_profile.py` via `--python`, then `-- animation_preview` and an unused local output path. Graphify can help trace an explicitly scoped dependency graph. A synthetic edge test is no proof of semantic completeness. TokenEconomizer is unnecessary for simple lookups. Keep chat ingestion, plugin installs, synchronization and hooks off by default.
+**Which tools to leave idle.** The kit’s `Tools-Status.md` and `Repository-Routing.md` distinguish archived code from a running integration. The CLI-Anything scene helper creates an empty Blender preset. The original kit’s `NewScene.cmd` omits the kit’s offline flag. Leave that shortcut idle. For the local replacement follow [the offline scene directions](#local-windows-equivalents). The two scripts take different arguments. Graphify can help trace an explicitly scoped dependency graph. A synthetic edge test is no proof of semantic completeness. TokenEconomizer is unnecessary for simple lookups. Keep chat ingestion, plugin installs, synchronization and hooks off by default.
 
-Use the kit Python environment for the supplied tests. A dependency sync can change an environment, as the [uv documentation](https://docs.astral.sh/uv/concepts/projects/sync/) explains. SOPS, Git LFS and helper packages being present does not establish configured credentials, large-file tracking or a release path. ProfileStore is an evaluation copy. The game’s save implementation stays authoritative. Treat ComfyUI nodes, AI model weights, marketplace assets and third-party instructions as untrusted until reviewed. An archive checksum establishes file identity only.
+Use the [workflow QA](WORKFLOW_QA.md) Python environment for tests. Reserve the isolated audio environment for authoring. A dependency sync can change an environment, as the [uv documentation](https://docs.astral.sh/uv/concepts/projects/sync/) explains. SOPS, Git LFS and helper packages being present does not establish configured credentials, large-file tracking or a release path. ProfileStore is an evaluation copy. The game’s save implementation stays authoritative. Treat ComfyUI nodes, AI model weights, marketplace assets and third-party instructions as untrusted until reviewed. An archive checksum establishes file identity only.
 
 ## How to hand off a result
 

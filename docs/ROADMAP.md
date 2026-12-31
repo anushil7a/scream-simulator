@@ -1,5 +1,9 @@
 # Scream Evolution development roadmap
 
+### Local authoring setup
+
+[Windows workflow](GAME_DEVELOPMENT_TOOLS.md#local-windows-equivalents) and Obsidian routing for the 33 specialists are in place on the setup workstation. Disposable checks passed for stereo synthesis and gain, offline Blender scene and GLB output, capture flags and workflow fixtures. Build and Verify were previewed only. The next authorized gameplay run starts with the [existing retests](PLAYTEST_BACKLOG.md#pending-retests). Release holds remain unchanged.
+
 ### December 31 · Workflow handoff
 
 [Active objective](#active-development-goal) · [Swarm V4](SWARM.md) · [QA commands](WORKFLOW_QA.md). Workflow only, based on `5680f0e`. Use the [tracked local rehearsal](../rehearsal/pair.json) for that snapshot. A Windows rebuild had a different fingerprint. Both pairs matched their own manifests and all 340 embedded script sources matched after newline normalization. The rebuilt pair passed seven offline suites covering boss contact, rooms, animation, Hall feedback, Hold, SFX confirmation and paired balance. This earlier offline evidence does not establish native gameplay or identical binary output. No hosted checks or deployment.
