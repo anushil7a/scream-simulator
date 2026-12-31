@@ -1,4 +1,15 @@
-# Owner playtest batches — November 11, 2026
+# Scream Evolution playtest backlog
+
+## Pending retests
+
+Owner reports predate the current rehearsal. Record the build, world, input, settings, reproduction and observed result. Change behavior only after reproducing a failure.
+
+- [ ] **Overworld boss damage.** With Test Tools off, enter a valid encounter and compare an in-range torso contact, occluded shot and out-of-range shot. Record boss and pose, protection, room ownership, server HP before/after and visible HP. Compare Hold, eligible Mic and isolated Test Beam separately. Check for unintended rewards or a stale bar. Retest the other encounters before closing.
+- [ ] **Hall speaker flicker.** Identify the reported speaker and angle. Capture a stationary view, walk past and rotate at near and far distances. Repeat at the same graphics level with reduced effects on and off. Distinguish intentional meter animation from disappearing or flashing surfaces. Retain matched frames and check a physical phone separately.
+
+Prior offline coverage and the speaker refresh do not close either report. Keep untested device and multiplayer checks open. See [workflow QA](WORKFLOW_QA.md).
+
+## Earlier owner playtest batches
 
 ## Combat health and Daily clearance, December 19, 2026
 
@@ -1262,7 +1273,7 @@ Provisional visual scale: 1 = unusable, 4 = readable but generic or substantiall
 
 Desktop evidence: [original arrival](images/overworld-arrival-2026-12-01/arrival-before.jpg), [revised arrival](images/overworld-arrival-2026-12-01/arrival-verified.jpg), [original bowl](images/overworld-arrival-2026-12-01/meridian-region.jpg), [revised bowl](images/overworld-arrival-2026-12-01/meridian-final.jpg), [terrace approach](images/overworld-arrival-2026-12-01/meridian-terrace.jpg). Moving NPCs differ between the two arrival frames. Functional review passed for this patch. Local aggregate passed 29 synthetic suites, 169 mocked-service suites and 99 production compiles. A fixture compared a Windows short-path alias with its resolved path; correcting that comparison restored its simulated symlink rejection check. Both stage-specific suites and the separate Rojo staging build passed. Device, multiplayer and visual-phase approval remain open.
 
-Latest owner directions supersede earlier conflicting plans. Keep reviewable batches, reproduce before behavior fixes, preserve concurrent work/entitlements and push verified work to existing draft PR #1 when GitHub authentication is available. No publication or live DataStore access. This is a backlog, not a claim of completion or scheduled background work.
+Preserve contributor work and entitlements. For any future integration follow the current [project instructions](../AGENTS.md). This historical backlog does not authorize background work.
 
 ## Latest November 12 checkpoint
 

@@ -48,11 +48,11 @@ def layout(path):
 
 def benchmark(path):
     data = json.loads(path.read_text(encoding='utf-8-sig'))
-    target = {'desktop': 60, 'low-end-phone': 30}[data['profile']]
+    target = {'desktop': 60, 'console': 60, 'tablet': 60, 'phone': 60, 'low-end-phone': 30}[data['profile']]
     if not all(data.get(k) for k in ('scene', 'device', 'graphics', 'workload', 'build')):
         raise ValueError('Missing benchmark context')
     samples = data['frame_ms']
-    if len(samples) < 300 or not all(math.isfinite(t) and t > 0 for t in samples):
+    if len(samples) < 300 or not all(type(t) in (int, float) and math.isfinite(t) and t > 0 for t in samples):
         raise ValueError('Need at least 300 positive frame times')
     p95 = statistics.quantiles(samples, n=100, method='inclusive')[94]
     return {'mean_fps': 1000 / statistics.mean(samples), 'p95_ms': p95, 'target': target,

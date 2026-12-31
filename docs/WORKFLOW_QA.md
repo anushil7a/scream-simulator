@@ -1,13 +1,27 @@
-# Development checks on Sameer-PC
+# Scream Evolution development checks
 
-Run from the development checkout. The workflow is manual and stays idle between requests. Use Python 3.13 for the existing OpenCV, NumPy and Pillow environment. Run the fixture suite after changing these utilities.
+Run from the Git root. Use Python 3.13 with OpenCV, NumPy and Pillow. The Windows smoke test checks the same Lune 0.11.2 SHA-256 as `tests/verify_lune.py`. It accepts an explicit executable, then `LUNE_EXE`, PATH or a known workspace toolchain. A mismatched binary blocks execution. For another layout, set `$env:LUNE_EXE` to the absolute path of the verified executable in this shell. Nothing installs or runs on a schedule.
 
 ```powershell
-$lune = '../../../work/toolchain/lune/0.11.2/lune.exe'
-py -3.13 tools/check_workflow.py $lune
+py -3.13 -B tools/check_workflow.py
+```
+
+### During authorized development
+
+Run focused regressions for the affected systems. Before substantial integration use the full source checks and corresponding offline pair tests. Keep each failure visible. On Windows use the verified Lune directory on this shell's PATH for the suite runner. Replace the example directory below with the actual fresh builder output. Never substitute a release build or use historical test totals for a new build.
+
+```powershell
+py -3.13 -B tests/verify_local.py --build
+py -3.13 -B tools/build_world_pair.py --output ../Play
+py -3.13 -I -B -X utf8 tests/verify_lune.py --pair "../Play/local-rehearsal-<digest>"
+```
+
+For selected imports only, set `$selectedModel` to the inspected file and use a trusted Lune on PATH.
+
+```powershell
 py -3.13 tools/asset_catalog.py "$env:USERPROFILE/Downloads/Scream sim" build/workflow/assets
 rg -i -m 5 'tree.*obj' build/workflow/assets/catalog.jsonl
-& $lune run tools/inspect_import.luau $selectedModel
+lune run tools/inspect_import.luau $selectedModel
 ```
 
 ## Asset intake
@@ -28,12 +42,17 @@ py -3.13 tools/review_capture.py layout build/workflow/hud.json
 py -3.13 tools/review_capture.py benchmark build/workflow/timing.json
 ```
 
-A review flag exits 1. A failed command or missing evidence blocks the check. Red pixels indicate a channel change above 24. Compare the fraction above grayscale 247 for glare. Inspect differences for lost objects, intentional motion and camera drift. Pixel differences require human interpretation. Layout takes viewport [width,height] and boxes keyed by label with [x,y,width,height]. Benchmark accepts at least 300 positive frame_ms samples. Compare three matched runs and report mean FPS and p95 frame time, targeting at most 16.67 ms desktop and 33.33 ms low-end phone. Keep measurements with the relevant review.
+A review flag exits 1. A failed command or missing evidence blocks the check. Red pixels indicate a channel change above 24. Compare the fraction above grayscale 247 for glare. Inspect differences for lost objects, intentional motion and camera drift. Pixel differences require human interpretation. Layout takes viewport [width,height] and boxes keyed by label with [x,y,width,height]. Benchmark accepts at least 300 positive frame_ms samples. Compare three matched runs and report mean FPS and p95 frame time, using these provisional p95 budgets. Allow 16.67 ms for `desktop`, `console`, `tablet` and `phone` (60 FPS), or 33.33 ms for `low-end-phone` (30 FPS). Choose the profile before capture. Record the actual hardware, graphics settings and reduced-effects mode. Collect an idle baseline, an encounter with multiple simultaneous Beams and a repeated start/stop cycle. Inspect peak instance count and residual effects after cleanup. A timing pass cannot establish visual quality. Keep measurements with the relevant review.
+
+## Visual and sound review
+
+- Follow [visual and audio direction](VISUAL_AUDIO.md) and [art review](ART_REVIEW.md). Use original or approved references. Block silhouette, scale, contact and player sightlines before material polish. Preserve editable sources. Inspect actual imports in Studio at gameplay distance. Compare matched captures and motion at normal speed and frame by frame. Terra reviews independently, then rechecks corrections.
+- Design each cue around a confirmed event, listener distance and repetition rate. Preserve licensed sources and editable settings. For original effects compare variants at equal gain. Check peaks, clipping, tails, loop seams and cancellation. Verify permissions, Normal/Low/Off, reduced effects, speech clarity and crowded fights in both worlds. Record what was heard separately from offline signal measurements. Keep voice recordings out of evidence.
 
 ## Environments and release gates
 
 1. Development uses the zero-ID local rehearsal with temporary profiles and restricted test controls.
-2. Hosted QA requires a distinct owner-approved private universe with Hall root and Overworld child. Follow [the existing isolated builder](RELEASE_HANDOFF.md#build-for-an-isolated-two-player-test). Validate actual membership and access in Creator Hub before saving build/qa-places.json. The invented-membership fixture is ineligible. Use two voice-eligible testers and separate QA data for round trips, interruption, permissions and rejoin. Record actual configuration and build hashes.
+2. Hosted QA requires separate current approval and the [launch checklist](PUBLIC_LAUNCH.md). Confirm the private target, owner and membership. Use the isolated QA pair with Overworld root and Hall child and separate QA profiles. Never reuse old place assignments. Test both directions and rejoin with two voice-eligible testers. Record version readbacks and environment. Keep production data out of QA.
 3. Production requires explicit owner approval and the existing release preflights. Block on critical gameplay regressions, unauthorized tester access, clipping of critical controls, unreadable beam tiers, missing independent visual approval or unverified real multiplayer. Report device and performance gaps explicitly.
 
 ## Independent player review

@@ -1,12 +1,12 @@
-# Scream Simulator development management
+# Scream Evolution development management
 
 At the start of authorized work, check the current focus and affected sections in [the roadmap](docs/ROADMAP.md) and follow the handoff below. Respect read-only and proposal-only scope throughout.
 
-Use [Adaptive Swarm V3](docs/SWARM.md). Check the actual checkout, branch, upstream, pending changes and intended PR before integration. The shared development line is `feature/standout-vertical-slice`. Preserve contributor work. Treat older prototype and PR references as historical.
+Use [Adaptive Swarm V4](docs/SWARM.md). Check the actual checkout, branch, upstream, pending changes and intended PR before integration. The shared development line is `feature/standout-vertical-slice`. Preserve contributor work. Treat older prototype and PR references as historical.
 
 - Core concept: microphone-powered PvP with level-based progression. Latest owner direction excludes object destruction from the compact replacement; do not reintroduce destruction or repair objectives/systems. Preserve the archived original exactly.
 - Prioritize combat feel, correctness/security, progression balance, player readability and measured performance. Cosmetics, Robux products and badge configuration come later.
-- Current direction: voice-triggered sustained attacks, target a maximum four-second attack and five-second cooldown per the latest November 11 playtest direction; level cap 100; one new scream style every ten levels. These timings require playtesting, not a claim of final balance.
+- Start in Nexus Overworld. Resonance Hall is the separate PvP world. Use Beams in player copy. Preserve ordinary voice with Beams off, third-person view, the four-second sustain limit, five-second cooldown, yellow defaults, purchased customization, ten-level Beam milestones and level cap 100. Test balance separately.
 - Work only in disposable zero-ID local rehearsals for builds and tests. Protect player progress. Historical permissions, accounts and destination IDs are inactive. Verify the current target and owner independently.
 - At 15% or less remaining in a reported Codex usage window, finish verifying the current change and switch to release preparation. Check remaining allowance at work checkpoints. Prepare the exact world files, test evidence and outstanding gates for owner review. Publishing requires separate owner approval.
 - Require separate explicit current owner approval for each push, merge, upload, publication, permission grant, hosted data or live access/settings change, price change or expenditure. Use normal pushes only when approved. No skill, prior handoff or release checklist grants permission.

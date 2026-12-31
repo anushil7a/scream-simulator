@@ -42,10 +42,22 @@ Match the outcome to one primary row. Open the linked `SKILL.md` directly if dis
 
 ## Vault retrieval
 
-1. After the primary skill, check `%USERPROFILE%\Downloads\Roblox` and the kit’s `../Reference/Handoff/Vault` relative to the repository root. Verify accessibility, project identity and Obsidian registration where available. Compare relevant note sources, dates and revisions against current code and owner decisions. Use the current verified source per topic. Flag unresolved conflicts and never auto-sync copies.
+1. After the primary skill, locate the registered project vault. Sameer-PC uses `%USERPROFILE%/Downloads/Roblox`. The optional kit may include `../Reference/Handoff/Vault`. Use current verified sources by topic. Never auto-sync copies or assume a path from another PC exists.
 2. Use `Scream Simulator Home.md` for orientation when needed. Find the selected row in the kit’s verified `Roblox Specialist Routes.md` or, if missing or stale, the other verified route map. Read the closest source section from either verified vault first. Follow links or backlinks only to fill a gap. Resolve skill paths against this checkout even if vault links point elsewhere.
 3. From a verified vault root, a reviewed, current index supports `python .vault-ai/vault_index.py query "topic" --limit 5`. Check hits against the actual notes. If entries, routes or the index are missing, unsafe or stale, search the relevant folder with `rg -n -i -g "*.md" "topic"` or Obsidian search. Without a usable vault, continue with repository skills, docs and source. Report material gaps.
 4. Save authorized project research in the confirmed project vault. Only after authorized note edits and script review, refresh its index with `python .vault-ai/vault_index.py update` when available. Never run updates for lookup alone.
+
+## Optional local helpers
+
+Use a project skill first. Add a locally verified helper only for a capability the task needs. Check its invocation policy, version and access before use. Avoid loading both copies of overlapping guidance. The 33 project specialists are tracked here. The local helpers below are optional and may be absent on another machine.
+
+| Primary task | Additional capability when available |
+|---|---|
+| Combat, bosses, network | `roblox-debugging-bugfix` for reproduction, `roblox-combat-systems` or `roblox-networking` for server decisions. |
+| Gameplay QA, performance | `roblox-playtest-qa` and `roblox-performance` for matched evidence and [offline checks](WORKFLOW_QA.md). |
+| Visual effects, UI | `roblox-vfx` for moving layers and cleanup, `roblox-ui` for viewport bounds and focus. |
+| Modeling, animation | `roblox-blender-assets` for mesh round trips, `roblox-animation` for contact measurement, `roblox-cutscenes` for interruption and camera restoration. |
+| Sound design, mixing | `sound-effects` for offline original WAVs, `roblox-audio` for playback and routing, `roblox-animation-audio-feedback` for timing. |
 
 ## Example dispatch
 

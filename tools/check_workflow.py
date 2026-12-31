@@ -1,5 +1,8 @@
 """Smoke-test workflow utilities with disposable data and no game or network access."""
+import hashlib
 import json
+import os
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -9,6 +12,22 @@ import sys
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def verified_lune(explicit=None):
+    # Match the Windows binary pinned by tests/verify_lune.py before executing it.
+    selected = explicit or os.environ.get('LUNE_EXE') or shutil.which('lune.exe')
+    if selected:
+        selected = shutil.which(selected) or selected
+    relative = 'toolchain/lune/0.11.2/lune.exe'
+    paths = [Path(selected)] if selected else [ROOT.parent / relative, ROOT / '../../../work' / relative]
+    for path in paths:
+        if path.is_file():
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != '78e4ad166e37f7997954403b0f84e521fa8bc2f20c3823e5f4c2ba67ce942a18':
+                raise SystemExit('Unexpected Lune binary. Check LUNE_EXE against the reviewed Windows pin.')
+            return path.resolve()
+    raise SystemExit('Set LUNE_EXE to the verified Windows Lune 0.11.2 executable.')
 
 
 def run(*args, expected=0):
@@ -32,10 +51,19 @@ def check(folder, lune):
     for x, code in ((50, 0), (49, 1), (51, 1)):
         data.write_text(json.dumps({'viewport': [100, 100], 'boxes': {'A': [0,0,50,50], 'B': [x,0,50,50]}}))
         assert len(json.loads(run(*qa, 'layout', data, expected=code))['issues']) == code
-    for profile, ms, code in (('desktop', 16, 0), ('desktop', 24, 1), ('low-end-phone', 30, 0), ('low-end-phone', 40, 1)):
+    for profile, ms, code in (
+        ('desktop', 16, 0), ('desktop', 24, 1), ('console', 16, 0), ('console', 17, 1),
+        ('tablet', 16, 0), ('tablet', 18, 1), ('phone', 16, 0), ('phone', 20, 1),
+        ('low-end-phone', 30, 0), ('low-end-phone', 40, 1),
+    ):
         data.write_text(json.dumps(dict(profile=profile, device='fixture', graphics=5, scene='mock',
                                         workload='fixture', build='mock', frame_ms=[ms]*300)))
         assert json.loads(run(*qa, 'benchmark', data, expected=code))['review'] == bool(code)
+    invalid = json.loads(data.read_text())
+    invalid['frame_ms'] = [True] * 300
+    data.write_text(json.dumps(invalid))
+    rejected = subprocess.run([*qa, 'benchmark', data], cwd=ROOT, capture_output=True, text=True)
+    assert rejected.returncode and 'Need at least 300 positive frame times' in rejected.stderr
     with ZipFile(folder / 'kit.zip', 'w') as archive:
         archive.write(a, 'Preview.png')
         archive.writestr('tree.obj', 'f 1 2 3 4')
@@ -58,4 +86,4 @@ def check(folder, lune):
 
 if __name__ == '__main__':
     with TemporaryDirectory() as directory:
-        check(Path(directory), sys.argv[1] if len(sys.argv) > 1 else 'lune')
+        check(Path(directory), verified_lune(sys.argv[1] if len(sys.argv) > 1 else None))

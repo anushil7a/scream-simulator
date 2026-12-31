@@ -2,6 +2,10 @@
 
 **December 30.** [Public launch checklist and operational holds](PUBLIC_LAUNCH.md). The experience previously named Private Dec 14 is now Scream Evolution and remains private. Confirm universe `10787608691` by ID. Only the isolated branch below is for owner QA. The older `--release` switch targets a different experience.
 
+## Current deployment boundary
+
+The root is Nexus Overworld and the child is Resonance Hall. During setup use no live services. Local rehearsal files have zero IDs and temporary profiles. Never publish them. Keep isolated QA and production-profile candidates separate. The [launch checklist](PUBLIC_LAUNCH.md#which-build-to-use) governs current build selection. Both writer compatibility and coordinated rollback are deferred and still block deployment. Verify live state again before any separately approved action.
+
 ## Private Dec 14 · Overworld first
 
 The confirmed private sound release for universe `10787608691` has the Overworld at start place `113152333117169` and Resonance Hall at child `140676738075387`. Recheck both roles and versions before any subsequent deployment. The [festival rehearsal](FESTIVAL_REVIEW.md) is newer. Its private QA configuration is unsuitable for a public release.
@@ -12,6 +16,8 @@ With separate deployment approval, use a quiet private window with no players in
 
 ## Historical targets and other configurations
 
+Everything below is archival. Do not run older deployment commands or reuse earlier tester codes, destination assignments, stores or approvals.
+
 Updated December 9, 2026. Current playtest branch is `feature/standout-vertical-slice`. Use [ROADMAP.md](ROADMAP.md) for current work and [AUTOMATIC_VOICE_PLAYTEST.md](AUTOMATIC_VOICE_PLAYTEST.md) for device checks.
 
 ## Optional early tester panel
@@ -20,7 +26,7 @@ For either verified pair, append `--tester-code-file "$env:LOCALAPPDATA/ScreamSi
 
 The owner gets Test Tools directly. Others open Menu → Settings → Test Tools and enter the shared code once per visit. Anyone with the code can unlock it. Attempts slow to once a minute after three failures. Unlocking alone preserves normal play. Using a test command freezes progress for the visit. Travel checkpoints the pre-test profile and drops temporary changes on arrival. A read-only profile still requires a rejoin. To end access rebuild **both** places without the option, replace both and retire old servers after deployment approval. To rotate, replace the local code first and rebuild both with the option.
 
-## Current private test candidate
+## Archived private test candidate
 
 The December 9 candidate uses game commit [`ea5a39510277`](https://github.com/anushil7a/scream-simulator/commit/ea5a395102778127850b030f6251aaa04cbac9e6). On Sameer-PC the package is `build/release-preflight/ScreamBeamSimulator-PrivateTest-ea5a39510277.zip`. SHA-256 is `03f9dcdf73dd54b55580a8a53f0a3ad365241b2a767e93f5988f8ee458226410`. Read READ-ME-FIRST before any approved deployment. It gives the Overworld-first rollout and the rollback order needed to preserve the route home.
 

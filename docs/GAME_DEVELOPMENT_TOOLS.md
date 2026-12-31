@@ -6,6 +6,10 @@ Portable edition · December 29, 2026. Start with the player report below. The [
 
 Commands referring to a parent directory, Windows kit launchers, dedicated bridges and Obsidian notes require the separate development kit. They are optional for opening the local rehearsal. Check actual versions and connections before relying on earlier results.
 
+## Without the optional Windows kit
+
+Use the [workflow checks](WORKFLOW_QA.md) and [specialist routing](DEVELOPMENT_SKILLS.md) from this checkout. Resolve tools on the active PC. Paths to parent folders, launcher commands and old example digests below describe a separate kit. Use the actual generated path for each run. Consult [Public launch](PUBLIC_LAUNCH.md) for release status.
+
 ## Choose the first test
 
 | Player report | Start here | What would distinguish causes? |
@@ -32,7 +36,7 @@ git diff --stat
 git grep -n -E "CanHit|BossPose|BossVisualData" -- src
 ~~~
 
-**Human workflow.** Use [Git status](https://git-scm.com/docs/git-status) to distinguish staged, unstaged and untracked work. Inspect the actual diff and untracked files before sharing. Compare the branch with GitHub using a read-only lookup when remote freshness matters. The current branch commit alone does not include the local UI changes.
+**Human workflow.** Use [Git status](https://git-scm.com/docs/git-status) to distinguish staged, unstaged and untracked work. Inspect the actual diff and untracked files before sharing. Compare the branch with GitHub using a read-only lookup when remote freshness matters. Check local and untracked files separately from the latest commit.
 
 `git grep` checks tracked sources. Use `where rg` to check for ripgrep in this shell before searching untracked modules or vault notes. The kit does not bundle ripgrep or guarantee FFmpeg on another PC. Check `where ffmpeg` and `where ffprobe` before capture or audio work.
 

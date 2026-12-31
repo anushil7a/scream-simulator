@@ -1,23 +1,14 @@
-# Contributing to Scream Simulator
+# Contributing to Scream Evolution
 
 ## Start here
 
-1. Fork this repository on GitHub and clone your fork.
-2. Check out `feature/microphone-city-redesign`, run `python3 tests/verify_local.py --build`, then open the disposable `build/SustainedLocalPlay.rbxl` in Roblox Studio and press **Play**. The city generates when play starts; an empty Edit viewport in the local build is expected.
-3. For code changes, edit the files in `src/`. Rojo 7.7.0 was used for the included builds.
-4. Rebuild from the repository root:
-
-```sh
-mkdir -p build
-rojo build default.project.json -o build/MicrophoneCity.rbxl
-rojo build default.project.json -o build/MicrophoneCity.rbxlx
-```
-
-The `src/` files are the source of truth. Rebuild place files locally; generated `build/` files are ignored. Submit source changes and test evidence, not only binary place edits. The current compact candidate uses `CompactCity.luau` and shared `CompactLayout.luau`, selected by Config; `City.luau` is the legacy path. Map development is paused pending owner approval. Do not modify the exact original archive.
+1. Read [project guidance](AGENTS.md) and [the active objective](docs/ROADMAP.md#active-development-goal). Confirm the Git root and inspect pending work with `git status -sb`. Check the upstream with `git fetch --no-tags origin feature/standout-vertical-slice` and `git rev-list --left-right --count HEAD...FETCH_HEAD`. First count is local-only, second is remote-only. Record the exact base SHA.
+2. Use the reviewed current branch or an isolated branch based on the verified tip. If work overlaps, keep the old tree intact. Never force-sync pending work. Follow [Swarm V4](docs/SWARM.md) and choose one [project specialist](docs/DEVELOPMENT_SKILLS.md).
+3. For authorized gameplay work edit the owning source or generator. The paired builder combines `src/`, `staging/master-overworld/` and `prototypes/resonance-arena/`. Keep the original archive intact. Follow [workflow QA](docs/WORKFLOW_QA.md) for rebuilding both worlds and [the rehearsal guide](rehearsal/README.md) for local Play.
 
 ## Main files
 
-- `src/ServerScriptService/CompactCity.luau` and `src/ReplicatedStorage/Shared/CompactLayout.luau`: selected compact layout; owner approval is required before further map work. `City.luau` retains the legacy layout.
+- `tools/build_world_pair.py` prepares separate worlds. Check staging overrides before changing a base layout.
 - `src/ServerScriptService/World.luau`: residents, movement, traffic, lighting.
 - `src/ServerScriptService/Bootstrap.server.luau`: server combat, progression, quests, sprint and dodge.
 - `src/ServerScriptService/CombatRules.luau`: targeting and collision calculations.
@@ -28,24 +19,24 @@ The `src/` files are the source of truth. Rebuild place files locally; generated
 
 ## Test your change
 
-Use a separate local or private test place. Read `docs/IMPLEMENTATION_STATUS.md` before stopping any ongoing test run. Never commit temporary fixture appendices to production scripts. Real microphone, multi-touch and multiplayer checks must be labeled separately from synthetic fixtures.
+Use copies of the local zero-ID rehearsal only. Preserve existing Studio sessions. Keep temporary fixtures out of production scripts. Mark synthetic, native, hardware and hosted results separately.
 
 Use the explicitly guarded disposable local fixtures for temporary profiles. Normal candidate builds retain normal profile handling; do not assume every Studio build is a save sandbox. Never publish disposable fixtures or connect experiments to production player data.
 
-Test tools are server-authorized only in Studio or for the configured owner in that same user-owned experience. There is no public-testing switch. The first test mutation freezes the legitimate baseline; saves retain that baseline, not temporary test progress. Combat credit is fenced to session/mode; this is not isolation of shared sports or physics. Test-session NPC damage and ResetBots require the guarded save-disabled local fixture. Ordinary Studio alone is not a persistence sandbox. See `DeveloperAccess.luau` and `docs/TEST_SESSION_REWARDS_REVIEW.md`.
+Check Test Tools and profile isolation against the exact build mode in [Public launch](docs/PUBLIC_LAUNCH.md#which-build-to-use). Never infer permissions from the presence of a menu.
 
 For relevant gameplay changes check:
 
-- Automatic mic onset starts sustained beams; quiet/interruption ends them, with fresh onset required after cooldown. Aim, cover, safe areas and spawn protection remain server-controlled. E pauses/resumes rather than firing each attack.
+- Test both Hold and Mic. Confirm quiet or interruption stops a Mic cast, cooldown is enforced, and turning Beams off preserves ordinary voice. Check aim, cover, encounter ownership and protection.
 - Rolling preserves cooldown and collision behavior against current static cover.
 - Traffic and destruction/repair belong to historical layouts, not the pedestrian compact candidate; do not reintroduce them.
 - Residents remain grounded and walk through usable routes.
 - Menus remain readable on desktop and phone; quests can still be completed.
 
-If `luau-compile` is installed, compile each changed Luau file. Build both place formats and playtest before submitting.
+Run the checks appropriate to the diff. For gameplay changes, rebuild and test the affected worlds before submission.
 
 ## Submit work
 
-Create a feature branch, commit a focused change, and open a pull request against `feature/microphone-city-redesign` for this redesign. Keep release changes to `main` separate until release gates pass. Describe what changed, how you tested it, and include screenshots or a short clip for map, UI, or animation work. Use GitHub Issues for bugs and ideas, with reproduction steps and expected behavior.
+Review the exact patch, untracked files and `git diff --cached --check`. Verify upstream again. Obtain separate approval for each push, PR or merge. Use the current development branch as the review base. Include the tests run, unresolved checks and relevant evidence without private captures, recordings or credentials.
 
 Publishing the live experience remains the owner's responsibility. GitHub access does not grant Roblox Studio collaboration permissions. Never commit account cookies, API keys, credentials, or player saves.

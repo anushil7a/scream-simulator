@@ -1,6 +1,6 @@
-# Scream Beam Simulator · Adaptive Swarm V3
+# Scream Evolution · Adaptive Swarm V4
 
-For an uncovered check, use the kit’s [optional repository review](../../Repository-Routing.md) and the vault’s [supporting guide index](../../Reference/Handoff/Vault/Codex%20Skill%20Routing.md) when present. Only seven of the older 38 adaptations are eligible automatically. For instance, add `roblox-ui` to measure controller updates and widget bounds or `fwjelaa-figma` for an authorized design handoff. Select by the missing check. Skip generic planning, response styles and older model workarounds. Never load an upstream agent prompt or a hook from a source archive.
+Check [specialist routing](DEVELOPMENT_SKILLS.md) first. Optional kit guides supplement the checkout only when present, reviewed and relevant. Do not enable archived prompts, explicit-only skills or hooks by reading them directly.
 
 The owner activates development by assigning a task. Setup alone leaves the team idle. Astra owns prioritization and technical release readiness; Roblox publication requires the owner's explicit authorization. No background schedule is part of this workflow.
 
@@ -8,11 +8,13 @@ The owner activates development by assigning a task. Setup alone leaves the team
 
 ### Match skills to the task
 
-After checking current scope, Astra selects the primary specialist from [the project index](DEVELOPMENT_SKILLS.md) without waiting for a skill name. Read that SKILL.md first. Then follow its row in the kit’s `../Reference/Handoff/Vault/Roblox Specialist Routes.md` to the closest source note. Search the relevant topic if the first note is incomplete. Keep the skill as the baseline and use the vault for project details, examples and evidence. Verify assumptions against current source and the owner’s direction.
+Astra chooses one primary project skill using [the index](DEVELOPMENT_SKILLS.md), then follows [targeted vault retrieval](DEVELOPMENT_SKILLS.md#vault-retrieval). Use the closest verified note and add specialists only for uncovered checks. Cache links, headings and measured results within a task. Reuse tests only for unchanged inputs, build, tool versions and scope.
 
 Include the selected skill, useful note headings and acceptance checks in each applicable task brief. Give a worker only the guidance relevant to its assignment. For a mixed task, add specialists where the work crosses a boundary. The table below still governs staffing. A skill does not reserve a worker, select a model, authorize a tool or replace independent review. Reuse a verified source within the same task. If the vault is unavailable, use the checked-out guidance and identify missing evidence.
 
-| Role | Model or selection | Responsibility |
+Check the current host's model list before delegation. Use these preferences when available. Otherwise choose a capable model for that role, record the substitution and keep approval independent. If delegation is unavailable, do the safe work locally and leave independent sign-off open. Never simulate a reviewer. Skip worker startup for a routine lookup.
+
+| Role | Preferred model | Responsibility |
 |---|---|---|
 | Astra | gpt-6.3-astra | Lead, scope, ownership, diff review, evidence, integration, roadmap and release decision. Verify the host's lead selection before attributing a run to this model. |
 | Sol | gpt-6.2-sol | Implement Luau gameplay, UI, saves and synchronization; reproduce issues and write focused tests. |
@@ -35,12 +37,12 @@ Pulse checks licensed audio, levels, concurrency and synchronization. Forge pres
 
 ## Running a task
 
-1. Audit the checkout, upstream, dirty files, relevant decisions, open sessions and existing tests. Identify the rollback point. Prioritize crashes/data loss, security, core functionality, regressions, measured performance, visual quality, content, then polish.
+1. Audit the checkout, upstream, dirty files, relevant decisions, open sessions and existing tests. Confirm the remote branch tip, record the base SHA and identify the rollback point. Work on an isolated local branch if upstream changes overlap pending edits. Never reset or stash another contributor's work to catch up. Prioritize crashes/data loss, security, core functionality, regressions, measured performance, visual quality, content, then polish.
 2. Record active ownership in the task brief: role, actual model and effort, allowed files, Studio or Blender session, acceptance criteria, checks and expected evidence. One writer per file, one Studio controller, one Blender writer per source. Isolate overlapping changes. Keep parallel research read-only.
 3. Implement in staging. Assign independent critique, fix blocking findings, playtest, then re-review the actual diff and evidence. After two unsuccessful attempts at the same problem, reassess. Do not widen the task without authorization.
 4. Match camera, lighting, graphics settings and resolution for visual comparisons. Inspect imported assets in Studio. For optimization record the scene, device, workload and before/after measurements. Scores supplement visual evidence; a critical defect blocks approval.
 5. Mark each test Passed, Failed, Blocked or Not tested. Distinguish source checks, simulations, native Studio, multiplayer and physical-device evidence. Use focused checks per change and broader regression checks before substantial integration.
-6. Astra inspects evidence, updates existing records, verifies contributor state and integrates only reviewed work. Keep live publishing, purchases, live data and credentials outside local setup. Leave other users' sessions and unsaved work intact.
+6. Astra inspects evidence, updates existing records, verifies contributor state and integrates only reviewed work. Update the [active goal](ROADMAP.md#active-development-goal) with the build, coverage, unresolved risks and next action. Check for upstream movement again before any approved normal push. No automatic push, publication, purchase, hosted test or live data access. Leave other users' sessions and unsaved work intact.
 
 ## Project regression coverage
 

@@ -4,52 +4,33 @@
 
 **Compact HUD** · Tap the health card or press **H** to fold health and objectives together. Use the same control to restore the full panels. Controller users can toggle **Compact HUD** in Settings.
 
-Start in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The [playtest and launch review](docs/FESTIVAL_REVIEW.md) covers the new presentation, controls and public launch blockers. This matched rehearsal pair is newer than the confirmed Private Dec 14 sound build.
+Start in the **Nexus Overworld**. The separate **Resonance Hall** file is for PvP. The [launch checklist](docs/PUBLIC_LAUNCH.md) covers the new presentation, controls and public launch blockers. This matched rehearsal pair is newer than the confirmed Private Dec 14 sound build.
 
 
 **Combat progression:** health / full-power DPS at levels 1, 25, 50, 75 and 100 are **100/15, 150/23, 225/34, 325/49 and 450/68**, interpolated between levels. Large level gaps intentionally favor the stronger player; equal-level perfect-aim simulations take two attacks. Healing restores 20% after 12 seconds without dealing or taking damage, then every 12 quiet seconds. [Balance evidence](tests/evidence/level-progression-2026-11-09.json).
 
 **Attack audio** follows the equipped beam style. Level 1 has a short attack followed by a pulsing energy tone. Levels 10 through 100 use the ten owner-selected recordings at original pitch, with a locally available sound for each tier if its recording is slow or unavailable. Test Beam auditions the temporary level shown in its panel. The mix supports Normal, Low, Off and local microphone ducking. [Tier sounds and verification](assets/audio/README.md)
 
-**Current direction (November 13):** see [the prioritized roadmap](docs/ROADMAP.md). City Preview version 19 has level cap 100 and still uses hold/release. The next unpublished local candidate defaults to automatic live-mic attacks (4 seconds maximum, 5 seconds cooldown), preserving normal profiles. Beams start OFF. Deliberately turn them ON with E/BEAMS, stay quiet briefly, then aim and speak; normal speech may trigger attacks while ON. There is no calibration requirement or mic-testing panel/area. OFF stops attacks without muting voice chat. Reconnecting a mic or respawning requires explicit resume. Real-voice playtesting remains pending. GitHub development pushes are authorized; Roblox publication requires approval. Continue authorized work until the owner asks to stop or a real blocker needs help.
+## Development workflow
 
-[GitHub repository](https://github.com/anushil7a/scream-simulator) · [City Preview](https://www.roblox.com/games/90337242377543/Scream-Simulator-City-Preview) · [Separate original experience](https://www.roblox.com/games/122465114514497/Scream-Simulator)
+Use [the active goal](docs/ROADMAP.md#active-development-goal), [contributor workflow](CONTRIBUTING.md), [specialist index](docs/DEVELOPMENT_SKILLS.md) and [QA checks](docs/WORKFLOW_QA.md). The shared branch is `feature/standout-vertical-slice`. Verify the live tip and intended review before sharing. Each push or deployment needs separate current approval.
 
-[Draft redesign review and developer handoff](https://github.com/anushil7a/scream-simulator/pull/1) — includes build instructions, scoped test evidence and remaining release gates.
-
-**Active development, not a completed release.** Current work is on `feature/microphone-city-redesign`. The last recorded City Preview release is version 19; subsequent automatic-voice changes are unpublished. Original-experience version numbers are separate. [Historical release notes](docs/RELEASE_32_NOTES.md) describe that older build.
+For local play use disposable copies of the two [rehearsals](rehearsal/README.md). Check both hashes in [pair.json](rehearsal/pair.json). Start in Overworld and open Hall separately. For the current release holds use [Public launch](docs/PUBLIC_LAUNCH.md). Historical City Preview files and older IDs are unsuitable for deployment.
 
 **Voice safety notice:** Settings explains that Roblox records/moderates voice, advises avoiding profanity, and distinguishes the beam volume meter from speech recognition. Stopping attacks does not mute voice; Roblox microphone/report controls remain separate. Current game rating/settings and native notice readability remain unverified. [Policy sources and scope](docs/MICROPHONE_POLICY_REVIEW.md).
 
 **Server voice checks:** beam eligibility is checked independently with bounded automatic recovery and globally paced calls. Account voice access is not authentic microphone-power proof. Movement and ordinary proximity voice remain separate; native API/device validation is still pending. [Current scope and limits](docs/VOICE_ELIGIBILITY_RECOVERY_REVIEW.md).
 
-## Integrated smaller-map candidate
-
-The current unpublished candidate now uses the **720 x 600 compact city**, 75% less footprint than the original. Spawn, training pads, arena boundaries, quest interactions, sports and both map views use matching coordinates. Environment cover is static: object destruction is excluded. The original repository-generated city remains preserved as an exact source archive plus guarded local place files.
-
-Use `python tests/verify_local.py --build` and the guarded `build/SustainedLocalPlay.rbxl` for local review, not the normal-profile candidate. Native geometry/gameplay validation is still pending; do not publish. [Integration evidence and remaining gates](docs/COMPACT_CITY_INTEGRATION_REVIEW.md). The separate `compact-city-draft.project.json` remains a historical geometry-only design preview, not the integrated game.
-
-**Combat tasks:** Team Effort remains menu-accessible. Controlled Beams is retired: its original ID/progress/claims are preserved, incomplete records stay inactive, and previously completed-unclaimed rewards remain claimable without a new objective. The eight earlier quest IDs, saved progress and claims remain; mixed-version rollout/rollback safety is still a release gate. [Quest review](docs/COMBAT_QUESTS_REVIEW.md).
-
 ## Build the current source
 
-```sh
-git clone --branch feature/microphone-city-redesign https://github.com/anushil7a/scream-simulator.git
-cd scream-simulator
-mkdir -p build
-rojo build default.project.json -o build/MicrophoneCity.rbxl
-rojo build default.project.json -o build/MicrophoneCity.rbxlx
-```
+From the current checkout use `python -B tools/build_world_pair.py --output ../Play` with no release switches. Follow the [two-world verification procedure](docs/WORKFLOW_QA.md#during-authorized-development). Use the reported directory and verify that both files belong to that build. A raw Rojo build omits the paired staging steps.
 
-The normal-profile `build/MicrophoneCity.rbxl` is not a save sandbox. For local Play, use the guarded `build/SustainedLocalPlay.rbxl` described below. The city is generated on startup; an empty Edit viewport is expected. Build from `src/` rather than assuming older root-level place files contain this redesign. Rojo 7.7 was used. Generated `build/` outputs are ignored by Git.
+<details>
+<summary>Archived City Preview notes and prototype instructions</summary>
 
-For isolated local gameplay review, run `python3 tests/verify_local.py --build` and open `build/SustainedLocalPlay.rbxl`. It uses temporary profiles and must never be published. `build/SustainedNativeFixture.rbxl` adds synthetic checks; `build/PerformanceReview.rbxl` adds the manual performance collector. The same command builds `build/AutomaticVoiceCandidate.rbxl` with normal profile handling and a provenance sidecar; it is not a disposable save sandbox and is not approved for upload. See the [manual test plan](docs/AUTOMATIC_VOICE_PLAYTEST.md).
+The sections below describe earlier prototypes. For current input modes, pass availability, tester access, release status and asset requirements use the [rehearsal guide](rehearsal/README.md), [launch checklist](docs/PUBLIC_LAUNCH.md) and [release handoff](docs/RELEASE_HANDOFF.md).
 
-Read the [current QA report and release gates](docs/QA_REPORT.md), [development brief](docs/PROFESSIONAL_REDESIGN_PROMPT.md), [implementation evidence and remaining work](docs/IMPLEMENTATION_STATUS.md), [asset inventory](docs/ASSET_INVENTORY.md), and [contributor guide](CONTRIBUTING.md).
-
-The [release handoff](docs/RELEASE_HANDOFF.md) records the latest local build, last verified playable preview, publishing recovery steps and human test requirements.
-
-## Implemented in this branch
+### Earlier implementation
 
 - Automatic live-mic attacks: start OFF, deliberately turn ON, allow a brief quiet interval, then aim and speak. No calibration is required; normal speech may trigger attacks while ON. Sustained beams follow aim for up to four seconds, followed by five seconds cooldown from attack end. E/BEAMS turns attacks on/off; real microphone/proximity-voice validation remains outstanding.
 - Levels 1–100, bounded power/level scaling, visual style unlocks every ten levels, compact menus, mouse aim and touch controls. City Preview version 19 already has the 100-level cap but retains hold/release combat.
@@ -122,3 +103,5 @@ Build the five-script isolated place with `rojo build mic-prototype.project.json
 Beams/style update: [hue-only controls, preserved saved colors and native/synthetic evidence](docs/BEAMS_STYLE_REVIEW.md).
 
 Regular-player [minimap behavior and validation limits](docs/MINIMAP_REVIEW.md): compact north-up navigation in the upper-right corner; MAP opens the full map. Authorized testers retain their test-tools button.
+
+</details>

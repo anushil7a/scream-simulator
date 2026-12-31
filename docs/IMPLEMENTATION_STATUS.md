@@ -1,12 +1,10 @@
-# Microphone city redesign — implementation status
+# Scream Evolution implementation status
 
-Approved scope: [development brief](PROFESSIONAL_REDESIGN_PROMPT.md). Started October 1, 2026. This is an active implementation, not a release completion report.
+The [October design brief](PROFESSIONAL_REDESIGN_PROMPT.md) and dated entries below document the earlier project.
 
 ## Current review entry point
 
-Use [ROADMAP.md](ROADMAP.md) and the verified current-candidate summary in [draft PR #1](https://github.com/anushil7a/scream-simulator/pull/1) for the latest checkpoint, exact tests and release gates. [QA_REPORT.md](QA_REPORT.md) and the dated entries below preserve earlier evidence; the 25-file/5,543-check result against `7b8f065` is historical, not validation of current source. Native/device gates remain unverified.
-
-[Draft pull request #1](https://github.com/anushil7a/scream-simulator/pull/1) provides a developer handoff against `main`. It is open and draft; no merge or live publication occurred. Follow README to reproduce the source build and ASSET_INVENTORY.md for dependencies. The chronological evidence log below includes superseded failures and intermediate states; read each dated correction before treating an earlier checkpoint as current behavior.
+Use the [active goal](ROADMAP.md#active-development-goal), [retest queue](PLAYTEST_BACKLOG.md#pending-retests), [rehearsal manifest](../rehearsal/pair.json) and [launch holds](PUBLIC_LAUNCH.md). Record what was tested against the current build. Prior PRs, live IDs, pass settings and test counts below are historical.
 
 Historical handoff verification at `f47c24d`: all24 source files compile, both Rojo place formats build, 4,003 combat/mic/destruction assertions, 1,506 progression assertions, 12 lease checks and5 quest lifecycle scenarios pass. This is source/rule evidence only. Real microphones, physical input/avatars, final city art/activity, actual-device/multiplayer performance, live save migration/backup and final release validation remain outstanding.
 

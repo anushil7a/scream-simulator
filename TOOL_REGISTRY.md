@@ -1,4 +1,10 @@
-# Scream Beam Simulator tool registry
+# Scream Evolution tool registry
+
+## Current checkout and optional kit
+
+The [project index](docs/DEVELOPMENT_SKILLS.md) selects a primary skill from 33 tracked specialists. No separate skill install is needed for those files. Optional host skills, private repositories, vault notes and Windows launchers are separate from Git. Use [workflow QA](docs/WORKFLOW_QA.md) for the portable path. Confirm executable paths, pins and usable connections on each PC. Missing kit files do not authorize downloads or configuration changes.
+
+Pulse can use a reviewed local copy of [sfx-skill 0.5.2](https://github.com/owoevan-dev/sfx-skill/tree/c28bc08c4242a95b73c959f5f8fca47b953f7ab7/skills/sound-effects) with the local offline entry point when available. MIT with bundled notices. Use only inspected synthetic inputs. The offline guard limits accidental integrations and is no security sandbox. Confirm the entry point before use. No sample downloads or external music hosts are required for WAV output.
 
 ## Local audio authoring · reviewed December 28, 2026
 
