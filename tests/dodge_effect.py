@@ -11,6 +11,7 @@ def extract(s):
  a=s.index('connectClient(remotes.Effect.OnClientEvent,');return constructor+s[a:s.index('\nlocal elapsed=0',a)]
 fragment=extract(client)
 setup=r'''
+local platformReducedMotion
 local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local V={};V.__index=function(t,k)if k=="Magnitude" then return math.sqrt(t.X*t.X+t.Y*t.Y+t.Z*t.Z) end return V[k] end
 local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end}
@@ -71,6 +72,7 @@ for _,missing in ipairs({"character","root"}) do
  handler("Dodge",pos,"Known");check(#cues==0 and #parts==0,"Missing root emitted effect")
  p.Character=character;root={Position=Vector3.new(0,0,0)}
 end
+data.settings.reducedShake=false
 for _,id in ipairs({"Blue","Unknown",color()}) do
  reset();handler("Break",pos,id)
  check(#parts==6 and #tweens==6 and #debris==6,"Break chips changed")
@@ -78,11 +80,19 @@ for _,id in ipairs({"Blue","Unknown",color()}) do
  local expected=typeof(id)=="Color3" and id or Config.Auras[id] or gold
  for i,f in ipairs(parts) do
   check(f.ClassName=="Part" and f.Material=="Neon" and f.Color==expected,"Break appearance changed")
+  check(f.CastShadow==false,"Break chip cast a shadow")
   check(f.Anchored and not f.CanCollide and not f.CanTouch and not f.CanQuery,"Break physics changed")
   check(f.Size.X==.5 and f.Size.Y==.5 and f.Size.Z==.5 and f.Position==pos and f.Transparency==.3 and f.Parent==workspace,"Break geometry changed")
   check(debris[i][1]==f and debris[i][2]==1.1 and tweens[i].f==f and tweens[i].t==.45 and tweens[i].played and tweens[i].props.Transparency==1,"Break lifecycle changed")
  end
 end
+for _,setting in {true,false} do
+ data.settings.reducedShake=setting;platformReducedMotion=not setting
+ reset();handler("Break",pos,"Blue")
+ check(#cues==1 and cues[1][1]=="Break" and cues[1][2]==pos,"Quiet Break lost its cue")
+ check(#parts==0 and #tweens==0 and #debris==0,"Quiet Break allocated debris")
+end
+platformReducedMotion=false;data.settings.reducedShake=true
 reset();handler("Attack",pos,"Known","Blue")
 check(#renders==1 and renders[1][1]=="beam" and renders[1][4]==55 and renders[1][5]==4 and renders[1][6]==blue and renders[1][7]==true and renders[1][8]==2,"Attack rendering changed")
 check(#parts==0 and #cues==0,"Attack gained Dodge effects")
@@ -122,6 +132,8 @@ else:
   cue='playGameplayCue("Dodge",pos)'
   assert cue in fixed and fixed.endswith('  return')
   cases=[
+   (fragment.replace('f.CastShadow=false;',''),'Break chip cast a shadow'),
+   (fragment.replace('if not (data.settings.reducedShake or platformReducedMotion) then','if true then'),'Quiet Break allocated debris'),
    (fragment.replace(cue,cue+';fxPart(pos,color,Vector3.new(2,3,2))'),'Dodge allocated cosmetic Part'),
    (fragment.replace(cue,'do end'),'Dodge cue changed'),
    (fragment.replace(fixed,fixed.removesuffix('  return')),'Dodge fell through'),

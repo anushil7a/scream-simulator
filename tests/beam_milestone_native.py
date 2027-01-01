@@ -98,6 +98,10 @@ for i=1,4 do
  particle.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,19,6),NumberSequenceKeypoint.new(1,0,0)})
  if i==2 then particle.Speed=NumberRange.new(-8,2) end
 end
+local fireStart=make('Attachment','Start',f)
+emitter(fireStart);emitter(make('Attachment','Attachment',fireStart))
+local stratStart=make('Attachment','Start',make('Part','strat',fire))
+emitter(make('Attachment','Attachment',stratStart))
 local hollow=make('Folder','HollowPurpleBeam',templates)
 local h=make('Part','Hollow Purple',hollow)
 -- A ribbon is first to exercise the engine's unspecified sibling order.
@@ -558,7 +562,11 @@ for _,level in ipairs({100,50,10}) do
 end
 manager:Update(1,1,Vector3.zero,Vector3.zAxis,40,7,color,50,false)
 Visuals.Animate(r,r.born+1,Vector3.zero,false,false,false)
-check(#r.vfx.emitters==4,'Rate cap case needs four FireBeam emitters')
+for _,descendant in ipairs(r.vfx.root:GetDescendants()) do
+ check(not descendant:IsA('ParticleEmitter') or descendant.Parent==r.vfx.midAnchor,
+  'FireBeam retained inactive muzzle particles')
+end
+check(#r.vfx.emitters==4,'FireBeam must track exactly four column emitters')
 for _,entry in ipairs(r.vfx.emitters) do
  check(entry.baseRate==18 and entry.inst.Rate==15,'Initial aggregate particle rate cap missing')
 end
@@ -620,8 +628,16 @@ for _,level in ipairs({10,50,100}) do
  Visuals.Update(first,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
  Visuals.Animate(first,first.born+.6,Vector3.zero,false,true,false)
  local old=first.vfx
- local emitter=old.emitters[1].inst
- local cleared=emitter.clearCount or 0
+ local emitter
+ if level==10 then
+  check(#old.emitters==0,'StarterBeam tracked inactive endpoint particles')
+  for _,descendant in ipairs(old.root:GetDescendants()) do
+   check(not descendant:IsA('ParticleEmitter'),'StarterBeam retained inactive endpoint particles')
+  end
+ else
+  emitter=old.emitters[1].inst
+ end
+ local cleared=emitter and (emitter.clearCount or 0)
  local second=Visuals.Create()
  Visuals.Update(second,Vector3.zero,Vector3.zAxis,40,7,tint,level,false)
  Visuals.Animate(second,second.born+.6,Vector3.zero,false,true,false)
@@ -630,7 +646,7 @@ for _,level in ipairs({10,50,100}) do
  Visuals.Destroy(first)
  check(first.vfx==nil and old.root.Parent==nil and not old.root.dead,
   'Ended cast did not release a reusable detached root')
- check(emitter.clearCount==cleared+1,'Ending a cast retained old particles')
+ if emitter then check(emitter.clearCount==cleared+1,'Ending a cast retained old particles') end
  Visuals.Destroy(second)
  check(overflow.dead,'Idle template cap retained a second spare of one style')
  local nextCast=Visuals.Create()
@@ -649,7 +665,7 @@ for _,level in ipairs({10,50,100}) do
   if b.Enabled then widest=math.max(widest,b.Width0,b.Width1) end
  end
  check(near(widest,.75*1.3^math.floor(level/10)),'Reused cast retained old width')
- check(not emitter.Enabled,'Reused cast retained active particles at distance')
+ if emitter then check(not emitter.Enabled,'Reused cast retained active particles at distance') end
  if level==50 then
   local mesh=old.meshes[1].inst
   Visuals.Update(nextCast,vec(1,0,0),Vector3.zAxis,20,5,base,level,false)

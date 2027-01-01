@@ -214,6 +214,29 @@ return Settings
           <string name="Name">BeamStyle</string>
           <string name="Source"><![CDATA[-- Cosmetic complexity only; never used to calculate damage or hitboxes.
 local Style={MaxParts=512,FarDistance=110,DrawDistance=180,Step=1/30}
+function Style.IsLowQuality(level)
+ if typeof(level)=="EnumItem" or type(level)=="table" then
+  if type(level.Name)~="string" or level.Name=="Automatic" then return false end
+  level=level.Value
+ end
+ return level==1 or level==2 or level==3
+end
+
+-- Settings are client-only and may be unavailable in offline fixtures.
+function Style.WatchQuality(changed)
+ local ok,settings=pcall(function() return UserSettings():GetService("UserGameSettings") end)
+ if not ok or not settings then changed(false);return nil end
+ local function refresh()
+  local read,level=pcall(function() return settings.SavedQualityLevel end)
+  changed(read and Style.IsLowQuality(level))
+ end
+ local connected,connection=pcall(function()
+  return settings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(refresh)
+ end)
+ refresh()
+ return connected and connection or nil
+end
+
 -- A short launch expansion keeps the hit visible immediately and settles smoothly.
 function Style.LaunchScale(age, reduced)
  if reduced then return 1 end
@@ -26019,6 +26042,7 @@ return Feedback
           <string name="Source"><![CDATA[-- One animated rig per attacker. Parts are pooled across attacks, never per pulse.
 local Style=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BeamStyle"))
 local Visuals={}
+Visuals.WatchQuality=Style.WatchQuality
 local pool,live={},{}
 local spareVfx={}
 local allocated=0
@@ -26118,15 +26142,7 @@ local function buildStarterVfx(template)
  local endAtt=Instance.new("Attachment");endAtt.Name="EndAtt";endAtt.Parent=endAnchor
  local vfx={styleId="starter",root=root,startAnchor=startAnchor,endAnchor=endAnchor,beams={},emitters={},meshes={},attOffsets={}}
  local srcPart=clone:FindFirstChild("Part")
- local srcEnd=clone:FindFirstChild("Part1")
  if srcPart then
-  local att=srcPart:FindFirstChildOfClass("Attachment")
-  if att then
-   att.CFrame=CFrame.identity;att.Parent=startAnchor
-   for _,em in ipairs(att:GetChildren()) do
-    if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false) end
-   end
-  end
   local beamIdx=0
   for _,ch in ipairs(srcPart:GetChildren()) do
    if ch:IsA("Beam") then
@@ -26138,15 +26154,6 @@ local function buildStarterVfx(template)
      NumberSequenceKeypoint.new(.68,.36), NumberSequenceKeypoint.new(1,1),
     })
     trackBeam(vfx,ch,beamIdx<=2,.7)
-   end
-  end
- end
- if srcEnd then
-  local att=srcEnd:FindFirstChildOfClass("Attachment")
-  if att then
-   att.CFrame=CFrame.identity;att.Parent=endAnchor
-   for _,em in ipairs(att:GetChildren()) do
-    if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false) end
    end
   end
  end
@@ -26178,7 +26185,6 @@ local function buildFireBeamVfx(template)
  local vfx={styleId="firebeam",root=root,startAnchor=startAnchor,endAnchor=endAnchor,midAnchor=midAnchor,beams={},emitters={},meshes={},attOffsets={},slashes={}}
  local outerMesh=clone:FindFirstChild("Beam")
  local innerMesh=outerMesh and outerMesh:FindFirstChild("Beam")
- local rotXtoNegZ=CFrame.Angles(0,math.pi/2,0)
  if outerMesh then
   local beamIdx=0
   for _,ch in ipairs(outerMesh:GetChildren()) do
@@ -26189,19 +26195,6 @@ local function buildFireBeamVfx(template)
    elseif ch:IsA("ParticleEmitter") then
     ch.Parent=midAnchor
     trackEmitter(vfx,ch,false,.15,18)
-   elseif ch:IsA("Attachment") and ch.Name=="Start" then
-    for _,sub in ipairs(ch:GetChildren()) do
-     if sub:IsA("Attachment") then
-      sub.CFrame=rotXtoNegZ;sub.Parent=startAnchor
-      for _,em in ipairs(sub:GetChildren()) do
-       if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false,.1,18) end
-      end
-     elseif sub:IsA("ParticleEmitter") then
-      local muzzleAtt=Instance.new("Attachment");muzzleAtt.CFrame=rotXtoNegZ;muzzleAtt.Parent=startAnchor
-      sub.Parent=muzzleAtt
-      trackEmitter(vfx,sub,false,.1,14)
-     end
-    end
    end
   end
  end
@@ -26265,20 +26258,6 @@ local function buildFireBeamVfx(template)
  end
  -- Keep the texture in the core. Stacked secondary ribbons otherwise wash out the gold arcs.
  fadeRibbons(vfx,.12)
- local strat=clone:FindFirstChild("strat")
- if strat then
-  local st=strat:FindFirstChild("Start")
-  if st then
-   for _,sub in ipairs(st:GetChildren()) do
-    if sub:IsA("Attachment") then
-     sub.CFrame=rotXtoNegZ;sub.Parent=startAnchor
-     for _,em in ipairs(sub:GetChildren()) do
-      if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false,.15,14) end
-     end
-    end
-   end
-  end
- end
  clone:Destroy()
  return vfx
 end
@@ -28003,13 +27982,13 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    -- across the short axis, including on the alternate sideways sweep.
    local limit=length/2-4.5
    local center=math.clamp(marker.frame:PointToObjectSpace(sweepOrigin).Z,-limit,limit)
-   local ink=Color3.fromRGB(22,61,79)
+   local sweepInk=Color3.fromRGB(22,61,79)
    for _,z in ipairs({center-3.2,center+3.2}) do
     for side=-1,1,2 do
      group=side==-1 and 1 or 2
      for arm=-1,1,2 do
       local pose=marker.frame*CFrame.new(side*1.32,.13,z+arm*.49)*CFrame.Angles(0,-arm*side*.69,0)
-      stroke(pose,Vector3.new(.32,.06,1.4),ink,true)
+      stroke(pose,Vector3.new(.32,.06,1.4),sweepInk,true)
      end
     end
    end
@@ -28187,10 +28166,10 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    end
   end
  end
- local self={folder=folder,pieces=pieces,faces=faces}
+ local effect={folder=folder,pieces=pieces,faces=faces}
  -- One-way contrast steps, never a flashing light or a moving hit boundary.
  -- Reduced motion simply retains the original, fully drawn glyph.
- function self:Warn(beat,remaining,rhythm)
+ function effect:Warn(beat,remaining,rhythm)
   local count=#rhythm
   local ring=style=="WooferSlam"
   local stage=ring and math.clamp(math.floor(16*(1-remaining/rhythm[1]))+1,0,16) or beat
@@ -28202,7 +28181,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    if entry.part.Transparency~=alpha then entry.part.Transparency=alpha end
   end
  end
- function self:Step(age)
+ function effect:Step(age)
   if not impact then return end
   local transparency=math.clamp(.1+age/Effects.Lifetime*.9,0,1)
   local rise=Vector3.new(0,math.min(age,Effects.Lifetime)*2,0)
@@ -28211,12 +28190,12 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    entry.part.CFrame=entry.frame+rise
   end
  end
- function self:Destroy()
+ function effect:Destroy()
   self.folder:Destroy();table.clear(self.pieces)
   for _,face in self.faces do face:Destroy() end
   table.clear(self.faces)
  end
- return self
+ return effect
 end
 return Effects
 ]]></string>
@@ -35067,7 +35046,7 @@ connectClient(p:GetAttributeChangedSignal("ProtectionEnds"),function()
 end)
 ;(function()
 local function fxPart(position,color,size)
- local f=Instance.new("Part");f.Anchored=true;f.CanCollide=false;f.CanTouch=false;f.CanQuery=false;f.Material=Enum.Material.Neon;f.Color=color;f.Size=size;f.Position=position;f.Transparency=.3;f.Parent=workspace;Debris:AddItem(f,1.1);return f
+ local f=Instance.new("Part");f.Anchored=true;f.CanCollide=false;f.CanTouch=false;f.CanQuery=false;f.CastShadow=false;f.Material=Enum.Material.Neon;f.Color=color;f.Size=size;f.Position=position;f.Transparency=.3;f.Parent=workspace;Debris:AddItem(f,1.1);return f
 end
 local BeamVisuals=loadClientDependency(script.Parent,"BeamVisuals");if not clientCheckpoint() then return end
 local beamVisualsUsed=false
@@ -35082,6 +35061,11 @@ academy.check.create=createOwnedBeam
 ownClient(function()
  if academy.SoundCheckView.Destroy then academy.SoundCheckView.Destroy(academy.check) end
 end)
+local lowQuality=false
+do
+ local qualityConnection=BeamVisuals.WatchQuality(function(low) lowQuality=low end)
+ if qualityConnection then ownClient(function() qualityConnection:Disconnect() end) end
+end
 local beamFrame=0
 function academy.beamViewerPosition()
  local character=p.Character
@@ -35266,7 +35250,14 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end
  if kind=="Break" then
   playGameplayCue("Break",pos)
-  for i=1,6 do local chip=fxPart(pos,(typeof(id)=="Color3" and id or Config.Auras[id] or gold),Vector3.new(.5,.5,.5));Tween:Create(chip,TweenInfo.new(.45),{Position=pos+Vector3.new(math.cos(i)*3,2,math.sin(i)*3),Transparency=1}):Play() end;return
+  if not (data.settings.reducedShake or platformReducedMotion) then
+   local tint=typeof(id)=="Color3" and id or Config.Auras[id] or gold
+   for i=1,6 do
+    local chip=fxPart(pos,tint,Vector3.new(.5,.5,.5))
+    Tween:Create(chip,TweenInfo.new(.45),{Position=pos+Vector3.new(math.cos(i)*3,2,math.sin(i)*3),Transparency=1}):Play()
+   end
+  end
+  return
  end
  local chosenColor=kind=="Dodge" and id or aura
  local color=typeof(chosenColor)=="Color3" and chosenColor or Config.Auras[chosenColor] or gold
@@ -36275,7 +36266,7 @@ connectClient(Run.RenderStepped,function(dt)
     academy.crowded=BeamVisuals.IsCrowded(sustainedBeams.entries,viewer)
     -- A committed local warning outranks even a single remote flourish.
     local warning=academy.zoneBossCue or academy.trainingWarning
-    local crowded=academy.crowded or warning~=nil and warning~=false
+    local crowded=academy.crowded or lowQuality or warning~=nil and warning~=false
     local ownTestKey="test:"..p.UserId
     for id,entry in pairs(sustainedBeams.entries) do
      local incoming=type(id)=="number" and id~=p.UserId
@@ -36774,6 +36765,7 @@ script.Destroying:Connect(function() heartbeat:Disconnect();localArt:Destroy() e
 -- Paired open chevrons are reserved for an attack the server says was evaded.
 local Accents={}
 Accents.__index=Accents
+local upAxis=Vector3.yAxis
 local amber=Color3.fromRGB(255,173,71)
 local ivory=Color3.fromRGB(255,235,178)
 local mint=Color3.fromRGB(94,255,200)
@@ -36867,7 +36859,7 @@ function Accents:Step(now,root,humanoid,viewer,sequence,reduced)
   local t=(now-e.at)/.26
   if e.life~=humanoid or t<0 or t>=1 or not visible(root.Position,viewer) then self.evade=nil
   else
-   local side=Vector3.yAxis:Cross(viewer-root.Position)
+   local side=upAxis:Cross(viewer-root.Position)
    if side.Magnitude<.01 then side=root.CFrame.RightVector else side=side.Unit end
    local spread=1-(1-t)^3
    for _,sign in {-1,1} do
@@ -37894,6 +37886,9 @@ local MAX_BODY_PARTS=16
 local SECOND_SAMPLE=.16
 local ECHO_LIFETIME=.34
 local CAST_LIFETIME=.60
+local FADE_STEPS=16
+local FADE_SEQUENCES={}
+for i=0,FADE_STEPS do FADE_SEQUENCES[i]=NumberSequence.new(.25+.75*(i/FADE_STEPS)) end
 local CYAN=Color3.fromRGB(78,225,255)
 local GOLD=Color3.fromRGB(255,208,108)
 local BODY={Head=true,Torso=true,UpperTorso=true,LowerTorso=true,
@@ -37913,13 +37908,13 @@ local function filament(parent,from,to,color,width)
  local a=Instance.new("Attachment");a.Position=from;a.Parent=parent
  local b=Instance.new("Attachment");b.Position=to;b.Parent=parent
  local beam=Instance.new("Beam");beam.Name="DashFilament";beam.Attachment0=a;beam.Attachment1=b
- beam.Color=ColorSequence.new(color);beam.Transparency=NumberSequence.new(.25)
+ beam.Color=ColorSequence.new(color);beam.Transparency=FADE_SEQUENCES[0]
  beam.Width0=width;beam.Width1=width*.4;beam.FaceCamera=true;beam.LightEmission=1;beam.Segments=1;beam.Parent=parent
  return beam
 end
 local function snapshot(cast)
  if not cast.character.Parent or not cast.root then return end
- local echo={age=0,parts={},beams={}}
+ local echo={age=0,fadeStep=0,parts={},beams={}}
  local model=Instance.new("Model");model.Name="CyanAfterimage";model.Parent=cast.root;echo.model=model
  for _,body in ipairs(cast.character:GetChildren()) do
   if #echo.parts>=MAX_BODY_PARTS then break end
@@ -37960,7 +37955,11 @@ local function step(dt)
     else
      local fade=echo.age/ECHO_LIFETIME
      for _,part in ipairs(echo.parts) do part.Transparency=.72+.28*fade end
-     for _,beam in ipairs(echo.beams) do beam.Transparency=NumberSequence.new(.25+.75*fade) end
+     local stepIdx=math.clamp(math.floor(fade*FADE_STEPS+.5),0,FADE_STEPS)
+     if echo.fadeStep~=stepIdx then
+      echo.fadeStep=stepIdx
+      for _,beam in ipairs(echo.beams) do beam.Transparency=FADE_SEQUENCES[stepIdx] end
+     end
     end
    end
    if not cast.second and cast.age>=SECOND_SAMPLE then
@@ -43403,6 +43402,11 @@ local pearl=Color3.fromRGB(255,251,221)
 local flame=Color3.fromRGB(255,94,39)
 local ice=Color3.fromRGB(90,152,255)
 local V=Vector3.new
+local lowQuality,frameInterval=false,1/24
+local qualityConnection=require(shared:WaitForChild("BeamStyle")).WatchQuality(function(low)
+ lowQuality=low
+ frameInterval=low and 1/12 or 1/24
+end)
 
 local function reduced()
  return GuiService.ReducedMotionEnabled or localPlayer:GetAttribute("BossReducedEffects")==true
@@ -43536,8 +43540,8 @@ local function driftWake(record,now)
   record.trail:Clear();record.tail.trail:Clear()
  end
  record.last=position
- if now<record.nextFrame then return end
- record.nextFrame=now+1/24
+ if record.lastFrame and now<record.lastFrame+frameInterval then return end
+ record.lastFrame=now
  local fire=record.variant==2
  local t=now*(fire and 7 or 11)
  local wave=math.sin(t)
@@ -43559,7 +43563,7 @@ local function makeWake(root,variant,sprint,now)
  local last=fire and flame or bolt and ice or violet
  local record=makeTrail(root,sprint and "SprintRibbon" or "Afterimage",first,last,sprint and .27 or .23)
  local tail=makeTrail(root,fire and "EmberTail" or "EchoTail",fire and pearl or mint,last,sprint and .19 or .17)
- record.tail=tail;record.sprint=sprint;record.variant=variant;record.nextFrame=0
+ record.tail=tail;record.sprint=sprint;record.variant=variant
  driftWake(record,now)
  if bolt then
   local arc=NumberSequence.new({NumberSequenceKeypoint.new(0,.68),NumberSequenceKeypoint.new(.16,1),
@@ -43620,11 +43624,11 @@ end
 local scarlet=Color3.fromRGB(224,39,25)
 local cobalt=Color3.fromRGB(44,48,188)
 local function makeAura(root,variant)
- local group={root=root,variant=variant,nextFrame=0,shapes={}}
+ local group={root=root,variant=variant,shapes={}}
  local solar=variant==1
  -- Three sweeping fire ribbons or six cut crystals. Exactly 24 strokes
  -- in either silhouette, built once and carried by the moving root.
- for i=1,(solar and 3 or 6) do
+ for _=1,(solar and 3 or 6) do
   local shape={edges={}}
   table.insert(group.shapes,shape)
   for j=1,(solar and 9 or 4) do
@@ -43652,8 +43656,8 @@ local function makeAura(root,variant)
  return group
 end
 local function drift(group,now)
- if now<group.nextFrame then return end
- group.nextFrame=now+1/24
+ if group.lastFrame and now<group.lastFrame+frameInterval then return end
+ group.lastFrame=now
  local solar=group.variant==1
  local phase=math.floor(now*8)%16
  local palette=solar and solarRamp or frostRamp
@@ -43768,7 +43772,7 @@ local function clearCharge(finished)
  charge=nil
 end
 local function buildCharge(root,head,sequence,variant,quiet)
- local group={root=root,head=head,sequence=sequence,variant=variant,quiet=quiet,wings={},nextFrame=0}
+ local group={root=root,head=head,sequence=sequence,variant=variant,quiet=quiet,wings={}}
  -- Choose accents from the already-authorized, visible aura only. A saved
  -- style number by itself never grants a second pass's appearance.
  local tint=variant==1 and flame or variant==2 and mint or amber
@@ -43843,9 +43847,9 @@ local function updateCharge(root,now,quiet)
  local variant=aura and aura.variant or 0
  if charge and (charge.quiet~=quiet or charge.variant~=variant) then clearCharge(false) end
  charge=charge or buildCharge(root,head,seq,variant,quiet)
- if now>=charge.nextFrame then
+ if not charge.lastFrame or (not quiet and now>=charge.lastFrame+frameInterval) then
   poseCharge(charge,math.max(0,duration-remaining))
-  charge.nextFrame=quiet and math.huge or now+1/24
+  charge.lastFrame=now
  end
 end
 
@@ -43883,7 +43887,7 @@ local heartbeat=RunService.Heartbeat:Connect(function()
    or title.humanoid.Parent~=character or title.humanoid.Health<=0
    or not activePass(player,"EncorePass") then clearTitle(player)
   elseif group then
-   if not viewer or group.root~=root
+   if not viewer or group.root~=root or (lowQuality and player~=localPlayer)
     or player:GetAttribute("KitVIP")~=true or (viewer.Position-root.Position).Magnitude>34 then
     removeGroup(group);premium[player]=nil
    elseif player~=localPlayer then premiumCount+=1 end
@@ -43912,7 +43916,7 @@ local heartbeat=RunService.Heartbeat:Connect(function()
   elseif not title or title.head~=head or title.root~=root or title.humanoid~=humanoid then
    clearTitle(player);addTitle(player,head,root,humanoid)
   end
-  if viewer and head and not premium[player] and (player==localPlayer or premiumCount<3)
+  if viewer and head and not premium[player] and (player==localPlayer or (not lowQuality and premiumCount<3))
     and player:GetAttribute("KitVIP")==true
     and (viewer.Position-root.Position).Magnitude<=32 then
    addPremium(player,head,root)
@@ -43923,6 +43927,7 @@ end)
 local removing=Players.PlayerRemoving:Connect(function(player) clearTitle(player);clearTrail(player) end)
 script.Destroying:Connect(function()
  effectConnection:Disconnect();heartbeat:Disconnect();removing:Disconnect()
+ if qualityConnection then qualityConnection:Disconnect() end
  updateGlow(nil);updatePersonalExtras(nil)
  clearCharge(true)
  for player in pairs(titles) do clearTitle(player) end
@@ -44124,12 +44129,12 @@ local function flourish(t)
    local z=.09*math.sin(i*2)-fan*(.42+.15*i)
    local tip=at(x,y,z)
    local heat=(.58+.42*fall+.19*burst)*(1-age*age)^2
-   local shaft=1-fan
-   local tail=at(x+.22*shaft-dx*fan*1.24,y+.90*shaft-dy*fan*1.18,z+.16*shaft+fan*.27)
+   local stem=1-fan
+   local tail=at(x+.22*stem-dx*fan*1.24,y+.90*stem-dy*fan*1.18,z+.16*stem+fan*.27)
    local curl=Vector3.new(dy,math.abs(dx)*.61,.18).Unit
    slash(tip,tail,.47*heat,1,curl,.31+.32*burst)
    -- The second stroke points through the leading edge of each plume.
-   local spike=at(x+dx*(.34+.29*burst)-.08*shaft,y+dy*(.34+.29*burst)-.51*shaft,z-.22)
+   local spike=at(x+dx*(.34+.29*burst)-.08*stem,y+dy*(.34+.29*burst)-.51*stem,z-.22)
    slash(tip,spike,.34*heat,i==0 and 3 or 2,curl,.064+.10*burst)
   end
  else
@@ -44232,7 +44237,7 @@ local function poseCast()
  cast.root.CFrame=CFrame.lookAt(origin,origin+axis,math.abs(axis.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
  return true
 end
-local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence,sender,identified,castCharacter)
+local function onEffect(kind,pos,id,tint,dir,length,width,_,_,sequence,sender,identified,castCharacter)
  if kind=="SustainedBeamEnd" and length==true and dir~=player then return end
  if kind=="SustainedBeam" and identified==true and sender~=player then return end
  if kind=="SustainedBeam" and identified==true and (not castCharacter or castCharacter~=player.Character) then return end
@@ -44576,6 +44581,8 @@ local tags=game:GetService("CollectionService")
 local gui=game:GetService("GuiService")
 local run=game:GetService("RunService")
 local player=game:GetService("Players").LocalPlayer
+local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Style=require(shared:WaitForChild("BeamStyle"))
 local gates={}
 local cyan=Color3.fromRGB(49,227,240)
 local gold=Color3.fromRGB(255,183,67)
@@ -44727,6 +44734,12 @@ local function add(prompt)
 end
 
 local connections={}
+local wakeRadius,sleepRadius=135,160
+local qualityConnection=Style.WatchQuality(function(low)
+ wakeRadius,sleepRadius=135,160
+ if low then wakeRadius,sleepRadius=75,90 end
+end)
+if qualityConnection then table.insert(connections,qualityConnection) end
 for _,tag in {"HallTravelPortal","CityTravelPortal"} do
  table.insert(connections,tags:GetInstanceAddedSignal(tag):Connect(add))
  table.insert(connections,tags:GetInstanceRemovedSignal(tag):Connect(remove))
@@ -44761,7 +44774,7 @@ table.insert(connections,run.Heartbeat:Connect(function(dt)
     elseif node:IsA("BasePart") then node.LocalTransparencyModifier=hidden and 1 or 0 end
    end
   end
-  if distance>160 then gate.awake=false elseif distance<135 then gate.awake=true end
+  if distance>sleepRadius then gate.awake=false elseif distance<wakeRadius then gate.awake=true end
   local _,visible=camera:WorldToViewportPoint(gate.center.Position)
   if motion and gate.awake and visible and not hidden and not gate.quiet then
    gate.hub.CFrame=gate.center*CFrame.Angles(0,0,-os.clock()*.92)
@@ -49246,18 +49259,18 @@ function Reactor.new(parent)
  -- Retain the existing threshold/progress track as a truthful instantaneous input cue.
  local track=frame("Track",UDim2.new(1,-20,0,3),UDim2.new(0,10,1,-5),theme.Well,root)
  local fill=frame("Fill",UDim2.fromScale(0,1),UDim2.new(),theme.Edge,track)
- local self={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
- function self:DockTrack(button)
-  local parent=button or root
-  if track.Parent==parent then return end
+ local reactor={root=root,text=text,fill=fill,track=track,bars=bars,history=history,elapsed=0}
+ function reactor:DockTrack(button)
+  local targetParent=button or root
+  if track.Parent==targetParent then return end
   -- The Cast face owns the live input rail. Its lower rail still shows attack/cooldown time.
   track.Position=button and UDim2.fromOffset(10,3) or UDim2.new(0,10,1,-5)
-  track.Parent=parent
+  track.Parent=targetParent
  end
  local heights=table.create(#bars,2)
  local lastPower,lastReduced,lastEnabled=0,false,false
  local samplesToClear=0
- function self:Step(power,dt,reduced,enabled)
+ function reactor:Step(power,dt,reduced,enabled)
   power=Reactor.Power(power)
   reduced=not not reduced;enabled=not not enabled
   local powerChanged=power~=lastPower
@@ -49291,7 +49304,7 @@ function Reactor.new(parent)
   end
   lastPower,lastReduced,lastEnabled=power,reduced,enabled
  end
- return self
+ return reactor
 end
 return Reactor
 ]]></string>

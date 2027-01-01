@@ -1,6 +1,7 @@
 -- One animated rig per attacker. Parts are pooled across attacks, never per pulse.
 local Style=require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BeamStyle"))
 local Visuals={}
+Visuals.WatchQuality=Style.WatchQuality
 local pool,live={},{}
 local spareVfx={}
 local allocated=0
@@ -100,15 +101,7 @@ local function buildStarterVfx(template)
  local endAtt=Instance.new("Attachment");endAtt.Name="EndAtt";endAtt.Parent=endAnchor
  local vfx={styleId="starter",root=root,startAnchor=startAnchor,endAnchor=endAnchor,beams={},emitters={},meshes={},attOffsets={}}
  local srcPart=clone:FindFirstChild("Part")
- local srcEnd=clone:FindFirstChild("Part1")
  if srcPart then
-  local att=srcPart:FindFirstChildOfClass("Attachment")
-  if att then
-   att.CFrame=CFrame.identity;att.Parent=startAnchor
-   for _,em in ipairs(att:GetChildren()) do
-    if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false) end
-   end
-  end
   local beamIdx=0
   for _,ch in ipairs(srcPart:GetChildren()) do
    if ch:IsA("Beam") then
@@ -120,15 +113,6 @@ local function buildStarterVfx(template)
      NumberSequenceKeypoint.new(.68,.36), NumberSequenceKeypoint.new(1,1),
     })
     trackBeam(vfx,ch,beamIdx<=2,.7)
-   end
-  end
- end
- if srcEnd then
-  local att=srcEnd:FindFirstChildOfClass("Attachment")
-  if att then
-   att.CFrame=CFrame.identity;att.Parent=endAnchor
-   for _,em in ipairs(att:GetChildren()) do
-    if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false) end
    end
   end
  end
@@ -160,7 +144,6 @@ local function buildFireBeamVfx(template)
  local vfx={styleId="firebeam",root=root,startAnchor=startAnchor,endAnchor=endAnchor,midAnchor=midAnchor,beams={},emitters={},meshes={},attOffsets={},slashes={}}
  local outerMesh=clone:FindFirstChild("Beam")
  local innerMesh=outerMesh and outerMesh:FindFirstChild("Beam")
- local rotXtoNegZ=CFrame.Angles(0,math.pi/2,0)
  if outerMesh then
   local beamIdx=0
   for _,ch in ipairs(outerMesh:GetChildren()) do
@@ -171,19 +154,6 @@ local function buildFireBeamVfx(template)
    elseif ch:IsA("ParticleEmitter") then
     ch.Parent=midAnchor
     trackEmitter(vfx,ch,false,.15,18)
-   elseif ch:IsA("Attachment") and ch.Name=="Start" then
-    for _,sub in ipairs(ch:GetChildren()) do
-     if sub:IsA("Attachment") then
-      sub.CFrame=rotXtoNegZ;sub.Parent=startAnchor
-      for _,em in ipairs(sub:GetChildren()) do
-       if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false,.1,18) end
-      end
-     elseif sub:IsA("ParticleEmitter") then
-      local muzzleAtt=Instance.new("Attachment");muzzleAtt.CFrame=rotXtoNegZ;muzzleAtt.Parent=startAnchor
-      sub.Parent=muzzleAtt
-      trackEmitter(vfx,sub,false,.1,14)
-     end
-    end
    end
   end
  end
@@ -247,20 +217,6 @@ local function buildFireBeamVfx(template)
  end
  -- Keep the texture in the core. Stacked secondary ribbons otherwise wash out the gold arcs.
  fadeRibbons(vfx,.12)
- local strat=clone:FindFirstChild("strat")
- if strat then
-  local st=strat:FindFirstChild("Start")
-  if st then
-   for _,sub in ipairs(st:GetChildren()) do
-    if sub:IsA("Attachment") then
-     sub.CFrame=rotXtoNegZ;sub.Parent=startAnchor
-     for _,em in ipairs(sub:GetChildren()) do
-      if em:IsA("ParticleEmitter") then trackEmitter(vfx,em,false,.15,14) end
-     end
-    end
-   end
-  end
- end
  clone:Destroy()
  return vfx
 end

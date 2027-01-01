@@ -188,12 +188,12 @@ local function flourish(t)
    local z=.09*math.sin(i*2)-fan*(.42+.15*i)
    local tip=at(x,y,z)
    local heat=(.58+.42*fall+.19*burst)*(1-age*age)^2
-   local shaft=1-fan
-   local tail=at(x+.22*shaft-dx*fan*1.24,y+.90*shaft-dy*fan*1.18,z+.16*shaft+fan*.27)
+   local stem=1-fan
+   local tail=at(x+.22*stem-dx*fan*1.24,y+.90*stem-dy*fan*1.18,z+.16*stem+fan*.27)
    local curl=Vector3.new(dy,math.abs(dx)*.61,.18).Unit
    slash(tip,tail,.47*heat,1,curl,.31+.32*burst)
    -- The second stroke points through the leading edge of each plume.
-   local spike=at(x+dx*(.34+.29*burst)-.08*shaft,y+dy*(.34+.29*burst)-.51*shaft,z-.22)
+   local spike=at(x+dx*(.34+.29*burst)-.08*stem,y+dy*(.34+.29*burst)-.51*stem,z-.22)
    slash(tip,spike,.34*heat,i==0 and 3 or 2,curl,.064+.10*burst)
   end
  else
@@ -296,7 +296,7 @@ local function poseCast()
  cast.root.CFrame=CFrame.lookAt(origin,origin+axis,math.abs(axis.Y)>.98 and Vector3.zAxis or Vector3.yAxis)
  return true
 end
-local function onEffect(kind,pos,id,tint,dir,length,width,_,level,sequence,sender,identified,castCharacter)
+local function onEffect(kind,pos,id,tint,dir,length,width,_,_,sequence,sender,identified,castCharacter)
  if kind=="SustainedBeamEnd" and length==true and dir~=player then return end
  if kind=="SustainedBeam" and identified==true and sender~=player then return end
  if kind=="SustainedBeam" and identified==true and (not castCharacter or castCharacter~=player.Character) then return end

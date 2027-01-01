@@ -5891,7 +5891,7 @@ connectClient(p:GetAttributeChangedSignal("ProtectionEnds"),function()
 end)
 ;(function()
 local function fxPart(position,color,size)
- local f=Instance.new("Part");f.Anchored=true;f.CanCollide=false;f.CanTouch=false;f.CanQuery=false;f.Material=Enum.Material.Neon;f.Color=color;f.Size=size;f.Position=position;f.Transparency=.3;f.Parent=workspace;Debris:AddItem(f,1.1);return f
+ local f=Instance.new("Part");f.Anchored=true;f.CanCollide=false;f.CanTouch=false;f.CanQuery=false;f.CastShadow=false;f.Material=Enum.Material.Neon;f.Color=color;f.Size=size;f.Position=position;f.Transparency=.3;f.Parent=workspace;Debris:AddItem(f,1.1);return f
 end
 local BeamVisuals=loadClientDependency(script.Parent,"BeamVisuals");if not clientCheckpoint() then return end
 local beamVisualsUsed=false
@@ -5906,6 +5906,11 @@ academy.check.create=createOwnedBeam
 ownClient(function()
  if academy.SoundCheckView.Destroy then academy.SoundCheckView.Destroy(academy.check) end
 end)
+local lowQuality=false
+do
+ local qualityConnection=BeamVisuals.WatchQuality(function(low) lowQuality=low end)
+ if qualityConnection then ownClient(function() qualityConnection:Disconnect() end) end
+end
 local beamFrame=0
 function academy.beamViewerPosition()
  local character=p.Character
@@ -6090,7 +6095,14 @@ connectClient(remotes.Effect.OnClientEvent,function(kind,pos,id,aura,direction,l
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root or (root.Position-pos).Magnitude>180 then return end
  if kind=="Break" then
   playGameplayCue("Break",pos)
-  for i=1,6 do local chip=fxPart(pos,(typeof(id)=="Color3" and id or Config.Auras[id] or gold),Vector3.new(.5,.5,.5));Tween:Create(chip,TweenInfo.new(.45),{Position=pos+Vector3.new(math.cos(i)*3,2,math.sin(i)*3),Transparency=1}):Play() end;return
+  if not (data.settings.reducedShake or platformReducedMotion) then
+   local tint=typeof(id)=="Color3" and id or Config.Auras[id] or gold
+   for i=1,6 do
+    local chip=fxPart(pos,tint,Vector3.new(.5,.5,.5))
+    Tween:Create(chip,TweenInfo.new(.45),{Position=pos+Vector3.new(math.cos(i)*3,2,math.sin(i)*3),Transparency=1}):Play()
+   end
+  end
+  return
  end
  local chosenColor=kind=="Dodge" and id or aura
  local color=typeof(chosenColor)=="Color3" and chosenColor or Config.Auras[chosenColor] or gold
@@ -7099,7 +7111,7 @@ connectClient(Run.RenderStepped,function(dt)
     academy.crowded=BeamVisuals.IsCrowded(sustainedBeams.entries,viewer)
     -- A committed local warning outranks even a single remote flourish.
     local warning=academy.zoneBossCue or academy.trainingWarning
-    local crowded=academy.crowded or warning~=nil and warning~=false
+    local crowded=academy.crowded or lowQuality or warning~=nil and warning~=false
     local ownTestKey="test:"..p.UserId
     for id,entry in pairs(sustainedBeams.entries) do
      local incoming=type(id)=="number" and id~=p.UserId

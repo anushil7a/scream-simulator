@@ -25,6 +25,10 @@ def fragments(client):
 SETUP = r'''
 local checks=0;local function check(v,m)assert(v,m);checks+=1 end
 local BeamVisuals=Visuals
+local disconnectQuality
+local function ownClient(cleanup) disconnectQuality=cleanup end
+__QUALITY__
+check(quality.reads==1 and quality.listener and not lowQuality,'Missing automatic quality subscription')
 local Hits=require('../src/StarterPlayer/StarterPlayerScripts/HitFeedback')
 local Controls=require('../src/StarterPlayer/StarterPlayerScripts/SustainedControls')
 local Beams=require('../src/StarterPlayer/StarterPlayerScripts/SustainedBeams')
@@ -265,8 +269,8 @@ do
  local camera=workspace.CurrentCamera.CFrame
  camera.LookVector=vec(0,0,-1)
  send('SustainedDamageTaken',{},bearing);hud()
- check(defenderSounds.Hurt==0,'Foreign humanoid triggered damage audio')
  check(not academy.incomingHit.Visible,'Foreign humanoid injected a threat bearing')
+ check(defenderSounds.Hurt==0,'Foreign humanoid triggered damage audio')
  beam(8);hud()
  check(not academy.incomingHit.Visible,'Visual beam packet inferred confirmed threat')
  send('SustainedDamageTaken',h,bearing);hud()
@@ -570,6 +574,12 @@ check(#sustainedBeams.entries['test:7'].visual.parts>5,'Crowded mode removed loc
 check(sustainedBeams.entries['test:7'].visual.parts[1].Material==Enum.Material.Neon and sustainedBeams.entries['test:7'].visual.parts[1].Size.Y<.26,'Own Test Beam lost its tier contour')
 send('TestBeamEnd',nil,7);send('SustainedBeamEnd',nil,9);frame(1/30)
 check(#sustainedBeams.entries[8].visual.parts>5,'Secondary geometry did not restore after overlap')
+quality.SavedQualityLevel={Name='QualityLevel3',Value=3};quality.listener()
+frame(1/30)
+check(not academy.crowded and #sustainedBeams.entries[8].visual.parts==5 and #rig.parts>5,'Low quality did not preserve only local detail')
+quality.SavedQualityLevel={Name='Automatic',Value=0};quality.listener()
+frame(1/30)
+check(#sustainedBeams.entries[8].visual.parts>5 and quality.reads==1,'Automatic quality did not restore detail or settings polled')
 clock+=.29;beam();frame(1/30)
 check(rig.parts[4].Transparency==.58 and #rig.contact.parts==0,'Endpoint lens did not restore after hit expiry')
 rig,id=make()
@@ -731,6 +741,8 @@ do
  sustainedControl.attack=prev
 end
 sustainedBeams:Destroy();sustainedControl:Destroy();BeamVisuals.Clear();check(BeamVisuals.Budget()==0 and made==dead,'Integrated cleanup leaked')
+disconnectQuality()
+check(not quality.listener and quality.reads==1,'Quality listener leaked or settings service polled')
 print('PASS',checks,'actual Client contact integration checks; real acknowledgement/hit/manager/renderer, mocked transport/HUD/audio')
 '''
 
@@ -748,7 +760,27 @@ def build(client, visual):
     teardown = next(line for line in client.splitlines() if line.startswith('connectClient(p.CharacterRemoving,function() academy.defenderHitUntil='))
     setup = SETUP.replace('__MANAGER_INIT__', init.replace('sustainedBeams.new', 'Beams.new')
                           .replace('createOwnedBeam', 'BeamVisuals.Create'))
-    return support.fixture(visual, setup + hud_creation + shared_inset + helpers + teardown + '\n' + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    quality = client[client.index('local lowQuality=false'):client.index('local beamFrame=0')]
+    setup = setup.replace('__QUALITY__', quality)
+    body = support.fixture(visual, setup + hud_creation + shared_inset + helpers + teardown + '\n' + event + '\nlocal function frame(dt)\n' + render + '\nend\nlocal function hud()\n' + hud + '\nend\n' + CHECKS)
+    style = (ROOT/'src/ReplicatedStorage/Shared/BeamStyle.luau').read_text(encoding='utf-8-sig')
+    settings = """local quality={SavedQualityLevel=0,reads=0}
+local function UserSettings()
+ quality.reads+=1
+ return {GetService=function(_,name) assert(name=="UserGameSettings");return quality end}
+end
+function quality:GetPropertyChangedSignal(name)
+ assert(name=="SavedQualityLevel")
+ return {Connect=function(_,fn)
+  assert(not quality.listener);quality.listener=fn
+  return {Disconnect=function() quality.listener=nil end}
+ end}
+end
+local StyleSource=(function()
+__STYLE__
+end)()
+"""
+    return body.replace("local StyleSource=require('../src/ReplicatedStorage/Shared/BeamStyle')", settings.replace('__STYLE__',style))
 
 
 def run(client, visual, expected=None):
@@ -874,6 +906,7 @@ def main():
             (render, 'local incoming=type(id)=="number" and id~=p.UserId', 'local incoming=type(id)=="number"', 'Current accepted hit missing contact'),
             (render, 'local incoming=type(id)=="number" and id~=p.UserId', 'local incoming=id~=p.UserId or id=="test:"..p.UserId', 'Camera guard reduced the test beam'),
             (render, 'platformReducedMotion,crowded', 'false,crowded', 'OS quiet contact or beam missed quiet mode'),
+            (render, 'academy.crowded or lowQuality or', 'academy.crowded or', 'Low quality did not preserve only local detail'),
             (render, 'crowded and id~=p.UserId and id~=ownTestKey', 'crowded', 'Crowded mode removed local detail or hit confirmation'),
             (render, 'crowded and id~=p.UserId and id~=ownTestKey', 'false', 'Crowded mode kept remote secondary geometry'),
         ]

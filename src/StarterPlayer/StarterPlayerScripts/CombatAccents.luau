@@ -2,6 +2,7 @@
 -- Paired open chevrons are reserved for an attack the server says was evaded.
 local Accents={}
 Accents.__index=Accents
+local upAxis=Vector3.yAxis
 local amber=Color3.fromRGB(255,173,71)
 local ivory=Color3.fromRGB(255,235,178)
 local mint=Color3.fromRGB(94,255,200)
@@ -95,7 +96,7 @@ function Accents:Step(now,root,humanoid,viewer,sequence,reduced)
   local t=(now-e.at)/.26
   if e.life~=humanoid or t<0 or t>=1 or not visible(root.Position,viewer) then self.evade=nil
   else
-   local side=Vector3.yAxis:Cross(viewer-root.Position)
+   local side=upAxis:Cross(viewer-root.Position)
    if side.Magnitude<.01 then side=root.CFrame.RightVector else side=side.Unit end
    local spread=1-(1-t)^3
    for _,sign in {-1,1} do

@@ -207,6 +207,7 @@ modules.ShopUI.Render=function()renders+=1 end;modules.ShopUI.ColorMixer=functio
 modules.ShopUI.FeatureLayout=function()return nil end
 modules.ShopUI.PulseFrame=function()return {Visible=false} end
 modules.ScreamEffects.Render=function()renders+=1 end
+modules.BeamVisuals.WatchQuality=function(set) set(false);return signal("SavedQualityLevel"):Connect(set) end
 modules.BeamVisuals.Create=function()renders+=1;return {}end
 modules.SustainedBeams.new=function(create)
  local o=resource('SustainedBeams');o.Update=function()create()end;return o

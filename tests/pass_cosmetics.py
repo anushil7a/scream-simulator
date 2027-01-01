@@ -9,7 +9,7 @@ source = (ROOT / 'src/StarterPlayer/StarterPlayerScripts/PassCosmetics.client.lu
 setup = r'''
 local function signal()
  local callback
- return {Connect=function(_,fn)callback=fn;return {Disconnect=function()callback=nil end}end,
+ return {Connect=function(self,fn)callback=fn;self.Listener=fn;return {Disconnect=function()callback=nil;self.Listener=nil end}end,
   Fire=function(_,...)if callback then callback(...)end end}
 end
 local V={}
@@ -56,7 +56,13 @@ local services={Players=players,RunService=run,ReplicatedStorage=storage,GuiServ
 local game={PlaceId=1,GameId=1,GetService=function(_,name)return services[name]end}
 local Config={CompactCity=true,DodgeDuration=.6,InArena=function(v)return v.X>=0 end}
 local Catalog={Get=function()return {id=1}end}
-local function require(key)return key=='Config' and Config or Catalog end
+local lowQuality=false
+local quality=signal()
+local Style={WatchQuality=function(update)
+ update(lowQuality)
+ return quality:Connect(update)
+end}
+local function require(key)return key=='Config' and Config or key=='BeamStyle' and Style or Catalog end
 local script={Destroying=signal()}
 local elapsed=0;local os={clock=function()return elapsed end}
 do
@@ -508,6 +514,68 @@ start(8,true);step(.01);assert(alive("MasteryCharge"))
 script.Destroying:Fire();step(.2);none("Destroyed controller retained charge")
 print("PASS Voice Mastery gates, Hold and mic states, animated mouth, aura rights, comfort and cleanup")
 '''
+quality_checks=r'''
+end
+local function step(dt)elapsed+=dt;run.Heartbeat:Fire()end
+local remoteCharacter={}
+local remoteHead={Size=Vector3.new(2,1,1),Parent=remoteCharacter}
+local remoteRoot={Position=Vector3.new(9,0,0),Parent=remoteCharacter}
+local remoteHealth={Health=100,Parent=remoteCharacter}
+function remoteCharacter:FindFirstChild(key)return key=="Head" and remoteHead or remoteRoot end
+function remoteCharacter:FindFirstChildOfClass()return remoteHealth end
+owner.Character=remoteCharacter
+root.Position=Vector3.new(4,0,0)
+head.Position=Vector3.new(4,2,0)
+head.LocalTransparencyModifier=0
+function head:IsA(kind)return kind=="BasePart" end
+settings.EncorePass=true;settings.KitVIP=true
+viewerSettings.TestingPasses=true;viewerSettings.KitVIP=true
+viewerSettings.KitAura=1;viewerSettings.KitDodge=1;viewerSettings.Sprinting=true
+viewerSettings.VoiceMasteryCosmetic=true;viewerSettings.SustainedActive=true
+viewerSettings.SustainedSequence=1;viewerSettings.SustainedEndsAt=4
+local function find(name,head,property)
+ for _,node in nodes do
+  if node.Name==name and node[property]==head and not node.destroyed then return node end
+ end
+end
+step(.2)
+local title=assert(find("EncorePassTitle",remoteHead,"Adornee"))
+local selfCrown=assert(find("VIPCrown",head,"Parent"))
+assert(not find("VIPCrown",remoteHead,"Parent"),"Startup low quality built a remote crown")
+quality:Fire(false)
+step(.2)
+local remoteCrown=assert(find("VIPCrown",remoteHead,"Parent"),"Normal quality did not restore remote crown")
+local watched={
+ assert(alive("SolarFlare")).Attachment0,
+ assert(alive("SprintRibbonPassTrail")).Attachment0,
+ assert(alive("MasteryCharge")).Attachment0,
+}
+local function positions()
+ return {watched[1].Position,watched[2].Position,watched[3].Position}
+end
+local function expectPose(previous,moved)
+ for i,node in watched do
+  assert((node.Position~=previous[i])==moved,"Wrong graphics cadence for "..node.Name)
+ end
+ return positions()
+end
+local pose=positions()
+step(.02);expectPose(pose,false)
+step(.03);pose=expectPose(pose,true)
+quality:Fire(true)
+step(.05);expectPose(pose,false)
+assert(remoteCrown.destroyed and not title.destroyed and not selfCrown.destroyed,
+ "Low quality missed remote-only crown cleanup")
+step(.04);pose=expectPose(pose,true)
+quality:Fire(false)
+step(.05);expectPose(pose,true)
+step(.2)
+assert(find("VIPCrown",remoteHead,"Parent") and not title.destroyed and not selfCrown.destroyed,
+ "Normal quality did not restore crown while preserving the title and local crown")
+script.Destroying:Fire()
+assert(not quality.Listener,"Destroy left graphics listener")
+print("PASS graphics transitions, VIP crown lifecycle and 24/12 Hz aura, trail and charge poses")
+'''
 for env in (setup,hall):
     env=env.replace('local function require(key)return',
         'local function require(key)if key=="SustainedAttack" then return {MaxDuration=4} end;return')
@@ -515,7 +583,16 @@ for env in (setup,hall):
                     'local Catalog={Get=function(key)return {id=key=="VoiceMastery" and 1 or 0}end}')
     env+='\nlocal workspace={GetServerTimeNow=function()return elapsed end,CurrentCamera={CFrame={Position=Vector3.new(14,0,0)}}}\n'
     run(env+source+mastery_checks)
+    quality_env=env.replace('local lowQuality=false', 'local lowQuality=true')
+    run(quality_env+source+quality_checks)
 if '--negative-controls' in sys.argv:
+    for old,new,message in (
+        ('frameInterval=low and 1/12 or 1/24','frameInterval=1/24','Wrong graphics cadence for'),
+        ('or (lowQuality and player~=localPlayer)','','Low quality missed remote-only crown cleanup'),
+        ('if qualityConnection then qualityConnection:Disconnect() end','','Destroy left graphics listener'),
+    ):
+        assert source.count(old)==1,old
+        run(quality_env+source.replace(old,new)+quality_checks,message)
     for old,new,message in (
         ('localPlayer:GetAttribute("VoiceMasteryCosmetic")~=true','false','Free ability, remote owner or raw trial flag granted charge'),
         ('localPlayer:GetAttribute("SustainedActive")~=true','false','An unaccepted attempt triggered charge'),

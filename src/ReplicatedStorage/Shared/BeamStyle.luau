@@ -1,5 +1,28 @@
 -- Cosmetic complexity only; never used to calculate damage or hitboxes.
 local Style={MaxParts=512,FarDistance=110,DrawDistance=180,Step=1/30}
+function Style.IsLowQuality(level)
+ if typeof(level)=="EnumItem" or type(level)=="table" then
+  if type(level.Name)~="string" or level.Name=="Automatic" then return false end
+  level=level.Value
+ end
+ return level==1 or level==2 or level==3
+end
+
+-- Settings are client-only and may be unavailable in offline fixtures.
+function Style.WatchQuality(changed)
+ local ok,settings=pcall(function() return UserSettings():GetService("UserGameSettings") end)
+ if not ok or not settings then changed(false);return nil end
+ local function refresh()
+  local read,level=pcall(function() return settings.SavedQualityLevel end)
+  changed(read and Style.IsLowQuality(level))
+ end
+ local connected,connection=pcall(function()
+  return settings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(refresh)
+ end)
+ refresh()
+ return connected and connection or nil
+end
+
 -- A short launch expansion keeps the hit visible immediately and settles smoothly.
 function Style.LaunchScale(age, reduced)
  if reduced then return 1 end

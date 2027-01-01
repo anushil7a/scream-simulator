@@ -1,8 +1,14 @@
 # Scream Evolution development roadmap
 
+### Step 3 · Beam readability and graphics quality
+
+[Local rehearsal](../rehearsal/pair.json) `d418e3f8ca1b` keeps only the live beam columns. In isolated Studio Play, retained StarterBeam emitters fell from 18 to zero. FireBeam fell from 36 to nine. Their combined enabled rate rose from 15 to 51.67 particles per second. Two emitters retain lower authored rates. All 17 dodge fade steps appeared in Studio. Reduced motion keeps the Break cue and skips debris.
+
+Explicit graphics levels 1–3 reduce remote secondary effects, hide remote 3D VIP crowns, halve cosmetic animation cadence and shorten the portal animation range. Local beam detail, VIP titles and the 30 Hz beam loop remain intact. Independent review covered the code and matched level-50 views. Verification passed 30 synthetic and 191 mocked suites, compiled 155 scripts and built the review fixtures. Lune passed 47 suites and 48 with the verified pair. Selene found zero errors. Four Luau LSP diagnostics in BeamVisuals and PassEnergy also reproduce on the baseline. Low-quality transitions used simulated inputs. Next, compare two real clients near a portal and a boss on a lower-end phone at Automatic, 3 and 4 before claiming device performance gains.
+
 ### Step 2 · Local HUD and onboarding review
 
-[Local rehearsal](../rehearsal/pair.json) `55c4829d8093` shows timed XP and coin boosts during Overworld play. It groups large wallet and XP values and eases bar updates unless motion is reduced. Background preferences now cover the HUD, notices, Store, Records, Daily and Arcade surfaces. The standalone first-beam guide points to Rookie Training.
+Local rehearsal `55c4829d8093` shows timed XP and coin boosts during Overworld play. It groups large wallet and XP values and eases bar updates unless motion is reduced. Background preferences now cover the HUD, notices, Store, Records, Daily and Arcade surfaces. The standalone first-beam guide points to Rookie Training.
 
 Independent review caught collisions with the boss card and voice meter, short windows with no first-choice row, stale contrast on live panels and unnecessary shortcut layout during notices. After fixes, 22 offline layouts and 108 notice controls passed. The local build passed 30 synthetic and 191 mocked suites, compiled 155 scripts and built the review fixtures. Lune passed 47 suites and 48 with the verified pair. Selene found no errors in 11 edited Luau files. In disposable Studio copies, synthetic states exercised countdowns, expiry, Hall suppression, menu transitions and motion. Desktop, two landscape phone presets, a tablet and the Xbox preset showed no pill overlaps in the sampled HUD states.
 

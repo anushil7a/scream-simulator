@@ -86,9 +86,9 @@ check(not session.voice.capture and player.CaptureStarted==0 and not session.tes
 check(not portal.Move(player,anchor,10,destination),"Duplicate source prompt moved the player again")
 print("PASS "..checks.." actual portal movement and preparation assertions")
 '''
-def run(module, initializer, expected=None):
+def run_fixture(code, expected=None):
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',suffix='.luau',dir=root/'tests',prefix='tmp_portal_',delete=False) as file:
-        file.write(setup+module+checks.replace('PREPARE',initializer))
+        file.write(code)
         path=Path(file.name)
     try:
         result=subprocess.run(['luau',str(path)],cwd=root,capture_output=True,text=True)
@@ -101,8 +101,116 @@ def run(module, initializer, expected=None):
         assert result.returncode==0,result.stderr
         print(result.stdout.strip())
 
+def run(module, initializer, expected=None):
+    run_fixture(setup+module+checks.replace('PREPARE',initializer),expected)
+
 run(travel,prepare)
 if '--negative-controls' in sys.argv:
     run(travel.replace(' or not ready()', ''),prepare,'Portal moved a replaced character')
     run(travel,prepare.replace('cancelSustained(p,s,now)',''),'Portal lost the sustained cooldown')
     run(travel,prepare.replace('VoiceCombat.Cancel(s.voice);',''),'Portal carried a legacy/test cast')
+
+
+portal_visuals=(root/'src/StarterPlayer/StarterPlayerScripts/PortalResonance.client.luau').read_text(encoding='utf-8')
+visual_setup=r'''
+local function signal()
+ local event={}
+ function event:Connect(listener)
+  self.listener=listener
+  return {Disconnect=function()self.listener=nil end}
+ end
+ function event:Fire(...)
+  if self.listener then self.listener(...) end
+ end
+ return event
+end
+local function vector(x)
+ return setmetatable({X=x,Z=1,Magnitude=math.abs(x)},{
+  __sub=function(a,b)return vector(a.X-b.X)end,__mul=function(a,b)return vector(a.X*b)end
+ })
+end
+local function frame(x)
+ return setmetatable({Position=vector(x),PointToObjectSpace=function(_,v)return v end},
+  {__mul=function()return frame(0)end})
+end
+local CFrame={new=function(x)return frame(x)end,Angles=function()return frame(0)end}
+local Vector3={new=vector}
+local Color3={fromRGB=function(...)return {...}end}
+local ColorSequence={new=function(...)return {...}end}
+local NumberSequence=ColorSequence
+local Enum={Material={SmoothPlastic=1,Neon=2},PartType={Cylinder=3}}
+local function instance(kind)
+ local item={children={}}
+ function item:IsA(class)return kind==class or (kind=="Part" and class=="BasePart")end
+ function item:Destroy()self.destroyed=true end
+ function item:GetDescendants()
+  local all={}
+  for _,child in self.children do
+   table.insert(all,child)
+   for _,descendant in child:GetDescendants() do table.insert(all,descendant) end
+  end
+  return all
+ end
+ return setmetatable(item,{__newindex=function(self,key,value)
+  rawset(self,key,value)
+  if key=="Parent" then table.insert(value.children,self) end
+ end})
+end
+local Instance={new=instance}
+local anchor=instance("Part")
+anchor.CFrame=frame(0)
+local prompt={Parent=anchor,HasTag=function()return true end}
+local tags={
+ GetInstanceAddedSignal=function()return signal()end,
+ GetInstanceRemovedSignal=function()return signal()end,
+ GetTagged=function(_,name)return name=="HallTravelPortal" and {prompt} or {} end,
+}
+local quality=signal()
+local function require()
+ return {WatchQuality=function(update)
+  update(true)
+  return quality:Connect(update)
+ end}
+end
+local heartbeat=signal()
+local camera={CFrame=frame(0),Focus=frame(0),WorldToViewportPoint=function()return nil,true end}
+local workspace={CurrentCamera=camera}
+local guiMock={ReducedMotionEnabled=false}
+local services={
+ CollectionService=tags,GuiService=guiMock,RunService={Heartbeat=heartbeat},
+ Players={LocalPlayer={GetAttribute=function()end}},
+ ReplicatedStorage={WaitForChild=function(self)return self end},
+}
+local game={GetService=function(_,name)return services[name]end}
+local script={Destroying=signal()}
+do
+'''
+visual_checks=r'''
+end
+local model=assert(anchor.children[1])
+local hub
+for _,child in model.children do if child.Name=="Pulse" then hub=child end end
+assert(hub,"Fixture missing vortex hub")
+local function at(distance,rotates)
+ camera.CFrame=frame(distance)
+ local before=hub.CFrame
+ heartbeat:Fire(1/30)
+ assert((hub.CFrame~=before)==rotates,"Unexpected vortex animation at "..distance)
+end
+at(75,false);at(74,true);at(90,true);at(91,false)
+quality:Fire(false)
+at(135,false);at(134,true);at(160,true);at(161,false)
+at(100,true)
+quality:Fire(true)
+at(100,false);at(80,false);at(74,true);at(80,true)
+guiMock.ReducedMotionEnabled=true
+at(70,false)
+script.Destroying:Fire()
+assert(model.destroyed and not quality.listener and not heartbeat.listener,"Portal cleanup left model or connections")
+print("PASS portal graphics transitions, wake/sleep boundaries, reduced motion and cleanup")
+'''
+run_fixture(visual_setup+portal_visuals+visual_checks)
+if '--negative-controls' in sys.argv:
+    visual_mutation=portal_visuals.replace('if low then wakeRadius,sleepRadius=75,90 end','')
+    assert visual_mutation!=portal_visuals
+    run_fixture(visual_setup+visual_mutation+visual_checks,'Unexpected vortex animation at 75')

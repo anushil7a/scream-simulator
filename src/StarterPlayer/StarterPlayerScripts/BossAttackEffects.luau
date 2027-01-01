@@ -67,13 +67,13 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    -- across the short axis, including on the alternate sideways sweep.
    local limit=length/2-4.5
    local center=math.clamp(marker.frame:PointToObjectSpace(sweepOrigin).Z,-limit,limit)
-   local ink=Color3.fromRGB(22,61,79)
+   local sweepInk=Color3.fromRGB(22,61,79)
    for _,z in ipairs({center-3.2,center+3.2}) do
     for side=-1,1,2 do
      group=side==-1 and 1 or 2
      for arm=-1,1,2 do
       local pose=marker.frame*CFrame.new(side*1.32,.13,z+arm*.49)*CFrame.Angles(0,-arm*side*.69,0)
-      stroke(pose,Vector3.new(.32,.06,1.4),ink,true)
+      stroke(pose,Vector3.new(.32,.06,1.4),sweepInk,true)
      end
     end
    end
@@ -251,10 +251,10 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    end
   end
  end
- local self={folder=folder,pieces=pieces,faces=faces}
+ local effect={folder=folder,pieces=pieces,faces=faces}
  -- One-way contrast steps, never a flashing light or a moving hit boundary.
  -- Reduced motion simply retains the original, fully drawn glyph.
- function self:Warn(beat,remaining,rhythm)
+ function effect:Warn(beat,remaining,rhythm)
   local count=#rhythm
   local ring=style=="WooferSlam"
   local stage=ring and math.clamp(math.floor(16*(1-remaining/rhythm[1]))+1,0,16) or beat
@@ -266,7 +266,7 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    if entry.part.Transparency~=alpha then entry.part.Transparency=alpha end
   end
  end
- function self:Step(age)
+ function effect:Step(age)
   if not impact then return end
   local transparency=math.clamp(.1+age/Effects.Lifetime*.9,0,1)
   local rise=Vector3.new(0,math.min(age,Effects.Lifetime)*2,0)
@@ -275,11 +275,11 @@ function Effects.Build(parent,id,markers,impact,sweepOrigin,style)
    entry.part.CFrame=entry.frame+rise
   end
  end
- function self:Destroy()
+ function effect:Destroy()
   self.folder:Destroy();table.clear(self.pieces)
   for _,face in self.faces do face:Destroy() end
   table.clear(self.faces)
  end
- return self
+ return effect
 end
 return Effects

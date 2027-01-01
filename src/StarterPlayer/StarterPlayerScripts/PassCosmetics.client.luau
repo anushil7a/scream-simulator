@@ -38,6 +38,11 @@ local pearl=Color3.fromRGB(255,251,221)
 local flame=Color3.fromRGB(255,94,39)
 local ice=Color3.fromRGB(90,152,255)
 local V=Vector3.new
+local lowQuality,frameInterval=false,1/24
+local qualityConnection=require(shared:WaitForChild("BeamStyle")).WatchQuality(function(low)
+ lowQuality=low
+ frameInterval=low and 1/12 or 1/24
+end)
 
 local function reduced()
  return GuiService.ReducedMotionEnabled or localPlayer:GetAttribute("BossReducedEffects")==true
@@ -171,8 +176,8 @@ local function driftWake(record,now)
   record.trail:Clear();record.tail.trail:Clear()
  end
  record.last=position
- if now<record.nextFrame then return end
- record.nextFrame=now+1/24
+ if record.lastFrame and now<record.lastFrame+frameInterval then return end
+ record.lastFrame=now
  local fire=record.variant==2
  local t=now*(fire and 7 or 11)
  local wave=math.sin(t)
@@ -194,7 +199,7 @@ local function makeWake(root,variant,sprint,now)
  local last=fire and flame or bolt and ice or violet
  local record=makeTrail(root,sprint and "SprintRibbon" or "Afterimage",first,last,sprint and .27 or .23)
  local tail=makeTrail(root,fire and "EmberTail" or "EchoTail",fire and pearl or mint,last,sprint and .19 or .17)
- record.tail=tail;record.sprint=sprint;record.variant=variant;record.nextFrame=0
+ record.tail=tail;record.sprint=sprint;record.variant=variant
  driftWake(record,now)
  if bolt then
   local arc=NumberSequence.new({NumberSequenceKeypoint.new(0,.68),NumberSequenceKeypoint.new(.16,1),
@@ -255,11 +260,11 @@ end
 local scarlet=Color3.fromRGB(224,39,25)
 local cobalt=Color3.fromRGB(44,48,188)
 local function makeAura(root,variant)
- local group={root=root,variant=variant,nextFrame=0,shapes={}}
+ local group={root=root,variant=variant,shapes={}}
  local solar=variant==1
  -- Three sweeping fire ribbons or six cut crystals. Exactly 24 strokes
  -- in either silhouette, built once and carried by the moving root.
- for i=1,(solar and 3 or 6) do
+ for _=1,(solar and 3 or 6) do
   local shape={edges={}}
   table.insert(group.shapes,shape)
   for j=1,(solar and 9 or 4) do
@@ -287,8 +292,8 @@ local function makeAura(root,variant)
  return group
 end
 local function drift(group,now)
- if now<group.nextFrame then return end
- group.nextFrame=now+1/24
+ if group.lastFrame and now<group.lastFrame+frameInterval then return end
+ group.lastFrame=now
  local solar=group.variant==1
  local phase=math.floor(now*8)%16
  local palette=solar and solarRamp or frostRamp
@@ -403,7 +408,7 @@ local function clearCharge(finished)
  charge=nil
 end
 local function buildCharge(root,head,sequence,variant,quiet)
- local group={root=root,head=head,sequence=sequence,variant=variant,quiet=quiet,wings={},nextFrame=0}
+ local group={root=root,head=head,sequence=sequence,variant=variant,quiet=quiet,wings={}}
  -- Choose accents from the already-authorized, visible aura only. A saved
  -- style number by itself never grants a second pass's appearance.
  local tint=variant==1 and flame or variant==2 and mint or amber
@@ -478,9 +483,9 @@ local function updateCharge(root,now,quiet)
  local variant=aura and aura.variant or 0
  if charge and (charge.quiet~=quiet or charge.variant~=variant) then clearCharge(false) end
  charge=charge or buildCharge(root,head,seq,variant,quiet)
- if now>=charge.nextFrame then
+ if not charge.lastFrame or (not quiet and now>=charge.lastFrame+frameInterval) then
   poseCharge(charge,math.max(0,duration-remaining))
-  charge.nextFrame=quiet and math.huge or now+1/24
+  charge.lastFrame=now
  end
 end
 
@@ -518,7 +523,7 @@ local heartbeat=RunService.Heartbeat:Connect(function()
    or title.humanoid.Parent~=character or title.humanoid.Health<=0
    or not activePass(player,"EncorePass") then clearTitle(player)
   elseif group then
-   if not viewer or group.root~=root
+   if not viewer or group.root~=root or (lowQuality and player~=localPlayer)
     or player:GetAttribute("KitVIP")~=true or (viewer.Position-root.Position).Magnitude>34 then
     removeGroup(group);premium[player]=nil
    elseif player~=localPlayer then premiumCount+=1 end
@@ -547,7 +552,7 @@ local heartbeat=RunService.Heartbeat:Connect(function()
   elseif not title or title.head~=head or title.root~=root or title.humanoid~=humanoid then
    clearTitle(player);addTitle(player,head,root,humanoid)
   end
-  if viewer and head and not premium[player] and (player==localPlayer or premiumCount<3)
+  if viewer and head and not premium[player] and (player==localPlayer or (not lowQuality and premiumCount<3))
     and player:GetAttribute("KitVIP")==true
     and (viewer.Position-root.Position).Magnitude<=32 then
    addPremium(player,head,root)
@@ -558,6 +563,7 @@ end)
 local removing=Players.PlayerRemoving:Connect(function(player) clearTitle(player);clearTrail(player) end)
 script.Destroying:Connect(function()
  effectConnection:Disconnect();heartbeat:Disconnect();removing:Disconnect()
+ if qualityConnection then qualityConnection:Disconnect() end
  updateGlow(nil);updatePersonalExtras(nil)
  clearCharge(true)
  for player in pairs(titles) do clearTitle(player) end

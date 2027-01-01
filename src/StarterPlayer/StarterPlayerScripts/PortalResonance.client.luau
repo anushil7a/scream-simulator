@@ -3,6 +3,8 @@ local tags=game:GetService("CollectionService")
 local gui=game:GetService("GuiService")
 local run=game:GetService("RunService")
 local player=game:GetService("Players").LocalPlayer
+local shared=game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Style=require(shared:WaitForChild("BeamStyle"))
 local gates={}
 local cyan=Color3.fromRGB(49,227,240)
 local gold=Color3.fromRGB(255,183,67)
@@ -154,6 +156,12 @@ local function add(prompt)
 end
 
 local connections={}
+local wakeRadius,sleepRadius=135,160
+local qualityConnection=Style.WatchQuality(function(low)
+ wakeRadius,sleepRadius=135,160
+ if low then wakeRadius,sleepRadius=75,90 end
+end)
+if qualityConnection then table.insert(connections,qualityConnection) end
 for _,tag in {"HallTravelPortal","CityTravelPortal"} do
  table.insert(connections,tags:GetInstanceAddedSignal(tag):Connect(add))
  table.insert(connections,tags:GetInstanceRemovedSignal(tag):Connect(remove))
@@ -188,7 +196,7 @@ table.insert(connections,run.Heartbeat:Connect(function(dt)
     elseif node:IsA("BasePart") then node.LocalTransparencyModifier=hidden and 1 or 0 end
    end
   end
-  if distance>160 then gate.awake=false elseif distance<135 then gate.awake=true end
+  if distance>sleepRadius then gate.awake=false elseif distance<wakeRadius then gate.awake=true end
   local _,visible=camera:WorldToViewportPoint(gate.center.Position)
   if motion and gate.awake and visible and not hidden and not gate.quiet then
    gate.hub.CFrame=gate.center*CFrame.Angles(0,0,-os.clock()*.92)
