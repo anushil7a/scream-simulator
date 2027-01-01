@@ -18,7 +18,7 @@ Retest boss damage and Hall speakers, then verify travel and combat balance with
 ## Recent commits
 
 <!-- recent:start -->
-- [2e76854](https://github.com/anushil7a/scream-simulator/commit/2e768544c51f90b5546aab221ac490492afae971) Maintain a short project handoff and refresh recent commits on main
-- [0d394b3](https://github.com/anushil7a/scream-simulator/commit/0d394b3612869db1a3c5975c285294e563941a16) Merge pull request #14 from anushil7a/feature/standout-vertical-slice
-- [24f6f02](https://github.com/anushil7a/scream-simulator/commit/24f6f02745615498e5e1cb9fa922ee28e84bef49) Add 33 project-scoped Roblox specialist development skills
+- [d9d4649](https://github.com/anushil7a/scream-simulator/commit/d9d46494dbb998ee80b3bcc54b7e63e36888fee2) Merge pull request #15 from anushil7a/feature/standout-vertical-slice
+- [b99d5a7](https://github.com/anushil7a/scream-simulator/commit/b99d5a75ef4274c00d02bfb41b19825ea056e1b9) Merge main into the vertical slice and reconcile project handoff instructions
+- [c06d836](https://github.com/anushil7a/scream-simulator/commit/c06d83682dc2aa1b2cf0357e90c03d89017468d7) Restore the Nexus fountain paving and record Studio checks and Rojo fix
 <!-- recent:end -->
