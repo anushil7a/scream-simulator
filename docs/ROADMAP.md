@@ -1,8 +1,14 @@
 # Scream Evolution development roadmap
 
+### Step 7 · NPC updates and client checks
+
+[Local rehearsal](../rehearsal/pair.json) `371adfcd4556` creates maintenance tool lists only for sanitation workers. A 60-tick simulation with one worker and one ordinary NPC reduced gesture, work and ordinary repair reads from 300 to zero and redundant tool transparency writes from 120 to zero. Working sanitation crews still check repair state. Knockout, recovery and five deliberate regressions were checked. These counts do not measure frame time.
+
+The route board matched the previous layout in 76,440 simulated cases. A hidden quest still leaves space below the health card for damage stats. The language server reported no type errors. Selene warnings fell from 84 to 76 with no new warnings. The two protected client lines retain the unused voice flag and partial aim assignment diagnostics. Independent review approved the changes. Local verification passed 30 synthetic and 191 mocked suites, compiled 156 scripts and built the fixtures. Lune passed 48 suites and 49 with the rebuilt pair. Studio required sign-in. Next, profile a populated plaza in Studio and verify the portrait HUD on a phone.
+
 ### Step 6 · Quest isolation and coastal activities
 
-[Local rehearsal](../rehearsal/pair.json) `4968c78597a2` blocks quest acceptance, progress, abandonment and claims in Resonance Hall. In disposable Studio copies with seeded temporary sessions, all three client requests reached the Hall server and changed no quest or reward. The same requests worked in Overworld, a second claim paid nothing and a direct Garden progress event advanced only in Overworld. Removing each guard separately failed the corresponding regression.
+Local rehearsal `4968c78597a2` blocks quest acceptance, progress, abandonment and claims in Resonance Hall. In disposable Studio copies with seeded temporary sessions, all three client requests reached the Hall server and changed no quest or reward. The same requests worked in Overworld, a second claim paid nothing and a direct Garden progress event advanced only in Overworld. Removing each guard separately failed the corresponding regression.
 
 Boardwalk Dash rejects missing sprint data. Soccer skips idle ticks and installs no Hall listeners. Studio confirmed shadows off for seven boss cores, 274 boundary markers, the soccer target and both volleyball indicators. The soccer balls kept their shadows. All 100 levels retained identical widths in three stances, health and DPS. All 12 pacing results matched the prior build. The next live-player check is to carry an unfinished quest through both worlds and claim once after returning. Hosted travel and persistence remain unverified.
 

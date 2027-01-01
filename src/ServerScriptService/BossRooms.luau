@@ -219,6 +219,7 @@ function Rooms:Busy(p,joining)
    return "Finish the boss fight or disengage for 20 seconds."
   end
  end
+ return nil
 end
 
 -- Party-only percentages keep distant teammates readable without exposing

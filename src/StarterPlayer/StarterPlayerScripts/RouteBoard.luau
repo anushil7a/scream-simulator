@@ -96,7 +96,7 @@ end
 -- Leave 44px square hit areas completely separate, even for two venues
 -- sharing an entrance. Leader lines keep displaced pins geographically exact.
 function Board.Place(width,height,used,x,y)
- local best,choice,dx,dy=math.huge
+ local best,choice,dx,dy=math.huge,nil,nil,nil
  local cols,rows=math.floor(width/45),math.floor(height/45)
  for col=1,cols do
   for row=1,rows do
@@ -115,11 +115,14 @@ function Board.Place(width,height,used,x,y)
  return dx,dy
 end
 
-function Board.Layout(width,height,ratio)
+function Board.Layout(width:number,height:number,ratio:number)
  local wide=width>=462
  local w,h=width-12,height-12
- local mw=math.floor(math.min(w-(wide and 296 or 106),math.max(135,(wide and h or math.min(h-152,245))*ratio),350))
- local mh=math.min(math.floor(mw/ratio),wide and h or h-152)
+ local listReserve=if wide then 296 else 106
+ local availableHeight=if wide then h else h-152
+ local mapHeight=if wide then h else math.min(availableHeight,245)
+ local mw=math.floor(math.min(w-listReserve,math.max(135,mapHeight*ratio),350))
+ local mh=math.min(math.floor(mw/ratio),availableHeight)
  if mw<135 or mh<135 or h<146 then return nil end
  local x=mw+14
  local side=w-mw-8
@@ -174,7 +177,7 @@ local function details(api,ui,c,L,available)
  name.Font=Enum.Font.GothamBold
  local help=words("Tip",y+(roomy and 48 or 25),roomy and 72 or height-y-31,roomy and 15 or 13,rgb(205,221,245))
  help.TextYAlignment=Enum.TextYAlignment.Top
- local badge,tones={}
+ local badge,tones={},nil
  if roomy then
   tones={}
   local center=(y+38)*.5
@@ -411,7 +414,7 @@ function Board.Draw(api,data,city,ui,layout,travel)
    row.NextSelectionLeft=rows[items[index-1]] or chips[group]
    row.NextSelectionRight=rows[items[index+1]] or guide
   end
-  local suggested=recommended and recommended.group==group and recommended
+  local suggested=if recommended and recommended.group==group then recommended else nil
   selectItem(preferred or suggested or items[1],true)
  end
  local pitch=(L.fw+4)/#categories

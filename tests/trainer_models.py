@@ -113,6 +113,13 @@ end
 local function compare(a,b,trainer)
  check(b.returned==b.bot,"makeBot must return registered bot for every role")
  check(serial(a.rng)==serial(b.rng),'RNG draw sequence changed')
+ -- Only sanitation workers retain the old maintenance lists.
+ if b.bot.role~='Sanitation' then
+  for _,key in ipairs({'cleaningParts','repairParts'}) do
+   check(next(a.bot[key])==nil and b.bot[key]==nil,'Unexpected maintenance inventory for '..b.bot.role)
+   a.bot[key]=nil
+  end
+ end
  check(serial(a.bot)==serial(b.bot),'Bot gameplay/state fields changed')
  local originals={};local extra={};local workers={};local garden={};local yokes={}
  local gardener=b.bot.role=='Gardener'

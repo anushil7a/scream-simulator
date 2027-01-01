@@ -159,7 +159,7 @@ function View:Threat(gui,boss,cue,now,menu,map,test,shortCue,tag,objective)
   card.title.Size=UDim2.new(1,bar and -94 or -40,0,14)
  end
  if bar and card.ratio~=hp/max then
-  card.ratio=hp/max;card.health.Size=UDim2.new(math.clamp(card.ratio,0,1),0,1,0)
+  card.ratio=hp/max;card.health.Size=UDim2.fromScale(math.clamp(card.ratio,0,1),1)
  end
  if card.title.Text~=title then card.title.Text=title end
  local message=width<166 and smallCues[cue] or width<205 and shortCue or string.upper(cue)
@@ -242,7 +242,7 @@ local function fits(x,y,v,origin,blocked)
  end
  return true
 end
-function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
+function View:Step(now,dt,available,gui:GuiBase2d,hud:GuiObject,tracked:GuiObject,guide:GuiObject,bossCard,...)
  if not self.phase then return end
  if now>=self.expires or (self.phase=="recap" and self.left<=0) then self:Clear();return end
  if not available then self.root.Visible=false;return end
@@ -251,8 +251,9 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  end
  local v,origin=gui.AbsoluteSize,gui.AbsolutePosition
  local healthY=hud.AbsolutePosition.Y-origin.Y
- local questBottom=tracked.Visible and tracked.AbsolutePosition.Y-origin.Y+tracked.AbsoluteSize.Y or healthY+hud.AbsoluteSize.Y
- local guideBottom=guide.Visible and guide.AbsolutePosition.Y-origin.Y+guide.AbsoluteSize.Y or 0
+ local questBottom=if tracked.Visible then tracked.AbsolutePosition.Y-origin.Y+tracked.AbsoluteSize.Y else 0
+ local railBottom=if tracked.Visible then questBottom else healthY+hud.AbsoluteSize.Y
+ local guideBottom=if guide.Visible then guide.AbsolutePosition.Y-origin.Y+guide.AbsoluteSize.Y else 0
  local blocked={hud,tracked,guide,...}
  local x,y
  local landscape=v.Y<=v.X and not (v.X>=820 and healthY>=v.Y*.45)
@@ -264,7 +265,7 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  elseif v.X>=820 and healthY>=v.Y*.45 then
   x,y=14,healthY-H-8
  elseif v.Y>v.X then
-  x,y=14,math.max(160,questBottom,guideBottom)+8
+  x,y=14,math.max(160,railBottom,guideBottom)+8
  else
   -- Landscape touch controls occupy the right column unusually high on a
   -- short safe area. Use the lane beside player HP, above aim/hit feedback.
@@ -276,7 +277,7 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  end
  if not fits(x,y,v,origin,blocked) then
   -- Full notices and other gameplay UI are always higher priority.
-  x,y=v.X-W-14,math.max(80,math.min(questBottom+8,140))
+  x,y=v.X-W-14,math.max(80,math.min(railBottom+8,140))
   if not fits(x,y,v,origin,blocked) then self.root.Visible=false;return end
  end
  local position=UDim2.fromOffset(x,y)

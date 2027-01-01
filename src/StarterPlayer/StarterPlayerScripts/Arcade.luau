@@ -5,7 +5,6 @@ local run=game:GetService("RunService")
 local gui=game:GetService("GuiService")
 local input=game:GetService("UserInputService")
 local actions=game:GetService("ContextActionService")
-local player=game:GetService("Players").LocalPlayer
 local rules=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArcadeRules"))
 local Lobby=require(script.Parent:WaitForChild("ArcadeLobby"))
 local Board=require(script.Parent:WaitForChild("ArcadeBoard"))
@@ -177,6 +176,7 @@ function Arcade:Playing()
 end
 function Arcade:Focus()
  if self.open and not self.match then return self.lobby:Focus() end
+ return nil
 end
 function Arcade:Open(data)
  if self.dead then return end

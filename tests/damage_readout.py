@@ -15,7 +15,7 @@ fixture = r'''
 local function V(x,y)
  return setmetatable({X=x,Y=y},{__sub=function(a,b)return V(a.X-b.X,a.Y-b.Y)end})
 end
-UDim2={fromOffset=V,new=function(a,b,c,d)return V(b or 0,d or 0)end}
+UDim2={fromOffset=V,fromScale=function()return V(0,0)end,new=function(a,b,c,d)return V(b or 0,d or 0)end}
 Enum={Font={GothamBold="bold"}}
 Instance={new=function()return {}end}
 local View=(function()
@@ -46,6 +46,11 @@ widget:Receive("active",73/3,73,1);step(1.1,true)
 check(widget.root.Visible and widget.root.Position.Y==218)
 check(widget.value.Text=="24.3 DPS" and widget.header.Text=="LAST 3 SECONDS")
 step(1.2,false);check(not widget.root.Visible)
+hud=box(14,76,242,94);tracked.Visible=false
+step(1.25,true)
+check(widget.root.Visible and widget.root.Position.X==14 and widget.root.Position.Y==178,
+ "Hidden quest displaced fight stats from below the portrait HUD")
+hud=box(14,64,242,94);tracked.Visible=true
 local notice=box(0,210,390,90)
 step(1.3,true,notice);check(not widget.root.Visible)
 local pane=box(0,95,390,190)

@@ -15592,6 +15592,7 @@ function Rooms:Busy(p,joining)
    return "Finish the boss fight or disengage for 20 seconds."
   end
  end
+ return nil
 end
 
 -- Party-only percentages keep distant teammates readable without exposing
@@ -22178,6 +22179,7 @@ return Eligibility
         <string name="Source"><![CDATA[local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local TrainingRules=require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
 local InteractionRules=require(game:GetService("ReplicatedStorage").Shared.InteractionRules)
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
 local Collection=game:GetService("CollectionService")
@@ -22598,7 +22600,9 @@ local function stopWalking(bot)
     end
     bot.humanoid:MoveTo(bot.root.Position)
     bot.working=false
-    bot.model:SetAttribute("Working",false)
+    if bot.workingAttr~=false then
+        bot.workingAttr=false;bot.model:SetAttribute("Working",false)
+    end
     if bot.water then bot.water.Enabled=false end
 end
 function World.Talk(bot, player, contextLine)
@@ -22796,7 +22800,7 @@ end
 local function noticePlayers(bot)
     if not bot.alive or bot.working or bot.restSeat or bot.watchingPerformer or (bot.socialUntil or 0)>os.clock() or (bot.reactionUntil or 0)>os.clock() then return end
     if (bot.lastGreeting or 0) + 14 > os.clock() then return end
-    for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+    for _, player in ipairs(Players:GetPlayers()) do
         local character = player.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         if root and (root.Position - bot.root.Position).Magnitude < 16 and InteractionRules.CanReachNpc(character,bot.model,16) then
@@ -22914,7 +22918,7 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         accessory(model, head, "GlassesBridge", Vector3.new(0.12, 0.08, 0.14),
             CFrame.new(0, 0.16, -0.62), C.dark, Enum.Material.Metal)
     end
-    local jobTool,water;local carryParts={};local cleaningParts={};local repairParts={}
+    local jobTool,water,cleaningParts,repairParts;local carryParts={}
     if role=="Soccer" and job then
         for _,leg in ipairs({ll,rl}) do accessory(model,leg,"FootballSock",Vector3.new(1.03,.9,1.03),CFrame.new(0,-.25,0),Color3.fromRGB(240,231,212),Enum.Material.Fabric) end
         local badge=accessory(model,torso,"NumberZero",Vector3.new(.62,.74,.12),CFrame.new(0,.15,-.58),Color3.fromRGB(240,231,212),Enum.Material.Fabric)
@@ -22926,6 +22930,7 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         for _,dx in ipairs({-.35,.35}) do table.insert(carryParts,accessory(model,la,"CoffeeCup",Vector3.new(.3,.4,.3),trayGrip*CFrame.new(dx,.26,0),Color3.fromRGB(243,225,191),Enum.Material.CeramicTiles)) end
         accessory(model,torso,"CafeApron",Vector3.new(1.7,1.5,.1),CFrame.new(0,-.2,-.57),Color3.fromRGB(71,139,125),Enum.Material.Fabric)
     elseif role=="Sanitation" then
+        cleaningParts,repairParts={},{}
         table.insert(cleaningParts,accessory(model,ra,"BroomHandle",Vector3.new(.14,2.7,.14),CFrame.new(0,-1.25,-.45),Color3.fromRGB(155,113,77),Enum.Material.Wood))
         table.insert(cleaningParts,accessory(model,ra,"BroomHead",Vector3.new(1.6,.35,.65),CFrame.new(0,-2.6,-.45),Color3.fromRGB(196,163,97),Enum.Material.Fabric))
         table.insert(repairParts,accessory(model,ra,"RepairHandle",Vector3.new(.18,1.1,.18),CFrame.new(0,-1.3,-.35),Color3.fromRGB(155,113,77),Enum.Material.Wood))
@@ -23336,19 +23341,29 @@ function World.Build()
                     groundParams=RaycastParams.new();groundParams.FilterType=Enum.RaycastFilterType.Exclude
                     local exclude={}
                     for _,bot in ipairs(World.Bots) do table.insert(exclude,bot.model) end
-                    for _,player in ipairs(game.Players:GetPlayers()) do if player.Character then table.insert(exclude,player.Character) end end
+                    for _,player in ipairs(Players:GetPlayers()) do if player.Character then table.insert(exclude,player.Character) end end
                     groundParams.FilterDescendantsInstances=exclude;groundParams.RespectCanCollide=true
                 end
                 for _,bot in ipairs(World.Bots) do
                     if bot.water then bot.water.Enabled=bot.alive and bot.working==true end
-                    local repairing=bot.alive and bot.working and bot.model:GetAttribute("Repairing")==true
-                    for _,item in ipairs(bot.cleaningParts or {}) do item.Transparency=repairing and 1 or 0 end
-                    for _,item in ipairs(bot.repairParts or {}) do item.Transparency=repairing and 0 or 1 end
+                    if bot.cleaningParts or bot.repairParts then
+                        local repairing=bot.alive and bot.working==true and bot.model:GetAttribute("Repairing")==true
+                        if bot.repairingShown~=repairing then
+                            bot.repairingShown=repairing
+                            if bot.cleaningParts then
+                                for _,item in ipairs(bot.cleaningParts) do item.Transparency=repairing and 1 or 0 end
+                            end
+                            if bot.repairParts then
+                                for _,item in ipairs(bot.repairParts) do item.Transparency=repairing and 0 or 1 end
+                            end
+                        end
+                    end
                     if not bot.alive or not bot.root.Parent then continue end
                     World.StepTrainingRoam(bot,now)
                     local gesture=(bot.gestureUntil or 0)>now
-                    if bot.model:GetAttribute("Gesturing")~=gesture then bot.model:SetAttribute("Gesturing",gesture) end
-                    if bot.model:GetAttribute("Working")~=(bot.working==true) then bot.model:SetAttribute("Working",bot.working==true) end
+                    local working=bot.working==true
+                    if bot.gesturingAttr~=gesture then bot.gesturingAttr=gesture;bot.model:SetAttribute("Gesturing",gesture) end
+                    if bot.workingAttr~=working then bot.workingAttr=working;bot.model:SetAttribute("Working",working) end
                     if grounding>=.25 and not bot.humanoid.SeatPart then
                         local hit=workspace:Raycast(bot.root.Position+Vector3.new(0,2,0),Vector3.new(0,-20,0),groundParams)
                         local gap=hit and bot.root.Position.Y-hit.Position.Y or 99
@@ -23376,7 +23391,8 @@ function World.UpdateBot(bot)
     bot.model:SetAttribute("ResidentActive",bot.alive==true)
     -- A normal hit already started its flee reaction. Do not cancel that MoveTo here.
     if not bot.alive or bot.health==(bot.maxHealth or Config.BotMaxHealth) then
-        stopWalking(bot);bot.model:SetAttribute("Working",false)
+        stopWalking(bot)
+        if bot.gesturingAttr~=false then bot.gesturingAttr=false;bot.model:SetAttribute("Gesturing",false) end
         bot.socialUntil=0;bot.talkingTo=nil;bot.reactionUntil=0;bot.gestureUntil=0
         bot.speechToken=(bot.speechToken or 0)+1;bot.speech.Visible=false
     end
@@ -23833,7 +23849,6 @@ local run=game:GetService("RunService")
 local gui=game:GetService("GuiService")
 local input=game:GetService("UserInputService")
 local actions=game:GetService("ContextActionService")
-local player=game:GetService("Players").LocalPlayer
 local rules=require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ArcadeRules"))
 local Lobby=require(script.Parent:WaitForChild("ArcadeLobby"))
 local Board=require(script.Parent:WaitForChild("ArcadeBoard"))
@@ -24005,6 +24020,7 @@ function Arcade:Playing()
 end
 function Arcade:Focus()
  if self.open and not self.match then return self.lobby:Focus() end
+ return nil
 end
 function Arcade:Open(data)
  if self.dead then return end
@@ -29587,7 +29603,7 @@ do
  modal.BackgroundColor3=Color3.new(1,1,1)
  local menuGlow=Instance.new("UIGradient");menuGlow.Color=ColorSequence.new(Color3.fromRGB(24,48,93),Color3.fromRGB(8,14,34));menuGlow.Rotation=62;menuGlow.Parent=modal
  local cyan=Color3.fromRGB(103,235,255)
- frame(modal,"SignalStripe",UDim2.new(0,68,0,4),UDim2.fromOffset(22,0),cyan)
+ frame(modal,"SignalStripe",UDim2.fromOffset(68,4),UDim2.fromOffset(22,0),cyan)
  local wave=frame(modal,"Waveform",UDim2.fromOffset(144,36),UDim2.new(1,-224,0,14))
  wave.BackgroundTransparency=1;academy.menuWave=wave
  for i,h in {4,8,14,8,6,12,22,32,18,9,5,11,17,25,15,6,9,16,11,7,4} do
@@ -30027,7 +30043,7 @@ do
  local trackerCorner=Instance.new("UICorner");trackerCorner.CornerRadius=UDim.new(0,8);trackerCorner.Parent=tracked
  local trackerPadding=Instance.new("UIPadding");trackerPadding.PaddingLeft=UDim.new(0,6);trackerPadding.PaddingRight=UDim.new(0,6);trackerPadding.PaddingTop=UDim.new(0,4);trackerPadding.PaddingBottom=UDim.new(0,4);trackerPadding.Parent=tracked
 end
-local toast=label(gui,"",UDim2.new(.7,0,0,48),UDim2.new(.15,0,.72,0),16,gold);toast.TextXAlignment=Enum.TextXAlignment.Center;toast.AnchorPoint=Vector2.new(.5,1);toast.Position=UDim2.fromScale(.5,.72)
+local toast=label(gui,"",UDim2.new(.7,0,0,48),UDim2.fromScale(.15,.72),16,gold);toast.TextXAlignment=Enum.TextXAlignment.Center;toast.AnchorPoint=Vector2.new(.5,1);toast.Position=UDim2.fromScale(.5,.72)
 toast.Name="Notification";toast.ZIndex=30;toast.BackgroundColor3=dark;toast.BackgroundTransparency=.08;toast.Visible=false
 local saveNotice=label(gui,"",UDim2.fromOffset(250,28),UDim2.new(.5,-125,0,40),12,gold);saveNotice.TextXAlignment=Enum.TextXAlignment.Center
 saveNotice.Name="SaveNotice";saveNotice.BackgroundColor3=dark;saveNotice.BackgroundTransparency=.08
@@ -30483,7 +30499,7 @@ local meter=academy.reactor.root
 local meterText=academy.reactor.text
 local meterFill=academy.reactor.fill
 if sustainedControl then
- local threshold=frame(academy.reactor.track,"VoiceStartThreshold",UDim2.fromOffset(2,7),UDim2.new(sustainedControl.gate.OnPower,0,.5,0),white)
+ local threshold=frame(academy.reactor.track,"VoiceStartThreshold",UDim2.fromOffset(2,7),UDim2.fromScale(sustainedControl.gate.OnPower,.5),white)
  threshold.AnchorPoint=Vector2.new(.5,.5);threshold.ZIndex=meterFill.ZIndex+1
  threshold.Visible=false;academy.voiceThreshold=threshold
 end
@@ -30667,7 +30683,8 @@ end
 function academy.shortAimInset(viewport,touch,topDamageLane)
  local inset=not Config.ObjectDestruction and topDamageLane and touch and viewport.X>=448 and viewport.X<540 and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
- return inset and inset.Width>=260 and inset.Height>=58 and inset
+ if inset and inset.Width>=260 and inset.Height>=58 then return inset end
+ return nil
 end
 function academy.compactBossReadout(viewport,touch)
  return touch==true and viewport.X<900 and viewport.X>viewport.Y
@@ -32321,7 +32338,7 @@ do
   if not clientDestroyed and modal.Visible and render then render() end
  end
  academy.access=Access.new(gui,p,GuiService,UIS,connectClient,redraw,function()
-  for name,decoration in academy.tabIcons do
+  for _,decoration in academy.tabIcons do
    local tab=decoration.icon.Parent
    if tab then academy.layoutTab(tab,decoration.icon,decoration.padding,tab.Size.X.Offset) end
   end
@@ -34285,7 +34302,7 @@ render=function()
   Run.Heartbeat:Wait()
   if revision~=renderRevision then return end
   local y=scroll.Y
-  local reveal=actionToReveal and GuiService.SelectedObject==actionToReveal and academy.gamepad and not GuiService.MenuIsOpen and actionToReveal
+  local reveal=if actionToReveal and GuiService.SelectedObject==actionToReveal and academy.gamepad and not GuiService.MenuIsOpen then actionToReveal else nil
   if academy.focusMicRetry then
    academy.focusMicRetry=nil
    if modal.Visible and selected=="Settings" then reveal=content:FindFirstChild("RetryVoiceAccess",true) end
@@ -34358,7 +34375,7 @@ local function refreshConversation()
  local character=p.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
- local npc=conversationNPC and conversationNPC.Parent and conversationNPC
+ local npc=if conversationNPC and conversationNPC.Parent then conversationNPC else nil
  local npcRoot=npc and npc:FindFirstChild("HumanoidRootPart")
  local npcHumanoid=npc and npc:FindFirstChildOfClass("Humanoid")
  if modal.Visible or not root or not humanoid or humanoid.Health<=0 or humanoid.PlatformStand or not npcRoot or not npcHumanoid or npcHumanoid.Health<=0 or npcHumanoid.PlatformStand or npc:GetAttribute("ResidentActive")==false
@@ -37725,7 +37742,7 @@ function View:Threat(gui,boss,cue,now,menu,map,test,shortCue,tag,objective)
   card.title.Size=UDim2.new(1,bar and -94 or -40,0,14)
  end
  if bar and card.ratio~=hp/max then
-  card.ratio=hp/max;card.health.Size=UDim2.new(math.clamp(card.ratio,0,1),0,1,0)
+  card.ratio=hp/max;card.health.Size=UDim2.fromScale(math.clamp(card.ratio,0,1),1)
  end
  if card.title.Text~=title then card.title.Text=title end
  local message=width<166 and smallCues[cue] or width<205 and shortCue or string.upper(cue)
@@ -37808,7 +37825,7 @@ local function fits(x,y,v,origin,blocked)
  end
  return true
 end
-function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
+function View:Step(now,dt,available,gui:GuiBase2d,hud:GuiObject,tracked:GuiObject,guide:GuiObject,bossCard,...)
  if not self.phase then return end
  if now>=self.expires or (self.phase=="recap" and self.left<=0) then self:Clear();return end
  if not available then self.root.Visible=false;return end
@@ -37817,8 +37834,9 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  end
  local v,origin=gui.AbsoluteSize,gui.AbsolutePosition
  local healthY=hud.AbsolutePosition.Y-origin.Y
- local questBottom=tracked.Visible and tracked.AbsolutePosition.Y-origin.Y+tracked.AbsoluteSize.Y or healthY+hud.AbsoluteSize.Y
- local guideBottom=guide.Visible and guide.AbsolutePosition.Y-origin.Y+guide.AbsoluteSize.Y or 0
+ local questBottom=if tracked.Visible then tracked.AbsolutePosition.Y-origin.Y+tracked.AbsoluteSize.Y else 0
+ local railBottom=if tracked.Visible then questBottom else healthY+hud.AbsoluteSize.Y
+ local guideBottom=if guide.Visible then guide.AbsolutePosition.Y-origin.Y+guide.AbsoluteSize.Y else 0
  local blocked={hud,tracked,guide,...}
  local x,y
  local landscape=v.Y<=v.X and not (v.X>=820 and healthY>=v.Y*.45)
@@ -37830,7 +37848,7 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  elseif v.X>=820 and healthY>=v.Y*.45 then
   x,y=14,healthY-H-8
  elseif v.Y>v.X then
-  x,y=14,math.max(160,questBottom,guideBottom)+8
+  x,y=14,math.max(160,railBottom,guideBottom)+8
  else
   -- Landscape touch controls occupy the right column unusually high on a
   -- short safe area. Use the lane beside player HP, above aim/hit feedback.
@@ -37842,7 +37860,7 @@ function View:Step(now,dt,available,gui,hud,tracked,guide,bossCard,...)
  end
  if not fits(x,y,v,origin,blocked) then
   -- Full notices and other gameplay UI are always higher priority.
-  x,y=v.X-W-14,math.max(80,math.min(questBottom+8,140))
+  x,y=v.X-W-14,math.max(80,math.min(railBottom+8,140))
   if not fits(x,y,v,origin,blocked) then self.root.Visible=false;return end
  end
  local position=UDim2.fromOffset(x,y)
@@ -46455,7 +46473,7 @@ end
 -- Leave 44px square hit areas completely separate, even for two venues
 -- sharing an entrance. Leader lines keep displaced pins geographically exact.
 function Board.Place(width,height,used,x,y)
- local best,choice,dx,dy=math.huge
+ local best,choice,dx,dy=math.huge,nil,nil,nil
  local cols,rows=math.floor(width/45),math.floor(height/45)
  for col=1,cols do
   for row=1,rows do
@@ -46474,11 +46492,14 @@ function Board.Place(width,height,used,x,y)
  return dx,dy
 end
 
-function Board.Layout(width,height,ratio)
+function Board.Layout(width:number,height:number,ratio:number)
  local wide=width>=462
  local w,h=width-12,height-12
- local mw=math.floor(math.min(w-(wide and 296 or 106),math.max(135,(wide and h or math.min(h-152,245))*ratio),350))
- local mh=math.min(math.floor(mw/ratio),wide and h or h-152)
+ local listReserve=if wide then 296 else 106
+ local availableHeight=if wide then h else h-152
+ local mapHeight=if wide then h else math.min(availableHeight,245)
+ local mw=math.floor(math.min(w-listReserve,math.max(135,mapHeight*ratio),350))
+ local mh=math.min(math.floor(mw/ratio),availableHeight)
  if mw<135 or mh<135 or h<146 then return nil end
  local x=mw+14
  local side=w-mw-8
@@ -46533,7 +46554,7 @@ local function details(api,ui,c,L,available)
  name.Font=Enum.Font.GothamBold
  local help=words("Tip",y+(roomy and 48 or 25),roomy and 72 or height-y-31,roomy and 15 or 13,rgb(205,221,245))
  help.TextYAlignment=Enum.TextYAlignment.Top
- local badge,tones={}
+ local badge,tones={},nil
  if roomy then
   tones={}
   local center=(y+38)*.5
@@ -46770,7 +46791,7 @@ function Board.Draw(api,data,city,ui,layout,travel)
    row.NextSelectionLeft=rows[items[index-1]] or chips[group]
    row.NextSelectionRight=rows[items[index+1]] or guide
   end
-  local suggested=recommended and recommended.group==group and recommended
+  local suggested=if recommended and recommended.group==group then recommended else nil
   selectItem(preferred or suggested or items[1],true)
  end
  local pitch=(L.fw+4)/#categories

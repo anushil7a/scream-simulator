@@ -384,7 +384,7 @@ do
  modal.BackgroundColor3=Color3.new(1,1,1)
  local menuGlow=Instance.new("UIGradient");menuGlow.Color=ColorSequence.new(Color3.fromRGB(24,48,93),Color3.fromRGB(8,14,34));menuGlow.Rotation=62;menuGlow.Parent=modal
  local cyan=Color3.fromRGB(103,235,255)
- frame(modal,"SignalStripe",UDim2.new(0,68,0,4),UDim2.fromOffset(22,0),cyan)
+ frame(modal,"SignalStripe",UDim2.fromOffset(68,4),UDim2.fromOffset(22,0),cyan)
  local wave=frame(modal,"Waveform",UDim2.fromOffset(144,36),UDim2.new(1,-224,0,14))
  wave.BackgroundTransparency=1;academy.menuWave=wave
  for i,h in {4,8,14,8,6,12,22,32,18,9,5,11,17,25,15,6,9,16,11,7,4} do
@@ -824,7 +824,7 @@ do
  local trackerCorner=Instance.new("UICorner");trackerCorner.CornerRadius=UDim.new(0,8);trackerCorner.Parent=tracked
  local trackerPadding=Instance.new("UIPadding");trackerPadding.PaddingLeft=UDim.new(0,6);trackerPadding.PaddingRight=UDim.new(0,6);trackerPadding.PaddingTop=UDim.new(0,4);trackerPadding.PaddingBottom=UDim.new(0,4);trackerPadding.Parent=tracked
 end
-local toast=label(gui,"",UDim2.new(.7,0,0,48),UDim2.new(.15,0,.72,0),16,gold);toast.TextXAlignment=Enum.TextXAlignment.Center;toast.AnchorPoint=Vector2.new(.5,1);toast.Position=UDim2.fromScale(.5,.72)
+local toast=label(gui,"",UDim2.new(.7,0,0,48),UDim2.fromScale(.15,.72),16,gold);toast.TextXAlignment=Enum.TextXAlignment.Center;toast.AnchorPoint=Vector2.new(.5,1);toast.Position=UDim2.fromScale(.5,.72)
 toast.Name="Notification";toast.ZIndex=30;toast.BackgroundColor3=dark;toast.BackgroundTransparency=.08;toast.Visible=false
 local saveNotice=label(gui,"",UDim2.fromOffset(250,28),UDim2.new(.5,-125,0,40),12,gold);saveNotice.TextXAlignment=Enum.TextXAlignment.Center
 saveNotice.Name="SaveNotice";saveNotice.BackgroundColor3=dark;saveNotice.BackgroundTransparency=.08
@@ -1280,7 +1280,7 @@ local meter=academy.reactor.root
 local meterText=academy.reactor.text
 local meterFill=academy.reactor.fill
 if sustainedControl then
- local threshold=frame(academy.reactor.track,"VoiceStartThreshold",UDim2.fromOffset(2,7),UDim2.new(sustainedControl.gate.OnPower,0,.5,0),white)
+ local threshold=frame(academy.reactor.track,"VoiceStartThreshold",UDim2.fromOffset(2,7),UDim2.fromScale(sustainedControl.gate.OnPower,.5),white)
  threshold.AnchorPoint=Vector2.new(.5,.5);threshold.ZIndex=meterFill.ZIndex+1
  threshold.Visible=false;academy.voiceThreshold=threshold
 end
@@ -1464,7 +1464,8 @@ end
 function academy.shortAimInset(viewport,touch,topDamageLane)
  local inset=not Config.ObjectDestruction and topDamageLane and touch and viewport.X>=448 and viewport.X<540 and viewport.X>viewport.Y
   and GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
- return inset and inset.Width>=260 and inset.Height>=58 and inset
+ if inset and inset.Width>=260 and inset.Height>=58 then return inset end
+ return nil
 end
 function academy.compactBossReadout(viewport,touch)
  return touch==true and viewport.X<900 and viewport.X>viewport.Y
@@ -3118,7 +3119,7 @@ do
   if not clientDestroyed and modal.Visible and render then render() end
  end
  academy.access=Access.new(gui,p,GuiService,UIS,connectClient,redraw,function()
-  for name,decoration in academy.tabIcons do
+  for _,decoration in academy.tabIcons do
    local tab=decoration.icon.Parent
    if tab then academy.layoutTab(tab,decoration.icon,decoration.padding,tab.Size.X.Offset) end
   end
@@ -5082,7 +5083,7 @@ render=function()
   Run.Heartbeat:Wait()
   if revision~=renderRevision then return end
   local y=scroll.Y
-  local reveal=actionToReveal and GuiService.SelectedObject==actionToReveal and academy.gamepad and not GuiService.MenuIsOpen and actionToReveal
+  local reveal=if actionToReveal and GuiService.SelectedObject==actionToReveal and academy.gamepad and not GuiService.MenuIsOpen then actionToReveal else nil
   if academy.focusMicRetry then
    academy.focusMicRetry=nil
    if modal.Visible and selected=="Settings" then reveal=content:FindFirstChild("RetryVoiceAccess",true) end
@@ -5155,7 +5156,7 @@ local function refreshConversation()
  local character=p.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
- local npc=conversationNPC and conversationNPC.Parent and conversationNPC
+ local npc=if conversationNPC and conversationNPC.Parent then conversationNPC else nil
  local npcRoot=npc and npc:FindFirstChild("HumanoidRootPart")
  local npcHumanoid=npc and npc:FindFirstChildOfClass("Humanoid")
  if modal.Visible or not root or not humanoid or humanoid.Health<=0 or humanoid.PlatformStand or not npcRoot or not npcHumanoid or npcHumanoid.Health<=0 or npcHumanoid.PlatformStand or npc:GetAttribute("ResidentActive")==false

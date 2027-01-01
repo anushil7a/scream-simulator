@@ -1,6 +1,7 @@
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local TrainingRules=require(game:GetService("ReplicatedStorage").Shared.TrainingRules)
 local InteractionRules=require(game:GetService("ReplicatedStorage").Shared.InteractionRules)
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
 local Collection=game:GetService("CollectionService")
@@ -421,7 +422,9 @@ local function stopWalking(bot)
     end
     bot.humanoid:MoveTo(bot.root.Position)
     bot.working=false
-    bot.model:SetAttribute("Working",false)
+    if bot.workingAttr~=false then
+        bot.workingAttr=false;bot.model:SetAttribute("Working",false)
+    end
     if bot.water then bot.water.Enabled=false end
 end
 function World.Talk(bot, player, contextLine)
@@ -619,7 +622,7 @@ end
 local function noticePlayers(bot)
     if not bot.alive or bot.working or bot.restSeat or bot.watchingPerformer or (bot.socialUntil or 0)>os.clock() or (bot.reactionUntil or 0)>os.clock() then return end
     if (bot.lastGreeting or 0) + 14 > os.clock() then return end
-    for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+    for _, player in ipairs(Players:GetPlayers()) do
         local character = player.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         if root and (root.Position - bot.root.Position).Magnitude < 16 and InteractionRules.CanReachNpc(character,bot.model,16) then
@@ -737,7 +740,7 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         accessory(model, head, "GlassesBridge", Vector3.new(0.12, 0.08, 0.14),
             CFrame.new(0, 0.16, -0.62), C.dark, Enum.Material.Metal)
     end
-    local jobTool,water;local carryParts={};local cleaningParts={};local repairParts={}
+    local jobTool,water,cleaningParts,repairParts;local carryParts={}
     if role=="Soccer" and job then
         for _,leg in ipairs({ll,rl}) do accessory(model,leg,"FootballSock",Vector3.new(1.03,.9,1.03),CFrame.new(0,-.25,0),Color3.fromRGB(240,231,212),Enum.Material.Fabric) end
         local badge=accessory(model,torso,"NumberZero",Vector3.new(.62,.74,.12),CFrame.new(0,.15,-.58),Color3.fromRGB(240,231,212),Enum.Material.Fabric)
@@ -749,6 +752,7 @@ local function makeBot(parent, index, x, z, role, job, training, groundY)
         for _,dx in ipairs({-.35,.35}) do table.insert(carryParts,accessory(model,la,"CoffeeCup",Vector3.new(.3,.4,.3),trayGrip*CFrame.new(dx,.26,0),Color3.fromRGB(243,225,191),Enum.Material.CeramicTiles)) end
         accessory(model,torso,"CafeApron",Vector3.new(1.7,1.5,.1),CFrame.new(0,-.2,-.57),Color3.fromRGB(71,139,125),Enum.Material.Fabric)
     elseif role=="Sanitation" then
+        cleaningParts,repairParts={},{}
         table.insert(cleaningParts,accessory(model,ra,"BroomHandle",Vector3.new(.14,2.7,.14),CFrame.new(0,-1.25,-.45),Color3.fromRGB(155,113,77),Enum.Material.Wood))
         table.insert(cleaningParts,accessory(model,ra,"BroomHead",Vector3.new(1.6,.35,.65),CFrame.new(0,-2.6,-.45),Color3.fromRGB(196,163,97),Enum.Material.Fabric))
         table.insert(repairParts,accessory(model,ra,"RepairHandle",Vector3.new(.18,1.1,.18),CFrame.new(0,-1.3,-.35),Color3.fromRGB(155,113,77),Enum.Material.Wood))
@@ -1159,19 +1163,29 @@ function World.Build()
                     groundParams=RaycastParams.new();groundParams.FilterType=Enum.RaycastFilterType.Exclude
                     local exclude={}
                     for _,bot in ipairs(World.Bots) do table.insert(exclude,bot.model) end
-                    for _,player in ipairs(game.Players:GetPlayers()) do if player.Character then table.insert(exclude,player.Character) end end
+                    for _,player in ipairs(Players:GetPlayers()) do if player.Character then table.insert(exclude,player.Character) end end
                     groundParams.FilterDescendantsInstances=exclude;groundParams.RespectCanCollide=true
                 end
                 for _,bot in ipairs(World.Bots) do
                     if bot.water then bot.water.Enabled=bot.alive and bot.working==true end
-                    local repairing=bot.alive and bot.working and bot.model:GetAttribute("Repairing")==true
-                    for _,item in ipairs(bot.cleaningParts or {}) do item.Transparency=repairing and 1 or 0 end
-                    for _,item in ipairs(bot.repairParts or {}) do item.Transparency=repairing and 0 or 1 end
+                    if bot.cleaningParts or bot.repairParts then
+                        local repairing=bot.alive and bot.working==true and bot.model:GetAttribute("Repairing")==true
+                        if bot.repairingShown~=repairing then
+                            bot.repairingShown=repairing
+                            if bot.cleaningParts then
+                                for _,item in ipairs(bot.cleaningParts) do item.Transparency=repairing and 1 or 0 end
+                            end
+                            if bot.repairParts then
+                                for _,item in ipairs(bot.repairParts) do item.Transparency=repairing and 0 or 1 end
+                            end
+                        end
+                    end
                     if not bot.alive or not bot.root.Parent then continue end
                     World.StepTrainingRoam(bot,now)
                     local gesture=(bot.gestureUntil or 0)>now
-                    if bot.model:GetAttribute("Gesturing")~=gesture then bot.model:SetAttribute("Gesturing",gesture) end
-                    if bot.model:GetAttribute("Working")~=(bot.working==true) then bot.model:SetAttribute("Working",bot.working==true) end
+                    local working=bot.working==true
+                    if bot.gesturingAttr~=gesture then bot.gesturingAttr=gesture;bot.model:SetAttribute("Gesturing",gesture) end
+                    if bot.workingAttr~=working then bot.workingAttr=working;bot.model:SetAttribute("Working",working) end
                     if grounding>=.25 and not bot.humanoid.SeatPart then
                         local hit=workspace:Raycast(bot.root.Position+Vector3.new(0,2,0),Vector3.new(0,-20,0),groundParams)
                         local gap=hit and bot.root.Position.Y-hit.Position.Y or 99
@@ -1199,7 +1213,8 @@ function World.UpdateBot(bot)
     bot.model:SetAttribute("ResidentActive",bot.alive==true)
     -- A normal hit already started its flee reaction. Do not cancel that MoveTo here.
     if not bot.alive or bot.health==(bot.maxHealth or Config.BotMaxHealth) then
-        stopWalking(bot);bot.model:SetAttribute("Working",false)
+        stopWalking(bot)
+        if bot.gesturingAttr~=false then bot.gesturingAttr=false;bot.model:SetAttribute("Gesturing",false) end
         bot.socialUntil=0;bot.talkingTo=nil;bot.reactionUntil=0;bot.gestureUntil=0
         bot.speechToken=(bot.speechToken or 0)+1;bot.speech.Visible=false
     end
