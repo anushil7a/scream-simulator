@@ -1,10 +1,16 @@
 # Scream Evolution development roadmap
 
+### Nexus fountain paving
+
+[Local rehearsal](../rehearsal/pair.json) `53c4deabfa30` restores the original warm stone field and bronze and teal inlays beneath the fountain. Studio confirmed the field color `#D2C09E` and the Nexus fountain, path clearance and storefront checks passed. The Hall file is unchanged.
+
 ### Step 7 · NPC updates and client checks
 
-[Local rehearsal](../rehearsal/pair.json) `371adfcd4556` creates maintenance tool lists only for sanitation workers. A 60-tick simulation with one worker and one ordinary NPC reduced gesture, work and ordinary repair reads from 300 to zero and redundant tool transparency writes from 120 to zero. Working sanitation crews still check repair state. Knockout, recovery and five deliberate regressions were checked. These counts do not measure frame time.
+The [Studio notification warning](ASSET_INVENTORY.md) for `203785492` cleared after updating the local Rojo plugin from 7.7.1 to 7.8.1. A blank place and both rehearsal worlds passed Edit and Play startup checks with the plugin active.
 
-The route board matched the previous layout in 76,440 simulated cases. A hidden quest still leaves space below the health card for damage stats. The language server reported no type errors. Selene warnings fell from 84 to 76 with no new warnings. The two protected client lines retain the unused voice flag and partial aim assignment diagnostics. Independent review approved the changes. Local verification passed 30 synthetic and 191 mocked suites, compiled 156 scripts and built the fixtures. Lune passed 48 suites and 49 with the rebuilt pair. Studio required sign-in. Next, profile a populated plaza in Studio and verify the portrait HUD on a phone.
+Local rehearsal `371adfcd4556` creates maintenance tool lists only for sanitation workers. A 60-tick simulation with one worker and one ordinary NPC reduced gesture, work and ordinary repair reads from 300 to zero and redundant tool transparency writes from 120 to zero. Working sanitation crews still check repair state. Knockout, recovery and five deliberate regressions were checked. These counts do not measure frame time.
+
+The route board matched the previous layout in 76,440 simulated cases. A hidden quest still leaves space below the health card for damage stats. The language server reported no type errors. Selene warnings fell from 84 to 76 with no new warnings. The two protected client lines retain the unused voice flag and partial aim assignment diagnostics. Independent review approved the changes. Local verification passed 30 synthetic and 191 mocked suites, compiled 156 scripts and built the fixtures. Lune passed 48 suites and 49 with the rebuilt pair. In local Studio Play, three 240-tick samples per build with 19 residents averaged 41.6 µs before and 28.9 µs after for the World heartbeat work. Median server frame time stayed at 16.9 ms. A separately injected sanitation worker switched tools, cleared both flags on knockout and resumed work on recovery. The iPhone 14 simulator showed damage in both worlds in landscape. In forced portrait, hiding the quest tracker left 10 px between health and damage. The game still defaults to landscape. Next, verify touch scrolling and frame time on a physical phone.
 
 ### Step 6 · Quest isolation and coastal activities
 

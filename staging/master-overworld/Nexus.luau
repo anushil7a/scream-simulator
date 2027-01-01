@@ -573,17 +573,14 @@ local function plazaDetails(root, world)
 	world.AcademyPlateau0.Color=rgb(165,158,142)
 	-- The shop promenade meets the same limestone paving as the east link.
 	spine.Color,spine.Material=world.GardenNorth.Color,world.GardenNorth.Material
-	landmark.LandmarkMosaicField.Color=rgb(56,111,112)
-	landmark.LandmarkMosaicBedding.Color=brass
-	round("Plaza outer rim",0,0,72.2,.108,ink,mat.Slate)
-	round("Plaza band",0,0,71,.153,jade,mat.SmoothPlastic)
-	for i=0,15 do
-		landmark["LandmarkMosaicBorder"..i].Color=brass
-		if i%2==1 then
-			local turn=CFrame.Angles(0,i*math.pi/8,0)
-			floor("Beat stone",v(1.48,.048,1.48),turn*v(0,.302,26.8),ivory,mat.Marble,
-				turn*CFrame.Angles(0,math.pi/4,0))
-		end
+	-- Keep the landmark's original limestone field, grout and mosaic border.
+	local grout=landmark.LandmarkMosaicBedding.Color
+	round("Plaza outer rim",0,0,72.2,.108,grout,mat.Slate)
+	round("Plaza band",0,0,71,.153,grout,mat.SmoothPlastic)
+	for i=1,15,2 do
+		local turn=CFrame.Angles(0,i*math.pi/8,0)
+		floor("Beat stone",v(1.48,.048,1.48),turn*v(0,.302,26.8),ivory,mat.Marble,
+			turn*CFrame.Angles(0,math.pi/4,0))
 	end
 	-- Leave open seams at both alleys, the Rookie turn and Hall threshold.
 	for _,span in {{-157,-53,1},{-45,-13,1},{15,142,1},{-157,-40,-1},{40,142,-1}} do
@@ -648,14 +645,14 @@ local function fountainCrown(root, world)
 		local ray = landmark and landmark:FindFirstChild("LandmarkMosaicRay"..index)
 		if not ray then continue end
 		local major = index%4==0
-		ray.Color = major and rgb(245,187,87) or ivory
+		ray.Color = major and teal or bronze
 		ray.Material = mat.SmoothPlastic
 		ray.Size = v(.92,.07,major and 7.6 or 4.8)
 		for _,side in {-1,1} do
 			for column = 1,major and 2 or 1 do
 				local length = major and (column==1 and 4.8 or 2.25) or 2.3
 				local bar = part("Wave inlay",v(.72,.07,length),v(0,0,0),
-					column==1 and ivory or rgb(229,119,74),mat.SmoothPlastic,false)
+					column==1 and bronze or teal,mat.SmoothPlastic,false)
 				bar.CFrame = ray.CFrame*CFrame.new(side*column*1.4,0,0)
 				bar.CastShadow = false
 			end

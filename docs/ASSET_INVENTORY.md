@@ -55,7 +55,9 @@ The standalone City build packages Starter Beam, FireBeam and Hollow Purple. The
 
 All 44 distinct IDs also fetched when attached to temporary Decals after the main probe. Hollow Purple's named core layers fetched as `107624017803706` (CoreSpine) and `13135259077` (CoreFlow). These are local zero-ID Studio fetch results. Verify permission and reuse rights for the actual destination before release. [IDs, source hashes and local results](../tests/evidence/beam-texture-fetch-native-2026-11-30.json)
 
-The generic Studio warning for `203785492` also occurs in the [blank-place control](ROADMAP.md#november-30-preserve-the-authored-timing-of-custom-gameplay-sounds). Roblox renders a solid line while a Beam texture is invalid or loading. The game also retains a procedural spine. Fetch success leaves rendered contrast, cold-client latency and published experience permissions open. [Roblox Beam texture behavior](https://create.roblox.com/docs/reference/engine/classes/Beam#Texture)
+The [blank-place warning](ROADMAP.md#november-30-preserve-the-authored-timing-of-custom-gameplay-sounds) for `203785492` came from Rojo 7.7.1 preloading its notification sound as a bare ID. In Studio the bare ID failed and a Sound instance loaded successfully. [Rojo 7.8.0](https://github.com/rojo-rbx/rojo/releases/tag/v7.8.0) fixed this. The verified 7.8.1 Studio plugin cleared the warning in a blank place and both local worlds. Reinstalling the plugin from an older CLI can bring it back.
+
+Roblox renders a solid line while a Beam texture is invalid or loading. The game also retains a procedural spine. Fetch success leaves rendered contrast, cold-client latency and published experience permissions open. [Roblox Beam texture behavior](https://create.roblox.com/docs/reference/engine/classes/Beam#Texture)
 
 ## Audio
 

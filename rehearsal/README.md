@@ -2,7 +2,7 @@
 
 These zero-ID files are for local Studio Play. For the launch checklist, the separate offline package and required live tests, read [Public launch](../docs/PUBLIC_LAUNCH.md). The dashboard name is **Scream Evolution**. The experience is still private.
 
-For local build `371adfcd4556`, use the two files in this folder, the [map review and playtest guide](../docs/MAP_UPDATE.md) and [earlier interface notes](../docs/UI_UPDATE.md). The two original music tracks stream from Roblox. Check the downloaded files against [pair.json](pair.json). The [portable development guide](../docs/GAME_DEVELOPMENT_TOOLS.md) covers source builds and optional tools.
+For local build `53c4deabfa30`, use the two files in this folder, the [map review and playtest guide](../docs/MAP_UPDATE.md) and [earlier interface notes](../docs/UI_UPDATE.md). The two original music tracks stream from Roblox. Check the downloaded files against [pair.json](pair.json). The [portable development guide](../docs/GAME_DEVELOPMENT_TOOLS.md) covers source builds and optional tools.
 
 **HUD review** · Toggle the health card with **H**. Under **Settings → Access**, try High Contrast and switch panel opacity between Auto, Soft and Solid. The Overworld boost timer appears only with an active timed boost. It stays hidden in menus and Resonance Hall. The synthetic boost timers used for the Studio check are absent from these files.
 
