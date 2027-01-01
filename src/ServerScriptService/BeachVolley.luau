@@ -23,7 +23,7 @@ local cyan,amber,deep=Color3.fromRGB(73,239,223),Color3.fromRGB(255,191,63),Colo
 local function landingRing(model)
  local pad=Instance.new("Part")
  pad.Name="PredictedLanding";pad.Anchored=true;pad.Transparency=1;pad.Size=V(5,.05,5)
- pad.CanCollide=false;pad.CanTouch=false;pad.CanQuery=false;pad.Parent=model
+ pad.CanCollide=false;pad.CanTouch=false;pad.CanQuery=false;pad.CastShadow=false;pad.Parent=model
  local surface=Instance.new("SurfaceGui")
  surface.Name="Landing";surface.Face=Enum.NormalId.Top;surface.CanvasSize=Vector2.new(128,128)
  surface.Active=false;surface.LightInfluence=0;surface.Enabled=false;surface.Parent=pad
@@ -65,8 +65,8 @@ function Volley.Start(parent)
  end
  local model=Instance.new("Model");model.Name="BeachVolley";model.Parent=parent
  local ball=Instance.new("Part");ball.Name="VolleyBall";ball.Shape=Enum.PartType.Ball;ball.Size=V(2.2,2.2,2.2);ball.Color=Color3.fromRGB(250,205,84);ball.Material=Enum.Material.SmoothPlastic;ball.Anchored=true;ball.CanCollide=false;ball.CanTouch=false;ball.CanQuery=false;ball.Parent=model
- local board=Instance.new("Part");board.Name="CourtReadout";board.Size=V(.1,.1,.1);board.Position=boardPosition;board.Anchored=true;board.Transparency=1;board.CanCollide=false;board.CanTouch=false;board.CanQuery=false;board.Parent=model
- local gui=Instance.new("BillboardGui");gui.Size=UDim2.fromOffset(230,66);gui.MaxDistance=48;gui.AlwaysOnTop=false;gui.Parent=board
+ local board=Instance.new("Part");board.Name="CourtReadout";board.Size=V(.1,.1,.1);board.Position=boardPosition;board.Anchored=true;board.Transparency=1;board.CanCollide=false;board.CanTouch=false;board.CanQuery=false;board.CastShadow=false;board.Parent=model
+ local gui=Instance.new("BillboardGui");gui.Size=UDim2.fromOffset(230,66);gui.AlwaysOnTop=false;gui.Parent=board
  local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundColor3=Color3.fromRGB(25,48,51);text.BackgroundTransparency=.12;text.TextColor3=Color3.fromRGB(255,239,205);text.TextSize=13;text.Font=Enum.Font.GothamMedium;text.TextWrapped=true;text.Parent=gui
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=text
  local stroke=Instance.new("UIStroke");stroke.Name="ReadoutStroke";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(235,190,105);stroke.Thickness=1;stroke.Transparency=.4;stroke.Parent=text

@@ -80,7 +80,7 @@ function Soccer.Start(player,notify,complete,failed)
  model:SetAttribute("PitchSurface",pitchSurface)
  local cones=Instance.new("Folder");cones.Name="CourseCones";cones.Parent=model
  local run={model=model,cones=cones,ball=sphere(model,"ChallengeBall",2.2,Color3.fromRGB(242,233,211)),goal=sphere(model,"Target",7,Color3.fromRGB(96,224,176)),found=0,collected={},lostParts={},notify=notify,complete=complete,failed=failed}
- run.ball.Transparency=1;run.goal.Transparency=1;run.goal.Material=Enum.Material.Neon
+ run.ball.Transparency=1;run.goal.Transparency=1;run.goal.Material=Enum.Material.Neon;run.goal.CastShadow=false
  caption(run.ball,player.DisplayName.." · Nick's challenge")
  setPhase(run,"Find",120);runs[player]=run
  for i,pos in ipairs(lost) do
@@ -99,7 +99,6 @@ function Soccer.Hit(player,beamOrigin,direction,length,width,power)
  return true
 end
 local segmentDistance=Shot.SegmentDistance
-Players.PlayerRemoving:Connect(Soccer.Cancel)
 local function failure(run,root,h,now)
  local reason
  if not root or not h then reason="Avatar reset"
@@ -115,7 +114,8 @@ local function failure(run,root,h,now)
  if cost then notice..=" · Cones cost "..cost.."s" end
  return {reason=reason,score=score,notice=notice..". At the court, choose Retry or open Quests."}
 end
-Run.Heartbeat:Connect(function(dt)
+local function stepRuns(dt)
+ if next(runs)==nil then return end
  dt=math.min(dt,.1);local now=os.clock()
  for player,run in pairs(runs) do
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -162,5 +162,9 @@ Run.Heartbeat:Connect(function(dt)
   end
   run.ball.CFrame=CFrame.new(run.position)*CFrame.Angles(0,0,now*run.velocity.Magnitude*.25)
  end
-end)
+end
+if not Config.ResonanceLayout then
+ Players.PlayerRemoving:Connect(Soccer.Cancel)
+ Run.Heartbeat:Connect(stepRuns)
+end
 return Soccer

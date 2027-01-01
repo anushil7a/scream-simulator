@@ -31,7 +31,7 @@ local function pose(b)
 end
 local function part(parent,name,size,position,color)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.Position=position;p.Color=color
- p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
+ p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=parent;return p
 end
 local aureliaLaneEdge=Color3.fromRGB(72,49,33)
 local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
@@ -103,9 +103,9 @@ local function markWarningRim(marker,name,thickness)
  rim.Parent=marker
 end
 function Service.new(parent,callbacks)
- local self={bosses={},callbacks=callbacks,cooldowns={}}
+ local service={bosses={},callbacks=callbacks,cooldowns={}}
  local folder=Instance.new("Folder");folder.Name="BossEncounters";folder.Parent=parent
- self.folder=folder
+ service.folder=folder
  for _,spec in ipairs(Catalog.Entries) do
   local model=Instance.new("Model");model.Name=spec.id;model.Parent=folder
   local center=Vector3.new(spec.x,spec.y or 0,spec.z);local color=Color3.fromRGB(table.unpack(spec.color))
@@ -125,17 +125,17 @@ function Service.new(parent,callbacks)
   local b=Rules.New(spec);b.spec=spec;b.model=model;b.root=root;b.center=center;b.label=label;b.targets={};b.motion=Motion.New();phase(b,"Idle")
   model:SetAttribute("BossMaxHealth",spec.health);model:SetAttribute("BossHealth",b.health)
   if spec.stadium then model:SetAttribute("BossStadium",true) end
-  table.insert(self.bosses,b)
+  table.insert(service.bosses,b)
  end
- function self:Valid(b,p,now)
+ function service:Valid(b,p,now)
   local c=self.callbacks.context(p,now)
   if not c or not Rules.ValidLevel(c.level) or (c.inPvp and not b.spec.stadium) then return nil end
   local d=c.position-b.center
   if d.X~=d.X or d.Y~=d.Y or d.Z~=d.Z or math.abs(d.Y)>b.spec.engageHeight or d.X*d.X+d.Z*d.Z>b.spec.radius*b.spec.radius then return nil end
   return c
  end
- function self:CanHit(b,p,now) return b.health>0 and now>=b.readyAt and self:Valid(b,p,now)~=nil end
- function self:RewardDeadlines(userId)
+ function service:CanHit(b,p,now) return b.health>0 and now>=b.readyAt and self:Valid(b,p,now)~=nil end
+ function service:RewardDeadlines(userId)
   local deadlines
   for _,b in ipairs(self.bosses) do
    local cooldown=self.cooldowns[b.spec.id..":"..userId]
@@ -146,7 +146,7 @@ function Service.new(parent,callbacks)
   end
   return deadlines
  end
- function self:Hit(b,p,damage,now)
+ function service:Hit(b,p,damage,now)
   if b.health<=0 or now<b.readyAt then return 0 end
   local c=self:Valid(b,p,now)
   if not c then return 0 end
@@ -190,7 +190,7 @@ function Service.new(parent,callbacks)
   end
   return actual
  end
- function self:Step(now)
+ function service:Step(now)
   if now<(self.nextStep or 0) then return end;self.nextStep=now+.1
   local dt=math.clamp(now-(self.lastStep or now),0,.25);self.lastStep=now
   if not self.sharedCooldowns then
@@ -376,6 +376,6 @@ function Service.new(parent,callbacks)
    end
   end
  end
- return self
+ return service
 end
 return Service

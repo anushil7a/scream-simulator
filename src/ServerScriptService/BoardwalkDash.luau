@@ -16,7 +16,8 @@ local function boosted(player,s,entitlements)
 end
 function Dash.Join(player,sessions,parts,entitlements,notify)
  local s=sessions[player]
- if not s or s.dashRun or not s.data.quests.sprint.claimed or Config.ResonanceLayout then return end
+ local sprint=s and s.data and s.data.quests and s.data.quests.sprint
+ if not s or s.dashRun or not (sprint and sprint.claimed) or Config.ResonanceLayout then return end
  local now=os.clock()
  if now<(s.dashNext or 0) then return end
  s.dashNext=now+1
@@ -32,7 +33,7 @@ function Dash.Join(player,sessions,parts,entitlements,notify)
  end
  local clock=workspace:GetServerTimeNow()
  if nextGun<=clock then nextGun=clock+5 end
- if nextGun-clock<1 then notify(player,"Next heat · try again after GO.") return end
+ if nextGun-clock<1 then notify(player,"Next heat · try again after GO.");return end
  local boost=boosted(player,s,entitlements)
  local category=boost and "Boosted" or "Standard"
  local race=Rules.Run(start,finish,nextGun,boost,Config.SprintSpeed)

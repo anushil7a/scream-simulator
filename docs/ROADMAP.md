@@ -1,8 +1,14 @@
 # Scream Evolution development roadmap
 
+### Step 6 · Quest isolation and coastal activities
+
+[Local rehearsal](../rehearsal/pair.json) `4968c78597a2` blocks quest acceptance, progress, abandonment and claims in Resonance Hall. In disposable Studio copies with seeded temporary sessions, all three client requests reached the Hall server and changed no quest or reward. The same requests worked in Overworld, a second claim paid nothing and a direct Garden progress event advanced only in Overworld. Removing each guard separately failed the corresponding regression.
+
+Boardwalk Dash rejects missing sprint data. Soccer skips idle ticks and installs no Hall listeners. Studio confirmed shadows off for seven boss cores, 274 boundary markers, the soccer target and both volleyball indicators. The soccer balls kept their shadows. All 100 levels retained identical widths in three stances, health and DPS. All 12 pacing results matched the prior build. The next live-player check is to carry an unfinished quest through both worlds and claim once after returning. Hosted travel and persistence remain unverified.
+
 ### Step 5 · Gear and character rendering
 
-[Local rehearsal](../rehearsal/pair.json) `cbc1aac28006` skips both boss visual loops and resident animation in Resonance Hall. In disposable Studio Play, all three instrumented scripts exited at the Hall check. Across six Overworld gear kits, shadow-casting parts fell from 175 to zero with all 175 parts retained. With eight cloned archivists and a simulated quality signal, cosmetic parts went from 136 to 68 and back to 136. Independent review confirmed readable silhouettes at both settings.
+Local rehearsal `cbc1aac28006` skips both boss visual loops and resident animation in Resonance Hall. In disposable Studio Play, all three instrumented scripts exited at the Hall check. Across six Overworld gear kits, shadow-casting parts fell from 175 to zero with all 175 parts retained. With eight cloned archivists and a simulated quality signal, cosmetic parts went from 136 to 68 and back to 136. Independent review confirmed readable silhouettes at both settings.
 
 Lune verified the 30 Hz near cadence on low settings, remote board cleanup beyond 180 studs, re-entry and the local exception. All 48 suites passed, 49 with the rebuilt pair. Local verification passed 30 synthetic and 191 mocked suites, 156 production compiles and the fixture builds. Selene was clean across nine changed Luau files. Next, compare frame times on a budget phone and watch a second player cross the cutoff. The local counts establish workload changes only.
 

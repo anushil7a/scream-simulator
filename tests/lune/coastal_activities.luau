@@ -14,14 +14,14 @@ local V=rb.Vector3
 local R="ReplicatedStorage/Shared/"
 local rules=load(R.."CoastRules")
 local layout=load(R.."CompactLayout")
-local dir=require("@lune/process").args[1]
+local pairDir=require("@lune/process").args[1]
 local pairedServer
-if dir then
- local meta=serde.decode("json",fs.readFile(dir.."/pair.json"))
+if pairDir then
+ local meta=serde.decode("json",fs.readFile(pairDir.."/pair.json"))
  assert(meta.mode=="local-rehearsal" and meta.universeId==0 and meta.persistentProfiles==false,"Expected a disposable local rehearsal with profile persistence disabled")
  local place=meta.places[2]
  assert(place.role=="Overworld" and place.placeId==0,"The second place must be the zero-ID Overworld")
- local bytes=fs.readFile(dir.."/"..place.file)
+ local bytes=fs.readFile(pairDir.."/"..place.file)
  assert(serde.hash("sha256",bytes)==place.sha256,"Overworld file hash differs from the rehearsal manifest")
  local world=rb.deserializePlace(bytes)
  local shared=world:GetService("ReplicatedStorage").Shared
@@ -43,7 +43,7 @@ do
  for _,row in serverModule("Map10FinishGeometry") do
   if row[1]:match("^CoastDeckSurface") then deck[row[1]]={row[2],row[3]} end
  end
- local offset=dir and V.new(-48,0,-144) or V.zero
+ local offset=pairDir and V.new(-48,0,-144) or V.zero
  local function close(a,b)return math.abs(a-b)<.001 end
  local function checkMarker(id,action,anchor,modelName,base,surface,detail,count)
   local marker=assert(world.QuestObjects:FindFirstChild(id),id)
@@ -74,7 +74,7 @@ do
    assert(art.BrassFascia.CFrame.LookVector:Dot(approach)>.999,id)
   end
  end
- local startSurface=dir and "PierLanding" or "CoastalWalk"
+ local startSurface=pairDir and "PierLanding" or "CoastalWalk"
  checkMarker("BoardwalkStart","RaceStart",V.new(-220,2,420),"TimingFlag",V.new(-220,0,413),startSurface,"StartStripe",1)
  checkMarker("PierFinish","RaceFinish",V.new(220,2,420),"TimingFlag",V.new(220,0,420-rules.GateRadius),"CoastalWalk","FinishCheck",4)
  checkMarker("StageDelivery","Dropoff",V.new(-70,2,420),"CafeDropoff",V.new(-70,0,426),"CoastalWalk","Cup",2)
@@ -83,7 +83,7 @@ do
  print("PASS 5 coastal quest props, preserved prompts, finished floor contact and inert geometry")
  local coast=world.OceanBackdrop
  local count=0
- local level=if dir then -4 else coast.Sea.Position.Y+coast.Sea.Size.Y/2
+ local level=if pairDir then -4 else coast.Sea.Position.Y+coast.Sea.Size.Y/2
  for _,p in coast:GetChildren() do
   if p.Name=="TidalShallow" or p.Name=="SurfFoam" then
    count+=1
@@ -91,12 +91,12 @@ do
    assert(p.CFrame.Y>level and p.CFrame.Y<=level+.35,"Shore trim detached from water surface")
   end
  end
- assert(count==(if dir then 36 else 30) and coast.ModelStreamingMode==rb.Enum.ModelStreamingMode.Persistent,"Shoreline budget or streaming drift")
+ assert(count==(if pairDir then 36 else 30) and coast.ModelStreamingMode==rb.Enum.ModelStreamingMode.Persistent,"Shoreline budget or streaming drift")
  print("PASS",count,"shoreline pieces at waterline",level)
 end
 local attack=load(R.."SustainedAttack")
 local start,finish=rules.Course(layout)
-if dir then
+if pairDir then
  assert(start==V.new(-268,2,276) and finish==V.new(172,2,276),"Staged dash start or finish moved")
  assert(layout.Volley.netZ==218 and layout.Volley.board==V.new(-113,4,197),"Staged volley net or board moved")
 else
@@ -175,6 +175,7 @@ do
  local list={}
  local function instance(class)
   local o={ClassName=class,attrs={}}
+  if class=="Part" then o.CastShadow=true end
   table.insert(list,o)
   function o:SetAttribute(k,v)self.attrs[k]=v end
   function o:Destroy()self.Parent=nil end
@@ -200,6 +201,9 @@ do
  end
  local courtModel=volley.Start({})
  local ball,prompt,ring,pad=get("VolleyBall"),get("ProximityPrompt"),get("Landing"),get("PredictedLanding")
+ assert(pad.CastShadow==false and get("CourtReadout").CastShadow==false and ball.CastShadow==true,
+  "Volley shadows must be limited to the ball")
+ assert(get("BillboardGui").MaxDistance==72,"Court readout range changed")
  local left,l=avatar(1)
  local right,r=avatar(2)
  local function contact(who,root,dir)
@@ -238,6 +242,58 @@ do
  assert(contact(right,r,1) and not courtModel.attrs.DuoReturns,"A free-play hit was rejected or counted toward the duo rally")
  courtModel.Parent=nil;tick()
  print("PASS simulated server volley: armed serve, 3 opposite returns, marker, reset, free play")
+ local soccerShot=load(R.."SoccerShot")
+ local onLeaving
+ local soccerGame={GetService=function(_,id)
+  if id=="Players" then
+   return {PlayerRemoving={Connect=function(_,callback)onLeaving=callback end}}
+  end
+  if id=="ReplicatedStorage" then return {Shared={Config=config,SoccerShot=soccerShot}} end
+  return game:GetService(id)
+ end}
+ local clockReads=0
+ local soccerEnv={
+  game=soccerGame,script={Parent={CombatRules=mock}},Instance={new=instance},
+  require=function(m)return m end,workspace={ScreamSimulatorWorld={}},
+  os={clock=function()clockReads+=1;return clock end},
+ }
+ local connections=#listeners
+ config.ResonanceLayout={}
+ load("ServerScriptService/SoccerChallenge",soccerEnv)
+ assert(not onLeaving and #listeners==connections,"Hall attached soccer listeners")
+ config.ResonanceLayout=nil
+ local soccer=load("ServerScriptService/SoccerChallenge",soccerEnv)
+ assert(onLeaving and #listeners==connections+1,"Overworld did not attach soccer listeners")
+ local heartbeat=listeners[#listeners].callback
+ heartbeat(1/60)
+ assert(clockReads==0,"Idle soccer heartbeat sampled gameplay time")
+ local player,root=avatar(3)
+ player.DisplayName="Nick tester"
+ local failure
+ local function startSoccer()
+  soccer.Start(player,function()end,function()error("Soccer completed early")end,
+   function(result)failure=result end)
+ end
+ startSoccer()
+ local target=get("Target")
+ assert(target.CastShadow==false and target.Material==rb.Enum.Material.Neon
+  and get("ChallengeBall").CastShadow==true and get("LostTrainingBall1").CastShadow==true,
+  "Only the neon soccer target should lose its shadow")
+ for i,point in layout.Soccer.lost do
+  root.Position=point
+  assert(soccer.Collect(player,i),"Soccer did not collect a nearby lost ball")
+ end
+ root.Position=layout.Soccer.center
+ heartbeat(1/60)
+ assert(soccer.Status(player).phase=="Dribble" and target.Position==layout.Soccer.gates[1],
+  "Soccer did not show the first gate after the three pickups")
+ clock+=91
+ heartbeat(1/60)
+ assert(failure.reason=="Time's up" and not soccer.Status(player),"Soccer timeout did not clear the run")
+ startSoccer()
+ onLeaving(player)
+ assert(not soccer.Status(player),"Soccer run survived player removal")
+ print("PASS soccer: Hall inactive, idle clock skipped, target shadow, pickups, timeout and cleanup")
 end
 local dash=load("ServerScriptService/BoardwalkDash",{
  game=game,require=function(m)return m end,
@@ -256,6 +312,12 @@ local function join(p)
   {HasDoubleSpeed=function(user)return user.boost end},
   function(user,message)user.message=message end)
 end
+local noSprint=player()
+local noSprintSession=sessions[noSprint]
+noSprintSession.data.quests.sprint=nil
+join(noSprint)
+assert(not noSprintSession.dashRun and not noSprintSession.dashNext and not next(noSprint.attrs)
+ and not noSprint.message,"A missing sprint quest changed dash state")
 local a,b=player(),player()
 local reports={}
 sessions[a].records={Time=function(_,category,seconds)

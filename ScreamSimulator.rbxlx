@@ -5168,7 +5168,7 @@ local counters={
 }
 function Training.Board(tier)
  return {tier.name:upper().."  ·  LV "..tier.level,
-  tier.health.." HP  ·  "..tier.xp.." base XP",assert(counters[tier.id])}
+  tier.health.." HP  ·  "..tier.xp.." base XP",(assert(counters[tier.id], "Missing counter hint for tier: " .. tostring(tier.id)))}
 end
 function Training.RewardLevel(tier,level)
  return math.clamp(level,tier.level,tier.maxLevel)
@@ -5297,7 +5297,7 @@ VoiceCombat.CaptureExpiry = 8
 VoiceCombat.MinimumPower = 0.08
 -- Server-owned core diameters in studs. Lightning, fins and particles are
 -- independent of the hit volume. Each unlock keeps its size until the next.
-local diameters = {[0]=.52,.62,.82,1.10,1.40,1.82,2.23,2.75,3.32,4.15,5.10}
+local diameters = {.52,.62,.82,1.10,1.40,1.82,2.23,2.75,3.32,4.15,5.10}
 VoiceCombat.CoreEnd = .88
 
 function VoiceCombat.CoreRadius(length,width,depth)
@@ -5377,6 +5377,7 @@ local function progression(level)
     lower.dps+(upper.dps-lower.dps)*t
   end
  end
+ return tiers[#tiers].health,tiers[#tiers].dps
 end
 function VoiceCombat.Stats(level, power, amplifier, megaphone, gearMultiplier)
  local l = VoiceCombat.Level(level)
@@ -5393,7 +5394,7 @@ function VoiceCombat.Stats(level, power, amplifier, megaphone, gearMultiplier)
   maxRange = maximum,
   range = math.min(110, maximum * (0.4 + 0.6 * p)),
   damage = math.min(48, math.floor((18 + 0.1 * (l - 1)) * (0.45 + 0.55 * p) + 0.5)),
-  width = diameters[math.floor(l/10)],
+  width = diameters[math.floor(l/10)+1],
   health = health,
   maxDps = maxDps, -- sustained full-power budget; legacy burst damage stays separate
   power = p,
@@ -5420,9 +5421,10 @@ end
 -- including across a zone change. No second animation packet or local choice.
 function VoiceCombat.ReadStance(level,width)
  if not VoiceCombat.IsFinite(width) then return nil end
- local base=diameters[math.floor(VoiceCombat.Level(level)/10)]
+ local base=diameters[math.floor(VoiceCombat.Level(level)/10)+1]
  if math.abs(diameter(base,"Focus")-width)<.0001 then return "Focus" end
  if math.abs(diameter(base,"Sweep")-width)<.0001 then return "Sweep" end
+ return nil
 end
 function VoiceCombat.New()
  return {lastSequence = 0, nextCast = 0, capture = nil}
@@ -12673,7 +12675,7 @@ local cyan,amber,deep=Color3.fromRGB(73,239,223),Color3.fromRGB(255,191,63),Colo
 local function landingRing(model)
  local pad=Instance.new("Part")
  pad.Name="PredictedLanding";pad.Anchored=true;pad.Transparency=1;pad.Size=V(5,.05,5)
- pad.CanCollide=false;pad.CanTouch=false;pad.CanQuery=false;pad.Parent=model
+ pad.CanCollide=false;pad.CanTouch=false;pad.CanQuery=false;pad.CastShadow=false;pad.Parent=model
  local surface=Instance.new("SurfaceGui")
  surface.Name="Landing";surface.Face=Enum.NormalId.Top;surface.CanvasSize=Vector2.new(128,128)
  surface.Active=false;surface.LightInfluence=0;surface.Enabled=false;surface.Parent=pad
@@ -12715,8 +12717,8 @@ function Volley.Start(parent)
  end
  local model=Instance.new("Model");model.Name="BeachVolley";model.Parent=parent
  local ball=Instance.new("Part");ball.Name="VolleyBall";ball.Shape=Enum.PartType.Ball;ball.Size=V(2.2,2.2,2.2);ball.Color=Color3.fromRGB(250,205,84);ball.Material=Enum.Material.SmoothPlastic;ball.Anchored=true;ball.CanCollide=false;ball.CanTouch=false;ball.CanQuery=false;ball.Parent=model
- local board=Instance.new("Part");board.Name="CourtReadout";board.Size=V(.1,.1,.1);board.Position=boardPosition;board.Anchored=true;board.Transparency=1;board.CanCollide=false;board.CanTouch=false;board.CanQuery=false;board.Parent=model
- local gui=Instance.new("BillboardGui");gui.Size=UDim2.fromOffset(230,66);gui.MaxDistance=48;gui.AlwaysOnTop=false;gui.Parent=board
+ local board=Instance.new("Part");board.Name="CourtReadout";board.Size=V(.1,.1,.1);board.Position=boardPosition;board.Anchored=true;board.Transparency=1;board.CanCollide=false;board.CanTouch=false;board.CanQuery=false;board.CastShadow=false;board.Parent=model
+ local gui=Instance.new("BillboardGui");gui.Size=UDim2.fromOffset(230,66);gui.AlwaysOnTop=false;gui.Parent=board
  local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundColor3=Color3.fromRGB(25,48,51);text.BackgroundTransparency=.12;text.TextColor3=Color3.fromRGB(255,239,205);text.TextSize=13;text.Font=Enum.Font.GothamMedium;text.TextWrapped=true;text.Parent=gui
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=text
  local stroke=Instance.new("UIStroke");stroke.Name="ReadoutStroke";stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;stroke.Color=Color3.fromRGB(235,190,105);stroke.Thickness=1;stroke.Transparency=.4;stroke.Parent=text
@@ -12828,7 +12830,8 @@ local function boosted(player,s,entitlements)
 end
 function Dash.Join(player,sessions,parts,entitlements,notify)
  local s=sessions[player]
- if not s or s.dashRun or not s.data.quests.sprint.claimed or Config.ResonanceLayout then return end
+ local sprint=s and s.data and s.data.quests and s.data.quests.sprint
+ if not s or s.dashRun or not (sprint and sprint.claimed) or Config.ResonanceLayout then return end
  local now=os.clock()
  if now<(s.dashNext or 0) then return end
  s.dashNext=now+1
@@ -12844,7 +12847,7 @@ function Dash.Join(player,sessions,parts,entitlements,notify)
  end
  local clock=workspace:GetServerTimeNow()
  if nextGun<=clock then nextGun=clock+5 end
- if nextGun-clock<1 then notify(player,"Next heat · try again after GO.") return end
+ if nextGun-clock<1 then notify(player,"Next heat · try again after GO.");return end
  local boost=boosted(player,s,entitlements)
  local category=boost and "Boosted" or "Standard"
  local race=Rules.Run(start,finish,nextGun,boost,Config.SprintSpeed)
@@ -13015,13 +13018,14 @@ local shutdownSaveDeadline
 local joinsInFlight=0
 local rewardHistory={pairs={}} -- survives reconnects in this server
 local testRewardHistory={pairs={}} -- temporary fights never consume normal-play anti-farm history
-local function parts(p)
+local function parts(p): (Model?, BasePart?, Humanoid?)
  local c=p.Character;local r=c and c:FindFirstChild("HumanoidRootPart");local h=c and c:FindFirstChildOfClass("Humanoid")
  if r and h and h.Health>0 then
   -- A hit can resolve between movement replication and the next Heartbeat.
   if Config.ResonanceLayout and World.CheckApron then World.CheckApron(p,c,r) end
   return c,r,h
  end
+ return nil,nil,nil
 end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
@@ -13155,7 +13159,7 @@ end
 -- No remote can enqueue voice checks. Retry state belongs only to live sessions;
 -- at most eight actual API calls exist, with one new start per quarter-second.
 local voiceRequestBudget={inFlight=0,nextStart=0}
-local function stepVoiceEligibility(p,s,now)
+local function stepVoiceEligibility(p: Player,s,now: number): ()
  if closing or sessions[p]~=s or not p.Parent then return end
  VoiceEligibility.MarkWaiting(s.voiceEligibility,now)
  local status=VoiceEligibility.Status(s.voiceEligibility,now)
@@ -13257,6 +13261,7 @@ local function xp(p,amount,fixed)
  return credited
 end
 local function questProgress(p,event,amount,progressMessage)
+ if Config and Config.ResonanceLayout then return end
  local s=sessions[p];if not s or not s.activeQuest then return end
  if s.hallDuel then return end
  local q=Config.GetQuest(s.activeQuest);if not q or q.retired==true or q.event~=event then return end
@@ -14154,9 +14159,9 @@ local function talk(p,id)
   end
   b.socialUntil=os.clock()+20
   local choices={}
-  for _,id in ipairs(b.questIds or {}) do
-   local q=Config.GetQuest(id);local progress=s.data.quests[id]
-   if q then table.insert(choices,{id=id,name=q.name,description=q.description,claimed=progress and progress.claimed==true,complete=progress and progress.progress>=q.goal}) end
+  for _,questId in ipairs(b.questIds or {}) do
+   local q=Config.GetQuest(questId);local progress=s.data.quests[questId]
+   if q then table.insert(choices,{id=questId,name=q.name,description=q.description,claimed=progress and progress.claimed==true,complete=progress and progress.progress>=q.goal}) end
   end
   local gardenPvp=Config.HasGardenPvp()
   local pvpHint=gardenPvp and "PvP is active in the stadium arena and on marked lower Garden terraces. Check the map for red areas." or "Player combat stays inside the central arena."
@@ -14170,7 +14175,7 @@ local function dev(p,command)
  local s=sessions[p];if not s or not Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId) then return end
  local valid={Coins=true,XP=true,AddLevels=true,MaxLevel=true,LevelOne=true,Heal=true,Hub=true,Arena=true,Beach=true,ResetQuests=true,ResetBots=true,StudioMovement=true,Fly=true,TestPasses=true,InfiniteStamina=true}
  if type(command)~="string" or not valid[command] then return end
- if s.grouped then state(p,"Leave the party before testing.") return end
+ if s.grouped then state(p,"Leave the party before testing.");return end
  if command=="Beach" and Config.ResonanceLayout then return end
  if command=="Fly" and not toolAuthorized(p) then return end
  if command=="InfiniteStamina" and not toolAuthorized(p) then return end
@@ -14375,7 +14380,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if now-s.requestWindow>=1 then s.requestWindow=now;s.requestCount=0 end
  s.requestCount+=1;if s.requestCount>30 then return end
  if verb=="TestBeamBegin" or verb=="TestBeamPulse" then
-  if s.grouped then state(p,"Leave the party before testing.") return end
+  if s.grouped then state(p,"Leave the party before testing.");return end
   local authorized=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
   if verb=="TestBeamPulse" then
    if s.testBeam and now>=s.testBeam.started+TestBeamRules.MaxDuration then stepTestBeam(p,s,now);return end
@@ -14560,6 +14565,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if hex and Entitlements.HasSpectrum(p) then s.data.customColor=hex;s.data.useCustomColor=true;state(p,"Signature color equipped") end
  elseif verb=="SetAura" and arg=="Gold" then s.data.aura=arg;s.data.useCustomColor=false;state(p)
  elseif verb=="AcceptQuest" then
+  if Config and Config.ResonanceLayout then return end
   if type(arg)~="table" or type(arg.id)~="string" or (arg.fromAttempt~=nil and type(arg.fromAttempt)~="number") then return end
   -- Retry uses the same discovery, location and completion checks as a
   -- normal start. A delayed click must never replace a different task.
@@ -14604,10 +14610,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
     end
    end end
  elseif verb=="AbandonQuest" then
+  if Config and Config.ResonanceLayout then return end
   if type(arg)~="table" or type(arg.id)~="string" or type(arg.attempt)~="number" then return end
   if s.activeQuest~=arg.id or s.questAttempt~=arg.attempt then state(p);return end
   stopQuest(p);state(p,"Task abandoned. Unfinished progress was reset; earned rewards remain claimable.")
  elseif verb=="ClaimQuest" then
+  if Config and Config.ResonanceLayout then return end
   local q=type(arg)=="string" and Config.GetQuest(arg);local v=q and s.data.quests[q.id]
   if v and not v.claimed and v.progress>=q.goal then
    v.claimed=true
@@ -14717,6 +14725,7 @@ do
    local combatNotice="Travel unavailable during combat. Wait 10 seconds after combat ends."
    if locked then return combatNotice,remaining,s.lastTravelCombatAt end
    if Commerce.Busy(p) then return "Wait for your purchase to finish saving before travelling." end
+   return nil
   end
   travel.SetPreparation(function(p,character,requireSave,transferring)
    local s=sessions[p]
@@ -15800,7 +15809,7 @@ local function pose(b)
 end
 local function part(parent,name,size,position,color)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.Position=position;p.Color=color
- p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.Parent=parent;return p
+ p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p.Parent=parent;return p
 end
 local aureliaLaneEdge=Color3.fromRGB(72,49,33)
 local insetWarningStyles={FaultLine=true,AnthemLanes=true,TridentThrust=true,TwinSirens=true,CutlassBroadside=true,BatonSweep=true}
@@ -15872,9 +15881,9 @@ local function markWarningRim(marker,name,thickness)
  rim.Parent=marker
 end
 function Service.new(parent,callbacks)
- local self={bosses={},callbacks=callbacks,cooldowns={}}
+ local service={bosses={},callbacks=callbacks,cooldowns={}}
  local folder=Instance.new("Folder");folder.Name="BossEncounters";folder.Parent=parent
- self.folder=folder
+ service.folder=folder
  for _,spec in ipairs(Catalog.Entries) do
   local model=Instance.new("Model");model.Name=spec.id;model.Parent=folder
   local center=Vector3.new(spec.x,spec.y or 0,spec.z);local color=Color3.fromRGB(table.unpack(spec.color))
@@ -15894,17 +15903,17 @@ function Service.new(parent,callbacks)
   local b=Rules.New(spec);b.spec=spec;b.model=model;b.root=root;b.center=center;b.label=label;b.targets={};b.motion=Motion.New();phase(b,"Idle")
   model:SetAttribute("BossMaxHealth",spec.health);model:SetAttribute("BossHealth",b.health)
   if spec.stadium then model:SetAttribute("BossStadium",true) end
-  table.insert(self.bosses,b)
+  table.insert(service.bosses,b)
  end
- function self:Valid(b,p,now)
+ function service:Valid(b,p,now)
   local c=self.callbacks.context(p,now)
   if not c or not Rules.ValidLevel(c.level) or (c.inPvp and not b.spec.stadium) then return nil end
   local d=c.position-b.center
   if d.X~=d.X or d.Y~=d.Y or d.Z~=d.Z or math.abs(d.Y)>b.spec.engageHeight or d.X*d.X+d.Z*d.Z>b.spec.radius*b.spec.radius then return nil end
   return c
  end
- function self:CanHit(b,p,now) return b.health>0 and now>=b.readyAt and self:Valid(b,p,now)~=nil end
- function self:RewardDeadlines(userId)
+ function service:CanHit(b,p,now) return b.health>0 and now>=b.readyAt and self:Valid(b,p,now)~=nil end
+ function service:RewardDeadlines(userId)
   local deadlines
   for _,b in ipairs(self.bosses) do
    local cooldown=self.cooldowns[b.spec.id..":"..userId]
@@ -15915,7 +15924,7 @@ function Service.new(parent,callbacks)
   end
   return deadlines
  end
- function self:Hit(b,p,damage,now)
+ function service:Hit(b,p,damage,now)
   if b.health<=0 or now<b.readyAt then return 0 end
   local c=self:Valid(b,p,now)
   if not c then return 0 end
@@ -15959,7 +15968,7 @@ function Service.new(parent,callbacks)
   end
   return actual
  end
- function self:Step(now)
+ function service:Step(now)
   if now<(self.nextStep or 0) then return end;self.nextStep=now+.1
   local dt=math.clamp(now-(self.lastStep or now),0,.25);self.lastStep=now
   if not self.sharedCooldowns then
@@ -16145,7 +16154,7 @@ function Service.new(parent,callbacks)
    end
   end
  end
- return self
+ return service
 end
 return Service
 ]]></string>
@@ -17770,7 +17779,7 @@ end
 local function occupied(object)
  local characters={};for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(characters,p.Character) end end
  local world=Service.world
- if world then for _,model in ipairs(game:GetService("CollectionService"):GetTagged("CityResident")) do if model:IsDescendantOf(world) then table.insert(characters,model) end end end
+ if world then for _,model in ipairs(Collection:GetTagged("CityResident")) do if model:IsDescendantOf(world) then table.insert(characters,model) end end end
  if #characters==0 then return false end
  local params=OverlapParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances=characters;params.MaxParts=1;params.RespectCanCollide=false
  return #workspace:GetPartBoundsInBox(object.box,object.size+Vector3.new(2,3,2),params)>0
@@ -17841,6 +17850,7 @@ function Service.MaintenanceTarget(origin,radius)
    return {position=approach,lookAt=object.box.Position,action="Repairing "..Rules.Types[object.kind].name:lower(),maintenanceModel=candidate.model,maintenanceVersion=object.version}
   end
  end
+ return nil
 end
 function Service.FinishMaintenance(station,workerPosition)
  local model=station.maintenanceModel;local object=Service.objects[model]
@@ -21324,7 +21334,7 @@ function Soccer.Start(player,notify,complete,failed)
  model:SetAttribute("PitchSurface",pitchSurface)
  local cones=Instance.new("Folder");cones.Name="CourseCones";cones.Parent=model
  local run={model=model,cones=cones,ball=sphere(model,"ChallengeBall",2.2,Color3.fromRGB(242,233,211)),goal=sphere(model,"Target",7,Color3.fromRGB(96,224,176)),found=0,collected={},lostParts={},notify=notify,complete=complete,failed=failed}
- run.ball.Transparency=1;run.goal.Transparency=1;run.goal.Material=Enum.Material.Neon
+ run.ball.Transparency=1;run.goal.Transparency=1;run.goal.Material=Enum.Material.Neon;run.goal.CastShadow=false
  caption(run.ball,player.DisplayName.." · Nick's challenge")
  setPhase(run,"Find",120);runs[player]=run
  for i,pos in ipairs(lost) do
@@ -21343,7 +21353,6 @@ function Soccer.Hit(player,beamOrigin,direction,length,width,power)
  return true
 end
 local segmentDistance=Shot.SegmentDistance
-Players.PlayerRemoving:Connect(Soccer.Cancel)
 local function failure(run,root,h,now)
  local reason
  if not root or not h then reason="Avatar reset"
@@ -21359,7 +21368,8 @@ local function failure(run,root,h,now)
  if cost then notice..=" · Cones cost "..cost.."s" end
  return {reason=reason,score=score,notice=notice..". At the court, choose Retry or open Quests."}
 end
-Run.Heartbeat:Connect(function(dt)
+local function stepRuns(dt)
+ if next(runs)==nil then return end
  dt=math.min(dt,.1);local now=os.clock()
  for player,run in pairs(runs) do
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -21406,7 +21416,11 @@ Run.Heartbeat:Connect(function(dt)
   end
   run.ball.CFrame=CFrame.new(run.position)*CFrame.Angles(0,0,now*run.velocity.Magnitude*.25)
  end
-end)
+end
+if not Config.ResonanceLayout then
+ Players.PlayerRemoving:Connect(Soccer.Cancel)
+ Run.Heartbeat:Connect(stepRuns)
+end
 return Soccer
 ]]></string>
       </Properties>

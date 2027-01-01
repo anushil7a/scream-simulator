@@ -12,7 +12,7 @@ local counters={
 }
 function Training.Board(tier)
  return {tier.name:upper().."  ·  LV "..tier.level,
-  tier.health.." HP  ·  "..tier.xp.." base XP",assert(counters[tier.id])}
+  tier.health.." HP  ·  "..tier.xp.." base XP",(assert(counters[tier.id], "Missing counter hint for tier: " .. tostring(tier.id)))}
 end
 function Training.RewardLevel(tier,level)
  return math.clamp(level,tier.level,tier.maxLevel)

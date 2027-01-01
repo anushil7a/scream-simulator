@@ -8,7 +8,7 @@ VoiceCombat.CaptureExpiry = 8
 VoiceCombat.MinimumPower = 0.08
 -- Server-owned core diameters in studs. Lightning, fins and particles are
 -- independent of the hit volume. Each unlock keeps its size until the next.
-local diameters = {[0]=.52,.62,.82,1.10,1.40,1.82,2.23,2.75,3.32,4.15,5.10}
+local diameters = {.52,.62,.82,1.10,1.40,1.82,2.23,2.75,3.32,4.15,5.10}
 VoiceCombat.CoreEnd = .88
 
 function VoiceCombat.CoreRadius(length,width,depth)
@@ -88,6 +88,7 @@ local function progression(level)
     lower.dps+(upper.dps-lower.dps)*t
   end
  end
+ return tiers[#tiers].health,tiers[#tiers].dps
 end
 function VoiceCombat.Stats(level, power, amplifier, megaphone, gearMultiplier)
  local l = VoiceCombat.Level(level)
@@ -104,7 +105,7 @@ function VoiceCombat.Stats(level, power, amplifier, megaphone, gearMultiplier)
   maxRange = maximum,
   range = math.min(110, maximum * (0.4 + 0.6 * p)),
   damage = math.min(48, math.floor((18 + 0.1 * (l - 1)) * (0.45 + 0.55 * p) + 0.5)),
-  width = diameters[math.floor(l/10)],
+  width = diameters[math.floor(l/10)+1],
   health = health,
   maxDps = maxDps, -- sustained full-power budget; legacy burst damage stays separate
   power = p,
@@ -131,9 +132,10 @@ end
 -- including across a zone change. No second animation packet or local choice.
 function VoiceCombat.ReadStance(level,width)
  if not VoiceCombat.IsFinite(width) then return nil end
- local base=diameters[math.floor(VoiceCombat.Level(level)/10)]
+ local base=diameters[math.floor(VoiceCombat.Level(level)/10)+1]
  if math.abs(diameter(base,"Focus")-width)<.0001 then return "Focus" end
  if math.abs(diameter(base,"Sweep")-width)<.0001 then return "Sweep" end
+ return nil
 end
 function VoiceCombat.New()
  return {lastSequence = 0, nextCast = 0, capture = nil}

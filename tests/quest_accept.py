@@ -8,7 +8,7 @@ a=source.index(' elseif verb=="AcceptQuest" then')+len(' elseif verb=="AcceptQue
 b=source.index(' elseif verb=="AbandonQuest" then',a)
 setup='''
 local p={};local stops=0;local notices={}
-local definitions={beach={id='beach',name='Beach',goal=6},garden={id='garden',name='Garden',goal=3},delivery={id='delivery',name='Delivery',goal=1},sprint={id='sprint',name='Race',goal=1}}
+local definitions={beach={id='beach',name='Beach',goal=6},garden={id='garden',name='Garden',goal=3,event='Garden',coins=80,xp=130},delivery={id='delivery',name='Delivery',goal=1},sprint={id='sprint',name='Race',goal=1}}
 local Config={GetQuest=function(id)return definitions[id] end}
 local s={activeQuest='garden',questAttempt=1,data={availableQuests={beach=true,garden=true,delivery=true,sprint=true},quests={garden={progress=1,claimed=false}}},collected={bed=true}}
 local root={Position={X=-429,Y=36,Z=-160}}
@@ -72,7 +72,10 @@ local dispatch
 local action={OnServerEvent={Connect=function(_,handler)dispatch=handler end}}
 local player={}
 local sessions={}
+local function stopQuest(p)QuestLifecycle.Clear(sessions[p],Config.GetQuest) end
 local talkCalls,closeCalls,syncCalls=0,0,0
+local function coins(p,amount)sessions[p].data.coins+=amount;return amount end
+local function xp(p,amount)sessions[p].data.xp+=amount;return amount end
 local function talk(p,id)
  talkCalls+=1
  if id=='Mar' then
@@ -113,9 +116,31 @@ now=1.4
 dispatch(player,'Talk','Mar')
 assert(talkCalls==2,'Talk bypassed the global quota')
 print('PASS quick dialogue choice, close, per-action cooldowns and global quota')
+Config.ResonanceLayout={}
+local changed={}
+for _,case in ipairs({
+ {'AcceptQuest',{id='delivery',fromAttempt=1},1},
+ {'AbandonQuest',{id='garden',attempt=1},1},
+ {'ClaimQuest','garden',3},
+ {'questProgress',nil,1},
+}) do
+ local verb,arg,progress=table.unpack(case,1,3)
+ local garden={progress=progress,claimed=false}
+ local hall={nextAction=0,activeQuest='garden',questAttempt=1,data={
+  availableQuests={delivery=true,garden=true},quests={garden=garden},coins=10,xp=20,
+ }}
+ sessions[player]=hall
+ if verb=='questProgress' then questProgress(player,'Garden') else dispatch(player,verb,arg) end
+ if hall.activeQuest~='garden' or hall.questAttempt~=1 or hall.data.quests.delivery
+  or hall.data.quests.garden~=garden or garden.progress~=progress or garden.claimed
+  or hall.data.coins~=10 or hall.data.xp~=20 then table.insert(changed,verb) end
+end
+assert(#changed==0,'Resonance Hall mutated quest state through '..table.concat(changed,', '))
+print('PASS four Resonance Hall quest entry points preserve state, coins and XP')
 '''
 with tempfile.NamedTemporaryFile(mode='w',suffix='.luau',dir=root/'tests',delete=False) as f:
- path=Path(f.name);f.write(setup+dispatch_setup+dispatcher+'\n'+dispatch_checks)
+ progress=source[source.index('local function questProgress('):source.index('local function confirmBeamDodge(')]
+ path=Path(f.name);f.write(setup+dispatch_setup+progress+dispatcher+'\n'+dispatch_checks)
 try: subprocess.run(['luau',str(path)],cwd=root,check=True)
 finally: path.unlink()
 
@@ -234,7 +259,7 @@ print("PASS Nick failure reasons, penalty accounting, secure retry and stale cal
 '''
 retry=(retry_setup+section(client,' if nextData.nickRetry then',' data=nextData')+
  '\n data=nextData\nend\n'+section(source,'local function stopQuest(p)','local function protect(p,s)')+
- section(soccer,'local function failure(run,root,h,now)','Run.Heartbeat:Connect(')+
+ section(soccer,'local function failure(run,root,h,now)','\nend\n')+'\nend\n'+
  'local function accept(arg)\n'+source[a:b]+'\nend\n'+
  '''local requests=0
 local action={FireServer=function(_,verb,arg)

@@ -30,6 +30,7 @@ local labelWrites=0;local created={}
 Instance={new=function(class)
  local attrs={}
  local values={SetAttribute=function(_,k,v)attrs[k]=v end,GetAttribute=function(_,k)return attrs[k]end,ClassName=class,Destroy=function(self)self.destroyed=true end}
+ if class=="Part" then values.CastShadow=true end
  local node=setmetatable({}, {__index=values,__newindex=function(_,key,value)
   if class=="TextLabel" and key=="Text" then labelWrites+=1 end
   if key=="CFrame" and value.Position then values.Position=value.Position end
@@ -52,8 +53,17 @@ local service=Service.new({}, {
 })
 check(#service.bosses==#Catalog.Entries,"all catalog bosses constructed")
 for _,b in pairs(service.bosses) do
+ check(b.root.CastShadow==false,"Boss Core must not cast a shadow")
  check(b.model:GetAttribute("BossHealth")==b.spec.health and b.model:GetAttribute("BossMaxHealth")==b.spec.health,"initial authoritative HP")
 end
+local boundaries=0
+for _,node in ipairs(created) do
+ if node.Name=="Boundary" then
+  check(node.CastShadow==false,"Boss Boundary must not cast a shadow")
+  boundaries+=1
+ end
+end
+check(boundaries>0,"Boss boundary parts must be present")
 check(service.bosses[1].center.Y==32 and service.bosses[1].root.Position.Y==32+Catalog.Entries[1].aimHeight,"elevated boss ground/anchor")
 check(service.bosses[1].root.Transparency==1,"obsolete box body visible")
 local function nameplates()
@@ -1280,7 +1290,7 @@ if '--negative-controls' in sys.argv:
     assert block.count(dodge_cue)==1
     run_adapter(block.replace(dodge_cue,''),'Effective boss dodge missed its private cue or changed combat')
     cover_gate='   if not audible(c,boss.root.Position,r.Position,boss.model) then return end\n'
-    dodge_gate='   if now<s.dodgingUntil then\n'+dodge_cue+'    return\n   end\n'
+    dodge_gate='   if now<s.dodgingUntil then\n    if s.records then s.records:Add("dodges") end\n'+dodge_cue+'    return\n   end\n'
     assert block.count(cover_gate+dodge_gate)==1
     run_adapter(block.replace(cover_gate+dodge_gate,dodge_gate+cover_gate),'Taking cover during a roll showed a false boss dodge')
     early=block.replace(cue,'').replace('   if not audible(c,boss.root.Position',cue+'   if not audible(c,boss.root.Position')

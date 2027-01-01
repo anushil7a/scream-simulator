@@ -112,13 +112,14 @@ local shutdownSaveDeadline
 local joinsInFlight=0
 local rewardHistory={pairs={}} -- survives reconnects in this server
 local testRewardHistory={pairs={}} -- temporary fights never consume normal-play anti-farm history
-local function parts(p)
+local function parts(p): (Model?, BasePart?, Humanoid?)
  local c=p.Character;local r=c and c:FindFirstChild("HumanoidRootPart");local h=c and c:FindFirstChildOfClass("Humanoid")
  if r and h and h.Health>0 then
   -- A hit can resolve between movement replication and the next Heartbeat.
   if Config.ResonanceLayout and World.CheckApron then World.CheckApron(p,c,r) end
   return c,r,h
  end
+ return nil,nil,nil
 end
 local function sustainedEnd(p,ended,now)
  if not ended then return end
@@ -252,7 +253,7 @@ end
 -- No remote can enqueue voice checks. Retry state belongs only to live sessions;
 -- at most eight actual API calls exist, with one new start per quarter-second.
 local voiceRequestBudget={inFlight=0,nextStart=0}
-local function stepVoiceEligibility(p,s,now)
+local function stepVoiceEligibility(p: Player,s,now: number): ()
  if closing or sessions[p]~=s or not p.Parent then return end
  VoiceEligibility.MarkWaiting(s.voiceEligibility,now)
  local status=VoiceEligibility.Status(s.voiceEligibility,now)
@@ -354,6 +355,7 @@ local function xp(p,amount,fixed)
  return credited
 end
 local function questProgress(p,event,amount,progressMessage)
+ if Config and Config.ResonanceLayout then return end
  local s=sessions[p];if not s or not s.activeQuest then return end
  if s.hallDuel then return end
  local q=Config.GetQuest(s.activeQuest);if not q or q.retired==true or q.event~=event then return end
@@ -1251,9 +1253,9 @@ local function talk(p,id)
   end
   b.socialUntil=os.clock()+20
   local choices={}
-  for _,id in ipairs(b.questIds or {}) do
-   local q=Config.GetQuest(id);local progress=s.data.quests[id]
-   if q then table.insert(choices,{id=id,name=q.name,description=q.description,claimed=progress and progress.claimed==true,complete=progress and progress.progress>=q.goal}) end
+  for _,questId in ipairs(b.questIds or {}) do
+   local q=Config.GetQuest(questId);local progress=s.data.quests[questId]
+   if q then table.insert(choices,{id=questId,name=q.name,description=q.description,claimed=progress and progress.claimed==true,complete=progress and progress.progress>=q.goal}) end
   end
   local gardenPvp=Config.HasGardenPvp()
   local pvpHint=gardenPvp and "PvP is active in the stadium arena and on marked lower Garden terraces. Check the map for red areas." or "Player combat stays inside the central arena."
@@ -1267,7 +1269,7 @@ local function dev(p,command)
  local s=sessions[p];if not s or not Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId) then return end
  local valid={Coins=true,XP=true,AddLevels=true,MaxLevel=true,LevelOne=true,Heal=true,Hub=true,Arena=true,Beach=true,ResetQuests=true,ResetBots=true,StudioMovement=true,Fly=true,TestPasses=true,InfiniteStamina=true}
  if type(command)~="string" or not valid[command] then return end
- if s.grouped then state(p,"Leave the party before testing.") return end
+ if s.grouped then state(p,"Leave the party before testing.");return end
  if command=="Beach" and Config.ResonanceLayout then return end
  if command=="Fly" and not toolAuthorized(p) then return end
  if command=="InfiniteStamina" and not toolAuthorized(p) then return end
@@ -1472,7 +1474,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
  if now-s.requestWindow>=1 then s.requestWindow=now;s.requestCount=0 end
  s.requestCount+=1;if s.requestCount>30 then return end
  if verb=="TestBeamBegin" or verb=="TestBeamPulse" then
-  if s.grouped then state(p,"Leave the party before testing.") return end
+  if s.grouped then state(p,"Leave the party before testing.");return end
   local authorized=Access.IsAuthorized(p,game.CreatorType,game.CreatorId,RunService:IsStudio(),game.GameId,game.PlaceId)
   if verb=="TestBeamPulse" then
    if s.testBeam and now>=s.testBeam.started+TestBeamRules.MaxDuration then stepTestBeam(p,s,now);return end
@@ -1657,6 +1659,7 @@ action.OnServerEvent:Connect(function(p,verb,arg)
   if hex and Entitlements.HasSpectrum(p) then s.data.customColor=hex;s.data.useCustomColor=true;state(p,"Signature color equipped") end
  elseif verb=="SetAura" and arg=="Gold" then s.data.aura=arg;s.data.useCustomColor=false;state(p)
  elseif verb=="AcceptQuest" then
+  if Config and Config.ResonanceLayout then return end
   if type(arg)~="table" or type(arg.id)~="string" or (arg.fromAttempt~=nil and type(arg.fromAttempt)~="number") then return end
   -- Retry uses the same discovery, location and completion checks as a
   -- normal start. A delayed click must never replace a different task.
@@ -1701,10 +1704,12 @@ action.OnServerEvent:Connect(function(p,verb,arg)
     end
    end end
  elseif verb=="AbandonQuest" then
+  if Config and Config.ResonanceLayout then return end
   if type(arg)~="table" or type(arg.id)~="string" or type(arg.attempt)~="number" then return end
   if s.activeQuest~=arg.id or s.questAttempt~=arg.attempt then state(p);return end
   stopQuest(p);state(p,"Task abandoned. Unfinished progress was reset; earned rewards remain claimable.")
  elseif verb=="ClaimQuest" then
+  if Config and Config.ResonanceLayout then return end
   local q=type(arg)=="string" and Config.GetQuest(arg);local v=q and s.data.quests[q.id]
   if v and not v.claimed and v.progress>=q.goal then
    v.claimed=true
@@ -1814,6 +1819,7 @@ do
    local combatNotice="Travel unavailable during combat. Wait 10 seconds after combat ends."
    if locked then return combatNotice,remaining,s.lastTravelCombatAt end
    if Commerce.Busy(p) then return "Wait for your purchase to finish saving before travelling." end
+   return nil
   end
   travel.SetPreparation(function(p,character,requireSave,transferring)
    local s=sessions[p]
